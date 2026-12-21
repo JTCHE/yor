@@ -209,6 +209,15 @@ public final class MCPBubbleBlockerTracker<Owner: AnyObject> {
         windowObservers[windowID] != nil
     }
 
+    /// The queue close notifications are delivered on. swift-corelibs-foundation waits for an observer's
+    /// OperationQueue.main block when the post comes from the main queue itself, which deadlocks; without
+    /// Darwin the block runs on the posting thread, as Darwin already does for a post on the main thread.
+    #if canImport(Darwin)
+    private static var closeQueue: OperationQueue? { .main }
+    #else
+    private static var closeQueue: OperationQueue? { nil }
+    #endif
+
     public func track(
         windowID: ObjectIdentifier,
         owner: Owner,
@@ -218,7 +227,7 @@ public final class MCPBubbleBlockerTracker<Owner: AnyObject> {
     ) {
         releaseBlockerEntry(windowID: windowID)
         let observer = closeNotificationName.map { name in
-            center.addObserver(forName: name, object: closeObject, queue: .main) { [weak self] _ in
+            center.addObserver(forName: name, object: closeObject, queue: Self.closeQueue) { [weak self] _ in
                 MainActor.assumeIsolated { self?.release(windowID: windowID) }
             }
         }
@@ -235,7 +244,7 @@ public final class MCPBubbleBlockerTracker<Owner: AnyObject> {
         guard windowObservers[windowID] == nil else { return false }
         var tokens = register()
         if let name = closeNotificationName {
-            let closeToken = center.addObserver(forName: name, object: closeObject, queue: .main) { [weak self] _ in
+            let closeToken = center.addObserver(forName: name, object: closeObject, queue: Self.closeQueue) { [weak self] _ in
                 MainActor.assumeIsolated { self?.release(windowID: windowID) }
             }
             tokens.append(closeToken)

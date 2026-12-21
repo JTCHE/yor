@@ -2,6 +2,14 @@ import CraCore
 import Foundation
 import Testing
 
+/// OperationQueue.main as the Mac delivers it for a post on the main thread. swift-corelibs-foundation
+/// would wait on the main queue the test itself is running on, so elsewhere the block runs in place.
+#if canImport(Darwin)
+private var mainPostQueue: OperationQueue? { .main }
+#else
+private var mainPostQueue: OperationQueue? { nil }
+#endif
+
 struct MCPBlockerTests {
     @Test(.bug("https://github.com/crabrowser/cra/issues/1659"))
     func externalAppBlockerDictionaryRedactsDetailsAndID() {
@@ -191,7 +199,7 @@ struct MCPBlockerTests {
 
         func attachAuxiliary() -> Bool {
             tracker.attachObservers(windowID: windowID, closeNotificationName: willClose, closeObject: win) {
-                [center.addObserver(forName: didResize, object: win, queue: .main) { _ in
+                [center.addObserver(forName: didResize, object: win, queue: mainPostQueue) { _ in
                     resizeHits += 1
                 }]
             }
