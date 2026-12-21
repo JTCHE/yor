@@ -450,7 +450,7 @@ public enum MCPMock {
     }
 
     fileprivate static func intValue(_ raw: Any?) -> Int? {
-        guard let n = raw as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID() else { return nil }
+        guard let n = raw as? NSNumber, !n.craIsBool else { return nil }
         let d = n.doubleValue
         guard d.isFinite, d.rounded() == d else { return nil }
         return Int(exactly: d)

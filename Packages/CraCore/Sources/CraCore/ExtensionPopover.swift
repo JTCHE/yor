@@ -1,4 +1,8 @@
+#if canImport(CoreGraphics)
 import CoreGraphics
+#else
+import Foundation
+#endif
 
 /// How an extension's popup shows (Settings ▸ Extensions ▸ Popups, `AppSettings.extensionPopupsAttachedToIcon`).
 /// Arc's is a small titled window under the toolbar that can be dragged away (ExtensionPopupWindow). Attached to
@@ -56,6 +60,7 @@ public enum ExtensionPopover {
         return Layout(frame: frame, tip: tip, arrowX: arrowX, body: CGRect(x: 0, y: 0, width: page.width, height: page.height))
     }
 
+#if canImport(CoreGraphics)
     /// The popover's outline in a window of `size`: the body's rounded rect and, on its top edge at `arrowX`, the
     /// arrow up to the window's top, its tip slightly rounded.
     public static func outline(size: CGSize, arrowX: CGFloat) -> CGPath {
@@ -75,4 +80,5 @@ public enum ExtensionPopover {
         path.closeSubpath()
         return path
     }
+#endif
 }

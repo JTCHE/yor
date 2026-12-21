@@ -34,6 +34,7 @@ public enum DevToolsPipeDescriptors {
 
     /// The /dev/null that `reserve` put at each descriptor (device and inode), so `release` closes
     /// only its own and never a file something else put there since.
+    #if canImport(Darwin)
     nonisolated(unsafe) private static var held: [Int32: (dev: dev_t, ino: ino_t)] = [:]
 
     /// Holds each descriptor on /dev/null, close-on-exec, and returns what was there before.
@@ -77,6 +78,11 @@ public enum DevToolsPipeDescriptors {
         return freed
     }
 
+    #else
+    @discardableResult public static func reserve(_ fds: [Int32] = chromium) -> [Int32: Found] { [:] }
+    @discardableResult public static func release(_ fds: [Int32] = chromium) -> [Int32] { [] }
+    #endif
+
     /// cra.log's line for the start-up: whether Chromium gets the pipe, and any descriptor a
     /// launcher had left open.
     public static func logLine(found: [Int32: Found], freed: [Int32], fds: [Int32] = chromium) -> String {
@@ -98,9 +104,11 @@ public enum DevToolsPipeDescriptors {
         return line
     }
 
+    #if canImport(Darwin)
     private static func path(of fd: Int32) -> String? {
         var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
         guard fcntl(fd, F_GETPATH, &buffer) != -1 else { return nil }
         return String(cString: buffer)
     }
+    #endif
 }

@@ -1,4 +1,8 @@
+#if canImport(CoreGraphics)
 import CoreGraphics
+#else
+import Foundation
+#endif
 import CraCore
 import Foundation
 import Testing
@@ -64,6 +68,7 @@ struct ExtensionPopoverTests {
 
     /// The outline is the body's rounded rect with the arrow on top: its tip at the window's top over `arrowX`, its
     /// base on the body's top edge.
+#if canImport(CoreGraphics)
     @Test(.bug("https://github.com/crabrowser/cra/issues/1379"))
     func theOutlineHasTheArrowOnTop() {
         let size = CGSize(width: 300, height: 410)
@@ -75,4 +80,5 @@ struct ExtensionPopoverTests {
         #expect(path.contains(CGPoint(x: 150, y: 200)), "the body")
         #expect(!path.contains(CGPoint(x: 1, y: 1)), "a rounded corner")
     }
+#endif
 }

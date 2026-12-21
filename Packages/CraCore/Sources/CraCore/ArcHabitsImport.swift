@@ -72,7 +72,7 @@ public enum ArcHabitsImport {
     /// `as? Bool` would take.
     public static func value(_ habit: Habit, in prefs: [String: Any]) -> Bool? {
         for key in habit.arcKeys {
-            guard let number = prefs[key.name] as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() else { continue }
+            guard let number = prefs[key.name] as? NSNumber, number.craIsBool else { continue }
             if case .opposite = key { return !number.boolValue }
             return number.boolValue
         }

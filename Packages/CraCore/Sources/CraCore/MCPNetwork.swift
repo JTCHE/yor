@@ -1777,7 +1777,7 @@ public struct MCPNetworkLog: Sendable {
     }
 
     private static func isBool(_ n: NSNumber) -> Bool {
-        CFGetTypeID(n) == CFBooleanGetTypeID()
+        n.craIsBool
     }
 
     private static func boolValue(_ raw: Any?) -> Bool? {

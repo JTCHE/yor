@@ -218,7 +218,16 @@ public enum CommandBarScore {
         if needle.count == 1 {
             found = memchr(start, Int32(nBase[0]), remaining)
         } else {
+            #if canImport(Darwin) || canImport(Glibc)
             found = memmem(start, remaining, nBase, needle.count)
+            #else
+            var hit: UnsafeMutableRawPointer? = nil
+            let n = needle.count
+            if remaining >= n {
+                for i in 0...(remaining - n) where memcmp(start + i, nBase, n) == 0 { hit = UnsafeMutableRawPointer(mutating: start + i); break }
+            }
+            found = hit
+            #endif
         }
         guard let found else { return nil }
         return UnsafeRawPointer(found) - UnsafeRawPointer(hBase)

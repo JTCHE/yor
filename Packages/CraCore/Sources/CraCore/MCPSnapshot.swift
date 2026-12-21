@@ -1,4 +1,8 @@
+#if canImport(CoreGraphics)
 import CoreGraphics
+#else
+import Foundation
+#endif
 import Foundation
 
 /// A snapshot is truncated only when an otherwise matching row was left out.
@@ -145,7 +149,7 @@ public struct MCPSnapshotBudget {
     private static func jsonValueBytes(_ value: Any) -> Int {
         if let string = value as? String { return jsonStringBytes(string) }
         if let number = value as? NSNumber {
-            if CFGetTypeID(number) == CFBooleanGetTypeID() { return number.boolValue ? 4 : 5 }
+            if number.craIsBool { return number.boolValue ? 4 : 5 }
             return number.stringValue.utf8.count
         }
         if value is NSNull { return 4 }

@@ -1,4 +1,8 @@
+#if canImport(CoreGraphics)
 import CoreGraphics
+#else
+import Foundation
+#endif
 import Foundation
 
 /// Arc's Extensions popover on the developer bar (giladgd, #944): its puzzle-piece button opens the page's profile

@@ -416,6 +416,7 @@ struct ProtectedVideosTests {
     /// YouTube's own cookies go along (its sign-in is kept on .youtube.com as well), Google's stay
     /// in Chromium: one film doesn't put a whole Google account's sign-in in WebKit's store
     /// (Victor, 20 Nov 2026). Google's sign-in pages still keep a moved page in WebKit.
+#if canImport(Darwin)
     @Test func onlyTheSitesOwnCookiesAreCopied() throws {
         let youTube = try #require(sites.mixedSite(for: film))
         #expect(ProtectedVideoHandoff.cookieDomains(for: youTube) == ["youtube.com"])
@@ -464,6 +465,7 @@ struct ProtectedVideosTests {
         let own = ProtectedVideoHandoff.cookies(fromProtocolAnswer: #"{"cookies":[{"name":"a","value":"1","domain":"127.0.0.1","path":"/","expires":-1,"session":true},{"name":"b","value":"1","domain":"localhost","path":"/","expires":-1,"session":true}]}"#, for: run, now: now)
         #expect(own.map(\.name) == ["a"] && own.first?.domain == "127.0.0.1")
     }
+#endif
 
     #if canImport(JavaScriptCore)
     // MARK: A request in any frame is the page's

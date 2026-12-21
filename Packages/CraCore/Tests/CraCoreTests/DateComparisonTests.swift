@@ -21,6 +21,7 @@ struct DateComparisonTests {
 
     /// CraCore is linked into this test binary, so a Date `<=` or `>=` anywhere in it shows up as a weak import of
     /// Foundation's new operators. This fails until every one goes through `isAtOrBefore`/`isAtOrAfter`.
+#if canImport(Darwin)
     @Test(.bug(id: "crash-date-compare-27-2-beta")) func craCoreDoesNotCallFoundationsNewDateOperators() throws {
         var info = Dl_info()
         #expect(dladdr(#dsohandle, &info) != 0)
@@ -40,4 +41,5 @@ struct DateComparisonTests {
         }
         #expect(newOperators.isEmpty, "\(image) calls Foundation's Date <= / >=: \(newOperators)")
     }
+#endif
 }

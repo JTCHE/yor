@@ -1,6 +1,12 @@
 import Foundation
+#if canImport(CoreFoundation)
 import CoreFoundation
+#endif
+#if canImport(CoreGraphics)
 import CoreGraphics
+#else
+import Foundation
+#endif
 
 /// MCP's stdio JSON-RPC envelope and the tools exposed by the running browser.
 public enum MCPProtocol {
@@ -360,9 +366,9 @@ public enum MCPProtocol {
                     return "\(key) must be an object mapping header names to strings or null."
                 }
             } else if type == "boolean" {
-                guard let number = value as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() else { return "\(key) must be true or false." }
+                guard let number = value as? NSNumber, number.craIsBool else { return "\(key) must be true or false." }
             } else {
-                guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(), number.doubleValue.isFinite,
+                guard let number = value as? NSNumber, !number.craIsBool, number.doubleValue.isFinite,
                       type == "number" || number.doubleValue.rounded() == number.doubleValue else { return "\(key) must be a \(type == "number" ? "number" : "whole number")." }
                 if let minimum = (property["minimum"] as? NSNumber)?.doubleValue, number.doubleValue < minimum {
                     return type == "number" && minimum == 0 ? "\(key) must not be negative." : "\(key) must be at least \(Int(minimum))."
@@ -485,7 +491,7 @@ public enum MCPProtocol {
         var points: [CGPoint] = []
         for item in items {
             guard item.count == 2, let x = item["x"] as? NSNumber, let y = item["y"] as? NSNumber,
-                  CFGetTypeID(x) != CFBooleanGetTypeID(), CFGetTypeID(y) != CFBooleanGetTypeID(),
+                  !x.craIsBool, !y.craIsBool,
                   x.doubleValue.isFinite, y.doubleValue.isFinite, x.doubleValue >= 0, y.doubleValue >= 0 else { return nil }
             points.append(CGPoint(x: x.doubleValue, y: y.doubleValue))
         }
@@ -564,12 +570,12 @@ public enum MCPProtocol {
 
     public static func isValidRequestID(_ id: Any) -> Bool {
         (id as? String).map { $0.utf8.count <= 256 }
-            ?? (id is NSNumber && CFGetTypeID(id as CFTypeRef) != CFBooleanGetTypeID())
+            ?? (id is NSNumber && !((id as! NSNumber).craIsBool))
     }
 
     public static func requestKey(_ id: Any) -> String? {
         if let text = id as? String { return text.utf8.count <= 256 ? "s:" + text : nil }
-        if let number = id as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() {
+        if let number = id as? NSNumber, !number.craIsBool {
             return "n:" + number.stringValue
         }
         return nil

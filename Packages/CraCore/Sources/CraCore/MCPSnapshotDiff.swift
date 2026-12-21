@@ -1,4 +1,6 @@
+#if canImport(CoreFoundation)
 import CoreFoundation
+#endif
 import Foundation
 
 /// Explicit cursor-based incremental snapshot diffing (`page_snapshot` `since`) backed by a
@@ -30,9 +32,9 @@ public enum MCPSnapshotDiff {
         public init?(any value: Any) {
             if let number = value as? NSNumber {
                 // Check CFBoolean before numeric types because Foundation bridges JSON booleans as NSNumber.
-                if CFGetTypeID(number) == CFBooleanGetTypeID() {
+                if number.craIsBool {
                     self = .bool(number.boolValue)
-                } else if !CFNumberIsFloatType(number), let intValue = Int(exactly: number) {
+                } else if !number.craIsFloat, let intValue = Int(exactly: number) {
                     self = .int(intValue)
                 } else {
                     let doubleValue = number.doubleValue
@@ -278,7 +280,7 @@ public enum MCPSnapshotDiff {
     static func jsonAnyBytes(_ value: Any) -> Int {
         if let string = value as? String { return jsonStringBytes(string) }
         if let number = value as? NSNumber {
-            if CFGetTypeID(number) == CFBooleanGetTypeID() { return number.boolValue ? 4 : 5 }
+            if number.craIsBool { return number.boolValue ? 4 : 5 }
             return number.stringValue.utf8.count
         }
         if value is NSNull { return 4 }

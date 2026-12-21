@@ -1,4 +1,9 @@
+#if canImport(CoreGraphics)
+#if canImport(CoreGraphics)
 import CoreGraphics
+#else
+import Foundation
+#endif
 import CraCore
 import Foundation
 import Testing
@@ -94,3 +99,4 @@ struct LittleWindowRaiseTests {
         #expect(!LittleWindowRaise.sidebarPanelsToFront(windowInUse: false, othersOver: 2))
     }
 }
+#endif

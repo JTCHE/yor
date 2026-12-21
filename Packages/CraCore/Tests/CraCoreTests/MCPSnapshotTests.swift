@@ -205,7 +205,7 @@ struct MCPSnapshotTests {
         #expect(rows[0].count == 3 && rows[1].count == 3 && rows[1][2] is NSNull && rows[2].count == 4 && rows[3].count == 4)
         let checkboxAttrs = try #require(rows[2][3] as? [String: Any])
         let checked = try #require(checkboxAttrs["checked"] as? NSNumber)
-        #expect(CFGetTypeID(checked) == CFBooleanGetTypeID() && checked.boolValue == false)
+        #expect(checked.craIsBool && checked.boolValue == false)
         let defaultBytes = try JSONSerialization.data(withJSONObject: original, options: [.withoutEscapingSlashes]).count
         let compactData = try JSONSerialization.data(withJSONObject: compact, options: [.withoutEscapingSlashes])
         #expect(compactData.count < defaultBytes)

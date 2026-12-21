@@ -136,7 +136,7 @@ public enum MCPCommandLineCompact {
 
         if let links = obj["links"] as? [[String: Any]], !links.isEmpty {
             let explicitLinks = (arguments["links"] as? NSNumber).map {
-                CFGetTypeID($0) == CFBooleanGetTypeID() && $0.boolValue
+                $0.craIsBool && $0.boolValue
             } ?? false
             if explicitLinks {
                 lines.append("\nLinks:")
@@ -208,7 +208,7 @@ public enum MCPCommandLineCompact {
                     let prev = previous.keys.sorted().map { key -> String in
                         let raw = previous[key]!
                         if raw is NSNull { return "\(key)=null" }
-                        if let num = raw as? NSNumber, CFGetTypeID(num) == CFBooleanGetTypeID() {
+                        if let num = raw as? NSNumber, num.craIsBool {
                             return "\(key)=\(num.boolValue)"
                         }
                         return "\(key)=\(cleanInline(String(describing: raw)))"
@@ -343,7 +343,7 @@ public enum MCPCommandLineCompact {
         var tags: [String] = []
         for flag in ["checked", "selected", "expanded", "disabled", "focused", "required"] {
             if let value = row[flag] {
-                if let num = value as? NSNumber, CFGetTypeID(num) == CFBooleanGetTypeID() {
+                if let num = value as? NSNumber, num.craIsBool {
                     tags.append(num.boolValue ? flag : "\(flag)=false")
                 } else if value is NSNull {
                     continue
@@ -361,7 +361,7 @@ public enum MCPCommandLineCompact {
 
     private static func nonBoolInt(_ value: Any?) -> Int? {
         guard let num = value as? NSNumber,
-              CFGetTypeID(num) != CFBooleanGetTypeID() else { return nil }
+              !num.craIsBool else { return nil }
         return num.intValue
     }
 

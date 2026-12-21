@@ -1,5 +1,9 @@
 import CraCore
+#if canImport(CoreGraphics)
 import CoreGraphics
+#else
+import Foundation
+#endif
 import Foundation
 import Testing
 
@@ -139,6 +143,7 @@ struct MobileAppIconAssetsTests {
     /// the tile and lights its rim. The picker and the Home Screen clip every picture with their own corners, so a rim left
     /// in the picture showed as a second, brighter edge just inside theirs, and a doubled corner (#1474). Along the middle
     /// of each side, the picture's outermost pixels look like the icon a little further in.
+#if canImport(CoreGraphics)
     @Test(.bug("https://github.com/crabrowser/cra/issues/1474"))
     func macDrawnPicturesHaveNoRimOfTheirOwn() throws {
         let catalog = URL(fileURLWithPath: #filePath)
@@ -172,6 +177,7 @@ struct MobileAppIconAssetsTests {
             }
         }
     }
+#endif
 
     private static func isFolder(_ url: URL) -> Bool {
         var folder: ObjCBool = false

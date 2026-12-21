@@ -487,7 +487,7 @@ public enum MCPCommandLine {
     private static func formatDiagnosticValue(_ value: Any) -> String {
         if let string = value as? String { return string }
         if let number = value as? NSNumber {
-            if CFGetTypeID(number) == CFBooleanGetTypeID() { return number.boolValue ? "true" : "false" }
+            if number.craIsBool { return number.boolValue ? "true" : "false" }
             return number.stringValue
         }
         return canonicalJSON(value) ?? String(describing: value)
@@ -603,12 +603,12 @@ public enum MCPCommandLine {
         switch type {
         case "boolean":
             guard let number = value as? NSNumber else { return false }
-            return CFGetTypeID(number) == CFBooleanGetTypeID()
+            return number.craIsBool
         case "integer":
-            guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return false }
+            guard let number = value as? NSNumber, !number.craIsBool else { return false }
             return Int(exactly: number) != nil
         case "number":
-            guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return false }
+            guard let number = value as? NSNumber, !number.craIsBool else { return false }
             return number.doubleValue.isFinite
         case "array":
             return value is [Any]

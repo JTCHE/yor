@@ -1,4 +1,6 @@
+#if canImport(CoreFoundation)
 import CoreFoundation
+#endif
 import Foundation
 
 /// Pure decisions and payload helpers for visually freezing an on-screen page while Chromium runs a
@@ -73,7 +75,7 @@ public enum PageCaptureFreeze {
         guard let data = paramsJSON.data(using: .utf8),
               let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               let value = object["captureBeyondViewport"] as? NSNumber,
-              CFGetTypeID(value) == CFBooleanGetTypeID() else {
+              value.craIsBool else {
             return false
         }
         return value.boolValue

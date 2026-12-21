@@ -1,4 +1,6 @@
+#if canImport(CoreFoundation)
 import CoreFoundation
+#endif
 import CraCore
 import Foundation
 import Testing
@@ -49,7 +51,7 @@ struct MCPSnapshotDiffTests {
 
     private static func isJSONBool(_ value: Any?) -> Bool {
         guard let num = value as? NSNumber else { return false }
-        return CFGetTypeID(num) == CFBooleanGetTypeID()
+        return num.craIsBool
     }
 
     private static func jsonBytes(_ object: [String: Any]) throws -> Int {

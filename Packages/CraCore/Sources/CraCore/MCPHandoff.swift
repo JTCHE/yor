@@ -488,7 +488,7 @@ public enum MCPHandoffValidation {
 
     public static func waitTimeoutMs(from arguments: [String: Any]) -> Int {
         guard let number = arguments["timeoutMs"] as? NSNumber,
-              CFGetTypeID(number) != CFBooleanGetTypeID(),
+              !number.craIsBool,
               number.doubleValue.isFinite,
               number.doubleValue.rounded() == number.doubleValue else {
             return defaultWaitTimeoutMs
@@ -548,7 +548,7 @@ public enum MCPHandoffValidation {
                 return "timeoutMs is only allowed with action=wait."
             }
             guard let number = timeoutMs as? NSNumber,
-                  CFGetTypeID(number) != CFBooleanGetTypeID(),
+                  !number.craIsBool,
                   number.doubleValue.isFinite,
                   number.doubleValue.rounded() == number.doubleValue else {
                 return "timeoutMs must be a whole number."

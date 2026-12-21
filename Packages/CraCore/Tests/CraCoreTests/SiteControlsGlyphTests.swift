@@ -1,4 +1,9 @@
+#if canImport(CoreGraphics)
+#if canImport(CoreGraphics)
 import CoreGraphics
+#else
+import Foundation
+#endif
 import Testing
 @testable import CraCore
 
@@ -59,3 +64,4 @@ import Testing
         #expect(abs(ink.minX - 2.1) < 0.2 && abs(ink.maxX - 33.9) < 0.2)
     }
 }
+#endif

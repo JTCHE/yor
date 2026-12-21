@@ -1,4 +1,6 @@
+#if canImport(CoreFoundation)
 import CoreFoundation
+#endif
 import Foundation
 
 /// Decisions and pure-Swift formatting for `page_styles`: argument validation, CSS cascade
@@ -1104,12 +1106,12 @@ public enum MCPStyles {
     }
 
     private static func boolFlag(_ value: Any?) -> Bool? {
-        guard let number = value as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() else { return nil }
+        guard let number = value as? NSNumber, number.craIsBool else { return nil }
         return number.boolValue
     }
 
     private static func intValue(_ value: Any?) -> Int? {
-        guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
+        guard let number = value as? NSNumber, !number.craIsBool,
               number.doubleValue.isFinite, number.doubleValue.rounded() == number.doubleValue else { return nil }
         return Int(exactly: number.doubleValue)
     }
@@ -1170,7 +1172,7 @@ public enum MCPStyles {
             var values: [Double] = []
             values.reserveCapacity(8)
             for item in list {
-                guard let number = item as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
+                guard let number = item as? NSNumber, !number.craIsBool else { return nil }
                 let value = number.doubleValue
                 guard value.isFinite else { return nil }
                 values.append(value)

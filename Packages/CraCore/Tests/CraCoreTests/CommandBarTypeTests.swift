@@ -1,4 +1,8 @@
+#if canImport(CoreGraphics)
 import CoreGraphics
+#else
+import Foundation
+#endif
 import CraCore
 import Testing
 
@@ -20,6 +24,7 @@ struct CommandBarTypeTests {
         #expect(CommandBarType.fieldWeight == .medium)
     }
 
+#if canImport(CoreGraphics)
     @Test(.bug("https://github.com/crabrowser/cra/issues/1759"))
     func theArrowIsArcsSizeAndCentredOnItsTile() {
         let tile = CGRect(x: 0, y: 0, width: 24, height: 24)
@@ -37,6 +42,7 @@ struct CommandBarTypeTests {
         // The head as tall as the shaft is long, not shorter as SF's.
         #expect(ink.height > ink.width)
     }
+#endif
 
     @Test(.bug("https://github.com/crabrowser/cra/issues/1759"))
     func theArrowPointsRightWithArmsAtFortyFiveDegrees() {

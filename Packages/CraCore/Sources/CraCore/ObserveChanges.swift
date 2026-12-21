@@ -1,6 +1,10 @@
 import Dispatch
 import Observation
+#if canImport(os)
 import os
+#else
+import Synchronization
+#endif
 
 /// Calls `apply` with what `read` returns now, then again whenever that value changes, for as
 /// long as the app runs. Observation reports a change on every write to a stored property, and
@@ -37,7 +41,11 @@ public final class ObservationGate {
         var dispatchToken: UInt64 = 0
     }
 
+    #if canImport(os)
     private let state = OSAllocatedUnfairLock(initialState: State())
+    #else
+    private let state = Mutex(State())
+    #endif
 
     public init() {}
 

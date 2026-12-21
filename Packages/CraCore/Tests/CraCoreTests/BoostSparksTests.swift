@@ -1,4 +1,8 @@
+#if canImport(CoreGraphics)
 import CoreGraphics
+#else
+import Foundation
+#endif
 import CraCore
 import Foundation
 import Testing
@@ -74,6 +78,7 @@ struct BoostSparksTests {
 
     /// The boosted glyph is the squircle filled to its outer edge with the sliders cut out: its middle and a corner of
     /// the fill are ink, a track and a knob's ring are not, and a knob's own middle is.
+#if canImport(CoreGraphics)
     @Test(.bug("https://github.com/crabrowser/cra/issues/1769"))
     func theBoostedGlyphIsTheSquircleFilledWithItsSlidersCutOut() {
         let path = SiteControlsGlyph.filledOutline(side: 18)
@@ -90,4 +95,5 @@ struct BoostSparksTests {
         #expect(star.contains(CGPoint(x: 0, y: -1.9)) && star.contains(CGPoint(x: 1.9, y: 0)))
         #expect(!star.contains(CGPoint(x: 0.9, y: 0.9)))
     }
+#endif
 }

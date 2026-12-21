@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(CoreFoundation)
 import CoreFoundation
+#endif
 
 /// One MCP connection's handshake and request validation, independent of browser I/O.
 @MainActor
@@ -82,7 +84,7 @@ public final class MCPSession {
             let meta = params["_meta"] as? [String: Any]
             sessionName = meta?["craSession"] as? String
             if let rawKeep = meta?["craSessionKeep"] as? NSNumber,
-               CFGetTypeID(rawKeep) != CFBooleanGetTypeID(),
+               !rawKeep.craIsBool,
                rawKeep.doubleValue.isFinite,
                rawKeep.doubleValue >= 0 {
                 sessionKeep = rawKeep.doubleValue

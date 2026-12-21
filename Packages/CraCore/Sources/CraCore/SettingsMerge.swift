@@ -42,7 +42,13 @@ public enum SettingsMerge {
     private static func same(_ a: Any?, _ b: Any?) -> Bool {
         switch (a, b) {
         case (nil, nil): true
+        #if canImport(Darwin)
         case let (a?, b?): (a as AnyObject).isEqual(b as AnyObject)
+        #else
+        case let (a?, b?):
+            (try? JSONSerialization.data(withJSONObject: [a], options: [.sortedKeys, .fragmentsAllowed]))
+                == (try? JSONSerialization.data(withJSONObject: [b], options: [.sortedKeys, .fragmentsAllowed]))
+        #endif
         default: false
         }
     }

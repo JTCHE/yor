@@ -1,5 +1,11 @@
+#if canImport(CoreFoundation)
 import CoreFoundation
+#endif
+#if canImport(CoreGraphics)
 import CoreGraphics
+#else
+import Foundation
+#endif
 import Foundation
 
 /// Decisions for `page_screenshot`: argument validation, capture-clip and scale planning, CDP
@@ -490,7 +496,7 @@ public enum MCPScreenshot {
 
     private static func boolFlag(_ value: Any?) -> Bool? {
         guard let value else { return nil }
-        guard let number = value as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() else { return nil }
+        guard let number = value as? NSNumber, number.craIsBool else { return nil }
         return number.boolValue
     }
 

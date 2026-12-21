@@ -1,4 +1,8 @@
+#if canImport(CoreGraphics)
 import CoreGraphics
+#else
+import Foundation
+#endif
 
 /// The titled window Cra puts around an extension's popup (Arc's BrowserExtensionWindow, #701): the
 /// popup's page sits `border` inside the window's sides and bottom, so the window's own border line
@@ -22,6 +26,7 @@ public enum ExtensionPopupFrame {
         max(0, windowRadius - border)
     }
 
+#if canImport(CoreGraphics)
     /// What of Chrome's popup shows: `page` with its two bottom corners rounded by `radius` and its top ones
     /// square (they meet the title bar). `bottomAtMinY` says which edge is the bottom in the layer's coordinates.
     public static func pageOutline(_ page: CGRect, radius: CGFloat, bottomAtMinY: Bool) -> CGPath {
@@ -36,4 +41,5 @@ public enum ExtensionPopupFrame {
         path.closeSubpath()
         return path
     }
+#endif
 }

@@ -1,4 +1,9 @@
+#if canImport(CoreGraphics)
+#if canImport(CoreGraphics)
 import CoreGraphics
+#else
+import Foundation
+#endif
 import CraCore
 import Testing
 
@@ -527,3 +532,4 @@ import Testing
         }
     }
 }
+#endif

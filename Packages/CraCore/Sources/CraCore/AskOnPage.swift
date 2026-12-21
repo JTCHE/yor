@@ -1,6 +1,10 @@
 import Foundation
 #if canImport(CoreGraphics)
+#if canImport(CoreGraphics)
 import CoreGraphics
+#else
+import Foundation
+#endif
 #endif
 
 /// Ask on Page's transient dialogue and citations. Browser ownership and model tasks live in the app.
