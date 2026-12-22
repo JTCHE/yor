@@ -21,28 +21,32 @@ extension Shared {
             guard let self, folders.contains(folder), let list = try? JSONDecoder().decode([DesktopExtensionList.Installed].self, from: Data(told.utf8)) else { return }
             let turned = extensionList.take(list, of: folder)
             settle(shared: folder, turned: turned)
+            guard !store.containerFolders.isEmpty else { return }
+            pushShared()
+            settleContainers()
         }, profile: folder)
     }
 
     func listExtensions(loadedOnly: Bool) {
         extensionList.keep(folders)
         for folder in folders where !loadedOnly || kept[folder] != nil { listExtensions(of: folder) }
+        for folder in loadedContainers { listExtensions(ofContainer: folder) }
     }
 
-    /// A profile has loaded: its shared ones are kept there, and it gets those it lacks.
+    /// A profile, or a container's folder, has loaded: its shared ones are kept there, and it gets those it lacks.
     func shareExtensions(with folder: String) {
-        guard !sharedExtensions.isEmpty else { return }
+        guard !sharedExtensions.isEmpty || !store.containerFolders.isEmpty else { return }
         pushShared()
-        listExtensions(of: folder)
+        if ChromiumProfileFolder.isContainer(folder) { listExtensions(ofContainer: folder) } else { listExtensions(of: folder) }
     }
 
     /// The person turned one on or off, added or removed one, perhaps on Chromium's own page.
     func extensionsChanged() {
-        if windows.values.contains(where: { $0.settingsPage == .extensions }) || !sharedExtensions.isEmpty { listExtensions(loadedOnly: true) }
+        if windows.values.contains(where: { $0.settingsPage == .extensions }) || !sharedExtensions.isEmpty || !loadedContainers.isEmpty { listExtensions(loadedOnly: true) }
     }
 
     private func pushShared() {
-        guard let json = try? encoder.encode(DesktopExtensionList.told(sharedExtensions, folders: folders)) else { return }
+        guard let json = try? encoder.encode(DesktopExtensionList.told(sharedExtensions, folders: folders, containers: store.containerFolders, containerExtensions(of: folders))) else { return }
         tellEngine("shareExtensions", text: String(decoding: json, as: UTF8.self))
     }
 

@@ -1,8 +1,15 @@
 // The shell behind the interface: desktop/shell/Shell.swift through the engine. `ShellState` and `Command` are its
 // ShellState and ShellCommand.
+/** A tab container, its colour "#RRGGBB"; and those a space lists, `usual` its default one, `off` while Settings has them off. */
+export interface Container { id: string; name: string; color: string }
+export interface Containers { list: Container[]; usual?: string; off?: boolean }
+/** Settings ▸ Containers: each profile's. */
+export interface ContainersPage { intro: string; cards: { profile?: string; title?: string; rows: Container[]; add: string }[]; colours: { id: string; title: string; color: string }[] }
 export interface Row {
   /** The Chromium folder its page loads in; none: Default's. */
   profile?: string;
+  /** The container its page is in. */
+  container?: Container;
   id: string; title: string; url?: string; folder: boolean; children: Row[];
   expanded?: boolean; unread?: boolean; audible?: boolean; muted?: boolean; /** Its page uses the camera or microphone. */ recording?: boolean; away?: boolean; renamed?: boolean;
   /** A live folder. `icon`: its plugin's, in pluginIcons; `status`: the line in it while it is open with no tabs. */
@@ -38,7 +45,7 @@ export interface Space extends IconOf {
   profile?: string;
   favoritesList: string; pinnedList: string; todayList: string; favorites: Row[]; pinned: Row[]; today: Row[];
   liveFolders?: LiveMenuRow[];
-  menu?: SpaceMenuState; headerHidden?: boolean;
+  menu?: SpaceMenuState; containers?: Containers; headerHidden?: boolean;
   /** Where Move to Folder ▸ goes. */
   places?: { id: string; title: string; depth: number }[];
 }
@@ -169,6 +176,7 @@ export interface SettingsState {
   /** The sites installed as apps. */
   apps?: AppsState;
   extensions?: ExtensionsState;
+  containers?: ContainersPage;
   watches?: WatchesState;
   routes?: RoutesState;
   quickActions?: QuickActionsState;
@@ -371,6 +379,7 @@ export type Command =
   | { do: "linkHandlers"; title: string; url?: string; n?: number }
   /** "close", or "open" and "remove" the row `n`. */
   | { do: "apps"; title: string; n?: number }
+  | { do: "containers"; title: string; id?: string; text?: string }
   | { do: "extensionList"; title: string; url?: string; text?: string; on?: boolean }
   | { do: "notifyMe"; title: string; id?: string; text?: string; url?: string }
   | { do: "blockLists"; title: string; url?: string; on?: boolean }

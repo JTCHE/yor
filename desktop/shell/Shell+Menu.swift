@@ -41,6 +41,7 @@ extension Shell {
             // Its page is shown, and made if it sleeps: Chrome's dialog is about the page in front.
             if store.selectedTabID != id { store.selectTab(id, window: window) }
             order("cast", id: id)
+        case "moveToContainer", "newContainer": return act(container: name, on: id, to: target)
         case "notifyMe" where tab != nil: showNotifyMe(for: id)
         case "reset" where tab != nil: reset(id)
         case "replacePin" where tab != nil: store.setPinnedHomeToCurrent(id)

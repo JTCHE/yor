@@ -284,7 +284,7 @@ void Menus() {
   // The space's menu (Shell+SpaceMenu.swift), from another space.
   Expect(Send("{\"do\":\"perform\",\"title\":\"previousSpace\"}"), "to the other space");
   const std::string second = state.substr(state.find("\"focusedSpace\":\"") + 16, 36);
-  Expect(second != here && Has("\"header\":[[\"changeIcon\",\"rename\",\"editTheme\",\"setProfile\",\"searchEngine\"],[\"newFolder\",\"liveFolders\"],[\"export\"],[\"manageSpaces\"],[\"delete\"]]"),
+  Expect(second != here && Has("\"header\":[[\"changeIcon\",\"rename\",\"editTheme\",\"setProfile\",\"defaultContainer\",\"searchEngine\"],[\"newFolder\",\"liveFolders\"],[\"export\"],[\"manageSpaces\"],[\"delete\"]]"),
          "a space's menu has the Mac's rows");
   Expect(Act(here, "dock.rename") && Has("\"focusedSpace\":\"" + here) && Has("\"title\":\"Rename “"), "from the dock Rename Space… opens the space, and asks in a dialog");
   Expect(!Send("{\"do\":\"dialog\",\"n\":0,\"title\":\"\"}") && Send("{\"do\":\"dialog\",\"n\":0,\"title\":\" Atelier \"}") && Has("\"title\":\"Atelier\"") && !Has("\"Travail\""), "takes a name, trimmed");
@@ -1984,6 +1984,7 @@ void Update(const std::string& what) {
 #include "reading_checks.inc"
 #include "extension_checks.inc"
 #include "developer_checks.inc"
+#include "container_checks.inc"
 
 int main(int argc, char** argv) {
   const std::string mode = argc > 1 ? argv[1] : "";
@@ -1992,7 +1993,7 @@ int main(int argc, char** argv) {
   if (mode == "trust" && argc > 2) return Trust(argv[2]);
 #endif
   const bool syncs = mode.starts_with("sync-") && argc > 2;
-  Expect(syncs || mode == "update" || mode == "sidebar" || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || mode == "sleep" || (mode == "places" && argc > 2) || mode == "onboarding" || mode == "french" || mode == "other",
+  Expect(syncs || mode == "update" || mode == "sidebar" || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || mode == "sleep" || (mode == "places" && argc > 2) || mode == "onboarding" || mode == "french" || mode == "other",
          "usage: shell_test make|check|live|live-again|archive|import|kept|sleep|sidebar|reading|places <ids>|onboarding|french|other");
   if (mode == "sidebar") std::ofstream(std::string(getenv("CRA_DATA_DIR")) + "/quick-action-scripts.json") << R"({"hop": "return 'https://example.org/hop/' + args[0];"})";
   Expect(!Send("{\"do\":\"reopenTab\"}"), "no command before the start");
@@ -2026,7 +2027,7 @@ int main(int argc, char** argv) {
     std::printf("shell_test archive: ok\n");
     return 0;
   }
-  if (syncs || mode == "sidebar" || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "import" || mode == "kept" || mode == "sleep" || mode == "places" || mode == "onboarding") {
+  if (syncs || mode == "sidebar" || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || mode == "import" || mode == "kept" || mode == "sleep" || mode == "places" || mode == "onboarding") {
     if (syncs) {
       Sync(mode, argv[2]);
     } else if (mode == "sidebar") {
@@ -2037,6 +2038,8 @@ int main(int argc, char** argv) {
       Reading();
     } else if (mode == "developer") {
       DeveloperMode();
+    } else if (mode == "containers") {
+      Containers();
     } else if (mode == "extensions") {
       Extensions();
     } else if (mode == "import") {

@@ -26,7 +26,7 @@ extension Shell {
             let folder = command.profile ?? "Default"
             shared.icons.loaded(profile: folder)
             shared.kept[folder] = .init(languages: command.languages.map(BrowserLanguages.codes) ?? [], checksSpelling: command.on != false)
-            if folder == "Default" || store.profiles.contains(where: { $0.directoryName == folder }) {
+            if folder == "Default" || store.profiles.contains(where: { $0.directoryName == folder }) || store.containerFolders.contains(folder) {
                 shared.settle(profile: folder)
                 shared.shareExtensions(with: folder)
             }

@@ -30,7 +30,7 @@ extension Shell {
     func menu(of space: Space) -> SpaceMenuState {
         let rows = { (place: DesktopSpaceMenu.Place) in
             DesktopSpaceMenu.sections(spaceCount: self.store.orderedSpaces.count, incognito: self.store.isIncognito(space: space.id),
-                                      headerHidden: self.store.hidesSpaceHeader(space.id), at: place)
+                                      headerHidden: self.store.hidesSpaceHeader(space.id), containers: self.offersDefaultContainer(space), at: place)
         }
         // SpaceMenu.addSearchEngines.
         let path = store.profilePath(space: space.id), engines = SearchEngines.shared
@@ -55,7 +55,7 @@ extension Shell {
         let id = space.id
         // Only what its menu has.
         guard DesktopSpaceMenu.sections(spaceCount: store.orderedSpaces.count, incognito: store.isIncognito(space: id),
-                                        headerHidden: store.hidesSpaceHeader(id), at: press.place).joined().contains("\(press.item)") else { return false }
+                                        headerHidden: store.hidesSpaceHeader(id), containers: offersDefaultContainer(space), at: press.place).joined().contains("\(press.item)") else { return false }
         if press.opensSpaceFirst(spaceIsOpen: store.focusedSpaceID == id) { store.focusSpace(id) }
         switch press.item {
         case .rename: if press.place.renamesInPlace { renaming = id } else { rename(space: space) }
@@ -70,7 +70,8 @@ extension Shell {
         case .delete:
             guard store.orderedSpaces.count > 1 else { return false }
             delete(space: space)
-        case .changeIcon, .setProfile, .searchEngine, .defaultContainer, .liveFolders: return false
+        case .defaultContainer: return setDefaultContainer(target, of: space)
+        case .changeIcon, .setProfile, .searchEngine, .liveFolders: return false
         }
         return true
     }

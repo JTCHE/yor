@@ -3,7 +3,7 @@ import { t } from "./l10n";
 import type { IconName } from "./Icon.svelte";
 import type { AppMenuRow, Command, Download, IconOf, LiveMenuRow, PaneMenuRow, PaneState, Row, ShellState, Space, Swatch, Tile, TileMenuRow } from "./host";
 
-export type MenuItem = { title: string; /** Its shortcut. */ keys?: string; run?: Command; off?: boolean; on?: boolean; note?: true; /** Under the row before it. */ indent?: boolean; /** Folders deep. */ depth?: number; /** The interface's own. */ pick?: () => void; /** A page, its icon before the title. */ page?: string; /** One of Cra's. */ glyph?: IconName; /** Opens the icon picker at what shows this one's icon: in the dock, a card or the sidebar. */ icon?: { id: string; at: "sidebar" | "dock" | "card" }; /** A space's own, before its name. */ space?: IconOf; /** All of a name cut short. */ tip?: string; under?: MenuItem[]; /** A row of colours for the tab or group `id`: `drawn` is ringed, and a click on its `own` takes it off. */ colours?: { id: string; swatches: Swatch[]; drawn?: string; own?: boolean }; /** A live folder plugin, whose icon it has. */ mark?: string } | "line";
+export type MenuItem = { title: string; /** A colour before it. */ dot?: string; /** Its shortcut. */ keys?: string; run?: Command; off?: boolean; on?: boolean; note?: true; /** Under the row before it. */ indent?: boolean; /** Folders deep. */ depth?: number; /** The interface's own. */ pick?: () => void; /** A page, its icon before the title. */ page?: string; /** One of Cra's. */ glyph?: IconName; /** Opens the icon picker at what shows this one's icon: in the dock, a card or the sidebar. */ icon?: { id: string; at: "sidebar" | "dock" | "card" }; /** A space's own, before its name. */ space?: IconOf; /** All of a name cut short. */ tip?: string; under?: MenuItem[]; /** A row of colours for the tab or group `id`: `drawn` is ringed, and a click on its `own` takes it off. */ colours?: { id: string; swatches: Swatch[]; drawn?: string; own?: boolean }; /** A live folder plugin, whose icon it has. */ mark?: string } | "line";
 
 const act = (id: string, title: string, url?: string): Command => ({ do: "act", id, title, ...(url ? { url } : {}) });
 /** SpaceMenuTitle: a space's name keeps 24 characters in a menu, whatever is around it. */
@@ -33,6 +33,15 @@ function places(row: Row, space: Space, shell: Shown): MenuItem[] {
   const rows = all.map((p): MenuItem => ({ title: p.title, on: p.id === own, ...(p.depth ? { depth: p.depth } : {}), ...(p.id === own ? { pick: () => {} } : { run: act(row.id, "moveToFolder", p.id) }) }));
   if (shell.cards) return [{ title: t("New Group with Tab"), off: shell.standalone, run: act(row.id, "newGroupWith") }, all.length ? { title: t("Move to Group"), under: rows } : { title: t("Move to Group"), off: true }];
   return [{ title: t("Move to Folder"), under: [...rows, ...(rows.length ? ["line" as const] : []), { title: t("New Folder"), run: act(row.id, "newFolderWith") }] }];
+}
+
+/** SidebarMenus.containerItems: none, the space's with their dots, ✓ on the tab's own, then a new one. */
+function containers(row: Row, space: Space): MenuItem[] {
+  const own = row.container?.id;
+  if (!space.containers || (space.containers.off && !own)) return [];
+  return [{ title: t("Move to Container"), under: [{ title: t("No Container"), on: !own, run: act(row.id, "moveToContainer") }, "line",
+    ...space.containers.list.map((c): MenuItem => ({ title: c.name, dot: c.color, on: c.id === own, run: act(row.id, "moveToContainer", c.id) })), ...(space.containers.list.length ? ["line" as const] : []),
+    { title: t("New Container"), run: act(row.id, "newContainer") }] }];
 }
 
 /** A pane's Split View Options, told by the shell. */
@@ -110,7 +119,7 @@ export function tabMenu(row: Row, pinned: boolean, space: Space, shell: Shown): 
     { title: t("Duplicate"), run: act(row.id, "duplicate") },
     // The Mac has it in its menu bar.
     ...(favorite ? [] : [{ title: t("Add to Favorites"), run: { do: "favoriteTab", id: row.id } as Command }, ...(shell.cards ? places(row, space, shell) : []),
-      ...moves(row.id, shell.spaces, space.id, shell.standalone), ...(shell.cards ? [] : places(row, space, shell))]), "line",
+      ...moves(row.id, shell.spaces, space.id, shell.standalone), ...containers(row, space), ...(shell.cards ? [] : places(row, space, shell))]), "line",
     { title: t("Unload Tab"), off: !row.awake, run: act(row.id, "unload") },
     ...(favorite ? [...(open || row.awake ? [{ title: t("Close Tab"), run: act(row.id, "close") }] : []), { title: t("Remove Favorite"), run: act(row.id, "removeFavorite") }]
       : pinned ? [{ title: t("Remove Pin"), run: act(row.id, "archive") }] : [{ title: t("Archive Tab"), run: act(row.id, "archive") }, ...archives(row.id, around(row, space))]),
@@ -178,6 +187,8 @@ export function spaceMenu(space: Space, shell: Pick<ShellState, "spaces" | "prof
     editTheme: () => ({ title: t("Edit Theme Color…"), run: press("editTheme") }),
     setProfile: () => ({ title: t("Set Profile"), under: [...(shell.profiles ?? []).map((p): MenuItem => ({ title: p.name, on: p.id === space.profile, run: { do: "setProfile", id: space.id, ...(p.id ? { title: p.id } : {}) } })), "line",
       { title: t("New Profile…"), run: { do: "profileDialog", on: true, id: space.id } }] }),
+    defaultContainer: () => ({ title: t("Default Container"), under: [{ title: t("No Container"), on: !space.containers?.usual, run: press("defaultContainer") }, "line",
+      ...(space.containers?.list ?? []).map((c): MenuItem => ({ title: c.name, dot: c.color, on: c.id === space.containers?.usual, run: press("defaultContainer", c.id) }))] }),
     searchEngine: () => ({ title: t("Search Engine"), under: [{ title: menu.usual, on: !menu.engine, run: { do: "spaceEngine", id: space.id } }, "line",
       ...menu.engines.map((e): MenuItem => ({ title: e.name, on: e.keyword === menu.engine, run: { do: "spaceEngine", id: space.id, title: e.keyword } }))] }),
     newFolder: () => ({ title: shell.cards ? t("New Group") : t("New Folder"), off: !!shell.cards && shell.standalone, run: press("newFolder") }),

@@ -111,6 +111,8 @@ struct ShellCommand: Decodable {
         case pageTook, fullscreenEscape, linkHandlers
         /// Shell+Extensions.swift.
         case extensionList
+        /// Shell+Containers.swift.
+        case containers
         /// Shell+Reader.swift, and Shell+WebApps.swift.
         case reader, apps, appLink
         /// Shell+Watch.swift.
@@ -176,6 +178,8 @@ struct ShellState: Encodable {
         var recording: Bool?
         /// The Chromium folder its page loads in; none: Default's.
         var profile: String?
+        /// The container its page is in.
+        var container: DesktopContainers.Entry?
         /// A pinned tab away from its pinned page; not a live folder's, whose page is its item's.
         var away = false
         /// Its own name, not its page's.
@@ -261,6 +265,7 @@ struct ShellState: Encodable {
         var liveFolders: [DesktopLiveFolder.Item]?
         /// Shell+SpaceMenu.swift.
         var menu: SpaceMenuState?
+        var containers: DesktopContainers.Menu?
         var headerHidden: Bool?
         var places: [SpaceMenuState.Place] = []
     }
@@ -584,7 +589,7 @@ final class Shell {
                                 favoritesList: space.favoritesContainerID, pinnedList: space.pinnedContainerID,
                                 todayList: space.todayContainerID,
                                 favorites: rows(space.favoritesContainerID), pinned: rows(space.pinnedContainerID),
-                                today: rows(space.todayContainerID), liveFolders: liveFolderKinds(in: space.id), menu: menu(of: space), headerHidden: store.hidesSpaceHeader(space.id) ? true : nil, places: places(in: space))
+                                today: rows(space.todayContainerID), liveFolders: liveFolderKinds(in: space.id), menu: menu(of: space), containers: containerMenu(of: space), headerHidden: store.hidesSpaceHeader(space.id) ? true : nil, places: places(in: space))
         }, pluginIcons: pluginIcons, sidebar: sidebarVisible || library.page != nil, sidebarWidth: sidebarWidth, floating: floatingState, tracks: floating.tracks, ring: ringState, reveals: reveals,
            bar: barState, toast: toastText,
            renaming: renaming.flatMap { store.item($0) == nil && store.space($0) == nil ? nil : $0 }, makingSpace: makingSpace, switcher: switcherState, settings: settingsState,
@@ -625,6 +630,7 @@ final class Shell {
             }
             if HomePage.rowShowsMark(opens: store.settings.newTabOpens, emptyTab: $0.isEmptyTab, customIcon: $0.tab?.customIconKey != nil) { row.mark = true }
             if $0.isTab { row.profile = profileFolder(of: $0.id) }
+            row.container = store.container(ofItem: $0.id).map(DesktopContainers.Entry.init)
             if $0.isTab, shared.capturing.contains($0.id) { row.recording = true }
             row.live = live($0)
             row.tint = tint(of: $0)
@@ -721,7 +727,7 @@ final class Shell {
         case .paneArea, .pageNav, .divider, .paneAct, .paneDrag, .paneDrop, .paneMove, .combine: return run(split: command)
         case .outsideLink:
             guard let url = command.url, !url.isEmpty else { return false }
-            if DesktopBoosts.isLink(url) { offerBoost(url) } else { shared.openOutside(url, from: self) }
+            if DesktopBoosts.isLink(url) { offerBoost(url) } else if ContainerLink.isLink(url) { offer(containerLink: url) } else { shared.openOutside(url, from: self) }
         case .little, .pageAnswered, .lastCloses, .pagePopups, .linkHover, .findFound, .pageZoomed, .pageHistory, .appAsked, .page, .openLinkInLittle, .pageAsked, .pageAskGone, .passwordAsked, .passwordAskGone, .secureDNS, .pageTook, .fullscreenEscape: return false
         case .linkOpens, .peekFrom, .peekFound, .peekGoes, .pageCapturing, .peek: return run(peek: command)
         case .openLinkInSplit:
@@ -809,6 +815,7 @@ final class Shell {
         case .reader: return run(reader: command)
         case .apps, .appLink: return run(apps: command)
         case .extensionList: return run(extensionList: command)
+        case .containers: return run(containers: command)
         case .notifyMe, .mayRead, .notified: return run(watch: command)
         case .routes: return run(routes: command)
         case .quickActions: return run(quickActions: command)

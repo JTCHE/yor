@@ -4,6 +4,7 @@
   import BlockLists from "./BlockLists.svelte";
   import KeepActive from "./KeepActive.svelte";
   import Apps from "./Apps.svelte";
+  import Containers from "./Containers.svelte";
   import Extensions from "./Extensions.svelte";
   import Watches from "./Watches.svelte";
   import LinkHandlers from "./LinkHandlers.svelte";
@@ -193,6 +194,8 @@
       </div>
     {:else if settings.extensions}
       <Extensions list={settings.extensions} {send} />
+    {:else if settings.containers}
+      <Containers page={settings.containers} {send} {cards} />
     {:else if settings.profiles}
       <Profiles profiles={settings.profiles} {send} {cards} />
     {:else}

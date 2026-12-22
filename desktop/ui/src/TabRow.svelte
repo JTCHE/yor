@@ -168,6 +168,7 @@
   <div transition:place class={["row", look, { ringed: ring === row.id }, mark]} style:--tint={row.folder ? undefined : row.tint?.box} role="presentation" draggable="true" ondragstart={start}
     ondragend={ended} ondragover={over} oncontextmenu={(e) => menu(e, row, pinned)} {@attach tip(() => ({ text: renaming === row.id ? "" : row.title, at: "pointer", tab: row, pinned }))}>
     <!-- [RecordingDot] 7 px where the icon starts, which goes 14 px on. -->
+    {#if row.container}<i class="container" style:background={row.container.color}></i>{/if}
     {#if row.recording}<i class="recording" style:left={lead} {@attach tip(() => ({ text: t("This tab is using your camera or microphone") }))}></i>{/if}
     <button class="open" style:padding-left={row.recording ? `calc(${lead} + 14px)` : lead} aria-current={row.id === selected ? "page" : undefined}
       onclick={(e) => clickTab(e, row, open, send)}
@@ -189,6 +190,8 @@
          transition: background 0.1s, scale 0.2s cubic-bezier(0.34, 1.7, 0.64, 1); }
   /* [SidebarRowPress] */
   .row:active { scale: 0.992; }
+  /* [containerBar] 3 wide at the fill's start, half its height. */
+  .container { position: absolute; left: 3px; top: 25%; width: 3px; height: 50%; border-radius: 1.5px; pointer-events: none; }
   .row:hover { background-color: var(--hover); }
   .selected, .selected:hover { background-color: var(--selected); }
   /* Its own colour, at Dia's strengths [TabRowView.baseFill]. */

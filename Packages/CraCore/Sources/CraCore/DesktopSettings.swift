@@ -4,7 +4,7 @@ import Foundation
 /// the desktop app does is listed: a switch with no effect would be a lie.
 public enum DesktopSettings {
     public enum Page: String, CaseIterable, Codable, Sendable {
-        case sync, general, profiles, addressBar, sidebar, pages, commandBar, behavior, newTabs, views, extensions, shortcuts, about, environment, privacy
+        case sync, general, profiles, addressBar, sidebar, pages, commandBar, behavior, newTabs, views, containers, extensions, shortcuts, about, environment, privacy
 
         /// The tab it is, or is listed in.
         public var tab: SettingsTab {
@@ -13,7 +13,7 @@ public enum DesktopSettings {
             case .general: .general
             case .profiles: .profiles
             case .addressBar, .sidebar, .pages, .commandBar: .design
-            case .behavior, .newTabs, .views: .tabs
+            case .behavior, .newTabs, .views, .containers: .tabs
             case .extensions: .extensions
             case .shortcuts: .shortcuts
             case .about, .environment: .system
@@ -24,7 +24,7 @@ public enum DesktopSettings {
         public var title: String {
             switch self {
             case .sync, .general, .profiles: tab.title
-            case .addressBar, .sidebar, .pages, .about, .environment, .commandBar, .behavior, .newTabs, .views: listed?.title ?? tab.title
+            case .addressBar, .sidebar, .pages, .about, .environment, .commandBar, .behavior, .newTabs, .views, .containers: listed?.title ?? tab.title
             case .privacy, .extensions, .shortcuts: tab.title
             }
         }
@@ -241,6 +241,8 @@ public enum DesktopSettings {
                       (L10n.tr("Split View"), ["splitMiddleClickAddsPane", "splitMorePanes", "splitGrid", "splitStacks"])]
         case .privacy: [(L10n.tr("Content blocking"), ["blocksAdsAndTrackers", "adBlockingLevel", "blockCookieBanners", "fingerprintingProtection", "blockLists"]),
                         (L10n.tr("Connection security"), ["httpsOnly"]), (L10n.tr("Data"), ["clearData"])]
+        // Its lists are DesktopContainers'.
+        case .containers: [(nil, ["tabContainersEnabled"])]
         // DesktopProfiles and DesktopExtensionList have their cards.
         case .profiles, .extensions, .shortcuts: []
         }
@@ -296,6 +298,7 @@ public enum DesktopSettings {
             .menu(L10n.tr("Links to other sites in apps"), L10n.tr("A link you click in an installed app to another site opens in Cra, through Air Traffic Control, or stays in the app’s window."),
                   WebAppLinkPolicy.allCases.map { Option(value: $0.rawValue, title: $0.label) }, { $0.appLinks.rawValue }) { $0.appLinks = WebAppLinkPolicy(rawValue: $1) ?? $0.appLinks }
         case "notifyMe": .toggle(L10n.tr("Notify Me"), L10n.tr("Cra watches a page for you and tells you when it changes. Right-click its tab to begin."), \.notifyMe)
+        case "tabContainersEnabled": .toggle(L10n.tr("Use tab containers"), L10n.tr("Offer containers in tab and space menus."), \.tabContainersEnabled)
         case "showReaderButton": .toggle(L10n.tr("Show the Reader button"), L10n.tr("A Reader button on article pages. Ctrl+Alt+R opens Reader either way."), \.showReaderButton)
         case "editAddressInPlace": .toggle(L10n.tr("Edit the address in place"), L10n.tr("Click the address to edit it in place. Ctrl+L still opens the command bar."), \.editAddressInPlace)
         case "suggestionsUnderToolbarAddress":

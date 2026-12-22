@@ -18,6 +18,7 @@ final class Shared {
     @ObservationIgnored let downloadsFile = JSONStore<[DownloadList.Entry]>("downloads.json")
     @ObservationIgnored let pinsFile = JSONStore<PinnedExtensions>("pinned-extensions.json")
     @ObservationIgnored let sharedFile = JSONStore<SharedExtensions>("shared-extensions.json")
+    @ObservationIgnored let containerFile = JSONStore<ContainerExtensions>("container-extensions.json")
     @ObservationIgnored var historySearch: (id: UUID, done: ([[String: Any]]) -> Void)?
     var systemDark = false
     var audible: Set<UUID> = []
@@ -66,6 +67,9 @@ final class Shared {
     /// Every profile's, as Settings lists them, and those shared (Shell+Extensions.swift).
     var extensionList = DesktopExtensionList()
     var sharedExtensions = SharedExtensions()
+    /// The containers' (Shell+Containers.swift), and what Cra put there.
+    @ObservationIgnored var containerExtensionList = DesktopExtensionList()
+    @ObservationIgnored var containerRecord = ContainerExtensions()
     @ObservationIgnored var extensionRefusals = WebStoreRefusals()
     @ObservationIgnored var extensionsAsked: Set<String> = []
     /// The sites installed as apps, every profile's.
@@ -125,6 +129,7 @@ final class Shared {
         if !store.settings.restoreWindows, !updates.restarted { store.keepOnlyActiveWindow() }
         store.hasPage = { [weak self] id in self.map { $0.pages[id] != nil || $0.shown.contains(id) } ?? false }
         sharedExtensions = sharedFile.load(or: { .init() })
+        containerRecord = containerFile.load(or: { .init() })
         connectHistory()
         connectProfiles()
         archivePasses()
@@ -317,6 +322,7 @@ final class Shared {
                         shell.settleFloating()
                         shell.settleSync()
                         shell.settleDeveloper()
+                        shell.settleContainers(active: id == active)
                         shell.settleMedia()
                         shell.settleUpdate(active: id == active)
                     }
