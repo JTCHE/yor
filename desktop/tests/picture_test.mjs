@@ -1,8 +1,8 @@
 // Picture in Picture in the real browser: a tab left while its video plays aloud, brought home by coming back, the command,
 // the window's own "back to tab", a player in a frame, and the site's switch.
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { go, list, page, pages, picture, quit, real, shown, sleep, start, test, until } from "./browser.mjs";
+import { readFileSync, writeFileSync } from "node:fs";
+import { go, list, out, page, pages, picture, quit, real, shown, sleep, start, target, test, until } from "./browser.mjs";
 
 const player = `<video id=v src=/clip.mp4 loop autoplay style="position:absolute;left:40px;top:120px;width:480px;height:270px"></video>`;
 Object.assign(pages, {
@@ -151,7 +151,11 @@ test("picture_test", async () => {
   await on(film, false);
 
   // A call has its page's own window, for as long as it is out of sight.
-  const call = await open("/call");
+  // Chromium has it for https and files alone.
+  writeFileSync(`${out}/call.html`, pages["/call"]);
+  await ui.key("t", 84, { ctrl: true });
+  await go(ui, `file://${out}/call.html`);
+  const call = await until("the call is loaded", () => target((url) => url.endsWith("/call.html")));
   await until("asks for the camera", () => ui.eval(`!!document.querySelector("[role=dialog] .allow")`));
   await ui.click("[role=dialog] .allow");
   await until("the call has it", () => call.eval("!!window.stream"));

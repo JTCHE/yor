@@ -77,6 +77,11 @@ EDITS = [
      "#if BUILDFLAG(IS_LINUX)\n  if (Window* const under = display::Screen::Get()->GetWindowAtScreenPoint(mouse_location);\n"
      "      !under || under->GetRootWindow() != window()) {\n    return details;\n  }\n#endif\n"
      "  ConvertPointFromScreen(&mouse_location);\n"),
+    # Chrome may have asked a call for its window as its tab was left: Cra's asking it again made its handler run twice.
+    ("chrome/browser/picture_in_picture/auto_picture_in_picture_tab_helper.cc",
+     "  cra_hidden_ = true;\n  MaybeEnterAutoPictureInPicture();\n",
+     "  const bool asked = auto_picture_in_picture_activation_time_ > clock_->NowTicks();\n"
+     "  cra_hidden_ = true;\n  if (!asked) {\n    MaybeEnterAutoPictureInPicture();\n  }\n"),
     # An agent's page is no tab, and only a tab's had Page.printToPDF: page_pdf found nothing.
     ("chrome/browser/devtools/chrome_devtools_session.cc",
      "  if (agent_host->GetWebContents() &&\n      (agent_host->GetType() == content::DevToolsAgentHost::kTypePage ||\n       agent_host->GetType() == content::DevToolsAgentHost::kTypeFrame)) {\n",
