@@ -1,0 +1,1917 @@
+/* French (fr): the text Windows and Linux show (shipped-desktop.txt).
+   A draft: no French speaker has reviewed it yet, and one has to, line by line, before it goes to the original project or
+   ships on the Mac or the iPhone (CONTRIBUTING.md, "Translating Cra"; docs/windows-linux-plan.md, "Languages").
+   English is the key. Vous, sentence case, French typography: ’, « », and a no-break space before : ; ! ? and inside « ». */
+
+/* ImportSources.swift */
+"Bookmarks File" = "Fichier de marque-pages";
+
+/* PluginEngine.swift */
+"Plugin stopped before returning a result (crash or timeout)" = "Le module s’est arrêté avant de renvoyer un résultat (plantage ou délai dépassé)";
+"Plugin failed" = "Échec du module";
+"Quick Actions cannot fetch" = "Les actions rapides ne peuvent pas utiliser fetch";
+
+/* Shell+Bar.swift */
+"Switch to Tab" = "Aller à l’onglet";
+"Cannot Add New Pane" = "Impossible d’ajouter un volet";
+
+/* Shell+Blocking.swift */
+"Built in. Ad and tracker domains, in-app ads included." = "Intégrée. Domaines de publicité et de pistage, y compris les pubs des applications.";
+"Built in. Known advertising and tracking servers." = "Intégrée. Serveurs de publicité et de pistage connus.";
+"Enter the list’s web address, like https://example.com/list.txt." = "Saisissez l’adresse web de la liste, par exemple https://example.com/list.txt.";
+
+/* Shell+Boosts.swift */
+"Boosts Work on Websites" = "Les Boosts s’appliquent aux sites web";
+"Boost Added" = "Boost ajouté";
+
+/* Shell+Downloads.swift */
+"Couldn’t Move “%@” to Trash" = "Impossible de placer « %@ » dans la corbeille";
+
+/* Shell+Floating.swift */
+"You can use %@ to easily show and hide your Sidebar!" = "Utilisez %@ pour afficher et masquer facilement la barre latérale !";
+
+/* Shell+Home.swift */
+"Go" = "Aller";
+
+/* Shell+Import.swift */
+"Spaces" = "Espaces";
+"Tabs & Folders" = "Onglets et dossiers";
+"Favorites" = "Favoris";
+"Archive" = "Archives";
+"Passwords" = "Mots de passe";
+"Sign-ins" = "Connexions";
+"Settings" = "Réglages";
+"Auto-archive" = "Archivage automatique";
+"Extensions" = "Extensions";
+"Extensions to Add" = "Extensions à ajouter";
+"Cra could not save the imported passwords and cookies." = "Cra n’a pas pu enregistrer les mots de passe et les cookies importés.";
+"%@ in your current space" = "%@ dans votre espace actuel";
+"Archived Tabs" = "Onglets archivés";
+"%@ to add from the Chrome Web Store" = "%@ à ajouter depuis le Chrome Web Store";
+"Auto-archive, sidebar width and toolbar" = "Archivage automatique, largeur de la barre latérale et barre d’outils";
+"Auto-archive, toolbar and Air Traffic Control" = "Archivage automatique, barre d’outils et Air Traffic Control";
+
+/* Shell+Library.swift */
+"Filter Archived Tabs" = "Filtrer les onglets archivés";
+"Filter Downloads…" = "Filtrer les téléchargements…";
+
+/* Shell+Little.swift */
+"Copied Current URL" = "URL actuelle copiée";
+"Copied URL as Markdown" = "URL copiée en Markdown";
+
+/* Shell+LiveFolders.swift */
+"Live Folder" = "Dossier dynamique";
+
+/* Shell+Menu.swift */
+"New Folder" = "Nouveau dossier";
+"Split View" = "Écran partagé";
+"Folder" = "Dossier";
+
+/* Shell+Page.swift */
+"Open %@" = "Ouvrir %@";
+
+/* Shell+Picks.swift */
+"Copied item links" = "Liens des éléments copiés";
+"Copied %@ URL" = "URL copiée (%@)";
+
+/* Shell+Profiles.swift */
+"Choose where %@ saves downloaded files." = "Choisissez où %@ enregistre les fichiers téléchargés.";
+
+/* Shell+Rows.swift */
+"Untitled" = "Sans titre";
+
+/* Shell+SiteControls.swift */
+"Ad Blocking" = "Blocage des publicités";
+"On" = "Activé";
+"Off · Reload page" = "Désactivé · Actualisez la page";
+"Automatic Picture-In-Picture" = "Image dans l’image automatique";
+"Allowed" = "Autorisé";
+"Disabled" = "Désactivé";
+
+/* Shell+SpaceMenu.swift */
+"Default (%@)" = "Par défaut (%@)";
+
+/* Shell+Split.swift */
+"Separate Tab from Split" = "Retirer l’onglet de l’écran partagé";
+"Flip Split View Orientation" = "Changer l’orientation de l’écran partagé";
+"Copy Link" = "Copier le lien";
+"Close this Split Pane" = "Fermer ce volet";
+
+/* Shell+Sync.swift */
+"Not exported: %@" = "Non exporté : %@";
+"Exported to %@/Cra." = "Exporté dans %@/Cra.";
+"The folder holds no Cra settings." = "Ce dossier ne contient aucun réglage de Cra.";
+"Settings imported." = "Réglages importés.";
+
+/* DesktopAppMenu.swift */
+"New Tab" = "Nouvel onglet";
+"New Window" = "Nouvelle fenêtre";
+"New Incognito Window" = "Nouvelle fenêtre privée";
+"Library" = "Bibliothèque";
+"Settings…" = "Réglages…";
+"Quit Cra" = "Quitter Cra";
+
+/* DesktopBoosts.swift */
+"No matches" = "Aucun résultat";
+"Nothing Boosted Yet!" = "Aucun Boost pour l’instant !";
+"Type “New Boost” in the command bar on any site to make your own." = "Sur n’importe quel site, tapez « Nouveau Boost » dans la barre de commande pour créer le vôtre.";
+"This Boost Link Doesn’t Work" = "Ce lien de Boost ne fonctionne pas";
+"It may have been cut short when it was copied." = "Il a peut-être été tronqué lors de la copie.";
+"Cra Can’t Add “%@”" = "Cra ne peut pas ajouter « %@ »";
+"It changes how %@ looks. No code runs." = "Il modifie l’apparence de %@. Aucun code n’est exécuté.";
+"Boosts are turned off; adding this turns them on." = "Les Boosts sont désactivés ; ajouter celui-ci les activera.";
+"You already have a Boost by this name for %@; this replaces it." = "Vous avez déjà un Boost de ce nom pour %@ ; celui-ci le remplacera.";
+"Add the “%@” Boost to %@?" = "Ajouter le Boost « %@ » à %@ ?";
+"Add Boost" = "Ajouter le Boost";
+"Replace Boost" = "Remplacer le Boost";
+"This Boost Doesn’t Change Anything Yet" = "Ce Boost ne modifie encore rien";
+"This Boost Can’t Be Shared" = "Ce Boost ne peut pas être partagé";
+"Copied Boost URL" = "URL du Boost copiée";
+"Copied Boost URL, Without Its JavaScript" = "URL du Boost copiée, sans son JavaScript";
+"Original" = "D’origine";
+"System" = "Système";
+"Rounded" = "Arrondie";
+"Serif" = "Avec empattements";
+"Monospace" = "Chasse fixe";
+"Rename this Boost" = "Renommer ce Boost";
+"Rename" = "Renommer";
+"Delete this Boost?" = "Supprimer ce Boost ?";
+"Its changes to %@ go away." = "Ses modifications de %@ disparaîtront.";
+"Delete" = "Supprimer";
+
+/* DesktopBrowsers.swift */
+"this Mac" = "ce Mac";
+"this computer" = "cet ordinateur";
+"macOS did not unlock" = "macOS n’a pas déverrouillé les données";
+"Windows did not unlock" = "Windows n’a pas déverrouillé les données";
+"Your keyring did not unlock" = "Votre trousseau n’a pas déverrouillé les données";
+"%@ is open and has its cookies locked. Close it, then try again." = "%@ est ouvert et verrouille ses cookies. Fermez-le, puis réessayez.";
+
+/* DesktopDialog.swift */
+"Optional" = "Facultatif";
+"Name" = "Nom";
+"URL" = "URL";
+"OK" = "OK";
+"Remove “%@”?" = "Retirer « %@ » ?";
+"Remove" = "Retirer";
+"Delete your “%@” Space?" = "Supprimer votre espace « %@ » ?";
+"This will archive all the tabs and folders inside it." = "Tous les onglets et dossiers qu’il contient seront archivés.";
+"Send this %@ to anyone, on any browser." = "%@ à envoyer à n’importe qui, sur n’importe quel navigateur.";
+"Anyone with this link can view your %@. Viewers won’t receive future updates and this permalink cannot be deleted." = "%@ visible par toute personne disposant de ce lien. Les modifications ultérieures ne seront pas transmises et ce lien permanent ne peut pas être supprimé.";
+"Copy Link to %@" = "Copier le lien (%@)";
+"Never show me this again." = "Ne plus afficher ce message.";
+"Edit Pinned URL" = "Modifier l’URL épinglée";
+"This is what opens first when you click this tab or its favicon." = "C’est la page qui s’ouvre d’abord quand vous cliquez sur cet onglet ou sur son icône.";
+"Save" = "Enregistrer";
+"Enter a URL…" = "Saisissez une URL…";
+"Add a Website" = "Ajouter un site web";
+"It shows in the row of sites under the search." = "Il apparaît dans la rangée de sites sous la recherche.";
+"Add" = "Ajouter";
+"Edit “%@”" = "Modifier « %@ »";
+"The card opens this address." = "La carte ouvre cette adresse.";
+"Rename your Profile" = "Renommer votre profil";
+"This won’t affect the names of any of the Spaces associated with this Profile." = "Les noms des espaces associés à ce profil ne changeront pas.";
+"Delete “%@”?" = "Supprimer « %@ » ?";
+"Deleting this Profile will permanently remove any cookies, history, preferences, and logins that belong to it." = "Supprimer ce profil effacera définitivement les cookies, l’historique, les préférences et les identifiants qui lui appartiennent.";
+"Delete Profile" = "Supprimer le profil";
+"Quit Cra?" = "Quitter Cra ?";
+"Quit" = "Quitter";
+"Quit, and don’t ask again" = "Quitter et ne plus demander";
+"Downloads in progress" = "Téléchargements en cours";
+"There are downloads in progress. Closing the application will cancel them." = "Des téléchargements sont en cours. Fermer l’application les annulera.";
+"Close Cra" = "Fermer Cra";
+"Keep browsing" = "Continuer à naviguer";
+
+/* DesktopDownloads.swift */
+"Keep File" = "Conserver le fichier";
+"Cancel Download" = "Annuler le téléchargement";
+"Show in Explorer" = "Afficher dans l’Explorateur";
+"Show in Folder" = "Afficher dans le dossier";
+"Move to Recycle Bin" = "Placer dans la corbeille";
+"This file may be harmful" = "Ce fichier peut être dangereux";
+
+/* DesktopHome.swift */
+"Add Website…" = "Ajouter un site web…";
+"Sites for This Space Only" = "Sites propres à cet espace";
+"Edit Theme…" = "Modifier le thème…";
+"Background" = "Arrière-plan";
+"Choose a Picture…" = "Choisir une image…";
+
+/* DesktopKeys.swift */
+"Ctrl" = "Ctrl";
+"Alt" = "Alt";
+"Shift" = "Maj";
+"Tab" = "Tab";
+"Left" = "Gauche";
+"Right" = "Droite";
+"Up" = "Haut";
+"Down" = "Bas";
+"Backspace" = "Retour arrière";
+"Space" = "Espace";
+"Esc" = "Échap";
+
+/* DesktopLanguage.swift */
+"yesterday" = "hier";
+"last week" = "la semaine dernière";
+"last month" = "le mois dernier";
+"last year" = "l’année dernière";
+"KB" = "Ko";
+"MB" = "Mo";
+"GB" = "Go";
+"TB" = "To";
+"%@ from %@" = "%@ depuis %@";
+
+/* DesktopLibrary.swift */
+"Profiles" = "Profils";
+"How was the tab closed?" = "Comment l’onglet a-t-il été fermé ?";
+"Auto-Closed" = "Automatiquement";
+"Manually Closed" = "Manuellement";
+"Where was the tab?" = "Où se trouvait l’onglet ?";
+"Little Window" = "Petite fenêtre";
+"Nothing here yet!" = "Rien ici pour l’instant !";
+"Tabs you close end up here." = "Les onglets que vous fermez arrivent ici.";
+"Come back after you’ve found some cool stuff to save." = "Revenez quand vous aurez trouvé des choses sympas à enregistrer.";
+"Today" = "Aujourd’hui";
+"Yesterday" = "Hier";
+
+/* DesktopLiveFolder.swift */
+"Updating…" = "Mise à jour…";
+"Fetch Interval" = "Fréquence d’actualisation";
+"Refresh" = "Actualiser";
+"Delete your %@ Live Folder?" = "Supprimer votre dossier dynamique %@ ?";
+"Pull Requests" = "Pull requests";
+"You can restore this folder at any time by right-clicking the sidebar." = "Vous pourrez restaurer ce dossier à tout moment par un clic droit sur la barre latérale.";
+"Delete Folder" = "Supprimer le dossier";
+"Add Folder" = "Ajouter le dossier";
+"Could not add live folder" = "Impossible d’ajouter le dossier dynamique";
+
+/* DesktopMedia.swift */
+"Screenshots, pictures and videos in the folders you show appear here." = "Les captures d’écran, images et vidéos des dossiers que vous affichez apparaissent ici.";
+
+/* DesktopProfiles.swift */
+"Profiles help keep your data separate across Spaces — like history, logins, cookies, and extensions. You can use any Profile across one or more Spaces." = "Les profils séparent vos données entre les espaces : historique, identifiants, cookies et extensions. Un même profil peut servir à un ou plusieurs espaces.";
+"Privacy and Security" = "Confidentialité et sécurité";
+"Credit Cards" = "Cartes bancaires";
+"Notifications" = "Notifications";
+"Clear Browsing Data" = "Effacer les données de navigation";
+"Search engine" = "Moteur de recherche";
+"Manage search" = "Gérer la recherche";
+"Search Settings…" = "Réglages de recherche…";
+"Include search engine suggestions" = "Inclure les suggestions du moteur de recherche";
+"Archive tabs after" = "Archiver les onglets après";
+"Never" = "Jamais";
+"New documents" = "Nouveaux documents";
+"Download location" = "Dossier de téléchargement";
+"Other…" = "Autre…";
+"Ask Where to Save Each File" = "Demander où enregistrer chaque fichier";
+"Website languages" = "Langues des sites web";
+"Chromium’s default languages" = "Langues par défaut de Chromium";
+"Change…" = "Modifier…";
+"Check spelling while typing" = "Vérifier l’orthographe pendant la saisie";
+"Underlines misspelled words in text fields, in the website languages above." = "Souligne les fautes dans les champs de texte, dans les langues des sites web ci-dessus.";
+
+/* DesktopSettings.swift */
+"Default browser" = "Navigateur par défaut";
+"Links you click in other apps open in Cra." = "Les liens cliqués dans d’autres applications s’ouvrent dans Cra.";
+"Default" = "Par défaut";
+"Links you click in other apps open in another browser. Cra works best as your default browser." = "Les liens cliqués dans d’autres applications s’ouvrent dans un autre navigateur. Cra donne le meilleur de lui-même comme navigateur par défaut.";
+"Make Default" = "Définir par défaut";
+"What %@ searches with. Profiles sets the rest." = "Le moteur utilisé par %@. Le reste se règle dans Profils.";
+"What the command bar searches with." = "Le moteur utilisé par la barre de commande.";
+"Open Cra at login" = "Ouvrir Cra au démarrage de la session";
+"Cra opens by itself when you log in to your computer." = "Cra s’ouvre tout seul quand vous ouvrez votre session.";
+"Block lists" = "Listes de blocage";
+"Pick lists one by one, add a list by its address or write your own filters." = "Choisissez les listes une à une, ajoutez-en une par son adresse ou écrivez vos propres filtres.";
+"Advanced…" = "Avancé…";
+"Import from another browser" = "Importer depuis un autre navigateur";
+"Bring bookmarks from any browser’s file." = "Importez les marque-pages depuis le fichier de n’importe quel navigateur.";
+"Bring tabs and passwords from %@ and more." = "Importez onglets et mots de passe depuis %@ et d’autres.";
+"Import…" = "Importer…";
+"Export spaces and pinned tabs" = "Exporter les espaces et les onglets épinglés";
+"Save favorites and pinned tabs as a bookmarks file." = "Enregistre les favoris et les onglets épinglés dans un fichier de marque-pages.";
+"Export…" = "Exporter…";
+"Export spaces and tabs as text" = "Exporter les espaces et les onglets en texte";
+"Save every space and its tabs as Markdown." = "Enregistre chaque espace et ses onglets en Markdown.";
+"Export Data" = "Exporter les données";
+"Clear browsing data" = "Effacer les données de navigation";
+"Delete history, cookies and cache." = "Supprime l’historique, les cookies et le cache.";
+"Clear…" = "Effacer…";
+"%@ switches it too." = "%@ permet aussi de le changer.";
+"Right-click the Home Page to add your own sites." = "Faites un clic droit sur la page d’accueil pour ajouter vos sites.";
+"More Settings…" = "Plus de réglages…";
+"Sync" = "Synchronisation";
+"Your data" = "Vos données";
+"Address bar" = "Barre d’adresse";
+"New tab opens" = "Un nouvel onglet ouvre";
+"Browsing" = "Navigation";
+"When Cra opens" = "À l’ouverture de Cra";
+"Opening and quitting" = "Ouverture et fermeture";
+"Folders" = "Dossiers";
+"Tabs" = "Onglets";
+"Videos" = "Vidéos";
+"Peek" = "Peek";
+"Content blocking" = "Blocage de contenu";
+"Connection security" = "Sécurité de la connexion";
+"Data" = "Données";
+"Recent tabs" = "Onglets récents";
+"Recent tabs listed before you type." = "Nombre d’onglets récents affichés avant la saisie.";
+"None" = "Aucun";
+"Results" = "Résultats";
+"Results listed as you type." = "Nombre de résultats affichés pendant la saisie.";
+"Only this space’s tabs" = "Uniquement les onglets de cet espace";
+"Find open tabs in this space only." = "Ne cherche les onglets ouverts que dans cet espace.";
+"Enable Boosts on websites you visit" = "Activer les Boosts sur les sites que vous visitez";
+"Show full URL" = "Afficher l’URL complète";
+"The toolbar shows the whole address, not only the site." = "La barre d’outils affiche toute l’adresse, et pas seulement le site.";
+"Space header" = "En-tête de l’espace";
+"When the space’s name shows above your tabs." = "Quand afficher le nom de l’espace au-dessus des onglets.";
+"Floating sidebar outline" = "Contour de la barre latérale flottante";
+"A thin white edge on the floating sidebar in dark mode." = "Un fin liseré blanc sur la barre latérale flottante en mode sombre.";
+"Show the hidden sidebar without waiting" = "Afficher la barre latérale masquée sans attendre";
+"The hidden sidebar slides out without Arc’s short pause." = "La barre latérale masquée apparaît sans la courte pause d’Arc.";
+"Click beside the Library closes it" = "Cliquer à côté de la bibliothèque la ferme";
+"Clicking the page beside the open Library closes it." = "Un clic sur la page à côté de la bibliothèque ouverte ferme celle-ci.";
+"Favorites per row" = "Favoris par rangée";
+"How many favorites sit side by side." = "Nombre de favoris côte à côte.";
+"Stretch the last row of favorites" = "Étirer la dernière rangée de favoris";
+"A short last row of favorites fills the width." = "Une dernière rangée incomplète occupe toute la largeur.";
+"Tab colors" = "Couleurs des onglets";
+"Right-click a tab ▸ Tab Color tints its row." = "Clic droit sur un onglet ▸ Couleur de l’onglet teinte sa ligne.";
+"Open folders on cards" = "Dossiers ouverts sur des cartes";
+"An open folder sits on a colored card, as in Dia." = "Un dossier ouvert repose sur une carte colorée, comme dans Dia.";
+"Show loaded tabs in closed folders" = "Afficher les onglets chargés des dossiers fermés";
+"A closed folder keeps its loaded tabs in sight." = "Un dossier fermé garde ses onglets chargés visibles.";
+"Share Favorites across Spaces" = "Partager les favoris entre les espaces";
+"Spaces on the same profile share their Favorites." = "Les espaces d’un même profil partagent leurs favoris.";
+"Show a toast when tabs are archived" = "Afficher un message quand des onglets sont archivés";
+"A toast says how many tabs were archived." = "Un message indique combien d’onglets ont été archivés.";
+"Prefer the tab" = "Préférer l’onglet";
+"Above" = "Au-dessus";
+"Below" = "En dessous";
+"Load pinned tabs when Cra opens" = "Charger les onglets épinglés à l’ouverture de Cra";
+"Pinned tabs load in the background when Cra opens." = "Les onglets épinglés se chargent en arrière-plan à l’ouverture de Cra.";
+"Renamed pinned tabs show the page you’re on" = "Afficher la page actuelle sur les onglets épinglés renommés";
+"A renamed pinned tab shows the page’s title once you browse away." = "Un onglet épinglé renommé affiche le titre de la page dès que vous naviguez ailleurs.";
+"New Tab button above tabs" = "Bouton Nouvel onglet au-dessus des onglets";
+"The + New Tab row sits at the top of the tab list." = "La ligne + Nouvel onglet se place en haut de la liste des onglets.";
+"Open background tabs below the current tab" = "Ouvrir les onglets en arrière-plan sous l’onglet actuel";
+"Ctrl-clicked links open below the tab you’re reading." = "Les liens ouverts par Ctrl+clic se placent sous l’onglet que vous lisez.";
+"Group links you Ctrl-click" = "Grouper les liens ouverts par Ctrl+clic";
+"Ctrl-clicking a link puts both tabs in a folder." = "Un Ctrl+clic sur un lien place les deux onglets dans un dossier.";
+"Middle-click a link in a split to add a pane" = "Clic du milieu sur un lien en écran partagé pour ajouter un volet";
+"Middle-click a link in a split to open a new pane." = "En écran partagé, un clic du milieu sur un lien ouvre un nouveau volet.";
+"More than four panes in a split" = "Plus de quatre volets en écran partagé";
+"Up to %@ panes in a split, not Arc’s four." = "Jusqu’à %@ volets en écran partagé, au lieu des quatre d’Arc.";
+"Block ads and trackers" = "Bloquer les publicités et les traqueurs";
+"Blocks known ad and tracker domains. Turn it off per site." = "Bloque les domaines de publicité et de pistage connus. Désactivable site par site.";
+"Blocking" = "Blocage";
+"Standard" = "Standard";
+"Strict" = "Strict";
+"Adds EasyList and EasyPrivacy. Catches more, breaks a page now and then." = "Ajoute EasyList et EasyPrivacy. Bloque davantage, mais perturbe parfois une page.";
+"Well-known ad servers and YouTube ads. Rarely breaks a page." = "Serveurs publicitaires connus et pubs YouTube. Perturbe rarement une page.";
+"Block cookie banners" = "Bloquer les bannières de cookies";
+"Hides cookie banners from common consent tools." = "Masque les bannières de cookies des outils de consentement courants.";
+"Always use secure connections" = "Toujours utiliser des connexions sécurisées";
+"Load pages over HTTPS, with a warning when a site can’t." = "Charge les pages en HTTPS et vous avertit quand un site ne le permet pas.";
+"Show four panes as a grid" = "Afficher quatre volets en grille";
+"Four panes show two by two, not in one row." = "Quatre volets s’affichent deux par deux, et non sur une seule rangée.";
+"Stack panes in a split" = "Empiler les volets en écran partagé";
+"Drop a tab on a pane’s top or bottom edge to stack it." = "Déposez un onglet sur le bord haut ou bas d’un volet pour l’empiler.";
+"Open Little Window when clicking on links with Ctrl+Alt held" = "Ouvrir les liens dans une petite fenêtre avec Ctrl+Alt+clic";
+"Ctrl+Alt-click opens a link in a Little Window, not Split View." = "Ctrl+Alt+clic ouvre un lien dans une petite fenêtre, et non en écran partagé.";
+"Links from other apps open in Little Window" = "Ouvrir les liens d’autres applications dans une petite fenêtre";
+"Links from other apps open in a Little Window." = "Les liens d’autres applications s’ouvrent dans une petite fenêtre.";
+"Archive Little Windows after" = "Archiver les petites fenêtres après";
+"Unused Little Windows close after this long." = "Les petites fenêtres inutilisées se ferment au bout de ce délai.";
+"Open a Peek window when clicking on links with Shift held" = "Ouvrir les liens dans un Peek avec Maj+clic";
+"Shift-click opens a link in a Peek over the page." = "Maj+clic ouvre un lien dans un Peek par-dessus la page.";
+"Open a Peek window when clicking on links to other sites" = "Ouvrir les liens vers d’autres sites dans un Peek";
+"Links to other sites from pinned tabs open in a Peek." = "Les liens des onglets épinglés vers d’autres sites s’ouvrent dans un Peek.";
+"Peek at links to other sites in every tab" = "Ouvrir un Peek pour les autres sites dans tous les onglets";
+"Today’s tabs open other sites’ links in a Peek too." = "Les onglets du jour ouvrent aussi les liens vers d’autres sites dans un Peek.";
+"Ctrl-click Expand opens in the tab" = "Ctrl+clic sur Agrandir ouvre dans l’onglet";
+"Ctrl-click Expand to open the page in the tab you peeked from." = "Ctrl+clic sur Agrandir ouvre la page dans l’onglet d’où vient le Peek.";
+"Go back on a Peek’s first page to close it" = "Revenir en arrière sur la première page d’un Peek le ferme";
+"Back on the page a Peek opened with closes the Peek." = "Précédent, sur la page d’ouverture d’un Peek, ferme le Peek.";
+"Reuse existing tabs" = "Réutiliser les onglets existants";
+"A link or address already open in this Space switches to its tab." = "Un lien ou une adresse déjà ouverts dans cet espace affichent leur onglet.";
+"Follow sidebar order when closing tabs" = "Suivre l’ordre de la barre latérale à la fermeture";
+"Choose whether closing a tab opens the one above or below it." = "Choisissez si fermer un onglet ouvre celui du dessus ou celui du dessous.";
+"Reopen tabs from this Space only" = "Ne rouvrir que les onglets de cet espace";
+"Ctrl+Shift+T reopens tabs from the Space you’re in." = "Ctrl+Maj+T rouvre les onglets de l’espace où vous êtes.";
+"Reopen tabs without switching to them" = "Rouvrir les onglets sans les afficher";
+"Ctrl+Shift+T reopens a tab without switching to it." = "Ctrl+Maj+T rouvre un onglet sans l’afficher.";
+"Ctrl+Tab stays in the current Space" = "Ctrl+Tab reste dans l’espace actuel";
+"Ctrl+Tab lists recent tabs from this Space only." = "Ctrl+Tab n’affiche que les onglets récents de cet espace.";
+"Reset pinned tabs when Cra opens" = "Réinitialiser les onglets épinglés à l’ouverture de Cra";
+"Pinned tabs start on their pinned page when Cra opens." = "Les onglets épinglés reprennent leur page épinglée à l’ouverture de Cra.";
+"%@: the address bar %@" = "%@ : la barre d’adresse %@";
+"Command Bar" = "Barre de commande";
+"Over the page, as in Arc" = "Par-dessus la page, comme dans Arc";
+"Command Bar: Ctrl+T opens the command bar over the page" = "Barre de commande : Ctrl+T ouvre la barre de commande par-dessus la page";
+"Home Page" = "Page d’accueil";
+"A New Tab with search, as in Dia" = "Un nouvel onglet avec la recherche, comme dans Dia";
+"Home Page: Ctrl+T opens a New Tab with the home page" = "Page d’accueil : Ctrl+T ouvre un nouvel onglet avec la page d’accueil";
+"Web Page" = "Page web";
+"A page or an extension’s" = "Une page ou celle d’une extension";
+"Web Page: Ctrl+T opens a new tab with your page" = "Page web : Ctrl+T ouvre un nouvel onglet avec votre page";
+"Web page" = "Page web";
+"Leave it empty for an extension’s new tab page." = "Laissez vide pour la page Nouvel onglet d’une extension.";
+"Restore windows from the last session" = "Restaurer les fenêtres de la dernière session";
+"Reopen every window you had open when you quit." = "Rouvre toutes les fenêtres ouvertes au moment de quitter.";
+"Start on a new tab" = "Commencer sur un nouvel onglet";
+"When Cra opens, it starts on a new tab instead of the tab you used last." = "À l’ouverture, Cra affiche un nouvel onglet au lieu du dernier onglet utilisé.";
+"Warn before quitting" = "Avertir avant de quitter";
+"Ctrl+Q asks “Quit Cra?” first." = "Ctrl+Q demande d’abord « Quitter Cra ? ».";
+"Enable Picture in Picture when you leave a video tab" = "Activer l’image dans l’image en quittant un onglet vidéo";
+"Also when you switch to another space" = "Aussi quand vous changez d’espace";
+"New tabs at the top" = "Nouveaux onglets en haut";
+"A new tab goes above your other tabs instead of below them." = "Un nouvel onglet se place au-dessus des autres au lieu d’en dessous.";
+"New folders at the top" = "Nouveaux dossiers en haut";
+"New folders go above your pinned tabs." = "Les nouveaux dossiers se placent au-dessus des onglets épinglés.";
+"Alt+Shift-click opens tab in group" = "Alt+Maj+clic ouvre l’onglet dans le groupe";
+"Alt+Shift-click opens a link in the tab’s group, not a Peek." = "Alt+Maj+clic ouvre un lien dans le groupe de l’onglet, et non dans un Peek.";
+"Keep links in pinned folders" = "Garder les liens dans les dossiers épinglés";
+"Links you open in a new tab from a pinned folder stay in that folder." = "Les liens ouverts dans un nouvel onglet depuis un dossier épinglé restent dans ce dossier.";
+
+/* DesktopSettingsSearch.swift */
+"Reset Shortcut to Default" = "Rétablir le raccourci par défaut";
+"Reset All Shortcuts" = "Rétablir tous les raccourcis";
+"Priority" = "Priorité";
+
+/* DesktopSync.swift */
+"Choose a folder your computers share, in Dropbox, OneDrive or a similar service" = "Choisissez un dossier partagé par vos ordinateurs, dans Dropbox, OneDrive ou un service similaire";
+"Choose where to save a “Cra” folder with your sidebar, settings, shortcuts and easels" = "Choisissez où enregistrer un dossier « Cra » avec votre barre latérale, vos réglages, vos raccourcis et vos easels";
+"Choose the folder that holds the exported “Cra” folder, or that folder itself" = "Choisissez le dossier qui contient le dossier « Cra » exporté, ou ce dossier lui-même";
+"Spaces, tabs, settings and shortcuts sync. Logins and history stay on each computer." = "Les espaces, onglets, réglages et raccourcis sont synchronisés. Les identifiants et l’historique restent sur chaque ordinateur.";
+"Sync folder" = "Dossier de synchronisation";
+"Stop Syncing" = "Arrêter la synchronisation";
+"Also on %@" = "Aussi sur %@";
+"Sync through a folder in Dropbox, OneDrive or a similar service" = "Synchroniser par un dossier dans Dropbox, OneDrive ou un service similaire";
+"Use a Folder…" = "Utiliser un dossier…";
+"Settings file" = "Fichier de réglages";
+"Waiting for your other computer’s sidebar to arrive…" = "En attente de la barre latérale de votre autre ordinateur…";
+"Waiting for your choice" = "En attente de votre choix";
+"Synced %@" = "Synchronisé %@";
+"Not synced yet" = "Pas encore synchronisé";
+"just now" = "à l’instant";
+"your other Mac" = "votre autre Mac";
+"your other computer" = "votre autre ordinateur";
+"computer" = "ordinateur";
+"Use the sidebar from your other computer?" = "Utiliser la barre latérale de votre autre ordinateur ?";
+"Using it replaces this computer’s sidebar, settings and shortcuts, and adds its easels without removing any of this computer’s. Keep Mine replaces it with this computer’s." = "L’utiliser remplace la barre latérale, les réglages et les raccourcis de cet ordinateur, et ajoute ses easels sans retirer ceux de cet ordinateur. Garder la mienne la remplace par celle de cet ordinateur.";
+"Use That Sidebar" = "Utiliser celle-là";
+"Keep Mine" = "Garder la mienne";
+"Import these settings?" = "Importer ces réglages ?";
+"Importing replaces this computer’s sidebar, settings and shortcuts, and adds its easels without removing any of this computer’s." = "L’importation remplace la barre latérale, les réglages et les raccourcis de cet ordinateur, et ajoute les easels sans retirer ceux de cet ordinateur.";
+"Import" = "Importer";
+"%@ saved %@ and %@ on %@." = "%@ a enregistré %@ et %@ le %@.";
+
+/* SettingsSyncService.swift */
+"Your other Mac syncs with a newer version of Cra. Update Cra on this Mac to keep syncing." = "Votre autre Mac se synchronise avec une version plus récente de Cra. Mettez Cra à jour sur ce Mac pour continuer la synchronisation.";
+"Sign in to iCloud in System Settings to keep syncing." = "Connectez-vous à iCloud dans Réglages Système pour continuer la synchronisation.";
+"The folder could not be made: %@" = "Impossible de créer le dossier : %@";
+"Not imported: %@" = "Non importé : %@";
+"Cra can't read the %@ folder in its data folder, so sync waits and your other Mac keeps its easels." = "Cra ne peut pas lire le dossier %@ de son dossier de données ; la synchronisation est en attente et votre autre Mac garde ses easels.";
+"Cra can't read the easel file %@, so sync waits and your other Mac keeps its copy of that easel." = "Cra ne peut pas lire le fichier d’easel %@ ; la synchronisation est en attente et votre autre Mac garde sa copie de cet easel.";
+"The sync folder could not be written: %@" = "Impossible d’écrire dans le dossier de synchronisation : %@";
+"%@ changed while Cra read it. Try again." = "%@ a changé pendant que Cra le lisait. Réessayez.";
+"Easels from %@ could not be saved on this Mac: %@" = "Les easels de %@ n’ont pas pu être enregistrés sur ce Mac : %@";
+
+/* KeyBindings.swift */
+"Import from Arc or Dia…" = "Importer depuis Arc ou Dia…";
+"Import from Another Browser…" = "Importer depuis un autre navigateur…";
+"New Tab…" = "Nouvel onglet…";
+"Blank Window" = "Fenêtre vide";
+"New Little Window" = "Nouvelle petite fenêtre";
+"Restore Last Closed Tab" = "Rouvrir le dernier onglet fermé";
+"Open Command Bar" = "Ouvrir la barre de commande";
+"New Space…" = "Nouvel espace…";
+"New Profile" = "Nouveau profil";
+"New Boost" = "Nouveau Boost";
+"New Easel" = "Nouvel easel";
+"Close Window" = "Fermer la fenêtre";
+"Close Tab" = "Fermer l’onglet";
+"Share…" = "Partager…";
+"Capture…" = "Capturer…";
+"Capture Full Page" = "Capturer la page entière";
+"Capture in Portrait Mode" = "Capturer en mode portrait";
+"Save Page As" = "Enregistrer la page sous";
+"Install Page as App…" = "Installer la page comme application…";
+"Notify Me When This Page Changes…" = "M’avertir quand cette page change…";
+"Print" = "Imprimer";
+"Copy URL" = "Copier l’URL";
+"Copy URL as Markdown" = "Copier l’URL en Markdown";
+"Copy URL as Quote" = "Copier l’URL comme citation";
+"Paste and Go" = "Coller et ouvrir";
+"Find…" = "Rechercher…";
+"Find Next" = "Rechercher le suivant";
+"Find Previous" = "Rechercher le précédent";
+"Use Selection to Find" = "Rechercher la sélection";
+"Jump to Selection" = "Aller à la sélection";
+"Hide Sidebar" = "Masquer la barre latérale";
+"Hide Toolbar" = "Masquer la barre d’outils";
+"Switch to Automatic Appearance" = "Passer à l’apparence automatique";
+"Switch to Light Mode" = "Passer en mode clair";
+"Switch to Dark Mode" = "Passer en mode sombre";
+"Dark Websites" = "Sites web sombres";
+"Dark Website for This Site" = "Mode sombre pour ce site";
+"Collapse Pinned Tabs" = "Replier les onglets épinglés";
+"Show Reader" = "Afficher le mode lecture";
+"Stop Loading" = "Arrêter le chargement";
+"Refresh the Page" = "Actualiser la page";
+"Force Refresh the Page" = "Forcer l’actualisation de la page";
+"Clear Cache and Refresh" = "Vider le cache et actualiser";
+"Clear Cookies and Refresh" = "Effacer les cookies et actualiser";
+"Clear Site Data and Refresh" = "Effacer les données du site et actualiser";
+"Open Passwords" = "Ouvrir les mots de passe";
+"Toggle Developer Mode for this Site" = "Activer/désactiver le mode développeur pour ce site";
+"Zoom to Actual Size" = "Taille réelle";
+"Zoom In" = "Zoom avant";
+"Zoom Out" = "Zoom arrière";
+"Allow JavaScript from Apple Events" = "Autoriser JavaScript depuis Apple Events";
+"View Source" = "Afficher le code source";
+"Developer Tools" = "Outils de développement";
+"Inspect Elements" = "Inspecter les éléments";
+"JavaScript Console" = "Console JavaScript";
+"Cast…" = "Caster…";
+"Open Task Manager" = "Ouvrir le gestionnaire de tâches";
+"Picture in Picture" = "Image dans l’image";
+"Add Split View" = "Ajouter un écran partagé";
+"Add Right Split" = "Ajouter un volet à droite";
+"Add Bottom Split" = "Ajouter un volet en bas";
+"Separate Page from Split View" = "Retirer la page de l’écran partagé";
+"Expand Current Split" = "Agrandir le volet actuel";
+"Switch to Next Split View" = "Volet suivant";
+"Switch to Previous Split View" = "Volet précédent";
+"Focus Pane Left" = "Activer le volet de gauche";
+"Focus Pane Right" = "Activer le volet de droite";
+"Focus Pane Up" = "Activer le volet du haut";
+"Focus Pane Down" = "Activer le volet du bas";
+"Next Space" = "Espace suivant";
+"Previous Space" = "Espace précédent";
+"Rename Space" = "Renommer l’espace";
+"Change Profile" = "Changer de profil";
+"Delete Space…" = "Supprimer l’espace…";
+"Manage Spaces…" = "Gérer les espaces…";
+"Pin/Unpin Tab" = "Épingler/désépingler l’onglet";
+"Next Tab" = "Onglet suivant";
+"Previous Tab" = "Onglet précédent";
+"Reveal Tab in Sidebar" = "Montrer l’onglet dans la barre latérale";
+"Next Recent Tab" = "Onglet récent suivant";
+"Previous Recent Tab" = "Onglet récent précédent";
+"Next Recent Tab in All Spaces" = "Onglet récent suivant (tous les espaces)";
+"Previous Recent Tab in All Spaces" = "Onglet récent précédent (tous les espaces)";
+"Clear Today" = "Vider les onglets du jour";
+"Add to Favorites" = "Ajouter aux favoris";
+"Join Meeting" = "Rejoindre la réunion";
+"Rename Tab…" = "Renommer l’onglet…";
+"Duplicate Tab" = "Dupliquer l’onglet";
+"New Group with Tab" = "Nouveau groupe avec l’onglet";
+"New Tab in Group" = "Nouvel onglet dans le groupe";
+"Reset Pinned Tab" = "Réinitialiser l’onglet épinglé";
+"Mute / Unmute Tab" = "Couper/rétablir le son de l’onglet";
+"Unload Tab" = "Décharger l’onglet";
+"Pause All Media" = "Mettre tous les médias en pause";
+"Reset all tabs in this Space" = "Réinitialiser tous les onglets de cet espace";
+"Collapse All Folders" = "Replier tous les dossiers";
+"Expand All Folders" = "Déplier tous les dossiers";
+"Manage Extensions…" = "Gérer les extensions…";
+"Open Extensions" = "Ouvrir les extensions";
+"Go Back" = "Page précédente";
+"Go Forward" = "Page suivante";
+"View History" = "Afficher l’historique";
+"View Archive…" = "Afficher les archives…";
+"Clear Archive" = "Vider les archives";
+"Open Library…" = "Ouvrir la bibliothèque…";
+"View Downloads…" = "Afficher les téléchargements…";
+"View Boosts…" = "Afficher les Boosts…";
+"View Easels…" = "Afficher les easels…";
+"View Media…" = "Afficher les médias…";
+"Stay On Top" = "Garder au premier plan";
+"Show Little Window “Open In” Menu" = "Afficher le menu « Ouvrir dans » de la petite fenêtre";
+"Close Little Windows" = "Fermer les petites fenêtres";
+"Quick Actions…" = "Actions rapides…";
+"Set as Default Browser" = "Définir comme navigateur par défaut";
+"Connect an Agent…" = "Connecter un agent…";
+"Rebuild Profiles from Arc…" = "Recréer les profils depuis Arc…";
+"Clear Browsing Data…" = "Effacer les données de navigation…";
+"Language Settings" = "Réglages de langue";
+"Check for Updates…" = "Rechercher des mises à jour…";
+"Essential Keyboard Shortcuts" = "Raccourcis clavier essentiels";
+"Release Notes" = "Notes de version";
+"Reveal Cra Data" = "Montrer les données de Cra";
+"Copy Cra Info" = "Copier les infos de Cra";
+"Switch to Split View %@" = "Aller au volet %@";
+"Go to Space %@" = "Aller à l’espace %@";
+"Move Tab to Space %@" = "Déplacer l’onglet vers l’espace %@";
+
+/* SuggestionEngine.swift */
+"Quick Action" = "Action rapide";
+"Show in Sidebar" = "Montrer dans la barre latérale";
+"Open URL" = "Ouvrir l’URL";
+"Search %@" = "Rechercher avec %@";
+"Restore" = "Restaurer";
+"Command" = "Commande";
+"Extension" = "Extension";
+"Move Tab to %@" = "Déplacer l’onglet vers %@";
+"Archived %@" = "Archivé %@";
+
+/* BlockLists.swift */
+"Only the selected built-in lists are active." = "Seules les listes intégrées sélectionnées sont actives.";
+"Your previous filters remain active." = "Vos filtres précédents restent actifs.";
+"Selection needs %@ network rules. Chromium allows %@." = "La sélection exige %@ règles réseau. Chromium en autorise %@.";
+"Couldn’t save the network filters on this Mac." = "Impossible d’enregistrer les filtres réseau sur ce Mac.";
+"Chromium couldn’t apply these network filters. The domain blocker is active. Try fewer lists and update again." = "Chromium n’a pas pu appliquer ces filtres réseau. Le blocage par domaine est actif. Essayez avec moins de listes et relancez la mise à jour.";
+"Couldn’t reach the list. Cra tries again later." = "Liste inaccessible. Cra réessaiera plus tard.";
+"The server answered %@. Cra tries again later." = "Le serveur a répondu %@. Cra réessaiera plus tard.";
+"Cra couldn’t read the file." = "Cra n’a pas pu lire le fichier.";
+"The list is bigger than 64 MB." = "La liste dépasse 64 Mo.";
+"Cra found no supported domain, network or element-hiding rules in this list." = "Cra n’a trouvé dans cette liste aucune règle de domaine, de réseau ou de masquage prise en charge.";
+
+/* SidebarExport.swift */
+"Export Spaces" = "Exporter les espaces";
+"Spaces, favorites and pinned tabs, as a bookmarks file any browser can import." = "Espaces, favoris et onglets épinglés, dans un fichier de marque-pages que tout navigateur peut importer.";
+
+/* BookmarksFileImporter.swift */
+"The file has no bookmarks in it. Please try another one." = "Ce fichier ne contient aucun marque-page. Essayez-en un autre.";
+
+/* CredentialImport.swift */
+"Could not read %@'s passwords and cookies." = "Impossible de lire les mots de passe et les cookies de %@.";
+
+/* LiveFolderPluginStore.swift */
+"Add %@ Live Folder" = "Ajouter le dossier dynamique %@";
+
+/* LiveFolderViews.swift */
+"Not updated yet" = "Pas encore mis à jour";
+"Updated just now" = "Mis à jour à l’instant";
+"Updated %@" = "Mis à jour %@";
+"Refresh · %@" = "Actualiser · %@";
+"%@. Click to try again." = "%@. Cliquez pour réessayer.";
+"Failed to update" = "Échec de la mise à jour";
+
+/* CommandBarController.swift */
+"Search…" = "Rechercher…";
+"Search or Enter URL…" = "Rechercher ou saisir une URL…";
+"Edit URL or search…" = "Modifier l’URL ou rechercher…";
+
+/* ActionSearchScope.swift */
+"Actions" = "Actions";
+
+/* AddressBarPlacement.swift */
+"Sidebar" = "Barre latérale";
+"Toolbar" = "Barre d’outils";
+"At the top of the sidebar" = "En haut de la barre latérale";
+"In a toolbar above the page" = "Dans une barre d’outils au-dessus de la page";
+
+/* AppLinks.swift */
+"This site" = "Ce site";
+"Always allow %@ to open links of this type in the associated app" = "Toujours autoriser %@ à ouvrir ce type de lien dans l’application associée";
+"Open %@?" = "Ouvrir %@ ?";
+"%@ wants to open this application." = "%@ souhaite ouvrir cette application.";
+
+/* AskOnPage.swift */
+"Find in page…" = "Rechercher dans la page…";
+"Ask a question…" = "Posez une question…";
+"Find or ask…" = "Rechercher ou demander…";
+
+/* BackgroundTabToast.swift */
+"New Tab Created in %@" = "Nouvel onglet créé dans %@";
+"New Tab Created" = "Nouvel onglet créé";
+
+/* BlankWindow.swift */
+"This Window" = "Cette fenêtre";
+
+/* BlockListCounts.swift */
+"No block list is in use." = "Aucune liste de blocage n’est utilisée.";
+"In use: %@ from %@." = "En service : %@ de %@.";
+"%@ rules" = "%@ règles";
+
+/* BlockedPopups.swift */
+"Pop-up Blocked" = "Fenêtre pop-up bloquée";
+"Pop-ups Blocked" = "Fenêtres pop-up bloquées";
+"%@ Pop-ups Blocked on This Page" = "%@ fenêtres pop-up bloquées sur cette page";
+"Open All %@ Pop-ups" = "Ouvrir les %@ fenêtres pop-up";
+"Always Allow Pop-ups from %@" = "Toujours autoriser les fenêtres pop-up de %@";
+
+/* BoostPicker.swift */
+"Zap all related elements" = "Zapper tous les éléments similaires";
+
+/* BoostZap.swift */
+"Zap this" = "Zapper ceci";
+"Cancel" = "Annuler";
+
+/* BuiltInBoosts.swift */
+"Add to %@" = "Ajouter à %@";
+
+/* Import.svelte */
+"Copy" = "Copier";
+
+/* Easel.swift */
+"Untitled Easel" = "Easel sans titre";
+
+/* ChatGPTCommandBar.swift */
+"Ask ChatGPT" = "Demander à ChatGPT";
+"Send a Message…" = "Envoyer un message…";
+"ChatGPT in the Command Bar" = "ChatGPT dans la barre de commande";
+"Add ChatGPT to your Search suggestions, or press %@ to ask any question instantly." = "Ajoutez ChatGPT à vos suggestions de recherche, ou appuyez sur %@ pour poser une question immédiatement.";
+"Add ChatGPT to your Search suggestions, or start typing ChatGPT, hit Tab, to ask any question instantly." = "Ajoutez ChatGPT à vos suggestions de recherche, ou tapez ChatGPT puis Tab pour poser une question immédiatement.";
+
+/* WindowShadow.swift */
+"Off" = "Désactivé";
+
+/* Settings.svelte */
+"Clear" = "Transparent";
+
+/* CommandBarScopeHint.swift */
+"%@ %@" = "%@ %@";
+
+/* CommandBarSpaceRow.swift */
+"Focus on" = "Aller à";
+
+/* CustomBlocklists.swift */
+"%@ domains" = "%@ domaines";
+" Cra can’t use" = " que Cra ne peut pas utiliser";
+
+/* CustomSearchEngine.swift */
+"“%@” has this address already." = "« %@ » a déjà cette adresse.";
+"Type a name." = "Saisissez un nom.";
+"Type a keyword with no spaces and no slashes." = "Saisissez un mot-clé sans espace ni barre oblique.";
+"“%@” uses this keyword already." = "« %@ » utilise déjà ce mot-clé.";
+
+/* DesktopFilterLists.swift */
+"Ad blocking" = "Blocage des publicités";
+"Privacy and tracking" = "Vie privée et pistage";
+"Malware protection and security" = "Sécurité et protection contre les logiciels malveillants";
+"Multipurpose" = "Polyvalentes";
+"Cookie notices" = "Avis de cookies";
+"Social widgets" = "Widgets sociaux";
+"Annoyances" = "Nuisances";
+"Compatibility and fixes" = "Compatibilité et corrections";
+"Regional lists" = "Listes régionales";
+"Ads on international sites" = "Publicités des sites internationaux";
+"Tracking and analytics" = "Pistage et mesure d’audience";
+"Overlays, social widgets and cookie notices" = "Fenêtres superposées, widgets sociaux et avis de cookies";
+"Social sharing buttons and widgets" = "Boutons et widgets de partage social";
+"Promotional popups and overlays" = "Fenêtres promotionnelles et superpositions";
+"Third-party widgets, including support chats" = "Widgets tiers, y compris les chats d’assistance";
+"Anti-adblock notices" = "Avis anti-bloqueurs de publicité";
+"Advertising and tracking domains" = "Domaines de publicité et de pistage";
+"For everyday browsing. Blocks ad, tracker, phishing and malware domains while allowing crash reports." = "Pour la navigation quotidienne. Bloque les domaines de publicité, de pistage, d’hameçonnage et malveillants, tout en autorisant les rapports de plantage.";
+"A smaller download for everyday sites, including common crash trackers. Its domains are included in full PRO." = "Un téléchargement plus léger pour les sites courants, avec les traqueurs de plantage habituels. Ses domaines sont inclus dans la liste PRO complète.";
+"Covers less common trackers as well. Choose it for maximum coverage if you can make site exceptions." = "Couvre aussi des traqueurs plus rares. À choisir pour une couverture maximale si vous savez créer des exceptions par site.";
+"Arabic" = "Arabe";
+"Bulgarian" = "Bulgare";
+"Chinese" = "Chinois";
+"Czech and Slovak" = "Tchèque et slovaque";
+"Dutch" = "Néerlandais";
+"French" = "Français";
+"German" = "Allemand";
+"Greek" = "Grec";
+"Hungarian" = "Hongrois";
+"Indian languages" = "Langues indiennes";
+"Indonesian and Malay" = "Indonésien et malais";
+"Italian" = "Italien";
+"Japanese" = "Japonais";
+"Korean" = "Coréen";
+"Lithuanian" = "Lituanien";
+"Nordic countries" = "Pays nordiques";
+"Persian" = "Persan";
+"Polish" = "Polonais";
+"Portuguese" = "Portugais";
+"Russian" = "Russe";
+"Spanish" = "Espagnol";
+"Spanish and Portuguese" = "Espagnol et portugais";
+"Turkish" = "Turc";
+"Ukrainian" = "Ukrainien";
+"Vietnamese" = "Vietnamien";
+"Ad requests and page elements, alongside EasyList" = "Requêtes publicitaires et éléments de page, en complément d’EasyList";
+"Requests to known harmful resources" = "Requêtes vers des ressources connues comme nuisibles";
+"Tracking requests and page elements" = "Requêtes de pistage et éléments de page";
+"Exceptions that restore site functionality" = "Exceptions qui rétablissent le fonctionnement des sites";
+"Time-sensitive fixes for broken pages" = "Corrections urgentes pour les pages défaillantes";
+"Experimental rules that may affect site behaviour" = "Règles expérimentales qui peuvent modifier le comportement des sites";
+"Advertising requests and page elements" = "Requêtes publicitaires et éléments de page";
+"Advertising on mobile sites" = "Publicités des sites mobiles";
+"Cookie banners and consent overlays" = "Bannières de cookies et fenêtres de consentement";
+"Companion rules for EasyList and AdGuard cookie lists" = "Règles complémentaires aux listes de cookies EasyList et AdGuard";
+"Social sharing buttons and embedded widgets" = "Boutons de partage social et widgets intégrés";
+"Third-party Facebook widgets and connections" = "Widgets et connexions tierces de Facebook";
+"Prompts to install mobile apps" = "Invitations à installer des applications mobiles";
+"Promotional notices and other distractions" = "Annonces promotionnelles et autres distractions";
+"Page overlays and other distractions" = "Fenêtres superposées et autres distractions";
+"Embedded chat and support widgets" = "Widgets de chat et d’assistance intégrés";
+"AI assistant widgets on websites" = "Widgets d’assistants IA sur les sites web";
+"Newsletter signup prompts" = "Invitations à s’abonner à une newsletter";
+"Prompts to enable browser notifications" = "Demandes d’activation des notifications du navigateur";
+"Additional rules for overlays and intrusive widgets" = "Règles supplémentaires pour les superpositions et les widgets intrusifs";
+"Albanian" = "Albanais";
+"Estonian" = "Estonien";
+"Finnish" = "Finnois";
+"Hebrew" = "Hébreu";
+"Latvian" = "Letton";
+"Macedonian" = "Macédonien";
+"Romanian" = "Roumain";
+"Slovenian" = "Slovène";
+"Swedish" = "Suédois";
+"Thai" = "Thaï";
+
+/* DownloadMenu.swift */
+"Image" = "Image";
+"Disk Image" = "Image disque";
+"Movie" = "Vidéo";
+"Audio" = "Audio";
+"Zip Archive" = "Archive ZIP";
+"File" = "Fichier";
+"Copy %@" = "Copier %@";
+"Show in Finder" = "Afficher dans le Finder";
+"Pause Download" = "Suspendre le téléchargement";
+"Resume Download" = "Reprendre le téléchargement";
+"Hide from Cra" = "Masquer dans Cra";
+"Move to Trash" = "Placer dans la corbeille";
+
+/* DownloadRow.swift */
+"Paused" = "En pause";
+"Failed to Download" = "Échec du téléchargement";
+"Cancelled · from " = "Annulé · depuis ";
+"Cancelled" = "Annulé";
+"%@/%@ bytes" = "%@/%@ octets";
+"Download" = "Téléchargement";
+"%@ bytes" = "%@ octets";
+"%@ KB" = "%@ Ko";
+
+/* EaselTextBox.swift */
+"Start typing to enter text" = "Commencez à taper pour saisir du texte";
+
+/* ExitShortcut.swift */
+"Exit" = "Quitter";
+"Exit the current context. Such as closing a Peek window or exiting fullscreen." = "Quitte le contexte actuel, par exemple en fermant un Peek ou en sortant du plein écran.";
+"Edit the shortcut" = "Modifier le raccourci";
+"To exit full screen, press %@." = "Pour quitter le plein écran, appuyez sur %@.";
+
+/* ExtensionActionMenu.swift */
+"Options" = "Options";
+"Remove from Cra" = "Supprimer de Cra";
+"Unpin" = "Désépingler";
+"Pin" = "Épingler";
+"Manage Extension" = "Gérer l’extension";
+"View Web Permissions" = "Afficher les autorisations web";
+"Icon" = "Icône";
+
+/* ExtensionCommand.swift */
+"Extension: %@" = "Extension : %@";
+
+/* ExtensionInstallAsk.swift */
+"Add Extension" = "Ajouter l’extension";
+"This extension requires no special permissions." = "Cette extension ne demande aucune autorisation particulière.";
+"It can:" = "Elle peut :";
+"Add the “%@” extension to Cra?" = "Ajouter l’extension « %@ » à Cra ?";
+
+/* FindBarLayout.swift */
+"Find in page..." = "Rechercher dans la page…";
+"NOT FOUND" = "INTROUVABLE";
+"%@/%@" = "%@/%@";
+
+/* FolderShareLink.swift */
+"%@ Items" = "%@ éléments";
+
+/* GitLabLiveClient.swift */
+"Merge Requests" = "Merge requests";
+
+/* HomeBackground.swift */
+"Sand" = "Sable";
+"Ribbons" = "Rubans";
+"Dusk" = "Crépuscule";
+"Space Colors" = "Couleurs de l’espace";
+"Desktop Wallpaper" = "Fond d’écran du bureau";
+"Your Picture" = "Votre image";
+
+/* HomeExtras.swift */
+"Greeting" = "Message d’accueil";
+"Sites" = "Sites";
+"What's New" = "Nouveautés";
+"Cra works best as your default browser" = "Cra donne le meilleur de lui-même comme navigateur par défaut";
+"Try It for a Week" = "Essayer une semaine";
+"Set Cra as Default" = "Définir Cra par défaut";
+"You've had Cra as your default browser for a week" = "Cra est votre navigateur par défaut depuis une semaine";
+"Microsoft " = "Microsoft ";
+"Switch Back" = "Revenir à l’ancien";
+"Switch Back to %@" = "Revenir à %@";
+"Keep Cra" = "Garder Cra";
+"Good morning" = "Bonjour";
+"Good afternoon" = "Bon après-midi";
+"Good evening" = "Bonsoir";
+"Good night" = "Bonne nuit";
+"hides the sidebar" = "masque la barre latérale";
+"opens a Little Window" = "ouvre une petite fenêtre";
+"brings back the tab you closed" = "rouvre l’onglet que vous avez fermé";
+"copies the page's link" = "copie le lien de la page";
+"goes to the next space" = "passe à l’espace suivant";
+"pins a tab" = "épingle un onglet";
+"opens the link you copied" = "ouvre le lien que vous avez copié";
+"floats the video over every window" = "fait flotter la vidéo au-dessus de toutes les fenêtres";
+"Cra %@ is here" = "Cra %@ est arrivé";
+"See What's New" = "Voir les nouveautés";
+
+/* ImportReport.swift */
+"No %@s" = "Aucun %@";
+"%@ of %@ %@%@" = "%@ sur %@ %@%@";
+"Not a web page" = "Pas une page web";
+"Older than the newest %@ archived tabs" = "Plus ancien que les %@ derniers onglets archivés";
+"Not one of the live folder's items" = "Ne fait pas partie des éléments du dossier dynamique";
+"Could not be read" = "Lecture impossible";
+"Cra's own address" = "Adresse propre à Cra";
+"Only works in the browser it came from" = "Ne fonctionne que dans son navigateur d’origine";
+"%@ of %@" = "%@ sur %@";
+
+/* LibraryPage.swift */
+"Media" = "Médias";
+"Downloads" = "Téléchargements";
+"Easels" = "Easels";
+"Boosts" = "Boosts";
+"Search Media…" = "Rechercher dans les médias…";
+"Search Downloads…" = "Rechercher dans les téléchargements…";
+"Search Easels…" = "Rechercher dans les easels…";
+"Search Boosts…" = "Rechercher dans les Boosts…";
+"Search Archive…" = "Rechercher dans les archives…";
+
+/* LinkGroupFolder.swift */
+"Group %@" = "Groupe %@";
+
+/* LinkPreview.swift */
+"Open " = "Ouvrir ";
+
+/* LinkRouting.swift */
+"Is equal to" = "Est égal à";
+"Contains" = "Contient";
+
+/* LiveFolderModel.swift */
+"My Merge Requests" = "Mes merge requests";
+"Review Requests" = "Relectures demandées";
+"Assigned to Me" = "Qui me sont attribuées";
+"%@ minutes" = "%@ minutes";
+"%@ hours" = "%@ heures";
+
+/* MediaLibrary.swift */
+"Documents" = "Documents";
+"Desktop" = "Bureau";
+"Screenshots" = "Captures d’écran";
+"Copy Video" = "Copier la vidéo";
+"Copy Image" = "Copier l’image";
+"Send via iMessage" = "Envoyer par iMessage";
+
+/* MediaPreview.swift */
+"Just now" = "À l’instant";
+
+/* NewDocumentApp.swift */
+"Confluence Page" = "Document Confluence";
+"Google Doc" = "Document Google";
+"Notion Page" = "Document Notion";
+"Word Doc" = "Document Word";
+"New %@" = "Nouveau %@";
+
+/* OpenTabInLittleWindow.swift */
+"Open Tab in Little Window" = "Ouvrir l’onglet dans une petite fenêtre";
+
+/* PeekCloseConfirm.swift */
+"Hang up" = "Raccrocher";
+"Close" = "Fermer";
+"Confirm" = "Confirmer";
+
+/* PermissionPrompt.swift */
+"%@ is asking for a browser permission" = "%@ demande une autorisation du navigateur";
+"%@ wants to %@" = "%@ souhaite %@";
+"Allow %@ to use a browser permission?" = "Autoriser %@ à utiliser une autorisation du navigateur ?";
+"Allow %@ to %@?" = "Autoriser %@ à %@ ?";
+
+/* PickedTabsMenu.swift */
+"Copy Links" = "Copier les liens";
+"Share %@ Items…" = "Partager %@ éléments…";
+"Change Icon…" = "Changer l’icône…";
+"Unmute" = "Rétablir le son";
+"Mute" = "Couper le son";
+"Open in Split View" = "Ouvrir en écran partagé";
+"Duplicate" = "Dupliquer";
+"Move to" = "Déplacer vers";
+"New Group with %@ %@" = "Nouveau groupe avec %@ %@";
+"New Folder with %@ Items" = "Nouveau dossier avec %@ éléments";
+"Archive Items" = "Archiver les éléments";
+"Archive Tabs" = "Archiver les onglets";
+"Archive Tabs Below" = "Archiver les onglets en dessous";
+
+/* PinTabToast.swift */
+"Pinned Tab to %@" = "Onglet épinglé dans %@";
+"Un-Pinned Tab from %@" = "Onglet désépinglé de %@";
+"Pinned to %@" = "Épinglé dans %@";
+
+/* ProfileAutoArchive.swift */
+"Auto archived 1 tab" = "1 onglet archivé automatiquement";
+"Auto archived %@ tabs" = "%@ onglets archivés automatiquement";
+
+/* ProfileSyncNote.swift */
+"Profiles " = "Les profils ";
+"Profiles are " = "Les profils ne sont ";
+
+/* QuickActions.swift */
+"Use up to 32 letters, numbers, dashes or underscores. Start with a letter or number." = "32 lettres, chiffres, tirets ou traits de soulignement au maximum. Commencez par une lettre ou un chiffre.";
+"That alias is already in use." = "Cet alias est déjà utilisé.";
+"Enter an HTTP or HTTPS URL without a username or password." = "Saisissez une URL HTTP ou HTTPS sans nom d’utilisateur ni mot de passe.";
+"Enter a JavaScript snippet." = "Saisissez un extrait de JavaScript.";
+
+/* SidebarHeaderLayout.swift */
+"Reload" = "Actualiser";
+
+/* ReplacePinCommand.swift */
+"Replace Pin with Current Page" = "Remplacer l’onglet épinglé par la page actuelle";
+
+/* SettingsTab.swift */
+"Sync with iCloud" = "Synchroniser avec iCloud";
+"General" = "Général";
+"Design" = "Apparence";
+"Tabs & Links" = "Onglets et liens";
+"Shortcuts" = "Raccourcis";
+"Privacy" = "Confidentialité";
+"Pages" = "Pages";
+"App icon" = "Icône de l’application";
+"Command bar" = "Barre de commande";
+"Previews" = "Aperçus";
+"Behavior" = "Comportement";
+"New tabs" = "Nouveaux onglets";
+"Views" = "Affichages";
+"Containers" = "Conteneurs";
+"Max" = "Max";
+"Agents" = "Agents";
+"About" = "À propos";
+"Environment" = "Environnement";
+"Reports" = "Rapports";
+
+/* SharedBoost.swift */
+"Made by a newer Cra (format %@)." = "Créé par une version plus récente de Cra (format %@).";
+"It has no name." = "Il n’a pas de nom.";
+"Its name is longer than %@ characters." = "Son nom dépasse %@ caractères.";
+"Its description is longer than %@ characters." = "Sa description dépasse %@ caractères.";
+"“%@” isn’t a site." = "« %@ » n’est pas un site.";
+"“%@” isn’t a GitHub user name." = "« %@ » n’est pas un nom d’utilisateur GitHub.";
+"Its preview page isn’t a web address." = "Sa page d’aperçu n’est pas une adresse web.";
+"%@ is out of range." = "%@ : valeur hors limites.";
+"The hue" = "Teinte";
+"The tint" = "Coloration";
+"The secondary hue" = "Teinte secondaire";
+"Contrast" = "Contraste";
+"Brightness" = "Luminosité";
+"Saturation" = "Saturation";
+"The text size" = "Taille du texte";
+"“%@” isn’t one of the editor’s fonts." = "« %@ » ne fait pas partie des polices de l’éditeur.";
+"“%@” isn’t a text case." = "« %@ » n’est pas une casse de texte.";
+"It hides more than %@ things." = "Il masque plus de %@ éléments.";
+"Its CSS is longer than %@ characters." = "Son CSS dépasse %@ caractères.";
+"It doesn’t change anything." = "Il ne modifie rien.";
+"Its CSS escapes a letter or number (only punctuation may be escaped)." = "Son CSS échappe une lettre ou un chiffre (seule la ponctuation peut être échappée).";
+"Its CSS uses %@, which can load or run something." = "Son CSS utilise %@, qui peut charger ou exécuter quelque chose.";
+"Its CSS uses %@(), which loads from the web." = "Son CSS utilise %@(), qui charge du contenu depuis le web.";
+
+/* SharedExtensions.swift */
+"In every profile" = "Dans tous les profils";
+"In no profile" = "Dans aucun profil";
+"In " = "Dans ";
+"Shared with every profile" = "Partagée avec tous les profils";
+"Shared with " = "Partagée avec ";
+"It is shared, so it will be removed from every profile, each with its data." = "Elle est partagée : elle sera retirée de tous les profils, avec ses données dans chacun.";
+"It will be removed from every profile that has it." = "Elle sera retirée de tous les profils qui l’utilisent.";
+"It will be removed from this profile, with its data." = "Elle sera retirée de ce profil, avec ses données.";
+
+/* ShortcutPriority.swift */
+"Prefer Cra" = "Préférer Cra";
+"Use Both" = "Utiliser les deux";
+"Prefer Websites" = "Préférer les sites web";
+"When shortcuts conflict, Cra wins." = "En cas de conflit de raccourcis, Cra l’emporte.";
+"Press this shortcut once to use the website’s shortcut. Press it twice to use Cra’s shortcut." = "Appuyez une fois pour utiliser le raccourci du site web. Appuyez deux fois pour utiliser celui de Cra.";
+"When shortcuts conflict, the website wins." = "En cas de conflit de raccourcis, le site web l’emporte.";
+
+/* Address.svelte */
+"Search..." = "Rechercher…";
+
+/* SidebarClose.swift */
+"Close and Keep Pinned" = "Fermer et garder épinglé";
+"Archive this tab" = "Archiver cet onglet";
+"Archive this item" = "Archiver cet élément";
+"Close this item" = "Fermer cet élément";
+"Separate from Split View" = "Retirer de l’écran partagé";
+
+/* SidebarHeaderLayout.swift */
+"Toggle Sidebar" = "Afficher/masquer la barre latérale";
+"Force Reload" = "Forcer l’actualisation";
+"Clear Cookies" = "Effacer les cookies";
+
+/* SidebarModel.swift */
+"Personal" = "Personnel";
+"Automatic" = "Automatique";
+"Light" = "Clair";
+"Dark" = "Sombre";
+
+/* SiteEngines.swift */
+"Open in Chromium" = "Ouvrir dans Chromium";
+"Open in Safari’s Engine" = "Ouvrir dans le moteur de Safari";
+
+/* SpaceContainerRule.swift */
+"%@ tabs in “%@” are in containers of %@" = "%@ onglets de « %@ » sont dans des conteneurs de %@";
+"Containers Belong to a Profile" = "Les conteneurs appartiennent à un profil";
+"%@, but “%@” uses the %@ profile. Move %@ %@ to keep " = "%@, mais « %@ » utilise le profil %@. Déplacez %@ %@ pour conserver ";
+"Move to a space on %@" = "Déplacer vers un espace de %@";
+"Keep in %@" = "Garder dans %@";
+
+/* SpaceCreation.swift */
+"Separate your tabs for life,\nwork, projects, and more." = "Séparez vos onglets : vie perso,\ntravail, projets et plus encore.";
+"Separate your tabs for life, work, projects, and more." = "Séparez vos onglets : vie perso, travail, projets et plus encore.";
+
+/* SpaceRenameDialog.swift */
+"Rename “%@”" = "Renommer « %@ »";
+
+/* SplitDropProposal.swift */
+"Replace Tab" = "Remplacer l’onglet";
+"Add Top Split" = "Ajouter un volet en haut";
+"Add Left Split" = "Ajouter un volet à gauche";
+"Add Split Here" = "Ajouter un volet ici";
+
+/* SplitLayoutPreset.swift */
+"Side by Side" = "Côte à côte";
+"One Left, %@ Stacked" = "Un à gauche, %@ empilés";
+"%@ Stacked, One Right" = "%@ empilés, un à droite";
+"Grid" = "Grille";
+"Stacked" = "Empilés";
+"One on Top, %@ Below" = "Un en haut, %@ en bas";
+"%@ on Top, One Below" = "%@ en haut, un en bas";
+"Two" = "Deux";
+"Three" = "Trois";
+"Four" = "Quatre";
+"Five" = "Cinq";
+"Six" = "Six";
+"Seven" = "Sept";
+"Eight" = "Huit";
+
+/* SplitPaneSwap.swift */
+"Swap Panes" = "Intervertir les volets";
+"Swap With" = "Échanger avec";
+
+/* SuggestionDeletion.swift */
+"Delete Suggestion (⌥⌘⌫)" = "Supprimer la suggestion (⌥⌘⌫)";
+
+/* TabContainer.swift */
+"Work" = "Travail";
+"Banking" = "Banque";
+"Shopping" = "Achats";
+
+/* TabGroupEdits.swift */
+"Group" = "Groupe";
+"Share %@…" = "Partager le %@…";
+"Delete Folder (archives tabs)" = "Supprimer le dossier (archive les onglets)";
+"New Group" = "Nouveau groupe";
+"Move to %@" = "Déplacer vers %@";
+"Create %@" = "Créer un %@";
+
+/* TabsMenu.swift */
+"Unpin Tab" = "Désépingler l’onglet";
+"Pin Tab" = "Épingler l’onglet";
+
+/* TabRestoredToast.swift */
+"Tab restored to %@. Click to view." = "Onglet restauré dans %@. Cliquez pour l’afficher.";
+
+/* TabsMenu.swift */
+"Open in %@" = "Ouvrir dans %@";
+
+/* UpdatedCardRows.swift */
+"What’s new" = "Nouveautés";
+"Star on GitHub" = "Ajouter une étoile sur GitHub";
+"Sponsor Cra" = "Soutenir Cra";
+
+/* BoostEditor.svelte */
+"Back" = "Précédent";
+
+/* Sidebar.svelte */
+"Forward" = "Suivant";
+
+/* WindowShadow.swift */
+"At 20%% battery" = "À 20 %% de batterie";
+"On battery" = "Sur batterie";
+"Always" = "Toujours";
+
+/* Address.svelte */
+"Site Control Center" = "Centre de contrôle du site";
+
+/* BarField.svelte */
+"Search or address" = "Rechercher ou saisir une adresse";
+
+/* BlockLists.svelte */
+"Updating %@" = "Mise à jour de %@";
+"Remove %@" = "Retirer %@";
+"Remove this list" = "Retirer cette liste";
+"Built-in lists" = "Listes intégrées";
+"Filter lists" = "Listes de filtres";
+"%@, %@ of %@ selected" = "%@, %@ sur %@ sélectionnées";
+"%@ of %@ selected" = "%@ sur %@ sélectionnées";
+"Lists block third-party domains on the pages you visit." = "Les listes bloquent les domaines tiers sur les pages que vous visitez.";
+"Manage lists" = "Gérer les listes";
+"Update Enabled Lists" = "Mettre à jour les listes actives";
+"Add List…" = "Ajouter une liste…";
+"Your lists" = "Vos listes";
+"List address" = "Adresse de la liste";
+"Lists update by themselves from their hosts. Filtering stays on this computer." = "Les listes se mettent à jour toutes seules depuis leurs serveurs. Le filtrage reste sur cet ordinateur.";
+"Custom filters" = "Filtres personnalisés";
+"Use my filters" = "Utiliser mes filtres";
+"Apply your saved rules." = "Appliquer vos règles enregistrées.";
+"My filters" = "Mes filtres";
+"One domain, network rule, exception or element filter per line." = "Un domaine, une règle réseau, une exception ou un filtre d’élément par ligne.";
+"Edit…" = "Modifier…";
+"To allow network requests on a site, enter @@||example.org^$document." = "Pour autoriser les requêtes réseau d’un site, saisissez @@||example.org^$document.";
+"Save Changes" = "Enregistrer";
+"Done" = "Terminé";
+
+/* BoostEditor.svelte */
+"Original Saturation" = "Saturation d’origine";
+"Hide Selector Picker" = "Masquer le sélecteur CSS";
+"Show Selector Picker" = "Afficher le sélecteur CSS";
+"Hide Developer Tools" = "Masquer les outils de développement";
+"Show Developer Tools" = "Afficher les outils de développement";
+"Refresh this Page" = "Actualiser cette page";
+"Undo" = "Annuler la modification";
+"Invert lightness" = "Inverser la luminosité";
+"Advanced color controls" = "Réglages de couleur avancés";
+"Reset to original colors" = "Rétablir les couleurs d’origine";
+"Change text size" = "Changer la taille du texte";
+"Size" = "Taille";
+"Change text case" = "Changer la casse du texte";
+"Case" = "Casse";
+"Zap, %@" = "Zapper, %@";
+"Zap" = "Zapper";
+"Click things on the page to hide them" = "Cliquez sur des éléments de la page pour les masquer";
+"Code" = "Code";
+
+/* BoostList.svelte */
+"%@, %@, off" = "%@, %@, désactivé";
+"Boost on" = "Boost activé";
+
+/* BoostWheel.svelte */
+"Color" = "Couleur";
+
+/* CommandBar.svelte */
+"Suggestions" = "Suggestions";
+"Delete suggestion" = "Supprimer la suggestion";
+
+/* Elsewhere.svelte */
+"Open in another window" = "Ouvert dans une autre fenêtre";
+"A page shows in one window at a time. Click here to see it in this window." = "Une page ne s’affiche que dans une fenêtre à la fois. Cliquez ici pour la voir dans celle-ci.";
+"Show Here" = "Afficher ici";
+
+/* Home.svelte */
+"Hide" = "Masquer";
+"Hide %@" = "Masquer %@";
+"Customize New Tab" = "Personnaliser le nouvel onglet";
+"Search or enter address" = "Rechercher ou saisir une adresse";
+"Remove from History" = "Supprimer de l’historique";
+"Open a tab or file" = "Ouvrir un onglet ou un fichier";
+
+/* IconPicker.svelte */
+"Space icon" = "Icône de l’espace";
+"Kind" = "Type";
+"Emoji" = "Emoji";
+"Remove Icon" = "Retirer l’icône";
+"Search" = "Rechercher";
+"Search emoji" = "Rechercher un emoji";
+"Search icons" = "Rechercher une icône";
+"Symbol Category" = "Catégorie de symboles";
+"Suggested" = "Suggestions";
+"All Symbols" = "Tous les symboles";
+"No Symbols" = "Aucun symbole";
+"Drop a PNG or SVG here" = "Déposez un PNG ou un SVG ici";
+"Choose Another…" = "En choisir une autre…";
+"Choose Image…" = "Choisir une image…";
+"Tint with theme" = "Teinter selon le thème";
+"That file isn't a picture Cra can read." = "Cra ne peut pas lire cette image.";
+"Drawn in the theme's colour, as the symbols are." = "Dessinée dans la couleur du thème, comme les symboles.";
+"Shown in full colour when the space is open, faded when it isn't." = "Affichée en couleurs quand l’espace est ouvert, estompée sinon.";
+
+/* Import.svelte */
+"Import now to get connected" = "Importez vos données";
+"Unlock your data for import" = "Déverrouillez vos données";
+"Import a bookmarks file" = "Importer des marque-pages";
+"Import %@ passwords" = "Mots de passe de %@";
+"Select spaces to import" = "Choisissez vos espaces";
+"Keep your favorites handy" = "Vos favoris à portée de main";
+"Make it yours" = "Personnalisez Cra";
+"Imported from %@" = "Importé depuis %@";
+"Importing from %@" = "Importation depuis %@";
+"Import once and stay in your flow. Your spaces, tabs, folders and passwords come with you." = "Vos espaces, onglets, dossiers et mots de passe vous suivent. Importez-les une fois et continuez sur votre lancée.";
+"Some data is encrypted. Windows opens it for you, and it goes straight into Cra." = "Certaines données sont chiffrées. Windows les ouvre pour vous, et elles vont directement dans Cra.";
+"Some data is encrypted, so your keyring may ask for your password to open the selected profiles." = "Certaines données sont chiffrées : votre trousseau peut demander votre mot de passe pour ouvrir ces profils.";
+"Some data is encrypted, so your keyring may ask for your password to bring it securely into Cra." = "Certaines données sont chiffrées : votre trousseau peut demander votre mot de passe pour les importer dans Cra.";
+"Export your bookmarks as an HTML file from any browser, then drop the file here. Only bookmarks come over." = "Exportez vos marque-pages en HTML depuis un navigateur, puis déposez le fichier ici. Rien d’autre n’est importé.";
+"%@ To bring its passwords, in %@, open Settings ▸ Passwords ▸ ⋯ ▸ Export Passwords, then drop the file here." = "%@ Dans %@, Paramètres ▸ Mots de passe ▸ ⋯ ▸ Exporter les mots de passe, puis déposez le fichier ici.";
+"In %@, open Settings ▸ Passwords ▸ ⋯ ▸ Export Passwords, then drop the file here." = "Dans %@, ouvrez Paramètres ▸ Mots de passe ▸ ⋯ ▸ Exporter les mots de passe, puis déposez le fichier ici.";
+"Pin the apps you use most so they're always a click away in Cra." = "Épinglez les applications que vous utilisez le plus pour les garder à portée de clic dans Cra.";
+"Pick the theme color and layout that feel right for you." = "Choisissez la couleur et la disposition qui vous plaisent.";
+"Your bookmarks come over as one space, with their folders." = "Vos marque-pages forment un espace, avec leurs dossiers.";
+"We'll import your %@ spaces, tabs, and folders to Cra." = "Les espaces, onglets et dossiers de %@ arrivent.";
+"Skip" = "Passer";
+"Browser" = "Navigateur";
+"Bookmarks" = "Marque-pages";
+"An HTML file" = "Un fichier HTML";
+"Not on this computer" = "Pas sur cet ordinateur";
+"Continue" = "Continuer";
+"A calmer way" = "Naviguez";
+"to browse" = "plus sereinement";
+"Cra is a browser with a sidebar instead of a tab strip. Spaces, pinned tabs, a command bar that learns, and an archive that tidies up after you." = "Cra remplace la barre d’onglets par une barre latérale. Espaces, onglets épinglés, barre de commande qui apprend et archives qui rangent derrière vous.";
+"Get Started" = "Commencer";
+"Fast, secure, and packed with all your browser essentials" = "Rapide, sûr et doté de tout l’essentiel d’un navigateur";
+"Set Cra as default browser" = "Définir Cra comme navigateur par défaut";
+"Cra already opens your links" = "Cra ouvre déjà vos liens";
+"Open links and web pages in Cra by default" = "Ouvrir les liens et les pages web dans Cra par défaut";
+"Automatically open Cra when you sign in" = "Ouvrir Cra automatiquement à l’ouverture de session";
+"Privacy in Cra," = "Vos données dans Cra :";
+"you're in control" = "c’est vous qui décidez";
+"Cra works fully signed out. Your spaces, tabs and archive are plain files on this computer." = "Cra fonctionne sans compte. Vos espaces, onglets et archives sont de simples fichiers sur cet ordinateur.";
+"Enable AdAway" = "Activer AdAway";
+"Block third-party ad and tracker domains with this offline list." = "Bloque les domaines tiers de publicité et de pistage avec cette liste hors ligne.";
+"Enable Anudeep’s Blacklist" = "Activer la liste noire d’Anudeep";
+"Block additional advertising and tracking servers." = "Bloque d’autres serveurs de publicité et de pistage.";
+"Pin %@" = "Épingler %@";
+"Theme color" = "Couleur du thème";
+"Color %@" = "Couleur %@";
+"Choose where the address bar goes:" = "Choisissez l’emplacement de la barre d’adresse :";
+"Welcome to your new" = "Bienvenue dans votre nouveau";
+"home on the internet" = "chez-vous sur Internet";
+"Start browsing" = "Commencer à naviguer";
+"Passwords and sign-ins" = "Mots de passe et connexions";
+"So you don't have to enter all your passwords again" = "Pour ne pas avoir à ressaisir tous vos mots de passe";
+"Reading…" = "Lecture…";
+"Waiting for password" = "En attente du mot de passe";
+"Remove the file" = "Retirer le fichier";
+"Choose .%@ file or drag it here" = "Choisissez un fichier .%@ ou glissez-le ici";
+"Also bring over" = "Importer aussi";
+"Hold on while we fetch your data" = "Récupération des données";
+"Everything is in place." = "Tout est en place.";
+"You're all set" = "Tout est prêt";
+"Something went wrong" = "Une erreur s’est produite";
+"%@ You'll sign in to those sites again in Cra." = "%@ Vous devrez vous reconnecter à ces sites dans Cra.";
+"Your passwords and cookies are now available in Cra. Start browsing and you'll be signed in to your sites." = "Vos mots de passe et cookies sont dans Cra. Commencez à naviguer : vous serez connecté à vos sites.";
+"Cra was unable to import your passwords and cookies. You can try again now or skip this step." = "Cra n’a pas pu importer vos mots de passe et vos cookies. Vous pouvez réessayer maintenant ou passer cette étape.";
+"Try Again" = "Réessayer";
+"Not imported" = "Non importé";
+"%@ not imported" = "%@ non importés";
+
+/* Intro.svelte */
+"Welcome to Cra" = "Bienvenue dans Cra";
+
+/* Library.svelte */
+"Open Downloads Folder" = "Ouvrir le dossier Téléchargements";
+"Remove from Archive" = "Supprimer des archives";
+"Library pages" = "Pages de la bibliothèque";
+"Exit the Library" = "Quitter la bibliothèque";
+"Exit the Library (Esc)" = "Quitter la bibliothèque (Échap)";
+"Filter" = "Filtrer";
+"More" = "Plus";
+
+/* Lights.svelte */
+"Close window" = "Fermer la fenêtre";
+"Minimize window" = "Réduire la fenêtre";
+"Zoom window" = "Agrandir la fenêtre";
+
+/* Little.svelte */
+"Not secure" = "Non sécurisé";
+"Edit address" = "Modifier l’adresse";
+"Open this page in %@ as a tab" = "Ouvrir cette page dans %@ comme onglet";
+"More Spaces" = "Plus d’espaces";
+"Open in" = "Ouvrir dans";
+"Search Spaces..." = "Rechercher un espace…";
+"Search Spaces" = "Rechercher un espace";
+"No results" = "Aucun résultat";
+
+/* Media.svelte */
+"Your Media in the Library" = "Vos médias dans la bibliothèque";
+"Quickly grab screenshots, images, and videos from your computer by showing them in the Cra Library!" = "Retrouvez vite les captures d’écran, images et vidéos de votre ordinateur en les affichant dans la bibliothèque de Cra !";
+"Show Media" = "Afficher les médias";
+"Media never leaves your computer and is not viewable by anyone but you." = "Vos médias ne quittent jamais votre ordinateur et personne d’autre que vous ne peut les voir.";
+"Video" = "Vidéo";
+
+/* MediaPreview.svelte */
+"Previous" = "Précédent";
+"Next" = "Suivant";
+"Open" = "Ouvrir";
+
+/* Menu.svelte */
+"Custom color %@" = "Couleur personnalisée %@";
+"Custom Color" = "Couleur personnalisée";
+
+/* NewSpace.svelte */
+"Create a Space" = "Créer un espace";
+"Name of the space" = "Nom de l’espace";
+"Space Name…" = "Nom de l’espace…";
+"Create Space" = "Créer l’espace";
+
+/* PageOver.svelte */
+"Find in page" = "Rechercher dans la page";
+
+/* PaneBar.svelte */
+"Show Sidebar" = "Afficher la barre latérale";
+"Split View Options" = "Options de l’écran partagé";
+"Stop" = "Arrêter";
+"Address" = "Adresse";
+"Cra menu" = "Menu de Cra";
+
+/* Peek.svelte */
+"Close (Ctrl+W)" = "Fermer (Ctrl+W)";
+"Expand" = "Agrandir";
+"Expand (Ctrl+O)" = "Agrandir (Ctrl+O)";
+"Add To Split" = "Ajouter à l’écran partagé";
+
+/* Permission.svelte */
+"Not Now" = "Plus tard";
+"Allow" = "Autoriser";
+"Click the %@ to change this any time" = "Modifiable à tout moment : %@";
+"lock" = "cadenas";
+
+/* ProfileDialog.svelte */
+"Create a new Profile" = "Créer un profil";
+"Which Spaces should use this Profile?" = "Quels espaces doivent utiliser ce profil ?";
+"Change %@’s Profile" = "Changer le profil de %@";
+"Change %@ Profile" = "Changer le profil de %@";
+"%@’s" = "%@";
+"Each Profile has different browser data, so you might get logged out of some websites, see different Favorites up top, or need to re-install extensions." = "Chaque profil a ses propres données de navigation : vous pourriez être déconnecté de certains sites, voir d’autres favoris en haut ou devoir réinstaller des extensions.";
+"%@ Profile" = "Profil de %@";
+"ESC" = "ÉCHAP";
+"Profiles make your Spaces truly separate — with their own history, saved passwords, extensions, and other browsing data. No more flipping between work and personal accounts!" = "Les profils séparent vraiment vos espaces : chacun a son historique, ses mots de passe enregistrés, ses extensions et ses autres données de navigation. Fini les allers-retours entre comptes personnels et professionnels !";
+"What do you want to call this Profile?" = "Comment voulez-vous appeler ce profil ?";
+"These Spaces will start fresh in your brand new Profile — so you’ll have to log back in to websites, re-save your passwords, add extensions, etc. You can always switch back to your previous Profile though if you forgot something!" = "Ces espaces partiront de zéro dans votre tout nouveau profil : vous devrez vous reconnecter aux sites, réenregistrer vos mots de passe, ajouter vos extensions, etc. Vous pourrez toujours revenir à votre profil précédent si vous avez oublié quelque chose !";
+"Create Profile" = "Créer le profil";
+
+/* Profiles.svelte */
+"Your Profiles" = "Vos profils";
+"Create Profile…" = "Créer un profil…";
+"Delete Profile…" = "Supprimer le profil…";
+"Delete “%@”…" = "Supprimer « %@ »…";
+"The default Profile cannot be deleted." = "Le profil par défaut ne peut pas être supprimé.";
+"Rename Profile…" = "Renommer le profil…";
+"Rename “%@”…" = "Renommer « %@ »…";
+"Your Data and Settings" = "Vos données et réglages";
+
+/* SearchEngines.svelte */
+"Turn off the extension" = "Désactiver l’extension";
+"“%@” sets your search engine" = "« %@ » définit votre moteur de recherche";
+"Turn it off to search with %@. You can turn it on again in Extensions." = "Désactivez-la pour rechercher avec %@. Vous pourrez la réactiver dans Extensions.";
+"Turn Off" = "Désactiver";
+"Keyword" = "Mot-clé";
+"Edit %@" = "Modifier %@";
+"Change the name and the keyword" = "Modifier le nom et le mot-clé";
+"Add a search engine" = "Ajouter un moteur de recherche";
+"Its address, with %%s where the search words go. Every profile gets it." = "Son adresse, avec %%s à la place des mots recherchés. Il est ajouté à tous les profils.";
+
+/* Settings.svelte */
+"Customized Shortcuts" = "Raccourcis personnalisés";
+"Default Shortcuts" = "Raccourcis par défaut";
+"Close Settings" = "Fermer les réglages";
+"Search Settings (Ctrl+F)" = "Rechercher dans les réglages (Ctrl+F)";
+"Search Settings" = "Rechercher dans les réglages";
+"Search every setting" = "Rechercher parmi tous les réglages";
+"Type what you’re looking for: a setting, a switch or a tab." = "Tapez ce que vous cherchez : un réglage, une option ou un onglet.";
+"No settings match “%@”." = "Aucun réglage ne correspond à « %@ ».";
+"Search shortcuts" = "Rechercher un raccourci";
+"Type a feature name or shortcut (like “Ctrl E”)" = "Tapez un nom de fonction ou un raccourci (comme « Ctrl E »)";
+"Custom Shortcuts" = "Raccourcis personnalisés";
+"Click, then press the new shortcut. Esc cancels, Backspace removes it." = "Cliquez, puis appuyez sur le nouveau raccourci. Échap annule, Retour arrière le supprime.";
+"Press keys…" = "Appuyez sur les touches…";
+"Change Shortcut" = "Modifier le raccourci";
+"Record Shortcut" = "Enregistrer un raccourci";
+"This shortcut conflicts with another shortcut: " = "Ce raccourci est en conflit avec un autre raccourci : ";
+"This shortcut conflicts with other shortcuts: " = "Ce raccourci est en conflit avec d’autres raccourcis : ";
+"Change shortcuts for your favorite actions, and even choose whether Cra or a website takes priority." = "Modifiez les raccourcis de vos actions préférées et choisissez même qui, de Cra ou d’un site web, a la priorité.";
+
+/* Sidebar.svelte */
+"Move to…" = "Déplacer vers…";
+"Space menu" = "Menu de l’espace";
+"Create" = "Créer";
+
+/* SiteControls.svelte */
+"Manage" = "Gérer";
+"Enabled" = "Activé";
+"Your connection to this site is secure" = "Votre connexion à ce site est sécurisée";
+"Your connection to this site is not secure" = "Votre connexion à ce site n’est pas sécurisée";
+"Secure" = "Sécurisé";
+"Not Secure" = "Non sécurisé";
+
+/* SpaceCards.svelte */
+"Edit Theme Color" = "Modifier la couleur du thème";
+"Drag to Reorder Space" = "Glissez pour réorganiser l’espace";
+"%@ options" = "Options de %@";
+"New Space" = "Nouvel espace";
+
+/* SplitRow.svelte */
+"Close %@" = "Fermer %@";
+"Archive %@" = "Archiver %@";
+
+/* TabRow.svelte */
+"Create Group" = "Créer un groupe";
+"Create Folder" = "Créer un dossier";
+"Close tab group" = "Fermer le groupe d’onglets";
+"Close This Folder" = "Fermer ce dossier";
+
+/* ThemeEditor.svelte */
+"Color pad" = "Palette de couleurs";
+"Tap to pick a color for this space" = "Touchez pour choisir une couleur pour cet espace";
+"Remove a color" = "Retirer une couleur";
+"Add a color" = "Ajouter une couleur";
+"Hex color" = "Couleur hexadécimale";
+"#Hex" = "#Hex";
+"Type a hex code and press Return. Two or three codes make a gradient." = "Saisissez un code hexadécimal et appuyez sur Entrée. Deux ou trois codes forment un dégradé.";
+"Move to previous preset page." = "Aller à la page de préréglages précédente.";
+"Set space color to %@" = "Définir la couleur de l’espace : %@";
+"Move to next preset page." = "Aller à la page de préréglages suivante.";
+"Intensity" = "Intensité";
+"Grain" = "Grain";
+
+/* WindowButtons.svelte */
+"Minimize" = "Réduire";
+"Maximize" = "Agrandir";
+
+/* ZapShelf.svelte */
+"Restore %@" = "Rétablir %@";
+"Click to unzap" = "Cliquez pour rétablir";
+"Click elements on the page to %@ them" = "Cliquez sur des éléments de la page pour les %@";
+
+/* boosts.ts */
+"Rename this Boost…" = "Renommer ce Boost…";
+"Shuffle" = "Au hasard";
+"Reset all Edits" = "Annuler toutes les modifications";
+"Delete this Boost" = "Supprimer ce Boost";
+"Share Boost…" = "Partager le Boost…";
+"All Boosts…" = "Tous les Boosts…";
+"Turn On" = "Activer";
+
+/* home.ts */
+"Open File…" = "Ouvrir un fichier…";
+"Open in New Tab" = "Ouvrir dans un nouvel onglet";
+"Move Left" = "Déplacer à gauche";
+"Move Right" = "Déplacer à droite";
+"Remove “%@”" = "Retirer « %@ »";
+
+/* media.ts */
+"Show media" = "Afficher les médias";
+"Hide Media" = "Masquer les médias";
+
+/* menus.ts */
+"Move to Group" = "Déplacer vers un groupe";
+"Move to Folder" = "Déplacer vers un dossier";
+"Share Split View…" = "Partager l’écran partagé…";
+"Separate All Tabs" = "Séparer tous les onglets";
+"Add Tab…" = "Ajouter un onglet…";
+"Convert to Horizontal Split View" = "Passer en écran partagé horizontal";
+"Convert to Vertical Split View" = "Passer en écran partagé vertical";
+"Tab Options" = "Options de l’onglet";
+"Copy link as Markdown" = "Copier le lien en Markdown";
+"Archive Item" = "Archiver l’élément";
+"Reset Name and Icon" = "Rétablir le nom et l’icône";
+"Rename…" = "Renommer…";
+"Archive Other Tabs" = "Archiver les autres onglets";
+"Archive Tabs Above" = "Archiver les onglets au-dessus";
+"Use Site Icon" = "Utiliser l’icône du site";
+"Tab Color" = "Couleur de l’onglet";
+"Remove Color" = "Retirer la couleur";
+"Use Page Title" = "Utiliser le titre de la page";
+"Edit Pinned URL…" = "Modifier l’URL épinglée…";
+"Replace Pinned URL with Current" = "Remplacer l’URL épinglée par l’actuelle";
+"Customize Page…" = "Personnaliser la page…";
+"Remove Favorite" = "Retirer des favoris";
+"Remove Pin" = "Désépingler";
+"Archive Tab" = "Archiver l’onglet";
+"Live Folders" = "Dossiers dynamiques";
+"Icon Color" = "Couleur de l’icône";
+"Auto" = "Auto";
+"White" = "Blanc";
+"Black" = "Noir";
+"Copy All Links as Markdown" = "Copier tous les liens en Markdown";
+"Delete Live Folder" = "Supprimer le dossier dynamique";
+"Remove header" = "Retirer l’en-tête";
+"New Folder Inside" = "Nouveau dossier à l’intérieur";
+"Share Folder…" = "Partager le dossier…";
+"Separate Tabs" = "Séparer les onglets";
+"Copy All Links" = "Copier tous les liens";
+"Share Group…" = "Partager le groupe…";
+"Change Space Icon…" = "Changer l’icône de l’espace…";
+"Rename Space…" = "Renommer l’espace…";
+"Edit Theme Color…" = "Modifier la couleur du thème…";
+"Set Profile" = "Définir le profil";
+"New Profile…" = "Nouveau profil…";
+"Search Engine" = "Moteur de recherche";
+"Hide Space Header" = "Masquer l’en-tête de l’espace";
+"Show Space Header" = "Afficher l’en-tête de l’espace";
+"Delete Space" = "Supprimer l’espace";
+
+/* symbols.ts */
+"Star" = "Étoile";
+"Bookmark" = "Marque-page";
+"Heart" = "Cœur";
+"Lightning" = "Éclair";
+"Triangle" = "Triangle";
+"Asterisk" = "Astérisque";
+"Bell" = "Cloche";
+"Lightbulb" = "Ampoule";
+"Chat" = "Discussion";
+"People" = "Personnes";
+"Tools" = "Outils";
+"Egg" = "Œuf";
+"Circle" = "Cercle";
+"Moon" = "Lune";
+"Planet" = "Planète";
+"Leaf" = "Feuille";
+"Cloud" = "Nuage";
+"Paw" = "Patte";
+"Cutlery" = "Couverts";
+"Airplane" = "Avion";
+"Music" = "Musique";
+"Skull" = "Crâne";
+
+/* main.js */
+"My Pull Requests" = "Mes pull requests";
+"Repositories" = "Dépôts";
+"Repositories with active pull requests." = "Dépôts avec des pull requests actives.";
+"Add an Azure DevOps Live Folder" = "Ajouter un dossier dynamique Azure DevOps";
+"Enter your organization’s address, or your Azure DevOps Server collection. The folder signs in with this Space’s Profile." = "Saisissez l’adresse de votre organisation ou de votre collection Azure DevOps Server. Le dossier se connecte avec le profil de cet espace.";
+"That isn’t an Azure DevOps address" = "Ce n’est pas une adresse Azure DevOps";
+"Use the address you open Azure DevOps at, like https://dev.azure.com/example." = "Utilisez l’adresse à laquelle vous ouvrez Azure DevOps, par exemple https://dev.azure.com/example.";
+"Not signed in to Azure DevOps" = "Non connecté à Azure DevOps";
+"Azure DevOps rate limit exceeded" = "Limite de requêtes Azure DevOps dépassée";
+"Could not load pull requests. Check the organization’s address and your access." = "Impossible de charger les pull requests. Vérifiez l’adresse de l’organisation et vos droits d’accès.";
+"Failed to update: Azure DevOps can’t be reached" = "Échec de la mise à jour : Azure DevOps est injoignable";
+"Sign In to Azure DevOps…" = "Se connecter à Azure DevOps…";
+"Sign back in to Azure DevOps." = "Reconnectez-vous à Azure DevOps.";
+"Pull requests from you and your team will show up here automatically" = "Vos pull requests et celles de votre équipe apparaîtront ici automatiquement";
+"We’re having trouble connecting to Azure DevOps; click here to see your Pull Requests." = "Connexion à Azure DevOps difficile ; cliquez ici pour voir vos pull requests.";
+
+/* manifest.json */
+"Azure DevOps" = "Azure DevOps";
+"New Azure DevOps Live Folder" = "Nouveau dossier dynamique Azure DevOps";
+"Add a folder that fills itself with your Azure DevOps pull requests." = "Ajoutez un dossier qui se remplit tout seul avec vos pull requests Azure DevOps.";
+
+/* main.js */
+"Google Docs" = "Google Docs";
+"Google Sheets" = "Google Sheets";
+"Google Slides" = "Google Slides";
+"Not signed in to Google Drive" = "Non connecté à Google Drive";
+"Google Drive asked to wait" = "Google Drive demande de patienter";
+"Failed to update: unexpected Google Drive page" = "Échec de la mise à jour : page Google Drive inattendue";
+"Failed to update: Google Drive can’t be reached" = "Échec de la mise à jour : Google Drive est injoignable";
+"Sign In to Google…" = "Se connecter à Google…";
+"Sign back in to Google Drive." = "Reconnectez-vous à Google Drive.";
+"Google Docs, Sheets and Slides you open will show up here automatically" = "Les fichiers Google Docs, Sheets et Slides que vous ouvrez apparaîtront ici automatiquement";
+"We’re having trouble connecting to Google Drive; click here to see your recent files." = "Connexion à Google Drive difficile ; cliquez ici pour voir vos fichiers récents.";
+
+/* manifest.json */
+"New Documents Live Folder" = "Nouveau dossier dynamique de documents";
+"Add a folder that fills itself with the Google Docs, Sheets and Slides you opened lately." = "Ajoutez un dossier qui se remplit tout seul avec les fichiers Google Docs, Sheets et Slides ouverts récemment.";
+
+/* main.js */
+"Created by Me" = "Créées par moi";
+"Team Review Requests" = "Relectures demandées à l’équipe";
+"This list is generated based on your currently active pull requests." = "Cette liste est établie d’après vos pull requests actives.";
+"Single Sign-On" = "Authentification unique";
+"Required" = "Requise";
+"SSO ensures all of your organizations’ PRs appear" = "L’authentification unique (SSO) fait apparaître les PR de toutes vos organisations";
+"Not signed in to GitHub" = "Non connecté à GitHub";
+"GitHub rate limit exceeded" = "Limite de requêtes GitHub dépassée";
+"Failed to update: unexpected GitHub response" = "Échec de la mise à jour : réponse GitHub inattendue";
+"Failed to update: GitHub can’t be reached" = "Échec de la mise à jour : GitHub est injoignable";
+"Login with SSO to unlock this folder" = "Connectez-vous par SSO pour déverrouiller ce dossier";
+"Sign In to GitHub…" = "Se connecter à GitHub…";
+"Sign back in to GitHub." = "Reconnectez-vous à GitHub.";
+"We’re having trouble connecting to GitHub; click here to see your Pull Requests." = "Connexion à GitHub difficile ; cliquez ici pour voir vos pull requests.";
+
+/* manifest.json */
+"GitHub" = "GitHub";
+"New GitHub Live Folder" = "Nouveau dossier dynamique GitHub";
+"Add a folder that fills itself with your open pull requests and review requests." = "Ajoutez un dossier qui se remplit tout seul avec vos pull requests ouvertes et les relectures demandées.";
+
+/* main.js */
+"Projects" = "Projets";
+"Projects with active merge requests." = "Projets avec des merge requests actives.";
+"Add a GitLab Live Folder" = "Ajouter un dossier dynamique GitLab";
+"Enter your GitLab’s address, or leave it empty for GitLab.com. The folder signs in with this Space’s Profile." = "Saisissez l’adresse de votre GitLab, ou laissez vide pour GitLab.com. Le dossier se connecte avec le profil de cet espace.";
+"That isn’t a GitLab address" = "Ce n’est pas une adresse GitLab";
+"Use the address you open GitLab at, like https://gitlab.example.com." = "Utilisez l’adresse à laquelle vous ouvrez GitLab, par exemple https://gitlab.example.com.";
+"Not signed in to GitLab" = "Non connecté à GitLab";
+"GitLab rate limit exceeded" = "Limite de requêtes GitLab dépassée";
+"Failed to update: unexpected GitLab response" = "Échec de la mise à jour : réponse GitLab inattendue";
+"Failed to update: GitLab can’t be reached" = "Échec de la mise à jour : GitLab est injoignable";
+"Sign In to GitLab…" = "Se connecter à GitLab…";
+"Sign back in to GitLab." = "Reconnectez-vous à GitLab.";
+"Merge requests from you and your team will show up here automatically" = "Vos merge requests et celles de votre équipe apparaîtront ici automatiquement";
+"We’re having trouble connecting to GitLab; click here to see your Merge Requests." = "Connexion à GitLab difficile ; cliquez ici pour voir vos merge requests.";
+
+/* manifest.json */
+"GitLab" = "GitLab";
+"New GitLab Live Folder" = "Nouveau dossier dynamique GitLab";
+"Add a folder that fills itself with your merge requests." = "Ajoutez un dossier qui se remplit tout seul avec vos merge requests.";
+
+/* main.js */
+"Jira Issues" = "Tickets Jira";
+"Issues" = "Tickets";
+"Reported by Me" = "Rapportés par moi";
+"Watched by Me" = "Suivis par moi";
+"To Do" = "À faire";
+"In Progress" = "En cours";
+"Projects with issues matching your filters." = "Projets dont des tickets correspondent à vos filtres.";
+"Add a Jira Live Folder" = "Ajouter un dossier dynamique Jira";
+"Enter the address you open Jira at: your Jira Cloud site, or your Jira Data Center server with its path if needed. The folder signs in with this Space’s Profile." = "Saisissez l’adresse à laquelle vous ouvrez Jira : votre site Jira Cloud, ou votre serveur Jira Data Center avec son chemin si nécessaire. Le dossier se connecte avec le profil de cet espace.";
+"That isn’t a Jira address" = "Ce n’est pas une adresse Jira";
+"Use the address you open Jira at, like https://example.atlassian.net or https://jira.example.com." = "Utilisez l’adresse à laquelle vous ouvrez Jira, par exemple https://example.atlassian.net ou https://jira.example.com.";
+"Not signed in to Jira" = "Non connecté à Jira";
+"Jira rate limit exceeded" = "Limite de requêtes Jira dépassée";
+"Could not load Jira issues. Check the server address and your access permissions." = "Impossible de charger les tickets Jira. Vérifiez l’adresse du serveur et vos droits d’accès.";
+"Failed to update: Jira can’t be reached" = "Échec de la mise à jour : Jira est injoignable";
+"Sign In to Jira…" = "Se connecter à Jira…";
+"Sign back in to Jira." = "Reconnectez-vous à Jira.";
+"No Jira issues match your filters" = "Aucun ticket Jira ne correspond à vos filtres";
+"We’re having trouble connecting to Jira; click here to open your issues." = "Connexion à Jira difficile ; cliquez ici pour ouvrir vos tickets.";
+
+/* manifest.json */
+"Jira" = "Jira";
+"New Jira Live Folder" = "Nouveau dossier dynamique Jira";
+"Add a folder that fills itself with your Jira issues." = "Ajoutez un dossier qui se remplit tout seul avec vos tickets Jira.";
+
+/* main.js */
+"RSS Feed" = "Flux RSS";
+"Item Limit" = "Nombre d’éléments";
+"5 items" = "5 éléments";
+"10 items" = "10 éléments";
+"25 items" = "25 éléments";
+"50 items" = "50 éléments";
+"Time Range" = "Période";
+"Last 24 hours" = "Dernières 24 heures";
+"Last 7 days" = "7 derniers jours";
+"Last 30 days" = "30 derniers jours";
+"All time" = "Depuis toujours";
+"Add an RSS Live Folder" = "Ajouter un dossier dynamique RSS";
+"Enter a feed URL or any website address to auto-discover its RSS or Atom feed." = "Saisissez l’URL d’un flux ou l’adresse d’un site web pour détecter automatiquement son flux RSS ou Atom.";
+"That isn’t a valid web address" = "Ce n’est pas une adresse web valide";
+"Enter an http:// or https:// website or feed URL, like https://example.com/feed.xml." = "Saisissez l’URL en http:// ou https:// d’un site web ou d’un flux, par exemple https://example.com/feed.xml.";
+"Feed requires sign-in or access permission" = "Le flux exige une connexion ou une autorisation d’accès";
+"Feed server rate limit exceeded" = "Limite de requêtes du serveur du flux dépassée";
+"Could not find or parse an RSS or Atom feed at that address" = "Aucun flux RSS ou Atom lisible à cette adresse";
+"Failed to update: feed can’t be reached" = "Échec de la mise à jour : flux injoignable";
+"Open Feed…" = "Ouvrir le flux…";
+"Sign in to access this feed." = "Connectez-vous pour accéder à ce flux.";
+"New articles from this feed will show up here automatically" = "Les nouveaux articles de ce flux apparaîtront ici automatiquement";
+"We’re having trouble loading this feed; click here to open it in a tab." = "Chargement de ce flux difficile ; cliquez ici pour l’ouvrir dans un onglet.";
+
+/* manifest.json */
+"New RSS Live Folder" = "Nouveau dossier dynamique RSS";
+"Subscribe to an RSS or Atom feed as a live folder in your sidebar." = "Abonnez-vous à un flux RSS ou Atom sous forme de dossier dynamique dans votre barre latérale.";
+
+/* menus.ts */
+"Export “%@” into Group" = "Exporter « %@ » dans un groupe";
+"Export “%@” into Folder" = "Exporter « %@ » dans un dossier";
+
+/* SuggestionEngine.swift */
+"Pinned" = "Épinglé";
+
+/* Importers.swift */
+"%@ data was not found on this Mac." = "Les données de %@ sont introuvables sur ce Mac.";
+"Could not read %@." = "Impossible de lire %@.";
+
+/* BookmarksFileImporter.swift */
+"Please select a bookmarks .html file." = "Sélectionnez un fichier de marque-pages .html.";
+
+/* CredentialImport.swift */
+"macOS did not unlock %@'s data." = "macOS n’a pas déverrouillé les données de %@.";
+"%@ is protected by a primary password; turn it off in %@ to import passwords." = "%@ est protégé par un mot de passe principal ; désactivez-le dans %@ pour importer les mots de passe.";
+
+/* BlockListCounts.swift */
+"%@ Cra can’t use" = "%@ que Cra ne peut pas utiliser";
+"1 list" = "1 liste";
+"%@ lists" = "%@ listes";
+"1 rule" = "1 règle";
+
+/* BlockedPopups.swift */
+"1 Pop-up Blocked on This Page" = "1 fenêtre pop-up bloquée sur cette page";
+
+/* Boost.swift */
+"As Is" = "Telle quelle";
+"UPPERCASE" = "MAJUSCULES";
+"lowercase" = "minuscules";
+"Title Case" = "Initiales Majuscules";
+
+/* BoostPicker.swift */
+"Copy selector for this" = "Copier le sélecteur de cet élément";
+"Copy selector for related" = "Copier le sélecteur des éléments similaires";
+
+/* CustomBlocklists.swift */
+"1 domain" = "1 domaine";
+"rule" = "règle";
+"rules" = "règles";
+
+/* CustomSearchEngine.swift */
+"Put %%s where the search words go, as in https://example.com/search?q=%%s" = "Placez %%s à l’endroit des mots recherchés, comme dans https://example.com/search?q=%%s";
+"Type a web address that starts with https:// or http://" = "Saisissez une adresse web commençant par https:// ou http://";
+
+/* FolderMoveTarget.swift */
+"Pin to " = "Épingler dans ";
+
+/* ImportReport.swift */
+"favorite" = "favori";
+"tab" = "onglet";
+
+/* LinkPreview.swift */
+" in Peek" = " dans un Peek";
+" in Split View" = " en écran partagé";
+" in a Little Window" = " dans une petite fenêtre";
+" in a new window" = " dans une nouvelle fenêtre";
+" in a new tab and focus it" = " dans un nouvel onglet et l’afficher";
+" in a new tab" = " dans un nouvel onglet";
+
+/* LittleWindowArchive.swift */
+"1 hour" = "1 heure";
+"6 hours (default)" = "6 heures (par défaut)";
+"12 hours" = "12 heures";
+
+/* LiveFolderModel.swift */
+"1 minute" = "1 minute";
+
+/* PermissionPrompt.swift */
+"show notifications" = "afficher des notifications";
+"see text and images copied to the clipboard" = "voir le texte et les images copiés dans le presse-papiers";
+"manage windows on all your displays" = "gérer les fenêtres sur tous vos écrans";
+"access other devices on your local network" = "accéder aux autres appareils de votre réseau local";
+"access other apps and services on this device" = "accéder aux autres applications et services de cet appareil";
+"use its cookies and site data on this page" = "utiliser ses cookies et données de site sur cette page";
+"let the sites it embeds use their cookies and site data" = "laisser les sites intégrés utiliser leurs cookies et données de site";
+"use the fonts on your computer" = "utiliser les polices de votre ordinateur";
+"know when you're actively using this device" = "savoir quand vous utilisez activement cet appareil";
+"control and reprogram your MIDI devices" = "contrôler et reprogrammer vos appareils MIDI";
+"download multiple files" = "télécharger plusieurs fichiers";
+"override some keys on your keyboard, like Esc" = "remplacer certaines touches de votre clavier, comme Échap";
+"lock and use your mouse" = "verrouiller et utiliser votre souris";
+"play protected content" = "lire du contenu protégé";
+"open a kind of link, like email or calendar links" = "ouvrir un type de lien, comme les liens d’e-mail ou d’agenda";
+"create a 3D map of your surroundings and track camera position" = "créer une carte 3D de votre environnement et suivre la position de la caméra";
+"use virtual reality devices and data" = "utiliser des appareils et des données de réalité virtuelle";
+"track your hands" = "suivre vos mains";
+"use your motion sensors" = "utiliser vos capteurs de mouvement";
+"store files on this device" = "stocker des fichiers sur cet appareil";
+"use your accounts to log in to websites" = "utiliser vos comptes pour vous connecter à des sites web";
+"scroll and zoom the contents of your shared tab" = "faire défiler et zoomer le contenu de votre onglet partagé";
+"install web apps" = "installer des applications web";
+"edit files on this device" = "modifier des fichiers sur cet appareil";
+"sign you in automatically" = "vous connecter automatiquement";
+"camera" = "caméra";
+"microphone" = "micro";
+"location" = "position";
+"use your %@" = "utiliser votre %@";
+"use another browser permission" = "utiliser une autre autorisation du navigateur";
+"access your %@" = "accéder à votre %@";
+" and " = " et ";
+
+/* PickedTabsMenu.swift */
+"Items" = "éléments";
+
+/* ProfileSyncNote.swift */
+"sync" = "se synchronisent";
+" to your other Macs, not their logins or history." = " avec vos autres ordinateurs, sans leurs identifiants ni leur historique.";
+"not synced" = "pas synchronisés";
+" between computers." = " entre les ordinateurs.";
+
+/* SettingsTab.swift */
+"AI" = "IA";
+
+/* SharedExtensions.swift */
+" gets it when one of its spaces opens" = " la recevra quand l’un de ses espaces s’ouvrira";
+" get it when one of their spaces opens" = " la recevront quand l’un de leurs espaces s’ouvrira";
+
+/* ShortcutPriority.swift */
+"again to " = "encore une fois pour : ";
+
+/* SidebarModel.swift */
+"24 hours" = "24 heures";
+"7 days" = "7 jours";
+"30 days" = "30 jours";
+"90 days" = "90 jours";
+"180 days" = "180 jours";
+
+/* SiteMoreMenu.swift */
+"Clear Cache" = "Vider le cache";
+"Clear Site Data" = "Effacer les données du site";
+"Manage Boosts…" = "Gérer les Boosts…";
+"New Boost…" = "Nouveau Boost…";
+"Add Extension…" = "Ajouter une extension…";
+"All Site Settings" = "Tous les réglages du site";
+
+/* SplitLayoutPreset.swift */
+"One" = "Un";
+
+/* TabsMenu.swift */
+"Open Little Window or Peek in…" = "Ouvrir la petite fenêtre ou le Peek dans…";
+
+/* WindowsBrowserSecrets.swift */
+"%@ keeps %@ to itself: no other app can open them." = "%@ garde %@ pour lui : aucune autre application ne peut les ouvrir.";
+
+/* ChatGPTCommandBar.swift */
+"New ChatGPT Message" = "Nouveau message ChatGPT";
+
+/* DesktopLiveFolder.swift */
+"Sign In to %@ with SSO…" = "Se connecter à %@ par SSO…";

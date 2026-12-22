@@ -45,8 +45,8 @@ public enum SplitLayoutPreset: String, CaseIterable, Sendable {
     }
 
     private static func number(_ n: Int) -> String {
-        ["One", L10n.tr("Two"), L10n.tr("Three"), L10n.tr("Four"), L10n.tr("Five"), L10n.tr("Six"), L10n.tr("Seven"), L10n.tr("Eight")].indices.contains(n - 1)
-            ? ["One", L10n.tr("Two"), L10n.tr("Three"), L10n.tr("Four"), L10n.tr("Five"), L10n.tr("Six"), L10n.tr("Seven"), L10n.tr("Eight")][n - 1] : "\(n)"
+        [L10n.desktop("One"), L10n.tr("Two"), L10n.tr("Three"), L10n.tr("Four"), L10n.tr("Five"), L10n.tr("Six"), L10n.tr("Seven"), L10n.tr("Eight")].indices.contains(n - 1)
+            ? [L10n.desktop("One"), L10n.tr("Two"), L10n.tr("Three"), L10n.tr("Four"), L10n.tr("Five"), L10n.tr("Six"), L10n.tr("Seven"), L10n.tr("Eight")][n - 1] : "\(n)"
     }
 
     /// The split's orientation in this layout: its lines are columns (horizontal) or rows (vertical).

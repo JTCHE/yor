@@ -289,8 +289,8 @@ public struct SharedExtensions: Codable, Equatable, Sendable {
         var line = targets.count == allProfiles.count ? L10n.tr("Shared with every profile") : L10n.tr("Shared with ") + Self.joined(targets.map(name))
         let missing = targets.filter { !(installedIn?.contains($0) ?? true) }
         if !missing.isEmpty {
-            line += " · " + Self.joined(missing.map(name)) + (missing.count == 1 ? " gets it when one of its spaces opens"
-                                                                                : " get it when one of their spaces opens")
+            line += " · " + Self.joined(missing.map(name)) + (missing.count == 1 ? L10n.desktop(" gets it when one of its spaces opens")
+                                                                                : L10n.desktop(" get it when one of their spaces opens"))
         }
         return line
     }
@@ -298,7 +298,7 @@ public struct SharedExtensions: Codable, Equatable, Sendable {
     /// "A", "A and B", "A, B and C".
     static func joined(_ names: [String]) -> String {
         guard names.count > 1 else { return names.first ?? "" }
-        return names.dropLast().joined(separator: ", ") + " and " + names[names.count - 1]
+        return names.dropLast().joined(separator: ", ") + L10n.desktop(" and ") + names[names.count - 1]
     }
 }
 

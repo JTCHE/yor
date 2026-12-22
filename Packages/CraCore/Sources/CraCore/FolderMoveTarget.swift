@@ -23,7 +23,7 @@ public struct FolderMoveTarget: Equatable, Sendable {
 
     /// Arc's row: "Pin to JYSK / Blandet / Release".
     public var title: String { Self.titlePrefix + path.joined(separator: " / ") }
-    public static let titlePrefix = "Pin to "
+    public static let titlePrefix = L10n.desktop("Pin to ")
 
     /// How well the command bar's typed text `query` (lower case) finds this row: 80 when it starts the folder's own
     /// name, 68 when it starts a later word of it, 70 when it's the row's own words, "pin to" and then the start of the
@@ -34,9 +34,8 @@ public struct FolderMoveTarget: Equatable, Sendable {
         let name = name.lowercased()
         if name.hasPrefix(query) { return 80 }
         if name.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).contains(where: { $0.hasPrefix(query) }) { return 68 }
-        let prefix = Self.titlePrefix.lowercased()
         let typed = query.hasSuffix(" ") ? query : query + " "
-        guard typed.hasPrefix(prefix) else { return 0 }
+        guard let prefix = [Self.titlePrefix.lowercased(), "pin to "].first(where: typed.hasPrefix) else { return 0 }
         let rest = String(typed.dropFirst(prefix.count)).trimmingCharacters(in: .whitespaces)
         if rest.isEmpty || name.hasPrefix(rest) { return 70 }
         return path.joined(separator: " / ").lowercased().hasPrefix(rest) ? 70 : 0

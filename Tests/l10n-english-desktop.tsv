@@ -45,3 +45,4 @@ Packages/CraCore/Sources/CraCore/DesktopLibrary.swift	Default	Chromium's folder 
 Packages/CraCore/Sources/CraCore/DesktopLoginItem.swift	*	a file the desktop reads
 Packages/CraCore/Sources/CraCore/DesktopLook.swift	*	the Mac's source, for a style sheet
 Packages/CraCore/Sources/CraCore/DesktopSync.swift	\\bMac(s?)\\b	looks for the Mac's word
+Packages/CraCore/Sources/CraCore/DesktopLiveFolder.swift	Sign In to 	what GitHub’s plugin writes, looked for

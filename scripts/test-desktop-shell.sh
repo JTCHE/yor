@@ -36,6 +36,11 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
   "$test_dir/shell_test" make
   CRA_WINDOW_BUTTONS=windows "$test_dir/shell_test" check
   CRA_DATA_DIR="$test_dir/sidebar" "$test_dir/shell_test" sidebar
+  # The computer in a language Cra has, and in one it does not.
+  for each in "french fr_FR.UTF-8" "other nl_NL.UTF-8"; do
+    set -- $each; mkdir "$test_dir/$1"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/$1/settings.json"
+    LC_ALL="$2" LANGUAGE= CRA_DATA_DIR="$test_dir/$1" "$test_dir/shell_test" "$1"
+  done
   # Live folders, on feeds of that server.
   [ -n "$NETWORK" ] || for each in live live-again; do CRA_DATA_DIR="$test_dir/live" "$test_dir/shell_test" $each; done
   # One folder, two computers.

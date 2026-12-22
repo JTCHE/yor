@@ -238,16 +238,18 @@ def keys():
 
 # Types the shared files name for what only the Mac has: iCloud, agents, easels and translated pages.
 DESKTOP_NEVER_SHOWS = {"CloudSync.swift", "SettingsSync.swift", "AgentMarks.swift", "EaselObjects.swift", "PageTranslation.swift"}
+# Text of the Mac's files that only Windows and Linux ask a translation for (L10n.desktop, L10n.desktopKey).
+DESKTOP_CALL = re.compile(r"\bL10n\.(desktop|desktopKey)\(\s*")
 UI_CALL = re.compile(r'(?<![\w.$])(t|halves|plural|lookup)\(\s*"((?:[^"\\]|\\.)*)"')
 # What a live folder's plugin gives the menus and dialogs to show (LiveFolderPluginPresentation).
 PLUGIN_TEXT = re.compile(r'\b"?(?:folderTitle|menuTitle|title|description|message|item|note|name|invalidTitle|invalidMessage|notSignedIn|rateLimited|'
                          r'unexpectedPage|network|warning|emptyText|failureText|actionMessage)"?:\s*(?:[^",{}]*\?\s*)?"((?:[^"\\]|\\.)*)"')
 
 
-def swift_keys(path):
+def swift_keys(path, call=CALL):
     """[(text, kind, line)] for every L10n call of a Swift file."""
     src, out = read_text(path), []
-    for m in CALL.finditer(strip_comments(src)):
+    for m in call.finditer(strip_comments(src)):
         e = scan_literal(src, m.end()) if src.startswith('"', m.end()) else -1
         if e > 0:
             plural = m.group(1) == "plural"
@@ -295,7 +297,7 @@ def desktop_keys():
             if named.intersection(declared):
                 files.append(f"{core}/{fn}")
     for rel in OrderedDict.fromkeys(files):
-        for text, kind, line in swift_keys(os.path.join(ROOT, rel)):
+        for text, kind, line in swift_keys(os.path.join(ROOT, rel)) + swift_keys(os.path.join(ROOT, rel), DESKTOP_CALL):
             add(text, kind, f"{rel}:{line}")
     ui = "desktop/ui/src"
     for fn in sorted(os.listdir(os.path.join(ROOT, ui))):
@@ -315,7 +317,7 @@ def desktop_keys():
             src = read_text(path)
             for m in PLUGIN_TEXT.finditer(src):
                 text = unescape_strings(m.group(1))
-                if text:
+                if text and not text.endswith(" "):  # the start of a line is DesktopLiveFolder.action's
                     add(text.replace("%", "%%"), "text", f"{os.path.relpath(path, ROOT)}:{src.count(chr(10), 0, m.start()) + 1}")
     return found
 
@@ -328,7 +330,7 @@ ENGLISH_LIST = os.path.join(ROOT, "Tests", "l10n-english.tsv")
 DESKTOP_ENGLISH_LIST = os.path.join(ROOT, "Tests", "l10n-english-desktop.tsv")
 # What stands right before a literal nobody reads: names of pictures and files, launch options, logs, what a model is told.
 UNREAD = re.compile(
-    r"(?:\bL10n\.(?:tr|key|plural)\(\s*|\bone:\s*|\baccessibilityIdentifier\s*(?:=|\()\s*|\b(?:UI)?Image\((?:named:\s*)?|"
+    r"(?:\bL10n\.(?:tr|key|plural|desktop|desktopKey)\(\s*|\bone:\s*|\baccessibilityIdentifier\s*(?:=|\()\s*|\b(?:UI)?Image\((?:named:\s*)?|"
     r"\b(?:systemName|systemImage|systemImageName|symbol|id|identifier|forResource|withExtension|flag|forHTTPHeaderField):\s*|"
     r"\b(?:appendingPathComponent|LaunchOptions\.value|fatalError|preconditionFailure|assertionFailure|NSLog|tracePageSwipe|"
     r"NSSelectorFromString|setLocalizedDateFormatFromTemplate|evaluateJavaScript|print)\(\s*(?:String\(format:\s*)?|"
@@ -405,7 +407,7 @@ def plain_in(source):
                 if reads_like_words(m.group(1)):
                     out.append((line, m.group(1).strip()))
             continue
-        if re.search(r"\bL10n\.tr\(\s*$", before):
+        if re.search(r"\bL10n\.(?:tr|desktop)\(\s*$", before):
             # English words picked inside a value ("\\(n == 1 ? "tab" : "tabs")") stay English in every translation.
             for a, b in interpolations(literal):
                 for _, inner, lead in literals(literal[a:b]):

@@ -12,7 +12,18 @@ public enum SiteMoreMenu {
         case addExtension = "Add Extension…"
         case allSiteSettings = "All Site Settings"
 
-        public var title: String { rawValue }
+        public var title: String {
+            switch self {
+            case .clearCache: L10n.desktop("Clear Cache")
+            case .clearCookies: L10n.desktop("Clear Cookies")
+            case .clearSiteData: L10n.desktop("Clear Site Data")
+            case .manageBoosts: L10n.desktop("Manage Boosts…")
+            case .newBoost: L10n.desktop("New Boost…")
+            case .manageExtensions: L10n.desktop("Manage Extensions…")
+            case .addExtension: L10n.desktop("Add Extension…")
+            case .allSiteSettings: L10n.desktop("All Site Settings")
+            }
+        }
     }
 
     public static let groups: [[Row]] = [

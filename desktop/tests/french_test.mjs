@@ -1,0 +1,47 @@
+// Cra on a computer in French: the sidebar, its menus and Settings, with a picture of each, and no text cut by its own box.
+import { go, page, pages, picture, quit, real, sleep, start, test, until } from "./browser.mjs";
+
+for (const name of ["Une", "Deux"]) pages[`/${name}`] = `<title>${name}</title>${name}`;
+process.env.LANG = "fr_FR.UTF-8";
+delete process.env.LC_ALL;
+
+/** Buttons and labels whose words don't fit: a row's title may end in "…", a button may not. */
+const cut = `[...document.querySelectorAll("button, label, h1, h2, h3, [role=menuitem], [role=tab]")].filter((e) => e.offsetWidth && e.scrollWidth > e.offsetWidth + 1 && !e.closest("nav .row"))
+  .map((e) => e.textContent.trim()).filter(Boolean)`;
+
+await test("french_test", async () => {
+  const ui = await start("--window-size=1200,820");
+  const cuts = [];
+  const look = async (name) => { await sleep(400); picture(name); for (const text of await ui.eval(cut)) cuts.push(`${name}: ${text}`); };
+  await until("the interface is in French", () => ui.eval(`document.body.textContent.includes("Nouvel onglet")`));
+  for (const name of ["Une", "Deux"]) {
+    await real("tap Control_L+t");
+    await until("the command bar speaks French", () => ui.eval(`document.querySelector(".bar input")?.placeholder.startsWith("Rechercher")`));
+    if (name === "Une") await look("command-bar");
+    await go(ui, `/${name}`);
+    await page(`/${name}`);
+  }
+  await look("sidebar");
+
+  const at = await ui.eval(`(() => { const r = [...document.querySelectorAll("nav .row")].find((e) => e.textContent.includes("Une")).getBoundingClientRect(); return { x: r.x + 60, y: r.y + r.height / 2 }; })()`);
+  for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await ui.send("Input.dispatchMouseEvent", { type, ...at, button: "right", clickCount: 1 });
+  await until("a tab's menu", () => ui.eval(`[...document.querySelectorAll("[role=menuitem]")].some((e) => e.textContent.includes("Archiver l’onglet"))`));
+  await look("tab-menu");
+  await ui.key("Escape", 27);
+  await ui.eval(`document.querySelector("[aria-label='Menu de l’espace']").click()`);
+  await until("the space's menu", () => ui.eval(`[...document.querySelectorAll("[role=menuitem]")].some((e) => e.textContent.includes("Renommer l’espace"))`));
+  await look("space-menu");
+  await ui.key("Escape", 27);
+
+  await real("tap Control_L+comma");
+  await until("Settings opens", () => ui.eval(`!!document.querySelector("[aria-label='Réglages']")`));
+  const tabs = await ui.eval(`document.querySelectorAll("[aria-label='Réglages'] [role=tab]").length`);
+  if (!tabs) throw new Error("no tabs in Settings");
+  for (let n = 0; n < tabs; n++) {
+    await ui.eval(`document.querySelectorAll("[aria-label='Réglages'] [role=tab]")[${n}].click()`);
+    await look(`settings-${n + 1}`);
+  }
+  await real("tap Escape");
+  await until("nothing is cut", async () => { if (cuts.length) throw new Error(cuts.join(" | ")); return true; }, 1);
+  await quit();
+});

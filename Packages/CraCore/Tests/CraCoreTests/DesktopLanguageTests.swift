@@ -90,4 +90,35 @@ import Testing
         #expect(DesktopSync.words("Votre autre Mac a écrit après ce Mac.", in: french) == "Votre autre ordinateur a écrit après cet ordinateur.")
         #expect(DesktopSync.words("Your other Mac wrote after this one.", in: .english) == "Your other computer wrote after this one.")
     }
+
+    /// Text put together from parts reads as French once each has its translation.
+    @Test func theFrenchFitsTogether() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let french = L10nCatalog.load(language: "fr", from: root.appendingPathComponent("resources/l10n"))
+        #expect(french.language == "fr" && french.lookup("New Tab") == "Nouvel onglet")
+        #expect(french.plural("%lld tabs", one: "%lld tab", 0) == "0 onglet" && french.plural("%lld tabs", one: "%lld tab", 2) == "2 onglets")
+        #expect(DesktopWords.onThisComputer(french.lookup("Couldn’t save the network filters on this Mac."), in: french) == "Impossible d’enregistrer les filtres réseau sur cet ordinateur.")
+        let site = "meet.example", wants = french.text("access your \(french.lookup("camera") + ", " + french.lookup("microphone"))")
+        #expect(french.text("Allow \(site) to \(wants)?") == "Autoriser meet.example à accéder à votre caméra, micro\u{a0}?")
+        let name = "Chrome"
+        let keychain = DesktopWords.onThisComputer(french.text("macOS did not unlock \(name)'s data."), in: french)
+        #expect(keychain == "Votre trousseau n’a pas déverrouillé les données de Chrome.", "the system's words are found in the sentence")
+        for text in french.texts.values {
+            #expect(!text.contains("'") && !text.contains(" ?") && !text.contains(" !") && !text.contains(" :") && !text.contains(" ;") && !text.contains("« ") && !text.contains(" »"), "\(text)")
+        }
+    }
+
+    @Test func aSignInNamesItsOrganization() {
+        #expect(DesktopLiveFolder.organization(signingInBy: "Sign In to acme with SSO…") == "acme")
+        #expect(DesktopLiveFolder.organization(signingInBy: "Sign In to GitHub…") == nil && DesktopLiveFolder.organization(signingInBy: "Sign In to  with SSO…") == nil)
+        #expect(DesktopLiveFolder.action("Sign In to acme with SSO…") == "Sign In to acme with SSO…")
+    }
+
+    @Test func textOnlyTheDesktopAsksForIsEnglishWithoutATranslation() {
+        let n = 3
+        #expect(L10n.desktop("\(n) lists") == "3 lists" && L10n.desktopKey("clear") == "clear")
+        #expect(PermissionPrompt.question(origin: "https://meet.example", kinds: 1 | 2) == "Allow meet.example to access your camera, microphone?")
+        #expect(PermissionPrompt.message(origin: "https://meet.example", kinds: 1 | 2 | 4) == "https://meet.example wants to use your camera, microphone and location")
+        #expect(SiteMoreMenu.Row.allCases.map(\.title) == SiteMoreMenu.Row.allCases.map(\.rawValue))
+    }
 }

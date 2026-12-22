@@ -78,9 +78,20 @@ public enum DesktopLiveFolder {
         if live.lastError == .notSignedIn, let signIn = plugin?.signIn {
             groups.append([Item(L10n.lookup(signIn.title), .open, value: signIn.url)])
         } else if let plugin, !plugin.heldBackActions.isEmpty {
-            groups.append((plugin.snapshot?.actionMessage.map { [.note(L10n.lookup($0))] } ?? []) + plugin.heldBackActions.map { Item(L10n.lookup($0.title), .open, value: $0.url) })
+            groups.append((plugin.snapshot?.actionMessage.map { [.note(L10n.lookup($0))] } ?? []) + plugin.heldBackActions.map { Item(action($0.title), .open, value: $0.url) })
         }
         return groups.filter { !$0.isEmpty }
+    }
+
+    /// What a held back action says: a line of its plugin's, or GitHub's, with the organization in its middle.
+    static func action(_ title: String) -> String {
+        organization(signingInBy: title).map { L10n.tr("Sign In to \($0) with SSO…") } ?? L10n.lookup(title)
+    }
+
+    static func organization(signingInBy title: String) -> String? {
+        let lead = "Sign In to ", tail = " with SSO…"
+        guard title.hasPrefix(lead), title.hasSuffix(tail), title.count > lead.count + tail.count else { return nil }
+        return String(title.dropFirst(lead.count).dropLast(tail.count))
     }
 
     /// The line inside an open live folder with no tabs, and where a click on it goes.

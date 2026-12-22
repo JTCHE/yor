@@ -1716,14 +1716,30 @@ void Sync(const std::string& step, const std::string& folder) {
   }
 }
 
+// The computer's language: French, which Cra has, or one it doesn't, which leaves it in English.
+void Texts(bool french) {
+  Expect(Has("\"language\":\"fr\"") == french, "the interface is told the language, and none for English");
+  Expect(Has("\"Nouvel onglet\"") == french && Has("\"New Tab\"") != french, "the menus are in it");
+  Expect(!Has("\"texts\":"), "the translations aren't sent unasked");
+  if (!french) return;
+  Expect(Send("{\"do\":\"texts\"}"), "the interface asks for them");
+  Settle();
+  Expect(Has("\"texts\":{"), "and has them");
+  Expect(Has("\"Show Sidebar\":\"Afficher la barre latérale\"") && Has("\"%lld tabs|one\":\"%lld onglet\""), "its own and the counted ones");
+  Expect(Send("{\"do\":\"openTab\",\"url\":\"https://example.com/a\",\"title\":\"First\"}") && !Has("\"texts\":"), "once");
+  Expect(Send("{\"do\":\"openSettings\",\"title\":\"general\"}"), "Settings opens");
+  Settle();
+  Expect(Has("Onglets et liens") && !Has("Tabs & Links"), "in French too");
+}
+
 int main(int argc, char** argv) {
   const std::string mode = argc > 1 ? argv[1] : "";
 #ifdef _WIN32
   if (mode == "protect" && argc > 2) return Protect(argv[2]);
 #endif
   const bool syncs = mode.starts_with("sync-") && argc > 2;
-  Expect(syncs || mode == "sidebar" || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || (mode == "places" && argc > 2) || mode == "onboarding",
-         "usage: shell_test make|check|live|live-again|archive|import|kept|sidebar|places <ids>|onboarding");
+  Expect(syncs || mode == "sidebar" || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || (mode == "places" && argc > 2) || mode == "onboarding" || mode == "french" || mode == "other",
+         "usage: shell_test make|check|live|live-again|archive|import|kept|sidebar|places <ids>|onboarding|french|other");
   if (mode == "sidebar") std::ofstream(std::string(getenv("CRA_DATA_DIR")) + "/quick-action-scripts.json") << R"({"hop": "return 'https://example.org/hop/' + args[0];"})";
   Expect(!Send("{\"do\":\"reopenTab\"}"), "no command before the start");
   Expect(cra_shell_start(&Listen, nullptr) == 1 && calls == 0, "starts, with no window yet");
@@ -1772,6 +1788,12 @@ int main(int argc, char** argv) {
       Until([] { return Has("\"icon\":\"cra.rss\""); }, "the folder is known in the next run");
       Expect(In("pinned", "The News") && Has("Story 1 & more") && Has("\"on\":true,\"title\":\"5 items\""), "with its tabs and what was chosen");
     }
+    cra_shell_stop();
+    std::printf("shell_test %s: ok\n", mode.c_str());
+    return 0;
+  }
+  if (mode == "french" || mode == "other") {
+    Texts(mode == "french");
     cra_shell_stop();
     std::printf("shell_test %s: ok\n", mode.c_str());
     return 0;
