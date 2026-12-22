@@ -48,8 +48,10 @@ import Testing
     }
 
     @Test func theMoreMenu() {
-        #expect(DesktopExtensions.more.map { $0.map(\.title) } == [["Clear Cache", "Clear Cookies", "Clear Site Data"],
+        let more = DesktopExtensions.more(boosts: true)
+        #expect(more.map { $0.map(\.title) } == [["Clear Cache", "Clear Cookies", "Clear Site Data"], ["Manage Boosts…", "New Boost…"],
                                                                    ["Manage Extensions…", "Add Extension…"], ["All Site Settings"]])
-        #expect(DesktopExtensions.more[0].map(\.action) == ["clearCache", "clearCookies", "clearSiteData"])
+        #expect(more[0].map(\.action) == ["clearCache", "clearCookies", "clearSiteData"] && more[1].map(\.action) == ["manageBoosts", "newBoost"])
+        #expect(DesktopExtensions.more(boosts: false)[1].map(\.action) == ["manageBoosts", ""])
     }
 }

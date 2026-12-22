@@ -22,6 +22,9 @@ final class Shared {
     /// The pages that use the camera or microphone.
     @ObservationIgnored var capturing: Set<UUID> = []
     @ObservationIgnored var pictures = DesktopPictureInPicture()
+    /// What pages were asked, by number (Shell+Boosts.swift).
+    @ObservationIgnored var asks: [Int: (String) -> Void] = [:]
+    @ObservationIgnored var asked = 0
     var permissions = DesktopPermissions()
     var downloads = DesktopDownloads()
     /// The incognito windows' own, never saved.
@@ -190,6 +193,7 @@ final class Shared {
             return
         }
         shell.within { shell.closeTheme() }
+        shell.closeBoost()
         windows[window] = nil
         MediaScanner.shared.forget(window)
         told[window] = nil

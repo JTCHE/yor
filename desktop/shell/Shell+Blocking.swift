@@ -64,10 +64,11 @@ extension Shared {
             for (id, page) in pages { page.style.applyElementHiding(to: page.browser, settings: styleSettings(id)) }
         }
         BlockLists.shared.hidingChanged = refresh
+        startBoosts()
     }
 
     /// AppDelegate.observeChanges: `then` at once, and after each change of what `read` gives.
-    private func watch<T: Equatable>(_ read: @escaping @MainActor (Shared) -> T, last: T? = nil, _ then: @escaping @MainActor (T) -> Void) {
+    func watch<T: Equatable>(_ read: @escaping @MainActor (Shared) -> T, last: T? = nil, _ then: @escaping @MainActor (T) -> Void) {
         nonisolated(unsafe) var now = last
         now = withObservationTracking { read(self) } onChange: {
             Task { @MainActor [weak self] in self?.watch(read, last: now, then) }

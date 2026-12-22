@@ -1,0 +1,179 @@
+{
+  "big" : 16,
+  "button" : "rgb(235 235 237)",
+  "buttonHover" : "rgb(223 223 224)",
+  "cases" : [
+    "As Is",
+    "UPPERCASE",
+    "lowercase",
+    "Title Case"
+  ],
+  "cell" : 38,
+  "cellCorner" : 9,
+  "cellGap" : 8,
+  "codeWidth" : 480,
+  "corner" : 12,
+  "done" : "rgb(171 171 172)",
+  "doneHover" : "rgb(147 147 148)",
+  "doneWidth" : 58.5,
+  "ease" : [
+    0.25,
+    0.46,
+    0.45,
+    0.94
+  ],
+  "fontHover" : "rgb(236 236 236)",
+  "fontPicked" : "rgb(217 217 217)",
+  "fonts" : [
+    {
+      "family" : "\"-apple-system\", system-ui",
+      "name" : "System"
+    },
+    {
+      "family" : "\"ui-rounded\", system-ui",
+      "name" : "Rounded"
+    },
+    {
+      "family" : "\"ui-serif\", serif",
+      "name" : "Serif"
+    },
+    {
+      "family" : "\"ui-monospace\", monospace",
+      "name" : "Monospace"
+    },
+    {
+      "family" : "\"Helvetica Neue\", sans-serif",
+      "name" : "Helvetica Neue"
+    },
+    {
+      "family" : "\"Avenir Next\", sans-serif",
+      "name" : "Avenir Next"
+    },
+    {
+      "family" : "\"Futura\", sans-serif",
+      "name" : "Futura"
+    },
+    {
+      "family" : "\"Gill Sans\", sans-serif",
+      "name" : "Gill Sans"
+    },
+    {
+      "family" : "\"Optima\", sans-serif",
+      "name" : "Optima"
+    },
+    {
+      "family" : "\"Georgia\", serif",
+      "name" : "Georgia"
+    },
+    {
+      "family" : "\"Palatino\", serif",
+      "name" : "Palatino"
+    },
+    {
+      "family" : "\"Baskerville\", serif",
+      "name" : "Baskerville"
+    },
+    {
+      "family" : "\"Didot\", serif",
+      "name" : "Didot"
+    },
+    {
+      "family" : "\"American Typewriter\", serif",
+      "name" : "American Typewriter"
+    },
+    {
+      "family" : "\"Menlo\", monospace",
+      "name" : "Menlo"
+    },
+    {
+      "family" : "\"Snell Roundhand\", cursive",
+      "name" : "Snell Roundhand"
+    },
+    {
+      "family" : "\"Copperplate\", sans-serif",
+      "name" : "Copperplate"
+    },
+    {
+      "family" : "\"Chalkboard SE\", sans-serif",
+      "name" : "Chalkboard SE"
+    },
+    {
+      "family" : "\"Rockwell\", serif",
+      "name" : "Rockwell"
+    },
+    {
+      "family" : "\"Marker Felt\", sans-serif",
+      "name" : "Marker Felt"
+    }
+  ],
+  "glyph" : 13.5,
+  "header" : "rgb(245 245 247)",
+  "height" : 588,
+  "inset" : 10,
+  "metal" : "conic-gradient(from 270deg, rgb(140 140 140), rgb(64 64 64), rgb(115 115 115), rgb(217 217 217), rgb(242 242 242), rgb(179 179 179), rgb(140 140 140))",
+  "narrow" : 0.13,
+  "open" : 0.28,
+  "openScale" : 0.85,
+  "panel" : "rgb(253 253 255)",
+  "pill" : 28.5,
+  "pillGap" : 3,
+  "right" : 10,
+  "ring" : "conic-gradient(from 90deg, rgb(235 75 57) 0%, rgb(234 99 54) 4.2%, rgb(235 118 56) 8.3%, rgb(239 142 64) 12.5%, rgb(243 189 78) 16.7%, rgb(247 237 91) 20.8%, rgb(209 252 93) 25%, rgb(163 252 97) 29.2%, rgb(149 251 116) 33.3%, rgb(134 251 137) 37.5%, rgb(134 251 173) 41.7%, rgb(134 250 206) 45.8%, rgb(132 249 240) 50%, rgb(94 182 245) 54.2%, rgb(58 114 246) 58.3%, rgb(21 49 242) 62.5%, rgb(52 46 243) 66.7%, rgb(91 52 244) 70.8%, rgb(129 55 245) 75%, rgb(189 55 224) 79.2%, rgb(219 52 191) 83.3%, rgb(216 51 144) 87.5%, rgb(222 57 111) 91.7%, rgb(227 60 78) 95.8%, rgb(235 75 57) 100%)",
+  "shelf" : 58,
+  "sizes" : [
+    {
+      "title" : "80 %",
+      "value" : 0.8
+    },
+    {
+      "title" : "90 %",
+      "value" : 0.9
+    },
+    {
+      "title" : "Original",
+      "value" : 1
+    },
+    {
+      "title" : "110 %",
+      "value" : 1.1
+    },
+    {
+      "title" : "125 %",
+      "value" : 1.25
+    },
+    {
+      "title" : "150 %",
+      "value" : 1.5
+    }
+  ],
+  "small" : 11,
+  "sparkPeriod" : 4.08,
+  "sparks" : [
+    {
+      "life" : 0.76,
+      "radius" : 2.5,
+      "start" : 0.24,
+      "x" : -0.5,
+      "y" : 1
+    },
+    {
+      "life" : 0.76,
+      "radius" : 2.75,
+      "start" : 0.46,
+      "x" : 18.75,
+      "y" : 17
+    },
+    {
+      "life" : 0.82,
+      "radius" : 2.1,
+      "start" : 0.66,
+      "x" : 19,
+      "y" : 1
+    }
+  ],
+  "top" : 215,
+  "unzapGap" : 21.5,
+  "wheel" : 147,
+  "widen" : 0.35,
+  "width" : 183
+}

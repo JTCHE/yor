@@ -103,6 +103,7 @@ extension Shell {
         // `n`: the keys held at the page's last click, `y` seconds ago.
         case .linkOpens:
             guard let url = command.url, let asked = command.title.flatMap(DesktopLittle.Asked.init) else { return false }
+            if DesktopBoosts.isLink(url) { offerBoost(url); return true }
             return openLink(url, asked: asked, from: id, held: command.n ?? 0, age: command.y ?? -1, opener: command.on == true)
         // `screen`: the pointer, and the seconds since a button went down.
         case .peekFrom:

@@ -112,6 +112,7 @@ enum BrowserManager {
     static func jsonString(_ s: String) -> String {
         String(decoding: (try? JSONSerialization.data(withJSONObject: [s])) ?? Data("[\"\"]".utf8), as: UTF8.self).dropFirst().dropLast().description
     }
-    static func stringResult(_ result: String?) -> String? { nil }
+    /// Here an answer is the text itself.
+    static func stringResult(_ result: String?) -> String? { result }
 }
 #endif

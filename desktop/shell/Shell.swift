@@ -78,6 +78,8 @@ struct ShellCommand: Decodable {
         case dialog, installAsked, installWithdrawn
         /// From the engine (Shell+PictureInPicture.swift): what a page said of its video (`title`), and whether it is in the window.
         case pictureFound, pictureInPicture
+        /// Boosts (Shell+Boosts.swift): `title` done to the boost `id`, or to the open editor.
+        case boost
     }
     var `do`: Verb
     var id: UUID?
@@ -232,6 +234,9 @@ struct ShellState: Encodable {
     /// Goes up with each Expand: the page's card swells and settles.
     var pops: Int
     var slide: PaneSlide?
+    var boost: BoostState?
+    /// The page has a boost of the user's on.
+    var boosted: Bool?
     /// The shown page's.
     var back: Bool
     var forward: Bool
@@ -281,6 +286,11 @@ final class Shell {
     var library = DesktopLibrary()
     var peeks = DesktopPeeks()
     var profileDialog: ProfileDialogAsk?
+    /// The Boost editor, the page Zap or the picker works on, and the click the picker's menu is for.
+    var boost: DesktopBoostEditor?
+    var boostPage: UUID?
+    var boostPick: (pick: BoostPicker.Pick, menu: BoostState.Pick)?
+    @ObservationIgnored var boostTurn = 0
     var pops = 0
     /// The Peek's button a shortcut pressed last.
     var peekPress: PeekState.Press?
@@ -412,7 +422,7 @@ final class Shell {
            bar: barState, toast: toastText,
            renaming: renaming.flatMap { store.item($0) == nil && store.space($0) == nil ? nil : $0 }, makingSpace: makingSpace, switcher: switcherState, settings: settingsState,
            theme: themeEditor.map { DesktopThemeEditorLook($0.editor, systemDark: shownDark) }, forcedDark: forcedDark, permission: permissionState, downloads: downloadsState, siteControls: siteControlsState,
-           panes: panesState, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url, profile: profileFolder(of: $0.source)) }, importing: importFlow?.state(systemDark: systemDark), dialog: asking.map { $0.dialog.look(held: $0.held) }, profiles: profileRows, profileDialog: profileDialogState, pops: pops, slide: slide, back: nav.back, forward: nav.forward, loading: nav.loading)
+           panes: panesState, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url, profile: profileFolder(of: $0.source)) }, importing: importFlow?.state(systemDark: systemDark), dialog: asking.map { $0.dialog.look(held: $0.held) }, profiles: profileRows, profileDialog: profileDialogState, pops: pops, slide: slide, boost: boostState, boosted: isBoosted ? true : nil, back: nav.back, forward: nav.forward, loading: nav.loading)
     }
 
     /// A Little Window's: no tabs, and the space "Open in" names for its colours.
@@ -499,7 +509,7 @@ final class Shell {
         case .paneArea, .pageNav, .divider, .paneAct, .paneDrag, .paneDrop, .paneMove, .combine: return run(split: command)
         case .outsideLink:
             guard let url = command.url, !url.isEmpty else { return false }
-            shared.openOutside(url, from: self)
+            if DesktopBoosts.isLink(url) { offerBoost(url) } else { shared.openOutside(url, from: self) }
         case .little: return false
         case .linkOpens, .peekFrom, .peekFound, .peekGoes, .pageCapturing, .peek: return run(peek: command)
         case .openLinkInSplit:
@@ -577,6 +587,7 @@ final class Shell {
             guard let key = command.title else { return false }
             ringKey(key)
         case .library: return run(library: command)
+        case .boost: return run(boost: command)
         case .searchEngines, .engine: return run(engines: command)
         case .ringEnd: keyRing = nil
         case .reopenTab:

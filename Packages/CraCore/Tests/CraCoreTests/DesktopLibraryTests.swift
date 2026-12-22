@@ -23,7 +23,7 @@ import Testing
     }
 
     @Test func onlyWhatThisAppHasIsOnTheRail() {
-        #expect(DesktopLibrary.offered(incognito: false) == [.media, .downloads, .spaces, .archive])
+        #expect(DesktopLibrary.offered(incognito: false) == [.media, .downloads, .spaces, .boosts, .archive])
         #expect(DesktopLibrary.offered(incognito: true) == [.media, .downloads])
         var library = DesktopLibrary()
         library.show(.archive, incognito: true)

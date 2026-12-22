@@ -34,6 +34,7 @@ struct LibraryState: Encodable {
     var empty: Empty?
     var canClear: Bool
     var media: MediaState?
+    var boosts: [DesktopBoosts.Row]?
 }
 
 extension LibraryPage: @retroactive Encodable {}
@@ -42,7 +43,7 @@ extension Shell {
     var libraryState: LibraryState? {
         guard let page = library.page else { return nil }
         let now = Date()
-        var days: [LibraryState.Day] = [], more = false, any = false, files: [MediaLibrary.File] = []
+        var days: [LibraryState.Day] = [], more = false, any = false, files: [MediaLibrary.File] = [], boosts: [DesktopBoosts.Row]?
         switch page {
         case .archive:
             let shown = store.archive.lazy.filter { self.library.shows($0) }.prefix(library.room + 1).map { $0 }
@@ -66,9 +67,10 @@ extension Shell {
             let shown = mediaFiles ?? []
             more = shown.count > library.room
             files = Array(shown.prefix(library.room))
+        case .boosts: boosts = DesktopBoosts.rows(BoostStore.shared.boosts, query: library.query)
         default: break
         }
-        let empty = page == .media ? mediaFiles.flatMap { $0.isEmpty && store.settings.mediaLibraryEnabled ? DesktopMedia.empty(scanned: $0, query: library.query) : nil }
+        let empty = page == .boosts ? boosts?.isEmpty == true ? DesktopBoosts.empty(any: !BoostStore.shared.boosts.isEmpty) : nil : page == .media ? mediaFiles.flatMap { $0.isEmpty && store.settings.mediaLibraryEnabled ? DesktopMedia.empty(scanned: $0, query: library.query) : nil }
             : days.isEmpty && page != .spaces ? library.empty(any: any) : nil
         let questions = library.filtering ? library.questions(spaces: store.spaceOrder.compactMap { store.space($0).map { ($0.id, $0.title) } },
                                                               profiles: [("Default", store.profileName(nil))] + store.profiles.map { ($0.directoryName, $0.name) }) : nil
@@ -76,7 +78,7 @@ extension Shell {
                      prompt: page.searchPrompt, query: library.query, hasFilter: library.hasFilter, filterActive: library.filterActive,
                      filter: questions.map { .init(title: page == .archive ? "Filter Archived Tabs" : "Filter Downloads…", questions: $0) },
                      days: days, more: more, empty: empty.map { .init(title: $0.title, detail: $0.detail) }, canClear: !store.archive.isEmpty,
-                     media: mediaState(files, now: now))
+                     media: mediaState(files, now: now), boosts: boosts)
     }
 
     var libraryDownloads: [DownloadList.Listed] { downloads.library(query: library.query, fileExists: Self.onDisk) }
