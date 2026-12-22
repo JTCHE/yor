@@ -37,8 +37,8 @@ réglages, raccourcis ; export et import des réglages), icônes des espaces, de
 `scripts/package-linux.sh` en fait un dossier et une archive, avec un `install.sh` sans root ; `package_test` l'installe, le
 lance et l'enlève.
 
-Pas encore faits : la page d'accueil (« New tab opens » ▸ Home Page), Easels et Boosts de la
-Bibliothèque, Boosts, Easels, dossiers dynamiques, tout Windows, mises à jour, paquets des distributions. Jamais essayé : un vrai film sur
+Pas encore faits : la page d'accueil (« New tab opens » ▸ Home Page), Easels (plan :
+[desktop-easels-plan.md](desktop-easels-plan.md)), dossiers dynamiques, tout Windows, mises à jour, paquets des distributions. Jamais essayé : un vrai film sur
 Netflix ou Disney+, ni la synchro avec un vrai Mac.
 
 `scripts/test-desktop-store.sh` lance sous Linux les tests du store écrits pour le Mac (`Tests/StoreTests.swift`), synchro comprise.
@@ -58,6 +58,11 @@ Netflix ou Disney+, ni la synchro avec un vrai Mac.
 - Médias : le moteur ne sert pas encore les images elles-mêmes (`./media/thumb` et `./media/file`, à écrire dans `interface_ui.cc`) ; en
   attendant, l'icône du système les remplace et l'aperçu est vide. « Open » ne nomme pas l'application. Les captures d'écran sont
   cherchées dans `Screenshots` parmi les images, sinon sur le bureau. `media_test` n'a pas encore été lancé.
+- Boosts : le JavaScript d'un Boost ne s'exécute pas encore (l'ordre `evaluateInPage` n'existe pas dans `cra_view.cc`), et la teinte
+  est un filtre CSS qui colore aussi les images, faute de l'ordre `boostTint`. Un lien `cra-boost:` ne marche ni depuis une page
+  ni depuis le système. Les polices d'Apple absentes ont un équivalent du même genre. Renommer et Supprimer passent par la
+  feuille de Cra. En vue partagée, la barre de Zap est sous tous les volets. Le bouton des outils de développement ne sait pas
+  s'ils ont été fermés autrement. `boosts_test` n'a pas encore été lancé.
 - Extensions : la fenêtre d'une extension est celle de Chrome ; son menu n'a ni ses propres lignes ni l'accès aux sites.
 - Centre de contrôle du site : sans Partager ni captures ; des réglages du site, seulement « Ad Blocking ».
 - Split View : un séparateur s'attrape sur ses 10 px, pas sur 4 px de plus de chaque côté. L'image qui suit un onglet
