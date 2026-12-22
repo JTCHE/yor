@@ -265,6 +265,8 @@ export interface HomeState {
   tip?: { keys: string[]; text: string }; menu: HomeRow[]; corner: HomeRow[];
   /** `data`: a JPEG in base64, while asked for. */
   background?: { kind: string; colors: string[]; file?: string; data?: string };
+  /** The search and nothing else: a window with no tab. */
+  alone?: boolean;
 }
 export interface Place { x: number; y: number; width: number; height: number }
 export interface BarItem { kind: "back" | "forward" | "reload" | "extension" | "toggleSidebar" | "sites" | "addSplit" | "options" | "close" | "none"; enabled: boolean; id?: string; onHover: boolean }

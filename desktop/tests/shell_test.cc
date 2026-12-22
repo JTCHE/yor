@@ -1214,7 +1214,8 @@ void Windows() {
   Expect(In("today", "Blank one") && In("today", "Blank two") && !Has("This Window"), "with the others, on top of Today");
   Expect(Send("{\"do\":\"act\",\"id\":\"" + IdOf("Blank one") + "\",\"title\":\"archive\"}") && Send("{\"do\":\"act\",\"id\":\"" + IdOf("Blank two") + "\",\"title\":\"archive\"}"), "gone again");
   Turn(first);
-  Expect(NewWindow(false) == 2 && !Has("\"bar\":{"), "a window of the engine's own is empty");
+  Expect(NewWindow(false) == 2 && !Has("\"selectedTab\":\"") && Has("\"alone\":true"), "a window of the engine's own has no tab, and the search in its middle");
+  Expect(Send("{\"do\":\"perform\",\"title\":\"newTab\"}") && Has("\"searching\":true") && Has("\"bar\":{") && !Has("\"tip\":{"), "which Ctrl+T types in, with nothing else");
   cra_shell_window_closed(window.c_str());
   Turn(first);
 }

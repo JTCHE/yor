@@ -2,6 +2,20 @@ import CraCore
 import Testing
 
 struct DesktopHomeTests {
+    /// A window with no tab has the search in its middle; over a page, Ctrl+T stays Arc's bar.
+    @Test func anEmptyWindowHasTheSearchAlone() {
+        let fill = { (opens: NewTabOpens, noTab: Bool) in DesktopHome.fill(opens: opens, panes: noTab ? 0 : 1, noTab: noTab, emptyTab: false, inSplit: false) }
+        #expect(fill(.commandBar, true) == .search && fill(.commandBar, false) == nil)
+        #expect(fill(.homePage, true) == .page && fill(.webPage, true) == nil)
+        #expect(DesktopHome.fill(opens: .commandBar, panes: 1, noTab: false, emptyTab: true, inSplit: false) == nil)
+        let newTab = { (fill: DesktopHome.Fill?, group: Bool) in DesktopHome.newTab(opens: .commandBar, fill: fill, forGroup: group, standalone: false) }
+        #expect(newTab(.search, false) == .barOnHome && newTab(.search, true) == .bar && newTab(nil, false) == .bar)
+        #expect(DesktopHome.newTab(opens: .commandBar, fill: .search, forGroup: false, standalone: true) == .barOnHome)
+        #expect(DesktopHome.newTab(opens: .homePage, fill: nil, forGroup: false, standalone: false) == .homeTab)
+        #expect(DesktopHome.searchAlone(width: 1000, height: 800) == [175, 301, 652, 117])
+        #expect(DesktopHome.searchAlone(width: 1000, height: 100)[1] == 8)
+    }
+
     /// syncHomePage: dark on a dark appearance whatever the theme, white on Light.
     @Test func thePageDrawsAsTheMacs() {
         let dark = DesktopHome.look(colors: ["#3355AA"], appearanceLight: false, onTab: true)
