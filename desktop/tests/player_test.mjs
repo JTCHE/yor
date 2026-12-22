@@ -17,7 +17,7 @@ Object.assign(pages, {
     navigator.mediaSession.setActionHandler("nexttrack", () => { document.title = "Next " + ++went; });</script>`,
   "/aria": `<title>Tab</title><h1>Aria</h1><audio src=/tone.wav loop autoplay></audio><script>
     navigator.mediaSession.metadata = new MediaMetadata({ title: "Aria", artist: "Someone", artwork: [{ src: "/cover.svg", sizes: "128x128", type: "image/svg+xml" }] });</script>`,
-  "/cover.svg": `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128"><rect width="128" height="128" fill="#c03"/></svg>`,
+  "/cover.svg": { type: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128"><rect width="128" height="128" fill="#c03"/></svg>` },
   "/call": `<title>Call</title><h1>Call</h1><script>
     let on = true; navigator.mediaDevices.getUserMedia({ audio: true, video: true }).then((s) => { window.stream = s; document.title = "On a call"; });
     navigator.mediaSession.setMicrophoneActive(true);
