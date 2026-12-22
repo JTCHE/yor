@@ -37,7 +37,7 @@ réglages, raccourcis ; export et import des réglages), icônes des espaces, de
 `scripts/package-linux.sh` en fait un dossier et une archive, avec un `install.sh` sans root ; `package_test` l'installe, le
 lance et l'enlève.
 
-Pas encore faits : la page d'accueil (« New tab opens » ▸ Home Page), médias, Easels et Boosts de la
+Pas encore faits : la page d'accueil (« New tab opens » ▸ Home Page), Easels et Boosts de la
 Bibliothèque, Boosts, Easels, dossiers dynamiques, tout Windows, mises à jour, paquets des distributions. Jamais essayé : un vrai film sur
 Netflix ou Disney+, ni la synchro avec un vrai Mac.
 
@@ -55,6 +55,9 @@ Netflix ou Disney+, ni la synchro avec un vrai Mac.
   symbole sans équivalent prend le plus proche, et son nom est gardé. « More folder icons » n'a pas encore son réglage.
 - Bibliothèque : pas de bouton « Share Cra », un fichier ne se glisse pas
   hors de la liste, et le balayage à deux doigts ne l'ouvre pas.
+- Médias : le moteur ne sert pas encore les images elles-mêmes (`./media/thumb` et `./media/file`, à écrire dans `interface_ui.cc`) ; en
+  attendant, l'icône du système les remplace et l'aperçu est vide. « Open » ne nomme pas l'application. Les captures d'écran sont
+  cherchées dans `Screenshots` parmi les images, sinon sur le bureau. `media_test` n'a pas encore été lancé.
 - Extensions : la fenêtre d'une extension est celle de Chrome ; son menu n'a ni ses propres lignes ni l'accès aux sites.
 - Centre de contrôle du site : sans Partager ni captures ; des réglages du site, seulement « Ad Blocking ».
 - Split View : un séparateur s'attrape sur ses 10 px, pas sur 4 px de plus de chaque côté. L'image qui suit un onglet

@@ -357,6 +357,39 @@ void Library() {
          "which is hidden again as it leaves, and stays when asked for");
 }
 
+// Library > Media: nothing read before Show Media, then the folders ticked, off the main thread.
+void Media() {
+  auto act = [](const std::string& title, const std::string& more = "") { return Send("{\"do\":\"library\",\"title\":\"" + title + "\"" + more + "}"); };
+  const std::string folder = std::getenv("CRA_TEST_DOWNLOADS_DIR"), picture = folder + "/Sunset.PNG", film = folder + "/film.mp4";
+  std::ofstream(picture) << "p";
+  std::ofstream(film) << "f";
+  const auto of = [&](const std::string& path) { return ",\"url\":\"" + path + "\""; };
+  Expect(Send("{\"do\":\"perform\",\"title\":\"viewMedia\"}") && Has("\"page\":\"media\"") && Has("\"enabled\":false") && !Has("Sunset") && !Has("\"empty\":{"), "View Media shows its page, which reads nothing yet");
+  Expect(!act("mediaCopy", of(picture)), "nor gives anything");
+  for (const char* other : {"documents", "desktop", "screenshots"}) Expect(act("mediaFolder", ",\"url\":\"" + std::string(other) + "\""), "a folder is unticked");
+  Expect(!act("mediaFolder", ",\"url\":\"music\""), "none there isn't");
+  Expect(Has(R"({"id":"desktop","on":false,"title":"Desktop"})") && Has(R"({"id":"downloads","on":true,"title":"Downloads"})"), "the menu's ticks");
+  Expect(act("mediaOn", ",\"on\":true") && Has("\"enabled\":true"), "Show Media");
+  Until([] { return Has("\"name\":\"Sunset.PNG\""); }, "the pictures come");
+  Expect(Has("\"name\":\"film.mp4\"") && Has("\"video\":true") && Has("\"age\":\"Just now\"") && !Has("\"name\":\"other.txt\""), "and the videos, nothing else");
+  Expect(act("search", ",\"url\":\"SUN\"") && Has("Sunset.PNG") && !Has("film.mp4"), "a search narrows them at once");
+  Expect(act("search", ",\"url\":\"nothing\"") && Has("\"No matches\"") && act("search", ",\"url\":\"\""), "to none");
+  Until([] { return Has("film.mp4"); }, "and back");
+  orders.clear();
+  Expect(act("mediaOpen", of(picture)) && orders == "{\"run\":{\"do\":\"openFile\",\"text\":\"" + picture + "\"}}", "opens one in its app");
+  orders.clear();
+  Expect(act("mediaCopy", of(picture)) && act("mediaShow", of(film)) && orders.find("copyFile") != std::string::npos && orders.find("showFile") != std::string::npos, "copies, shows");
+  Expect(!act("mediaOpen", of(folder + "/other.txt")) && !act("mediaHide", of("/etc/passwd")), "only what is there");
+  Expect(act("mediaHide", of(film)) && !Has("film.mp4"), "hides one");
+  Until([] { return Has("Sunset.PNG"); }, "alone");
+  Expect(act("mediaFolder", ",\"url\":\"downloads\""), "with no folder");
+  Until([] { return Has("you show appear here."); }, "there is nothing here yet");
+  for (const char* each : {"documents", "desktop", "screenshots", "downloads"}) Expect(act("mediaFolder", ",\"url\":\"" + std::string(each) + "\""), "all ticked again");
+  Expect(act("mediaOn", ",\"on\":false") && Has("\"enabled\":false") && !Has("\"empty\":{") && act("leave") && !Has("\"library\":{"), "Hide Media");
+  std::filesystem::remove(picture);
+  std::filesystem::remove(film);
+}
+
 void SiteControls() {
   Expect(Send(R"({"do":"extensions","extensions":[{"id":"b","name":"Buoy","icon":"AAAA","options":false,"fromWebStore":true},{"id":"a","name":"Anchor","options":true,"fromWebStore":false}]})") && !Has("Buoy"), "extensions wait for the Site Control Center");
   Expect(Send(R"({"do":"siteControls","on":true})") && state.find("Anchor") < state.find("Buoy"), "which lists them by name");
@@ -1094,6 +1127,7 @@ int main(int argc, char** argv) {
     Permissions();
     Downloads();
     Library();
+    Media();
     SiteControls();
     Settings();
   }

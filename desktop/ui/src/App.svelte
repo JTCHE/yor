@@ -11,6 +11,7 @@
   import Lights from "./Lights.svelte";
   import IconPicker from "./IconPicker.svelte";
   import Menu from "./Menu.svelte";
+  import MediaPreview from "./MediaPreview.svelte";
   import type { MenuItem } from "./menus";
   import { moves, settle, sidebarEase, spaceMs } from "./motion";
   import { colours as coloursOf } from "./palette";
@@ -32,6 +33,8 @@
   let { host }: { host: Host } = $props();
   let shell = $state.raw<ShellState>();
   let menu = $state.raw<{ items: MenuItem[]; x: number; y: number; up?: boolean }>();
+  /** The picture of Library ▸ Media that is open, and where its tile was. */
+  let media = $state.raw<{ path: string; from: DOMRect }>();
   /** Change Space Icon… and a split's: the picker points at that icon. */
   let picking = $state.raw<{ id: string; x: number; y: number; up: boolean }>();
   function pickIcon({ id, at }: { id: string; at: string }) {
@@ -131,7 +134,7 @@
   const panes = $derived(shell?.panes);
   const away = (id: string) => shell?.elsewhere.includes(id) ?? false;
   const colours = $derived(space && coloursOf(space));
-  const over = $derived(!!shell?.bar || !!menu || !!picking || !!shell?.makingSpace || !!shell?.settings || !!shell?.importing || !!shell?.dialog || !!shell?.profileDialog || !!shell?.switcher || !!shell?.theme || !!shell?.siteControls || !!shell?.ring || !!shell?.little?.menu || !!shell?.little?.extensionsOpen);
+  const over = $derived(!!shell?.bar || !!menu || !!picking || !!media || !!shell?.makingSpace || !!shell?.settings || !!shell?.importing || !!shell?.dialog || !!shell?.profileDialog || !!shell?.switcher || !!shell?.theme || !!shell?.siteControls || !!shell?.ring || !!shell?.little?.menu || !!shell?.little?.extensionsOpen);
   /** Everything but the page's place: the page shows through when the interface is in front, and never blinks as it comes or goes. */
   const holes = $derived.by(() => {
     if (!row || !hole) return undefined;
@@ -337,7 +340,7 @@
     {/if}
     </div>
     {#if reveal && library}
-      <Library {library} {shell} dark={space.palette.dark} lines={space.palette.railLines} inside={space.palette.railInside} width={wide} x={(reveal - 1) * wide} {send} open={(items, x, y, up) => (menu = { items, x, y, up })} />
+      <Library {library} {shell} dark={space.palette.dark} lines={space.palette.railLines} inside={space.palette.railInside} width={wide} x={(reveal - 1) * wide} {send} open={(items, x, y, up) => (menu = { items, x, y, up })} show={(path, from) => (media = { path, from })} />
       <div class="lights"><Lights {send} /></div>
     {/if}
     {#if out}<div class="out" style:width="{width + 5}px" {@attach cover(width)}></div>{/if}
@@ -367,6 +370,7 @@
     {#if shell.switcher}<Switcher switcher={shell.switcher} {send} />{/if}
     {#if shell.permission}{#key shell.permission.n}<Permission permission={shell.permission} sidebar={shell.sidebar} width={column} {cover} {send} />{/key}{/if}
     {#if shell.siteControls}<SiteControls controls={shell.siteControls} sidebar={beside} width={column + off} {send} open={(items, x, y) => (menu = { items, x, y })} />{/if}
+    {#if media}<MediaPreview library={shell.library} {...media} width={around} height={tall} still={!!menu} {send} open={(items, x, y) => (menu = { items, x, y })} close={() => (media = undefined)} />{/if}
     {#if menu}<Menu {...menu} {send} pick={pickIcon} close={() => (menu = undefined)} />{/if}
     {#if picking && picked}<IconPicker {...picking} {...picked} {send} close={() => (picking = undefined)} />{/if}
     {#if shell.profileDialog}<ProfileDialog asked={shell.profileDialog} spaces={shell.spaces} profiles={shell.profiles ?? []} {send} />{/if}

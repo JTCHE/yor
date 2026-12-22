@@ -1,7 +1,7 @@
 // A stand-in shell for working on the interface in a plain browser (npm run dev). Its rules are only rough copies:
 // the real ones are the store's, in Swift.
 import { addressFor } from "./address";
-import type { BarItem, BlockListRow, BlockListsState, ImportState, LibraryPage, OnboardingState, LibraryState, Download, Bar, BarRow, Command, Host, Palette, PanesState, PaneState, Row, SettingsState, ShellState, Space, ThemeEditorState } from "./host";
+import type { BarItem, BlockListRow, BlockListsState, ImportState, LibraryPage, OnboardingState, LibraryState, MediaFile, MediaState, Download, Bar, BarRow, Command, Host, Palette, PanesState, PaneState, Row, SettingsState, ShellState, Space, ThemeEditorState } from "./host";
 
 const palette = (stops: string[], dark = false): Palette => {
   const tone = (light: number, night: number) => (dark ? `rgb(255 255 255 / ${night})` : `rgb(0 0 0 / ${light})`);
@@ -41,13 +41,25 @@ export function demoHost(): Host {
   let last: LibraryPage = "downloads";
   const archived = [{ id: "old-1", title: "Weather in Paris", detail: "meteo.example", url: "https://meteo.example/paris" }, { id: "old-2", title: "Arch Wiki", detail: "wiki.archlinux.org", url: "https://wiki.archlinux.org" }];
   const chips = new Set<string>();
+  const pages: LibraryState["pages"] = [{ id: "media", title: "Media" }, { id: "downloads", title: "Downloads" }, { id: "spaces", title: "Spaces" }, { id: "archive", title: "Archived Tabs" }];
+  const media: MediaState = {
+    enabled: false, folders: ["Documents", "Desktop", "Screenshots", "Downloads"].map((title) => ({ id: title.toLowerCase(), title, on: true })), files: [],
+    pictureMenu: [[{ action: "mediaCopy", title: "Copy Image" }], [{ action: "mediaShow", title: "Show in Folder" }], [{ action: "mediaHide", title: "Hide from Cra" }]],
+    videoMenu: [[{ action: "mediaCopy", title: "Copy Video" }], [{ action: "mediaShow", title: "Show in Folder" }], [{ action: "mediaHide", title: "Hide from Cra" }]],
+  };
+  let pictures: MediaFile[] = [["Sunset.png", "2 minutes ago"], ["Holiday.mp4", "1 day ago"], ["Chart.webp", "3 days ago"]].map(([name, age], i) => ({ path: `/home/me/Pictures/${name}`, name: name!, video: name!.endsWith("mp4"), age: age!, stamp: 1000 - i }));
   function library(page: LibraryPage, query = "", filtering = false): LibraryState {
     last = page;
     const rows = page === "archive" ? archived : page === "downloads" ? files().map((f) => ({ id: f.id, title: f.name, detail: f.picture === "badge" ? f.line : "ZIP Archive · example.com", download: f })) : [];
     const shown = rows.filter((r) => r.title.toLowerCase().includes(query.toLowerCase()));
+    const found = page === "media" && media.enabled ? pictures.filter((f) => f.name.toLowerCase().includes(query.toLowerCase())) : [];
+    if (page === "media") return {
+      page, pages, fromHidden: !shownSidebar, prompt: "Search Media…", query, hasFilter: false, filterActive: false, more: false, canClear: archived.length > 0, days: [],
+      ...(media.enabled && !found.length ? { empty: { title: "No matches" } } : {}), media: { ...media, files: found },
+    };
     return {
-      page, pages: [{ id: "downloads", title: "Downloads" }, { id: "spaces", title: "Spaces" }, { id: "archive", title: "Archived Tabs" }], fromHidden: !shownSidebar, prompt: page === "archive" ? "Search Archive…" : "Search Downloads…", query,
-      hasFilter: page !== "spaces", filterActive: chips.size > 0, more: false, canClear: archived.length > 0, days: shown.length ? [{ day: "Today", rows: shown }] : [],
+      page, pages, fromHidden: !shownSidebar, prompt: page === "archive" ? "Search Archive…" : "Search Downloads…", query,
+      hasFilter: page !== "spaces", filterActive: chips.size > 0, more: false, canClear: archived.length > 0, media, days: shown.length ? [{ day: "Today", rows: shown }] : [],
       ...(shown.length || page === "spaces" ? {} : { empty: { title: rows.length ? "No matches" : "Nothing here yet!", ...(rows.length ? {} : { detail: "Tabs you close end up here." }) } }),
       ...(filtering ? { filter: { title: "Filter Archived Tabs", questions: [{ title: "How was the tab closed?", chips: [["auto", "Auto-Closed"], ["manual", "Manually Closed"]].map(([id, label]) => ({ id: id!, label: label!, on: chips.has(id!) })) }] } } : {}),
     };
@@ -321,6 +333,9 @@ export function demoHost(): Host {
           else if (command.title === "leave") leave();
           else if (command.title === "moveSpace") { const at = state.spaces.findIndex((s) => s.id === command.id); state.spaces.splice(command.n!, 0, ...state.spaces.splice(at, 1)); }
           else if (now) {
+            if (command.title === "mediaOn") media.enabled = command.on!;
+            if (command.title === "mediaFolder") { const f = media.folders.find((x) => x.id === command.url)!; f.on = !f.on; }
+            if (command.title === "mediaHide") pictures = pictures.filter((f) => f.path !== command.url);
             if (command.title === "chip") { if (!chips.delete(command.url!)) chips.add(command.url!); }
             if (command.title === "restore" || command.title === "remove") {
               const [row] = archived.splice(archived.findIndex((r) => r.id === command.id), 1);

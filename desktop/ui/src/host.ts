@@ -53,13 +53,18 @@ export interface BlockListsState {
 }
 export interface ShortcutRow { id: string; name: string; keys: string[]; custom: boolean; priority: string; conflicts: string[] }
 export type LibraryPage = "media" | "downloads" | "easels" | "spaces" | "boosts" | "archive";
-export type LibraryAct = "open" | "show" | "leave" | "search" | "more" | "filter" | "chip" | "restore" | "view" | "remove" | "copyLink" | "openFolder" | "moveSpace";
+export type LibraryAct = "open" | "show" | "leave" | "search" | "more" | "filter" | "chip" | "restore" | "view" | "remove" | "copyLink" | "openFolder" | "moveSpace"
+  | "mediaOn" | "mediaFolder" | "mediaOpen" | "mediaCopy" | "mediaShow" | "mediaHide";
 export interface LibraryRow { id: string; title: string; detail: string; url?: string; download?: Download; tip?: string }
+/** Library ▸ Media (Shell+Media.swift): its folders on every page, its files on its own. */
+export interface MediaFile { path: string; name: string; video: boolean; age: string; stamp: number }
+export interface MediaMenuRow { action: LibraryAct; title: string }
+export interface MediaState { enabled: boolean; folders: { id: string; title: string; on: boolean }[]; files: MediaFile[]; pictureMenu: MediaMenuRow[][]; videoMenu: MediaMenuRow[][] }
 /** The Library in the sidebar's place (Shell+Library.swift). */
 export interface LibraryState {
   page: LibraryPage; pages: { id: LibraryPage; title: string }[]; fromHidden: boolean; prompt: string; query: string; hasFilter: boolean; filterActive: boolean;
   filter?: { title: string; questions: { title: string; chips: { id: string; label: string; on: boolean }[] }[] };
-  days: { day: string; rows: LibraryRow[] }[]; more: boolean; empty?: { title: string; detail?: string }; canClear: boolean;
+  days: { day: string; rows: LibraryRow[] }[]; more: boolean; empty?: { title: string; detail?: string }; canClear: boolean; media?: MediaState;
 }
 export interface EnginesState {
   list: { id: string; name: string; keyword: string; address: string }[];

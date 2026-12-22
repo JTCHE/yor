@@ -1,0 +1,133 @@
+import CraCore
+import Foundation
+import Observation
+
+/// Library ▸ Media's files (UI/Sidebar/LibraryMedia.swift): the folders read off the main thread, one walk at a time for
+/// every window's page (MediaLibrary.Scans).
+@MainActor
+@Observable
+final class MediaScanner {
+    static let shared = MediaScanner()
+
+    nonisolated static func url(_ folder: MediaLibrary.Folder) -> URL? {
+        let files = FileManager.default
+        func system(_ which: FileManager.SearchPathDirectory) -> URL? { files.urls(for: which, in: .userDomainMask).first }
+        switch folder {
+        case .documents: return system(.documentDirectory)
+        case .desktop: return system(.desktopDirectory)
+        case .downloads: return DownloadsFolder.current
+        case .screenshots:
+            let named = ScreenshotFeed.folder(environment: ProcessInfo.processInfo.environment, system: nil)
+            return named.map { URL(fileURLWithPath: $0, isDirectory: true) } ?? DesktopMedia.screenshots(pictures: system(.picturesDirectory), desktop: system(.desktopDirectory)) { path in
+                var folder: ObjCBool = false
+                return files.fileExists(atPath: path, isDirectory: &folder) && folder.boolValue
+            }
+        }
+    }
+
+    struct Request: Hashable, Sendable {
+        var folders: [MediaLibrary.Folder]
+        var query: String
+        var hidden: Set<String>
+        /// The archive and the downloads: the Mac's page reads again as either changes.
+        var turn: Int
+    }
+    @ObservationIgnored private var scans = MediaLibrary.Scans<Request, UUID>()
+    @ObservationIgnored private var asked: [UUID: Request] = [:]
+    private(set) var generation = 0
+
+    /// Reads for `page` what it isn't already reading or showing.
+    func want(_ request: Request, for page: UUID) {
+        guard asked[page] != request else { return }
+        asked[page] = request
+        if let start = scans.ask(request, for: page) { scan(start) }
+    }
+
+    func files(for page: UUID) -> [MediaLibrary.File]? {
+        _ = generation
+        return scans.files(for: page)
+    }
+
+    /// A page gone: its files go too.
+    func forget(_ page: UUID) {
+        guard asked.removeValue(forKey: page) != nil else { return }
+        scans.forget(page)
+    }
+
+    private func scan(_ request: Request) {
+        Task.detached(priority: .utility) {
+            let result = DesktopMedia.newest(in: request.folders.compactMap(Self.url), query: request.query, hidden: request.hidden)
+            await MainActor.run {
+                let (changed, next) = self.scans.finished(result)
+                if changed { self.generation &+= 1 }
+                if let next { self.scan(next) }
+            }
+        }
+    }
+}
+
+/// What the Library tells of Media: its folders on every page, for the rail's menu, and its files on its own.
+struct MediaState: Encodable {
+    struct File: Encodable {
+        var path: String
+        var name: String
+        var video: Bool
+        /// The preview's "5 minutes ago".
+        var age: String
+        /// Changes with the file, so that its picture is read again.
+        var stamp: Int
+    }
+    var enabled: Bool
+    var folders: [DesktopMedia.Folder]
+    var files: [File]
+    var pictureMenu: [[DesktopMedia.MenuItem]]
+    var videoMenu: [[DesktopMedia.MenuItem]]
+}
+
+extension Shell {
+    #if os(Windows)
+    private static let onWindows = true
+    #else
+    private static let onWindows = false
+    #endif
+
+    /// The page's files, those of its search; nil until they were read once.
+    var mediaFiles: [MediaLibrary.File]? {
+        MediaScanner.shared.files(for: window).map { DesktopMedia.shown($0, query: library.query, hidden: store.settings.mediaHidden) }
+    }
+
+    func mediaState(_ files: [MediaLibrary.File], now: Date) -> MediaState {
+        .init(enabled: store.settings.mediaLibraryEnabled, folders: DesktopMedia.folders(store.settings),
+              files: files.map { .init(path: $0.path, name: $0.name, video: MediaLibrary.isVideo($0.path), age: MediaPreview.age($0.date, now: now), stamp: Int($0.date.timeIntervalSince1970)) },
+              pictureMenu: DesktopMedia.menu(isVideo: false, windows: Self.onWindows), videoMenu: DesktopMedia.menu(isVideo: true, windows: Self.onWindows))
+    }
+
+    /// Before each telling: the page shown has the files it wants read, any other none.
+    func settleMedia() {
+        guard library.page == .media, store.settings.mediaLibraryEnabled else { return MediaScanner.shared.forget(window) }
+        MediaScanner.shared.want(.init(folders: store.settings.mediaFolders, query: library.query, hidden: Set(store.settings.mediaHidden),
+                                       turn: store.archive.count &+ downloads.entries.count), for: window)
+    }
+
+    /// The Library's commands on Media; nil: not one of them.
+    func run(media command: ShellCommand) -> Bool? {
+        switch command.title {
+        case "mediaOn":
+            store.settings.mediaLibraryEnabled = command.on == true
+        case "mediaFolder":
+            guard let folder = command.url.flatMap(MediaLibrary.Folder.init) else { return false }
+            DesktopMedia.toggle(folder, in: &store.settings)
+        case "mediaOpen", "mediaCopy", "mediaShow", "mediaHide":
+            // Only what the page shows.
+            guard let path = command.url, mediaFiles?.contains(where: { $0.path == path }) == true else { return false }
+            switch command.title {
+            case "mediaOpen": order("openFile", text: path)
+            case "mediaCopy": order("copyFile", text: path)
+            case "mediaShow": order("showFile", text: path)
+            default: store.settings.mediaHidden.append(path)
+            }
+        default: return nil
+        }
+        return true
+    }
+}

@@ -191,6 +191,7 @@ final class Shared {
         }
         shell.within { shell.closeTheme() }
         windows[window] = nil
+        MediaScanner.shared.forget(window)
         told[window] = nil
         holders = holders.filter { $0.value != window }
         if store.isStandalone(window: window) || browsers.keys.contains(where: { !store.isStandalone(window: $0) }) { store.removeWindow(window) }
@@ -226,6 +227,7 @@ final class Shared {
                         shell.settlePeeks()
                         shell.settleFloating()
                         shell.settleSync()
+                        shell.settleMedia()
                     }
                     return shell.state
                 })

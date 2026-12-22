@@ -9,6 +9,7 @@ import { rightAlt, shellKey } from "../src/keys";
 import { spot } from "../src/drop";
 import { layBar } from "../src/toolbar";
 import type { BarItem } from "../src/host";
+import { inPanel, inTile, look as mediaLook, onto, overhang, panelIn, tileSide } from "../src/media";
 import { cardSlot, cardsWidth, column, GlyphMotion, libraryWidth, pageWidth, rail } from "../src/library";
 import { bezier, settle, sidebarEase, springAt } from "../src/motion";
 import { buttonsBeside, cardIn, closing, look, opening, popAt, springEase, standing, stands, type Box, type Moment } from "../src/peek";
@@ -996,6 +997,80 @@ describe("the window", () => {
     press("Escape", 27);
     expect(shelf()).toBeNull();
     expect(document.querySelector("main")!.style.width).toBe("");
+  });
+  it("shows the computer's media once asked, previews them and steps through them", async () => {
+    const shelf = () => document.querySelector<HTMLElement>("aside[aria-label=Library]")!, tiles = () => [...shelf().querySelectorAll<HTMLElement>(".tile[title]:not([role])")];
+    const over = () => document.querySelector<HTMLElement>("[role=dialog]"), name = () => over()?.querySelector("strong")!.textContent;
+    const closed = () => vi.waitFor(() => { flushSync(); expect(over()).toBeNull(); });
+    const menu = (on: Element) => { on.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); flushSync(); return [...document.querySelectorAll("[role=menu] > *")].map((e) => e.tagName === "HR" ? "—" : e.textContent!.trim()); };
+    click("Library");
+    const tab = shelf().querySelector<HTMLElement>("[role=tab][aria-label=Media]")!;
+    expect(menu(tab)).toEqual(["Show media", "Documents✓", "Desktop✓", "Screenshots✓", "Downloads✓"]);
+    choose("Desktop✓");
+    expect(sent).toContainEqual({ do: "library", title: "mediaFolder", url: "desktop" });
+    tab.click();
+    flushSync();
+    expect(shelf().querySelector(".card strong")!.textContent).toBe("Your Media in the Library");
+    expect(shelf().querySelector<HTMLInputElement>("input")!.placeholder).toBe("Search Media…");
+    expect(shelf().querySelector(".filter")).toBeNull();
+    [...shelf().querySelectorAll("button")].find((b) => b.textContent === "Show Media")!.click();
+    flushSync();
+    expect(sent).toContainEqual({ do: "library", title: "mediaOn", on: true });
+    expect(tiles().map((t) => t.title)).toEqual(["Sunset.png", "Holiday.mp4", "Chart.webp"]);
+    expect(tiles().map((t) => !!t.querySelector(".play"))).toEqual([false, true, false]);
+    // The engine draws the file; a picture it can't draw has the system's icon, then nothing.
+    const picture = () => tiles()[0]!.querySelector("img");
+    expect(picture()!.getAttribute("src")).toBe("./media/thumb?size=276&t=1000&path=%2Fhome%2Fme%2FPictures%2FSunset.png");
+    picture()!.dispatchEvent(new Event("error")); flushSync();
+    expect(picture()!.getAttribute("src")).toContain("chrome://fileicon/?path=%2Fhome");
+    picture()!.dispatchEvent(new Event("error")); flushSync();
+    expect(picture()).toBeNull();
+    expect(menu(tab)).toEqual(["Show media", "Documents✓", "Desktop", "Screenshots✓", "Downloads✓", "—", "Hide Media"]);
+    document.querySelector("[role=menu]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); flushSync();
+    expect(menu(tiles()[1]!)).toEqual(["Copy Video", "—", "Show in Folder", "—", "Hide from Cra"]);
+    choose("Copy Video");
+    expect(sent).toContainEqual({ do: "library", title: "mediaCopy", url: "/home/me/Pictures/Holiday.mp4" });
+
+    tiles()[0]!.click(); flushSync();
+    expect(name()).toBe("Sunset.png");
+    expect(over()!.querySelector("header span")!.textContent).toBe("2 minutes ago");
+    expect(sent).toContainEqual({ do: "overlay", on: true });
+    expect(over()!.querySelector<HTMLButtonElement>("[aria-label=Previous]")!.disabled).toBe(true);
+    press("ArrowLeft", 37); expect(name()).toBe("Sunset.png");
+    press("ArrowRight", 39); expect(name()).toBe("Holiday.mp4");
+    expect(over()!.querySelector("video")!.getAttribute("src")).toContain("./media/file?t=999&path=%2Fhome%2Fme%2FPictures%2FHoliday.mp4");
+    press(" ", 32); expect(name()).toBe("Holiday.mp4"); // the video's
+    over()!.querySelector<HTMLElement>("[aria-label=More]")!.click(); flushSync();
+    choose("Hide from Cra");
+    expect(name()).toBe("Chart.webp"); // the next one
+    press("ArrowLeft", 37); expect(name()).toBe("Sunset.png");
+    press(" ", 32); await closed();
+    expect(shelf()).toBeTruthy(); // the Library stays
+    tiles()[1]!.click(); flushSync();
+    press("Escape", 27); await closed();
+    expect(shelf()).toBeTruthy();
+    tiles()[1]!.click(); flushSync();
+    over()!.querySelector<HTMLElement>(".open")!.click(); flushSync();
+    expect(sent).toContainEqual({ do: "library", title: "mediaOpen", url: "/home/me/Pictures/Chart.webp" });
+    await closed();
+    type("zzz", shelf().querySelector("input")!);
+    expect(shelf().querySelector(".none")!.textContent!.trim()).toBe("No matches");
+  });
+  it("places the media as the Mac does", () => {
+    expect([tileSide(304), tileSide(80), overhang(132)]).toEqual([132, 60, 5]);
+    expect(inTile(132)).toEqual({ x: 13, y: 26, w: 106, h: 80 });
+    expect(inTile(132, { w: 100, h: 200 })).toEqual({ x: 40, y: 13, w: 53, h: 106 });
+    const panel = panelIn(1728, 1084); // Arc's
+    expect(panel).toEqual({ x: 199, y: 133, w: 1330, h: 818 });
+    const media = inPanel({ w: 1600, h: 900 }, panel);
+    expect(media).toEqual({ x: 15, y: 67, w: 1300, h: 731 });
+    expect(mediaLook.preview.header).toBe(46);
+    // The panel put on a thumbnail: its picture lies on it.
+    const thumb = { x: 20, y: 300, w: 130, h: 73.1 }, [dx, dy, sx, sy] = onto(thumb, panel, media)!.match(/-?[\d.]+/g)!.map(Number) as [number, number, number, number];
+    const mx = panel.x + panel.w / 2, my = panel.y + panel.h / 2;
+    expect(mx + dx + (panel.x + media.x - mx) * sx).toBeCloseTo(20, 3);
+    expect(my + dy + (panel.y + media.y - my) * sy).toBeCloseTo(300, 3);
+    expect(onto(undefined, panel, media)).toBeUndefined();
   });
   it("shows the spaces as cards, renamed and moved in place", () => {
     click("Library");
