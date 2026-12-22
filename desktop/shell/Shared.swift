@@ -40,6 +40,10 @@ final class Shared {
     @ObservationIgnored var shown: Set<UUID> = []
     /// Goes up as a page comes or goes, for what lists the loaded tabs.
     var loadedTurns = 0
+    /// The pages asked "Leave site?", and the pop-ups Chromium holds back (Shell+Page.swift).
+    @ObservationIgnored var leaves = DesktopPageLeaves()
+    var popups: [UUID: BlockedPopups] = [:]
+    var popupsAllowed: Set<UUID> = []
     /// The windows the engine has, by their session's id.
     var windows: [UUID: Shell] = [:]
     var isDefaultBrowser = false
