@@ -40,11 +40,16 @@ extension Shared {
 
     /// What `expression` gives on the page, in Cra's world.
     func ask(_ page: UUID, _ expression: String, _ then: @escaping (String) -> Void) {
+        tellEngine("evaluate", id: page, text: "(()=>{try{return String(\(expression))}catch{return ''}})()", title: awaits(then))
+    }
+
+    /// The number an order's answer comes back with.
+    func awaits(_ then: @escaping (String) -> Void) -> String {
         asked += 1
         asks[asked] = then
         // A page that went answers nothing.
-        if asks.count > 32, let oldest = asks.keys.min() { asks[oldest] = nil }
-        tellEngine("evaluate", id: page, text: "(()=>{try{return String(\(expression))}catch{return ''}})()", title: "\(asked)")
+        if asks.count > 256, let oldest = asks.keys.min() { asks[oldest] = nil }
+        return "\(asked)"
     }
 
     /// From the engine.

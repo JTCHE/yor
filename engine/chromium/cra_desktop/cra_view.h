@@ -26,7 +26,9 @@
 #include "cra_desktop/extensions.h"
 #include "cra_desktop/panes.h"
 #include "cra_desktop/search_engines.h"
+#include "cra_desktop/wheels.h"
 #include "cra_desktop/window_buttons.h"
+#include "third_party/blink/public/common/page/drag_operation.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
@@ -39,6 +41,9 @@ class BrowserWindowInterface;
 class Profile;
 namespace tabs {
 class TabModel;
+}
+namespace content {
+struct DropData;
 }
 namespace input {
 struct NativeWebKeyboardEvent;
@@ -150,6 +155,7 @@ class CraView : public views::WebView,
 
   // views::View:
   void AddedToWidget() override;
+  bool CanDragEnter(content::WebContents* source, const content::DropData& data, blink::DragOperationsMask operations_allowed) override;
   void RemovedFromWidget() override;
 
   // views::WidgetObserver:
@@ -196,6 +202,12 @@ class CraView : public views::WebView,
   void DropFindBars();
   // The page the window shows, and the browser it is in.
   content::WebContents* Shown() const;
+  // The page, or Cra's interface, with the keys in a text field of it.
+  content::WebContents* TypedIn();
+  // Tells the shell the clipboard's text. `pressed`: by Paste and Go's own keys.
+  void ReadClipboard(bool pressed);
+  // Full screen as a window, not for a page.
+  bool FillsScreen() const;
   BrowserWindowInterface* ShownBrowser();
   // Of the profile of the page shown.
   Extensions& ShownExtensions();
@@ -281,6 +293,9 @@ class CraView : public views::WebView,
   std::set<std::string> loading_;
   raw_ptr<content::WebContents> side_page_ = nullptr;
   Interface interface_;
+  std::unique_ptr<Wheels> wheels_;
+  // The files last dragged in over the interface, whose places its page isn't told.
+  std::vector<GURL> dragged_;
   Panes panes_;
   base::CallbackListSubscription page_leaves_;
   std::string shown_;

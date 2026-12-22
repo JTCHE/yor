@@ -34,6 +34,7 @@
 #include "cra_desktop/install_prompt.h"
 #include "cra_desktop/interface_ui.h"
 #include "cra_desktop/media.h"
+#include "cra_desktop/page_asks.h"
 #include "cra_desktop/page_menu.h"
 #include "cra_desktop/page_orders.h"
 #include "cra_desktop/page_tells.h"
@@ -41,6 +42,7 @@
 #include "cra_desktop/permission_prompt.h"
 #include "cra_desktop/picture_controls.h"
 #include "cra_desktop/shell_library.h"
+#include "cra_desktop/tab_sleep.h"
 #include "ui/base/hit_test.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/base/window_open_disposition.h"
@@ -64,6 +66,7 @@ class CraParts : public ChromeBrowserMainExtraParts {
       StartBlocking(profile);
       // The live folders' requests are RunFetch's from here.
       ShellLibrary::Get().Send("", R"({"do":"fetches","on":true})");
+      WatchMemory();
       InstallPictureControls(profile->GetPath());
       // The computer shuts down or the session ends: Chrome ends its process at once, without PostMainMessageLoopRun.
       ending_ = chrome::AddClosingAllBrowsersCallback(base::BindRepeating([](bool closing) {
@@ -215,6 +218,7 @@ void Install() {
       return true;
     }
     const char* how = disposition == WindowOpenDisposition::kNewForegroundTab   ? "newTab"
+                      : disposition == WindowOpenDisposition::kNewPopup         ? "newTab"
                       : disposition == WindowOpenDisposition::kNewWindow        ? "window"
                       : disposition == WindowOpenDisposition::kNewBackgroundTab ? "behind"
                       : disposition == WindowOpenDisposition::kNewSplitView     ? "split"
@@ -243,6 +247,8 @@ void Install() {
   g_page_window = &CraView::PageWindow;
   g_page_menu_built = &BuildPageMenu;
   g_page_menu_command = &RunPageMenu;
+  g_test_copy = base::Environment::Create()->HasVar("CRA_DATA_DIR");
+  InstallPageAsks();
   InstallPageTells();
   g_document_factories = &AddMediaFactory;
   g_boost_tint = &BoostTint;

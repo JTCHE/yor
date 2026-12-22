@@ -1,0 +1,134 @@
+// The menu bar's commands, the "⋯" menu, Air Traffic Control and Quick Actions (shell_test sidebar). A part of shell_test.cc.
+
+bool Perform(const std::string& id) { return Send("{\"do\":\"perform\",\"title\":\"" + id + "\"}"); }
+bool Clipboard(const std::string& text, bool typing) { return Send("{\"do\":\"clipboard\",\"text\":\"" + text + "\",\"on\":" + (typing ? "true" : "false") + "}"); }
+// The engine's answer to the last "evaluate".
+void Answered(const std::string& text) {
+  const size_t at = orders.rfind("\"do\":\"evaluate\""), title = orders.find("\"title\":\"", at) + 9;
+  Expect(at != std::string::npos && Send("{\"do\":\"evaluated\",\"title\":\"" + orders.substr(title, orders.find('"', title) - title) + "\",\"text\":\"" + text + "\"}"), "the page answers");
+}
+
+
+void PageCommands() {
+  Tab("Quoted");
+  orders.clear();
+  Expect(Key('C', kCtrl | kShift, kInterface) == 1, "copies the address");
+  orders.clear();
+  Expect(Perform("copyURLQuote") && orders.find("getSelection()") != std::string::npos, "Copy URL as Quote asks the page for its selection");
+  Answered("a crab walks");
+  Expect(Has("Copied URL as Quote") && Copied("https://side.test/Quoted"), "and copies it with the address");
+  Expect(Perform("copyURLQuote"), "again");
+  Answered("");
+  Expect(Has("Select Text to Copy as a Quote"), "with nothing selected it says so");
+
+  orders.clear();
+  Expect(Key('V', kCtrl | kAlt, kBefore) == 1 && orders.find("\"do\":\"readClipboard\"") != std::string::npos && orders.find("\"n\":1") != std::string::npos, "Paste and Go reads the clipboard");
+  Expect(Key('V', kCtrl | kAlt | 16, kBefore) == 0 && Key('V', kCtrl | kAlt | 16, kAfter) == 1, "but a page's own field has the keys first");
+  orders.clear();
+  Expect(Clipboard("https://pasted.test/a\\n", false) && Has("https://pasted.test/a\""), "an address opens as a new tab");
+  Expect(Clipboard("crab cakes", false) && (Has("crab%20cakes") || Has("crab+cakes")), "other words are searched");
+  orders.clear();
+  Expect(Clipboard("https://pasted.test/b", true) && !Has("https://pasted.test/b") && orders.find("\"do\":\"paste\"") != std::string::npos, "in a field it only pastes");
+
+  const std::string tab = Selected();
+  Expect(Send("{\"do\":\"pageAudible\",\"id\":\"" + tab + "\",\"on\":true}") && Perform("muteTab") && Has("\"muted\":true") && Perform("muteTab") && !Has("\"muted\":true"), "Mute and Unmute Tab");
+
+  Expect(Send(R"({"do":"windowMade","on":true})") && Perform("stayOnTop") && orders.find("\"do\":\"stayOnTop\"") != std::string::npos && Has(R"("action":"stayOnTop","on":true)"), "Stay On Top, with a tick");
+  Expect(Perform("stayOnTop") && !Has(R"("action":"stayOnTop","on":true)") && Send(R"({"do":"windowMade","on":false})") && !Has(R"("action":"stayOnTop")"), "and not where no window can");
+
+  Expect(Send(R"({"do":"windowFrame","on":true})") && Has("Exit Full Screen"), "the window fills the screen");
+  orders.clear();
+  Expect(Send(R"({"do":"windowMade","on":true})") && orders.find("\"do\":\"fillScreen\"") != std::string::npos, "and does again when Cra opens");
+  Expect(Send(R"({"do":"windowFrame","x":1,"y":2,"width":900,"height":600})") && Has("Exit Full Screen"), "its place before that doesn't count");
+  Expect(Send(R"({"do":"windowFrame","on":true})") && Send(R"({"do":"windowFrame","x":1,"y":2,"width":900,"height":600})") && Has("Enter Full Screen"), "until it leaves it");
+}
+
+void PinnedAway() {
+  const std::string tab = Tab("Home");
+  Expect(Perform("pinTab") && Has(R"("title":"Unpin Tab")"), "pins the open tab, and the menu says how to undo it");
+  Expect(Send("{\"do\":\"pageChanged\",\"id\":\"" + tab + "\",\"url\":\"https://side.test/away\"}") && Has("\"away\":true"), "it goes elsewhere");
+  orders.clear();
+  Expect(Perform("resetSpaceTabs") && orders.find("https://side.test/Home") != std::string::npos && !Has("\"away\":true"), "Reset all tabs in this Space takes it back");
+  Expect(Perform("pinTab"), "unpinned");
+}
+
+void SpaceCommands() {
+  Expect(Perform("editTheme") && Has("\"theme\":{") && Send(R"({"do":"closeTheme"})"), "Edit Theme…");
+  Expect(Perform("renameSpace") && Has("\"dialog\":{") && Send(R"({"do":"dialog","n":0,"title":"Harbour"})") && Has("\"title\":\"Harbour\""), "Rename Space");
+  Expect(Send(R"({"do":"createSpace","title":"Short","emoji":"🦀"})") && Has("\"title\":\"Short\"") && Perform("deleteSpace"), "Delete Space");
+  if (Has("\"dialog\":{")) Expect(Send(R"({"do":"dialog","n":0})"), "asks first");
+  Expect(!Has("\"title\":\"Short\""), "it is gone");
+  for (int i = 0; i < 20 && Perform("deleteSpace") && !Has("You need at least one space."); ++i) {
+    if (Has("\"dialog\":{")) Expect(Send(R"({"do":"dialog","n":0})"), "and the others");
+  }
+  Expect(Has("You need at least one space.") && Send(R"({"do":"dialog","n":0})"), "but not the last one");
+}
+
+void SomeWindows() {
+  Expect(Perform("essentialShortcuts") && Has("\"essentials\":[") && Has("Switch to a Recent Tab") && Has(R"("keys":["Ctrl","T"])"), "Essential Keyboard Shortcuts, with this keyboard's keys");
+  Expect(Send(R"({"do":"essentials","title":"all"})") && !Has("\"essentials\":[") && Has("\"shortcuts\":["), "View All opens Settings");
+  Expect(Send(R"({"do":"closeSettings"})") && Perform("newChatGPTMessage") && Has("\"bar\":{") && !Has("Send a Message…"), "New ChatGPT Message opens the bar");
+  Expect(Send(R"({"do":"barClose"})"), "closed");
+  orders.clear();
+  Expect(Perform("setDefaultBrowser") && orders.find("\"do\":\"defaultBrowser\"") != std::string::npos, "Set as Default Browser");
+}
+
+void BarsRow() {
+  Tab("Crow"); Tab("Deer");
+  Expect(Send(R"({"do":"openBar"})") && Send(R"({"do":"barQuery","title":"https://typed.test/x","on":true})"), "types an address in the bar");
+  orders.clear();
+  Expect(Perform("copyURL") && Copied("https://typed.test/x") && !Has("\"bar\":{"), "Copy URL has the row's page, and closes the bar");
+}
+
+void AppMenu() {
+  Expect(Has(R"("title":"File","under":[[)") && Has(R"("title":"Troubleshooting","under":[[)") && Has(R"("action":"copyURLQuote")"), "the Mac's menus are in the ⋯ menu");
+  Expect(Has(R"("title":"Websites will use:")") && Has(R"("action":"appearanceAutomatic","on":true)"), "with what is in force ticked");
+  Expect(!Has(R"("action":"newEasel")") && !Has(R"("action":"readerMode")"), "but nothing Cra doesn't have here");
+}
+
+void Routes() {
+  const auto route = [&] { const size_t at = state.find("\"routes\":[{\"id\":\""); return state.substr(at + 17, 36); };
+  Expect(Send(R"({"do":"openSettings","title":"behavior"})") && Has("1 route set.") && Send(R"({"do":"setSetting","title":"routes","url":""})") && Has("meet.google.com"), "Air Traffic Control has Arc's first route");
+  const std::string first = route(), space = Space();
+  Expect(Do("routes", first, Quoted("title", "remove")) && !Has("meet.google.com") && Send(R"({"do":"routes","title":"add"})"), "a new one in its place");
+  const std::string id = route();
+  Expect(Do("routes", id, Quoted("title", "text") + Quoted("url", "side.test/routed")) && Do("routes", id, Quoted("title", "opens") + Quoted("url", space)) && Has("\"opens\":\"" + space + "\""), "sends a site to a space");
+  Expect(!Do("routes", id, Quoted("title", "opens") + Quoted("url", first)) && !Do("routes", first, Quoted("title", "remove")) && !Do("routes", id, Quoted("title", "match") + Quoted("url", "near")), "not to one there isn't");
+  Expect(Do("routes", id, Quoted("title", "match") + Quoted("url", "equals")) && Has("\"match\":\"equals\""), "Is equal to");
+  Expect(Send(R"({"do":"routes","title":"opens","url":"little"})") && Has(R"("usual":{"little":"recent","opens":"little"})"), "the rest to a Little Window");
+  Expect(Send("{\"do\":\"routes\",\"title\":\"little\",\"url\":\"" + space + "\"}") && Has("\"usual\":{\"little\":\"" + space + "\""), "in that space");
+  Expect(Send(R"({"do":"routes","title":"opens","url":"recent"})") && Send(R"({"do":"routes","title":"close"})") && !Has("\"routes\":{"), "closed");
+  Expect(Send(R"({"do":"closeSettings"})") && Send(R"({"do":"createSpace","title":"Other","emoji":"🐚"})") && Space() != space, "from another space");
+  Expect(Send(R"({"do":"outsideLink","url":"https://www.side.test/routed/"})") && Space() == space && Has("https://www.side.test/routed/"), "a link of another program goes to its own");
+}
+
+void AliasList() {
+  Expect(Perform("quickActions") && Has("\"quickActions\":{") && Has("\"alias\":\"hop\""), "Quick Actions… opens their list");
+  Expect(Send(R"({"do":"quickActions","title":"save","name":"Reef","url":"nowhere"})") && Has("Enter an HTTP or HTTPS URL"), "an address has to be one");
+  Expect(Send(R"({"do":"quickActions","title":"save","name":"Reef","url":"https://reef.test/"})") && Has("\"alias\":\"reef\"") && !Has("\"problem\":"), "adds one");
+  Expect(Send(R"({"do":"quickActions","title":"save","name":"atoll","path":"reef","text":"return null"})") && Has("\"alias\":\"atoll\"") && !Has("\"alias\":\"reef\""), "changes it, for a script");
+  Expect(Send(R"({"do":"quickActions","title":"remove","name":"atoll"})") && !Has("\"alias\":\"atoll\"") && !Send(R"({"do":"quickActions","title":"remove","name":"atoll"})"), "takes it out");
+  Expect(Send(R"({"do":"quickActions","title":"save","name":"reef","url":"https://reef.test/"})") && Send(R"({"do":"closeSettings"})"), "added again");
+  Expect(Send(R"({"do":"openBar"})") && Send(R"({"do":"barQuery","title":"reef","on":true})") && Send(R"({"do":"barReturn"})") && Has("https://reef.test/"), "typed in the bar it opens its page");
+}
+
+void Commands() {
+  PageCommands();
+  PinnedAway();
+  SomeWindows();
+  BarsRow();
+  AppMenu();
+  Routes();
+  AliasList();
+  SpaceCommands();
+
+  // The loading bar: when the open tab's load began, kept through its news, and gone with it.
+  Expect(Send(R"({"do":"openTab","url":"https://slow.test/"})"), "a page");
+  const std::string slow = Selected();
+  const auto nav = [&](const char* on) { return Send(R"({"do":"pageNav","id":")" + slow + R"(","back":false,"forward":false,"on":)" + on + "}"); };
+  Expect(nav("true") && Has("\"loadingSince\":"), "it loads");
+  const std::string since = state.substr(state.find("\"loadingSince\":"), 28);
+  Expect(nav("true") && Has(since), "since the same moment");
+  Expect(nav("false") && !Has("\"loadingSince\":"), "loaded");
+  Expect(Send(R"({"do":"closeTab","id":")" + slow + "\"}"), "closed");
+}

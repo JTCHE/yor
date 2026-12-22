@@ -12,6 +12,10 @@ extension Shell {
             shared.openLittle(url, space: little?.target.picked, page: page.id, from: self)
             return page.id
         }
+        // A pinned tab's sign-in window peeks (browserManagerPeekPopupHost).
+        let peeksPopup = pageTurn.peeksPopup
+        pageTurn.peeksPopup = nil
+        if select, let opener, opener == peeksPopup, store.item(opener) != nil { return openPeek(url, from: opener) }
         // A link in a Peek leaves it, for a tab below the one the Peek waits on (PeekTrigger.leavesPeek).
         let source = opener.map { peeks[$0]?.source ?? $0 }.flatMap { store.item($0) == nil ? nil : $0 }
         let space = store.focusedSpaceID, standalone = isStandalone(space)

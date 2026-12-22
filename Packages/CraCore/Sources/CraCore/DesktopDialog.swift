@@ -3,7 +3,7 @@ import Foundation
 /// Arc's confirmation sheet (UI/Windows/AppDialog.swift) on Windows and Linux: what one says, and the Mac's measures for it.
 /// The interface draws it over the window in DialogPalette's colours.
 public struct DesktopDialog: Equatable, Sendable {
-    public enum Icon: String, Codable, Sendable { case mark, application, extensionInstall, envelope, none }
+    public enum Icon: String, Codable, Sendable { case mark, application, extensionInstall, envelope, passwordKey, none }
 
     public var title: String
     public var message: String
@@ -86,6 +86,9 @@ public struct DesktopDialog: Equatable, Sendable {
               actions: [DialogAction(L10n.tr("Delete"), role: .destructive), .cancel])
     }
 
+    /// The same, for the only one.
+    public static let lastSpace = DesktopDialog(title: L10n.tr("You need at least one space."))
+
     /// MainWindowController.showRenameTabDialog.
     public static func renameTab(_ name: String) -> DesktopDialog {
         .init(title: TabRenameDialog.title, actions: TabRenameDialog.actions, icon: .none, input: name, top: 54.5, inputSpacing: 24, buttonSpacing: 21.5)
@@ -101,7 +104,7 @@ public struct DesktopDialog: Equatable, Sendable {
     public static func shareLink(kind: String) -> DesktopDialog {
         .init(title: L10n.tr("Send this \(kind) to anyone, on any browser."),
               message: L10n.tr("Anyone with this link can view your \(kind). Viewers won’t receive future updates and this permalink cannot be deleted."),
-              actions: [DialogAction(L10n.tr("Copy Link to \(kind)")), .cancel], icon: .envelope, top: 44, messageSpacing: 8, buttonSpacing: 32,
+              actions: [DialogAction(L10n.tr("Copy Link to \(L10n.inline(kind))")), .cancel], icon: .envelope, top: 44, messageSpacing: 8, buttonSpacing: 32,
               width: 560, buttonOutset: 21, suppression: L10n.tr("Never show me this again."), inset: 48.5)
     }
 

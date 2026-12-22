@@ -56,6 +56,8 @@ struct ShellCommand: Decodable {
         case pointer, pointerAway, sidebarHold, sidebarResize
         /// From the engine: Chrome's search engines (Shell+SearchEngines.swift), then what Settings does with Cra's own.
         case searchEngines, engine
+        /// Updates (Updates.swift): `title`, a DesktopUpdate.Action.
+        case update
         /// The Library (Shell+Library.swift): `title` done to it, or to its row `id`.
         case library
         /// Peek (Shell+Peek.swift). From the engine: a page's link opens (`title`: "link", "newTab" or "window"), where the
@@ -78,6 +80,11 @@ struct ShellCommand: Decodable {
         case importing, historyTaken, credentialsTaken
         /// From the engine: whether Cra opens the links of other programs.
         case defaultBrowser
+        /// Shell+Commands.swift. From the engine: the window is there, `on` when one can stay over others, and the clipboard's `text`, `on` with the
+        /// keys in a field. Then Essential Keyboard Shortcuts' window, closed or with `title` "all".
+        case windowMade, clipboard, essentials
+        /// Shell+Routes.swift.
+        case routes, quickActions
         /// A sheet (Shell+Dialog.swift): its button `n` pressed, `title` in its field. From the engine: an extension install
         /// asked about, and no more.
         case dialog, installAsked, installWithdrawn
@@ -98,10 +105,21 @@ struct ShellCommand: Decodable {
         case pageAnswered, lastCloses, pagePopups, linkHover, findFound, pageZoomed, pageHistory, appAsked, page
         /// From the page's menu: Open Link in Little Window.
         case openLinkInLittle
+        /// From the engine (Shell+Asks.swift): a page's own dialog and "Save password?", asked and taken back; the secure DNS it has.
+        case pageAsked, pageAskGone, passwordAsked, passwordAskGone, secureDNS
+        /// And what a page took, Esc over its full screen, and the sites that open links (Shell+LinkHandlers.swift).
+        case pageTook, fullscreenEscape, linkHandlers
         /// Rows picked with Ctrl and Shift (Shell+Picks.swift): `title` done to the picks from the row `id`.
         case picks
         /// Shell+Rows.swift: a link, text or file let go in the list `id`; the row `id` on the space `url`'s icon.
-        case dropLink, dropOnSpace
+        case dropLink, dropOnSpace, tearOff
+        /// The sidebar's player (Shell+Player.swift): `title` pressed on the card of the tab `id`. From the engine: a page's media
+        /// session, what it takes, and its video sent back from the window to play on in its tab.
+        case player, pageMedia, pageControls, pictureMinimized
+        /// From the engine (Shell+Sleep.swift): how short of memory the computer is, and the sites Chrome keeps active.
+        case memory, keepsActive
+        /// Settings ▸ System ▸ Environment ▸ Sites…: `title` done to the site `id`.
+        case keepActive
     }
     var `do`: Verb
     var id: UUID?
@@ -145,6 +163,8 @@ struct ShellState: Encodable {
         var unread = false
         var audible = false
         var muted = false
+        /// Its page uses the camera or microphone (RecordingDot).
+        var recording: Bool?
         /// The Chromium folder its page loads in; none: Default's.
         var profile: String?
         /// A pinned tab away from its pinned page; not a live folder's, whose page is its item's.
@@ -205,6 +225,8 @@ struct ShellState: Encodable {
         var text: String
         /// A click shows this tab.
         var tab: UUID?
+        /// A click does what the update's card does.
+        var updates: Bool?
     }
     struct SpaceRow: Encodable {
         var id: UUID
@@ -301,19 +323,30 @@ struct ShellState: Encodable {
     /// Settings ▸ Favorites per row, past Arc's four, and Stretch the last row of favorites.
     var favoritesPerRow: Int?
     var stretchesFavorites: Bool?
+    var swipeOff: Bool?
+    /// Settings ▸ Tab card on hover.
+    var tabCards: Bool?
+    /// The keys help shows, by command, as menus write them.
+    var tipKeys: [String: String]?
+    /// The language Cra is in, none for English; and once, when the interface asks (`texts`), its translations.
+    var language: String? = L10n.language == "en" ? nil : L10n.language
+    var texts: [String: String]?
     var picks: PicksState?
     var groups: GroupsState?
+    var player: PlayerState?
     /// The window's buttons are Windows' own (DesktopWindowButtons), not the Mac's circles.
     var caption: Bool? = Self.windowButtons == .windows ? true : nil
     /// The bar above the page has the address, or ← → ↻: the sidebar doesn't (DesktopSidebarTop).
     var addressInBar: Bool?
     var navigationInBar: Bool?
-    /// The "⋯" button's (DesktopAppMenu), with each command's keys.
+    /// Shell+AppMenu.swift.
     var appMenu: [[AppMenuRow]]?
-    /// The language Cra is in, none for English; and once, when the interface asks (`texts`), its translations.
-    var language: String? = L10n.language == "en" ? nil : L10n.language
-    var texts: [String: String]?
-    struct AppMenuRow: Encodable { var action, title: String; var keys: String? }
+    /// The updater's window, and its card in the sidebar (Updates.swift).
+    var update: DesktopUpdate.Window?
+    var updateCard: DesktopUpdate.Banner?
+    var essentials: [Shell.EssentialRow]?
+    /// The open tab's load, in milliseconds since 1970: the loading bar.
+    var loadingSince: Double?
 
     static let windowButtons: DesktopWindowButtons = {
         #if os(Windows)
@@ -357,6 +390,18 @@ final class Shell {
     var settingsProfile: UUID?
     var syncNotice: String?
     var showsBlockLists = false
+    var showsKeepActive = false
+    var showsQuickActions = false
+    var showsRoutes = false
+    var quickActionProblem: String?
+    var quickActionsTaken = 0
+    var showsEssentials = false
+    var staysOnTop = false
+    /// It is about to fill the screen, as it did when Cra quit.
+    @ObservationIgnored var fillsScreen = false
+    /// The command runs from its keys.
+    @ObservationIgnored var pressed = false
+    var showsLinkHandlers = false
     /// The import window, while it is open.
     var importFlow: ImportFlow?
     var asking: Asking?
@@ -485,10 +530,10 @@ final class Shell {
         return NewWindowPlacement.of(source: frame.map(up), sourceFullScreen: false, screen: screen.map(up), defaultSize: .zero).frame.map(up)
     }
 
-    func toast(_ text: String, shows tab: UUID? = nil) {
+    func toast(_ text: String, shows tab: UUID? = nil, updates: Bool = false) {
         toasts += 1
         let n = toasts
-        toastText = .init(n: n, text: text, tab: tab)
+        toastText = .init(n: n, text: text, tab: tab, updates: updates ? true : nil)
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(Self.toastTime))
             if self?.toastText?.n == n { self?.toastText = nil }
@@ -520,8 +565,8 @@ final class Shell {
            panes: panesState, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url, profile: profileFolder(of: $0.source)) } + littleLeaving, importing: importFlow?.state(systemDark: systemDark), dialog: asking.map { $0.dialog.look(held: $0.held) }, profiles: profileRows, profileDialog: profileDialogState, pops: pops, home: homeState, slide: slide, boost: boostState, boosted: isBoosted ? true : nil, page: pageExtras, back: goesBack(shownPage, nav), forward: nav.forward, loading: nav.loading,
            hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, moveTo: moveTargets,
            newTabBelow: store.settings.newTabButtonAtTop ? nil : true, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
-            stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, picks: picksState, groups: groupsState, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true,
-           appMenu: DesktopAppMenu.groups.map { $0.map { item in .init(action: item.action, title: item.title, keys: (item.action == DesktopAppMenu.quit ? quitKeys : shortcut(item.action))?.display) } })
+            stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, swipeOff: store.settings.swipeBetweenSpaces ? nil : true, tabCards: store.settings.tabHoverCard ? true : nil, tipKeys: tipKeys, picks: picksState, groups: groupsState, player: playerState, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true,
+           appMenu: appMenu, update: updateWindow, updateCard: incognito ? nil : shared.updates.banner, essentials: essentials, loadingSince: store.selectedTabID.flatMap { pageNavs[$0]?.since })
     }
 
     /// A Little Window's: no tabs, and the space "Open in" names for its colours.
@@ -553,6 +598,7 @@ final class Shell {
             }
             if HomePage.rowShowsMark(opens: store.settings.newTabOpens, emptyTab: $0.isEmptyTab, customIcon: $0.tab?.customIconKey != nil) { row.mark = true }
             if $0.isTab { row.profile = profileFolder(of: $0.id) }
+            if $0.isTab, shared.capturing.contains($0.id) { row.recording = true }
             row.live = live($0)
             row.tint = tint(of: $0)
             row.off = dimmed($0)
@@ -587,8 +633,11 @@ final class Shell {
     }
 
     func run(_ command: ShellCommand) -> Bool {
-        if let ran = run(page: command) { return ran }
-        if command.do == .pageCapturing, let id = command.id { if command.on == true { shared.capturing.insert(id) } else { shared.capturing.remove(id) } }
+        if let ran = run(page: command) ?? run(asks: command) { return ran }
+        if command.do == .pageCapturing, let id = command.id { shared.captures(id, command.on == true) }
+        if [.pageMedia, .pageControls, .pictureMinimized].contains(command.do) { return shared.media(command) }
+        if command.do == .memory { return shared.memory(command) }
+        if command.do == .keepsActive { return shared.keepsActive(command) }
         // Any window's page, a tab's or not.
         if command.do == .pageChanged, let id = command.id, let url = command.url {
             shared.moved(id, to: url)
@@ -635,6 +684,7 @@ final class Shell {
         case .pictureFound, .pictureInPicture: return shared.picture(command)
         case .evaluated: return shared.answered(command)
         case .liveFolder: return run(liveFolder: command)
+        case .update: return run(update: command)
         case .fetches, .fetched: return shared.fetched(command)
         case .permissionAsked, .permissionWithdrawn, .permission: return run(permission: command)
         case .download, .downloadRemoved, .downloadsOpen, .downloadAct: return run(downloads: command)
@@ -643,7 +693,7 @@ final class Shell {
         case .outsideLink:
             guard let url = command.url, !url.isEmpty else { return false }
             if DesktopBoosts.isLink(url) { offerBoost(url) } else { shared.openOutside(url, from: self) }
-        case .little, .pageAnswered, .lastCloses, .pagePopups, .linkHover, .findFound, .pageZoomed, .pageHistory, .appAsked, .page, .openLinkInLittle: return false
+        case .little, .pageAnswered, .lastCloses, .pagePopups, .linkHover, .findFound, .pageZoomed, .pageHistory, .appAsked, .page, .openLinkInLittle, .pageAsked, .pageAskGone, .passwordAsked, .passwordAskGone, .secureDNS, .pageTook, .fullscreenEscape: return false
         case .linkOpens, .peekFrom, .peekFound, .peekGoes, .pageCapturing, .peek: return run(peek: command)
         case .openLinkInSplit:
             guard let url = command.url, !url.isEmpty else { return false }
@@ -672,6 +722,9 @@ final class Shell {
             guard let id = command.id, store.item(id) != nil, let into = command.url.flatMap(UUID.init), store.item(into) != nil else { return false }
             return drop(id, in: into, at: command.n, copying: command.on == true)
         case .dropLink: return drop(link: command)
+        case .tearOff:
+            guard let id = command.id, let x = command.x, let y = command.y else { return false }
+            return shared.tearOff(id, at: CGPoint(x: x, y: y), from: self)
         case .dropOnSpace:
             guard let id = command.id, store.item(id) != nil, let space = command.url.flatMap(UUID.init) else { return false }
             return drop(id, onSpace: space)
@@ -686,7 +739,12 @@ final class Shell {
             shared.activated = window
             shared.became(active: true)
         case .deactivateWindow: shared.became(active: false)
+        case .windowFrame where command.on == true:
+            fillsScreen = false
+            if !store.window(window).fullScreen { store.updateWindow(window) { $0.fullScreen = true } }
         case .windowFrame:
+            // Its first place, before it fills the screen again, doesn't count.
+            if !fillsScreen, store.window(window).fullScreen { store.updateWindow(window) { $0.fullScreen = false } }
             guard let x = command.x, let y = command.y, let width = command.width, let height = command.height else { return false }
             let now = CGRect(x: x, y: y, width: width, height: height)
             frame = now
@@ -705,13 +763,22 @@ final class Shell {
             shared.pages[id] = nil
             shared.shown.remove(id)
             shared.loadedTurns += 1
-            shared.capturing.remove(id)
+            if shared.capturing.contains(id) { shared.capturing.remove(id) }
             shared.pictures.gone(id)
+            shared.mediaGone(id)
+            shared.sleep.gone(id)
+            shared.reclaimSoon()
             shared.pageWent(id)
         case .popupOpens:
             guard let url = command.url, let opener = command.path else { return false }
             return BlockLists.shared.blocksPopup(url: url, opener: opener)
         case .blockLists: return run(blockLists: command)
+        case .player: return run(player: command)
+        case .keepActive: return run(keepActive: command)
+        case .pageMedia, .pageControls, .pictureMinimized, .memory, .keepsActive: return false
+        case .linkHandlers: return run(linkHandlers: command)
+        case .routes: return run(routes: command)
+        case .quickActions: return run(quickActions: command)
         case .importing: return run(importing: command)
         case .defaultBrowser:
             shared.isDefaultBrowser = command.on == true
@@ -719,6 +786,16 @@ final class Shell {
             if shared.homeSetsDefault, command.on == true { store.settings.homePage.choseCraAsDefault() }
             shared.homeSetsDefault = false
             importFlow?.onboarding?.isDefault = command.on == true
+        case .windowMade:
+            shared.windowsFloat = command.on == true
+            if store.window(window).fullScreen {
+                fillsScreen = true
+                order("fillScreen")
+            }
+        case .clipboard: paste(command)
+        case .essentials:
+            showsEssentials = false
+            if command.title == "all" { open(settings: .shortcuts) }
         case .historyTaken:
             guard let n = command.n else { return false }
             shared.historyTaken(n)
@@ -756,7 +833,7 @@ final class Shell {
                 connections[id] = .init(secureConnection: secure, certStatus: UInt(cert), contentStatus: UInt(content))
             }
             store.updateTab(id, url: command.url, title: command.title)
-        case .pageAudible: if command.on == true { audible.insert(id) } else { audible.remove(id) }
+        case .pageAudible: shared.heard(id, command.on == true)
         case .favoriteTab: store.isFavorite(id) ? store.removeFromFavorites(id) : store.addToFavorites(id)
         case .pinTab: store.pinTab(id)
         case .unpinTab: store.unpinTab(id)
@@ -776,7 +853,9 @@ public func craShellStart(_ listener: @escaping ShellListener, _ context: Unsafe
         // Deleted profiles' folders, before Chromium opens them.
         ProfileCleanup.run()
         Shared.running = Shared { window, json in (window?.uuidString ?? "").withCString { window in json.withCString { listener(context, window, $0) } } }
+        Shared.running?.startSleep()
         Shared.running?.startBlocking()
+        Shared.running?.watchPageAsks()
         Shared.running?.startImports()
         Shared.running?.startLiveFolders()
         return 1
@@ -838,6 +917,7 @@ public func craShellKey(_ window: UnsafePointer<CChar>?, _ code: Int32, _ modifi
     return MainActor.assumeIsolated {
         guard let phase = Shell.KeyPhase(rawValue: phase) else { return 0 }
         return Shared.enter(window, or: 0) { shell in
+            let inField = modifiers & 16 != 0, modifiers = modifiers & 15
             shell.pageTurn.link.holds(Int(modifiers))
             if phase == .released {
                 shell.released(modifiers: Int(modifiers))
@@ -856,7 +936,7 @@ public func craShellKey(_ window: UnsafePointer<CChar>?, _ code: Int32, _ modifi
             if code == 27, modifiers & 7 == 0, let taken = shell.escapePeek(phase, isRepeat: modifiers & 8 != 0) { return taken ? 1 : 0 }
             guard let press = DesktopKeys.Press(code: Int(code), ctrl: modifiers & 1 != 0, alt: modifiers & 2 != 0, shift: modifiers & 4 != 0)
             else { return 0 }
-            return shell.key(press, phase: phase, isRepeat: modifiers & 8 != 0) ? 1 : 0
+            return shell.key(press, phase: phase, isRepeat: modifiers & 8 != 0, inField: inField) ? 1 : 0
         }
     }
 }

@@ -33,7 +33,7 @@ int cra_shell_send(const char* window, const char* json);
 // Writes its id, 36 characters and a NUL, and returns 1, or 0. The state with it is told before it returns.
 int cra_shell_open(const char* window, const char* url, const char* opener, int select, char id[37]);
 
-// A key pressed: `code` is its Windows virtual key code; `modifiers` 1 Ctrl, 2 Alt, 4 Shift, 8 a repeat. `phase`: 0 before
+// A key pressed: `code` is its Windows virtual key code; `modifiers` 1 Ctrl, 2 Alt, 4 Shift, 8 a repeat, 16 a text field of the page has the keys. `phase`: 0 before
 // the page sees it, 1 after the page left it, 2 in Cra's own interface, 3 when a modifier is let go (`modifiers`: those still held). Returns 1 when it was Cra's, and ran.
 int cra_shell_key(const char* window, int code, int modifiers, int phase);
 

@@ -174,7 +174,7 @@ extension Shell {
         guard let link else { return }
         let copy = { [weak self] in
             self?.order("copy", text: link)
-            self?.toast(L10n.tr("Copied \(copied ?? kind) URL"))
+            self?.toast(L10n.tr("Copied \(L10n.inline(copied ?? kind)) URL"))
         }
         guard !UserDefaults.standard.bool(forKey: Self.skipsShareWarningKey) else { return copy() }
         ask(.shareLink(kind: kind)) { [weak self] n, _ in

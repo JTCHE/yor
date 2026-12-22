@@ -158,6 +158,40 @@ check("gone when no longer wanted", not desktop.exists())
 wine(TWO, "/S", "/DESKTOP=1")
 check("the person's data is as it was", data.read_text() == "the person's")
 
+# As Cra updates itself (desktop/shell/Updates.swift): started while it is open, in its place once it has ended, then opened.
+opened = PREFIX / "drive_c/opened.txt"
+reg(r"Software\Microsoft\Command Processor", "AutoRun", r"echo opened> C:\opened.txt")
+
+
+def by_itself(setup, closes=True):
+    """How it ended, and whether Cra was opened after."""
+    running = subprocess.Popen(["wine", str(home / "chrome.exe"), "/k"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(3)
+    listed = subprocess.run(["winedbg", "--command", "info proc"], capture_output=True, text=True).stdout
+    pid = int(re.search(r"([0-9a-f]{8})\s+\d+\s+\S*\s*'chrome\.exe'", listed)[1], 16)
+    opened.unlink(missing_ok=True)
+    update = subprocess.Popen(["wine", setup, "/S", f"/WAIT={pid if closes else 0}", "/OPEN=1", f"/D={folder}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(4)
+    waits = update.poll() is None and not opened.exists() and (home / "locales/new.pak").exists()
+    if closes:
+        running.communicate(b"exit\r\n", timeout=20)
+    ended = update.wait(timeout=90)
+    if not closes:
+        running.communicate(b"exit\r\n", timeout=20)
+    for _ in range(20):
+        if opened.exists():
+            break
+        time.sleep(0.5)
+    subprocess.run(["wineserver", "-w"])
+    return waits, ended, opened.exists()
+
+
+check("an update of Cra's own waits for it, goes in, and opens it", by_itself(ONE) == (True, 0, True) and (home / "locales/old one.pak").exists() and not (home / "locales/new.pak").exists())
+check("with the desktop's shortcut as it was", desktop.is_file())
+wine(TWO, "/S")
+check("one that can't leaves the old version, and opens it", by_itself(ONE, closes=False) == (True, 3, True) and (home / "locales/new.pak").exists())
+check("the version is in its folder", (home / "cra/version").read_text().strip() == "1.0.1")
+
 # Never over something else.
 other = PREFIX / "drive_c/other"
 other.mkdir()

@@ -58,6 +58,7 @@ extension Shared {
         watch({ ($0.store.settings.adAwayEnabled ? ["adaway"] : []) + ($0.store.settings.anudeepEnabled ? ["anudeep"] : []) }) { BlockLists.shared.setBundledSources($0) }
         watch({ $0.store.settings.customBlocklists }) { BlockLists.shared.set(addresses: $0, clock: LiveScheduler.shared) }
         watch({ $0.store.settings.activePersonalFilters }) { BlockLists.shared.setPersonal($0) }
+        watch({ $0.store.settings.fingerprintingProtection }) { [weak self] in self?.tellEngine("fingerprinting", n: $0 ? 1 : 0) }
         watch({ $0.store.settings.httpsOnly }) { [weak self] in self?.tellEngine("httpsOnly", n: $0 ? 1 : 0) }
         let refresh: () -> Void = { [weak self] in
             guard let self else { return }
@@ -82,6 +83,8 @@ extension Shared {
         let page = pages[id] ?? StyledPage(id: id, url: url)
         pages[id] = page
         page.browser.currentURL = url
+        sleep.loaded(id, url: url, now: sleepNow)
+        if player.entry(id) != nil { player.navigated(id, audible: audible.contains(id)) }
         page.style.committed(page.browser, settings: styleSettings(id))
     }
 
@@ -89,6 +92,7 @@ extension Shared {
     func moved(_ id: UUID, to url: String) {
         guard let page = pages[id], page.browser.currentURL != url else { return }
         page.browser.currentURL = url
+        sleep.loaded(id, url: url, now: sleepNow)
         page.style.addressChanged(to: url, in: page.browser, settings: styleSettings(id))
     }
 

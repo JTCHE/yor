@@ -52,9 +52,11 @@ extension Shell {
     }
 
     /// AppDelegate.openPeek. The engine answers where it grows from with peekFrom.
-    func openPeek(_ url: String, from source: UUID, reopened: Bool = false) {
+    @discardableResult
+    func openPeek(_ url: String, from source: UUID, reopened: Bool = false) -> UUID {
         let peek = peeks.open(url, from: source, reopened: reopened)
         order("peekSource", id: peek.id, text: source.uuidString, n: reopened ? 1 : 0)
+        return peek.id
     }
 
     /// AppDelegate.reopenClosedTab.
@@ -80,7 +82,7 @@ extension Shell {
             if let url = command.url, !url.isEmpty { peeks[id]?.url = url }
             if let title = command.title { peeks[id]?.title = title }
         case .pageNav:
-            pageNavs[id] = PageNav(back: command.back == true, forward: command.forward == true, loading: command.on == true, colour: command.colour ?? pageNavs[id]?.colour)
+            pageNavs[id] = PageNav(back: command.back == true, forward: command.forward == true, loading: command.on == true, colour: command.colour).after(pageNavs[id])
         // It closed itself.
         case .closeTab: forget(id)
         case .pageAudible, .selectTab: break

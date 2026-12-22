@@ -103,6 +103,7 @@
   "shadowDrop" : 1,
   "shadowOpacity" : 0.33,
   "shadowRadius" : 4,
+  "still" : 150,
   "verticalInset" : 12,
   "widthFraction" : 0.8
 }

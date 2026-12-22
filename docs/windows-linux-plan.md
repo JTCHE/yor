@@ -51,7 +51,7 @@ Netflix ou Disney+, ni la synchro avec un vrai Mac.
 
 - Réglages : une page au-dessus de la fenêtre, pas une fenêtre à part. Les onglets sont ceux du Mac, avec les pages à gauche ; la recherche (Ctrl+F) ne trouve
   que les lignes qui existent ici. Il manque les onglets IA et Extensions, la page Previews, et les lignes sans effet hors du Mac ou qui demandent le moteur (taille des
-  onglets, couleurs, coins, sites sombres, DNS, traduction, mémoire…). « Click beside the Library closes it » retient aussi le clic droit. L'éditeur de thème est opaque.
+  onglets, couleurs, coins, sites sombres, DNS, traduction, économie d'énergie, sons…). « Click beside the Library closes it » retient aussi le clic droit. L'éditeur de thème est opaque.
 - Page d'accueil : sans la lumière qui court autour de la recherche à l'arrivée, ni la dictée, ni le fond d'écran du bureau.
   « Try It for a Week » manque : il faudrait connaître le navigateur par défaut d'avant.
 - Fond : sans la transparence du bureau. Sans compositeur, la fenêtre a un bord de 4 px.
@@ -100,6 +100,11 @@ Netflix ou Disney+, ni la synchro avec un vrai Mac.
 - Picture in Picture : sous Wayland, c'est le bureau qui place la fenêtre et décide si elle reste au-dessus des autres ; une
   application ne peut pas le demander. Le lancer vers un coin et le pincement du Mac n'y sont pas, ni l'ouverture quand la
   fenêtre de Cra est recouverte. Pour un appel, c'est Chrome qui ouvre sa propre fenêtre. Les icônes sont redessinées.
+- Lecteur : les cartes d'Arc, sans la variante « Player with artwork ». Les symboles sont redessinés. Vérifié par `player_test`.
+- Onglets endormis : un onglet épinglé dont un split montre la copie ne lui donne pas sa page et ne s'endort pas aussitôt ; il attend son
+  tour. La mémoire de Chromium est rendue sans attendre une seconde de repos. Linux et Windows n'ont pas les
+  niveaux de macOS : « Running low » est 1 000 Mo libres, « Critically low » 400, ceux de Chromium pour Windows. Le manque de mémoire
+  n'est essayé que dans `shell_test`. Vérifié par `sleep_test`.
 - Premier lancement : dans la fenêtre du navigateur, pas dans la sienne ; pas de ligne sur le partage des statistiques, Cra n'en
   envoyant pas ici.
 - Dossiers dynamiques : le moteur demande les pages avec les cookies du profil (`cra_desktop/fetch.cc`), pas encore essayé avec un vrai compte. Les plugins tournent

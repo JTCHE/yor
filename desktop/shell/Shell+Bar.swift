@@ -135,6 +135,12 @@ extension Shell {
         return true
     }
 
+    /// SidebarActions.openTyped: an address opens as a new tab, anything else is searched.
+    func openTyped(_ typed: String) {
+        let url = store.isAddress(typed, profile: typingProfile) ? SuggestionEngine.urlFromInput(typed) : commandBar.engine.searchURL(typed)
+        store.createTab(url: url, window: window, fresh: true)
+    }
+
     /// MainWindowController.handleCommit, for one window.
     private func commit(_ s: Suggestion?, typed: String, mode: CommandBarMode) {
         if little != nil { return commit(little: s, typed: typed) }

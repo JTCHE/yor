@@ -10,6 +10,13 @@ public enum L10nLanguage {
     /// The share of Cra's text a language must translate before it ships.
     public static let shipThreshold = 0.9
 
+    /// `word`, a label of Cra's ("Folder"), as it stands in the middle of a sentence in `language`: French writes it
+    /// small there ("Créer un dossier"), English titles keep their capital, and any other language is left as it was.
+    public static func inline(_ word: String, in language: String) -> String {
+        guard language == "fr", let first = word.first, word.dropFirst().first?.isUppercase != true else { return word }
+        return first.lowercased() + word.dropFirst()
+    }
+
     /// The language for a Mac whose languages are `preferred` (most wanted first, as `Locale.preferredLanguages`),
     /// given the `shipped` ones. Walks the Mac's list: English, or the first shipped language met, wins; a language
     /// Cra doesn't have is passed over for the next, as macOS does for any app.

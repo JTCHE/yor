@@ -1,0 +1,4 @@
+module Signature {
+  header "cra_signature.h"
+  export *
+}

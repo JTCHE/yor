@@ -1,0 +1,87 @@
+<!-- [ArcTooltipController, ArcTooltipLabel] a control's words after a rest on it, in the space's colours. -->
+<script lang="ts">
+  import type { Attachment } from "svelte/attachments";
+  import { fade } from "svelte/transition";
+  import { caps, fades, idle, measures, placed, renameHint, under, warm, type Tip } from "./hangs";
+
+  let { off, cards, edge, width, height, cover }: {
+    /** Something is open over the window, or a row is dragged. */ off: boolean; /** Tabs have their card. */ cards: boolean;
+    /** The sidebar's right edge: past it the page has to make room. */ edge: number; width: number; height: number; cover: (...moves: unknown[]) => Attachment<HTMLElement>;
+  } = $props();
+  let shown = $state.raw<{ tip: Tip; node: Element; pointer: { x: number; y: number }; hint: boolean; n: number }>();
+  let due: { node: Element; timer: ReturnType<typeof setTimeout> } | undefined;
+  let left = -Infinity, hinted: string | undefined, n = 0;
+
+  const cancel = () => { clearTimeout(due?.timer); due = undefined; };
+  function hide() { if (shown) { shown = undefined; left = performance.now(); } }
+  const dismiss = () => { cancel(); hide(); left = -Infinity; };
+  function show(node: Element, tip: Tip, pointer: { x: number; y: number }) {
+    cancel();
+    let hint = false;
+    if (tip.tab) ({ shows: hint, hinted } = renameHint(tip.tab.id, !!tip.tab.renamed, hinted));
+    shown = { tip, node, pointer, hint, n: ++n };
+  }
+  function move(event: PointerEvent) {
+    const hit = off || event.buttons || event.pointerType === "touch" ? undefined : under(event.target, (t) => !!t.text && !(cards && t.tab));
+    if (!hit) { hide(); return cancel(); }
+    if (shown?.node === hit.node) return;
+    const pointer = { x: event.clientX, y: event.clientY };
+    // A tab's waits whatever was up before it (GitHub #944).
+    if (hit.tip.tab) hide();
+    else if (shown || performance.now() - left < warm) return show(hit.node, hit.tip, pointer);
+    // Every move starts the wait again.
+    cancel();
+    const { node } = hit;
+    due = { node, timer: setTimeout(() => { if (node.isConnected && !off) { const now = under(node, (t) => !!t.text); if (now?.node === node) show(node, now.tip, pointer); } }, hit.tip.ms ?? (hit.tip.tab ? measures.tip.tabMs : idle)) };
+  }
+  $effect(() => { if (off) dismiss(); });
+  $effect(() => () => clearTimeout(due?.timer));
+  // Its control went from under a pointer at rest: a closed tab's row.
+  $effect(() => {
+    if (!shown) return;
+    const { node } = shown, watch = new MutationObserver(() => { if (!node.isConnected) dismiss(); });
+    watch.observe(document.body, { childList: true, subtree: true });
+    return () => watch.disconnect();
+  });
+  let at = $state.raw({ x: 0, y: 0, over: false, wraps: false });
+  const place = (now: NonNullable<typeof shown>): Attachment<HTMLElement> => (node) => {
+    const words = node.querySelector("b")!, wraps = words.scrollWidth > 280;
+    node.classList.toggle("wraps", wraps);
+    const spot = placed(now.tip.at ?? "corner", now.node.getBoundingClientRect(), now.pointer, { w: node.offsetWidth, h: node.offsetHeight }, { w: width, h: height });
+    at = { ...spot, wraps };
+    [node.style.left, node.style.top] = [`${spot.x}px`, `${spot.y}px`];
+    return spot.x + node.offsetWidth > edge ? cover()(node) : undefined;
+  };
+  const modifiers = new Set(["Control", "Shift", "Alt", "Meta"]);
+</script>
+
+<svelte:window onpointermove={move} onpointerdowncapture={dismiss} onwheelcapture={dismiss} ondragstartcapture={dismiss} onblur={dismiss} onkeydowncapture={(e) => { if (!modifiers.has(e.key)) dismiss(); }} />
+<svelte:document onpointerleave={() => { cancel(); hide(); }} />
+
+{#if shown}{#key shown.n}
+  <div class={["tip", { by: shown.tip.at === "pointer", over: at.over, two: shown.hint }]} role="tooltip" {@attach place(shown)} out:fade={{ duration: fades }}>
+    <span class="words"><b>{shown.tip.text}</b>{#if shown.hint}<small>{measures.tip.rename}</small>{/if}</span>
+    {#if shown.tip.badge}<span class="profile"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="5.900" /><path d="M5 5.300v.6M9 5.300v.6M4.500 8.400a2.900 2.900 0 0 0 5 0" /></svg>{shown.tip.badge}</span>{/if}
+    {#if shown.tip.keys}<span class="keys">{#each caps(shown.tip.keys) as key, i (i)}<kbd><i>{key}</i></kbd>{/each}</span>{/if}
+  </div>
+{/key}{/if}
+
+<style>
+  .tip { position: absolute; z-index: 20; display: flex; align-items: center; box-sizing: border-box; width: max-content; min-height: 28px; padding: 0 10px; border-radius: 14px; pointer-events: none;
+    font-size: 12px; line-height: 15px; font-weight: 500; color: var(--tipTitle); background: var(--tipFill); box-shadow: inset 0 0 0 0.5px var(--tipEdge); }
+  /* Two lines or more: a rounded rectangle. */
+  .two, .tip:global(.wraps) { padding-block: 6px; border-radius: 10px; }
+  .by { border-top-left-radius: 4px; }
+  .by.over { border-top-left-radius: 14px; border-bottom-left-radius: 4px; }
+  .by.over.two, .by.over:global(.wraps) { border-top-left-radius: 10px; }
+  .words { display: flex; flex-direction: column; gap: 1px; }
+  b { font-weight: 500; white-space: nowrap; }
+  .tip:global(.wraps) b { display: -webkit-box; width: 280px; overflow: hidden; white-space: normal; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
+  small { font-size: 11px; line-height: 14px; font-weight: 400; opacity: 0.6; }
+  .keys { display: flex; gap: 3px; margin-left: 6px; }
+  kbd { box-sizing: border-box; min-width: 19px; height: 19px; padding: 1px 1px 2.5px; border-radius: 4.5px; background: var(--tipCapEdge); font: 700 10px/15.5px var(--font); }
+  kbd i { display: block; padding: 0 4px; border-radius: 3.5px; text-align: center; font-style: normal; color: var(--tipGlyph); background: var(--tipCap); }
+  /* [ProfilePill] */
+  .profile { display: flex; align-items: center; gap: 3px; height: 22px; margin-left: 6px; padding: 0 6px; border-radius: 11px; font-size: 11px; color: var(--tipGlyph); background: var(--tipCap); }
+  .profile:last-child { margin-right: -7px; }
+</style>

@@ -49,6 +49,9 @@ public enum L10n {
     @inline(__always)
     public static func desktopKey(_ english: String) -> String { english }
 
+    /// A translated label put in the middle of another text (`L10nLanguage.inline`).
+    public static func inline(_ word: String) -> String { L10nLanguage.inline(word, in: language) }
+
     /// English written somewhere else (a command's name, a Settings row's title, passed as a `String`) in Cra's
     /// language, or itself without a translation.
     public static func lookup(_ english: String) -> String {

@@ -4,7 +4,7 @@ import Foundation
 public enum TabSleepMemoryLevel: String, CaseIterable, Identifiable, Sendable {
     case critical, warning
     public var id: String { rawValue }
-    public var label: String { self == .critical ? "Critically low" : "Running low" }
+    public var label: String { self == .critical ? L10n.desktop("Critically low") : L10n.desktop("Running low") }
 }
 
 /// That row's switch and picker over the two saved switches: an older Cra reads only `tabSleepOnMemoryPressure`, which

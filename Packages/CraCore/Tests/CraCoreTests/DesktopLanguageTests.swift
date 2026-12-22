@@ -103,9 +103,17 @@ import Testing
         let name = "Chrome"
         let keychain = DesktopWords.onThisComputer(french.text("macOS did not unlock \(name)'s data."), in: french)
         #expect(keychain == "Votre trousseau n’a pas déverrouillé les données de Chrome.", "the system's words are found in the sentence")
-        for text in french.texts.values {
+        // Formats of dates quote their words, and the notice of a hidden pointer has its key replaced.
+        for text in french.texts.values where !text.contains("HH:mm") && !text.contains("'esc'") {
             #expect(!text.contains("'") && !text.contains(" ?") && !text.contains(" !") && !text.contains(" :") && !text.contains(" ;") && !text.contains("« ") && !text.contains(" »"), "\(text)")
         }
+    }
+
+    @Test func aLabelInTheMiddleOfAFrenchSentenceIsSmall() {
+        #expect(L10nLanguage.inline("Dossier", in: "fr") == "dossier" && L10nLanguage.inline("Écran partagé", in: "fr") == "écran partagé")
+        #expect(L10nLanguage.inline("PDF", in: "fr") == "PDF", "not an abbreviation")
+        #expect(L10nLanguage.inline("Folder", in: "en") == "Folder" && L10nLanguage.inline("Klasör", in: "tr") == "Klasör" && L10nLanguage.inline("", in: "fr") == "")
+        #expect(TabGroupEdits.createFolderHelp(cards: false) == "Create Folder" && TabGroupEdits.createFolderHelp(cards: true) == "Create Group")
     }
 
     @Test func aSignInNamesItsOrganization() {

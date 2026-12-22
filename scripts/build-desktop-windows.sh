@@ -68,7 +68,8 @@ podman run --rm --init --network none --userns=keep-id --security-opt label=disa
   swift=(swiftc -target x86_64-unknown-windows-msvc -sdk "$sdk" -resource-dir "$sdk/usr/lib/swift" -visualc-tools-root "$vc" -windows-sdk-root "$kits"
          -windows-sdk-version "$version" -libc MD -swift-version 5 -wmo -num-threads 8 -module-cache-path $out/cache "${optimise[@]}" -DCRA_DESKTOP
          -I $out -Xcc -fmodule-map-file=/src/vendor/sqlite/include/module.modulemap -Xcc -I/src/vendor/sqlite/include
-         -Xcc -fmodule-map-file=/src/desktop/plugin-engine/include/module.modulemap -Xcc -I/src/desktop/plugin-engine/include)
+         -Xcc -fmodule-map-file=/src/desktop/plugin-engine/include/module.modulemap -Xcc -I/src/desktop/plugin-engine/include
+         -Xcc -fmodule-map-file=/src/desktop/signature/include/module.modulemap -Xcc -I/src/desktop/signature/include)
   # As SwiftPM: a module of the library itself, not another DLL.
   # Its objects land in the folder it runs in.
   module() {
@@ -84,6 +85,7 @@ podman run --rm --init --network none --userns=keep-id --security-opt label=disa
   "${c[@]}" -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_THREADSAFE=1 -Ivendor/sqlite/include vendor/sqlite/sqlite3.c -o $out/SQLite3.obj
   "${c[@]}" -Ivendor/quickjs/include vendor/quickjs/quickjs-amalgam.c -o $out/QuickJS.obj
   "${c[@]}" -Ivendor/quickjs/include -Idesktop/plugin-engine/include desktop/plugin-engine/cra_plugin_engine.c -o $out/PluginEngine.obj
+  "${c[@]}" -Idesktop/signature/include desktop/signature/cra_signature.c -o $out/Signature.obj
   for each in SwiftUI AppKit CraEngine Compression CryptoKit IOKit; do module $each desktop/stand-ins/$each/*.swift; done
   mapfile -t core < <(find Packages/CraCore/Sources/CraCore -name "*.swift" | sort)
   module CraCore "${core[@]}"

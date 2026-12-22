@@ -32,7 +32,8 @@ INCLUDE = '#include "chrome/browser/cra_desktop_hooks.h"\n'
 # (file, Chrome's text, Cra's). Chrome's text must be there exactly once.
 DELEGATE = "chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc"
 
-EDITS = [
+# The Mac's own patches first: they are cut for Chrome's text as it is.
+EDITS = mac_patches.edits() + [
     # The desktop entry the package installs: for "default browser", and the windows' icon under Wayland.
     ("base/version_info/nix/version_extra_utils.cc", '  return "chromium-browser.desktop";\n', '  return "cra.desktop";\n'),
     ("chrome/app/chrome_main.cc", '#include "base/base_switches.h"\n',
@@ -426,12 +427,27 @@ EDITS = [
      "    cra_controls_->SetPlaying(is_active);\n  }\n"),
     (PICTURE + ".cc", "void VideoOverlayWindowViews::Close() {\n",
      "void VideoOverlayWindowViews::Close() {\n  if (cra_desktop::g_picture_left && has_been_shown_) {\n    cra_desktop::g_picture_left(GetBounds());\n  }\n"),
+    # Tabs asleep keep their history, as Chrome discards them in place, and those out of sight may be frozen (the Mac's
+    # bridge.mm turns the same two on).
+    ("chrome/browser/chrome_browser_field_trials.cc", '#include "components/metrics/metrics_features.h"\n',
+     '#include "components/metrics/metrics_features.h"\n#include "components/performance_manager/public/features.h"\n'
+     '#include "content/public/common/content_features.h"\n'),
+    ("chrome/browser/chrome_browser_field_trials.cc", "  variations::FeatureOverrides feature_overrides(*feature_list);\n",
+     "  variations::FeatureOverrides feature_overrides(*feature_list);\n"
+     "  feature_overrides.EnableFeature(features::kWebContentsDiscard);\n"
+     "  feature_overrides.EnableFeature(performance_manager::features::kInfiniteTabsFreezing);\n"),
+    # Chromium never says that a Linux computer runs short of memory: the free memory at which it says so on Windows.
+    ("components/memory_pressure/system_memory_pressure_evaluator.cc", "#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)\n#include",
+     "#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)\n#include"),
+    ("components/memory_pressure/system_memory_pressure_evaluator.cc", "#else\n  // Chrome OS and Chromecast evaluators",
+     "#elif BUILDFLAG(IS_LINUX)\n  return std::make_unique<ThresholdMemoryPressureEvaluator>(\n      base::MiB(1000), base::MiB(400),\n"
+     "      monitor->CreateVoter(MemoryPressureVoterType::kAvailableMemory));\n#else\n  // Chrome OS and Chromecast evaluators"),
     # The Linux program, then Windows' chrome.dll: both compile chrome_main.cc.
     ("chrome/BUILD.gn", '        "//chrome/browser:chrome_process_singleton",\n        "//chrome/browser:process_singleton",\n',
      '        "//chrome/browser:chrome_process_singleton",\n        "//chrome/browser:process_singleton",\n        "//cra_desktop",\n'),
     ("chrome/BUILD.gn", '      "//chrome/browser/win/isolated_browser:isolated_browser_support",\n      "//chrome/chrome_elf",\n',
      '      "//chrome/browser/win/isolated_browser:isolated_browser_support",\n      "//chrome/chrome_elf",\n      "//cra_desktop",\n'),
-] + boost_tint.edits() + mac_patches.edits() + page_edits.EDITS
+] + boost_tint.edits() + page_edits.EDITS
 
 
 def chromes(src: pathlib.Path, name: str) -> str:
@@ -448,6 +464,9 @@ def plan(src: pathlib.Path) -> dict[pathlib.Path, bytes]:
     wrong = []
     for name, old, new in EDITS:
         path = src / name
+        if not old:   # a new file of a patch's
+            out[path] = new
+            continue
         text = out[path] if path in out else chromes(src, name)
         if text.count(old) == 1:
             out[path] = text.replace(old, new)

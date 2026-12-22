@@ -19,7 +19,7 @@ public enum NewDocumentApp: String, Codable, CaseIterable, Identifiable, Sendabl
     }
 
     /// The command bar's command: "New Google Doc".
-    public var commandName: String { L10n.tr("New \(name)") }
+    public var commandName: String { L10n.tr("New \(L10n.inline(name))") }
 
     /// The address the command opens in a new tab.
     public var url: String {

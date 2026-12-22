@@ -33,8 +33,10 @@
 /* Shell+Home.swift */
 "Go" = "Aller";
 
-/* Shell+Import.swift */
+/* Shell+AppMenu.swift */
 "Spaces" = "Espaces";
+
+/* Shell+Import.swift */
 "Tabs & Folders" = "Onglets et dossiers";
 "Favorites" = "Favoris";
 "Archive" = "Archives";
@@ -307,7 +309,11 @@
 "When Cra opens" = "À l’ouverture de Cra";
 "Opening and quitting" = "Ouverture et fermeture";
 "Folders" = "Dossiers";
+
+/* DesktopAppMenu.swift */
 "Tabs" = "Onglets";
+
+/* DesktopSettings.swift */
 "Videos" = "Vidéos";
 "Peek" = "Peek";
 "Content blocking" = "Blocage de contenu";
@@ -597,7 +603,11 @@
 "Rebuild Profiles from Arc…" = "Recréer les profils depuis Arc…";
 "Clear Browsing Data…" = "Effacer les données de navigation…";
 "Language Settings" = "Réglages de langue";
+
+/* DesktopSettings.swift */
 "Check for Updates…" = "Rechercher des mises à jour…";
+
+/* KeyBindings.swift */
 "Essential Keyboard Shortcuts" = "Raccourcis clavier essentiels";
 "Release Notes" = "Notes de version";
 "Reveal Cra Data" = "Montrer les données de Cra";
@@ -699,6 +709,8 @@
 
 /* BoostZap.swift */
 "Zap this" = "Zapper ceci";
+
+/* DesktopUpdate.swift */
 "Cancel" = "Annuler";
 
 /* BuiltInBoosts.swift */
@@ -717,7 +729,7 @@
 "Add ChatGPT to your Search suggestions, or press %@ to ask any question instantly." = "Ajoutez ChatGPT à vos suggestions de recherche, ou appuyez sur %@ pour poser une question immédiatement.";
 "Add ChatGPT to your Search suggestions, or start typing ChatGPT, hit Tab, to ask any question instantly." = "Ajoutez ChatGPT à vos suggestions de recherche, ou tapez ChatGPT puis Tab pour poser une question immédiatement.";
 
-/* WindowShadow.swift */
+/* DesktopPageAsk.swift */
 "Off" = "Désactivé";
 
 /* Settings.svelte */
@@ -822,7 +834,11 @@
 "Movie" = "Vidéo";
 "Audio" = "Audio";
 "Zip Archive" = "Archive ZIP";
+
+/* DesktopAppMenu.swift */
 "File" = "Fichier";
+
+/* DownloadMenu.swift */
 "Copy %@" = "Copier %@";
 "Show in Finder" = "Afficher dans le Finder";
 "Pause Download" = "Suspendre le téléchargement";
@@ -836,7 +852,11 @@
 "Cancelled · from " = "Annulé · depuis ";
 "Cancelled" = "Annulé";
 "%@/%@ bytes" = "%@/%@ octets";
+
+/* DesktopUpdate.swift */
 "Download" = "Téléchargement";
+
+/* DownloadRow.swift */
 "%@ bytes" = "%@ octets";
 "%@ KB" = "%@ Ko";
 
@@ -975,7 +995,11 @@
 
 /* PeekCloseConfirm.swift */
 "Hang up" = "Raccrocher";
+
+/* DesktopUpdate.swift */
 "Close" = "Fermer";
+
+/* PeekCloseConfirm.swift */
 "Confirm" = "Confirmer";
 
 /* PermissionPrompt.swift */
@@ -1105,7 +1129,11 @@
 
 /* SidebarModel.swift */
 "Personal" = "Personnel";
+
+/* DesktopUpdate.swift */
 "Automatic" = "Automatique";
+
+/* SidebarModel.swift */
 "Light" = "Clair";
 "Dark" = "Sombre";
 
@@ -1166,10 +1194,10 @@
 "Share %@…" = "Partager le %@…";
 "Delete Folder (archives tabs)" = "Supprimer le dossier (archive les onglets)";
 "New Group" = "Nouveau groupe";
-"Move to %@" = "Déplacer vers %@";
+"Move to %@" = "Déplacer vers un %@";
 "Create %@" = "Créer un %@";
 
-/* TabsMenu.swift */
+/* TabHoverCard.swift */
 "Unpin Tab" = "Désépingler l’onglet";
 "Pin Tab" = "Épingler l’onglet";
 
@@ -1221,7 +1249,11 @@
 "Apply your saved rules." = "Appliquer vos règles enregistrées.";
 "My filters" = "Mes filtres";
 "One domain, network rule, exception or element filter per line." = "Un domaine, une règle réseau, une exception ou un filtre d’élément par ligne.";
+
+/* DesktopSettings.swift */
 "Edit…" = "Modifier…";
+
+/* BlockLists.svelte */
 "To allow network requests on a site, enter @@||example.org^$document." = "Pour autoriser les requêtes réseau d’un site, saisissez @@||example.org^$document.";
 "Save Changes" = "Enregistrer";
 "Done" = "Terminé";
@@ -1366,7 +1398,6 @@
 "Remove from Archive" = "Supprimer des archives";
 "Library pages" = "Pages de la bibliothèque";
 "Exit the Library" = "Quitter la bibliothèque";
-"Exit the Library (Esc)" = "Quitter la bibliothèque (Échap)";
 "Filter" = "Filtrer";
 "More" = "Plus";
 
@@ -1414,7 +1445,11 @@
 "Show Sidebar" = "Afficher la barre latérale";
 "Split View Options" = "Options de l’écran partagé";
 "Stop" = "Arrêter";
+
+/* KeepActive.svelte */
 "Address" = "Adresse";
+
+/* PaneBar.svelte */
 "Cra menu" = "Menu de Cra";
 
 /* Peek.svelte */
@@ -1459,7 +1494,11 @@
 "Turn it off to search with %@. You can turn it on again in Extensions." = "Désactivez-la pour rechercher avec %@. Vous pourrez la réactiver dans Extensions.";
 "Turn Off" = "Désactiver";
 "Keyword" = "Mot-clé";
+
+/* QuickActions.svelte */
 "Edit %@" = "Modifier %@";
+
+/* SearchEngines.svelte */
 "Change the name and the keyword" = "Modifier le nom et le mot-clé";
 "Add a search engine" = "Ajouter un moteur de recherche";
 "Its address, with %%s where the search words go. Every profile gets it." = "Son adresse, avec %%s à la place des mots recherchés. Il est ajouté à tous les profils.";
@@ -1495,6 +1534,8 @@
 "Your connection to this site is secure" = "Votre connexion à ce site est sécurisée";
 "Your connection to this site is not secure" = "Votre connexion à ce site n’est pas sécurisée";
 "Secure" = "Sécurisé";
+
+/* Address.svelte */
 "Not Secure" = "Non sécurisé";
 
 /* SpaceCards.svelte */
@@ -1915,3 +1956,313 @@
 
 /* DesktopLiveFolder.swift */
 "Sign In to %@ with SSO…" = "Se connecter à %@ par SSO…";
+
+/* Shell+AppMenu.swift */
+"Exit Full Screen" = "Quitter le plein écran";
+
+/* Shell+Commands.swift */
+"Select Text to Copy as a Quote" = "Sélectionnez du texte à copier comme citation";
+"Copied URL as Quote" = "URL copiée comme citation";
+
+/* Shell+LinkHandlers.swift */
+"Let it ask again" = "Le laisser redemander";
+"Stop it opening these links" = "Ne plus le laisser ouvrir ces liens";
+
+/* Updates.swift */
+"Cra %@ couldn’t be installed. Quit Cra and try again, or install it yourself." = "Impossible d’installer Cra %@. Quittez Cra et réessayez, ou installez-le vous-même.";
+"Cra couldn’t reach GitHub to look for updates. Try again later." = "Cra n’a pas pu joindre GitHub pour chercher des mises à jour. Réessayez plus tard.";
+"The download didn’t finish. Try again later." = "Le téléchargement a été interrompu. Réessayez plus tard.";
+"The update couldn’t be unpacked. It needs the programs tar and zstd, and room on the disk." = "Impossible de décompresser la mise à jour. Il faut les programmes tar et zstd, et de la place sur le disque.";
+
+/* DesktopAppMenu.swift */
+"Edit" = "Édition";
+"View" = "Affichage";
+"Window" = "Fenêtre";
+"Help" = "Aide";
+"Find" = "Rechercher";
+"Appearance" = "Apparence";
+"Websites will use:" = "Les sites web utiliseront :";
+"Developer" = "Développement";
+"Enter Full Screen" = "Passer en plein écran";
+"Minimize Window" = "Réduire la fenêtre";
+"Zoom" = "Agrandir";
+"Troubleshooting" = "Dépannage";
+
+/* DesktopDialog.swift */
+"You need at least one space." = "Il vous faut au moins un espace.";
+
+/* DesktopPageAsk.swift */
+"Enter one or more https:// templates, like https://dns.example/dns-query{?dns}." = "Saisissez un ou plusieurs modèles https://, par exemple https://dns.example/dns-query{?dns}.";
+"Cra couldn’t change secure DNS." = "Cra n’a pas pu modifier le DNS sécurisé.";
+"Encrypted lookups of site addresses." = "Chiffre la recherche des adresses des sites.";
+"Set by your organization. " = "Défini par votre organisation. ";
+"Use System DNS (Default)" = "Utiliser le DNS du système (par défaut)";
+"Custom…" = "Personnalisé…";
+"Custom provider" = "Fournisseur personnalisé";
+
+/* DesktopPageTaken.swift */
+"Esc %@" = "Échap %@";
+
+/* DesktopSettings.swift */
+"Update Cra" = "Mettre Cra à jour";
+"Cra %@" = "Cra %@";
+"Cra" = "Cra";
+"Choose where links open inside Cra." = "Choisissez où les liens s’ouvrent dans Cra.";
+"Send links from other apps to the space you choose, by what their address contains." = "Envoie les liens d’autres applications vers l’espace de votre choix, selon le contenu de leur adresse.";
+" 1 route set." = " 1 règle définie.";
+" %@ routes set." = " %@ règles définies.";
+"Air Traffic Control…" = "Air Traffic Control…";
+"Quick Actions" = "Actions rapides";
+"Aliases that open URLs or run JavaScript from the command bar." = "Des alias qui ouvrent des URL ou exécutent du JavaScript depuis la barre de commande.";
+"Websites that open links" = "Sites web qui ouvrent des liens";
+"Sites like Gmail that open email links instead of an app." = "Des sites comme Gmail qui ouvrent les liens d’e-mail à la place d’une application.";
+"Websites…" = "Sites web…";
+"Always keep these sites active" = "Toujours garder ces sites actifs";
+"These sites never go to sleep." = "Ces sites ne sont jamais mis en veille.";
+" 1 site listed." = " 1 site dans la liste.";
+" %@ sites listed." = " %@ sites dans la liste.";
+"Sites…" = "Sites…";
+"Tabs playing sound, recording or holding text you typed stay in memory." = "Les onglets qui émettent du son, enregistrent ou contiennent du texte saisi restent en mémoire.";
+" So do the 10 tabs you used last, unless the computer is short of memory." = " Les 10 derniers onglets utilisés aussi, sauf si l’ordinateur manque de mémoire.";
+" So do the 10 tabs you used last." = " Les 10 derniers onglets utilisés aussi.";
+" Sites you keep active are the last to go when the computer is short of memory." = " Les sites gardés actifs sont les derniers libérés quand l’ordinateur manque de mémoire.";
+"Updates" = "Mises à jour";
+"Memory" = "Mémoire";
+"Links" = "Liens";
+"Sidebar player" = "Lecteur de la barre latérale";
+"Shows what other tabs are playing at the bottom of the sidebar." = "Affiche en bas de la barre latérale ce que lisent les autres onglets.";
+"Player in the space’s colour" = "Lecteur aux couleurs de l’espace";
+"The player takes your space’s colour." = "Le lecteur prend la couleur de votre espace.";
+"Free memory from unused tabs" = "Libérer la mémoire des onglets inutilisés";
+"Unused tabs are freed from memory and reload when opened." = "Les onglets inutilisés sont retirés de la mémoire et rechargés à l’ouverture.";
+"After" = "Après";
+"Free memory when the computer runs short" = "Libérer la mémoire quand l’ordinateur en manque";
+"When memory runs short, the longest-hidden tabs are freed." = "Quand la mémoire manque, les onglets masqués depuis le plus longtemps sont libérés.";
+"When" = "Quand";
+"Tab card on hover" = "Carte de l’onglet au survol";
+"Hover a tab for a card with its name and quick actions." = "Survolez un onglet pour voir une carte avec son nom et des actions rapides.";
+"Swipe between spaces in the sidebar" = "Balayer entre les espaces dans la barre latérale";
+"Two fingers across the sidebar go from space to space." = "Deux doigts glissés sur la barre latérale passent d’un espace à l’autre.";
+"Fingerprinting protection" = "Protection contre le pistage par empreinte";
+"Adds faint noise to what fingerprinting sites read." = "Ajoute un léger bruit à ce que lisent les sites qui relèvent votre empreinte.";
+
+/* DesktopUpdate.swift */
+"Only tell me" = "M’avertir seulement";
+"Download updates in the background and install them on restart." = "Télécharge les mises à jour en arrière-plan et les installe au redémarrage.";
+"Cra says when a version is out, and downloads it when you ask." = "Cra signale les nouvelles versions et les télécharge à votre demande.";
+"Cra looks for a version only when you press Check for Updates…" = "Cra ne cherche une nouvelle version que si vous cliquez sur Rechercher des mises à jour…";
+"This update isn’t signed, so Cra won’t install it." = "Cette mise à jour n’est pas signée : Cra ne l’installera pas.";
+"This update’s signature isn’t Cra’s, so Cra won’t install it." = "La signature de cette mise à jour n’est pas celle de Cra : Cra ne l’installera pas.";
+"This update’s signature is another version’s, so Cra won’t install it." = "La signature de cette mise à jour est celle d’une autre version : Cra ne l’installera pas.";
+"This update has no file for this computer." = "Cette mise à jour n’a pas de fichier pour cet ordinateur.";
+"The download isn’t the file that was signed, so Cra won’t install it." = "Le fichier téléchargé n’est pas celui qui a été signé : Cra ne l’installera pas.";
+"Development builds don’t update." = "Les versions de développement ne se mettent pas à jour.";
+"Not checked yet." = "Pas encore vérifié.";
+"'today at' HH:mm" = "'aujourd’hui à' HH:mm";
+"d MMMM 'at' HH:mm" = "'le' d MMMM 'à' HH:mm";
+"Last checked %@." = "Dernière vérification %@.";
+"Your browser is up to date" = "Votre navigateur est à jour";
+"Checking for updates…" = "Recherche de mises à jour…";
+"Remind me Later" = "Plus tard";
+"You have v%@. v%@ is out: update Cra the way you installed it." = "Vous avez la v%@. La v%@ est sortie : mettez Cra à jour comme vous l’avez installé.";
+"Open its Page" = "Ouvrir sa page";
+"You have v%@. Would you like to download v%@ now?" = "Vous avez la v%@. Voulez-vous télécharger la v%@ maintenant ?";
+"Downloading…" = "Téléchargement…";
+"Preparing update…" = "Préparation de la mise à jour…";
+"You have v%@. Would you like to install v%@ now?" = "Vous avez la v%@. Voulez-vous installer la v%@ maintenant ?";
+"Install and Relaunch" = "Installer et relancer";
+"Installing update…" = "Installation de la mise à jour…";
+"Download Manually" = "Télécharger manuellement";
+"The update wasn’t installed" = "Mise à jour non installée";
+"Click to see why" = "Cliquez pour savoir pourquoi";
+"Cra updated!" = "Cra est à jour !";
+"See what’s new in %@" = "Voir les nouveautés de la %@";
+
+/* EssentialShortcuts.swift */
+"Open a New Tab" = "Ouvrir un nouvel onglet";
+"Open the Command Bar to create a new tab" = "Ouvrez la barre de commande pour créer un onglet";
+"Switch to a Recent Tab" = "Passer à un onglet récent";
+"Hold this to quickly switch between recent tabs" = "Maintenez pour passer vite d’un onglet récent à l’autre";
+"Copy Page URL" = "Copier l’URL de la page";
+"Copy the current tab's URL without trackers" = "Copiez l’URL de l’onglet actuel sans traqueurs";
+"View multiple websites side-by-side" = "Affichez plusieurs sites côte à côte";
+"Open Little Window" = "Ouvrir une petite fenêtre";
+"Use a smaller browser window for quick searches" = "Une fenêtre plus petite pour les recherches rapides";
+
+/* ExclusiveAccessNotice.swift */
+"To exit full screen, press ⎋." = "Pour quitter le plein écran, appuyez sur ⎋.";
+"Your cursor is hidden. Press 'esc' to show cursor." = "Votre curseur est masqué. Appuyez sur 'esc' pour l’afficher.";
+
+/* LinkHandlerSites.swift */
+"Asked to open %@, turned down" = "A demandé à ouvrir %@, refusé";
+"Opens %@" = "Ouvre %@";
+"Can open %@" = "Peut ouvrir %@";
+"SSH links" = "les liens SSH";
+"%@ links" = "les liens %@";
+"%@: links" = "les liens %@:";
+"email links" = "les liens d’e-mail";
+"calendar links" = "les liens d’agenda";
+"phone links" = "les liens de téléphone";
+"text message links" = "les liens de SMS";
+"map links" = "les liens de carte";
+"magnet links" = "les liens magnet";
+"chat links" = "les liens de discussion";
+"newsgroup links" = "les liens de groupes de discussion";
+"bitcoin links" = "les liens bitcoin";
+
+/* MediaPause.swift */
+"1 Tab" = "1 onglet";
+"%@ Tabs" = "%@ onglets";
+"Nothing Is Playing" = "Aucune lecture en cours";
+"Paused %@" = "Lecture en pause : %@";
+"%@ Kept Playing" = "Toujours en lecture : %@";
+"Paused %@, %@ Kept Playing" = "En pause : %@, toujours en lecture : %@";
+
+/* PasswordSavePrompt.swift */
+"Save this password?" = "Enregistrer ce mot de passe ?";
+"Save password for %@?" = "Enregistrer le mot de passe de %@ ?";
+"That way, it’ll be auto-filled next time" = "Il sera ainsi rempli automatiquement la prochaine fois";
+"No" = "Non";
+"Never on this site" = "Jamais sur ce site";
+
+/* PlayerCall.swift */
+"Toggle Microphone" = "Activer/couper le micro";
+"Toggle Camera" = "Activer/couper la caméra";
+
+/* SecureDNS.swift */
+"a custom server" = "un serveur personnalisé";
+"%@, no provider%@" = "%@, aucun fournisseur%@";
+" (system resolver)" = " (résolveur du système)";
+"%@ via %@" = "%@ via %@";
+"Lookups go in plain text to the network’s resolver." = "Les recherches partent en clair vers le résolveur du réseau.";
+"No provider set, so pages can’t load. Choose one." = "Aucun fournisseur défini : les pages ne peuvent pas se charger. Choisissez-en un.";
+"Encrypted through %@. If it’s down, pages don’t load." = "Chiffré via %@. En cas de panne, les pages ne se chargent pas.";
+"System DNS uses the network’s own resolver, encrypted when it can." = "Le DNS du système utilise le résolveur du réseau, chiffré quand c’est possible.";
+"Encrypted through %@ when it answers, else the network’s resolver." = "Chiffré via %@ quand il répond, sinon par le résolveur du réseau.";
+"Google Public DNS" = "Google Public DNS";
+"Cloudflare (Malware Filter)" = "Cloudflare (filtre les logiciels malveillants)";
+"Quad9 (Threat Blocking)" = "Quad9 (bloque les menaces)";
+"CleanBrowsing (Family Filter)" = "CleanBrowsing (filtre familial)";
+"DNS4EU (Protective)" = "DNS4EU (protection)";
+
+/* SiteLinks.swift */
+"Cra Help" = "Aide de Cra";
+"Report an Issue…" = "Signaler un problème…";
+"Join the Cra Discord…" = "Rejoindre le Discord de Cra…";
+"Star Cra on GitHub" = "Ajouter une étoile à Cra sur GitHub";
+"Support Cra…" = "Soutenir Cra…";
+
+/* TabHoverCard.swift */
+"Ask on Page" = "Interroger la page";
+
+/* TabSleepPolicy.swift */
+"%@ pages hidden " = "%@ pages masquées ";
+"%@ passed over (%@)" = "%@ ignorées (%@)";
+"%@ refused lately, asked again later" = "%@ ont refusé récemment, nouvel essai plus tard";
+
+/* TabTooltip.swift */
+"Double-click to rename" = "Double-cliquez pour renommer";
+
+/* UpdateNotice.swift */
+"An update is ready!" = "Une mise à jour est prête !";
+"New Cra Version Available" = "Nouvelle version de Cra";
+"Click to restart" = "Cliquez pour redémarrer";
+"Restart" = "Redémarrer";
+"Update" = "Mettre à jour";
+
+/* Essentials.svelte */
+"View All" = "Tout afficher";
+
+/* JumpButton.svelte */
+"Scroll to the open tab" = "Aller à l’onglet ouvert";
+
+/* KeepActive.svelte */
+"Their tabs stay in memory and keep running while hidden." = "Leurs onglets restent en mémoire et actifs même masqués.";
+"Add Site" = "Ajouter un site";
+"Type an Address" = "Saisir une adresse";
+"Currently Open Sites" = "Sites actuellement ouverts";
+"Scope" = "Portée";
+
+/* KeepActiveSites.swift */
+"and its subdomains" = "et ses sous-domaines";
+"this address only" = "cette adresse seulement";
+
+/* KeepActive.svelte */
+"Tabs on the sites you add here are never put to sleep or frozen, however long they stay hidden." = "Les onglets des sites ajoutés ici ne sont jamais mis en veille ni figés, même masqués longtemps.";
+"“example.com” with its subdomains also covers app.example.com, never notexample.com. The same list is at chrome://settings/performance." = "« example.com » avec ses sous-domaines couvre aussi app.example.com, jamais notexample.com. La même liste se trouve dans chrome://settings/performance.";
+
+/* LibraryButton.svelte */
+"View Library" = "Afficher la bibliothèque";
+
+/* LinkHandlers.svelte */
+"Sites you let open email and other links, instead of an app on your computer." = "Les sites que vous laissez ouvrir les liens d’e-mail et autres, à la place d’une application de votre ordinateur.";
+"When a website like Gmail asks to open email links and you allow it, it’s listed here." = "Quand un site comme Gmail demande à ouvrir les liens d’e-mail et que vous l’autorisez, il apparaît ici.";
+"A site asks when you visit it, as Gmail does for email links. Allowing it also makes Cra your computer’s app for those links. The same list is at chrome://settings/handlers." = "Un site le demande lors d’une visite, comme Gmail pour les liens d’e-mail. L’autoriser fait aussi de Cra l’application de votre ordinateur pour ces liens. La même liste se trouve dans chrome://settings/handlers.";
+
+/* LoadingBar.svelte */
+"Loading" = "Chargement";
+
+/* Player.svelte */
+"Open Picture in Picture" = "Ouvrir l’image dans l’image";
+"Close Mini Player" = "Fermer le mini-lecteur";
+"Back to Tab" = "Revenir à l’onglet";
+"Previous Track" = "Piste précédente";
+"Pause" = "Pause";
+"Play" = "Lecture";
+"Next Track" = "Piste suivante";
+"Adjust Tab Volume" = "Régler le volume de l’onglet";
+"Volume" = "Volume";
+
+/* QuickActions.svelte */
+"Type an alias and any arguments in the command bar, then press Return." = "Tapez un alias et ses arguments dans la barre de commande, puis appuyez sur Entrée.";
+"Alias" = "Alias";
+"Destination" = "Destination";
+"JavaScript" = "JavaScript";
+"Quick Action JavaScript" = "JavaScript de l’action rapide";
+"args: words after the alias · currentURL: page URL or null" = "args : mots après l’alias · currentURL : URL de la page ou null";
+"Return an HTTP(S) URL, or null to search normally." = "Renvoyez une URL HTTP(S), ou null pour une recherche normale.";
+"Add an alias above. Quick Actions stay on this computer." = "Ajoutez un alias ci-dessus. Les actions rapides restent sur cet ordinateur.";
+
+/* Routes.svelte */
+"Open in Space" = "Ouvrir dans l’espace";
+"Most Recent Space" = "Espace le plus récent";
+"Little Window space" = "Espace de la petite fenêtre";
+"The space the Little Window opens in: the page loads with its sign-ins, and Ctrl+O moves it there" = "L’espace dans lequel s’ouvre la petite fenêtre : la page se charge avec ses connexions, et Ctrl+O l’y déplace";
+"Little Window in" = "Petite fenêtre dans";
+"Air Traffic Control" = "Air Traffic Control";
+"New Route" = "Nouvelle règle";
+"Route" = "Règle";
+"Match" = "Correspondance";
+"Add a route to open matching links from other apps in a chosen space." = "Ajoutez une règle pour ouvrir dans un espace choisi les liens correspondants d’autres applications.";
+
+/* Sidebar.svelte */
+"Clear Today tabs" = "Vider les onglets du jour";
+
+/* TabRow.svelte */
+"This tab is using your camera or microphone" = "Cet onglet utilise votre caméra ou votre micro";
+"Unmute Tab" = "Rétablir le son de l’onglet";
+"Mute Tab" = "Couper le son de l’onglet";
+
+/* Update.svelte */
+"Software Update" = "Mise à jour logicielle";
+"Release notes" = "Notes de version";
+"New Version Available" = "Nouvelle version disponible";
+"Release notes are unavailable." = "Notes de version indisponibles.";
+"Full Release Notes" = "Notes de version complètes";
+
+/* UpdateCard.svelte */
+"Dismiss" = "Ignorer";
+
+/* TabSleepPolicy.swift */
+"15 minutes" = "15 minutes";
+"30 minutes" = "30 minutes";
+"2 hours" = "2 heures";
+"4 hours" = "4 heures";
+"8 hours" = "8 heures";
+
+/* ExclusiveAccessNotice.swift */
+"again to exit fullscreen" = "encore une fois pour quitter le plein écran";
+
+/* TabSleepMemoryLevel.swift */
+"Critically low" = "Très faible";
+"Running low" = "Faible";

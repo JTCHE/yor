@@ -7,8 +7,12 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 "$REPO/scripts/fetch-sqlite.sh"
 "$REPO/scripts/fetch-quickjs.sh"
-IMAGE=docker.io/library/swift:6.4.4-jammy
-podman image exists "$IMAGE" || podman pull "$IMAGE"
+# With zstd, for the updates.
+IMAGE=cra-shell-linux:swift-6.4.4-jammy
+podman image exists "$IMAGE" || podman build -t "$IMAGE" - <<'END'
+FROM docker.io/library/swift:6.4.4-jammy
+RUN apt-get update && apt-get install -y --no-install-recommends zstd && rm -rf /var/lib/apt/lists/*
+END
 # NETWORK=1: the real block lists' servers.
 NET=(--network none --tmpfs /etc/ssl/certs:mode=1777,notmpcopyup); [ -z "${NETWORK:-}" ] || NET=()
 podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e HOME=/tmp -e CRA_RESOURCES=/src/resources -v "$REPO":/src:z -w /src "$IMAGE" bash -euo pipefail -c '
@@ -26,12 +30,15 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
   # Lists that do arrive, from a server of its own.
   openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=localhost -addext subjectAltName=DNS:localhost -keyout "$test_dir/key" -out "$test_dir/cert" 2>/dev/null
   cat "$test_dir/key" "$test_dir/cert" > "$test_dir/both"; cp "$test_dir/cert" /etc/ssl/certs/ca-certificates.crt
-  python3 desktop/tests/list_server.py "$test_dir/both" 2> "$test_dir/asked" & server=$!; trap "kill $server" EXIT
+  python3 desktop/tests/make_update.py "$test_dir/releases"
+  python3 desktop/tests/list_server.py "$test_dir/both" "$test_dir/releases" 2> "$test_dir/asked" & server=$!; trap "kill $server" EXIT
   export CRA_STANDARD_YOUTUBE_LISTS="https://localhost:8099/1,https://localhost:8099/2" CRA_STANDARD_POPUP_LISTS="https://localhost:8099/3,https://localhost:8099/4"
   fi
+  clang -shared -fPIC -O2 -w -Idesktop/signature/include desktop/signature/cra_signature.c -o "$test_dir/signature.so"
+  python3 desktop/tests/signature_test.py "$test_dir/signature.so"
   python3 desktop/tests/make_home.py "$test_dir/home"
   CRA_DATA_DIR="$test_dir/first" XDG_CONFIG_HOME="$test_dir/config" CRA_IMPORT_HOME="$test_dir/home" CRA_IMPORT_KEYRING="a secret in the keyring" "$test_dir/shell_test" onboarding
-  for each in data import live kept sidebar; do mkdir -p "$test_dir/$each"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/$each/settings.json"; done
+  for each in data import live kept sidebar sleep; do mkdir -p "$test_dir/$each"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/$each/settings.json"; done
   export XDG_CONFIG_HOME="$test_dir/config-make"
   "$test_dir/shell_test" make
   CRA_WINDOW_BUTTONS=windows "$test_dir/shell_test" check
@@ -41,8 +48,32 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
     set -- $each; mkdir "$test_dir/$1"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/$1/settings.json"
     LC_ALL="$2" LANGUAGE= CRA_DATA_DIR="$test_dir/$1" "$test_dir/shell_test" "$1"
   done
+  # Tabs put to sleep, ten minutes going by in a second.
+  CRA_DATA_DIR="$test_dir/sleep" CRA_SLEEP_SPEED=600 "$test_dir/shell_test" sleep
   # Live folders, on feeds of that server.
   [ -n "$NETWORK" ] || for each in live live-again; do CRA_DATA_DIR="$test_dir/live" "$test_dir/shell_test" $each; done
+  # An update each way, the last ones put in place by desktop/linux/update.sh once the shell has ended.
+  if [ -z "$NETWORK" ]; then
+    export UPDATES="$test_dir/releases"; mkdir "$test_dir/resources"; ln -s /src/resources/* "$test_dir/resources"; cp desktop/linux/update.sh "$test_dir/resources"
+    updates() {  # <what> <releases> <version> <install> <replaced>
+      CRA_DATA_DIR="$test_dir/update-$4" CRA_RESOURCES="$test_dir/resources" CRA_UPDATE_TEST="{\"feed\":\"https://localhost:8099/updates-$2\",\"key\":\"$(cat "$UPDATES/key.pub")\",\"version\":\"$3\",\"install\":\"$4\",\"target\":\"$5\"}" "$test_dir/shell_test" update "$1"
+    }
+    for each in folder appImage package; do mkdir "$test_dir/update-$each"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/update-$each/settings.json"; done
+    updates package good 0.1.0-alpha.2 package /nowhere
+    for each in unsigned forged old damaged; do rm -f "$test_dir/update-folder/update.json"; updates $each $each 0.1.0-alpha.2 folder "$UPDATES/installed"; done
+    [ "$(cat "$UPDATES/installed/cra/version")" = 0.1.0-alpha.2 ] || { echo "FAILED: a refused update was installed"; exit 1; }
+    for each in folder appImage; do
+      target="$UPDATES/installed"; [ $each = folder ] || target="$UPDATES/Cra of mine.AppImage"
+      rm -f "$test_dir/update-$each/update.json"
+      updates good good 0.1.0-alpha.2 $each "$target"
+      for n in $(seq 100); do [ ! -e "$UPDATES/opened" ] || break; sleep 0.1; done
+      [ "$(cat "$UPDATES/opened")" = 0.1.0-alpha.3 ] || { echo "FAILED: the new $each did not open"; exit 1; }
+      rm "$UPDATES/opened"; [ -z "$(ls -d "$target".cra-* 2>/dev/null)" ] || { echo "FAILED: something is left beside it"; exit 1; }
+      updates after good 0.1.0-alpha.3 $each "$target"
+      updates off good 0.1.0-alpha.2 $each "$target"
+    done
+    echo "updates put in place: ok"
+  fi
   # One folder, two computers.
   mkdir "$test_dir/shared"
   for each in desk laptop desk-again; do

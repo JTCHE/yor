@@ -1,0 +1,156 @@
+// What the pointer's rest brings in the sidebar: help, a tab's card, and the way back to the open tab.
+import { flushSync } from "svelte";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cardTop, caps, measures, past, placed, renameHint, site } from "../src/hangs";
+import type { ShellState } from "../src/host";
+import { theWindow } from "./window";
+
+describe("a bubble", () => {
+  const room = { w: 1000, h: 700 }, size = { w: 100, h: 28 }, box = { x: 100, y: 100, width: 32, height: 32 };
+  it("goes where Arc puts it", () => {
+    expect(placed("corner", box, { x: 0, y: 0 }, size, room)).toEqual({ x: 124, y: 123, over: false });
+    expect(placed("pointer", box, { x: 110, y: 105 }, size, room)).toEqual({ x: 123, y: 119, over: false });
+    expect(placed("above", box, { x: 0, y: 0 }, size, room)).toEqual({ x: 66, y: 68.25, over: false });
+    expect(placed("trailing", box, { x: 0, y: 0 }, size, room)).toEqual({ x: 135.5, y: 102, over: false });
+  });
+  it("stays in the window, over the pointer when there is no room under it", () => {
+    expect(placed("pointer", box, { x: 990, y: 690 }, size, room)).toEqual({ x: 896, y: 655, over: true });
+    expect(placed("above", { ...box, x: 0 }, { x: 0, y: 0 }, size, room).x).toBe(4);
+  });
+  it("shows a cap for each key", () => {
+    expect(caps("Ctrl+Shift+T")).toEqual(["Ctrl", "Shift", "T"]);
+    expect(caps("Ctrl++")).toEqual(["Ctrl", "+"]);
+    expect(caps()).toEqual([]);
+  });
+  it("says one tab can be renamed", () => {
+    expect(renameHint("a", false)).toEqual({ shows: true, hinted: "a" });
+    expect(renameHint("b", false, "a")).toEqual({ shows: false, hinted: "a" });
+    expect(renameHint("a", true, "a")).toEqual({ shows: false, hinted: undefined });
+  });
+});
+
+it("a card stays in the window, and names its site", () => {
+  expect([cardTop(300, 90, 700), cardTop(30, 90, 700), cardTop(690, 90, 700)]).toEqual([255, 18, 592]);
+  expect([site("https://www.a.example/b"), site("chrome://newtab/"), site(undefined)]).toEqual(["a.example", undefined, undefined]);
+});
+it("a row is past an edge only wholly", () => {
+  const list = { top: 100, bottom: 200 };
+  expect([past({ top: 60, bottom: 100 }, list), past({ top: 61, bottom: 101 }, list), past({ top: 200, bottom: 240 }, list), past({ top: 0, bottom: 9 }, { top: 5, bottom: 5 })]).toEqual(["top", undefined, "bottom", undefined]);
+});
+
+describe("the sidebar", () => {
+  const w = theWindow();
+  const crab = "Cra — A calmer way to browse", color = "OKLCH Color Picker & Converter";
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+  const over = (on: Element) => w.fire(on, "pointermove", { clientX: 40, clientY: 40 });
+  const wait = (ms: number) => { vi.advanceTimersByTime(ms); flushSync(); };
+  const said = () => [...document.querySelectorAll(".tip[role=tooltip]")].at(-1)?.querySelector("b")?.textContent;
+  const card = () => document.querySelector(".tabCard");
+  const cards = () => w.retell((s: ShellState) => ({ ...s, tabCards: true }));
+
+  it("has a tab's name after 1.5 s, and says once that it can be renamed", () => {
+    over(w.face(color));
+    wait(1490);
+    expect(said()).toBeUndefined();
+    wait(20);
+    expect(said()).toBe(color);
+    expect(document.querySelector(".tip small")!.textContent).toBe("Double-click to rename");
+    w.fire(w.face(color), "pointerdown");
+    wait(100);
+    expect(said()).toBeUndefined();
+  });
+  it("shows the next button's at once, but never a tab's", () => {
+    const tell = w.retell((s) => ({ ...s, tipKeys: { space1: "Ctrl+1" } }));
+    void tell;
+    const cells = document.querySelectorAll(".dock .space");
+    over(cells[0]!);
+    wait(560);
+    expect(said()).toBe(w.now.spaces[0]!.title);
+    expect([...document.querySelectorAll(".tip kbd")].map((k) => k.textContent)).toEqual(["Ctrl", "1"]);
+    over(cells[1]!);
+    expect(said()).toBe(w.now.spaces[1]!.title);
+    over(w.face(crab));
+    wait(100);
+    expect(said()).toBeUndefined();
+  });
+  it("speaks for the smallest control, and not over a menu", () => {
+    over(w.row(color).querySelector(".close")!);
+    wait(1610);
+    expect(said()).toBe("Archive this tab");
+    w.menu(w.row(color));
+    wait(100);
+    expect(said()).toBeUndefined();
+  });
+
+  it("has no card but with the setting, and then no name", () => {
+    over(w.face(color));
+    wait(300);
+    expect(card()).toBeNull();
+    cards();
+    over(w.face(color));
+    wait(240);
+    expect(card()).toBeNull();
+    wait(20);
+    expect(card()!.querySelector("b")!.textContent).toBe(color);
+    wait(2000);
+    expect(said()).toBeUndefined();
+  });
+  it("does what its card's buttons say", () => {
+    cards();
+    const id = w.now.spaces[0]!.today.find((r) => r.title === color)!.id;
+    const press = (name: string) => { over(w.row(crab)); over(w.face(color)); wait(260); card()!.querySelector<HTMLElement>(`[aria-label="${name}"]`)!.click(); flushSync(); expect(card()).toBeNull(); };
+    press("Pin Tab");
+    expect(w.last("pinTab")).toEqual({ do: "pinTab", id });
+    press("Add to Favorites");
+    expect(w.last("favoriteTab")).toEqual({ do: "favoriteTab", id });
+    press("Open in Split View");
+    expect(w.last("act")).toEqual({ do: "act", id, title: "openInSplit" });
+  });
+  it("unpins from a pinned tab's card, and adds a pane from the open one's", () => {
+    cards();
+    const named = (title: string) => { over(w.face(title)); wait(260); return [...card()!.querySelectorAll("[aria-label]")].map((e) => e.getAttribute("aria-label")); };
+    expect(named("Hacker News")).toEqual(["Unpin Tab", "Add to Favorites", "Open in Split View"]);
+    w.fire(w.face(crab), "pointerdown");
+    expect(named(crab)).toEqual(["Pin Tab", "Add to Favorites", "Add Split View"]);
+  });
+  it("keeps the card under the pointer, and lets it go 0.15 s after, or at a press", () => {
+    cards();
+    over(w.face(color));
+    wait(260);
+    w.fire(document.querySelector(".address, header")!, "pointermove");
+    wait(100);
+    w.fire(card()!, "pointerenter", { bubbles: false });
+    wait(500);
+    expect(card()).not.toBeNull();
+    w.fire(card()!, "pointerleave", { bubbles: false });
+    wait(160);
+    expect(card()).toBeNull();
+    over(w.face(color));
+    wait(260);
+    expect(card()).not.toBeNull();
+    w.fire(w.face(color), "pointerdown");
+    expect(card()).toBeNull();
+  });
+
+  it("has a way back to the open tab once it is scrolled away", () => {
+    vi.useRealTimers();
+    const nav = document.querySelector<HTMLElement>("section:not([inert]) nav")!, row = document.querySelector("nav [aria-current=page]")!.closest(".row")!;
+    const at = (e: Element, top: number, height: number) => { e.getBoundingClientRect = () => ({ x: 0, y: top, top, bottom: top + height, left: 0, right: 300, width: 300, height }) as DOMRect; };
+    const find = () => document.querySelector<HTMLElement>("[aria-label='Scroll to the open tab']");
+    at(nav, 100, 200);
+    at(row, 150, 40);
+    w.fire(nav, "scroll");
+    expect(find()).toBeNull();
+    at(row, 20, 40);
+    w.fire(nav, "scroll");
+    expect(find()).not.toBeNull();
+    find()!.click();
+    flushSync();
+    at(row, 180, 40);
+    w.fire(nav, "scroll");
+    expect(find()).toBeNull();
+  });
+});
+
+it("the measures are CraCore's", () => { expect([measures.jump.side, measures.tip.tabMs, measures.cardMs.show]).toEqual([28, 1500, 250]); });

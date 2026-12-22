@@ -14,6 +14,11 @@ echo "$OUT"
 PROGRAM=/chromium/out/Cra_linux_x64/chrome; MORE=()
 [ -z "${BROWSER:-}" ] || { PROGRAM=/browser/cra-browser; MORE=(-v "$(cd "$BROWSER" && pwd)":/browser:ro); }
 NET=(--network none); [ -z "${NETWORK:-}" ] || NET=()
+# What the browser asks for by itself is only asked with a network there: one that leads nowhere.
+if [ "$TEST" = network_test ]; then
+  NET=(--network "cra-nowhere-$$"); podman network create --internal "cra-nowhere-$$" >/dev/null
+  trap 'podman network rm "cra-nowhere-$$" >/dev/null' EXIT
+fi
 podman run --rm --init "${NET[@]}" --userns=keep-id --security-opt label=disable --shm-size=1g \
   -v "$REPO":/src:ro -v "$SRC":/chromium:ro -v "$OUT":/result "${MORE[@]}" -e PROGRAM="$PROGRAM" -e HOME=/tmp/home -e TEST="$TEST" -e CHROME_FLAGS="${CHROME_FLAGS:---no-sandbox}" \
   "cra-chromium-deps:${CHROMIUM_TAG:-159.0.8154.113}" bash -euo pipefail -c '

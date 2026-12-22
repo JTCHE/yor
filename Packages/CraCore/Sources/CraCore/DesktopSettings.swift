@@ -4,7 +4,7 @@ import Foundation
 /// the desktop app does is listed: a switch with no effect would be a lie.
 public enum DesktopSettings {
     public enum Page: String, CaseIterable, Codable, Sendable {
-        case sync, general, profiles, addressBar, sidebar, pages, commandBar, behavior, newTabs, views, shortcuts, about, privacy
+        case sync, general, profiles, addressBar, sidebar, pages, commandBar, behavior, newTabs, views, shortcuts, about, environment, privacy
 
         /// The tab it is, or is listed in.
         public var tab: SettingsTab {
@@ -15,7 +15,7 @@ public enum DesktopSettings {
             case .addressBar, .sidebar, .pages, .commandBar: .design
             case .behavior, .newTabs, .views: .tabs
             case .shortcuts: .shortcuts
-            case .about: .system
+            case .about, .environment: .system
             case .privacy: .privacy
             }
         }
@@ -23,7 +23,7 @@ public enum DesktopSettings {
         public var title: String {
             switch self {
             case .sync, .general, .profiles: tab.title
-            case .addressBar, .sidebar, .pages, .about, .commandBar, .behavior, .newTabs, .views: listed?.title ?? tab.title
+            case .addressBar, .sidebar, .pages, .about, .environment, .commandBar, .behavior, .newTabs, .views: listed?.title ?? tab.title
             case .privacy, .shortcuts: tab.title
             }
         }
@@ -60,6 +60,15 @@ public enum DesktopSettings {
         public init(isDefaultBrowser: Bool, opensAtLogin: Bool, engine: (choices: [Option], value: String), defaultProfile: String?) {
             (self.isDefaultBrowser, self.opensAtLogin, self.engine, self.defaultProfile) = (isDefaultBrowser, opensAtLogin, engine, defaultProfile)
         }
+    }
+
+    /// What About says of updates. No `version`: a build that has none.
+    public struct Updates: Sendable {
+        public var version: DesktopVersion?
+        public var mode: DesktopUpdate.Mode
+        /// DesktopUpdate.lastCheck.
+        public var checked: String
+        public init(version: DesktopVersion?, mode: DesktopUpdate.Mode, checked: String) { (self.version, self.mode, self.checked) = (version, mode, checked) }
     }
 
     public struct Option: Codable, Equatable, Sendable {
@@ -109,9 +118,10 @@ public enum DesktopSettings {
 
     /// `listsInUse`: the block lists' rules and how many lists they come from. `browsers`: those on this computer to import from.
     public static func sections(_ page: Page, _ settings: AppSettings,
-                                listsInUse: (rules: Int, lists: Int)? = nil, toolbarKeys: String? = nil, system: System? = nil, browsers: [String] = [], sync: DesktopSync? = nil, home: String = NSHomeDirectory(), now: Date = Date()) -> [Section] {
+                                listsInUse: (rules: Int, lists: Int)? = nil, toolbarKeys: String? = nil, system: System? = nil, browsers: [String] = [], sync: DesktopSync? = nil, updates: Updates? = nil, home: String = NSHomeDirectory(), now: Date = Date()) -> [Section] {
         layout(page).compactMap { title, ids in
             if ids == ["sync"] { return (sync ?? DesktopSync()).section(home: home, now: now) }
+            if title == "Updates", updates == nil { return nil }
             if ids == ["newTabPageAddress"], settings.newTabOpens != .webPage { return nil }
             return Section(title: title, rows: ids.compactMap { id in
                 // General's, of this computer (GeneralPage.swift).
@@ -127,6 +137,10 @@ public enum DesktopSettings {
                                             value: $0.engine.value, options: $0.engine.choices) }
                 case "openAtLogin":
                     return system.map { Row(id: id, title: L10n.tr("Open Cra at login"), detail: L10n.tr("Cra opens by itself when you log in to your computer."), value: $0.opensAtLogin ? "on" : "off") }
+                case "updates":
+                    return updates.map { Row(id: id, title: L10n.tr("Update Cra"), detail: $0.mode.detail, value: $0.mode.rawValue, options: DesktopUpdate.Mode.allCases.map { .init(value: $0.rawValue, title: $0.title) }) }
+                case "checkForUpdates":
+                    return updates.map { Row(id: id, title: $0.version.map { L10n.tr("Cra \($0)") } ?? L10n.tr("Cra"), detail: $0.checked, value: "", button: L10n.tr("Check for Updates…"), busy: $0.version == nil ? true : nil) }
                 default: break
                 }
                 if id == "blockLists" {
@@ -145,19 +159,48 @@ public enum DesktopSettings {
                     return Row(id: id, title: L10n.tr("Export spaces and tabs as text"), detail: L10n.tr("Save every space and its tabs as Markdown."), value: "", button: L10n.tr("Export Data"))
                 default: break
                 }
+                if id == "routes" {
+                    return Row(id: id, title: L10n.tr("Choose where links open inside Cra."), detail: L10n.tr("Send links from other apps to the space you choose, by what their address contains.")
+                                   + (settings.linkRoutes.isEmpty ? "" : settings.linkRoutes.count == 1 ? L10n.tr(" 1 route set.") : L10n.tr(" \(settings.linkRoutes.count) routes set.")), value: "", button: L10n.tr("Air Traffic Control…"))
+                }
+                if id == "quickActions" {
+                    return Row(id: id, title: L10n.tr("Quick Actions"), detail: L10n.tr("Aliases that open URLs or run JavaScript from the command bar."), value: "", button: L10n.tr("Edit…"))
+                }
+                if id == "linkHandlers" {
+                    return Row(id: id, title: L10n.tr("Websites that open links"), detail: L10n.tr("Sites like Gmail that open email links instead of an app."), value: "", button: L10n.tr("Websites…"))
+                }
                 if id == "clearData" {
                     return Row(id: id, title: L10n.tr("Clear browsing data"), detail: L10n.tr("Delete history, cookies and cache."), value: "", button: L10n.tr("Clear…"))
                 }
                 if id == "autoPictureInPictureOnSpaceSwitch", !settings.autoPictureInPicture { return nil }
                 if id == "adBlockingLevel", !settings.blocksAdsAndTrackers { return nil }
+                if id == "nowPlayingTint", !SettingsGate.playerTint.isOpen(SettingsGate.State(settings: settings)) { return nil }
+                if id == "tabSleepAfter", !settings.tabSleepTimerEnabled { return nil }
+                if id == "tabSleepMemoryLevel", !settings.tabSleepForMemory { return nil }
+                if id == "keepActiveSites" {
+                    let n = settings.keepActiveSites.count
+                    return Row(id: id, title: L10n.tr("Always keep these sites active"), detail: L10n.tr("These sites never go to sleep.") + (n == 0 ? "" : n == 1 ? L10n.tr(" 1 site listed.") : L10n.tr(" \(n) sites listed.")),
+                               value: "", button: L10n.tr("Sites…"))
+                }
                 if id == "sidebarCloseDirection", !settings.followSidebarOrderOnClose { return nil }
                 if id == "toolbarShowsFullURL", !SettingsGate.toolbarFullURL.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 if id == "peekInEveryTab", !SettingsGate.peekInEveryTab.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 return control(id)?.row(id, settings)
             }, footnote: ids == ["addressBarPlacement"] ? toolbarKeys.map { L10n.tr("\($0) switches it too.") }
-                : ids == ["newTabOpens"] && settings.newTabOpens != .webPage ? L10n.tr("Right-click the Home Page to add your own sites.") : nil,
+                : ids == ["newTabOpens"] && settings.newTabOpens != .webPage ? L10n.tr("Right-click the Home Page to add your own sites.")
+                : title == "Memory" ? sleepNote(settings) : nil,
                buttons: page == .about ? [Option(value: "moreSettings", title: L10n.tr("More Settings…"))] : nil)
         }
+    }
+
+    /// SystemEnvironmentPage.tabSleepNote.
+    private static func sleepNote(_ s: AppSettings) -> String {
+        var note = L10n.tr("Tabs playing sound, recording or holding text you typed stay in memory.")
+        if s.tabSleepTimerEnabled, TabSleepPolicy.timer(s.tabSleepAfter).keepsRecentTabs {
+            note += s.tabSleepForMemory ? L10n.tr(" So do the 10 tabs you used last, unless the computer is short of memory.") : L10n.tr(" So do the 10 tabs you used last.")
+        }
+        if !s.keepActiveSites.isEmpty, s.tabSleepForMemory { note += L10n.tr(" Sites you keep active are the last to go when the computer is short of memory.") }
+        return note
     }
 
     /// `settings` with `value` in the row `id`; nil for a row or a value there isn't.
@@ -172,20 +215,23 @@ public enum DesktopSettings {
         case .sync: [(L10n.tr("Sync"), ["sync"]), (L10n.tr("Your data"), ["importData", "exportSpaces", "exportData"])]
         case .general: [(L10n.tr("Address bar"), ["addressBarPlacement"]), (L10n.tr("New tab opens"), ["newTabOpens"]), (nil, ["newTabPageAddress"]),
                          (L10n.tr("Browsing"), ["defaultBrowser", "searchEngine"]), (L10n.tr("When Cra opens"), ["openAtLogin", "restoreWindows", "startOnNewTab"])]
-        case .about: [(L10n.tr("Opening and quitting"), ["warnBeforeQuitting"])]
+        case .about: [(L10n.tr("Updates"), ["updates", "checkForUpdates"]), (L10n.tr("Opening and quitting"), ["warnBeforeQuitting"])]
+        // Without what has no effect here: the sounds, the trackpad's, the engine's and the window's shadow (Power).
+        case .environment: [(L10n.tr("Memory"), ["tabSleepTimerEnabled", "tabSleepAfter", "tabSleepForMemory", "tabSleepMemoryLevel", "keepActiveSites"])]
         case .pages: [(nil, ["boostsEnabled"])]
         case .addressBar: [(nil, ["toolbarShowsFullURL"])]
-        case .sidebar: [(nil, ["spaceHeader", "floatingSidebarOutline", "revealHiddenSidebarAtOnce", "libraryClickBesideCloses"]), (L10n.tr("Favorites"), ["favoritesPerRow", "stretchLastFavoritesRow"]),
-                        (L10n.tr("Folders"), ["folderCards", "showLoadedTabsInClosedFolders"]), (L10n.tr("Tabs"), ["tabColors"])]
-        case .commandBar: [(nil, ["commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"])]
+        case .sidebar: [(nil, ["spaceHeader", "floatingSidebarOutline", "revealHiddenSidebarAtOnce", "libraryClickBesideCloses", "sidebarPlayer", "nowPlayingTint"]), (L10n.tr("Favorites"), ["favoritesPerRow", "stretchLastFavoritesRow"]),
+                        (L10n.tr("Folders"), ["folderCards", "showLoadedTabsInClosedFolders"]), (L10n.tr("Tabs"), ["tabColors", "tabHoverCard", "swipeBetweenSpaces"])]
+        case .commandBar: [(nil, ["commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"]), (nil, ["quickActions"])]
         case .behavior: [(nil, ["reuseExistingTabs", "sharedFavorites", "autoArchiveToast", "followSidebarOrderOnClose", "sidebarCloseDirection", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection",
                                 "recentTabsInCurrentSpace", "resetPinnedTabsOnLaunch", "loadPinnedTabsOnLaunch", "renamedPinnedTabsShowPage"]),
+                         (L10n.tr("Links"), ["routes", "linkHandlers"]),
                          (L10n.tr("Videos"), ["autoPictureInPicture", "autoPictureInPictureOnSpaceSwitch"])]
         case .newTabs: [(nil, ["newTabsAtTop", "newFoldersAtTop", "newTabButtonAtTop", "backgroundTabsBelowCurrent", "groupCommandClickedLinks", "optionShiftClickOpensTabInGroup", "linksStayInPinnedFolders"])]
         case .views: [(L10n.tr("Little Window"), ["littleWindowOnOptionCommandClick", "openExternalLinksInLittleWindow", "littleWindowArchiveAfter"]),
                       (L10n.tr("Peek"), ["peekOnShiftClick", "peekLinksToOtherSites", "peekInEveryTab", "peekExpandInSourceTab", "peekClosesOnBack"]),
                       (L10n.tr("Split View"), ["splitMiddleClickAddsPane", "splitMorePanes", "splitGrid", "splitStacks"])]
-        case .privacy: [(L10n.tr("Content blocking"), ["blocksAdsAndTrackers", "adBlockingLevel", "blockCookieBanners", "blockLists"]),
+        case .privacy: [(L10n.tr("Content blocking"), ["blocksAdsAndTrackers", "adBlockingLevel", "blockCookieBanners", "fingerprintingProtection", "blockLists"]),
                         (L10n.tr("Connection security"), ["httpsOnly"]), (L10n.tr("Data"), ["clearData"])]
         // DesktopProfiles has its cards.
         case .profiles, .shortcuts: []
@@ -246,6 +292,26 @@ public enum DesktopSettings {
         case "revealHiddenSidebarAtOnce":
             .toggle(L10n.tr("Show the hidden sidebar without waiting"), L10n.tr("The hidden sidebar slides out without Arc’s short pause."), \.revealHiddenSidebarAtOnce)
         case "libraryClickBesideCloses": .toggle(L10n.tr("Click beside the Library closes it"), L10n.tr("Clicking the page beside the open Library closes it."), \.libraryClickBesideCloses)
+        case "sidebarPlayer": .toggle(L10n.tr("Sidebar player"), L10n.tr("Shows what other tabs are playing at the bottom of the sidebar."), \.sidebarPlayer)
+        case "nowPlayingTint":
+            Control(title: L10n.tr("Player in the space’s colour"), detail: L10n.tr("The player takes your space’s colour."), read: { $0.nowPlayingTint == .theme ? "on" : "off" }) { settings, value in
+                guard value == "on" || value == "off" else { return false }
+                settings.nowPlayingTint = value == "on" ? .theme : .arc
+                return true
+            }
+        // SystemPages.swift's Memory.
+        case "tabSleepTimerEnabled":
+            .toggle(L10n.tr("Free memory from unused tabs"), L10n.tr("Unused tabs are freed from memory and reload when opened."), \.tabSleepTimerEnabled)
+        case "tabSleepAfter":
+            .menu(L10n.tr("After"), "", TabSleepThreshold.allCases.map { .init(value: "\($0.rawValue)", title: $0.label) }, { "\($0.tabSleepAfter.rawValue)" }) { settings, value in
+                TabSleepThreshold.allCases.first { "\($0.rawValue)" == value }.map { settings.tabSleepAfter = $0 }
+            }
+        case "tabSleepForMemory":
+            .toggle(L10n.tr("Free memory when the computer runs short"), L10n.tr("When memory runs short, the longest-hidden tabs are freed."), \.tabSleepForMemory)
+        case "tabSleepMemoryLevel":
+            .menu(L10n.tr("When"), "", TabSleepMemoryLevel.allCases.map { .init(value: $0.rawValue, title: $0.label) }, { $0.tabSleepMemoryLevel.rawValue }) { settings, value in
+                TabSleepMemoryLevel(rawValue: value).map { settings.tabSleepMemoryLevel = $0 }
+            }
         case "favoritesPerRow":
             Control(title: L10n.tr("Favorites per row"), detail: L10n.tr("How many favorites sit side by side."), read: { String(FavoritesLayout.clampedPerRow($0.favoritesPerRow)) }, write: { settings, value in
                 guard let n = Int(value) else { return false }
@@ -253,7 +319,9 @@ public enum DesktopSettings {
                 return true
             }, range: [FavoritesLayout.perRowRange.lowerBound, FavoritesLayout.perRowRange.upperBound])
         case "stretchLastFavoritesRow": .toggle(L10n.tr("Stretch the last row of favorites"), L10n.tr("A short last row of favorites fills the width."), \.stretchLastFavoritesRow)
+        case "tabHoverCard": .toggle(L10n.tr("Tab card on hover"), L10n.tr("Hover a tab for a card with its name and quick actions."), \.tabHoverCard)
         case "tabColors": .toggle(L10n.tr("Tab colors"), L10n.tr("Right-click a tab ▸ Tab Color tints its row."), \.tabColors)
+        case "swipeBetweenSpaces": .toggle(L10n.tr("Swipe between spaces in the sidebar"), L10n.tr("Two fingers across the sidebar go from space to space."), \.swipeBetweenSpaces)
         case "folderCards": .toggle(L10n.tr("Open folders on cards"), L10n.tr("An open folder sits on a colored card, as in Dia."), \.folderCards)
         case "showLoadedTabsInClosedFolders": .toggle(L10n.tr("Show loaded tabs in closed folders"), L10n.tr("A closed folder keeps its loaded tabs in sight."), \.showLoadedTabsInClosedFolders)
         // The shell moves the favorites as it turns (SidebarStore.setFavoritesShared).
@@ -285,6 +353,8 @@ public enum DesktopSettings {
                 return true
             }
         case "blockCookieBanners": .toggle(L10n.tr("Block cookie banners"), L10n.tr("Hides cookie banners from common consent tools."), \.blockCookieBanners)
+        case "fingerprintingProtection":
+            .toggle(L10n.tr("Fingerprinting protection"), L10n.tr("Adds faint noise to what fingerprinting sites read."), \.fingerprintingProtection)
         case "httpsOnly":
             .toggle(L10n.tr("Always use secure connections"), L10n.tr("Load pages over HTTPS, with a warning when a site can’t."), \.httpsOnly)
         case "splitGrid": .toggle(L10n.tr("Show four panes as a grid"), L10n.tr("Four panes show two by two, not in one row."), \.splitGrid)
