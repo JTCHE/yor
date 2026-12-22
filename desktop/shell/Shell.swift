@@ -76,6 +76,11 @@ struct ShellCommand: Decodable {
         case importing, historyTaken, credentialsTaken
         /// From the engine: whether Cra opens the links of other programs.
         case defaultBrowser
+        /// Shell+Commands.swift. From the engine: the window is there, `on` when one can stay over others, and the clipboard's `text`, `on` with the
+        /// keys in a field. Then Essential Keyboard Shortcuts' window, closed or with `title` "all".
+        case windowMade, clipboard, essentials
+        /// Shell+Routes.swift.
+        case routes, quickActions
         /// A sheet (Shell+Dialog.swift): its button `n` pressed, `title` in its field. From the engine: an extension install
         /// asked about, and no more.
         case dialog, installAsked, installWithdrawn
@@ -315,9 +320,9 @@ struct ShellState: Encodable {
     /// The bar above the page has the address, or ← → ↻: the sidebar doesn't (DesktopSidebarTop).
     var addressInBar: Bool?
     var navigationInBar: Bool?
-    /// The "⋯" button's (DesktopAppMenu), with each command's keys.
+    /// Shell+AppMenu.swift.
     var appMenu: [[AppMenuRow]]?
-    struct AppMenuRow: Encodable { var action, title: String; var keys: String? }
+    var essentials: [Shell.EssentialRow]?
 
     static let windowButtons: DesktopWindowButtons = {
         #if os(Windows)
@@ -359,6 +364,16 @@ final class Shell {
     var settingsProfile: UUID?
     var syncNotice: String?
     var showsBlockLists = false
+    var showsQuickActions = false
+    var showsRoutes = false
+    var quickActionProblem: String?
+    var quickActionsTaken = 0
+    var showsEssentials = false
+    var staysOnTop = false
+    /// It is about to fill the screen, as it did when Cra quit.
+    @ObservationIgnored var fillsScreen = false
+    /// The command runs from its keys.
+    @ObservationIgnored var pressed = false
     var showsLinkHandlers = false
     /// The import window, while it is open.
     var importFlow: ImportFlow?
@@ -524,7 +539,7 @@ final class Shell {
            hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, moveTo: moveTargets,
            newTabBelow: store.settings.newTabButtonAtTop ? nil : true, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
             stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, swipeOff: store.settings.swipeBetweenSpaces ? nil : true, tabCards: store.settings.tabHoverCard ? true : nil, tipKeys: tipKeys, picks: picksState, groups: groupsState, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true,
-           appMenu: DesktopAppMenu.groups.map { $0.map { item in .init(action: item.action, title: item.title, keys: (item.action == DesktopAppMenu.quit ? quitKeys : shortcut(item.action))?.display) } })
+           appMenu: appMenu, essentials: essentials)
     }
 
     /// A Little Window's: no tabs, and the space "Open in" names for its colours.
@@ -691,7 +706,12 @@ final class Shell {
             shared.activated = window
             shared.became(active: true)
         case .deactivateWindow: shared.became(active: false)
+        case .windowFrame where command.on == true:
+            fillsScreen = false
+            if !store.window(window).fullScreen { store.updateWindow(window) { $0.fullScreen = true } }
         case .windowFrame:
+            // Its first place, before it fills the screen again, doesn't count.
+            if !fillsScreen, store.window(window).fullScreen { store.updateWindow(window) { $0.fullScreen = false } }
             guard let x = command.x, let y = command.y, let width = command.width, let height = command.height else { return false }
             let now = CGRect(x: x, y: y, width: width, height: height)
             frame = now
@@ -718,6 +738,8 @@ final class Shell {
             return BlockLists.shared.blocksPopup(url: url, opener: opener)
         case .blockLists: return run(blockLists: command)
         case .linkHandlers: return run(linkHandlers: command)
+        case .routes: return run(routes: command)
+        case .quickActions: return run(quickActions: command)
         case .importing: return run(importing: command)
         case .defaultBrowser:
             shared.isDefaultBrowser = command.on == true
@@ -725,6 +747,16 @@ final class Shell {
             if shared.homeSetsDefault, command.on == true { store.settings.homePage.choseCraAsDefault() }
             shared.homeSetsDefault = false
             importFlow?.onboarding?.isDefault = command.on == true
+        case .windowMade:
+            shared.windowsFloat = command.on == true
+            if store.window(window).fullScreen {
+                fillsScreen = true
+                order("fillScreen")
+            }
+        case .clipboard: paste(command)
+        case .essentials:
+            showsEssentials = false
+            if command.title == "all" { open(settings: .shortcuts) }
         case .historyTaken:
             guard let n = command.n else { return false }
             shared.historyTaken(n)
@@ -843,6 +875,7 @@ public func craShellKey(_ window: UnsafePointer<CChar>?, _ code: Int32, _ modifi
     return MainActor.assumeIsolated {
         guard let phase = Shell.KeyPhase(rawValue: phase) else { return 0 }
         return Shared.enter(window, or: 0) { shell in
+            let inField = modifiers & 16 != 0, modifiers = modifiers & 15
             shell.pageTurn.link.holds(Int(modifiers))
             if phase == .released {
                 shell.released(modifiers: Int(modifiers))
@@ -861,7 +894,7 @@ public func craShellKey(_ window: UnsafePointer<CChar>?, _ code: Int32, _ modifi
             if code == 27, modifiers & 7 == 0, let taken = shell.escapePeek(phase, isRepeat: modifiers & 8 != 0) { return taken ? 1 : 0 }
             guard let press = DesktopKeys.Press(code: Int(code), ctrl: modifiers & 1 != 0, alt: modifiers & 2 != 0, shift: modifiers & 4 != 0)
             else { return 0 }
-            return shell.key(press, phase: phase, isRepeat: modifiers & 8 != 0) ? 1 : 0
+            return shell.key(press, phase: phase, isRepeat: modifiers & 8 != 0, inField: inField) ? 1 : 0
         }
     }
 }

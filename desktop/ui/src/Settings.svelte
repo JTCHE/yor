@@ -2,13 +2,15 @@
   import type { Command, SettingRow, SettingsState, ShortcutRow } from "./host";
   import BlockLists from "./BlockLists.svelte";
   import LinkHandlers from "./LinkHandlers.svelte";
+  import QuickActions from "./QuickActions.svelte";
+  import Routes from "./Routes.svelte";
   import Icon from "./Icon.svelte";
   import { moves } from "./motion";
   import Profiles from "./Profiles.svelte";
   import SearchEngines from "./SearchEngines.svelte";
   import SettingsArt from "./SettingsArt.svelte";
 
-  let { settings, send }: { settings: SettingsState; send: (c: Command) => void } = $props();
+  let { settings, spaces = [], send }: { settings: SettingsState; spaces?: { id: string; title: string }[]; send: (c: Command) => void } = $props();
   const close = () => send({ do: "closeSettings" });
   const go = (title: string) => { recording = false; send({ do: "openSettings", title }); };
   const tab = $derived(settings.tabs.find((t) => t.id === settings.tab) ?? settings.tabs[0]!);
@@ -193,6 +195,8 @@
     {/if}
     </div>
     {#if settings.linkHandlers}<LinkHandlers sites={settings.linkHandlers} {send} />{/if}
+    {#if settings.routes}<Routes routes={settings.routes} {spaces} {send} />{/if}
+    {#if settings.quickActions}<QuickActions actions={settings.quickActions} {send} />{/if}
     {#if settings.blockLists}<BlockLists lists={settings.blockLists} {send} />{/if}
   </div>
 </div>

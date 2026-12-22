@@ -145,6 +145,13 @@ public enum DesktopSettings {
                     return Row(id: id, title: "Export spaces and tabs as text", detail: "Save every space and its tabs as Markdown.", value: "", button: "Export Data")
                 default: break
                 }
+                if id == "routes" {
+                    return Row(id: id, title: "Choose where links open inside Cra.", detail: "Send links from other apps to the space you choose, by what their address contains."
+                                   + (settings.linkRoutes.isEmpty ? "" : settings.linkRoutes.count == 1 ? " 1 route set." : " \(settings.linkRoutes.count) routes set."), value: "", button: "Air Traffic Control…")
+                }
+                if id == "quickActions" {
+                    return Row(id: id, title: "Quick Actions", detail: "Aliases that open URLs or run JavaScript from the command bar.", value: "", button: "Edit…")
+                }
                 if id == "linkHandlers" {
                     return Row(id: id, title: "Websites that open links", detail: "Sites like Gmail that open email links instead of an app.", value: "", button: "Websites…")
                 }
@@ -180,14 +187,15 @@ public enum DesktopSettings {
         case .addressBar: [(nil, ["toolbarShowsFullURL"])]
         case .sidebar: [(nil, ["spaceHeader", "floatingSidebarOutline", "revealHiddenSidebarAtOnce", "libraryClickBesideCloses"]), ("Favorites", ["favoritesPerRow", "stretchLastFavoritesRow"]),
                         ("Folders", ["folderCards", "showLoadedTabsInClosedFolders"]), ("Tabs", ["tabColors", "tabHoverCard", "swipeBetweenSpaces"])]
-        case .commandBar: [(nil, ["commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"])]
+        case .commandBar: [(nil, ["commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"]), (nil, ["quickActions"])]
         case .behavior: [(nil, ["reuseExistingTabs", "sharedFavorites", "autoArchiveToast", "followSidebarOrderOnClose", "sidebarCloseDirection", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection",
                                 "recentTabsInCurrentSpace", "resetPinnedTabsOnLaunch", "loadPinnedTabsOnLaunch", "renamedPinnedTabsShowPage"]),
+                         ("Links", ["routes", "linkHandlers"]),
                          ("Videos", ["autoPictureInPicture", "autoPictureInPictureOnSpaceSwitch"])]
         case .newTabs: [(nil, ["newTabsAtTop", "newFoldersAtTop", "newTabButtonAtTop", "backgroundTabsBelowCurrent", "groupCommandClickedLinks", "optionShiftClickOpensTabInGroup", "linksStayInPinnedFolders"])]
         case .views: [("Little Window", ["littleWindowOnOptionCommandClick", "openExternalLinksInLittleWindow", "littleWindowArchiveAfter"]),
                       ("Peek", ["peekOnShiftClick", "peekLinksToOtherSites", "peekInEveryTab", "peekExpandInSourceTab", "peekClosesOnBack"]),
-                      ("Split View", ["splitMiddleClickAddsPane", "splitMorePanes", "splitGrid", "splitStacks"]), ("Links", ["linkHandlers"])]
+                      ("Split View", ["splitMiddleClickAddsPane", "splitMorePanes", "splitGrid", "splitStacks"])]
         case .privacy: [("Content blocking", ["blocksAdsAndTrackers", "adBlockingLevel", "blockCookieBanners", "fingerprintingProtection", "blockLists"]),
                         ("Connection security", ["httpsOnly"]), ("Data", ["clearData"])]
         // DesktopProfiles has its cards.

@@ -166,5 +166,6 @@ source_set("cra_desktop") {
   ]
   if (is_linux) {
     data_deps = [ ":dictionaries" ]
+    deps += [ "//ui/ozone" ]
   }
 }

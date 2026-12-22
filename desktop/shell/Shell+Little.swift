@@ -66,7 +66,7 @@ extension Shell {
             pageNavs[id] = PageNav(back: command.back == true, forward: command.forward == true, loading: command.on == true, colour: command.colour ?? pageNavs[id]?.colour)
         // It closed itself.
         case .closeTab where command.id == littlePage?.id: leaveLittle()
-        case .pageChanged, .pageNav, .closeTab, .pageAudible, .pageCapturing, .selectTab, .paneArea, .pointer, .systemDark, .openBar: break
+        case .pageChanged, .pageNav, .closeTab, .pageAudible, .pageCapturing, .selectTab, .paneArea, .pointer, .systemDark, .openBar, .windowMade: break
         case .windowFrame:
             guard let x = command.x, let y = command.y, let width = command.width, let height = command.height else { return false }
             let now = CGRect(x: x, y: y, width: width, height: height), before = frame
@@ -122,6 +122,8 @@ extension Shell {
             guard let page = littlePage else { break }
             order("copy", text: CleanURL.markdown(title: littleTitle, url: page.url))
             toast("Copied URL as Markdown")
+        case "copyURLQuote": if let page = littlePage { copyQuote(from: page.id, url: page.url) }
+        case "pasteAndGo", "stayOnTop": return perform(more: id, current: nil)
         case "clearCache", "clearCookies", "clearSiteData":
             if let page = littlePage { order("clearData", id: page.id, text: id == "clearCache" ? "cache" : id == "clearCookies" ? "cookies" : "siteData") }
         case "pictureInPicture": if let page = littlePage { shared.togglePicture(page.id) }
@@ -135,7 +137,7 @@ extension Shell {
         case _ where id.hasPrefix("moveTabToSpace"):
             if let n = Int(id.dropFirst(14)), store.spaceOrder.indices.contains(n - 1) { promote(to: store.spaceOrder[n - 1]) }
         // A Little Window has no sidebar and no split.
-        case "toggleSidebar", "pinTab", "favoriteTab", "renameTab", "duplicateTab", OpenTabInLittleWindow.action, "resetTab", "unloadTab", "clearToday",
+        case "toggleSidebar", "pinTab", "favoriteTab", "renameTab", "duplicateTab", OpenTabInLittleWindow.action, "resetTab", "muteTab", "unloadTab", "clearToday", "resetSpaceTabs",
              "nextTab", "previousTab", "recentTab", "recentTabBackward", "recentTabAllSpaces", "recentTabAllSpacesBackward", "revealTab", "collapsePinned",
              "collapseAllFolders", "expandAllFolders", "openExtensions", "newProfile", "changeProfile": break
         case _ where Self.splitCommands.contains(id) || id.hasPrefix("splitPane"): break

@@ -54,6 +54,8 @@ final class Shared {
     /// The windows the engine has, by their session's id.
     var windows: [UUID: Shell] = [:]
     var isDefaultBrowser = false
+    /// A window can stay over the others: not on Wayland, whose compositor alone decides.
+    var windowsFloat = true
     /// The engine has said so; and the home page's button asked for it.
     var knowsDefaultBrowser = false
     @ObservationIgnored var homeSetsDefault = false

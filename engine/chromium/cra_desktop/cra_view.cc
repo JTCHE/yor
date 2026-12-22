@@ -31,6 +31,7 @@
 #include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -79,6 +80,7 @@
 #include "ui/compositor/layer.h"
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
+#include "ui/base/clipboard/clipboard.h"
 #include "ui/base/clipboard/scoped_clipboard_writer.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/events/keycodes/keyboard_codes.h"
@@ -97,6 +99,10 @@
 
 #if BUILDFLAG(IS_WIN)
 #include "ui/events/win/system_event_state_lookup.h"
+#endif
+
+#if BUILDFLAG(IS_LINUX)
+#include "ui/ozone/public/ozone_platform.h"
 #endif
 
 namespace cra_desktop {
@@ -199,6 +205,7 @@ constexpr auto kEngineCommands = base::MakeFixedFlatMap<std::string_view, int>({
     {"find", IDC_FIND},
     {"findNext", IDC_FIND_NEXT},
     {"findPrevious", IDC_FIND_PREVIOUS},
+    {"fullScreenWindow", IDC_FULLSCREEN},
     {"goBack", IDC_BACK},
     {"goForward", IDC_FORWARD},
     {"hardReload", IDC_RELOAD_BYPASSING_CACHE},
@@ -907,6 +914,16 @@ void CraView::AddedToWidget() {
   widget_.Observe(GetWidget());
   active_ = GetWidget()->IsActive();
   TellFrame();
+#if BUILDFLAG(IS_LINUX)
+  const bool floats = ui::OzonePlatform::GetInstance()->GetPlatformProperties().supports_global_screen_coordinates;
+#else
+  const bool floats = true;
+#endif
+  Send(Json(base::DictValue().Set("do", "windowMade").Set("on", floats)));
+}
+
+bool CraView::FillsScreen() const {
+  return browser_ && ExclusiveAccessManager::From(browser_)->fullscreen_controller()->IsFullscreenForBrowser();
 }
 
 void CraView::RemovedFromWidget() {
@@ -950,7 +967,14 @@ void CraView::TellFrame() {
   frame_timer_.Start(FROM_HERE, base::Milliseconds(300), base::BindOnce(
       [](CraView* self) {
         views::Widget* widget = self->GetWidget();
-        if (!widget || self->closing_ || widget->IsMinimized() || widget->IsFullscreen()) {
+        if (!widget || self->closing_ || widget->IsMinimized()) {
+          return;
+        }
+        if (widget->IsFullscreen()) {
+          // Not a page's own.
+          if (self->FillsScreen()) {
+            self->Send(R"({"do":"windowFrame","on":true})");
+          }
           return;
         }
         const gfx::Rect at = widget->GetRestoredBounds();
@@ -1166,7 +1190,30 @@ bool CraView::OnKey(const input::NativeWebKeyboardEvent& event, bool unhandled) 
   if (pressed && !released && !unhandled && event.windows_key_code == ui::VKEY_TAB && (*pressed & 3) && model_) {
     TakePictures();
   }
-  return pressed && ShellLibrary::Get().Key(window_, event.windows_key_code, *pressed, released ? 3 : unhandled ? 1 : 0);
+  const int in_field = Shown() && Shown()->IsFocusedElementEditable() ? 16 : 0;
+  return pressed && ShellLibrary::Get().Key(window_, event.windows_key_code, *pressed | in_field, released ? 3 : unhandled ? 1 : 0);
+}
+
+content::WebContents* CraView::TypedIn() {
+  for (content::WebContents* contents : {web_contents(), Shown()}) {
+    content::RenderWidgetHostView* view = contents ? contents->GetRenderWidgetHostView() : nullptr;
+    if (view && view->HasFocus() && contents->IsFocusedElementEditable()) {
+      return contents;
+    }
+  }
+  return nullptr;
+}
+
+void CraView::ReadClipboard(bool pressed) {
+  ui::Clipboard::GetForCurrentThread()->ReadText(
+      ui::ClipboardBuffer::kCopyPaste, std::nullopt,
+      base::BindOnce(
+          [](base::WeakPtr<CraView> view, bool typing, std::u16string text) {
+            if (view) {
+              view->Send(Json(base::DictValue().Set("do", "clipboard").Set("text", base::UTF16ToUTF8(text)).Set("on", typing)));
+            }
+          },
+          weak_factory_.GetWeakPtr(), pressed && TypedIn() != nullptr));
 }
 
 FramePart CraView::PartAt(const gfx::Point& point) const {
@@ -1213,6 +1260,23 @@ void CraView::RunOrder(const std::string& json) {
         FROM_HERE, base::BindOnce(&CraView::CloseWindow, weak_factory_.GetWeakPtr()), base::Seconds(3));
   } else if (*verb == "copy" && text) {
     ui::ScopedClipboardWriter(ui::ClipboardBuffer::kCopyPaste).WriteText(base::UTF8ToUTF16(*text));
+  } else if (*verb == "readClipboard") {
+    ReadClipboard(run->FindInt("n").value_or(0) == 1);
+  } else if (*verb == "paste") {
+    if (content::WebContents* typed = TypedIn()) {
+      typed->Paste();
+    }
+  } else if (*verb == "fillScreen") {
+    // Once Chrome has shown the window.
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce(
+        [](base::WeakPtr<CraView> view) {
+          if (view && view->browser_ && !view->closing_ && !view->GetWidget()->IsFullscreen()) {
+            chrome::ToggleFullscreenMode(view->browser_, /*user_initiated=*/false);
+          }
+        },
+        weak_factory_.GetWeakPtr()));
+  } else if (*verb == "stayOnTop") {
+    GetWidget()->SetZOrderLevel(run->FindInt("n").value_or(0) == 1 ? ui::ZOrderLevel::kFloatingWindow : ui::ZOrderLevel::kNormal);
   } else if (const std::string* name = run->FindString("title"); *verb == "saveFile" && text && name) {
     SaveFile(model_->profile(), GetWidget()->GetNativeWindow(), *name, *text, run->FindInt("n").value_or(0) == 1);
   } else if (*verb == "pickFile") {

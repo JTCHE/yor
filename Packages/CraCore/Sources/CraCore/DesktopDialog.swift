@@ -86,6 +86,9 @@ public struct DesktopDialog: Equatable, Sendable {
               actions: [DialogAction("Delete", role: .destructive), .cancel])
     }
 
+    /// The same, for the only one.
+    public static let lastSpace = DesktopDialog(title: "You need at least one space.")
+
     /// MainWindowController.showRenameTabDialog.
     public static func renameTab(_ name: String) -> DesktopDialog {
         .init(title: TabRenameDialog.title, actions: TabRenameDialog.actions, icon: .none, input: name, top: 54.5, inputSpacing: 24, buttonSpacing: 21.5)

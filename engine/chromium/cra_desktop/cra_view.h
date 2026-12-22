@@ -202,6 +202,12 @@ class CraView : public views::WebView,
   void DropFindBars();
   // The page the window shows, and the browser it is in.
   content::WebContents* Shown() const;
+  // The page, or Cra's interface, with the keys in a text field of it.
+  content::WebContents* TypedIn();
+  // Tells the shell the clipboard's text. `pressed`: by Paste and Go's own keys.
+  void ReadClipboard(bool pressed);
+  // Full screen as a window, not for a page.
+  bool FillsScreen() const;
   BrowserWindowInterface* ShownBrowser();
   // Of the profile of the page shown.
   Extensions& ShownExtensions();

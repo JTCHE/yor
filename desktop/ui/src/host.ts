@@ -144,6 +144,8 @@ export interface SettingsState {
   blockLists?: BlockListsState;
   /** Websites that open links ▸ Websites…, while it is open. */
   linkHandlers?: LinkHandlersState;
+  routes?: RoutesState;
+  quickActions?: QuickActionsState;
   engines?: EnginesState; profiles?: ProfilesState;
   page: string; tab: string; tabs: { id: string; title: string; first: string; pages: { id: string; title: string }[] }[];
   sections: { title?: string; rows: SettingRow[]; footnote?: string; buttons?: { value: string; title: string }[] }[];
@@ -211,8 +213,16 @@ export interface ShellState {
   /** The bar above the page has the address, or ← → ↻, in the sidebar's place. */
   addressInBar?: boolean; navigationInBar?: boolean;
   /** The "⋯" button's (CraCore's DesktopAppMenu). */
-  appMenu?: { action: string; title: string; keys?: string }[][];
+  appMenu?: AppMenuRow[][];
+  /** Help ▸ Essential Keyboard Shortcuts is open: its rows, with the keys there are here. */
+  essentials?: { title: string; detail: string; keys: string[] }[];
 }
+/** A row of the "⋯" menu; without an action a menu, a page to open or a line that only says something. */
+export interface AppMenuRow { action?: string; title: string; url?: string; keys?: string; on?: boolean; off?: boolean; under?: AppMenuRow[][] }
+/** Where links open: "recent", "little" (in the space `little`, or "recent") or a space's id. */
+export interface RouteTarget { opens: string; little?: string }
+export interface RoutesState { routes: { id: string; match: "equals" | "contains"; text: string; to: RouteTarget }[]; usual: RouteTarget }
+export interface QuickActionsState { rows: { alias: string; url?: string; script?: string }[]; template: string; problem?: string; /** Goes up with each one saved. */ taken: number }
 /** The engine's word on the window, and which of its buttons the pointer is on and holds: "minimize", "maximize", "close" or "". */
 export interface WheelTold { phase: "began" | "ended"; /** A touch pad, not a mouse's wheel. */ touch: boolean }
 export interface WindowTold { active: boolean; maximized: boolean; hovered: string; pressed: string }
@@ -295,6 +305,11 @@ export type Command =
   | { do: "setIcon"; id: string; emoji?: string; title?: string; path?: string; on?: boolean } | { do: "tintIcon"; id: string; on: boolean }
   | { do: "cancelSpace" }
   /** `title`: open, close, update, turn, add, remove or personal; `url`: the list, the address or the filters. */
+  /** `title`: close, add, or for the route `id` (none: Default) remove, match, text, opens or little, to `url`. */
+  | { do: "routes"; title: string; id?: string; url?: string }
+  /** `title`: close, remove the alias `name`, or save it, in place of `path`'s, for the address `url` or the script `text`. */
+  | { do: "quickActions"; title: string; name?: string; path?: string; url?: string; text?: string }
+  | { do: "essentials"; title?: "all" }
   | { do: "linkHandlers"; title: string; url?: string; n?: number }
   | { do: "blockLists"; title: string; url?: string; on?: boolean }
   | { do: "importing"; title: string; url?: string; name?: string; n?: number; on?: boolean }
@@ -398,7 +413,7 @@ export type Command =
   /** `title` done to the Boost `id`, or to the open editor. */
   | { do: "boost"; title: string; id?: string; url?: string; n?: number; x?: number; y?: number; on?: boolean }
   | { do: "ring"; title: string } | { do: "ringEnd" }
-  | { do: "closeWindow" | "minimizeWindow" | "zoomWindow" };
+  | { do: "closeWindow" | "minimizeWindow" | "zoomWindow" | "fullScreenWindow" };
 
 export interface Host {
   send(command: Command): void;

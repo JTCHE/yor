@@ -84,7 +84,9 @@ void Until(Done done, const char* what) {
 
 // The id of the row titled `title`: keys are sorted, so a row reads "folder":…,"id":"…","title":"…".
 std::string IdOf(const std::string& title) {
-  size_t at = state.find("\"title\":\"" + title + "\"");
+  // Not the "⋯" menu's, which has spaces too.
+  size_t at = state.find("\"title\":\"" + title + "\"", state.find("\"spaces\":["));
+  if (at == std::string::npos) at = state.find("\"title\":\"" + title + "\"");
   Expect(at != std::string::npos, "a row with that title");
   size_t id = state.rfind("\"id\":\"", at);
   return state.substr(id + 6, 36);
@@ -644,7 +646,7 @@ void Boosts() {
   Expect(act("toggle", of(boost)) && Has("\"id\":\"" + boost + "\",\"name\":\"Calm\",\"on\":false") && !Has("\"boosted\":true") && ordered("replaceSync([\\\"\\\"]"), "turned off, the page is as it was");
   Expect(act("toggle", of(boost)) && act("rename", of(boost) + text(" Warm ")) && Has("\"name\":\"Warm\"") && act("rename", of(boost) + text(" ")) && Has("\"name\":\"Warm\""), "on, and renamed in place");
   Expect(act("visit", of(boost)) && !Has("\"library\":{") && Has("https://boosted.example/"), "a click opens the site");
-  const size_t chosen = state.rfind("\"selectedTab\":\"", state.find("\"title\":\"Travail\""));
+  const size_t chosen = state.rfind("\"selectedTab\":\"", state.find("\"title\":\"Travail\"", state.find("\"spaces\":[")));
   const std::string visited = state.substr(chosen + 15, 36);
   Expect(Send("{\"do\":\"openSettings\",\"title\":\"pages\"}") && Has("Enable Boosts on websites you visit") && Send("{\"do\":\"setSetting\",\"title\":\"boostsEnabled\",\"url\":\"off\"}"), "Settings turns them all off");
   orders.clear();
@@ -961,7 +963,7 @@ void Pages() {
 
   // The sites that open links.
   orders.clear();
-  Expect(Send(R"({"do":"openSettings","title":"views"})") && Send(R"({"do":"setSetting","title":"linkHandlers","url":""})") && orders.find(R"("do":"linkHandlers")") != std::string::npos && Has("\"linkHandlers\":{\"groups\":[]}"), "Websites… asks the engine");
+  Expect(Send(R"({"do":"openSettings","title":"behavior"})") && Send(R"({"do":"setSetting","title":"linkHandlers","url":""})") && orders.find(R"("do":"linkHandlers")") != std::string::npos && Has("\"linkHandlers\":{\"groups\":[]}"), "Websites… asks the engine");
   Expect(Send(R"({"do":"linkHandlers","text":"{\"Default\":[{\"scheme\":\"mailto\",\"url\":\"https://mail.test/%s\",\"host\":\"mail.test\",\"isDefault\":true,\"blocked\":false}]}"})") && Has("Opens email links"), "and lists them");
   orders.clear();
   Expect(Send(R"({"do":"linkHandlers","title":"remove","url":"Default","n":0})") && orders.find(R"("do":"removeLinkHandler")") != std::string::npos && orders.find("mail.test") != std::string::npos && !Send(R"({"do":"linkHandlers","title":"remove","url":"Default","n":1})"), "one is removed");
@@ -1350,6 +1352,7 @@ void Blocking() {
 }
 
 #include "sidebar_checks.inc"
+#include "command_checks.inc"
 }  // namespace
 
 // New tab opens > Web Page.
@@ -1824,6 +1827,7 @@ int main(int argc, char** argv) {
     } else if (mode == "sidebar") {
       Sidebar();
       Addresses();
+      Commands();
     } else if (mode == "import") {
       Import();
     } else if (mode == "kept") {
