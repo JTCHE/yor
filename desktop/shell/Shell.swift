@@ -402,7 +402,7 @@ final class Shell {
     var settingsProfile: UUID?
     var syncNotice: String?
     var showsBlockLists = false
-    var showsKeepActive = false
+    var showsKeepActive: DesktopKeepActive.List?
     var showsQuickActions = false
     var showsRoutes = false
     var quickActionProblem: String?
@@ -916,6 +916,7 @@ public func craShellStart(_ listener: @escaping ShellListener, _ context: Unsafe
         // First: the others order the engine by what it sets.
         Shared.running?.startBlocking()
         Shared.running?.startSleep()
+        Shared.running?.watchDarkWebsites()
         Shared.running?.watchPageAsks()
         Shared.running?.startImports()
         Shared.running?.startLiveFolders()

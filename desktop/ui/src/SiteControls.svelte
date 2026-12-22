@@ -71,7 +71,7 @@
         <h2>{t("Settings")}<button onclick={() => site("allSiteSettings")}>{t("More")}</button></h2>
         {#each controls.settings as s (s.id)}
           <button class={["switch", { on: s.on }]} role="switch" aria-checked={s.on} aria-label="{s.title}, {s.detail}" onclick={() => site(s.id)}>
-            <i>{#if s.id === "autoPictureInPicture"}<svg width="15" height="15" viewBox="0 0 15 15" aria-hidden="true"><circle cx="7.500" cy="7.500" r="3.900" fill="none" stroke="currentColor" stroke-width="2.800" /><circle cx="7.500" cy="7.500" r="6.200" fill="none" stroke="currentColor" stroke-width="2.200" stroke-dasharray="2.600 2.270" /></svg>{:else}<svg width="13" height="15" viewBox="0 0 13 15" fill="currentColor" aria-hidden="true"><path d="M6.500 0 13 2.300v4.900c0 3.600-2.600 6.500-6.500 7.800C2.600 13.700 0 10.800 0 7.200V2.300Z" /></svg>{/if}</i>
+            <i>{#if s.id === "autoPictureInPicture"}<svg width="15" height="15" viewBox="0 0 15 15" aria-hidden="true"><circle cx="7.500" cy="7.500" r="3.900" fill="none" stroke="currentColor" stroke-width="2.800" /><circle cx="7.500" cy="7.500" r="6.200" fill="none" stroke="currentColor" stroke-width="2.200" stroke-dasharray="2.600 2.270" /></svg>{:else if s.id === "darkWebsite"}<svg width="13" height="13" viewBox="0 0 13 13" fill="currentColor" aria-hidden="true"><path d="M4.700.300a6.300 6.300 0 1 0 8 8A5.500 5.500 0 0 1 4.700.300Z" /></svg>{:else}<svg width="13" height="15" viewBox="0 0 13 15" fill="currentColor" aria-hidden="true"><path d="M6.500 0 13 2.300v4.900c0 3.600-2.600 6.500-6.500 7.800C2.600 13.700 0 10.800 0 7.200V2.300Z" /></svg>{/if}</i>
             <span>{s.title}<small>{s.detail}</small></span>
           </button>
         {/each}

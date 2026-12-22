@@ -44,7 +44,7 @@ public enum DesktopAppMenu {
         [.init(title: L10n.tr("Find"), under: rows([["find", "findNext", "findPrevious", "useSelectionForFind", "jumpToSelection"]]))],
     ]
     private static let view: [[Item]] = [
-        [.init(title: L10n.tr("Appearance"), under: [[.init(title: L10n.tr("Websites will use:"))] + WebsiteAppearance.allCases.map { .init(action: $0.actionID, title: $0.title) }])],
+        [.init(title: L10n.tr("Appearance"), under: [[.init(title: L10n.tr("Websites will use:"))] + WebsiteAppearance.allCases.map { .init(action: $0.actionID, title: $0.title) }, [.init(action: "toggleDarkWebsites"), .init(action: "toggleDarkWebsiteForSite")]])],
     ] + rows([
         ["toggleSidebar", "toggleToolbar", "collapsePinned"], ["stop", "reload", "hardReload", "clearCookies", "clearCache", "clearSiteData"],
         ["resetZoom", "zoomIn", "zoomOut"], ["pictureInPicture", "cast"],

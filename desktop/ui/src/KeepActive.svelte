@@ -1,4 +1,4 @@
-<!-- Settings ▸ System ▸ Environment ▸ Always keep these sites active ▸ Sites… (KeepActiveSitesView.swift, 508 × 440, over the pane). -->
+<!-- Settings ▸ System ▸ Environment ▸ Always keep these sites active ▸ Sites…, and Design ▸ Sites kept light ▸ Sites… (KeepActiveSitesView.swift, 508 × 440, over the pane). -->
 <script lang="ts">
   import { t } from "./l10n";
   import type { Command, KeepActiveState } from "./host";
@@ -17,9 +17,9 @@
 <svelte:window onkeydowncapture={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } }} />
 
 <div class="veil" role="presentation">
-  <div class="sheet" role="dialog" aria-label={t("Always keep these sites active")} tabindex="-1" {@attach focus}>
+  <div class="sheet" role="dialog" aria-label={list.title} tabindex="-1" {@attach focus}>
     <header>
-      <div><h2>{t("Always keep these sites active")}</h2><small>{t("Their tabs stay in memory and keep running while hidden.")}</small></div>
+      <div><h2>{list.title}</h2><small>{list.subtitle}</small></div>
       <select aria-label={t("Add Site")} value="" onchange={(e) => add(e.currentTarget)}>
         <option value="" hidden>{t("Add Site")}</option><option value="type">{t("Type an Address")}</option>
         {#if list.open.length}<optgroup label={t("Currently Open Sites")}>{#each list.open as host (host)}<option value="={host}">{host}</option>{/each}</optgroup>{/if}
@@ -34,9 +34,9 @@
           <select aria-label={t("Scope")} value={s.subdomains ? "on" : "off"} onchange={(e) => act("subdomains", { id: s.id, on: e.currentTarget.value === "on" })}><option value="on">{t("and its subdomains")}</option><option value="off">{t("this address only")}</option></select>
           <button aria-label={t("Remove %@", s.host)} title={t("Remove")} onclick={() => act("remove", { id: s.id })}><svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.200" stroke-linecap="round" aria-hidden="true"><circle cx="7.500" cy="7.500" r="6.400" /><path d="M4.500 7.500h6" /></svg></button>
         </div>
-      {:else}<p class="empty">{t("Tabs on the sites you add here are never put to sleep or frozen, however long they stay hidden.")}</p>{/each}
+      {:else}<p class="empty">{list.empty}</p>{/each}
     </div>
-    <p class="foot">{t("“example.com” with its subdomains also covers app.example.com, never notexample.com. The same list is at chrome://settings/performance.")}</p>
+    <p class="foot">{list.footnote}</p>
   </div>
 </div>
 

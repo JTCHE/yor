@@ -188,6 +188,12 @@ public enum DesktopSettings {
                     return Row(id: id, title: L10n.tr("Always keep these sites active"), detail: L10n.tr("These sites never go to sleep.") + (n == 0 ? "" : n == 1 ? L10n.tr(" 1 site listed.") : L10n.tr(" \(n) sites listed.")),
                                value: "", button: L10n.tr("Sites…"))
                 }
+                if id == "lightWebsites" {
+                    guard SettingsGate.sitesKeptLight.isOpen(SettingsGate.State(settings: settings)) else { return nil }
+                    let n = settings.lightWebsiteList.count
+                    return Row(id: id, title: L10n.tr("Sites kept light"), detail: L10n.tr("These sites stay light.") + (n == 0 ? "" : n == 1 ? L10n.tr(" 1 site listed.") : L10n.tr(" \(n) sites listed.")),
+                               value: "", button: L10n.tr("Sites…"))
+                }
                 if id == "tabSize" {
                     return Row(id: id, title: L10n.tr("Tab size"), detail: L10n.tr("Tab height, text size and corner roundness."), value: "",
                                lines: ["tabHeight", "tabTextSize", "cornerRoundness"].compactMap { control($0)?.row($0, settings) })
@@ -232,7 +238,7 @@ public enum DesktopSettings {
         case .about: [(L10n.tr("Updates"), ["updates", "checkForUpdates"]), (L10n.tr("Opening and quitting"), ["warnBeforeQuitting"])]
         // Without what has no effect here: the sounds, the trackpad's, the engine's and the window's shadow (Power).
         case .environment: [(L10n.tr("Memory"), ["tabSleepTimerEnabled", "tabSleepAfter", "tabSleepForMemory", "tabSleepMemoryLevel", "keepActiveSites"])]
-        case .pages: [(nil, ["pageEdges", "edgeToEdgeRoundedCorners", "autoHideToolbar", "revealToolbarAtOnce"]), (nil, ["boostsEnabled"])]
+        case .pages: [(nil, ["pageEdges", "edgeToEdgeRoundedCorners", "autoHideToolbar", "revealToolbarAtOnce", "darkenWebsites", "lightWebsites"]), (nil, ["shareThemeWithWebsites", "boostsEnabled"])]
         case .addressBar: [(nil, ["editAddressInPlace", "suggestionsUnderToolbarAddress", "toolbarShowsFullURL"])]
         case .sidebar: [(nil, ["spaceHeader", "sidebarSide", "floatingSidebarOutline", "libraryClickBesideCloses", "sidebarPlayer", "nowPlayingTint"]), (L10n.tr("Tabs"), ["tabSize", "tabColors", "selectedTabGlow", "tabHoverCard", "swipeBetweenSpaces"]),
                         (L10n.tr("Favorites"), ["favoriteLogoOutline", "favoritesPerRow", "stretchLastFavoritesRow", "narrowSidebar"]),
@@ -311,6 +317,8 @@ public enum DesktopSettings {
             .menu(L10n.tr("Results"), L10n.tr("Results listed as you type."), numbers(CommandBarRowWindow.rowChoices),
                   { String($0.commandBarRows) }) { $0.commandBarRows = Int($1) ?? $0.commandBarRows }
         case "commandBarCurrentSpaceOnly": .toggle(L10n.tr("Only this space’s tabs"), L10n.tr("Find open tabs in this space only."), \.commandBarCurrentSpaceOnly)
+        case "darkenWebsites": .toggle(L10n.tr("Dark websites"), L10n.tr("Light-only sites are drawn dark too."), \.darkenWebsites)
+        case "shareThemeWithWebsites": .toggle(L10n.tr("Allow websites to get your theme data"), "", \.shareThemeWithWebsites)
         case "boostsEnabled": .toggle(L10n.tr("Enable Boosts on websites you visit"), "", \.boostsEnabled)
         case "editAddressInPlace": .toggle(L10n.tr("Edit the address in place"), L10n.tr("Click the address to edit it in place. Ctrl+L still opens the command bar."), \.editAddressInPlace)
         case "suggestionsUnderToolbarAddress":

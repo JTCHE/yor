@@ -48,6 +48,7 @@
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/drop_data.h"
 #include "cra_desktop/blocking.h"
+#include "cra_desktop/dark_websites.h"
 #include "cra_desktop/default_browser.h"
 #include "cra_desktop/fetch.h"
 #include "cra_desktop/history.h"
@@ -863,13 +864,24 @@ CraView* CraView::Holding(const std::string& id) {
 }
 
 // static
+std::vector<content::WebContents*> CraView::OpenPages() {
+  std::vector<content::WebContents*> open;
+  for (CraView* view : CraWindows()) {
+    for (const auto& [contents, page] : view->pages_) {
+      open.push_back(contents);
+    }
+  }
+  return open;
+}
+
+// static
 void CraView::OnShellOrder(const std::string& window, const std::string& json) {
   // For the engine itself, or a page wherever it is.
   if (window.empty()) {
     const std::optional<base::DictValue> told = base::JSONReader::ReadDict(json, base::JSON_PARSE_RFC);
     const base::DictValue* run = told ? told->FindDict("run") : nullptr;
     if (!run || !run->FindString("do") || RunBlocking(*run) || RunDefaultBrowser(*run) || RunInstallAnswer(*run) || RunImport(EngineProfile(), *run) ||
-        RunMedia(*run) || RunFetch(*run) || RunIcons(*run) || RunAppAnswer(*run) || RunPageAnswer(*run) || RunSecureDNS(*run) || RunLinkHandlers(*run) || RunMemory(*run)) {
+        RunMedia(*run) || RunFetch(*run) || RunIcons(*run) || RunAppAnswer(*run) || RunPageAnswer(*run) || RunSecureDNS(*run) || RunDarkWebsites(*run) || RunLinkHandlers(*run) || RunMemory(*run)) {
       return;
     }
     if (*run->FindString("do") == "quit") {

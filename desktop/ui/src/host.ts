@@ -146,7 +146,7 @@ export interface ImportState {
 /** Settings ▸ Profiles: `chosen` is the one whose cards the sections are; none: Default. */
 export interface ProfilesState { intro: string; list: { id?: string; name: string; count: string }[]; chosen?: string; canDelete: boolean; pages: { title: string; symbol: string; colour: string; url: string }[] }
 /** Environment ▸ Sites…: `open` are the sites of open tabs that can be added. */
-export interface KeepActiveState { sites: { id: string; host: string; subdomains: boolean }[]; open: string[] }
+export interface KeepActiveState { title: string; subtitle: string; empty: string; footnote: string; sites: { id: string; host: string; subdomains: boolean }[]; open: string[] }
 /** What plays in a tab that isn't on screen; `call`: its microphone and camera, in place of the rest (no `help`: nothing to press). */
 export interface PlayerCard {
   id: string; title: string; url?: string; profile?: string; icon?: string; inked?: boolean;

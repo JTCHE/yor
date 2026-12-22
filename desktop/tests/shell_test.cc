@@ -1357,6 +1357,23 @@ void Blocking() {
   Expect(!popup("https://news.example/"), "its pop-ups open");
   Expect(popup("https://other.example/"), "another site's don't");
   Expect(Send("{\"do\":\"siteAct\",\"title\":\"blocking\"}") && Has("\"detail\":\"On\",\"id\":\"blocking\"") && Send("{\"do\":\"siteControls\",\"on\":false}"), "on again");
+  // Dark websites: the engine's plan, the site's own switch, and the sites kept light.
+  const auto plan = [&](const char* what, const std::string& json) {
+    std::string text;
+    for (char c : json) { if (c == '"') text += '\\'; text += c; }
+    text = "\"do\":\"darkWebsites\",\"text\":\"" + text + "\"";
+    wait(what, text.c_str());
+  };
+  Expect(!Ordered("darkWebsites") && Send("{\"do\":\"openSettings\",\"title\":\"pages\"}") && !Has("Sites kept light") && Send("{\"do\":\"setSetting\",\"title\":\"darkenWebsites\",\"url\":\"on\"}") && Has("Sites kept light"), "Dark websites is off until asked for");
+  plan("the engine is told", "{\"dark\":false,\"everywhere\":true,\"light\":[],\"sites\":{}}");
+  Expect(Send("{\"do\":\"systemDark\",\"on\":true}"), "in the dark");
+  plan("pages are drawn dark", "{\"dark\":true,\"everywhere\":true,\"light\":[],\"sites\":{}}");
+  Expect(Send("{\"do\":\"siteControls\",\"on\":true}") && Has("\"detail\":\"On\",\"id\":\"darkWebsite\"") && Send("{\"do\":\"siteAct\",\"title\":\"darkWebsite\"}") && Has("\"detail\":\"Off\",\"id\":\"darkWebsite\"") && Send("{\"do\":\"siteControls\",\"on\":false}"), "the site's own switch");
+  plan("but this site", "{\"dark\":true,\"everywhere\":true,\"light\":[\"news.example\"],\"sites\":{}}");
+  Expect(Has("These sites stay light. 1 site listed.") && Send("{\"do\":\"setSetting\",\"title\":\"lightWebsites\"}") && Has("\"host\":\"news.example\"") && Has("\"title\":\"Sites kept light\"") && Send("{\"do\":\"keepActive\",\"title\":\"close\"}"), "which Settings lists");
+  Expect(Send("{\"do\":\"perform\",\"title\":\"toggleDarkWebsiteForSite\"}") && !Has("1 site listed.") && Send("{\"do\":\"perform\",\"title\":\"toggleDarkWebsites\"}") && !Has("Sites kept light"), "the menu's commands do the same");
+  plan("nothing is darkened", "{\"dark\":false,\"everywhere\":false,\"light\":[],\"sites\":{}}");
+  Expect(Send("{\"do\":\"systemDark\",\"on\":false}") && Send("{\"do\":\"closeSettings\"}"), "as before");
   Expect(Send("{\"do\":\"pageGone\",\"id\":\"" + page + "\"}"), "the page is gone");
   orders.clear();
   Expect(Send("{\"do\":\"closeTab\",\"id\":\"" + IdOf("News") + "\"}"), "so is the tab");

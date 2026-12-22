@@ -145,7 +145,7 @@ extension Shell {
              "nextTab", "previousTab", "recentTab", "recentTabBackward", "recentTabAllSpaces", "recentTabAllSpacesBackward", "revealTab", "collapsePinned",
              "collapseAllFolders", "expandAllFolders", "openExtensions", "newProfile", "changeProfile": break
         case _ where Self.splitCommands.contains(id) || id.hasPrefix("splitPane"): break
-        case "newWindow", "newIncognitoWindow", "newBlankWindow", "newLittleWindow", "closeLittleWindows", "appearanceAutomatic", "appearanceLight", "appearanceDark":
+        case "newWindow", "newIncognitoWindow", "newBlankWindow", "newLittleWindow", "closeLittleWindows", "appearanceAutomatic", "appearanceLight", "appearanceDark", "toggleDarkWebsites", "toggleDarkWebsiteForSite":
             return false
         default: shared.perform(id, inBrowserFrom: self)
         }

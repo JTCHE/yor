@@ -76,6 +76,8 @@ class CraView : public views::WebView,
   // The id of a window of `profile`, "" for none.
   static std::string AnyOf(Profile* profile);
   // The shell's tab whose page this is, in any window; "" for none.
+  // Every window's pages.
+  static std::vector<content::WebContents*> OpenPages();
   static std::string TabAnywhere(content::WebContents* contents);
   // Whether the shell closes the page, or has asked it.
   static bool ClosesUnasked(content::WebContents* contents);

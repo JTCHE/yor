@@ -18,6 +18,8 @@ WHOLE = [
     "safe-browsing-update-interval", "safe-browsing-launch-update",
     # What pages do.
     "blocked-popups", "cra-history-no-expiry", "cra-returning-page-loads-fresh", "cra-paint-holding",
+    # Settings ▸ Design ▸ "Dark websites".
+    "cra-adaptive-dark-mode", "cra-dark-site-own-theme", "cra-dark-websites-background-threshold",
     # chrome://settings without the rows for Chrome's own window.
     "settings-no-on-startup", "settings-like-arc",
     # Crashes found on the Mac in code all three share.

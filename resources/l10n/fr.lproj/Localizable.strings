@@ -371,6 +371,15 @@
 "The toolbar slides in when the pointer reaches the top." = "La barre d’outils apparaît quand le pointeur atteint le haut.";
 "Show the toolbar without waiting" = "Afficher la barre d’outils sans attendre";
 "The hidden toolbar slides in without a pause." = "La barre d’outils masquée apparaît sans pause.";
+"Dark websites" = "Sites web sombres";
+"Light-only sites are drawn dark too." = "Les sites qui n’existent qu’en clair sont aussi affichés en sombre.";
+"Sites kept light" = "Sites gardés en clair";
+"These sites stay light." = "Ces sites restent clairs.";
+"Dark websites leaves their pages as the site draws them." = "Leurs pages gardent l’aspect voulu par le site.";
+"Pages on the sites you add here are never drawn dark. The Site Control Center’s Dark Website switch adds and removes the site you’re on." = "Les pages des sites ajoutés ici ne sont jamais assombries. Le bouton « Site sombre » du centre de contrôle du site ajoute et retire le site affiché.";
+"“example.com” with its subdomains also covers app.example.com, never notexample.com." = "« example.com » avec ses sous-domaines comprend aussi app.example.com, jamais notexample.com.";
+"Allow websites to get your theme data" = "Donner les couleurs du thème aux sites web";
+"Dark Website" = "Site sombre";
 "Hide the Little Window toolbar until you need it" = "Masquer la barre des Little Windows jusqu’à ce qu’elle serve";
 "Hide the Peek toolbar until you need it" = "Masquer la barre d’un Peek jusqu’à ce qu’elle serve";
 "The Peek’s toolbar slides in when the pointer reaches the top." = "La barre du Peek apparaît quand le pointeur atteint le haut.";

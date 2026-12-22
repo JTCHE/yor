@@ -141,6 +141,12 @@ describe("Settings ▸ Design", () => {
     expect(win().style.getPropertyValue("--pageTop")).toBe("0px");
     expect(w.last("pageBounds")).toMatchObject({ corner: 0 });
   });
+  it("has a sheet of its own for the sites kept light", () => {
+    const tell = w.retell((s) => ({ ...s, settings: { page: "pages", tab: "design", tabs: [{ id: "design", title: "Design", pages: [] }], sections: [], keepActive: { title: "Sites kept light", subtitle: "sub", empty: "none yet", footnote: "foot", sites: [], open: [] } } as never }));
+    const sheet = document.querySelector("[role=dialog][aria-label='Sites kept light']")!;
+    expect(["h2", "small", ".empty", ".foot"].map((e) => sheet.querySelector(e)!.textContent)).toEqual(["Sites kept light", "sub", "none yet", "foot"]);
+    tell({ ...w.now, settings: undefined });
+  });
   it("hides the page's bar until it is needed", () => {
     const bar = { left: [], right: [], lead: "", host: "one.test", path: "", loading: false };
     const panes = (s: ShellState, floats: boolean) => ({ ...s, caption: true, addressInBar: true, navigationInBar: true,

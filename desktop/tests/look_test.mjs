@@ -62,6 +62,28 @@ test("look_test", async () => {
   await set("addressBarPlacement", "sidebar");
   await perform("toggleSidebar");
 
+  // Dark websites: Blink draws a light page dark, and leaves one that is dark of its own as it is.
+  const colour = async (tab) => {
+    const { data } = await tab.send("Page.captureScreenshot", { format: "png" });
+    return ui.eval(`(async () => { const i = new Image(); i.src = "data:image/png;base64,${data}"; await i.decode(); const c = document.createElement("canvas"); c.width = i.width; c.height = i.height;
+      const g = c.getContext("2d"); g.drawImage(i, 0, 0); return g.getImageData(i.width - 20, i.height - 20, 1, 1).data[0]; })()`);
+  };
+  await perform("appearanceDark");
+  if ((await colour(two)) < 250) throw new Error("a light page is light in the dark");
+  await set("darkenWebsites", "on");
+  await until("Dark websites draws it dark", async () => (await colour(two)) < 60);
+  picture("dark");
+  await perform("toggleDarkWebsiteForSite");
+  await until("the site is kept light", async () => (await colour(two)) > 250);
+  await perform("toggleDarkWebsiteForSite");
+  await until("and no more", async () => (await colour(two)) < 60);
+  await two.eval(`document.body.style.background = "#101820"`);
+  await until("its own dark is left alone", async () => (await colour(two)) === 0x10);
+  await two.eval(`document.body.style.background = ""`);
+  await set("darkenWebsites", "off");
+  await until("light again", async () => (await colour(two)) > 250);
+  await perform("appearanceAutomatic");
+
   await ui.eval(`craEngine.send(JSON.stringify({ do: "fullScreenWindow" }))`);
   await until("the page has the whole screen", () => two.eval("innerWidth === screen.width && innerHeight === screen.height"));
   await real("move 1 300");

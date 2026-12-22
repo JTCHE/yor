@@ -172,4 +172,9 @@ inline bool (*g_page_menu_command)(content::WebContents* contents, const content
 
 }  // namespace cra_desktop
 
+// Whether a page is drawn dark, under the name the Mac's patch calls it by (patches/cra-adaptive-dark-mode.patch).
+namespace cra {
+inline bool (*g_adaptive_dark_web_content)(content::WebContents* contents) = nullptr;
+}
+
 #endif  // CHROME_BROWSER_CRA_DESKTOP_HOOKS_H_

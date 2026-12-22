@@ -16,7 +16,7 @@ extension Shell {
         "collapsePinned", "collapseAllFolders", "expandAllFolders", "clearArchive", "pinTab", "favoriteTab", "duplicateTab", "resetTab",
         "unloadTab", "clearToday", "nextTab", "previousTab", "nextSpace", "previousSpace", "newSpace", "renameTab", "releaseNotes",
         "languageSettings", "clearBrowsingData", "manageExtensions", HistoryPage.action, "viewDownloads", "openPasswords",
-        "appearanceAutomatic", "appearanceLight", "appearanceDark", "recentTab", "recentTabBackward", "recentTabAllSpaces", "recentTabAllSpacesBackward", "newTabInGroup",
+        "appearanceAutomatic", "appearanceLight", "appearanceDark", "toggleDarkWebsites", "toggleDarkWebsiteForSite", "recentTab", "recentTabBackward", "recentTabAllSpaces", "recentTabAllSpacesBackward", "newTabInGroup",
         ReplacePinCommand.id, NewDocumentApp.commandID, "settings", "openExtensions", "clearCache", "clearCookies", "clearSiteData", "toggleToolbar",
         "revealTab", "openLibrary", "showArchive", "viewMedia", "viewBoosts", "newBoost", "manageSpaces", "newWindow", "newIncognitoWindow", "newBlankWindow",
         "promoteLittleWindow", "littleWindowOpenInMenu", "newLittleWindow", "closeLittleWindows", OpenTabInLittleWindow.action,
@@ -210,6 +210,8 @@ extension Shell {
         case "appearanceAutomatic": store.settings.websiteAppearance = .automatic
         case "appearanceLight": store.settings.websiteAppearance = .light
         case "appearanceDark": store.settings.websiteAppearance = .dark
+        case "toggleDarkWebsites": store.settings.darkenWebsites.toggle()
+        case "toggleDarkWebsiteForSite": toggleDarkSite()
         default:
             if perform(split: id, current: current) || perform(more: id, current: current) { break }
             if id.hasPrefix("item"), let n = Int(id.dropFirst(4)) {

@@ -34,9 +34,10 @@ extension Shell {
         let id = item.action, state = TabsMenu.decides(id) ? TabsMenu.state(of: id, facts) : nil
         var title = L10n.lookup(state?.title ?? item.title ?? bindings.action(id)?.name ?? id)
         if id == "fullScreenWindow", store.window(window).fullScreen { title = L10n.tr("Exit Full Screen") }
-        let dimmed = state?.enabled == false || Self.ofSpaces.contains(id) && facts.isStandalone || Self.ofPage.contains(id) && shownPage == nil
+        let dimmed = state?.enabled == false || Self.ofSpaces.contains(id) && facts.isStandalone || Self.ofPage.contains(id) && shownPage == nil || id == "toggleDarkWebsiteForSite" && !offersDarkSite
             || id == "goBack" && !navigation.back || id == "goForward" && !navigation.forward
-        let checked = id == store.settings.websiteAppearance.actionID || id == "stayOnTop" && staysOnTop
+        let checked = id == store.settings.websiteAppearance.actionID || id == "stayOnTop" && staysOnTop || id == "toggleDarkWebsites" && store.settings.darkenWebsites
+            || id == "toggleDarkWebsiteForSite" && offersDarkSite && store.settings.darkensSite(url: shownURL)
         return AppMenuRow(action: id.isEmpty ? nil : id, title: title, url: item.url, keys: (id == DesktopAppMenu.quit ? quitKeys : shortcut(id))?.display,
                           on: checked ? true : nil, off: dimmed ? true : nil, under: under.isEmpty ? nil : under)
     }

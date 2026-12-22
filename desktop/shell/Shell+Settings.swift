@@ -114,7 +114,8 @@ extension Shell {
         case .setSetting where settingsPage == .profiles: return set(profile: command)
         case .setSetting where command.title == DesktopSecureDNS.row || command.title == DesktopSecureDNS.customRow: return pick(secureDNS: command.url ?? "", in: command.title ?? "")
         case .setSetting where command.title == "blockLists": showsBlockLists = true
-        case .setSetting where command.title == "keepActiveSites": showsKeepActive = true
+        case .setSetting where command.title == "keepActiveSites": showsKeepActive = .active
+        case .setSetting where command.title == "lightWebsites": showsKeepActive = .light
         case .setSetting where command.title == "routes": showsRoutes = true
         case .setSetting where command.title == "quickActions": showsQuickActions = true
         case .setSetting where command.title == "linkHandlers":

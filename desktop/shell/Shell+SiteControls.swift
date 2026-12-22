@@ -30,8 +30,13 @@ extension Shell {
     private var siteSettings: [SiteControlsState.Setting] {
         guard let blocks = blocksHere else { return [] }
         let pictures = store.settings.allowsAutoPictureInPicture(url: shownURL)
-        return [.init(id: "blocking", title: L10n.tr("Ad Blocking"), detail: blocks ? L10n.tr("On") : L10n.tr("Off · Reload page"), on: blocks),
+        var rows: [SiteControlsState.Setting] = [.init(id: "blocking", title: L10n.tr("Ad Blocking"), detail: blocks ? L10n.tr("On") : L10n.tr("Off · Reload page"), on: blocks),
                 .init(id: "autoPictureInPicture", title: L10n.tr("Automatic Picture-In-Picture"), detail: pictures ? L10n.tr("Allowed") : L10n.tr("Disabled"), on: pictures)]
+        if offersDarkSite {
+            let dark = store.settings.darkensSite(url: shownURL)
+            rows.append(.init(id: "darkWebsite", title: L10n.tr("Dark Website"), detail: dark ? L10n.tr("On") : L10n.tr("Off"), on: dark))
+        }
+        return rows
     }
 
     var siteControlsState: SiteControlsState? {
@@ -104,6 +109,10 @@ extension Shell {
             guard let action = command.title else { return false }
             // A switch leaves the panel open.
             if action == "blocking" { return toggleBlocking() }
+            if action == "darkWebsite" {
+                toggleDarkSite()
+                return true
+            }
             if action == "autoPictureInPicture" {
                 store.settings.toggleAutoPictureInPicture(url: shownURL)
                 return true
