@@ -18,6 +18,8 @@ struct BarState: Encodable {
         /// The space "Focus on" goes to, in a pill.
         var pill: String?
         var emoji: String?
+        /// An extension's own, a PNG in base64.
+        var icon: String?
         var arrow: Bool
         var deletable: Bool
     }
@@ -73,7 +75,7 @@ extension Shell {
         var trailing = s.tabID == nil ? s.pillName == nil ? s.trailing : nil : space?.title ?? L10n.tr("Switch to Tab")
         if case .command(let id) = s.kind { trailing = shortcut(id)?.display }
         return BarState.Row(id: s.id, kind: kind, title: s.pillName == nil ? s.title : CommandBarSpaceRow.lead, detail: detail, url: s.url,
-                            symbol: s.symbol, trailing: trailing, pill: s.pillName, emoji: s.pillName == nil ? nil : space?.emoji,
+                            symbol: s.symbol, trailing: trailing, pill: s.pillName, emoji: s.pillName == nil ? nil : space?.emoji, icon: icon(ofCommand: s.kind),
                             arrow: s.tabID != nil || s.id == "askChatGPT", deletable: deletable && s.tabID == nil)
     }
 
@@ -197,7 +199,7 @@ extension Shell {
             open(address ?? search(typed), address: address != nil)
         case .search: open(s.url ?? search(typed))
         case .history, .topDomain: open(s.url ?? "", address: true)
-        case .command(let id): perform(id)
+        case .command(let id): if !run(extensionCommand: id) { perform(id) }
         case .switchSpace(let id): store.focusSpace(id)
         case .moveToSpace(let id): if let t = store.selectedTabID { store.moveTabAndFollow(t, toSpace: id) }
         case .revealFolder(let id):

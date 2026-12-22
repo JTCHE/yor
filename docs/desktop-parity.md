@@ -8,14 +8,14 @@ Les approximations déjà connues sont dans [windows-linux-plan.md](windows-linu
 
 | État | Lignes | Sens |
 |---|---|---|
-| fait | 103 | le code est là, de l'interface au moteur |
+| fait | 109 | le code est là, de l'interface au moteur |
 | partiel | 67 | marche, mais il manque ce que dit la ligne |
-| absent | 50 | rien à l'écran |
+| absent | 44 | rien à l'écran |
 | en cours | 9 | un autre agent y travaille en ce moment |
 | sans objet | 16 | n'a pas de sens hors du Mac |
 | **total** | **245** | |
 
-Il reste donc **117 lignes** à faire : 70 petites (S), 36 moyennes (M), 11 grandes (L). 62 demandent du C++, donc une
+Il reste donc **111 lignes** à faire : 68 petites (S), 33 moyennes (M), 10 grandes (L). 56 demandent du C++, donc une
 recompilation du moteur. Une ligne « fait » en regroupe souvent plusieurs du Mac : ces nombres comparent des sujets, pas un pourcentage.
 
 Le même relevé, compté dans les sources :
@@ -24,7 +24,7 @@ Le même relevé, compté dans les sources :
 |---|---|---|---|---|---|
 | Commandes (annexe A) | 136 | 120 | 0 | 15 | 1 |
 | Réglages enregistrés (annexe B) | 194 | 95 | 2 | 62 | 35 |
-| Patchs du moteur du Mac (annexe C) | 116 | 48 | 0 | 35 à reprendre, 6 à trier | 27 |
+| Patchs du moteur du Mac (annexe C) | 116 | 54 | 0 | 29 à reprendre, 6 à trier | 27 |
 
 Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses essais ; L, plusieurs écrans ou un nouveau morceau du moteur.
 « Lot » renvoie aux lots de travail, à la fin.
@@ -111,7 +111,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Image : chercher avec son moteur, Capture Image… | partiel | La recherche suit le moteur choisi (en anglais, comme sur Mac) ; manque Capture Image… | oui | S | A | `page_menu.cc` |
 | Texte choisi : Search … for au-dessus de Copy | fait |  |  |  |  | `page_menu.cc` |
 | Page : Translate, View Source, Inspect | fait |  |  |  |  | `page_menu.cc` |
-| Extension (barre et centre de contrôle) | partiel | Ni les lignes de l'extension ni l'accès aux sites | oui | M | F | `ExtensionActionMenu` → `extensions.cc` |
+| Extension (barre et centre de contrôle) | fait | Avec ses propres lignes et son accès au site ; à vérifier par `extension_menu_test` sur un moteur reconstruit |  |  |  | `DesktopExtensions.swift`, `extensions.cc` |
 | Précédent et Suivant, appui long : l'historique de l'onglet | fait | Aussi au clic droit ; Ctrl-clic sur un bouton : la page dans un nouvel onglet |  |  |  | `pages.svelte.ts`, `PageOver.svelte`, `pages_test`, `taken_test` |
 | Recharger, appui long : vider le cache… | fait | Clic droit sur Recharger dans la barre de la page, comme sur Mac |  |  |  | `Shell+Address.swift`, `PaneBar.svelte` |
 | Téléchargement | partiel | Manque Rename | non | S | E | `DownloadRowMenu.swift` |
@@ -132,7 +132,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Copy URL : ligne choisie dans la barre, ou plusieurs onglets | fait |  |  |  |  | `Shell+Commands.swift` |
 | Quick Actions (mots-clés à soi) | fait |  |  |  |  | `QuickActions.svelte`, `Shell+Routes.swift` |
 | New ChatGPT Message | partiel | La commande marche ; son interrupteur (Max) n'est pas dans les réglages | non | S | D | `Shell+Commands.swift` |
-| Commandes d'extensions dans la barre | absent | Tout | oui | S | F | `ExtensionCommands` |
+| Commandes d'extensions dans la barre | fait |  |  |  |  | `ExtensionCommand`, `Shell+SiteControls.swift` |
 | Couleur du site sur la ligne choisie | absent | Tout | non | S | G | `commandBarSiteColor` |
 | Raccourcis modifiables, priorité page ou Cra | fait |  |  |  |  | `DesktopKeys.swift`, `settings_test` |
 | Un raccourci sur les autres claviers (AZERTY…) | partiel | Le moteur donne la lettre tapée ; jamais essayé sur Windows | non | S | H | `KeyboardLayoutCharacters.swift` |
@@ -244,12 +244,12 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Installer du Chrome Web Store, retirer, options | fait |  |  |  |  | `extensions_test`, `webstore_test` |
 | Clic sur une extension, sa fenêtre | partiel | Fenêtre de Chrome ; pas les coins, l'accroche ni la taille gardée d'Arc | oui | M | F | `ExtensionPopupWindow.swift` |
 | Épingler, ordre, pastille de nombre | fait |  |  |  |  | `extensions.cc` |
-| Page Extensions des réglages | absent | Liste par profil, ajout d'un dossier ou d'un fichier .crx, options | oui | M | F | `ExtensionsPane.swift` |
-| Raccourcis des extensions | partiel | Réglables par la page de Chrome ; l'ordre entre Cra et l'extension n'est pas celui du Mac | oui | S | F | `ExtensionCommands` |
-| Panneaux latéraux d'extension | absent | Cra cache le panneau de Chrome | oui | M | F | `ExtensionSidePanel.swift`, `extension-side-panels.patch` |
-| Anciennes extensions (Manifest V2, uBlock Origin) | absent | Tout | oui | M | F | `extensions-manifest-v2.patch` |
-| Partager une extension entre profils | absent | Tout | oui | L | F | `ShareAcrossProfilesSheet.swift`, `extension-shared-storage.patch` |
-| Accès aux sites | absent | Tout | oui | S | F | `ExtensionSiteAccess` |
+| Page Extensions des réglages | fait | Liste par profil, dossier ou fichier .crx, dans le profil de l'espace affiché ; à vérifier par `extension_menu_test` sur un moteur reconstruit |  |  |  | `Extensions.svelte`, `Shell+Extensions.swift`, `profile_extensions.cc` |
+| Raccourcis des extensions | partiel | Réglables par la page de Chrome. Une commande de Cra garde sa touche, sauf si elle est réglée sur « le site d'abord » : l'extension la prend alors avant elle, pas sur le Mac | oui | S | F | `ExtensionCommands` |
+| Panneaux latéraux d'extension | partiel | Celui de Chrome, à droite de la page ; pas les coins ni l'en-tête du Mac, ni dans la page d'un autre profil ; à vérifier par `extension_menu_test` sur un moteur reconstruit | oui | M | F | `cra_layout.cc` |
+| Anciennes extensions (Manifest V2, uBlock Origin) | fait | Le patch du Mac, tel quel ; à vérifier par `extension_menu_test` sur un moteur reconstruit |  |  |  | `mac_patches.py` |
+| Partager une extension entre profils | fait | Les patchs du Mac, tels quels ; l'installation depuis le magasin est à essayer sur un moteur reconstruit |  |  |  | `DesktopExtensionList.swift`, `Shell+Extensions.swift`, `profile_extensions.cc` |
+| Accès aux sites | fait | À vérifier par `extension_menu_test` sur un moteur reconstruit |  |  |  | `ExtensionSiteAccess`, `extensions.cc` |
 | Programmes liés (1Password, etc.) | partiel | Dossiers propres à Chromium ; ceux de Chrome ne sont pas lus | oui | S | F | `NativeMessagingHosts.swift` |
 | Extensions voient les bons onglets et la bonne fenêtre | partiel | Les patchs du Mac pour les onglets cachés n'ont pas été repris | oui | M | F | `cra-hidden-pages-tabs-query.patch`, `cra-tabs-shown-index.patch` |
 
@@ -503,12 +503,12 @@ marque de migration ou un ancien champ, sans ligne dans les réglages.
 Sous Windows et Linux, `mac_patches.py` applique tels quels ceux de `engine/chromium/patches` qui conviennent ; `apply-desktop.py` et les
 crochets de `cra_desktop` en refont d'autres.
 
-- **repris tel quel** (32) par `mac_patches.py` : `blink-xr-camera-update-uaf`, `0003-disable-autofill-download-manager`, `disable-dial-repeating-discovery`, `disable-domain-reliability`, `disable-fetching-field-trials`, `disable-fonts-googleapis-references`, `disable-intranet-redirect-detector`, `disable-mei-preload`, `disable-network-time-tracker`, `disable-profile-avatar-downloading`, `disable-untraceable-urls`, `disable-webrtc-log-uploader`, `safe_browsing-disable-incident-reporting`, `safe_browsing-disable-reporting-of-safebrowsing-over`, `safe-browsing-update-interval`, `safe-browsing-launch-update`, `blocked-popups`, `cra-history-no-expiry`, `cra-returning-page-loads-fresh`, `cra-paint-holding`, `settings-no-on-startup`, `settings-like-arc`, `cra-service-worker-bfcache-evict`, `cra-dialog-dismissal-detached-contents`, `cra-accessibility-selection-no-node`, `cra-feature-observer-after-performance-manager`, `renderer-startup-reused-process`, `tab-group-sync-closed-window`, `fingerprinting-protection`, `cra-prefs`, `cra-pip-session-gone`, `page-live-connections`.
-- **refait** (16) : `cra-boost-tint`, `cra-content-blocking`, `cra-extension-install-prompt`, `extension-popup-no-popout-wait`, `extension-install-ui-null-tab`, `cra-permissions`, `cra-session-cookies`, `cra-close-without-asking`, `cra-page-menu`, `cra-links`, `cra-page-window-bounds`, `cra-exclusive-access-notice`, `cra-link-handlers`, `cra-native-page-dialogs`, `cra-password-save-prompt`, `cra-web-app-folder`.
+- **repris tel quel** (37) par `mac_patches.py` : `blink-xr-camera-update-uaf`, `0003-disable-autofill-download-manager`, `disable-dial-repeating-discovery`, `disable-domain-reliability`, `disable-fetching-field-trials`, `disable-fonts-googleapis-references`, `disable-intranet-redirect-detector`, `disable-mei-preload`, `disable-network-time-tracker`, `disable-profile-avatar-downloading`, `disable-untraceable-urls`, `disable-webrtc-log-uploader`, `safe_browsing-disable-incident-reporting`, `safe_browsing-disable-reporting-of-safebrowsing-over`, `safe-browsing-update-interval`, `safe-browsing-launch-update`, `blocked-popups`, `cra-history-no-expiry`, `cra-returning-page-loads-fresh`, `cra-paint-holding`, `settings-no-on-startup`, `settings-like-arc`, `cra-service-worker-bfcache-evict`, `cra-dialog-dismissal-detached-contents`, `cra-accessibility-selection-no-node`, `cra-feature-observer-after-performance-manager`, `renderer-startup-reused-process`, `tab-group-sync-closed-window`, `fingerprinting-protection`, `cra-prefs`, `cra-pip-session-gone`, `page-live-connections`, `extensions-manifest-v2`, `webstore-installer-own-install`, `extension-managed-by-cra`, `extension-shared-remove-hint`, `extension-shared-storage`.
+- **refait** (17) : `cra-boost-tint`, `cra-content-blocking`, `cra-extension-install-prompt`, `extension-popup-no-popout-wait`, `extension-install-ui-null-tab`, `cra-permissions`, `cra-session-cookies`, `cra-close-without-asking`, `cra-page-menu`, `cra-links`, `cra-page-window-bounds`, `cra-exclusive-access-notice`, `cra-link-handlers`, `cra-native-page-dialogs`, `cra-password-save-prompt`, `cra-web-app-folder`, `extension-side-panels`.
 - **à reprendre, lot A** (5) : `cra-fedcm-dialog`, `cra-find-bar-hosted-page`, `cra-keys`, `cra-page-dialogs`, `settings-cra-owns`.
 - **à reprendre, lot C** (1) : `auto-pip-tab-hidden`.
 - **à reprendre, lot E** (3) : `cra-downloads`, `cra-download-tabs`, `cra-download-started-animation`.
-- **à reprendre, lot F** (18) : `cra-extension-dialogs-parent`, `cra-extension-page-chooser`, `cra-extension-popup-window`, `cra-hidden-pages-tabs-query`, `cra-shown-pages-tabs-discard`, `cra-tabs-shown-index`, `extension-managed-by-cra`, `extension-profiles`, `extension-reload-location`, `extensions-action-updates`, `extension-shared-remove-hint`, `extension-shared-storage`, `extension-side-panels`, `extensions-manifest-v2`, `extension-store-copies-install-type`, `extension-tab-activate`, `extension-window-focus`, `webstore-installer-own-install`.
+- **à reprendre, lot F** (12) : `cra-extension-dialogs-parent`, `cra-extension-page-chooser`, `cra-extension-popup-window`, `cra-hidden-pages-tabs-query`, `cra-shown-pages-tabs-discard`, `cra-tabs-shown-index`, `extension-profiles`, `extension-reload-location`, `extensions-action-updates`, `extension-store-copies-install-type`, `extension-tab-activate`, `extension-window-focus`.
 - **à reprendre, lot G** (4) : `cra-adaptive-dark-mode`, `cra-dark-site-own-theme`, `cra-dark-websites-background-threshold`, `cra-fullscreen-status`.
 - **à reprendre, lot J** (4) : `cra-cast-dialog`, `cra-devtools`, `speech-on-device`, `translate-ui`.
 - **à trier** (6), corrections de pannes ou de fenêtres cachées propres à la façon dont le Mac montre les pages : `cra-browser-element-checks`, `cra-file-picker-window`, `cra-hosted-pages`, `cra-page-host-tab-strip`, `cra-permission-tabs`, `page-activate`.

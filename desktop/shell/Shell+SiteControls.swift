@@ -61,6 +61,18 @@ extension Shell {
         extensions.picker = nil
     }
 
+    /// The command bar's "Extension: <name>" (ExtensionCommand): as a click on its button.
+    func run(extensionCommand id: String) -> Bool {
+        guard let id = ExtensionCommand.extensionID(commandID: id) else { return false }
+        order("runExtension", text: id)
+        return true
+    }
+
+    func icon(ofCommand kind: SuggestionKind) -> String? {
+        guard case .command(let id) = kind, let id = ExtensionCommand.extensionID(commandID: id) else { return nil }
+        return extensions.reports.first { $0.id == id }?.icon
+    }
+
     /// Ctrl let go: the ringed extension runs, as a click on its tile does.
     func finishPicking() {
         guard extensions.picker != nil else { return }
@@ -75,7 +87,9 @@ extension Shell {
         // From the engine: every extension that is on, for the page shown now.
         case .extensions:
             guard let found = command.extensions else { return false }
+            let had = Set(extensions.reports.map(\.id))
             extensions.reports = found
+            if had != Set(found.map(\.id)) { shared.extensionsChanged() }
         case .siteControls:
             guard let on = command.on else { return false }
             siteControls = on
@@ -96,6 +110,8 @@ extension Shell {
             case "remove":
                 guard let name = extensions.reports.first(where: { $0.id == id })?.name else { return false }
                 ask(.removeExtension(name)) { [weak self] n, _ in if n == 0 { self?.order("removeExtension", text: id) } }
+            case _ where action.hasPrefix(DesktopExtensions.ownAction): shared.order("extensionItem", text: id, title: String(action.dropFirst(DesktopExtensions.ownAction.count)), in: window)
+            case _ where action.hasPrefix(DesktopExtensions.accessAction): shared.order("extensionAccess", text: id, title: String(action.dropFirst(DesktopExtensions.accessAction.count)), in: window)
             default:
                 guard let page = DesktopExtensions.page(action, id: id) else { return false }
                 store.createTab(url: page)

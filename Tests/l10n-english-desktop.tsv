@@ -63,3 +63,4 @@ Packages/CraCore/Sources/CraCore/DesktopUpdate.swift	Cra-%@-x86_64.AppImage	a fi
 Packages/CraCore/Sources/CraCore/DesktopReader.swift	window.__craReader?.close()	a script
 Packages/CraCore/Sources/CraCore/DesktopReader.swift	window.__craReader?.look.replaceSync(%@)	a script
 desktop/shell/Shell+WebApps.swift	Default	Chromium's folder for the default profile
+desktop/shell/Shell+Extensions.swift	Default	Chromium's folder for the default profile

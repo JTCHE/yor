@@ -1,17 +1,17 @@
 <script lang="ts">
   import { t } from "./l10n";
   import AddressEdit from "./AddressEdit.svelte";
-  import type { BarItem, Command, PaneState, ShellState } from "./host";
+  import type { BarItem, Command, PaneState, ShellState, Tile } from "./host";
   import Icon, { type IconName } from "./Icon.svelte";
   import type { MenuItem } from "./menus";
-  import { appMenu, paneMenu, reloadMenu } from "./menus";
+  import { appMenu, extensionMenu, paneMenu, reloadMenu } from "./menus";
   import { swap } from "./motion";
   import { histories } from "./pages.svelte";
   import Popups from "./Popups.svelte";
   import { layBar } from "./toolbar";
 
   let { pane, shell, room = 0, past = 0, width, several, icons, send, open }: {
-    pane: PaneState; shell?: ShellState; /** What Windows' buttons and the app's menu take of its end; what they leave moves the window. */ room?: number; /** How much of its end is out of the window. */ past?: number; width: number; several: boolean; icons: Record<string, { name: string; icon?: string }>; send: (c: Command) => void;
+    pane: PaneState; shell?: ShellState; /** What Windows' buttons and the app's menu take of its end; what they leave moves the window. */ room?: number; /** How much of its end is out of the window. */ past?: number; width: number; several: boolean; icons: Record<string, Tile>; send: (c: Command) => void;
     open: (items: MenuItem[], x: number, y: number, end?: boolean) => void;
   } = $props();
   const bar = $derived(pane.bar!);
@@ -50,6 +50,13 @@
     const at = (event.currentTarget as HTMLElement).getBoundingClientRect();
     if (!pane.focused) act("focus");
     open(reloadMenu(shell), at.x, at.bottom + 4);
+  }
+  /** The rows are the page's of the pane in use. */
+  function its(i: BarItem, event: MouseEvent) {
+    const tile = i.kind === "extension" && icons[i.id!];
+    if (!tile || !pane.focused) return;
+    event.preventDefault();
+    open(extensionMenu(tile), event.clientX, event.clientY);
   }
   function press(i: BarItem, event: MouseEvent) {
     const at = (event.currentTarget as HTMLElement).getBoundingClientRect();
@@ -90,7 +97,7 @@
   <div class="group right" style:right={room ? `${room + past}px` : undefined}>
     <Popups id={pane.id} {open} />
     {#each right as item (item.kind + (item.id ?? ""))}
-      <button class={[item.kind]} data-control data-bar-sites={(item.kind === "sites" && pane.focused) || undefined} aria-label={name(item)} title={name(item)} onclick={(e) => press(item, e)}>
+      <button class={[item.kind]} data-control data-bar-sites={(item.kind === "sites" && pane.focused) || undefined} aria-label={name(item)} title={name(item)} onclick={(e) => press(item, e)} oncontextmenu={(e) => its(item, e)}>
         {#if item.kind === "extension" && icons[item.id!]?.icon}<img src="data:image/png;base64,{icons[item.id!]!.icon}" alt="" width="28" height="28" />
         {:else}<Icon name={glyphs[item.kind]} size={item.kind === "close" ? 14 : 15} line={1.3} filled={item.on} />{/if}
       </button>

@@ -109,6 +109,8 @@ struct ShellCommand: Decodable {
         case pageAsked, pageAskGone, passwordAsked, passwordAskGone, secureDNS
         /// And what a page took, Esc over its full screen, and the sites that open links (Shell+LinkHandlers.swift).
         case pageTook, fullscreenEscape, linkHandlers
+        /// Shell+Extensions.swift.
+        case extensionList
         /// Shell+Reader.swift, and Shell+WebApps.swift.
         case reader, apps, appLink
         /// Shell+Watch.swift.
@@ -410,6 +412,9 @@ final class Shell {
     @ObservationIgnored var pressed = false
     var showsLinkHandlers = false
     var showsApps = false
+    /// Settings ▸ Extensions: the one Share across Profiles… is open for, in the profile it was set up in.
+    var sharingExtension: (id: String, home: String)?
+    var extensionProblem: String?
     var showsWatches = false
     var notifyMe: NotifyMe?
     /// The import window, while it is open.
@@ -794,6 +799,7 @@ final class Shell {
         case .linkHandlers: return run(linkHandlers: command)
         case .reader: return run(reader: command)
         case .apps, .appLink: return run(apps: command)
+        case .extensionList: return run(extensionList: command)
         case .notifyMe, .mayRead, .notified: return run(watch: command)
         case .routes: return run(routes: command)
         case .quickActions: return run(quickActions: command)

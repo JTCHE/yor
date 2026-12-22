@@ -54,7 +54,7 @@ export interface Profile { id?: string; name: string }
 export interface ProfileDialogState { change: boolean; space?: string; note: string[] }
 export interface BarRow {
   id: string; kind: "command" | "search" | "page" | "tab" | "space"; title: string; detail: string; url?: string; symbol?: string;
-  trailing?: string; pill?: string; emoji?: string; arrow: boolean; deletable: boolean;
+  trailing?: string; pill?: string; emoji?: string; /** An extension's, a PNG in base64. */ icon?: string; arrow: boolean; deletable: boolean;
 }
 export interface Bar {
   placeholder: string; query: string; push: { version: number; text: string; selected: boolean };
@@ -150,6 +150,10 @@ export interface PlayerState { cards: PlayerCard[]; look: { dark: boolean; fill:
 export interface FoundSetting { tab: string; title: string; trail: string; detail: string; page: string; row?: string }
 /** The sites each profile lets open links; `name` when there are several. */
 export interface AppsState { rows: { name: string; host: string }[] }
+/** Settings ▸ Extensions (Shell+Extensions.swift, DesktopExtensionList). */
+export interface ExtensionProfile { folder: string; title: string; on: boolean; off?: boolean }
+export interface ExtensionRow { id: string; name: string; version: string; description?: string; logo?: string; lines: string[]; /** Whose own it is; none: it is shared. */ profile?: string; on?: boolean; shares?: boolean; menu?: ExtensionProfile[]; stop?: string; canStop?: boolean }
+export interface ExtensionsState { sections: { title: string; rows: ExtensionRow[] }[]; sheet?: { id: string; home: string; title: string; message: string; profiles: ExtensionProfile[] }; problem?: string }
 /** Shell+Watch.swift. */
 export interface NotifyMeState { page: string; lookFor: string; interval: string; often: { id: string; title: string }[]; watched: boolean; problem?: string }
 export interface WatchesState { rows: { id: string; name: string; lookFor: string; interval: string; what: string; status: string; checking?: boolean }[]; often: { id: string; title: string }[] }
@@ -164,6 +168,7 @@ export interface SettingsState {
   linkHandlers?: LinkHandlersState;
   /** The sites installed as apps. */
   apps?: AppsState;
+  extensions?: ExtensionsState;
   watches?: WatchesState;
   routes?: RoutesState;
   quickActions?: QuickActionsState;
@@ -305,7 +310,8 @@ export interface PeekState {
   hold?: { call: boolean; help: string }; press?: { control: string; n: number }; bar?: PaneBarState; fill: string; ink: string;
 }
 /** `icon` is a PNG in base64, 28 px with its badge; `menu` rows without an action only say something. */
-export interface Tile { id: string; name: string; icon?: string; pinned: boolean; ringed: boolean; menu: { action: string; title: string }[][] }
+export interface TileMenuRow { action: string; title: string; on?: boolean; under?: TileMenuRow[][] }
+export interface Tile { id: string; name: string; icon?: string; pinned: boolean; ringed: boolean; menu: TileMenuRow[][] }
 export interface SiteControlsState { tiles: Tile[]; more: { action: string; title: string }[][]; settings: { id: string; title: string; detail: string; on: boolean }[]; canBoost: boolean; boosts: BoostRow[]; secure: boolean; certificate?: boolean; accent?: string }
 export interface Download { id: string; name: string; line: string; picture: "file" | "badge" | "none"; progress?: number; path?: string; cloud?: boolean; menu: { action: string; title: string }[][] }
 /** A sheet over the window (CraCore's DesktopDialog.Look); `spacing`: over the content, the message or box, the field, the buttons; `outset`: how far the buttons reach past the text. */
@@ -363,6 +369,7 @@ export type Command =
   | { do: "linkHandlers"; title: string; url?: string; n?: number }
   /** "close", or "open" and "remove" the row `n`. */
   | { do: "apps"; title: string; n?: number }
+  | { do: "extensionList"; title: string; url?: string; text?: string; on?: boolean }
   | { do: "notifyMe"; title: string; id?: string; text?: string; url?: string }
   | { do: "blockLists"; title: string; url?: string; on?: boolean }
   /** `title` done to the site `id` kept active: add (`url`), host (`url`), subdomains (`on`), remove; or close. */

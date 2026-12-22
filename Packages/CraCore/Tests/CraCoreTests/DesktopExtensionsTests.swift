@@ -40,6 +40,25 @@ import Testing
         #expect(some().tiles[1].menu[0][0].action == "")
     }
 
+    @Test func anExtensionsOwnRowsAndItsAccessToTheSite() {
+        let own: [DesktopExtensions.OwnItem] = [.init(id: "slock", title: "Lock", off: true), .init(), .init(id: "7", title: "Mode", under: [.init(id: "sday", title: "Day", on: true), .init(id: "snight", title: "Night")])]
+        var it = DesktopExtensions()
+        it.reports = [.init(id: "a", name: "Anchor", items: own, access: .init(site: "sea.example", current: "onSite", enabled: ["onClick", "onSite"]))]
+        let menu = it.tiles[0].menu
+        #expect(menu.map { $0.map(\.title) } == [["Anchor"], ["Lock"], ["Mode"], ["This Can Read and Change Site Data"], ["Remove from Cra", "Pin"], ["Manage Extension", "View Web Permissions"]])
+        #expect(menu[1][0].action == "")
+        #expect(menu[2][0].under == [[.init(action: "item:sday", title: "Day", on: true), .init(action: "item:snight", title: "Night")]])
+        #expect(menu[3][0].under == [[.init(action: "access:onClick", title: "When You Click the Extension"), .init(action: "access:onSite", title: "On sea.example", on: true), .init(action: "", title: "On All Sites")],
+                                     [.init(action: "learnMore", title: "Learn More About Site Access")]])
+        it.reports[0].access = .init(cantAccess: true)
+        #expect(it.tiles[0].menu[3] == [.init(action: "", title: "Can't Read or Change Site's Data")])
+        #expect(DesktopExtensions.page("learnMore", id: "a") == ExtensionSiteAccess.learnMorePage)
+    }
+
+    @Test func theCommandBarListsThem() {
+        #expect(ExtensionCommand.offered(some().commands).map(\.name) == ["Coral", "anchor", "Buoy"])
+    }
+
     @Test func menuPages() {
         #expect(DesktopExtensions.page("manage", id: "x") == "chrome://extensions/?id=x")
         #expect(DesktopExtensions.page("store", id: "x") == "https://chromewebstore.google.com/detail/x")

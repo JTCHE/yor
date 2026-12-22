@@ -45,7 +45,7 @@
             onpointermove={(e) => { if (i !== bar.selected) send({ do: "barHover", n: i, x: e.screenX, y: e.screenY }); }}
             onpointerdown={(e) => e.preventDefault()} onclick={() => send({ do: "barPick", n: i })} onkeydown={() => {}}>
             <span class={["tile", { framed: row.kind === "command" || row.pill, white: row.kind === "tab" || row.kind === "page" }]}>
-              {#if row.pill}<Icon name="arrow" />{:else if row.url && row.kind !== "search"}<Favicon url={row.url} asks />{:else}<Icon name={icon(row)} />{/if}
+              {#if row.pill}<Icon name="arrow" />{:else if row.icon}<img src="data:image/png;base64,{row.icon}" alt="" width="28" height="28" />{:else if row.url && row.kind !== "search"}<Favicon url={row.url} asks />{:else}<Icon name={icon(row)} />{/if}
             </span>
             <span class="title">{row.title}{#if row.detail}<i>{` — ${row.detail}`}</i>{/if}</span>
             {#if row.pill}<span class="pill">{row.emoji} {row.pill}</span>{/if}

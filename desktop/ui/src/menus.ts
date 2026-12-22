@@ -1,7 +1,7 @@
 // The sidebar's menus, in the Mac's order and words (SidebarMenus.swift). What isn't here yet has no row.
 import { t } from "./l10n";
 import type { IconName } from "./Icon.svelte";
-import type { AppMenuRow, Command, Download, IconOf, LiveMenuRow, PaneMenuRow, PaneState, Row, ShellState, Space, Swatch } from "./host";
+import type { AppMenuRow, Command, Download, IconOf, LiveMenuRow, PaneMenuRow, PaneState, Row, ShellState, Space, Swatch, Tile, TileMenuRow } from "./host";
 
 export type MenuItem = { title: string; /** Its shortcut. */ keys?: string; run?: Command; off?: boolean; on?: boolean; note?: true; /** Under the row before it. */ indent?: boolean; /** Folders deep. */ depth?: number; /** The interface's own. */ pick?: () => void; /** A page, its icon before the title. */ page?: string; /** One of Cra's. */ glyph?: IconName; /** Opens the icon picker at what shows this one's icon: in the dock, a card or the sidebar. */ icon?: { id: string; at: "sidebar" | "dock" | "card" }; /** A space's own, before its name. */ space?: IconOf; /** All of a name cut short. */ tip?: string; under?: MenuItem[]; /** A row of colours for the tab or group `id`: `drawn` is ringed, and a click on its `own` takes it off. */ colours?: { id: string; swatches: Swatch[]; drawn?: string; own?: boolean }; /** A live folder plugin, whose icon it has. */ mark?: string } | "line";
 
@@ -51,6 +51,10 @@ function appRow(m: AppMenuRow): MenuItem {
   return { ...(/^space\d/.test(m.action) ? named(m.title) : { title: m.title }), ...(m.keys ? { keys: m.keys } : {}), ...(m.on ? { on: true } : {}), ...(m.off ? { off: true } : {}),
     run: m.action === "quit" ? { do: "quit" } : ofWindow(m.action) ? { do: m.action } : { do: "perform", title: m.action } };
 }
+/** An extension's own menu or the site controls' "…", told by the shell. */
+export const tileMenu = (groups: TileMenuRow[][], run: (action: string) => Command): MenuItem[] => groups.flatMap((group, i) => [...(i ? ["line" as const] : []),
+  ...group.map((m): MenuItem => ({ title: m.title, ...(m.on ? { on: true } : {}), ...(m.under ? { under: tileMenu(m.under, run) } : { off: !m.action, run: run(m.action) }) }))]);
+export const extensionMenu = (tile: Tile): MenuItem[] => tileMenu(tile.menu, (title) => ({ do: "extensionAct", title, url: tile.id }));
 /** Refresh's own menu, told by the shell. */
 export const reloadMenu = (shell: ShellState): MenuItem[] => appRows(shell.reloadMenu ?? []);
 export const appMenu = (shell: ShellState): MenuItem[] => appRows(shell.appMenu ?? []);
