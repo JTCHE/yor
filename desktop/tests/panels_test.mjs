@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { list, out, picture, quit, real, site, sleep, start, Target, test, until } from "./browser.mjs";
 
 Object.assign(process.env, { CRA_PANELS: "1", CRA_IMPORT_HOME: `${out}/home`, CRA_IMPORT_KEYRING: "a secret in the keyring", XDG_CONFIG_HOME: `${out}/config` });
-const interfaces = async () => (await list()).filter((t) => t.url.startsWith("chrome://cra"));
+const interfaces = async () => (await list()).filter((t) => t.url.startsWith("chrome://yor"));
 
 test("panels_test", async () => {
   execFileSync("python3", [new URL("make_home.py", import.meta.url).pathname, `${out}/home`, new URL(site).port]);

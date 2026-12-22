@@ -18,7 +18,7 @@ enum OtherBrowser {
         return run.terminationStatus == 0 ? String(decoding: data, as: UTF8.self) : nil
     }
 
-    static func current() -> String? { ask("get", "default-web-browser").flatMap { DesktopOtherBrowser.entry(answered: $0, own: "cra.desktop") } }
+    static func current() -> String? { ask("get", "default-web-browser").flatMap { DesktopOtherBrowser.entry(answered: $0, own: "yor.desktop") } }
 
     static func name(of entry: String) -> String? {
         DesktopOtherBrowser.places(of: entry, home: NSHomeDirectory(), environment: ProcessInfo.processInfo.environment)

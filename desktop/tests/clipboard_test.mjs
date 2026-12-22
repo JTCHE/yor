@@ -170,7 +170,7 @@ test("clipboard_test", async () => {
   for (const [what, keys, path, text] of [["a Little Window", "Control_L+Alt_L+n", "/little", "wordsLittle"], ["an incognito window", "Control_L+Shift_L+n", "/private", "wordsPrivate"]]) {
     await tap(keys);
     const other = await until(`${what} opens`, async () => {
-      const found = (await list()).find((t) => t.url.startsWith("chrome://cra") && !known.includes(t.id));
+      const found = (await list()).find((t) => t.url.startsWith("chrome://yor") && !known.includes(t.id));
       return found && known.push(found.id) && Target.open(found.webSocketDebuggerUrl);
     });
     await keysIn("with the keys", other);

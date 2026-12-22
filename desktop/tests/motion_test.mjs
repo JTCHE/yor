@@ -27,7 +27,7 @@ test("motion_test", async () => {
     await real(`click ${await spot()}`);
     for (const k of ["Control_L", "Alt_L"]) await real(`up ${k}`);
     const little = await until("a Little Window opens", async () => {
-      for (const t of (await list()).filter((t) => t.url.startsWith("chrome://cra"))) { const it = await Target.open(t.webSocketDebuggerUrl); if (await it.eval(`!!document.querySelector("header .pill") && !document.querySelector("aside")`)) return it; }
+      for (const t of (await list()).filter((t) => t.url.startsWith("chrome://yor"))) { const it = await Target.open(t.webSocketDebuggerUrl); if (await it.eval(`!!document.querySelector("header .pill") && !document.querySelector("aside")`)) return it; }
       return false;
     });
     for (let i = 0; i < 4; i++) { picture(`grows-${i}`); }
