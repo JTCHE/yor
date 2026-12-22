@@ -1,0 +1,38 @@
+// Ad and tracker blocking (Settings ▸ Privacy). The shell keeps the lists (Sources/Cra/Services/BlockLists.swift); this
+// has the engine follow them: the listed domains, the network rules, and scripts before each document's own.
+#ifndef CRA_DESKTOP_BLOCKING_H_
+#define CRA_DESKTOP_BLOCKING_H_
+
+#include "base/values.h"
+
+class GURL;
+class Profile;
+namespace content {
+struct GlobalRenderFrameHostId;
+class WebContents;
+}
+namespace url {
+class Origin;
+}
+
+namespace cra_desktop {
+
+// Once, with the first profile.
+void StartBlocking(Profile* profile);
+
+// That profile, which orders for the engine itself are for; null before it and once it is gone.
+Profile* EngineProfile();
+
+// The shell's {"do":…} for the engine itself. False when it is another's.
+bool RunBlocking(const base::DictValue& run);
+
+// The page gets the scripts in every document, and new ones as they change. Again on the same page does nothing.
+void AddPageScripts(content::WebContents* contents);
+
+// Whether the request is a third party's of its page, to a listed domain. `top_frame`: for a frame's navigation, which
+// has no frame yet.
+bool BlocksRequest(const GURL& url, const content::GlobalRenderFrameHostId& frame, const url::Origin* top_frame);
+
+}  // namespace cra_desktop
+
+#endif  // CRA_DESKTOP_BLOCKING_H_

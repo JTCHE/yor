@@ -1,0 +1,89 @@
+// Cra's hooks into Chrome on Windows and Linux, copied to chrome/browser/ by engine/chromium/apply-desktop.py. Null
+// until cra_desktop::Install(), and then Chrome behaves as Chrome.
+#ifndef CHROME_BROWSER_CRA_DESKTOP_HOOKS_H_
+#define CHROME_BROWSER_CRA_DESKTOP_HOOKS_H_
+
+#include <memory>
+
+#include "ui/base/window_open_disposition.h"
+
+class BrowserViewLayout;
+class BrowserViewLayoutDelegate;
+class BrowserWindowInterface;
+class ChromeBrowserMainExtraParts;
+struct BrowserViewLayoutViews;
+class GURL;
+namespace content {
+struct GlobalRenderFrameHostId;
+class NavigationThrottleRegistry;
+class WebContents;
+}
+namespace gfx {
+class Point;
+class Rect;
+}
+namespace input {
+struct NativeWebKeyboardEvent;
+}
+namespace url {
+class Origin;
+}
+namespace views {
+class View;
+}
+
+namespace cra_desktop {
+
+// Cra's part of the browser process's start, after Chrome's own.
+inline std::unique_ptr<ChromeBrowserMainExtraParts> (*g_make_parts)() = nullptr;
+
+// Whether a new window is drawn by Cra, and then its layout.
+inline bool (*g_takes_window)(BrowserWindowInterface* browser) = nullptr;
+inline std::unique_ptr<BrowserViewLayout> (*g_make_layout)(std::unique_ptr<BrowserViewLayoutDelegate> delegate,
+                                                           BrowserWindowInterface* browser,
+                                                           BrowserViewLayoutViews views) = nullptr;
+
+// Whether the window's close, minimise and zoom buttons are Cra's. Asked before its layout is made.
+inline bool (*g_draws_buttons)(BrowserWindowInterface* browser) = nullptr;
+
+// A key in a page, before the page sees it and (`unhandled`) after it left it. True: Cra ran it.
+inline bool (*g_key)(BrowserWindowInterface* browser, const input::NativeWebKeyboardEvent& event, bool unhandled) = nullptr;
+
+// Whether the window moves when dragged from `point`, in `browser_view`: the interface's own title bar.
+inline bool (*g_drags)(views::View* browser_view, const gfx::Point& point) = nullptr;
+
+// Where an extension's popup of this window opens: `anchor`'s place, from its top right corner (under the button that was
+// pressed) or its top left. Null: Chrome's own button.
+inline views::View* (*g_popup_anchor)(BrowserWindowInterface* browser, bool* from_right) = nullptr;
+
+// Chrome's own split view, asked for from its page menu (`url` beside the page `from`) or its keys (no `url`). True: Cra
+// made one of its own.
+inline bool (*g_split)(BrowserWindowInterface* browser, content::WebContents* from, const GURL& url) = nullptr;
+
+// Looks at a page's navigations before their requests go out: a clicked link may open in a Peek.
+inline void (*g_navigation_throttles)(content::NavigationThrottleRegistry& registry) = nullptr;
+
+// `source`'s page opens `url` elsewhere than in its own tab, `keeps_opener` for a script that holds on to it. True: Cra
+// opened it (a Peek, a Little Window, a split), and Chrome drops it.
+inline bool (*g_link_open)(content::WebContents* source, const GURL& url, ui::mojom::WindowOpenDisposition disposition, bool user_gesture,
+                           bool keeps_opener) = nullptr;
+
+// `source`'s page starts the download of `url` itself: an Alt-click does. True: Cra opened it instead.
+inline bool (*g_download_opens)(content::WebContents* source, const GURL& url) = nullptr;
+
+// Another program opened `url` with the browser, which runs. True: Cra opened it.
+inline bool (*g_outside_link)(const GURL& url) = nullptr;
+
+// Where a new window goes; false: where Chrome puts it.
+inline bool (*g_window_place)(const BrowserWindowInterface* browser, gfx::Rect* bounds) = nullptr;
+
+// The window was asked to close, before its pages are.
+inline void (*g_window_closing)(BrowserWindowInterface* browser) = nullptr;
+
+// A request no page navigates with, before extensions see it. True: Cra's lists block it. `top_frame`: the page's, for a
+// frame's navigation, else null.
+inline bool (*g_block_request)(const GURL& url, const content::GlobalRenderFrameHostId& frame, const url::Origin* top_frame) = nullptr;
+
+}  // namespace cra_desktop
+
+#endif  // CHROME_BROWSER_CRA_DESKTOP_HOOKS_H_

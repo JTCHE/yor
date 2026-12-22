@@ -1,0 +1,220 @@
+#include "cra_desktop/install.h"
+
+#include <memory>
+#include <string>
+#include <utility>
+
+#include "base/command_line.h"
+#include "base/environment.h"
+#include "base/functional/bind.h"
+#include "base/files/file_path.h"
+#include "base/path_service.h"
+#include "build/build_config.h"
+#include "chrome/browser/chrome_browser_main_extra_parts.h"
+#include "chrome/browser/cra_desktop_hooks.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/common/chrome_switches.h"
+#include "components/input/native_web_keyboard_event.h"
+#include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/navigation_throttle.h"
+#include "content/public/browser/navigation_throttle_registry.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/browser/webui_config_map.h"
+#include "content/public/common/content_switches.h"
+#include "cra_desktop/blocking.h"
+#include "cra_desktop/cra_layout.h"
+#include "cra_desktop/cra_view.h"
+#include "cra_desktop/install_hook.h"
+#include "cra_desktop/install_prompt.h"
+#include "cra_desktop/interface_ui.h"
+#include "cra_desktop/permission_hook.h"
+#include "cra_desktop/permission_prompt.h"
+#include "cra_desktop/picture_controls.h"
+#include "cra_desktop/shell_library.h"
+#include "ui/base/page_transition_types.h"
+#include "ui/base/window_open_disposition.h"
+#include "ui/views/view_utils.h"
+
+#if BUILDFLAG(IS_LINUX)
+#include "base/nix/xdg_util.h"
+#endif
+
+namespace cra_desktop {
+namespace {
+
+class CraParts : public ChromeBrowserMainExtraParts {
+ public:
+  // Before the first window.
+  void PostProfileInit(Profile* profile, bool is_initial_profile) override {
+    if (is_initial_profile && ShellLibrary::Get().Start()) {
+      ShellLibrary::Get().SetRunner(base::BindRepeating(&CraView::OnShellOrder));
+      ShellLibrary::Get().SetListener(base::BindRepeating(&CraView::OnShellStates));
+      content::WebUIConfigMap::GetInstance().AddWebUIConfig(std::make_unique<InterfaceUIConfig>());
+      StartBlocking(profile);
+      InstallPictureControls(profile->GetPath());
+    }
+  }
+  void PostMainMessageLoopRun() override { ShellLibrary::Get().Stop(); }
+};
+
+#if BUILDFLAG(IS_LINUX)
+constexpr char kFolderVariable[] = "CHROME_USER_DATA_DIR";
+#endif
+
+std::unique_ptr<ChromeBrowserMainExtraParts> MakeParts() {
+#if BUILDFLAG(IS_LINUX)
+  // It was read by now, and isn't for the programs Cra opens: one may be another Chromium.
+  base::Environment::Create()->UnSetVar(kFolderVariable);
+#endif
+  return std::make_unique<CraParts>();
+}
+
+// Every browser window of the one profile, incognito too. Popups are Chrome's.
+bool TakesWindow(BrowserWindowInterface* browser) {
+  Profile* profile = browser->GetProfile();
+  return ShellLibrary::Get().running() && browser->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL &&
+         !profile->IsGuestSession() && CraView::TakesProfile(profile);
+}
+
+std::unique_ptr<BrowserViewLayout> MakeLayout(std::unique_ptr<BrowserViewLayoutDelegate> delegate,
+                                              BrowserWindowInterface* browser,
+                                              BrowserViewLayoutViews views) {
+  CraView* cra = views.browser_view->AddChildViewAt(std::make_unique<CraView>(browser), 0);
+  return std::make_unique<CraLayout>(std::move(delegate), std::move(views), cra);
+}
+
+bool OnKey(BrowserWindowInterface* browser, const input::NativeWebKeyboardEvent& event, bool unhandled) {
+  CraView* view = CraView::ForBrowser(browser);
+  return view && view->OnKey(event, unhandled);
+}
+
+bool Drags(views::View* browser_view, const gfx::Point& point) {
+  for (views::View* child : browser_view->children()) {
+    if (auto* view = views::AsViewClass<CraView>(child)) {
+      return view->Drags(views::View::ConvertPointToTarget(browser_view, view, point));
+    }
+  }
+  return false;
+}
+
+std::unique_ptr<permissions::PermissionPrompt> PermissionPromptFor(content::WebContents* contents,
+                                                                  permissions::PermissionPrompt::Delegate* delegate) {
+  const std::string tab = CraView::TabAnywhere(contents);
+  return tab.empty() ? nullptr : MakePermissionPrompt(delegate, tab);
+}
+
+// Never Chromium's own folder: the person may use Chromium too.
+base::FilePath ProfileFolder() {
+  auto environment = base::Environment::Create();
+  if (std::optional<std::string> data = environment->GetVar("CRA_DATA_DIR"); data && !data->empty()) {
+    return base::FilePath::FromUTF8Unsafe(*data).AppendASCII("Chromium");
+  }
+#if BUILDFLAG(IS_LINUX)
+  return base::nix::GetXDGDirectory(environment.get(), base::nix::kXdgConfigHomeEnvVar, base::nix::kDotConfigDir)
+      .AppendASCII("cra")
+      .AppendASCII("Chromium");
+#else
+  base::FilePath local;
+  base::PathService::Get(base::DIR_LOCAL_APP_DATA, &local);
+  return local.AppendASCII("Cra").AppendASCII("Chromium");
+#endif
+}
+
+}  // namespace
+
+namespace {
+
+// A clicked link of a page's own tab, before its request goes out (CraNavigationThrottle on the Mac).
+class LinkThrottle : public content::NavigationThrottle {
+ public:
+  explicit LinkThrottle(content::NavigationThrottleRegistry& registry) : content::NavigationThrottle(registry) {}
+
+  ThrottleCheckResult WillStartRequest() override {
+    content::NavigationHandle* handle = navigation_handle();
+    const ui::PageTransition transition = handle->GetPageTransition();
+    // Not a new page's first load: only a page's own link.
+    const bool link = handle->IsInPrimaryMainFrame() && handle->HasUserGesture() && handle->IsRendererInitiated() &&
+                      !handle->GetWebContents()->GetController().IsInitialNavigation() &&
+                      ui::PageTransitionCoreTypeIs(transition, ui::PAGE_TRANSITION_LINK) && !(transition & ui::PAGE_TRANSITION_FORWARD_BACK);
+    return link && CraView::OpensPeek(handle->GetWebContents(), handle->GetURL(), "link") ? CANCEL_AND_IGNORE : PROCEED;
+  }
+  const char* GetNameForLogging() override { return "CraLinkThrottle"; }
+};
+
+}  // namespace
+
+void Install() {
+  base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
+  if (command_line->HasSwitch(switches::kProcessType)) {
+    return;
+  }
+  if (!command_line->HasSwitch(switches::kUserDataDir)) {
+#if BUILDFLAG(IS_LINUX)
+    // The switch would be in the window's name, by which the desktop finds its launcher.
+    base::Environment::Create()->SetVar(kFolderVariable, ProfileFolder().AsUTF8Unsafe());
+#else
+    command_line->AppendSwitchPath(switches::kUserDataDir, ProfileFolder());
+#endif
+  }
+#if BUILDFLAG(IS_LINUX)
+  if (auto environment = base::Environment::Create(); !environment->HasVar("CHROME_DESKTOP")) {
+    environment->SetVar("CHROME_DESKTOP", "cra.desktop");
+  }
+#endif
+  g_make_parts = &MakeParts;
+  g_takes_window = &TakesWindow;
+  g_make_layout = &MakeLayout;
+  g_draws_buttons = [](BrowserWindowInterface* browser) { return CraView::ForBrowser(browser) || TakesWindow(browser); };
+  g_key = &OnKey;
+  g_permission_prompt = &PermissionPromptFor;
+  g_install_prompt = &TakeInstallPrompt;
+  g_drags = &Drags;
+  g_navigation_throttles = [](content::NavigationThrottleRegistry& registry) {
+    if (!CraView::TabAnywhere(registry.GetNavigationHandle().GetWebContents()).empty()) {
+      registry.AddThrottle(std::make_unique<LinkThrottle>(registry));
+    }
+  };
+  g_link_open = [](content::WebContents* source, const GURL& url, WindowOpenDisposition disposition, bool user_gesture,
+                   bool keeps_opener) {
+    if (disposition != WindowOpenDisposition::kCurrentTab && CraView::StopsPopup(source, url)) {
+      return true;
+    }
+    const char* how = disposition == WindowOpenDisposition::kNewForegroundTab   ? "newTab"
+                      : disposition == WindowOpenDisposition::kNewWindow        ? "window"
+                      : disposition == WindowOpenDisposition::kNewBackgroundTab ? "behind"
+                      : disposition == WindowOpenDisposition::kNewSplitView     ? "split"
+                                                                                : nullptr;
+    return user_gesture && how && CraView::OpensPeek(source, url, how, keeps_opener);
+  };
+  g_block_request = &BlocksRequest;
+  g_download_opens = [](content::WebContents* source, const GURL& url) { return CraView::OpensPeek(source, url, "download"); };
+  g_outside_link = &CraView::OpensOutside;
+  g_split = [](BrowserWindowInterface* browser, content::WebContents* from, const GURL& url) {
+    CraView* view = CraView::ForBrowser(browser);
+    if (view) {
+      view->Split(from, url);
+    }
+    return view != nullptr;
+  };
+  g_window_place = [](const BrowserWindowInterface* browser, gfx::Rect* bounds) {
+    CraView* view = CraView::ForBrowser(browser);
+    if (!view || view->first_frame().IsEmpty()) {
+      return false;
+    }
+    *bounds = view->first_frame();
+    return true;
+  };
+  g_window_closing = [](BrowserWindowInterface* browser) {
+    if (CraView* view = CraView::ForBrowser(browser)) {
+      view->HandOver();
+    }
+  };
+  g_popup_anchor = [](BrowserWindowInterface* browser, bool* from_right) -> views::View* {
+    CraView* view = CraView::ForBrowser(browser);
+    return view ? view->PopupAnchor(from_right) : nullptr;
+  };
+}
+
+}  // namespace cra_desktop

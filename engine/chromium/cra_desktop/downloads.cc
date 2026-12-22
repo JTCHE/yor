@@ -1,0 +1,157 @@
+#include "cra_desktop/downloads.h"
+
+#include <map>
+
+#include <utility>
+#include <vector>
+
+#include "base/files/file_path.h"
+#include "base/functional/callback_helpers.h"
+#include "base/json/json_writer.h"
+#include "base/no_destructor.h"
+#include "base/values.h"
+#include "build/build_config.h"
+#include "chrome/browser/download/download_item_model.h"
+#include "chrome/browser/platform_util.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/common/pref_names.h"
+#include "components/download/public/common/download_item.h"
+#include "components/prefs/pref_service.h"
+#include "content/public/browser/download_item_utils.h"
+#include "content/public/browser/download_manager.h"
+#include "cra_desktop/cra_view.h"
+#include "cra_desktop/shell_library.h"
+#include "ui/base/clipboard/file_info.h"
+#include "ui/base/clipboard/scoped_clipboard_writer.h"
+
+#if BUILDFLAG(IS_WIN)
+#include <windows.h>
+
+#include <shellapi.h>
+#endif
+
+namespace cra_desktop {
+namespace {
+
+using download::DownloadItem;
+
+const char* StateOf(const DownloadItem& item) {
+  switch (item.GetState()) {
+    case DownloadItem::COMPLETE:
+      return "complete";
+    case DownloadItem::CANCELLED:
+      return "cancelled";
+    case DownloadItem::INTERRUPTED:
+      return "failed";
+    default:
+      return item.IsDangerous() ? "dangerous" : item.IsPaused() ? "paused" : "running";
+  }
+}
+
+void Tell(Profile* profile, base::DictValue command) {
+  ShellLibrary::Get().Send(CraView::AnyOf(profile), base::WriteJson(command).value_or("{}"));
+}
+
+}  // namespace
+
+// static
+std::shared_ptr<Downloads> Downloads::For(Profile* profile) {
+  static base::NoDestructor<std::map<Profile*, std::weak_ptr<Downloads>>> all;
+  std::shared_ptr<Downloads> one = (*all)[profile].lock();
+  if (!one) {
+    one = std::make_shared<Downloads>(profile);
+    (*all)[profile] = one;
+  }
+  return one;
+}
+
+Downloads::Downloads(Profile* profile) : profile_(profile), notifier_(profile->GetDownloadManager(), this) {
+  // Chrome's own card for a download hangs from its toolbar, which is hidden.
+  profile->GetPrefs()->SetBoolean(prefs::kDownloadBubblePartialViewEnabled, false);
+}
+
+Downloads::~Downloads() = default;
+
+void Downloads::OnDownloadCreated(content::DownloadManager* manager, DownloadItem* item) {
+  if (item->GetState() == DownloadItem::IN_PROGRESS && DownloadItemModel(item).ShouldShowInUi()) {
+    running_.insert(item->GetId());
+    OnDownloadUpdated(manager, item);
+  }
+}
+
+void Downloads::OnDownloadUpdated(content::DownloadManager* manager, DownloadItem* item) {
+  if (!running_.contains(item->GetId())) {
+    return;
+  }
+  const std::string state = StateOf(*item);
+  // A failed one may be resumed; the other two are over.
+  if (state == "complete" || state == "cancelled") {
+    running_.erase(item->GetId());
+  }
+  base::DictValue told;
+  // A Little Window shows its own page's.
+  if (content::WebContents* contents = content::DownloadItemUtils::GetWebContents(item)) {
+    if (std::string page = CraView::TabAnywhere(contents); !page.empty()) {
+      told.Set("id", page);
+    }
+  }
+  Tell(profile_, std::move(told)
+           .Set("do", "download")
+           .Set("n", static_cast<int>(item->GetId()))
+           .Set("state", state)
+           .Set("title", item->GetFileNameToReportUser().AsUTF8Unsafe())
+           .Set("path", item->GetTargetFilePath().AsUTF8Unsafe())
+           .Set("url", item->GetURL().spec())
+           .Set("x", static_cast<double>(item->GetReceivedBytes()))
+           .Set("y", static_cast<double>(item->GetTotalBytes())));
+}
+
+void Downloads::OnDownloadRemoved(content::DownloadManager* manager, DownloadItem* item) {
+  running_.erase(item->GetId());
+  Tell(profile_, base::DictValue().Set("do", "downloadRemoved").Set("n", static_cast<int>(item->GetId())));
+}
+
+bool Downloads::Run(const std::string& verb, int n, const std::string* text) {
+  if (text) {
+    const base::FilePath file = base::FilePath::FromUTF8Unsafe(*text);
+    if (verb == "openFile") {
+      platform_util::OpenItem(profile_, file, platform_util::OPEN_FILE, base::DoNothing());
+    } else if (verb == "showFile") {
+      platform_util::ShowItemInFolder(profile_, file);
+    } else if (verb == "copyFile") {
+      ui::ScopedClipboardWriter(ui::ClipboardBuffer::kCopyPaste)
+          .WriteFilenames(ui::FileInfosToURIList({ui::FileInfo(file, base::FilePath())}));
+#if BUILDFLAG(IS_WIN)
+    } else if (verb == "recycleFile") {
+      std::wstring from = file.value() + L'\0';
+      SHFILEOPSTRUCTW work = {.wFunc = FO_DELETE,
+                              .pFrom = from.c_str(),
+                              .fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI};
+      SHFileOperationW(&work);
+#endif
+    } else {
+      return false;
+    }
+    return true;
+  }
+  if (verb != "pauseDownload" && verb != "resumeDownload" && verb != "cancelDownload" && verb != "keepDownload") {
+    return false;
+  }
+  content::DownloadManager* manager = notifier_.GetManager();
+  DownloadItem* item = manager ? manager->GetDownload(static_cast<uint32_t>(n)) : nullptr;
+  if (!item) {
+    return true;
+  }
+  if (verb == "pauseDownload") {
+    item->Pause();
+  } else if (verb == "resumeDownload") {
+    item->Resume(/*user_resume=*/true);
+  } else if (verb == "cancelDownload") {
+    item->Cancel(/*user_cancel=*/true);
+  } else if (item->IsDangerous()) {
+    item->ValidateDangerousDownload();
+  }
+  return true;
+}
+
+}  // namespace cra_desktop

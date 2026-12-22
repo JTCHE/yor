@@ -1,0 +1,322 @@
+#!/usr/bin/env python3
+"""apply-desktop.py SRC [--check]: put Cra's Windows and Linux bridge into a Chromium checkout: cra_desktop/, its hooks
+header, and the few lines of Chrome that call the hooks. Again on the same checkout changes only what changed, so ninja
+rebuilds only that. --check writes nothing and fails when something is missing or doesn't fit."""
+import argparse
+import pathlib
+import sys
+
+HERE = pathlib.Path(__file__).resolve().parent
+FRAME = "chrome/browser/ui/views/frame/"
+EXTENSIONS = "chrome/browser/ui/views/extensions/"
+INSTALL = "chrome/browser/ui/views/extensions/extension_install_dialog_view.cc"
+PERMISSIONS = "chrome/browser/ui/views/permissions/"
+DOWNLOADS = "chrome/browser/download/chrome_download_manager_delegate.cc"
+PICTURE = "chrome/browser/ui/views/overlay/video_overlay_window_views"
+STARTUP = "chrome/browser/ui/startup/startup_browser_creator_impl.cc"
+REQUESTS = "extensions/browser/api/web_request/web_request_proxying_url_loader_factory.cc"
+RENDERER = "chrome/renderer/chrome_content_renderer_client.cc"
+INCLUDE = '#include "chrome/browser/cra_desktop_hooks.h"\n'
+
+# (file, Chrome's text, Cra's). Chrome's text must be there exactly once.
+DELEGATE = "chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc"
+
+EDITS = [
+    # The desktop entry the package installs: for "default browser", and the windows' icon under Wayland.
+    ("base/version_info/nix/version_extra_utils.cc", '  return "chromium-browser.desktop";\n', '  return "cra.desktop";\n'),
+    ("chrome/app/chrome_main.cc", '#include "base/base_switches.h"\n',
+     '#include "base/base_switches.h"\n#include "cra_desktop/install.h"\n'),
+    ("chrome/app/chrome_main.cc",
+     "  base::CommandLine* command_line(base::CommandLine::ForCurrentProcess());\n",
+     "  base::CommandLine* command_line(base::CommandLine::ForCurrentProcess());\n  cra_desktop::Install();\n"),
+    ("chrome/browser/chrome_browser_main.cc", '#include "chrome/browser/chrome_browser_main.h"\n',
+     '#include "chrome/browser/chrome_browser_main.h"\n' + INCLUDE),
+    ("chrome/browser/chrome_browser_main.cc",
+     "  main_parts->AddParts(\n      std::make_unique<ChromeBrowserMainExtraPartsSegmentationPlatform>());\n",
+     "  main_parts->AddParts(\n      std::make_unique<ChromeBrowserMainExtraPartsSegmentationPlatform>());\n"
+     "  if (cra_desktop::g_make_parts) {\n    main_parts->AddParts(cra_desktop::g_make_parts());\n  }\n"),
+    (FRAME + "layout/browser_view_layout.cc", '#include "chrome/browser/ui/views/frame/layout/browser_view_layout.h"\n',
+     '#include "chrome/browser/ui/views/frame/layout/browser_view_layout.h"\n' + INCLUDE),
+    (FRAME + "layout/browser_view_layout.cc", "  if (browser) {\n    switch (browser->GetType()) {\n",
+     "  if (browser) {\n    if (cra_desktop::g_takes_window && cra_desktop::g_takes_window(browser)) {\n"
+     "      return cra_desktop::g_make_layout(std::move(delegate), browser, std::move(views));\n    }\n"
+     "    switch (browser->GetType()) {\n"),
+    (FRAME + "browser_view.cc", '#include "chrome/browser/ui/views/frame/browser_view.h"\n',
+     '#include "chrome/browser/ui/views/frame/browser_view.h"\n' + INCLUDE),
+    (FRAME + "browser_view.cc",
+     "  if (focus_manager->shortcut_handling_suspended()) {\n"
+     "    return content::KeyboardEventProcessingResult::NOT_HANDLED;\n  }\n",
+     "  if (focus_manager->shortcut_handling_suspended()) {\n"
+     "    return content::KeyboardEventProcessingResult::NOT_HANDLED;\n  }\n"
+     "  if (cra_desktop::g_key && cra_desktop::g_key(browser_, event, /*unhandled=*/false)) {\n"
+     "    return content::KeyboardEventProcessingResult::HANDLED;\n  }\n"),
+    (FRAME + "browser_view.cc",
+     "bool BrowserView::HandleKeyboardEvent(const NativeWebKeyboardEvent& event) {\n",
+     "bool BrowserView::HandleKeyboardEvent(const NativeWebKeyboardEvent& event) {\n"
+     "  if (cra_desktop::g_key && cra_desktop::g_key(browser_, event, /*unhandled=*/true)) {\n    return true;\n  }\n"),
+    # The pointer over the interface's title bar is the window's, not the page's under it.
+    (FRAME + "browser_view.cc",
+     "    gfx::NativeView child,\n    const gfx::Point& location) {\n",
+     "    gfx::NativeView child,\n    const gfx::Point& location) {\n"
+     "  if (gfx::Point at = location; cra_desktop::g_drags) {\n"
+     "    views::View::ConvertPointToTarget(GetWidget()->GetRootView(), this, &at);\n"
+     "    if (cra_desktop::g_drags(this, at)) {\n      return false;\n    }\n  }\n"),
+    (FRAME + "browser_view.cc",
+     "  views::View::ConvertPointToTarget(parent(), this,\n                                    &point_in_browser_view_coords);\n\n"
+     "  // Check if the point is in the web_app_frame_toolbar_.",
+     "  views::View::ConvertPointToTarget(parent(), this,\n                                    &point_in_browser_view_coords);\n\n"
+     "  if (cra_desktop::g_drags && cra_desktop::g_drags(this, point_in_browser_view_coords)) {\n    return HTCAPTION;\n  }\n\n"
+     "  // Check if the point is in the web_app_frame_toolbar_."),
+    # The interface has the window's own close, minimise and zoom.
+    (FRAME + "browser_frame_view_linux.cc", '#include "chrome/browser/ui/views/frame/browser_frame_view_linux.h"\n',
+     '#include "chrome/browser/ui/views/frame/browser_frame_view_linux.h"\n' + INCLUDE),
+    (FRAME + "browser_frame_view_linux.cc", "  layout->set_view(this);\n",
+     "  layout->set_view(this);\n  if (cra_desktop::g_draws_buttons && cra_desktop::g_draws_buttons(browser_view->browser())) {\n"
+     "    layout->SetButtonOrdering({}, {});\n    return;\n  }\n"),
+    # Its pages' permission prompts are Cra's.
+    (PERMISSIONS + "permission_prompt_factory.cc", '#include "chrome/browser/ui/views/permissions/permission_prompt_factory.h"\n',
+     '#include "chrome/browser/ui/views/permissions/permission_prompt_factory.h"\n#include "cra_desktop/permission_hook.h"\n'),
+    (PERMISSIONS + "permission_prompt_factory.cc", "  if (web_app::AppBrowserController::IsWebApp(GetBrowser(web_contents))) {\n    return CreatePwaPrompt",
+     "  if (cra_desktop::g_permission_prompt) {\n    if (auto prompt = cra_desktop::g_permission_prompt(web_contents, delegate)) {\n"
+     "      return prompt;\n    }\n  }\n\n"
+     "  if (web_app::AppBrowserController::IsWebApp(GetBrowser(web_contents))) {\n    return CreatePwaPrompt"),
+    # A plain install is asked in Cra's sheet (patches/cra-extension-install-prompt.patch).
+    (INSTALL, '#include "chrome/browser/ui/views/extensions/extension_install_dialog_view.h"\n',
+     '#include "chrome/browser/ui/views/extensions/extension_install_dialog_view.h"\n#include "cra_desktop/install_hook.h"\n'),
+    (INSTALL, "  gfx::NativeWindow parent_window = show_params->GetParentWindow();\n  auto dialog = std::make_unique<ExtensionInstallDialogView>(",
+     "  if (cra_desktop::g_install_prompt && cra_desktop::g_install_prompt(show_params, done_callback, prompt)) {\n    return;\n  }\n\n"
+     "  gfx::NativeWindow parent_window = show_params->GetParentWindow();\n  auto dialog = std::make_unique<ExtensionInstallDialogView>("),
+    # Extension popups: Chrome's button is never shown in Cra's window, so nothing waits for it to pop out
+    # (patches/extension-popup-no-popout-wait.patch), and the popup hangs from Cra's own.
+    (EXTENSIONS + "extensions_toolbar_desktop.cc", '#include "chrome/browser/ui/views/extensions/extensions_toolbar_desktop.h"\n',
+     '#include "chrome/browser/ui/views/extensions/extensions_toolbar_desktop.h"\n' + INCLUDE),
+    (EXTENSIONS + "extensions_toolbar_desktop.cc",
+     "  UpdateIconVisibility(action_id);\n  GetAnimatingLayoutManager()->PostOrQueueAction(std::move(closure));\n",
+     "  UpdateIconVisibility(action_id);\n"
+     "  if (cra_desktop::g_draws_buttons && cra_desktop::g_draws_buttons(browser_)) {\n"
+     "    UpdateContainerVisibility();\n    GetAnimatingLayoutManager()->ResetLayout();\n"
+     "    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, std::move(closure));\n    return;\n  }\n"
+     "  GetAnimatingLayoutManager()->PostOrQueueAction(std::move(closure));\n"),
+    (EXTENSIONS + "extension_action_delegate_desktop.cc", '#include "chrome/browser/ui/views/extensions/extension_action_delegate_desktop.h"\n',
+     '#include "chrome/browser/ui/views/extensions/extension_action_delegate_desktop.h"\n' + INCLUDE),
+    (EXTENSIONS + "extension_action_delegate_desktop.cc",
+     "  ExtensionPopup::ShowPopup(\n      browser_, std::move(host),\n"
+     "      extensions_container_views_->GetReferenceButtonForPopup(model_->GetId()),\n",
+     "  views::BubbleAnchor anchor = extensions_container_views_->GetReferenceButtonForPopup(model_->GetId());\n"
+     "  bool from_right = true;\n"
+     "  if (views::View* cra = cra_desktop::g_popup_anchor ? cra_desktop::g_popup_anchor(browser_, &from_right) : nullptr) {\n"
+     "    anchor = views::BubbleAnchor(cra);\n"
+     "    arrow = from_right ? views::BubbleBorder::TOP_RIGHT : views::BubbleBorder::TOP_LEFT;\n  }\n"
+     "  ExtensionPopup::ShowPopup(\n      browser_, std::move(host),\n      anchor,\n"),
+    # No bubble after an install, as in Arc (patches/extension-install-ui-null-tab.patch).
+    ("chrome/browser/ui/extensions/extension_install_ui_desktop.cc", '#include "chrome/browser/ui/extensions/extension_install_ui_desktop.h"\n',
+     '#include "chrome/browser/ui/extensions/extension_install_ui_desktop.h"\n' + INCLUDE),
+    ("chrome/browser/ui/extensions/extension_install_ui_desktop.cc",
+     "  // Extensions aren't enabled by default in incognito so we confirm\n",
+     "  if (cra_desktop::g_takes_window && !extension->is_app()) {\n    return;\n  }\n\n"
+     "  // Extensions aren't enabled by default in incognito so we confirm\n"),
+    # A split view is Cra's own, never Chrome's: its other panes are views of the window's.
+    (FRAME + "browser_view.cc", "    contents_views.push_back(inactive_contents_view);\n  }\n  return contents_views;\n",
+     "    contents_views.push_back(inactive_contents_view);\n  }\n  for (views::View* child : children()) {\n"
+     "    if (auto* pane = views::AsViewClass<ContentsWebView>(child)) {\n      contents_views.push_back(pane);\n    }\n  }\n"
+     "  return contents_views;\n"),
+    # Cra's windows: where each was, and their pages go to another as one closes.
+    (FRAME + "browser_view.cc", "  chrome::GetSavedWindowBoundsAndShowState(browser_.get(), bounds, show_state);\n",
+     "  chrome::GetSavedWindowBoundsAndShowState(browser_.get(), bounds, show_state);\n"
+     "  if (cra_desktop::g_window_place && cra_desktop::g_window_place(browser_.get(), bounds)) {\n"
+     "    *show_state = ui::mojom::WindowShowState::kNormal;\n  }\n"),
+    (FRAME + "browser_view.cc", "  // Give beforeunload handlers, the user, or policy the chance to cancel the\n",
+     "  if (cra_desktop::g_window_closing) {\n    cra_desktop::g_window_closing(browser_.get());\n  }\n\n"
+     "  // Give beforeunload handlers, the user, or policy the chance to cancel the\n"),
+    ("chrome/browser/renderer_context_menu/render_view_context_menu.cc",
+     '#include "chrome/browser/renderer_context_menu/render_view_context_menu.h"\n',
+     '#include "chrome/browser/renderer_context_menu/render_view_context_menu.h"\n' + INCLUDE),
+    ("chrome/browser/renderer_context_menu/render_view_context_menu.cc",
+     "  CHECK(browser->GetType() == BrowserWindowInterface::TYPE_NORMAL);\n\n"
+     "  TabStripModel* const tab_strip_model = browser->GetTabStripModel();\n"
+     "  tabs::TabInterface* const source_tab =\n",
+     "  CHECK(browser->GetType() == BrowserWindowInterface::TYPE_NORMAL);\n"
+     "  if (cra_desktop::g_split && cra_desktop::g_split(browser, source_web_contents_, params_.link_url)) {\n    return;\n  }\n\n"
+     "  TabStripModel* const tab_strip_model = browser->GetTabStripModel();\n"
+     "  tabs::TabInterface* const source_tab =\n"),
+    ("chrome/browser/ui/browser_commands.cc", '#include "chrome/browser/ui/browser_commands.h"\n',
+     '#include "chrome/browser/ui/browser_commands.h"\n' + INCLUDE),
+    ("chrome/browser/ui/browser_commands.cc", "                 split_tabs::SplitTabCreatedSource source) {\n",
+     "                 split_tabs::SplitTabCreatedSource source) {\n"
+     "  if (cra_desktop::g_split && cra_desktop::g_split(browser, nullptr, GURL())) {\n    return;\n  }\n"),
+    # A page's links that open in a Peek.
+    ("chrome/browser/chrome_content_browser_client.cc", '#include "chrome/browser/chrome_content_browser_client.h"\n',
+     '#include "chrome/browser/chrome_content_browser_client.h"\n' + INCLUDE),
+    ("chrome/browser/chrome_content_browser_client.cc", "  CreateAndAddChromeThrottlesForNavigation(registry);\n",
+     "  CreateAndAddChromeThrottlesForNavigation(registry);\n"
+     "  if (cra_desktop::g_navigation_throttles) {\n    cra_desktop::g_navigation_throttles(registry);\n  }\n"),
+    (DELEGATE, '#include "chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.h"\n',
+     '#include "chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.h"\n' + INCLUDE),
+    (DELEGATE, "  tabs::TabInterface* const source_tab =\n      source ? tabs::TabInterface::MaybeGetFromContents(source) : nullptr;\n",
+     "  if (cra_desktop::g_link_open && source && params.is_renderer_initiated &&\n"
+     "      cra_desktop::g_link_open(source, params.url, params.disposition, params.user_gesture, /*keeps_opener=*/false)) {\n    return nullptr;\n  }\n\n"
+     "  tabs::TabInterface* const source_tab =\n      source ? tabs::TabInterface::MaybeGetFromContents(source) : nullptr;\n"),
+    (DELEGATE, "  FullscreenController* fullscreen_controller =\n      exclusive_access_manager_->fullscreen_controller();\n#if BUILDFLAG(IS_MAC)\n",
+     "  if (cra_desktop::g_link_open && source && cra_desktop::g_link_open(source, target_url, disposition, user_gesture, new_contents->HasOpener())) {\n"
+     "    return nullptr;\n  }\n\n"
+     "  FullscreenController* fullscreen_controller =\n      exclusive_access_manager_->fullscreen_controller();\n#if BUILDFLAG(IS_MAC)\n"),
+    (DOWNLOADS, '#include "chrome/browser/download/chrome_download_manager_delegate.h"\n',
+     '#include "chrome/browser/download/chrome_download_manager_delegate.h"\n' + INCLUDE),
+    (DOWNLOADS, "  // Check whether download is restricted for saved tab groups.\n",
+     "  if (cra_desktop::g_download_opens && content_initiated && cra_desktop::g_download_opens(web_contents, url)) {\n"
+     "    OnCheckDownloadAllowedFailed(std::move(check_download_allowed_cb));\n    return;\n  }\n\n"
+     "  // Check whether download is restricted for saved tab groups.\n"),
+    (STARTUP, '#include "chrome/browser/ui/startup/startup_browser_creator_impl.h"\n',
+     '#include "chrome/browser/ui/startup/startup_browser_creator_impl.h"\n' + INCLUDE),
+    (STARTUP, "  // Launchers that only need to hand a URL to an already-running browser can\n",
+     "  // Links other programs open, and nothing else.\n"
+     "  if (cra_desktop::g_outside_link && process_startup == chrome::startup::IsProcessStartup::kNo &&\n"
+     "      std::ranges::all_of(tabs, [](const StartupTab& tab) { return tab.url.SchemeIsHTTPOrHTTPS() || tab.url.SchemeIsFile(); }) &&\n"
+     "      cra_desktop::g_outside_link(tabs.front().url)) {\n"
+     "    for (size_t i = 1; i < tabs.size(); ++i) {\n      cra_desktop::g_outside_link(tabs[i].url);\n    }\n"
+     "    return browser ? browser : GetLastActiveBrowserWindowInterfaceWithAnyProfile();\n  }\n\n"
+     "  // Launchers that only need to hand a URL to an already-running browser can\n"),
+    # As patches/cra-content-blocking.patch: a blocked frame collapses.
+    (REQUESTS, '#include "extensions/browser/api/web_request/web_request_proxying_url_loader_factory.h"\n',
+     '#include "extensions/browser/api/web_request/web_request_proxying_url_loader_factory.h"\n'
+     '#include "chrome/browser/cra_desktop_hooks.h"  // nogncheck: Cra\'s layer\n'),
+    (REQUESTS, "  redirect_url_ = GURL();\n  bool should_collapse_initiator = false;\n",
+     "  redirect_url_ = GURL();\n  bool should_collapse_initiator = false;\n"
+     "  if (cra_desktop::g_block_request && info_->web_request_type != WebRequestResourceType::MAIN_FRAME) {\n"
+     "    const std::optional<url::Origin>* top_frame =\n"
+     "        request_.trusted_params ? &request_.trusted_params->isolation_info.top_frame_origin() : nullptr;\n"
+     "    if (cra_desktop::g_block_request(request_.url, info_->global_id, top_frame && top_frame->has_value() ? &top_frame->value() : nullptr)) {\n"
+     "      OnRequestError(CreateURLLoaderCompletionStatus(net::ERR_BLOCKED_BY_CLIENT, info_->web_request_type == WebRequestResourceType::SUB_FRAME),\n"
+     "                     state_on_error);\n      return;\n    }\n  }\n"),
+    # The network rules' extension (blocking.cc).
+    ("chrome/browser/extensions/component_extensions_allowlist/allowlist.cc", "      extension_misc::kAimEligibilityExtensionId,\n",
+     "      \"nddccjlgchhhajchaphmkffkclfmcemb\",\n      extension_misc::kAimEligibilityExtensionId,\n"),
+    # Scripts before a document's own (blocking.cc), as Android's web views have them.
+    (RENDERER, '#include "components/content_settings/core/common/content_settings_pattern.h"\n',
+     '#include "components/content_settings/core/common/content_settings_pattern.h"\n'
+     '#include "components/js_injection/renderer/js_communication.h"\n'),
+    (RENDERER, "  new prerender::NoStatePrefetchRenderFrameObserver(render_frame);\n",
+     "  new prerender::NoStatePrefetchRenderFrameObserver(render_frame);\n  new js_injection::JsCommunication(render_frame);\n"),
+    (RENDERER, "void ChromeContentRendererClient::RunScriptsAtDocumentStart(\n    content::RenderFrame* render_frame) {\n",
+     "void ChromeContentRendererClient::RunScriptsAtDocumentStart(\n    content::RenderFrame* render_frame) {\n"
+     "  if (auto* scripts = js_injection::JsCommunication::Get(render_frame)) {\n"
+     "    // One of them may end the frame.\n"
+     "    const auto token = render_frame->GetWebFrame()->GetLocalFrameToken();\n"
+     "    scripts->RunScripts(js_injection::mojom::DocumentInjectionTime::kDocumentStart);\n"
+     "    blink::WebLocalFrame* left = blink::WebLocalFrame::FromFrameToken(token);\n"
+     "    if (!left || content::RenderFrame::FromWebFrame(left) != render_frame) {\n      return;\n    }\n  }\n"),
+    ("chrome/renderer/BUILD.gn", '    "//components/content_settings/renderer",\n',
+     '    "//components/content_settings/renderer",\n    "//components/js_injection/renderer",\n'),
+    # The Linux program, then Windows' chrome.dll: both compile chrome_main.cc.
+    # Picture in Picture's window has Arc's controls (picture_controls.cc), its size and its place.
+    (PICTURE + ".h", "class ToggleMuteButton;\n", "class ToggleMuteButton;\nnamespace cra_desktop {\nclass PictureControls;\n}\n"),
+    (PICTURE + ".h", "  raw_ptr<PlaybackImageButton> play_pause_controls_view_ = nullptr;\n",
+     "  raw_ptr<PlaybackImageButton> play_pause_controls_view_ = nullptr;\n  raw_ptr<cra_desktop::PictureControls> cra_controls_ = nullptr;\n"),
+    (PICTURE + ".cc", '#include "chrome/browser/ui/views/overlay/video_overlay_window_views.h"\n',
+     '#include "chrome/browser/ui/views/overlay/video_overlay_window_views.h"\n#include "cra_desktop/picture_hook.h"\n'),
+    (PICTURE + ".cc", "      min_size_(kMinWindowSize),\n", "      min_size_(cra_desktop::g_picture_controls ? gfx::Size(224, 126) : kMinWindowSize),\n"),
+    # PictureInPictureGesture.grip.
+    (PICTURE + ".cc", "gfx::Insets(kOverlayBorderThickness)", "gfx::Insets(cra_desktop::g_picture_controls ? 8 : kOverlayBorderThickness)"),
+    (PICTURE + ".cc", "constexpr base::TimeDelta kSeekTime = base::Seconds(10);", "constexpr base::TimeDelta kSeekTime = base::Seconds(15);"),
+    (PICTURE + ".cc", "  UpdateMaxSize(work_area);\n\n  const gfx::Rect bounds = GetBounds();\n",
+     "  UpdateMaxSize(work_area);\n\n  if (cra_desktop::g_picture_frame && !has_been_shown_ && !natural_size_.IsEmpty()) {\n"
+     "    const gfx::Rect frame = cra_desktop::g_picture_frame(natural_size_, work_area);\n"
+     "    UpdateLayerBoundsWithLetterboxing(frame.size());\n    return frame;\n  }\n\n  const gfx::Rect bounds = GetBounds();\n"),
+    (PICTURE + ".cc", "      gfx::Size(work_area.width() * 0.8, work_area.height() * 0.8);\n",
+     "      gfx::Size(work_area.width() * 0.8, work_area.height() * 0.8);\n  if (cra_desktop::g_picture_controls) {\n    new_max_size = work_area.size();\n  }\n"),
+    (PICTURE + ".cc", "  const bool wanted_visibility =\n      !IsOverlayViewShown() && force_controls_visible_.value_or(is_visible);\n",
+     "  const bool wanted_visibility =\n      !IsOverlayViewShown() && force_controls_visible_.value_or(is_visible);\n"
+     "  if (cra_controls_) {\n    cra_controls_->Show(wanted_visibility, should_animate);\n  }\n"),
+    (PICTURE + ".cc", "  if (!AreControlsVisible()) {\n    return false;\n  }\n",
+     "  if (cra_controls_) {\n    return cra_controls_->Takes(point);\n  }\n  if (!AreControlsVisible()) {\n    return false;\n  }\n"),
+    (PICTURE + ".cc", "  if (toggle_mute_button) {\n    toggle_mute_button_ =",
+     """  if (cra_desktop::g_picture_controls) {
+    const auto leave = [](PictureInPictureWindowManager::UiBehavior how) {
+      PictureInPictureWindowManager::GetInstance()->ExitPictureInPictureViaWindowUi(how);
+    };
+    using How = PictureInPictureWindowManager::UiBehavior;
+    auto controls = cra_desktop::g_picture_controls({
+        .controller = controller_,
+        .close = base::BindRepeating(&VideoOverlayWindowViews::CloseAndPauseIfAvailable, base::Unretained(this)),
+        .back = base::BindRepeating(leave, How::kCloseWindowAndFocusOpener),
+        .minimize = base::BindRepeating(leave, How::kCloseWindowOnly),
+        .toggle = base::BindRepeating(&VideoOverlayWindowViews::TogglePlayPause, base::Unretained(this)),
+        .skip = base::BindRepeating([](VideoOverlayWindowViews* overlay, base::TimeDelta by) {
+          by.is_negative() ? overlay->Replay10Seconds() : overlay->Forward10Seconds();
+        }, base::Unretained(this)),
+        .time = base::BindRepeating([](VideoOverlayWindowViews* overlay) {
+          return std::pair(overlay->position_.GetPosition(), overlay->position_.duration());
+        }, base::Unretained(this)),
+    });
+    cra_controls_ = controls.get();
+    AddChildView(&view_holder_, std::move(controls));
+    for (views::View* chromes : std::initializer_list<views::View*>{controls_scrim_view_, controls_top_scrim_view_, controls_bottom_scrim_view_, title_view_}) {
+      chromes->SetVisible(false);
+    }
+    for (views::View* chromes : controls_container_view_->children()) {
+      chromes->SetVisible(false);
+    }
+  }
+
+  if (toggle_mute_button) {
+    toggle_mute_button_ ="""),
+    (PICTURE + ".cc", "  controls_container_view_->SetSize(GetBounds().size());\n",
+     "  if (cra_controls_) {\n    cra_controls_->SetBoundsRect(gfx::Rect(GetBounds().size()));\n    return;\n  }\n"
+     "  controls_container_view_->SetSize(GetBounds().size());\n"),
+    (PICTURE + ".cc", "  GetRootView()->layer()->SetMasksToBounds(true);\n",
+     "  GetRootView()->layer()->SetMasksToBounds(true);\n#if !BUILDFLAG(IS_WIN)\n  if (cra_controls_) {\n"
+     "    GetRootView()->layer()->SetRoundedCornerRadius(gfx::RoundedCornersF(6));\n"
+     "    GetRootView()->layer()->SetIsFastRoundedCorner(true);\n  }\n#endif\n"),
+    (PICTURE + ".cc", "  play_pause_controls_view_->SetPlaybackState(playback_state);\n",
+     "  play_pause_controls_view_->SetPlaybackState(playback_state);\n  if (cra_controls_) {\n"
+     "    cra_controls_->SetPlaying(playback_state == kPlaying);\n  }\n"),
+    (PICTURE + ".cc", "  play_pause_controls_view_->SetPlaybackState(is_active ? kPlaying : kPaused);\n",
+     "  play_pause_controls_view_->SetPlaybackState(is_active ? kPlaying : kPaused);\n  if (cra_controls_) {\n"
+     "    cra_controls_->SetPlaying(is_active);\n  }\n"),
+    (PICTURE + ".cc", "void VideoOverlayWindowViews::Close() {\n",
+     "void VideoOverlayWindowViews::Close() {\n  if (cra_desktop::g_picture_left && has_been_shown_) {\n    cra_desktop::g_picture_left(GetBounds());\n  }\n"),
+    ("chrome/BUILD.gn", '        "//chrome/browser:chrome_process_singleton",\n        "//chrome/browser:process_singleton",\n',
+     '        "//chrome/browser:chrome_process_singleton",\n        "//chrome/browser:process_singleton",\n        "//cra_desktop",\n'),
+]
+
+
+def plan(src: pathlib.Path) -> dict[pathlib.Path, bytes]:
+    """The files to write: those that differ from what they should be."""
+    out: dict[pathlib.Path, str] = {}
+    wrong = []
+    for name, old, new in EDITS:
+        path = src / name
+        text = out[path] if path in out else path.read_text()
+        if text.count(new) == 1:
+            out[path] = text
+        elif new not in text and text.count(old) == 1:
+            out[path] = text.replace(old, new)
+        else:
+            wrong.append(f"{name}: expected once: {old.strip().splitlines()[0]}")
+    if wrong:
+        sys.exit("apply-desktop.py: Chrome's code changed:\n  " + "\n  ".join(wrong))
+    files = {path: text.encode() for path, text in out.items()}
+    for source in sorted((HERE / "cra_desktop").iterdir()):
+        folder = "chrome/browser" if source.name == "cra_desktop_hooks.h" else "cra_desktop"
+        files[src / folder / source.name] = source.read_bytes()
+    # The Mac bridge's own matching.
+    files[src / "cra_desktop/content_blocker.h"] = (HERE.parents[1] / "Sources/CraEngine/CraContentBlocker.h").read_bytes()
+    return {path: data for path, data in files.items() if not path.exists() or path.read_bytes() != data}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("src", type=pathlib.Path)
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    files = plan(args.src.resolve())
+    for path, data in files.items():
+        print(("would write " if args.check else "wrote ") + str(path.relative_to(args.src.resolve())))
+        if not args.check:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+    return 1 if args.check and files else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

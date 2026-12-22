@@ -1,0 +1,153 @@
+// What the bridge decides without a window: plain C++, tested on its own by scripts/test-desktop-shell.sh
+// (desktop/tests/bridge_test.cc).
+#ifndef CRA_DESKTOP_DECISIONS_H_
+#define CRA_DESKTOP_DECISIONS_H_
+
+#include <array>
+#include <cstdint>
+#include <cstdio>
+#include <map>
+#include <optional>
+#include <set>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace cra_desktop {
+
+// The shell's tabs, and the one the window shows (empty: none).
+struct Tabs {
+  std::map<std::string, std::string> urls;  // by tab id, in every space
+  std::set<std::string> muted = {};
+  std::string shown = {};
+  std::vector<std::string> panes = {};  // the split's on screen, `shown` too; none for a page alone
+  std::string peek = {};  // the Peek on screen over them; every Peek's address is in `urls`
+  std::optional<bool> forced_dark = {};  // View > Appearance's Light or Dark; nothing on Automatic
+};
+
+struct Plan {
+  std::vector<std::string> close;  // pages whose tab is gone
+  std::vector<std::string> load;   // on screen with no page yet
+};
+
+// Leaves out the tabs on screen whose page another window has: the interface draws their picture.
+inline void LeaveElsewhere(Tabs& tabs, const std::set<std::string>& elsewhere) {
+  if (elsewhere.contains(tabs.shown)) {
+    tabs.shown.clear();
+  }
+  std::erase_if(tabs.panes, [&](const std::string& id) { return elsewhere.contains(id); });
+}
+
+// What to do to the pages that are `open`. A tab gets its page when it is first shown, as on the Mac: a sidebar of a
+// hundred tabs starts one page.
+inline Plan PlanPages(const Tabs& tabs, const std::set<std::string>& open) {
+  Plan plan;
+  for (const std::string& id : open) {
+    if (!tabs.urls.contains(id)) {
+      plan.close.push_back(id);
+    }
+  }
+  std::vector<std::string> seen = tabs.panes.empty() ? std::vector<std::string>{tabs.shown} : tabs.panes;
+  if (!tabs.peek.empty()) {
+    seen.push_back(tabs.peek);
+  }
+  for (const std::string& id : seen) {
+    // A tab with no address is Add Split View's empty pane.
+    if (const auto tab = tabs.urls.find(id); tab != tabs.urls.end() && !tab->second.empty() && !open.contains(id)) {
+      plan.load.push_back(id);
+    }
+  }
+  return plan;
+}
+
+// An address no tab is made for: a page that hasn't gone anywhere, and Chrome's new tab page.
+inline bool IsNowhere(std::string_view url) {
+  return url.empty() || url == "about:blank" || url.starts_with("chrome://newtab") ||
+         url.starts_with("chrome://new-tab-page");
+}
+
+// "#RRGGBB", the mean of `pixels` (0xRRGGBB), as ToolbarColor.hex; "" for none.
+inline std::string MeanColour(const std::vector<uint32_t>& pixels) {
+  if (pixels.empty()) {
+    return "";
+  }
+  uint64_t sum[3] = {};
+  for (const uint32_t pixel : pixels) {
+    for (int i = 0; i < 3; ++i) {
+      sum[i] += (pixel >> (16 - 8 * i)) & 0xFF;
+    }
+  }
+  const auto mean = [&](int i) { return static_cast<unsigned>((sum[i] + pixels.size() / 2) / pixels.size()); };
+  char hex[8];
+  std::snprintf(hex, sizeof(hex), "#%02X%02X%02X", mean(0), mean(1), mean(2));
+  return hex;
+}
+
+struct Key {
+  int code = 0;  // Windows virtual key code: the letter or digit of the layout in use
+  bool ctrl = false;
+  bool shift = false;
+  bool alt = false;
+  bool meta = false;
+  bool alt_graph = false;
+  bool repeat = false;
+};
+
+// A window's place as the shell gives it: "x y width height", with a size.
+inline std::optional<std::array<int, 4>> ReadPlace(const std::string& text) {
+  std::array<int, 4> at = {};
+  char rest = 0;
+  if (std::sscanf(text.c_str(), "%d %d %d %d%c", &at[0], &at[1], &at[2], &at[3], &rest) != 4 || at[2] <= 0 || at[3] <= 0) {
+    return std::nullopt;
+  }
+  return at;
+}
+
+// Shift, Ctrl or Alt itself: letting one go ends the tab switcher.
+inline bool IsModifier(int code) {
+  return code >= 0x10 && code <= 0x12;
+}
+
+// The key's modifiers as cra_shell_key takes them, or nothing for a press that types: AltGr, and the desktop's own key.
+inline std::optional<int> ShellModifiers(const Key& key) {
+  if (key.meta || key.alt_graph) {
+    return std::nullopt;
+  }
+  return (key.ctrl ? 1 : 0) | (key.alt ? 2 : 0) | (key.shift ? 4 : 0) | (key.repeat ? 8 : 0);
+}
+
+// The tab whose picture an address of the interface names: page/<id>.jpg; "" for any other.
+// `folder` "away/": what a window showed of a page another has now, as <window>/<id>.
+inline std::string PictureTab(std::string_view path, std::string_view folder = "page/") {
+  path = path.substr(0, path.find_first_of("?#"));
+  constexpr std::string_view kEnd = ".jpg";
+  if (!path.starts_with(folder) || !path.ends_with(kEnd) || path.size() <= folder.size() + kEnd.size()) {
+    return "";
+  }
+  return std::string(path.substr(folder.size(), path.size() - folder.size() - kEnd.size()));
+}
+
+// The file of the interface an address names ("" for one outside it), without its query.
+inline std::string InterfaceFile(std::string_view path) {
+  path = path.substr(0, path.find_first_of("?#"));
+  while (path.starts_with('/')) {
+    path.remove_prefix(1);
+  }
+  if (path.empty()) {
+    return "index.html";
+  }
+  for (size_t from = 0; from <= path.size();) {
+    size_t end = path.find('/', from);
+    end = end == std::string_view::npos ? path.size() : end;
+    const std::string_view part = path.substr(from, end - from);
+    if (part.empty() || part == "." || part == "..") {
+      return "";
+    }
+    from = end + 1;
+  }
+  return path.find_first_of("\\:%") == std::string_view::npos ? std::string(path) : "";
+}
+
+}  // namespace cra_desktop
+
+#endif  // CRA_DESKTOP_DECISIONS_H_
