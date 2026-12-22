@@ -57,3 +57,6 @@ Packages/CraCore/Sources/CraCore/DesktopTabSleep.swift	no reply	a log line
 Packages/CraCore/Sources/CraCore/DesktopUpdate.swift	Cra	the app's name
 Packages/CraCore/Sources/CraCore/DesktopUpdate.swift	Cra-Setup-%@.exe	a file's name
 Packages/CraCore/Sources/CraCore/DesktopUpdate.swift	Cra-%@-x86_64.AppImage	a file's name
+Packages/CraCore/Sources/CraCore/DesktopSiteIcons.swift	RIFF	the first bytes of a picture's file
+Packages/CraCore/Sources/CraCore/DesktopSiteIcons.swift	WEBP	the first bytes of a picture's file
+Packages/CraCore/Sources/CraCore/DesktopSiteIcons.swift	BM	the first bytes of a picture's file
