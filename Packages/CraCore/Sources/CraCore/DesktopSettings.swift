@@ -277,7 +277,9 @@ public enum DesktopSettings {
         // Its lists are DesktopContainers'.
         case .containers: [(nil, ["tabContainersEnabled"])]
         // DesktopProfiles, DesktopExtensionList and DesktopAppIcon have their cards.
-        case .profiles, .extensions, .shortcuts, .appIcon: []
+        // Under the list (Extensions.svelte), as the Mac's pane has them.
+        case .extensions: [(L10n.tr("Popups"), ["extensionPopupsAttachedToIcon"]), (L10n.tr("Side panels"), ["sidePanelHeaderAbove"])]
+        case .profiles, .shortcuts, .appIcon: []
         }
     }
 
@@ -347,6 +349,8 @@ public enum DesktopSettings {
         case "appLinks":
             .menu(L10n.tr("Links to other sites in apps"), L10n.tr("A link you click in an installed app to another site opens in Cra, through Air Traffic Control, or stays in the app’s window."),
                   WebAppLinkPolicy.allCases.map { Option(value: $0.rawValue, title: $0.label) }, { $0.appLinks.rawValue }) { $0.appLinks = WebAppLinkPolicy(rawValue: $1) ?? $0.appLinks }
+        case "extensionPopupsAttachedToIcon": .toggle(L10n.tr("Attach popups to their icon"), L10n.tr("Popups point at their button, as in Safari and Chrome."), \.extensionPopupsAttachedToIcon)
+        case "sidePanelHeaderAbove": .toggle(L10n.tr("Show the side panel’s name above its page"), L10n.tr("The side panel’s name sits above its page, as in Dia."), \.sidePanelHeaderAbove)
         case "notifyMe": .toggle(L10n.tr("Notify Me"), L10n.tr("Cra watches a page for you and tells you when it changes. Right-click its tab to begin."), \.notifyMe)
         case "tabContainersEnabled": .toggle(L10n.tr("Use tab containers"), L10n.tr("Offer containers in tab and space menus."), \.tabContainersEnabled)
         case "showReaderButton": .toggle(L10n.tr("Show the Reader button"), L10n.tr("A Reader button on article pages. Ctrl+Alt+R opens Reader either way."), \.showReaderButton)
