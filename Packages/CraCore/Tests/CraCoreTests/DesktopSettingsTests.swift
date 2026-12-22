@@ -98,8 +98,8 @@ import Testing
     /// SettingsTab's order and names, and its pages down the left of a tab that has them.
     @Test func tabsAreTheMacs() {
         let tabs = DesktopSettings.tabs()
-        #expect(tabs.map(\.title) == ["Cra", "General", "Profiles", "Design", "Tabs & Links", "Shortcuts", "Extensions", "System", "Privacy"])
-        #expect(tabs.map { $0.pages.map(\.title) } == [[], [], [], ["Sidebar", "Pages", "Command bar"], ["Behavior", "New tabs", "Views"], [], [], ["About", "Environment"], []])
+        #expect(tabs.map(\.title) == ["Cra", "General", "Profiles", "Design", "Tabs & Links", "Shortcuts", "System", "Privacy", "Extensions"])
+        #expect(tabs.map { $0.pages.map(\.title) } == [[], [], [], ["Sidebar", "Pages", "Command bar"], ["Behavior", "New tabs", "Views"], [], ["About", "Environment"], [], []])
         #expect(DesktopSettings.tabs(fullName: "Ada Lovelace").first?.title == "Ada")
         #expect(DesktopSettings.tabs(toolbar: true)[3].pages.map(\.title) == ["Address bar", "Sidebar", "Pages", "Command bar"])
         #expect(DesktopSettings.Page.allCases.allSatisfy { page in DesktopSettings.tabs(toolbar: true).contains { $0.id == page.tab.rawValue && ($0.first == page || $0.pages.contains { $0.id == page }) } })
