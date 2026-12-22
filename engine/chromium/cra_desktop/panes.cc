@@ -25,8 +25,9 @@
 namespace cra_desktop {
 namespace {
 
-// ToolbarMetrics' bar, the card's corner and SplitPaneLook's ring.
+// ToolbarMetrics' bar, and a Developer Mode site's (barHeight in toolbar.ts), the card's corner and SplitPaneLook's ring.
 constexpr int kBar = 32;
+constexpr int kDeveloperBar = 40;
 constexpr float kCorner = 6;
 constexpr int kRing = 2;
 
@@ -64,10 +65,11 @@ void Panes::Read(const base::DictValue& state) {
       if (!frame || !id) {
         continue;
       }
+      const base::DictValue* bar = pane->FindDict("bar");
       const auto at = [&](std::string_view key) { return static_cast<float>(frame->FindDouble(key).value_or(0)); };
       next.push_back({.id = *id,
                       .frame = gfx::RectF(at("x"), at("y"), at("width"), at("height")),
-                      .bar = pane->FindDict("bar") != nullptr,
+                      .bar = !bar ? 0 : bar->FindDict("developer") ? kDeveloperBar : kBar,
                       .empty = pane->FindBool("empty").value_or(false)});
     }
   }
@@ -127,7 +129,7 @@ std::optional<gfx::Rect> Panes::PageAt(const std::string& id, const gfx::Rect& a
     return std::nullopt;
   }
   gfx::Rect at = gfx::ToNearestRect(FrameOf(*pane)) + area.OffsetFromOrigin();
-  at.Inset(gfx::Insets::TLBR(pane->bar ? kBar : 0, 0, 0, 0));
+  at.Inset(gfx::Insets::TLBR(pane->bar, 0, 0, 0));
   return at;
 }
 
