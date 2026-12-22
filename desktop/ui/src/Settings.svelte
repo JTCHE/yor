@@ -211,12 +211,14 @@
     color: light-dark(rgb(0 0 0 / 0.85), rgb(255 255 255 / 0.85)); background: light-dark(#ececec, #282828); box-shadow: 0 24px 88px rgb(0 0 0 / 0.41), 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.2), rgb(255 255 255 / 0.2)); }
   .shut { position: absolute; left: 12px; top: 10px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color: var(--dim); }
   .shut:hover { background: var(--line); }
+  :global(.rightClose) .shut { left: auto; right: 12px; }
   .tabs { display: flex; justify-content: center; gap: 1px; flex: none; height: 56px; margin-top: 32px; border-bottom: 1px solid light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.08)); }
   .tabs button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 55px; height: 47px; padding: 0 5.5px; border-radius: 7px; font-size: 12px; line-height: 15px; white-space: nowrap; color: var(--dim); }
   .tabs svg { height: 24px; }
   .tabs [aria-selected=true] { color: var(--accent); background: light-dark(#fff, rgb(255 255 255 / 0.1)); box-shadow: inset 0 0 0 1px light-dark(#fff, rgb(255 255 255 / 0.12)), 0 2px 12px light-dark(rgb(0 0 0 / 0.12), transparent); }
   strong { position: absolute; top: 0; left: 0; right: 0; font-weight: 700; line-height: 28px; text-align: center; color: var(--dim); pointer-events: none; }
   .find { position: absolute; right: 8px; top: 0; z-index: 1; display: grid; place-items: center; width: 28px; height: 28px; color: var(--dim); }
+  :global(.rightClose) .find { right: auto; left: 8px; top: 7px; }
   .find.on { color: var(--accent); }
   .seek { display: flex; align-items: center; gap: 6px; box-sizing: border-box; width: 360px; height: 30px; margin-top: 8px; padding: 0 10px; border-radius: 7px; color: var(--dim); background: light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.05)); box-shadow: inset 0 0 0 1px var(--line); }
   .seek input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: light-dark(#000, #fff); font: 13px var(--font); user-select: text; }

@@ -69,6 +69,12 @@ test("window_buttons_test", async () => {
   await until("which the buttons end, and reach the window's corner", () => eval1(`(({ top, right, bottom }) => top === 0 && Math.abs(right - innerWidth) < 1 && Math.abs(bottom - box("main [role=toolbar]").bottom) < 1)(box("[data-caption=close]")) && box("[aria-label='Cra menu']").right <= box("[data-caption=minimize]").left`));
   picture("toolbar");
   await drags("the page's bar", await place("main [role=toolbar]", 0.2));
+  await ui.eval(`craEngine.send(JSON.stringify({ do: "openSettings", title: "general" }))`);
+  await until("Settings close at the right, as a window does, and search at the left", () => eval1(`(({ left, right, top }) => { const x = box("[role=dialog] .shut"), f = box("[role=dialog] .find");
+    return right - x.right > 0 && right - x.right < 20 && x.top - top < 20 && f.left - left < 20; })(box("[role=dialog]"))`));
+  picture("settings");
+  await ui.eval(`document.querySelector("[role=dialog] .shut").click()`);
+  await until("and they close", async () => (await count("[role=dialog]")) === 0);
   await toolbar();
   await until("and back in the sidebar", async () => (await count("aside .address")) === 1 && (await count("main [role=toolbar]")) === 0);
 

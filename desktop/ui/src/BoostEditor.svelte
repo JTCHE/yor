@@ -106,6 +106,8 @@
   header { position: relative; display: flex; align-items: center; flex: none; height: 40px; }
   hr { flex: none; width: 100%; height: 1px; margin: 0; border: 0; background: rgb(0 0 0 / 0.04); }
   .done, .undo { display: grid; place-items: center; flex: none; width: 40px; height: 40px; }
+  :global(.rightClose) .done { order: 1; }
+  :global(.rightClose) .undo { order: -1; }
   .done { color: var(--done); }
   .done:hover { color: var(--doneHover); }
   .undo:disabled { color: rgb(191 191 191); }

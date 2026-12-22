@@ -90,7 +90,7 @@
       {#key `${file.stamp} ${file.path}`}{#if unseen !== file.path}<div class="back" style:filter="blur({blur}px)"><MediaPicture {file} failed={() => (unseen = file!.path)} /></div>{/if}{/key}
       <div class="wash"></div>
       <header style:height="{P.header}px">
-        <button style:left="9px" style:width="30px" aria-label="Close" onclick={leave}><Icon name="close" size={17} line={2} /></button>
+        <button class="leave" style:left="9px" style:width="30px" aria-label="Close" onclick={leave}><Icon name="close" size={17} line={2} /></button>
         <button class="turn" style:left="46px" style:width="28px" aria-label="Previous" disabled={at <= 0} onclick={() => step(-1)}><Icon name="chevron" size={18} line={2} /></button>
         <button class="turn next" style:left="78px" style:width="28px" aria-label="Next" disabled={at >= files.length - 1} onclick={() => step(1)}><Icon name="chevron" size={18} line={2} /></button>
         <strong>{file.name}</strong><span>{file.age}</span>
@@ -121,6 +121,10 @@
   header div { display: flex; flex: none; gap: 8px; margin-left: auto; }
   header button { display: grid; place-items: center; height: 30px; border-radius: 8px; color: rgb(255 255 255 / 0.9); }
   header > button { position: absolute; top: 8px; }
+  :global(.rightClose) header { padding: 0 45px 0 75px; }
+  :global(.rightClose) .leave { left: auto !important; right: 7px; }
+  :global(.rightClose) .turn { left: 9px !important; }
+  :global(.rightClose) .turn.next { left: 41px !important; }
   header button:disabled { opacity: 0.35; }
   header button:hover:not(:disabled) { background: rgb(255 255 255 / 0.1); }
   header .filled { background: rgb(255 255 255 / 0.14); }
