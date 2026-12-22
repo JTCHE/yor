@@ -286,7 +286,7 @@
   const peekEasel = $derived(shell?.easels?.find((e) => e.page === shell?.peek?.id));
   const away = (id: string) => shell?.elsewhere.includes(id) ?? false;
   const colours = $derived(space && coloursOf(space));
-  const busy = $derived(!!menu || !!shell?.page?.history || !!picking || !!media || !!shell?.makingSpace || !!shell?.settings || !!shell?.importing || !!shell?.update || !!shell?.dialog || !!shell?.essentials || !!shell?.shareCra || !!shell?.profileDialog || !!shell?.switcher || !!shell?.theme || !!shell?.siteControls || !!shell?.ring || !!shell?.little?.menu || !!shell?.little?.extensionsOpen || !!shell?.portrait);
+  const busy = $derived(!!menu || !!shell?.page?.history || !!picking || !!media || !!shell?.makingSpace || !!shell?.settings || !!shell?.importing || !!shell?.update || !!shell?.dialog || !!shell?.essentials || !!shell?.shareCra || !!shell?.profileDialog || !!shell?.switcher || !!shell?.theme || !!shell?.siteControls || !!shell?.developerExtensions || !!shell?.notifyMe || !!shell?.ring || !!shell?.little?.menu || !!shell?.little?.extensionsOpen || !!shell?.portrait);
   const over = $derived(!!shell?.bar || busy);
   /** The page has the whole screen: the interface comes over it for a toast, and shows nothing else. */
   const full = $derived(!!shell?.page?.full && !over);
@@ -527,7 +527,7 @@
     if (event.key === "Escape" && !held(event) && shell?.page?.readers && !over) { event.preventDefault(); return send({ do: "key", code: 27, modifiers: 0 }); }
     if (event.key === "Escape" && !held(event) && shell?.picks && !over) { event.preventDefault(); return send({ do: "key", code: 27, modifiers: 0 }); }
     if (shell?.ring && !held(event) && !["Control", "Shift", "Alt", "Meta"].includes(event.key)) { event.preventDefault(); return send({ do: "ring", title: event.key }); }
-    const press = shellKey(event, event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement, altRight || !windows);
+    const press = shellKey(event, event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement, altRight || !windows, getSelection()?.isCollapsed === false);
     if (!press) return;
     event.preventDefault();
     send({ do: "key", ...press });

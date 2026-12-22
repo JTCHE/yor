@@ -35,6 +35,7 @@
 #include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/geometry/vector2d_f.h"
 #include "ui/views/controls/webview/webview.h"
+#include "ui/views/view_tracker.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_observer.h"
 
@@ -170,6 +171,9 @@ class CraView : public views::WebView,
 
   bool OnKey(const input::NativeWebKeyboardEvent& event, bool unhandled);
 
+  // content::WebContentsObserver, of the interface:
+  void OnFocusChangedInPage(const content::FocusedNodeDetails& details) override;
+
   // views::View:
   void AddedToWidget() override;
   bool CanDragEnter(content::WebContents* source, const content::DropData& data, blink::DragOperationsMask operations_allowed) override;
@@ -195,6 +199,7 @@ class CraView : public views::WebView,
  private:
   class Page;
   class Presses;
+  class Keyboard;
   // Another profile's pages in this window: the strip of a Chrome window of that profile which is never shown. Its pages
   // are drawn in this window's panes, and its active one is the last of them shown.
   struct Side {
@@ -240,6 +245,10 @@ class CraView : public views::WebView,
   void TellWindow();
   // With no tab, the keyboard is the interface's: the blank page is out of sight.
   void TakeKeysOfBlank();
+  // A button goes down in the window: whether the keyboard is only lent to the interface it lands on.
+  void LendKeys();
+  // To the view that lent it, once the interface is done with the click.
+  void GiveKeysBack();
   void TellFrame();
   // Looks at the pointer 30 times a second while the shell follows it.
   void FollowPointer(bool on);
@@ -330,6 +339,11 @@ class CraView : public views::WebView,
   base::RepeatingTimer pointer_timer_;
   // A click can be over between two looks.
   std::unique_ptr<Presses> presses_;
+  std::unique_ptr<Keyboard> keyboard_;
+  // What had the keyboard before a click on the interface.
+  views::ViewTracker lender_;
+  bool lent_ = false;
+  bool gave_back_ = false;
   std::string pointer_;
   // Looks left at a pointer that rests: a wait at the window's edge ends without a move.
   int looks_ = 0;

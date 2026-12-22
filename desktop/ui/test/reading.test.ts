@@ -76,6 +76,7 @@ describe("Notify Me", () => {
   it("asks what to look for and how often, and says why it can't", () => {
     const ask = { page: "Shoes", lookFor: "", interval: "daily", often, watched: false };
     const tell = w.retell((s) => ({ ...s, notifyMe: ask }));
+    expect(w.last("overlay")).toEqual({ do: "overlay", on: true });
     const input = document.querySelector("form input")!;
     expect(document.activeElement).toBe(input);
     expect([...document.querySelectorAll("form option")].map((o) => o.textContent)).toEqual(["Check Every Hour", "Check Every Day"]);
