@@ -15,6 +15,7 @@ using useconds_t = double;
 #include <fstream>
 #include <map>
 #include <string>
+#include <vector>
 
 #include "../include/cra_shell.h"
 
@@ -891,6 +892,87 @@ void Import() {
   Expect(act("forgetFile") && Has("\"ready\":false") && act("skip") && !Has("\"importing\":{"), "forgotten, and out");
 }
 
+// Every browser of a home folder (desktop/tests/make_browsers.py), each where its system has it, all of it brought over.
+void Places(const std::vector<std::string>& ids, const std::string& home) {
+  const auto act = [](const std::string& title, const std::string& more = "") { return Send("{\"do\":\"importing\",\"title\":\"" + title + "\"" + more + "}"); };
+  const auto told = [](const std::string& of) {
+    const size_t at = orders.find("\"do\":\"" + of + "\"");
+    return at == std::string::npos ? "" : orders.substr(at, orders.find('\n', at) - at);
+  };
+#ifdef _WIN32
+  // The browsers are open: Chromium writes its session, and SQLite its databases, with what others may still read.
+  std::vector<HANDLE> open;
+  for (const auto& entry : std::filesystem::recursive_directory_iterator(home)) {
+    const std::string name = entry.path().filename().string();
+    if (!name.starts_with("Session_") && name != "History" && name != "places.sqlite" && name != "Login Data" && name != "StorableSidebar.json") continue;
+    open.push_back(CreateFileW(entry.path().c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr));
+    Expect(open.back() != INVALID_HANDLE_VALUE, "held open");
+  }
+  Expect(open.size() > 3, "as while the browsers run");
+#endif
+  int here = 0;
+  for (const std::string& id : ids) {
+    std::printf("  %s\n", id.c_str());
+    const bool mozilla = id == "firefox" || id == "zen", store = !mozilla && id != "arc";
+    Expect(Send("{\"do\":\"perform\",\"title\":\"importData\"}") && Has("{\"here\":true,\"id\":\"" + id + "\""), "is found");
+    if (here++ == 0) {
+      size_t found = 0;
+      for (size_t at = state.find("{\"here\":true,"); at != std::string::npos; at = state.find("{\"here\":true,", at + 1)) ++found;
+      Expect(found == ids.size() + 1, "with the others there, a file, and no more");
+    }
+    orders.clear();
+    Expect(act("pick", ",\"url\":\"" + id + "\""), "picked");
+    Until([] { return Has("\"ready\":true"); }, "read");
+    Expect(act("next"), "on");
+    if (mozilla) {
+      Expect(Has("\"step\":\"file\"") && act("skip"), "its passwords are in a file");
+    } else {
+      Expect(Has("\"step\":\"unlock\"") && act("next"), "its passwords");
+    }
+    Until([] { return Has("\"step\":\"spaces\""); }, "its spaces");
+    if (store) Until([] { return Has("{\"detail\":\"1 to add from the Chrome Web Store\",\"id\":\"extensions\",\"on\":true"); }, "and its extension");
+    if (id == "arc") Expect(Has("\"title\":\"Home\"") && Has("\"title\":\"Work\"") && Has("\"id\":\"archive\""), "Arc's own spaces");
+    if (id == "zen") Expect(Has("\"title\":\"Personal\"") && Has("\"title\":\"Reconstruct\"") && Has("\"title\":\"Gilles\""), "Zen's own spaces");
+    Expect(act("next") && Has("\"step\":\"progress\""), "goes");
+    if (!mozilla) {
+      Until([&] { return !told("importCredentials").empty(); }, "the engine gets the password");
+      const std::string given = told("importCredentials");
+      Expect(given.find("https://" + id + ".example/") != std::string::npos && (given.find("correct horse") != std::string::npos || given.find("staple") != std::string::npos), "opened");
+      Expect(Send("{\"do\":\"credentialsTaken\",\"id\":\"" + given.substr(given.find("\"id\":\"") + 6, 36) + "\",\"on\":true}"), "and has it");
+    }
+    Until([] { return Has("\"finished\":true"); }, "done");
+    Expect(!Has("\"state\":\"failed\""), "all of it");
+    // Zen's fixture has no history.
+    if (id != "zen") {
+      Until([&] { return !told("importHistory").empty(); }, "the history too");
+      Expect(Send("{\"do\":\"historyTaken\",\"n\":1}"), "taken");
+    }
+    Expect(act("next"), "past the tiles");
+    if (!mozilla) Expect(Has("\"succeeded\":true") && act("next"), "all set");
+    Expect(!Has("\"importing\":{"), "shut");
+    if (id == "arc") {
+      Expect(In("favorites", "Mail") && In("pinned", "Reading") && In("today", "Today 1"), "favorites, a folder and tabs");
+    } else if (id == "zen") {
+      Expect(In("favorites", "Mail") && In("pinned", "Notes") && In("today", "News"), "Essentials, pinned tabs and tabs");
+    } else if (id == "firefox") {
+      Expect(In("pinned", "firefox bookmark") && In("today", "Open in Firefox"), "bookmarks and tabs");
+    } else {
+      Expect(In("pinned", id + " bookmark") && In("pinned", "Reading") && In("pinned", "Extensions to Add"), "bookmarks, a folder and the extensions'");
+      Expect(Send("{\"do\":\"toggleFolder\",\"id\":\"" + IdOf("Extensions to Add") + "\"}"), "which opens");
+      Expect(In("pinned", id + " extension") && Has("https://chromewebstore.google.com/detail/abcdefghijklmnopabcdefghijklmnop"), "on its page in the store");
+      Expect(Has("https://example.com/one") && !Has("https://example.com/closed"), "and the open tabs");
+    }
+    if (id != "arc" && id != "zen") {
+      Expect(Send("{\"do\":\"perform\",\"title\":\"newTab\"}") && Send("{\"do\":\"barQuery\",\"title\":\"typed-" + id + "\"}"), "the bar");
+      Until([&] { return Has("https://typed-" + id + ".example"); }, "knows what was typed there");
+      Expect(Send("{\"do\":\"barClose\"}"), "closes");
+    }
+  }
+#ifdef _WIN32
+  for (const HANDLE one : open) CloseHandle(one);
+#endif
+}
+
 // A browser that keeps some of it to itself (desktop/tests/make_kept_home.py): counted, said, and its export asked for instead.
 void Kept() {
   const auto act = [](const std::string& title, const std::string& more = "") { return Send("{\"do\":\"importing\",\"title\":\"" + title + "\"" + more + "}"); };
@@ -1096,7 +1178,8 @@ int main(int argc, char** argv) {
   if (mode == "protect" && argc > 2) return Protect(argv[2]);
 #endif
   const bool syncs = mode.starts_with("sync-") && argc > 2;
-  Expect(syncs || mode == "make" || mode == "check" || mode == "archive" || mode == "import" || mode == "kept" || mode == "onboarding", "usage: shell_test make|check|archive|import|kept|onboarding");
+  Expect(syncs || mode == "make" || mode == "check" || mode == "archive" || mode == "import" || mode == "kept" || (mode == "places" && argc > 2) || mode == "onboarding",
+         "usage: shell_test make|check|archive|import|kept|places <ids>|onboarding");
   Expect(!Send("{\"do\":\"reopenTab\"}"), "no command before the start");
   Expect(cra_shell_start(&Listen, nullptr) == 1 && calls == 0, "starts, with no window yet");
   Expect(cra_shell_start(&Listen, nullptr) == 0, "starts once");
@@ -1109,13 +1192,15 @@ int main(int argc, char** argv) {
     std::printf("shell_test archive: ok\n");
     return 0;
   }
-  if (syncs || mode == "import" || mode == "kept" || mode == "onboarding") {
+  if (syncs || mode == "import" || mode == "kept" || mode == "places" || mode == "onboarding") {
     if (syncs) {
       Sync(mode, argv[2]);
     } else if (mode == "import") {
       Import();
     } else if (mode == "kept") {
       Kept();
+    } else if (mode == "places") {
+      Places({argv + 2, argv + argc}, getenv("CRA_IMPORT_HOME"));
     } else {
       Onboard();
       Expect(Send("{\"do\":\"barClose\"}"), "the bar is shut");

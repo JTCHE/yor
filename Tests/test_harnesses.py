@@ -16,7 +16,7 @@ spec.loader.exec_module(coverage)
 def looped():
     """What coverage.py and the nightly loop run as harnesses, relative to the repo."""
     found = {str(p.relative_to(ROOT)) for d in ("scripts", "Tests") for p in (ROOT / d).glob("test-*.sh")}
-    return sorted(found - coverage.NOT_HARNESSES)
+    return sorted(found - coverage.NOT_HARNESSES - coverage.ON_LINUX)
 
 
 def suites():
@@ -34,6 +34,16 @@ class HarnessTests(unittest.TestCase):
         self.assertEqual(missing, [], "\n".join(
             f"{s}: coverage.py and the nightly sanitizer loop run it as a harness, but scripts/test.sh doesn't. "
             "Wire it into scripts/test.sh with a `suite` line, or rename it if it isn't a test." for s in missing))
+
+    def test_the_linux_list_hides_no_harness_of_the_macs(self):
+        # Each is there, runs in podman (or on the Linux build the others make), is no suite of test.sh, and never sees
+        # the sanitizer loop's flags, so nightly.yml's loop passes over it.
+        for script in sorted(coverage.ON_LINUX):
+            with self.subTest(script):
+                text = (ROOT / script).read_text()
+                self.assertTrue("podman" in text or "assemble-desktop-linux.sh" in text, "nothing in it needs Linux")
+                self.assertNotRegex(text, r"xcrun|CRA_TEST_SWIFTC_FLAGS|harness-cracore\.sh")
+                self.assertNotIn(script, suites())
 
     def test_coverage_pys_ordering_lists_name_only_harnesses(self):
         stale = [s for s in coverage.SERIAL + coverage.FIRST if s.endswith(".sh") and s not in looped()]

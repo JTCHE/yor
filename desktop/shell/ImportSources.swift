@@ -20,7 +20,8 @@ extension ImportSource {
         let browsers = DesktopBrowsers.all(.linux, .init(home: home, config: test == nil ? env["XDG_CONFIG_HOME"] ?? "\(home)/.config" : "\(home)/.config"))
         #endif
         return browsers.map { b in
-            let folder = URL(fileURLWithPath: b.folder { FileManager.default.fileExists(atPath: $0) }, isDirectory: true)
+            let folder = URL(fileURLWithPath: b.folder(exists: { FileManager.default.fileExists(atPath: $0) },
+                                                       list: { (try? FileManager.default.contentsOfDirectory(atPath: $0)) ?? [] }), isDirectory: true)
             let kind: Kind = switch b.id { case "arc": .arc; case "firefox": .firefox; case "zen": .zen; default: .chromium }
             // Arc has a sidebar beside its Chromium's folder.
             let data = kind == .arc ? folder.appendingPathComponent("User Data", isDirectory: true) : folder
@@ -28,6 +29,8 @@ extension ImportSource {
                                 keychainService: b.keyring.map { "\($0) Safe Storage" }, keychainAccount: b.keyring == nil ? nil : account(b, data), ownFolder: folder)
         } + [ImportSource(id: ImportSourceList.bookmarksFile, name: "Bookmarks File", bundleID: "", kind: .bookmarksFile, dataDir: URL(fileURLWithPath: home, isDirectory: true))]
     }()
+
+    static var arcFolder: URL? { allCases.first { $0.kind == .arc }?.ownFolder }
 }
 
 /// FaviconCache's own part: an icon's bytes as the PNG they are; another format waits for the page itself.
@@ -39,9 +42,18 @@ enum FaviconCache {
 }
 
 /// Extensions come from the Chrome Web Store here.
-struct ImportableExtension {}
+typealias ImportableExtension = StoreExtension
 enum ExtensionImporter {
-    static func extensions(inUserData: URL) -> [ImportableExtension] { [] }
+    static func extensions(inUserData folder: URL) -> [ImportableExtension] {
+        var all: [ImportableExtension] = []
+        for profile in ChromiumImporter.profiles(userData: folder) {
+            let found = StoreExtensions.installed(preferences: ["Preferences", "Secure Preferences"].compactMap { try? Data(contentsOf: profile.dir.appendingPathComponent($0)) }) {
+                try? Data(contentsOf: profile.dir.appendingPathComponent("Extensions/\($0)"))
+            }
+            all += found.filter { one in !all.contains { $0.id == one.id } }
+        }
+        return all
+    }
 }
 
 /// A command's end (Safari's export, unpacked with a tool only the Mac has).
@@ -51,7 +63,7 @@ struct ProcessExit {
     func wait() { process.waitUntilExit() }
 }
 
-/// Dia is on the Mac alone.
+/// The Mac's Dia: its sidebar is encrypted, and how Windows' keeps the key is not known. There it is read as the Chromium it is.
 enum DiaSidebar {
     static func databases(userData: URL) -> [URL] { [] }
     static func spaces(userData: URL, rootKey: Data) -> [ImportedSpace] { [] }
