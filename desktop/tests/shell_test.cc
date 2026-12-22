@@ -1504,6 +1504,131 @@ void Blocking() {
 #include "command_checks.inc"
 #include "capture_checks.inc"
 #include "easel_checks.inc"
+// The orders after `from` hold `what`, once they do.
+void Ordered(const std::string& what, size_t& from, const char* why) {
+  Until([&] { return orders.find(what, from) != std::string::npos; }, why);
+  from = orders.find(what, from) + what.size();
+}
+bool Ask(const std::string& title, const std::string& more = "") { return Send("{\"do\":\"translate\",\"title\":\"" + title + "\"" + more + "}"); }
+
+// The page `id` tells what each of its frames gave, once it is asked.
+void Frames(const std::string& id, const std::string& frames, size_t& from) {
+  Ordered("\"do\":\"evaluateFrames\",\"id\":\"" + id + "\",\"text\":\"(globalThis.__craTranslate?.take(", from, "the page is asked for its texts");
+  const size_t at = orders.find("\"title\":\"", from) + 9;
+  Expect(Send("{\"do\":\"evaluated\",\"id\":\"" + id + "\",\"title\":\"" + orders.substr(at, orders.find('"', at) - at) + "\",\"text\":\"" + frames + "\"}"), "its answer is taken");
+}
+void Translator(const std::string& text) { Send("{\"do\":\"translator\",\"title\":\"said\",\"text\":\"" + text + "\"}"); }
+
+std::string GermanPage(const char* url) {
+  char id[37] = "";
+  Expect(Open(url, "", 1, id) == 1, "a tab");
+  Send("{\"do\":\"pageCommitted\",\"id\":\"" + std::string(id) + "\",\"url\":\"" + url + "\"}");
+  Expect(Send("{\"do\":\"pageLanguage\",\"id\":\"" + std::string(id) + "\",\"url\":\"" + url + "\",\"title\":\"de\"}"), "its language");
+  Settle();
+  return id;
+}
+
+// Page translation, the engine's part and the translator's played here (Shell+Translate.swift).
+void Translate() {
+  size_t from = 0;
+  const std::string page = GermanPage("https://zeitung.example/a");
+  Ordered("\"do\":\"translateMenu\",\"id\":\"" + page + "\",\"text\":\"Translate to English\"", from, "its menu has the row");
+  Expect(Has("\"line\":\"Translation Available\",\"narrow\":\"Translate\",\"page\":\"" + page + "\""), "the sidebar's line");
+  Expect(Ask("open", ",\"on\":true") && Has("\"prompt\":\"Translate this page to English?\"") && Has("\"button\":\"Translate\"") && Has("\"title\":\"Choose Another Language\"") &&
+             Has("\"title\":\"Always Translate German\"") && Has("\"title\":\"Never Translate This Site\"") && Has("\"field\":true"), "the popover, in the Mac's words");
+  Expect(Ask("press") && Has("\"prompt\":\"Download German, English?\"") && Has("1 MB from Mozilla, once.") && Has("\"asks\":true"), "nothing comes before the person knows what");
+  Expect(!std::filesystem::exists(std::string(getenv("CRA_DATA_DIR")) + "/Translation/de-en"), "and nothing did");
+  Expect(Ask("press") && Has("\"progress\":0"), "then it comes");
+  Until([] { return !Has("\"asks\":true"); }, "the languages are here");
+  Expect(std::filesystem::exists(std::string(getenv("CRA_DATA_DIR")) + "/Translation/de-en/model.json") && !std::filesystem::exists(std::string(getenv("CRA_DATA_DIR")) + "/Translation/en-de"), "one way, the one asked for");
+
+  // Two frames: neither has the script yet, then both have words.
+  Frames(page, R"({\"1\":\"new\",\"7\":\"new\"})", from);
+  Ordered("__craTranslate = {", from, "a frame gets the script");
+  Ordered("globalThis.__craTranslate.start(1,'en',false)", from, "and starts");
+  Expect(Has("\"line\":\"Translation Available\""), "not translated yet");
+  Frames(page, R"({\"1\":\"{\\\"u\\\":[[1,\\\"Guten Tag\\\"],[2,\\\"Ein <b i=\\\\\\\"0\\\\\\\">Haus</b>\\\"]],\\\"more\\\":false,\\\"out\\\":2}\",\"7\":\"{\\\"u\\\":[],\\\"more\\\":false,\\\"out\\\":0}\"})", from);
+  Ordered("\"do\":\"translatorOpen\",\"text\":", from, "the translator's page opens");
+  Expect(orders.find("translatorSay") == std::string::npos, "and is told nothing before it is there");
+  Translator(R"({\"ready\":true})");
+  Ordered("\"do\":\"translatorSay\"", from, "the texts go to it");
+  const std::string say = orders.substr(from, orders.find("{\"run\"", from) - from);
+  Expect(say.find("Guten Tag") != std::string::npos && say.find("de-en") != std::string::npos && say.find("model.deen.bin.zst") != std::string::npos, "with the models to use");
+  Translator(R"({\"n\":1,\"from\":0,\"texts\":[\"Good day\"],\"done\":false})");
+  Ordered("__craTranslate?.put(1,[[1,\\\"Good day\\\"]])", from, "the first is in the page at once");
+  Expect(Has("\"line\":\"Translated\"") && Has("\"text\":\"Translated to English\"") && Has("\"translated\":true"), "which reads translated");
+  Translator(R"({\"n\":1,\"from\":1,\"texts\":[\"A <b i=\\\"0\\\">house</b>\"],\"done\":true})");
+  Ordered("__craTranslate?.put(1,[[2,", from, "then the second");
+  Ordered("\"do\":\"translatorClose\"", from, "a while later the translator's page is gone, with its memory");
+
+  // Chromium reads the document again once it has loaded.
+  Expect(Send("{\"do\":\"pageLanguage\",\"id\":\"" + page + "\",\"url\":\"https://zeitung.example/a\",\"title\":\"de\"}") && Has("\"line\":\"Translated\""), "which ends nothing");
+  // The same document goes on at another address; another has nothing.
+  Send("{\"do\":\"pageChanged\",\"id\":\"" + page + "\",\"url\":\"https://zeitung.example/b\"}");
+  Expect(Has("\"line\":\"Translated\""), "the same document stays translated");
+  Expect(Ask("open") && Has("\"prompt\":\"Translated from German.\"") && Has("\"button\":\"Use Original\""), "its popover");
+  Expect(Ask("press") && Has("\"text\":\"Translated back to German\"") && Has("\"line\":\"Translation Available\""), "the original again");
+  Ordered("__craTranslate?.stop()", from, "the page's own words");
+
+  // The translator dies on the first words: the page says so.
+  Expect(Send("{\"do\":\"translatePage\",\"id\":\"" + page + "\"}"), "from the page's menu, with the languages here");
+  Frames(page, R"({\"1\":\"{\\\"u\\\":[[1,\\\"Guten Tag\\\"]],\\\"more\\\":false,\\\"out\\\":1}\"})", from);
+  Ordered("\"do\":\"translatorOpen\"", from, "it opens again");
+  Send(R"({"do":"translator","title":"gone"})");
+  Expect(Has("\"text\":\"Translation error (translation)\"") && Has("\"line\":\"Translation Available\""), "an error, and the page as it was");
+
+  // A file that isn't the one listed.
+  Expect(Send("{\"do\":\"pageLanguage\",\"id\":\"" + page + "\",\"url\":\"https://zeitung.example/b\",\"title\":\"fr\"}") && Ask("open") && Ask("press") && Ask("press"), "French is asked for");
+  Until([] { return Has("The languages couldn’t be downloaded. Try again later."); }, "a damaged file is refused");
+  Expect(!std::filesystem::exists(std::string(getenv("CRA_DATA_DIR")) + "/Translation/fr-en"), "and not kept");
+
+  // Another language of the menu: German through English, half of it here already.
+  Expect(Send("{\"do\":\"pageLanguage\",\"id\":\"" + page + "\",\"url\":\"https://zeitung.example/b\",\"title\":\"de\"}") && Ask("open") && Ask("to:fr") && Has("Download English, French?") && Ask("cancel") && !Has("\"popover\""), "only what is missing, and Cancel");
+
+  // Selected text.
+  const std::string selection = "{\"do\":\"translateText\",\"id\":\"" + page + "\",\"text\":\" Guten Tag \",\"x\":100,\"y\":50,\"width\":80,\"height\":20,\"screen\":[900,600]";
+  Expect(Send(selection + ",\"title\":\"de\"}") && Has("\"note\":\"Translating…\"") && Has("\"side\":\"right\",\"x\":180,\"y\":60"), "beside the selection, where the page has most room");
+  Ordered("\"do\":\"translatorOpen\"", from, "it opens for it");
+  Translator(R"({\"ready\":true})");
+  Ordered("\\\"n\\\":3", from, "its text goes");
+  Translator(R"({\"n\":3,\"from\":0,\"texts\":[\"Good day &amp; night\"],\"done\":true})");
+  Expect(Has("\"text\":\"Good day & night\"") && Ask("selection:copy") && !Has("\"selection\":{\"page\""), "the translation, which Copy takes");
+  Ordered("\"do\":\"copy\",\"text\":\"Good day & night\"", from, "to the clipboard");
+  Expect(Send(selection + ",\"title\":\"en\"}") && Has("This text is already in English.") && Ask("selection:close"), "one already in the language");
+
+  // The choices.
+  Expect(Ask("always") && Ask("open") && Has("\"on\":true,\"title\":\"Always Translate German\""), "always German");
+  Expect(Ask("close"), "closed");
+  Frames(page, R"({\"1\":\"{\\\"u\\\":[[1,\\\"Tag\\\"]],\\\"more\\\":false,\\\"out\\\":1}\"})", from);
+  Ordered("\\\"n\\\":4", from, "which translates the page at once");
+  Translator(R"({\"n\":4,\"from\":0,\"texts\":[\"Day\"],\"done\":true})");
+  Expect(Has("\"line\":\"Translated\"") && Ask("open") && Ask("press"), "and back");
+  Expect(Ask("neverSite") && !Has("\"line\":\"Translation Available\""), "this site no more");
+  Expect(Send(R"({"do":"openSettings","title":"privacy"})") && Send(R"({"do":"setSetting","title":"translation","url":""})"), "the settings' list");
+  Expect(Has("\"installed\":[{\"detail\":\"1 MB\",\"id\":\"de\",\"title\":\"German\"}]") && Has("\"always\":[{\"id\":\"de\"") && Has("\"sites\":[{\"id\":\"zeitung.example\""), "has them all");
+  Expect(Ask("list:never", ",\"text\":\"fr\",\"on\":true") && Has("\"never\":[{\"id\":\"fr\"") && !Ask("list:always", ",\"text\":\"xx\",\"on\":true"), "and takes more");
+  Expect(Ask("list:site", ",\"text\":\"zeitung.example\",\"on\":false") && Has("\"sites\":[]"), "or fewer");
+  Expect(Ask("list:close") && Send(R"({"do":"closeSettings"})"), "closed");
+}
+
+void TranslateAgain() {
+  size_t from = 0;
+  const std::string page = GermanPage("https://zeitung.example/c");
+  Ordered("\"do\":\"evaluateFrames\",\"id\":\"" + page + "\"", from, "German is translated as it opens, with the languages of the last run");
+  Frames(page, R"({\"1\":\"{\\\"u\\\":[[1,\\\"Tag\\\"]],\\\"more\\\":false,\\\"out\\\":1}\"})", from);
+  Ordered("\"do\":\"translatorOpen\"", from, "the translator opens");
+  // The page goes elsewhere meanwhile: what comes late is nothing's.
+  Send("{\"do\":\"pageCommitted\",\"id\":\"" + page + "\",\"url\":\"https://other.example/\"}");
+  Translator(R"({\"ready\":true})");
+  from = orders.size();
+  Translator(R"({\"n\":1,\"from\":0,\"texts\":[\"Day\"],\"done\":true})");
+  Settle();
+  Expect(orders.find("put(", from) == std::string::npos && !Has("\"line\":"), "nothing is left of it");
+  Expect(Send(R"({"do":"openSettings","title":"about"})") && Has("Reset Translated-site Prompts") && Send(R"({"do":"setSetting","title":"resetTranslation","url":""})") && !Has("Reset Translated-site Prompts"), "the choices go, and the button says Done");
+  Expect(Send(R"({"do":"openSettings","title":"privacy"})") && Send(R"({"do":"setSetting","title":"translation","url":""})") && Has("\"always\":[]") && Has("\"never\":[]"), "all of them");
+  Expect(Ask("list:remove", ",\"text\":\"de\"") && Has("\"installed\":[]") && !std::filesystem::exists(std::string(getenv("CRA_DATA_DIR")) + "/Translation/de-en"), "and a language");
+}
+
 }  // namespace
 
 // New tab opens > Web Page.
@@ -2121,8 +2246,8 @@ int main(int argc, char** argv) {
   if (mode == "trust" && argc > 2) return Trust(argv[2]);
 #endif
   const bool syncs = mode.starts_with("sync-") && argc > 2;
-  Expect(syncs || mode == "update" || mode == "sidebar" || mode == "easels" || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || mode == "sleep" || (mode == "places" && argc > 2) || mode == "onboarding" || mode == "french" || mode == "other",
-         "usage: shell_test make|check|live|live-again|archive|import|kept|sleep|sidebar|easels|reading|places <ids>|onboarding|french|other");
+  Expect(syncs || mode == "update" || mode == "sidebar" || mode == "easels" || mode.starts_with("translate") || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || mode == "sleep" || (mode == "places" && argc > 2) || mode == "onboarding" || mode == "french" || mode == "other",
+         "usage: shell_test make|check|live|live-again|archive|import|kept|sleep|sidebar|easels|translate|translate-again|reading|places <ids>|onboarding|french|other");
   if (mode == "sidebar") std::ofstream(std::string(getenv("CRA_DATA_DIR")) + "/quick-action-scripts.json") << R"({"hop": "return 'https://example.org/hop/' + args[0];"})";
   Expect(!Send("{\"do\":\"reopenTab\"}"), "no command before the start");
   if (mode == "french" || mode == "other") {
@@ -2155,7 +2280,7 @@ int main(int argc, char** argv) {
     std::printf("shell_test archive: ok\n");
     return 0;
   }
-  if (syncs || mode == "sidebar" || mode == "easels" || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || mode == "import" || mode == "kept" || mode == "sleep" || mode == "places" || mode == "onboarding") {
+  if (syncs || mode == "sidebar" || mode == "easels" || mode.starts_with("translate") || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || mode == "import" || mode == "kept" || mode == "sleep" || mode == "places" || mode == "onboarding") {
     if (syncs) {
       Sync(mode, argv[2]);
     } else if (mode == "sidebar") {
@@ -2172,6 +2297,10 @@ int main(int argc, char** argv) {
       Extensions();
     } else if (mode == "easels") {
       Easels();
+    } else if (mode == "translate") {
+      Translate();
+    } else if (mode == "translate-again") {
+      TranslateAgain();
     } else if (mode == "import") {
       Import();
     } else if (mode == "kept") {

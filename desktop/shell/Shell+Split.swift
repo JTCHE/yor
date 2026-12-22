@@ -152,7 +152,7 @@ extension Shell {
                               loading: nav.loading, pinned: pinned,
                               address: easel ? .init(host: host) : ToolbarAddressText.make(url: url, host: host, showsFullURL: store.settings.toolbarShowsFullURL),
                               colour: easel ? EaselTones(dark: shownDark).barColor : ToolbarColor.hex(reported: nav.colour, remembered: item.tab?.themeColor),
-                              reader: shared.reader.button(item.id).shown(store.settings.showReaderButton))
+                              reader: shared.reader.button(item.id).shown(store.settings.showReaderButton), translate: easel ? nil : translateButton(item.id))
     }
 
     /// PaneToolbarView.splitMenu.
@@ -261,6 +261,7 @@ extension Shell {
         case "editURL", "copyURL", "addSplitView", "toggleSidebar", "capturePage", "captureFullPage", "manageExtensions", "toggleToolbar": perform(name)
         case "sites": (siteControls, developerExtensions) = (true, false)
         case "reader": perform("readerMode")
+        case "translate": showTranslate(id, field: false)
         case "extension" where parts.count == 2: shared.publish(); order("runExtension", text: parts[1])
         case "close": closePane(id)
         case "separate": separate(id)

@@ -26,7 +26,8 @@ import WinSDK
                                         paks: locales.flatMap { try? FileManager.default.contentsOfDirectory(atPath: $0.path) } ?? [])
     }
 
-    private static var preferred: [String] {
+    /// The languages the computer is set to, the most wanted first.
+    static var preferred: [String] {
         #if os(Windows)
         var count: ULONG = 0, size: ULONG = 0
         guard GetUserPreferredUILanguages(DWORD(MUI_LANGUAGE_NAME), &count, nil, &size), size > 0 else { return [] }

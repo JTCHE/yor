@@ -2,7 +2,7 @@
 """list_server.py <certificate and key> [folder of releases]: block lists as real servers send them: over TLS, late, in pieces, on a connection left open.
 
 And feeds for the live folders: /feed.xml, which gets one more story each time it is asked, /moved that leads to it, /private and
-/nothing. And releases to update to, from the folder given second (make_update.py). On port 8099 of localhost; says what it was asked.
+/nothing. And releases to update to, from the folder given second (make_update.py), with languages in it (make_translation.py). On port 8099 of localhost; says what it was asked.
 """
 import pathlib
 import ssl
@@ -38,6 +38,9 @@ class Lists(BaseHTTPRequestHandler):
             return self.answer(302, Location="/feed.xml")
         if self.path in ("/private", "/nothing"):
             return self.answer(401 if self.path == "/private" else 200, "<html></html>")
+        if self.path.startswith("/models/"):
+            at = pathlib.Path(sys.argv[2], "models", self.path.split("/")[-1])
+            return self.answer(200, at.read_bytes()) if at.is_file() else self.answer(404)
         if self.path.startswith("/updates-"):
             kind, _, rest = self.path[1:].partition("/")
             at = pathlib.Path(sys.argv[2], kind, rest.split("/")[-1])
