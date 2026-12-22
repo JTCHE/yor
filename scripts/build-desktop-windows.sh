@@ -107,10 +107,12 @@ podman run --rm --init --network none --userns=keep-id --security-opt label=disa
       if [ -n "$from" ]; then cp "$from" /cra/; queue+=("/cra/$(basename "$from")"); else echo "$dll"; fi
     done
   done | sort -fu | tr "\n" " " | sed "s/^/of Windows: /"; echo'
-rm -rf "$TO/ui" "$TO/blocklist" "$TO/live-folder-plugins"
+rm -rf "$TO/ui" "$TO/blocklist" "$TO/live-folder-plugins" "$TO/l10n"
 cp -r "$REPO/desktop/ui/dist" "$TO/ui"
 mkdir -p "$TO/blocklist/chromium"
 cp "$REPO"/resources/blocklist/{adaway.txt,anudeep.txt,NOTICE.txt,page-recovery.js,procedural.js,scriptlet-host-gate.js,scriptlets.js} "$TO/blocklist/"
 cp "$REPO/resources/blocklist/chromium/adshield.js" "$TO/blocklist/chromium/"
 mkdir -p "$TO/live-folder-plugins"; cp -r "$REPO"/resources/live-folder-plugins/{azure-devops,documents,github,gitlab,jira,rss} "$TO/live-folder-plugins/"
+# Its text in other languages.
+cp -r "$REPO/resources/l10n" "$TO/l10n"
 du -sh "$TO"

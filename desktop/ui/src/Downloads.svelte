@@ -1,6 +1,7 @@
 <!-- The downloads over the Library button (DownloadsTray.swift, its measures): four at most, the newest at the bottom, 2 px
      past the tab list's area; they rise 5 px and fade in, the bottom one first. -->
 <script lang="ts">
+  import { t } from "./l10n";
   import Badge from "./DownloadBadge.svelte";
   import type { Command, Download } from "./host";
   import { icon } from "./media";
@@ -16,7 +17,7 @@
   }
 </script>
 
-<ul class={{ shown }} aria-label="Downloads">
+<ul class={{ shown }} aria-label={t("Downloads")}>
   {#each rows as row, i (row.id)}
     <li style:transition-delay="{(rows.length - 1 - i) * (shown ? 25 : 15)}ms">
       <button class={["row", { file: row.path }]} oncontextmenu={(e) => menu(e, row)} onclick={() => row.path && act(row, "open")}>
@@ -27,7 +28,7 @@
         </span>
         <span class="name">{row.name}</span><span class="line">{row.line}</span>
       </button>
-      {#if row.picture === "badge"}<button class="cancel" aria-label="Cancel Download" onclick={() => act(row, "cancel")}><svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="m1.500 1.500 7 7M8.500 1.500l-7 7" /></svg></button>{/if}
+      {#if row.picture === "badge"}<button class="cancel" aria-label={t("Cancel Download")} onclick={() => act(row, "cancel")}><svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="m1.500 1.500 7 7M8.500 1.500l-7 7" /></svg></button>{/if}
     </li>
   {/each}
 </ul>

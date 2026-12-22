@@ -1,13 +1,14 @@
 <!-- The window's own buttons, the Mac's: the desktop's title bar is gone. -->
 <script lang="ts">
+  import { t } from "./l10n";
   import type { Command } from "./host";
   let { send }: { send: (c: Command) => void } = $props();
 </script>
 
 <div class="lights" data-control>
-  <button class="shut" aria-label="Close window" onclick={() => send({ do: "closeWindow" })}></button>
-  <button class="small" aria-label="Minimize window" onclick={() => send({ do: "minimizeWindow" })}></button>
-  <button class="big" aria-label="Zoom window" onclick={() => send({ do: "zoomWindow" })}></button>
+  <button class="shut" aria-label={t("Close window")} onclick={() => send({ do: "closeWindow" })}></button>
+  <button class="small" aria-label={t("Minimize window")} onclick={() => send({ do: "minimizeWindow" })}></button>
+  <button class="big" aria-label={t("Zoom window")} onclick={() => send({ do: "zoomWindow" })}></button>
 </div>
 
 <style>

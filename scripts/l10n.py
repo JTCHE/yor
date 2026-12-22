@@ -8,15 +8,21 @@ resources/l10n/<code>.lproj with Localizable.strings (and Localizable.stringsdic
 
     scripts/l10n.py check            the files read, every translation fits its key, counted text is safe, and no iPhone
                                      text skips L10n (scripts/test.sh runs this; a missing translation never fails it)
-    scripts/l10n.py plain            the iPhone text that skips L10n and isn't in Tests/l10n-english.tsv
+    scripts/l10n.py plain            the iPhone and desktop text that skips L10n and isn't in Tests/l10n-english.tsv (or -desktop.tsv)
     scripts/l10n.py status [code]    how much of Cra each language translates, Mac and iPhone; with a code, what's left
     scripts/l10n.py update <code>    adds what <code> doesn't translate yet to its file, commented out, for its translator
-    scripts/l10n.py keys             every key, where it is written (--platform mac|ios)
+                                     (`update <code> desktop`: Windows' and Linux's text)
+    scripts/l10n.py keys             every key, where it is written (--platform mac|ios|desktop)
+
+Windows and Linux (`desktop`) are counted apart: they show the text of the Mac's files they share (Package.swift), that of
+CraCore's types these name, and their own, in desktop/shell, CraCore's Desktop*.swift and desktop/ui (`t("…")`, desktop/ui/src/l10n.ts).
+Their languages are resources/l10n/shipped-desktop.txt's.
 
 A language ships (resources/l10n/shipped.txt) once it translates 90 % of Cra's text on that platform; after that a new
 string shows in English until it is translated, and the language stays.
 """
 import importlib.util
+import json
 import os
 import plistlib
 import re
@@ -34,6 +40,8 @@ SOURCES = [
     ("iOS/CraWidgets", "ios"),
     ("iOS/CraShare", "ios"),
 ]
+# Windows' and Linux's own text; DesktopFilterLists.swift's is the Mac's too, from its own files.
+DESKTOP_ONLY = re.compile(r"/CraCore/Desktop(?!FilterLists)\w*\.swift$")
 CALL = re.compile(r"\bL10n\.(tr|key|plural)\(\s*")
 
 
@@ -189,7 +197,7 @@ def keys():
             dns.sort()
             for fn in sorted(fns):
                 path = os.path.join(dp, fn)
-                if not fn.endswith(".swift") or path in seen_files:
+                if not fn.endswith(".swift") or path in seen_files or DESKTOP_ONLY.search(path):
                     continue
                 seen_files.add(path)
                 src = read_text(path)
@@ -228,11 +236,96 @@ def keys():
     return found
 
 
+# Types the shared files name for what only the Mac has: iCloud, agents, easels and translated pages.
+DESKTOP_NEVER_SHOWS = {"CloudSync.swift", "SettingsSync.swift", "AgentMarks.swift", "EaselObjects.swift", "PageTranslation.swift"}
+UI_CALL = re.compile(r'(?<![\w.$])(t|halves|plural|lookup)\(\s*"((?:[^"\\]|\\.)*)"')
+# What a live folder's plugin gives the menus and dialogs to show (LiveFolderPluginPresentation).
+PLUGIN_TEXT = re.compile(r'\b"?(?:folderTitle|menuTitle|title|description|message|item|note|name|invalidTitle|invalidMessage|notSignedIn|rateLimited|'
+                         r'unexpectedPage|network|warning|emptyText|failureText|actionMessage)"?:\s*(?:[^",{}]*\?\s*)?"((?:[^"\\]|\\.)*)"')
+
+
+def swift_keys(path):
+    """[(text, kind, line)] for every L10n call of a Swift file."""
+    src, out = read_text(path), []
+    for m in CALL.finditer(strip_comments(src)):
+        e = scan_literal(src, m.end()) if src.startswith('"', m.end()) else -1
+        if e > 0:
+            plural = m.group(1) == "plural"
+            out.append((src[m.end() + 1:e - 1] if plural else key_of(src[m.end():e]), "plural" if plural else "text", src.count("\n", 0, m.end()) + 1))
+    return out
+
+
+def desktop_shared():
+    """The Mac's files the desktop is built with: Package.swift's `shared`."""
+    package = read_text(os.path.join(ROOT, "Package.swift"))
+    listed = re.search(r"^let shared = \[(.*?)\]", package, re.M | re.S)
+    return [f"Sources/Cra/{name}.swift" for name in re.findall(r'"([^"]+)"', listed.group(1))]
+
+
+def desktop_swift():
+    """Windows' and Linux's own Swift."""
+    out = []
+    for folder in ("desktop/shell", "Packages/CraCore/Sources/CraCore"):
+        for fn in sorted(os.listdir(os.path.join(ROOT, folder))):
+            if fn.endswith(".swift") and (folder == "desktop/shell" or DESKTOP_ONLY.search(f"/CraCore/{fn}")):
+                out.append(f"{folder}/{fn}")
+    return out
+
+
+def desktop_keys():
+    """Every key Windows and Linux show, as `keys` gives the Mac's."""
+    found = OrderedDict()
+
+    def add(text, kind, place):
+        k = found.setdefault(text, Key(text, kind))
+        if kind == "plural":
+            k.kind = "plural"
+        k.platforms.add("desktop")
+        k.places.append(place)
+
+    core = "Packages/CraCore/Sources/CraCore"
+    files = desktop_swift() + desktop_shared()
+    named = set()
+    for rel in files:
+        named.update(re.findall(r"\b[A-Z]\w+", strip_comments(read_text(os.path.join(ROOT, rel)))))
+    for fn in sorted(os.listdir(os.path.join(ROOT, core))):
+        # CraCore's text the desktop can show: that of the types its files name.
+        if fn.endswith(".swift") and fn not in DESKTOP_NEVER_SHOWS:
+            declared = re.findall(r"^(?:\w+ )*(?:struct|enum|class|actor|protocol|extension) ([A-Z]\w+)", read_text(os.path.join(ROOT, core, fn)), re.M)
+            if named.intersection(declared):
+                files.append(f"{core}/{fn}")
+    for rel in OrderedDict.fromkeys(files):
+        for text, kind, line in swift_keys(os.path.join(ROOT, rel)):
+            add(text, kind, f"{rel}:{line}")
+    ui = "desktop/ui/src"
+    for fn in sorted(os.listdir(os.path.join(ROOT, ui))):
+        # demo.ts is the stand-in shell of a plain browser.
+        if not fn.endswith((".svelte", ".ts")) or fn == "demo.ts":
+            continue
+        src = read_text(os.path.join(ROOT, ui, fn))
+        for m in UI_CALL.finditer(src):
+            add(json.loads(f'"{m.group(2)}"'), "plural" if m.group(1) == "plural" else "text", f"{ui}/{fn}:{src.count(chr(10), 0, m.start()) + 1}")
+    plugins = "resources/live-folder-plugins"
+    for dp, dns, fns in os.walk(os.path.join(ROOT, plugins)):
+        dns.sort()
+        for fn in sorted(fns):
+            if fn not in ("main.js", "manifest.json"):
+                continue
+            path = os.path.join(dp, fn)
+            src = read_text(path)
+            for m in PLUGIN_TEXT.finditer(src):
+                text = unescape_strings(m.group(1))
+                if text:
+                    add(text.replace("%", "%%"), "text", f"{os.path.relpath(path, ROOT)}:{src.count(chr(10), 0, m.start()) + 1}")
+    return found
+
+
 # MARK: iPhone text that skips L10n
 
 # Every literal in these that reads like words goes through L10n, or is listed with its reason in ENGLISH_LIST.
 PLAIN_SOURCES = ["Packages/CraCore/Sources/CraCore/Mobile", "iOS/Cra", "iOS/CraShare", "iOS/CraWidgets"]
 ENGLISH_LIST = os.path.join(ROOT, "Tests", "l10n-english.tsv")
+DESKTOP_ENGLISH_LIST = os.path.join(ROOT, "Tests", "l10n-english-desktop.tsv")
 # What stands right before a literal nobody reads: names of pictures and files, launch options, logs, what a model is told.
 UNREAD = re.compile(
     r"(?:\bL10n\.(?:tr|key|plural)\(\s*|\bone:\s*|\baccessibilityIdentifier\s*(?:=|\()\s*|\b(?:UI)?Image\((?:named:\s*)?|"
@@ -326,44 +419,53 @@ def plain_in(source):
     return out
 
 
-def english_list():
-    """({(file, text): reason}, errors) from Tests/l10n-english.tsv: file, text, why it stays English."""
+def english_list(path=ENGLISH_LIST):
+    """({(file, text): reason}, errors) from Tests/l10n-english.tsv: file, text (or * for all of its text), why it stays English."""
     out, errors = {}, []
-    if not os.path.exists(ENGLISH_LIST):
+    if not os.path.exists(path):
         return out, errors
-    for n, line in enumerate(read_text(ENGLISH_LIST).splitlines(), 1):
+    name = os.path.relpath(path, ROOT)
+    for n, line in enumerate(read_text(path).splitlines(), 1):
         if not line.strip() or line.startswith("#"):
             continue
         parts = line.split("\t")
         if len(parts) != 3 or not all(p.strip() for p in parts):
-            errors.append(f"Tests/l10n-english.tsv:{n}: a line is file, text and reason, with tabs between")
+            errors.append(f"{name}:{n}: a line is file, text and reason, with tabs between")
             continue
         out[(parts[0], parts[1])] = parts[2]
     return out, errors
 
 
-def plain():
-    """The errors for iPhone text that skips L10n, and for lines of the list nothing needs any more."""
-    allowed, errors = english_list()
-    used = set()
-    for folder in PLAIN_SOURCES:
+def swift_under(folders):
+    for folder in folders:
         for dp, dns, fns in os.walk(os.path.join(ROOT, folder)):
             dns.sort()
             for fn in sorted(fns):
-                if not fn.endswith(".swift"):
-                    continue
-                path = os.path.join(dp, fn)
-                rel = os.path.relpath(path, ROOT)
-                for line, text in plain_in(read_text(path)):
-                    shown = escape_strings(text)
-                    if (rel, shown) in allowed:
-                        used.add((rel, shown))
-                    else:
-                        errors.append(f"{rel}:{line}: \"{shown}\" skips L10n: write L10n.tr(…), or list it in "
-                                      "Tests/l10n-english.tsv with why nobody reads it")
+                if fn.endswith(".swift"):
+                    yield os.path.relpath(os.path.join(dp, fn), ROOT)
+
+
+def plain():
+    """The errors for iPhone and desktop text that skips L10n, and for lines of the lists nothing needs any more."""
+    return plain_of(swift_under(PLAIN_SOURCES), ENGLISH_LIST) + plain_of(desktop_swift(), DESKTOP_ENGLISH_LIST)
+
+
+def plain_of(files, path):
+    allowed, errors = english_list(path)
+    name = os.path.relpath(path, ROOT)
+    used = set()
+    for rel in files:
+        for line, text in plain_in(read_text(os.path.join(ROOT, rel))):
+            shown = escape_strings(text)
+            entry = (rel, shown) if (rel, shown) in allowed else (rel, "*")
+            if entry in allowed:
+                used.add(entry)
+            else:
+                errors.append(f"{rel}:{line}: \"{shown}\" skips L10n: write L10n.tr(…), or list it in "
+                              f"{name} with why nobody reads it")
     for rel, shown in allowed:
         if (rel, shown) not in used:
-            errors.append(f"Tests/l10n-english.tsv: {rel} no longer has \"{shown}\"")
+            errors.append(f"{name}: {rel} no longer has \"{shown}\"")
     return errors
 
 
@@ -515,16 +617,16 @@ def languages():
     return sorted(d[:-6] for d in os.listdir(L10N) if d.endswith(".lproj") and d != "en.lproj")
 
 
-def shipped():
+def shipped(name="shipped.txt", platforms=("mac", "ios")):
     """{code: {platforms}} from shipped.txt ("ru", or "ru mac", one a line)."""
     out = {}
-    path = os.path.join(L10N, "shipped.txt")
+    path = os.path.join(L10N, name)
     if not os.path.exists(path):
         return out
     for line in read_text(path).splitlines():
         parts = line.split("#", 1)[0].split()
         if parts:
-            out[parts[0]] = set(parts[1:]) or {"mac", "ios"}
+            out[parts[0]] = set(parts[1:]) or set(platforms)
     return out
 
 
@@ -558,10 +660,10 @@ def translated_keys(code):
 
 def check():
     errors, warnings = [], []
-    found = keys()
+    found, desktop = keys(), desktop_keys()
     english_plurals, errs = plural_keys(os.path.join(L10N, "en.lproj", "Localizable.stringsdict"))
     errors += errs
-    for k in found.values():
+    for k in [*found.values(), *(k for k in desktop.values() if k.text not in found)]:
         if k.kind == "plural":
             if k.text not in english_plurals:
                 errors.append(f"{k.places[0]}: L10n.plural({k.text!r}) has no English forms in "
@@ -572,7 +674,7 @@ def check():
         problem = plural_problem(entry)
         if problem:
             errors.append(f"resources/l10n/en.lproj/Localizable.stringsdict: {key!r}: {problem}")
-    for folder, _ in SOURCES:
+    for folder in [f for f, _ in SOURCES] + ["desktop/shell"]:
         for dp, _, fns in os.walk(os.path.join(ROOT, folder)):
             for path in (os.path.join(dp, fn) for fn in sorted(fns) if fn.endswith(".swift")):
                 for line in views_in_text(read_text(path)):
@@ -580,7 +682,7 @@ def check():
                     if problem not in errors:
                         errors.append(problem)
     errors += plain()
-    known = set(found)
+    known = set(found) | set(desktop)
     for code in languages():
         folder = os.path.join(L10N, f"{code}.lproj")
         strings = os.path.join(folder, "Localizable.strings")
@@ -613,6 +715,15 @@ def check():
         bad = platforms - {"mac", "ios"}
         if bad:
             errors.append(f"resources/l10n/shipped.txt: {code}: platforms are mac and ios, not {', '.join(sorted(bad))}")
+    desktop_ship = shipped("shipped-desktop.txt", ("desktop",))
+    for code, platforms in desktop_ship.items():
+        if code not in languages():
+            errors.append(f"resources/l10n/shipped-desktop.txt: {code} has no resources/l10n/{code}.lproj")
+        elif platforms != {"desktop"}:
+            errors.append(f"resources/l10n/shipped-desktop.txt: {code}: a line is a code alone")
+        elif coverage(desktop, translated_keys(code), "desktop")[0] < 1:
+            done, wanted = coverage(desktop, translated_keys(code), "desktop")[1:]
+            warnings.append(f"{code}: {wanted - done} desktop strings show in English (scripts/l10n.py status {code})")
     for w in warnings:
         print("l10n: note: " + w)
     if errors:
@@ -624,36 +735,43 @@ def check():
     summary = ", ".join(f"{c} {coverage(found, translated_keys(c), 'mac')[0]:.0%}/{coverage(found, translated_keys(c), 'ios')[0]:.0%}"
                         + (" shipped" if c in ship else "") for c in languages())
     print(f"l10n: ok, {mac} Mac and {ios} iPhone strings" + (f"; Mac/iPhone: {summary}" if summary else ""))
+    summary = ", ".join(f"{c} {coverage(desktop, translated_keys(c), 'desktop')[0]:.0%}" + (" shipped" if c in desktop_ship else "") for c in languages())
+    print(f"l10n: {len(desktop)} Windows and Linux strings; {summary}")
 
 
 def status(code=None):
-    found = keys()
-    ship = shipped()
+    found, desktop = keys(), desktop_keys()
+    ship, desktop_ship = shipped(), shipped("shipped-desktop.txt", ("desktop",))
     if code is None:
-        print(f"{'language':10} {'Mac':>6} {'iPhone':>7}  shipped")
+        print(f"{'language':10} {'Mac':>6} {'iPhone':>7} {'desktop':>8}  shipped")
         for c in languages():
             t = translated_keys(c)
             m, i = coverage(found, t, "mac"), coverage(found, t, "ios")
-            print(f"{c:10} {m[0]:6.0%} {i[0]:7.0%}  {' '.join(sorted(ship.get(c, []))) or '-'}"
+            print(f"{c:10} {m[0]:6.0%} {i[0]:7.0%} {coverage(desktop, t, 'desktop')[0]:8.0%}  "
+                  f"{' '.join(sorted(ship.get(c, set()) | desktop_ship.get(c, set()))) or '-'}"
                   + (f"   (ready to ship: {', '.join(p for p, cov in (('mac', m[0]), ('ios', i[0])) if cov >= SHIP_THRESHOLD)})"
                      if c not in ship and max(m[0], i[0]) >= SHIP_THRESHOLD else ""))
         return
     t = translated_keys(code)
-    missing = [k for k in found.values() if k.text not in t]
+    for k in found.values():
+        if k.text in desktop:
+            k.platforms.add("desktop")
+    missing = [k for k in [*found.values(), *(k for k in desktop.values() if k.text not in found)] if k.text not in t]
     for k in missing:
         print(f"{k.text!r}  ({', '.join(sorted(k.platforms))}; {k.places[0]})")
     entries, _ = read_strings(os.path.join(L10N, f"{code}.lproj", "Localizable.strings")) \
         if os.path.exists(os.path.join(L10N, f"{code}.lproj", "Localizable.strings")) else ([], [])
-    stale = [k for k, _, _ in entries if k not in found and not k.startswith("trigger.")]
+    stale = [k for k, _, _ in entries if k not in found and k not in desktop and not k.startswith("trigger.")]
     if stale:
         print(f"\n{len(stale)} translations for text Cra no longer has:")
         for k in stale:
             print(f"  {k!r}")
     m, i = coverage(found, t, "mac"), coverage(found, t, "ios")
-    print(f"\n{code}: Mac {m[1]}/{m[2]} ({m[0]:.0%}), iPhone {i[1]}/{i[2]} ({i[0]:.0%}); {len(missing)} to go")
+    d = coverage(desktop, t, "desktop")
+    print(f"\n{code}: Mac {m[1]}/{m[2]} ({m[0]:.0%}), iPhone {i[1]}/{i[2]} ({i[0]:.0%}), desktop {d[1]}/{d[2]} ({d[0]:.0%}); {len(missing)} to go")
 
 
-def update(code):
+def update(code, platform=None):
     if not re.fullmatch(r"[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|\d{3}))?", code):
         sys.exit(f"l10n: {code!r} isn't a language code (ru, pt-BR, zh-Hans)")
     folder = os.path.join(L10N, f"{code}.lproj")
@@ -665,7 +783,7 @@ def update(code):
     have = {k for k, _, _ in read_strings(path)[0]} if os.path.exists(path) else set()
     # Lines already waiting, commented out, aren't added twice.
     waiting = set(unescape_strings(m.group(1)) for m in re.finditer(r'^//\s*"((?:[^"\\]|\\.)*)"\s*=', existing, re.M))
-    found = keys()
+    found = desktop_keys() if platform == "desktop" else keys()
     plurals = {k for k in found.values() if k.kind == "plural"}
     todo = [k for k in found.values() if k.kind != "plural" and k.text not in have and k.text not in waiting]
     if todo:
@@ -680,7 +798,7 @@ def update(code):
 
 
 def list_keys(platform=None):
-    for k in keys().values():
+    for k in (desktop_keys() if platform == "desktop" else keys()).values():
         if platform and platform not in k.platforms:
             continue
         print(f"{k.text!r}\t{','.join(sorted(k.platforms))}\t{k.places[0]}")
@@ -695,12 +813,12 @@ def main(argv):
         check()
     elif cmd == "plain":
         problems = plain()
-        print("\n".join(problems) or "l10n: every iPhone text goes through L10n")
+        print("\n".join(problems) or "l10n: every iPhone and desktop text goes through L10n")
         sys.exit(1 if problems else 0)
     elif cmd == "status":
         status(argv[2] if len(argv) > 2 else None)
     elif cmd == "update" and len(argv) > 2:
-        update(argv[2])
+        update(argv[2], "desktop" if "desktop" in argv[3:] else None)
     elif cmd == "keys":
         platform = argv[argv.index("--platform") + 1] if "--platform" in argv else None
         list_keys(platform)

@@ -37,7 +37,7 @@ extension Shell {
         let own = space.searchEngine?.lowercased()
         let choices = ChromiumSearchEngine.spaceChoices(among: engines.keywords(profilePath: path, custom: store.settings.customSearchEngines))
         return SpaceMenuState(header: rows(.header), dock: rows(.dock), library: rows(.library),
-                              usual: "Default (\(engines.defaultEngine(profilePath: path, legacy: store.settings.searchEngine).name))",
+                              usual: L10n.tr("Default (\(engines.defaultEngine(profilePath: path, legacy: store.settings.searchEngine).name))"),
                               engine: own.flatMap { own in choices.first { $0.keyword.lowercased() == own }?.keyword ?? own },
                               engines: choices.map { .init(keyword: $0.keyword, name: $0.name) })
     }

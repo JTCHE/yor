@@ -61,9 +61,9 @@ extension Shell {
         let actions = bindings.actions.filter { $0.section != .help && offers($0.id) }
         let presses = actions.map { action in (action, action.shortcuts.map(DesktopKeys.press)) }
         return presses.map { action, keys in
-            .init(id: action.id, name: action.name, keys: keys.map(\.display), custom: bindings.isOverridden(action.id),
+            .init(id: action.id, name: L10n.lookup(action.name), keys: keys.map(\.display), custom: bindings.isOverridden(action.id),
                   priority: bindings.priority(of: action.id),
-                  conflicts: keys.first.map { key in presses.filter { $0.0.id != action.id && $0.1.contains(key) }.map(\.0.name) } ?? [])
+                  conflicts: keys.first.map { key in presses.filter { $0.0.id != action.id && $0.1.contains(key) }.map { L10n.lookup($0.0.name) } } ?? [])
         }.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 

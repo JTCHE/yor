@@ -1,6 +1,7 @@
 <!-- Over the pages: the link under the pointer (StatusBubbleView), find in page (FindBarView) and Back's or Forward's menu
      (BackForwardMenuView). Sizes and times are CraCore's (page.json, written by DesktopPageLook.json). -->
 <script lang="ts">
+  import { t } from "./l10n";
   import { onDestroy, untrack } from "svelte";
   import type { Attachment } from "svelte/attachments";
   import Favicon from "./Favicon.svelte";
@@ -88,13 +89,13 @@
   <div class="find" role="search" style:left="{at.x + at.w - look.find.width - look.find.inset}px" style:top="{at.y + look.find.inset}px" style:width="{look.find.width}px" style:height="{look.find.height}px"
     style:padding-right="{look.find.trailing}px" {@attach cover(at.x, at.y, at.w)}>
     <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M11.400 7.200a4.200 4.200 0 1 1-8.400 0 4.200 4.200 0 0 1 8.400 0ZM10.300 10.300l3 3" /></svg>
-    <input bind:this={field} bind:value={typed} oninput={() => act("find", { text: typed })} onkeydown={key} placeholder={look.find.placeholder} aria-label="Find in page" spellcheck="false" autocomplete="off" />
+    <input bind:this={field} bind:value={typed} oninput={() => act("find", { text: typed })} onkeydown={key} placeholder={t("Find in page...")} aria-label={t("Find in page")} spellcheck="false" autocomplete="off" />
     {#if find.matches}<span class="count">{find.matches}</span>
-      {#each [["Previous", look.find.up, "findPrevious"], ["Next", look.find.down, "findNext"]] as [name, path, verb]}
+      {#each [[t("Previous"), look.find.up, "findPrevious"], [t("Next"), look.find.down, "findNext"]] as [name, path, verb]}
         <button aria-label={name} onclick={() => act(verb!)}><svg width={look.find.arrowBox[0]} height={look.find.arrowBox[1]} fill="none" stroke="currentColor" stroke-width={look.find.arrowLine} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={path} /></svg></button>
       {/each}
-    {:else if find.none}<span class="none" style:color={look.find.red}>{look.find.none}</span>{/if}
-    <button class="close" aria-label="Close" onclick={() => act("findClose")}><svg width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M1.500 1.500l7 7M8.500 1.500l-7 7" /></svg></button>
+    {:else if find.none}<span class="none" style:color={look.find.red}>{t("NOT FOUND")}</span>{/if}
+    <button class="close" aria-label={t("Close")} onclick={() => act("findClose")}><svg width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M1.500 1.500l7 7M8.500 1.500l-7 7" /></svg></button>
   </div>
 {/if}
 

@@ -12,10 +12,10 @@ public enum DesktopAppMenu {
     public static let quit = "quit"
 
     public static let groups: [[Item]] = [
-        [.init(action: "newTab", title: "New Tab"), .init(action: "newWindow", title: "New Window"),
-         .init(action: "newIncognitoWindow", title: "New Incognito Window")],
-        [.init(action: "openLibrary", title: "Library"), .init(action: "manageExtensions", title: "Extensions"),
-         .init(action: "settings", title: "Settings…")],
-        [.init(action: quit, title: "Quit Cra")],
+        [.init(action: "newTab", title: L10n.tr("New Tab")), .init(action: "newWindow", title: L10n.tr("New Window")),
+         .init(action: "newIncognitoWindow", title: L10n.tr("New Incognito Window"))],
+        [.init(action: "openLibrary", title: L10n.tr("Library")), .init(action: "manageExtensions", title: L10n.tr("Extensions")),
+         .init(action: "settings", title: L10n.tr("Settings…"))],
+        [.init(action: quit, title: L10n.tr("Quit Cra"))],
     ]
 }

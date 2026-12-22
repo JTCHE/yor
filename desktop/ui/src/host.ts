@@ -151,6 +151,8 @@ export interface ThemeEditorState {
 }
 export interface SwitcherState { cards: { id: string; title: string; url?: string; space?: string }[]; selected: number; dark: boolean; highlight: string }
 export interface ShellState {
+  /** The language Cra is in, none for English; and once, when asked (`texts`), its translations (l10n.ts). */
+  language?: string; texts?: Record<string, string>;
   window: string; incognito: boolean;
   /** Its one space is its own: an incognito or Blank Window. */
   standalone: boolean;
@@ -267,6 +269,7 @@ export interface PageExtras {
   history?: { n: number; page: string; forward: boolean; rows: { n: number; title: string; url: string }[]; fill: string; hover: string; ink: string };
 }
 export type Command =
+  | { do: "texts" }
   /** `title` done over the page `id`, or the one shown. */
   | { do: "page"; title: string; id?: string; n?: number; on?: boolean; text?: string }
   | { do: "openTab"; url: string }

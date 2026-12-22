@@ -99,8 +99,8 @@ public enum DesktopHome {
         HomeExtra.allCases.filter { !($0 == .sites && isPrivate) }.flatMap { extra -> [Row] in
             let own = Row("toggle.\(extra.rawValue)", extra.title, on: choices.shows(extra))
             guard extra == .sites else { return [own] }
-            return [own, Row("addWebsite", "Add Website…", off: row.pinned.count >= FrequentSites.limit, indent: true),
-                    Row("ownSites", "Sites for This Space Only", on: ownSites, indent: true)]
+            return [own, Row("addWebsite", L10n.tr("Add Website…"), off: row.pinned.count >= FrequentSites.limit, indent: true),
+                    Row("ownSites", L10n.tr("Sites for This Space Only"), on: ownSites, indent: true)]
         }
     }
 
@@ -110,8 +110,8 @@ public enum DesktopHome {
         let ticked = background?.ticked ?? .none
         func row(_ kind: HomeBackground.Kind) -> Row { Row("background.\(kind.rawValue)", kind.title, on: kind == ticked) }
         let drawn = backgrounds.filter { $0 != .none } + (background?.hasPicture == true ? [.picture] : [])
-        return [Row("editTheme", "Edit Theme…"),
-                Row(nil, "Background", under: [[row(.none)], drawn.map(row), [Row("choosePicture", "Choose a Picture…")]])]
+        return [Row("editTheme", L10n.tr("Edit Theme…")),
+                Row(nil, L10n.tr("Background"), under: [[row(.none)], drawn.map(row), [Row("choosePicture", L10n.tr("Choose a Picture…"))]])]
     }
 
     /// What a press in that menu does.
@@ -141,7 +141,7 @@ public enum DesktopHome {
     /// The filled button (RiseHomeView.syncGo): the search engine's name while a search is picked, and whether it takes a press.
     public static func go(searchURL: String?, query: String, selected: Int) -> (title: String, enabled: Bool) {
         let host = searchURL.flatMap { URL(string: $0)?.host }
-        return (host.map { FrequentSites.title(host: FrequentSites.hostKey("https://\($0)/") ?? $0, frontPageTitle: nil) } ?? "Go",
+        return (host.map { FrequentSites.title(host: FrequentSites.hostKey("https://\($0)/") ?? $0, frontPageTitle: nil) } ?? L10n.tr("Go"),
                 !query.trimmingCharacters(in: .whitespaces).isEmpty || selected > 0)
     }
 

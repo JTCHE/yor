@@ -20,6 +20,10 @@ public struct L10nCatalog: @unchecked Sendable {
     /// The counted texts each of those files has in a form that reads one whole number (`L10nPlurals.safeKeys`).
     let pluralKeys: Set<String>
     let englishPluralKeys: Set<String>
+    #if !canImport(Darwin)
+    /// Foundation for Linux and Windows reads no .stringsdict (its Bundle ends the process on an entry): read here.
+    let pluralForms: L10nPluralForms?, englishPluralForms: L10nPluralForms?
+    #endif
 
     /// The pseudo-language (`CRA_PSEUDO_L10N=1`): every looked-up text comes back accented, longer and in brackets,
     /// so text that skips the lookup, or gets cut off, stands out.
@@ -43,10 +47,10 @@ public struct L10nCatalog: @unchecked Sendable {
         pluralKeys = L10nPlurals.safeKeys(in: pluralBundle)
         englishPluralKeys = L10nPlurals.safeKeys(in: englishPluralBundle)
         #else
-        // Foundation for Linux and Windows reads no .stringsdict: its Bundle ends the process on an entry. The key's own
-        // English is used there.
         pluralKeys = []
         englishPluralKeys = []
+        pluralForms = pluralBundle.map { L10nPluralForms(folder: $0.bundleURL) }
+        englishPluralForms = englishPluralBundle.map { L10nPluralForms(folder: $0.bundleURL) }
         #endif
     }
 
@@ -61,6 +65,11 @@ public struct L10nCatalog: @unchecked Sendable {
         let strings = (NSDictionary(contentsOf: lproj.appendingPathComponent("Localizable.strings")) as? [String: String]) ?? [:]
         return L10nCatalog(language: language, strings: strings, pluralBundle: Bundle(url: lproj), englishPluralBundle: englishPlurals)
     }
+
+    #if !canImport(Darwin)
+    /// What the desktop's interface looks its own text up in: the translations, and the counted forms by "key|form".
+    public var texts: [String: String] { strings.merging(pluralForms?.flat ?? [:]) { own, _ in own } }
+    #endif
 
     public var isPseudo: Bool { language == Self.pseudoLanguage }
 
@@ -82,12 +91,16 @@ public struct L10nCatalog: @unchecked Sendable {
     /// Counted text, as `%lld tabs` with `count`: the language's `.stringsdict` form for that count, else English's,
     /// else the key with the count in it.
     public func plural(_ key: String, one: String? = nil, _ count: Int) -> String {
-        let format = pluralFormat(key, one: count == 1 ? one : nil)
+        let format = pluralFormat(key, one: count == 1 ? one : nil, count)
         let text = String(format: format.text, locale: Locale(identifier: format.language), Int64(count))
         return isPseudo ? L10nPseudo.transform(text) : text
     }
 
-    private func pluralFormat(_ key: String, one: String?) -> (text: String, language: String) {
+    private func pluralFormat(_ key: String, one: String?, _ count: Int) -> (text: String, language: String) {
+        #if !canImport(Darwin)
+        if !isPseudo, let text = pluralForms?.format(key, count: count, language: language) { return (text, language) }
+        if let text = englishPluralForms?.format(key, count: count, language: "en") { return (text, "en") }
+        #endif
         if !isPseudo, let bundle = pluralBundle, pluralKeys.contains(key) {
             return (bundle.localizedString(forKey: key, value: key, table: nil), language)
         }

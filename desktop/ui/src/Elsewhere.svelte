@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "./l10n";
   import type { Command } from "./host";
 
   /** A tab on screen whose page another window has (PageElsewhere, ElsewhereStandIn): its last picture, dimmed over the
@@ -13,8 +14,8 @@
   <div class="card">
     <svg width="33" height="26" viewBox="0 0 33 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
       <path d="M8 16H4a3 3 0 0 1-3-3V4a3 3 0 0 1 3-3h15a3 3 0 0 1 3 3v2M1 6h21" /><rect x="11" y="9" width="21" height="16" rx="3" /><path d="M11 14h21" /></svg>
-    <div><h2>Open in another window</h2><p>A page shows in one window at a time. Click here to see it in this window.</p></div>
-    <button onclick={() => send({ do: "activateWindow" })}>Show Here</button>
+    <div><h2>{t("Open in another window")}</h2><p>{t("A page shows in one window at a time. Click here to see it in this window.")}</p></div>
+    <button onclick={() => send({ do: "activateWindow" })}>{t("Show Here")}</button>
   </div>
 </div>
 

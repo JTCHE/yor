@@ -1,5 +1,6 @@
 <!-- ProfilesPane: the profiles on the left with + − and rename under them, the chosen one's cards on the right. -->
 <script lang="ts">
+  import { t } from "./l10n";
   import type { Snippet } from "svelte";
   import type { Command, ProfilesState } from "./host";
 
@@ -20,21 +21,21 @@
   <p>{profiles.intro}</p>
   <div class="halves">
     <div class="list">
-      <h3>Your Profiles</h3>
-      <div class="rows" role="listbox" aria-label="Your Profiles">
+      <h3>{t("Your Profiles")}</h3>
+      <div class="rows" role="listbox" aria-label={t("Your Profiles")}>
         {#each profiles.list as p (p.id)}
           <button role="option" aria-selected={p.id === profiles.chosen} onclick={() => send({ do: "profile", title: "choose", ...(p.id ? { id: p.id } : {}) })}><span>{p.name}</span><small>{p.count}</small></button>
         {/each}
       </div>
       <div class="tools">
-        <button aria-label="Create Profile…" title="Create Profile…" onclick={() => send({ do: "profileDialog", on: true })}><svg width="13" height="13" viewBox="0 0 13 13" aria-hidden="true"><path d="M6.5 1.5v10M1.5 6.5h10" /></svg></button>
-        <button aria-label="Delete Profile…" title={profiles.chosen ? `Delete “${chosen.name}”…` : "The default Profile cannot be deleted."} disabled={!profiles.canDelete} onclick={() => act("delete")}><svg width="13" height="13" viewBox="0 0 13 13" aria-hidden="true"><path d="M1.5 6.5h10" /></svg></button>
-        <button class="wide" aria-label="Rename Profile…" title="Rename “{chosen.name}”…" onclick={() => act("rename")}><svg width="18" height="14" viewBox="0 0 18 14" aria-hidden="true"><path d="M8.5 3H3a1.5 1.5 0 0 0-1.5 1.5v5A1.5 1.5 0 0 0 3 11h10.5A1.5 1.5 0 0 0 15 9.5V7M10 7.200l.4-1.700 4.300-4.300 1.3 1.300-4.300 4.300ZM4 7h.1M6.300 7h.1" /></svg></button>
+        <button aria-label={t("Create Profile…")} title={t("Create Profile…")} onclick={() => send({ do: "profileDialog", on: true })}><svg width="13" height="13" viewBox="0 0 13 13" aria-hidden="true"><path d="M6.5 1.5v10M1.5 6.5h10" /></svg></button>
+        <button aria-label={t("Delete Profile…")} title={profiles.chosen ? t("Delete “%@”…", chosen.name) : t("The default Profile cannot be deleted.")} disabled={!profiles.canDelete} onclick={() => act("delete")}><svg width="13" height="13" viewBox="0 0 13 13" aria-hidden="true"><path d="M1.5 6.5h10" /></svg></button>
+        <button class="wide" aria-label={t("Rename Profile…")} title={t("Rename “%@”…", chosen.name)} onclick={() => act("rename")}><svg width="18" height="14" viewBox="0 0 18 14" aria-hidden="true"><path d="M8.5 3H3a1.5 1.5 0 0 0-1.5 1.5v5A1.5 1.5 0 0 0 3 11h10.5A1.5 1.5 0 0 0 15 9.5V7M10 7.200l.4-1.700 4.300-4.300 1.3 1.300-4.300 4.300ZM4 7h.1M6.300 7h.1" /></svg></button>
       </div>
     </div>
     <div class="cards">
       {@render cards()}
-      <h4>Your Data and Settings</h4>
+      <h4>{t("Your Data and Settings")}</h4>
       <div class="data">
         {#each profiles.pages as page (page.url)}
           <button onclick={() => act("page", page.url)}>

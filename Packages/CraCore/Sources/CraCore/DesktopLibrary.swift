@@ -68,12 +68,12 @@ public struct DesktopLibrary: Equatable, Sendable {
 
     public func questions(spaces: [(id: UUID, title: String)], profiles: [(id: String, name: String)]) -> [Question] {
         guard page == .archive else {
-            return [.init(title: "Profiles", chips: profiles.map { .init(id: $0.id, label: $0.name, on: downloads.profiles.contains($0.id)) })]
+            return [.init(title: L10n.tr("Profiles"), chips: profiles.map { .init(id: $0.id, label: $0.name, on: downloads.profiles.contains($0.id)) })]
         }
         return [
-            .init(title: "How was the tab closed?", chips: [.init(id: "auto", label: "Auto-Closed", on: archive.closed.contains(.auto)),
-                                                            .init(id: "manual", label: "Manually Closed", on: archive.closed.contains(.manual))]),
-            .init(title: "Where was the tab?", chips: [.init(id: "little", label: "Little Window", on: archive.places.contains(.littleWindow))]
+            .init(title: L10n.tr("How was the tab closed?"), chips: [.init(id: "auto", label: L10n.tr("Auto-Closed"), on: archive.closed.contains(.auto)),
+                                                            .init(id: "manual", label: L10n.tr("Manually Closed"), on: archive.closed.contains(.manual))]),
+            .init(title: L10n.tr("Where was the tab?"), chips: [.init(id: "little", label: L10n.tr("Little Window"), on: archive.places.contains(.littleWindow))]
                 + spaces.map { .init(id: $0.id.uuidString, label: $0.title, on: archive.places.contains(.space($0.id))) }),
         ]
     }
@@ -92,12 +92,12 @@ public struct DesktopLibrary: Equatable, Sendable {
 
     /// The page with no row; `any`: it has some that the search or the filter leaves out.
     public func empty(any: Bool) -> (title: String, detail: String?) {
-        any ? ("No matches", nil) : ("Nothing here yet!", page == .archive ? "Tabs you close end up here." : "Come back after you’ve found some cool stuff to save.")
+        any ? (L10n.tr("No matches"), nil) : (L10n.tr("Nothing here yet!"), page == .archive ? L10n.tr("Tabs you close end up here.") : L10n.tr("Come back after you’ve found some cool stuff to save."))
     }
 
     /// The rows under their days, in the order they come.
     public static func byDay<T>(_ items: some Sequence<T>, now: Date, calendar: Calendar = .current, date: (T) -> Date) -> [(day: String, items: [T])] {
-        let written = DateFormatter()
+        let written = DesktopLanguage.dates()
         written.calendar = calendar
         written.timeZone = calendar.timeZone
         written.dateStyle = .medium
@@ -107,7 +107,7 @@ public struct DesktopLibrary: Equatable, Sendable {
             let day = calendar.startOfDay(for: date(item))
             if let i = at[day] { days[i].items.append(item); continue }
             at[day] = days.count
-            days.append((day == today ? "Today" : day == yesterday ? "Yesterday" : written.string(from: day), [item]))
+            days.append((day == today ? L10n.tr("Today") : day == yesterday ? L10n.tr("Yesterday") : written.string(from: day), [item]))
         }
         return days
     }

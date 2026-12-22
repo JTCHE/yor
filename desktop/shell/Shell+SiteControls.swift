@@ -28,8 +28,8 @@ extension Shell {
     private var siteSettings: [SiteControlsState.Setting] {
         guard let blocks = blocksHere else { return [] }
         let pictures = store.settings.allowsAutoPictureInPicture(url: shownURL)
-        return [.init(id: "blocking", title: "Ad Blocking", detail: blocks ? "On" : "Off · Reload page", on: blocks),
-                .init(id: "autoPictureInPicture", title: "Automatic Picture-In-Picture", detail: pictures ? "Allowed" : "Disabled", on: pictures)]
+        return [.init(id: "blocking", title: L10n.tr("Ad Blocking"), detail: blocks ? L10n.tr("On") : L10n.tr("Off · Reload page"), on: blocks),
+                .init(id: "autoPictureInPicture", title: L10n.tr("Automatic Picture-In-Picture"), detail: pictures ? L10n.tr("Allowed") : L10n.tr("Disabled"), on: pictures)]
     }
 
     var siteControlsState: SiteControlsState? {

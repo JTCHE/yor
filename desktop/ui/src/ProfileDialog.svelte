@@ -1,6 +1,7 @@
 <!-- Arc's profile dialogs, at the Mac's sizes and always dark: Create a new Profile, Which Spaces should use this Profile?
      and Change <space>'s Profile (NewProfileDialog.swift, ProfileDialogs.swift). -->
 <script lang="ts">
+  import { halves, t } from "./l10n";
   import type { Command, Profile, ProfileDialogState, Space } from "./host";
   import Icon from "./Icon.svelte";
   import SpaceIcon from "./SpaceIcon.svelte";
@@ -15,7 +16,7 @@
   // svelte-ignore state_referenced_locally
   let choice = $state<string | undefined | null>(space?.profile);
   let choosing = $state(false);
-  const chosen = $derived(choice === null ? "New Profile" : (profiles.find((p) => p.id === choice) ?? profiles[0])?.name ?? "Default");
+  const chosen = $derived(choice === null ? t("New Profile") : (profiles.find((p) => p.id === choice) ?? profiles[0])?.name ?? t("Default"));
   const ready = $derived(step !== "name" || !!name.trim());
   const cancel = () => send({ do: "profileDialog", on: false });
   const back = () => { if (choosing) choosing = false; else if (step === "spaces") step = "name"; else cancel(); };
@@ -36,7 +37,7 @@
     if (event.key === "Enter") next(); else back();
   }
   const focus = (node: HTMLElement): void => node.focus();
-  const title = $derived(step === "name" ? "Create a new Profile" : step === "spaces" ? "Which Spaces should use this Profile?" : `Change ${space?.title}’s Profile`);
+  const title = $derived(step === "name" ? t("Create a new Profile") : step === "spaces" ? t("Which Spaces should use this Profile?") : t("Change %@’s Profile", space?.title));
 </script>
 
 {#snippet face(badge: boolean)}
@@ -59,25 +60,25 @@
       <div class="tile"><span><SpaceIcon icon={space.emoji || space.symbol || space.image ? space : { emoji: "🌱" }} size={26} picture={34} /></span>
         <svg width="23" height="23" viewBox="0 0 23 23" fill="none" aria-hidden="true"><circle cx="11.500" cy="11.500" r="11.500" fill="#30305d" /><circle cx="11.500" cy="11.500" r="10.750" stroke="#6262a3" stroke-width="1.500" />
           <g fill="#c4c4dc"><rect x="7.750" y="6.500" width="2" height="5" rx="1" /><rect x="13.250" y="6.500" width="2" height="5" rx="1" /></g><path d="M6.500 14q5 5 10 0" stroke="#c4c4dc" stroke-width="2" stroke-linecap="round" /><circle cx="11.500" cy="11.500" r="10.500" stroke="#161c2f" stroke-width="2" /></svg></div>
-      <h2>Change <b>{space.title}’s</b> Profile</h2>
-      <p>Each Profile has different browser data, so you might get logged out of some websites, see different Favorites up top, or need to re-install extensions.</p>
-      <div class="which"><span><b>{space.title}’s</b> Profile</span>
+      <h2>{halves("Change %@ Profile")[0]}<b>{t("%@’s", space.title)}</b>{halves("Change %@ Profile")[1]}</h2>
+      <p>{t("Each Profile has different browser data, so you might get logged out of some websites, see different Favorites up top, or need to re-install extensions.")}</p>
+      <div class="which"><span>{halves("%@ Profile")[0]}<b>{t("%@’s", space.title)}</b>{halves("%@ Profile")[1]}</span>
         <div class="pick"><button class="pill" aria-haspopup="menu" aria-expanded={choosing} onclick={() => (choosing = !choosing)}><i><Icon name="chevron" size={8} line={2} /></i>{chosen}</button>
           {#if choosing}<div class="menu" role="menu">
-            {#each profiles as p (p.id ?? "")}<button role="menuitem" onclick={() => pick(p.id)}>{p.name}</button>{/each}<hr /><button role="menuitem" onclick={() => pick(null)}>New Profile</button></div>{/if}</div></div>
-      <footer>{@render button("Cancel", "ESC", "secondary", cancel)}{@render button("Change Profile", "↩", "accent", next)}</footer>
+            {#each profiles as p (p.id ?? "")}<button role="menuitem" onclick={() => pick(p.id)}>{p.name}</button>{/each}<hr /><button role="menuitem" onclick={() => pick(null)}>{t("New Profile")}</button></div>{/if}</div></div>
+      <footer>{@render button(t("Cancel"), t("ESC"), "secondary", cancel)}{@render button(t("Change Profile"), "↩", "accent", next)}</footer>
     {:else if step === "name"}
       {@render face(true)}
-      <h2 class="strong">Create a new Profile</h2>
-      <p>Profiles make your Spaces truly separate — with their own history, saved passwords, extensions, and other browsing data. No more flipping between work and personal accounts!</p>
-      <label for="profile-name">What do you want to call this Profile?</label>
-      <input id="profile-name" bind:value={name} placeholder="Personal" spellcheck="false" autocomplete="off" {@attach focus} />
+      <h2 class="strong">{t("Create a new Profile")}</h2>
+      <p>{t("Profiles make your Spaces truly separate — with their own history, saved passwords, extensions, and other browsing data. No more flipping between work and personal accounts!")}</p>
+      <label for="profile-name">{t("What do you want to call this Profile?")}</label>
+      <input id="profile-name" bind:value={name} placeholder={t("Personal")} spellcheck="false" autocomplete="off" {@attach focus} />
       <small><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.300" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.200 6a4.800 4.800 0 0 1 8.700-2.800M10.800 6a4.800 4.800 0 0 1-8.700 2.800M10 1v2.300H7.700M2 11V8.700h2.300M6 3.800V6l1.500 1" /></svg><span>{asked.note[0]}<b>{asked.note[1]}</b>{asked.note[2]}</span></small>
-      <footer>{@render button("Cancel", "ESC", "secondary", cancel)}{@render button("Next", "↩", "primary", next, !ready)}</footer>
+      <footer>{@render button(t("Cancel"), t("ESC"), "secondary", cancel)}{@render button(t("Next"), "↩", "primary", next, !ready)}</footer>
     {:else}
       {@render face(true)}
-      <h2 class="strong">Which Spaces should use this Profile?</h2>
-      <p>These Spaces will start fresh in your brand new Profile — so you’ll have to log back in to websites, re-save your passwords, add extensions, etc. You can always switch back to your previous Profile though if you forgot something!</p>
+      <h2 class="strong">{t("Which Spaces should use this Profile?")}</h2>
+      <p>{t("These Spaces will start fresh in your brand new Profile — so you’ll have to log back in to websites, re-save your passwords, add extensions, etc. You can always switch back to your previous Profile though if you forgot something!")}</p>
       <div class="spaces">
         {#each spaces as s (s.id)}{const on = $derived(ticked.includes(s.id))}
           <button class="choice" role="checkbox" aria-checked={on} aria-label={s.title} onclick={() => toggle(s.id)}>
@@ -86,7 +87,7 @@
             <span class="name">{#if s.emoji || s.symbol || s.image}<SpaceIcon icon={s} size={10} />{/if}<em>{s.title}</em></span>
           </button>{/each}
       </div>
-      <footer>{@render button("Back", "ESC", "secondary", back)}{@render button("Create Profile", "↩", "accent", next)}</footer>
+      <footer>{@render button(t("Back"), t("ESC"), "secondary", back)}{@render button(t("Create Profile"), "↩", "accent", next)}</footer>
     {/if}
   </div>
 </div>

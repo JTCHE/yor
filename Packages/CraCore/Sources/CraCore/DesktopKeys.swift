@@ -23,7 +23,7 @@ public enum DesktopKeys {
 
         /// As menus write it: "Ctrl+Shift+T".
         public var display: String {
-            ((ctrl ? ["Ctrl"] : []) + (alt ? ["Alt"] : []) + (shift ? ["Shift"] : []) + [DesktopKeys.names[key] ?? key.uppercased()]).joined(separator: "+")
+            ((ctrl ? [L10n.tr("Ctrl")] : []) + (alt ? [L10n.tr("Alt")] : []) + (shift ? [L10n.tr("Shift")] : []) + [DesktopKeys.names[key].map(L10n.lookup) ?? key.uppercased()]).joined(separator: "+")
         }
     }
 
@@ -57,8 +57,8 @@ public enum DesktopKeys {
     }
 
     static let names: [String: String] = [
-        KeyChord.tab: "Tab", KeyChord.left: "Left", KeyChord.right: "Right", KeyChord.up: "Up", KeyChord.down: "Down",
-        KeyChord.delete: "Backspace", KeyChord.forwardDelete: "Delete", KeyChord.f12: "F12", KeyChord.space: "Space", KeyChord.escape: "Esc",
+        KeyChord.tab: L10n.key("Tab"), KeyChord.left: L10n.key("Left"), KeyChord.right: L10n.key("Right"), KeyChord.up: L10n.key("Up"), KeyChord.down: L10n.key("Down"),
+        KeyChord.delete: L10n.key("Backspace"), KeyChord.forwardDelete: L10n.key("Delete"), KeyChord.f12: "F12", KeyChord.space: L10n.key("Space"), KeyChord.escape: L10n.key("Esc"),
     ]
 
     static func key(code: Int) -> String? {

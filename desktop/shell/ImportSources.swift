@@ -27,7 +27,7 @@ extension ImportSource {
             let data = kind == .arc ? folder.appendingPathComponent("User Data", isDirectory: true) : folder
             return ImportSource(id: b.id, name: b.name, bundleID: "", kind: kind, dataDir: data,
                                 keychainService: b.keyring.map { "\($0) Safe Storage" }, keychainAccount: b.keyring == nil ? nil : account(b, data), ownFolder: folder)
-        } + [ImportSource(id: ImportSourceList.bookmarksFile, name: "Bookmarks File", bundleID: "", kind: .bookmarksFile, dataDir: URL(fileURLWithPath: home, isDirectory: true))]
+        } + [ImportSource(id: ImportSourceList.bookmarksFile, name: L10n.tr("Bookmarks File"), bundleID: "", kind: .bookmarksFile, dataDir: URL(fileURLWithPath: home, isDirectory: true))]
     }()
 
     static var arcFolder: URL? { allCases.first { $0.kind == .arc }?.ownFolder }

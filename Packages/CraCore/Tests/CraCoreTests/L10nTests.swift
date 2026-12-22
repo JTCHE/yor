@@ -173,21 +173,15 @@ struct L10nTests {
         let ru = L10nCatalog.load(language: "ru", from: root)
         #expect(ru.text("Close Tab") == "Закрыть вкладку")
         #expect(ru.text("Open") == "Открыть")
-        #if canImport(Darwin)
         #expect(ru.plural("%lld tabs", 1) == "1 вкладка")
         #expect(ru.plural("%lld tabs", 3) == "3 вкладки")
         #expect(ru.plural("%lld tabs", 5) == "5 вкладок")
         #expect(ru.plural("%lld tabs", 21) == "21 вкладка")
-        #else
-        #expect(ru.plural("%lld tabs", one: "%lld tab", 1) == "1 tab" && ru.plural("%lld tabs", 5) == "5 tabs", "no counted forms there yet: English")
-        #endif
         #expect(ru.plural("%lld windows", 2) == "2 windows", "a form that reads a value Cra doesn't pass: English")
         #expect(ru.plural("%lld folders", 2) == "2 folders", "no entry anywhere: the key itself")
 
         let en = L10nCatalog.load(language: "en", from: root)
-        #if canImport(Darwin)
         #expect(en.plural("%lld tabs", 1) == "1 tab")
-        #endif
         #expect(en.plural("%lld tabs", 0) == "0 tabs")
         #expect(en.text("Close Tab") == "Close Tab")
 

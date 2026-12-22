@@ -1,5 +1,6 @@
 <!-- Settings ▸ Privacy ▸ Block lists ▸ Advanced… (PrivacyPane.swift's BlockListsSheet, 560 × 480, over the pane). -->
 <script lang="ts">
+  import { t } from "./l10n";
   import type { BlockListRow, BlockListsState, Command } from "./host";
 
   let { lists, send }: { lists: BlockListsState; send: (c: Command) => void } = $props();
@@ -23,59 +24,59 @@
   <div class="row" title={r.id}>
     <span class="fill"><b>{r.name}</b>{#if r.detail}<small>{r.detail}</small>{/if}
       {#if r.failure}<small class="problem">{r.failure}</small>{/if}{#if r.count}<small class="count">{r.count}</small>{/if}</span>
-    {#if r.fetching}<i class="spinner" role="progressbar" aria-label="Updating {r.name}"></i>{/if}
-    {#if r.removable}<button class="bare" aria-label="Remove {r.name}" title="Remove this list" onclick={() => act("remove", { url: r.id })}>
+    {#if r.fetching}<i class="spinner" role="progressbar" aria-label={t("Updating %@", r.name)}></i>{/if}
+    {#if r.removable}<button class="bare" aria-label={t("Remove %@", r.name)} title={t("Remove this list")} onclick={() => act("remove", { url: r.id })}>
       <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.200" stroke-linecap="round" aria-hidden="true"><circle cx="7.500" cy="7.500" r="6.400" /><path d="M4.500 7.500h6" /></svg></button>{/if}
     <input type="checkbox" role="switch" aria-label={r.name} checked={r.on} onchange={(e) => act("turn", { url: r.id, on: e.currentTarget.checked })} />
   </div>
 {/snippet}
 
 <div class="veil" role="presentation">
-  <div class="sheet" role="dialog" aria-label="Block lists" tabindex="-1" {@attach focus}>
-    <h2>Block lists</h2>
+  <div class="sheet" role="dialog" aria-label={t("Block lists")} tabindex="-1" {@attach focus}>
+    <h2>{t("Block lists")}</h2>
     <div class="scroll">
-      <h3>Built-in lists</h3>
+      <h3>{t("Built-in lists")}</h3>
       <div class="card">{#each lists.builtIn as r (r.id)}{@render row(r)}{/each}</div>
-      <h3 class="next">Filter lists</h3>
+      <h3 class="next">{t("Filter lists")}</h3>
       {#each lists.groups as g (g.title)}
         {const open = $derived(turned[g.title] ?? g.open)}
         <div class="card group">
-          <button class="row head" aria-expanded={open} aria-label="{g.title}, {g.selected} of {g.rows.length} selected" onclick={() => (turned[g.title] = !open)}>
-            <span class="fill medium">{g.title}</span><span class="dim">{g.selected} of {g.rows.length} selected</span>
+          <button class="row head" aria-expanded={open} aria-label={t("%@, %@ of %@ selected", g.title, g.selected, g.rows.length)} onclick={() => (turned[g.title] = !open)}>
+            <span class="fill medium">{g.title}</span><span class="dim">{t("%@ of %@ selected", g.selected, g.rows.length)}</span>
             <svg class={{ open }} width="6" height="10" viewBox="0 0 6 10" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1 1 4 4-4 4" /></svg>
           </button>
           {#if open}{#each g.rows as r (r.id)}{@render row(r)}{/each}{/if}
         </div>
       {/each}
-      <p>Lists block third-party domains on the pages you visit.</p>
-      <div class="manage"><h3>Manage lists</h3><button disabled={!lists.canUpdate} onclick={() => act("update")}>Update Enabled Lists</button><button disabled={adding} onclick={() => { adding = true; address = ""; }}>Add List…</button></div>
+      <p>{t("Lists block third-party domains on the pages you visit.")}</p>
+      <div class="manage"><h3>{t("Manage lists")}</h3><button disabled={!lists.canUpdate} onclick={() => act("update")}>{t("Update Enabled Lists")}</button><button disabled={adding} onclick={() => { adding = true; address = ""; }}>{t("Add List…")}</button></div>
       {#if lists.custom.length || adding}
-        <h3 class="next">Your lists</h3>
+        <h3 class="next">{t("Your lists")}</h3>
         <div class="card">
           {#each lists.custom as r (r.id)}{@render row(r)}{/each}
           {#if adding}
-            <div class="row"><input class="text fill" aria-label="List address" placeholder="https://example.com/list.txt" spellcheck="false" bind:value={address} {@attach focus} onkeydown={(e) => { if (e.key === "Enter") add(); }} />
-              <button onclick={() => (adding = false)}>Cancel</button><button class="main" disabled={!address.trim()} onclick={add}>Add</button></div>
+            <div class="row"><input class="text fill" aria-label={t("List address")} placeholder="https://example.com/list.txt" spellcheck="false" bind:value={address} {@attach focus} onkeydown={(e) => { if (e.key === "Enter") add(); }} />
+              <button onclick={() => (adding = false)}>{t("Cancel")}</button><button class="main" disabled={!address.trim()} onclick={add}>{t("Add")}</button></div>
           {/if}
         </div>
       {/if}
       {#if lists.failure}<p class="problem" role="alert">{lists.failure}</p>{/if}
       {#if adding && lists.problem}<p class="problem" role="alert">{lists.problem}</p>{/if}
-      <p>Lists update by themselves from their hosts. Filtering stays on this computer.</p>
-      <h3 class="next">Custom filters</h3>
+      <p>{t("Lists update by themselves from their hosts. Filtering stays on this computer.")}</p>
+      <h3 class="next">{t("Custom filters")}</h3>
       <div class="card">
-        <div class="row"><span class="fill"><b>Use my filters</b><small>Apply your saved rules.</small></span>
-          <input type="checkbox" role="switch" aria-label="Use my filters" checked={lists.personalOn} onchange={(e) => act("turn", { url: "personal", on: e.currentTarget.checked })} /></div>
-        <div class="row"><span class="fill"><b>My filters</b><small>One domain, network rule, exception or element filter per line.</small>{#if lists.personalCount}<small class="count">{lists.personalCount}</small>{/if}</span>
-          <button disabled={draft !== undefined} onclick={() => (draft = lists.personal)}>Edit…</button></div>
+        <div class="row"><span class="fill"><b>{t("Use my filters")}</b><small>{t("Apply your saved rules.")}</small></span>
+          <input type="checkbox" role="switch" aria-label={t("Use my filters")} checked={lists.personalOn} onchange={(e) => act("turn", { url: "personal", on: e.currentTarget.checked })} /></div>
+        <div class="row"><span class="fill"><b>{t("My filters")}</b><small>{t("One domain, network rule, exception or element filter per line.")}</small>{#if lists.personalCount}<small class="count">{lists.personalCount}</small>{/if}</span>
+          <button disabled={draft !== undefined} onclick={() => (draft = lists.personal)}>{t("Edit…")}</button></div>
         {#if draft !== undefined}
-          <div class="edit"><textarea aria-label="Custom filters" spellcheck="false" bind:value={draft} {@attach focus}></textarea>
-            <small>To allow network requests on a site, enter @@||example.org^$document.</small>
-            <div><button onclick={() => (draft = undefined)}>Cancel</button><button disabled={draft === lists.personal} onclick={() => { act("personal", { url: draft }); draft = undefined; }}>Save Changes</button></div></div>
+          <div class="edit"><textarea aria-label={t("Custom filters")} spellcheck="false" bind:value={draft} {@attach focus}></textarea>
+            <small>{t("To allow network requests on a site, enter @@||example.org^$document.")}</small>
+            <div><button onclick={() => (draft = undefined)}>{t("Cancel")}</button><button disabled={draft === lists.personal} onclick={() => { act("personal", { url: draft }); draft = undefined; }}>{t("Save Changes")}</button></div></div>
         {/if}
       </div>
     </div>
-    <footer><button class="main" onclick={close}>Done</button></footer>
+    <footer><button class="main" onclick={close}>{t("Done")}</button></footer>
   </div>
 </div>
 

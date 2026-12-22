@@ -1,5 +1,6 @@
 <!-- Library ▸ Boosts (LibraryBoostRow.swift; its measures). -->
 <script lang="ts">
+  import { t } from "./l10n";
   import { boost, boostRowMenu } from "./boosts";
   import type { BoostRow, Command } from "./host";
   import Icon from "./Icon.svelte";
@@ -22,16 +23,16 @@
 <div class={["list", { dark }]}>
   {#each boosts as row (row.id)}
     <div class={["row", { off: !row.on, naming: renaming === row.id }]} role="presentation" oncontextmenu={(e) => { e.preventDefault(); open(boostRowMenu(row, () => (renaming = row.id)), e.clientX, e.clientY); }}>
-      <button class="open" aria-label="{row.name}, {row.host}{row.on ? "" : ", off"}" onclick={() => send(boost("visit", { id: row.id }))}>
+      <button class="open" aria-label={row.on ? `${row.name}, ${row.host}` : t("%@, %@, off", row.name, row.host)} onclick={() => send(boost("visit", { id: row.id }))}>
         <span class="tile">
           <span class="icon">{#if engine && !bare[row.host]}<img src={icon(row.host)} width="22" height="22" alt="" onerror={() => (bare[row.host] = true)} />{:else}<i><Icon name="brush" size={22} line={1.6} /></i>{/if}</span>
           {#if !row.on}<svg width="44" height="44" fill="none" stroke-linecap="round" aria-hidden="true"><path d="M9 35 35 9" stroke="#fff" stroke-opacity="0.550" stroke-width="6.500" /><path d="M9 35 35 9" stroke="#000" stroke-opacity="0.500" stroke-width="3.500" /></svg>{/if}
         </span>
         <span class="title">{#if renaming !== row.id}{row.name}{/if}</span><span class="detail">{row.host}</span>
       </button>
-      {#if renaming === row.id}<input {@attach focus} aria-label="Name" value={row.name} spellcheck="false" onblur={(e) => rename(row, e.currentTarget.value)}
+      {#if renaming === row.id}<input {@attach focus} aria-label={t("Name")} value={row.name} spellcheck="false" onblur={(e) => rename(row, e.currentTarget.value)}
         onkeydown={(e) => { e.stopPropagation(); if (e.key === "Enter") rename(row, e.currentTarget.value); else if (e.key === "Escape") renaming = undefined; }} onkeyup={(e) => e.preventDefault()} />{/if}
-      <button class="switch" role="switch" aria-checked={row.on} aria-label="Boost on" onclick={() => send(boost("toggle", { id: row.id }))}></button>
+      <button class="switch" role="switch" aria-checked={row.on} aria-label={t("Boost on")} onclick={() => send(boost("toggle", { id: row.id }))}></button>
     </div>
   {/each}
 </div>

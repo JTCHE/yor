@@ -127,7 +127,7 @@ extension Shell {
         return .init(icon: entry?.package.manifest.id, busy: busy ? true : nil,
                      warning: LiveFolderText.warning(live).map { .init(symbol: $0.symbol, help: $0.help) }, help: LiveFolderText.refreshHelp(live),
                      status: store.isExpanded(item.id) ? DesktopLiveFolder.status(live, hasTabs: store.hasTabs(under: item.id)) : nil,
-                     menuTitle: entry?.presentation.menuTitle ?? item.title ?? "Live Folder",
+                     menuTitle: (entry?.presentation.menuTitle).map(L10n.lookup) ?? item.title ?? L10n.tr("Live Folder"),
                      menu: DesktopLiveFolder.menu(live, presentation: entry?.presentation, refreshing: busy, updated: LiveFolderText.lastUpdate(live),
                                                   repositories: store.liveRepositories(item.id, fetched: manager.repositories[item.id]),
                                                   defaultInterval: LiveFolderManager.refreshInterval))
@@ -145,7 +145,7 @@ extension Shell {
         let folders = store.liveFolders.filter { store.isInSpace($0.id, space) }
         return DesktopLiveFolder.kinds(plugins.entries.values.map { entry in
             let manifest = entry.package.manifest
-            return .init(id: manifest.id, name: manifest.name, asks: entry.presentation.setup != nil,
+            return .init(id: manifest.id, name: L10n.lookup(manifest.name), asks: entry.presentation.setup != nil,
                          folders: folders.filter { $0.liveFolder?.plugin?.id == manifest.id }.map { ($0.id, $0.liveFolder?.plugin?.instanceLabel) })
         }, standalone: store.isStandalone(space: space))
     }
@@ -245,7 +245,7 @@ extension Shell {
             do {
                 var configuration = try LiveFolderManager.configuration(entry: entry, settings: settings, filters: entry.presentation.filters.filter(\.enabledByDefault).map(\.id))
                 try await manager.updateSignIn(&configuration, entry: entry)
-                guard let folder = store.createPluginFolder(configuration, title: entry.presentation.folderTitle, inSpace: space, legacySource: entry.package.manifest.legacySource) else { return }
+                guard let folder = store.createPluginFolder(configuration, title: L10n.lookup(entry.presentation.folderTitle), inSpace: space, legacySource: entry.package.manifest.legacySource) else { return }
                 if let interval = entry.presentation.defaultRefreshInterval { store.updateLiveFolder(folder.id) { $0.refreshInterval = interval } }
                 store.setExpanded(folder.id, true)
                 manager.refresh(folder.id, force: true)

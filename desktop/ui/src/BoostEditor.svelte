@@ -1,5 +1,6 @@
 <!-- The Boost editor beside the page (BoostEditor.swift; its measures and colours, light on any theme). -->
 <script lang="ts">
+  import { lookup, t } from "./l10n";
   import { flushSync } from "svelte";
   import type { Attachment } from "svelte/attachments";
   import { boost, boostMenu, caseMenu, ease, look, sizeMenu } from "./boosts";
@@ -35,7 +36,7 @@
   function code(on: boolean) { colours = false; act("code", { on }); }
   /** The field keeps what is typed: the shell's text comes in only as another's (CSS or JS, an undone edit). */
   const field = (text: () => string): Attachment<HTMLTextAreaElement> => (node) => { $effect(() => { const now = text(); if (now !== node.value && document.activeElement !== node) node.value = now; }); };
-  const sliders = [["Contrast", "contrast"], ["Brightness", "brightness"], ["Original Saturation", "saturation"]] as const;
+  const sliders = [[t("Contrast"), "contrast"], [t("Brightness"), "brightness"], [t("Original Saturation"), "saturation"]] as const;
 </script>
 
 {#snippet square(glyph: BoostGlyphName, help: string, on: boolean, press: () => void, side = 42, dim = false)}
@@ -51,47 +52,47 @@
       {#if editor.code}
         <header style:background="none">
           <div class="tabs" role="tablist">{#each ["CSS", "JS"] as title, i (title)}<button role="tab" aria-selected={editor.js === !!i} onclick={() => act("script", { on: !!i })}>{title}</button>{/each}</div>
-          <button class="back" onclick={() => code(false)}><BoostGlyph name="back" size={13} line={1.7} />Back</button>
+          <button class="back" onclick={() => code(false)}><BoostGlyph name="back" size={13} line={1.7} />{t("Back")}</button>
         </header>
         <hr />
         {#key editor.js}<textarea aria-label={editor.js ? "JavaScript" : "CSS"} spellcheck="false" autocapitalize="off" value={editor.text} {@attach field(() => editor.text)}
           oninput={(e) => act(editor.js ? "js" : "css", { url: e.currentTarget.value })}></textarea>{/key}
         <div class="strip">
-          {@render square("eyedropper", editor.picking ? "Hide Selector Picker" : "Show Selector Picker", editor.picking, () => act("pick"), 38)}
-          {@render square("hammer", editor.devTools ? "Hide Developer Tools" : "Show Developer Tools", editor.devTools, () => act("devTools"), 38)}
-          {#if editor.js}{@render square("reload", "Refresh this Page", false, () => act("reload"), 38)}{/if}
+          {@render square("eyedropper", editor.picking ? t("Hide Selector Picker") : t("Show Selector Picker"), editor.picking, () => act("pick"), 38)}
+          {@render square("hammer", editor.devTools ? t("Hide Developer Tools") : t("Show Developer Tools"), editor.devTools, () => act("devTools"), 38)}
+          {#if editor.js}{@render square("reload", t("Refresh this Page"), false, () => act("reload"), 38)}{/if}
         </div>
       {:else}
         <header style:background={look.header}>
-          <button class="done" aria-label="Done" title="Done" style:--done={look.done} style:--doneHover={look.doneHover} onclick={() => act("close")}><svg width="19" height="19" viewBox="0 0 19 19" aria-hidden="true"><circle cx="9.500" cy="9.500" r="9" fill="currentColor" /><path d="m6.300 6.300 6.400 6.400M12.700 6.300l-6.400 6.400" stroke={look.header} stroke-width="1.600" stroke-linecap="round" /></svg></button>
+          <button class="done" aria-label={t("Done")} title={t("Done")} style:--done={look.done} style:--doneHover={look.doneHover} onclick={() => act("close")}><svg width="19" height="19" viewBox="0 0 19 19" aria-hidden="true"><circle cx="9.500" cy="9.500" r="9" fill="currentColor" /><path d="m6.300 6.300 6.400 6.400M12.700 6.300l-6.400 6.400" stroke={look.header} stroke-width="1.600" stroke-linecap="round" /></svg></button>
           <button class="name" aria-haspopup="menu" onclick={(e) => under(e, boostMenu(editor))}><span>{editor.name}</span><BoostGlyph name="chevron" size={10} line={1.6} /></button>
-          <button class="undo" aria-label="Undo" title="Undo" disabled={!editor.canUndo} onclick={() => act("undo")}><BoostGlyph name="undo" size={14} line={1.7} /></button>
+          <button class="undo" aria-label={t("Undo")} title={t("Undo")} disabled={!editor.canUndo} onclick={() => act("undo")}><BoostGlyph name="undo" size={14} line={1.7} /></button>
         </header>
         <hr />
         <div class="controls">
           <BoostWheel wheel={editor.wheel} {send} />
           <div class="squares">
-            {@render square("lightbulb", "Invert lightness", editor.invert, () => act("invert"))}
-            {@render square("sliders", "Advanced color controls", colours, () => (colours = !colours))}
-            {@render square("none", "Reset to original colors", false, () => act("colors"), 42, editor.plain)}
+            {@render square("lightbulb", t("Invert lightness"), editor.invert, () => act("invert"))}
+            {@render square("sliders", t("Advanced color controls"), colours, () => (colours = !colours))}
+            {@render square("none", t("Reset to original colors"), false, () => act("colors"), 42, editor.plain)}
           </div>
           <div class="fonts" style:--picked={look.fontPicked} style:--fontHover={look.fontHover}>
-            {#each look.fonts as font (font.name)}<button class={{ picked: editor.font === font.at }} aria-label={font.name} aria-pressed={editor.font === font.at} title={font.name} style:font-family={font.family.replace(/^"-apple-system", |^"ui-[a-z]+", /, "")} onclick={() => act("font", { n: font.at })}>Aa</button>{/each}
+            {#each look.fonts as font (font.name)}<button class={{ picked: editor.font === font.at }} aria-label={lookup(font.name)} aria-pressed={editor.font === font.at} title={lookup(font.name)} style:font-family={font.family.replace(/^"-apple-system", |^"ui-[a-z]+", /, "")} onclick={() => act("font", { n: font.at })}>Aa</button>{/each}
           </div>
           <div class="pair">
-            <button class="button" aria-haspopup="menu" title="Change text size" onclick={(e) => under(e, sizeMenu)}>Size</button>
-            <button class="button" aria-haspopup="menu" title="Change text case" onclick={(e) => under(e, caseMenu)}>Case</button>
+            <button class="button" aria-haspopup="menu" title={t("Change text size")} onclick={(e) => under(e, sizeMenu)}>{t("Size")}</button>
+            <button class="button" aria-haspopup="menu" title={t("Change text case")} onclick={(e) => under(e, caseMenu)}>{t("Case")}</button>
           </div>
-          <button class={["button wide", { on: editor.zapping }]} aria-pressed={editor.zapping} aria-label={editor.zapped.length ? `Zap, ${editor.zapped.length}` : "Zap"} title="Click things on the page to hide them" onclick={() => act("zap")}>
-            Zap{#if editor.zapped.length}<b>{editor.zapped.length}</b>{:else}<BoostGlyph name="bolt" size={13} />{/if}</button>
-          <button class="button wide" onclick={() => code(true)}>Code<BoostGlyph name="braces" size={14} line={1.7} /></button>
+          <button class={["button wide", { on: editor.zapping }]} aria-pressed={editor.zapping} aria-label={editor.zapped.length ? t("Zap, %@", editor.zapped.length) : t("Zap")} title={t("Click things on the page to hide them")} onclick={() => act("zap")}>
+            {t("Zap")}{#if editor.zapped.length}<b>{editor.zapped.length}</b>{:else}<BoostGlyph name="bolt" size={13} />{/if}</button>
+          <button class="button wide" onclick={() => code(true)}>{t("Code")}<BoostGlyph name="braces" size={14} line={1.7} /></button>
         </div>
       {/if}
     </div>
   </div>
 </div>
 {#if colours && !editor.code}
-  <div class="advanced" role="dialog" aria-label="Advanced color controls" style:left="{popover.x}px" style:top="{popover.y}px" {@attach cover(popover.x, popover.y)}>
+  <div class="advanced" role="dialog" aria-label={t("Advanced color controls")} style:left="{popover.x}px" style:top="{popover.y}px" {@attach cover(popover.x, popover.y)}>
     <i style:left="{left + look.width / 2 - popover.x}px"></i>
     {#each sliders as [title, key] (key)}<label>{title}<input type="range" min="0" max="100" step="any" value={editor[key]} oninput={(e) => act(key, { x: e.currentTarget.valueAsNumber })} /></label>{/each}
   </div>

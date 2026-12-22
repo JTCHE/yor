@@ -117,11 +117,11 @@ extension Shell {
         case "copyURL":
             guard let page = littlePage else { break }
             order("copy", text: CleanURL.withoutTrackers(page.url))
-            toast("Copied Current URL")
+            toast(L10n.tr("Copied Current URL"))
         case "copyURLMarkdown":
             guard let page = littlePage else { break }
             order("copy", text: CleanURL.markdown(title: littleTitle, url: page.url))
-            toast("Copied URL as Markdown")
+            toast(L10n.tr("Copied URL as Markdown"))
         case "clearCache", "clearCookies", "clearSiteData":
             if let page = littlePage { order("clearData", id: page.id, text: id == "clearCache" ? "cache" : id == "clearCookies" ? "cookies" : "siteData") }
         case "pictureInPicture": if let page = littlePage { shared.togglePicture(page.id) }

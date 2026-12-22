@@ -32,11 +32,13 @@ podman run --rm --init --network none --userns=keep-id -e HOME=/tmp -e CONFIG="$
   LD_LIBRARY_PATH= ldd /cra/libCraShell.so | { ! grep "not found"; }
   # Only libraries every desktop has, and no newer glibc than Ubuntu 22.04 has.
   if LD_LIBRARY_PATH= ldd /cra/*.so | grep -E "libxml2|libicu"; then echo "needs a library that differs between distributions" >&2; exit 1; fi'
-rm -rf "$TO/ui" "$TO/blocklist" "$TO/live-folder-plugins"
+rm -rf "$TO/ui" "$TO/blocklist" "$TO/live-folder-plugins" "$TO/l10n"
 cp -r "$REPO/desktop/ui/dist" "$TO/ui"
 # The block lists and their page scripts, without the Mac's helper extension.
 mkdir -p "$TO/blocklist/chromium"
 cp "$REPO"/resources/blocklist/{adaway.txt,anudeep.txt,NOTICE.txt,page-recovery.js,procedural.js,scriptlet-host-gate.js,scriptlets.js} "$TO/blocklist/"
 cp "$REPO/resources/blocklist/chromium/adshield.js" "$TO/blocklist/chromium/"
 mkdir -p "$TO/live-folder-plugins"; cp -r "$REPO"/resources/live-folder-plugins/{azure-devops,documents,github,gitlab,jira,rss} "$TO/live-folder-plugins/"
+# Its text in other languages.
+cp -r "$REPO/resources/l10n" "$TO/l10n"
 du -sh "$TO"

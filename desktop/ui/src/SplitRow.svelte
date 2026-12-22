@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "./l10n";
   // SplitRowView: a split's panes side by side in one row, or its own name.
   import Favicon from "./Favicon.svelte";
   import type { Command, Row } from "./host";
@@ -27,11 +28,11 @@
       <div class="cell" role="presentation" data-icon={i ? undefined : `sidebar ${row.id}`}>
         <button class="open" title={pane.title} aria-current={pane.id === selected ? "page" : undefined} onclick={() => send({ do: "selectTab", id: pane.id })}
           onauxclick={(e) => { if (e.button === 1) send({ do: "act", id: pane.id, title: "middleClick" }); }}><Favicon url={pane.url} row={pane} /><span class="title">{pane.title}</span></button>
-        {#if perPane}<button class="close" aria-label="Close {pane.title}" onclick={(e) => send(e.altKey ? { do: "act", id: pane.id, title: "separate" } : { do: "closeTab", id: pane.id })}><Icon name="close" size={14} line={1.6} /></button>{/if}
+        {#if perPane}<button class="close" aria-label={t("Close %@", pane.title)} onclick={(e) => send(e.altKey ? { do: "act", id: pane.id, title: "separate" } : { do: "closeTab", id: pane.id })}><Icon name="close" size={14} line={1.6} /></button>{/if}
       </div>
     {/each}
   {/if}
-  {#if !perPane}<button class="close row" aria-label={keeps ? "Close and Keep Pinned" : `Archive ${row.title}`} onclick={() => send({ do: "act", id: row.id, title: keeps ? "close" : "archive" })}><Icon name={keeps ? "minus" : "close"} size={14} line={1.6} /></button>{/if}
+  {#if !perPane}<button class="close row" aria-label={keeps ? t("Close and Keep Pinned") : t("Archive %@", row.title)} onclick={() => send({ do: "act", id: row.id, title: keeps ? "close" : "archive" })}><Icon name={keeps ? "minus" : "close"} size={14} line={1.6} /></button>{/if}
 </div>
 
 <style>

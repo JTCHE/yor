@@ -60,7 +60,7 @@ if (-not (Test-Path "$Repo\desktop\ui\dist\index.html")) {
 
 New-Item -ItemType Directory -Force $To | Out-Null
 $Cra = "$((Resolve-Path $To).Path)\cra"
-foreach ($Old in "ui", "blocklist", "live-folder-plugins") { if (Test-Path "$Cra\$Old") { Remove-Item -Recurse -Force "$Cra\$Old" } }
+foreach ($Old in "ui", "blocklist", "live-folder-plugins", "l10n") { if (Test-Path "$Cra\$Old") { Remove-Item -Recurse -Force "$Cra\$Old" } }
 New-Item -ItemType Directory -Force $Cra, "$Cra\blocklist\chromium" | Out-Null
 
 # What it loads of Swift's runtime, and what those load: never a Swift the person has or hasn't.
@@ -85,5 +85,6 @@ foreach ($Name in "adaway.txt", "anudeep.txt", "NOTICE.txt", "page-recovery.js",
 Copy-Item "$Repo\resources\blocklist\chromium\adshield.js" "$Cra\blocklist\chromium"
 New-Item -ItemType Directory -Force "$Cra\live-folder-plugins" | Out-Null
 foreach ($Name in "azure-devops", "documents", "github", "gitlab", "jira", "rss") { Copy-Item -Recurse "$Repo\resources\live-folder-plugins\$Name" "$Cra\live-folder-plugins" }
+Copy-Item -Recurse "$Repo\resources\l10n" "$Cra\l10n"
 Get-ChildItem $Cra | Format-Table Name, Length
 Write-Host "Cra's folder is $Cra"

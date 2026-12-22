@@ -1,5 +1,6 @@
 <!-- Arc's Library glyph (LibraryGlyphView.swift): a box, with a star, a dot and a triangle over it that move under the pointer. -->
 <script lang="ts">
+  import { t } from "./l10n";
   import type { Snippet } from "svelte";
   import { GlyphMotion, rail, sheet } from "./library";
   import { moves } from "./motion";
@@ -85,7 +86,7 @@
 </script>
 
 <svelte:window onpointerup={() => (held = false)} />
-<button bind:this={node} aria-label="Library" title="Library" onclick={press} onpointerenter={() => hover(true)} onpointerleave={() => hover(false)} onpointerdown={() => (held = true)}>
+<button bind:this={node} aria-label={t("Library")} title={t("Library")} onclick={press} onpointerenter={() => hover(true)} onpointerleave={() => hover(false)} onpointerdown={() => (held = true)}>
   <canvas bind:this={canvas}></canvas>{@render children?.()}
 </button>
 

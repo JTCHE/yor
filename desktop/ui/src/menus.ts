@@ -1,4 +1,5 @@
 // The sidebar's menus, in the Mac's order and words (SidebarMenus.swift). What isn't here yet has no row.
+import { t } from "./l10n";
 import type { IconName } from "./Icon.svelte";
 import type { Command, Download, IconOf, LiveMenuRow, PaneMenuRow, PaneState, Row, ShellState, Space, Swatch } from "./host";
 
@@ -6,14 +7,14 @@ export type MenuItem = { title: string; /** Its shortcut. */ keys?: string; run?
 
 const act = (id: string, title: string, url?: string): Command => ({ do: "act", id, title, ...(url ? { url } : {}) });
 /** SpaceMenuTitle: a space's name keeps 24 characters in a menu, whatever is around it. */
-function named(name: string, before = "", after = ""): { title: string; tip?: string } {
-  const all = [...name], title = before + (all.length > 24 ? `${all.slice(0, 24).join("")}…` : name) + after;
-  return all.length > 24 ? { title, tip: before + name + after } : { title };
+function named(name: string, whole = (n: string) => n): { title: string; tip?: string } {
+  const all = [...name];
+  return all.length > 24 ? { title: whole(`${all.slice(0, 24).join("")}…`), tip: whole(name) } : { title: whole(name) };
 }
 const spaceRow = (s: IconOf & { title: string }, run: Command, off = false): Exclude<MenuItem, "line"> => ({ ...named(s.title), space: { emoji: s.emoji, symbol: s.symbol, image: s.image, tinted: s.tinted }, off, run });
 /** SidebarMenus.moveToItems: every space, ✓ on its own, then a new one with it. */
-const moves = (id: string, spaces: Space[], here: string, off = false): MenuItem[] => off ? [] : [{ title: "Move to", under: [
-  ...spaces.map((s) => ({ ...spaceRow(s, act(id, "moveToSpace", s.id)), ...(s.id === here ? { on: true, run: undefined, pick: () => {} } : {}) })), "line", { title: "New Space…", run: act(id, "newSpaceWith") }] }];
+const moves = (id: string, spaces: Space[], here: string, off = false): MenuItem[] => off ? [] : [{ title: t("Move to"), under: [
+  ...spaces.map((s) => ({ ...spaceRow(s, act(id, "moveToSpace", s.id)), ...(s.id === here ? { on: true, run: undefined, pick: () => {} } : {}) })), "line", { title: t("New Space…"), run: act(id, "newSpaceWith") }] }];
 type Shown = Pick<ShellState, "spaces"> & Partial<ShellState>;
 /** The list a row is in, and the group in it whose tab it is. */
 function parentOf(id: string, space: Space): string | undefined {
@@ -25,13 +26,13 @@ function around(row: Row, space: Space): { above: boolean; below: boolean } {
   const ids = (rows: Row[]): string[] => rows.flatMap((r) => (r.folder ? ids(r.children) : [r.id])), all = ids(space.today), at = all.indexOf(row.id);
   return { above: at > 0, below: at >= 0 && at < all.length - 1 };
 }
-const colours = (row: Row, shell: Shown): MenuItem => ({ title: "Color", colours: { id: row.id, swatches: [...shell.groups!.swatches, ...shell.groups!.recents], drawn: row.tint?.id, own: row.tint?.own } });
+const colours = (row: Row, shell: Shown): MenuItem => ({ title: t("Color"), colours: { id: row.id, swatches: [...shell.groups!.swatches, ...shell.groups!.recents], drawn: row.tint?.id, own: row.tint?.own } });
 /** Move to Folder ▸, or on cards New Group with Tab and Move to Group ▸. */
 function places(row: Row, space: Space, shell: Shown): MenuItem[] {
   const own = parentOf(row.id, space), all = space.places ?? [];
   const rows = all.map((p): MenuItem => ({ title: p.title, on: p.id === own, ...(p.depth ? { depth: p.depth } : {}), ...(p.id === own ? { pick: () => {} } : { run: act(row.id, "moveToFolder", p.id) }) }));
-  if (shell.cards) return [{ title: "New Group with Tab", off: shell.standalone, run: act(row.id, "newGroupWith") }, all.length ? { title: "Move to Group", under: rows } : { title: "Move to Group", off: true }];
-  return [{ title: "Move to Folder", under: [...rows, ...(rows.length ? ["line" as const] : []), { title: "New Folder", run: act(row.id, "newFolderWith") }] }];
+  if (shell.cards) return [{ title: t("New Group with Tab"), off: shell.standalone, run: act(row.id, "newGroupWith") }, all.length ? { title: t("Move to Group"), under: rows } : { title: t("Move to Group"), off: true }];
+  return [{ title: t("Move to Folder"), under: [...rows, ...(rows.length ? ["line" as const] : []), { title: t("New Folder"), run: act(row.id, "newFolderWith") }] }];
 }
 
 /** A pane's Split View Options, told by the shell. */
@@ -52,50 +53,50 @@ export const downloadMenu = (row: Download): MenuItem[] => row.menu.flatMap((gro
 export function splitMenu(row: Row, pinned: boolean, space: Space, shell: Shown): MenuItem[] {
   const open = row.children.some((c) => c.id === space.selectedTab), near = around(row, space);
   return [
-    { title: "Share Split View…", run: act(row.id, "share") }, "line",
-    { title: "Separate All Tabs", run: act(row.id, "separateAll") },
-    { title: "Add Tab…", off: !open || row.split!.full, run: act(row.id, "addSplitView") },
-    { title: `Convert to ${row.split!.vertical ? "Horizontal" : "Vertical"} Split View`, run: act(row.id, "flip") }, "line",
-    { title: "Tab Options", note: true },
+    { title: t("Share Split View…"), run: act(row.id, "share") }, "line",
+    { title: t("Separate All Tabs"), run: act(row.id, "separateAll") },
+    { title: t("Add Tab…"), off: !open || row.split!.full, run: act(row.id, "addSplitView") },
+    { title: row.split!.vertical ? t("Convert to Horizontal Split View") : t("Convert to Vertical Split View"), run: act(row.id, "flip") }, "line",
+    { title: t("Tab Options"), note: true },
     ...row.children.map((c): MenuItem => ({ title: c.title, under: [
-      { title: "Separate from Split View", run: act(c.id, "separate") }, "line",
-      { title: c.muted ? "Unmute" : "Mute", off: !c.muted && !c.audible, run: act(c.id, "mute") }, { title: "Copy Link", run: act(c.id, "copyLink") },
-      { title: "Copy link as Markdown", run: act(c.id, "copyMarkdown") }, "line",
-      { title: "Archive Item", run: act(c.id, "archive") },
+      { title: t("Separate from Split View"), run: act(c.id, "separate") }, "line",
+      { title: c.muted ? t("Unmute") : t("Mute"), off: !c.muted && !c.audible, run: act(c.id, "mute") }, { title: t("Copy Link"), run: act(c.id, "copyLink") },
+      { title: t("Copy link as Markdown"), run: act(c.id, "copyMarkdown") }, "line",
+      { title: t("Archive Item"), run: act(c.id, "archive") },
     ] })), "line",
-    ...(row.split!.named ? [{ title: "Reset Name and Icon", run: act(row.id, "resetName") }] : []),
-    { title: "Change Icon…", icon: { id: row.id, at: "sidebar" } }, { title: "Rename…", run: act(row.id, "rename") }, "line",
-    { title: "Duplicate", run: act(row.id, "duplicate") }, ...moves(row.id, shell.spaces, space.id, shell.standalone), "line",
-    { title: "Archive Item", run: act(row.id, "archive") },
-    ...(pinned ? (open ? [{ title: "Close", run: act(row.id, "close") }] : []) : archives(row.id, near)),
+    ...(row.split!.named ? [{ title: t("Reset Name and Icon"), run: act(row.id, "resetName") }] : []),
+    { title: t("Change Icon…"), icon: { id: row.id, at: "sidebar" } }, { title: t("Rename…"), run: act(row.id, "rename") }, "line",
+    { title: t("Duplicate"), run: act(row.id, "duplicate") }, ...moves(row.id, shell.spaces, space.id, shell.standalone), "line",
+    { title: t("Archive Item"), run: act(row.id, "archive") },
+    ...(pinned ? (open ? [{ title: t("Close"), run: act(row.id, "close") }] : []) : archives(row.id, near)),
   ];
 }
 /** Arc's, and its two under Option, which the desktops have no use for: all in sight. */
 const archives = (id: string, near: { above: boolean; below: boolean }): MenuItem[] => [
-  { title: "Archive Other Tabs", off: !near.above && !near.below, run: act(id, "archiveOthers") },
-  { title: "Archive Tabs Below", off: !near.below, run: act(id, "archiveBelow") }, { title: "Archive Tabs Above", off: !near.above, run: act(id, "archiveAbove") },
+  { title: t("Archive Other Tabs"), off: !near.above && !near.below, run: act(id, "archiveOthers") },
+  { title: t("Archive Tabs Below"), off: !near.below, run: act(id, "archiveBelow") }, { title: t("Archive Tabs Above"), off: !near.above, run: act(id, "archiveAbove") },
 ];
 
 /** SidebarMenus.tab and .favorite. */
 export function tabMenu(row: Row, pinned: boolean, space: Space, shell: Shown): MenuItem[] {
   const favorite = space.favorites.some((f) => f.id === row.id), open = row.id === space.selectedTab;
   return [
-    { title: "Copy Link", run: act(row.id, "copyLink") }, "line",
-    { title: "Change Icon…", icon: { id: row.id, at: "sidebar" } }, ...(row.icon ? [{ title: "Use Site Icon", run: { do: "setIcon", id: row.id } as Command }] : []),
-    ...(shell.groups?.tabs && !favorite ? [{ title: "Tab Color", under: [colours(row, shell), { title: "Remove Color", off: !row.tint, run: act(row.id, "noColour") }] }] : []),
-    { title: "Rename…", run: act(row.id, "rename") }, ...(row.renamed && !favorite ? [{ title: "Use Page Title", run: act(row.id, "usePageTitle") }] : []),
-    ...(pinned && !row.liveIcon ? [{ title: "Edit Pinned URL…", run: act(row.id, "editPinned") }, { title: "Replace Pinned URL with Current", off: !row.away, run: act(row.id, "replacePin") }] : []),
-    { title: row.muted ? "Unmute" : "Mute", off: !row.muted && !row.audible, run: act(row.id, "mute") },
-    ...(open && /^https?:/.test(row.url ?? "") ? [{ title: "Customize Page…", run: { do: "perform", title: "newBoost" } as Command }] : []), "line",
-    ...(open ? [{ title: "Add Split View", run: act(row.id, "addSplitView") }]
-      : space.selectedTab ? [{ title: "Open in Split View", run: act(row.id, "openInSplit") }] : []),
-    { title: "Duplicate", run: act(row.id, "duplicate") },
+    { title: t("Copy Link"), run: act(row.id, "copyLink") }, "line",
+    { title: t("Change Icon…"), icon: { id: row.id, at: "sidebar" } }, ...(row.icon ? [{ title: t("Use Site Icon"), run: { do: "setIcon", id: row.id } as Command }] : []),
+    ...(shell.groups?.tabs && !favorite ? [{ title: t("Tab Color"), under: [colours(row, shell), { title: t("Remove Color"), off: !row.tint, run: act(row.id, "noColour") }] }] : []),
+    { title: t("Rename…"), run: act(row.id, "rename") }, ...(row.renamed && !favorite ? [{ title: t("Use Page Title"), run: act(row.id, "usePageTitle") }] : []),
+    ...(pinned && !row.liveIcon ? [{ title: t("Edit Pinned URL…"), run: act(row.id, "editPinned") }, { title: t("Replace Pinned URL with Current"), off: !row.away, run: act(row.id, "replacePin") }] : []),
+    { title: row.muted ? t("Unmute") : t("Mute"), off: !row.muted && !row.audible, run: act(row.id, "mute") },
+    ...(open && /^https?:/.test(row.url ?? "") ? [{ title: t("Customize Page…"), run: { do: "perform", title: "newBoost" } as Command }] : []), "line",
+    ...(open ? [{ title: t("Add Split View"), run: act(row.id, "addSplitView") }]
+      : space.selectedTab ? [{ title: t("Open in Split View"), run: act(row.id, "openInSplit") }] : []),
+    { title: t("Duplicate"), run: act(row.id, "duplicate") },
     // The Mac has it in its menu bar.
-    ...(favorite ? [] : [{ title: "Add to Favorites", run: { do: "favoriteTab", id: row.id } as Command }, ...(shell.cards ? places(row, space, shell) : []),
+    ...(favorite ? [] : [{ title: t("Add to Favorites"), run: { do: "favoriteTab", id: row.id } as Command }, ...(shell.cards ? places(row, space, shell) : []),
       ...moves(row.id, shell.spaces, space.id, shell.standalone), ...(shell.cards ? [] : places(row, space, shell))]), "line",
-    { title: "Unload Tab", off: !row.awake, run: act(row.id, "unload") },
-    ...(favorite ? [...(open || row.awake ? [{ title: "Close Tab", run: act(row.id, "close") }] : []), { title: "Remove Favorite", run: act(row.id, "removeFavorite") }]
-      : pinned ? [{ title: "Remove Pin", run: act(row.id, "archive") }] : [{ title: "Archive Tab", run: act(row.id, "archive") }, ...archives(row.id, around(row, space))]),
+    { title: t("Unload Tab"), off: !row.awake, run: act(row.id, "unload") },
+    ...(favorite ? [...(open || row.awake ? [{ title: t("Close Tab"), run: act(row.id, "close") }] : []), { title: t("Remove Favorite"), run: act(row.id, "removeFavorite") }]
+      : pinned ? [{ title: t("Remove Pin"), run: act(row.id, "archive") }] : [{ title: t("Archive Tab"), run: act(row.id, "archive") }, ...archives(row.id, around(row, space))]),
   ];
 }
 
@@ -103,7 +104,7 @@ export function tabMenu(row: Row, pinned: boolean, space: Space, shell: Shown): 
 export function pickedMenu(row: Row, pinned: boolean, space: Space, shell: Shown): MenuItem[] {
   const run = (title: string, url?: string): Command => ({ do: "picks", id: row.id, title, ...(url ? { url } : {}) });
   return (pinned ? shell.picks!.pinned : shell.picks!.today).flatMap((group, i) => [...(i ? ["line" as const] : []), ...group.map((r): MenuItem => r.action === "moveTo"
-    ? { title: r.title, under: [...shell.spaces.map((s) => ({ ...spaceRow(s, run("moveTo", s.id)), ...(s.id === space.id ? { on: true, run: undefined, pick: () => {} } : {}) })), "line", { title: "New Space…", run: run("moveTo") }] }
+    ? { title: r.title, under: [...shell.spaces.map((s) => ({ ...spaceRow(s, run("moveTo", s.id)), ...(s.id === space.id ? { on: true, run: undefined, pick: () => {} } : {}) })), "line", { title: t("New Space…"), run: run("moveTo") }] }
     : { title: r.title, off: !!r.off, run: run(r.action) })]);
 }
 
@@ -113,8 +114,8 @@ function told(id: string, groups: LiveMenuRow[][]): MenuItem[] {
     : { run: { do: "liveFolder", id: r.id ?? id, title: r.action!, ...(r.name === undefined ? {} : { name: r.name }), ...(r.value === undefined ? {} : { url: r.value }) } }) });
   return groups.flatMap((group, i) => [...(i ? ["line" as const] : []), ...group.map(item)]);
 }
-const liveFolders = (space: Space): MenuItem[] => space.liveFolders ? [{ title: "Live Folders", under: told(space.id, [space.liveFolders]) }] : [];
-const iconColor = (row: Row): MenuItem => ({ title: "Icon Color", under: ([["Auto"], ["White", "white"], ["Black", "black"]] as const).map(([title, style]) => ({ title, on: row.look?.style === style, run: act(row.id, `folder${title}`) })) });
+const liveFolders = (space: Space): MenuItem[] => space.liveFolders ? [{ title: t("Live Folders"), under: told(space.id, [space.liveFolders]) }] : [];
+const iconColor = (row: Row): MenuItem => ({ title: t("Icon Color"), under: ([["Auto", t("Auto")], ["White", t("White"), "white"], ["Black", t("Black"), "black"]] as const).map(([name, title, style]) => ({ title, on: row.look?.style === style, run: act(row.id, `folder${name}`) })) });
 
 /** SidebarMenus.liveFolder. */
 export function liveFolderMenu(row: Row, space: Space, shell: Shown): MenuItem[] {
@@ -122,10 +123,10 @@ export function liveFolderMenu(row: Row, space: Space, shell: Shown): MenuItem[]
   return [
     ...(shell.cards && shell.groups ? [colours(row, shell), "line" as const] : []),
     { title: live.menuTitle, mark: live.icon, under: told(row.id, live.menu) }, "line",
-    { title: "Move to", under: shell.spaces.map((s) => ({ ...spaceRow(s, act(row.id, "moveToSpace", s.id === space.id ? undefined : s.id)), ...(s.id === space.id ? { on: true } : {}) })) }, "line",
-    iconColor(row), { title: "Rename…", run: act(row.id, "rename") },
-    { title: "Copy All Links as Markdown", off: !row.children.length, run: does("copyLinks") }, "line",
-    { title: "Delete Live Folder", run: does("delete") },
+    { title: t("Move to"), under: shell.spaces.map((s) => ({ ...spaceRow(s, act(row.id, "moveToSpace", s.id === space.id ? undefined : s.id)), ...(s.id === space.id ? { on: true } : {}) })) }, "line",
+    iconColor(row), { title: t("Rename…"), run: act(row.id, "rename") },
+    { title: t("Copy All Links as Markdown"), off: !row.children.length, run: does("copyLinks") }, "line",
+    { title: t("Delete Live Folder"), run: does("delete") },
   ];
 }
 
@@ -133,19 +134,19 @@ export function liveFolderMenu(row: Row, space: Space, shell: Shown): MenuItem[]
 export function folderMenu(row: Row, pinned: boolean, space: Space, shell: Shown): MenuItem[] {
   if (row.live) return liveFolderMenu(row, space, shell);
   const does = (title: string, name: string): MenuItem => ({ title, off: row.off?.includes(name) ?? false, run: act(row.id, name) });
-  if (!shell.cards) return row.kind === "tabs" ? [does("Remove header", "removeHeader")] : [
-    { title: "Change Icon…", icon: { id: row.id, at: "sidebar" } }, does("Rename…", "rename"), does("New Folder Inside", "newFolderInside"), iconColor(row), "line",
-    does("Share Folder…", "share"), does("Duplicate", "duplicate"), ...moves(row.id, shell.spaces, space.id, shell.standalone), "line",
-    does("Delete Folder (archives tabs)", "removeGroup"),
+  if (!shell.cards) return row.kind === "tabs" ? [does(t("Remove header"), "removeHeader")] : [
+    { title: t("Change Icon…"), icon: { id: row.id, at: "sidebar" } }, does(t("Rename…"), "rename"), does(t("New Folder Inside"), "newFolderInside"), iconColor(row), "line",
+    does(t("Share Folder…"), "share"), does(t("Duplicate"), "duplicate"), ...moves(row.id, shell.spaces, space.id, shell.standalone), "line",
+    does(t("Delete Folder (archives tabs)"), "removeGroup"),
   ];
   // TabGroupEdits.menu.
   const tidy = row.kind === "tabs";
   return [
-    ...(shell.groups ? [colours(row, shell), "line" as const] : []), ...(tidy ? [] : [does("Rename…", "rename"), { title: "Change Icon…", icon: { id: row.id, at: "sidebar" as const } }, "line" as const]),
-    does(pinned ? "Unpin" : "Pin", "pinGroup"), "line", does("New Tab in Group", "newTabInGroup"), ...(tidy ? [] : [does("New Group", "newGroupInside")]), "line",
-    does("Separate Tabs", "separateTabs"), does("Duplicate", "duplicate"), "line",
-    does("Copy All Links", "copyAllLinks"), does("Share Group…", "share"), ...(tidy ? [] : moves(row.id, shell.spaces, space.id, shell.standalone)), "line",
-    does(pinned ? "Delete" : "Close", "removeGroup"),
+    ...(shell.groups ? [colours(row, shell), "line" as const] : []), ...(tidy ? [] : [does(t("Rename…"), "rename"), { title: t("Change Icon…"), icon: { id: row.id, at: "sidebar" as const } }, "line" as const]),
+    does(pinned ? t("Unpin") : t("Pin"), "pinGroup"), "line", does(t("New Tab in Group"), "newTabInGroup"), ...(tidy ? [] : [does(t("New Group"), "newGroupInside")]), "line",
+    does(t("Separate Tabs"), "separateTabs"), does(t("Duplicate"), "duplicate"), "line",
+    does(t("Copy All Links"), "copyAllLinks"), does(t("Share Group…"), "share"), ...(tidy ? [] : moves(row.id, shell.spaces, space.id, shell.standalone)), "line",
+    does(pinned ? t("Delete") : t("Close"), "removeGroup"),
   ];
 }
 
@@ -155,20 +156,20 @@ export function spaceMenu(space: Space, shell: Pick<ShellState, "spaces" | "prof
   const menu = space.menu, press = (item: string, url?: string) => act(space.id, `${at}.${item}`, url);
   if (!menu) return [];
   const rows: Record<string, () => MenuItem | MenuItem[]> = {
-    changeIcon: () => ({ title: "Change Space Icon…", icon: { id: space.id, at: at === "dock" ? at : at === "library" ? "card" : "sidebar" } }),
-    rename: () => ({ title: "Rename Space…", run: press("rename") }),
-    editTheme: () => ({ title: "Edit Theme Color…", run: press("editTheme") }),
-    setProfile: () => ({ title: "Set Profile", under: [...(shell.profiles ?? []).map((p): MenuItem => ({ title: p.name, on: p.id === space.profile, run: { do: "setProfile", id: space.id, ...(p.id ? { title: p.id } : {}) } })), "line",
-      { title: "New Profile…", run: { do: "profileDialog", on: true, id: space.id } }] }),
-    searchEngine: () => ({ title: "Search Engine", under: [{ title: menu.usual, on: !menu.engine, run: { do: "spaceEngine", id: space.id } }, "line",
+    changeIcon: () => ({ title: t("Change Space Icon…"), icon: { id: space.id, at: at === "dock" ? at : at === "library" ? "card" : "sidebar" } }),
+    rename: () => ({ title: t("Rename Space…"), run: press("rename") }),
+    editTheme: () => ({ title: t("Edit Theme Color…"), run: press("editTheme") }),
+    setProfile: () => ({ title: t("Set Profile"), under: [...(shell.profiles ?? []).map((p): MenuItem => ({ title: p.name, on: p.id === space.profile, run: { do: "setProfile", id: space.id, ...(p.id ? { title: p.id } : {}) } })), "line",
+      { title: t("New Profile…"), run: { do: "profileDialog", on: true, id: space.id } }] }),
+    searchEngine: () => ({ title: t("Search Engine"), under: [{ title: menu.usual, on: !menu.engine, run: { do: "spaceEngine", id: space.id } }, "line",
       ...menu.engines.map((e): MenuItem => ({ title: e.name, on: e.keyword === menu.engine, run: { do: "spaceEngine", id: space.id, title: e.keyword } }))] }),
-    newFolder: () => ({ title: shell.cards ? "New Group" : "New Folder", off: !!shell.cards && shell.standalone, run: press("newFolder") }),
+    newFolder: () => ({ title: shell.cards ? t("New Group") : t("New Folder"), off: !!shell.cards && shell.standalone, run: press("newFolder") }),
     liveFolders: () => liveFolders(space),
-    export: () => ({ ...named(space.title, "Export “", `” into ${shell.cards ? "Group" : "Folder"}`), under: shell.spaces.map((s) => spaceRow(s, press("export", s.id), s.id === space.id)) }),
-    manageSpaces: () => ({ title: "Manage Spaces…", run: press("manageSpaces") }),
-    hideSpaceHeader: () => ({ title: "Hide Space Header", run: press("hideSpaceHeader") }),
-    showSpaceHeader: () => ({ title: "Show Space Header", run: press("showSpaceHeader") }),
-    delete: () => ({ title: "Delete Space", off: shell.spaces.length < 2, run: press("delete") }),
+    export: () => ({ ...named(space.title, (name) => shell.cards ? t("Export “%@” into Group", name) : t("Export “%@” into Folder", name)), under: shell.spaces.map((s) => spaceRow(s, press("export", s.id), s.id === space.id)) }),
+    manageSpaces: () => ({ title: t("Manage Spaces…"), run: press("manageSpaces") }),
+    hideSpaceHeader: () => ({ title: t("Hide Space Header"), run: press("hideSpaceHeader") }),
+    showSpaceHeader: () => ({ title: t("Show Space Header"), run: press("showSpaceHeader") }),
+    delete: () => ({ title: t("Delete Space"), off: shell.spaces.length < 2, run: press("delete") }),
   };
   return (at === "dock" || at === "library" ? menu[at] : menu.header).flatMap((group, i) => [...(i ? ["line" as const] : []), ...group.flatMap((r) => rows[r]?.() ?? [])]);
 }
@@ -180,7 +181,7 @@ function openRow(space: Space, rows: Row[] = [...space.favorites, ...space.pinne
 }
 
 export const createMenu = (space: Space, alone = false): MenuItem[] => [
-  ...(alone ? [] : [{ title: "New Space…", run: { do: "perform", title: "newSpace" } } as MenuItem]), { title: "New Folder", run: act(space.id, "newFolder") },
-  { title: "New Boost", off: !/^https?:/.test(openRow(space)?.url ?? ""), run: { do: "perform", title: "newBoost" } },
-  { title: "New Tab…", run: { do: "perform", title: "newTab" } },
+  ...(alone ? [] : [{ title: t("New Space…"), run: { do: "perform", title: "newSpace" } } as MenuItem]), { title: t("New Folder"), run: act(space.id, "newFolder") },
+  { title: t("New Boost"), off: !/^https?:/.test(openRow(space)?.url ?? ""), run: { do: "perform", title: "newBoost" } },
+  { title: t("New Tab…"), run: { do: "perform", title: "newTab" } },
 ];

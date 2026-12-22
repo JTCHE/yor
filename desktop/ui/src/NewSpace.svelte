@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "./l10n";
   import type { Command } from "./host";
   let { send }: { send: (c: Command) => void } = $props();
   const emojis = ["⭐", "🌱", "🏠", "💼", "🎨", "🎮", "📚", "🎵", "🚀", "☕"];
@@ -13,11 +14,11 @@
 
 <div class="veil" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) send({ do: "cancelSpace" }); }}>
   <form onsubmit={make}>
-    <h2>Create a Space</h2>
+    <h2>{t("Create a Space")}</h2>
     <div class="icons">{#each emojis as e (e)}<button type="button" class={{ on: e === emoji }} aria-pressed={e === emoji} onclick={() => (emoji = e)}>{e}</button>{/each}</div>
-    <input {@attach focus} bind:value={name} aria-label="Name of the space" placeholder="Space Name…" spellcheck="false" autocomplete="off"
+    <input {@attach focus} bind:value={name} aria-label={t("Name of the space")} placeholder={t("Space Name…")} spellcheck="false" autocomplete="off"
       onkeydown={(e) => { if (e.key === "Escape") { e.stopPropagation(); send({ do: "cancelSpace" }); } }} />
-    <footer><button type="button" onclick={() => send({ do: "cancelSpace" })}>Cancel</button><button class="go" disabled={!name.trim()}>Create Space</button></footer>
+    <footer><button type="button" onclick={() => send({ do: "cancelSpace" })}>{t("Cancel")}</button><button class="go" disabled={!name.trim()}>{t("Create Space")}</button></footer>
   </form>
 </div>
 

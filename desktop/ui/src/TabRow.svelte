@@ -20,6 +20,7 @@
   }
 </script>
 <script lang="ts">
+  import { t } from "./l10n";
   import { onMiddle, splitHold, spot, type Spot } from "./drop";
   import Favicon from "./Favicon.svelte";
   import { clickFolder, clickTab, hand } from "./hand.svelte";
@@ -97,8 +98,8 @@
       {#if renaming === row.id}<Rename id={row.id} title={row.title} {send} />{:else}<span class={["title", { header: row.kind === "tabs" && !hand.cards }]}>{row.title}</span>{#if hand.cards}<span class={["turn", { shut: !row.expanded }]}><Icon name="chevron" size={11} line={1.8} /></span>{/if}{/if}
     </button>
     {#if row.live && renaming !== row.id}<LiveAccessory {row} {send} />
-    {:else if ends}{#if row.kind === "tabs"}<button class="close" aria-label={hand.cards ? "Create Group" : "Create Folder"} onclick={() => send({ do: "act", id: row.id, title: "createFolder" })}><Icon name="folderPlus" /></button>{/if}<button class="close" aria-label="Close tab group" onclick={() => send({ do: "act", id: row.id, title: "closeTabs" })}><Icon name="close" size={14} line={1.6} /></button>
-    {:else if !row.expanded && !row.live && !hand.cards && row.peeked?.length}<button class="close" aria-label="Close This Folder" onclick={() => send({ do: "act", id: row.id, title: "closeInSight" })}><Icon name="minus" size={14} line={1.6} /></button>
+    {:else if ends}{#if row.kind === "tabs"}<button class="close" aria-label={hand.cards ? t("Create Group") : t("Create Folder")} onclick={() => send({ do: "act", id: row.id, title: "createFolder" })}><Icon name="folderPlus" /></button>{/if}<button class="close" aria-label={t("Close tab group")} onclick={() => send({ do: "act", id: row.id, title: "closeTabs" })}><Icon name="close" size={14} line={1.6} /></button>
+    {:else if !row.expanded && !row.live && !hand.cards && row.peeked?.length}<button class="close" aria-label={t("Close This Folder")} onclick={() => send({ do: "act", id: row.id, title: "closeInSight" })}><Icon name="minus" size={14} line={1.6} /></button>
     {:else if !row.expanded && !row.live && !hand.cards && row.count}<span class="tabs">{row.count}</span>{/if}
   </div>
   {#if row.expanded}
@@ -138,9 +139,9 @@
       {#if renaming === row.id}<Rename id={row.id} title={row.title} {send} />{:else}<span class="lines"><span class={["title", { unread: row.unread }]}>{row.title}</span>{#if row.subtitle}<small>{row.subtitle}</small>{/if}</span>{/if}
     </button>
     {#if row.audible || row.muted}
-      <button class="glyph" aria-label={row.muted ? "Unmute" : "Mute"} onclick={() => send({ do: "act", id: row.id, title: "mute" })}><Icon name={row.muted ? "muted" : "speaker"} /></button>
+      <button class="glyph" aria-label={row.muted ? t("Unmute") : t("Mute")} onclick={() => send({ do: "act", id: row.id, title: "mute" })}><Icon name={row.muted ? "muted" : "speaker"} /></button>
     {/if}
-    <button class="close" aria-label="{keeps ? "Close and Keep Pinned" : "Close"} {row.title}" onclick={() => send(pinned && !keeps ? { do: "act", id: row.id, title: "archive" } : { do: "closeTab", id: row.id })}><Icon name={keeps ? "minus" : "close"} size={14} line={1.6} /></button>
+    <button class="close" aria-label={`${keeps ? t("Close and Keep Pinned") : t("Close")} ${row.title}`} onclick={() => send(pinned && !keeps ? { do: "act", id: row.id, title: "archive" } : { do: "closeTab", id: row.id })}><Icon name={keeps ? "minus" : "close"} size={14} line={1.6} /></button>
   </div>
 {/if}
 

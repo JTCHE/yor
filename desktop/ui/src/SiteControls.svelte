@@ -1,6 +1,7 @@
 <!-- The Site Control Center (SiteControlCenter.swift, its sizes and colours): a popover under the address field's site
      controls. Its Share, captures and other settings aren't here yet. -->
 <script lang="ts">
+  import { t } from "./l10n";
   import { fade } from "svelte/transition";
   import { boost } from "./boosts";
   import BoostGlyph from "./BoostGlyph.svelte";
@@ -31,13 +32,13 @@
 <svelte:window bind:innerWidth={wide} onkeydown={(e) => { if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); close(); } }} />
 
 <div class="veil" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) close(); }}>
-  <div class={["popover", { sidebar, themed: controls.accent }]} role="dialog" aria-label="Site Control Center" style:left="{left}px" style:top={at && `${at[1]! + at[3]! + 9}px`} style:--theme={controls.accent} transition:fade={{ duration: 120 }}>
+  <div class={["popover", { sidebar, themed: controls.accent }]} role="dialog" aria-label={t("Site Control Center")} style:left="{left}px" style:top={at && `${at[1]! + at[3]! + 9}px`} style:--theme={controls.accent} transition:fade={{ duration: 120 }}>
     {#if at || sidebar}<svg class="arrow" width="26" height="13" viewBox="0 0 26 13" style:left="{middle - left - 13}px" aria-hidden="true"><path d="M0 13C6 13 9.500 0 13 0s7 13 13 13Z" fill="currentColor" /></svg>{/if}
     <div class="actions">
-      {#if controls.canBoost}<button class="new" aria-label="New Boost" title="New Boost" onclick={() => site("newBoost")}><BoostGlyph name="brush" size={16} />{@render sparkle()}</button>{:else}<button aria-label="Copy URL" title="Copy URL" onclick={() => site("copyURL")}><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6.800 9.200a2.600 2.600 0 0 0 3.700 0l2-2a2.600 2.600 0 0 0-3.700-3.700l-.7.7M9.200 6.800a2.600 2.600 0 0 0-3.700 0l-2 2a2.600 2.600 0 0 0 3.700 3.700l.7-.7" /></svg></button>{/if}
+      {#if controls.canBoost}<button class="new" aria-label={t("New Boost")} title={t("New Boost")} onclick={() => site("newBoost")}><BoostGlyph name="brush" size={16} />{@render sparkle()}</button>{:else}<button aria-label={t("Copy URL")} title={t("Copy URL")} onclick={() => site("copyURL")}><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6.800 9.200a2.600 2.600 0 0 0 3.700 0l2-2a2.600 2.600 0 0 0-3.700-3.700l-.7.7M9.200 6.800a2.600 2.600 0 0 0-3.700 0l-2 2a2.600 2.600 0 0 0 3.700 3.700l.7-.7" /></svg></button>{/if}
     </div>
     <section>
-      <h2>Extensions<button onclick={() => site("manageExtensions")}>Manage</button></h2>
+      <h2>{t("Extensions")}<button onclick={() => site("manageExtensions")}>{t("Manage")}</button></h2>
       <div class="grid">
         {#each controls.tiles as tile (tile.id)}
           <span class={["cell", { pinned: tile.pinned, ringed: tile.ringed }]}>
@@ -45,29 +46,29 @@
               {#if tile.icon}<img src="data:image/png;base64,{tile.icon}" width="28" height="28" alt="" />
               {:else}<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M6.200 3.300a1.600 1.600 0 0 1 3.200 0V4H12a1 1 0 0 1 1 1v2.300h-.6a1.700 1.700 0 0 0 0 3.400h.6V13a1 1 0 0 1-1 1H9.600v-.6a1.700 1.700 0 0 0-3.400 0v.6H4a1 1 0 0 1-1-1v-2.600h-.4a1.600 1.600 0 0 1 0-3.200H3V5a1 1 0 0 1 1-1h2.200Z" /></svg>{/if}
             </button>
-            <button class="pin" aria-label={tile.pinned ? "Unpin" : "Pin"} title={tile.pinned ? "Unpin" : "Pin"} onclick={() => act(tile, "pin")}><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path transform="rotate(45 7 7)" fill="currentColor" d="M5 3h4v.9l-.6.5v2l1.200 1.200v.8H7.500v2.400L7 11.500l-.5-.7V8.400H4.400v-.8l1.200-1.200v-2L5 3.900Z" /></svg></button>
+            <button class="pin" aria-label={tile.pinned ? t("Unpin") : t("Pin")} title={tile.pinned ? t("Unpin") : t("Pin")} onclick={() => act(tile, "pin")}><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path transform="rotate(45 7 7)" fill="currentColor" d="M5 3h4v.9l-.6.5v2l1.200 1.200v.8H7.500v2.400L7 11.500l-.5-.7V8.400H4.400v-.8l1.200-1.200v-2L5 3.900Z" /></svg></button>
           </span>
         {/each}
-        <span class="cell"><button class="tile" aria-label="Add Extension" title="Add Extension" onclick={() => site("addExtension")}><svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M7 1.500v11M1.500 7h11" /></svg></button></span>
+        <span class="cell"><button class="tile" aria-label={t("Add Extension")} title={t("Add Extension")} onclick={() => site("addExtension")}><svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M7 1.500v11M1.500 7h11" /></svg></button></span>
       </div>
     </section>
     {#if controls.boosts.length}
       <section class="settings">
-        <h2>Boosts<button onclick={() => site("manageBoosts")}>Manage</button></h2>
+        <h2>{t("Boosts")}<button onclick={() => site("manageBoosts")}>{t("Manage")}</button></h2>
         {#each controls.boosts as b (b.id)}
           <div class="boost">
-            <button class={["switch", { on: b.on }]} role="switch" aria-checked={b.on} aria-label="{b.name}, {b.on ? "Enabled" : "Disabled"}" onclick={() => send(boost("toggle", { id: b.id }))}>
+            <button class={["switch", { on: b.on }]} role="switch" aria-checked={b.on} aria-label={`${b.name}, ${b.on ? t("Enabled") : t("Disabled")}`} onclick={() => send(boost("toggle", { id: b.id }))}>
               <i><span class="brush"><BoostGlyph name="brush" size={14} /></span>{#if b.on}<span class="sparks"><BoostSparks spread={0.8} /></span>{:else}{@render sparkle()}{/if}</i>
-              <span class="text">{b.name}<small>{b.on ? "Enabled" : "Disabled"}</small></span>
+              <span class="text">{b.name}<small>{b.on ? t("Enabled") : t("Disabled")}</small></span>
             </button>
-            {#if !b.builtIn}<button class="edit" aria-label="Edit {b.name}" onclick={() => send(boost("edit", { id: b.id }))}><Icon name="chevron" size={16} line={1.8} /></button>{/if}
+            {#if !b.builtIn}<button class="edit" aria-label={t("Edit %@", b.name)} onclick={() => send(boost("edit", { id: b.id }))}><Icon name="chevron" size={16} line={1.8} /></button>{/if}
           </div>
         {/each}
       </section>
     {/if}
     {#if controls.settings.length}
       <section class="settings">
-        <h2>Settings<button onclick={() => site("allSiteSettings")}>More</button></h2>
+        <h2>{t("Settings")}<button onclick={() => site("allSiteSettings")}>{t("More")}</button></h2>
         {#each controls.settings as s (s.id)}
           <button class={["switch", { on: s.on }]} role="switch" aria-checked={s.on} aria-label="{s.title}, {s.detail}" onclick={() => site(s.id)}>
             <i>{#if s.id === "autoPictureInPicture"}<svg width="15" height="15" viewBox="0 0 15 15" aria-hidden="true"><circle cx="7.500" cy="7.500" r="3.900" fill="none" stroke="currentColor" stroke-width="2.800" /><circle cx="7.500" cy="7.500" r="6.200" fill="none" stroke="currentColor" stroke-width="2.200" stroke-dasharray="2.600 2.270" /></svg>{:else}<svg width="13" height="15" viewBox="0 0 13 15" fill="currentColor" aria-hidden="true"><path d="M6.500 0 13 2.300v4.900c0 3.600-2.600 6.500-6.500 7.800C2.600 13.700 0 10.800 0 7.200V2.300Z" /></svg>{/if}</i>
@@ -78,9 +79,9 @@
     {/if}
     <hr />
     <footer>
-      <span class="secure" title="Your connection to this site is {controls.secure ? "secure" : "not secure"}">
-        <svg width="10" height="13" viewBox="0 0 10 13" aria-hidden="true"><rect y="5.500" width="10" height="7.500" rx="1.600" fill="currentColor" /><path d={controls.secure ? "M2.200 6V3.800a2.800 2.800 0 0 1 5.600 0V6" : "M2.200 6V3.300a2.500 2.500 0 0 1 4.900-.7"} fill="none" stroke="currentColor" stroke-width="1.500" /></svg>{controls.secure ? "Secure" : "Not Secure"}</span>
-      <button class="more" aria-label="More" title="More" onclick={(e) => open(rows(controls.more, (title) => ({ do: "siteAct", title })), e.clientX, e.clientY)}><svg width="14" height="4" viewBox="0 0 14 4" fill="currentColor" aria-hidden="true"><circle cx="2" cy="2" r="1.500" /><circle cx="7" cy="2" r="1.500" /><circle cx="12" cy="2" r="1.500" /></svg></button>
+      <span class="secure" title={controls.secure ? t("Your connection to this site is secure") : t("Your connection to this site is not secure")}>
+        <svg width="10" height="13" viewBox="0 0 10 13" aria-hidden="true"><rect y="5.500" width="10" height="7.500" rx="1.600" fill="currentColor" /><path d={controls.secure ? "M2.200 6V3.800a2.800 2.800 0 0 1 5.600 0V6" : "M2.200 6V3.300a2.500 2.500 0 0 1 4.900-.7"} fill="none" stroke="currentColor" stroke-width="1.500" /></svg>{controls.secure ? t("Secure") : t("Not Secure")}</span>
+      <button class="more" aria-label={t("More")} title={t("More")} onclick={(e) => open(rows(controls.more, (title) => ({ do: "siteAct", title })), e.clientX, e.clientY)}><svg width="14" height="4" viewBox="0 0 14 4" fill="currentColor" aria-hidden="true"><circle cx="2" cy="2" r="1.500" /><circle cx="7" cy="2" r="1.500" /><circle cx="12" cy="2" r="1.500" /></svg></button>
     </footer>
   </div>
 </div>

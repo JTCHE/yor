@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "./l10n";
   import { shownAddress } from "./address";
   import DownloadBadge from "./DownloadBadge.svelte";
   import Downloads from "./Downloads.svelte";
@@ -88,7 +89,7 @@
   const grid = $derived(favoriteGrid(space.favorites.length, width - 16, shell.favoritesPerRow, shell.stretchesFavorites));
 </script>
 
-{#snippet newTab()}<button class={["new", { active: shell.bar && !shell.bar.push.text && (!space.selectedTab || tab), ringed: shell.ring === "newTab" }]} onclick={() => perform("newTab")}><Icon name="plus" line={1.5} />New Tab</button>{/snippet}
+{#snippet newTab()}<button class={["new", { active: shell.bar && !shell.bar.push.text && (!space.selectedTab || tab), ringed: shell.ring === "newTab" }]} onclick={() => perform("newTab")}><Icon name="plus" line={1.5} />{t("New Tab")}</button>{/snippet}
 
 <aside class={{ floating: floats, docking }} style:width="{width}px" bind:this={node} in:enter|global out:leave|global onintroend={() => settled(false)} onoutroend={gone}
   style:--edge={space.palette.floatingDark ? (shell.floating?.edge ?? 0) : 0} style:--rest="{shell.floating?.margin ?? 5}px" style:--corner="{shell.floating?.corner ?? 12}px" onpointermove={near} onpointerleave={() => hovers(false)}>
@@ -97,12 +98,12 @@
   </div>{/if}
   <header data-drag class={{ caption: shell.caption }}>
     {#if !shell.caption}<Lights {send} />{/if}
-    {#if !narrow}<button class="toggle" data-control aria-label="Hide Sidebar" onclick={() => perform("toggleSidebar")}><Icon name="sidebar" /></button>{/if}
+    {#if !narrow}<button class="toggle" data-control aria-label={t("Hide Sidebar")} onclick={() => perform("toggleSidebar")}><Icon name="sidebar" /></button>{/if}
     <span class="fill"></span>
     {#if !shell.navigationInBar}<div class="nav" data-control>
-      <button aria-label="Back" disabled={!shell.back} {@attach histories(false)} onclick={() => perform("goBack")}><Icon name="back" /></button>
-      <button aria-label="Forward" disabled={!shell.forward} {@attach histories(true)} onclick={() => perform("goForward")}><Icon name="forward" /></button>
-      <button aria-label="Reload" onclick={() => perform("reload")}><Icon name="reload" /></button>
+      <button aria-label={t("Back")} disabled={!shell.back} {@attach histories(false)} onclick={() => perform("goBack")}><Icon name="back" /></button>
+      <button aria-label={t("Forward")} disabled={!shell.forward} {@attach histories(true)} onclick={() => perform("goForward")}><Icon name="forward" /></button>
+      <button aria-label={t("Reload")} onclick={() => perform("reload")}><Icon name="reload" /></button>
     </div>{/if}
   </header>
   {#if !shell.addressInBar}<Address {shell} {tab} {send} {open} />{/if}
@@ -124,17 +125,17 @@
           </div>
         {/if}
         {#if shell.moveTo}<h1 class="blank" oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(space, shell), e.clientX, e.clientY); }}>
-          <span class="name">{space.title}</span><button class="moveTo" onclick={(e) => open(spaceMenu(space, shell), e.clientX, e.clientY)}>Move to…</button>
+          <span class="name">{space.title}</span><button class="moveTo" onclick={(e) => open(spaceMenu(space, shell), e.clientX, e.clientY)}>{t("Move to…")}</button>
         </h1>{:else if !space.headerHidden}<h1 oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(space, shell), e.clientX, e.clientY); }}>
           <span class="emoji" data-icon="sidebar {space.id}"><SpaceIcon icon={space} size={13} /></span>
           {#if shell.renaming === space.id}<Rename id={space.id} title={space.title} {send} />{:else}
             <button class="name" onclick={() => clickHeader(space, send)}>{space.title}</button>{/if}
-          <button class="more" aria-label="Space menu" onclick={(e) => open(spaceMenu(space, shell), e.clientX, e.clientY)}><Icon name="more" /></button>
+          <button class="more" aria-label={t("Space menu")} onclick={(e) => open(spaceMenu(space, shell), e.clientX, e.clientY)}><Icon name="more" /></button>
         </h1>{/if}
         <nav class={{ bare: space.headerHidden && !space.favorites.length }} aria-label={space.title}>
           {#each space.pinned as row, i (row.id)}<TabRow {row} selected={space.selectedTab} pinned list={space.pinnedList} index={i} renaming={shell.renaming} ring={shell.ring} {send} {menu} />{/each}
           <div class={["line", { target: drag.over?.row === "line" }]} role="presentation" ondragover={(e) => overEnd(e, space.pinnedList, "line", space.pinned.length)}>
-            <hr />{#if space.today.length}<button aria-label="Clear Today" onclick={() => send({ do: "act", id: space.id, title: "clearToday" })}><Icon name="down" size={12} line={1.5} />Clear</button>{/if}
+            <hr />{#if space.today.length}<button aria-label={t("Clear Today")} onclick={() => send({ do: "act", id: space.id, title: "clearToday" })}><Icon name="down" size={12} line={1.5} />{t("Clear")}</button>{/if}
           </div>
           {#if !shell.newTabBelow}{@render newTab()}{/if}
           {#each space.today as row, i (row.id)}<TabRow {row} selected={space.selectedTab} pinned={false} list={space.todayList} index={i} renaming={shell.renaming} ring={shell.ring} {send} {menu} />{/each}
@@ -157,8 +158,8 @@
           onclick={() => send({ do: "focusSpace", id: s.id })}>{#if s.emoji || s.symbol || s.image}<SpaceIcon icon={s} size={11} picture={16} />{/if}</button>
       {/each}
     </div>
-    {#if appMenuHere}<button class="side" aria-label="Cra menu" title="Cra menu" onclick={(e) => { const b = e.currentTarget.getBoundingClientRect(); open(appMenu(shell), b.x, b.y - 6, true); }}><Icon name="more" /></button>{/if}
-    {#if shell.incognito}<span class="side"></span>{:else}<button class="side add" aria-label="Create" onclick={(e) => { const b = e.currentTarget.getBoundingClientRect(); open(createMenu(space, shell.standalone), b.x + b.width / 2 - 194, b.y - 10, true); }}><Icon name="plus" /></button>{/if}
+    {#if appMenuHere}<button class="side" aria-label={t("Cra menu")} title={t("Cra menu")} onclick={(e) => { const b = e.currentTarget.getBoundingClientRect(); open(appMenu(shell), b.x, b.y - 6, true); }}><Icon name="more" /></button>{/if}
+    {#if shell.incognito}<span class="side"></span>{:else}<button class="side add" aria-label={t("Create")} onclick={(e) => { const b = e.currentTarget.getBoundingClientRect(); open(createMenu(space, shell.standalone), b.x + b.width / 2 - 194, b.y - 10, true); }}><Icon name="plus" /></button>{/if}
   </footer>
 </aside>
 

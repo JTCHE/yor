@@ -119,34 +119,34 @@ public enum DesktopSettings {
                 case "defaultBrowser":
                     return system.map { system in
                         system.isDefaultBrowser
-                            ? Row(id: id, title: "Default browser", detail: "Links you click in other apps open in Cra.", value: "", note: "Default")
-                            : Row(id: id, title: "Default browser", detail: "Links you click in other apps open in another browser. Cra works best as your default browser.", value: "", button: "Make Default")
+                            ? Row(id: id, title: L10n.tr("Default browser"), detail: L10n.tr("Links you click in other apps open in Cra."), value: "", note: L10n.tr("Default"))
+                            : Row(id: id, title: L10n.tr("Default browser"), detail: L10n.tr("Links you click in other apps open in another browser. Cra works best as your default browser."), value: "", button: L10n.tr("Make Default"))
                     }
                 case "searchEngine":
-                    return system.map { Row(id: id, title: "Search engine", detail: $0.defaultProfile.map { "What \($0) searches with. Profiles sets the rest." } ?? "What the command bar searches with.",
+                    return system.map { Row(id: id, title: L10n.tr("Search engine"), detail: $0.defaultProfile.map { L10n.tr("What \($0) searches with. Profiles sets the rest.") } ?? L10n.tr("What the command bar searches with."),
                                             value: $0.engine.value, options: $0.engine.choices) }
                 case "openAtLogin":
-                    return system.map { Row(id: id, title: "Open Cra at login", detail: "Cra opens by itself when you log in to your computer.", value: $0.opensAtLogin ? "on" : "off") }
+                    return system.map { Row(id: id, title: L10n.tr("Open Cra at login"), detail: L10n.tr("Cra opens by itself when you log in to your computer."), value: $0.opensAtLogin ? "on" : "off") }
                 default: break
                 }
                 if id == "blockLists" {
-                    return Row(id: id, title: "Block lists", detail: "Pick lists one by one, add a list by its address or write your own filters."
-                                   + (listsInUse.map { " " + BlockListCount.inUse(rules: $0.rules, lists: $0.lists) } ?? ""), value: "", button: "Advanced…")
+                    return Row(id: id, title: L10n.tr("Block lists"), detail: L10n.tr("Pick lists one by one, add a list by its address or write your own filters.")
+                                   + (listsInUse.map { " " + BlockListCount.inUse(rules: $0.rules, lists: $0.lists) } ?? ""), value: "", button: L10n.tr("Advanced…"))
                 }
                 // "Your data" (MemberCardView.swift).
                 switch id {
                 case "importData":
-                    return Row(id: id, title: "Import from another browser",
-                               detail: browsers.isEmpty ? "Bring bookmarks from any browser’s file."
-                                   : "Bring tabs and passwords from \(browsers.prefix(2).joined(separator: ", ")) and more.", value: "", button: "Import…")
+                    return Row(id: id, title: L10n.tr("Import from another browser"),
+                               detail: browsers.isEmpty ? L10n.tr("Bring bookmarks from any browser’s file.")
+                                   : L10n.tr("Bring tabs and passwords from \(browsers.prefix(2).joined(separator: ", ")) and more."), value: "", button: L10n.tr("Import…"))
                 case "exportSpaces":
-                    return Row(id: id, title: "Export spaces and pinned tabs", detail: "Save favorites and pinned tabs as a bookmarks file.", value: "", button: "Export…")
+                    return Row(id: id, title: L10n.tr("Export spaces and pinned tabs"), detail: L10n.tr("Save favorites and pinned tabs as a bookmarks file."), value: "", button: L10n.tr("Export…"))
                 case "exportData":
-                    return Row(id: id, title: "Export spaces and tabs as text", detail: "Save every space and its tabs as Markdown.", value: "", button: "Export Data")
+                    return Row(id: id, title: L10n.tr("Export spaces and tabs as text"), detail: L10n.tr("Save every space and its tabs as Markdown."), value: "", button: L10n.tr("Export Data"))
                 default: break
                 }
                 if id == "clearData" {
-                    return Row(id: id, title: "Clear browsing data", detail: "Delete history, cookies and cache.", value: "", button: "Clear…")
+                    return Row(id: id, title: L10n.tr("Clear browsing data"), detail: L10n.tr("Delete history, cookies and cache."), value: "", button: L10n.tr("Clear…"))
                 }
                 if id == "autoPictureInPictureOnSpaceSwitch", !settings.autoPictureInPicture { return nil }
                 if id == "adBlockingLevel", !settings.blocksAdsAndTrackers { return nil }
@@ -154,9 +154,9 @@ public enum DesktopSettings {
                 if id == "toolbarShowsFullURL", !SettingsGate.toolbarFullURL.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 if id == "peekInEveryTab", !SettingsGate.peekInEveryTab.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 return control(id)?.row(id, settings)
-            }, footnote: ids == ["addressBarPlacement"] ? toolbarKeys.map { "\($0) switches it too." }
-                : ids == ["newTabOpens"] && settings.newTabOpens != .webPage ? "Right-click the Home Page to add your own sites." : nil,
-               buttons: page == .about ? [Option(value: "moreSettings", title: "More Settings…")] : nil)
+            }, footnote: ids == ["addressBarPlacement"] ? toolbarKeys.map { L10n.tr("\($0) switches it too.") }
+                : ids == ["newTabOpens"] && settings.newTabOpens != .webPage ? L10n.tr("Right-click the Home Page to add your own sites.") : nil,
+               buttons: page == .about ? [Option(value: "moreSettings", title: L10n.tr("More Settings…"))] : nil)
         }
     }
 
@@ -169,24 +169,24 @@ public enum DesktopSettings {
 
     private static func layout(_ page: Page) -> [(String?, [String])] {
         switch page {
-        case .sync: [("Sync", ["sync"]), ("Your data", ["importData", "exportSpaces", "exportData"])]
-        case .general: [("Address bar", ["addressBarPlacement"]), ("New tab opens", ["newTabOpens"]), (nil, ["newTabPageAddress"]),
-                         ("Browsing", ["defaultBrowser", "searchEngine"]), ("When Cra opens", ["openAtLogin", "restoreWindows", "startOnNewTab"])]
-        case .about: [("Opening and quitting", ["warnBeforeQuitting"])]
+        case .sync: [(L10n.tr("Sync"), ["sync"]), (L10n.tr("Your data"), ["importData", "exportSpaces", "exportData"])]
+        case .general: [(L10n.tr("Address bar"), ["addressBarPlacement"]), (L10n.tr("New tab opens"), ["newTabOpens"]), (nil, ["newTabPageAddress"]),
+                         (L10n.tr("Browsing"), ["defaultBrowser", "searchEngine"]), (L10n.tr("When Cra opens"), ["openAtLogin", "restoreWindows", "startOnNewTab"])]
+        case .about: [(L10n.tr("Opening and quitting"), ["warnBeforeQuitting"])]
         case .pages: [(nil, ["boostsEnabled"])]
         case .addressBar: [(nil, ["toolbarShowsFullURL"])]
-        case .sidebar: [(nil, ["spaceHeader", "floatingSidebarOutline", "revealHiddenSidebarAtOnce", "libraryClickBesideCloses"]), ("Favorites", ["favoritesPerRow", "stretchLastFavoritesRow"]),
-                        ("Folders", ["folderCards", "showLoadedTabsInClosedFolders"]), ("Tabs", ["tabColors"])]
+        case .sidebar: [(nil, ["spaceHeader", "floatingSidebarOutline", "revealHiddenSidebarAtOnce", "libraryClickBesideCloses"]), (L10n.tr("Favorites"), ["favoritesPerRow", "stretchLastFavoritesRow"]),
+                        (L10n.tr("Folders"), ["folderCards", "showLoadedTabsInClosedFolders"]), (L10n.tr("Tabs"), ["tabColors"])]
         case .commandBar: [(nil, ["commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"])]
         case .behavior: [(nil, ["reuseExistingTabs", "sharedFavorites", "autoArchiveToast", "followSidebarOrderOnClose", "sidebarCloseDirection", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection",
                                 "recentTabsInCurrentSpace", "resetPinnedTabsOnLaunch", "loadPinnedTabsOnLaunch", "renamedPinnedTabsShowPage"]),
-                         ("Videos", ["autoPictureInPicture", "autoPictureInPictureOnSpaceSwitch"])]
+                         (L10n.tr("Videos"), ["autoPictureInPicture", "autoPictureInPictureOnSpaceSwitch"])]
         case .newTabs: [(nil, ["newTabsAtTop", "newFoldersAtTop", "newTabButtonAtTop", "backgroundTabsBelowCurrent", "groupCommandClickedLinks", "optionShiftClickOpensTabInGroup", "linksStayInPinnedFolders"])]
-        case .views: [("Little Window", ["littleWindowOnOptionCommandClick", "openExternalLinksInLittleWindow", "littleWindowArchiveAfter"]),
-                      ("Peek", ["peekOnShiftClick", "peekLinksToOtherSites", "peekInEveryTab", "peekExpandInSourceTab", "peekClosesOnBack"]),
-                      ("Split View", ["splitMiddleClickAddsPane", "splitMorePanes", "splitGrid", "splitStacks"])]
-        case .privacy: [("Content blocking", ["blocksAdsAndTrackers", "adBlockingLevel", "blockCookieBanners", "blockLists"]),
-                        ("Connection security", ["httpsOnly"]), ("Data", ["clearData"])]
+        case .views: [(L10n.tr("Little Window"), ["littleWindowOnOptionCommandClick", "openExternalLinksInLittleWindow", "littleWindowArchiveAfter"]),
+                      (L10n.tr("Peek"), ["peekOnShiftClick", "peekLinksToOtherSites", "peekInEveryTab", "peekExpandInSourceTab", "peekClosesOnBack"]),
+                      (L10n.tr("Split View"), ["splitMiddleClickAddsPane", "splitMorePanes", "splitGrid", "splitStacks"])]
+        case .privacy: [(L10n.tr("Content blocking"), ["blocksAdsAndTrackers", "adBlockingLevel", "blockCookieBanners", "blockLists"]),
+                        (L10n.tr("Connection security"), ["httpsOnly"]), (L10n.tr("Data"), ["clearData"])]
         // DesktopProfiles has its cards.
         case .profiles, .shortcuts: []
         }
@@ -231,120 +231,120 @@ public enum DesktopSettings {
     private static func control(_ id: String) -> Control? {
         switch id {
         case "commandBarRecentRows":
-            .menu("Recent tabs", "Recent tabs listed before you type.", numbers(CommandBarRowWindow.recentRowChoices) + [Option(value: "0", title: "None")],
+            .menu(L10n.tr("Recent tabs"), L10n.tr("Recent tabs listed before you type."), numbers(CommandBarRowWindow.recentRowChoices) + [Option(value: "0", title: L10n.tr("None"))],
                   { String($0.commandBarRecentRows) }) { $0.commandBarRecentRows = Int($1) ?? $0.commandBarRecentRows }
         case "commandBarRows":
-            .menu("Results", "Results listed as you type.", numbers(CommandBarRowWindow.rowChoices),
+            .menu(L10n.tr("Results"), L10n.tr("Results listed as you type."), numbers(CommandBarRowWindow.rowChoices),
                   { String($0.commandBarRows) }) { $0.commandBarRows = Int($1) ?? $0.commandBarRows }
-        case "commandBarCurrentSpaceOnly": .toggle("Only this space’s tabs", "Find open tabs in this space only.", \.commandBarCurrentSpaceOnly)
-        case "boostsEnabled": .toggle("Enable Boosts on websites you visit", "", \.boostsEnabled)
-        case "toolbarShowsFullURL": .toggle("Show full URL", "The toolbar shows the whole address, not only the site.", \.toolbarShowsFullURL)
+        case "commandBarCurrentSpaceOnly": .toggle(L10n.tr("Only this space’s tabs"), L10n.tr("Find open tabs in this space only."), \.commandBarCurrentSpaceOnly)
+        case "boostsEnabled": .toggle(L10n.tr("Enable Boosts on websites you visit"), "", \.boostsEnabled)
+        case "toolbarShowsFullURL": .toggle(L10n.tr("Show full URL"), L10n.tr("The toolbar shows the whole address, not only the site."), \.toolbarShowsFullURL)
         case "spaceHeader":
-            .menu("Space header", "When the space’s name shows above your tabs.", SpaceHeaderChoice.allCases.map { .init(value: $0.rawValue, title: $0.title) },
+            .menu(L10n.tr("Space header"), L10n.tr("When the space’s name shows above your tabs."), SpaceHeaderChoice.allCases.map { .init(value: $0.rawValue, title: $0.title) },
                   { SpaceHeaderChoice($0).rawValue }) { settings, value in SpaceHeaderChoice(rawValue: value).map { settings = $0.applied(to: settings) } }
-        case "floatingSidebarOutline": .toggle("Floating sidebar outline", "A thin white edge on the floating sidebar in dark mode.", \.floatingSidebarOutline)
+        case "floatingSidebarOutline": .toggle(L10n.tr("Floating sidebar outline"), L10n.tr("A thin white edge on the floating sidebar in dark mode."), \.floatingSidebarOutline)
         case "revealHiddenSidebarAtOnce":
-            .toggle("Show the hidden sidebar without waiting", "The hidden sidebar slides out without Arc’s short pause.", \.revealHiddenSidebarAtOnce)
-        case "libraryClickBesideCloses": .toggle("Click beside the Library closes it", "Clicking the page beside the open Library closes it.", \.libraryClickBesideCloses)
+            .toggle(L10n.tr("Show the hidden sidebar without waiting"), L10n.tr("The hidden sidebar slides out without Arc’s short pause."), \.revealHiddenSidebarAtOnce)
+        case "libraryClickBesideCloses": .toggle(L10n.tr("Click beside the Library closes it"), L10n.tr("Clicking the page beside the open Library closes it."), \.libraryClickBesideCloses)
         case "favoritesPerRow":
-            Control(title: "Favorites per row", detail: "How many favorites sit side by side.", read: { String(FavoritesLayout.clampedPerRow($0.favoritesPerRow)) }, write: { settings, value in
+            Control(title: L10n.tr("Favorites per row"), detail: L10n.tr("How many favorites sit side by side."), read: { String(FavoritesLayout.clampedPerRow($0.favoritesPerRow)) }, write: { settings, value in
                 guard let n = Int(value) else { return false }
                 settings.favoritesPerRow = FavoritesLayout.clampedPerRow(n)
                 return true
             }, range: [FavoritesLayout.perRowRange.lowerBound, FavoritesLayout.perRowRange.upperBound])
-        case "stretchLastFavoritesRow": .toggle("Stretch the last row of favorites", "A short last row of favorites fills the width.", \.stretchLastFavoritesRow)
-        case "tabColors": .toggle("Tab colors", "Right-click a tab ▸ Tab Color tints its row.", \.tabColors)
-        case "folderCards": .toggle("Open folders on cards", "An open folder sits on a colored card, as in Dia.", \.folderCards)
-        case "showLoadedTabsInClosedFolders": .toggle("Show loaded tabs in closed folders", "A closed folder keeps its loaded tabs in sight.", \.showLoadedTabsInClosedFolders)
+        case "stretchLastFavoritesRow": .toggle(L10n.tr("Stretch the last row of favorites"), L10n.tr("A short last row of favorites fills the width."), \.stretchLastFavoritesRow)
+        case "tabColors": .toggle(L10n.tr("Tab colors"), L10n.tr("Right-click a tab ▸ Tab Color tints its row."), \.tabColors)
+        case "folderCards": .toggle(L10n.tr("Open folders on cards"), L10n.tr("An open folder sits on a colored card, as in Dia."), \.folderCards)
+        case "showLoadedTabsInClosedFolders": .toggle(L10n.tr("Show loaded tabs in closed folders"), L10n.tr("A closed folder keeps its loaded tabs in sight."), \.showLoadedTabsInClosedFolders)
         // The shell moves the favorites as it turns (SidebarStore.setFavoritesShared).
-        case "sharedFavorites": .toggle("Share Favorites across Spaces", "Spaces on the same profile share their Favorites.", \.sharedFavorites)
-        case "autoArchiveToast": .toggle("Show a toast when tabs are archived", "A toast says how many tabs were archived.", \.autoArchiveToast)
+        case "sharedFavorites": .toggle(L10n.tr("Share Favorites across Spaces"), L10n.tr("Spaces on the same profile share their Favorites."), \.sharedFavorites)
+        case "autoArchiveToast": .toggle(L10n.tr("Show a toast when tabs are archived"), L10n.tr("A toast says how many tabs were archived."), \.autoArchiveToast)
         case "sidebarCloseDirection":
-            .menu("Prefer the tab", "", [.init(value: CloseSuccessor.Direction.above.rawValue, title: "Above"), .init(value: CloseSuccessor.Direction.below.rawValue, title: "Below")],
+            .menu(L10n.tr("Prefer the tab"), "", [.init(value: CloseSuccessor.Direction.above.rawValue, title: L10n.tr("Above")), .init(value: CloseSuccessor.Direction.below.rawValue, title: L10n.tr("Below"))],
                   { $0.sidebarCloseDirection.rawValue }) { settings, value in CloseSuccessor.Direction(rawValue: value).map { settings.sidebarCloseDirection = $0 } }
-        case "loadPinnedTabsOnLaunch": .toggle("Load pinned tabs when Cra opens", "Pinned tabs load in the background when Cra opens.", \.loadPinnedTabsOnLaunch)
+        case "loadPinnedTabsOnLaunch": .toggle(L10n.tr("Load pinned tabs when Cra opens"), L10n.tr("Pinned tabs load in the background when Cra opens."), \.loadPinnedTabsOnLaunch)
         case "renamedPinnedTabsShowPage":
-            .toggle("Renamed pinned tabs show the page you’re on", "A renamed pinned tab shows the page’s title once you browse away.", \.renamedPinnedTabsShowPage)
-        case "newTabButtonAtTop": .toggle("New Tab button above tabs", "The + New Tab row sits at the top of the tab list.", \.newTabButtonAtTop)
+            .toggle(L10n.tr("Renamed pinned tabs show the page you’re on"), L10n.tr("A renamed pinned tab shows the page’s title once you browse away."), \.renamedPinnedTabsShowPage)
+        case "newTabButtonAtTop": .toggle(L10n.tr("New Tab button above tabs"), L10n.tr("The + New Tab row sits at the top of the tab list."), \.newTabButtonAtTop)
         case "backgroundTabsBelowCurrent":
-            .toggle("Open background tabs below the current tab", "Ctrl-clicked links open below the tab you’re reading.", \.backgroundTabsBelowCurrent)
-        case "groupCommandClickedLinks": .toggle("Group links you Ctrl-click", "Ctrl-clicking a link puts both tabs in a folder.", \.groupCommandClickedLinks)
+            .toggle(L10n.tr("Open background tabs below the current tab"), L10n.tr("Ctrl-clicked links open below the tab you’re reading."), \.backgroundTabsBelowCurrent)
+        case "groupCommandClickedLinks": .toggle(L10n.tr("Group links you Ctrl-click"), L10n.tr("Ctrl-clicking a link puts both tabs in a folder."), \.groupCommandClickedLinks)
         case "splitMiddleClickAddsPane":
-            .toggle("Middle-click a link in a split to add a pane", "Middle-click a link in a split to open a new pane.", \.splitMiddleClickAddsPane)
+            .toggle(L10n.tr("Middle-click a link in a split to add a pane"), L10n.tr("Middle-click a link in a split to open a new pane."), \.splitMiddleClickAddsPane)
         case "splitMorePanes":
-            .toggle("More than four panes in a split", "Up to \(SplitPaneLimit.more) panes in a split, not Arc’s four.", \.splitMorePanes)
+            .toggle(L10n.tr("More than four panes in a split"), L10n.tr("Up to \(SplitPaneLimit.more) panes in a split, not Arc’s four."), \.splitMorePanes)
         case "blocksAdsAndTrackers":
-            .toggle("Block ads and trackers", "Blocks known ad and tracker domains. Turn it off per site.", \.blocksAdsAndTrackers)
+            .toggle(L10n.tr("Block ads and trackers"), L10n.tr("Blocks known ad and tracker domains. Turn it off per site."), \.blocksAdsAndTrackers)
         case "adBlockingLevel":
-            Control(title: "Blocking", detail: "", options: [Option(value: "standard", title: "Standard"), Option(value: "strict", title: "Strict")],
+            Control(title: L10n.tr("Blocking"), detail: "", options: [Option(value: "standard", title: L10n.tr("Standard")), Option(value: "strict", title: L10n.tr("Strict"))],
                     read: { $0.adBlockingLevel == .strict ? "strict" : "standard" },
-                    explain: { $0.adBlockingLevel == .strict ? "Adds EasyList and EasyPrivacy. Catches more, breaks a page now and then."
-                        : "Well-known ad servers and YouTube ads. Rarely breaks a page." }) { settings, value in
+                    explain: { $0.adBlockingLevel == .strict ? L10n.tr("Adds EasyList and EasyPrivacy. Catches more, breaks a page now and then.")
+                        : L10n.tr("Well-known ad servers and YouTube ads. Rarely breaks a page.") }) { settings, value in
                 guard value == "standard" || value == "strict" else { return false }
                 settings.adBlockingLevel = value == "strict" ? .strict : .standard
                 return true
             }
-        case "blockCookieBanners": .toggle("Block cookie banners", "Hides cookie banners from common consent tools.", \.blockCookieBanners)
+        case "blockCookieBanners": .toggle(L10n.tr("Block cookie banners"), L10n.tr("Hides cookie banners from common consent tools."), \.blockCookieBanners)
         case "httpsOnly":
-            .toggle("Always use secure connections", "Load pages over HTTPS, with a warning when a site can’t.", \.httpsOnly)
-        case "splitGrid": .toggle("Show four panes as a grid", "Four panes show two by two, not in one row.", \.splitGrid)
-        case "splitStacks": .toggle("Stack panes in a split", "Drop a tab on a pane’s top or bottom edge to stack it.", \.splitStacks)
+            .toggle(L10n.tr("Always use secure connections"), L10n.tr("Load pages over HTTPS, with a warning when a site can’t."), \.httpsOnly)
+        case "splitGrid": .toggle(L10n.tr("Show four panes as a grid"), L10n.tr("Four panes show two by two, not in one row."), \.splitGrid)
+        case "splitStacks": .toggle(L10n.tr("Stack panes in a split"), L10n.tr("Drop a tab on a pane’s top or bottom edge to stack it."), \.splitStacks)
         case "littleWindowOnOptionCommandClick":
-            .toggle("Open Little Window when clicking on links with Ctrl+Alt held", "Ctrl+Alt-click opens a link in a Little Window, not Split View.",
+            .toggle(L10n.tr("Open Little Window when clicking on links with Ctrl+Alt held"), L10n.tr("Ctrl+Alt-click opens a link in a Little Window, not Split View."),
                     \.littleWindowOnOptionCommandClick)
         case "openExternalLinksInLittleWindow":
-            .toggle("Links from other apps open in Little Window", "Links from other apps open in a Little Window.", \.openExternalLinksInLittleWindow)
+            .toggle(L10n.tr("Links from other apps open in Little Window"), L10n.tr("Links from other apps open in a Little Window."), \.openExternalLinksInLittleWindow)
         case "littleWindowArchiveAfter":
-            .menu("Archive Little Windows after", "Unused Little Windows close after this long.",
+            .menu(L10n.tr("Archive Little Windows after"), L10n.tr("Unused Little Windows close after this long."),
                   LittleWindowArchive.allCases.map { Option(value: $0.rawValue, title: $0.label) }, { $0.littleWindowArchiveAfter.rawValue }) { settings, value in
                 settings.littleWindowArchiveAfter = LittleWindowArchive(rawValue: value) ?? settings.littleWindowArchiveAfter
             }
         case "peekOnShiftClick":
-            .toggle("Open a Peek window when clicking on links with Shift held", "Shift-click opens a link in a Peek over the page.", \.peekOnShiftClick)
+            .toggle(L10n.tr("Open a Peek window when clicking on links with Shift held"), L10n.tr("Shift-click opens a link in a Peek over the page."), \.peekOnShiftClick)
         case "peekLinksToOtherSites":
-            .toggle("Open a Peek window when clicking on links to other sites", "Links to other sites from pinned tabs open in a Peek.", \.peekLinksToOtherSites)
+            .toggle(L10n.tr("Open a Peek window when clicking on links to other sites"), L10n.tr("Links to other sites from pinned tabs open in a Peek."), \.peekLinksToOtherSites)
         case "peekInEveryTab":
-            .toggle("Peek at links to other sites in every tab", "Today’s tabs open other sites’ links in a Peek too.", \.peekInEveryTab)
+            .toggle(L10n.tr("Peek at links to other sites in every tab"), L10n.tr("Today’s tabs open other sites’ links in a Peek too."), \.peekInEveryTab)
         case "peekExpandInSourceTab":
-            .toggle("Ctrl-click Expand opens in the tab", "Ctrl-click Expand to open the page in the tab you peeked from.", \.peekExpandInSourceTab)
+            .toggle(L10n.tr("Ctrl-click Expand opens in the tab"), L10n.tr("Ctrl-click Expand to open the page in the tab you peeked from."), \.peekExpandInSourceTab)
         case "peekClosesOnBack":
-            .toggle("Go back on a Peek’s first page to close it", "Back on the page a Peek opened with closes the Peek.", \.peekClosesOnBack)
+            .toggle(L10n.tr("Go back on a Peek’s first page to close it"), L10n.tr("Back on the page a Peek opened with closes the Peek."), \.peekClosesOnBack)
         case "reuseExistingTabs":
-            .toggle("Reuse existing tabs", "A link or address already open in this Space switches to its tab.", \.reuseExistingTabs)
+            .toggle(L10n.tr("Reuse existing tabs"), L10n.tr("A link or address already open in this Space switches to its tab."), \.reuseExistingTabs)
         case "followSidebarOrderOnClose":
-            .toggle("Follow sidebar order when closing tabs", "Choose whether closing a tab opens the one above or below it.", \.followSidebarOrderOnClose)
+            .toggle(L10n.tr("Follow sidebar order when closing tabs"), L10n.tr("Choose whether closing a tab opens the one above or below it."), \.followSidebarOrderOnClose)
         case "reopenClosedTabCurrentSpaceOnly":
-            .toggle("Reopen tabs from this Space only", "Ctrl+Shift+T reopens tabs from the Space you’re in.", \.reopenClosedTabCurrentSpaceOnly)
+            .toggle(L10n.tr("Reopen tabs from this Space only"), L10n.tr("Ctrl+Shift+T reopens tabs from the Space you’re in."), \.reopenClosedTabCurrentSpaceOnly)
         case "reopenClosedTabKeepsSelection":
-            .toggle("Reopen tabs without switching to them", "Ctrl+Shift+T reopens a tab without switching to it.", \.reopenClosedTabKeepsSelection)
+            .toggle(L10n.tr("Reopen tabs without switching to them"), L10n.tr("Ctrl+Shift+T reopens a tab without switching to it."), \.reopenClosedTabKeepsSelection)
         case "recentTabsInCurrentSpace":
-            .toggle("Ctrl+Tab stays in the current Space", "Ctrl+Tab lists recent tabs from this Space only.", \.recentTabsInCurrentSpace)
+            .toggle(L10n.tr("Ctrl+Tab stays in the current Space"), L10n.tr("Ctrl+Tab lists recent tabs from this Space only."), \.recentTabsInCurrentSpace)
         case "resetPinnedTabsOnLaunch":
-            .toggle("Reset pinned tabs when Cra opens", "Pinned tabs start on their pinned page when Cra opens.", \.resetPinnedTabsOnLaunch)
+            .toggle(L10n.tr("Reset pinned tabs when Cra opens"), L10n.tr("Pinned tabs start on their pinned page when Cra opens."), \.resetPinnedTabsOnLaunch)
         case "addressBarPlacement":
-            .menu("Address bar", "", AddressBarPlacement.allCases.map { .init(value: $0.rawValue, title: $0.title, detail: $0.detail, label: "\($0.title): the address bar \($0.detail.lowercased())") },
+            .menu(L10n.tr("Address bar"), "", AddressBarPlacement.allCases.map { .init(value: $0.rawValue, title: $0.title, detail: $0.detail, label: L10n.tr("\($0.title): the address bar \($0.detail.lowercased())")) },
                   { $0.addressBarPlacement.rawValue }) { settings, value in AddressBarPlacement(rawValue: value).map { settings.addressBarPlacement = $0 } }
         // GeneralPage.swift's NewTabOpensTile.
         case "newTabOpens":
-            .menu("New tab opens", "", [.init(value: NewTabOpens.commandBar.rawValue, title: "Command Bar", detail: "Over the page, as in Arc", label: "Command Bar: Ctrl+T opens the command bar over the page"),
-                                        .init(value: NewTabOpens.homePage.rawValue, title: "Home Page", detail: "A New Tab with search, as in Dia", label: "Home Page: Ctrl+T opens a New Tab with the home page"),
-                                        .init(value: NewTabOpens.webPage.rawValue, title: "Web Page", detail: "A page or an extension’s", label: "Web Page: Ctrl+T opens a new tab with your page")],
+            .menu(L10n.tr("New tab opens"), "", [.init(value: NewTabOpens.commandBar.rawValue, title: L10n.tr("Command Bar"), detail: L10n.tr("Over the page, as in Arc"), label: L10n.tr("Command Bar: Ctrl+T opens the command bar over the page")),
+                                        .init(value: NewTabOpens.homePage.rawValue, title: L10n.tr("Home Page"), detail: L10n.tr("A New Tab with search, as in Dia"), label: L10n.tr("Home Page: Ctrl+T opens a New Tab with the home page")),
+                                        .init(value: NewTabOpens.webPage.rawValue, title: L10n.tr("Web Page"), detail: L10n.tr("A page or an extension’s"), label: L10n.tr("Web Page: Ctrl+T opens a new tab with your page"))],
                   { $0.newTabOpens.rawValue }) { settings, value in NewTabOpens(rawValue: value).map { settings.newTabOpens = $0 } }
         case "newTabPageAddress":
-            Control(title: "Web page", detail: "Leave it empty for an extension’s new tab page.", read: \.newTabPageAddress, write: { $0.newTabPageAddress = $1; return true }, placeholder: NewTabPage.chromeNewTab)
-        case "restoreWindows": .toggle("Restore windows from the last session", "Reopen every window you had open when you quit.", \.restoreWindows)
+            Control(title: L10n.tr("Web page"), detail: L10n.tr("Leave it empty for an extension’s new tab page."), read: \.newTabPageAddress, write: { $0.newTabPageAddress = $1; return true }, placeholder: NewTabPage.chromeNewTab)
+        case "restoreWindows": .toggle(L10n.tr("Restore windows from the last session"), L10n.tr("Reopen every window you had open when you quit."), \.restoreWindows)
         case "startOnNewTab":
-            .toggle("Start on a new tab", "When Cra opens, it starts on a new tab instead of the tab you used last.", \.startOnNewTab)
-        case "warnBeforeQuitting": .toggle("Warn before quitting", "Ctrl+Q asks “Quit Cra?” first.", \.warnBeforeQuitting)
+            .toggle(L10n.tr("Start on a new tab"), L10n.tr("When Cra opens, it starts on a new tab instead of the tab you used last."), \.startOnNewTab)
+        case "warnBeforeQuitting": .toggle(L10n.tr("Warn before quitting"), L10n.tr("Ctrl+Q asks “Quit Cra?” first."), \.warnBeforeQuitting)
         case "autoPictureInPicture":
-            .toggle("Enable Picture in Picture when you leave a video tab", "", \.autoPictureInPicture)
-        case "autoPictureInPictureOnSpaceSwitch": .toggle("Also when you switch to another space", "", \.autoPictureInPictureOnSpaceSwitch)
-        case "newTabsAtTop": .toggle("New tabs at the top", "A new tab goes above your other tabs instead of below them.", \.newTabsAtTop)
-        case "newFoldersAtTop": .toggle("New folders at the top", "New folders go above your pinned tabs.", \.newFoldersAtTop)
+            .toggle(L10n.tr("Enable Picture in Picture when you leave a video tab"), "", \.autoPictureInPicture)
+        case "autoPictureInPictureOnSpaceSwitch": .toggle(L10n.tr("Also when you switch to another space"), "", \.autoPictureInPictureOnSpaceSwitch)
+        case "newTabsAtTop": .toggle(L10n.tr("New tabs at the top"), L10n.tr("A new tab goes above your other tabs instead of below them."), \.newTabsAtTop)
+        case "newFoldersAtTop": .toggle(L10n.tr("New folders at the top"), L10n.tr("New folders go above your pinned tabs."), \.newFoldersAtTop)
         case "optionShiftClickOpensTabInGroup":
-            .toggle("Alt+Shift-click opens tab in group", "Alt+Shift-click opens a link in the tab’s group, not a Peek.", \.optionShiftClickOpensTabInGroup)
+            .toggle(L10n.tr("Alt+Shift-click opens tab in group"), L10n.tr("Alt+Shift-click opens a link in the tab’s group, not a Peek."), \.optionShiftClickOpensTabInGroup)
         case "linksStayInPinnedFolders":
-            .toggle("Keep links in pinned folders", "Links you open in a new tab from a pinned folder stay in that folder.", \.linksStayInPinnedFolders)
+            .toggle(L10n.tr("Keep links in pinned folders"), L10n.tr("Links you open in a new tab from a pinned folder stay in that folder."), \.linksStayInPinnedFolders)
         default: nil
         }
     }

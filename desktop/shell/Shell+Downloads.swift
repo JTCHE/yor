@@ -134,7 +134,7 @@ extension Shell {
             #else
             let home = ProcessInfo.processInfo.environment["XDG_DATA_HOME"].flatMap { $0.hasPrefix("/") ? $0 : nil } ?? NSHomeDirectory() + "/.local/share"
             do { try XDGTrash.move(e.path, dataHome: home) } catch {
-                toast("Couldn’t Move “\(e.name)” to Trash")
+                toast(L10n.tr("Couldn’t Move “\(e.name)” to Trash"))
                 return true
             }
             #endif

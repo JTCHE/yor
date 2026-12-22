@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "./l10n";
   import Favicon from "./Favicon.svelte";
   import type { Command, SwitcherState } from "./host";
   let { switcher, send }: { switcher: SwitcherState; send: (c: Command) => void } = $props();
@@ -15,7 +16,7 @@
 
 <svelte:window onblur={() => send({ do: "switcherCancel" })} />
 <div class="veil" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) send({ do: "switcherCancel" }); }}>
-  <div class={["panel", { dark: switcher.dark }]} role="listbox" aria-label="Recent tabs" style:--highlight={switcher.highlight}>
+  <div class={["panel", { dark: switcher.dark }]} role="listbox" aria-label={t("Recent tabs")} style:--highlight={switcher.highlight}>
     {#each switcher.cards as card, i (card.id)}
       <button class={{ selected: i === switcher.selected }} role="option" aria-selected={i === switcher.selected} tabindex="-1"
         onpointermove={(e) => hover(e, i)} onclick={() => send({ do: "switcherPick", n: i })}>

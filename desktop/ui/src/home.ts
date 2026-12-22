@@ -1,4 +1,5 @@
 // The home page's drawing (HomeMark, HomeMotion, HomeBackgroundArt) and its menus.
+import { t } from "./l10n";
 import type { Command, HomeRow, HomeSite, HomeState } from "./host";
 import type { MenuItem } from "./menus";
 import { springEase } from "./peek";
@@ -22,7 +23,7 @@ export const homeMenu = (rows: HomeRow[], choosePicture: () => void): MenuItem[]
 /** The search's first button (RiseHomeView.chipMenu). */
 export const tabsOrFile = (page: HomeState): MenuItem[] => [
   ...page.tabs.map((t): MenuItem => ({ title: t.title, page: t.url, run: home("tab", { id: t.id }) })), ...(page.tabs.length ? ["line" as const] : []),
-  { title: "Open File…", glyph: "doc", run: home("openFile") }];
+  { title: t("Open File…"), glyph: "doc", run: home("openFile") }];
 
 /** The corner button's: the space's rows over the page's. */
 export const cornerMenu = (page: HomeState, choosePicture: () => void): MenuItem[] =>
@@ -32,11 +33,11 @@ export const cornerMenu = (page: HomeState, choosePicture: () => void): MenuItem
 export function siteMenu(site: HomeSite, page: HomeState): MenuItem[] {
   const shown = page.sites.filter((s) => s.at), at = shown.indexOf(site), url = site.host, add = page.menu.find((r) => r.action === "addWebsite");
   return [
-    { title: "Open in New Tab", run: home("site", { url, on: true }) }, { title: "Copy Link", run: home("copySite", { url }) }, "line",
-    { title: "Edit…", run: home("editSite", { url }) },
-    { title: "Move Left", off: at <= 0, run: home("moveSite", { url, n: -1 }) }, { title: "Move Right", off: at < 0 || at === shown.length - 1, run: home("moveSite", { url, n: 1 }) }, "line",
-    { title: `Remove “${site.title}”`, run: home("removeSite", { url }) },
-    ...(add && !add.off ? ["line" as const, { title: "Add Website…", run: home("act", { url: "addWebsite" }) } as MenuItem] : []),
+    { title: t("Open in New Tab"), run: home("site", { url, on: true }) }, { title: t("Copy Link"), run: home("copySite", { url }) }, "line",
+    { title: t("Edit…"), run: home("editSite", { url }) },
+    { title: t("Move Left"), off: at <= 0, run: home("moveSite", { url, n: -1 }) }, { title: t("Move Right"), off: at < 0 || at === shown.length - 1, run: home("moveSite", { url, n: 1 }) }, "line",
+    { title: t("Remove “%@”", site.title), run: home("removeSite", { url }) },
+    ...(add && !add.off ? ["line" as const, { title: t("Add Website…"), run: home("act", { url: "addWebsite" }) } as MenuItem] : []),
   ];
 }
 

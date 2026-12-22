@@ -196,10 +196,10 @@ extension Shell {
             }
         case "copyURL":
             order("copy", text: CleanURL.withoutTrackers(peek.url))
-            toast("Copied Current URL")
+            toast(L10n.tr("Copied Current URL"))
         case "copyURLMarkdown":
             order("copy", text: CleanURL.markdown(title: peek.title, url: peek.url))
-            toast("Copied URL as Markdown")
+            toast(L10n.tr("Copied URL as Markdown"))
         case "pictureInPicture": shared.togglePicture(peek.id)
         case _ where Self.engineCommands.contains(id): order(id, id: peek.id)
         case _ where id.hasPrefix("moveTabToSpace"):
@@ -253,7 +253,7 @@ extension Shell {
     /// `link`: a page of its own beside the tab, and the Peek closes (WindowLinkClick's splitWithTab).
     func joinSplit(_ peek: DesktopPeeks.Peek, with link: String? = nil) {
         guard !peek.isClosing, let source = store.selectedTabID else { return }
-        guard store.paneTabIDs(for: source).count < store.splitPaneLimit else { return toast("Cannot Add New Pane") }
+        guard store.paneTabIDs(for: source).count < store.splitPaneLimit else { return toast(L10n.tr("Cannot Add New Pane")) }
         let space = store.spaceID(ofItem: source) ?? store.focusedSpaceID
         var partner = source
         // Arc leaves a pinned tab where it is: the split is a new one in Today, with a copy of its page.

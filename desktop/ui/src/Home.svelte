@@ -4,6 +4,7 @@
   let played = 0;
 </script>
 <script lang="ts">
+  import { t } from "./l10n";
   import { untrack } from "svelte";
   import BarField from "./BarField.svelte";
   import { icon } from "./CommandBar.svelte";
@@ -130,40 +131,40 @@
           </span>
           <span class="name">{site.title}</span>
         </button>
-        <button class="remove" title="Hide" aria-label="Hide {site.title}" onclick={() => send(home("removeSite", { url: site.host }))}><Icon name="close" size={9} line={1.6} /></button>
+        <button class="remove" title={t("Hide")} aria-label={t("Hide %@", site.title)} onclick={() => send(home("removeSite", { url: site.host }))}><Icon name="close" size={9} line={1.6} /></button>
       </div>
     {/if}{/each}
     {#if page.whatsNew && under + 24 <= foot}
       <div class={["note in", { back: rows }]} style:top="{under}px" style:--n="1">
         <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><path d="M5.5 2.5 6.6 6 10 7.2 6.6 8.4 5.5 12 4.4 8.4 1 7.2 4.4 6ZM11 .8l.6 1.7 1.7.6-1.7.6L11 5.4l-.6-1.7-1.7-.6 1.7-.6ZM11 9l.5 1.3 1.3.5-1.3.5L11 12.6l-.5-1.3-1.3-.5 1.3-.5Z" /></svg>
         <span>{page.whatsNew.text}</span><button class="link" onclick={() => send(home("whatsNew"))}>{page.whatsNew.link}</button>
-        <button class="shut" aria-label="Close" onclick={() => send(home("dismissWhatsNew"))}><Icon name="close" size={10} line={1.4} /></button>
+        <button class="shut" aria-label={t("Close")} onclick={() => send(home("dismissWhatsNew"))}><Icon name="close" size={10} line={1.4} /></button>
       </div>
     {/if}
     {#if page.ask}
       <div class="ask in" style:--n="2"><svg width="16" height="16" viewBox="4.5 7.5 48 48" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round" aria-hidden="true">{#each segments as d (d)}<path {d} />{/each}</svg>
         <span>{page.ask.text}</span><button class="pill" onclick={() => send(home(page.ask!.press))}>{page.ask.button}</button>
-        <button class="shut" aria-label="Close" onclick={() => send(home(page.ask!.close))}><Icon name="close" size={11} line={1.4} /></button></div>
+        <button class="shut" aria-label={t("Close")} onclick={() => send(home(page.ask!.close))}><Icon name="close" size={11} line={1.4} /></button></div>
     {:else if page.tip}
       <div class="tip in" style:--n="2">{#each page.tip.keys as k, i (i)}<kbd>{k}</kbd>{/each}<span>{page.tip.text}</span></div>
     {/if}
-    <button class="corner in" style:--n="3" title="Customize New Tab" aria-label="Customize New Tab" onclick={(e) => hang(e, cornerMenu(page, choosePicture), true)}>
+    <button class="corner in" style:--n="3" title={t("Customize New Tab")} aria-label={t("Customize New Tab")} onclick={(e) => hang(e, cornerMenu(page, choosePicture), true)}>
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><path d="M3.5 2v5M3.5 11v3M8 2v2M8 8v6M12.5 2v6M12.5 12v2" /><circle cx="3.5" cy="9" r="1.7" /><circle cx="8" cy="6" r="1.7" /><circle cx="12.5" cy="10" r="1.7" /></svg>
     </button>
   {/key}
 
-  <div class="bar" role="search" aria-label="Search or enter address" bind:this={box} style:left="{x}px" style:top="{y}px" style:width="{wide}px" style:height="{tall}px"
+  <div class="bar" role="search" aria-label={t("Search or enter address")} bind:this={box} style:left="{x}px" style:top="{y}px" style:width="{wide}px" style:height="{tall}px"
     style:--fieldSelection={bar?.fieldSelection} style:--selection={bar?.scope ? bar.selection : undefined}>
     <div class="field" role="presentation" onclick={() => { if (!bar) send(home("search")); }}>
       <span class="lead">{#if shown?.url && shown.kind !== "search"}<Favicon url={shown.url} />{:else}<Icon name={shown && shown.kind !== "search" ? icon(shown) : "search"} size={18} line={1.8} />{/if}</span>
       {#if bar}
         {#if bar.scope}<span class="scope">{bar.scope}</span>{/if}
-        <BarField {bar} placeholder={bar.scope ? bar.placeholder : "Search or enter address"} {send} />
+        <BarField {bar} placeholder={bar.scope ? bar.placeholder : t("Search or enter address")} {send} />
         {#if bar.hint}<span class="hint">{bar.hint}<kbd>Tab</kbd></span>{/if}
-      {:else}<span class="rest">Search or enter address</span>{/if}
+      {:else}<span class="rest">{t("Search or enter address")}</span>{/if}
     </div>
     {#if bar && rows}
-      <div class="rows" role="listbox" aria-label="Suggestions" bind:this={list} style:height="{rows}px" onscroll={() => send({ do: "barScrolled" })}>
+      <div class="rows" role="listbox" aria-label={t("Suggestions")} bind:this={list} style:height="{rows}px" onscroll={() => send({ do: "barScrolled" })}>
         {#each bar.rows as row, i (row.id)}
           <div class={["row", { selected: i === bar.selected }]} role="option" tabindex="-1" aria-selected={i === bar.selected}
             onpointermove={(e) => { if (i !== bar.selected) send({ do: "barHover", n: i, x: e.screenX, y: e.screenY }); }}
@@ -171,14 +172,14 @@
             <span class="glyph">{#if row.url && row.kind !== "search"}<Favicon url={row.url} />{:else}<Icon name={row.pill ? "arrow" : row.kind === "search" ? "search" : icon(row)} />{/if}</span>
             <span class="title">{row.title}{#if row.pill}{` ${row.emoji} ${row.pill}`}{/if}{#if accessory(row)}<i>{` — ${accessory(row)}`}</i>{/if}</span>
             {#if row.trailing && row.kind !== "tab"}<span class="end">{row.trailing}</span>{/if}
-            {#if row.deletable}<button class="forget" title="Remove from History" aria-label="Remove from History" onclick={(e) => { e.stopPropagation(); send({ do: "barDelete", n: i }); }}><Icon name="close" size={10} line={1.3} /></button>{/if}
+            {#if row.deletable}<button class="forget" title={t("Remove from History")} aria-label={t("Remove from History")} onclick={(e) => { e.stopPropagation(); send({ do: "barDelete", n: i }); }}><Icon name="close" size={10} line={1.3} /></button>{/if}
           </div>
         {/each}
       </div>
     {/if}
     <div class="buttons" role="presentation" onpointerdown={(e) => e.preventDefault()}>
-      <button class="chip" title="Open a tab or file" onclick={(e) => hang(e, tabsOrFile(page))}>
-        <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 8.5l7-7M3 1.5h5.5V7" /></svg><span>Open a tab or file</span></button>
+      <button class="chip" title={t("Open a tab or file")} onclick={(e) => hang(e, tabsOrFile(page))}>
+        <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 8.5l7-7M3 1.5h5.5V7" /></svg><span>{t("Open a tab or file")}</span></button>
       <button class="go" disabled={!page.go.on} onclick={() => send({ do: "barReturn", on: false })}>{page.go.title}<svg width="15" height="11" viewBox="0 0 15 11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 1v3.5a2 2 0 0 1-2 2H2M4.7 3.7 1.8 6.5l2.9 2.8" /></svg></button>
     </div>
   </div>

@@ -85,7 +85,7 @@ extension Shell {
     /// New Boost: a new one for the open site, in the editor beside the page; with an id, that boost.
     func openBoost(_ id: UUID? = nil) {
         guard little == nil, let url = store.selectedTabID.flatMap({ store.item($0)?.tab?.url }),
-              let next = id.flatMap(BoostStore.shared.boost) ?? BoostStore.shared.newBoost(for: url) else { return toast("Boosts Work on Websites") }
+              let next = id.flatMap(BoostStore.shared.boost) ?? BoostStore.shared.newBoost(for: url) else { return toast(L10n.tr("Boosts Work on Websites")) }
         siteControls = false
         for shell in shared.windows.values where shell !== self { shell.closeBoost() }
         // Opening the same boost again isn't closing it.
@@ -240,7 +240,7 @@ extension Shell {
             guard n == 0, let boost = offer.boost else { return }
             BoostStore.shared.add(boost)
             self?.store.settings.boostsEnabled = true
-            self?.toast("Boost Added")
+            self?.toast(L10n.tr("Boost Added"))
         }
     }
 }

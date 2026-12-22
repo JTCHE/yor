@@ -1,5 +1,6 @@
 <!-- The bar under the page while Zap is on (ZapShelf.swift, CraCore's BoostZap): a cell for each thing zapped. -->
 <script lang="ts">
+  import { halves, t } from "./l10n";
   import { boost, look } from "./boosts";
   import BoostGlyph from "./BoostGlyph.svelte";
   import type { BoostState, Command } from "./host";
@@ -15,16 +16,16 @@
   const vars = $derived(Object.entries(shelf).map(([k, v]) => `--${k}: ${v}`).join("; "));
 </script>
 
-<div class="shelf" role="toolbar" aria-label="Zap" style="{vars}; --shelf: {look.shelf}px; --cell: {look.cell}px; --corner: {look.cellCorner}px">
+<div class="shelf" role="toolbar" aria-label={t("Zap")} style="{vars}; --shelf: {look.shelf}px; --cell: {look.cell}px; --corner: {look.cellCorner}px">
   <div class="cells" style:left="{look.inset}px" style:gap="{look.cellGap}px">
     {#each zapped as selector, n (selector)}
-      <button title={selector} aria-label="Restore {selector}" onpointerenter={() => over(n)} onpointerleave={() => over()} onclick={() => { over(); send(boost("unzap", { n })); }}><BoostGlyph name="slash" size={look.glyph} line={1.2} /></button>
+      <button title={selector} aria-label={t("Restore %@", selector)} onpointerenter={() => over(n)} onpointerleave={() => over()} onclick={() => { over(); send(boost("unzap", { n })); }}><BoostGlyph name="slash" size={look.glyph} line={1.2} /></button>
     {/each}
   </div>
-  {#if hovered !== undefined && zapped[hovered]}<span class="pill" style:left="{end + look.pillGap}px" style:height="{look.pill}px"><b>Restore</b>{" "}{zapped[hovered]}</span>
-  {:else if zapped.length}<span class="hint" style:left="{end + look.unzapGap}px"><BoostGlyph name="back" size={11} line={1.6} />Click to unzap</span>
-  {:else}<p style:left="{look.inset}px" style:right="{look.inset + look.doneWidth}px">Click elements on the page to <b>Zap</b> them</p>{/if}
-  <button class="end" style:right="{look.inset}px" style:width="{look.doneWidth}px" onclick={() => send(boost("zap"))}>Done</button>
+  {#if hovered !== undefined && zapped[hovered]}<span class="pill" style:left="{end + look.pillGap}px" style:height="{look.pill}px"><b>{t("Restore")}</b>{" "}{zapped[hovered]}</span>
+  {:else if zapped.length}<span class="hint" style:left="{end + look.unzapGap}px"><BoostGlyph name="back" size={11} line={1.6} />{t("Click to unzap")}</span>
+  {:else}<p style:left="{look.inset}px" style:right="{look.inset + look.doneWidth}px">{halves("Click elements on the page to %@ them")[0]}<b>{t("Zap")}</b>{halves("Click elements on the page to %@ them")[1]}</p>{/if}
+  <button class="end" style:right="{look.inset}px" style:width="{look.doneWidth}px" onclick={() => send(boost("zap"))}>{t("Done")}</button>
 </div>
 
 <style>

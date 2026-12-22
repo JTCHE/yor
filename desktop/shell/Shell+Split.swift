@@ -106,15 +106,15 @@ extension Shell {
             let current = SplitLayoutPreset.current(ids: split.children, orientation: split.split?.orientation ?? .horizontal, stacks: split.split?.stacks)
             menu.append(SplitLayoutPreset.presets(panes: n).map { .init(action: "layout:\($0.rawValue)", title: $0.title(panes: n), on: $0 == current) })
         }
-        var edits = [MenuRow(action: "separate", title: "Separate Tab from Split")]
+        var edits = [MenuRow(action: "separate", title: L10n.tr("Separate Tab from Split"))]
         switch SplitPaneSwap.menuEntry(pane: id, children: split.children) {
         case .swap(let other)?: edits.append(.init(action: "swap:\(other)", title: SplitPaneSwap.swapTitle))
         case .swapWith(let others)?:
-            edits.append(.init(action: "", title: SplitPaneSwap.swapWithTitle, under: others.map { .init(action: "swap:\($0)", title: store.item($0)?.displayTitle ?? "Untitled") }))
+            edits.append(.init(action: "", title: SplitPaneSwap.swapWithTitle, under: others.map { .init(action: "swap:\($0)", title: store.item($0)?.displayTitle ?? L10n.tr("Untitled")) }))
         case nil: break
         }
-        edits.append(.init(action: "flip", title: "Flip Split View Orientation"))
-        return menu + [edits, [.init(action: "copyLink", title: "Copy Link")], [.init(action: "close", title: "Close this Split Pane")]]
+        edits.append(.init(action: "flip", title: L10n.tr("Flip Split View Orientation")))
+        return menu + [edits, [.init(action: "copyLink", title: L10n.tr("Copy Link"))], [.init(action: "close", title: L10n.tr("Close this Split Pane"))]]
     }
 
     func run(split command: ShellCommand) -> Bool {
@@ -251,7 +251,7 @@ extension Shell {
 
     private func addPane() {
         guard let current = store.selectedTabID else { return openBar(.newTab) }
-        guard store.paneTabIDs(for: current).count < store.splitPaneLimit else { return toast("Cannot Add New Pane") }
+        guard store.paneTabIDs(for: current).count < store.splitPaneLimit else { return toast(L10n.tr("Cannot Add New Pane")) }
         guard store.addEmptyPane(nextTo: current, placement: .end) != nil else { return }
         openBar(.editURL)
     }
@@ -262,7 +262,7 @@ extension Shell {
               let target = SplitDropProposal.beside(index, on: side, ids: split.ids, orientation: split.data.orientation, paneLimit: split.limit,
                                                     stacking: split.canStack, lines: split.lines),
               SplitDropEdit.drop(.link(.init(url: "", title: "")), at: target, panes: split.ids, splitOrientation: split.data.orientation, store: store, window: nil) != nil
-        else { return toast("Cannot Add New Pane") }
+        else { return toast(L10n.tr("Cannot Add New Pane")) }
         openBar(.editURL)
     }
 
@@ -317,7 +317,7 @@ extension Shell {
             return true
         }
         guard store.paneTabIDs(for: current).count < store.splitPaneLimit else {
-            toast("Cannot Add New Pane")
+            toast(L10n.tr("Cannot Add New Pane"))
             return true
         }
         let split = store.splitContaining(current).map { sp in store.addToSplit(sp.id, tabID: id, at: nil); return store.item(sp.id) }
@@ -328,7 +328,7 @@ extension Shell {
 
     func openInSplit(url: String, from id: UUID?) -> Bool {
         guard let id = id ?? store.selectedTabID, store.item(id)?.isEmptyTab == false else { return false }
-        if store.openLinkInSplit(url, from: id) == nil { toast("Cannot Add New Pane") }
+        if store.openLinkInSplit(url, from: id) == nil { toast(L10n.tr("Cannot Add New Pane")) }
         return true
     }
 }
