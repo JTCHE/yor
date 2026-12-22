@@ -146,6 +146,14 @@ inline bool (*g_is_cra)(const BrowserWindowInterface* browser) = nullptr;
 // A page's own column of the window, which it takes for its window. False: it has all of it.
 inline bool (*g_page_window)(aura::Window* page, gfx::Rect* bounds) = nullptr;
 
+// Whether a page is on screen in a window of Cra's: its confirm() and prompt() are asked, also beside the pane with the keys.
+inline bool (*g_page_in_sight)(content::WebContents* contents) = nullptr;
+
+// Chrome is about to show its password bubble for a page. True: Cra asks "Save password?" in its own sheet. And the bubble
+// goes, of one page or (null) whichever has it.
+inline bool (*g_password_prompt)(content::WebContents* contents, bool user_action) = nullptr;
+inline void (*g_password_prompt_closes)(content::WebContents* contents) = nullptr;
+
 // A page's right-click menu, once Chrome has made it; and its commands. True: the command was Cra's.
 inline constexpr int kMenuOpenLinkSplitView = 56701;
 inline constexpr int kMenuOpenLinkLittleWindow = 56702;

@@ -9,6 +9,10 @@ PROFILE = "chrome/browser/profiles/profile_impl.cc"
 PROGRAMS = "chrome/browser/ui/views/external_protocol_dialog.cc"
 MENU = "chrome/browser/renderer_context_menu/render_view_context_menu.cc"
 VIEW = "content/browser/renderer_host/render_widget_host_view_aura.cc"
+ASKS = "chrome/browser/ui/views/javascript_tab_modal_dialog_view_views.cc"
+ASKED = "chrome/browser/ui/javascript_dialogs/javascript_tab_modal_dialog_manager_delegate_desktop.cc"
+PASSWORDS = "chrome/browser/ui/views/passwords/password_bubble_view_base.cc"
+TAB_DIALOGS = "chrome/browser/ui/views/tab_dialogs_views.cc"
 SPELLING = "chrome/browser/spellchecker/spellcheck_hunspell_dictionary.cc"
 
 EDITS = [
@@ -86,4 +90,29 @@ EDITS = [
      "gfx::Rect RenderWidgetHostViewAura::GetBoundsInScreen() {\n"
      "  if (gfx::Rect column; widget_type_ == WidgetType::kFrame && cra_desktop::g_page_window &&\n"
      "                        cra_desktop::g_page_window(window_, &column)) {\n    return column;\n  }\n"),
+    # A page's alert(), confirm() and prompt() in Cra's sheet, over the page (patches/cra-native-page-dialogs).
+    (ASKS, '#include "chrome/browser/ui/views/javascript_tab_modal_dialog_view_views.h"\n',
+     '#include "chrome/browser/ui/views/javascript_tab_modal_dialog_view_views.h"\n\n#include "cra_desktop/page_ask_hook.h"\n'),
+    (ASKS, "    base::OnceClosure dialog_force_closed_callback) {\n  return (new JavaScriptTabModalDialogViewViews(\n",
+     "    base::OnceClosure dialog_force_closed_callback) {\n"
+     "  if (cra_desktop::g_page_dialog) {\n"
+     "    if (auto asked = cra_desktop::g_page_dialog(web_contents_, title, dialog_type, message_text, default_prompt_text, dialog_callback)) {\n"
+     "      return asked;\n    }\n  }\n  return (new JavaScriptTabModalDialogViewViews(\n"),
+    (ASKED, '#include "chrome/browser/profiles/profile.h"\n', INCLUDE + '#include "chrome/browser/profiles/profile.h"\n'),
+    (ASKED, "bool JavaScriptTabModalDialogManagerDelegateDesktop::IsWebContentsForemost() {\n",
+     "bool JavaScriptTabModalDialogManagerDelegateDesktop::IsWebContentsForemost() {\n"
+     "  if (cra_desktop::g_page_in_sight && cra_desktop::g_page_in_sight(web_contents_)) {\n    return true;\n  }\n"),
+    # "Save password?" in Cra's sheet (patches/cra-password-save-prompt).
+    (PASSWORDS, '#include "chrome/browser/profiles/profile.h"\n', INCLUDE + '#include "chrome/browser/profiles/profile.h"\n'),
+    (PASSWORDS, "void PasswordBubbleViewBase::ShowBubble(content::WebContents* web_contents,\n                                        DisplayReason reason) {\n",
+     "void PasswordBubbleViewBase::ShowBubble(content::WebContents* web_contents,\n                                        DisplayReason reason) {\n"
+     "  if (cra_desktop::g_password_prompt &&\n"
+     "      cra_desktop::g_password_prompt(web_contents, reason == LocationBarBubbleDelegateView::USER_GESTURE)) {\n    return;\n  }\n"),
+    (PASSWORDS, "void PasswordBubbleViewBase::CloseCurrentBubble() {\n",
+     "void PasswordBubbleViewBase::CloseCurrentBubble() {\n"
+     "  if (cra_desktop::g_password_prompt_closes) {\n    cra_desktop::g_password_prompt_closes(nullptr);\n  }\n"),
+    (TAB_DIALOGS, '#include "build/build_config.h"\n', '#include "build/build_config.h"\n' + INCLUDE),
+    (TAB_DIALOGS, "void TabDialogsViews::HideManagePasswordsBubble() {\n",
+     "void TabDialogsViews::HideManagePasswordsBubble() {\n"
+     "  if (cra_desktop::g_password_prompt_closes) {\n    cra_desktop::g_password_prompt_closes(web_contents_);\n  }\n"),
 ]

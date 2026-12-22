@@ -27,6 +27,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_user_data.h"
 #include "cra_desktop/cra_view.h"
+#include "cra_desktop/privacy.h"
 #include "cra_desktop/shell_library.h"
 #include "url/gurl.h"
 #include "url/origin.h"
@@ -184,6 +185,8 @@ bool RunPageOrder(content::WebContents* contents, const std::string& id, const b
         break;
       }
     }
+  } else if (*verb == "showCertificate") {
+    ShowCertificate(contents);
   } else if (*verb == "showSelection") {
     contents->CenterSelection();
   } else {
