@@ -203,6 +203,12 @@ export interface ExtensionProfile { folder: string; title: string; on: boolean; 
 export interface ExtensionRow { id: string; name: string; version: string; description?: string; logo?: string; lines: string[]; /** Whose own it is; none: it is shared. */ profile?: string; on?: boolean; shares?: boolean; menu?: ExtensionProfile[]; stop?: string; canStop?: boolean }
 export interface ExtensionsState { sections: { title: string; rows: ExtensionRow[] }[]; sheet?: { id: string; home: string; title: string; message: string; profiles: ExtensionProfile[] }; problem?: string }
 /** Shell+Watch.swift. */
+/** Page translation (Shell+Translate.swift): the shown page's button and line, its popover, and a selection's. */
+export interface TranslateState { page?: string; translated?: boolean; line?: string; narrow?: string; popover?: TranslatePopover; selection?: TranslatedSelection }
+export interface TranslatePopover { page: string; /** Under the sidebar's address. */ field?: boolean; prompt: string; detail?: string; button: string; options: PaneMenuRow[][]; /** Before a download, or while it goes on. */ asks?: boolean; progress?: number }
+export interface TranslatedSelection { page: string; x: number; y: number; side: "below" | "above" | "right" | "left"; text?: string; note?: string; asks?: string; progress?: number }
+export interface TranslationRow { id: string; title: string; detail?: string }
+export interface TranslationSettings { installed: TranslationRow[]; always: TranslationRow[]; never: TranslationRow[]; sites: TranslationRow[]; languages: TranslationRow[]; note: string }
 export interface NotifyMeState { page: string; lookFor: string; interval: string; often: { id: string; title: string }[]; watched: boolean; problem?: string }
 export interface WatchesState { rows: { id: string; name: string; lookFor: string; interval: string; what: string; status: string; checking?: boolean }[]; often: { id: string; title: string }[] }
 export interface LinkHandlersState { groups: { id: string; name?: string; rows: { n: number; host: string; detail: string; scheme: string; tip: string }[] }[] }
@@ -219,6 +225,7 @@ export interface SettingsState {
   extensions?: ExtensionsState;
   containers?: ContainersPage;
   watches?: WatchesState;
+  translation?: TranslationSettings;
   routes?: RoutesState;
   quickActions?: QuickActionsState;
   appIcon?: AppIconState;
@@ -279,6 +286,7 @@ export interface ShellState {
   /** The developer bar's list of the profile's extensions. */
   developerExtensions?: { profile: string; tiles: Tile[] };
   notifyMe?: NotifyMeState;
+  translate?: TranslateState;
   /** The tabs' menus offer to watch a page. */
   watches?: boolean;
   /** The panes on screen, in the panes' area; none for a page alone with no bar. */
@@ -374,7 +382,7 @@ export interface HomeState {
   alone?: boolean;
 }
 export interface Place { x: number; y: number; width: number; height: number }
-export interface BarItem { kind: "back" | "forward" | "reload" | "extension" | "toggleSidebar" | "sites" | "reader" | "addSplit" | "options" | "close" | "none" | "copyURL" | "divider" | "capturePortrait" | "capturePage" | "jsConsole" | "networkPanel" | "inspectElement" | "extensions"; enabled: boolean; id?: string; onHover: boolean; /** Reader is open. */ on?: boolean }
+export interface BarItem { kind: "back" | "forward" | "reload" | "extension" | "toggleSidebar" | "sites" | "translate" | "reader" | "addSplit" | "options" | "close" | "none" | "copyURL" | "divider" | "capturePortrait" | "capturePage" | "jsConsole" | "networkPanel" | "inspectElement" | "extensions"; enabled: boolean; id?: string; onHover: boolean; /** Reader is open; the page is translated. */ on?: boolean }
 export interface PaneBarState { left: BarItem[]; right: BarItem[]; lead: string; host: string; path: string; loading: boolean; fill?: string; ink?: string; dim?: string; hover?: string; rule?: string; /** Arc's, over a Developer Mode site; `typed`: what it reads was typed there and left. */ developer?: { address: string; typed?: boolean; glyph: "lock" | "info" | "insecure"; divider: string; selection: string } }
 export interface PaneMenuRow { action: string; title: string; on?: boolean; under?: PaneMenuRow[] }
 export interface PaneState { id: string; title: string; frame: Place; focused: boolean; empty: boolean; easel?: boolean; /** Its whole address, when a click edits it in place. */ edit?: string; bar?: PaneBarState; /** Its bar hides until it is needed (`floatBar`), and the page has its room. */ floats?: boolean; options: PaneMenuRow[][] }
@@ -469,6 +477,7 @@ export type Command =
   | { do: "containers"; title: string; id?: string; text?: string }
   | { do: "extensionList"; title: string; url?: string; text?: string; on?: boolean }
   | { do: "notifyMe"; title: string; id?: string; text?: string; url?: string }
+  | { do: "translate"; title: string; id?: string; text?: string; on?: boolean }
   | { do: "blockLists"; title: string; url?: string; on?: boolean }
   /** `title` done to the site `id` kept active: add (`url`), host (`url`), subdomains (`on`), remove; or close. */
   | { do: "keepActive"; title: string; id?: string; url?: string; on?: boolean }

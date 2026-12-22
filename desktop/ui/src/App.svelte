@@ -47,6 +47,8 @@
   import SiteControls from "./SiteControls.svelte";
   import { barHeight } from "./toolbar";
   import NotifyMe from "./NotifyMe.svelte";
+  import Translate from "./Translate.svelte";
+  import TranslateSelection from "./TranslateSelection.svelte";
   import Import from "./Import.svelte";
   import Settings from "./Settings.svelte";
   import FolderPreview from "./FolderPreview.svelte";
@@ -286,7 +288,7 @@
   const peekEasel = $derived(shell?.easels?.find((e) => e.page === shell?.peek?.id));
   const away = (id: string) => shell?.elsewhere.includes(id) ?? false;
   const colours = $derived(space && coloursOf(space));
-  const busy = $derived(!!menu || !!shell?.page?.history || !!picking || !!media || !!shell?.makingSpace || !!shell?.settings || !!shell?.importing || !!shell?.update || !!shell?.dialog || !!shell?.essentials || !!shell?.shareCra || !!shell?.profileDialog || !!shell?.switcher || !!shell?.theme || !!shell?.siteControls || !!shell?.ring || !!shell?.little?.menu || !!shell?.little?.extensionsOpen || !!shell?.portrait);
+  const busy = $derived(!!menu || !!shell?.page?.history || !!picking || !!media || !!shell?.makingSpace || !!shell?.settings || !!shell?.importing || !!shell?.update || !!shell?.dialog || !!shell?.essentials || !!shell?.shareCra || !!shell?.profileDialog || !!shell?.switcher || !!shell?.theme || !!shell?.siteControls || !!shell?.translate?.popover || !!shell?.translate?.selection || !!shell?.ring || !!shell?.little?.menu || !!shell?.little?.extensionsOpen || !!shell?.portrait);
   const over = $derived(!!shell?.bar || busy);
   /** The page has the whole screen: the interface comes over it for a toast, and shows nothing else. */
   const full = $derived(!!shell?.page?.full && !over);
@@ -557,6 +559,8 @@
 {#snippet captures()}
   {#if shell?.capture}{const at = $derived(spot(shell.capture.page))}{#if at}{#key shell.capture.n}<Capture capture={shell.capture} {at} {cover} {send} />{/key}{/if}{/if}
   {#if shell?.portrait}{const at = $derived(spot(shell.portrait.page))}{#if at}{#key shell.portrait.n}<Portrait portrait={shell.portrait} {at} width={around} height={tall} {send} />{/key}{/if}{/if}
+  {#if shell?.translate?.popover}{const popover = $derived(shell.translate.popover)}{#key popover.page}<Translate {popover} field={popover.field && beside && !shell.addressInBar ? { x: right ? around - off - width : off, w: width } : undefined} spot={spot(popover.page)} menu={!!menu} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}{/if}
+  {#if shell?.translate?.selection}<TranslateSelection selection={shell.translate.selection} spot={spot(shell.translate.selection.page)} {send} />{/if}
 {/snippet}
 {#if shell?.little && space}
   <div class={["window", { caption: shell.caption, full }]} style={colours} style:color-scheme="light dark" bind:this={frame} {@attach fingers}>

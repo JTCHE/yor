@@ -10,6 +10,8 @@
   import Popups from "./Popups.svelte";
   let { shell, tab, send, open }: { shell: ShellState; tab?: Row; send: (c: Command) => void; open: (items: MenuItem[], x: number, y: number) => void } = $props();
   const perform = (title: string) => send({ do: "perform", title });
+  /** The line under the address while the page can be translated, or is. */
+  const translate = $derived(tab?.url && !shell.ring && !shell.peek && shell.translate?.page === tab.id && shell.translate.line ? shell.translate : undefined);
   /** The tab whose address is edited in place. */
   let edits = $state<string>();
   const editing = $derived(shell.editAddress !== undefined && !!tab && edits === tab.id);
@@ -20,10 +22,13 @@
 </script>
 
 {#if editing}<div class="address editing" data-address><AddressEdit id={tab!.id} url={shell.editAddress!} ends={() => (edits = undefined)} {send} /></div>{:else}
-<button data-address class={["address", { empty: !tab?.url || shell.ring, asking: shell.permission || shell.siteControls }]} onclick={press} oncontextmenu={(e) => { if (tab?.url && !shell.ring) { e.preventDefault(); open(addressMenu(tab), e.clientX, e.clientY); } }}>
+<button data-address class={["address", { empty: !tab?.url || shell.ring, translate, asking: shell.permission || shell.siteControls }]} onclick={press} oncontextmenu={(e) => { if (tab?.url && !shell.ring) { e.preventDefault(); open(addressMenu(tab), e.clientX, e.clientY); } }}>
   {#if !tab?.url || shell.ring}<Icon name="search" size={14} line={1.4} />{:else if shell.page?.insecure}
     <!-- [SidebarAddressField.lockSymbol]: http, off this computer. -->
-    <svg class="lock" width="12" height="12" viewBox="0 0 12 12" fill="currentColor" role="img" aria-label={t("Not Secure")}><path d="M3.700 5V3.500a2.300 2.300 0 0 1 4.400-.9" fill="none" stroke="currentColor" stroke-width="1.400" /><path d="M2.900 5h5L2 11.200a1 1 0 0 1-.1-.4V6a1 1 0 0 1 1-1ZM9.700 5.700 4.200 11.500h4.900a1 1 0 0 0 1-1V6.400a1 1 0 0 0-.4-.7Z" /><path d="M10.800 1.300 1.200 11.300" fill="none" stroke="currentColor" stroke-width="1.200" stroke-linecap="round" /></svg>{/if}<span>{tab?.url && !shell.ring ? shownAddress(tab.url) : t("Search...")}</span>
+    <svg class="lock" width="12" height="12" viewBox="0 0 12 12" fill="currentColor" role="img" aria-label={t("Not Secure")}><path d="M3.700 5V3.500a2.300 2.300 0 0 1 4.400-.9" fill="none" stroke="currentColor" stroke-width="1.400" /><path d="M2.900 5h5L2 11.200a1 1 0 0 1-.1-.4V6a1 1 0 0 1 1-1ZM9.700 5.700 4.200 11.500h4.900a1 1 0 0 0 1-1V6.400a1 1 0 0 0-.4-.7Z" /><path d="M10.800 1.300 1.200 11.300" fill="none" stroke="currentColor" stroke-width="1.200" stroke-linecap="round" /></svg>{/if}<span>{#if translate}<i>{shownAddress(tab!.url!)}</i>
+    <!-- [TranslateURLLine] -->
+    <span class="line" role="button" tabindex="-1" onkeydown={() => {}} onclick={(e) => { e.stopPropagation(); send({ do: "translate", title: "open", id: tab!.id, on: true }); }}>{shell.sidebarWidth < 212 ? translate.narrow : translate.line}</span>
+  {:else}{tab?.url && !shell.ring ? shownAddress(tab.url) : t("Search...")}{/if}</span>
   {#if tab?.url && !shell.ring}
     <Popups id={shell.peek?.id ?? tab.id} {open} />
     <span class="link" role="button" tabindex="-1" aria-label={t("Copy Link")} title={t("Copy Link")} onkeydown={() => {}}
@@ -44,6 +49,12 @@
   .lock { flex: none; margin-left: -1px; color: rgb(211 97 77); }
   .address.empty { padding-left: 11px; color: var(--placeholder); font-weight: 500; }
   .address > span:first-of-type { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; mask-image: linear-gradient(to left, transparent, #000 16px); }
+  /* Baselines 14 and 30 down the field, the line at 80 % of the ink. */
+  .translate > span:first-of-type { align-self: stretch; }
+  .translate i, .line { display: block; font-style: normal; line-height: 16px; }
+  .translate i { margin-top: 1.5px; color: var(--secondary); }
+  .line { width: fit-content; max-width: 100%; font-size: 12px; color: color-mix(in srgb, var(--ink, currentColor) 80%, transparent); }
+  .line:hover { text-decoration: underline; text-underline-offset: 1px; }
   .link, .sites { display: none; place-items: center; width: 28px; height: 28px; border-radius: 8px; color: var(--secondary); }
   :global(aside:hover) .link, :global(aside:hover) .sites, .address:hover .link, .asking .link, .asking .sites { display: grid; }
   .link:hover, .sites:hover { background: var(--hover); }
