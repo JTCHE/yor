@@ -172,6 +172,9 @@ EDITS = [each for name, files in PARTS.items() for each in mac_patches.hunks((ma
      "  return cra_frame_ ? cra_frame_->Place(bounds) : bounds;\n}\n\n"
      "void ExtensionPopup::CloseForPress() {\n  CloseUnlessBlockedByInspectionOrJSDialog();\n}\n\n"
      "views::View* ExtensionPopup::GetInitiallyFocusedView() {\n"),
+    # Chrome works out the room of a bubble in a corner alone: one that points from its middle has about as much.
+    (POPUPS + ".cc", "          GetAnchor(), arrow(), adjust_if_offscreen(),\n",
+     "          GetAnchor(),\n          arrow() == views::BubbleBorder::TOP_CENTER ? views::BubbleBorder::TOP_RIGHT : arrow(),\n          adjust_if_offscreen(),\n"),
     (POPUPS + ".cc", "  max_size.SetToMax(kMinSize);\n\n  return max_size;\n",
      "  if (cra_frame_) {\n    max_size.Enlarge(-cra_frame_->insets().width(), -cra_frame_->insets().height());\n  }\n"
      "  max_size.SetToMax(kMinSize);\n\n  return max_size;\n"),
