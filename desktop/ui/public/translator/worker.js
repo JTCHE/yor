@@ -18,9 +18,20 @@ const models = new Map();
 let jobs = [];
 let running = false;
 
+/** One of its own files. Not by `fetch`, which chrome:// addresses don't have. @returns {Promise<ArrayBuffer>} */
+const file = (name) => new Promise((resolve, reject) => {
+  const ask = new XMLHttpRequest(), none = () => reject(new Error(`no file ${name}`));
+  ask.open("GET", name);
+  ask.responseType = "arraybuffer";
+  ask.onload = () => (ask.status < 400 && ask.response?.byteLength ? resolve(ask.response) : none());
+  ask.onerror = none;
+  ask.send();
+});
+
 function start() {
-  starting ??= new Promise((resolve, reject) => {
+  starting ??= file("bergamot-translator.wasm").then((wasmBinary) => new Promise((resolve, reject) => {
     const made = loadBergamot({
+      wasmBinary,
       // It grows as it needs to.
       INITIAL_MEMORY: 41_943_040,
       print() {},
@@ -37,14 +48,15 @@ function start() {
         resolve();
       }),
     });
+  })).catch((error) => {
+    starting = undefined;
+    throw error;
   });
   return starting;
 }
 
 async function read(name) {
-  const answer = await fetch(`models/${name}`);
-  if (!answer.ok) throw new Error(`no model file ${name}`);
-  const bytes = new Uint8Array(await answer.arrayBuffer());
+  const bytes = new Uint8Array(await file(`models/${name}`));
   return name.endsWith(".zst") ? fzstd.decompress(bytes) : bytes;
 }
 
