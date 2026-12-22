@@ -29,5 +29,5 @@ New in this one:
 - Fourteen icons for Cra, in Settings.
 - Cra for Mac's latest work, up to 22 December.
 
-Known gaps: Netflix and other protected streaming are untried. Translation, the captures' editor, agents (MCP) and the see-through window aren't there yet.
+Known gaps: Netflix plays on Linux; on Windows, and Disney+ on both, it is untried. Translation, the captures' editor, agents (MCP) and the see-through window aren't there yet.
 Tell us what breaks in the issues.
