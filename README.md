@@ -199,13 +199,14 @@ The same sidebar, spaces and command bar, on a Chromium with Cra's own bridge. T
 
 | | Linux | Windows |
 |---|---|---|
-| State | First alpha out | First alpha out |
+| State | Second alpha out | Second alpha out |
 | Spaces, pinned tabs, folders, favorites, archive, command bar | ✅ | ✅ in the alpha |
 | Split View, Peek, Little Windows, Picture in Picture | ✅ approximate in places | ✅ in the alpha |
 | Extensions, ad blocking, downloads, incognito windows | ✅ | ✅ in the alpha |
-| Import from other browsers | ✅ | Chrome, Edge, Dia, Firefox and Zen; Arc from the next alpha |
+| Import from other browsers | ✅ | Arc, Dia, Chrome, Edge, Firefox and Zen; Zen's spaces may not all come |
 | Netflix, Disney+ and other DRM streaming | Not tried yet | Not tried yet |
-| Boosts, live folders, Easels, tab containers | Not yet | Not yet |
+| Boosts, live folders, home page, Library's media | ✅ | ✅ in the alpha |
+| Easels, tab containers, captures, reader | Not yet | Not yet |
 | Automatic updates | Not yet | Not yet |
 
 Alphas are on this fork's [releases page](https://github.com/dodolereporter/cra-windows-linux/releases), named
@@ -213,7 +214,7 @@ Alphas are on this fork's [releases page](https://github.com/dodolereporter/cra-
 and keep your other browser.
 
 To build it, see [docs/windows-linux-plan.md](docs/windows-linux-plan.md) and [docs/windows-engine.md](docs/windows-engine.md)
-(both in French).
+(both in French). What the Mac has and these don't yet: [docs/desktop-parity.md](docs/desktop-parity.md), in French too.
 
 ## Build from source
 
