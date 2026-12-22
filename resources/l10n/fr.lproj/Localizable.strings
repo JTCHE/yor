@@ -1221,6 +1221,8 @@
 /* WindowShadow.swift */
 "At 20%% battery" = "À 20 %% de batterie";
 "On battery" = "Sur batterie";
+
+/* SettingsGate.swift */
 "Always" = "Toujours";
 
 /* Address.svelte */
@@ -1517,7 +1519,7 @@
 "Type what you’re looking for: a setting, a switch or a tab." = "Tapez ce que vous cherchez : un réglage, une option ou un onglet.";
 "No settings match “%@”." = "Aucun réglage ne correspond à « %@ ».";
 "Search shortcuts" = "Rechercher un raccourci";
-"Type a feature name or shortcut (like “Ctrl E”)" = "Tapez un nom de fonction ou un raccourci (comme « Ctrl E »)";
+"Type a feature name or shortcut (like “Ctrl E”)" = "Fonction ou raccourci (comme « Ctrl E »)";
 "Custom Shortcuts" = "Raccourcis personnalisés";
 "Click, then press the new shortcut. Esc cancels, Backspace removes it." = "Cliquez, puis appuyez sur le nouveau raccourci. Échap annule, Retour arrière le supprime.";
 "Press keys…" = "Appuyez sur les touches…";
@@ -2290,3 +2292,6 @@
 
 /* ReloadMenuRows.swift */
 "Refresh (Ignore Cache)" = "Actualiser (ignorer le cache)";
+
+/* SettingsGate.swift */
+"With two or more spaces" = "À partir de deux espaces";

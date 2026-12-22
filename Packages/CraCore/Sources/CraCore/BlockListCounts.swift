@@ -84,7 +84,7 @@ public struct BlockListCount: Equatable, Sendable {
     static func number(_ n: Int) -> String {
         let f = NumberFormatter()
         f.numberStyle = .decimal
-        f.locale = Locale(identifier: "en_US")
+        f.locale = L10n.numbers
         return f.string(from: NSNumber(value: n)) ?? String(n)
     }
 }

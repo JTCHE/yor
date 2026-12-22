@@ -49,6 +49,14 @@ public enum L10n {
     @inline(__always)
     public static func desktopKey(_ english: String) -> String { english }
 
+    /// The locale of the numbers and the languages' names among Cra's text. The Mac's are English in every language.
+    public static var numbers: Locale {
+        #if !canImport(Darwin)
+        if language != "en", language != L10nCatalog.pseudoLanguage { return Locale(identifier: language) }
+        #endif
+        return Locale(identifier: "en_US")
+    }
+
     /// A translated label put in the middle of another text (`L10nLanguage.inline`).
     public static func inline(_ word: String) -> String { L10nLanguage.inline(word, in: language) }
 

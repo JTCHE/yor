@@ -9,9 +9,10 @@ process.env.LANG = "fr_FR.UTF-8";
 process.env.LANGUAGE = process.env.CRA_TEST_LANGUAGE ?? "tr:fr";
 delete process.env.LC_ALL;
 
-/** Buttons and labels whose words don't fit: a row's title may end in "…", a button may not. */
-const cut = `[...document.querySelectorAll("button, label, h1, h2, h3, [role=menuitem], [role=tab]")].filter((e) => e.offsetWidth && e.scrollWidth > e.offsetWidth + 1 && !e.closest("nav .row"))
-  .map((e) => e.textContent.trim()).filter(Boolean)`;
+/** Words that don't fit in their own box: a row's title may end in "…", a button or a line of Settings may not. */
+const cut = `[...document.querySelectorAll("body *")].filter((e) => e.clientWidth && e.scrollWidth > e.clientWidth + 1 && !e.closest("nav .row") && getComputedStyle(e).textOverflow !== "ellipsis"
+  && [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())).map((e) => e.textContent.trim())
+  .concat([...document.querySelectorAll("input[placeholder]")].filter((e) => !e.value && e.scrollWidth > e.clientWidth + 1).map((e) => e.placeholder))`;
 
 await test("french_test", async () => {
   const ui = await start("--window-size=1200,820");
@@ -43,14 +44,27 @@ await test("french_test", async () => {
   await look("space-menu");
   await ui.key("Escape", 27);
 
+  await ui.eval(`document.querySelector("[aria-label='Menu de Cra']").click()`);
+  await until("the ⋯ menu", () => ui.eval(`[...document.querySelectorAll("[role=menuitem]")].some((e) => e.textContent.includes("Réglages"))`));
+  await look("app-menu");
+  await ui.key("Escape", 27);
+
   await real("tap Control_L+comma");
   await until("Settings opens", () => ui.eval(`!!document.querySelector("[aria-label='Réglages']")`));
   const tabs = await ui.eval(`document.querySelectorAll("[aria-label='Réglages'] [role=tab]").length`);
   if (!tabs) throw new Error("no tabs in Settings");
+  let words = "";
   for (let n = 0; n < tabs; n++) {
     await ui.eval(`document.querySelectorAll("[aria-label='Réglages'] [role=tab]")[${n}].click()`);
     await look(`settings-${n + 1}`);
+    words += await ui.eval(`document.querySelector("[aria-label='Réglages']").textContent`);
+    const inside = await ui.eval(`document.querySelectorAll("[aria-label='Réglages'] nav button").length`);
+    for (let k = 1; k < inside; k++) {
+      await ui.eval(`document.querySelectorAll("[aria-label='Réglages'] nav button")[${k}].click()`);
+      await look(`settings-${n + 1}-${k + 1}`);
+    }
   }
+  if (!words.includes("français (France)") || !/\d\u202f\d{3} règles/.test(words)) throw new Error("languages' names and numbers aren't French");
   await real("tap Escape");
   await until("nothing is cut", async () => { if (cuts.length) throw new Error(cuts.join(" | ")); return true; }, 1);
   await quit();
