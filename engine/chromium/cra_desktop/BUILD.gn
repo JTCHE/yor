@@ -71,6 +71,8 @@ source_set("cra_desktop") {
     "shell_library.h",
     "site_data.cc",
     "site_data.h",
+    "wheels.cc",
+    "wheels.h",
     "window_buttons.cc",
     "window_buttons.h",
   ]

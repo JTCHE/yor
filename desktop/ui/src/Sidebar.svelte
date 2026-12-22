@@ -11,15 +11,18 @@
   import Lights from "./Lights.svelte";
   import BoostSparks from "./BoostSparks.svelte";
   import { createMenu, folderMenu, pickedMenu, spaceMenu, splitMenu, tabMenu, type MenuItem } from "./menus";
-  import { moves, reveal, sidebar as sidebarSlide, sidebarMs, slide, tuck } from "./motion";
+  import { moves, reveal, sidebar as sidebarSlide, sidebarMs, tuck } from "./motion";
+  import NewSpacePlus from "./NewSpacePlus.svelte";
+  import type { Pager } from "./pager.svelte";
+  import { colours } from "./palette";
   import { fade } from "svelte/transition";
   import { marks } from "./PluginMark.svelte";
   import Rename from "./Rename.svelte";
   import SpaceIcon from "./SpaceIcon.svelte";
   import TabRow, { drag, endDrag, land, overEnd } from "./TabRow.svelte";
 
-  let { shell, space, tab, colours, width, way, still, send, open, settled }: {
-    shell: ShellState; space: Space; tab?: Row; colours?: string; width: number; way: number; /** The Library uncovers it: it is there at once. */ still: boolean; send: (c: Command) => void;
+  let { shell, space, tab, width, pager, still, send, open, settled }: {
+    shell: ShellState; space: Space; tab?: Row; width: number; pager: Pager; /** The Library uncovers it: it is there at once. */ still: boolean; send: (c: Command) => void;
     open: (items: MenuItem[], x: number, y: number, up?: boolean) => void;
     /** It stopped moving; `docked` when it came from over the page. */
     settled: (docked: boolean) => void;
@@ -79,14 +82,24 @@
   $effect(() => {
     void shell.reveals;
     const on = shell.ring;
-    (node?.querySelector("nav .ringed, .favorites .ringed") ?? (on ? null : node?.querySelector("nav .row.selected")))?.scrollIntoView?.({ block: "nearest" });
+    (node?.querySelector("section:not([inert]) .ringed") ?? (on ? null : node?.querySelector("section:not([inert]) nav .row.selected")))?.scrollIntoView?.({ block: "nearest" });
   });
-  const grid = $derived(favoriteGrid(space.favorites.length, width - 16, shell.favoritesPerRow, shell.stretchesFavorites));
+  const gridOf = (s: Space) => favoriteGrid(s.favorites.length, width - 16, shell.favoritesPerRow, shell.stretchesFavorites);
+  const tiles = (s: Space) => { const g = gridOf(s); return `grid-template-columns: repeat(${g.tracks}, 1fr)${g.gap === 8 ? "" : `; gap: ${g.gap}px`}${g.height ? `; --tileHeight: ${g.height}px` : ""}`; };
+  const spans = (s: Space, i: number) => { const g = gridOf(s); return g.span > 1 || g.wide > 1 ? `span ${i < g.short ? g.span : g.wide}` : undefined; };
+  // The spaces a swipe or a change of space goes over, each `by` from the open one.
+  const here = $derived(shell.spaces.findIndex((s) => s.id === space.id));
+  const strip = $derived(shell.spaces.map((s, i) => ({ s, by: i - here })).filter(({ by }) => by >= pager.from && by <= pager.to || !by));
+  /** [SpaceSettleFavorites] favorites that every space on the way shows stay where they are. */
+  const holds = $derived.by(() => {
+    const lo = Math.floor(Math.min(0, pager.at)), hi = Math.ceil(Math.max(0, pager.at));
+    return lo < hi && !!shell.spaces[here + lo] && !!shell.spaces[here + hi] && shell.spaces.slice(here + lo, here + hi + 1).every((s) => s.favoritesList === space.favoritesList);
+  });
 </script>
 
 {#snippet newTab()}<button class={["new", { active: shell.bar && !shell.bar.push.text && (!space.selectedTab || tab), ringed: shell.ring === "newTab" }]} onclick={() => perform("newTab")}><Icon name="plus" line={1.5} />New Tab</button>{/snippet}
 
-<aside class={{ floating: floats, docking }} style:width="{width}px" bind:this={node} in:enter|global out:leave|global onintroend={() => settled(false)}
+<aside data-pages class={{ floating: floats, docking }} style:width="{width}px" bind:this={node} in:enter|global out:leave|global onintroend={() => settled(false)}
   style:--edge={space.palette.floatingDark ? (shell.floating?.edge ?? 0) : 0} style:--rest="{shell.floating?.margin ?? 5}px" style:--corner="{shell.floating?.corner ?? 12}px" onpointermove={near} onpointerleave={() => hovers(false)}>
   {#if floats || docking}<div class="ground" style:background={space.palette.ground}>
     {#if space.palette.grain}<i style:background-image="url(./grain/{space.palette.grain.texture}.png)" style:opacity={space.palette.grain.opacity} style:mix-blend-mode={space.palette.grain.blend}></i>{/if}
@@ -104,14 +117,14 @@
   {#if !shell.addressInBar}<Address {shell} {tab} {send} />{/if}
 
   <div class="column" bind:this={list}>
-  <div class={["spaces", { under: listOpen }]} style:--list="{listed.length * 56 - 16}px" role="presentation" ondrop={(e) => land(e, send)} ondragover={(e) => { if (drag.id) e.preventDefault(); }}>
-    {#key space.id}
-      <section style={colours} in:slide={{ by: way }} out:slide={{ by: -way }}>
+  <div class={["spaces", { under: listOpen, moving: pager.moving }]} style:--list="{listed.length * 56 - 16}px" role="presentation" ondrop={(e) => land(e, send)} ondragover={(e) => { if (drag.id) e.preventDefault(); }}>
+    {#each strip as { s: space, by } (space.id)}
+      <section style={colours(space)} style:translate={by - pager.at ? `${(by - pager.at) * width}px` : undefined} inert={!!by}>
         {#if space.favorites.length || drag.id}
-          <div class={["favorites", { blank: !space.favorites.length }]} role="presentation" ondragover={(e) => overEnd(e, space.favoritesList, "favorites", space.favorites.length)}
-            style:grid-template-columns="repeat({grid.tracks}, 1fr)" style:gap={grid.gap === 8 ? undefined : `${grid.gap}px`} style:--tileHeight={grid.height ? `${grid.height}px` : undefined}>
+          <div class={["favorites", { blank: !space.favorites.length, gone: holds && by }]} style:translate={holds ? `${pager.at * width}px` : undefined} role="presentation" ondragover={(e) => overEnd(e, space.favoritesList, "favorites", space.favorites.length)}
+            style={tiles(space)}>
             {#each space.favorites as f, i (f.id)}
-              <button class={{ selected: f.id === space.selectedTab, target: drag.over?.row === f.id, ringed: shell.ring === f.id }} title={f.title} aria-label={f.title} draggable="true" style:grid-column={grid.span > 1 || grid.wide > 1 ? `span ${i < grid.short ? grid.span : grid.wide}` : undefined}
+              <button class={{ selected: f.id === space.selectedTab, target: drag.over?.row === f.id, ringed: shell.ring === f.id }} title={f.title} aria-label={f.title} draggable="true" style:grid-column={spans(space, i)}
                 ondragstart={() => { drag.id = f.id; drag.from = space.favoritesList; drag.tab = f; }} ondragend={endDrag}
                 ondragover={(e) => { if (!drag.id) return; e.preventDefault(); e.stopPropagation(); drag.over = { list: space.favoritesList, index: i, row: f.id, after: false }; }}
                 oncontextmenu={(e) => menu(e, f, true)} onclick={(e) => clickFavorite(e, f, send)}
@@ -139,10 +152,12 @@
             oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(space, shell, "list"), e.clientX, e.clientY); }}></div>
         </nav>
       </section>
-    {/key}
+    {/each}
   </div>
   <Downloads rows={listed} shown={listOpen} {send} {open} />
   </div>
+
+  {#if pager.shown}<NewSpacePlus {pager} dark={space.palette.dark} />{/if}
 
   <footer>
     <LibraryButton bind:node={library} dark={space.palette.dark} press={() => shell.downloads.progress === undefined ? send({ do: "library", title: "open" }) : send({ do: "library", title: "show", url: "downloads" })}>{#if shell.downloads.progress !== undefined}<span class="bin" transition:fade={{ duration: 200 }}><DownloadBadge progress={shell.downloads.progress} /></span>{/if}</LibraryButton>
@@ -158,7 +173,7 @@
 </aside>
 
 <style>
-  aside { display: flex; flex-direction: column; flex: none; min-width: 0; }
+  aside { position: relative; display: flex; flex-direction: column; flex: none; min-width: 0; }
   /* [FloatingSidebarController] 7 % black round it, 5 px out with a 1.5 px Gaussian edge. */
   .floating { position: absolute; z-index: 2; left: var(--rest); top: calc(var(--rowTop, 0px) + var(--rest)); bottom: var(--rest); border-radius: var(--corner); box-shadow: 0 0 3px 5px rgb(0 0 0 / 0.07); }
   .docking { z-index: 2; }
@@ -184,6 +199,8 @@
   .spaces { display: grid; flex: 1; min-height: 0; overflow: hidden; }
   /* The tabs go from 3 px above the first download, and come back over the 170 px above that. */
   .spaces.under { pointer-events: none; mask-image: linear-gradient(to top, transparent calc(var(--list) + 1px), #000 calc(var(--list) + 171px)); }
+  .spaces.moving { pointer-events: none; }
+  .gone { visibility: hidden; }
   .bin { position: absolute; right: -4px; top: -4px; pointer-events: none; }
   /* Its own colours: the space left keeps them while it slides away. */
   section { grid-area: 1 / 1; color: var(--ink); display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0 var(--rowInset); }

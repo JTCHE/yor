@@ -290,6 +290,7 @@ struct ShellState: Encodable {
     /// Settings ▸ Favorites per row, past Arc's four, and Stretch the last row of favorites.
     var favoritesPerRow: Int?
     var stretchesFavorites: Bool?
+    var swipeOff: Bool?
     var picks: PicksState?
     var groups: GroupsState?
     /// The window's buttons are Windows' own (DesktopWindowButtons), not the Mac's circles.
@@ -506,7 +507,7 @@ final class Shell {
            panes: panesState, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url, profile: profileFolder(of: $0.source)) } + littleLeaving, importing: importFlow?.state(systemDark: systemDark), dialog: asking.map { $0.dialog.look(held: $0.held) }, profiles: profileRows, profileDialog: profileDialogState, pops: pops, home: homeState, slide: slide, boost: boostState, boosted: isBoosted ? true : nil, back: nav.back, forward: nav.forward, loading: nav.loading,
            hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, moveTo: moveTargets,
            newTabBelow: store.settings.newTabButtonAtTop ? nil : true, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
-            stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, picks: picksState, groups: groupsState, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true,
+            stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, swipeOff: store.settings.swipeBetweenSpaces ? nil : true, picks: picksState, groups: groupsState, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true,
             row: top.row ? true : nil, rowPins: top.row ? extensions.tiles.filter(\.pinned) : nil)
     }
 

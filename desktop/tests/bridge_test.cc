@@ -119,5 +119,12 @@ int main() {
 #define RATE(up, rate) Expect(ScrubberRate(up) == rate, "the seek rate at " #up);
 #define FRAME(aspect, free, left, frame) Expect(near(PictureFrame(aspect, free, left), frame), "where it opens: " #aspect " " #left);
 #include "picture_samples.inc"
+  // Two fingers over the sidebar: down once, off once, however the pad says it; a mouse's wheel is told apart.
+  bool down = false;
+  const std::string on = R"({"phase":"began","touch":true})", off = R"({"phase":"ended","touch":true})";
+  Expect(WheelSays({.touch = true, .began = true}, down) == on && WheelSays({.touch = true}, down).empty(), "fingers come down");
+  Expect(WheelSays({.touch = true, .glides = true}, down) == off && WheelSays({.touch = true, .ended = true, .glides = true}, down).empty(), "they leave it gliding");
+  Expect(WheelSays({.touch = true, .began = true}, down) == on && WheelSays({.touch = true, .ended = true}, down) == off, "or at rest");
+  Expect(WheelSays({.began = true}, down) == R"({"phase":"began","touch":false})" && WheelSays({.ended = true}, down).empty() && !down, "a mouse's wheel");
   std::printf("bridge_test: ok\n");
 }

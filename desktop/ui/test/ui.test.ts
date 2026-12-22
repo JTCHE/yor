@@ -12,7 +12,7 @@ import { layBar } from "../src/toolbar";
 import type { BarItem } from "../src/host";
 import { icon as mediaIcon, inPanel, inTile, look as mediaLook, onto, overhang, panelIn, tileSide } from "../src/media";
 import { cardSlot, cardsWidth, column, GlyphMotion, libraryWidth, pageWidth, rail } from "../src/library";
-import { bezier, settle, sidebarEase, springAt } from "../src/motion";
+import { bezier, sidebarEase, springAt } from "../src/motion";
 import { buttonsBeside, cardIn, closing, look, opening, popAt, springEase, standing, stands, type Box, type Moment } from "../src/peek";
 import { frame as introAt } from "../src/intro";
 import introSamples from "./intro-samples.json";
@@ -125,8 +125,7 @@ describe("motion", () => {
     [0.42, 0.71, 0.87, 0.96].forEach((arc, i) => expect(Math.abs(after[i]! - arc)).toBeLessThan(0.06));
   });
   it("starts and ends in place", () => {
-    for (const ease of [settle, bezier(0.25, 0.1, 0.25, 1)]) { expect(ease(0)).toBe(0); expect(ease(1)).toBe(1); }
-    expect(settle(0.99)).toBeGreaterThan(0.99);
+    for (const ease of [bezier(0.25, 0.1, 0.25, 1)]) { expect(ease(0)).toBe(0); expect(ease(1)).toBe(1); }
   });
 });
 

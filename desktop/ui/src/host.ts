@@ -192,6 +192,8 @@ export interface ShellState {
   newTabBelow?: boolean;
   /** Past Arc's four; and a short last row fills the width. */
   favoritesPerRow?: number; stretchesFavorites?: boolean;
+  /** Settings ▸ Swipe between spaces is off. */
+  swipeOff?: boolean;
   picks?: PicksState;
   /** The colours a group can take, or a tab too with `tabs`. */
   groups?: { swatches: Swatch[]; recents: Swatch[]; tabs?: boolean };
@@ -203,6 +205,7 @@ export interface ShellState {
   row?: boolean; rowPins?: Tile[];
 }
 /** The engine's word on the window, and which of its buttons the pointer is on and holds: "minimize", "maximize", "close" or "". */
+export interface WheelTold { phase: "began" | "ended"; /** A touch pad, not a mouse's wheel. */ touch: boolean }
 export interface WindowTold { active: boolean; maximized: boolean; hovered: string; pressed: string }
 /** The home page (Shell+Home.swift): places are x, y, width, height in the card. */
 export interface HomeRow { action?: string; title: string; on?: boolean; off?: boolean; indent?: boolean; under?: HomeRow[][] }
@@ -371,12 +374,14 @@ export interface Host {
   listen(told: (state: ShellState) => void): void;
   /** Heard before `listen`. */
   window?(told: (state: WindowTold) => void): void;
+  /** A touch pad's fingers come down or leave it, or a mouse's wheel turns. */
+  wheel?(told: (what: WheelTold) => void): void;
 }
 
 declare global {
   interface Window {
     /** The engine (engine/chromium/cra_desktop), at chrome://cra; it calls onState. */
-    craEngine?: { send(json: string): void; onState?: (json: string) => void; onWindow?: (json: string) => void };
+    craEngine?: { send(json: string): void; onState?: (json: string) => void; onWindow?: (json: string) => void; onWheel?: (json: string) => void };
     chrome?: { send?: (message: string, args: string[]) => void };
   }
 }
@@ -392,5 +397,6 @@ export function engineHost(): Host | undefined {
     send: (command) => engine.send(JSON.stringify(command)),
     listen: (told) => { engine.onState = (json) => told(JSON.parse(json) as ShellState); engine.send('{"do":"ready"}'); },
     window: (told) => { engine.onWindow = (json) => told(JSON.parse(json) as WindowTold); },
+    wheel: (told) => { engine.onWheel = (json) => told(JSON.parse(json) as WheelTold); },
   };
 }

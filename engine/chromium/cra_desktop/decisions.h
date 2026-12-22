@@ -32,6 +32,24 @@ struct Plan {
   std::vector<std::string> load;   // on screen with no page yet
 };
 
+// One wheel event over the interface, and what the interface is told of it (Wheels); "" for nothing new. `down`: two fingers
+// are on the pad. The system goes on scrolling by itself once they have left it (`glides`).
+struct WheelStep {
+  bool touch = false, began = false, ended = false, glides = false;
+};
+inline std::string WheelSays(const WheelStep& step, bool& down) {
+  const bool leaves = step.ended || step.glides;
+  if (down && leaves) {
+    down = false;
+    return R"({"phase":"ended","touch":true})";
+  }
+  if (!step.began || step.glides) {
+    return {};
+  }
+  down = step.touch;
+  return step.touch ? R"({"phase":"began","touch":true})" : R"({"phase":"began","touch":false})";
+}
+
 // Leaves out the tabs on screen whose page another window has: the interface draws their picture.
 inline void LeaveElsewhere(Tabs& tabs, const std::set<std::string>& elsewhere) {
   if (elsewhere.contains(tabs.shown)) {

@@ -47,7 +47,7 @@
   }
 </script>
 
-<aside class={{ dark }} aria-label="Library" style:width="{width}px" style:left="{x}px" bind:clientHeight={height}>
+<aside data-pages class={{ dark }} aria-label="Library" style:width="{width}px" style:left="{x}px" bind:clientHeight={height}>
   <div class="rail" data-drag role="tablist" aria-label="Library pages">
     {#each library.pages as page, i (page.id)}
       <button class="tile" role="tab" data-control aria-label={page.title} aria-selected={library.page === page.id} title={col.labels ? undefined : page.title} style:top="{col.top + i * col.slot}px" style:height="{col.tile}px"

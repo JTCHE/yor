@@ -45,6 +45,7 @@
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "content/public/common/drop_data.h"
 #include "cra_desktop/blocking.h"
 #include "cra_desktop/default_browser.h"
 #include "cra_desktop/fetch.h"
@@ -61,6 +62,7 @@
 #include "cra_desktop/site_data.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/ssl_status.h"
+#include "net/base/filename_util.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "third_party/blink/public/mojom/navigation/was_activated_option.mojom.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
@@ -930,7 +932,10 @@ void CraView::TellFrame() {
 
 void CraView::SetInterface(Interface interface) {
   interface_ = std::move(interface);
+  wheels_.reset();
   if (interface_) {
+    wheels_ = std::make_unique<Wheels>(web_contents()->GetPrimaryMainFrame()->GetRenderWidgetHost(),
+                                       base::BindRepeating(interface_, "onWheel"));
     interface_.Run("onState", ShellLibrary::Get().state(window_));
     told_window_.clear();
     TellWindow();
@@ -991,6 +996,12 @@ void CraView::OnInterfaceMessage(const std::string& json) {
     drags_over_ = command->FindBool("over").value_or(false);
   } else if (*verb == "windowButtons") {
     buttons_->Place(ReadRects(*command, "at"));
+  } else if (*verb == "dropFiles") {
+    // Files let go on the sidebar: the shell gets each as a link of its own, in the order they came.
+    const std::string* id = command->FindString("id");
+    for (int n = command->FindInt("n").value_or(0); const GURL& file : std::exchange(dragged_, {})) {
+      Send(Json(base::DictValue().Set("do", "dropLink").Set("id", id ? *id : "").Set("n", n++).Set("path", file.spec())));
+    }
   } else if (*verb == "sites") {
     const std::vector<gfx::Rect> at = ReadRects(*command, "at");
     sites_ = at.empty() ? gfx::Rect() : at.front();
@@ -1007,6 +1018,14 @@ void CraView::OnInterfaceMessage(const std::string& json) {
 }
 
 // static
+bool CraView::CanDragEnter(content::WebContents* source, const content::DropData& data, blink::DragOperationsMask operations_allowed) {
+  dragged_.clear();
+  for (const ui::FileInfo& file : data.filenames) {
+    dragged_.push_back(net::FilePathToFileURL(file.path));
+  }
+  return true;
+}
+
 scoped_refptr<base::RefCountedMemory> CraView::Picture(const std::string& id) {
   CraView* view = Holding(id);
   return view ? view->PageFor(id)->picture : nullptr;
