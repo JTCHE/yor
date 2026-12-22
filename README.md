@@ -55,7 +55,7 @@ a `.deb`, `.rpm` or Arch package, Cra tells you when a version is out.
 
 ## Arc, Cra and this port
 
-✅ there · 🟡 there, with something missing · 🔨 being written for alpha 4 · ❌ not yet · ➖ doesn't apply, or not offered
+✅ there · 🟡 there, with something missing · ❌ not yet · ➖ doesn't apply, or not offered
 
 "Arc" and "Cra" are the Mac versions. Windows and Linux share a column because they share their code; the differences are noted.
 
@@ -69,8 +69,8 @@ a `.deb`, `.rpm` or Arch package, Cra tells you when a version is out.
 | Profiles | ✅ | ✅ | ✅ |
 | Live folders (GitHub, GitLab, Jira, RSS…) | ✅ | ✅ | 🟡 no pull request card, no plugins of your own |
 | Hidden sidebar that slides out | ✅ | ✅ | 🟡 opaque |
-| Sidebar on the right, tab size, site colours | ✅ | ✅ | 🔨 |
-| Previews on favorites (calendar, mail) | ✅ | ✅ | 🔨 |
+| Sidebar on the right, tab size, site colours | ✅ | ✅ | ✅ |
+| Previews on favorites (calendar, mail) | ✅ | ✅ | ✅ |
 | See-through window | ✅ | ✅ | ❌ |
 
 ### Getting around
@@ -89,7 +89,7 @@ a `.deb`, `.rpm` or Arch package, Cra tells you when a version is out.
 
 | | Arc | Cra | Cra for Windows and Linux |
 |---|:---:|:---:|---|
-| Chrome extensions | ✅ | ✅ | ✅ from the Chrome Web Store; their settings page and side panels: 🔨 |
+| Chrome extensions | ✅ | ✅ | ✅ from the Chrome Web Store, with their settings page and side panels |
 | Built-in ad and tracker blocker | ❌ | ✅ | ✅ |
 | Boosts | ✅ | ✅ | ✅ |
 | Picture in Picture | ✅ | ✅ | 🟡 on Wayland, the desktop decides where it goes |
@@ -97,18 +97,18 @@ a `.deb`, `.rpm` or Arch package, Cra tells you when a version is out.
 | Private windows | ✅ | ✅ | ✅ |
 | Passwords saved and filled | ✅ | ✅ | ✅ |
 | Netflix, Disney+ and other DRM streaming | ✅ | ✅ | 🟡 Widevine is built in; no service tried yet |
-| Translate a page | ✅ | ✅ | 🔨 |
-| Developer Mode | ✅ | ✅ | 🔨 |
-| Reader, sites as apps, Notify Me | ➖ | ✅ | 🔨 |
+| Translate a page | ✅ | ✅ | ❌ |
+| Developer Mode | ✅ | ✅ | ✅ |
+| Reader, sites as apps, Notify Me | ➖ | ✅ | ✅ Notify Me compares by rules, with no AI |
 
 ### Library and tools
 
 | | Arc | Cra | Cra for Windows and Linux |
 |---|:---:|:---:|---|
 | Library: media, downloads, spaces, Boosts, archive | ✅ | ✅ | ✅ |
-| Easels | ✅ | ✅ | 🔨 |
-| Captures: a part of a page, or all of it | ✅ | ✅ | 🔨 |
-| Drag a download out, rename it | ✅ | ✅ | 🔨 |
+| Easels | ✅ | ✅ | ✅ |
+| Captures: a part of a page, or all of it | ✅ | ✅ | 🟡 no editor yet |
+| Drag a download out, rename it | ✅ | ✅ | ✅ |
 | Agents (MCP) | ➖ | ✅ | ❌ |
 | Arc Max / AI on your device | ✅ | ✅ | ❌ not planned for now: Cra uses Apple Intelligence for it |
 

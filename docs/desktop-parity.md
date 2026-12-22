@@ -8,14 +8,14 @@ Les approximations déjà connues sont dans [windows-linux-plan.md](windows-linu
 
 | État | Lignes | Sens |
 |---|---|---|
-| fait | 151 | le code est là, de l'interface au moteur |
-| partiel | 60 | marche, mais il manque ce que dit la ligne |
+| fait | 153 | le code est là, de l'interface au moteur |
+| partiel | 58 | marche, mais il manque ce que dit la ligne |
 | absent | 9 | rien à l'écran |
 | en cours | 9 | un autre agent y travaille en ce moment |
 | sans objet | 16 | n'a pas de sens hors du Mac |
 | **total** | **245** | |
 
-Il reste donc **69 lignes** à faire : 46 petites (S), 20 moyennes (M), 3 grandes (L). 35 demandent du C++, donc une
+Il reste donc **67 lignes** à faire : 44 petites (S), 20 moyennes (M), 3 grandes (L). 34 demandent du C++, donc une
 recompilation du moteur. Une ligne « fait » en regroupe souvent plusieurs du Mac : ces nombres comparent des sujets, pas un pourcentage.
 
 Le même relevé, compté dans les sources :
@@ -166,7 +166,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Enregistrer la page (HTML, une seule page, PDF) | fait | Par la fenêtre de Chrome : HTML seul, un seul fichier, page complète ; un PDF s'enregistre tel quel, une page en PDF passe par Imprimer |  |  |  | `Shell+Perform.swift` |
 | Imprimer | fait | Aperçu de Chrome |  |  |  | `Shell+Perform.swift` |
 | Outils de développement | partiel | Ceux de Chrome, ancrés sans la poignée ni les coins d'Arc | oui | S | J | `EmbeddedDevTools.swift` |
-| Mode développeur par site, sa barre, ses captures | partiel | Pas les deux boutons de capture, qui viendront avec les captures ; le bouton Réseau est à vérifier par `developer_test` sur un moteur reconstruit | non | S | J | `DesktopDeveloperBar.swift`, `Shell+Developer.swift`, `DeveloperBar.svelte`, `devtools.cc` |
+| Mode développeur par site, sa barre, ses captures | fait |  |  |  |  | `DesktopDeveloperBar.swift`, `Shell+Developer.swift`, `DeveloperBar.svelte`, `devtools.cc`, `developer_test` |
 | En-têtes modifiés, avec leur bandeau | absent | L'outil `browser_headers` des agents, et le bandeau qui le dit : rien à montrer sans MCP. À faire avec lui, lot L | oui | M | L | `BrowserHeadersService.swift`, `HeaderOverrideBanner.swift` |
 
 ## 6. Ce que les pages demandent au navigateur
@@ -293,7 +293,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Recherche, raccourcis, profils, moteurs, vie privée | fait |  |  |  |  | `settings_test`, `profile_settings_test` |
 | Apparence : translucide, taille, couleurs, coins, marge | partiel | Il manque la fenêtre translucide | oui | M | G | `DesignPages.swift` |
 | Sites sombres, et sites gardés clairs | fait |  |  |  |  | `DesktopDarkWebsites`, `Shell+DarkWebsites.swift`, `cra_desktop/dark_websites.cc`, `look_test` (pas encore lancé) |
-| Aperçus (dossiers, agenda, mail, Notion, GitHub) | fait |  |  |  |  | `DesktopSitePreview`, `Shell+SitePreviews.swift`, `cra_desktop/hidden_pages.cc`, `previews_test` (pas encore lancé) |
+| Aperçus (dossiers, agenda, mail, Notion, GitHub) | fait |  |  |  |  | `DesktopSitePreview`, `Shell+SitePreviews.swift`, `cra_desktop/hidden_pages.cc`, `previews_test` |
 | Liens : ouvrir devant, applications, sites, Air Traffic Control | partiel | Air Traffic Control et les sites y sont ; ouvrir devant et les applications non | non | S | D | `DesktopSettings.swift` |
 | Onglets : ⌃Tab entre espaces, onglets non chargés | fait | Un clic depuis une autre application ouvre toujours l'onglet, comme partout sous Windows et Linux |  |  |  | `Shell+Switcher.swift`, `DesktopFade` |
 | Barre d'adresse : édition sur place, suggestions, Reader | fait |  |  |  |  | `DesktopSettings.swift` |
@@ -308,16 +308,16 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 
 | Sur Mac | État | Ce qui manque | C++ | Taille | Lot | Où |
 |---|---|---|---|---|---|---|
-| Capturer une partie de la page | partiel | Manque l'éditeur (Edit), qui attend le dessin des Easels ; pas de son ; une molette sur un cadre d'un autre site ne le fait pas défiler | non | M | K | `Capture.svelte`, `Shell+Capture.swift`, `capture.cc`, `capture_test` |
+| Capturer une partie de la page | partiel | Manque l'éditeur (Edit) ; pas de son ; une molette sur un cadre d'un autre site ne le fait pas défiler | non | M | K | `Capture.svelte`, `Shell+Capture.swift`, `capture.cc`, `capture_test` |
 | Capturer toute la page, en portrait | fait | Le fond d'écran n'est pas proposé comme fond du portrait |  |  |  | `Portrait.svelte`, `capture.cc`, `capture_test` |
 | Capturer une image, une fenêtre | fait | Une image par son menu ; la fenêtre par l'outil du système, Cra n'en a qu'une à prendre |  |  |  | `Capture.svelte`, `page_menu.cc` |
 | Partager une page, un dossier, un split | fait | La page par le panneau de Windows ; sous Linux, copier le lien ou l'envoyer par e-mail |  |  |  | `share.cc`, `Shell+Capture.swift` |
-| Easels : dessiner, coller, page vivante | partiel | Dessiner et coller marchent ; la page vivante est écrite, à compiler et à essayer | oui | S | K | `Easel.svelte`, `Shell+Easels.swift`, `easel_live.cc`, `easels_test` |
+| Easels : dessiner, coller, page vivante | fait |  |  |  |  | `Easel.svelte`, `Shell+Easels.swift`, `easel_live.cc`, `easels_test` |
 | Lecteur de texte (Reader) | fait | L'article est posé dans la page, sans les styles ni les scripts du site |  |  |  | `DesktopReader.swift`, `Reader.svelte`, `reader_test` |
 | Traduire une page | absent | Le Mac traduit sur le Mac, avec Apple ; rien d'équivalent ici, et la traduction de Google enverrait le texte. Piste locale à décider : l'API Translator de Chromium (paquets de langue téléchargés de Google, texte gardé sur l'ordinateur), sinon Bergamot | oui | L | J | `TranslatePopover.swift`, `translate-ui.patch` |
 | Être prévenu quand une page change | partiel | Sans Apple Intelligence : les prix, les nombres et les mots de la phrase sont comparés par des règles, en anglais et en français ; le moteur reste à recompiler pour l'essayer | oui | S | J | `PageWatchWords.swift`, `watched_pages.cc`, `watch_test` |
 | Installer un site comme application | fait | Les applications web de Chrome, avec la fenêtre de question de Cra ; le moteur reste à recompiler pour l'essayer |  |  |  | `web_apps.cc`, `Shell+WebApps.swift`, `apps_test` |
-| Prochaine réunion, Join Meeting | fait |  |  |  |  | `Shell+SitePreviews.swift`, `SitePreview.svelte`, `previews_test` (pas encore lancé) |
+| Prochaine réunion, Join Meeting | fait |  |  |  |  | `Shell+SitePreviews.swift`, `SitePreview.svelte`, `previews_test` |
 | Agents : MCP, contrôle des pages, marques | absent | Tout | oui | L | L | `Services/MCP*.swift`, `AgentsPane.swift` |
 | Rangement, titres, résumés, questions sur la page | sans objet | Apple Intelligence ; le projet n'accepte pas d'IA en ligne |  |  |  | `MaxPane.swift` |
 | AppleScript, Événements Apple | sans objet | Automatisation de macOS |  |  |  | `AppleScripting.swift` |

@@ -14,11 +14,13 @@ test("troubleshooting_test", async () => {
   await sleep(400);
   picture("icons");
   await ui.click("[role=radio][aria-label='Neon app icon']");
-  await until("the launcher has the one picked, at each size", () => [16, 24, 32, 48, 64, 128, 256].every((side) => existsSync(launcher(side))) && readFileSync(launcher(48)).readUInt32BE(16) === 48);
+  // Windows has it on the shortcuts instead, which nothing has made here.
+  const wine = process.argv[2].endsWith("cra-in-wine");
+  if (!wine) await until("the launcher has the one picked, at each size", () => [16, 24, 32, 48, 64, 128, 256].every((side) => existsSync(launcher(side))) && readFileSync(launcher(48)).readUInt32BE(16) === 48);
   await until("and its tile says so", () => ui.eval(`document.querySelector("[aria-label='Neon app icon']").getAttribute("aria-checked") === "true"`));
   picture("neon");
   await ui.click("[role=radio][aria-label='No Background app icon']");
-  await until("Cra's own takes them away", () => !existsSync(launcher(48)));
+  if (!wine) await until("Cra's own takes them away", () => !existsSync(launcher(48)));
 
   await tell({ do: "openSettings", title: "about" });
   await until("About has Cra and its folder", () => ui.eval(`document.querySelector("[data-row=about] small")?.textContent.length > 3`));

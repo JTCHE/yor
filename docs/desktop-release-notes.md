@@ -9,27 +9,22 @@ An alpha of Cra for Linux and Windows, for testing. Expect bugs, and keep your o
 | Others | `.AppImage` | make it executable, then open it |
 | Without installing for everyone | `cra-linux-x64.tar.zst` | unpack it and run `cra/install.sh` |
 
-The next one: install it over this one. Your data stays, also when Cra is uninstalled, unless you tick the uninstaller's box. To import from another browser at any time: the ⋯ menu ▸ Import from Another Browser…. Cra says when it is out and, for the Windows installer, the AppImage and the folder, installs it by itself, from this version on.
+The next one: install it over this one. Your data stays, also when Cra is uninstalled, unless you tick the uninstaller's box. To import from another browser at any time: the ⋯ menu ▸ Import from Another Browser…. Cra says when it is out and, for the Windows installer, the AppImage and the folder, installs it by itself, from alpha 3 on.
 
 New in this one:
 
-- Cra speaks French, when the system does.
-- An empty window has the search alone in its middle.
-- A middle click closes a tab: a pinned one stays in the sidebar, any other goes.
-- A page's right click looks like the rest of Cra, and an extension's popup has round corners.
-- Renaming a tab, a folder or a space: the cursor is in its name at once.
-- The window's buttons and the panels' closing ones are at the right on Linux too.
-- The hidden sidebar comes out with no wait, and starts at its top when the address is above the page.
-- With the address in the sidebar and the sidebar hidden, its button, Back, Forward and Reload stay at the top left.
-- Windows: one Cra on the task bar, not two. If two stay, unpin Cra and pin it again.
-- None of Chromium's own bars ("Pin Chromium to the taskbar") any more.
-- Cra's Original icon, larger and without its ground. The extensions' icons are at their full size.
-- The sites' icons that didn't show, such as ChatGPT's and Claude's.
-- A thin bar under the address while a page loads, also for the tabs Cra opens itself.
-- Updates install themselves from here on: alpha 4 will come to this one by itself.
-- Passwords are saved and filled, a player for the music and videos of other tabs, and tabs that sleep.
-- The uninstaller can also delete your data, if you tick its box, and Import from Another Browser… is in the ⋯ menu.
-- Find in page keeps the last letters of a fast hand.
+- An empty window: its search takes the clicks again after you clicked elsewhere, your pinned extensions are at the top right, and the sidebar's button is at the sidebar's foot.
+- The bar under the address stays until the page has drawn something, and the address is in the middle of its bar.
+- Easels: draw, write, paste pictures and keep a live piece of a page.
+- Captures of a part of a page, of all of it, of an image, or framed for sharing.
+- Reader, sites installed as apps, Notify Me when a page changes, and Cast in a tab's menu.
+- Developer Mode for a site, with its bar, and containers with cookies of their own.
+- Extensions: their settings page, their side panels, and which sites they may read.
+- Hover a folder or a favorite for its preview: mail, calendar and the next meeting.
+- The sidebar on the right, the tabs' height and text size, dark websites, and a toolbar that hides.
+- A download is renamed from its row and dragged out of the window; Share, Share Cra and the member card.
+- Fourteen icons for Cra, in Settings.
+- Cra for Mac's latest work, up to 22 December.
 
-Known gaps: Netflix and other protected streaming are untried. Easels, captures, the reader, translation and sharing aren't there yet.
+Known gaps: Netflix and other protected streaming are untried. Translation, the captures' editor, agents (MCP) and the see-through window aren't there yet.
 Tell us what breaks in the issues.
