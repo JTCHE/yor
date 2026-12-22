@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""registration.py nsis OUT.nsh | check SRC: what makes Cra a browser in Windows' eyes, for this person alone (HKCU).
+
+nsis writes the macros desktop/windows/cra.nsi installs and removes it with. check compares the names below with a Chromium
+checkout: they must be those Chromium's own code looks up (chrome/installer/util/shell_util.cc) when it asks whether Cra is the
+default browser and sends the person to Windows' Default apps, or it registers a second Cra beside this one. The names Cra
+has of its own come from engine/chromium/apply-desktop.py, which puts them in chrome.exe.
+
+The entries have no suffix. Chromium adds ".<hash of the person's SID>" to a per-user install's, except to one that is already
+registered without (GetInstallationSpecificSuffix, GetCurrentInstallationSuffix); this is that one. A Cra run from another
+folder finds these names taken and gets its own. The AppUserModelID always has the suffix (GetBrowserModelId): $Suffix."""
+import importlib.util
+import pathlib
+import re
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+CLASSES = r"Software\Classes"
+CLIENTS = r"Software\Clients\StartMenuInternet"
+APPLICATIONS = r"Software\RegisteredApplications"
+APP_PATHS = r"Software\Microsoft\Windows\CurrentVersion\App Paths"
+OPEN = r"\shell\open\command"
+FILES = [".htm", ".html", ".mhtml", ".shtml", ".svg", ".xht", ".xhtml", ".webp"]
+PROTOCOLS = ["http", "https", "irc", "mailto", "mms", "news", "nntp", "sms", "smsto", "snews", "tel", "urn", "webcal"]
+# What Chromium writes once more when it is made the default browser, for old programs.
+DEFAULT_FILES = [".htm", ".html", ".shtml", ".xht", ".xhtml"]
+DEFAULT_PROTOCOLS = ["http", "https"]
+HTML_ICON, PDF_ICON = 3, 4
+
+ABOUT = "Access the Internet"
+LONG_ABOUT = ("Cra is a web browser that runs webpages and applications with lightning speed. It's fast, stable, and easy to use. "
+              "Browse the web more safely with malware and phishing protection built into Cra.")
+
+
+def edits():
+    spec = importlib.util.spec_from_file_location("apply_desktop", ROOT / "engine/chromium/apply-desktop.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def names():
+    """Cra's own, as chrome.exe has them: name, app id, the two classes and their descriptions, and its App Paths key."""
+    module = edits()
+    ours = [new for file, _, new in module.EDITS if file == module.MODES]
+
+    def one(pattern):
+        found = [m[1] for new in ours if (m := re.fullmatch(pattern, new))]
+        if len(found) != 1:
+            sys.exit(f"registration.py: apply-desktop.py has no single {pattern}")
+        return found[0]
+    alias = [m[1] for file, _, new in module.EDITS if file.endswith("shell_util.cc") and (m := re.search(r'L"(\w+\.exe)"', new))]
+    return {"name": one(r'\.base_app_name = L"(.+)", '), "id": one(r'\.base_app_id = L"(.+)", '),
+            "html": one(r'L"(\w+HTM)"'), "html_about": one(r'L"(.+ HTML Document)"'),
+            "pdf": one(r'L"(\w+PDF)"'), "pdf_about": one(r'L"(.+ PDF Document)"'), "alias": alias[0]}
+
+
+def company():
+    return re.search(r"^COMPANY_FULLNAME=(.+)$", (ROOT / "engine/chromium/branding/BRANDING").read_text(), re.M)[1]
+
+
+def entries(n):
+    """(key, value name, value) under HKCU; $INSTDIR and $Suffix are the installer's."""
+    exe = r"$INSTDIR\chrome.exe"
+    out = []
+    for prog, about, icon in ((n["html"], n["html_about"], HTML_ICON), (n["pdf"], n["pdf_about"], PDF_ICON)):
+        key = rf"{CLASSES}\{prog}"
+        out += [(key, "", about), (key, "AppUserModelId", n["id"] + "$Suffix"), (key + r"\DefaultIcon", "", f"{exe},{icon}"),
+                (key + OPEN, "", f'"{exe}" --single-argument %1'),
+                (key + r"\Application", "AppUserModelId", n["id"] + "$Suffix"), (key + r"\Application", "ApplicationIcon", f"{exe},0"),
+                (key + r"\Application", "ApplicationName", n["name"]), (key + r"\Application", "ApplicationDescription", ABOUT),
+                (key + r"\Application", "ApplicationCompany", company())]
+    client = rf"{CLIENTS}\{n['name']}"
+    can = client + r"\Capabilities"
+    out += [(client, "", n["name"]), (client + OPEN, "", f'"{exe}"'), (client + r"\DefaultIcon", "", f"{exe},0"),
+            (client + r"\InstallInfo", "ReinstallCommand", f'"{exe}" --make-default-browser'),
+            (client + r"\InstallInfo", "HideIconsCommand", f'"{exe}" --hide-icons'),
+            (client + r"\InstallInfo", "ShowIconsCommand", f'"{exe}" --show-icons'),
+            (client + r"\InstallInfo", "IconsVisible", 1),
+            (can, "ApplicationDescription", LONG_ABOUT), (can, "ApplicationIcon", f"{exe},0"), (can, "ApplicationName", n["name"]),
+            (can + r"\Startmenu", "StartMenuInternet", n["name"])]
+    out += [(can + r"\FileAssociations", ext, n["html"]) for ext in FILES] + [(can + r"\FileAssociations", ".pdf", n["pdf"])]
+    out += [(can + r"\URLAssociations", each, n["html"]) for each in PROTOCOLS]
+    out += [(rf"{APP_PATHS}\{n['alias']}", "", exe), (rf"{APP_PATHS}\{n['alias']}", "Path", "$INSTDIR")]
+    out += [(rf"{CLASSES}\{ext}\OpenWithProgids", n["html"], "") for ext in FILES]
+    out += [(rf"{CLASSES}\.pdf\OpenWithProgids", n["pdf"], "")]
+    # Last: Windows lists Cra once all of it is there.
+    return out + [(APPLICATIONS, n["name"], can)]
+
+
+def quoted(text):
+    return "'" + text.replace("'", r"$\'") + "'"
+
+
+def nsis(n):
+    out = ["; Made by desktop/windows/registration.py.", "!macro CraRegister"]
+    for key, value, data in entries(n):
+        kind = "DWORD" if isinstance(data, int) else "Str"
+        out.append(f"  WriteRegDWORD HKCU {quoted(key)} {quoted(value)} {data}" if kind == "DWORD" else f"  WriteRegStr HKCU {quoted(key)} {quoted(value)} {quoted(data)}")
+    # `suffix`: "", or the one Chromium gave itself. Only what opens the Cra being removed (un.Ours) goes.
+    out += ["!macroend", "!macro CraUnregister suffix"]
+
+    def ours(key, *lines):
+        out.extend([f"  Push {quoted(key + OPEN)}", "  Call un.Ours", "  Pop $0", '  ${If} $0 == "1"', *("    " + line for line in lines), "  ${EndIf}"])
+
+    def value_goes(key, value):
+        return [f"DeleteRegValue HKCU {quoted(key)} {quoted(value)}", f"DeleteRegKey /ifempty HKCU {quoted(key)}"]
+    client = rf"{CLIENTS}\{n['name']}${{suffix}}"
+    # The class was the default for these to programs that ask the old way. Windows' own choice (UserChoice) falls back by itself.
+    lines = []
+    for ext in DEFAULT_FILES:
+        key = rf"{CLASSES}\{ext}"
+        lines += [f"ReadRegStr $1 HKCU {quoted(key)} ''", f"${{If}} $1 == {quoted(n['html'] + '${suffix}')}", f"  DeleteRegValue HKCU {quoted(key)} ''", "${EndIf}"]
+    for prog, exts in ((n["html"], FILES), (n["pdf"], [".pdf"])):
+        gone = [line for ext in exts for line in value_goes(rf"{CLASSES}\{ext}\OpenWithProgids", prog + "${suffix}") + [f"DeleteRegKey /ifempty HKCU {quoted(CLASSES + chr(92) + ext)}"]]
+        ours(rf"{CLASSES}\{prog}${{suffix}}", *(lines if prog == n["html"] else []), *gone, f"DeleteRegKey HKCU {quoted(CLASSES + chr(92) + prog + '${suffix}')}")
+    ours(client, f"DeleteRegValue HKCU {quoted(APPLICATIONS)} {quoted(n['name'] + '${suffix}')}", f"ReadRegStr $1 HKCU {quoted(CLIENTS)} ''",
+         f"${{If}} $1 == {quoted(n['name'] + '${suffix}')}", f"  DeleteRegValue HKCU {quoted(CLIENTS)} ''", "${EndIf}", f"DeleteRegKey HKCU {quoted(client)}")
+    out += ["!macroend", "!macro CraUnregisterDefaults"]
+    for each in DEFAULT_PROTOCOLS:
+        key = rf"{CLASSES}\{each}"
+        ours(key, f"DeleteRegKey HKCU {quoted(key + chr(92) + 'shell')}", f"DeleteRegKey HKCU {quoted(key + chr(92) + 'DefaultIcon')}",
+             f"DeleteRegValue HKCU {quoted(key)} 'URL Protocol'", f"DeleteRegKey /ifempty HKCU {quoted(key)}")
+    alias = rf"{APP_PATHS}\{n['alias']}"
+    out += [f"  ReadRegStr $1 HKCU {quoted(alias)} ''", r'  ${If} $1 == "$INSTDIR\chrome.exe"', f"    DeleteRegKey HKCU {quoted(alias)}", "  ${EndIf}", "!macroend",
+            f"!define CRA_NAME {quoted(n['name'])}", f"!define CRA_APP_ID {quoted(n['id'])}", f"!define CRA_ABOUT {quoted(ABOUT)}", f"!define CRA_COMPANY {quoted(company())}"]
+    return "\n".join(out) + "\n"
+
+
+def differences(src):
+    """What Chromium's code says otherwise."""
+    header = (src / "chrome/installer/util/shell_util.h").read_text()
+    code = (src / "chrome/installer/util/shell_util.cc").read_text()
+    icons = (src / "chrome/common/chrome_icon_resources_win.h").read_text().split("#else")[1]
+    wrong = []
+
+    def same(what, theirs, ours):
+        if theirs != ours:
+            wrong.append(f"{what}: Chromium has {theirs}, registration.py {ours}")
+
+    def listed(name):
+        found = re.search(rf"{name}\s*=(.*?);", header, re.S)
+        return re.findall(r'L"([^"]+)"', found[1]) if found else None
+    same("files", listed("kPotentialFileAssociations"), FILES)
+    same("files of the default browser", listed("kDefaultFileAssociations"), DEFAULT_FILES)
+    same("protocols", listed("kPotentialProtocolAssociations"), PROTOCOLS)
+    same("protocols of the default browser", listed("kBrowserProtocolAssociations"), DEFAULT_PROTOCOLS)
+    for name, ours in {"kRegStartMenuInternet": CLIENTS, "kRegClasses": CLASSES, "kRegRegisteredApplications": APPLICATIONS, "kAppPathsRegistryKey": APP_PATHS,
+                       "kAppPathsRegistryPathName": "Path", "kRegShellOpen": OPEN, "kRegDefaultIcon": r"\DefaultIcon", "kRegApplication": r"\Application",
+                       "kRegAppUserModelId": "AppUserModelId", "kRegApplicationDescription": "ApplicationDescription", "kRegApplicationName": "ApplicationName",
+                       "kRegApplicationIcon": "ApplicationIcon", "kRegApplicationCompany": "ApplicationCompany", "kRegOpenWithProgids": "OpenWithProgids",
+                       "kRegUrlProtocol": "URL Protocol"}.items():
+        found = re.search(rf"ShellUtil::{name}\s*=(.*?);", code, re.S)
+        same(name, "".join(re.findall(r'L"([^"]*)"', found[1])).replace("\\\\", "\\") if found else None, ours)
+    for name, ours in {"kHtmlDocIndex": HTML_ICON, "kPDFDocIndex": PDF_ICON}.items():
+        found = re.search(rf"{name} = (\d+)", icons)
+        same(name, int(found[1]) if found else None, ours)
+    # The value names written out in the code.
+    for each in ("InstallInfo", "ReinstallCommand", "HideIconsCommand", "ShowIconsCommand", "IconsVisible", "Capabilities", "Startmenu", "StartMenuInternet",
+                 "FileAssociations", "URLAssociations"):
+        if not re.search(rf'L"(?:\\\\)?{each}"', code):
+            wrong.append(f"{each}: not in shell_util.cc")
+    return wrong
+
+
+def main():
+    if len(sys.argv) != 3 or sys.argv[1] not in ("nsis", "check"):
+        sys.exit(__doc__)
+    if sys.argv[1] == "nsis":
+        pathlib.Path(sys.argv[2]).write_text(nsis(names()))
+    elif wrong := differences(pathlib.Path(sys.argv[2])):
+        sys.exit("registration.py: Chromium's names changed:\n  " + "\n  ".join(wrong))
+
+
+if __name__ == "__main__":
+    main()
