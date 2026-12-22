@@ -15,8 +15,8 @@ const shown = (key: string): string => language === "pseudo" ? `[${key}]` : has(
 
 export const t = (key: string, ...values: unknown[]): string => fill(shown(key), values);
 
-/** Text written elsewhere, looked up as it is (L10n.lookup). */
-export const lookup = (english: string): string => { const key = english.replaceAll("%", "%%"); return has(key) || language === "pseudo" ? fill(shown(key), []) : english; };
+/** Text written elsewhere, looked up as it is (L10n.lookup). `english`: of a word with two meanings, under a key of its own. */
+export const lookup = (text: string, english = text): string => { const key = text.replaceAll("%", "%%"); return has(key) || language === "pseudo" ? fill(shown(key), []) : english; };
 
 /** What is before and after the one value of `key`, for a value drawn another way. */
 export function halves(key: string): [string, string] {

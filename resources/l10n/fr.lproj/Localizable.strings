@@ -718,7 +718,7 @@
 "Previous Recent Tab" = "Onglet récent précédent";
 "Next Recent Tab in All Spaces" = "Onglet récent suivant (tous les espaces)";
 "Previous Recent Tab in All Spaces" = "Onglet récent précédent (tous les espaces)";
-"Clear Today" = "Vider les onglets du jour";
+"Clear Today" = "Purger les onglets du jour";
 "Add to Favorites" = "Ajouter aux favoris";
 "Join Meeting" = "Rejoindre la réunion";
 "Rename Tab…" = "Renommer l’onglet…";
@@ -883,7 +883,7 @@
 "Off" = "Désactivé";
 
 /* Settings.svelte */
-"Clear" = "Transparent";
+"Clear" = "Purger";
 
 /* CommandBarScopeHint.swift */
 "%@ %@" = "%@ %@";
@@ -1703,7 +1703,7 @@
 
 /* ThemeEditor.svelte */
 "Color pad" = "Palette de couleurs";
-"Tap to pick a color for this space" = "Touchez pour choisir une couleur pour cet espace";
+"Tap to pick a color for this space" = "Cliquez pour choisir une couleur pour cet espace";
 "Remove a color" = "Retirer une couleur";
 "Add a color" = "Ajouter une couleur";
 "Hex color" = "Couleur hexadécimale";
@@ -1785,7 +1785,7 @@
 "Change Space Icon…" = "Changer l’icône de l’espace…";
 "Rename Space…" = "Renommer l’espace…";
 "Edit Theme Color…" = "Modifier la couleur du thème…";
-"Set Profile" = "Définir le profil";
+"Set Profile" = "Choisir le profil";
 "New Profile…" = "Nouveau profil…";
 "Search Engine" = "Moteur de recherche";
 "Hide Space Header" = "Masquer l’en-tête de l’espace";
@@ -2113,7 +2113,10 @@
 "The update couldn’t be unpacked. It needs the programs tar and zstd, and room on the disk." = "Impossible de décompresser la mise à jour. Il faut les programmes tar et zstd, et de la place sur le disque.";
 
 /* DesktopAppMenu.swift */
-"Edit" = "Édition";
+"Edit" = "Modifier";
+"Edit menu" = "Édition";
+"Download action" = "Télécharger";
+"Archive action" = "Archiver";
 "View" = "Affichage";
 "Window" = "Fenêtre";
 "Help" = "Aide";
@@ -2374,7 +2377,7 @@
 "Add a route to open matching links from other apps in a chosen space." = "Ajoutez une règle pour ouvrir dans un espace choisi les liens correspondants d’autres applications.";
 
 /* Sidebar.svelte */
-"Clear Today tabs" = "Vider les onglets du jour";
+"Clear Today tabs" = "Purger les onglets du jour";
 
 /* TabRow.svelte */
 "This tab is using your camera or microphone" = "Cet onglet utilise votre caméra ou votre micro";
@@ -2411,7 +2414,7 @@
 "Search %@ for Image" = "Rechercher l’image avec %@";
 
 /* picture_controls.cc */
-"Time" = "Position dans la vidéo";
+"Time" = "Temps";
 "Skip back 15 seconds" = "Reculer de 15 secondes";
 "Skip ahead 15 seconds" = "Avancer de 15 secondes";
 "File on your device" = "Fichier sur votre appareil";
@@ -2600,9 +2603,9 @@
 "Cra Can’t Open This Container Link" = "Cra ne peut pas ouvrir ce lien de conteneur";
 "It needs a container name and a web page (http or https)." = "Il faut un nom de conteneur et une page web (http ou https).";
 "Open %@ in “%@”?" = "Ouvrir %@ dans « %@ » ?";
-"Another app asked to open %@ in the “%@” container, with its sign-ins." = "Une autre app demande à ouvrir %@ dans le conteneur « %@ », avec ses connexions.";
-"Another app asked to open %@ in a new container named “%@”. Cra makes it for this page." = "Une autre app demande à ouvrir %@ dans un nouveau conteneur nommé « %@ ». Cra le crée pour cette page.";
-"Clear glass" = "Clair";
+"Another app asked to open %@ in the “%@” container, with its sign-ins." = "Une autre application demande à ouvrir %@ dans le conteneur « %@ », avec ses connexions.";
+"Another app asked to open %@ in a new container named “%@”. Cra makes it for this page." = "Une autre application demande à ouvrir %@ dans un nouveau conteneur nommé « %@ ». Cra le crée pour cette page.";
+"Clear glass" = "Transparent";
 /* EaselCanvasView.swift, EaselObjects.swift */
 "Cut" = "Couper";
 "Paste" = "Coller";

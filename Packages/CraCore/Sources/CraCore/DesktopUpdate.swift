@@ -299,12 +299,12 @@ public enum DesktopUpdate {
                 w.button = .init(title: L10n.tr("Open its Page"), action: .page)
             } else {
                 w.status = L10n.tr("You have v\(version). Would you like to download v\(r.version) now?")
-                w.button = .init(title: L10n.tr("Download"), action: .download)
+                w.button = .init(title: L10n.lookup(L10n.key("Download action"), english: "Download"), action: .download)
             }
         case .downloading(_, let received, let expected):
             w.status = L10n.tr("Downloading…")
             w.progress = expected > 0 ? min(1, max(0, Double(received) / Double(expected))) : -1
-            w.label = expected > 0 ? "\(size(received)) of \(size(expected))" : nil
+            w.label = expected > 0 ? L10n.tr("\(size(received)) of \(size(expected))") : nil
             w.plain = cancel
         case .preparing: (w.status, w.progress) = (L10n.tr("Preparing update…"), -1)
         case .ready(let r):
@@ -319,7 +319,7 @@ public enum DesktopUpdate {
         return w
     }
 
-    static func size(_ bytes: Int64) -> String { String(format: "%.1f MB", locale: Locale(identifier: "en_US_POSIX"), Double(bytes) / 1_000_000) }
+    static func size(_ bytes: Int64) -> String { String(format: "%.1f ", locale: Locale(identifier: "en_US_POSIX"), Double(bytes) / 1_000_000) + L10n.tr("MB") }
 
     /// The sidebar's card (UpdateBanner.swift).
     public struct Banner: Encodable, Equatable, Sendable { public var title: String; public var subtitle: String }

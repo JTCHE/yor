@@ -21,7 +21,10 @@
     page: HomeState; /** Its own search, while that is open. */ bar?: Bar; /** Something of the interface's is over it. */ covered?: boolean;
     send: (c: Command) => void; open: (items: MenuItem[], x: number, y: number, up?: boolean, end?: boolean) => void;
   } = $props();
-  let height = $state(0);
+  let height = $state(0), width = $state(0);
+  /** The search slides as the sidebar comes out beside it, not as the window is resized. */
+  let slides = $state(false);
+  $effect(() => { void width; slides = false; const soon = setTimeout(() => (slides = true), 200); return () => clearTimeout(soon); });
   let box = $state<HTMLElement>();
   let list = $state<HTMLElement>();
 
@@ -107,7 +110,7 @@
 </script>
 
 <svelte:window onkeydown={key} onpointerdowncapture={pressed} />
-<div class={["home", { light: page.look.light, plays }]} style="{vars}; --after: {after}ms" style:--power={page.look.power} style:--accent={page.look.accent} role="presentation" bind:clientHeight={height} oncontextmenu={menu}>
+<div class={["home", { light: page.look.light, plays, slides }]} style="{vars}; --after: {after}ms" style:--power={page.look.power} style:--accent={page.look.accent} style:--l="{page.beside?.[0] ?? 0}px" style:--r="{page.beside?.[1] ?? 0}px" role="presentation" bind:clientHeight={height} bind:clientWidth={width} oncontextmenu={menu}>
   {#if page.background}<HomeBackground background={page.background} veil={page.look.veil} {send} />{/if}
   {#if y >= 74 && !page.alone}
     {#key turn}
@@ -198,7 +201,8 @@
   @keyframes show { from { opacity: 0; } }
   @keyframes rise { from { opacity: 0; translate: 0 8px; } }
   @keyframes land { from { opacity: 0; translate: 0 12px; scale: 0.86; } }
-  .greeting { position: absolute; left: 24px; right: 24px; display: flex; flex-direction: column; gap: 2px; text-align: center; }
+  .slides :is(.bar, .mark) { transition: left 0.2s ease-out, width 0.2s ease-out; }
+  .greeting { position: absolute; left: calc(24px + var(--l)); right: calc(24px + var(--r)); display: flex; flex-direction: column; gap: 2px; text-align: center; }
   .greeting strong { font-size: 26px; line-height: 31px; font-weight: 600; color: rgb(var(--k) / 0.8); }
   .greeting span { font-size: 13px; line-height: 16px; font-weight: 500; color: rgb(var(--k) / 0.45); }
 
@@ -264,8 +268,8 @@
   .light .remove { background: #595959; }
   .site:not(.held):hover .remove { display: grid; }
 
-  .note, .ask, .tip { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; max-width: calc(100% - 120px); white-space: nowrap; }
-  .note { height: 24px; max-width: calc(100% - 48px); font-size: 13px; color: var(--accent); transition: opacity var(--smooth), translate var(--smooth); }
+  .note, .ask, .tip { position: absolute; left: calc(50% + (var(--l) - var(--r)) / 2); transform: translateX(-50%); display: flex; align-items: center; max-width: calc(100% - 120px - var(--l) - var(--r)); white-space: nowrap; }
+  .note { height: 24px; max-width: calc(100% - 48px - var(--l) - var(--r)); font-size: 13px; color: var(--accent); transition: opacity var(--smooth), translate var(--smooth); }
   .note span { margin: 0 6px; color: rgb(var(--k) / 0.6); }
   .link { font-size: 13px; font-weight: 500; color: var(--accent); cursor: pointer; }
   .shut { flex: none; display: grid; place-items: center; width: 16px; height: 16px; margin-left: 10px; color: rgb(var(--k) / 0.35); }
@@ -279,11 +283,11 @@
   .tip { bottom: 22px; height: 24px; gap: 3px; font-size: 12px; color: rgb(var(--k) / 0.5); }
   .light .tip { color: rgb(0 0 0 / 0.45); }
   .tip span { margin-left: 4px; overflow: hidden; text-overflow: ellipsis; }
-  .corner { position: absolute; right: 18px; bottom: 18px; display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid rgb(255 255 255 / 0.1); border-radius: 50%; color: rgb(255 255 255 / 0.7); background: rgb(255 255 255 / 0.15); }
+  .corner { position: absolute; right: calc(18px + var(--r)); bottom: 18px; display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid rgb(255 255 255 / 0.1); border-radius: 50%; color: rgb(255 255 255 / 0.7); background: rgb(255 255 255 / 0.15); }
   .corner:hover { background: rgb(255 255 255 / 0.19); }
   .corner:active { background: rgb(255 255 255 / 0.24); }
   .light .corner { border-color: rgb(0 0 0 / 0.08); color: rgb(0 0 0 / 0.6); background: rgb(0 0 0 / 0.05); }
   .light .corner:hover { background: rgb(0 0 0 / 0.09); }
   .light .corner:active { background: rgb(0 0 0 / 0.14); }
-  @media (prefers-reduced-motion: reduce) { .site, .square, .note { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .site, .square, .note, .slides :is(.bar, .mark) { transition: none; } }
 </style>

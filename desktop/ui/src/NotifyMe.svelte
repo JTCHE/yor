@@ -48,6 +48,7 @@
   input::placeholder { color: light-dark(rgb(0 0 0 / 0.4), rgb(255 255 255 / 0.4)); }
   select, button { height: 32px; border-radius: 6px; font-size: 14px; }
   select { padding: 0 8px; }
+  button { text-align: center; }
   option { color: light-dark(#000, #fff); background: light-dark(#fff, #2b2b2d); }
   div > button { flex: 1; min-width: 0; padding: 0 4px; font-size: 13px; }
   form > div { display: flex; gap: 7px; margin-top: 10px; }

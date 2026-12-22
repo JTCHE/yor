@@ -358,6 +358,8 @@ export interface HomeSite { host: string; url: string; title: string; /** None: 
 export interface HomeState {
   look: { light: boolean; card: string; veil?: string; mark: string[]; power: string; accent: string };
   bar: number[]; sites: HomeSite[];
+  /** How far in from the card's sides the page is, beside a sidebar over it. */
+  beside?: number[];
   /** Goes up as the page plays in. */
   plays: number;
   /** The command bar is the page's own search. */

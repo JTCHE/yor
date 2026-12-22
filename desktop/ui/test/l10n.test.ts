@@ -23,6 +23,16 @@ describe("the interface's text", () => {
     expect([0, 1, 2].map((n) => plural("%lld tabs", "%lld tab", n))).toEqual(["0 onglet", "1 onglet", "2 onglets"]);
     expect([lookup("Close"), lookup("100%"), lookup("toString"), lookup("Mine")]).toEqual(["Fermer", "100 %", "toString", "Mine"]);
   });
+  it("has two texts for an English word with two meanings", () => {
+    expect(lookup("Archive action", "Archive")).toBe("Archive");
+    install("fr", { Archive: "Archives", "Archive action": "Archiver" });
+    expect([t("Archive"), lookup("Archive action", "Archive")]).toEqual(["Archives", "Archiver"]);
+  });
+  it("is in the middle of a wide button: the interface's buttons start on the left", () => {
+    const rules = (file: string, selector: string) => [...readFileSync(`src/${file}`, "utf8").matchAll(/^ {2}([^{}\n]+) \{([^}]*)\}/gm)].filter((r) => r[1] === selector).map((r) => r[2]).join();
+    expect(rules("Update.svelte", ".main")).toContain("text-align: center");
+    expect(rules("NotifyMe.svelte", "button")).toContain("text-align: center");
+  });
   it("shows what goes through here in the pseudo-language", () => {
     install("pseudo");
     expect([t("Hide %@", "x"), plural("%lld tabs", "%lld tab", 1)]).toEqual(["[Hide x]", "[1 tab]"]);

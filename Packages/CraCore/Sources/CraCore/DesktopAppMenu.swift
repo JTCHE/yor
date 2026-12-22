@@ -31,7 +31,7 @@ public enum DesktopAppMenu {
          .init(action: "settings", title: L10n.tr("Settings…"))],
         // The Mac has them in its app menu (AppMenu).
         [.init(action: "shareCra"), .init(action: "importData"), .init(action: "checkForUpdates")],
-        [.init(title: L10n.tr("File"), under: rows(FileMenu.sections)), .init(title: L10n.tr("Edit"), under: edit), .init(title: L10n.tr("View"), under: view),
+        [.init(title: L10n.tr("File"), under: rows(FileMenu.sections)), .init(title: L10n.lookup(L10n.key("Edit menu"), english: "Edit"), under: edit), .init(title: L10n.tr("View"), under: view),
          .init(title: L10n.tr("Spaces"), under: rows([["newSpace", "editTheme", "renameSpace", "changeProfile", "deleteSpace"], ["nextSpace", "previousSpace"], ["manageSpaces"]])),
          .init(title: L10n.tr("Tabs"), under: rows(TabsMenu.sections)),
          .init(title: L10n.tr("Archive"), under: rows([["goBack", "goForward"], ["viewArchive", "showArchive", "clearArchive"]])),

@@ -99,6 +99,16 @@ public enum DesktopHome {
         }
     }
 
+    /// The part of a card the page draws in: x, width. All of it, but under a hidden sidebar that came out over the search:
+    /// the search then goes beside it, if there is room for one. (Asked for on Linux; the Mac's sidebar covers it.)
+    public static func room(width: Double, height: Double, covered: Double, onRight: Bool) -> (x: Double, width: Double) {
+        let bar = Frames(width: width, height: height, sites: 0).bar, left = width - covered
+        guard covered > 0, left >= leastRoom, onRight ? bar[0] + bar[2] > left - 8 : bar[0] < covered + 8 else { return (0, width) }
+        return (onRight ? 0 : covered, left)
+    }
+
+    static let leastRoom = 260.0
+
     // MARK: The menu
 
     /// A row of the page's menu. `action` is what to ask the shell for; one with `under` opens a submenu.

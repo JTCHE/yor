@@ -2062,6 +2062,7 @@ void Texts(bool french) {
   Settle();
   Expect(Send("{\"do\":\"texts\"}") && Has("\"texts\":{"), "the interface asks for them, and has them though nothing else changed");
   Expect(Has("\"Show Sidebar\":\"Afficher la barre latérale\"") && Has("\"%lld tabs|one\":\"%lld onglet\""), "its own and the counted ones");
+  Expect(Has("\"Clear\":\"Purger\"") && Has("\"Archive action\":\"Archiver\""), "a word with two meanings has the one of its place");
   Expect(Send("{\"do\":\"openTab\",\"url\":\"https://example.com/a\",\"title\":\"First\"}") && !Has("\"texts\":"), "once");
   Expect(Send("{\"do\":\"openSettings\",\"title\":\"general\"}"), "Settings opens");
   Settle();

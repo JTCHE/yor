@@ -16,6 +16,17 @@ struct DesktopHomeTests {
         #expect(DesktopHome.searchAlone(width: 1000, height: 100)[1] == 8)
     }
 
+    /// A small window's search isn't left under the hidden sidebar that came out.
+    @Test func theSearchGoesBesideASidebarOverIt() {
+        let room = { (width: Double, right: Bool) in DesktopHome.room(width: width, height: 570, covered: 258, onRight: right) }
+        #expect(room(750, false) == (258, 492) && room(750, true) == (0, 492))
+        let bar = DesktopHome.searchAlone(width: 492, height: 570)
+        #expect(bar[0] >= 0 && bar[0] + bar[2] <= 492)
+        // A wide one has it clear of the sidebar as it is, and in too small a one there is no room beside.
+        #expect(room(1400, false) == (0, 1400) && room(1400, true) == (0, 1400) && room(500, false) == (0, 500))
+        #expect(DesktopHome.room(width: 750, height: 570, covered: 0, onRight: false) == (0, 750))
+    }
+
     /// syncHomePage: dark on a dark appearance whatever the theme, white on Light.
     @Test func thePageDrawsAsTheMacs() {
         let dark = DesktopHome.look(colors: ["#3355AA"], appearanceLight: false, onTab: true)

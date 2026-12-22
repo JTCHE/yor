@@ -16,6 +16,8 @@ struct HomeState: Encodable {
     var look: DesktopHome.Look
     /// The search at rest: x, y, width, height.
     var bar: [Double]
+    /// How far in from the card's sides the page is, beside a sidebar over it.
+    var beside: [Double]?
     var sites: [Site]
     /// Goes up as the page plays in.
     var plays: Int
@@ -99,7 +101,11 @@ extension Shell {
         let look = DesktopHome.look(colors: homeColors, appearanceLight: IncognitoLook.cardLight(space.theme.appearance, systemDark: systemDark, forcedDark: forcedDark, incognito: incognito),
                                     onTab: store.selectedTabID != nil, mean: mean)
         let area = paneArea ?? CGSize(width: 1000, height: 700)
-        let frames = DesktopHome.Frames(width: area.width, height: area.height, sites: sites.count)
+        let covered = floatingState == nil ? 0 : sidebarWidth + floatingPlace.margin - store.settings.pageMargin
+        let room = DesktopHome.room(width: area.width, height: area.height, covered: covered, onRight: store.settings.sidebarSide == .right)
+        let beside = room.width == area.width ? nil : [room.x, area.width - room.x - room.width]
+        let frames = DesktopHome.Frames(width: room.width, height: area.height, sites: sites.count)
+        func placed(_ frame: [Double]) -> [Double] { [frame[0] + room.x] + frame.dropFirst() }
         let picked = commandBar.result.items.indices.contains(commandBar.selectedIndex) ? commandBar.result.items[commandBar.selectedIndex] : nil
         var searchURL: String?
         if case .search? = picked?.kind { searchURL = picked?.url }
@@ -116,12 +122,12 @@ extension Shell {
         }
         if fill == .search {
             return HomeState(look: DesktopHome.look(colors: homeColors, appearanceLight: IncognitoLook.cardLight(space.theme.appearance, systemDark: systemDark, forcedDark: forcedDark, incognito: incognito), onTab: false),
-                             bar: DesktopHome.searchAlone(width: area.width, height: area.height), sites: [], plays: home.plays, searching: searching, go: .init(title: go.0, on: go.1),
+                             bar: placed(DesktopHome.searchAlone(width: room.width, height: area.height)), beside: beside, sites: [], plays: home.plays, searching: searching, go: .init(title: go.0, on: go.1),
                              tabs: Array(others.prefix(12)), menu: [], corner: [], alone: true)
         }
         let name = [space.emoji, space.title].filter { !$0.isEmpty }.joined(separator: " ")
-        return HomeState(look: look, bar: frames.bar, sites: sites.enumerated().map { i, s in
-            .init(host: s.host, url: s.url, title: s.title, at: frames.sites.indices.contains(i) ? frames.sites[i] : nil)
+        return HomeState(look: look, bar: placed(frames.bar), beside: beside, sites: sites.enumerated().map { i, s in
+            .init(host: s.host, url: s.url, title: s.title, at: frames.sites.indices.contains(i) ? placed(frames.sites[i]) : nil)
         }, plays: home.plays, searching: searching, go: .init(title: go.0, on: go.1), tabs: Array(others.prefix(12)),
            greeting: choices.greeting ? HomeGreeting.text(hour: Calendar.current.component(.hour, from: now)) : nil, space: choices.greeting && !name.isEmpty ? name : nil,
            whatsNew: version.map { .init(text: HomeWhatsNew.text(version: $0), link: HomeWhatsNew.seeLabel) }, ask: ask,

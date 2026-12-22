@@ -60,7 +60,7 @@
   .bar i { display: block; height: 100%; border-radius: 2px; background: #3a7bf7; }
   .unknown i { width: 40%; animation: along 1.2s ease-in-out infinite alternate; }
   @keyframes along { from { transform: translateX(0); } to { transform: translateX(150%); } }
-  .main { width: 170px; height: 48px; margin-top: 19px; border-radius: 6px; font-size: 13px; font-weight: 700; background: var(--face); box-shadow: 0 0 10px rgb(0 0 0 / 0.1); }
+  .main { width: 170px; height: 48px; margin-top: 19px; border-radius: 6px; font-size: 13px; font-weight: 700; text-align: center; background: var(--face); box-shadow: 0 0 10px rgb(0 0 0 / 0.1); }
   .main:active { opacity: 0.75; }
   .plain { margin: 12px 0 -12px; font-size: 13px; color: var(--quiet); }
   section { box-sizing: border-box; display: flex; flex-direction: column; gap: 22px; width: 398px; height: 394px; margin: 12px 12px 12px 0; padding: 22px 32px; border-radius: 10px; background: var(--face); box-shadow: 0 0 12px rgb(0 0 0 / 0.15); }

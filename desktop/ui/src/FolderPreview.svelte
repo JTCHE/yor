@@ -6,7 +6,7 @@
   import { cardTop, measures, under } from "./hangs";
   import type { Command, Row, ShellState } from "./host";
   import Icon from "./Icon.svelte";
-  import { t } from "./l10n";
+  import { lookup, t } from "./l10n";
   import type { MenuItem } from "./menus";
   import { moves } from "./motion";
 
@@ -77,7 +77,7 @@
     stays = true;
     const act = (title: string): Command => ({ do: "act", id: row.id, title });
     open([{ title: t("Copy Link"), run: act("copyLink") }, { title: t("Open in Split View"), pick: () => close(false), run: act("openInSplit") },
-      { title: t("Duplicate"), run: { do: "folderPreview", title: "duplicate", id: row.id } }, "line", { title: t("Archive"), run: act("archive") }], event.clientX, event.clientY);
+      { title: t("Duplicate"), run: { do: "folderPreview", title: "duplicate", id: row.id } }, "line", { title: lookup("Archive action", "Archive"), run: act("archive") }], event.clientX, event.clientY);
   }
   const focus = (node: HTMLElement) => { node.focus(); };
   const top = $derived(preview ? cardTop(mid, preview.height, height) : 0);
