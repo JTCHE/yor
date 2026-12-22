@@ -1,10 +1,9 @@
-// The Swift shell (desktop/include/cra_shell.h), loaded from the "cra" folder next to the program.
+// The Swift shell (desktop/include/cra_shell.h), loaded from the "cra" folder next to the program (on Windows: next to chrome.dll).
 #ifndef CRA_DESKTOP_SHELL_LIBRARY_H_
 #define CRA_DESKTOP_SHELL_LIBRARY_H_
 
 #include <map>
 #include <string>
-#include <utility>
 #include <utility>
 #include <vector>
 
@@ -17,6 +16,10 @@
 namespace cra_desktop {
 
 base::FilePath CraFolder();
+
+// A path as the shell has it: "/" between its names, on Windows too. And back.
+std::string PathToShell(const base::FilePath& path);
+base::FilePath PathFromShell(const std::string& path);
 
 // On the browser's main thread only.
 class ShellLibrary {

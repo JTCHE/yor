@@ -5,7 +5,7 @@ import App from "../src/App.svelte";
 import { demoHost } from "../src/demo";
 import { favoriteColumns } from "../src/favorites";
 import { engineHost, type Command, type Host, type LittleState, type PeekState, type ShellState } from "../src/host";
-import { shellKey } from "../src/keys";
+import { rightAlt, shellKey } from "../src/keys";
 import { spot } from "../src/drop";
 import { layBar } from "../src/toolbar";
 import type { BarItem } from "../src/host";
@@ -580,6 +580,9 @@ describe("the window", () => {
     type("gi", field(), "deleteContentBackward");
     expect(sent.at(-1)).toEqual({ do: "barQuery", title: "gi", on: false });
     expect(field().value).toBe("gi");
+    // Tab before a hint is shown: the shell knows whether the word is a search engine's.
+    press("Tab", 9, {}, field());
+    expect(sent.at(-1)).toEqual({ do: "barTab" });
   });
   it("goes down the rows and switches to a tab; Escape closes", () => {
     press("t", 84, { ctrlKey: true });
@@ -1155,6 +1158,14 @@ describe("keys", () => {
     expect(key({ key: "a", keyCode: 65 })).toBeUndefined();
     expect(key({ key: "c", keyCode: 67, ctrlKey: true }, true)).toBeUndefined();
     expect(key({ key: "Control", keyCode: 17, ctrlKey: true })).toBeUndefined();
+  });
+  it("Ctrl+Alt is a shortcut where Windows calls it AltGr, and the right Alt types", () => {
+    const e = new KeyboardEvent("keydown", { key: "ń", keyCode: 78, modifierAltGraph: true });
+    expect(shellKey(e, true, false)).toEqual({ code: 78, modifiers: 3 });
+    expect(shellKey(e, true, true)).toBeUndefined();
+    expect(rightAlt(new KeyboardEvent("keydown", { code: "AltRight" }), false)).toBe(true);
+    expect(rightAlt(new KeyboardEvent("keydown", { code: "KeyN" }), true)).toBe(true);
+    expect(rightAlt(new KeyboardEvent("keyup", { code: "AltRight" }), true)).toBe(false);
   });
 });
 

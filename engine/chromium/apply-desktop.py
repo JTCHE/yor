@@ -16,6 +16,7 @@ PICTURE = "chrome/browser/ui/views/overlay/video_overlay_window_views"
 STARTUP = "chrome/browser/ui/startup/startup_browser_creator_impl.cc"
 REQUESTS = "extensions/browser/api/web_request/web_request_proxying_url_loader_factory.cc"
 RENDERER = "chrome/renderer/chrome_content_renderer_client.cc"
+MODES = "chrome/install_static/chromium_install_modes.h"
 INCLUDE = '#include "chrome/browser/cra_desktop_hooks.h"\n'
 
 # (file, Chrome's text, Cra's). Chrome's text must be there exactly once.
@@ -73,6 +74,36 @@ EDITS = [
     (FRAME + "browser_frame_view_linux.cc", "  layout->set_view(this);\n",
      "  layout->set_view(this);\n  if (cra_desktop::g_draws_buttons && cra_desktop::g_draws_buttons(browser_view->browser())) {\n"
      "    layout->SetButtonOrdering({}, {});\n    return;\n  }\n"),
+    # The same on Windows, where Chrome's buttons are a view over the frame.
+    (FRAME + "browser_frame_view_win.cc", '#include "chrome/browser/ui/views/frame/browser_frame_view_win.h"\n',
+     '#include "chrome/browser/ui/views/frame/browser_frame_view_win.h"\n' + INCLUDE),
+    (FRAME + "browser_frame_view_win.cc", '  TRACE_EVENT0("views.frame", "BrowserFrameViewWin::LayoutCaptionButtons");\n',
+     '  TRACE_EVENT0("views.frame", "BrowserFrameViewWin::LayoutCaptionButtons");\n\n'
+     "  if (cra_desktop::g_draws_buttons && cra_desktop::g_draws_buttons(GetBrowserView()->browser())) {\n"
+     "    caption_button_container_->SetVisible(false);\n    caption_button_container_->SetBounds(width(), 0, 0, 0);\n    return;\n  }\n"),
+    # A profile for each space isn't a person: no picture of one over the task bar's icon.
+    (FRAME + "browser_desktop_window_tree_host_win.cc", '#include "chrome/browser/ui/views/frame/browser_desktop_window_tree_host_win.h"\n',
+     '#include "chrome/browser/ui/views/frame/browser_desktop_window_tree_host_win.h"\n' + INCLUDE),
+    (FRAME + "browser_desktop_window_tree_host_win.cc", "  if (badged) {\n    CHECK(browser_view_);\n",
+     "  if (badged && !cra_desktop::g_takes_window) {\n    CHECK(browser_view_);\n"),
+    # Windows' data folder, which chrome.exe needs before chrome.dll is there: %LOCALAPPDATA%\\Cra\\Chromium, beside the shell's
+    # own files, or in CRA_DATA_DIR (install.cc has Linux's).
+    ("chrome/install_static/user_data_dir.cc", "  // This environment variable should be set on Windows Vista and later\n",
+     "  if (std::wstring data = GetEnvironmentString(L\"CRA_DATA_DIR\"); !data.empty()) {\n"
+     "    *result = data + L\"\\\\Chromium\";\n    return true;\n  }\n\n"
+     "  // This environment variable should be set on Windows Vista and later\n"),
+    ("chrome/install_static/user_data_dir.cc", '  result->append(L"User Data");\n', '  result->append(L"Chromium");\n'),
+    # Its own name in Windows' registry, the task bar and the default browser's list, so an installed Chromium keeps its own.
+    (MODES, 'kProductPathName[] = L"Chromium";', 'kProductPathName[] = L"Cra";'),
+    (MODES, '.base_app_name = L"Chromium", ', '.base_app_name = L"Cra", '),
+    (MODES, '.base_app_id = L"Chromium", ', '.base_app_id = L"Cra", '),
+    (MODES, 'L"ChromiumHTM"', 'L"CraHTM"'),
+    (MODES, 'L"Chromium HTML Document"', 'L"Cra HTML Document"'),
+    (MODES, 'L"ChromiumPDF"', 'L"CraPDF"'),
+    (MODES, 'L"Chromium PDF Document"', 'L"Cra PDF Document"'),
+    (MODES, 'L"{7D2B3E1D-D096-4594-9D8F-A6667F12E0AC}"', 'L"{B2F3C0D4-6C0E-4B0B-9E57-0C1B5C3F7A21}"'),
+    # A clicked notification's own COM class. The elevation and tracing services' stay Chromium's: no installer has them yet.
+    (MODES, "{0x635EFA6F,", "{0x635EFA70,"),
     # Its pages' permission prompts are Cra's.
     (PERMISSIONS + "permission_prompt_factory.cc", '#include "chrome/browser/ui/views/permissions/permission_prompt_factory.h"\n',
      '#include "chrome/browser/ui/views/permissions/permission_prompt_factory.h"\n#include "cra_desktop/permission_hook.h"\n'),
@@ -251,7 +282,6 @@ EDITS = [
      "    if (!left || content::RenderFrame::FromWebFrame(left) != render_frame) {\n      return;\n    }\n  }\n"),
     ("chrome/renderer/BUILD.gn", '    "//components/content_settings/renderer",\n',
      '    "//components/content_settings/renderer",\n    "//components/js_injection/renderer",\n'),
-    # The Linux program, then Windows' chrome.dll: both compile chrome_main.cc.
     # Picture in Picture's window has Arc's controls (picture_controls.cc), its size and its place.
     (PICTURE + ".h", "class ToggleMuteButton;\n", "class ToggleMuteButton;\nnamespace cra_desktop {\nclass PictureControls;\n}\n"),
     (PICTURE + ".h", "  raw_ptr<PlaybackImageButton> play_pause_controls_view_ = nullptr;\n",
@@ -319,8 +349,11 @@ EDITS = [
      "    cra_controls_->SetPlaying(is_active);\n  }\n"),
     (PICTURE + ".cc", "void VideoOverlayWindowViews::Close() {\n",
      "void VideoOverlayWindowViews::Close() {\n  if (cra_desktop::g_picture_left && has_been_shown_) {\n    cra_desktop::g_picture_left(GetBounds());\n  }\n"),
+    # The Linux program, then Windows' chrome.dll: both compile chrome_main.cc.
     ("chrome/BUILD.gn", '        "//chrome/browser:chrome_process_singleton",\n        "//chrome/browser:process_singleton",\n',
      '        "//chrome/browser:chrome_process_singleton",\n        "//chrome/browser:process_singleton",\n        "//cra_desktop",\n'),
+    ("chrome/BUILD.gn", '      "//chrome/browser/win/isolated_browser:isolated_browser_support",\n      "//chrome/chrome_elf",\n',
+     '      "//chrome/browser/win/isolated_browser:isolated_browser_support",\n      "//chrome/chrome_elf",\n      "//cra_desktop",\n'),
 ]
 
 

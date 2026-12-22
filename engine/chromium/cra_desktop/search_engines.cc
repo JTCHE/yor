@@ -96,7 +96,7 @@ void SearchEngines::Do(const std::string& verb, const std::string& text, int n) 
     prefs->SetString(prefs::kProfileName, text);
     prefs->SetBoolean(prefs::kProfileUsingDefaultName, false);
   } else if (verb == "setDownloads") {
-    const base::FilePath folder = base::FilePath::FromUTF8Unsafe(text);
+    const base::FilePath folder = PathFromShell(text);
     if (folder.empty()) {
       prefs->ClearPref(prefs::kDownloadDefaultDirectory);
     } else if (prefs->GetFilePath(prefs::kDownloadDefaultDirectory) != folder) {

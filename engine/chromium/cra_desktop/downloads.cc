@@ -122,7 +122,7 @@ void Downloads::OnDownloadUpdated(content::DownloadManager* manager, DownloadIte
            .Set("n", NumberOf(*item))
            .Set("state", state)
            .Set("title", item->GetFileNameToReportUser().AsUTF8Unsafe())
-           .Set("path", item->GetTargetFilePath().AsUTF8Unsafe())
+           .Set("path", PathToShell(item->GetTargetFilePath()))
            .Set("url", item->GetURL().spec())
            .Set("x", static_cast<double>(item->GetReceivedBytes()))
            .Set("y", static_cast<double>(item->GetTotalBytes())));
@@ -135,7 +135,7 @@ void Downloads::OnDownloadRemoved(content::DownloadManager* manager, DownloadIte
 
 bool Downloads::Run(const std::string& verb, int n, const std::string* text) {
   if (text) {
-    const base::FilePath file = base::FilePath::FromUTF8Unsafe(*text);
+    const base::FilePath file = PathFromShell(*text);
     if (verb == "openFile") {
       platform_util::OpenItem(profile_, file, platform_util::OPEN_FILE, base::DoNothing());
     } else if (verb == "showFile") {

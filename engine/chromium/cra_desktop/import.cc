@@ -76,7 +76,7 @@ std::vector<Icon> ReadIcons(std::vector<std::pair<std::string, std::string>> fil
   for (const auto& [page, path] : files) {
     Icon icon{GURL(page)};
     // A PNG says its size in its first chunk.
-    if (!icon.page.is_valid() || !base::ReadFileToStringWithMaxSize(base::FilePath::FromUTF8Unsafe(path), &icon.png, 1 << 20) || icon.png.size() < 24) {
+    if (!icon.page.is_valid() || !base::ReadFileToStringWithMaxSize(PathFromShell(path), &icon.png, 1 << 20) || icon.png.size() < 24) {
       continue;
     }
     const auto number = [&](size_t at) {
@@ -280,7 +280,7 @@ void TakeHistory(Profile* profile, const base::DictValue& told) {
   }
   static base::NoDestructor<base::CancelableTaskTracker> tracker;
   service->ScheduleDBTask(FROM_HERE,
-                          std::make_unique<ImportTask>(base::FilePath::FromUTF8Unsafe(TextFrom(told, "path")), TextFrom(told, "query"),
+                          std::make_unique<ImportTask>(PathFromShell(TextFrom(told, "path")), TextFrom(told, "query"),
                                                        base::BindOnce(
                                                            [](base::WeakPtr<Profile> profile, decltype(answer) answer, int added) {
                                                              history::HistoryService* service =

@@ -292,7 +292,7 @@ bool RunBlocking(const base::DictValue& run) {
     const std::string* revision = run.FindString("id");
     if (revision) {
       TheLatest().revision = *revision;
-      TheLatest().file = base::FilePath::FromUTF8Unsafe(text);
+      TheLatest().file = PathFromShell(text);
       for (Rules* rules : AllRules()) {
         rules->Take(*revision, TheLatest().file);
       }

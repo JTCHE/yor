@@ -4,13 +4,15 @@
 #include <string>
 #include <utility>
 
+#include "base/callback_list.h"
 #include "base/command_line.h"
 #include "base/environment.h"
 #include "base/functional/bind.h"
 #include "base/files/file_path.h"
-#include "base/path_service.h"
 #include "build/build_config.h"
 #include "chrome/browser/chrome_browser_main_extra_parts.h"
+#include "chrome/browser/lifetime/application_lifetime_desktop.h"
+#include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/cra_desktop_hooks.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -56,9 +58,18 @@ class CraParts : public ChromeBrowserMainExtraParts {
       content::WebUIConfigMap::GetInstance().AddWebUIConfig(std::make_unique<InterfaceUIConfig>());
       StartBlocking(profile);
       InstallPictureControls(profile->GetPath());
+      // The computer shuts down or the session ends: Chrome ends its process at once, without PostMainMessageLoopRun.
+      ending_ = chrome::AddClosingAllBrowsersCallback(base::BindRepeating([](bool closing) {
+        if (closing && browser_shutdown::GetShutdownType() == browser_shutdown::ShutdownType::kEndSession) {
+          ShellLibrary::Get().Stop();
+        }
+      }));
     }
   }
   void PostMainMessageLoopRun() override { ShellLibrary::Get().Stop(); }
+
+ private:
+  base::CallbackListSubscription ending_;
 };
 
 #if BUILDFLAG(IS_LINUX)
@@ -108,22 +119,19 @@ std::unique_ptr<permissions::PermissionPrompt> PermissionPromptFor(content::WebC
   return tab.empty() ? nullptr : MakePermissionPrompt(delegate, tab);
 }
 
-// Never Chromium's own folder: the person may use Chromium too.
+#if BUILDFLAG(IS_LINUX)
+// Never Chromium's own folder: the person may use Chromium too. On Windows chrome.exe asks for it before this library is
+// loaded: chrome/install_static/user_data_dir.cc has the same (apply-desktop.py).
 base::FilePath ProfileFolder() {
   auto environment = base::Environment::Create();
   if (std::optional<std::string> data = environment->GetVar("CRA_DATA_DIR"); data && !data->empty()) {
     return base::FilePath::FromUTF8Unsafe(*data).AppendASCII("Chromium");
   }
-#if BUILDFLAG(IS_LINUX)
   return base::nix::GetXDGDirectory(environment.get(), base::nix::kXdgConfigHomeEnvVar, base::nix::kDotConfigDir)
       .AppendASCII("cra")
       .AppendASCII("Chromium");
-#else
-  base::FilePath local;
-  base::PathService::Get(base::DIR_LOCAL_APP_DATA, &local);
-  return local.AppendASCII("Cra").AppendASCII("Chromium");
-#endif
 }
+#endif
 
 }  // namespace
 
@@ -157,15 +165,11 @@ void Install() {
   if (!command_line->HasSwitch(switches::kProfileDirectory)) {
     command_line->AppendSwitchASCII(switches::kProfileDirectory, "Default");
   }
-  if (!command_line->HasSwitch(switches::kUserDataDir)) {
 #if BUILDFLAG(IS_LINUX)
+  if (!command_line->HasSwitch(switches::kUserDataDir)) {
     // The switch would be in the window's name, by which the desktop finds its launcher.
     base::Environment::Create()->SetVar(kFolderVariable, ProfileFolder().AsUTF8Unsafe());
-#else
-    command_line->AppendSwitchPath(switches::kUserDataDir, ProfileFolder());
-#endif
   }
-#if BUILDFLAG(IS_LINUX)
   if (auto environment = base::Environment::Create(); !environment->HasVar("CHROME_DESKTOP")) {
     environment->SetVar("CHROME_DESKTOP", "cra.desktop");
   }

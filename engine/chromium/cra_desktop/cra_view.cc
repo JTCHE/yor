@@ -15,6 +15,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/bind_post_task.h"
 #include "base/values.h"
+#include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/lifetime/application_lifetime.h"
 #include "chrome/browser/download/download_core_service.h"
@@ -82,6 +83,10 @@
 #include "ui/views/event_monitor.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
+
+#if BUILDFLAG(IS_WIN)
+#include "ui/events/win/system_event_state_lookup.h"
+#endif
 
 namespace cra_desktop {
 namespace {
@@ -511,6 +516,12 @@ CraView::CraView(BrowserWindowInterface* browser)
   const base::DictValue* little = state ? state->FindDict("little") : nullptr;
   little_ = little != nullptr;
   minimum_ = !little ? kMinimum : little->FindBool("card").value_or(false) ? first_frame_.size() : kLittleMinimum;
+#if BUILDFLAG(IS_WIN)
+  // Windows adds its frame to the smallest size, which would then be more than the card's own.
+  if (little && minimum_ == first_frame_.size()) {
+    minimum_ = gfx::Size(1, 1);
+  }
+#endif
   SearchEngines::For(browser->GetProfile());
   fresh_ = made.fresh;
   model_->AddObserver(this);
@@ -999,13 +1010,19 @@ bool CraView::OnKey(const input::NativeWebKeyboardEvent& event, bool unhandled) 
     return false;
   }
   const int modifiers = event.GetModifiers();
+  bool alt_graph = (modifiers & WebInputEvent::kAltGrKey) != 0, both = false;
+#if BUILDFLAG(IS_WIN)
+  // Windows has Ctrl+Alt be AltGr too, for a key that makes a character with it: only the right Alt is AltGr.
+  both = alt_graph && !ui::win::IsAltRightPressed();
+  alt_graph = alt_graph && !both;
+#endif
   const std::optional<int> pressed =
       ShellModifiers({.code = event.windows_key_code,
-                      .ctrl = (modifiers & WebInputEvent::kControlKey) != 0,
+                      .ctrl = both || (modifiers & WebInputEvent::kControlKey) != 0,
                       .shift = (modifiers & WebInputEvent::kShiftKey) != 0,
-                      .alt = (modifiers & WebInputEvent::kAltKey) != 0,
+                      .alt = both || (modifiers & WebInputEvent::kAltKey) != 0,
                       .meta = (modifiers & WebInputEvent::kMetaKey) != 0,
-                      .alt_graph = (modifiers & WebInputEvent::kAltGrKey) != 0,
+                      .alt_graph = alt_graph,
                       .repeat = (modifiers & WebInputEvent::kIsAutoRepeat) != 0});
   if (pressed && !released && !unhandled && event.windows_key_code == ui::VKEY_TAB && (*pressed & 3) && model_) {
     TakePictures();
@@ -1045,7 +1062,12 @@ void CraView::RunOrder(const std::string& json) {
       GetWidget()->SetBounds(gfx::Rect((*at)[0], (*at)[1], (*at)[2], (*at)[3]));
     }
   } else if (*verb == "fadeWindow") {
+#if BUILDFLAG(IS_WIN)
+    // A browser window there is opaque: it would fade to black.
+    CloseWindow();
+#else
     Fade(base::TimeTicks::Now(), base::Milliseconds(run->FindInt("n").value_or(0)));
+#endif
   } else if (*verb == "closeWindowOnceGiven") {
     closes_once_given_ = true;
     // The other window may have gone in the meantime.
@@ -1060,7 +1082,7 @@ void CraView::RunOrder(const std::string& json) {
                base::BindOnce(
                    [](base::WeakPtr<CraView> view, const std::string& what, const base::FilePath& folder) {
                      if (view) {
-                       view->Send(base::WriteJson(base::DictValue().Set("do", "folderPicked").Set("title", what).Set("path", folder.AsUTF8Unsafe())).value_or("{}"));
+                       view->Send(base::WriteJson(base::DictValue().Set("do", "folderPicked").Set("title", what).Set("path", PathToShell(folder))).value_or("{}"));
                      }
                    },
                    weak_factory_.GetWeakPtr(), *what));

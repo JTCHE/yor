@@ -4,7 +4,7 @@
   import CommandBar from "./CommandBar.svelte";
   import Elsewhere from "./Elsewhere.svelte";
   import type { Command, Host, LibraryState, Row, ShellState, IconOf } from "./host";
-  import { held, shellKey } from "./keys";
+  import { held, rightAlt, shellKey } from "./keys";
   import Library from "./Library.svelte";
   import Little from "./Little.svelte";
   import { libraryWidth, pageWidth } from "./library";
@@ -274,11 +274,15 @@
   // Esc ends a drag with no drop.
   let dragged: string | undefined;
   $effect(() => { if (drag.tab) dragged = drag.tab.id; else if (dragged && last) { last = ""; send({ do: "paneDrag", id: dragged }); } });
+  const windows = navigator.userAgent.includes("Windows");
+  let altRight = false;
   function released(event: KeyboardEvent) {
+    altRight = rightAlt(event, altRight);
     if (["Control", "Shift", "Alt"].includes(event.key)) send({ do: "key", code: event.keyCode, modifiers: held(event), up: true });
   }
   $effect(() => { if (menu || picking) { send({ do: "sidebarHold", on: true }); return () => send({ do: "sidebarHold", on: false }); } });
   function key(event: KeyboardEvent) {
+    altRight = rightAlt(event, altRight);
     if (event.defaultPrevented) return;
     // [LibraryEscape]; with the page holding the keys, the page keeps it. The filter's Done has it first.
     if (event.key === "Escape" && !held(event) && !event.repeat && shell?.library && !over) {
@@ -287,7 +291,7 @@
     }
     if (event.key === "Escape" && !held(event) && peek && !over) { event.preventDefault(); return send({ do: "key", code: 27, modifiers: event.repeat ? 8 : 0 }); }
     if (shell?.ring && !held(event) && !["Control", "Shift", "Alt", "Meta"].includes(event.key)) { event.preventDefault(); return send({ do: "ring", title: event.key }); }
-    const press = shellKey(event, event.target instanceof HTMLInputElement);
+    const press = shellKey(event, event.target instanceof HTMLInputElement, altRight || !windows);
     if (!press) return;
     event.preventDefault();
     send({ do: "key", ...press });

@@ -15,8 +15,21 @@ namespace cra_desktop {
 
 base::FilePath CraFolder() {
   base::FilePath folder;
+#if BUILDFLAG(IS_WIN)
+  // chrome.dll's: installed, it is in the version's folder and chrome.exe above it.
+  base::PathService::Get(base::DIR_MODULE, &folder);
+#else
   base::PathService::Get(base::DIR_EXE, &folder);
+#endif
   return folder.AppendASCII("cra");
+}
+
+std::string PathToShell(const base::FilePath& path) {
+  return path.NormalizePathSeparatorsTo('/').AsUTF8Unsafe();
+}
+
+base::FilePath PathFromShell(const std::string& path) {
+  return base::FilePath::FromUTF8Unsafe(path).NormalizePathSeparators();
 }
 
 ShellLibrary::ShellLibrary() = default;
