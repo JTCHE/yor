@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { density } from "./density.svelte";
   import { hole, SIDE, shape, TAB, turned } from "./folder";
   import type { Row } from "./host";
   import PluginMark from "./PluginMark.svelte";
   import { found, known, more } from "./symbols";
   import type { Glyph } from "../icons";
   let { row }: { row: Row } = $props();
-  const open = $derived(row.expanded === true), look = $derived<NonNullable<Row["look"]>>(row.live ? { style: row.look?.style } : row.look ?? {}), lines = shape(globalThis.devicePixelRatio || 1);
+  const open = $derived(row.expanded === true), look = $derived<NonNullable<Row["look"]>>(row.live ? { style: row.look?.style } : row.look ?? {}), lines = $derived(shape(density()));
   const emoji = $derived(look.icon?.startsWith("emoji:") ? look.icon.slice(6) : undefined);
   /** On the front panel, 2.5 pt inside its shorter side; or alone, the whole square. */
   const side = $derived(look.alone ? SIDE : SIDE - TAB - 2.5);

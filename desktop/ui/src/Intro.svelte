@@ -1,5 +1,6 @@
 <!-- FirstLaunchIntroView.swift: the show over the cover. No buttons; Esc ends it early. -->
 <script lang="ts">
+  import { density } from "./density.svelte";
   import { t } from "./l10n";
   import { colours, frame, type Frame } from "./intro";
   let { cover = $bindable(), over }: { cover: Frame["cover"]; over: () => void } = $props();
@@ -43,7 +44,7 @@
 
 <svelte:window onkeydowncapture={(e) => { if (e.key === "Escape" && skipped === undefined) { e.preventDefault(); e.stopPropagation(); skipped = seconds(); } }} />
 <div class="stage" style:opacity={now.stage}></div>
-<canvas bind:this={canvas} width={928 * Math.max(1, devicePixelRatio)} height={544 * Math.max(1, devicePixelRatio)} style:opacity={now.show} aria-label={t("Welcome to Cra")}></canvas>
+<canvas bind:this={canvas} width={928 * density()} height={544 * density()} style:opacity={now.show} aria-label={t("Welcome to Cra")}></canvas>
 
 <style>
   .stage { position: absolute; left: 451px; top: 0; width: 477px; height: 544px; background: var(--back); }

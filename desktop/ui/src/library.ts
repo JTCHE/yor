@@ -1,5 +1,6 @@
 // The Library's sizes and motion: LibraryWidth, LibrarySwipe, LibraryRailTile and LibraryGlyph in CraCore, whose numbers and
 // drawings are in rail.json, written from there.
+import { density } from "./density.svelte";
 import rail from "./rail.json";
 
 export { rail };
@@ -66,7 +67,7 @@ export class GlyphMotion {
 
 /** A canvas `width` by `height` in CSS pixels, cleared; nothing where there is none to draw on. */
 export function sheet(canvas: HTMLCanvasElement | OffscreenCanvas, width: number, height: number) {
-  const scale = Math.max(1, devicePixelRatio || 1), w = Math.round(width * scale), h = Math.round(height * scale);
+  const scale = density(), w = Math.round(width * scale), h = Math.round(height * scale);
   if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
   const ctx = canvas.getContext("2d") as CanvasRenderingContext2D | null;
   ctx?.setTransform(1, 0, 0, 1, 0, 0);
