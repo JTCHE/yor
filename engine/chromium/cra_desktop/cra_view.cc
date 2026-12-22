@@ -409,6 +409,8 @@ class CraView::Page : public content::WebContentsObserver {
     TellNav();
   }
   void WebContentsDestroyed() override { Gone(); }
+  // For a load that began before it had its id.
+  void TellLoad() { TellNav(); }
   // Goes by another id from now on.
   void Rename(const std::string& to) {
     ShellLibrary::Get().Send("", Json(base::DictValue().Set("do", "pageGone").Set("id", id)));
@@ -2074,7 +2076,7 @@ content::WebContents* CraView::AddTab(const Tabs& tabs, const std::string& id) {
   // Its load began before it had its id, which nobody was told: the loading bar would miss it. After this state is done with.
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce([](base::WeakPtr<CraView> self, const std::string& id) {
     if (Page* page = self ? self->PageFor(id) : nullptr) {
-      page->TellNav();
+      page->TellLoad();
     }
   }, weak_factory_.GetWeakPtr(), id));
   contents->SetAudioMuted(tabs.muted.contains(id));
