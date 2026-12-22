@@ -57,6 +57,18 @@ test("floating_test", async () => {
   await real("tap Escape");
   await until("Esc sends it back", async () => !(await out()));
 
+  // With the address above the page the sidebar has no row on top: that bar has its buttons.
+  const set = (title, url) => ui.eval(`craEngine.send(${JSON.stringify(JSON.stringify({ do: "setSetting", title, url }))})`);
+  await set("addressBarPlacement", "toolbar");
+  await to(3);
+  await until("out, its spaces at its top", async () => (await out()) && (await box("aside header"))?.[3] === 8 && !(await box("aside header .toggle")));
+  await sleep(400);
+  picture("headless");
+  await set("addressBarPlacement", "sidebar");
+  await until("with the address in it, the row is there", async () => (await box("aside header"))?.[3] === 44);
+  await to(600);
+  await until("in again", async () => !(await out()));
+
   // Docked from over the page.
   await to(3);
   await until("out", out);

@@ -2277,6 +2277,18 @@ describe("Windows' own buttons, and one address", () => {
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); flushSync();
     expect([last(), has(".site"), has("[aria-label='Settings']")]).toEqual([{ do: "keepActive", title: "close" }, 0, 1]);
   });
+  it("the hidden sidebar over the page has no empty row on top: the page's bar has its buttons", () => {
+    const floating = { placed: false, edge: 0, spring: [1134, 54, 9.1], margin: 5, corner: 12 } as ShellState["floating"];
+    open({ toolbar: true, caption: true });
+    expect([has("aside header.headless"), has("aside header .toggle")]).toEqual([0, 1]);
+    alter({ caption: true, sidebar: false, floating });
+    expect([has("aside header.headless"), has("aside header .toggle")]).toEqual([1, 0]);
+    // Without that bar the row has them; and a window with no tab holds it out, with no bar beside it.
+    alter({ caption: true, sidebar: false, floating, addressInBar: false, navigationInBar: false });
+    expect([has("aside header.headless"), has("aside header .toggle")]).toEqual([0, 1]);
+    alter({ caption: true, sidebar: false, floating: { ...floating!, placed: true } });
+    expect(has("aside header.headless")).toBe(0);
+  });
   it("a page's bar moves the window beside its buttons and address, but in a split, where it moves its pane", () => {
     open({ toolbar: true });
     expect(has("main [data-drag]")).toBe(0);
