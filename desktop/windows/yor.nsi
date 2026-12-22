@@ -246,8 +246,8 @@ Function Shortcut
       System::Call 'oleaut32::SysFreeString(pr4)'
       System::Free $2
       System::Free $3
-      ; And whom Windows starts for a notification clicked once Cra is closed (ToastActivatorCLSID, of type VT_CLSID).
-      System::Call '*(&g16 "${CRA_TOAST}")p.r4'
+      ; And whom Windows starts for a notification clicked once Yor is closed (ToastActivatorCLSID, of type VT_CLSID).
+      System::Call '*(&g16 "${YOR_TOAST}")p.r4'
       System::Call '*${SYSSTRUCT_PROPERTYKEY}("{9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3}",26)p.r2'
       System::Call '*(&i2 72, &i6 0, p r4, p 0)p.r3'
       ${IPropertyStore::SetValue} $1 '($2, $3)'
