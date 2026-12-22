@@ -78,8 +78,8 @@
     {/if}
     <hr />
     <footer>
-      <span class="secure" title="Your connection to this site is {controls.secure ? "secure" : "not secure"}">
-        <svg width="10" height="13" viewBox="0 0 10 13" aria-hidden="true"><rect y="5.500" width="10" height="7.500" rx="1.600" fill="currentColor" /><path d={controls.secure ? "M2.200 6V3.800a2.800 2.800 0 0 1 5.600 0V6" : "M2.200 6V3.300a2.500 2.500 0 0 1 4.900-.7"} fill="none" stroke="currentColor" stroke-width="1.500" /></svg>{controls.secure ? "Secure" : "Not Secure"}</span>
+      <svelte:element this={controls.certificate ? "button" : "span"} class="secure" role={controls.certificate ? "button" : undefined} onclick={controls.certificate ? () => site("certificate") : undefined} title="Your connection to this site is {controls.secure ? "secure" : "not secure"}">
+        <svg width="10" height="13" viewBox="0 0 10 13" aria-hidden="true"><rect y="5.500" width="10" height="7.500" rx="1.600" fill="currentColor" /><path d={controls.secure ? "M2.200 6V3.800a2.800 2.800 0 0 1 5.600 0V6" : "M2.200 6V3.300a2.500 2.500 0 0 1 4.900-.7"} fill="none" stroke="currentColor" stroke-width="1.500" /></svg>{controls.secure ? "Secure" : "Not Secure"}</svelte:element>
       <button class="more" aria-label="More" title="More" onclick={(e) => open(rows(controls.more, (title) => ({ do: "siteAct", title })), e.clientX, e.clientY)}><svg width="14" height="4" viewBox="0 0 14 4" fill="currentColor" aria-hidden="true"><circle cx="2" cy="2" r="1.500" /><circle cx="7" cy="2" r="1.500" /><circle cx="12" cy="2" r="1.500" /></svg></button>
     </footer>
   </div>

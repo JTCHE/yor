@@ -244,11 +244,11 @@ export interface PeekState {
 }
 /** `icon` is a PNG in base64, 28 px with its badge; `menu` rows without an action only say something. */
 export interface Tile { id: string; name: string; icon?: string; pinned: boolean; ringed: boolean; menu: { action: string; title: string }[][] }
-export interface SiteControlsState { tiles: Tile[]; more: { action: string; title: string }[][]; settings: { id: string; title: string; detail: string; on: boolean }[]; canBoost: boolean; boosts: BoostRow[]; secure: boolean; accent?: string }
+export interface SiteControlsState { tiles: Tile[]; more: { action: string; title: string }[][]; settings: { id: string; title: string; detail: string; on: boolean }[]; canBoost: boolean; boosts: BoostRow[]; secure: boolean; certificate?: boolean; accent?: string }
 export interface Download { id: string; name: string; line: string; picture: "file" | "badge" | "none"; progress?: number; path?: string; cloud?: boolean; menu: { action: string; title: string }[][] }
 /** A sheet over the window (CraCore's DesktopDialog.Look); `spacing`: over the content, the message or box, the field, the buttons; `outset`: how far the buttons reach past the text. */
 export interface DialogState {
-  title: string; message: string; heading?: string; lines: { line: string; details: string[] }[]; icon: "mark" | "application" | "extensionInstall" | "envelope" | "none"; picture?: string;
+  title: string; message: string; heading?: string; lines: { line: string; details: string[] }[]; icon: "mark" | "application" | "extensionInstall" | "envelope" | "passwordKey" | "none"; picture?: string;
   input?: string; placeholder?: string; requiresInput: boolean;
   /** A second field, for an address; the words shown in both while empty, and beside them. */
   address?: { value: string; hints: string[]; labels: string[] };
@@ -265,6 +265,10 @@ export interface PageExtras {
   find?: { page: string; query: string; matches?: string; none?: boolean; focus: number };
   popups?: { page: string; title: string; heading: string; rows: { n: number; title: string; url: string }[]; all?: string; allow?: string; allowed?: boolean }[];
   history?: { n: number; page: string; forward: boolean; rows: { n: number; title: string; url: string }[]; fill: string; hover: string; ink: string };
+  /** A page's own dialog, over it. */
+  asks?: { page: string; n: number; dialog: DialogState }[];
+  /** The address shown is http, off this computer. */
+  insecure?: boolean;
 }
 export type Command =
   /** `title` done over the page `id`, or the one shown. */

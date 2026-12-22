@@ -1351,6 +1351,43 @@ describe("the window", () => {
     expect(sent.at(-1)).toEqual({ do: "page", title: "historyClosed" });
     paged(undefined);
   });
+  const asking = (over: Partial<import("../src/host").DialogState> = {}): import("../src/host").DialogState => ({ title: "a.test says", message: "One\nTwo", lines: [], icon: "none", requiresInput: false, held: false, spacing: [38.5, 10, 16, 26], width: 450, outset: 10.5,
+    buttons: [{ n: 1, title: "Cancel", key: "ESC", style: "secondary", leading: false }, { n: 0, title: "OK", key: "↩", style: "accent", leading: false }], ...over });
+  it("a page's own dialog is over that page, and leaves the window its keys", () => {
+    const page = tabHere(), sheet = () => document.querySelector<HTMLElement>("[role=alertdialog]");
+    paged({ asks: [{ page, n: 3, dialog: asking({ input: "Crab" }) }] });
+    expect(sheet()!.getAttribute("aria-label")).toBe("a.test says");
+    expect(document.querySelector(".veil.within")).toBeTruthy();
+    const field = sheet()!.querySelector("input")!;
+    expect([document.activeElement, field.value]).toEqual([field, "Crab"]);
+    const count = sent.length;
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    expect(sent.slice(count)).not.toContainEqual(expect.objectContaining({ title: "answer" }));
+    field.value = "Lobster"; field.dispatchEvent(new Event("input", { bubbles: true })); flushSync();
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    expect(sent.at(-1)).toEqual({ do: "page", title: "answer", id: page, n: 0, text: "Lobster" });
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(sent.at(-1)).toMatchObject({ title: "answer", n: 1 });
+    expect(sent.slice(count)).not.toContainEqual({ do: "overlay", on: true });
+    paged({ asks: [{ page: "elsewhere", n: 4, dialog: asking() }] });
+    expect(document.querySelectorAll(".veil.within").length).toBeLessThanOrEqual(1);
+    paged(undefined);
+    expect(sheet()).toBeNull();
+  });
+  it("an http page has the red lock before its address, and a certificate opens from its badge", () => {
+    const lock = () => document.querySelector(".address [aria-label='Not Secure']");
+    paged({ insecure: true });
+    expect(lock()).toBeTruthy();
+    paged(undefined);
+    expect(lock()).toBeNull();
+    const controls = { tiles: [], more: [], settings: [], canBoost: false, boosts: [], secure: true };
+    retell((s) => ({ ...s, siteControls: { ...controls, certificate: true } })); flushSync();
+    document.querySelector<HTMLElement>("button.secure")!.click();
+    expect(sent.at(-1)).toEqual({ do: "siteAct", title: "certificate" });
+    retell((s) => ({ ...s, siteControls: controls })); flushSync();
+    expect(document.querySelector("button.secure")).toBeNull();
+    retell((s) => ({ ...s, siteControls: undefined })); flushSync();
+  });
   it("the one row over the window lists Back's history and has the pop-ups held back too", () => {
     const page = tabHere();
     const row = () => { retell((s) => ({ ...s, row: true, caption: true, addressInBar: true, navigationInBar: true, page: { popups: [{ page, title: "Pop-up Blocked", heading: "1 Pop-up Blocked on This Page", rows: [{ n: 1, title: "pop.test/1", url: "https://pop.test/1" }] }] } })); flushSync(); };
