@@ -102,8 +102,9 @@ Netflix ou Disney+, ni la synchro avec un vrai Mac.
   fenêtre de Cra est recouverte. Pour un appel, c'est Chrome qui ouvre sa propre fenêtre. Les icônes sont redessinées.
 - Lecteur : les cartes d'Arc, sans la variante « Player with artwork ». Les symboles sont redessinés. Vérifié par `player_test`.
 - Onglets endormis : un onglet épinglé dont un split montre la copie ne lui donne pas sa page et ne s'endort pas aussitôt ; il attend son
-  tour. La mémoire de Chromium est rendue sans attendre une seconde de repos. La mémoire du système est celle que Chromium
-  mesure : Linux et Windows n'ont pas les niveaux de macOS. Vérifié par `sleep_test`.
+  tour. La mémoire de Chromium est rendue sans attendre une seconde de repos. Linux et Windows n'ont pas les
+  niveaux de macOS : « Running low » est 1 000 Mo libres, « Critically low » 400, ceux de Chromium pour Windows. Le manque de mémoire
+  n'est essayé que dans `shell_test`. Vérifié par `sleep_test`.
 - Premier lancement : dans la fenêtre du navigateur, pas dans la sienne ; pas de ligne sur le partage des statistiques, Cra n'en
   envoyant pas ici.
 - Dossiers dynamiques : le moteur demande les pages avec les cookies du profil (`cra_desktop/fetch.cc`), pas encore essayé avec un vrai compte. Les plugins tournent

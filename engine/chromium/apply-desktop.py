@@ -435,6 +435,12 @@ EDITS = [
      "  variations::FeatureOverrides feature_overrides(*feature_list);\n"
      "  feature_overrides.EnableFeature(features::kWebContentsDiscard);\n"
      "  feature_overrides.EnableFeature(performance_manager::features::kInfiniteTabsFreezing);\n"),
+    # Chromium never says that a Linux computer runs short of memory: the free memory at which it says so on Windows.
+    ("components/memory_pressure/system_memory_pressure_evaluator.cc", "#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)\n#include",
+     "#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)\n#include"),
+    ("components/memory_pressure/system_memory_pressure_evaluator.cc", "#else\n  // Chrome OS and Chromecast evaluators",
+     "#elif BUILDFLAG(IS_LINUX)\n  return std::make_unique<ThresholdMemoryPressureEvaluator>(\n      base::MiB(1000), base::MiB(400),\n"
+     "      monitor->CreateVoter(MemoryPressureVoterType::kAvailableMemory));\n#else\n  // Chrome OS and Chromecast evaluators"),
     # The Linux program, then Windows' chrome.dll: both compile chrome_main.cc.
     ("chrome/BUILD.gn", '        "//chrome/browser:chrome_process_singleton",\n        "//chrome/browser:process_singleton",\n',
      '        "//chrome/browser:chrome_process_singleton",\n        "//chrome/browser:process_singleton",\n        "//cra_desktop",\n'),
