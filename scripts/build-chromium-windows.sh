@@ -1,11 +1,13 @@
 #!/bin/bash
-# build-chromium-windows.sh [sync|deps|toolchain|gen|bridge|build|zip|shell|plain]: Chromium for Windows x64 at Cra's tag, compiled on
+# build-chromium-windows.sh [sync|deps|tools|toolchain|gen|bridge|build|zip|shell|plain]: Chromium for Windows x64 at Cra's tag, compiled on
 # Linux (docs/windows-engine.md), in the container of build-chromium-linux.sh.
 #
 #   sync       the tag with its Linux and Windows deps, then hooks; again to resume. The first time it starts from the Linux
 #              checkout when there is one
 #   deps       the image: the Linux one, with what mounts a folder that ignores case, as Microsoft's headers need
-#   toolchain  Microsoft's tools, from the archive made on Windows: toolchain/<hash>.zip. Never in the repository, never pushed
+#   tools --accept-license
+#              the archive of Microsoft's tools, from Microsoft (scripts/fetch-windows-tools.py)
+#   toolchain  Microsoft's tools, unpacked from the archive: toolchain/<hash>.zip. Never in the repository, never pushed
 #   gen        args.gn and the ninja files
 #   bridge     Cra's bridge into the checkout (engine/chromium/apply-desktop.py)
 #   build      chrome, or the ninja targets in TARGETS; JOBS limits the parallel compiles
@@ -22,13 +24,13 @@ ROOT="${CHROMIUM_WIN_ROOT:-$HOME/chromium-cra-win}"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 OUT=out/Cra_win_x64
 BASE="cra-chromium-deps:$CHROMIUM_TAG"
-IMAGE="cra-chromium-win:$CHROMIUM_TAG"
+IMAGE="cra-chromium-win:$CHROMIUM_TAG-2"
 mkdir -p "$ROOT/home" "$ROOT/toolchain"
 
 # The one archive in toolchain/; its name is the hash gclient checks it by.
 archive() {
   local all=("$ROOT"/toolchain/*.zip)
-  [ -f "${all[0]}" ] || { echo "no archive in $ROOT/toolchain: docs/windows-engine.md says how to make it" >&2; return 1; }
+  [ -f "${all[0]}" ] || { echo "no archive in $ROOT/toolchain: run $0 tools --accept-license" >&2; return 1; }
   [ "${#all[@]}" = 1 ] || { echo "more than one archive in $ROOT/toolchain" >&2; return 1; }
   basename "${all[0]}" .zip
 }
@@ -102,7 +104,7 @@ deps() {
   podman image exists "$BASE" || "$REPO/scripts/build-chromium-linux.sh" deps
   podman build -t "$IMAGE" - <<EOF
 FROM $BASE
-RUN apt-get update && apt-get install -y fuse && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y fuse msitools cabextract && rm -rf /var/lib/apt/lists/*
 EOF
 }
 
@@ -179,6 +181,12 @@ case "${1:-}" in
   sync|deps|toolchain|gen|bridge|build) "$1" ;;
   zip) package ;;
   shell) inside bash ;;
+  tools)
+    [ "${2:-}" = --accept-license ] || { python3 -I "$REPO/scripts/fetch-windows-tools.py" "$ROOT/toolchain" --depot-tools x; exit 2; }
+    deps
+    podman run --rm --init --userns=keep-id --security-opt label=disable -e HOME=/tmp -v "$ROOT/toolchain":/toolchain \
+      -v "$ROOT/depot_tools":/depot_tools:ro -v "$REPO/scripts/fetch-windows-tools.py":/fetch.py:ro \
+      "$IMAGE" python3 /fetch.py /toolchain --depot-tools /depot_tools --accept-license ;;
   plain) sync; toolchain; gen; build; package ;;
-  *) echo "usage: $0 [sync|deps|toolchain|gen|bridge|build|zip|shell|plain]" >&2; exit 2 ;;
+  *) echo "usage: $0 [sync|deps|tools|toolchain|gen|bridge|build|zip|shell|plain]" >&2; exit 2 ;;
 esac

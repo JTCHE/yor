@@ -3,7 +3,19 @@
 Étape 3 de [windows-linux-plan.md](windows-linux-plan.md). Chromium et le pont se compilent sur Linux ; le shell Swift
 (`CraShell.dll`) se compile sur le PC Windows. Les deux se rejoignent dans le dossier du navigateur.
 
-## 1. L'archive des outils Microsoft (sur le PC Windows)
+## 1. Les outils Microsoft
+
+```sh
+scripts/build-chromium-windows.sh tools --accept-license
+```
+
+`scripts/fetch-windows-tools.py` les prend sur les serveurs de Microsoft (environ 650 Mo), vérifie l'empreinte de chaque fichier
+et fabrique la même archive que le script de Chromium, sans PC Windows. `--accept-license` dit que la personne accepte la
+[licence de Visual Studio](https://go.microsoft.com/fwlink/?LinkId=2327616).
+
+**Cette archive ne va jamais dans le dépôt ni sur internet** : la licence de Microsoft ne permet pas de la redistribuer.
+
+### L'autre moyen : l'archive faite sur un PC Windows
 
 Versions lues dans les sources de Chromium 159.0.8154.113 (`build/vs_toolchain.py`, `docs/windows_build_instructions.md`)
 et dans `depot_tools/win_toolchain/package_from_installed.py` :
@@ -37,12 +49,10 @@ python package_from_installed.py 2026 -w 10.0.28000.0 --noarm
 `--dryrun` dit d'abord ce qui manque. Le résultat s'appelle `<10 caractères>.zip`. Le nom est l'empreinte du contenu : ne pas
 le changer. Le copier sur le PC Linux dans `~/chromium-cra-win/toolchain/`.
 
-**Cette archive ne va jamais dans le dépôt ni sur internet** : la licence de Microsoft ne permet pas de la redistribuer.
-
 ## 2. Chromium (sur Linux)
 
 ```sh
-scripts/build-chromium-windows.sh plain    # sync, outils, gn, compilation, puis ~/chromium-cra-win/chromium-win-x64.zip
+scripts/build-chromium-windows.sh plain    # sync, gn, compilation, puis ~/chromium-cra-win/chromium-win-x64.zip
 ```
 
 Ou étape par étape : `sync`, `toolchain`, `gen`, `build`, `zip`. Le dossier `~/chromium-cra-win` est à part : le build Linux
@@ -115,8 +125,8 @@ Les chemins passent avec des `/`, même sous Windows (`C:/Users/…`) : `PathToS
 
 ## État
 
-- Vérifié sur Linux : `gn gen` accepte la configuration Windows avec et sans le pont, sur de faux outils vides.
-- **Jamais compilé :** le C++ du pont pour Windows (il manque l'archive) et tout le Swift propre à Windows.
+- Vérifié sur Linux : `gn gen` accepte la configuration Windows avec et sans le pont.
+- **Jamais compilé :** le C++ du pont pour Windows et tout le Swift propre à Windows.
 - À regarder au premier lancement : une Little Window est un peu plus petite que demandé (Windows compte ses bords
   invisibles), Ctrl+Alt sur un clavier AZERTY, les touches et la souris quand le shell travaille, l'extinction de Windows
   avec Cra ouvert (rien ne doit être perdu).
