@@ -594,7 +594,7 @@
       <Library {library} {shell} dark={space.palette.dark} lines={space.palette.railLines} inside={space.palette.railInside} width={wide} x={(reveal - 1) * wide} {right} capped={capped} {send} open={(items, x, y, up) => (menu = { items, x, y, up })} show={(path, from) => (media = { path, from })} />
       {#if !shell.caption}<div class="lights"><Lights {send} /></div>{/if}
     {/if}
-    {#if !full && !reveal}<LoadingBar since={shell.loadingSince} tab={tab?.id} dark={space.palette.dark} left={shell.sidebar && !right ? column : inset} right={shell.sidebar && right ? column : inset} />{/if}
+    {#if !full && !reveal}<LoadingBar since={shell.loadingSince} still={shell.loadingStill} tab={tab?.id} dark={space.palette.dark} left={shell.sidebar && !right ? column : inset} right={shell.sidebar && right ? column : inset} />{/if}
     {#if buttoned}<div class="strip" data-drag style:height="{pageTop}px" style:left="{(shell.sidebar || reveal) && !right && !shell.importing?.onboarding ? column : 0}px" style:right="{capped && !shell.importing?.onboarding ? column : 0}px"></div>{/if}
     {#if hiddenTops}<Navigation toggle back={shell.back} forward={shell.forward} {send} />{/if}
     {#if loose.length}<div class="loose" data-control style:right={capped ? `${column + 6}px` : buttoned ? "calc(6px + 3 * var(--captionWidth))" : "6px"}>

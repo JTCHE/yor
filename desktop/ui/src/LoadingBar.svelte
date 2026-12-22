@@ -4,7 +4,7 @@
   import { t } from "./l10n";
   import look from "./loading.json";
 
-  let { since, tab, dark, left, right }: { since?: number; tab?: string; dark: boolean; /** The card's sides. */ left: number; right: number } = $props();
+  let { since, tab, dark, left, right, still: held = false }: { since?: number; tab?: string; dark: boolean; /** Another window is in front and power is saved [holdStill]. */ still?: boolean; /** The card's sides. */ left: number; right: number } = $props();
   type Phase = "hidden" | "waiting" | "loading";
   let track = $state<HTMLElement>(), segment = $state<HTMLElement>();
   let phase = $state<Phase>("hidden");
@@ -26,6 +26,15 @@
     return () => clearTimeout(due);
   });
   $effect(() => () => clearTimeout(widened));
+  let holding = false;
+  $effect(() => {
+    if (held === holding) return;
+    holding = held;
+    if (was === "hidden" || !track?.animate) return;
+    clearTimeout(widened);
+    still();
+    if (held) hold(); else if (was === "waiting") pulse(); else sweep(0, false);
+  });
 
   let was: Phase = "hidden";
   /** `same`: the tab the bar was for; another one's is there at once. */
@@ -37,7 +46,8 @@
     if (!track?.animate) return;
     const opacity = getComputedStyle(track).opacity;
     still();
-    if (next === "waiting") return lit(look.pill, true), void track.animate(look.pulses.map(([offset, o]) => ({ offset, opacity: o, easing: "ease-in-out" })), { duration: ms(look.pulse), iterations: Infinity });
+    if (next !== "hidden" && holding) return hold();
+    if (next === "waiting") return pulse();
     if (next === "hidden") return same ? finish(old, opacity) : undefined;
     if (old !== "waiting" || !same) return sweep(0, same);
     lit(look.track, true);
@@ -45,6 +55,15 @@
     track.animate([{ width: `${look.pill}px` }, { width: `${look.track}px` }], { duration: ms(look.expand), easing: "ease-out" });
     track.animate([{ opacity }, { opacity: 1 }], 150);
     widened = setTimeout(() => { still(); sweep(look.sweeps[1]![0]!, false); }, ms(look.expand));
+  }
+  function pulse() {
+    lit(look.pill, true);
+    track!.animate(look.pulses.map(([offset, o]) => ({ offset, opacity: o, easing: "ease-in-out" })), { duration: ms(look.pulse), iterations: Infinity });
+  }
+  /** The pill, or the track lit end to end. */
+  function hold() {
+    lit(was === "waiting" ? look.pill : look.track, true);
+    track!.style.opacity = "1";
   }
   function still() {
     for (const node of [track!, segment!]) for (const a of node.getAnimations()) a.cancel();
