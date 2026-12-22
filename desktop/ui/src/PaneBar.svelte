@@ -21,7 +21,7 @@
   const ruler = document.createElement("canvas").getContext("2d");
   const measure = (text: string) => { if (!ruler) return text.length * 7; ruler.font = `500 13px ${getComputedStyle(document.body).fontFamily}`; return Math.ceil(ruler.measureText(text).width); };
   const shows = (items: BarItem[]) => items.filter((i) => i.kind !== "none" && (hovered || !i.onHover));
-  const laid = $derived(layBar(shows(bar.left), shows(bar.right), measure(bar.lead + bar.host + bar.path), width - room - past, several));
+  const laid = $derived(layBar(shows(bar.left), shows(bar.right), measure(bar.lead + bar.host + bar.path), width - room - past, several, room));
   const left = $derived(pane.empty ? shows(bar.left) : laid.left);
   const right = $derived(pane.empty ? shows(bar.right) : laid.right);
 
@@ -75,7 +75,7 @@
     {/each}
   </div>
   {#if pane.empty}
-    <button class="placeholder" data-control style:left="calc(50% - {(room + past) / 2}px)" onclick={() => act("editURL")}>{t("Search or Enter URL…")}</button>
+    <button class="placeholder" data-control style:left="calc(50% - {past / 2}px)" onclick={() => act("editURL")}>{t("Search or Enter URL…")}</button>
   {:else if editing}
     <div class="address editing" data-control style:left="{left.length * 37 + 4}px" style:right="{room + past + right.length * 36 + 8}px"><AddressEdit id={pane.id} url={pane.edit!} ends={() => (edits = false)} {send} /></div>
   {:else}
