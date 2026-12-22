@@ -1388,6 +1388,33 @@ describe("the window", () => {
     expect(document.querySelector("button.secure")).toBeNull();
     retell((s) => ({ ...s, siteControls: undefined })); flushSync();
   });
+  it("Ctrl-click on Back asks for the page before in a new tab, and a plain one goes back", () => {
+    retell((s) => ({ ...s, back: true })); flushSync();
+    const back = document.querySelector<HTMLElement>("[aria-label=Back]")!;
+    back.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true, detail: 1 }));
+    expect(sent.at(-1)).toEqual({ do: "page", title: "historyTab", on: false });
+    back.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+    expect(sent.at(-1)).toMatchObject({ do: "perform", title: "goBack" });
+  });
+  it("over a page that has the screen only a toast shows", () => {
+    paged({ full: true });
+    retell((s) => ({ ...s, page: { full: true }, toast: { n: 900, text: "To exit full screen, press Esc." } })); flushSync();
+    expect(document.querySelector(".window.full > output")?.textContent).toContain("press Esc");
+    paged(undefined);
+    expect(document.querySelector(".window.full")).toBeNull();
+  });
+  it("the sites that open links are listed, and removed one by one", () => {
+    const list = (groups: import("../src/host").LinkHandlersState["groups"]) => { retell((s) => ({ ...s, settings: { page: "views", tab: "tabs", tabs: [{ id: "tabs", title: "Tabs", first: "views", pages: [] }], sections: [], linkHandlers: { groups } } })); flushSync(); };
+    const by = (name: string) => document.querySelector<HTMLElement>(`[aria-label="${name}"]`);
+    list([]);
+    expect(by("Websites that open links")!.textContent).toContain("When a website like Gmail");
+    list([{ id: "Default", rows: [{ n: 0, host: "mail.test", detail: "Opens email links", scheme: "mailto", tip: "Stop it opening these links" }] }]);
+    by("Remove mail.test")!.click();
+    expect(sent.at(-1)).toEqual({ do: "linkHandlers", title: "remove", url: "Default", n: 0 });
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(sent.at(-1)).toEqual({ do: "linkHandlers", title: "close" });
+    retell((s) => ({ ...s, settings: undefined })); flushSync();
+  });
   it("the one row over the window lists Back's history and has the pop-ups held back too", () => {
     const page = tabHere();
     const row = () => { retell((s) => ({ ...s, row: true, caption: true, addressInBar: true, navigationInBar: true, page: { popups: [{ page, title: "Pop-up Blocked", heading: "1 Pop-up Blocked on This Page", rows: [{ n: 1, title: "pop.test/1", url: "https://pop.test/1" }] }] } })); flushSync(); };

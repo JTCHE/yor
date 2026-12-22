@@ -922,6 +922,33 @@ void Pages() {
   Expect(!Has("\"asks\"") && Has("\"insecure\":true") && Send(R"({"do":"selectTab","id":")" + source + "\"}") && Has("\"asks\"") && presses(0, ""), "which stays with its tab");
   Expect(Send(R"({"do":"closeTab","id":")" + beside + "\"}") && answers(beside, true), "closed");
 
+  // What the page takes.
+  const auto took = [&](int n, const std::string& more = "") { return Send(R"({"do":"pageTook","id":")" + source + R"(","n":)" + std::to_string(n) + more + "}"); };
+  Expect(Selected() == source && took(1) && Has("To exit full screen, press Esc.") && Has("\"full\":true"), "a page's full screen says the way out, over the page alone");
+  orders.clear();
+  Expect(!Send(R"({"do":"fullscreenEscape"})") && took(4) && !Send(R"({"do":"fullscreenEscape"})") && Has("Esc again to exit fullscreen"), "with the keyboard too, Esc is the page's first");
+  Expect(Send(R"({"do":"fullscreenEscape"})") && orders.find(R"("do":"exitFullscreen")") != std::string::npos && took(0) && !Has("\"full\""), "the second leaves");
+  Expect(took(3) && Has("Your cursor is hidden") && !Has("\"full\"") && took(0), "the pointer's");
+
+  // Ctrl-click on Back.
+  orders.clear();
+  Expect(Send(R"({"do":"page","title":"historyTab","on":false})") && orders.find("tellHistory") != std::string::npos &&
+             Send(R"({"do":"pageHistory","id":")" + source + R"(","text":"{\"currentIndex\":1,\"entries\":[{\"id\":1,\"url\":\"https://before.test/\",\"title\":\"Before\"},{\"id\":2,\"url\":\"https://source.test/\",\"title\":\"Source\"}]}"})") &&
+             Selected() != source && !Has("\"history\":{") && Has("before.test"), "Ctrl-click on Back opens the page before in a tab in front");
+  const std::string wentBack = Selected();
+  Expect(Send(R"({"do":"closeTab","id":")" + wentBack + "\"}") && Send(R"({"do":"selectTab","id":")" + source + "\"}"), "closed");
+
+  // The sites that open links.
+  orders.clear();
+  Expect(Send(R"({"do":"openSettings","title":"views"})") && Send(R"({"do":"setSetting","title":"linkHandlers","url":""})") && orders.find(R"("do":"linkHandlers")") != std::string::npos && Has("\"linkHandlers\":{\"groups\":[]}"), "Websites… asks the engine");
+  Expect(Send(R"({"do":"linkHandlers","text":"{\"Default\":[{\"scheme\":\"mailto\",\"url\":\"https://mail.test/%s\",\"host\":\"mail.test\",\"isDefault\":true,\"blocked\":false}]}"})") && Has("Opens email links"), "and lists them");
+  orders.clear();
+  Expect(Send(R"({"do":"linkHandlers","title":"remove","url":"Default","n":0})") && orders.find(R"("do":"removeLinkHandler")") != std::string::npos && orders.find("mail.test") != std::string::npos && !Send(R"({"do":"linkHandlers","title":"remove","url":"Default","n":1})"), "one is removed");
+  Expect(Send(R"({"do":"linkHandlers","title":"close"})") && !Has("\"linkHandlers\":{") && Send(R"({"do":"closeSettings"})"), "closed");
+  orders.clear();
+  Expect(Send(R"({"do":"setSetting","title":"fingerprintingProtection","url":"on"})"), "fingerprinting protection");
+  Until([&] { return orders.find(R"("do":"fingerprinting","n":1)") != std::string::npos; }, "is the engine's to do");
+
   // "Save password?"
   const std::string password = R"({"do":"passwordAsked","n":9,"id":")" + source + R"(","title":"source.test","text":"crab"})";
   orders.clear();

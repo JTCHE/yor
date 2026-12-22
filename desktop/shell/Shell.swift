@@ -97,6 +97,8 @@ struct ShellCommand: Decodable {
         case openLinkInLittle
         /// From the engine (Shell+Asks.swift): a page's own dialog and "Save password?", asked and taken back; the secure DNS it has.
         case pageAsked, pageAskGone, passwordAsked, passwordAskGone, secureDNS
+        /// And what a page took, Esc over its full screen, and the sites that open links (Shell+LinkHandlers.swift).
+        case pageTook, fullscreenEscape, linkHandlers
         /// Rows picked with Ctrl and Shift (Shell+Picks.swift): `title` done to the picks from the row `id`.
         case picks
         /// Shell+Rows.swift: a link, text or file let go in the list `id`; the row `id` on the space `url`'s icon.
@@ -351,6 +353,7 @@ final class Shell {
     var settingsProfile: UUID?
     var syncNotice: String?
     var showsBlockLists = false
+    var showsLinkHandlers = false
     /// The import window, while it is open.
     var importFlow: ImportFlow?
     var asking: Asking?
@@ -636,7 +639,7 @@ final class Shell {
         case .outsideLink:
             guard let url = command.url, !url.isEmpty else { return false }
             if DesktopBoosts.isLink(url) { offerBoost(url) } else { shared.openOutside(url, from: self) }
-        case .little, .pageAnswered, .lastCloses, .pagePopups, .linkHover, .findFound, .pageZoomed, .pageHistory, .appAsked, .page, .openLinkInLittle, .pageAsked, .pageAskGone, .passwordAsked, .passwordAskGone, .secureDNS: return false
+        case .little, .pageAnswered, .lastCloses, .pagePopups, .linkHover, .findFound, .pageZoomed, .pageHistory, .appAsked, .page, .openLinkInLittle, .pageAsked, .pageAskGone, .passwordAsked, .passwordAskGone, .secureDNS, .pageTook, .fullscreenEscape: return false
         case .linkOpens, .peekFrom, .peekFound, .peekGoes, .pageCapturing, .peek: return run(peek: command)
         case .openLinkInSplit:
             guard let url = command.url, !url.isEmpty else { return false }
@@ -705,6 +708,7 @@ final class Shell {
             guard let url = command.url, let opener = command.path else { return false }
             return BlockLists.shared.blocksPopup(url: url, opener: opener)
         case .blockLists: return run(blockLists: command)
+        case .linkHandlers: return run(linkHandlers: command)
         case .importing: return run(importing: command)
         case .defaultBrowser:
             shared.isDefaultBrowser = command.on == true

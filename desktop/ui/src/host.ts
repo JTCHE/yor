@@ -135,11 +135,15 @@ export interface ImportState {
 /** Settings ▸ Profiles: `chosen` is the one whose cards the sections are; none: Default. */
 export interface ProfilesState { intro: string; list: { id?: string; name: string; count: string }[]; chosen?: string; canDelete: boolean; pages: { title: string; symbol: string; colour: string; url: string }[] }
 export interface FoundSetting { tab: string; title: string; trail: string; detail: string; page: string; row?: string }
+/** The sites each profile lets open links; `name` when there are several. */
+export interface LinkHandlersState { groups: { id: string; name?: string; rows: { n: number; host: string; detail: string; scheme: string; tip: string }[] }[] }
 export interface SettingsState {
   /** What the search finds, once something is typed; and the row a pick went to, lit for a moment. */
   found?: FoundSetting[]; lit?: { row: string; n: number };
   /** Block lists ▸ Advanced…, while it is open. */
   blockLists?: BlockListsState;
+  /** Websites that open links ▸ Websites…, while it is open. */
+  linkHandlers?: LinkHandlersState;
   engines?: EnginesState; profiles?: ProfilesState;
   page: string; tab: string; tabs: { id: string; title: string; first: string; pages: { id: string; title: string }[] }[];
   sections: { title?: string; rows: SettingRow[]; footnote?: string; buttons?: { value: string; title: string }[] }[];
@@ -269,6 +273,8 @@ export interface PageExtras {
   asks?: { page: string; n: number; dialog: DialogState }[];
   /** The address shown is http, off this computer. */
   insecure?: boolean;
+  /** The page has the whole screen: only a toast shows over it. */
+  full?: boolean;
 }
 export type Command =
   /** `title` done over the page `id`, or the one shown. */
@@ -282,6 +288,7 @@ export type Command =
   | { do: "setIcon"; id: string; emoji?: string; title?: string; path?: string; on?: boolean } | { do: "tintIcon"; id: string; on: boolean }
   | { do: "cancelSpace" }
   /** `title`: open, close, update, turn, add, remove or personal; `url`: the list, the address or the filters. */
+  | { do: "linkHandlers"; title: string; url?: string; n?: number }
   | { do: "blockLists"; title: string; url?: string; on?: boolean }
   | { do: "importing"; title: string; url?: string; name?: string; n?: number; on?: boolean }
   /** A command of the Mac's KeyBindingRegistry, by its id. */
