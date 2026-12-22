@@ -109,6 +109,8 @@ source_set("cra_desktop") {
     "web_apps.h",
     "wheels.cc",
     "wheels.h",
+    "protected_video.cc",
+    "protected_video.h",
     "window_buttons.cc",
     "window_buttons.h",
   ]
@@ -143,6 +145,7 @@ source_set("cra_desktop") {
     "//chrome/browser/favicon",
     "//chrome/browser/history",
     "//chrome/browser/password_manager/factories",
+    "//components/component_updater",
     "//components/custom_handlers",
     "//components/download/content/public",
     "//components/download/public/common:public",

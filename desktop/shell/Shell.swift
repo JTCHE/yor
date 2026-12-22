@@ -84,7 +84,7 @@ struct ShellCommand: Decodable {
         case openBar
         /// Ad blocking (Shell+Blocking.swift). From the engine: whether it took the network rules `id`, a page's new document, its
         /// end, and whether the page at `path` may not open `url`. Then `title` done to the block lists.
-        case rulesTaken, pageCommitted, pageGone, popupOpens, blockLists
+        case rulesTaken, videosReady, pageCommitted, pageGone, popupOpens, blockLists
         /// The import window (Shell+Import.swift): `title` done in it. From the engine: how many rows of a history it took, whether
         /// it has the passwords and cookies.
         case importing, historyTaken, credentialsTaken
@@ -942,6 +942,8 @@ final class Shell {
         case .rulesTaken:
             guard let id = command.id, let on = command.on else { return false }
             ChromiumFilterLists.answered(id, applied: on)
+        // The module came while Cra runs, and Linux loads it as Cra starts.
+        case .videosReady: toast(L10n.tr("Netflix and other protected videos play once Cra restarts"))
         case .pageCommitted:
             guard let id = command.id, let url = command.url else { return false }
             shared.committed(id, url: url)

@@ -93,7 +93,7 @@
 </div>
 
 <style>
-  .veil { position: absolute; inset: 0; z-index: 12; display: grid; place-items: center; background: light-dark(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.4)); animation: veil 0.2s ease-out; }
+  .veil { position: absolute; inset: 0; z-index: 12; display: grid; place-items: center; overflow: auto; background: light-dark(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.4)); animation: veil 0.2s ease-out; }
   .card { color-scheme: dark; position: relative; display: flow-root; box-sizing: border-box; width: 450px; max-width: 100vw; padding: 0 38.500px; border-radius: 16px; outline: 0; background: #161c2f; box-shadow: 0 16px 60px rgb(0 0 0 / 0.4), inset 0 0 0 1px rgb(255 255 255 / 0.2); animation: drop 0.2s ease-out; }
   .name.card { height: 426px; }
   .spaces.card { height: 506px; }

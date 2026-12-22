@@ -12,6 +12,9 @@
   const highest = $derived(Math.max(MARGIN, above));
   const top = $derived(click === undefined ? highest : Math.min(Math.max(highest, windowHeight - MARGIN - HEIGHT), Math.max(highest, click - HEIGHT / 2)));
 
+  // A window shorter than the card: it ends above the window's edge, and scrolls.
+  const tall = $derived(Math.min(HEIGHT, Math.max(120, windowHeight - top - MARGIN)));
+
   // ThemeEditorReveal's spring in, ThemeEditorDismissal's ease out, from the card's edge at the height of the click.
   function reveal(_: Element, o: { out?: boolean }) {
     if (!moves()) return { duration: 0 };
@@ -86,12 +89,13 @@
 <svelte:window bind:innerHeight={windowHeight} onblur={() => send({ do: "closeTheme" })}
   onkeydown={(e) => { if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); send({ do: "closeTheme" }); } }} />
 <div class="veil" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) send({ do: "closeTheme" }); }}>
-  <div class={["card", { light: theme.light }]} role="dialog" aria-label={t("Edit Theme Color")} style:left="{left + 13.5}px" style:top="{top}px" style:transform-origin="0 {click === undefined ? HEIGHT / 2 : Math.min(HEIGHT, Math.max(0, click - top))}px"
+  <div class={["card", { light: theme.light }]} role="dialog" aria-label={t("Edit Theme Color")} style:left="{left + 13.5}px" style:top="{top}px" style:height="{tall}px" style:transform-origin="0 {click === undefined ? tall / 2 : Math.min(tall, Math.max(0, click - top))}px"
     in:reveal|global={{}} out:reveal|global={{ out: true }}>
     <div class="tint" style:background={palette.ground}>
       {#if palette.grain}<i style:background-image="url(./grain/{palette.grain.texture}.png)" style:opacity={palette.grain.opacity} style:mix-blend-mode={palette.grain.blend}></i>{/if}
       <b></b>
     </div>
+    <div class={["body", { short: tall < HEIGHT }]}><div class="all">
     <div class={["pad", { grabbing: grabbed !== undefined }]} role="application" aria-label={t("Color pad")} onpointerdown={pad} onpointermove={pad} onpointerup={letGo} onpointercancel={letGo}>
       {#if !theme.knobs.length}<p>{t("Tap to pick a color for this space")}</p>{/if}
       {#each theme.knobs as k, i (i)}
@@ -138,12 +142,16 @@
         {#if theme.controls}<span style:left="{knob.x}px" style:top="{knob.y}px" style:rotate="{theme.noise}turn"></span>{/if}
       </div>
     </div>
+    </div></div>
   </div>
 </div>
 
 <style>
   .veil { position: absolute; inset: 0; z-index: 4; }
-  .card { position: absolute; width: 355px; height: 503px; border-radius: 22px; box-shadow: 0 4px 20px rgb(0 0 0 / 0.3); --i: 255 255 255; color: rgb(var(--i)); color-scheme: dark; user-select: none; }
+  .card { position: absolute; width: 355px; border-radius: 22px; box-shadow: 0 4px 20px rgb(0 0 0 / 0.3); --i: 255 255 255; color: rgb(var(--i)); color-scheme: dark; user-select: none; }
+  .body { position: absolute; inset: 0; border-radius: inherit; }
+  .short { overflow: hidden auto; }
+  .all { position: relative; height: 503px; }
   .card.light { --i: 0 0 0; color-scheme: light; }
   .tint { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; isolation: isolate; }
   .tint i, .tint b { position: absolute; inset: 0; }

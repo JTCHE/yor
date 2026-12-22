@@ -22,6 +22,7 @@ void Troubleshooting() {
          Copied(" \u00b7 Chromium 159.0.1.2"), "a click on the version copies it");
   Expect(Send(R"({"do":"closeSettings"})"), "closed");
   orders.clear();
+  Expect(Send(R"({"do":"videosReady"})") && Has("play once Cra restarts"), "Widevine that came while Cra runs is told");
   // A zip starts with PK\3\4.
   Expect(Perform("exportDiagnostics") && orders.find("\"do\":\"saveFile\"") != std::string::npos && orders.find("\"n\":3") != std::string::npos && orders.find("\"UEsDB") != std::string::npos &&
          orders.find("Cra Diagnostics 2") != std::string::npos, "Export Diagnostics… offers a zip");

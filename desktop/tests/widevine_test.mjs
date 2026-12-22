@@ -18,14 +18,15 @@ pages["/drm"] = `<title>DRM</title><script>
 const open = async (ui) => { await ui.key("t", 84, { ctrl: true }); await go(ui, "/drm"); return page("/drm"); };
 
 test("widevine_test", async () => {
-  const fast = "--component-updater=fast-update";
-  let ui = await start(fast);
+  // As a person's: with the updater's own pace it is hours away, unless Cra asks for it first (protected_video.cc).
+  let ui = await start();
   const { existsSync, readdirSync } = await import("node:fs");
   const { out } = await import("./browser.mjs");
   const folder = `${out}/data/Chromium/WidevineCdm`;
   await until("Widevine is fetched", () => existsSync(folder) && readdirSync(folder).some((name) => /^[0-9.]+$/.test(name)), 60000);
+  await until("Cra says to restart", () => ui.eval(`document.body.textContent.includes("play once Cra restarts")`));
   await quit();
-  ui = await start(fast);  // Linux loads it at the start
+  ui = await start();  // Linux loads it at the start
   const drm = await open(ui);
   const [type, size] = await until("a page gets a licence request", () => drm.eval("ask()"));
   if (type !== "license-request" && type !== "individualization-request" || size < 2) throw new Error(`${type}, ${size} bytes`);

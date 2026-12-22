@@ -48,6 +48,7 @@
 #include "cra_desktop/permission_prompt.h"
 #include "cra_desktop/picture_controls.h"
 #include "cra_desktop/profile_extensions.h"
+#include "cra_desktop/protected_video.h"
 #include "cra_desktop/shell_library.h"
 #include "cra_desktop/tab_sleep.h"
 #include "cra_desktop/watched_pages.h"
@@ -80,6 +81,7 @@ class CraParts : public ChromeBrowserMainExtraParts {
       ShellLibrary::Get().Send("", R"({"do":"hiddenPage","title":"ready"})");
       ShellLibrary::Get().Send("", base::WriteJson(base::DictValue().Set("do", "engineVersion").Set("title", version_info::GetVersionNumber())).value_or("{}"));
       WatchMemory();
+      FetchWidevine();
       InstallPictureControls(profile->GetPath());
       // The computer shuts down or the session ends: Chrome ends its process at once, without PostMainMessageLoopRun.
       ending_ = chrome::AddClosingAllBrowsersCallback(base::BindRepeating([](bool closing) {

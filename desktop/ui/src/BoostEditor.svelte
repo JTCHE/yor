@@ -20,8 +20,10 @@
   // The Mac's panel is a window of its own and can hang below the browser's.
   const top = $derived(Math.max(10, above, Math.min(look.top, height - look.height - 10)) + off.y);
   const left = $derived(width - look.right - wide + off.x);
+  // Nor can it be taller than the window: what doesn't fit scrolls.
+  const tall = $derived(Math.min(look.height, Math.max(120, height - Math.max(10, above) - 10)));
   let colours = $state(false);
-  const popover = $derived({ x: Math.max(8, Math.min(left + look.width / 2 - 112, width - 232)), y: top + 41 + 18 + look.wheel + 14 + 38 + 12 });
+  const popover = $derived({ x: Math.max(8, Math.min(left + look.width / 2 - 112, width - 232)), y: Math.max(8, Math.min(top + 41 + 18 + look.wheel + 14 + 38 + 12, height - 210)) });
 
   const grow = (node: HTMLElement) => { if (moves()) node.animate([{ transform: `scale(${look.openScale})` }, { transform: "none" }], { duration: look.open * 1000, easing: ease }); };
   function drag(event: PointerEvent) {
@@ -45,7 +47,7 @@
 
 <svelte:window onpointerdowncapture={(e) => { if (colours && !(e.target as Element).closest?.(".advanced, [aria-label='Advanced color controls']")) flushSync(() => (colours = false)); }} />
 
-<div class="place" style:left="{left}px" style:top="{top}px" style:width="{wide}px" style:height="{look.height}px" {@attach cover(left, top, wide)}>
+<div class="place" style:left="{left}px" style:top="{top}px" style:width="{wide}px" style:height="{tall}px" {@attach cover(left, top, wide)}>
   <div class="panel" role="dialog" tabindex="-1" aria-label={editor.name} style:width="{wide}px" style:background={look.panel} style:--button={look.button} style:--buttonHover={look.buttonHover}
     style:transition="width {editor.code ? look.widen : look.narrow}s {ease}" {@attach grow} onpointerdown={drag}>
     <div class="laid" style:width="{wide}px">
@@ -69,7 +71,7 @@
           <button class="undo" aria-label={t("Undo")} title={t("Undo")} disabled={!editor.canUndo} onclick={() => act("undo")}><BoostGlyph name="undo" size={14} line={1.7} /></button>
         </header>
         <hr />
-        <div class="controls">
+        <div class={["controls", { short: tall < look.height }]}>
           <BoostWheel wheel={editor.wheel} {send} />
           <div class="squares">
             {@render square("lightbulb", t("Invert lightness"), editor.invert, () => act("invert"))}
@@ -116,6 +118,8 @@
   .name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .name :global(svg) { flex: none; }
   .controls { display: flex; flex-direction: column; align-items: center; gap: 14px; padding-top: 18px; }
+  .short { flex: 1; min-height: 0; padding-bottom: 18px; overflow: hidden auto; }
+  .short > :global(*) { flex: none; }
   .squares { display: flex; gap: 10px; }
   .button { display: flex; align-items: center; height: 38px; border-radius: 8px; font-size: 14px; font-weight: 600; background: var(--button); }
   .button:hover { background: var(--buttonHover); }
