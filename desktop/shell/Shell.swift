@@ -107,6 +107,9 @@ struct ShellCommand: Decodable {
         case pageAsked, pageAskGone, passwordAsked, passwordAskGone, secureDNS
         /// And what a page took, Esc over its full screen, and the sites that open links (Shell+LinkHandlers.swift).
         case pageTook, fullscreenEscape, linkHandlers
+        /// The sites' icons (Shell+SiteIcons.swift). From the engine: a page's own, those Chromium was given, and what a site it was
+        /// asked about has. Then the row `id`, or a suggestion, at `url` has none.
+        case pageIcon, iconsTaken, iconPage, iconFetched, iconWanted
         /// Rows picked with Ctrl and Shift (Shell+Picks.swift): `title` done to the picks from the row `id`.
         case picks
         /// Shell+Rows.swift: a link, text or file let go in the list `id`; the row `id` on the space `url`'s icon.
@@ -344,6 +347,8 @@ struct ShellState: Encodable {
     var essentials: [Shell.EssentialRow]?
     /// The open tab's load, in milliseconds since 1970: the loading bar.
     var loadingSince: Double?
+    /// DesktopIconTurns: the icons that came, by tab, host and profile.
+    var icons: [String: Int]?
 
     static let windowButtons: DesktopWindowButtons = {
         #if os(Windows)
@@ -562,7 +567,7 @@ final class Shell {
            hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, moveTo: moveTargets,
            newTabBelow: store.settings.newTabButtonAtTop ? nil : true, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
             stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, swipeOff: store.settings.swipeBetweenSpaces ? nil : true, tabCards: store.settings.tabHoverCard ? true : nil, tipKeys: tipKeys, picks: picksState, groups: groupsState, player: playerState, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true,
-           appMenu: appMenu, reloadMenu: reloadMenu, editAddress: editAddress, update: updateWindow, updateCard: incognito ? nil : shared.updates.banner, essentials: essentials, loadingSince: store.selectedTabID.flatMap { pageNavs[$0]?.since })
+           appMenu: appMenu, reloadMenu: reloadMenu, editAddress: editAddress, update: updateWindow, updateCard: incognito ? nil : shared.updates.banner, essentials: essentials, loadingSince: store.selectedTabID.flatMap { pageNavs[$0]?.since }, icons: shared.icons.turns)
     }
 
     /// A Little Window's: no tabs, and the space "Open in" names for its colours.
@@ -573,7 +578,7 @@ final class Shell {
                   selectedTab: littlePage?.id, favoritesList: space.favoritesContainerID, pinnedList: space.pinnedContainerID, todayList: space.todayContainerID,
                   favorites: [], pinned: [], today: []),
         ], sidebar: false, sidebarWidth: 0, tracks: false, reveals: 0, bar: barState, toast: toastText, makingSpace: false, forcedDark: forcedDark, permission: permissionState,
-           downloads: .init(), peeks: littlePages, little: little, dialog: asking.map { $0.dialog.look(held: $0.held) }, pops: 0, page: pageExtras, back: nav.back, forward: nav.forward, loading: nav.loading)
+           downloads: .init(), peeks: littlePages, little: little, dialog: asking.map { $0.dialog.look(held: $0.held) }, pops: 0, page: pageExtras, back: nav.back, forward: nav.forward, loading: nav.loading, icons: shared.icons.turns)
     }
 
     private func rows(_ parent: UUID) -> [ShellState.Row] { store.children(of: parent).map(row) }
@@ -632,6 +637,8 @@ final class Shell {
         if let ran = run(page: command) ?? run(asks: command) { return ran }
         if command.do == .pageCapturing, let id = command.id { shared.captures(id, command.on == true) }
         if [.pageMedia, .pageControls, .pictureMinimized].contains(command.do) { return shared.media(command) }
+        if [.pageIcon, .iconsTaken, .iconPage, .iconFetched].contains(command.do) { return shared.siteIcon(command) }
+        if command.do == .iconWanted { return wantIcon(command) }
         if command.do == .memory { return shared.memory(command) }
         if command.do == .keepsActive { return shared.keepsActive(command) }
         // Any window's page, a tab's or not.
@@ -770,7 +777,7 @@ final class Shell {
         case .blockLists: return run(blockLists: command)
         case .player: return run(player: command)
         case .keepActive: return run(keepActive: command)
-        case .pageMedia, .pageControls, .pictureMinimized, .memory, .keepsActive: return false
+        case .pageMedia, .pageControls, .pictureMinimized, .memory, .keepsActive, .pageIcon, .iconsTaken, .iconPage, .iconFetched, .iconWanted: return false
         case .linkHandlers: return run(linkHandlers: command)
         case .routes: return run(routes: command)
         case .quickActions: return run(quickActions: command)
@@ -791,7 +798,7 @@ final class Shell {
         case .clipboard: paste(command)
         case .essentials:
             showsEssentials = false
-            if command.title == "all" { open(settings: .shortcuts) }
+            if command.title == "all" { open(settings: .shortcuts) } else { order("focusPage") }
         case .historyTaken:
             guard let n = command.n else { return false }
             shared.historyTaken(n)
@@ -847,8 +854,9 @@ public func craShellStart(_ listener: @escaping ShellListener, _ context: Unsafe
         // Deleted profiles' folders, before Chromium opens them.
         ProfileCleanup.run()
         Shared.running = Shared { window, json in (window?.uuidString ?? "").withCString { window in json.withCString { listener(context, window, $0) } } }
-        Shared.running?.startSleep()
+        // First: the others order the engine by what it sets.
         Shared.running?.startBlocking()
+        Shared.running?.startSleep()
         Shared.running?.watchPageAsks()
         Shared.running?.startImports()
         Shared.running?.startLiveFolders()

@@ -1,11 +1,18 @@
 // What plays in other tabs in the real browser: a card at the bottom of the sidebar, whose buttons are the page's own media
 // session's, its volume, Pause All Media, and a call's microphone with the red dot on its row.
-import { readFileSync } from "node:fs";
 import { go, page, pages, picture, quit, shown, sleep, start, test, until } from "./browser.mjs";
 
+/** Ten seconds of a tone: Chromium has no session with controls for a sound under five. */
+function tone() {
+  const rate = 8000, n = rate * 10, wav = Buffer.alloc(44 + n);
+  wav.write("RIFF", 0); wav.writeUInt32LE(36 + n, 4); wav.write("WAVEfmt ", 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(rate, 24); wav.writeUInt32LE(rate, 28); wav.writeUInt16LE(1, 32); wav.writeUInt16LE(8, 34); wav.write("data", 36); wav.writeUInt32LE(n, 40);
+  for (let i = 0; i < n; i++) wav[44 + i] = 128 + Math.round(60 * Math.sin((i * 2 * Math.PI * 440) / rate));
+  return wav;
+}
 Object.assign(pages, {
-  "/clip.mp4": readFileSync(new URL("tone.mp4", import.meta.url)),
-  "/song": `<title>Song</title><h1>Song</h1><audio src=/clip.mp4 loop autoplay></audio><script>
+  "/tone.wav": tone(),
+  "/song": `<title>Song</title><h1>Song</h1><audio src=/tone.wav loop autoplay></audio><script>
     let went = 0; const audio = document.querySelector("audio");
     navigator.mediaSession.setActionHandler("nexttrack", () => { document.title = "Next " + ++went; });</script>`,
   "/call": `<title>Call</title><h1>Call</h1><script>
@@ -16,7 +23,7 @@ Object.assign(pages, {
 });
 
 test("player_test", async () => {
-  const ui = await start("--autoplay-policy=no-user-gesture-required", "--disable-audio-output", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream");
+  const ui = await start("--autoplay-policy=no-user-gesture-required", "--disable-audio-output", "--use-fake-device-for-media-stream");
   const open = async (path) => { await ui.key("t", 84, { ctrl: true }); await go(ui, path); return page(path); };
   const cards = () => ui.eval(`[...document.querySelectorAll(".player article")].map((a) => a.ariaLabel)`);
   const press = (what) => ui.eval(`document.querySelector(".player article:last-child .${what}").click()`);
@@ -29,7 +36,7 @@ test("player_test", async () => {
   await open("/notes");
   await until("another tab in front, it has a card", async () => `${await cards()}` === "Song");
   picture("card");
-  await ui.click(".player article");
+  await ui.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...(await ui.eval(`(({ x, y }) => ({ x: x + 40, y: y + 12 }))(document.querySelector(".player article").getBoundingClientRect())`)) });
   await until("open under the pointer", () => ui.eval(`!!document.querySelector(".player.open")`));
   await sleep(300);
   picture("open");
@@ -63,6 +70,9 @@ test("player_test", async () => {
   await until("the cross pauses it, its card gone", async () => (await audio("paused")) && !(await cards()).length);
 
   const call = await open("/call");
+  // Chrome's switches that answer for the person also leave out what says that a page records.
+  await until("Cra asks for the camera and the microphone", () => ui.eval(`!!document.querySelector("[role=dialog] .allow")`));
+  await ui.click("[role=dialog] .allow");
   await until("the call has the microphone", () => call.eval("!!window.stream"));
   await until("its row has the red dot", () => ui.eval(`!!document.querySelector("nav .recording")`));
   await row("Notes");

@@ -12,7 +12,7 @@ mkdirSync(`${out}/data`, { recursive: true });
 /** Past the first launch, but for the test that is about it. */
 if (process.env.TEST !== "onboarding_test" && !existsSync(`${out}/data/settings.json`)) writeFileSync(`${out}/data/settings.json`, `{"hasSeenImportPrompt": true}`);
 
-/** What the test's own server answers, by path; what it was asked for, as "host/path"; and the cookies each came with. */
+/** What the test's own server answers, by path (a page, a film, `{ type, body }` or a redirect `{ to }`); what it was asked for, as "host/path"; and the cookies each came with. */
 export const pages = {};
 export const asked = [];
 export const cookies = {};
@@ -28,6 +28,8 @@ const server = createServer((q, r) => {
   asked.push(`${q.headers.host.split(":")[0]}${q.url}`);
   cookies[asked.at(-1)] = q.headers.cookie ?? "";
   if (Buffer.isBuffer(page)) return film(q, r, page);
+  if (page?.to) { r.writeHead(302, { location: page.to }); return r.end(); }
+  if (page?.type) { r.writeHead(200, { "content-type": page.type }); return r.end(page.body); }
   r.writeHead(page ? 200 : 404, { "content-type": q.url.endsWith(".js") ? "text/javascript" : "text/html" });
   r.end(q.url.endsWith(".js") ? page ?? "" : page ? `<!doctype html><body style="background:#fff;font:20px sans-serif">${page}` : "");
 }).listen(0, "127.0.0.1");
@@ -94,7 +96,10 @@ export class Target {
 
 export const list = async () => (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
 export const target = async (match) => { const found = (await list()).find((t) => match(t.url)); return found && Target.open(found.webSocketDebuggerUrl); };
-export const page = (path) => until(`${path} is loaded`, async () => { const found = await target((url) => url === site + path); return found && (await found.eval(`document.readyState !== "loading" && location.href !== "about:blank"`)) && found; });
+export const page = (path) => until(`${path} is loaded`, async () => { const found = await target((url) => url === site + path); if (found && (await found.eval(`document.readyState !== "loading" && location.href !== "about:blank"`).catch(() => false))) return found;
+  // The next try has its own: tools left on a page keep it awake.
+  found?.socket.close();
+});
 
 // Keys and clicks as a person's: the DevTools protocol's own skip the browser's shortcuts.
 const hands = spawn("python3", [new URL("real_keys.py", import.meta.url).pathname], { stdio: ["pipe", "pipe", "inherit"] });

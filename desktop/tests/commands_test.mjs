@@ -23,6 +23,8 @@ test("commands_test", async () => {
   await go(ui, "/One");
   const one = await page("/One");
 
+  // The real pointer rests where the menu opens, and would choose another row.
+  await real("move 700 60");
   await ui.eval(`document.querySelector("[aria-label='Cra menu']").click()`);
   await until("the menus are under it", () => ui.eval(`["File", "Edit", "View", "Spaces", "Tabs", "Archive", "Window", "Help"].every((t) => !!${row("File")} && [...document.querySelectorAll("[role=menuitem]")].some((e) => e.textContent.trim() === t))`));
   await ui.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...(await ui.eval(`(() => { const r = ${row("Help")}.getBoundingClientRect(); return { x: r.x + 30, y: r.y + r.height / 2 }; })()`)) });
@@ -30,6 +32,8 @@ test("commands_test", async () => {
   picture("menu");
   await ui.eval(`${row("Essential Keyboard Shortcuts")}.click()`);
   await until("Essential Keyboard Shortcuts", () => has("[aria-label='Essential Keyboard Shortcuts']"));
+  await until("with the keyboard", () => ui.eval("document.hasFocus()"));
+  await sleep(400);
   picture("essentials");
   await real("tap Escape");
   await until("Escape closes it", async () => !(await has("[aria-label='Essential Keyboard Shortcuts']")));

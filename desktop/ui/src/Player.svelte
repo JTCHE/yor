@@ -49,7 +49,7 @@
           {@render button(card, "dismiss", "xmark", "Close Mini Player", "shut", 14)}
         </div>
         <div class="controls">
-          <button class="icon" aria-label="Back to Tab" title="Back to Tab" onclick={() => back(card)}><Favicon url={card.url} row={{ id: `player ${card.id}`, title: card.title, icon: card.icon, inked: card.inked }} /></button>
+          <button class="icon" aria-label="Back to Tab" title="Back to Tab" onclick={() => back(card)}><Favicon url={card.url} row={{ id: `player ${card.id}`, title: card.title, icon: card.icon, inked: card.inked }} asks={false} /></button>
           {#if card.call}
             {#each card.call as c, n (c.action)}{@render button(card, c.action, c.symbol, c.help, n ? "camera" : "microphone")}{/each}
           {:else}

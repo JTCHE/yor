@@ -25,25 +25,27 @@ test("asks_test", async () => {
   const sheet = (more = "") => ui.eval(`(() => { const e = document.querySelector("[role=alertdialog]"); return e ? ${more || "e.getAttribute('aria-label')"} : ""; })()`);
   const at = async (x, y) => ui.eval(`(({ x, y }) => [screenX + x + ${x}, screenY + y + ${y}].map(Math.round).join(" "))(document.querySelector("main").getBoundingClientRect())`);
   const open = async (path) => { await real("tap Control_L+t"); await go(ui, path); const p = await page(path); await sleep(500); return p; };
+  // It has the keyboard. The page's own focus still settles just after: a key within those milliseconds goes to it.
+  const keys = async () => (await ui.eval("document.hasFocus()")) && (await sleep(400), true);
   const gone = () => until("the sheet goes", async () => (await sheet()) === "");
   const says = `127.0.0.1:${new URL(site).port} says`;
 
   await open("/alert");
   await real(`click ${await at(60, 60)}`);
-  await until("alert() is Cra's sheet, named by its site", async () => (await sheet()) === says);
+  await until("alert() is Cra's sheet, named by its site", async () => (await sheet()) === says && keys());
   picture("alert");
   if ((await sheet("e.querySelector('p').textContent")) !== "One\nTwo") throw new Error("not the page's words");
   await real("tap Return");
   await gone();
   const confirms = await open("/confirm");
   await real(`click ${await at(60, 60)}`);
-  await until("confirm()", async () => (await sheet()) === says);
+  await until("confirm()", async () => (await sheet()) === says && keys());
   await real("tap Escape");
   await gone();
   await until("Escape says no", () => confirms.eval("said.textContent === 'false'"));
   await sleep(300);
   await real(`click ${await at(60, 60)}`);
-  await until("again", async () => (await sheet()) === says);
+  await until("again", async () => (await sheet()) === says && keys());
   await real("tap Return");
   await until("Return says yes", () => confirms.eval("said.textContent === 'true'"));
   const prompts = await open("/prompt");
@@ -56,7 +58,7 @@ test("asks_test", async () => {
 
   // A page that asks and then goes.
   await open("/late");
-  await until("one asks by itself", async () => (await sheet()) === says);
+  await until("one asks by itself", async () => (await sheet()) === says && keys());
   await real("tap Control_L+w");
   await gone();
   await until("and closes with its tab", async () => !(await list()).some((t) => t.url === `${site}/late`));
@@ -88,6 +90,9 @@ test("asks_test", async () => {
   await real("tap Return");
   await until("the HTTP sign-in lets in", async () => (await list()).some((t) => t.title === "Reef"));
 
+  await until("Chrome saves that one too", async () => (await sheet()) && ui.eval("document.hasFocus()"));
+  await real("tap Escape");
+  await gone();
   await real("tap Control_L+comma");
   await until("Settings", () => ui.eval(`!!document.querySelector("[role=dialog][aria-label='Settings']")`));
   await ui.eval(`[...document.querySelectorAll("[role=tab]")].find((e) => e.textContent === "Privacy").click()`);

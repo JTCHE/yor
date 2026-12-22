@@ -341,6 +341,7 @@ extension Shared {
         popupsAllowed.remove(id)
         pageAsks[id] = nil
         taken[id] = nil
+        icons.gone(id)
         for shell in windows.values {
             shell.pageTurn.link.gone(id)
             if shell.pageTurn.find?.page == id { shell.pageTurn.find = nil }

@@ -13,6 +13,7 @@
   import Lights from "./Lights.svelte";
   import Home from "./Home.svelte";
   import IconPicker from "./IconPicker.svelte";
+  import { icons } from "./icons.svelte";
   import Menu from "./Menu.svelte";
   import MediaPreview from "./MediaPreview.svelte";
   import type { MenuItem } from "./menus";
@@ -212,9 +213,11 @@
     else if (going !== goes || state.library || !moves()) { out = false; going = undefined; }
     if (shell && !shell.sidebar !== !state.sidebar && !shell.floating && !state.floating && !shell.library && !state.library && !reveal && moves()) pass();
     shell = state;
+    icons.turns = state.icons ?? {};
     pageOver.popups = state.page?.popups ?? [];
   });
   pageOver.send = send;
+  icons.send = send;
 
   const space = $derived(shell?.spaces.find((s) => s.id === shell?.focusedSpace));
   const ground = $derived(JSON.stringify([space?.palette.ground, space?.palette.grain]));
@@ -237,7 +240,7 @@
   const panes = $derived(shell?.panes);
   const away = (id: string) => shell?.elsewhere.includes(id) ?? false;
   const colours = $derived(space && coloursOf(space));
-  const busy = $derived(!!menu || !!shell?.page?.history || !!picking || !!media || !!shell?.makingSpace || !!shell?.settings || !!shell?.importing || !!shell?.update || !!shell?.dialog || !!shell?.profileDialog || !!shell?.switcher || !!shell?.theme || !!shell?.siteControls || !!shell?.ring || !!shell?.little?.menu || !!shell?.little?.extensionsOpen);
+  const busy = $derived(!!menu || !!shell?.page?.history || !!picking || !!media || !!shell?.makingSpace || !!shell?.settings || !!shell?.importing || !!shell?.update || !!shell?.dialog || !!shell?.essentials || !!shell?.profileDialog || !!shell?.switcher || !!shell?.theme || !!shell?.siteControls || !!shell?.ring || !!shell?.little?.menu || !!shell?.little?.extensionsOpen);
   const over = $derived(!!shell?.bar || busy);
   /** The page has the whole screen: the interface comes over it for a toast, and shows nothing else. */
   const full = $derived(!!shell?.page?.full && !over);

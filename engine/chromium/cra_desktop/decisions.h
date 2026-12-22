@@ -203,6 +203,30 @@ inline std::string PictureTab(std::string_view path, std::string_view folder = "
   return std::string(path.substr(folder.size(), path.size() - folder.size() - kEnd.size()));
 }
 
+// A PNG's width and height, which its first chunk says; zeros for anything else.
+inline std::pair<int, int> PngSize(std::string_view bytes) {
+  if (bytes.size() < 24 || !bytes.starts_with("\x89PNG\r\n\x1a\n")) {
+    return {0, 0};
+  }
+  const auto number = [&](size_t at) {
+    uint32_t value = 0;
+    for (size_t i = at; i < at + 4; ++i) {
+      value = value << 8 | static_cast<uint8_t>(bytes[i]);
+    }
+    return value > 0x7fffffff ? 0 : static_cast<int>(value);
+  };
+  return {number(16), number(20)};
+}
+
+// What a picture is drawn as: only an SVG, which is text, has to say what it is.
+inline std::string PictureType(std::string_view bytes) {
+  if (bytes.starts_with("\xEF\xBB\xBF")) {
+    bytes.remove_prefix(3);
+  }
+  const size_t first = bytes.find_first_not_of(" \t\r\n");
+  return first != std::string_view::npos && bytes[first] == '<' ? "image/svg+xml" : "image/png";
+}
+
 // The file of the interface an address names ("" for one outside it), without its query.
 inline std::string InterfaceFile(std::string_view path) {
   path = path.substr(0, path.find_first_of("?#"));

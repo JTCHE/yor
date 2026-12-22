@@ -24,6 +24,7 @@ extension Shell {
         switch command.do {
         case .profileSettings:
             let folder = command.profile ?? "Default"
+            shared.icons.loaded(profile: folder)
             shared.kept[folder] = .init(languages: command.languages.map(BrowserLanguages.codes) ?? [], checksSpelling: command.on != false)
             if folder == "Default" || store.profiles.contains(where: { $0.directoryName == folder }) { shared.settle(profile: folder) }
             return true

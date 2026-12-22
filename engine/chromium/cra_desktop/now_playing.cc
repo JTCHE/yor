@@ -247,7 +247,16 @@ bool RunPlayer(content::WebContents* contents, const std::string& id, const base
     bool handled = false;
     for (const ActionName& known : kActions) {
       if (*text == known.name && watch && watch->Routes(known.action)) {
-        content::MediaSession::Get(contents)->DidReceiveAction(known.action);
+        // Play and pause as Chrome's media controls do them: the page's own handler when it has one, else its players. The action alone
+        // goes to a page without one for nothing.
+        content::MediaSession* session = content::MediaSession::Get(contents);
+        if (known.action == Action::kPause) {
+          session->Suspend(content::MediaSession::SuspendType::kUI);
+        } else if (known.action == Action::kPlay) {
+          session->Resume(content::MediaSession::SuspendType::kUI);
+        } else {
+          session->DidReceiveAction(known.action);
+        }
         handled = true;
       }
     }

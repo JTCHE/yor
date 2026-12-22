@@ -968,6 +968,30 @@ void Pages() {
   orders.clear();
   Expect(Send(R"({"do":"linkHandlers","title":"remove","url":"Default","n":0})") && orders.find(R"("do":"removeLinkHandler")") != std::string::npos && orders.find("mail.test") != std::string::npos && !Send(R"({"do":"linkHandlers","title":"remove","url":"Default","n":1})"), "one is removed");
   Expect(Send(R"({"do":"linkHandlers","title":"close"})") && !Has("\"linkHandlers\":{") && Send(R"({"do":"closeSettings"})"), "closed");
+  // The sites' icons.
+  {
+    const auto turn = [&](const std::string& key) { const std::string all = state.substr(state.rfind("\"icons\":{")); const size_t at = all.find("\"" + key + "\":"); return at == std::string::npos || at > all.find('}') ? 0 : std::atoi(all.c_str() + at + key.size() + 3); };
+    const auto shows = [&](const std::string& print, bool incognito) { return Send(R"({"do":"pageIcon","id":")" + source + R"(","url":"https://icons.test/a","title":")" + print + R"(","on":)" + (incognito ? "true}" : "false}")); };
+    Expect(turn(source) == 0 && shows("one", true) && turn(source) > 0 && turn("icons.test") == 0, "an incognito page's icon is told to its row alone");
+    const int first = turn(source);
+    Expect(shows("two", false) && turn(source) > first && turn("icons.test") > 0, "a page's, to its site's rows too");
+    const int host = turn("icons.test");
+    Expect(shows("badge", false) && turn("icons.test") > host, "a badge");
+    Expect(Send(R"({"do":"iconsTaken","text":"https://taken.test/1\nhttps://also.test/"})") && turn("taken.test") > 0 && turn("also.test") > 0, "and those Chromium was given");
+    const auto asked = [&](const std::string& verb) { const size_t at = orders.find(R"("do":")" + verb); const size_t id = at == std::string::npos ? at : orders.find(R"("id":")", at); return id == std::string::npos ? std::string() : orders.substr(id + 6, 36); };
+    orders.clear();
+    Expect(!Send(R"({"do":"iconWanted","url":"https://never.test/deep/page?q=1"})") && orders.find("https://never.test/deep\"") != std::string::npos && orders.find("\"n\":0") != std::string::npos, "a site with none is asked for its own, without the page's address");
+    const std::string site = asked("iconPage");
+    orders.clear();
+    Expect(!Send(R"({"do":"iconWanted","url":"https://never.test/deep/other"})") && orders.empty(), "once");
+    Send(R"({"do":"iconPage","id":")" + site + R"(","on":true,"url":"https://www.never.test/","title":"<link rel=icon href=/a.svg><link rel=icon sizes=32x32 href=/b.png><link rel=icon href=http://192.168.1.1/x.png>"})");
+    Expect(orders.find(R"(https://www.never.test/b.png\nhttps://www.never.test/a.svg\nhttps://www.never.test/favicon.ico)") != std::string::npos && orders.find("192.168") == std::string::npos && orders.find("https://never.test/deep/page?q=1") != std::string::npos,
+           "then its icons, a picture before an SVG, none of the network here");
+    for (const char* more : {"a", "b", "c"}) Send(std::string(R"({"do":"iconWanted","url":"https://)") + more + R"(.many.test/"})");
+    Expect(orders.find("b.many.test") != std::string::npos && orders.find("c.many.test") == std::string::npos, "three sites at a time");
+    Send(R"({"do":"iconFetched","id":")" + site + R"(","on":true})");
+    Expect(orders.find("c.many.test") != std::string::npos, "the next as one ends");
+  }
   orders.clear();
   Expect(Send(R"({"do":"setSetting","title":"fingerprintingProtection","url":"on"})"), "fingerprinting protection");
   Until([&] { return orders.find(R"("do":"fingerprinting","n":1)") != std::string::npos; }, "is the engine's to do");
@@ -1002,7 +1026,7 @@ void Pages() {
   Answer(2);
   Expect(orders.find("\"n\":43,\"text\":\"always\"") != std::string::npos, "or it opens from now on");
 
-  for (const std::string& id : {source}) Expect(Send(R"({"do":"closeTab","id":")" + id + "\"}") && answers(id, true) && !Has(id), "its tabs go");
+  for (const std::string& id : {source}) Expect(Send(R"({"do":"closeTab","id":")" + id + "\"}") && answers(id, true) && (Send(R"({"do":"pageGone","id":")" + id + "\"}"), !Has(id)), "its tabs go, and their icons");
   Expect(Send(R"({"do":"selectTab","id":")" + before + "\"}"), "back");
 }
 
@@ -1501,7 +1525,9 @@ void Import() {
   Expect(act("pick", ",\"url\":\"zen\""), "Zen");
   Until([] { return Has("\"ready\":true"); }, "is read");
   Expect(act("next") && act("skip") && Has("\"step\":\"spaces\"") && Has("\"id\":1,"), "its spaces");
-  Expect(act("preview", ",\"n\":1") && act("back") && act("close") && !Has("\"importing\":{"), "left alone");
+  Expect(Has("data:image/svg+xml;base64,"), "and their icons, which Firefox keeps as SVG");
+  Expect(act("preview", ",\"n\":1") && Has("data:image/x-icon;base64,"), "and ICO too");
+  Expect(act("back") && act("close") && !Has("\"importing\":{"), "left alone");
 
   // A bookmarks file, and one that isn't.
   open();
@@ -1937,6 +1963,7 @@ int main(int argc, char** argv) {
   if (mode == "sidebar") std::ofstream(std::string(getenv("CRA_DATA_DIR")) + "/quick-action-scripts.json") << R"({"hop": "return 'https://example.org/hop/' + args[0];"})";
   Expect(!Send("{\"do\":\"reopenTab\"}"), "no command before the start");
   Expect(cra_shell_start(&Listen, nullptr) == 1 && calls == 0, "starts, with no window yet");
+  Expect(orders.find("\"do\":\"quietScript\"") != std::string::npos, "the engine has what Cra sees in pages (the text typed in them) from the start");
   Expect(cra_shell_start(&Listen, nullptr) == 0, "starts once");
   Expect(Send("{\"do\":\"fetches\",\"on\":true}") && Send("{\"do\":\"fetches\",\"on\":false}"), "the engine says before any window that it makes the requests");
   double frame[4] = {};

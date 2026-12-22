@@ -10,9 +10,7 @@
 #include "base/task/thread_pool.h"
 #include "base/values.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/ui/webui/favicon_source.h"
 #include "chrome/browser/ui/webui/fileicon_source.h"
-#include "components/favicon_base/favicon_url_parser.h"
 #include "content/public/browser/url_data_source.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui.h"
@@ -21,6 +19,7 @@
 #include "cra_desktop/cra_view.h"
 #include "cra_desktop/decisions.h"
 #include "cra_desktop/media.h"
+#include "cra_desktop/page_icons.h"
 #include "cra_desktop/shell_library.h"
 #include "services/network/public/mojom/content_security_policy.mojom.h"
 
@@ -79,7 +78,7 @@ InterfaceUI::InterfaceUI(content::WebUI* web_ui) : WebUIController(web_ui) {
   Profile* profile = Profile::FromWebUI(web_ui);
   content::WebUIDataSource* source = content::WebUIDataSource::CreateAndAdd(profile, kInterfaceHost);
   source->SetRequestFilter(base::BindRepeating([](const std::string&) { return true; }),
-                           base::BindRepeating([](const std::string& path, content::WebUIDataSource::GotDataCallback done) {
+                           base::BindRepeating([](base::WeakPtr<Profile> profile, const std::string& path, content::WebUIDataSource::GotDataCallback done) {
                              if (const std::string id = PictureTab(path); !id.empty()) {
                                std::move(done).Run(CraView::Picture(id));
                                return;
@@ -92,6 +91,10 @@ InterfaceUI::InterfaceUI(content::WebUI* web_ui) : WebUIController(web_ui) {
                                std::move(done).Run(CraView::PeekPicture(id));
                                return;
                              }
+                             if (path.starts_with("icon.png?")) {
+                               IconPicture(profile.get(), path, std::move(done));
+                               return;
+                             }
                              // Its name ends as a picture's: from that Chrome says what it is.
                              if (path.starts_with("media/thumb.png?")) {
                                MediaThumbnail(path, std::move(done));
@@ -100,12 +103,11 @@ InterfaceUI::InterfaceUI(content::WebUI* web_ui) : WebUIController(web_ui) {
                              base::ThreadPool::PostTaskAndReplyWithResult(
                                  FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_BLOCKING},
                                  base::BindOnce(&ReadInterfaceFile, InterfaceFile(path)), std::move(done));
-                           }));
-  source->OverrideContentSecurityPolicy(network::mojom::CSPDirectiveName::ImgSrc, "img-src 'self' chrome://favicon2 chrome://fileicon cra-media: data:;");
+                           }, profile->GetWeakPtr()));
+  source->OverrideContentSecurityPolicy(network::mojom::CSPDirectiveName::ImgSrc, "img-src 'self' chrome://fileicon cra-media: data:;");
   source->OverrideContentSecurityPolicy(network::mojom::CSPDirectiveName::MediaSrc, "media-src 'self' cra-media:;");
   // Svelte sets its own templates' markup through a policy Chrome's list doesn't have.
   source->DisableTrustedTypesCSP();
-  content::URLDataSource::Add(profile, std::make_unique<FaviconSource>(profile, chrome::FaviconUrlFormat::kFavicon2));
   content::URLDataSource::Add(profile, std::make_unique<FileIconSource>());
   web_ui->AddMessageHandler(std::make_unique<InterfaceHandler>());
 }
