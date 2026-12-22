@@ -333,8 +333,6 @@
 "When the space’s name shows above your tabs." = "Quand afficher le nom de l’espace au-dessus des onglets.";
 "Floating sidebar outline" = "Contour de la barre latérale flottante";
 "A thin white edge on the floating sidebar in dark mode." = "Un fin liseré blanc sur la barre latérale flottante en mode sombre.";
-"Show the hidden sidebar without waiting" = "Afficher la barre latérale masquée sans attendre";
-"The hidden sidebar slides out without Arc’s short pause." = "La barre latérale masquée apparaît sans la courte pause d’Arc.";
 "Click beside the Library closes it" = "Cliquer à côté de la bibliothèque la ferme";
 "Clicking the page beside the open Library closes it." = "Un clic sur la page à côté de la bibliothèque ouverte ferme celle-ci.";
 "Favorites per row" = "Favoris par rangée";
