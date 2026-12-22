@@ -1,7 +1,7 @@
 // A page's scrollbar is the Mac's: over the page while it scrolls, a round thumb with no arrows and no track, then gone.
 import { go, page, pages, picture, real, start, test, until } from "./browser.mjs";
 
-for (const [name, colour] of [["Light", "#fff"], ["Dark", "#222"]]) pages[`/${name}`] = `<title>${name}</title><style>body { margin: 0; background: ${colour} }</style><p>${name}</p><div style="height:4000px"></div>`;
+for (const [name, colour] of [["Light", "#fff"], ["Dark", "#222"]]) pages[`/${name}`] = `<title>${name}</title><style>body { margin: 0; background: ${colour} !important }</style><p>${name}</p><div style="height:4000px"></div>`;
 
 test("scrollbar_test", async () => {
   const ui = await start("--window-size=1000,620");
