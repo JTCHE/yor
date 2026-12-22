@@ -50,7 +50,7 @@
         </div>
       {/if}
     </div>
-    {#if named}<input bind:value={text} aria-label={dialog.title} style:margin-top="{input}px" spellcheck="false" autocomplete="off" {@attach focus} />{/if}
+    {#if named}<input bind:value={text} aria-label={dialog.title} placeholder={dialog.placeholder} style:margin-top="{input}px" spellcheck="false" autocomplete="off" {@attach focus} />{/if}
     <footer style:margin="{buttons}px {-dialog.outset}px 0">{@render row(true)}<i></i>{@render row(false)}</footer>
   </div>
 </div>
@@ -80,6 +80,8 @@
   li::before { content: "•"; position: absolute; left: 7px; }
   small { display: block; margin-top: 2px; font-size: 12px; line-height: 15px; }
   input { box-sizing: border-box; width: 100%; height: 37px; padding: 0 12px; border: 1px solid var(--fieldEdge); border-radius: 6px; outline: 0; font: 14px var(--font); color: var(--fieldText); background: var(--fieldFill); user-select: text; }
+  /* DialogInputContainer: its text at 0.45. */
+  input::placeholder { color: color-mix(in srgb, var(--fieldText) 45%, transparent); opacity: 1; }
   footer { display: flex; gap: 7px; }
   footer i { flex: 1; margin-right: -7px; }
   button { --hover: transparent; flex: none; display: flex; align-items: center; gap: 9px; box-sizing: border-box; height: 37px; padding: 0 11px 0 11.500px; border: 1px solid var(--secondaryEdge); border-radius: 8px; font-size: 13px; letter-spacing: -0.1px; font-weight: 500; white-space: nowrap; color: var(--label);

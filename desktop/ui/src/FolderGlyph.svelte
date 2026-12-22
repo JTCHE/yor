@@ -1,10 +1,11 @@
 <script lang="ts">
   import { hole, SIDE, shape, TAB, turned } from "./folder";
   import type { Row } from "./host";
+  import PluginMark from "./PluginMark.svelte";
   import { found, known, more } from "./symbols";
   import type { Glyph } from "../icons";
   let { row }: { row: Row } = $props();
-  const open = $derived(row.expanded === true), look = $derived(row.look ?? {}), lines = shape(globalThis.devicePixelRatio || 1);
+  const open = $derived(row.expanded === true), look = $derived<NonNullable<Row["look"]>>(row.live ? { style: row.look?.style } : row.look ?? {}), lines = shape(globalThis.devicePixelRatio || 1);
   const emoji = $derived(look.icon?.startsWith("emoji:") ? look.icon.slice(6) : undefined);
   /** On the front panel, 2.5 pt inside its shorter side; or alone, the whole square. */
   const side = $derived(look.alone ? SIDE : SIDE - TAB - 2.5);
@@ -26,7 +27,8 @@
 </script>
 
 {#snippet emblem()}
-  {#if emoji}<span class="mark" style:width="{side}px" style:height="{side}px" style:font-size="{side * 52 / 64}px">{emoji}</span>
+  {#if row.live?.icon}<span class="mark"><PluginMark plugin={row.live.icon} size={side} /></span>
+  {:else if emoji}<span class="mark" style:width="{side}px" style:height="{side}px" style:font-size="{side * 52 / 64}px">{emoji}</span>
   {:else if glyph}<svg class="mark" width={side} height={side} fill="currentColor" {@attach fit(glyph[0])}>{@html glyph[1]}</svg>{/if}
 {/snippet}
 
@@ -41,7 +43,7 @@
     <span class="front" style:transform={turned(false, open)} style:--line="{lines.line}px">
       {@render emblem()}<span class="shade"></span>
     </span>
-    {#if row.peeked && !open && !look.icon}<svg class="dots" width="16" height="16"><circle cx="4" cy="10" r="1" /><circle cx="8" cy="10" r="1" /><circle cx="12" cy="10" r="1" /></svg>{/if}
+    {#if row.peeked && !open && !look.icon && !row.live?.icon}<svg class="dots" width="16" height="16"><circle cx="4" cy="10" r="1" /><circle cx="8" cy="10" r="1" /><circle cx="12" cy="10" r="1" /></svg>{/if}
   {/if}
 </span>
 

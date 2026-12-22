@@ -1,7 +1,7 @@
 // The sidebar's menus, in the Mac's order and words (SidebarMenus.swift). What isn't here yet has no row.
-import type { Command, Download, PaneMenuRow, PaneState, Profile, Row, Space } from "./host";
+import type { Command, Download, LiveMenuRow, PaneMenuRow, PaneState, Profile, Row, Space } from "./host";
 
-export type MenuItem = { title: string; run?: Command; off?: boolean; on?: boolean; note?: true; /** Opens the icon picker at what shows this one's icon: in the dock, a card or the sidebar. */ icon?: { id: string; at: "sidebar" | "dock" | "card" }; under?: MenuItem[] } | "line";
+export type MenuItem = { title: string; run?: Command; off?: boolean; on?: boolean; note?: true; /** Opens the icon picker at what shows this one's icon: in the dock, a card or the sidebar. */ icon?: { id: string; at: "sidebar" | "dock" | "card" }; under?: MenuItem[]; /** A live folder plugin, whose icon it has. */ mark?: string } | "line";
 
 const act = (id: string, title: string, url?: string): Command => ({ do: "act", id, title, ...(url ? { url } : {}) });
 const moves = (id: string, spaces: Space[], here: string): MenuItem[] => spaces.length < 2 ? [] : [{
@@ -64,11 +64,33 @@ export function tabMenu(row: Row, pinned: boolean, space: Space, spaces: Space[]
   ];
 }
 
+/** Rows the shell tells, about the folder or space `id`. */
+function told(id: string, groups: LiveMenuRow[][]): MenuItem[] {
+  const item = (r: LiveMenuRow): MenuItem => ({ title: r.title, ...(r.on ? { on: true } : {}), ...(r.off ? { off: true } : {}), ...(r.note ? { note: true } : r.under ? { under: told(id, r.under) }
+    : { run: { do: "liveFolder", id: r.id ?? id, title: r.action!, ...(r.name === undefined ? {} : { name: r.name }), ...(r.value === undefined ? {} : { url: r.value }) } }) });
+  return groups.flatMap((group, i) => [...(i ? ["line" as const] : []), ...group.map(item)]);
+}
+const liveFolders = (space: Space): MenuItem[] => space.liveFolders ? [{ title: "Live Folders", under: told(space.id, [space.liveFolders]) }] : [];
+const iconColor = (row: Row): MenuItem => ({ title: "Icon Color", under: ([["Auto"], ["White", "white"], ["Black", "black"]] as const).map(([title, style]) => ({ title, on: row.look?.style === style, run: act(row.id, `folder${title}`) })) });
+
+/** SidebarMenus.liveFolder. */
+export function liveFolderMenu(row: Row, space: Space, spaces: Space[]): MenuItem[] {
+  const live = row.live!, does = (title: string): Command => ({ do: "liveFolder", id: row.id, title });
+  return [
+    { title: live.menuTitle, mark: live.icon, under: told(row.id, live.menu) }, "line",
+    { title: "Move to", under: spaces.map((s) => ({ title: `${s.emoji} ${s.title}`.trim(), ...(s.id === space.id ? { on: true } : {}), run: act(row.id, "moveToSpace", s.id === space.id ? undefined : s.id) })) }, "line",
+    iconColor(row), { title: "Rename…", run: act(row.id, "rename") },
+    { title: "Copy All Links as Markdown", off: !row.children.length, run: does("copyLinks") }, "line",
+    { title: "Delete Live Folder", run: does("delete") },
+  ];
+}
+
 export function folderMenu(row: Row, space: Space, spaces: Space[]): MenuItem[] {
+  if (row.live) return liveFolderMenu(row, space, spaces);
   return [
     { title: "Change Icon…", icon: { id: row.id, at: "sidebar" } },
     { title: "Rename…", run: act(row.id, "rename") }, { title: "New Folder Inside", run: act(row.id, "newFolderInside") },
-    { title: "Icon Color", under: ([["Auto"], ["White", "white"], ["Black", "black"]] as const).map(([title, style]) => ({ title, on: row.look?.style === style, run: act(row.id, `folder${title}`) })) }, "line",
+    iconColor(row), "line",
     { title: "Duplicate", run: act(row.id, "duplicate") }, ...moves(row.id, spaces, space.id), "line",
     { title: "Delete Folder", run: act(row.id, "deleteFolder") },
   ];
@@ -77,12 +99,12 @@ export function folderMenu(row: Row, space: Space, spaces: Space[]): MenuItem[] 
 /** `alone`: an incognito or Blank Window's space (SpaceMenuLayout), beside no others. */
 export const spaceMenu = (space: Space, spaces: Space[], alone = false, at: "sidebar" | "dock" | "card" = "sidebar", profiles: Profile[] = []): MenuItem[] => alone ? [
   { title: "Change Space Icon…", icon: { id: space.id, at } }, { title: "Rename Space…", run: act(space.id, "rename") }, { title: "Edit Theme Color…", run: { do: "openTheme", id: space.id } }, "line",
-  { title: "New Folder", run: act(space.id, "newFolder") },
+  { title: "New Folder", run: act(space.id, "newFolder") }, ...liveFolders(space),
 ] : [
   { title: "Change Space Icon…", icon: { id: space.id, at } }, { title: "Rename Space…", run: act(space.id, "rename") }, { title: "Edit Theme Color…", run: { do: "openTheme", id: space.id } }, "line",
   { title: "Set Profile", under: [...profiles.map((p): MenuItem => ({ title: p.name, on: p.id === space.profile, run: { do: "setProfile", id: space.id, ...(p.id ? { title: p.id } : {}) } })), "line",
     { title: "New Profile…", run: { do: "profileDialog", on: true, id: space.id } }] }, "line",
-  { title: "New Folder", run: act(space.id, "newFolder") }, { title: "New Space…", run: { do: "perform", title: "newSpace" } }, "line",
+  { title: "New Folder", run: act(space.id, "newFolder") }, ...liveFolders(space), { title: "New Space…", run: { do: "perform", title: "newSpace" } }, "line",
   { title: "Delete Space…", off: spaces.length < 2, run: act(space.id, "delete") },
 ];
 
