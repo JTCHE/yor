@@ -26,6 +26,19 @@ struct DesktopReaderTests {
         #expect(reader.button(page) == .none, "another document")
     }
 
+    @Test("A page that loads out of sight waits until its tab shows", .bug("https://github.com/crabrowser/cra/issues/2455"))
+    func waits() {
+        var reader = DesktopReader()
+        do { _ = reader.loading(page, true); let looked = reader.loading(page, false, shown: false); #expect(!looked) }
+        #expect(reader.due([]) == [] && reader.due([page, UUID()]) == [page])
+        _ = reader.loading(page, true)
+        #expect(reader.due([page]) == [page], "a frame loading again doesn't hold it back")
+        do { let looked = reader.looks(page, shown: true); #expect(looked && reader.due([page]).isEmpty) }
+        _ = reader.looks(page, shown: false)
+        reader.left(page)
+        #expect(reader.due([page]).isEmpty, "another document")
+    }
+
     @Test("Websites and files are read, Chromium's pages aren't",
           arguments: [("https://a.test/", true), ("http://a.test/", true), ("file:///a.html", true), ("chrome://settings", false), ("chrome-extension://abc/a.html", false), ("", false)])
     func reads(url: String, reads: Bool) { #expect(DesktopReader.reads(url) == reads) }

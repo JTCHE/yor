@@ -28,6 +28,8 @@ public struct DesktopDialog: Equatable, Sendable {
     }
     /// A box under the message that keeps it from asking again.
     public var suppression: String?
+    /// A name in the title and the message that stands out in bold.
+    public var strong: String?
     /// From the card's side to its text.
     public var inset: Double
     /// How long the default button stays off.
@@ -44,7 +46,7 @@ public struct DesktopDialog: Equatable, Sendable {
     public init(title: String, message: String = "", heading: String? = nil, lines: [ExtensionInstallAsk.Permission] = [], actions: [DialogAction] = [DialogAction(L10n.tr("OK"))],
                 icon: Icon = .mark, picture: String? = nil, input: String? = nil, placeholder: String? = nil, requiresInput: Bool = false, holds: TimeInterval = 0,
                 top: Double = 38.5, messageSpacing: Double = 16, inputSpacing: Double = 18, buttonSpacing: Double = 38,
-                width: Double = 450, buttonOutset: Double = 10.5, suppression: String? = nil, inset: Double = 38.5) {
+                width: Double = 450, buttonOutset: Double = 10.5, suppression: String? = nil, strong: String? = nil, inset: Double = 38.5) {
         self.title = title
         self.message = message
         self.heading = heading
@@ -63,6 +65,7 @@ public struct DesktopDialog: Equatable, Sendable {
         self.width = width
         self.buttonOutset = buttonOutset
         self.suppression = suppression
+        self.strong = strong
         self.inset = inset
     }
 
@@ -125,6 +128,11 @@ public struct DesktopDialog: Equatable, Sendable {
     public static func littleProfile(_ name: String) -> DesktopDialog {
         .init(title: L10n.tr("Open this page in \(name)?"), message: L10n.tr("Each Profile has different browser data, so this webpage might look a little different."),
               actions: [DialogAction(L10n.tr("Change Profile")), .cancel], suppression: L10n.tr("Don’t ask again"))
+    }
+
+    /// ProfileMoveDialog: tabs are about to go to a space on another profile.
+    public static func profileMove(_ move: ProfileMove) -> DesktopDialog {
+        .init(title: move.title, message: move.message, actions: [DialogAction(move.confirm), .cancel], suppression: L10n.tr("Don’t ask again"), strong: move.space)
     }
 
     /// MainWindowController.showEditPinnedURLDialog.
@@ -203,6 +211,7 @@ public struct DesktopDialog: Equatable, Sendable {
         public var outset: Double
         public var inset: Double
         public var suppression: String?
+        public var strong: String?
         /// Left to right.
         public var buttons: [Button]
     }
@@ -210,7 +219,7 @@ public struct DesktopDialog: Equatable, Sendable {
     public func look(held: Bool) -> Look {
         let leading = actions.leadingOrder
         return Look(title: title, message: message, heading: heading, lines: lines.map { .init(line: $0.line, details: $0.details) }, icon: icon, picture: picture,
-                    input: input, placeholder: placeholder, requiresInput: requiresInput, address: address, held: held, spacing: [top, messageSpacing, inputSpacing, buttonSpacing], width: width, outset: buttonOutset, inset: inset, suppression: suppression,
+                    input: input, placeholder: placeholder, requiresInput: requiresInput, address: address, held: held, spacing: [top, messageSpacing, inputSpacing, buttonSpacing], width: width, outset: buttonOutset, inset: inset, suppression: suppression, strong: strong,
                     buttons: (leading + actions.trailingOrder).map { n in
             let button = actions.buttons[n]
             let style = switch button.role {

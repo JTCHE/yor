@@ -101,7 +101,7 @@ export interface BlockListsState {
   taken: number;
   failure?: string; personalOn: boolean; personal: string; personalCount?: string;
 }
-export interface ShortcutRow { id: string; name: string; keys: string[]; custom: boolean; priority: string; conflicts: string[] }
+export interface ShortcutRow { id: string; name: string; keys: string[]; custom: boolean; priority: string; /** Whose its keys are too, in words. */ conflict?: string }
 export type LibraryPage = "media" | "downloads" | "easels" | "spaces" | "boosts" | "archive";
 export type LibraryAct = "open" | "show" | "leave" | "search" | "more" | "filter" | "chip" | "restore" | "view" | "remove" | "copyLink" | "openFolder" | "moveSpace"
   | "easelOpen" | "easelShare" | "easelDelete" | "mediaOn" | "mediaFolder" | "mediaOpen" | "mediaCopy" | "mediaShow" | "mediaHide";
@@ -277,7 +277,7 @@ export interface ShellState {
   profiles?: Profile[]; profileDialog?: ProfileDialogState;
   siteControls?: SiteControlsState;
   /** The developer bar's list of the profile's extensions. */
-  developerExtensions?: { profile: string; tiles: Tile[] };
+  developerExtensions?: { tiles: Tile[] };
   notifyMe?: NotifyMeState;
   /** The tabs' menus offer to watch a page. */
   watches?: boolean;
@@ -315,6 +315,8 @@ export interface ShellState {
   tabCards?: boolean;
   /** The keys help shows, by command: "space1", "openLibrary", "closeTab". */
   tipKeys?: Record<string, string>;
+  /** The tooltip with keys that shows (CraCore's DesktopTip): the modifiers held, its shortcut typed, another key pressed. */
+  tip?: { keys: string; held: number; fired?: boolean; gone?: boolean };
   picks?: PicksState;
   /** The colours a group can take, or a tab too with `tabs`. */
   groups?: { swatches: Swatch[]; recents: Swatch[]; tabs?: boolean };
@@ -412,6 +414,8 @@ export interface DialogState {
   /** A second field, for an address; the words shown in both while empty, and beside them. */
   address?: { value: string; hints: string[]; labels: string[] };
   held: boolean; spacing: [number, number, number, number]; width: number; outset: number; inset?: number; suppression?: string;
+  /** A name in the title and the message, in bold. */
+  strong?: string;
   buttons: { n: number; title: string; key: string; style: "accent" | "destructive" | "secondary"; leading: boolean }[];
 }
 /** A page's request: `question` in the popover, `message` in the card; `symbol` is PermissionPrompt.symbol's. */
@@ -460,6 +464,8 @@ export type Command =
   | { do: "appIcon"; title: string; paths?: string[] }
   | { do: "memberCard"; title: "name" | "save" | "default"; text?: string }
   | { do: "shareCra"; title?: "open" } | { do: "launched" }
+  /** A tooltip with the keys `text` shows, the modifiers `n` held, or went; and a key the interface has meanwhile. */
+  | { do: "tip"; text?: string; n?: number } | { do: "tipKey"; n: number; x: number; on: boolean }
   | { do: "quickActions"; title: string; name?: string; path?: string; url?: string; text?: string }
   | { do: "iconWanted"; url: string; id?: string }
   | { do: "address"; id?: string; title?: string } | { do: "essentials"; title?: "all" }

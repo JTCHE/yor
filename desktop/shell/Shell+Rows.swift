@@ -34,18 +34,29 @@ extension Shell {
             store.withPinningWindow(window) { made = store.copyTab(id, to: list, index: index ?? into.children.count, window: window) }
             return made != nil
         }
+        return moving(group, toSpace: store.spaceID(ofItem: list)) { [weak self] in
+            self?.settle(group, in: list, at: index ?? into.children.count, folder: folder, from: own)
+            return self != nil
+        }
+    }
+
+    private func settle(_ group: [UUID], in list: UUID, at index: Int, folder: Bool, from own: UUID?) {
         store.withPinningWindow(window) {
-            if folder, !store.isExpanded(list) { store.dropIntoFolder(group, folder: list) } else { store.moveItems(group, to: list, index: index ?? into.children.count) }
+            if folder, !store.isExpanded(list) { store.dropIntoFolder(group, folder: list) } else { store.moveItems(group, to: list, index: index) }
         }
         // From another window: the page comes along.
         if own != store.focusedSpaceID { for tab in group where store.item(tab)?.isTab == true { store.tookTab(tab, into: window) } }
-        return true
     }
 
     /// The dragged tab let go on a row's middle: with the others picked, together or not at all (SplitDropPicks).
     func combine(_ id: UUID, onto: UUID, leading: Bool) -> Bool {
         let group = group(for: id)
         guard let target = store.item(onto), !group.contains(onto), group.allSatisfy({ store.item($0)?.isTab == true }) else { return false }
+        return moving(group, toSpace: store.spaceID(ofItem: onto)) { [weak self] in self?.combine(id, group: group, onto: target, leading: leading) ?? false }
+    }
+
+    private func combine(_ id: UUID, group: [UUID], onto target: SidebarItem, leading: Bool) -> Bool {
+        let onto = target.id
         if target.isSplit {
             guard SplitDropPicks.fit(group.count, into: target.children.count, limit: store.splitPaneLimit) else { return false }
             for tab in group { store.addToSplit(onto, tabID: tab, at: nil) }
@@ -70,9 +81,13 @@ extension Shell {
     /// The row let go on another space's icon.
     func drop(_ id: UUID, onSpace space: UUID) -> Bool {
         guard store.space(space) != nil, store.spaceID(ofItem: id) != space else { return false }
-        store.moveTabs(group(for: id), toSpace: space)
-        if store.focusedSpaceID != space { clearPicks() }
-        return true
+        let group = group(for: id)
+        return moving(group, toSpace: space) { [weak self] in
+            guard let self else { return false }
+            store.moveTabs(group, toSpace: space)
+            if store.focusedSpaceID != space { clearPicks() }
+            return true
+        }
     }
 
     /// Every picked tab when this is one (DesktopMiddleClick).
@@ -107,7 +122,12 @@ extension Shell {
             peeks.drop(from: id)
         case "moveToFolder":
             guard item.isTab, let target, store.item(target)?.isFolder == true else { return false }
-            if store.settings.folderCards { store.moveTabToGroup(id, group: target) } else { return store.moveTabToFolder(id, folder: target, window: window) }
+            return moving([store.splitContaining(id)?.id ?? id], toSpace: store.spaceID(ofItem: target)) { [weak self] in
+                guard let self else { return false }
+                guard store.settings.folderCards else { return store.moveTabToFolder(id, folder: target, window: window) }
+                store.moveTabToGroup(id, group: target)
+                return true
+            }
         case "newFolderWith" where item.isTab:
             store.withPinningWindow(window) { renaming = store.createFolder(with: [store.splitContaining(id)?.id ?? id]).id }
         case "newGroupWith":
@@ -229,10 +249,28 @@ extension Shell {
         return TabGroupEdits.undoesFromNameField(renaming: renaming, typed: typed, made: group, name: group.flatMap { store.item($0)?.title }) && id == group && undoNewGroup()
     }
 
-    /// New Group with Tab, a command with no key of its own.
+    /// New Group with Tab, a command with no key of its own: the rows picked, in the sidebar's order, else the open tab.
     func newGroupWithTab() {
-        guard let tab = store.selectedTabID, let group = store.newGroup(with: tab) else { return }
+        let tabs = newGroupTargets(open: store.selectedTabID)
+        guard let first = tabs.first, let group = tabs.count == 1 ? store.newGroup(with: first) : store.newGroup(with: tabs) else { return }
+        clearPicks()
         renaming = group
+    }
+
+    private func newGroupTargets(open: UUID?) -> [UUID] {
+        let space = store.focusedSpaceID
+        return TabGroupEdits.targetsForNewGroup(picked: picks.filter { store.spaceID(ofItem: $0) == space }, order: store.pickableRows(in: space, window: window).map(\.id),
+                                                folders: store.folderChain(of:), open: open)
+    }
+
+    /// What decides between two commands on one key (AppDelegate.sharedShortcutContext).
+    var sharedShortcut: SharedShortcut.Context {
+        if little != nil || shownPeek != nil { return .init(littleWindowInFront: true) }
+        // A field of the interface's has the keys.
+        if commandBar.isOpen || renaming != nil { return .init() }
+        let tabs = newGroupTargets(open: nil)
+        let groups = tabs.first.map { tabs.count == 1 ? store.newGroupPlace(with: $0) != nil : store.newGroupPlace(with: tabs) != nil } ?? false
+        return .init(canGroupPickedRows: groups, findOpen: pageTurn.find != nil)
     }
 
     // MARK: What the interface draws

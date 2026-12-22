@@ -40,9 +40,13 @@ extension Shell {
     }
 
     /// The colour of a space's front page, which its sidebar takes with "Sidebar follows the page" (MainWindowController.syncPageTint).
+    /// It keeps the page's before while the next one's isn't known; an empty space or a blank tab has none to wait for.
     func pageTint(of space: UUID) -> String? {
-        guard store.settings.sidebarFollowsPage, let tab = store.selectedTabID(in: space) else { return nil }
-        return PageTint.colors(enabled: true, fronts: [space: (pageNavs[tab]?.colour, store.item(tab)?.tab?.themeColor)])[space]
+        var fronts: [UUID: (reported: String?, remembered: String?)] = [:]
+        if let tab = store.selectedTabID(in: space), let item = store.item(tab), item.isTab, !item.isEmptyTab { fronts[space] = (pageNavs[tab]?.colour, item.tab?.themeColor) }
+        let tint = PageTint.colors(enabled: store.settings.sidebarFollowsPage, fronts: fronts, keeping: pageTints)[space]
+        pageTints[space] = tint
+        return tint
     }
 
     /// The favorite's dot, on any of its pages (FavoriteBadge).

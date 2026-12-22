@@ -448,6 +448,8 @@ void Settings() {
   Expect(Send("{\"do\":\"openSettings\",\"title\":\"shortcuts\"}") && Has("\"Ctrl+Shift+T\""), "Shortcuts lists this keyboard's keys");
   Expect(Send("{\"do\":\"setShortcut\",\"title\":\"pinTab\",\"n\":81,\"x\":3}") && Has("\"Ctrl+Alt+Q\""), "one is recorded");
   Expect(!Send("{\"do\":\"setShortcut\",\"title\":\"pinTab\",\"n\":81,\"x\":0}"), "not a key that types");
+  Expect(!Has("\"conflict\":") && Send("{\"do\":\"setShortcut\",\"title\":\"muteTab\",\"n\":81,\"x\":3}") && Has("Ctrl+Alt+Q is already in use by \u201c"), "one another command has says whose it is");
+  Expect(Send("{\"do\":\"resetShortcut\",\"title\":\"muteTab\"}") && !Has("\"conflict\":"), "until it has its own again");
   Expect(Send("{\"do\":\"closeSettings\"}") && !Has("\"settings\":{"), "and closes");
 }
 
@@ -847,8 +849,13 @@ void Peek() {
   Expect(Key(0x1B, 0, kBefore) == 0 && Key(0x1B, 0, kAfter) == 1 && PeekIs("phase") == "\"asking\"", "one the page left closes it");
   Expect(orders.find("\"do\":\"peekLeave\",\"id\":\"" + id) != std::string::npos, "the engine is asked for its picture");
   Expect(Send(R"({"do":"peekGoes","id":")" + id + R"(","title":"{\"x\":0.1,\"y\":0.45,\"width\":0.3,\"height\":0.06}","x":0,"y":0,"width":100,"height":200})") && PeekIs("phase") == "\"leaving\"" && PeekIs("target") == "[10,90,30,12]", "back into its link");
+  Expect(orders.find("\"do\":\"tellState\",\"id\":\"" + id) < orders.find("\"do\":\"peekLeave\""), "after its back and forward list");
+  Expect(Send(R"({"do":"pageState","id":")" + id + R"(","text":"c3RhdGU=","n":1,"url":"https://third.test/c"})") && !Send(R"({"do":"pageState","id":")" + id + R"(","text":"b2xk","n":0,"url":"https://third.test/c"})"), "which it tells once");
   Expect(act("gone") && PeekId().empty() && !Has(id), "and it is gone");
+  orders.clear();
   Expect(Key('T', kCtrl | kShift, kBefore) == 1 && PeekIs("url") == "\"https://third.test/c\"" && orders.find("\"n\":1") != std::string::npos, "Ctrl+Shift+T brings it back");
+  const size_t given = orders.find("\"do\":\"peekState\",\"id\":\"" + PeekId() + "\",\"n\":1,\"text\":\"c3RhdGU=\"");
+  Expect(given != std::string::npos && given < orders.find("\"do\":\"peekSource\""), "with its back and forward list, before its page is made");
   Expect(Send(R"({"do":"closeTab","id":")" + PeekId() + "\"}") && PeekId().empty(), "a page that closes itself takes it along");
 
   // A call asks first.
@@ -2113,6 +2120,7 @@ void Update(const std::string& what) {
 #include "extension_checks.inc"
 #include "developer_checks.inc"
 #include "container_checks.inc"
+#include "follow_checks.inc"
 
 int main(int argc, char** argv) {
   const std::string mode = argc > 1 ? argv[1] : "";
@@ -2164,6 +2172,7 @@ int main(int argc, char** argv) {
       Commands();
     } else if (mode == "reading") {
       Reading();
+      Follow();
     } else if (mode == "developer") {
       DeveloperMode();
     } else if (mode == "containers") {

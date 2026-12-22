@@ -11,7 +11,7 @@ extension Shell {
     func act(_ name: String, on id: UUID, to target: UUID?) -> Bool {
         if let space = store.space(id) {
             if let press = DesktopSpaceMenu.Press(name) { return act(press, on: space, to: target) }
-            return name == "moveTo" ? target.map { moveBlankWindow(toSpace: $0) } ?? false : act(name, onSpace: space)
+            return name == "moveTo" ? target.map { moveBlankWindow(asking: $0) } ?? false : act(name, onSpace: space)
         }
         guard let item = store.item(id) else { return false }
         let tab = item.tab
@@ -21,7 +21,11 @@ extension Shell {
         case "duplicate": if item.isFolder { store.duplicateGroup(id, window: nil, copyIcon: { _, _ in }) } else if item.isSplit { store.duplicateSplit(id, window: nil) } else { store.duplicateTab(id) }
         case "moveToSpace":
             guard let target, store.space(target) != nil else { return false }
-            store.moveTab(id, toSpace: target, window: window)
+            return moving([id], toSpace: target) { [weak self] in
+                guard let self else { return false }
+                store.moveTab(id, toSpace: target, window: window)
+                return true
+            }
         case "newFolderInside" where item.isFolder:
             let folder = store.createFolder(named: L10n.tr("New Folder"), in: id, index: 0)
             store.setExpanded(id, true)

@@ -54,9 +54,10 @@ extension Shell {
             return true
         }
         if undoes(press, phase: phase) { return true }
-        guard let action = bindings.actions.first(where: { a in
+        let matching = bindings.actions.filter { a in
             offers(a.id) && (a.id != "promoteLittleWindow" || shownPeek != nil || little != nil) && (a.id != "littleWindowOpenInMenu" || little != nil) && ExitShortcut.isLookedUpByKey(a.id) && a.shortcuts.contains { DesktopKeys.press(for: $0) == press }
-        }) else { return false }
+        }
+        guard let action = SharedShortcut.pick(from: matching.map(\.id), context: sharedShortcut).flatMap({ id in matching.first { $0.id == id } }) else { return false }
         if phase == .beforePage {
             let priority = bindings.priority(of: action.id)
             if priority == .useBoth {
@@ -241,8 +242,8 @@ extension Shell {
                 if n == 9, let last = tabs.last { store.selectTab(last) } else if n - 1 < tabs.count { store.selectTab(tabs[n - 1]) }
             } else if id.hasPrefix("space"), let n = Int(id.dropFirst(5)) {
                 if n - 1 < store.spaceOrder.count { store.focusSpace(store.spaceOrder[n - 1]) }
-            } else if id.hasPrefix("moveTabToSpace"), let n = Int(id.dropFirst(14)), let current, n - 1 < store.spaceOrder.count {
-                store.moveTabAndFollow(current, toSpace: store.spaceOrder[n - 1])
+            } else if id.hasPrefix("moveTabToSpace"), let n = Int(id.dropFirst(14)), n - 1 < store.spaceOrder.count {
+                moveOpenTab(toSpace: store.spaceOrder[n - 1])
             }
         }
     }

@@ -30,9 +30,15 @@
     event.stopPropagation();
     if (button && enabled(button)) press(button.n);
   }
+  /** The text round the first `strong` in it. */
+  const parted = (text: string): [string, string, string] => {
+    const at = dialog.strong ? text.indexOf(dialog.strong) : -1;
+    return at < 0 ? [text, "", ""] : [text.slice(0, at), dialog.strong!, text.slice(at + dialog.strong!.length)];
+  };
   const [top, message, input, buttons] = $derived(dialog.spacing);
 </script>
 
+{#snippet marked(text: string)}{#each parted(text) as part, i (i)}{#if i === 1 && part}<strong>{part}</strong>{:else}{part}{/if}{/each}{/snippet}
 {#snippet row(leading: boolean)}{#each dialog.buttons.filter((b) => b.leading === leading) as b (b.n)}
   <button class={[b.style, { leading, off: !enabled(b) }]} disabled={!enabled(b)} aria-label={b.title} onclick={() => press(b.n)}>{b.title}{#if b.key}<kbd>
     {#if b.key === "↩"}<svg width="15" height="11" viewBox="0 0 15 11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.500 1v3.500a2 2 0 0 1-2 2H2M4.700 3.700 1.800 6.500l2.900 2.800" /></svg>{:else}{b.key}{/if}</kbd>{/if}</button>
@@ -57,8 +63,8 @@
         <!-- [PasswordKeyTile] -->
         <svg class="password" width="62" height="62" viewBox="0 0 62 62" aria-hidden="true"><rect width="62" height="62" rx="13" fill="#2a2e47" /><path fill="#fff" fill-rule="evenodd" d="M31 14.500a9.500 9.500 0 0 0-3.800 18.200v10.600l3.800 4.200 4.900-4.700-3-3 3-3-2.300-2.700 1.200-1.400A9.500 9.500 0 0 0 31 14.500Zm0 4.300a2.400 2.400 0 1 1 0 4.800 2.400 2.400 0 0 1 0-4.800Z" /></svg>
       {/if}
-      <h2 class={dialog.icon}>{dialog.title}</h2>
-      {#if dialog.message}<p style:margin-top="{message}px">{dialog.message}</p>{/if}
+      <h2 class={dialog.icon}>{@render marked(dialog.title)}</h2>
+      {#if dialog.message}<p style:margin-top="{message}px">{@render marked(dialog.message)}</p>{/if}
       {#if dialog.suppression}<label class="never"><input type="checkbox" bind:checked={suppressed} /><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{#if suppressed}<path d="M3.750 8.250 6.750 11.500 12 4.500" />{/if}</svg>{dialog.suppression}</label>{/if}
       {#if dialog.heading}
         <div class="box" style:margin-top="{message}px">{dialog.heading}
@@ -98,6 +104,8 @@
   h2.envelope { margin-top: 23.500px; }
   .password { display: block; }
   p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; font-size: 14px; line-height: 17.700px; color: var(--body); }
+  h2 strong { font-weight: 700; }
+  p strong { font-weight: 600; }
   .box { padding: 9px 10px 7px; border-radius: 8px; font-size: 13px; line-height: 16px; color: var(--body); background: var(--listFill); }
   ul { margin: 0; padding: 0; list-style: none; }
   li { position: relative; margin-top: 4px; padding-left: 17px; overflow-wrap: anywhere; }
