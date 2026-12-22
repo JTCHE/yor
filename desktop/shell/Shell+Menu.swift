@@ -21,7 +21,7 @@ extension Shell {
         case "duplicate": if item.isFolder { store.duplicateGroup(id, window: nil, copyIcon: { _, _ in }) } else if item.isSplit { store.duplicateSplit(id, window: nil) } else { store.duplicateTab(id) }
         case "moveToSpace":
             guard let target, store.space(target) != nil else { return false }
-            store.moveTabs([id], toSpace: target)
+            store.moveTab(id, toSpace: target, window: window)
         case "newFolderInside" where item.isFolder:
             let folder = store.createFolder(named: "New Folder", in: id, index: 0)
             store.setExpanded(id, true)
@@ -63,7 +63,9 @@ extension Shell {
         case "archiveOthers" where tab != nil: store.archiveOtherTabs(id)
         case "archiveBelow" where tab != nil: store.archiveTabsBelow(id)
         case "archiveAbove" where tab != nil: store.archiveTabsAbove(id)
-        default: return false
+        case "archiveAbove" where item.isSplit: if let pane = item.children.first { store.archiveTabsAbove(pane) }
+        case "share" where item.isSplit: share(FolderShareLink.url(for: FolderShareLink.picked(item.children.compactMap(store.item))), kind: "Split View", copied: "Folder")
+        default: return act(more: name, on: item, to: target)
         }
         return true
     }

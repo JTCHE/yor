@@ -22,11 +22,11 @@ podman run --rm --init --network none --userns=keep-id --security-opt label=disa
   mkdir -p .build/desktop-windows/wine; "${build[@]}" -shared desktop/tests/wine_userenv.cc -lkernel32 -o .build/desktop-windows/wine/userenv.dll'
 podman run --rm --init --network none --userns=keep-id --security-opt label=disable -v "$CRA":/cra:ro -v "$OUT/shell_test.exe":/shell_test.exe:ro -v "$OUT/wine/userenv.dll":/userenv.dll:ro -v "$REPO/resources":/resources:ro \
   -v "$REPO/desktop/tests":/tests:ro -v "$REPO/desktop/tests":/src/desktop/tests:ro -v "$REPO/Tests/Fixtures":/src/Tests/Fixtures:ro -e HOME=/tmp/home -e WINEDEBUG="${WINEDEBUG:--all}" -e WINEPREFIX=/tmp/home/wine -e WINEDLLOVERRIDES="userenv=n;mscoree,mshtml=" cra-wine timeout 400 bash -euo pipefail -c '
-  mkdir -p /tmp/home /tmp/run; cp /cra/*.dll /shell_test.exe /userenv.dll /tmp/run/; cp -r /cra/ui /cra/blocklist /tmp/run/
+  mkdir -p /tmp/home /tmp/run; cp /cra/*.dll /shell_test.exe /userenv.dll /tmp/run/; cp -r /cra/ui /cra/blocklist /cra/live-folder-plugins /tmp/run/
   wineboot -i >/dev/null 2>&1; wineserver -w
   run() { local data="$1"; shift; mkdir -p "/tmp/$data"; [ -f "/tmp/$data/settings.json" ] || echo "{\"hasSeenImportPrompt\": true}" > "/tmp/$data/settings.json"
-    CRA_DATA_DIR="Z:/tmp/$data" CRA_TEST_DOWNLOADS_DIR="Z:/tmp/downloads" CRA_IMPORT_HOME="Z:/tmp/${HOME_OF:-none}" wine /tmp/run/shell_test.exe "$@"; }
-  mkdir /tmp/downloads /tmp/shared; echo other > /tmp/downloads/other.txt
+    CRA_DATA_DIR="Z:/tmp/$data" CRA_TEST_CLOUD_FILES="in the cloud" CRA_TEST_DOWNLOADS_DIR="Z:/tmp/downloads" CRA_IMPORT_HOME="Z:/tmp/${HOME_OF:-none}" wine /tmp/run/shell_test.exe "$@"; }
+  mkdir /tmp/downloads /tmp/shared; echo other > /tmp/downloads/other.txt; echo other > "/tmp/downloads/in the cloud.exe"
   run data make; run data check
   for each in desk laptop desk-again; do
     device="${each%-again}"; CRA_SYNC_DEVICE="${device^}" run "sync-$device" "sync-$each" "Z:/tmp/shared"

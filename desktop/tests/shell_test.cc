@@ -472,12 +472,29 @@ void Downloads() {
   };
   Expect(report("running", "500") && Has("\"downloads\":{\"progress\":0.25}"), "a download runs, its list closed");
   Expect(Send(R"({"do":"downloadsOpen","on":true})") && Has("\"line\":\"0.5/2.0 KB\"") && Has("\"picture\":\"badge\""), "the list opens");
-  Expect(Has("\"name\":\"other.txt\""), "with the folder's other files");
+  Until([] { return Has("\"name\":\"other.txt\""); }, "with the folder's other files");
+  Until([] { return Has("\"cloud\":true") && Has("\"name\":\"in the cloud.exe\""); }, "one of a cloud's is not to be opened");
   orders.clear();
   Expect(Send(R"({"do":"downloadAct","title":"cancel","url":"live-3"})") && orders == R"({"run":{"do":"cancelDownload","n":3}})", "cancels");
   Expect(!Send(R"({"do":"downloadAct","title":"open","url":"live-3"})"), "nothing to open yet");
   std::ofstream(folder + "/cra.zip") << "cra";
   Expect(report("complete", "2000") && !Has("\"progress\"") && Has("\"line\":\"1 second ago\""), "lands");
+  std::ofstream(folder + "/Site.url") << "[InternetShortcut]\r\nURL=https://from-a-link.example/\r\n";
+  std::ofstream(folder + "/page.html") << "<p>page";
+  Expect(Send(R"({"do":"downloadsOpen","on":false})") && Has("\"downloads\":{}"), "closes");
+  Expect(Send(R"({"do":"downloadsOpen","on":true})"), "opens again");
+  Until([] { return Has("\"name\":\"Site.url\"") && Has("\"name\":\"page.html\""); }, "with what came since");
+  const auto open = [](const std::string& name) {
+    const size_t at = state.rfind("\"id\":\"", state.find("\"name\":\"" + name + "\"")) + 6;
+    return Send("{\"do\":\"downloadAct\",\"title\":\"open\",\"url\":\"" + state.substr(at, state.find('"', at) - at) + "\"}");
+  };
+  orders.clear();
+  Expect(open("page.html") && Has("page.html\",\"") && orders.find("openFile") == std::string::npos, "a page opens here, not in the default browser");
+  Expect(open("Site.url"), "a link's file");
+  Until([] { return Has("https://from-a-link.example/"); }, "goes where it points, here as well");
+  Expect(orders.find("openFile") == std::string::npos, "and nowhere else");
+  std::remove((folder + "/Site.url").c_str());
+  std::remove((folder + "/page.html").c_str());
   Expect(Send(R"({"do":"downloadsOpen","on":false})") && Has("\"downloads\":{}"), "closes");
 }
 
@@ -931,6 +948,7 @@ void Split() {
              Send(R"({"do":"barReturn"})"), "a page typed for it");
   const std::string two = Selected();
   Expect(In("today", "2 Tabs") && Has("split.test/two") && !Has("\"empty\":true") && two != page, "fills it");
+  Expect(Has("\"navigationInBar\":true") && !Has("\"addressInBar\""), "a split's panes have the arrows, the sidebar keeps the address");
   Expect(Send(R"({"do":"pageNav","id":")" + two + R"(","back":true,"forward":false,"on":true,"colour":"#101010"})") &&
              Has("\"back\":true") && Has("\"loading\":true") && Has("\"fill\":\"#101010\""), "its bar knows its page");
 
@@ -982,8 +1000,20 @@ void Split() {
   Expect(Send(R"({"do":"selectTab","id":")" + page + R"("})") && Send(R"({"do":"openLinkInSplit","url":"https://split.test/four","id":")" + page + R"("})") &&
              Has("split.test/four") && Has("\"panes\":{"), "a link's Open Link in Split View");
   Expect(Send(R"({"do":"perform","title":"closeSplitPane"})") && !Has("\"panes\":{") && Selected() == page, "Close this Split Pane");
-  Expect(Send(R"({"do":"perform","title":"toggleToolbar"})") && Count("\"focused\":") == 1 && Has("\"kind\":\"addSplit\""), "a page alone has its bar when asked");
-  Expect(Send(R"({"do":"perform","title":"toggleToolbar"})") && !Has("\"panes\":{"), "and none by default");
+  if (Has("\"caption\":true")) {
+    Expect(Send(R"({"do":"perform","title":"toggleToolbar"})") && Has("\"row\":true") && Has("\"rowPins\":[") && !Has("\"panes\":{"), "beside Windows' buttons the toolbar is a row over the window, and the page has no bar");
+  } else {
+    Expect(Send(R"({"do":"perform","title":"toggleToolbar"})") && Count("\"focused\":") == 1 && Has("\"kind\":\"addSplit\""), "a page alone has its bar when asked");
+  }
+  Expect(Has("\"navigationInBar\":true") && Has("\"addressInBar\":true"), "which has the address and the arrows in the sidebar's place");
+  Expect(Send(R"({"do":"perform","title":"toggleToolbar"})") && !Has("\"panes\":{") && !Has("\"navigationInBar\"") && !Has("\"addressInBar\"") && !Has("\"row\""), "and none by default");
+  {
+    char blocked[37] = "";
+    const std::string opener = Selected();
+    Expect(Open("about:blank#blocked", opener.c_str(), 1, blocked) && Selected() == blocked && Has("\"title\":\"about:blank#blocked\"") && !Has("\"panes\":{"),
+           "a window a page opens on an address it may not is a tab with its own name, not a New Tab");
+    Expect(Send(std::string(R"({"do":"closeTab","id":")") + blocked + R"("})") && Selected() == opener, "closed, its page is back");
+  }
   Expect(Send(R"({"do":"closeTab","id":")" + two + R"("})"), "the test's own tabs go");
   Expect(Send(R"({"do":"closeTab","id":")" + page + R"("})"), "both");
   if (!before.empty()) Expect(Send(R"({"do":"selectTab","id":")" + before + R"("})"), "back where it was");
@@ -1236,6 +1266,7 @@ void Blocking() {
   Expect(Send("{\"do\":\"perform\",\"title\":\"closeTab\"}"), "which closes");
 }
 
+#include "sidebar_checks.inc"
 }  // namespace
 
 // New tab opens > Web Page.
@@ -1681,14 +1712,19 @@ int main(int argc, char** argv) {
   if (mode == "protect" && argc > 2) return Protect(argv[2]);
 #endif
   const bool syncs = mode.starts_with("sync-") && argc > 2;
-  Expect(syncs || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || (mode == "places" && argc > 2) || mode == "onboarding",
-         "usage: shell_test make|check|live|live-again|archive|import|kept|places <ids>|onboarding");
+  Expect(syncs || mode == "sidebar" || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || (mode == "places" && argc > 2) || mode == "onboarding",
+         "usage: shell_test make|check|live|live-again|archive|import|kept|sidebar|places <ids>|onboarding");
   Expect(!Send("{\"do\":\"reopenTab\"}"), "no command before the start");
   Expect(cra_shell_start(&Listen, nullptr) == 1 && calls == 0, "starts, with no window yet");
   Expect(cra_shell_start(&Listen, nullptr) == 0, "starts once");
   Expect(Send("{\"do\":\"fetches\",\"on\":true}") && Send("{\"do\":\"fetches\",\"on\":false}"), "the engine says before any window that it makes the requests");
   double frame[4] = {};
   Expect(NewWindow(false, frame) == 1 && calls == 1 && Has("\"window\":\"" + window + "\""), "the first window is the last run's, and told");
+#ifdef _WIN32
+  Expect(Has("\"caption\":true"), "Windows' own buttons");
+#else
+  Expect(Has("\"caption\":true") == (getenv("CRA_WINDOW_BUTTONS") != nullptr), "the Mac's circles, or Windows' buttons when asked");
+#endif
   if (mode == "archive") {
     Expect(!In("today", "Second") && In("pinned", "First"), "a tab unused for long is archived, a pinned one isn't");
     Expect(Send("{\"do\":\"systemDark\",\"on\":true}") && Has("Auto archived "), "and a toast says so");
@@ -1696,9 +1732,11 @@ int main(int argc, char** argv) {
     std::printf("shell_test archive: ok\n");
     return 0;
   }
-  if (syncs || mode == "import" || mode == "kept" || mode == "places" || mode == "onboarding") {
+  if (syncs || mode == "sidebar" || mode == "import" || mode == "kept" || mode == "places" || mode == "onboarding") {
     if (syncs) {
       Sync(mode, argv[2]);
+    } else if (mode == "sidebar") {
+      Sidebar();
     } else if (mode == "import") {
       Import();
     } else if (mode == "kept") {

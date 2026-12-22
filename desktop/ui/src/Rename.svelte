@@ -7,7 +7,7 @@
 </script>
 
 <input {@attach focus} value={title} aria-label="Name" spellcheck="false" onclick={(e) => e.stopPropagation()}
-  onkeydown={(e) => { e.stopPropagation(); if (e.key === "Enter") end(e.currentTarget.value); else if (e.key === "Escape") end(); }}
+  onkeydown={(e) => { e.stopPropagation(); if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "z" && e.currentTarget.value === title) send({ do: "act", id, title: "undoNew" }); else if (e.key === "Enter") end(e.currentTarget.value); else if (e.key === "Escape") end(); }}
   onkeyup={(e) => e.preventDefault()} onblur={(e) => end(e.currentTarget.value)} />
 
 <style>

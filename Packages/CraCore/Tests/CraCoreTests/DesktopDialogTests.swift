@@ -39,6 +39,15 @@ struct DesktopDialogTests {
         #expect(DesktopDialog.renameTab("Mail").input == "Mail" && DesktopDialog.renameTab("Mail").takes(0, input: "", held: false))
     }
 
+    /// AppDialog's confirmShare and Edit Pinned URL.
+    @Test func aSharedLinkAndAPinnedAddressAskAsTheMacs() {
+        let share = DesktopDialog.shareLink(kind: "Folder").look(held: false)
+        #expect(share.title == "Send this Folder to anyone, on any browser." && share.suppression == "Never show me this again." && share.icon == .envelope)
+        #expect(share.buttons.map(\.title) == ["Cancel", "Copy Link to Folder"] && share.inset == 48.5 && share.width == 560)
+        let pinned = DesktopDialog.pinnedURL("https://a.example/").look(held: false)
+        #expect(pinned.title == "Edit Pinned URL" && pinned.input == "https://a.example/" && pinned.placeholder == "Enter a URL…" && pinned.suppression == nil)
+    }
+
     @Test func theInterfaceHasDialogPalettesColours() throws {
         let file = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../../desktop/ui/src/dialog.json").standardizedFileURL
         if ProcessInfo.processInfo.environment["CRA_UPDATE_LOOK"] != nil { try DesktopDialog.json.write(to: file, atomically: true, encoding: .utf8) }

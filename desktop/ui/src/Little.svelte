@@ -9,14 +9,17 @@
   import Lights from "./Lights.svelte";
   import look from "./little.json";
 
-  let { little, back, bar, page = $bindable(), cover, send }: {
-    little: LittleState; back: boolean; /** The command bar is up. */ bar: boolean; page?: HTMLElement;
+  let { little, caption, back, bar, page = $bindable(), cover, send }: {
+    little: LittleState; /** Windows' buttons, at the right, not the Mac's circles. */ caption: boolean; back: boolean; /** The command bar is up. */ bar: boolean; page?: HTMLElement;
     cover: (...moves: unknown[]) => Attachment<HTMLElement>; send: (c: Command) => void;
   } = $props();
   const act = (title: string, url?: string) => send({ do: "little", title, ...(url ? { url } : {}) });
   const t = $derived(little.tones);
   const colours = $derived(Object.entries(little.tones).filter(([k]) => k !== "light").map(([k, v]) => `--${k}: ${v}`).join("; "));
-  const pillLeft = $derived(back ? look.pillLeftBack : look.pillLeft);
+  /** Without the circles the strip starts as far in as it ends. */
+  const shift = $derived(caption ? look.back - look.right : 0);
+  const pillLeft = $derived(back ? look.pillLeftBack - shift : caption ? look.right : look.pillLeft);
+  const right = $derived(caption ? 138 : 0);
 
   /** Arc's tip under a control, after 0.4 s. */
   let tip = $state<{ text: string; keys?: string; x: number; end?: boolean }>();
@@ -65,9 +68,9 @@
 
 <div class={["little", { card: little.card, light: t.light }]} style={colours}>
   {#if !little.card}
-    <header data-drag style:height="{look.bar}px">
-      <div class="lights"><Lights {send} /></div>
-      {#if back}<button class="icon back" data-control style:left="{look.back}px" aria-label="Go Back" onpointerenter={(e) => hover(e, "Go Back", little.backKeys)} onpointerleave={unhover}
+    <header data-drag style:height="{look.bar}px" style:padding-right={right ? `${right + look.right}px` : undefined}>
+      {#if !caption}<div class="lights"><Lights {send} /></div>{/if}
+      {#if back}<button class="icon back" data-control style:left="{look.back - shift}px" aria-label="Go Back" onpointerenter={(e) => hover(e, "Go Back", little.backKeys)} onpointerleave={unhover}
         onclick={() => act("goBack")}><Icon name="back" size={15} line={1.6} /></button>{/if}
       <div class="pill" data-control style:margin-left="{pillLeft}px" title={little.url} role="presentation" onclick={() => act("editURL")}>
         <span class={["search", { insecure: little.insecure }]}>{#if little.insecure}
@@ -87,11 +90,11 @@
   {/if}
   <main bind:this={page}></main>
 
-  {#if tip}<div class={["tip", { end: tip.end }]} role="tooltip" style:left={tip.end ? undefined : `${tip.x}px`} {@attach cover(tip)}>{tip.text}{#if tip.keys}<span>{#each tip.keys.split("+") as key}<kbd>{key}</kbd>{/each}</span>{/if}</div>{/if}
+  {#if tip}<div class={["tip", { end: tip.end }]} role="tooltip" style:left={tip.end ? undefined : `${tip.x}px`} style:right={tip.end ? `${look.right + right}px` : undefined} {@attach cover(tip)}>{tip.text}{#if tip.keys}<span>{#each tip.keys.split("+") as key}<kbd>{key}</kbd>{/each}</span>{/if}</div>{/if}
 
   {#if little.menu || little.extensionsOpen}<div class="veil" role="presentation" onpointerdown={() => act("closeMenus")}></div>{/if}
   {#if little.menu}
-    <div class="menu" role="dialog" aria-label="Open in" style:width="{look.menuWidth}px" style:top="{look.menuTop}px" style:right="{look.menuRight}px" style:border-radius="{look.menuCorner}px">
+    <div class="menu" role="dialog" aria-label="Open in" style:width="{look.menuWidth}px" style:top="{look.menuTop}px" style:right="{look.menuRight + right}px" style:border-radius="{look.menuCorner}px">
       <div class="head" style:height="{look.menuHeader}px">
         <span class="glass"><Icon name="search" size={15} line={1.6} /></span>
         <input {@attach focus} bind:value={asked} oninput={() => (selected = 0)} placeholder="Search Spaces..." aria-label="Search Spaces" spellcheck="false" autocomplete="off" style:left="{look.menuTextX}px"
@@ -159,7 +162,7 @@
   .card main { box-shadow: none; }
 
   .tip { position: absolute; z-index: 3; top: 44px; display: flex; align-items: center; height: 28px; padding: 0 10px; border: 1px solid rgb(34 37 93); border-radius: 10px; translate: -50% 0; white-space: nowrap; font-size: 14px; font-weight: 600; color: rgb(222 223 253); background: rgb(10 13 75); pointer-events: none; }
-  .tip.end { right: 7px; translate: none; }
+  .tip.end { translate: none; }
   .tip span { display: flex; gap: 4px; margin: 0 -4px 0 8px; }
   .tip kbd { min-width: 20px; height: 20px; padding: 0 5px; border-radius: 5px; text-align: center; font: 600 12px/20px var(--font); color: rgb(40 46 252); background: rgb(211 212 253); }
 

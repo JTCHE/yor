@@ -85,6 +85,10 @@ enum ZenImporter {
             spaces[i].pinned = trees[i].pinned.items
             spaces[i].today = trees[i].today.items
         }
+        #if !canImport(Darwin)
+        // Else an older copy, or the bookmarks alone, would come with no word of why.
+        spaces[0].skipped += unreadSessions(profile: profile)
+        #endif
         let bookmarks = FirefoxImporter.bookmarks(profile: profile, skip: { spaces[0].skipped.append($0) })
         if !bookmarks.isEmpty {
             spaces[0].pinned.append(ImportedItem(customTitle: "Bookmarks", pageTitle: "Bookmarks", url: nil, isFolder: true, children: bookmarks))
@@ -132,6 +136,20 @@ enum ZenImporter {
         }
         return (spaces, tabs, windows.first?["folders"] as? [[String: Any]] ?? [])
     }
+
+    #if !canImport(Darwin)
+    /// Zen's own session files that are there and couldn't be read, as far as the first that could.
+    private static func unreadSessions(profile: URL) -> [ImportSkip] {
+        var unread: [ImportSkip] = []
+        for name in ["zen-sessions.jsonlz4", "zen-sessions-backup/clean.jsonlz4"] {
+            let file = profile.appendingPathComponent(name)
+            guard FileManager.default.fileExists(atPath: file.path) else { continue }
+            if json(file) != nil { break }
+            unread.append(.unreadable("Spaces", file: file.path))
+        }
+        return unread
+    }
+    #endif
 
     private static func json(_ url: URL) -> [String: Any]? {
         guard let data = try? Data(contentsOf: url), let raw = FirefoxImporter.mozLz4(data) else { return nil }

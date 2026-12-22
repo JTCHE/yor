@@ -9,7 +9,8 @@ HERE = pathlib.Path(__file__).resolve().parent / "patches"
 WHOLE = [
     "blink-xr-camera-update-uaf",   # CVE-2026-141848; goes when the Mac drops it
     # Nothing goes to Google at rest (desktop/tests/network_test.mjs).
-    "ungoogled/0003-disable-autofill-download-manager", "ungoogled/0021-disable-rlz", "ungoogled/disable-dial-repeating-discovery",
+    # Not 0021-disable-rlz: only a branded Chrome has RLZ on, and Windows' setup, which Cra has not, needs it to be there.
+    "ungoogled/0003-disable-autofill-download-manager", "ungoogled/disable-dial-repeating-discovery",
     "ungoogled/disable-domain-reliability", "ungoogled/disable-fetching-field-trials", "ungoogled/disable-fonts-googleapis-references",
     "ungoogled/disable-intranet-redirect-detector", "ungoogled/disable-mei-preload", "ungoogled/disable-network-time-tracker",
     "ungoogled/disable-profile-avatar-downloading", "ungoogled/disable-untraceable-urls", "ungoogled/disable-webrtc-log-uploader",

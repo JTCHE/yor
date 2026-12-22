@@ -12,7 +12,11 @@ export interface Row {
   /** A New Tab: the Cra mark is its icon. */
   mark?: boolean;
   /** A split, its panes the children; `named`: it shows its own name or icon in their place. */
-  split?: { vertical: boolean; named: boolean; name?: string; emoji?: string; symbol?: string; full: boolean };
+  split?: { vertical: boolean; named: boolean; name?: string; emoji?: string; symbol?: string; full: boolean; /** The pane that had the focus last. */ last?: string };
+  /** Its colour as drawn, or its group's; `own` when it is on it. */
+  tint?: { id: string; own?: boolean; box: string; title?: string };
+  /** What its menu can't do; a Tidy Tabs group or one of links; a page is loaded for it; a closed folder's tabs. */
+  off?: string[]; kind?: "tabs" | "links"; awake?: boolean; count?: number;
   /** A folder's glyph: "folder:star" (Arc's own), an SF Symbol's name or "emoji:🌱". */
   look?: { icon?: string; alone?: boolean; style?: "white" | "black" };
   /** What a closed folder keeps in sight, and where each one is. */
@@ -33,7 +37,13 @@ export interface Space extends IconOf {
   favoritesList: string; pinnedList: string; todayList: string; favorites: Row[]; pinned: Row[]; today: Row[];
   liveFolders?: LiveMenuRow[];
   menu?: SpaceMenuState; headerHidden?: boolean;
+  /** Where Move to Folder ▸ goes. */
+  places?: { id: string; title: string; depth: number }[];
 }
+export interface Swatch { id: string; css: string }
+/** Rows picked with Ctrl and Shift, and their menu from a row of Today or of Pinned. */
+export interface PicksState { ids: string[]; today: PickedRow[][]; pinned: PickedRow[][] }
+export interface PickedRow { action: string; title: string; off?: boolean }
 /** The rows of the space's menu wherever it opens (Shell+SpaceMenu.swift), and its Search Engine: `engine`, or `usual`. */
 export interface SpaceMenuState { header: string[][]; dock: string[][]; library: string[][]; usual: string; engine?: string; engines: { keyword: string; name: string }[] }
 export interface MoveTarget extends IconOf { id: string; title: string }
@@ -72,7 +82,7 @@ export type LibraryAct = "open" | "show" | "leave" | "search" | "more" | "filter
   | "mediaOn" | "mediaFolder" | "mediaOpen" | "mediaCopy" | "mediaShow" | "mediaHide";
 export interface LibraryRow { id: string; title: string; detail: string; url?: string; download?: Download; tip?: string }
 /** Library ▸ Media (Shell+Media.swift): its folders on every page, its files on its own. */
-export interface MediaFile { path: string; name: string; video: boolean; age: string; stamp: number }
+export interface MediaFile { path: string; name: string; video: boolean; age: string; stamp: number; cloud?: boolean }
 export interface MediaMenuRow { action: LibraryAct; title: string }
 export interface MediaState { enabled: boolean; folders: { id: string; title: string; on: boolean }[]; files: MediaFile[]; pictureMenu: MediaMenuRow[][]; videoMenu: MediaMenuRow[][] }
 /** A Boost in the Library and in the Site Control Center (CraCore's DesktopBoosts.Row). */
@@ -183,7 +193,18 @@ export interface ShellState {
   newTabBelow?: boolean;
   /** Past Arc's four; and a short last row fills the width. */
   favoritesPerRow?: number; stretchesFavorites?: boolean;
+  picks?: PicksState;
+  /** The colours a group can take, or a tab too with `tabs`. */
+  groups?: { swatches: Swatch[]; recents: Swatch[]; tabs?: boolean };
+  /** The window's buttons are Windows' own, at its top right, not the Mac's circles (CraCore's DesktopWindowButtons). */
+  caption?: boolean;
+  /** The bar above the page has the address, or ← → ↻, in the sidebar's place. */
+  addressInBar?: boolean; navigationInBar?: boolean;
+  /** The toolbar is a row over the whole window, that ends with Windows' buttons; and the extensions pinned in it. */
+  row?: boolean; rowPins?: Tile[];
 }
+/** The engine's word on the window, and which of its buttons the pointer is on and holds: "minimize", "maximize", "close" or "". */
+export interface WindowTold { active: boolean; maximized: boolean; hovered: string; pressed: string }
 /** The home page (Shell+Home.swift): places are x, y, width, height in the card. */
 export interface HomeRow { action?: string; title: string; on?: boolean; off?: boolean; indent?: boolean; under?: HomeRow[][] }
 export interface HomeSite { host: string; url: string; title: string; /** None: it doesn't fit. */ at?: number[] }
@@ -224,14 +245,14 @@ export interface PeekState {
 /** `icon` is a PNG in base64, 28 px with its badge; `menu` rows without an action only say something. */
 export interface Tile { id: string; name: string; icon?: string; pinned: boolean; ringed: boolean; menu: { action: string; title: string }[][] }
 export interface SiteControlsState { tiles: Tile[]; more: { action: string; title: string }[][]; settings: { id: string; title: string; detail: string; on: boolean }[]; canBoost: boolean; boosts: BoostRow[]; secure: boolean; accent?: string }
-export interface Download { id: string; name: string; line: string; picture: "file" | "badge" | "none"; progress?: number; path?: string; menu: { action: string; title: string }[][] }
+export interface Download { id: string; name: string; line: string; picture: "file" | "badge" | "none"; progress?: number; path?: string; cloud?: boolean; menu: { action: string; title: string }[][] }
 /** A sheet over the window (CraCore's DesktopDialog.Look); `spacing`: over the content, the message or box, the field, the buttons; `outset`: how far the buttons reach past the text. */
 export interface DialogState {
-  title: string; message: string; heading?: string; lines: { line: string; details: string[] }[]; icon: "mark" | "application" | "extensionInstall" | "none"; picture?: string;
+  title: string; message: string; heading?: string; lines: { line: string; details: string[] }[]; icon: "mark" | "application" | "extensionInstall" | "envelope" | "none"; picture?: string;
   input?: string; placeholder?: string; requiresInput: boolean;
   /** A second field, for an address; the words shown in both while empty, and beside them. */
   address?: { value: string; hints: string[]; labels: string[] };
-  held: boolean; spacing: [number, number, number, number]; width: number; outset: number;
+  held: boolean; spacing: [number, number, number, number]; width: number; outset: number; inset?: number; suppression?: string;
   buttons: { n: number; title: string; key: string; style: "accent" | "destructive" | "secondary"; leading: boolean }[];
 }
 /** A page's request: `question` in the popover, `message` in the card; `symbol` is PermissionPrompt.symbol's. */
@@ -265,7 +286,13 @@ export type Command =
   | { do: "act"; id: string; title: string; url?: string }
   | { do: "renameItem"; id: string; title?: string }
   /** `url` is the list's or the folder's id. */
-  | { do: "moveItem"; id: string; url: string; n?: number }
+  | { do: "moveItem"; id: string; url: string; n?: number; /** With Alt held: a copy. */ on?: boolean }
+  /** A link, text or file let go in the list `id`. */
+  | { do: "dropLink"; id: string; n?: number; url?: string; name?: string; text?: string; path?: string }
+  /** The row `id` let go on the space `url`'s icon. */
+  | { do: "dropOnSpace"; id: string; url: string }
+  /** `title` done to the picked rows from the row `id`; "pick" picks it, or the range up to it when `on`. */
+  | { do: "picks"; title: string; id?: string; url?: string; on?: boolean }
   | { do: "barQuery"; title: string; on: boolean }
   | { do: "barMove" | "barPick" | "barDelete"; n: number }
   | { do: "barHover"; n: number; x: number; y: number }
@@ -274,7 +301,7 @@ export type Command =
   | { do: "systemDark"; on: boolean }
   | { do: "permission"; n: number; on: boolean }
   /** The sheet's button `n`, with its field's text. */
-  | { do: "dialog"; n: number; title?: string; /** Its second field's. */ url?: string }
+  | { do: "dialog"; n: number; title?: string; /** Its second field's. */ url?: string; /** Its "Never show me this again.". */ on?: boolean }
   /** A live folder's menu or buttons (Shell+LiveFolders.swift): `title` is a LiveMenuRow's action, "warning" or "status". */
   | { do: "liveFolder"; id: string; title: string; name?: string; url?: string }
   /** `title` done on the home page (Shell+Home.swift). */
@@ -333,7 +360,9 @@ export type Command =
   /** To the engine: the interface is in front, but the page keeps the keyboard, and the pointer but over `at`. */
   | { do: "notice"; at: number[][] }
   /** To the engine: where the window can be dragged, but for the controls there. */
-  | { do: "drag"; at: number[][]; but: number[][] }
+  | { do: "drag"; at: number[][]; but: number[][]; /** Under what is over the page as well. */ over: boolean }
+  /** To the engine: where minimise, maximise and close are; nothing without Windows' own. */
+  | { do: "windowButtons"; at: number[][] }
   /** This window is the one in use: it gets its pages back. */
   | { do: "activateWindow" }
   /** A menu hangs from the sidebar. */
@@ -351,12 +380,14 @@ export type Command =
 export interface Host {
   send(command: Command): void;
   listen(told: (state: ShellState) => void): void;
+  /** Heard before `listen`. */
+  window?(told: (state: WindowTold) => void): void;
 }
 
 declare global {
   interface Window {
     /** The engine (engine/chromium/cra_desktop), at chrome://cra; it calls onState. */
-    craEngine?: { send(json: string): void; onState?: (json: string) => void };
+    craEngine?: { send(json: string): void; onState?: (json: string) => void; onWindow?: (json: string) => void };
     chrome?: { send?: (message: string, args: string[]) => void };
   }
 }
@@ -371,5 +402,6 @@ export function engineHost(): Host | undefined {
   return {
     send: (command) => engine.send(JSON.stringify(command)),
     listen: (told) => { engine.onState = (json) => told(JSON.parse(json) as ShellState); engine.send('{"do":"ready"}'); },
+    window: (told) => { engine.onWindow = (json) => told(JSON.parse(json) as WindowTold); },
   };
 }

@@ -1,7 +1,8 @@
 #include "cra_desktop/downloads.h"
 
+#include <array>
 #include <map>
-
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -9,6 +10,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/json/json_writer.h"
 #include "base/no_destructor.h"
+#include "base/strings/string_util.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/download/download_item_model.h"
@@ -21,6 +23,7 @@
 #include "content/public/browser/download_manager.h"
 #include "cra_desktop/cra_view.h"
 #include "cra_desktop/shell_library.h"
+#include "net/base/filename_util.h"
 #include "ui/base/clipboard/file_info.h"
 #include "ui/base/clipboard/scoped_clipboard_writer.h"
 
@@ -28,6 +31,7 @@
 #include <windows.h>
 
 #include <shellapi.h>
+#include <shlwapi.h>
 #endif
 
 namespace cra_desktop {
@@ -50,6 +54,23 @@ const char* StateOf(const DownloadItem& item) {
 
 void Tell(Profile* profile, base::DictValue command) {
   ShellLibrary::Get().Send(CraView::AnyOf(profile), base::WriteJson(command).value_or("{}"));
+}
+
+// Windows would open `file` with the program that opens web pages (a picture or a PDF nothing else is set for): it stays here.
+bool OpensInDefaultBrowser(const base::FilePath& file) {
+#if BUILDFLAG(IS_WIN)
+  const auto program = [](const std::wstring& what) {
+    std::array<wchar_t, 2048> path = {};
+    DWORD size = path.size();
+    return SUCCEEDED(::AssocQueryStringW(ASSOCF_NONE, ASSOCSTR_EXECUTABLE, what.c_str(), L"open", path.data(), &size)) ? std::wstring(path.data())
+                                                                                                                      : std::wstring();
+  };
+  const std::wstring kind = file.FinalExtension();
+  const std::wstring own = kind.empty() ? kind : program(kind);
+  return !own.empty() && base::EqualsCaseInsensitiveASCII(own, program(L"https"));
+#else
+  return false;
+#endif
 }
 
 // Room for a profile's downloads between its first number and the next profile's.
@@ -136,7 +157,9 @@ void Downloads::OnDownloadRemoved(content::DownloadManager* manager, DownloadIte
 bool Downloads::Run(const std::string& verb, int n, const std::string* text) {
   if (text) {
     const base::FilePath file = PathFromShell(*text);
-    if (verb == "openFile") {
+    if (verb == "openFile" && OpensInDefaultBrowser(file)) {
+      Tell(profile_, base::DictValue().Set("do", "openTab").Set("url", net::FilePathToFileURL(file).spec()));
+    } else if (verb == "openFile") {
       platform_util::OpenItem(profile_, file, platform_util::OPEN_FILE, base::DoNothing());
     } else if (verb == "showFile") {
       platform_util::ShowItemInFolder(profile_, file);

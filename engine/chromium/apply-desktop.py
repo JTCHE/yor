@@ -69,14 +69,15 @@ EDITS = [
     (FRAME + "browser_view.cc",
      "    gfx::NativeView child,\n    const gfx::Point& location) {\n",
      "    gfx::NativeView child,\n    const gfx::Point& location) {\n"
-     "  if (gfx::Point at = location; cra_desktop::g_drags) {\n"
+     "  if (gfx::Point at = location; cra_desktop::g_hit_test) {\n"
      "    views::View::ConvertPointToTarget(GetWidget()->GetRootView(), this, &at);\n"
-     "    if (cra_desktop::g_drags(this, at)) {\n      return false;\n    }\n  }\n"),
+     "    if (cra_desktop::g_hit_test(this, at) != HTNOWHERE) {\n      return false;\n    }\n  }\n"),
     (FRAME + "browser_view.cc",
      "  views::View::ConvertPointToTarget(parent(), this,\n                                    &point_in_browser_view_coords);\n\n"
      "  // Check if the point is in the web_app_frame_toolbar_.",
      "  views::View::ConvertPointToTarget(parent(), this,\n                                    &point_in_browser_view_coords);\n\n"
-     "  if (cra_desktop::g_drags && cra_desktop::g_drags(this, point_in_browser_view_coords)) {\n    return HTCAPTION;\n  }\n\n"
+     "  if (const int part = cra_desktop::g_hit_test ? cra_desktop::g_hit_test(this, point_in_browser_view_coords) : HTNOWHERE;\n"
+     "      part != HTNOWHERE) {\n    return part;\n  }\n\n"
      "  // Check if the point is in the web_app_frame_toolbar_."),
     # The interface has the window's own close, minimise and zoom.
     (FRAME + "browser_frame_view_linux.cc", '#include "chrome/browser/ui/views/frame/browser_frame_view_linux.h"\n',
@@ -91,7 +92,14 @@ EDITS = [
      '  TRACE_EVENT0("views.frame", "BrowserFrameViewWin::LayoutCaptionButtons");\n\n'
      "  if (cra_desktop::g_draws_buttons && cra_desktop::g_draws_buttons(GetBrowserView()->browser())) {\n"
      "    caption_button_container_->SetVisible(false);\n    caption_button_container_->SetBounds(width(), 0, 0, 0);\n    return;\n  }\n"),
-    # A profile for each space isn't a person: no picture of one over the task bar's icon.
+    # All of the interface's title bar moves the window: its top edge resizes it only on the outermost pixels, corners as well.
+    (FRAME + "browser_frame_view_win.cc", "    if (window_component == HTTOP && !IsMaximized()) {\n",
+     "    if (cra_desktop::g_draws_buttons && cra_desktop::g_draws_buttons(GetBrowserView()->browser())) {\n"
+     "      const bool on_button = frame_component == HTMINBUTTON || frame_component == HTMAXBUTTON || frame_component == HTCLOSE;\n"
+     "      const bool resizes = window_component != HTNOWHERE && !IsMaximized() && !browser_widget()->IsFullscreen() &&\n"
+     "                           point.y() < cra_desktop::g_top_edge(on_button);\n"
+     "      return resizes ? window_component : frame_component;\n    }\n"
+     "    if (window_component == HTTOP && !IsMaximized()) {\n"),
     # Cra brings its session back by itself, after a crash too: no bubble that offers to, no window of Chrome's own for each
     # profile that was open, and no bar to have Chromium do it.
     ("chrome/browser/ui/startup/startup_browser_creator.cc", '#include "chrome/browser/ui/startup/startup_browser_creator.h"\n',
@@ -111,6 +119,7 @@ EDITS = [
      "  auto* const elements = BrowserElementsViews::From(this);\n"
      "  if (cra_desktop::g_takes_window && !(elements && elements->GetElement(kFallbackPopupAnchorElementId))) {\n"
      "    return views::BubbleAnchor();\n  }\n  CHECK(elements);\n"),
+    # A profile for each space isn't a person: no picture of one over the task bar's icon.
     (FRAME + "browser_desktop_window_tree_host_win.cc", '#include "chrome/browser/ui/views/frame/browser_desktop_window_tree_host_win.h"\n',
      '#include "chrome/browser/ui/views/frame/browser_desktop_window_tree_host_win.h"\n' + INCLUDE),
     (FRAME + "browser_desktop_window_tree_host_win.cc", "  if (badged) {\n    CHECK(browser_view_);\n",
@@ -122,6 +131,10 @@ EDITS = [
      "    *result = data + L\"\\\\Chromium\";\n    return true;\n  }\n\n"
      "  // This environment variable should be set on Windows Vista and later\n"),
     ("chrome/install_static/user_data_dir.cc", '  result->append(L"User Data");\n', '  result->append(L"Chromium");\n'),
+    # Crashpad starts before anything has made that folder, makes only the last one itself, and without it ends a process that
+    # crashes with no word and no report.
+    ("chrome/install_static/install_util.cc", '  return user_data_dir.append(L"\\\\Crashpad");\n',
+     '  user_data_dir.append(L"\\\\Crashpad");\n  RecursiveDirectoryCreate(user_data_dir);\n  return user_data_dir;\n'),
     # Its own name in Windows' registry, the task bar and the default browser's list, so an installed Chromium keeps its own.
     (MODES, 'kProductPathName[] = L"Chromium";', 'kProductPathName[] = L"Cra";'),
     (MODES, '.base_app_name = L"Chromium", ', '.base_app_name = L"Cra", '),
@@ -144,6 +157,11 @@ EDITS = [
      '"The Chrome application name" translateable="false">\n            Cra\n'),
     (STRINGS, '"The Chrome application short name." translateable="false">\n            Chromium\n',
      '"The Chrome application short name." translateable="false">\n            Cra\n'),
+    # The window's name on the task bar and in Alt+Tab. In every language: the text says no more than the name.
+    (STRINGS, '"IDS_BROWSER_WINDOW_TITLE_FORMAT" desc="The format for titles displayed in tabs and popup windows">\n              <ph name="PAGE_TITLE">$1<ex>Google</ex></ph> - Chromium\n',
+     '"IDS_BROWSER_WINDOW_TITLE_FORMAT" desc="The format for titles displayed in tabs and popup windows">\n              <ph name="PAGE_TITLE">$1<ex>Google</ex></ph> - Cra\n'),
+    (STRINGS, '"IDS_ACCESSIBLE_BROWSER_WINDOW_TITLE_FORMAT" desc="The format for the accessible name of a tabbed browser window">\n            <ph name="PAGE_TITLE">$1<ex>Google</ex></ph> - Chromium\n',
+     '"IDS_ACCESSIBLE_BROWSER_WINDOW_TITLE_FORMAT" desc="The format for the accessible name of a tabbed browser window">\n            <ph name="PAGE_TITLE">$1<ex>Google</ex></ph> - Cra\n'),
     # Its pages' permission prompts are Cra's.
     (PERMISSIONS + "permission_prompt_factory.cc", '#include "chrome/browser/ui/views/permissions/permission_prompt_factory.h"\n',
      '#include "chrome/browser/ui/views/permissions/permission_prompt_factory.h"\n#include "cra_desktop/permission_hook.h"\n'),

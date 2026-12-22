@@ -3,6 +3,7 @@
 <script lang="ts">
   import Badge from "./DownloadBadge.svelte";
   import type { Command, Download } from "./host";
+  import { icon } from "./media";
   import { downloadMenu, type MenuItem } from "./menus";
 
   let { rows, shown, send, open }: { rows: Download[]; shown: boolean; send: (c: Command) => void; open: (items: MenuItem[], x: number, y: number, up?: boolean) => void } = $props();
@@ -22,7 +23,7 @@
         <span class="picture">
           {#if row.picture === "badge"}<Badge progress={row.progress ?? 0} size={24} />
           {:else if row.path && bare[row.path]}<i></i>
-          {:else if row.path}<img onerror={() => (bare[row.path!] = true)} src="chrome://fileicon/?path={encodeURIComponent(row.path)}&scale=2x&iconsize=normal" alt="" />{/if}
+          {:else if row.path}<img onerror={() => (bare[row.path!] = true)} src={icon(row)} alt="" />{/if}
         </span>
         <span class="name">{row.name}</span><span class="line">{row.line}</span>
       </button>

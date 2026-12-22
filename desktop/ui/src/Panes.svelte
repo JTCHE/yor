@@ -7,8 +7,8 @@
   import { drag } from "./TabRow.svelte";
   import Elsewhere from "./Elsewhere.svelte";
 
-  let { panes, window, away, slide, cover, send, open, besideLibrary, settled }: {
-    panes: PanesState; window: string; away: (id: string) => boolean; slide?: ShellState["slide"]; cover: (...moves: unknown[]) => Attachment<HTMLElement>; send: (c: Command) => void;
+  let { panes, drags, window, away, slide, cover, send, open, besideLibrary, settled }: {
+    panes: PanesState; /** The bar of a page alone moves the window; in a split it moves its pane. */ drags: boolean; window: string; away: (id: string) => boolean; slide?: ShellState["slide"]; cover: (...moves: unknown[]) => Attachment<HTMLElement>; send: (c: Command) => void;
     open: (items: MenuItem[], x: number, y: number) => void;
     /** A press on a page beside the open Library, `settled` wide. */
     besideLibrary?: (e: PointerEvent) => void; settled?: number;
@@ -70,7 +70,7 @@
   {#if panes.glow}{#each panes.panes as p (p.id)}{#if p.focused}<div class="glow" style={at(p.frame)}></div>{/if}{/each}{/if}
   {#each panes.panes as p (p.id)}
     <section class={["pane", { empty: p.empty }]} data-pane={p.id} aria-current={p.focused || undefined} aria-label={p.title} style={at(p.frame)}>
-      {#if p.bar}<div role="presentation" onpointerdown={(e) => carry(e, p)}><PaneBar pane={p} width={p.frame.width} {several} {icons} {send} {open} /></div>{/if}
+      {#if p.bar}<div role="presentation" data-drag={(drags && !several) || undefined} onpointerdown={(e) => carry(e, p)}><PaneBar pane={p} width={p.frame.width} {several} {icons} {send} {open} /></div>{/if}
       {#if away(p.id)}<div class="away" style:top="{p.bar ? 32 : 0}px"><Elsewhere {window} id={p.id} {send} /></div>{/if}
       {#if besideLibrary && !p.empty && !away(p.id)}<div class="away" data-beside style:top="{p.bar ? 32 : 0}px" {@attach cover(settled, p.frame.x, p.frame.width, p.frame.height)} role="presentation" onpointerdown={besideLibrary}></div>{/if}
       {#if p.id === panes.ringed && panes.ring}<i class="ring" style:border-color={panes.ring}></i>{/if}

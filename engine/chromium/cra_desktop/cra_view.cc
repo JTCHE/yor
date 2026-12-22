@@ -571,6 +571,9 @@ CraView::CraView(BrowserWindowInterface* browser)
   popup_anchor_->SetCanProcessEventsWithinSubtree(false);
   bubble_anchor_ = AddChildView(std::make_unique<views::View>());
   bubble_anchor_->SetCanProcessEventsWithinSubtree(false);
+  buttons_ = std::make_unique<WindowButtons>(
+      *this, base::BindRepeating([](CraView* self, const std::string& verb) { self->OnInterfaceMessage(Json(base::DictValue().Set("do", verb))); }, base::Unretained(this)),
+      base::BindRepeating(&CraView::TellWindow, base::Unretained(this)));
   LoadInitialURL(GURL(kInterfaceURL));
   // The page shows through where the interface draws nothing, when the interface is in front.
   GetWebContents()->SetPageBaseBackgroundColor(SK_ColorTRANSPARENT);
@@ -868,6 +871,7 @@ std::optional<base::DictValue> CraView::ShellState() const {
 void CraView::AddedToWidget() {
   WebView::AddedToWidget();
   widget_.Observe(GetWidget());
+  active_ = GetWidget()->IsActive();
   TellFrame();
 }
 
@@ -883,6 +887,8 @@ void CraView::OnWidgetActivationChanged(views::Widget* widget, bool active) {
   if (closing_) {
     return;
   }
+  active_ = active;
+  TellWindow();
   if (active) {
     Send(R"({"do":"activateWindow"})");
     // Chrome gives the keyboard to its tab's page as the window comes up.
@@ -898,6 +904,7 @@ void CraView::OnWidgetActivationChanged(views::Widget* widget, bool active) {
 
 void CraView::OnWidgetBoundsChanged(views::Widget* widget, const gfx::Rect& bounds) {
   TellFrame();
+  TellWindow();
   // A page that fills the screen is over a Peek's card and buttons.
   if (!peek_.empty()) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce(&CraView::Stack, weak_factory_.GetWeakPtr()));
@@ -929,6 +936,24 @@ void CraView::SetInterface(Interface interface) {
   interface_ = std::move(interface);
   if (interface_) {
     interface_.Run("onState", ShellLibrary::Get().state(window_));
+    told_window_.clear();
+    TellWindow();
+  }
+}
+
+void CraView::TellWindow() {
+  // The buttons are made before they are kept.
+  if (!interface_ || !buttons_ || !GetWidget() || closing_) {
+    return;
+  }
+  std::string json = Json(base::DictValue()
+                              .Set("active", active_)
+                              .Set("maximized", GetWidget()->IsMaximized())
+                              .Set("hovered", buttons_->Hovered())
+                              .Set("pressed", buttons_->Pressed()));
+  if (json != told_window_) {
+    told_window_ = json;
+    interface_.Run("onWindow", json);
   }
 }
 
@@ -967,6 +992,9 @@ void CraView::OnInterfaceMessage(const std::string& json) {
   } else if (*verb == "drag") {
     drags_ = ReadRects(*command, "at");
     controls_ = ReadRects(*command, "but");
+    drags_over_ = command->FindBool("over").value_or(false);
+  } else if (*verb == "windowButtons") {
+    buttons_->Place(ReadRects(*command, "at"));
   } else if (*verb == "sites") {
     const std::vector<gfx::Rect> at = ReadRects(*command, "at");
     sites_ = at.empty() ? gfx::Rect() : at.front();
@@ -1076,15 +1104,18 @@ bool CraView::OnKey(const input::NativeWebKeyboardEvent& event, bool unhandled) 
                       .meta = (modifiers & WebInputEvent::kMetaKey) != 0,
                       .alt_graph = alt_graph,
                       .repeat = (modifiers & WebInputEvent::kIsAutoRepeat) != 0});
+  // Ctrl+Z with nothing left to undo stays the text field's: elsewhere it brings back the tab closed last.
+  if (pressed == 1 && unhandled && event.windows_key_code == ui::VKEY_Z && Shown() && Shown()->IsFocusedElementEditable()) {
+    return false;
+  }
   if (pressed && !released && !unhandled && event.windows_key_code == ui::VKEY_TAB && (*pressed & 3) && model_) {
     TakePictures();
   }
   return pressed && ShellLibrary::Get().Key(window_, event.windows_key_code, *pressed, released ? 3 : unhandled ? 1 : 0);
 }
 
-bool CraView::Drags(const gfx::Point& point) const {
-  const auto holds = [&](const gfx::Rect& rect) { return rect.Contains(point); };
-  return !overlay_ && std::ranges::any_of(drags_, holds) && std::ranges::none_of(controls_, holds);
+FramePart CraView::PartAt(const gfx::Point& point) const {
+  return FrameAt(point, drags_, controls_, buttons_->places(), overlay_ && !drags_over_, GetWidget() && GetWidget()->IsFullscreen());
 }
 
 void CraView::RunOrder(const std::string& json) {

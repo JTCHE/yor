@@ -6,17 +6,20 @@
   import type { Command, PermissionState } from "./host";
   import PermissionGlyph from "./PermissionGlyph.svelte";
 
-  let { permission, sidebar, width, cover, send }: {
-    permission: PermissionState; sidebar: boolean; width: number; cover: (...moves: unknown[]) => Attachment<HTMLElement>; send: (c: Command) => void;
+  let { permission, sidebar, width, at, cover, send }: {
+    permission: PermissionState; sidebar: boolean; width: number; /** The pane bar's site controls. */ at?: number[]; cover: (...moves: unknown[]) => Attachment<HTMLElement>; send: (c: Command) => void;
   } = $props();
   const answer = (on: boolean) => send({ do: "permission", n: permission.n, on });
+  let wide = $state(1280);
   // The site controls' middle, and the popover centred under it while the window has the room.
-  const middle = $derived(width - 26);
-  const left = $derived(Math.max(8, middle - 118));
+  const middle = $derived(at ? at[0]! + at[2]! / 2 : width - 26);
+  const left = $derived(Math.max(8, Math.min(middle - 118, wide - 244)));
 </script>
 
-{#if sidebar}
-  <div class="popover" role="dialog" aria-label={permission.question} style:left="{left}px" {@attach cover(left)} transition:fade={{ duration: 120 }}>
+<svelte:window bind:innerWidth={wide} />
+
+{#if at || sidebar}
+  <div class="popover" role="dialog" aria-label={permission.question} style:left="{left}px" style:top={at && `${at[1]! + at[3]! + 9}px`} {@attach cover(left, at)} transition:fade={{ duration: 120 }}>
     <svg class="arrow" width="26" height="13" viewBox="0 0 26 13" style:left="{middle - left - 13}px" aria-hidden="true"><path d="M0 13C6 13 9.500 0 13 0s7 13 13 13Z" fill="currentColor" /></svg>
     <span class="badge"><PermissionGlyph name={permission.symbol} /></span>
     <p>{permission.question}</p>
@@ -46,7 +49,7 @@
   .popover .allow { background: light-dark(rgb(0 0 0 / 0.14), rgb(255 255 255 / 0.14)); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / 0.18), rgb(255 255 255 / 0.18)); }
   .popover .allow:active { background: light-dark(rgb(0 0 0 / 0.22), rgb(255 255 255 / 0.22)); }
 
-  .card { position: absolute; z-index: 4; left: calc(var(--contentInset) + 12px); top: calc(var(--contentInset) + 12px); box-sizing: border-box; width: 232px; padding: 16px; border-radius: 10px; color: #fff; background: #050627; box-shadow: 0 3px 16px rgb(0 0 0 / 0.25); }
+  .card { position: absolute; z-index: 4; left: calc(var(--contentInset) + 12px); top: calc(var(--pageTop) + 12px); box-sizing: border-box; width: 232px; padding: 16px; border-radius: 10px; color: #fff; background: #050627; box-shadow: 0 3px 16px rgb(0 0 0 / 0.25); }
   .info { position: absolute; left: 16px; top: 20px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 4px; background: #090d4f; color: #ecedff; font: 700 11px/1 var(--font); }
   .card p { display: flex; align-items: center; min-height: 32px; margin-left: 32px; font-size: 13px; line-height: 16px; font-weight: 600; overflow-wrap: anywhere; }
   small { display: block; height: 22px; margin-top: 8px; font-size: 11px; line-height: 14px; font-weight: 500; white-space: nowrap; }

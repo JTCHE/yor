@@ -18,6 +18,11 @@ public enum HostPath {
         path.hasPrefix("/") || windows && startsAtDrive(path)
     }
 
+    /// The address of a file anywhere on this computer.
+    static func fileURL(_ path: String, windows: Bool = isWindows) -> String {
+        windows && startsAtDrive(path) ? driveURL(path) : "file://" + (path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? path)
+    }
+
     /// The address of a file on a drive: `file:///C:/Users/ada/a%20page.html`.
     static func driveURL(_ path: String) -> String {
         let path = path.replacingOccurrences(of: "\\", with: "/")

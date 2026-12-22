@@ -44,6 +44,7 @@ struct MenuRow: Encodable {
     var action: String
     var title: String
     var on: Bool?
+    var off: Bool?
     var under: [MenuRow]?
 }
 
@@ -65,7 +66,7 @@ extension Shell {
     var panesState: PanesState? {
         guard let split, let selected = store.selectedTabID, !homeShown || split.drop != nil else { return nil }
         let several = split.ids.count > 1
-        guard several || store.settings.showToolbar || split.drop != nil else { return nil }
+        guard several || toolbarOverPage || split.drop != nil else { return nil }
         let frames = split.frames, theme = store.focusedSpace.theme.resolved(systemDark: shownDark)
         let dark = SplitPaneLook.glowSpaceIsDark(shown: theme)
         let pins = extensions.tiles.filter(\.pinned), pinned = pins.map(\.id)
@@ -79,7 +80,7 @@ extension Shell {
         return PanesState(panes: split.ids.compactMap { id in
             guard let item = store.item(id), let frame = frames[id] else { return nil }
             return .init(id: id, title: item.displayTitle, frame: frame, focused: id == selected, empty: item.isEmptyTab,
-                         bar: several || store.settings.showToolbar ? bar(of: item, focused: id == selected, inSplit: several, pinned: pinned) : nil,
+                         bar: several || toolbarOverPage ? bar(of: item, focused: id == selected, inSplit: several, pinned: pinned) : nil,
                          options: several ? options(of: id) : [])
         }, pins: pins, dividers: split.dividers, pill: SplitPaneLook.pillWhite(darkSpace: dark, hovered: false), pillHover: SplitPaneLook.pillWhite(darkSpace: dark, hovered: true),
            ring: several || replaces != nil ? DesktopPalette.hex(store.focusedSpace.theme.shadedDark) : nil,
@@ -147,14 +148,8 @@ extension Shell {
             if let other = split.swapTarget(of: id, x: x, y: y) { store.swapSplitPanes(id, other) }
         // The tab `id` let go on the middle of the row `url`, on its left half with `on`.
         case .combine:
-            guard let id = command.id, let onto = command.url.flatMap(UUID.init), let target = store.item(onto), store.item(id)?.isTab == true, id != onto else { return false }
-            if target.isSplit {
-                guard SplitDropPicks.fit(1, into: target.children.count, limit: store.splitPaneLimit) else { return false }
-                store.addToSplit(onto, tabID: id, at: nil)
-            } else {
-                guard target.isTab, let made = store.combineIntoSplit(id, onto: onto, leading: command.on == true) else { return false }
-                store.selectTab(store.paneID(for: id, in: made) ?? id)
-            }
+            guard let id = command.id, let onto = command.url.flatMap(UUID.init), store.item(id)?.isTab == true, id != onto else { return false }
+            return combine(id, onto: onto, leading: command.on == true)
         default: return false
         }
         return true

@@ -3,7 +3,7 @@ import Foundation
 /// Arc's confirmation sheet (UI/Windows/AppDialog.swift) on Windows and Linux: what one says, and the Mac's measures for it.
 /// The interface draws it over the window in DialogPalette's colours.
 public struct DesktopDialog: Equatable, Sendable {
-    public enum Icon: String, Codable, Sendable { case mark, application, extensionInstall, none }
+    public enum Icon: String, Codable, Sendable { case mark, application, extensionInstall, envelope, none }
 
     public var title: String
     public var message: String
@@ -26,6 +26,10 @@ public struct DesktopDialog: Equatable, Sendable {
         public var hints = ["Optional", "example.com"]
         public var labels = ["Name", "URL"]
     }
+    /// A box under the message that keeps it from asking again.
+    public var suppression: String?
+    /// From the card's side to its text.
+    public var inset: Double
     /// How long the default button stays off.
     public var holds: TimeInterval
     /// Space over the content, the message or box, the field and the buttons.
@@ -40,7 +44,7 @@ public struct DesktopDialog: Equatable, Sendable {
     public init(title: String, message: String = "", heading: String? = nil, lines: [ExtensionInstallAsk.Permission] = [], actions: [DialogAction] = [DialogAction("OK")],
                 icon: Icon = .mark, picture: String? = nil, input: String? = nil, placeholder: String? = nil, requiresInput: Bool = false, holds: TimeInterval = 0,
                 top: Double = 38.5, messageSpacing: Double = 16, inputSpacing: Double = 18, buttonSpacing: Double = 38,
-                width: Double = 450, buttonOutset: Double = 10.5) {
+                width: Double = 450, buttonOutset: Double = 10.5, suppression: String? = nil, inset: Double = 38.5) {
         self.title = title
         self.message = message
         self.heading = heading
@@ -58,6 +62,8 @@ public struct DesktopDialog: Equatable, Sendable {
         self.buttonSpacing = buttonSpacing
         self.width = width
         self.buttonOutset = buttonOutset
+        self.suppression = suppression
+        self.inset = inset
     }
 
     /// ExtensionInstallPrompts.sheet.
@@ -89,6 +95,21 @@ public struct DesktopDialog: Equatable, Sendable {
     public static func renameSpace(_ name: String) -> DesktopDialog {
         .init(title: SpaceRenameDialog.title(name), actions: SpaceRenameDialog.actions, icon: .none, input: name, requiresInput: true,
               top: 54.5, inputSpacing: 24, buttonSpacing: 21.5)
+    }
+
+    /// SidebarMenus.confirmShare: a link others can open is about to be copied.
+    public static func shareLink(kind: String) -> DesktopDialog {
+        .init(title: "Send this \(kind) to anyone, on any browser.",
+              message: "Anyone with this link can view your \(kind). Viewers won’t receive future updates and this permalink cannot be deleted.",
+              actions: [DialogAction("Copy Link to \(kind)"), .cancel], icon: .envelope, top: 44, messageSpacing: 8, buttonSpacing: 32,
+              width: 560, buttonOutset: 21, suppression: "Never show me this again.", inset: 48.5)
+    }
+
+    /// MainWindowController.showEditPinnedURLDialog.
+    public static func pinnedURL(_ url: String) -> DesktopDialog {
+        .init(title: "Edit Pinned URL", message: "This is what opens first when you click this tab or its favicon.",
+              actions: [DialogAction("Save"), .cancel], icon: .none, input: url, placeholder: "Enter a URL…",
+              top: 55, inputSpacing: 15.5, buttonSpacing: 21, width: 393)
     }
 
     /// RiseHomeView.siteSheet: Add Website…, and a card's Edit….
@@ -158,6 +179,8 @@ public struct DesktopDialog: Equatable, Sendable {
         public var spacing: [Double]
         public var width: Double
         public var outset: Double
+        public var inset: Double
+        public var suppression: String?
         /// Left to right.
         public var buttons: [Button]
     }
@@ -165,7 +188,7 @@ public struct DesktopDialog: Equatable, Sendable {
     public func look(held: Bool) -> Look {
         let leading = actions.leadingOrder
         return Look(title: title, message: message, heading: heading, lines: lines.map { .init(line: $0.line, details: $0.details) }, icon: icon, picture: picture,
-                    input: input, placeholder: placeholder, requiresInput: requiresInput, address: address, held: held, spacing: [top, messageSpacing, inputSpacing, buttonSpacing], width: width, outset: buttonOutset,
+                    input: input, placeholder: placeholder, requiresInput: requiresInput, address: address, held: held, spacing: [top, messageSpacing, inputSpacing, buttonSpacing], width: width, outset: buttonOutset, inset: inset, suppression: suppression,
                     buttons: (leading + actions.trailingOrder).map { n in
             let button = actions.buttons[n]
             let style = switch button.role {
@@ -191,6 +214,7 @@ public struct DesktopDialog: Equatable, Sendable {
             ("accentFill", { $0.accentFill }), ("accentEdge", { $0.accentEdge }), ("accentBadge", { $0.accentBadge }), ("accentLip", { $0.accentLip }),
             ("destructiveFill", { $0.destructiveFill }), ("destructiveLip", { $0.destructiveLip }),
             ("fieldFill", { $0.fieldFill }), ("fieldEdge", { $0.fieldEdge }), ("fieldText", { $0.fieldText }), ("arrow", { $0.arrow }), ("listFill", { $0.listFill }),
+            ("checkboxFill", { $0.checkboxFill }), ("checkboxLabel", { $0.checkboxLabel }),
         ]
         return "{\n" + colours.map { "  \"\($0.0)\": \"\(pair($0.1))\"" }.joined(separator: ",\n") + "\n}\n"
     }

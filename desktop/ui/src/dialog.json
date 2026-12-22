@@ -19,5 +19,7 @@
   "fieldEdge": "light-dark(#dbdbdb, #737884)",
   "fieldText": "light-dark(#171717, #ffffff)",
   "arrow": "light-dark(#bbbcc0, #575b6b)",
-  "listFill": "light-dark(#eff0f4, #222739)"
+  "listFill": "light-dark(#eff0f4, #222739)",
+  "checkboxFill": "light-dark(#e5e5e5, #2d3243)",
+  "checkboxLabel": "light-dark(#171717, #dbdcdf)"
 }

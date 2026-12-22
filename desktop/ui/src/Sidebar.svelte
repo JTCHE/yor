@@ -1,17 +1,17 @@
 <script lang="ts">
-  import { shownAddress } from "./address";
+  import Address from "./Address.svelte";
   import DownloadBadge from "./DownloadBadge.svelte";
   import Downloads from "./Downloads.svelte";
   import Favicon from "./Favicon.svelte";
   import { favoriteGrid } from "./favorites";
   import type { Command, Download, Row, ShellState, Space } from "./host";
+  import { clickFavorite, clickHeader, hand } from "./hand.svelte";
   import Icon from "./Icon.svelte";
   import { histories } from "./pages.svelte";
-  import Popups from "./Popups.svelte";
   import LibraryButton from "./LibraryButton.svelte";
   import Lights from "./Lights.svelte";
   import BoostSparks from "./BoostSparks.svelte";
-  import { createMenu, folderMenu, spaceMenu, splitMenu, tabMenu, type MenuItem } from "./menus";
+  import { createMenu, folderMenu, pickedMenu, spaceMenu, splitMenu, tabMenu, type MenuItem } from "./menus";
   import { moves, reveal, sidebar as sidebarSlide, sidebarMs, slide, tuck } from "./motion";
   import { fade } from "svelte/transition";
   import { marks } from "./PluginMark.svelte";
@@ -26,13 +26,17 @@
     settled: (docked: boolean) => void;
   } = $props();
   $effect.pre(() => { marks.all = shell.pluginIcons ?? {}; });
+  // With tabs picked, the open one shows as the others do unless it is one of them.
+  $effect.pre(() => { hand.picks = shell.picks?.ids ?? []; hand.canSplit = !!tab; hand.cards = !!shell.cards; });
+  const blank = () => { if (shell.picks) send({ do: "picks", title: "clear" }); };
   const perform = (title: string) => send({ do: "perform", title });
-  // SidebarTopBar: under 212 pt there is no room for the toggle.
-  const narrow = $derived(width < 212);
+  // SidebarTopBar: under 212 pt there is no room for the toggle beside the circles.
+  const narrow = $derived(!shell.caption && width < 212);
 
   function menu(event: MouseEvent, row: Row, pinned: boolean) {
     event.preventDefault();
-    open(row.folder ? folderMenu(row, space, shell.spaces) : row.split ? splitMenu(row, pinned, space, shell.spaces) : tabMenu(row, pinned, space, shell.spaces), event.clientX, event.clientY);
+    const picked = (shell.picks?.ids.length ?? 0) > 1 && shell.picks!.ids.includes(row.id);
+    open(picked ? pickedMenu(row, pinned, space, shell) : row.folder ? folderMenu(row, pinned, space, shell) : row.split ? splitMenu(row, pinned, space, shell) : tabMenu(row, pinned, space, shell), event.clientX, event.clientY);
   }
   // SidebarUIState.downloadsHoverChanged: the list opens 0.2 s into a hover of the Library button, and goes 0.07 s after the
   // pointer leaves the button, the list and the way between them. The rows stay drawn while they leave.
@@ -88,26 +92,17 @@
   {#if floats || docking}<div class="ground" style:background={space.palette.ground}>
     {#if space.palette.grain}<i style:background-image="url(./grain/{space.palette.grain.texture}.png)" style:opacity={space.palette.grain.opacity} style:mix-blend-mode={space.palette.grain.blend}></i>{/if}
   </div>{/if}
-  <header data-drag>
-    <Lights {send} />
+  {#if !shell.row}<header data-drag class={{ caption: shell.caption }}>
+    {#if !shell.caption}<Lights {send} />{/if}
     {#if !narrow}<button class="toggle" data-control aria-label="Hide Sidebar" onclick={() => perform("toggleSidebar")}><Icon name="sidebar" /></button>{/if}
     <span class="fill"></span>
-    <div class="nav" data-control>
+    {#if !shell.navigationInBar}<div class="nav" data-control>
       <button aria-label="Back" disabled={!shell.back} {@attach histories(false)} onclick={() => perform("goBack")}><Icon name="back" /></button>
       <button aria-label="Forward" disabled={!shell.forward} {@attach histories(true)} onclick={() => perform("goForward")}><Icon name="forward" /></button>
       <button aria-label="Reload" onclick={() => perform("reload")}><Icon name="reload" /></button>
-    </div>
-  </header>
-  <button class={["address", { empty: !tab?.url || shell.ring, asking: shell.permission || shell.siteControls }]} onclick={() => perform(tab?.url ? "editURL" : "newTab")}>
-    {#if !tab?.url || shell.ring}<Icon name="search" size={14} line={1.4} />{/if}<span>{tab?.url && !shell.ring ? shownAddress(tab.url) : "Search..."}</span>
-    {#if tab?.url && !shell.ring}
-      <Popups id={shell.peek?.id ?? tab.id} {open} />
-      <span class="link" role="button" tabindex="-1" aria-label="Copy Link" title="Copy Link" onkeydown={() => {}}
-        onclick={(e) => { e.stopPropagation(); perform("copyURL"); }}><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M6.800 9.200a2.600 2.600 0 0 0 3.700 0l2-2a2.600 2.600 0 0 0-3.700-3.700l-.7.7M9.200 6.800a2.600 2.600 0 0 0-3.700 0l-2 2a2.600 2.600 0 0 0 3.700 3.700l.7-.7" /></svg></span>
-      <span class="sites" data-sites role="button" tabindex="-1" aria-label="Site Control Center" title="Site Control Center" onkeydown={() => {}}
-        onclick={(e) => { e.stopPropagation(); send({ do: "siteControls", on: true }); }}>{#if shell.boosted}<BoostSparks button />{:else}<Icon name="sites" />{/if}</span>
-    {/if}
-  </button>
+    </div>{/if}
+  </header>{/if}
+  {#if !shell.addressInBar}<Address {shell} {tab} {send} {open} />{/if}
 
   <div class="column" bind:this={list}>
   <div class={["spaces", { under: listOpen }]} style:--list="{listed.length * 56 - 16}px" role="presentation" ondrop={(e) => land(e, send)} ondragover={(e) => { if (drag.id) e.preventDefault(); }}>
@@ -120,7 +115,8 @@
               <button class={{ selected: f.id === space.selectedTab, target: drag.over?.row === f.id, ringed: shell.ring === f.id }} title={f.title} aria-label={f.title} draggable="true" style:grid-column={grid.span > 1 || grid.wide > 1 ? `span ${i < grid.short ? grid.span : grid.wide}` : undefined}
                 ondragstart={() => { drag.id = f.id; drag.from = space.favoritesList; drag.tab = f; }} ondragend={endDrag}
                 ondragover={(e) => { if (!drag.id) return; e.preventDefault(); e.stopPropagation(); drag.over = { list: space.favoritesList, index: i, row: f.id, after: false }; }}
-                oncontextmenu={(e) => menu(e, f, true)} onclick={() => send({ do: "selectTab", id: f.id })}><Favicon url={f.url} row={f} /></button>
+                oncontextmenu={(e) => menu(e, f, true)} onclick={(e) => clickFavorite(e, f, send)}
+                onauxclick={(e) => { if (e.button === 1) send({ do: "act", id: f.id, title: "middleClick" }); }}><Favicon url={f.url} row={f} /></button>
             {/each}
           </div>
         {/if}
@@ -129,7 +125,7 @@
         </h1>{:else if !space.headerHidden}<h1 oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(space, shell), e.clientX, e.clientY); }}>
           <span class="emoji" data-icon="sidebar {space.id}"><SpaceIcon icon={space} size={13} /></span>
           {#if shell.renaming === space.id}<Rename id={space.id} title={space.title} {send} />{:else}
-            <button class="name" onclick={() => send(space.pinned.length ? { do: "act", id: space.id, title: "togglePinned" } : { do: "act", id: space.id, title: "rename" })}>{space.title}</button>{/if}
+            <button class="name" onclick={() => clickHeader(space, send)}>{space.title}</button>{/if}
           <button class="more" aria-label="Space menu" onclick={(e) => open(spaceMenu(space, shell), e.clientX, e.clientY)}><Icon name="more" /></button>
         </h1>{/if}
         <nav class={{ bare: space.headerHidden && !space.favorites.length }} aria-label={space.title}>
@@ -140,7 +136,7 @@
           {#if !shell.newTabBelow}{@render newTab()}{/if}
           {#each space.today as row, i (row.id)}<TabRow {row} selected={space.selectedTab} pinned={false} list={space.todayList} index={i} renaming={shell.renaming} ring={shell.ring} {send} {menu} />{/each}
           {#if shell.newTabBelow}{@render newTab()}{/if}
-          <div class="rest" role="presentation" ondragover={(e) => overEnd(e, space.todayList, "rest", space.today.length)}
+          <div class="rest" role="presentation" onpointerdown={blank} ondblclick={() => perform("newTab")} ondragover={(e) => overEnd(e, space.todayList, "rest", space.today.length)}
             oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(space, shell, "list"), e.clientX, e.clientY); }}></div>
         </nav>
       </section>
@@ -165,7 +161,7 @@
 <style>
   aside { display: flex; flex-direction: column; flex: none; min-width: 0; }
   /* [FloatingSidebarController] 7 % black round it, 5 px out with a 1.5 px Gaussian edge. */
-  .floating { position: absolute; z-index: 2; left: var(--rest); top: var(--rest); bottom: var(--rest); border-radius: var(--corner); box-shadow: 0 0 3px 5px rgb(0 0 0 / 0.07); }
+  .floating { position: absolute; z-index: 2; left: var(--rest); top: calc(var(--rowTop, 0px) + var(--rest)); bottom: var(--rest); border-radius: var(--corner); box-shadow: 0 0 3px 5px rgb(0 0 0 / 0.07); }
   .docking { z-index: 2; }
   .ground { position: absolute; inset: 0; z-index: -1; isolation: isolate; border-radius: inherit; overflow: hidden; }
   .ground i { position: absolute; inset: 0; background-size: 96px; }
@@ -180,15 +176,11 @@
   .nav button:disabled { opacity: 0.35; background: none; }
   .toggle { position: absolute; left: 77px; }
   .nav { display: flex; gap: 2px; }
+  /* Without the circles the row starts where they did. */
+  .caption { padding: 4px 0 0 6px; }
+  .caption .toggle { position: static; margin-right: 2px; }
+  .caption .fill { order: 1; }
   header .toggle:hover, .nav button:hover, .side:hover { background: var(--hover); }
-  .address { display: flex; align-items: center; gap: 9px; flex: none; height: var(--addressHeight); margin: 2px 8px 8px; padding: 0 4px 0 13px; border-radius: 12px; background: var(--pill); color: var(--address);
-             font-size: 13px; transition: background 0.15s; overflow: hidden; }
-  .address:hover { background: var(--pillHover); }
-  .address.empty { padding-left: 11px; color: var(--placeholder); font-weight: 500; }
-  .address > span:first-of-type { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; mask-image: linear-gradient(to left, transparent, #000 16px); }
-  .link, .sites { display: none; place-items: center; width: 28px; height: 28px; border-radius: 8px; color: var(--secondary); }
-  aside:hover .link, aside:hover .sites, .asking .link, .asking .sites { display: grid; }
-  .link:hover, .sites:hover { background: var(--hover); }
   .column { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
   .spaces { display: grid; flex: 1; min-height: 0; overflow: hidden; }
   /* The tabs go from 3 px above the first download, and come back over the 170 px above that. */

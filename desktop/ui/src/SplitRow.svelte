@@ -17,7 +17,7 @@
 
 <div class={["split", { open }]} style:margin-left="calc({depth} * var(--indent))">
   {#if named}
-    <button class="named" aria-current={open ? "page" : undefined} onclick={() => send({ do: "selectTab", id: panes[0]!.id })}>
+    <button class="named" aria-current={open ? "page" : undefined} onclick={() => send({ do: "selectTab", id: row.split!.last ?? panes[0]!.id })}>
       {#if row.split!.emoji || row.split!.symbol}<span class="emoji" data-icon="sidebar {row.id}"><SpaceIcon icon={{ emoji: row.split!.emoji ?? "", symbol: row.split!.symbol }} size={13} /></span>{:else}<span class="count" data-icon="sidebar {row.id}">{panes.length}</span>{/if}
       {#if renaming === row.id}<Rename id={row.id} title={row.title} {send} />{:else}<span class="title">{row.title}</span>{/if}
     </button>
@@ -26,7 +26,7 @@
       {#if i && !open}<i></i>{/if}
       <div class="cell" role="presentation" data-icon={i ? undefined : `sidebar ${row.id}`}>
         <button class="open" title={pane.title} aria-current={pane.id === selected ? "page" : undefined} onclick={() => send({ do: "selectTab", id: pane.id })}
-          onauxclick={(e) => { if (e.button === 1) send({ do: "closeTab", id: pane.id }); }}><Favicon url={pane.url} row={pane} /><span class="title">{pane.title}</span></button>
+          onauxclick={(e) => { if (e.button === 1) send({ do: "act", id: pane.id, title: "middleClick" }); }}><Favicon url={pane.url} row={pane} /><span class="title">{pane.title}</span></button>
         {#if perPane}<button class="close" aria-label="Close {pane.title}" onclick={(e) => send(e.altKey ? { do: "act", id: pane.id, title: "separate" } : { do: "closeTab", id: pane.id })}><Icon name="close" size={14} line={1.6} /></button>{/if}
       </div>
     {/each}
