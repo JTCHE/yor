@@ -29,5 +29,5 @@ New in this one:
 - Power saving, a Performance page, downloads counted on the icon, and spaces in its menu.
 - Cra for Mac's latest work, up to 22 December.
 
-Known gaps: the Windows installer isn't signed, there is no ARM version, there are no AI features, and Chromium's own speech recognition is off, as it would fetch its models from Google. Netflix plays on Linux; on Windows, and Disney+ on both, it is untried.
+Known gaps: the Windows installer isn't signed, there is no ARM version, there are no AI features, and Chromium's own speech recognition is off, as it would fetch its models from Google. Don't count on a warning before a known phishing site: Safe Browsing's lists need a Google key Yor doesn't have yet. Netflix plays on Linux; on Windows, and Disney+ on both, it is untried.
 Tell us what breaks in the issues, or on [Discord](https://discord.gg/dT5fgt6yVk).
