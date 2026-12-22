@@ -20,7 +20,7 @@ test("settings_test", async () => {
   await sleep(300); // drawn
   picture("search");
   await real("tap Return");
-  await until("and lit", () => ui.eval(`document.querySelector(".lit")?.dataset.row === "libraryClickBesideCloses"`));
+  await until("and lit", () => ui.eval(`document.querySelector(".setting.lit")?.dataset.row === "libraryClickBesideCloses"`));
   await sleep(300);
   picture("lit");
   await ui.eval(`document.querySelector("[data-row=libraryClickBesideCloses] input").click()`);

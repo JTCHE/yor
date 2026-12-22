@@ -10,6 +10,7 @@
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/no_destructor.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "build/build_config.h"
 #include "cra_desktop/cra_view.h"
@@ -112,8 +113,8 @@ void PutAppIcon(views::Widget* widget) {
     return;
   }
   const SkBitmap& large = *Picked().bitmap();
-  const SkBitmap small = skia::ImageOperations::Resize(large, skia::ImageOperations::RESIZE_LANCZOS3, 32, 32);
-  widget->native_widget_private()->SetWindowIcons(gfx::ImageSkia::CreateFromBitmap(small, 2), Picked());
+  const SkBitmap little = skia::ImageOperations::Resize(large, skia::ImageOperations::RESIZE_LANCZOS3, 32, 32);
+  widget->native_widget_private()->SetWindowIcons(gfx::ImageSkia::CreateFromBitmap(little, 2), Picked());
 }
 
 }  // namespace cra_desktop

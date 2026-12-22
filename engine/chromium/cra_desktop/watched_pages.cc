@@ -8,6 +8,7 @@
 
 #include "base/containers/unique_ptr_adapters.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
 #include "base/memory/weak_ptr.h"
@@ -34,6 +35,7 @@
 #include "cra_desktop/shell_library.h"
 #include "ui/base/models/image_model.h"
 #include "ui/base/page_transition_types.h"
+#include "ui/gfx/geometry/size.h"
 #include "ui/message_center/public/cpp/notification.h"
 #include "ui/message_center/public/cpp/notification_delegate.h"
 #include "url/gurl.h"
@@ -42,7 +44,7 @@ namespace cra_desktop {
 namespace {
 
 // PageWatchPage's: the whole load and read, and a page that keeps loading is read anyway.
-constexpr base::TimeDelta kTimeout = base::Seconds(45), kWhileLoading = base::Seconds(10), kAgain = base::Milliseconds(500);
+constexpr base::TimeDelta kTimeout = base::Seconds(45), kWhileLoading = base::Seconds(10), kAgain = base::Milliseconds(500), kLoaded = base::Milliseconds(250);
 
 class Reader;
 std::set<std::unique_ptr<Reader>, base::UniquePtrComparator>& Readers() {
@@ -53,19 +55,25 @@ std::set<std::unique_ptr<Reader>, base::UniquePtrComparator>& Readers() {
 // One page, muted, that opens no window, asks nothing, downloads nothing and shows no dialog. Alive until it has answered.
 class Reader : public content::WebContentsDelegate, public content::WebContentsObserver {
  public:
-  Reader(Profile* profile, const GURL& url, std::string script, std::string token) : script_(std::move(script)), token_(std::move(token)) {
+  Reader(Profile* profile, std::string script, std::string token) : script_(std::move(script)), token_(std::move(token)) {
     content::WebContents::CreateParams params(profile);
     params.initially_hidden = true;
     contents_ = content::WebContents::Create(params);
     contents_->SetDelegate(this);
     contents_->SetAudioMuted(true);
+    // As the Mac's agent page: a hidden page's timers go once a second.
+    awake_ = contents_->IncrementCapturerCount(gfx::Size(1280, 800), /*stay_hidden=*/false, /*stay_awake=*/false, /*is_activity=*/false);
     Observe(contents_.get());
-    late_.Start(FROM_HERE, kTimeout, base::BindOnce(&Reader::Finish, base::Unretained(this), base::Value("")));
-    contents_->GetController().LoadURL(url, content::Referrer(), ui::PAGE_TRANSITION_AUTO_TOPLEVEL, std::string());
   }
   ~Reader() override {
     Observe(nullptr);
     contents_->SetDelegate(nullptr);
+  }
+
+  // Once it is among Readers(): the throttle that keeps it off the local network looks for it there, and is made within this call.
+  void Load(const GURL& url) {
+    late_.Start(FROM_HERE, kTimeout, base::BindOnce(&Reader::Finish, base::Unretained(this), base::Value("")));
+    contents_->GetController().LoadURL(url, content::Referrer(), ui::PAGE_TRANSITION_AUTO_TOPLEVEL, std::string());
   }
 
   bool Holds(content::WebContents* contents) const { return contents_.get() == contents; }
@@ -90,7 +98,8 @@ class Reader : public content::WebContentsDelegate, public content::WebContentsO
       read_.Start(FROM_HERE, kWhileLoading, base::BindOnce(&Reader::Read, base::Unretained(this)));
     }
   }
-  void DidStopLoading() override { Read(); }
+  // As late as the Mac looks: what the page writes as it opens is there.
+  void DidStopLoading() override { read_.Start(FROM_HERE, kLoaded, base::BindOnce(&Reader::Read, base::Unretained(this))); }
   void PrimaryMainFrameRenderProcessGone(base::TerminationStatus) override { Finish(base::Value("")); }
 
  private:
@@ -127,6 +136,7 @@ class Reader : public content::WebContentsDelegate, public content::WebContentsO
 
   const std::string script_, token_;
   std::unique_ptr<content::WebContents> contents_;
+  base::ScopedClosureRunner awake_;
   base::OneShotTimer late_, read_;
   bool done_ = false;
   base::WeakPtrFactory<Reader> weak_{this};
@@ -167,7 +177,8 @@ void Read(const std::string& token, const GURL& url, const std::string& script, 
     Answer("", token, base::Value(""));
     return;
   }
-  Readers().insert(std::make_unique<Reader>(profile, url, script, token));
+  Reader* reader = Readers().insert(std::make_unique<Reader>(profile, script, token)).first->get();
+  reader->Load(url);
 }
 
 void Notify(const std::string& id, const std::string& title, const std::string& body, Profile* profile) {

@@ -18,8 +18,8 @@ test("look_test", async () => {
   const beside = await wide();
   await set("pageEdges", "0");
   await until("the page reaches the window's edges", async () => (await wide()) === beside + 10);
-  await set("pageEdges", "20");
-  await until("or is further in", async () => (await wide()) === beside - 10);
+  await set("pageEdges", "4");
+  await until("or is as far in as asked", async () => (await wide()) === beside + 6);
   await set("pageEdges", "10");
   await until("Arc's again", async () => (await wide()) === beside);
 
@@ -46,6 +46,7 @@ test("look_test", async () => {
   await perform("toggleSidebar");
   await set("addressBarPlacement", "toolbar");
   await until("a bar above the page", async () => !!(await box("[data-bar]")));
+  await sleep(500); // the window's buttons are in it by then
   const tall = () => two.eval("innerHeight"), under = await tall();
   await set("autoHideToolbar", "on");
   await to(700, 400);

@@ -1,5 +1,5 @@
 // A site installed as an app: Cra's sheet names it, it opens in a window of its own, its links to other sites come back to Cra, and it is removed.
-import { go, list, page, pages, picture, site, start, target, test, until } from "./browser.mjs";
+import { Target, go, list, page, pages, picture, site, start, test, until } from "./browser.mjs";
 
 const port = new URL(site).port;
 Object.assign(pages, {
@@ -27,9 +27,13 @@ test("apps_test", async () => {
   await send({ do: "apps", title: "close" });
   await send({ do: "closeSettings" });
 
-  // The app's page is the one that isn't the tab's: Cra's own window holds that.
-  const [app] = await mails();
-  const window = await target((url) => url === app.url);
+  // The app's page is the one in a window of its own size, not the tab's: that one has Cra's sidebar beside it.
+  let window;
+  for (const found of await mails()) {
+    const at = await Target.open(found.webSocketDebuggerUrl);
+    if (await at.eval(`matchMedia("(display-mode: standalone)").matches || outerWidth - innerWidth < 100`)) window = at;
+  }
+  if (!window) throw new Error("no window of the app's own");
   await window.eval(`document.getElementById("out").click()`);
   await until("a link to another site opens in Cra", async () => (await list()).some((t) => t.url.endsWith("/away")));
   if ((await mails()).length !== 2) throw new Error("the app left its site");

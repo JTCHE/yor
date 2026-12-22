@@ -25,6 +25,15 @@ test("capture_test", async () => {
     await real("tap Control_L+v");
     return until("the picture is pasted", () => shown.eval("window.pasted"));
   };
+  /** The capture stays up after a copy, until Escape. */
+  const copied = async () => {
+    await until("no toast is left", () => ui.eval(`!document.querySelector("output")?.textContent`));
+    await real("tap Control_L+c");
+    await until("copied", () => ui.eval(`document.querySelector("output")?.textContent.includes("Copied to Clipboard")`));
+    if (!(await ui.eval(`!!document.querySelector(".capture")`))) throw new Error("the capture went with the copy");
+    await real("tap Escape");
+    await until("Escape ends the mode", () => ui.eval(`!document.querySelector(".capture")`));
+  };
   const near = (is, want, what) => { if (Math.abs(is - want) > 2) throw new Error(`${what}: ${is}, not ${want}`); };
   const site = async (label) => {
     await ui.eval(`document.querySelector(".sites").click()`);
@@ -43,8 +52,7 @@ test("capture_test", async () => {
   await until("its menu, with the keys", () => ui.eval(`document.activeElement === document.querySelector(".capture .actions input")`));
   await sleep(300);
   picture("menu");
-  await real("tap Control_L+c");
-  await until("the mode is over", () => ui.eval(`!document.querySelector(".capture")`));
+  await copied();
   const element = await pasted();
   near(element.w, 200 * scale, "the element's width");
   near(element.h, 120 * scale, "its height");
@@ -56,7 +64,7 @@ test("capture_test", async () => {
   await real(`release ${await at(250, 200)}`);
   await until("the rectangle's menu", () => ui.eval(`!!document.querySelector(".capture .actions")`));
   picture("rectangle");
-  await real("tap Control_L+c");
+  await copied();
   const rectangle = await pasted();
   near(rectangle.w, 200 * scale, "the rectangle's width");
   near(rectangle.h, 140 * scale, "its height");

@@ -10,7 +10,7 @@ test("developer_test", async () => {
   const work = await page("/work");
   await until("a page of this computer has the developer bar", () => ui.eval(`!!document.querySelector("[data-bar] [data-glyph=info]")`));
   await until("40 px of it", () => ui.eval(`document.querySelector("[data-bar]").getBoundingClientRect().height === 40`));
-  await until("over the page, not on it", async () => (await ui.eval(`Math.round(screenY + document.querySelector("[data-bar]").getBoundingClientRect().bottom)`)) === (await work.eval("screenY")));
+  await until("over the page, not on it", async () => (await ui.eval(`Math.round(document.querySelector("main").getBoundingClientRect().height)`)) - 40 === (await work.eval("innerHeight")));
   await until("in its own type", () => ui.eval(`document.fonts.check("500 13px Inconsolata") && [...document.fonts].some((f) => f.family === "Inconsolata" && f.status === "loaded")`));
   picture("bar");
 

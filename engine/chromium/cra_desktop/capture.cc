@@ -76,30 +76,11 @@ Png Encode(const SkBitmap& bitmap) {
   return bytes ? base::MakeRefCounted<base::RefCountedBytes>(std::move(*bytes)) : nullptr;
 }
 
-void CaptureView(content::WebContents* contents, const std::string& window, int n) {
-  content::RenderWidgetHostView* view = contents->GetRenderWidgetHostView();
-  if (!view || !view->IsSurfaceAvailableForCopy()) {
-    Captured(window, n, nullptr);
-    return;
-  }
-  view->CopyFromSurface(gfx::Rect(), gfx::Size(), base::Seconds(2),
-                        base::BindPostTaskToCurrentDefault(base::BindOnce(
-                            [](const std::string& window, int n, const content::CopyFromSurfaceResult& result) {
-                              if (!result.has_value()) {
-                                Captured(window, n, nullptr);
-                                return;
-                              }
-                              base::ThreadPool::PostTaskAndReplyWithResult(FROM_HERE, {base::TaskPriority::USER_BLOCKING},
-                                                                           base::BindOnce(&Encode, result->bitmap), base::BindOnce(&Captured, window, n));
-                            },
-                            window, n)));
-}
-
-// PageCapture.swift's two DevTools calls: how large the page is, then its picture to the bottom. Gone with the second's answer.
-class FullPage : public content::DevToolsAgentHostClient {
+// PageCapture.swift's two DevTools calls: how large the page is, then its picture to the bottom; or only what shows of it. Gone with the last answer.
+class Screenshot : public content::DevToolsAgentHostClient {
  public:
-  FullPage(content::WebContents* contents, const std::string& window, int n)
-      : host_(content::DevToolsAgentHost::GetOrCreateFor(contents)), window_(window), n_(n) {}
+  Screenshot(content::WebContents* contents, const std::string& window, int n, bool whole)
+      : host_(content::DevToolsAgentHost::GetOrCreateFor(contents)), window_(window), n_(n), whole_(whole) {}
 
   void Start() {
     if (!host_->AttachClient(this)) {
@@ -107,7 +88,11 @@ class FullPage : public content::DevToolsAgentHostClient {
       End(nullptr);
       return;
     }
-    Send(1, "Page.getLayoutMetrics", base::DictValue());
+    if (whole_) {
+      Send(1, "Page.getLayoutMetrics", base::DictValue());
+    } else {
+      Send(2, "Page.captureScreenshot", base::DictValue().Set("format", "png"));
+    }
   }
 
   void DispatchProtocolMessage(content::DevToolsAgentHost* host, base::span<const uint8_t> message) override {
@@ -157,7 +142,7 @@ class FullPage : public content::DevToolsAgentHostClient {
     done_ = true;
     // Not while the host is still in its own call.
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce(
-        [](FullPage* self, Png png) {
+        [](Screenshot* self, Png png) {
           if (!self->closed_) {
             self->host_->DetachClient(self);
           }
@@ -170,9 +155,34 @@ class FullPage : public content::DevToolsAgentHostClient {
   scoped_refptr<content::DevToolsAgentHost> host_;
   const std::string window_;
   const int n_;
+  const bool whole_;
   bool done_ = false;
   bool closed_ = false;
 };
+
+void CaptureView(content::WebContents* contents, const std::string& window, int n) {
+  content::RenderWidgetHostView* view = contents->GetRenderWidgetHostView();
+  if (!view || !view->IsSurfaceAvailableForCopy()) {
+    Captured(window, n, nullptr);
+    return;
+  }
+  view->CopyFromSurface(gfx::Rect(), gfx::Size(), base::Seconds(1),
+                        base::BindPostTaskToCurrentDefault(base::BindOnce(
+                            [](base::WeakPtr<content::WebContents> contents, const std::string& window, int n, const content::CopyFromSurfaceResult& result) {
+                              if (!result.has_value()) {
+                                // A page with no text and no picture yet is on the screen, and still isn't given.
+                                if (contents) {
+                                  (new Screenshot(contents.get(), window, n, /*whole=*/false))->Start();
+                                } else {
+                                  Captured(window, n, nullptr);
+                                }
+                                return;
+                              }
+                              base::ThreadPool::PostTaskAndReplyWithResult(FROM_HERE, {base::TaskPriority::USER_BLOCKING},
+                                                                           base::BindOnce(&Encode, result->bitmap), base::BindOnce(&Captured, window, n));
+                            },
+                            contents->GetWeakPtr(), window, n)));
+}
 
 void Kept(const std::string& window, int n, const std::string& how, bool kept) {
   Tell(window, base::DictValue().Set("do", "captureKept").Set("n", n).Set("title", how).Set("on", kept));
@@ -188,7 +198,7 @@ bool RunCapture(content::WebContents* contents, const std::string& window, Profi
     if (!contents) {
       Captured(window, n, nullptr);
     } else if (title && *title == "full") {
-      (new FullPage(contents, window, n))->Start();
+      (new Screenshot(contents, window, n, /*whole=*/true))->Start();
     } else {
       CaptureView(contents, window, n);
     }

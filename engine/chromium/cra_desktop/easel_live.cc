@@ -10,6 +10,7 @@
 #include "base/containers/span.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
 #include "base/memory/weak_ptr.h"
@@ -108,6 +109,8 @@ class LivePage : public content::WebContentsDelegate, public content::DevToolsAg
     contents_->SetDelegate(this);
     contents_->SetAudioMuted(true);
     contents_->Resize(gfx::Rect(0, 0, order_.width, order_.height));
+    // As the Mac's agent page: a hidden page's timers go once a second.
+    awake_ = contents_->IncrementCapturerCount(gfx::Size(order_.width, order_.height), /*stay_hidden=*/false, /*stay_awake=*/false, /*is_activity=*/false);
     contents_->GetController().LoadURLWithParams(content::NavigationController::LoadURLParams(order_.url));
     timer_.Start(FROM_HERE, kFirst, base::BindRepeating(&LivePage::Tick, base::Unretained(this)));
   }
@@ -267,6 +270,7 @@ addEventListener('keydown', e => { if ([32, 33, 34, 35, 36, 37, 38, 39, 40].incl
   const base::TimeTicks started_ = base::TimeTicks::Now();
   base::ScopedObservation<Profile, ProfileObserver> profile_{this};
   std::unique_ptr<content::WebContents> contents_;
+  base::ScopedClosureRunner awake_;
   scoped_refptr<content::DevToolsAgentHost> host_;
   std::map<int, Then> asked_;
   int last_ = 0;

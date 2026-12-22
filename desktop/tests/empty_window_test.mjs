@@ -45,7 +45,7 @@ test("empty_window_test", async () => {
   let id;
   await until("the extension", () => target((url) => { const found = /^chrome-extension:\/\/([a-p]{32})\/worker\.js$/.exec(url); id = found?.[1] ?? id; return !!found; }));
   await send({ do: "setSetting", title: "addressBarPlacement", url: "toolbar" });
-  await until("the extension is known", () => ui.eval(`window.craEngine.send(${JSON.stringify(JSON.stringify({ do: "extensionAct", title: "pin", url: id }))})`));
+  await send({ do: "extensionAct", title: "pin", url: id });
   await until("pinned, it is there with its icon", () => ui.eval(`document.querySelector(".loose img")?.naturalWidth === 56`));
   await until("and the sidebar's button is at its foot", async () => (await has("aside footer [aria-label='Show Sidebar']")) && !(await has("aside header .toggle")));
   await sleep(500);

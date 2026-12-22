@@ -50,7 +50,7 @@ test("reader_test", async () => {
 
   await real("tap Control_L+Alt_L+r");
   await until("again", over);
-  await real(`click ${await at(200, 190)}`);
+  await real(`click ${await at(200, 158)}`);
   await page("/next");
   await until("another page ends it", () => ui.eval(`!document.querySelector('[aria-label="Reader Settings"]')`));
 
