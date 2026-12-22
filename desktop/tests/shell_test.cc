@@ -879,6 +879,13 @@ void Pages() {
   Expect(Send(R"({"do":"page","title":"allowPopups","on":true})") && told("allowPopups", source) && held(R"({\"ids\":[],\"urls\":[]})") && !Has("Pop-up Blocked"), "or its site is allowed");
   Expect(Send(R"({"do":"closeTab","id":")" + popped + "\"}"), "closed");
 
+  orders.clear();
+  Expect(Send(R"({"do":"openLinkInLittle","id":")" + source + R"(","url":"https://small.test/"})") && orders.find("\"do\":\"newWindow\"") != std::string::npos, "the page's menu opens a link in a Little Window");
+  const std::string here = window;
+  NewWindow(false);
+  cra_shell_window_closed(window.c_str());
+  Turn(here);
+
   // Another program.
   const auto wants = [&](int n) { return Send(R"({"do":"appAsked","id":")" + source + R"(","n":)" + std::to_string(n) + R"(,"title":"Mail","text":"mailto","url":"https://source.test","on":true})"); };
   orders.clear();
