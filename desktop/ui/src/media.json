@@ -1,0 +1,30 @@
+{
+  "grid" : {
+    "bottomPadding" : 4,
+    "frame" : 4,
+    "gap" : 16,
+    "hoverDuration" : 0.1,
+    "hoverScale" : 1.05,
+    "inset" : 12,
+    "padding" : 13,
+    "rimRadius" : 2,
+    "rowGap" : 8,
+    "tile" : 138,
+    "viewportOffset" : 1
+  },
+  "preview" : {
+    "close" : 0.16,
+    "corner" : 16,
+    "curve" : [
+      0.2,
+      0.75,
+      0.25,
+      1
+    ],
+    "header" : 46,
+    "inset" : 15,
+    "open" : 0.21,
+    "side" : 0.11516203703703703,
+    "top" : 0.12269372693726938
+  }
+}

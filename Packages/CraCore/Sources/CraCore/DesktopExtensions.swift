@@ -97,8 +97,8 @@ public struct DesktopExtensions: Sendable {
         }
     }
 
-    /// The "…" menu, without boosts, which this app doesn't have yet.
-    public static let more: [[MenuItem]] = SiteMoreMenu.groups.map { group in
-        group.filter { $0 != .manageBoosts && $0 != .newBoost }.map { .init(action: "\($0)", title: $0.title) }
-    }.filter { !$0.isEmpty }
+    /// The "…" menu. New Boost… is off without a page that takes a boost.
+    public static func more(boosts: Bool) -> [[MenuItem]] {
+        SiteMoreMenu.groups.map { $0.map { .init(action: $0 == .newBoost && !boosts ? "" : "\($0)", title: $0.title) } }
+    }
 }

@@ -17,7 +17,7 @@ extension Shell {
         "languageSettings", "clearBrowsingData", "manageExtensions", HistoryPage.action, "viewDownloads", "openPasswords",
         "appearanceAutomatic", "appearanceLight", "appearanceDark", "recentTab", "recentTabBackward", "recentTabAllSpaces", "recentTabAllSpacesBackward", "newTabInGroup",
         ReplacePinCommand.id, NewDocumentApp.commandID, "settings", "openExtensions", "clearCache", "clearCookies", "clearSiteData", "toggleToolbar",
-        "revealTab", "openLibrary", "showArchive", "manageSpaces", "newWindow", "newIncognitoWindow", "newBlankWindow",
+        "revealTab", "openLibrary", "showArchive", "viewMedia", "viewBoosts", "newBoost", "manageSpaces", "newWindow", "newIncognitoWindow", "newBlankWindow",
         "promoteLittleWindow", "littleWindowOpenInMenu", "newLittleWindow", "closeLittleWindows", OpenTabInLittleWindow.action,
         "importData", "pictureInPicture", "newProfile", "changeProfile",
     ]
@@ -170,6 +170,9 @@ extension Shell {
         case "openLibrary": openLibrary(nil, toggle: true)
         case "viewDownloads": openLibrary(.downloads, toggle: true)
         case "showArchive": openLibrary(.archive, toggle: false)
+        case "viewMedia": openLibrary(.media, toggle: false)
+        case "viewBoosts": openLibrary(.boosts, toggle: false)
+        case "newBoost": openBoost()
         case "manageSpaces": if !store.isStandalone(window: window) { openLibrary(.spaces, toggle: false) }
         case "openPasswords": store.createTab(url: "chrome://password-manager/passwords")
         case "appearanceAutomatic": store.settings.websiteAppearance = .automatic

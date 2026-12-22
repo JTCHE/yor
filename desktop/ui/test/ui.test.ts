@@ -5,10 +5,12 @@ import App from "../src/App.svelte";
 import { demoHost } from "../src/demo";
 import { favoriteColumns } from "../src/favorites";
 import { engineHost, type Command, type Host, type LittleState, type PeekState, type ShellState } from "../src/host";
+import { arc, look as boostLook, sparkAt, star } from "../src/boosts";
 import { rightAlt, shellKey } from "../src/keys";
 import { spot } from "../src/drop";
 import { layBar } from "../src/toolbar";
 import type { BarItem } from "../src/host";
+import { inPanel, inTile, look as mediaLook, onto, overhang, panelIn, tileSide } from "../src/media";
 import { cardSlot, cardsWidth, column, GlyphMotion, libraryWidth, pageWidth, rail } from "../src/library";
 import { bezier, settle, sidebarEase, springAt } from "../src/motion";
 import { buttonsBeside, cardIn, closing, look, opening, popAt, springEase, standing, stands, type Box, type Moment } from "../src/peek";
@@ -997,6 +999,80 @@ describe("the window", () => {
     expect(shelf()).toBeNull();
     expect(document.querySelector("main")!.style.width).toBe("");
   });
+  it("shows the computer's media once asked, previews them and steps through them", async () => {
+    const shelf = () => document.querySelector<HTMLElement>("aside[aria-label=Library]")!, tiles = () => [...shelf().querySelectorAll<HTMLElement>(".tile[title]:not([role])")];
+    const over = () => document.querySelector<HTMLElement>("[role=dialog]"), name = () => over()?.querySelector("strong")!.textContent;
+    const closed = () => vi.waitFor(() => { flushSync(); expect(over()).toBeNull(); });
+    const menu = (on: Element) => { on.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); flushSync(); return [...document.querySelectorAll("[role=menu] > *")].map((e) => e.tagName === "HR" ? "—" : e.textContent!.trim()); };
+    click("Library");
+    const tab = shelf().querySelector<HTMLElement>("[role=tab][aria-label=Media]")!;
+    expect(menu(tab)).toEqual(["Show media", "Documents✓", "Desktop✓", "Screenshots✓", "Downloads✓"]);
+    choose("Desktop✓");
+    expect(sent).toContainEqual({ do: "library", title: "mediaFolder", url: "desktop" });
+    tab.click();
+    flushSync();
+    expect(shelf().querySelector(".card strong")!.textContent).toBe("Your Media in the Library");
+    expect(shelf().querySelector<HTMLInputElement>("input")!.placeholder).toBe("Search Media…");
+    expect(shelf().querySelector(".filter")).toBeNull();
+    [...shelf().querySelectorAll("button")].find((b) => b.textContent === "Show Media")!.click();
+    flushSync();
+    expect(sent).toContainEqual({ do: "library", title: "mediaOn", on: true });
+    expect(tiles().map((t) => t.title)).toEqual(["Sunset.png", "Holiday.mp4", "Chart.webp"]);
+    expect(tiles().map((t) => !!t.querySelector(".play"))).toEqual([false, true, false]);
+    // The engine draws the file; a picture it can't draw has the system's icon, then nothing.
+    const picture = () => tiles()[0]!.querySelector("img");
+    expect(picture()!.getAttribute("src")).toBe("./media/thumb?size=276&t=1000&path=%2Fhome%2Fme%2FPictures%2FSunset.png");
+    picture()!.dispatchEvent(new Event("error")); flushSync();
+    expect(picture()!.getAttribute("src")).toContain("chrome://fileicon/?path=%2Fhome");
+    picture()!.dispatchEvent(new Event("error")); flushSync();
+    expect(picture()).toBeNull();
+    expect(menu(tab)).toEqual(["Show media", "Documents✓", "Desktop", "Screenshots✓", "Downloads✓", "—", "Hide Media"]);
+    document.querySelector("[role=menu]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); flushSync();
+    expect(menu(tiles()[1]!)).toEqual(["Copy Video", "—", "Show in Folder", "—", "Hide from Cra"]);
+    choose("Copy Video");
+    expect(sent).toContainEqual({ do: "library", title: "mediaCopy", url: "/home/me/Pictures/Holiday.mp4" });
+
+    tiles()[0]!.click(); flushSync();
+    expect(name()).toBe("Sunset.png");
+    expect(over()!.querySelector("header span")!.textContent).toBe("2 minutes ago");
+    expect(sent).toContainEqual({ do: "overlay", on: true });
+    expect(over()!.querySelector<HTMLButtonElement>("[aria-label=Previous]")!.disabled).toBe(true);
+    press("ArrowLeft", 37); expect(name()).toBe("Sunset.png");
+    press("ArrowRight", 39); expect(name()).toBe("Holiday.mp4");
+    expect(over()!.querySelector("video")!.getAttribute("src")).toContain("./media/file?t=999&path=%2Fhome%2Fme%2FPictures%2FHoliday.mp4");
+    press(" ", 32); expect(name()).toBe("Holiday.mp4"); // the video's
+    over()!.querySelector<HTMLElement>("[aria-label=More]")!.click(); flushSync();
+    choose("Hide from Cra");
+    expect(name()).toBe("Chart.webp"); // the next one
+    press("ArrowLeft", 37); expect(name()).toBe("Sunset.png");
+    press(" ", 32); await closed();
+    expect(shelf()).toBeTruthy(); // the Library stays
+    tiles()[1]!.click(); flushSync();
+    press("Escape", 27); await closed();
+    expect(shelf()).toBeTruthy();
+    tiles()[1]!.click(); flushSync();
+    over()!.querySelector<HTMLElement>(".open")!.click(); flushSync();
+    expect(sent).toContainEqual({ do: "library", title: "mediaOpen", url: "/home/me/Pictures/Chart.webp" });
+    await closed();
+    type("zzz", shelf().querySelector("input")!);
+    expect(shelf().querySelector(".none")!.textContent!.trim()).toBe("No matches");
+  });
+  it("places the media as the Mac does", () => {
+    expect([tileSide(304), tileSide(80), overhang(132)]).toEqual([132, 60, 5]);
+    expect(inTile(132)).toEqual({ x: 13, y: 26, w: 106, h: 80 });
+    expect(inTile(132, { w: 100, h: 200 })).toEqual({ x: 40, y: 13, w: 53, h: 106 });
+    const panel = panelIn(1728, 1084); // Arc's
+    expect(panel).toEqual({ x: 199, y: 133, w: 1330, h: 818 });
+    const media = inPanel({ w: 1600, h: 900 }, panel);
+    expect(media).toEqual({ x: 15, y: 67, w: 1300, h: 731 });
+    expect(mediaLook.preview.header).toBe(46);
+    // The panel put on a thumbnail: its picture lies on it.
+    const thumb = { x: 20, y: 300, w: 130, h: 73.1 }, [dx, dy, sx, sy] = onto(thumb, panel, media)!.match(/-?[\d.]+/g)!.map(Number) as [number, number, number, number];
+    const mx = panel.x + panel.w / 2, my = panel.y + panel.h / 2;
+    expect(mx + dx + (panel.x + media.x - mx) * sx).toBeCloseTo(20, 3);
+    expect(my + dy + (panel.y + media.y - my) * sy).toBeCloseTo(300, 3);
+    expect(onto(undefined, panel, media)).toBeUndefined();
+  });
   it("shows the spaces as cards, renamed and moved in place", () => {
     click("Library");
     document.querySelector<HTMLElement>("[role=tab][aria-label=Spaces]")!.click();
@@ -1021,6 +1097,173 @@ describe("the window", () => {
     expect(sent).toContainEqual({ do: "library", title: "moveSpace", id: "studio", n: 1 });
     expect(named()[0]).toBe("Nuit");
   });
+  const boostMenuOn = (on: Element) => { on.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); flushSync(); return [...document.querySelectorAll("[role=menu] > *")].map((e) => e.tagName === "HR" ? "—" : e.textContent!.trim()); };
+  it("lists the Library's Boosts: visits, turns, renames, shares and deletes them", () => {
+    const shelf = () => document.querySelector<HTMLElement>("aside[aria-label=Library]")!, rows = () => [...shelf().querySelectorAll<HTMLElement>(".row")];
+    const part = (i: number, of: string) => rows()[i]!.querySelector<HTMLElement>(of)!;
+    click("Library");
+    shelf().querySelector<HTMLElement>("[role=tab][aria-label=Boosts]")!.click(); flushSync();
+    expect(shelf().querySelector<HTMLInputElement>("input")!.placeholder).toBe("Search Boosts…");
+    expect(shelf().querySelector(".filter")).toBeNull();
+    expect(rows().map((r) => r.querySelector(".open")!.getAttribute("aria-label"))).toEqual(["Ink, example.com", "Calm, news.example, off", "Tidy, video.example"]);
+    expect(rows().map((r) => !!r.querySelector(".tile > svg"))).toEqual([false, true, false]); // off: struck through
+    part(1, "[role=switch]").click(); flushSync();
+    expect(sent).toContainEqual({ do: "boost", title: "toggle", id: "b-calm" });
+    expect(part(1, "[role=switch]").getAttribute("aria-checked")).toBe("true");
+    // Its own boosts can only be turned off.
+    expect(boostMenuOn(rows()[2]!)).toEqual(["Turn Off"]);
+    choose("Turn Off");
+    expect(sent).toContainEqual({ do: "boost", title: "toggle", id: "b-own" });
+    expect(boostMenuOn(rows()[1]!)).toEqual(["Rename", "Share Boost…", "Delete"]);
+    expect([...document.querySelectorAll<HTMLButtonElement>("[role=menuitem]")].map((b) => b.disabled)).toEqual([false, true, false]);
+    choose("Rename");
+    const field = () => rows()[1]!.querySelector<HTMLInputElement>("input")!;
+    expect(field().value).toBe("Calm");
+    field().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); flushSync();
+    expect(field()).toBeNull();
+    expect(sent.some((c) => c.do === "boost" && c.title === "rename")).toBe(false);
+    boostMenuOn(rows()[1]!); choose("Rename");
+    field().value = "Quiet"; field().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); flushSync();
+    expect(sent.filter((c) => c.do === "boost" && c.title === "rename")).toEqual([{ do: "boost", title: "rename", id: "b-calm", url: "Quiet" }]);
+    expect(part(1, ".title").textContent).toBe("Quiet");
+    boostMenuOn(rows()[0]!); choose("Share Boost…");
+    expect(sent).toContainEqual({ do: "boost", title: "share", id: "b-ink" });
+    boostMenuOn(rows()[1]!); choose("Delete");
+    expect(rows()).toHaveLength(2);
+    part(0, ".open").click(); flushSync();
+    expect(sent).toContainEqual({ do: "boost", title: "visit", id: "b-ink" });
+    type("zzz", shelf().querySelector("input")!);
+    expect(shelf().querySelector(".empty strong")!.textContent!.trim()).toBe("No matches");
+  });
+  it("edits a Boost beside the page", () => {
+    const panel = () => document.querySelector<HTMLElement>(".place [role=dialog]"), labelled = (l: string) => panel()!.querySelector<HTMLElement>(`[aria-label="${l}"]`)!;
+    const press = (l: string) => { labelled(l).click(); flushSync(); }, named = (t: string) => { [...panel()!.querySelectorAll("button")].find((b) => b.textContent!.trim() === t)!.click(); flushSync(); };
+    const items = () => [...document.querySelectorAll("[role=menuitem]")].map((e) => e.textContent!.trim());
+    click("Site Control Center");
+    const site = document.querySelector<HTMLElement>("[aria-label='Site Control Center'][role=dialog]")!;
+    expect([...site.querySelectorAll("h2")].map((h) => h.firstChild!.textContent)).toEqual(["Extensions", "Boosts", "Settings"]);
+    expect([...site.querySelectorAll(".boost")].map((b) => b.textContent!.trim())).toEqual(["InkEnabled", "TidyEnabled"]);
+    expect(site.querySelectorAll(".edit")).toHaveLength(1); // not Cra's own
+    site.querySelector<HTMLElement>(".boost .switch")!.click(); flushSync();
+    expect(sent).toContainEqual({ do: "boost", title: "toggle", id: "b-ink" });
+    expect(site.querySelector(".boost")!.textContent).toContain("Disabled");
+    site.querySelector<HTMLElement>("[aria-label='New Boost']")!.click(); flushSync();
+    expect(sent).toContainEqual({ do: "siteAct", title: "newBoost" });
+    expect(panel()!.getAttribute("aria-label")).toBe("My Boost");
+    expect(panel()!.style.width).toBe("183px");
+    // The page keeps its keys: the panel is a cover, not an overlay.
+    expect(sent.filter((c) => c.do === "overlay").at(-1)).toEqual({ do: "overlay", on: false });
+    expect(sent.some((c) => c.do === "notice")).toBe(true);
+    expect(labelled("Undo")).toHaveProperty("disabled", true);
+    press("Invert lightness");
+    expect(sent.at(-1)).toEqual({ do: "boost", title: "invert" });
+    expect(labelled("Invert lightness").getAttribute("aria-pressed")).toBe("true");
+    press("Undo");
+    expect(sent.at(-1)).toEqual({ do: "boost", title: "undo" });
+    const fonts = panel()!.querySelectorAll<HTMLElement>(".fonts button");
+    expect(fonts).toHaveLength(boostLook.fonts.length);
+    fonts[2]!.click(); flushSync();
+    expect(sent.at(-1)).toEqual({ do: "boost", title: "font", n: 2 });
+    expect(panel()!.querySelectorAll(".picked")).toHaveLength(1);
+    named("Size");
+    expect(items()).toEqual(boostLook.sizes.map((s) => s.title));
+    choose(boostLook.sizes[4]!.title);
+    expect(sent).toContainEqual({ do: "boost", title: "size", n: 4 });
+    named("Case");
+    choose(boostLook.cases[1]!);
+    expect(sent).toContainEqual({ do: "boost", title: "case", n: 1 });
+    const wheel = labelled("Color");
+    wheel.setPointerCapture = () => {}; // no pointer of that id here
+    wheel.getBoundingClientRect = () => ({ x: 100, y: 200, width: 147, height: 147 }) as DOMRect;
+    for (const [kind, x, y] of [["pointerdown", 173.5, 303.5], ["pointermove", 183.5, 273.5], ["pointerup", 0, 0], ["pointermove", 1, 1]] as const) wheel.dispatchEvent(new MouseEvent(kind, { bubbles: true, clientX: x, clientY: y }));
+    flushSync();
+    expect(sent.slice(-3)).toEqual([{ do: "boost", title: "press", x: 0, y: 30 }, { do: "boost", title: "drag", x: 10, y: 0 }, { do: "boost", title: "release" }]);
+    press("Advanced color controls");
+    const range = document.querySelector<HTMLInputElement>(".advanced input")!;
+    expect([...document.querySelectorAll(".advanced label")].map((l) => l.textContent)).toEqual(["Contrast", "Brightness", "Original Saturation"]);
+    range.value = "70"; range.dispatchEvent(new Event("input", { bubbles: true })); flushSync();
+    expect(sent.at(-1)).toEqual({ do: "boost", title: "contrast", x: 70 });
+    window.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true })); flushSync();
+    named("My Boost");
+    expect(items()).toEqual(["Rename this Boost…", "Shuffle", "Reset all Edits", "Delete this Boost", "Share Boost…", "All Boosts…"]);
+    choose("Rename this Boost…");
+    expect(sent).toContainEqual({ do: "boost", title: "askRename" });
+    // Code.
+    named("Code");
+    expect(panel()!.style.width).toBe("480px");
+    const text = () => panel()!.querySelector("textarea")!;
+    expect(text().getAttribute("aria-label")).toBe("CSS");
+    text().value = "p { color: red }"; text().dispatchEvent(new Event("input", { bubbles: true })); flushSync();
+    expect(sent.at(-1)).toEqual({ do: "boost", title: "css", url: "p { color: red }" });
+    expect(panel()!.querySelector("[aria-label='Refresh this Page']")).toBeNull();
+    named("JS");
+    expect(text().getAttribute("aria-label")).toBe("JavaScript");
+    expect(text().value).toBe("");
+    press("Refresh this Page");
+    expect(sent.at(-1)).toEqual({ do: "boost", title: "reload" });
+    press("Show Selector Picker");
+    expect(labelled("Hide Selector Picker").getAttribute("aria-pressed")).toBe("true");
+    named("Back");
+    press("Done");
+    expect(sent).toContainEqual({ do: "boost", title: "close" });
+    expect(panel()).toBeNull();
+  });
+  it("zaps: a shelf under the page puts things back", () => {
+    const shelf = () => document.querySelector<HTMLElement>("[role=toolbar][aria-label=Zap]"), cells = () => [...shelf()!.querySelectorAll<HTMLElement>(".cells button")];
+    shell.send({ do: "perform", title: "newBoost" }); flushSync();
+    const zap = () => document.querySelector<HTMLElement>(".place [aria-label^=Zap]")!;
+    zap().click(); flushSync();
+    expect(sent).toContainEqual({ do: "boost", title: "zap" });
+    expect(shelf()!.textContent).toContain("Click elements on the page to Zap them");
+    expect(document.querySelector("main")!.style.marginBottom).toContain("58px"); // the page gives it its room
+    for (const url of ["#ad", ".promo"]) shell.send({ do: "boost", title: "zapped", url });
+    flushSync();
+    expect(zap().getAttribute("aria-label")).toBe("Zap, 2");
+    expect(cells().map((c) => c.getAttribute("aria-label"))).toEqual(["Restore #ad", "Restore .promo"]);
+    expect(shelf()!.textContent).toContain("Click to unzap");
+    cells()[1]!.dispatchEvent(new MouseEvent("pointerenter")); flushSync();
+    expect(sent.at(-1)).toEqual({ do: "boost", title: "dim", on: true });
+    expect(shelf()!.querySelector(".pill")!.textContent).toBe("Restore .promo");
+    cells()[1]!.click(); flushSync();
+    expect(sent.slice(-2)).toEqual([{ do: "boost", title: "dim", on: false }, { do: "boost", title: "unzap", n: 1 }]);
+    expect(cells()).toHaveLength(1);
+    shelf()!.querySelector<HTMLElement>(".end")!.click(); flushSync();
+    expect(shelf()).toBeNull();
+  });
+  it("offers a picked element's selectors, once", () => {
+    const picked = () => sent.filter((c) => c.do === "boost" && c.title === "picked");
+    shell.send({ do: "perform", title: "newBoost" });
+    shell.send({ do: "boost", title: "clicked" }); flushSync();
+    expect([...document.querySelectorAll<HTMLButtonElement>("[role=menuitem]")].map((b) => b.disabled)).toEqual([false, true, true]);
+    choose("Copy selector for this element");
+    expect(picked()).toEqual([{ do: "boost", title: "picked", url: "copyThis" }]);
+    expect(document.querySelector("[role=menu]")).toBeNull();
+    // Closed with nothing chosen, the page picks on.
+    shell.send({ do: "boost", title: "clicked" }); flushSync();
+    document.querySelector("[role=menu]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); flushSync();
+    expect(picked().at(-1)).toEqual({ do: "boost", title: "picked" });
+    expect(document.querySelector("[role=menu]")).toBeNull();
+  });
+  it("New Boost is in the + menu and the open tab's, for a website", () => {
+    const boost = () => [...document.querySelectorAll<HTMLButtonElement>("[role=menuitem]")].find((b) => b.textContent!.trim() === "New Boost")!;
+    click("Create");
+    expect(boost().disabled).toBe(false);
+    choose("New Boost");
+    expect(sent).toContainEqual({ do: "perform", title: "newBoost" });
+    const row = document.querySelector("nav [aria-current=page]")!;
+    expect(boostMenuOn(row)).toContain("Customize Page…");
+    choose("Customize Page…");
+    expect(sent.filter((c) => c.do === "perform" && c.title === "newBoost")).toHaveLength(2);
+  });
+  it("draws the Boosts' arc and sparks as the Mac does", () => {
+    expect(arc([10, 0], Math.PI / 2)).toMatch(/^M10 0A10 10 0 0 1 [\d.e-]+ 10$/);
+    expect(arc([10, 0], 5)).toContain("A10 10 0 1 1");
+    expect(star(1)).toMatch(/^M0 -1Q0.180 -0.180 1 0Q0.180 0.180 0 1/);
+    const s = boostLook.sparks[0]!;
+    expect(sparkAt(0, s.start).scale).toBe(0);
+    expect(sparkAt(0, s.start + s.life / 2).scale).toBeCloseTo(1);
+    expect(sparkAt(0, 3).turn).toBe(90);
+  });
   it("opens the Site Control Center: runs, pins and removes an extension, and closes", () => {
     const panel = () => document.querySelector<HTMLElement>("[aria-label='Site Control Center'][role=dialog]");
     const last = () => sent.filter((c) => c.do !== "overlay").at(-1);
@@ -1038,7 +1281,7 @@ describe("the window", () => {
     expect(last()).toEqual({ do: "extensionAct", title: "remove", url: "anchor" });
     click("Site Control Center");
     // The site's own switch, which leaves the panel open.
-    const blocking = () => panel()!.querySelector<HTMLElement>(".switch")!;
+    const blocking = () => panel()!.querySelector<HTMLElement>("section:last-of-type .switch")!;
     expect(blocking().getAttribute("aria-label")).toBe("Ad Blocking, On");
     blocking().click();
     flushSync();

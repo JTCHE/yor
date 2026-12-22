@@ -2,16 +2,19 @@
 <script lang="ts">
   import DownloadBadge from "./DownloadBadge.svelte";
   import Favicon from "./Favicon.svelte";
+  import BoostList from "./BoostList.svelte";
   import type { Command, LibraryAct, LibraryPage, LibraryRow, LibraryState, ShellState } from "./host";
   import Icon from "./Icon.svelte";
   import { column, rail } from "./library";
+  import Media from "./Media.svelte";
+  import { foldersMenu } from "./media";
   import { downloadMenu, type MenuItem } from "./menus";
   import RailIcon from "./RailIcon.svelte";
   import SpaceCards from "./SpaceCards.svelte";
 
-  let { library, shell, dark, lines, inside, width, x, send, open }: {
+  let { library, shell, dark, lines, inside, width, x, send, open, show }: {
     library: LibraryState; shell: ShellState; dark: boolean; lines: string; inside: string; width: number; x: number; send: (c: Command) => void;
-    open: (items: MenuItem[], x: number, y: number, up?: boolean) => void;
+    open: (items: MenuItem[], x: number, y: number, up?: boolean) => void; show: (path: string, from: DOMRect) => void;
   } = $props();
   const act = (title: LibraryAct, more: { id?: string; url?: string; on?: boolean } = {}) => send({ do: "library", title, ...more });
   let height = $state(800);
@@ -21,7 +24,7 @@
 
   function railMenu(event: MouseEvent, page: LibraryPage) {
     event.preventDefault();
-    const items: MenuItem[] = page === "downloads" ? [{ title: "Open Downloads Folder", run: { do: "library", title: "openFolder" } }]
+    const items: MenuItem[] = page === "media" ? (library.media ? foldersMenu(library.media) : []) : page === "downloads" ? [{ title: "Open Downloads Folder", run: { do: "library", title: "openFolder" } }]
       : page === "archive" ? [{ title: "Clear Archive", off: !library.canClear, run: { do: "perform", title: "clearArchive" } }] : [];
     if (items.length) open(items, event.clientX, event.clientY);
   }
@@ -35,10 +38,11 @@
   const pick = (row: LibraryRow) => { if (!row.download) act("restore", { id: row.id }); else if (row.download.path) send({ do: "downloadAct", title: "open", url: row.id }); };
   /** The last days asked past, so that a scroll asks once. */
   let asked: unknown;
+  const rows = $derived(library.page === "media" ? library.media : library.days);
   function scrolled(event: Event) {
     const list = event.currentTarget as HTMLElement;
-    if (!library.more || asked === library.days || list.scrollTop + list.clientHeight < list.scrollHeight - 600) return;
-    asked = library.days;
+    if (!library.more || asked === rows || list.scrollTop + list.clientHeight < list.scrollHeight - 600) return;
+    asked = rows;
     act("more");
   }
 </script>
@@ -72,7 +76,10 @@
           {#if library.hasFilter}<button class={["filter", { on: library.filterActive }]} onclick={() => act("filter", { on: true })}><Icon name="filter" size={14} line={1.4} />Filter</button>{/if}
         </div>
       {/if}
-      <div class="list" onscroll={scrolled}>
+      {#if library.page === "media" && library.media}{#key library.page}<Media {library} media={library.media} {dark} {send} {open} {show} {scrolled} />{/key}
+      {:else}
+      {#if library.page === "boosts"}<BoostList boosts={library.boosts ?? []} {dark} {send} {open} />
+      {:else}<div class="list" onscroll={scrolled}>
         {#each library.days as day (day.day)}
           <h4>{day.day}</h4>
           {#each day.rows as row (row.id)}
@@ -94,10 +101,11 @@
             </div>
           {/each}
         {/each}
-      </div>
+      </div>{/if}
       {#if library.empty}{#key library.page}
-        <div class="empty"><Icon name={library.page === "archive" ? "archive" : "downCircle"} size={56} line={2.6} /><strong>{library.empty.title}</strong>{#if library.empty.detail}<p>{library.empty.detail}</p>{/if}</div>
+        <div class="empty"><Icon name={library.page === "archive" ? "archive" : library.page === "boosts" ? "brush" : "downCircle"} size={56} line={2.6} /><strong>{library.empty.title}</strong>{#if library.empty.detail}<p>{library.empty.detail}</p>{/if}</div>
       {/key}{/if}
+      {/if}
     {/if}
   </div>
 </aside>

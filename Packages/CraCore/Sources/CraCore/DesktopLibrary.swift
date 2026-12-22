@@ -3,7 +3,7 @@ import Foundation
 /// A window's Library on Windows and Linux: the page it shows, its search and its filters, as LibraryView keeps them.
 public struct DesktopLibrary: Equatable, Sendable {
     /// Of Arc's pages, those this app has: the others aren't on its rail.
-    static let made: Set<LibraryPage> = [.downloads, .spaces, .archive]
+    static let made: Set<LibraryPage> = [.media, .downloads, .spaces, .boosts, .archive]
     public static func offered(incognito: Bool) -> [LibraryPage] { LibraryPage.offered(incognito: incognito).filter(made.contains) }
 
     /// Nil while it is closed.

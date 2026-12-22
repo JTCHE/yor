@@ -1,9 +1,11 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { fade } from "svelte/transition";
+  import BoostEditor from "./BoostEditor.svelte";
+  import { boost, look as boostLook, pickMenu } from "./boosts";
   import CommandBar from "./CommandBar.svelte";
   import Elsewhere from "./Elsewhere.svelte";
-  import type { Command, Host, LibraryState, Row, ShellState, IconOf } from "./host";
+  import type { BoostPick, Command, Host, LibraryState, Row, ShellState, IconOf } from "./host";
   import { held, rightAlt, shellKey } from "./keys";
   import Library from "./Library.svelte";
   import Little from "./Little.svelte";
@@ -11,6 +13,7 @@
   import Lights from "./Lights.svelte";
   import IconPicker from "./IconPicker.svelte";
   import Menu from "./Menu.svelte";
+  import MediaPreview from "./MediaPreview.svelte";
   import type { MenuItem } from "./menus";
   import { moves, settle, sidebarEase, spaceMs } from "./motion";
   import { colours as coloursOf } from "./palette";
@@ -27,11 +30,14 @@
   import Import from "./Import.svelte";
   import Settings from "./Settings.svelte";
   import ThemeEditor from "./ThemeEditor.svelte";
+  import ZapShelf from "./ZapShelf.svelte";
   import Sidebar from "./Sidebar.svelte";
 
   let { host }: { host: Host } = $props();
   let shell = $state.raw<ShellState>();
   let menu = $state.raw<{ items: MenuItem[]; x: number; y: number; up?: boolean }>();
+  /** The picture of Library ▸ Media that is open, and where its tile was. */
+  let media = $state.raw<{ path: string; from: DOMRect }>();
   /** Change Space Icon… and a split's: the picker points at that icon. */
   let picking = $state.raw<{ id: string; x: number; y: number; up: boolean }>();
   function pickIcon({ id, at }: { id: string; at: string }) {
@@ -131,7 +137,7 @@
   const panes = $derived(shell?.panes);
   const away = (id: string) => shell?.elsewhere.includes(id) ?? false;
   const colours = $derived(space && coloursOf(space));
-  const over = $derived(!!shell?.bar || !!menu || !!picking || !!shell?.makingSpace || !!shell?.settings || !!shell?.importing || !!shell?.dialog || !!shell?.profileDialog || !!shell?.switcher || !!shell?.theme || !!shell?.siteControls || !!shell?.ring || !!shell?.little?.menu || !!shell?.little?.extensionsOpen);
+  const over = $derived(!!shell?.bar || !!menu || !!picking || !!media || !!shell?.makingSpace || !!shell?.settings || !!shell?.importing || !!shell?.dialog || !!shell?.profileDialog || !!shell?.switcher || !!shell?.theme || !!shell?.siteControls || !!shell?.ring || !!shell?.little?.menu || !!shell?.little?.extensionsOpen);
   /** Everything but the page's place: the page shows through when the interface is in front, and never blinks as it comes or goes. */
   const holes = $derived.by(() => {
     if (!row || !hole) return undefined;
@@ -280,6 +286,16 @@
     altRight = rightAlt(event, altRight);
     if (["Control", "Shift", "Alt"].includes(event.key)) send({ do: "key", code: event.keyCode, modifiers: held(event), up: true });
   }
+  // The Boost picker's menu, where the page was clicked; closed with nothing chosen, the page picks on.
+  const pick = $derived(JSON.stringify(shell?.boost?.pick));
+  $effect(() => {
+    const at = pick && (JSON.parse(pick) as BoostPick), box = untrack(() => hole);
+    if (!at || !box) return;
+    const items = pickMenu(at);
+    menu = { items, x: box.x + at.x, y: box.y + at.y };
+    return () => { if (menu?.items === items) menu = undefined; };
+  });
+  const closeMenu = (chosen = false) => { menu = undefined; if (!chosen && shell?.boost?.pick) send(boost("picked")); };
   $effect(() => { if (menu || picking) { send({ do: "sidebarHold", on: true }); return () => send({ do: "sidebarHold", on: false }); } });
   function key(event: KeyboardEvent) {
     altRight = rightAlt(event, altRight);
@@ -291,7 +307,7 @@
     }
     if (event.key === "Escape" && !held(event) && peek && !over) { event.preventDefault(); return send({ do: "key", code: 27, modifiers: event.repeat ? 8 : 0 }); }
     if (shell?.ring && !held(event) && !["Control", "Shift", "Alt", "Meta"].includes(event.key)) { event.preventDefault(); return send({ do: "ring", title: event.key }); }
-    const press = shellKey(event, event.target instanceof HTMLInputElement, altRight || !windows);
+    const press = shellKey(event, event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement, altRight || !windows);
     if (!press) return;
     event.preventDefault();
     send({ do: "key", ...press });
@@ -337,7 +353,7 @@
     {/if}
     </div>
     {#if reveal && library}
-      <Library {library} {shell} dark={space.palette.dark} lines={space.palette.railLines} inside={space.palette.railInside} width={wide} x={(reveal - 1) * wide} {send} open={(items, x, y, up) => (menu = { items, x, y, up })} />
+      <Library {library} {shell} dark={space.palette.dark} lines={space.palette.railLines} inside={space.palette.railInside} width={wide} x={(reveal - 1) * wide} {send} open={(items, x, y, up) => (menu = { items, x, y, up })} show={(path, from) => (media = { path, from })} />
       <div class="lights"><Lights {send} /></div>
     {/if}
     {#if out}<div class="out" style:width="{width + 5}px" {@attach cover(width)}></div>{/if}
@@ -345,10 +361,12 @@
       ondblclick={() => send({ do: "sidebarResize", title: "reset" })}></div>{/if}
     <main style:flex={reveal ? "none" : undefined} style:width={reveal ? `${pageWidth(around, wide, tabbed ? width : undefined, inset)}px` : undefined}
       style:transform={back.x === 1 && back.y === 1 ? undefined : `scale(${back.x}, ${back.y})`} style:clip-path={mainCut}
+      style:margin-bottom={shell.boost?.shelf ? `calc(var(--contentInset) + ${boostLook.shelf}px)` : undefined}
       style:margin-left={reveal ? `${tabbed ? 0 : Math.max(0, inset - column)}px` : undefined} class={{ alone: !shell.sidebar, blank: !row, bare: panes || !row || away(row.id) }} bind:this={page} role="presentation" ondragover={overPanes} ondragleave={leavePanes} ondrop={dropOnPanes}>
       {#if panes}<Panes {panes} window={shell.window} {away} slide={shell.slide} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />
       {:else if tab && away(tab.id)}{#key tab.id}<Elsewhere window={shell.window} id={tab.id} {send} />{/key}
       {:else if drag.tab}<div class="over" {@attach cover()}></div>{/if}
+      {#if shell.boost?.shelf}<ZapShelf shelf={shell.boost.shelf} zapped={shell.boost.editor.zapped} {send} />{/if}
     </main>
     {#if backness}
       <div class="veil" style:clip-path={peekCut}><div class="veil" style:clip-path={veiled}><div class="ground" style:background={space.palette.ground} style:opacity={Math.min(1, Math.max(0, (1 - peekLook.pageAlpha) * backness))}>
@@ -359,6 +377,7 @@
       <div class="dismiss" style:left="{Math.max(peekLook.dismissInset, peekArea.x)}px" style:inset-block="{peekLook.dismissInset}px" style:right="{peekLook.dismissInset}px" role="presentation" onclick={() => send({ do: "peek", id: peek.id, title: "background" })}></div>
       {#key peek.id}<Peek {peek} area={peekArea} card={peekCard} lands={(there) => (peekLanded = there)} {veil} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}
     {/if}
+    {#if shell.boost}{#key shell.boost.editor.id}<BoostEditor editor={shell.boost.editor} width={around} height={tall} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}{/if}
     {#if shell.bar}<CommandBar bar={shell.bar} dark={shell.incognito} {send} />{/if}
     {#if shell.makingSpace}<NewSpace {send} />{/if}
     {#if shell.settings}<Settings settings={shell.settings} {send} />{/if}
@@ -367,7 +386,8 @@
     {#if shell.switcher}<Switcher switcher={shell.switcher} {send} />{/if}
     {#if shell.permission}{#key shell.permission.n}<Permission permission={shell.permission} sidebar={shell.sidebar} width={column} {cover} {send} />{/key}{/if}
     {#if shell.siteControls}<SiteControls controls={shell.siteControls} sidebar={beside} width={column + off} {send} open={(items, x, y) => (menu = { items, x, y })} />{/if}
-    {#if menu}<Menu {...menu} {send} pick={pickIcon} close={() => (menu = undefined)} />{/if}
+    {#if media}<MediaPreview library={shell.library} {...media} width={around} height={tall} still={!!menu} {send} open={(items, x, y) => (menu = { items, x, y })} close={() => (media = undefined)} />{/if}
+    {#if menu}<Menu {...menu} {send} pick={pickIcon} close={closeMenu} />{/if}
     {#if picking && picked}<IconPicker {...picking} {...picked} {send} close={() => (picking = undefined)} />{/if}
     {#if shell.profileDialog}<ProfileDialog asked={shell.profileDialog} spaces={shell.spaces} profiles={shell.profiles ?? []} {send} />{/if}
     {#if shell.dialog}{#key shell.dialog.title}<Dialog dialog={shell.dialog} {send} />{/key}{/if}

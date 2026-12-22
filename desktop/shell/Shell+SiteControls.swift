@@ -7,6 +7,9 @@ struct SiteControlsState: Encodable, Equatable {
     var more: [[DesktopExtensions.MenuItem]]
     /// Settings: a switch for this site each.
     var settings: [Setting]
+    /// The page takes a boost; the site's own.
+    var canBoost: Bool
+    var boosts: [DesktopBoosts.Row]
     var secure: Bool
     /// The pinned badge and the picker's ring on a light popover (SiteControlCenterTones); nil without a theme colour.
     var accent: String?
@@ -32,8 +35,8 @@ extension Shell {
     var siteControlsState: SiteControlsState? {
         guard siteControls else { return nil }
         let theme = store.space(store.focusedSpaceID)?.theme.resolved(systemDark: shownDark)
-        return .init(tiles: extensions.tiles, more: DesktopExtensions.more,
-                     settings: siteSettings,
+        return .init(tiles: extensions.tiles, more: DesktopExtensions.more(boosts: canBoost),
+                     settings: siteSettings, canBoost: canBoost, boosts: canBoost ? DesktopBoosts.onSite(shownURL, BoostStore.shared.boosts) : [],
                      secure: ConnectionSecurity.isSecure(url: shownURL, status: shownPage.flatMap { connections[$0] }),
                      accent: SiteControlCenterTones.lightAccent(themeColor: theme.flatMap { $0.accent ?? $0.colors.first }).map(DesktopPalette.css))
     }
@@ -115,6 +118,8 @@ extension Shell {
         case "clearCache": clear(.cache)
         case "clearCookies": clear(.cookies)
         case "clearSiteData": clear(.siteData)
+        case "newBoost": openBoost()
+        case "manageBoosts": openLibrary(.boosts, toggle: false)
         case "manageExtensions": store.createTab(url: DesktopExtensions.managePage)
         case "addExtension": store.createTab(url: DesktopExtensions.webStore)
         case "allSiteSettings": if let page = SiteSettingsPage.url(for: shownURL) { store.createTab(url: page) }

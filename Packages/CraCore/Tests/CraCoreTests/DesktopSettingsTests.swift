@@ -57,7 +57,7 @@ import Testing
     @Test func tabsAreTheMacs() {
         let tabs = DesktopSettings.tabs()
         #expect(tabs.map(\.title) == ["Cra", "General", "Profiles", "Design", "Tabs & Links", "Shortcuts", "System", "Privacy"])
-        #expect(tabs.map { $0.pages.map(\.title) } == [[], [], [], ["Command bar"], ["Behavior", "New tabs", "Views"], [], ["About"], []])
+        #expect(tabs.map { $0.pages.map(\.title) } == [[], [], [], ["Pages", "Command bar"], ["Behavior", "New tabs", "Views"], [], ["About"], []])
         #expect(DesktopSettings.tabs(fullName: "Ada Lovelace").first?.title == "Ada")
         #expect(DesktopSettings.Page.allCases.allSatisfy { page in tabs.contains { $0.id == page.tab.rawValue && ($0.first == page || $0.pages.contains { $0.id == page }) } })
     }

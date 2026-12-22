@@ -357,6 +357,131 @@ void Library() {
          "which is hidden again as it leaves, and stays when asked for");
 }
 
+// Library > Media: nothing read before Show Media, then the folders ticked, off the main thread.
+void Media() {
+  auto act = [](const std::string& title, const std::string& more = "") { return Send("{\"do\":\"library\",\"title\":\"" + title + "\"" + more + "}"); };
+  const std::string folder = std::getenv("CRA_TEST_DOWNLOADS_DIR"), picture = folder + "/Sunset.PNG", film = folder + "/film.mp4";
+  std::ofstream(picture) << "p";
+  std::ofstream(film) << "f";
+  const auto of = [&](const std::string& path) { return ",\"url\":\"" + path + "\""; };
+  Expect(Send("{\"do\":\"perform\",\"title\":\"viewMedia\"}") && Has("\"page\":\"media\"") && Has("\"enabled\":false") && !Has("Sunset") && !Has("\"empty\":{"), "View Media shows its page, which reads nothing yet");
+  Expect(!act("mediaCopy", of(picture)), "nor gives anything");
+  for (const char* other : {"documents", "desktop", "screenshots"}) Expect(act("mediaFolder", ",\"url\":\"" + std::string(other) + "\""), "a folder is unticked");
+  Expect(!act("mediaFolder", ",\"url\":\"music\""), "none there isn't");
+  Expect(Has(R"({"id":"desktop","on":false,"title":"Desktop"})") && Has(R"({"id":"downloads","on":true,"title":"Downloads"})"), "the menu's ticks");
+  Expect(act("mediaOn", ",\"on\":true") && Has("\"enabled\":true"), "Show Media");
+  Until([] { return Has("\"name\":\"Sunset.PNG\""); }, "the pictures come");
+  Expect(Has("\"name\":\"film.mp4\"") && Has("\"video\":true") && Has("\"age\":\"Just now\"") && !Has("\"name\":\"other.txt\""), "and the videos, nothing else");
+  Expect(act("search", ",\"url\":\"SUN\"") && Has("Sunset.PNG") && !Has("film.mp4"), "a search narrows them at once");
+  Expect(act("search", ",\"url\":\"nothing\"") && Has("\"No matches\"") && act("search", ",\"url\":\"\""), "to none");
+  Until([] { return Has("film.mp4"); }, "and back");
+  orders.clear();
+  Expect(act("mediaOpen", of(picture)) && orders == "{\"run\":{\"do\":\"openFile\",\"text\":\"" + picture + "\"}}", "opens one in its app");
+  orders.clear();
+  Expect(act("mediaCopy", of(picture)) && act("mediaShow", of(film)) && orders.find("copyFile") != std::string::npos && orders.find("showFile") != std::string::npos, "copies, shows");
+  Expect(!act("mediaOpen", of(folder + "/other.txt")) && !act("mediaHide", of("/etc/passwd")), "only what is there");
+  Expect(act("mediaHide", of(film)) && !Has("film.mp4"), "hides one");
+  Until([] { return Has("Sunset.PNG"); }, "alone");
+  Expect(act("mediaFolder", ",\"url\":\"downloads\""), "with no folder");
+  Until([] { return Has("you show appear here."); }, "there is nothing here yet");
+  for (const char* each : {"documents", "desktop", "screenshots", "downloads"}) Expect(act("mediaFolder", ",\"url\":\"" + std::string(each) + "\""), "all ticked again");
+  Expect(act("mediaOn", ",\"on\":false") && Has("\"enabled\":false") && !Has("\"empty\":{") && act("leave") && !Has("\"library\":{"), "Hide Media");
+  std::filesystem::remove(picture);
+  std::filesystem::remove(film);
+}
+
+// Boosts: the Mac's store and editor, on a page the engine shows. An answer to a script comes as Picture in Picture's look.
+void Boosts() {
+  const auto act = [](const std::string& title, const std::string& more = "") { return Send("{\"do\":\"boost\",\"title\":\"" + title + "\"" + more + "}"); };
+  const auto text = [](const std::string& t) { return ",\"url\":\"" + t + "\""; };
+  const auto ordered = [](const std::string& what) { return orders.find(what) != std::string::npos; };
+  const auto of = [](const std::string& id) { return ",\"id\":\"" + id + "\""; };
+  // By the number the last look at `what` was asked with.
+  const auto answer = [&](const std::string& page, const std::string& what, const std::string& said) {
+    const size_t look = orders.rfind("try{a=" + what);
+    if (look == std::string::npos) return false;
+    const size_t at = orders.find("cra-answer ", look);
+    const std::string n = orders.substr(at + 11, orders.find(' ', at + 11) - at - 11);
+    return Send("{\"do\":\"pictureFound\",\"id\":\"" + page + "\",\"title\":\"cra-answer " + n + " " + said + "\"}");
+  };
+  Expect(Send("{\"do\":\"openTab\",\"url\":\"chrome://version\",\"title\":\"Version\"}") && Send("{\"do\":\"perform\",\"title\":\"newBoost\"}") && Has("Boosts Work on Websites") && !Has("\"boost\":{"), "only a website takes one");
+  Expect(Send("{\"do\":\"siteControls\",\"on\":true}") && Has("\"canBoost\":false") && Has(R"({"action":"","title":"New Boost…"})") && Send("{\"do\":\"siteControls\",\"on\":false}"), "the site's menu says so");
+  const std::string version = IdOf("Version");
+  Expect(Send("{\"do\":\"closeTab\",\"id\":\"" + version + "\"}"), "closed");
+
+  Expect(Send("{\"do\":\"openTab\",\"url\":\"https://www.boosted.example/a\",\"title\":\"Boosted\"}"), "a site");
+  const std::string page = IdOf("Boosted");
+  Expect(Send("{\"do\":\"pageCommitted\",\"id\":\"" + page + "\",\"url\":\"https://www.boosted.example/a\"}"), "whose page is there");
+  Expect(Send("{\"do\":\"perform\",\"title\":\"newBoost\"}") && Has("\"boost\":{\"editor\":{") && Has("\"name\":\"My Boost\"") && Has("\"canUndo\":false"), "New Boost opens its editor");
+  Expect(act("close") && !Has("\"boost\":{") && Send("{\"do\":\"siteControls\",\"on\":true}") && Has("\"boosts\":[]") && Has("\"canBoost\":true"), "closed untouched, it is gone");
+  Expect(Send("{\"do\":\"siteAct\",\"title\":\"newBoost\"}") && Has("\"boost\":{\"editor\":{") && !Has("\"siteControls\":{"), "from the Site Control Center too");
+  orders.clear();
+  Expect(act("size", ",\"n\":5") && ordered("html { zoom: 1.5 !important; }") && ordered("__craBoost") && ordered(page), "an edit shows on the page at once");
+  Expect(Has("\"canUndo\":true") && Has("\"boosted\":true"), "and lights the address's button");
+  Expect(act("contrast", ",\"x\":80") && ordered("contrast(1.6)") && act("undo") && Has("\"contrast\":50") && !act("contrast", ",\"x\":300") && !act("nonsense"), "steps back");
+  Expect(act("press", ",\"x\":0,\"y\":28") && act("release") && Has("\"tinted\":true") && ordered("sepia(0.5)"), "the wheel tints");
+  Until([&] { return ordered("try{a=window.__craAnswer"); }, "a filter looks at the page's background");
+  Expect(answer(page, "window.__craAnswer", "yes"), "which has none");
+  Until([&] { return ordered("background-color: Canvas"); }, "and gets one");
+  orders.clear();
+  Expect(act("code", ",\"on\":true") && act("css", text("h1 { color: teal }")) && ordered("h1 { color: teal }") && act("script", ",\"on\":true") && act("js", text("document.title")), "its own CSS and JavaScript");
+  Expect(ordered("\"do\":\"evaluateInPage\"") && ordered("this page's boost is for"), "the script runs in the page's world, on its own site");
+  Expect(act("devTools") && ordered("\"do\":\"devTools\"") && Has("\"devTools\":true") && act("reload") && ordered("\"do\":\"reload\"") && act("code", ",\"on\":false"), "the tools beside them");
+
+  // Zap: the page is asked again and again for what it took.
+  orders.clear();
+  Expect(act("zap") && Has("\"zapping\":true") && Has("\"shelf\":{") && ordered("__craZap"), "Zap");
+  Until([&] { return ordered("try{a=window.__craZap"); }, "asks the page");
+  Expect(answer(page, "window.__craZap", R"([\"#ad\",\".promo\",\"a{}\"])") && Has(R"("zapped":["#ad",".promo"])") && ordered("#ad, .promo { display: none !important; }"), "and hides what it took");
+  Expect(act("unzap", ",\"n\":0") && Has(R"("zapped":[".promo"])") && act("dim", ",\"on\":true") && ordered(".dim(true)"), "until put back");
+  orders.clear();
+  Expect(act("pick") && Has("\"picking\":true") && Has("\"zapping\":false") && !Has("\"shelf\":{") && ordered("__craZap.stop()") && ordered("__craPick"), "the picker ends it");
+  Until([&] { return ordered("try{a=window.__craPick"); }, "and asks");
+  Expect(answer(page, "window.__craPick", R"({\"this\":\"#one\",\"related\":\".row\",\"relatedCount\":4,\"x\":10,\"y\":20,\"viewportWidth\":0})") && Has("\"pick\":{") && Has("Copy selector for related"), "a click has its menu");
+  orders.clear();
+  Expect(act("picked", text("copyThis")) && ordered("\"text\":\"#one\"") && ordered("resume()") && !Has("\"pick\":{") && !act("picked", text("copyThis")), "which copies a selector");
+  Until([&] { return ordered("try{a=window.__craPick"); }, "it asks on");
+  Expect(answer(page, "window.__craPick", R"({\"this\":\"#one\",\"related\":\".row\",\"relatedCount\":4,\"x\":10,\"y\":20,\"viewportWidth\":0})") && act("picked", text("zapRelated")) && Has(R"("zapped":[".promo",".row"])"), "or zaps them all");
+  Expect(Send("{\"do\":\"openTab\",\"url\":\"https://plain.example/\",\"title\":\"Plain\"}"), "another tab");
+  Until([] { return Has("\"picking\":false"); }, "ends it");
+  const std::string plain = IdOf("Plain");
+  Expect(Send("{\"do\":\"closeTab\",\"id\":\"" + plain + "\"}") && Send("{\"do\":\"selectTab\",\"id\":\"" + page + "\"}"), "back");
+
+  Expect(act("askRename") && Has("Rename this Boost") && Send("{\"do\":\"dialog\",\"n\":0,\"title\":\"Calm\"}") && Has("\"name\":\"Calm\""), "renamed");
+  orders.clear();
+  Expect(act("share") && ordered("/boost#") && Has("Copied Boost URL, Without Its JavaScript"), "shared, but for its script");
+  Expect(act("all") && Has("\"page\":\"boosts\"") && Has("\"host\":\"boosted.example\"") && act("close"), "All Boosts");
+
+  // Library > Boosts.
+  const auto search = [](const std::string& q) { return Send("{\"do\":\"library\",\"title\":\"search\",\"url\":\"" + q + "\"}"); };
+  Expect(search("calm") && Has("\"name\":\"Calm\"") && search("nowhere") && Has("\"No matches\"") && search(""), "found by name");
+  const size_t at = state.find("\"host\":\"boosted.example\",\"id\":\"");
+  Expect(at != std::string::npos, "its row");
+  const std::string boost = state.substr(at + 31, 36);
+  orders.clear();
+  Expect(act("toggle", of(boost)) && Has("\"id\":\"" + boost + "\",\"name\":\"Calm\",\"on\":false") && !Has("\"boosted\":true") && ordered("replaceSync([\\\"\\\"]"), "turned off, the page is as it was");
+  Expect(act("toggle", of(boost)) && act("rename", of(boost) + text(" Warm ")) && Has("\"name\":\"Warm\"") && act("rename", of(boost) + text(" ")) && Has("\"name\":\"Warm\""), "on, and renamed in place");
+  Expect(act("visit", of(boost)) && !Has("\"library\":{") && Has("https://boosted.example/"), "a click opens the site");
+  const size_t chosen = state.rfind("\"selectedTab\":\"", state.find("\"title\":\"Travail\""));
+  const std::string visited = state.substr(chosen + 15, 36);
+  Expect(Send("{\"do\":\"openSettings\",\"title\":\"pages\"}") && Has("Enable Boosts on websites you visit") && Send("{\"do\":\"setSetting\",\"title\":\"boostsEnabled\",\"url\":\"off\"}"), "Settings turns them all off");
+  orders.clear();
+  Settle();
+  Expect(!Has("\"boosted\":true") && Send("{\"do\":\"closeSettings\"}"), "everywhere");
+
+  // cra-boost: links.
+  Expect(Send("{\"do\":\"outsideLink\",\"url\":\"cra-boost:cut\"}") && Has("This Boost Link Doesn’t Work") && Send("{\"do\":\"dialog\",\"n\":0}") && !Has("\"dialog\":{"), "a link cut short");
+  // {"v":1,"name":"Ink","host":"inked.example","invert":true}, deflated
+  const std::string link = "cra-boost:q1YqU7Iy1FHKS8xNVbJS8szLVtJRysgvLgFyMvOyU1P0UisScwtyUoHCmXllqUVAiZKi0tRaAA";
+  Expect(Send("{\"do\":\"outsideLink\",\"url\":\"" + link + "\"}") && Has("Add the “Ink” Boost to inked.example?") && Has("adding this turns them on") && Send("{\"do\":\"dialog\",\"n\":0}") && Has("Boost Added"), "a whole one is asked about");
+  Expect(Send("{\"do\":\"library\",\"title\":\"show\",\"url\":\"boosts\"}") && Has("\"host\":\"inked.example\"") && Has("\"boosted\":true"), "and added, with Boosts on again");
+  Expect(act("delete", of(boost)) && !Has(boost) && !act("toggle", of(boost)), "deleted");
+  Expect(Send("{\"do\":\"library\",\"title\":\"leave\"}"), "done");
+  Until([] { return std::filesystem::exists(std::string(std::getenv("CRA_DATA_DIR")) + "/boosts.json"); }, "in the Mac's file");
+  Expect(Send("{\"do\":\"pageGone\",\"id\":\"" + page + "\"}") && Send("{\"do\":\"closeTab\",\"id\":\"" + page + "\"}") && Send("{\"do\":\"closeTab\",\"id\":\"" + visited + "\"}"), "gone");
+  for (const auto& tab : {version, plain, page, visited}) Expect(Send("{\"do\":\"library\",\"title\":\"remove\",\"id\":\"" + tab + "\"}"), "and from the archive");
+}
+
 void SiteControls() {
   Expect(Send(R"({"do":"extensions","extensions":[{"id":"b","name":"Buoy","icon":"AAAA","options":false,"fromWebStore":true},{"id":"a","name":"Anchor","options":true,"fromWebStore":false}]})") && !Has("Buoy"), "extensions wait for the Site Control Center");
   Expect(Send(R"({"do":"siteControls","on":true})") && state.find("Anchor") < state.find("Buoy"), "which lists them by name");
@@ -1094,6 +1219,8 @@ int main(int argc, char** argv) {
     Permissions();
     Downloads();
     Library();
+    Media();
+    Boosts();
     SiteControls();
     Settings();
   }

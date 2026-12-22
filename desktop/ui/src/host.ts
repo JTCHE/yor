@@ -53,13 +53,29 @@ export interface BlockListsState {
 }
 export interface ShortcutRow { id: string; name: string; keys: string[]; custom: boolean; priority: string; conflicts: string[] }
 export type LibraryPage = "media" | "downloads" | "easels" | "spaces" | "boosts" | "archive";
-export type LibraryAct = "open" | "show" | "leave" | "search" | "more" | "filter" | "chip" | "restore" | "view" | "remove" | "copyLink" | "openFolder" | "moveSpace";
+export type LibraryAct = "open" | "show" | "leave" | "search" | "more" | "filter" | "chip" | "restore" | "view" | "remove" | "copyLink" | "openFolder" | "moveSpace"
+  | "mediaOn" | "mediaFolder" | "mediaOpen" | "mediaCopy" | "mediaShow" | "mediaHide";
 export interface LibraryRow { id: string; title: string; detail: string; url?: string; download?: Download; tip?: string }
+/** Library ▸ Media (Shell+Media.swift): its folders on every page, its files on its own. */
+export interface MediaFile { path: string; name: string; video: boolean; age: string; stamp: number }
+export interface MediaMenuRow { action: LibraryAct; title: string }
+export interface MediaState { enabled: boolean; folders: { id: string; title: string; on: boolean }[]; files: MediaFile[]; pictureMenu: MediaMenuRow[][]; videoMenu: MediaMenuRow[][] }
+/** A Boost in the Library and in the Site Control Center (CraCore's DesktopBoosts.Row). */
+export interface BoostRow { id: string; name: string; host: string; on: boolean; builtIn: boolean; canShare: boolean }
+/** CraCore's DesktopBoostEditor.State; the wheel's places are from its middle. */
+export interface BoostEditorState {
+  id: string; name: string; host: string; canUndo: boolean; canShare: boolean; invert: boolean; plain: boolean; contrast: number; brightness: number; saturation: number; font?: number;
+  wheel: { big: number[]; small: number[]; sweep: number; tinted: boolean; tint: string; accent: string; tintRim: string; accentRim: string };
+  zapped: string[]; zapping: boolean; picking: boolean; devTools: boolean; code: boolean; js: boolean; text: string;
+}
+/** The picker's menu, at the click in the panes' area. */
+export interface BoostPick { x: number; y: number; rows: { action: string; title: string; off: boolean }[] }
+export interface BoostState { editor: BoostEditorState; shelf?: Record<"bar" | "separator" | "cream" | "creamHover" | "ink" | "text", string>; pick?: BoostPick }
 /** The Library in the sidebar's place (Shell+Library.swift). */
 export interface LibraryState {
   page: LibraryPage; pages: { id: LibraryPage; title: string }[]; fromHidden: boolean; prompt: string; query: string; hasFilter: boolean; filterActive: boolean;
   filter?: { title: string; questions: { title: string; chips: { id: string; label: string; on: boolean }[] }[] };
-  days: { day: string; rows: LibraryRow[] }[]; more: boolean; empty?: { title: string; detail?: string }; canClear: boolean;
+  days: { day: string; rows: LibraryRow[] }[]; more: boolean; empty?: { title: string; detail?: string }; canClear: boolean; media?: MediaState; boosts?: BoostRow[];
 }
 export interface EnginesState {
   list: { id: string; name: string; keyword: string; address: string }[];
@@ -124,6 +140,8 @@ export interface ShellState {
   library?: LibraryState;
   slide?: { n: number; curve: number[] };
   peek?: PeekState;
+  /** The Boost editor (Shell+Boosts.swift), and whether the page has one on. */
+  boost?: BoostState; boosted?: boolean;
   /** This is a Little Window, and has no sidebar. */
   little?: LittleState;
   /** Goes up with each Expand: the page swells and settles. */
@@ -152,7 +170,7 @@ export interface PeekState {
 }
 /** `icon` is a PNG in base64, 28 px with its badge; `menu` rows without an action only say something. */
 export interface Tile { id: string; name: string; icon?: string; pinned: boolean; ringed: boolean; menu: { action: string; title: string }[][] }
-export interface SiteControlsState { tiles: Tile[]; more: { action: string; title: string }[][]; settings: { id: string; title: string; detail: string; on: boolean }[]; secure: boolean; accent?: string }
+export interface SiteControlsState { tiles: Tile[]; more: { action: string; title: string }[][]; settings: { id: string; title: string; detail: string; on: boolean }[]; canBoost: boolean; boosts: BoostRow[]; secure: boolean; accent?: string }
 export interface Download { id: string; name: string; line: string; picture: "file" | "badge" | "none"; progress?: number; path?: string; menu: { action: string; title: string }[][] }
 /** A sheet over the window (CraCore's DesktopDialog.Look); `spacing`: over the content, the message or box, the field, the buttons; `outset`: how far the buttons reach past the text. */
 export interface DialogState {
@@ -251,6 +269,8 @@ export type Command =
   /** A key with the ring on a row, and what ends it. */
   | { do: "engine"; title: "add" | "edit" | "remove" | "clear" | "turnOff" | "cancel"; id?: string; url?: string; name?: string; keyword?: string }
   | { do: "library"; title: LibraryAct; id?: string; url?: string; on?: boolean; n?: number }
+  /** `title` done to the Boost `id`, or to the open editor. */
+  | { do: "boost"; title: string; id?: string; url?: string; n?: number; x?: number; y?: number; on?: boolean }
   | { do: "ring"; title: string } | { do: "ringEnd" }
   | { do: "closeWindow" | "minimizeWindow" | "zoomWindow" };
 

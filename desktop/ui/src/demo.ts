@@ -1,7 +1,7 @@
 // A stand-in shell for working on the interface in a plain browser (npm run dev). Its rules are only rough copies:
 // the real ones are the store's, in Swift.
 import { addressFor } from "./address";
-import type { BarItem, BlockListRow, BlockListsState, ImportState, LibraryPage, OnboardingState, LibraryState, Download, Bar, BarRow, Command, Host, Palette, PanesState, PaneState, Row, SettingsState, ShellState, Space, ThemeEditorState } from "./host";
+import type { BoostEditorState, BoostRow, BarItem, BlockListRow, BlockListsState, ImportState, LibraryPage, OnboardingState, LibraryState, MediaFile, MediaState, Download, Bar, BarRow, Command, Host, Palette, PanesState, PaneState, Row, SettingsState, ShellState, Space, ThemeEditorState } from "./host";
 
 const palette = (stops: string[], dark = false): Palette => {
   const tone = (light: number, night: number) => (dark ? `rgb(255 255 255 / ${night})` : `rgb(0 0 0 / ${light})`);
@@ -41,18 +41,70 @@ export function demoHost(): Host {
   let last: LibraryPage = "downloads";
   const archived = [{ id: "old-1", title: "Weather in Paris", detail: "meteo.example", url: "https://meteo.example/paris" }, { id: "old-2", title: "Arch Wiki", detail: "wiki.archlinux.org", url: "https://wiki.archlinux.org" }];
   const chips = new Set<string>();
+  const pages: LibraryState["pages"] = [{ id: "media", title: "Media" }, { id: "downloads", title: "Downloads" }, { id: "spaces", title: "Spaces" }, { id: "boosts", title: "Boosts" }, { id: "archive", title: "Archived Tabs" }];
+  const media: MediaState = {
+    enabled: false, folders: ["Documents", "Desktop", "Screenshots", "Downloads"].map((title) => ({ id: title.toLowerCase(), title, on: true })), files: [],
+    pictureMenu: [[{ action: "mediaCopy", title: "Copy Image" }], [{ action: "mediaShow", title: "Show in Folder" }], [{ action: "mediaHide", title: "Hide from Cra" }]],
+    videoMenu: [[{ action: "mediaCopy", title: "Copy Video" }], [{ action: "mediaShow", title: "Show in Folder" }], [{ action: "mediaHide", title: "Hide from Cra" }]],
+  };
+  let pictures: MediaFile[] = [["Sunset.png", "2 minutes ago"], ["Holiday.mp4", "1 day ago"], ["Chart.webp", "3 days ago"]].map(([name, age], i) => ({ path: `/home/me/Pictures/${name}`, name: name!, video: name!.endsWith("mp4"), age: age!, stamp: 1000 - i }));
   function library(page: LibraryPage, query = "", filtering = false): LibraryState {
     last = page;
     const rows = page === "archive" ? archived : page === "downloads" ? files().map((f) => ({ id: f.id, title: f.name, detail: f.picture === "badge" ? f.line : "ZIP Archive · example.com", download: f })) : [];
     const shown = rows.filter((r) => r.title.toLowerCase().includes(query.toLowerCase()));
+    const found = page === "media" && media.enabled ? pictures.filter((f) => f.name.toLowerCase().includes(query.toLowerCase())) : [];
+    if (page === "boosts") {
+      const kept = boosts.filter((b) => b.name.toLowerCase().includes(query.toLowerCase()));
+      return { page, pages, fromHidden: !shownSidebar, prompt: "Search Boosts…", query, hasFilter: false, filterActive: false, more: false, canClear: archived.length > 0, days: [], boosts: kept, media, ...(kept.length ? {} : { empty: boosts.length ? { title: "No matches" } : { title: "Nothing Boosted Yet!", detail: "Type “New Boost” in the command bar on any site to make your own." } }) };
+    }
+    if (page === "media") return {
+      page, pages, fromHidden: !shownSidebar, prompt: "Search Media…", query, hasFilter: false, filterActive: false, more: false, canClear: archived.length > 0, days: [],
+      ...(media.enabled && !found.length ? { empty: { title: "No matches" } } : {}), media: { ...media, files: found },
+    };
     return {
-      page, pages: [{ id: "downloads", title: "Downloads" }, { id: "spaces", title: "Spaces" }, { id: "archive", title: "Archived Tabs" }], fromHidden: !shownSidebar, prompt: page === "archive" ? "Search Archive…" : "Search Downloads…", query,
-      hasFilter: page !== "spaces", filterActive: chips.size > 0, more: false, canClear: archived.length > 0, days: shown.length ? [{ day: "Today", rows: shown }] : [],
+      page, pages, fromHidden: !shownSidebar, prompt: page === "archive" ? "Search Archive…" : "Search Downloads…", query,
+      hasFilter: page !== "spaces", filterActive: chips.size > 0, more: false, canClear: archived.length > 0, media, days: shown.length ? [{ day: "Today", rows: shown }] : [],
       ...(shown.length || page === "spaces" ? {} : { empty: { title: rows.length ? "No matches" : "Nothing here yet!", ...(rows.length ? {} : { detail: "Tabs you close end up here." }) } }),
       ...(filtering ? { filter: { title: "Filter Archived Tabs", questions: [{ title: "How was the tab closed?", chips: [["auto", "Auto-Closed"], ["manual", "Manually Closed"]].map(([id, label]) => ({ id: id!, label: label!, on: chips.has(id!) })) }] } } : {}),
     };
   }
   let shownSidebar = true;
+  const boosts: BoostRow[] = [{ id: "b-ink", name: "Ink", host: "example.com", on: true, builtIn: false, canShare: true }, { id: "b-calm", name: "Calm", host: "news.example", on: false, builtIn: false, canShare: false }, { id: "b-own", name: "Tidy", host: "video.example", on: true, builtIn: true, canShare: false }];
+  const editor = (b: BoostRow): BoostEditorState => ({
+    id: b.id, name: b.name, host: b.host, canUndo: false, canShare: b.canShare, invert: false, plain: true, contrast: 50, brightness: 50, saturation: 50, zapped: [], zapping: false, picking: false, devTools: false, code: false, js: false, text: "",
+    wheel: { big: [-24, 14], small: [20, 20], sweep: 4.97, tinted: false, tint: "rgb(197 224 170)", accent: "rgb(55 70 59)", tintRim: "rgb(238 244 232)", accentRim: "rgb(182 190 184)" },
+  });
+  const shelf = { bar: "rgb(28 30 58)", separator: "rgb(255 255 255 / 0.1)", cream: "rgb(255 252 236)", creamHover: "rgb(240 236 215)", ink: "rgb(28 30 58)", text: "rgb(255 255 255)" };
+  function boost(c: Extract<Command, { do: "boost" }>) {
+    if (c.id) {
+      const at = boosts.findIndex((b) => b.id === c.id), b = boosts[at]!;
+      if (c.title === "toggle") b.on = !b.on;
+      else if (c.title === "rename") b.name = c.url!;
+      else if (c.title === "delete") boosts.splice(at, 1);
+      else if (c.title === "edit") { state.boost = { editor: editor(b) }; delete state.siteControls; }
+    } else if (state.boost) {
+      const e = state.boost.editor, was = JSON.stringify(e);
+      if (c.title === "close") delete state.boost;
+      else if (c.title === "zap") { e.zapping = !e.zapping; e.picking = false; if (e.zapping) state.boost.shelf = shelf; else delete state.boost.shelf; }
+      else if (c.title === "pick") e.picking = !e.picking;
+      else if (c.title === "clicked") state.boost.pick = { x: 120, y: 80, rows: [["copyThis", "Copy selector for this element"], ["copyRelated", "Copy selector for related elements"], ["zapRelated", "Zap all related elements"]].map(([action, title], i) => ({ action: action!, title: title!, off: i > 0 })) };
+      else if (c.title === "picked") delete state.boost.pick;
+      else if (c.title === "code") e.code = c.on!;
+      else if (c.title === "script") { e.js = c.on!; e.text = ""; }
+      else if (c.title === "css" || c.title === "js") e.text = c.url!;
+      else if (c.title === "invert") e.invert = !e.invert;
+      else if (c.title === "font") e.font = e.font === c.n ? undefined : c.n;
+      else if (c.title === "contrast" || c.title === "brightness" || c.title === "saturation") e[c.title] = c.x!;
+      else if (c.title === "press" || c.title === "drag") { e.wheel.big = [c.x!, c.y!]; e.wheel.tinted = true; }
+      else if (c.title === "zapped") e.zapped.push(c.url!);
+      else if (c.title === "unzap") e.zapped.splice(c.n!, 1);
+      e.plain = !e.invert && !e.wheel.tinted && e.contrast === 50 && e.brightness === 50 && e.saturation === 50;
+      e.canUndo ||= was !== JSON.stringify(e) && !["zap", "pick", "code", "script", "css", "js"].includes(c.title);
+    }
+    state.boosted = boosts.some((b) => b.on && b.host === "example.com");
+    if (state.library?.page === "boosts") state.library = library("boosts", state.library.query);
+    if (state.siteControls) state.siteControls = controls();
+  }
   let told: (state: ShellState) => void = () => {};
   const closed: Row[] = [];
 
@@ -196,12 +248,14 @@ export function demoHost(): Host {
   let blocking = true;
   const controls = (): ShellState["siteControls"] => ({
     settings: [{ id: "blocking", title: "Ad Blocking", detail: blocking ? "On" : "Off · Reload page", on: blocking }],
+    canBoost: true, boosts: boosts.filter((b) => b.host !== "news.example"),
     secure: true, accent: "rgb(45 74 252)", more: [[{ action: "clearCache", title: "Clear Cache" }], [{ action: "addExtension", title: "Add Extension…" }]],
     tiles: ["Buoy", "Anchor"].map((name, i) => ({ id: name.toLowerCase(), name, pinned: !i, ringed: false, menu: [[{ action: "", title: name }], [{ action: "remove", title: "Remove from Cra" }]] })),
   });
   function perform(id: string) {
     const url = tabs().find((r) => r.id === here().selectedTab)?.url;
-    if (id === "newTab") { if (state.bar) delete state.bar; else state.bar = ask(""); }
+    if (id === "newBoost") { const b = { id: `b-${++made}`, name: "My Boost", host: "example.com", on: true, builtIn: false, canShare: false }; boosts.unshift(b); state.boost = { editor: editor(b) }; delete state.siteControls; }
+    else if (id === "newTab") { if (state.bar) delete state.bar; else state.bar = ask(""); }
     else if (id === "editURL") { delete state.bar; state.bar = { ...ask(url ?? "", false), rows: [], places: 0 }; }
     else if (id === "askPermission") state.permission = { n: 1, question: "Allow meet.example.com to access your camera, microphone?", message: "https://meet.example.com/ wants to use your camera and microphone", symbol: "camera.fill" };
     else if (id === "quit") state.dialog = { title: "Quit Cra?", message: "", lines: [], icon: "application", requiresInput: false, held: false, spacing: [38.5, 16, 18, 45.5], width: 450, outset: 10.5, buttons: [
@@ -321,6 +375,9 @@ export function demoHost(): Host {
           else if (command.title === "leave") leave();
           else if (command.title === "moveSpace") { const at = state.spaces.findIndex((s) => s.id === command.id); state.spaces.splice(command.n!, 0, ...state.spaces.splice(at, 1)); }
           else if (now) {
+            if (command.title === "mediaOn") media.enabled = command.on!;
+            if (command.title === "mediaFolder") { const f = media.folders.find((x) => x.id === command.url)!; f.on = !f.on; }
+            if (command.title === "mediaHide") pictures = pictures.filter((f) => f.path !== command.url);
             if (command.title === "chip") { if (!chips.delete(command.url!)) chips.add(command.url!); }
             if (command.title === "restore" || command.title === "remove") {
               const [row] = archived.splice(archived.findIndex((r) => r.id === command.id), 1);
@@ -331,7 +388,9 @@ export function demoHost(): Host {
           }
           break;
         }
-        case "siteAct": if (command.title === "blocking") { blocking = !blocking; state.siteControls = controls(); } else delete state.siteControls; break;
+        case "boost": boost(command); break;
+        case "siteAct": if (command.title === "newBoost") { perform("newBoost"); break; }
+          if (command.title === "blocking") { blocking = !blocking; state.siteControls = controls(); } else delete state.siteControls; break;
         case "blockLists": {
           const all = blockLists && [...blockLists.builtIn, ...blockLists.groups.flatMap((g) => g.rows), ...blockLists.custom];
           if (!blockLists || command.title === "close") blockLists = undefined;

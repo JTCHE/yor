@@ -2,7 +2,7 @@
   import type { Command } from "./host";
   import Icon from "./Icon.svelte";
   import type { MenuItem } from "./menus";
-  let { items, x, y, up = false, send, pick, close }: { items: MenuItem[]; x: number; y: number; up?: boolean; send: (c: Command) => void; pick: (icon: { id: string; at: string }) => void; close: () => void } = $props();
+  let { items, x, y, up = false, send, pick, close }: { items: MenuItem[]; x: number; y: number; up?: boolean; send: (c: Command) => void; pick: (icon: { id: string; at: string }) => void; /** `chosen`: by one of its rows. */ close: (chosen?: boolean) => void } = $props();
   let open = $state.raw<MenuItem>();
   function fit(node: HTMLElement): void {
     const box = node.getBoundingClientRect();
@@ -10,7 +10,7 @@
     node.style.top = `${Math.max(6, Math.min(up ? y - box.height : y, innerHeight - box.height - 6))}px`;
     node.focus();
   }
-  function choose(item: Exclude<MenuItem, "line">) { if (item.off || !(item.run || item.icon)) return; close(); if (item.run) send(item.run); if (item.icon) pick(item.icon); }
+  function choose(item: Exclude<MenuItem, "line">) { if (item.off || !(item.run || item.icon || item.pick)) return; close(true); item.pick?.(); if (item.run) send(item.run); if (item.icon) pick(item.icon); }
   const step = (event: KeyboardEvent) => {
     if (event.key === "Escape") { event.stopPropagation(); close(); return; }
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;

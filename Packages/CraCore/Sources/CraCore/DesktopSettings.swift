@@ -4,7 +4,7 @@ import Foundation
 /// the desktop app does is listed: a switch with no effect would be a lie.
 public enum DesktopSettings {
     public enum Page: String, CaseIterable, Codable, Sendable {
-        case sync, general, profiles, commandBar, behavior, newTabs, views, shortcuts, about, privacy
+        case sync, general, profiles, pages, commandBar, behavior, newTabs, views, shortcuts, about, privacy
 
         /// The tab it is, or is listed in.
         public var tab: SettingsTab {
@@ -12,7 +12,7 @@ public enum DesktopSettings {
             case .sync: .sync
             case .general: .general
             case .profiles: .profiles
-            case .commandBar: .design
+            case .pages, .commandBar: .design
             case .behavior, .newTabs, .views: .tabs
             case .shortcuts: .shortcuts
             case .about: .system
@@ -24,6 +24,7 @@ public enum DesktopSettings {
             switch self {
             case .sync, .general, .profiles: tab.title
             case .about: SettingsPage.about.title
+            case .pages: SettingsPage.pages.title
             case .commandBar: SettingsPage.commandBar.title
             case .behavior: SettingsPage.behavior.title
             case .newTabs: SettingsPage.newTabs.title
@@ -168,6 +169,7 @@ public enum DesktopSettings {
         case .general: [("Address bar", ["addressBarPlacement"]), ("New tab opens", ["newTabOpens"]), (nil, ["newTabPageAddress"]),
                          ("Browsing", ["defaultBrowser", "searchEngine"]), ("When Cra opens", ["openAtLogin", "restoreWindows", "startOnNewTab"])]
         case .about: [("Opening and quitting", ["warnBeforeQuitting"])]
+        case .pages: [(nil, ["boostsEnabled"])]
         case .commandBar: [(nil, ["commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"])]
         case .behavior: [(nil, ["reuseExistingTabs", "followSidebarOrderOnClose", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection",
                                 "recentTabsInCurrentSpace", "resetPinnedTabsOnLaunch"]),
@@ -227,6 +229,7 @@ public enum DesktopSettings {
             .menu("Results", "Results listed as you type.", numbers(CommandBarRowWindow.rowChoices),
                   { String($0.commandBarRows) }) { $0.commandBarRows = Int($1) ?? $0.commandBarRows }
         case "commandBarCurrentSpaceOnly": .toggle("Only this space’s tabs", "Find open tabs in this space only.", \.commandBarCurrentSpaceOnly)
+        case "boostsEnabled": .toggle("Enable Boosts on websites you visit", "", \.boostsEnabled)
         case "splitMorePanes":
             .toggle("More than four panes in a split", "Up to \(SplitPaneLimit.more) panes in a split, not Arc’s four.", \.splitMorePanes)
         case "blocksAdsAndTrackers":
