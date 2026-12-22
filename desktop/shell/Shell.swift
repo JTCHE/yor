@@ -89,6 +89,10 @@ struct ShellCommand: Decodable {
         /// Live folders (Shell+LiveFolders.swift): `title` done to the folder `id`. From the engine: it makes the plugins' requests
         /// (`on`), and the answer to one: `n` its status, `url` where it ended, `title` the text.
         case liveFolder, fetches, fetched
+        /// Rows picked with Ctrl and Shift (Shell+Picks.swift): `title` done to the picks from the row `id`.
+        case picks
+        /// Shell+Rows.swift: a link, text or file let go in the list `id`; the row `id` on the space `url`'s icon.
+        case dropLink, dropOnSpace
     }
     var `do`: Verb
     var id: UUID?
@@ -159,7 +163,16 @@ struct ShellState: Encodable {
             var symbol: String?
             /// Takes no more panes.
             var full: Bool
+            /// The pane it opens on: the one that had the focus last.
+            var last: UUID?
         }
+        /// Its own colour, or its group's; what its menu can't do; a Tidy Tabs group or a group of links; a page is loaded for it.
+        var tint: TintState?
+        var off: [String]?
+        var kind: String?
+        var awake: Bool?
+        /// Tabs inside a closed folder.
+        var count: Int?
         var look: Folder?
         /// A folder's glyph (FolderIconLook, FolderIconStyle).
         struct Folder: Encodable {
@@ -209,6 +222,7 @@ struct ShellState: Encodable {
         /// Shell+SpaceMenu.swift.
         var menu: SpaceMenuState?
         var headerHidden: Bool?
+        var places: [SpaceMenuState.Place] = []
     }
     var window: UUID
     var incognito: Bool
@@ -276,6 +290,8 @@ struct ShellState: Encodable {
     /// Settings ▸ Favorites per row, past Arc's four, and Stretch the last row of favorites.
     var favoritesPerRow: Int?
     var stretchesFavorites: Bool?
+    var picks: PicksState?
+    var groups: GroupsState?
     /// The window's buttons are Windows' own (DesktopWindowButtons), not the Mac's circles.
     var caption: Bool? = Self.windowButtons == .windows ? true : nil
     /// The bar above the page has the address, or ← → ↻: the sidebar doesn't (DesktopSidebarTop).
@@ -314,6 +330,7 @@ final class Shell {
     @ObservationIgnored var screen: CGRect?
     var renaming: UUID?
     var makingSpace = false
+    var hand = SidebarHand()
     var settingsPage: DesktopSettings.Page?
     var settingsQuery = ""
     var settingsLit: SettingsState.Lit?
@@ -326,6 +343,8 @@ final class Shell {
     var asking: Asking?
     /// What the sheet's second field had as its button was pressed.
     @ObservationIgnored var dialogAddress = ""
+    /// Its "Never show me this again.".
+    @ObservationIgnored var dialogSuppressed = false
     var home = HomeTurn()
     @ObservationIgnored var asked = 0
     /// Why the last address in Your lists wasn't taken.
@@ -473,7 +492,7 @@ final class Shell {
                                 favoritesList: space.favoritesContainerID, pinnedList: space.pinnedContainerID,
                                 todayList: space.todayContainerID,
                                 favorites: rows(space.favoritesContainerID), pinned: rows(space.pinnedContainerID),
-                                today: rows(space.todayContainerID), liveFolders: liveFolderKinds(in: space.id), menu: menu(of: space), headerHidden: store.hidesSpaceHeader(space.id) ? true : nil)
+                                today: rows(space.todayContainerID), liveFolders: liveFolderKinds(in: space.id), menu: menu(of: space), headerHidden: store.hidesSpaceHeader(space.id) ? true : nil, places: places(in: space))
         }, pluginIcons: pluginIcons, sidebar: sidebarVisible || library.page != nil, sidebarWidth: sidebarWidth, floating: floatingState, tracks: floating.tracks, ring: ringState, reveals: reveals,
            bar: barState, toast: toastText,
            renaming: renaming.flatMap { store.item($0) == nil && store.space($0) == nil ? nil : $0 }, makingSpace: makingSpace, switcher: switcherState, settings: settingsState,
@@ -481,7 +500,7 @@ final class Shell {
            panes: panesState, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url, profile: profileFolder(of: $0.source)) } + littleLeaving, importing: importFlow?.state(systemDark: systemDark), dialog: asking.map { $0.dialog.look(held: $0.held) }, profiles: profileRows, profileDialog: profileDialogState, pops: pops, home: homeState, slide: slide, boost: boostState, boosted: isBoosted ? true : nil, back: nav.back, forward: nav.forward, loading: nav.loading,
            hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, moveTo: moveTargets,
            newTabBelow: store.settings.newTabButtonAtTop ? nil : true, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
-           stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true)
+           stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, picks: picksState, groups: groupsState, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true)
     }
 
     /// A Little Window's: no tabs, and the space "Open in" names for its colours.
@@ -514,13 +533,18 @@ final class Shell {
             if HomePage.rowShowsMark(opens: store.settings.newTabOpens, emptyTab: $0.isEmptyTab, customIcon: $0.tab?.customIconKey != nil) { row.mark = true }
             if $0.isTab { row.profile = profileFolder(of: $0.id) }
             row.live = live($0)
+            row.tint = tint(of: $0)
+            row.off = dimmed($0)
+            row.kind = $0.isTabGroup ? "tabs" : $0.isLinkGroup ? "links" : nil
+            if $0.isTab, store.hasPage($0.id) { row.awake = true }
+            if $0.isFolder, !row.expanded { row.count = store.tabs(under: $0.id).count }
             row.liveIcon = liveIcon($0)
             row.subtitle = $0.tab?.sidebarSubtitle(developerMode: false)
             if let split = $0.split {
                 let named = $0.title != nil || split.icon != SpaceIcon.none
                 if $0.title == nil { row.title = "\($0.children.count) Tabs" }
                 row.split = .init(vertical: split.orientation == .vertical, named: named, name: $0.title, emoji: split.emoji, symbol: split.symbol,
-                                  full: $0.children.count >= store.splitPaneLimit)
+                                  full: $0.children.count >= store.splitPaneLimit, last: split.focusTabID.flatMap(Set($0.children).contains) == true ? split.focusTabID : nil)
             }
             if $0.isFolder {
                 let look = FolderIconLook.drawn($0, enabled: store.settings.moreFolderIcons)
@@ -558,8 +582,11 @@ final class Shell {
         case .createSpace:
             guard let title = command.title, !title.isEmpty else { return false }
             makingSpace = false
-            store.createSpace(title: title, emoji: command.emoji ?? "")
-        case .cancelSpace: makingSpace = false
+            let made = store.createSpace(title: title, emoji: command.emoji ?? "")
+            if !hand.forNewSpace.isEmpty { move(hand.forNewSpace, toSpace: made.id) }
+            hand.forNewSpace = []
+        case .cancelSpace: (makingSpace, hand.forNewSpace) = (false, [])
+        case .picks: return run(picks: command)
         case .perform:
             guard let id = command.title, offers(id) else { return false }
             perform(id)
@@ -617,7 +644,11 @@ final class Shell {
         // `url`: the list's or the folder's id. `n`: the place in it, the end when there is none.
         case .moveItem:
             guard let id = command.id, store.item(id) != nil, let into = command.url.flatMap(UUID.init), store.item(into) != nil else { return false }
-            store.moveItem(id, to: into, index: command.n)
+            return drop(id, in: into, at: command.n, copying: command.on == true)
+        case .dropLink: return drop(link: command)
+        case .dropOnSpace:
+            guard let id = command.id, store.item(id) != nil, let space = command.url.flatMap(UUID.init) else { return false }
+            return drop(id, onSpace: space)
         case .focusSpace:
             guard let id = command.id, store.space(id) != nil else { return false }
             store.focusSpace(id)
@@ -687,8 +718,12 @@ final class Shell {
     private func run(_ command: ShellCommand, tab id: UUID) -> Bool {
         switch command.do {
         // `on`: Chromium went there itself, as "back to tab" does.
-        case .selectTab: store.selectTab(id, in: command.on == true ? shared.pictures.home(of: id) : nil)
-        case .closeTab: close(id)
+        case .selectTab:
+            if command.on != true { clearPicks(anchor: id) }
+            store.selectTab(id, in: command.on == true ? shared.pictures.home(of: id) : nil)
+        case .closeTab:
+            hand.picks.picks.remove(id)
+            close(id)
         case .pageChanged:
             if let secure = command.on, let cert = command.x, let content = command.y {
                 connections[id] = .init(secureConnection: secure, certStatus: UInt(cert), contentStatus: UInt(content))
@@ -784,6 +819,10 @@ public func craShellKey(_ window: UnsafePointer<CChar>?, _ code: Int32, _ modifi
                 return 1
             }
             if code == 27, modifiers == 0, shell.escapeFloating() { return 1 }
+            if code == 27, modifiers == 0, phase != .afterPage, shell.asking == nil, !shell.picks.isEmpty {
+                shell.clearPicks()
+                return 1
+            }
             if code == 27, modifiers & 7 == 0, let taken = shell.escapePeek(phase, isRepeat: modifiers & 8 != 0) { return taken ? 1 : 0 }
             guard let press = DesktopKeys.Press(code: Int(code), ctrl: modifiers & 1 != 0, alt: modifiers & 2 != 0, shift: modifiers & 4 != 0)
             else { return 0 }

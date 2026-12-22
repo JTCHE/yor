@@ -332,6 +332,7 @@
       return send(shell.library.filter ? { do: "library", title: "filter", on: false } : { do: "library", title: "leave" });
     }
     if (event.key === "Escape" && !held(event) && peek && !over) { event.preventDefault(); return send({ do: "key", code: 27, modifiers: event.repeat ? 8 : 0 }); }
+    if (event.key === "Escape" && !held(event) && shell?.picks && !over) { event.preventDefault(); return send({ do: "key", code: 27, modifiers: 0 }); }
     if (shell?.ring && !held(event) && !["Control", "Shift", "Alt", "Meta"].includes(event.key)) { event.preventDefault(); return send({ do: "ring", title: event.key }); }
     const press = shellKey(event, event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement, altRight || !windows);
     if (!press) return;

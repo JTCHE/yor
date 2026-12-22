@@ -13,6 +13,8 @@ struct SpaceMenuState: Encodable {
         var image: String?
         var tinted: Bool?
     }
+    /// A folder a tab can go to.
+    struct Place: Encodable { var id: UUID; var title: String; var depth: Int }
     /// The list's empty part has the header's.
     var header: [[String]]
     var dock: [[String]]

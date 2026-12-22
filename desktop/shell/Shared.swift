@@ -259,6 +259,7 @@ final class Shared {
                 (id, shell.within {
                     if shell.little == nil {
                         shell.settlePeeks()
+                        shell.settlePicks()
                         shell.settleHome(active: id == active)
                         if let tab = store.selectedTabID(in: store.focusedSpaceID(window: id), window: id) { shown.formUnion([tab] + store.paneTabIDs(for: tab)) }
                         shell.settleFloating()

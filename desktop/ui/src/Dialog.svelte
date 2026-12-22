@@ -13,7 +13,8 @@
   let address = $state(dialog.address?.value ?? "");
   const named = $derived(dialog.input !== undefined);
   const enabled = (b: DialogState["buttons"][number]) => b.key !== "↩" || (!dialog.held && (!dialog.requiresInput || !!text.trim()));
-  const press = (n: number) => send(dialog.address ? { do: "dialog", n, title: text, url: address } : named ? { do: "dialog", n, title: text } : { do: "dialog", n });
+  let suppressed = $state(false);
+  const press = (n: number) => send(dialog.suppression ? { do: "dialog", n, on: suppressed } : dialog.address ? { do: "dialog", n, title: text, url: address } : named ? { do: "dialog", n, title: text } : { do: "dialog", n });
   const vars = Object.entries(colours).map(([name, value]) => `--${name}: ${value}`).join("; ");
   const focus = (node: HTMLElement): void => { node.focus(); if (node instanceof HTMLInputElement) node.select(); };
   function key(event: KeyboardEvent) {
@@ -35,7 +36,7 @@
 
 <svelte:window onkeydowncapture={key} />
 <div class="veil" role="presentation" style={vars}>
-  <div class="card" role="alertdialog" aria-modal="true" aria-label={dialog.title} tabindex="-1" style:width="{dialog.width}px" style:padding-top="{top}px" {@attach named ? () => {} : focus}>
+  <div class="card" role="alertdialog" aria-modal="true" aria-label={dialog.title} tabindex="-1" style:width="{dialog.width}px" style:padding="{top}px {dialog.inset ?? 38.5}px 28px" {@attach named ? () => {} : focus}>
     <div class="details">
       {#if dialog.icon === "mark"}<img class="mark" src={mark} alt="" />
       {:else if dialog.icon === "application"}<img class="application" src={icon} alt="" />
@@ -43,9 +44,12 @@
         <div class="icons" aria-hidden="true"><img class="cra" src={icon} alt="" />
           <svg width="25.5" height="20.5" viewBox="0 0 25.5 20.5" fill="none" stroke="var(--arrow)" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M24.375 10.25H1.125M11.250 1.125 1.125 10.250l10.125 9.125" /></svg>
           {#if dialog.picture}<img class="extension" src="data:image/png;base64,{dialog.picture}" alt="" />{:else}<span class="extension none"><Icon name="puzzle" size={26} /></span>{/if}</div>
+      {:else if dialog.icon === "envelope"}
+        <svg class="envelope" width="62" height="49.5" viewBox="0 0 62 49.5" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="58" height="45.5" rx="3.5" fill="#302f5c" stroke="#6362a3" stroke-width="4" /><path d="M8.250 9.500 30.750 22l22.500-12.500" stroke="#6362a3" stroke-width="4" /><circle cx="47.500" cy="35.250" r="7.500" fill="#6d6c96" />{#each [0, 3.75] as dy (dy)}<path d="M24.750 {28.5 + dy}C34 {27.75 + dy} 37 {32 + dy} 43 {32.25 + dy}h7.750" stroke="#fff" stroke-opacity="0.3" stroke-width="1.250" />{/each}</svg>
       {/if}
       <h2 class={dialog.icon}>{dialog.title}</h2>
       {#if dialog.message}<p style:margin-top="{message}px">{dialog.message}</p>{/if}
+      {#if dialog.suppression}<label class="never"><input type="checkbox" bind:checked={suppressed} /><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{#if suppressed}<path d="M3.750 8.250 6.750 11.500 12 4.500" />{/if}</svg>{dialog.suppression}</label>{/if}
       {#if dialog.heading}
         <div class="box" style:margin-top="{message}px">{dialog.heading}
           <ul>{#each dialog.lines as l, i (i)}<li>{l.line}{#each l.details as d, n (n)}<small>{d}</small>{/each}</li>{/each}</ul>
@@ -62,7 +66,7 @@
 
 <style>
   .veil { position: absolute; inset: 0; z-index: 12; display: grid; place-items: center; background: light-dark(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.4)); animation: veil 0.2s ease-out; }
-  .card { box-sizing: border-box;  max-width: 100vw; padding: 0 38.5px 28px; border-radius: 16px; outline: 0; background: var(--card); box-shadow: 0 16px 60px rgb(0 0 0 / 0.4), inset 0 0 0 1px light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.2)), 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.15), transparent); animation: drop 0.2s ease-out; }
+  .card { box-sizing: border-box;  max-width: 100vw; border-radius: 16px; outline: 0; background: var(--card); box-shadow: 0 16px 60px rgb(0 0 0 / 0.4), inset 0 0 0 1px light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.2)), 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.15), transparent); animation: drop 0.2s ease-out; }
   @keyframes veil { from { opacity: 0; } }
   @keyframes drop { from { opacity: 0; transform: translateY(-8px); } }
   .details { max-height: max(140px, 100vh - 250px); overflow: hidden auto; }
@@ -78,17 +82,23 @@
   h2.application { margin-top: 18px; }
   h2.extensionInstall { margin-top: 16.500px; }
   h2.none { margin-top: 0; }
+  h2.envelope { margin-top: 23.500px; }
   p { margin: 0; font-size: 14px; line-height: 17.700px; color: var(--body); }
   .box { padding: 9px 10px 7px; border-radius: 8px; font-size: 13px; line-height: 16px; color: var(--body); background: var(--listFill); }
   ul { margin: 0; padding: 0; list-style: none; }
   li { position: relative; margin-top: 4px; padding-left: 17px; overflow-wrap: anywhere; }
   li::before { content: "•"; position: absolute; left: 7px; }
   small { display: block; margin-top: 2px; font-size: 12px; line-height: 15px; }
-  input { box-sizing: border-box; width: 100%; height: 37px; padding: 0 12px; border: 1px solid var(--fieldEdge); border-radius: 6px; outline: 0; font: 14px var(--font); color: var(--fieldText); background: var(--fieldFill); user-select: text; }
+  input:not([type]) { box-sizing: border-box; width: 100%; height: 37px; padding: 0 12px; border: 1px solid var(--fieldEdge); border-radius: 6px; outline: 0; font: 14px var(--font); color: var(--fieldText); background: var(--fieldFill); user-select: text; }
   /* DialogInputContainer: its text at 0.45. */
   input::placeholder { color: color-mix(in srgb, var(--fieldText) 45%, transparent); opacity: 1; }
   label span { flex: none; width: 56px; text-align: right; }
   label { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--body); white-space: nowrap; }
+  .never { position: relative; gap: 13px; margin: 14px 0 0 1px; color: var(--checkboxLabel); }
+  .never input { position: absolute; width: 16px; height: 16px; margin: 0; opacity: 0; }
+  .never svg { flex: none; border-radius: 4px; background: var(--checkboxFill); }
+  .never input:checked + svg { background: color(display-p3 0.224 0.486 0.969); }
+  .never input:focus-visible + svg { outline: 2px solid var(--accentEdge); outline-offset: 1px; }
   footer { display: flex; gap: 7px; }
   footer i { flex: 1; margin-right: -7px; }
   button { --hover: transparent; flex: none; display: flex; align-items: center; gap: 9px; box-sizing: border-box; height: 37px; padding: 0 11px 0 11.500px; border: 1px solid var(--secondaryEdge); border-radius: 8px; font-size: 13px; letter-spacing: -0.1px; font-weight: 500; white-space: nowrap; color: var(--label);

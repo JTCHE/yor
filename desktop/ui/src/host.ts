@@ -12,7 +12,11 @@ export interface Row {
   /** A New Tab: the Cra mark is its icon. */
   mark?: boolean;
   /** A split, its panes the children; `named`: it shows its own name or icon in their place. */
-  split?: { vertical: boolean; named: boolean; name?: string; emoji?: string; symbol?: string; full: boolean };
+  split?: { vertical: boolean; named: boolean; name?: string; emoji?: string; symbol?: string; full: boolean; /** The pane that had the focus last. */ last?: string };
+  /** Its colour as drawn, or its group's; `own` when it is on it. */
+  tint?: { id: string; own?: boolean; box: string; title?: string };
+  /** What its menu can't do; a Tidy Tabs group or one of links; a page is loaded for it; a closed folder's tabs. */
+  off?: string[]; kind?: "tabs" | "links"; awake?: boolean; count?: number;
   /** A folder's glyph: "folder:star" (Arc's own), an SF Symbol's name or "emoji:🌱". */
   look?: { icon?: string; alone?: boolean; style?: "white" | "black" };
   /** What a closed folder keeps in sight, and where each one is. */
@@ -33,7 +37,13 @@ export interface Space extends IconOf {
   favoritesList: string; pinnedList: string; todayList: string; favorites: Row[]; pinned: Row[]; today: Row[];
   liveFolders?: LiveMenuRow[];
   menu?: SpaceMenuState; headerHidden?: boolean;
+  /** Where Move to Folder ▸ goes. */
+  places?: { id: string; title: string; depth: number }[];
 }
+export interface Swatch { id: string; css: string }
+/** Rows picked with Ctrl and Shift, and their menu from a row of Today or of Pinned. */
+export interface PicksState { ids: string[]; today: PickedRow[][]; pinned: PickedRow[][] }
+export interface PickedRow { action: string; title: string; off?: boolean }
 /** The rows of the space's menu wherever it opens (Shell+SpaceMenu.swift), and its Search Engine: `engine`, or `usual`. */
 export interface SpaceMenuState { header: string[][]; dock: string[][]; library: string[][]; usual: string; engine?: string; engines: { keyword: string; name: string }[] }
 export interface MoveTarget extends IconOf { id: string; title: string }
@@ -182,6 +192,9 @@ export interface ShellState {
   newTabBelow?: boolean;
   /** Past Arc's four; and a short last row fills the width. */
   favoritesPerRow?: number; stretchesFavorites?: boolean;
+  picks?: PicksState;
+  /** The colours a group can take, or a tab too with `tabs`. */
+  groups?: { swatches: Swatch[]; recents: Swatch[]; tabs?: boolean };
   /** The window's buttons are Windows' own, at its top right, not the Mac's circles (CraCore's DesktopWindowButtons). */
   caption?: boolean;
   /** The bar above the page has the address, or ← → ↻, in the sidebar's place. */
@@ -232,11 +245,11 @@ export interface SiteControlsState { tiles: Tile[]; more: { action: string; titl
 export interface Download { id: string; name: string; line: string; picture: "file" | "badge" | "none"; progress?: number; path?: string; cloud?: boolean; menu: { action: string; title: string }[][] }
 /** A sheet over the window (CraCore's DesktopDialog.Look); `spacing`: over the content, the message or box, the field, the buttons; `outset`: how far the buttons reach past the text. */
 export interface DialogState {
-  title: string; message: string; heading?: string; lines: { line: string; details: string[] }[]; icon: "mark" | "application" | "extensionInstall" | "none"; picture?: string;
+  title: string; message: string; heading?: string; lines: { line: string; details: string[] }[]; icon: "mark" | "application" | "extensionInstall" | "envelope" | "none"; picture?: string;
   input?: string; placeholder?: string; requiresInput: boolean;
   /** A second field, for an address; the words shown in both while empty, and beside them. */
   address?: { value: string; hints: string[]; labels: string[] };
-  held: boolean; spacing: [number, number, number, number]; width: number; outset: number;
+  held: boolean; spacing: [number, number, number, number]; width: number; outset: number; inset?: number; suppression?: string;
   buttons: { n: number; title: string; key: string; style: "accent" | "destructive" | "secondary"; leading: boolean }[];
 }
 /** A page's request: `question` in the popover, `message` in the card; `symbol` is PermissionPrompt.symbol's. */
@@ -260,7 +273,13 @@ export type Command =
   | { do: "act"; id: string; title: string; url?: string }
   | { do: "renameItem"; id: string; title?: string }
   /** `url` is the list's or the folder's id. */
-  | { do: "moveItem"; id: string; url: string; n?: number }
+  | { do: "moveItem"; id: string; url: string; n?: number; /** With Alt held: a copy. */ on?: boolean }
+  /** A link, text or file let go in the list `id`. */
+  | { do: "dropLink"; id: string; n?: number; url?: string; name?: string; text?: string; path?: string }
+  /** The row `id` let go on the space `url`'s icon. */
+  | { do: "dropOnSpace"; id: string; url: string }
+  /** `title` done to the picked rows from the row `id`; "pick" picks it, or the range up to it when `on`. */
+  | { do: "picks"; title: string; id?: string; url?: string; on?: boolean }
   | { do: "barQuery"; title: string; on: boolean }
   | { do: "barMove" | "barPick" | "barDelete"; n: number }
   | { do: "barHover"; n: number; x: number; y: number }
@@ -269,7 +288,7 @@ export type Command =
   | { do: "systemDark"; on: boolean }
   | { do: "permission"; n: number; on: boolean }
   /** The sheet's button `n`, with its field's text. */
-  | { do: "dialog"; n: number; title?: string; /** Its second field's. */ url?: string }
+  | { do: "dialog"; n: number; title?: string; /** Its second field's. */ url?: string; /** Its "Never show me this again.". */ on?: boolean }
   /** A live folder's menu or buttons (Shell+LiveFolders.swift): `title` is a LiveMenuRow's action, "warning" or "status". */
   | { do: "liveFolder"; id: string; title: string; name?: string; url?: string }
   /** `title` done on the home page (Shell+Home.swift). */

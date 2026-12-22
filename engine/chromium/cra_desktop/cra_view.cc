@@ -1077,6 +1077,10 @@ bool CraView::OnKey(const input::NativeWebKeyboardEvent& event, bool unhandled) 
                       .meta = (modifiers & WebInputEvent::kMetaKey) != 0,
                       .alt_graph = alt_graph,
                       .repeat = (modifiers & WebInputEvent::kIsAutoRepeat) != 0});
+  // Ctrl+Z with nothing left to undo stays the text field's: elsewhere it brings back the tab closed last.
+  if (pressed == 1 && unhandled && event.windows_key_code == ui::VKEY_Z && Shown() && Shown()->IsFocusedElementEditable()) {
+    return false;
+  }
   if (pressed && !released && !unhandled && event.windows_key_code == ui::VKEY_TAB && (*pressed & 3) && model_) {
     TakePictures();
   }

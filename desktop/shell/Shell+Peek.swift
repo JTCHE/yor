@@ -58,8 +58,9 @@ extension Shell {
     }
 
     /// AppDelegate.reopenClosedTab.
-    func reopenClosed() -> Bool {
-        let outcome = store.reopenLastClosed(in: window, peek: closedPeek)
+    func reopenClosed(undo: Bool = false) -> Bool {
+        let outcome = store.reopenLastClosed(in: window, peek: closedPeek, undo: undo)
+        pickReopened()
         if case .peek(let url, let tab)? = outcome {
             closedPeek = nil
             guard let tab, store.item(tab) != nil else { return false }

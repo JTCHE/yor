@@ -21,6 +21,7 @@
     if (box.bottom > innerHeight - 6) node.style.top = `${-5 - Math.min(box.bottom - innerHeight + 6, box.top - 6)}px`;
   }
   function choose(item: Exclude<MenuItem, "line">) { if (item.off || !(item.run || item.icon || item.pick)) return; close(true); item.pick?.(); if (item.run) send(item.run); if (item.icon) pick(item.icon); }
+  const paint = (id: string, name: string) => { close(true); send({ do: "act", id, title: `colour:${name}` }); };
   const step = (event: KeyboardEvent) => {
     if (event.key === "Escape") { event.stopPropagation(); close(); return; }
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
@@ -32,6 +33,14 @@
 </script>
 
 {#snippet mark(icon?: IconOf)}{#if icon && (icon.emoji || icon.symbol || icon.image)}<i class="space"><SpaceIcon {icon} size={13} picture={16} /></i>{/if}{/snippet}
+<!-- [GroupColorSwatches] a click on its own colour takes it off; the ring after them is for one that isn't there. -->
+{#snippet swatches(c: NonNullable<Exclude<MenuItem, "line">["colours"]>)}
+  <div class="colours" role="group" aria-label="Color">
+    {#each c.swatches as s (s.id)}<button class={["swatch", { ringed: s.id === c.drawn, removes: s.id === c.drawn && c.own }]} role="menuitemradio" aria-checked={s.id === c.drawn} aria-label={s.id.startsWith("#") ? `Custom color ${s.id}` : s.id.replace(/^./, (a) => a.toUpperCase())}
+      onclick={() => paint(c.id, s.id)}><i style:background={s.css}></i></button>{/each}
+    <label class="swatch wheel" title="Custom Color"><i></i><input type="color" aria-label="Custom Color" onchange={(e) => paint(c.id, e.currentTarget.value.toUpperCase())} /></label>
+  </div>
+{/snippet}
 {#snippet rows(list: MenuItem[], depth: number)}
   {#each list as item}
     {#if item === "line"}<hr />
@@ -41,7 +50,8 @@
         {#if open[depth] === item}<div class={["menu", "under", { long: !item.under.some((i) => i !== "line" && i.under) }]} role="menu" {@attach beside}>{@render rows(item.under, depth + 1)}</div>{/if}
       </div>
     {:else if item.note}<p>{item.title}</p>
-    {:else}<button class={{ indent: item.indent }} role="menuitem" disabled={item.off} title={item.tip} onclick={() => choose(item)}>{#if item.page}<i class="space"><Favicon url={item.page} /></i>{:else if item.glyph}<i class="space"><Icon name={item.glyph} size={14} /></i>{/if}{@render mark(item.space)}{item.title}{#if item.on}<span class="on">✓</span>{/if}</button>{/if}
+    {:else if item.colours}{@render swatches(item.colours)}
+    {:else}<button style:padding-left={item.depth ? `${9 + item.depth * 16}px` : undefined} class={{ indent: item.indent }} role="menuitem" disabled={item.off} title={item.tip} onclick={() => choose(item)}>{#if item.page}<i class="space"><Favicon url={item.page} /></i>{:else if item.glyph}<i class="space"><Icon name={item.glyph} size={14} /></i>{/if}{@render mark(item.space)}{item.title}{#if item.on}<span class="on">✓</span>{/if}</button>{/if}
   {/each}
 {/snippet}
 
@@ -70,5 +80,14 @@
   .turn { rotate: -90deg; margin-left: 18px; opacity: 0.7; }
   button:hover:not(:disabled), button:focus-visible { background: light-dark(#2f7cf6, #2f6fe0); color: #fff; outline: 0; }
   button:disabled { opacity: 0.4; }
+  .colours { display: flex; padding: 4px 5px; }
+  button.swatch, .swatch { position: relative; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border-radius: 50%; }
+  .swatch i { width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / 0.15), rgb(255 255 255 / 0.15)); }
+  .colours .swatch:hover { background: none; }
+  .swatch:focus-visible i { outline: 1px solid; outline-offset: 1px; }
+  .swatch.ringed::before { content: ""; position: absolute; inset: 0; border: 2px solid light-dark(#2f7cf6, #2f6fe0); border-radius: 50%; box-sizing: border-box; width: 26px; height: 26px; }
+  .swatch.removes:hover i { background-image: linear-gradient(45deg, transparent calc(50% - 0.75px), #fff 0 calc(50% + 0.75px), transparent 0), linear-gradient(-45deg, transparent calc(50% - 0.75px), #fff 0 calc(50% + 0.75px), transparent 0); background-size: 5px 5px; background-position: center; background-repeat: no-repeat; }
+  .wheel i { background: conic-gradient(from 90deg, #f33, #fc3, #3c5, #3cc, #36f, #c3f, #f33); mask: radial-gradient(circle, transparent 5.5px, #000 6px); }
+  .wheel input { position: absolute; inset: 0; width: 26px; height: 26px; opacity: 0; }
   hr { height: 1px; margin: 5px 9px; border: 0; background: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.13)); }
 </style>

@@ -1,0 +1,167 @@
+// The sidebar by hand (shell_test sidebar): tabs picked, the rows' menus, drops, undo. A part of shell_test.cc.
+
+std::string Quoted(const std::string& name, const std::string& value) { return ",\"" + name + "\":\"" + value + "\""; }
+bool Do(const std::string& verb, const std::string& id, const std::string& more = "") { return Send("{\"do\":\"" + verb + "\"" + (id.empty() ? "" : Quoted("id", id)) + more + "}"); }
+bool Pick(const std::string& title, bool range = false) { return Do("picks", IdOf(title), std::string(",\"title\":\"pick\",\"on\":") + (range ? "true" : "false")); }
+bool Picks(const std::string& action, const std::string& row, const std::string& more = "") { return Do("picks", IdOf(row), Quoted("title", action) + more); }
+std::string Tab(const std::string& title, const std::string& path = "") {
+  Expect(Send("{\"do\":\"openTab\",\"url\":\"https://side.test/" + (path.empty() ? title : path) + "\",\"title\":\"" + title + "\"}"), "opens a tab");
+  return IdOf(title);
+}
+// How many of `ids` are picked.
+int Picked() {
+  const size_t at = state.find("\"picks\":{");
+  if (at == std::string::npos) return 0;
+  const size_t from = state.find("\"ids\":[", at), to = state.find("]", from);
+  int n = 0;
+  for (size_t i = from; (i = state.find("-4", i)) < to; i = state.find(",", i)) ++n;
+  return n;
+}
+bool Copied(const std::string& text) {
+  const bool there = orders.find("\"do\":\"copy\"") != std::string::npos && orders.find(text) != std::string::npos;
+  orders.clear();
+  return there;
+}
+// The list `section` of the space in front, by its id.
+std::string ListOf(const std::string& section) { return state.substr(state.find("\"" + section + "List\":\"") + section.size() + 8, 36); }
+
+void PickedTabs() {
+  Tab("Ant"); Tab("Bee"); Tab("Cat"); Tab("Dog");
+  Expect(Pick("Bee") && Picked() == 2, "Ctrl on a tab picks it with the open one");
+  Expect(Selected() == IdOf("Dog"), "which stays open");
+  Expect(Has("\"title\":\"Share 2 Items…\"") && Has("\"title\":\"New Folder with 2 Items\"") && Has("\"title\":\"Archive Tabs\""), "with Arc's menu for two");
+  Expect(Pick("Ant", true) && Picked() >= 2, "Shift takes the range");
+  Expect(Key(27, 0, kInterface) == 1 && Picked() == 0, "Escape ends it");
+  Expect(Pick("Bee") && Key('C', kCtrl | kShift, kInterface) == 1 && Copied("https://side.test/Bee"), "the address keys copy every pick's");
+  Expect(Picks("copyLinks", "Bee") && Copied("https://side.test/Dog"), "and so does the menu");
+  Expect(!Picks("archiveBelow", "Bee") && !Picks("mute", "Bee") && !Picks("nonsense", "Bee"), "what is dimmed does nothing");
+  Expect(Picks("share", "Bee") && Has("\"dialog\":{") && Has("Copy Link to Folder"), "sharing asks first");
+  Answer(1);
+  Expect(orders.find("\"do\":\"copy\"") == std::string::npos && Picks("share", "Bee"), "Cancel copies nothing");
+  Expect(Send(R"({"do":"dialog","n":0,"on":true})") && Copied("#"), "the button copies a link that holds them");
+  Expect(Picks("share", "Bee") && !Has("\"dialog\":{") && Copied("#"), "and never asks again once told to");
+  Expect(Do("selectTab", IdOf("Ant")) && Picked() == 0, "opening a tab ends the picks");
+
+  Expect(Pick("Cat") && Key('W', kCtrl, kInterface) == 1 && !In("today", "Ant") && !In("today", "Cat"), "Ctrl+W closes every pick");
+  Expect(Key('T', kCtrl | kShift, kInterface) == 1 && In("today", "Ant") && In("today", "Cat") && Picked() == 2, "one Ctrl+Shift+T has them back, picked");
+  Expect(Picks("newFolder", "Cat") && In("pinned", "Ant") && In("pinned", "Cat") && Has("\"renaming\":\"" + IdOf("New Folder") + "\""), "a folder of them, its name ready to type");
+  Expect(Do("renameItem", IdOf("New Folder"), Quoted("title", "Zoo")), "named");
+  Do("selectTab", IdOf("Bee"));
+  Expect(Pick("Dog") && Picks("moveTo", "Dog") && Has("\"makingSpace\":true"), "New Space… asks for the space");
+  Expect(Send(R"({"do":"createSpace","title":"Farm","emoji":""})") && In("today", "Bee") && Picked() == 0, "and they go into it");
+  const std::string farm = IdOf("Farm");
+  Expect(Space() == farm, "which opens");
+  Do("selectTab", IdOf("Bee"));
+  Expect(Pick("Dog") && Picks("openInSplitView", "Dog") && Has("\"title\":\"2 Tabs\"") && Picked() == 0, "a split of two");
+  Expect(Act(IdOf("2 Tabs"), "separateAll") && Pick("Bee"), "apart again");
+  Do("picks", "", Quoted("title", "clear"));
+  Expect(Picked() == 0, "the empty part ends the picks");
+}
+
+void RowMenus() {
+  const std::string ant = IdOf("Ant"), zoo = IdOf("Zoo");
+  Expect(Send(R"({"do":"perform","title":"previousSpace"})"), "back in the first space");
+  Expect(Has("\"places\":[{\"depth\":0,\"id\":\"" + zoo + "\",\"title\":\"Zoo\"}"), "Move to Folder has the folder");
+  const std::string elk = Tab("Elk"), fox = Tab("Fox"), gnu = Tab("Gnu");
+  Expect(Act(elk, "moveToFolder", Quoted("url", zoo)) && In("pinned", "Elk"), "a tab goes into it");
+  Expect(!Act(fox, "moveToFolder", Quoted("url", gnu)), "not into a tab");
+  Expect(Act(fox, "newFolderWith") && In("pinned", "Fox") && Has("\"renaming\":"), "or into a new one");
+  Do("renameItem", IdOf("New Folder"), Quoted("title", "Den"));
+  Expect(Act(ant, "editPinned") && Has("\"input\":\"https://side.test/Ant\""), "a pinned address can be changed");
+  Answer(0, "side.test/Ants");
+  Expect(Act(ant, "copyLink") && !Copied("nothing"), "copies");
+  Expect(Act(ant, "editPinned") && Has("https://side.test/Ants"), "and is the new one");
+  Answer(1);
+  Expect(!Act(gnu, "editPinned"), "a tab of Today's has none");
+  orders.clear();
+  Expect(Act(zoo, "share") && Copied("#"), "a folder is shared");
+  // The middle button and the ×.
+  Expect(Act(gnu, "middleClick") && !In("today", "Gnu"), "the middle button closes a tab");
+  Expect(Act(ant, "middleClick") && !In("pinned", "Ant"), "and archives a pinned one that isn't open");
+  Expect(Act(IdOf("Den"), "removeGroup") && !In("pinned", "Fox"), "a folder goes with its tabs");
+  Expect(Key('Z', kCtrl, kInterface) == 1 && In("pinned", "Fox") && In("pinned", "Den"), "Ctrl+Z has it back at once");
+  Expect(Key('Z', kCtrl, kBefore) == 0, "the page has Ctrl+Z first");
+}
+
+void Drops() {
+  const std::string zoo = IdOf("Zoo"), today = ListOf("today"), pinned = ListOf("pinned");
+  const std::string hen = Tab("Hen"), ibis = Tab("Ibis"), jay = Tab("Jay");
+  Expect(Pick("Hen") && Do("moveItem", jay, Quoted("url", zoo) + ",\"n\":0") && In("pinned", "Hen") && In("pinned", "Jay") && Picked() == 2, "the picks go together into a folder");
+  Expect(!Do("moveItem", zoo, Quoted("url", zoo) + ",\"n\":0"), "a folder doesn't go into itself");
+  Do("picks", "", Quoted("title", "clear"));
+  const size_t before = state.find("\"title\":\"Ibis\"");
+  Expect(Do("moveItem", ibis, Quoted("url", pinned) + ",\"n\":1,\"on\":true") && In("today", "Ibis") && In("pinned", "Ibis") && before != std::string::npos, "with Alt a copy goes, and it stays");
+  Expect(Do("moveItem", hen, Quoted("url", today) + ",\"n\":0") && In("today", "Hen"), "back to Today");
+
+  // Links, text and files.
+  Expect(Do("dropLink", today, Quoted("url", "https://drop.test/one") + Quoted("name", "Dropped one") + ",\"n\":0") && In("today", "Dropped one"), "a link is a new tab");
+  Expect(Selected() != IdOf("Dropped one"), "behind the page");
+  Expect(Do("dropLink", pinned, Quoted("text", "drop.test/two") + ",\"n\":0") && In("pinned", "https://drop.test/two"), "an address in text too, where it is let go");
+  Expect(Do("dropLink", today, Quoted("text", "two words")) && Has("q=two+words") + Has("q=two%20words") > 0, "other text is searched");
+  Expect(Do("dropLink", today, Quoted("path", "file:///tmp/a%20file.html")) && Has("file:///tmp/a%20file.html"), "a file opens");
+  Expect(!Do("dropLink", today, Quoted("url", "javascript:alert(1)")) && !Do("dropLink", hen, Quoted("url", "https://drop.test/x")), "not a script, nor onto a tab");
+
+  const std::string farm = IdOf("Farm");
+  Expect(Do("dropOnSpace", hen, Quoted("url", farm)) && Has(hen), "a tab let go on a space goes to it");
+  Expect(!Do("dropOnSpace", hen, Quoted("url", farm)), "once");
+  // Split with every pick.
+  const std::string kea = Tab("Kea"), lark = Tab("Lark"), mole = Tab("Mole");
+  Expect(Pick("Kea") && Do("combine", mole, Quoted("url", lark) + ",\"on\":false") && Has("\"title\":\"3 Tabs\"") && Picked() == 0, "all the picks make a split with the tab they are let go on");
+  Expect(Act(IdOf("3 Tabs"), "share") && Copied("#") && Act(IdOf("3 Tabs"), "archiveAbove"), "a split's own rows");
+  Expect(Act(IdOf("3 Tabs"), "separateAll"), "apart");
+}
+
+void Favourites() {
+  const std::string emu = Tab("Emu");
+  Expect(Do("favoriteTab", emu) && In("favorites", "Emu"), "a favorite");
+  Expect(Do("pageChanged", emu, Quoted("url", "https://side.test/away")) && Has("\"away\":true"), "goes elsewhere");
+  Expect(Act(emu, "separateFavorite") && Has("https://side.test/away") && In("favorites", "Emu") && Selected() == emu && !Has("\"away\":true"), "Ctrl leaves that page in Today, and it is back on its own");
+  Do("pageChanged", emu, Quoted("url", "https://side.test/again"));
+  Expect(Act(emu, "backToPinned") && !Has("\"away\":true") && Selected() == emu, "two clicks go back too");
+  Expect(Act(emu, "middleClick") && In("favorites", "Emu") && Selected() != emu, "the middle button closes it, and it stays");
+  Expect(Act(emu, "removeFavorite") && !In("favorites", "Emu"), "taken off");
+  Expect(Key('Z', kCtrl, kInterface) == 1 && In("favorites", "Emu"), "Ctrl+Z puts it back");
+}
+
+void Groups() {
+  const auto set = [](const char* what, const char* to) { return Send(std::string("{\"do\":\"setSetting\",\"title\":\"") + what + "\",\"url\":\"" + to + "\"}"); };
+  const std::string newt = Tab("Newt"), owl = Tab("Owl");
+  Expect(!Has("\"groups\":{") && !Act(newt, "colour:green"), "no colours yet");
+  Expect(set("tabColors", "on") && Has("\"groups\":{") && Act(newt, "colour:green") && Has("\"tint\":{\"box\":\"color(display-p3 "), "a tab takes a colour");
+  Expect(Act(newt, "colour:green") && !Has("\"tint\":{"), "the same again takes it off");
+  Expect(set("tabColors", "off") && !Has("\"groups\":{"), "or the setting");
+  Expect(set("folderCards", "on") && Has("\"cards\":true"), "folders as cards");
+  Expect(Act(newt, "newGroupWith") && Has("\"title\":\"Group 1\""), "a group with a tab");
+  const std::string group = IdOf("Group 1");
+  Expect(In("today", "Group 1") && Has("\"renaming\":\"" + group + "\""), "in its place, its name ready to type");
+  Expect(Act(group, "undoNew") && !Has(group) && In("today", "Newt"), "and Ctrl+Z there takes it back");
+  Expect(Act(newt, "newGroupWith"), "again");
+  const std::string made = IdOf("Group 1");
+  Do("renameItem", made, Quoted("title", "Pond"));
+  Expect(Act(owl, "moveToFolder", Quoted("url", made)) && Act(made, "colour:#102030") && Has("\"id\":\"#102030\",\"own\":true"), "takes another tab, and a colour of one's own");
+  orders.clear();
+  Expect(Act(made, "copyAllLinks") && Copied("https://side.test/Owl"), "all its links are copied");
+  Expect(Act(made, "pinGroup") && In("pinned", "Pond") && Act(made, "pinGroup") && In("today", "Pond"), "pinned, and back");
+  Expect(Act(made, "newGroupInside") && Has("\"renaming\":"), "a group in it");
+  Expect(Act(made, "newTabInGroup") && Has("\"bar\":{"), "a new tab in it");
+  Send("{\"do\":\"barClose\"}");
+  Expect(Act(made, "separateTabs") && In("today", "Owl") && !Has(made), "and its tabs without it");
+  Expect(set("folderCards", "off") && !Has("\"cards\":true"), "flat again");
+}
+
+// Clear, then Ctrl+Z: every tab it took is back at once.
+void ClearedToday() {
+  Tab("Pig"); Tab("Quail");
+  const std::string open = Tab("Rat");
+  Expect(Act(Space(), "clearToday") && !In("today", "Pig") && !In("today", "Quail"), "Clear takes Today's tabs");
+  Expect(Key('Z', kCtrl, kInterface) == 1 && In("today", "Pig") && In("today", "Quail"), "and Ctrl+Z has them all back");
+}
+
+void Sidebar() {
+  PickedTabs();
+  RowMenus();
+  Drops();
+  Favourites();
+  Groups();
+  ClearedToday();
+}
