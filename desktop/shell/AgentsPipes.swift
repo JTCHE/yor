@@ -262,7 +262,7 @@ enum AgentPipes {
         guard let person = Person.sid, let name = name(path) else { throw POSIXError(.EACCES) }
         for _ in 0..<20 {
             // The server may know who this is, and do nothing in their name.
-            let flags = DWORD(FILE_FLAG_OVERLAPPED) | DWORD(SECURITY_SQOS_PRESENT) | DWORD(SECURITY_IDENTIFICATION)
+            let flags = DWORD(FILE_FLAG_OVERLAPPED) | DWORD(SECURITY_SQOS_PRESENT) | DWORD(1 << 16) /* SECURITY_IDENTIFICATION */
             let handle = name.withCString(encodedAs: UTF16.self) { CreateFileW($0, DWORD(GENERIC_READ) | DWORD(bitPattern: GENERIC_WRITE), 0, nil, DWORD(OPEN_EXISTING), flags, nil) }
             if let handle, handle != INVALID_HANDLE_VALUE {
                 // Another account's program can have taken the name first.
@@ -324,6 +324,12 @@ extension MCPConnection {
 
 // MARK: The calls themselves
 
+/// Those of a socket that Windows' Foundation leaves out.
+extension POSIXErrorCode {
+    static var ECONNRESET: POSIXErrorCode { .EPIPE }
+    static var EADDRINUSE: POSIXErrorCode { .EBUSY }
+}
+struct timeval { var tv_sec: Int32, tv_usec: Int32 }
 typealias uid_t = UInt32
 typealias gid_t = UInt32
 typealias mode_t = UInt32

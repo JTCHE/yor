@@ -78,7 +78,7 @@ func openat(_ fd: Int32, _ name: String, _ flags: Int32, _ mode: Int32) -> Int32
 func unlinkat(_ fd: Int32, _ name: String, _ flags: Int32) -> Int32 { within(fd, name).map(unlink) ?? -1 }
 @discardableResult func unlink(_ path: String) -> Int32 { wide(path) { DeleteFileW($0) } ? 0 : -1 }
 func fchmod(_ fd: Int32, _ mode: mode_t) -> Int32 { 0 }
-func open(_ path: String, _ flags: Int32, _ mode: mode_t) -> Int32 { open(path, flags, Int32(mode)) }
+@_disfavoredOverload func open(_ path: String, _ flags: Int32, _ mode: mode_t) -> Int32 { open(path, flags, Int32(mode)) }
 
 func read(_ fd: Int32, _ to: UnsafeMutableRawPointer?, _ count: Int) -> Int {
     guard let to else { return -1 }

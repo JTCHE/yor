@@ -128,10 +128,11 @@ import Testing
         let tab = UUID(), other = UUID(), now = Date()
         sleep.loaded(tab, url: "https://example.com", now: now)
         _ = sleep.shows([other], now: now)
-        #expect(!sleep.touched(tab, now: now))
-        #expect(sleep.slept(tab, true, now: now))
-        #expect(sleep.touched(tab, now: now))
+        let awake = sleep.touched(tab, now: now)
+        let slept = sleep.slept(tab, true, now: now)
+        let woken = sleep.touched(tab, now: now)
+        let none = sleep.touched(UUID(), now: now)
+        #expect([awake, slept, woken, none] == [false, true, true, false])
         #expect(!sleep.isAsleep(tab))
-        #expect(!sleep.touched(UUID(), now: now))
     }
 }

@@ -20,7 +20,7 @@ public enum MCPBrand {
             let last = before.last ?? out.last
             out += before
             // Not part of another word, nor the data folder's name, which is Cra's.
-            out += inWord(last) || inWord(after.first) || found == "Cra" && last == "/" ? found : Substring(found == "Cra" ? name : name.lowercased())
+            out += inWord(last) || inWord(after.first) || after.hasPrefix("://") || found == "Cra" && last == "/" ? found : Substring(found == "Cra" ? name : name.lowercased())
             rest = after
         }
         return out + rest

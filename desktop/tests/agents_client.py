@@ -14,8 +14,11 @@ import threading
 import time
 
 helper, data, control = sys.argv[1:4]
-WINDOWS = os.name == "nt"
-place = os.path.join(data, "mcp.sock").replace("\\", "/")
+# Under Wine: Windows' own name for the data folder, and the program that starts the helper there, for a Windows one to be its parent.
+WINDOWS = "AGENTS_WINE" in os.environ
+start = os.environ["AGENTS_WINE"].split() + [helper] if WINDOWS else [helper]
+place = ("Z:" if WINDOWS else "") + os.path.join(data, "mcp.sock")
+launcher = "shell_test" if WINDOWS else os.path.basename(os.path.realpath(sys.executable))
 home = os.environ["CRA_AGENT_CONFIG_HOME"]
 
 
@@ -45,7 +48,8 @@ def tell(what):
 
 class Agent:
     def __init__(self, name="Claude Code", program=None, where=place):
-        self.process = subprocess.Popen([program or helper, "--mcp", where], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.process = subprocess.Popen(([program] if program else start) + ["--mcp", where], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                        env={k: v for k, v in os.environ.items() if k != "CRA_DATA_DIR"})
         self.answers, self.came, self.n, self.closed = {}, threading.Condition(), 0, False
         threading.Thread(target=self.read, daemon=True).start()
         self.name = name
@@ -101,6 +105,31 @@ said = off.process.stderr.read().decode()
 check("and the agent is told where it is turned on", "Yor ▸ Settings ▸ AI ▸ Agents" in said and "Cra" not in said.replace("/Cra/", ""), said)
 check("nothing listens", not os.path.exists(place))
 
+if not WINDOWS:
+    # No Yor runs on that folder, where agents are let in: the helper answers the agent, and opens one on its first call alone.
+    folder, seen = os.path.join(home, "elsewhere"), os.path.join(home, "opened")
+    os.mkdir(folder, 0o700)
+    with open(os.path.join(folder, "agents-allowed"), "w") as file:
+        file.write("1")
+    browser = os.path.join(os.path.dirname(os.path.dirname(helper)), "yor-browser")
+    with open(browser, "w") as file:
+        file.write(f"#!/bin/sh\nenv > '{seen}.part'\nmv '{seen}.part' '{seen}'\n")
+    os.chmod(browser, 0o755)
+    waiting = Agent(where=os.path.join(folder, "mcp.sock"))
+    hello = waiting.begin()
+    check("with no Yor the helper answers for it", hello and hello["result"]["serverInfo"]["name"] == "yor", hello)
+    check("and lists its tools", len(waiting.ask("tools/list")["result"]["tools"]) > 20 and not os.path.exists(seen))
+    waiting.say({"jsonrpc": "2.0", "id": "first", "method": "tools/call", "params": {"name": "tabs_list", "arguments": {}}})
+    for _ in range(200):
+        if os.path.exists(seen):
+            break
+        time.sleep(0.05)
+    with open(seen) as file:
+        given = file.read().splitlines()
+    check("a call opens it for the agent, on that folder", "CRA_LAUNCHED_BY_AGENT=1" in given and f"CRA_DATA_DIR={folder}" in given, given)
+    waiting.process.kill()
+    os.remove(browser)
+
 tell("on")
 if not WINDOWS:
     held = os.lstat(place)
@@ -123,7 +152,7 @@ check("which speak of Yor", "Cra " not in json.dumps(tools))
 failed, text = agent.call("tabs_list")
 check("the first call only asks the person", failed and "asking the user" in text and "Claude Code" in text, text)
 question = tell("question")
-check("in Yor's own sheet, by the program's place", "Let “Claude Code” use" in question and os.path.basename(sys.executable).split(".")[0][:6] in question, question)
+check("in Yor's own sheet, by the program's place", "Let “Claude Code” use" in question and launcher in question, question)
 tell("deny")
 check("a no ends its connection", agent.call("tabs_list")[0] and agent.process.wait(20) is not None)
 agent = Agent()
@@ -218,7 +247,7 @@ if not WINDOWS:
     got = subprocess.run([fake, "-c", script, place], input=asked, stdout=subprocess.PIPE, env=env, timeout=30).stdout
     check("one with the helper's name that isn't it is refused", b"couldn't identify" in got, got)
 
-cli = lambda *words: subprocess.run([helper, "--cli", *words], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60, env=dict(os.environ, CRA_DATA_DIR=data))
+cli = lambda *words: subprocess.run(start + ["--cli", *words], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60, env=dict(os.environ, CRA_DATA_DIR=("Z:" if WINDOWS else "") + data))
 done = cli("help")
 check("the command has its help, as yor", done.returncode == 0 and b"yor tools" in done.stdout and b"cra " not in done.stdout, done.stdout[:400])
 done = cli("doctor", "--mcp")

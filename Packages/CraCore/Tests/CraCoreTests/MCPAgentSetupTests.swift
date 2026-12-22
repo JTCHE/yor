@@ -282,19 +282,19 @@ struct MCPAgentSetupTests {
     // MARK: Agents
 
     @Test func tilesAreTheSixMostUsedAgents() {
-        #expect(MCPAgentSetup.agents.filter(\.popular).map(\.name) == ["Claude Code", "Claude Cowork", "Codex", "Cursor", "T3 Code", "Conductor"])
-        #expect(Set(MCPAgentSetup.agents.map(\.id)).count == MCPAgentSetup.agents.count)
+        #expect(MCPAgentSetup.agents(on: .mac).filter(\.popular).map(\.name) == ["Claude Code", "Claude Cowork", "Codex", "Cursor", "T3 Code", "Conductor"])
+        #expect(Set(MCPAgentSetup.agents(on: .mac).map(\.id)).count == MCPAgentSetup.agents(on: .mac).count)
     }
 
     @Test func agentsThatRunOthersWriteOnlyTheFilesInUse() throws {
-        let t3 = try #require(MCPAgentSetup.agents.first { $0.id == "t3-code" })
+        let t3 = try #require(MCPAgentSetup.agents(on: .mac).first { $0.id == "t3-code" })
         // Codex has never run here: only Claude Code's file (in the home folder) is written.
         #expect(MCPAgentSetup.targets(for: t3, folderExists: { $0.isEmpty }).map(\.path) == [".claude.json"])
         #expect(MCPAgentSetup.targets(for: t3, folderExists: { _ in true }).count == 2)
         #expect(t3.apps.contains("T3 Code (Beta)"))
         #expect(t3.apps.contains("T3 Code (Nightly)"))
         // A single-file agent is written even before its folder exists.
-        let cursor = try #require(MCPAgentSetup.agents.first { $0.id == "cursor" })
+        let cursor = try #require(MCPAgentSetup.agents(on: .mac).first { $0.id == "cursor" })
         #expect(MCPAgentSetup.targets(for: cursor, folderExists: { _ in false }).map(\.path) == [".cursor/mcp.json"])
     }
 

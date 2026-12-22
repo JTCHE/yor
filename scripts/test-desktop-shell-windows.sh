@@ -38,6 +38,10 @@ podman run --rm --init --network none --userns=keep-id --security-opt label=disa
   done
   sed -i -E "s/(\"timeLastActiveAt\" *: *\")20[0-9]{2}/\12020/g" /tmp/data/sidebar.json
   run data archive
+  # An agent, through the pipe.
+  cp /cra/yor-mcp.exe /tmp/run/; mkdir -p /tmp/agents-home/.codex /tmp/agents-home/AppData/Roaming/Code/User
+  AGENTS_WINE="wine /tmp/run/shell_test.exe start" CRA_AGENT_CONFIG_HOME=/tmp/agents-home python3 /tests/agents_client.py Z:/tmp/run/yor-mcp.exe /tmp/agents /tmp/control & client=$!
+  CRA_AGENT_CONFIG_HOME=Z:/tmp/agents-home run agents agents Z:/tmp/control; wait $client
   # Another browser, its key and an older password protected for this person by the Windows of Wine.
   protect() { wine /tmp/run/shell_test.exe protect "$1"; }
   python3 /tests/make_kept_home.py /tmp/kept-home windows "$(protect 000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f)" "$(protect 6f6c64657220686f727365)"

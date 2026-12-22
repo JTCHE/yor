@@ -5,6 +5,7 @@
 #define unsetenv(name) _putenv_s(name, "")
 #include <windows.h>
 #include <dpapi.h>
+#include <process.h>
 static void usleep(double us) { Sleep(static_cast<DWORD>(us / 1000)); }
 using useconds_t = double;
 #else
@@ -2120,6 +2121,8 @@ int main(int argc, char** argv) {
 #ifdef _WIN32
   if (mode == "protect" && argc > 2) return Protect(argv[2]);
   if (mode == "trust" && argc > 2) return Trust(argv[2]);
+  // An agent: a program of Windows' that starts yor-mcp, with its own input and output.
+  if (mode == "start" && argc > 2) return static_cast<int>(_spawnv(_P_WAIT, argv[2], argv + 2));
 #endif
   const bool syncs = mode.starts_with("sync-") && argc > 2;
   Expect(syncs || mode == "update" || mode == "sidebar" || mode == "easels" || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || (mode == "agents" && argc > 2) || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || mode == "sleep" || (mode == "places" && argc > 2) || mode == "onboarding" || mode == "french" || mode == "other",
