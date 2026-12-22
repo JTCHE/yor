@@ -41,6 +41,7 @@
 #include "cra_desktop/permission_prompt.h"
 #include "cra_desktop/picture_controls.h"
 #include "cra_desktop/shell_library.h"
+#include "cra_desktop/tab_sleep.h"
 #include "ui/base/hit_test.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/base/window_open_disposition.h"
@@ -64,6 +65,7 @@ class CraParts : public ChromeBrowserMainExtraParts {
       StartBlocking(profile);
       // The live folders' requests are RunFetch's from here.
       ShellLibrary::Get().Send("", R"({"do":"fetches","on":true})");
+      WatchMemory();
       InstallPictureControls(profile->GetPath());
       // The computer shuts down or the session ends: Chrome ends its process at once, without PostMainMessageLoopRun.
       ending_ = chrome::AddClosingAllBrowsersCallback(base::BindRepeating([](bool closing) {

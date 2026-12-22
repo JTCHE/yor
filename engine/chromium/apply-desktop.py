@@ -426,6 +426,15 @@ EDITS = [
      "    cra_controls_->SetPlaying(is_active);\n  }\n"),
     (PICTURE + ".cc", "void VideoOverlayWindowViews::Close() {\n",
      "void VideoOverlayWindowViews::Close() {\n  if (cra_desktop::g_picture_left && has_been_shown_) {\n    cra_desktop::g_picture_left(GetBounds());\n  }\n"),
+    # Tabs asleep keep their history, as Chrome discards them in place, and those out of sight may be frozen (the Mac's
+    # bridge.mm turns the same two on).
+    ("chrome/browser/chrome_browser_field_trials.cc", '#include "components/metrics/metrics_features.h"\n',
+     '#include "components/metrics/metrics_features.h"\n#include "components/performance_manager/public/features.h"\n'
+     '#include "content/public/common/content_features.h"\n'),
+    ("chrome/browser/chrome_browser_field_trials.cc", "  variations::FeatureOverrides feature_overrides(*feature_list);\n",
+     "  variations::FeatureOverrides feature_overrides(*feature_list);\n"
+     "  feature_overrides.EnableFeature(features::kWebContentsDiscard);\n"
+     "  feature_overrides.EnableFeature(performance_manager::features::kInfiniteTabsFreezing);\n"),
     # The Linux program, then Windows' chrome.dll: both compile chrome_main.cc.
     ("chrome/BUILD.gn", '        "//chrome/browser:chrome_process_singleton",\n        "//chrome/browser:process_singleton",\n',
      '        "//chrome/browser:chrome_process_singleton",\n        "//chrome/browser:process_singleton",\n        "//cra_desktop",\n'),

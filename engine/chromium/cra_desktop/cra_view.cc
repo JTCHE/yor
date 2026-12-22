@@ -53,12 +53,14 @@
 #include "cra_desktop/install_prompt.h"
 #include "cra_desktop/interface_ui.h"
 #include "cra_desktop/media.h"
+#include "cra_desktop/now_playing.h"
 #include "cra_desktop/page_orders.h"
 #include "cra_desktop/page_tells.h"
 #include "cra_desktop/permission_prompt.h"
 #include "cra_desktop/shell_library.h"
 #include "cra_desktop/save_file.h"
 #include "cra_desktop/site_data.h"
+#include "cra_desktop/tab_sleep.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/ssl_status.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
@@ -339,6 +341,7 @@ class CraView::Page : public content::WebContentsObserver {
   Page(CraView& view, content::WebContents* contents, std::string id)
       : content::WebContentsObserver(contents), id(std::move(id)), view_(view) {
     AddPageScripts(contents);
+    WatchMedia(contents);
   }
 
   std::string id;      // "" until it goes somewhere
@@ -398,6 +401,7 @@ class CraView::Page : public content::WebContentsObserver {
     id = to;
     new_document_ = true;
     TellPage();
+    TellMedia(web_contents());
   }
   void DidStartLoading() override { TellNav(); }
   void DidStopLoading() override {
@@ -842,7 +846,7 @@ void CraView::OnShellOrder(const std::string& window, const std::string& json) {
     const std::optional<base::DictValue> told = base::JSONReader::ReadDict(json, base::JSON_PARSE_RFC);
     const base::DictValue* run = told ? told->FindDict("run") : nullptr;
     if (!run || !run->FindString("do") || RunBlocking(*run) || RunDefaultBrowser(*run) || RunInstallAnswer(*run) || RunImport(EngineProfile(), *run) ||
-        RunMedia(*run) || RunFetch(*run) || RunAppAnswer(*run)) {
+        RunMedia(*run) || RunFetch(*run) || RunAppAnswer(*run) || RunMemory(*run)) {
       return;
     }
     if (*run->FindString("do") == "quit") {
@@ -857,7 +861,8 @@ void CraView::OnShellOrder(const std::string& window, const std::string& json) {
     const std::string* id = run->FindString("id");
     if (CraView* view = id ? Holding(*id) : nullptr) {
       content::WebContents* contents = view->PageFor(*id)->web_contents();
-      if (!RunPicture(contents, *id, *run) && !RunPageOrder(contents, *id, *run)) {
+      if (!RunPicture(contents, *id, *run) && !RunPageOrder(contents, *id, *run) && !RunPlayer(contents, *id, *run) &&
+          !RunSleep(contents, *id, *run)) {
         RunOnPage(contents, *id, *run);
       }
     }
