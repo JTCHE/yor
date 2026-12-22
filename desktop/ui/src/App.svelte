@@ -351,7 +351,7 @@
   $effect(() => {
     const box = page, within = frame;
     if (!box || !within) return;
-    void shell?.sidebar, void shell?.floating, void moved, void column, void library, void panes, void over, void stripFree, void corner;
+    void shell?.sidebar, void shell?.floating, void moved, void column, void library, void panes, void over, void stripFree, void corner, void busy, void shell?.home;
     const rects = (which: string) => [...within.querySelectorAll(which)].filter((e) => !e.closest("[inert]")).map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
     const tell = () => {
       const r = unscaled(box), inBar = rects("[data-bar-sites]")[0];
@@ -360,7 +360,7 @@
         { do: "pageBounds", x: r.x, y: r.y, width: r.width, height: r.height },
         // The button's place in the address field, drawn or not.
         { do: "sites", at: shell?.little ? rects("[data-sites]") : inBar ? [inBar] : beside && !reveal ? [[off + width - 40, off + 50, 28, 28]] : [] },
-        { do: "drag", at: rects(over && stripFree ? ".strip, main [data-drag]" : "[data-drag]"), but: rects("[data-control]"), over: stripFree },
+        { do: "drag", at: rects(over && stripFree && (busy || !shell?.home?.searching) ? ".strip, main [data-drag]" : "[data-drag]"), but: rects("[data-control]"), over: stripFree },
         { do: "windowButtons", at: rects("[data-caption]") },
       ];
       // Every state from the shell comes through here, most with nothing moved.

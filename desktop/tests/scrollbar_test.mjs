@@ -11,9 +11,9 @@ test("scrollbar_test", async () => {
     const tab = await page(`/${name}`);
     await until("it is laid out", () => tab.eval("innerHeight > 100"));
     if (!(await tab.eval("document.documentElement.clientWidth === innerWidth"))) throw new Error("the scrollbar takes none of the page's width");
-    // The keys scroll it, as the wheel does.
+    // The space bar scrolls it, as the wheel does.
     await tab.click("body");
-    await real("tap Next");
+    await real("tap space");
     await until(`${name} scrolls`, () => tab.eval("scrollY > 100"));
     picture(name.toLowerCase());
     await new Promise((done) => setTimeout(done, 1600));

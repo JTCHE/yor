@@ -2334,6 +2334,9 @@ describe("Windows' own buttons, and one address", () => {
     demoSend({ do: "perform", title: "newTab" });
     expect(shown().home?.searching).toBe(true);
     expect(last()).toMatchObject({ over: true });
+    // And the sidebar's own row does too: nothing is over it.
+    expect((last() as { at: unknown[] }).at).toHaveLength(document.querySelectorAll("[data-drag]").length);
+    expect(has("aside header[data-drag]")).toBe(1);
     unmount(app);
     open({});
     expect(last()).toMatchObject({ over: false });
