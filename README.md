@@ -96,7 +96,7 @@ a `.deb`, `.rpm` or Arch package, Cra tells you when a version is out.
 | Player for other tabs' sound | ✅ | ✅ | ✅ |
 | Private windows | ✅ | ✅ | ✅ |
 | Passwords saved and filled | ✅ | ✅ | ✅ |
-| Netflix, Disney+ and other DRM streaming | ✅ | ✅ | 🟡 Widevine is built in; no service tried yet |
+| Netflix, Disney+ and other DRM streaming | ✅ | ✅ | 🟡 Netflix plays on Linux; Disney+, and Windows, not tried yet |
 | Translate a page | ✅ | ✅ | ❌ |
 | Developer Mode | ✅ | ✅ | ✅ |
 | Reader, sites as apps, Notify Me | ➖ | ✅ | ✅ Notify Me compares by rules, with no AI |

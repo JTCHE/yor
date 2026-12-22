@@ -7,11 +7,13 @@
 
   const run = (title: string, more: { n?: number; x?: number; y?: number; url?: string } = {}) => send({ do: "theme", title, ...more });
   const WIDTH = 355, HEIGHT = 503, MARGIN = 12;
-  let windowHeight = $state(innerHeight);
+  let windowHeight = $state(innerHeight), windowWidth = $state(innerWidth);
   // ThemeEditorPlacement.cardTop: centred on the click, kept in the window.
   const highest = $derived(Math.max(MARGIN, above));
   const top = $derived(click === undefined ? highest : Math.min(Math.max(highest, windowHeight - MARGIN - HEIGHT), Math.max(highest, click - HEIGHT / 2)));
 
+  // Beside the sidebar, but never past the window's edge.
+  const beside = $derived(Math.max(MARGIN, Math.min(left + 13.5, windowWidth - MARGIN - WIDTH)));
   // A window shorter than the card: it ends above the window's edge, and scrolls.
   const tall = $derived(Math.min(HEIGHT, Math.max(120, windowHeight - top - MARGIN)));
 
@@ -86,10 +88,10 @@
   ] as const;
 </script>
 
-<svelte:window bind:innerHeight={windowHeight} onblur={() => send({ do: "closeTheme" })}
+<svelte:window bind:innerHeight={windowHeight} bind:innerWidth={windowWidth} onblur={() => send({ do: "closeTheme" })}
   onkeydown={(e) => { if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); send({ do: "closeTheme" }); } }} />
 <div class="veil" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) send({ do: "closeTheme" }); }}>
-  <div class={["card", { light: theme.light }]} role="dialog" aria-label={t("Edit Theme Color")} style:left="{left + 13.5}px" style:top="{top}px" style:height="{tall}px" style:transform-origin="0 {click === undefined ? tall / 2 : Math.min(tall, Math.max(0, click - top))}px"
+  <div class={["card", { light: theme.light }]} role="dialog" aria-label={t("Edit Theme Color")} style:left="{beside}px" style:top="{top}px" style:height="{tall}px" style:transform-origin="0 {click === undefined ? tall / 2 : Math.min(tall, Math.max(0, click - top))}px"
     in:reveal|global={{}} out:reveal|global={{ out: true }}>
     <div class="tint" style:background={palette.ground}>
       {#if palette.grain}<i style:background-image="url(./grain/{palette.grain.texture}.png)" style:opacity={palette.grain.opacity} style:mix-blend-mode={palette.grain.blend}></i>{/if}

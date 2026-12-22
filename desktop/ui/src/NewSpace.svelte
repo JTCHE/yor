@@ -13,7 +13,7 @@
 </script>
 
 <div class="veil" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) send({ do: "cancelSpace" }); }}>
-  <form onsubmit={make}>
+  <form aria-label={t("Create a Space")} onsubmit={make}>
     <h2>{t("Create a Space")}</h2>
     <div class="icons">{#each emojis as e (e)}<button type="button" class={{ on: e === emoji }} aria-pressed={e === emoji} onclick={() => (emoji = e)}>{e}</button>{/each}</div>
     <input {@attach focus} bind:value={name} aria-label={t("Name of the space")} placeholder={t("Space Name…")} spellcheck="false" autocomplete="off"
