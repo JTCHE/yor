@@ -478,6 +478,22 @@ void Downloads() {
   Expect(!Send(R"({"do":"downloadAct","title":"open","url":"live-3"})"), "nothing to open yet");
   std::ofstream(folder + "/cra.zip") << "cra";
   Expect(report("complete", "2000") && !Has("\"progress\"") && Has("\"line\":\"1 second ago\""), "lands");
+  std::ofstream(folder + "/Site.url") << "[InternetShortcut]\r\nURL=https://from-a-link.example/\r\n";
+  std::ofstream(folder + "/page.html") << "<p>page";
+  Expect(Send(R"({"do":"downloadsOpen","on":false})") && Has("\"downloads\":{}"), "closes");
+  Expect(Send(R"({"do":"downloadsOpen","on":true})"), "opens again");
+  Until([] { return Has("\"name\":\"Site.url\"") && Has("\"name\":\"page.html\""); }, "with what came since");
+  const auto open = [](const std::string& name) {
+    const size_t at = state.rfind("\"id\":\"", state.find("\"name\":\"" + name + "\"")) + 6;
+    return Send("{\"do\":\"downloadAct\",\"title\":\"open\",\"url\":\"" + state.substr(at, state.find('"', at) - at) + "\"}");
+  };
+  orders.clear();
+  Expect(open("page.html") && Has("page.html\",\"") && orders.find("openFile") == std::string::npos, "a page opens here, not in the default browser");
+  Expect(open("Site.url"), "a link's file");
+  Until([] { return Has("https://from-a-link.example/"); }, "goes where it points, here as well");
+  Expect(orders.find("openFile") == std::string::npos, "and nowhere else");
+  std::remove((folder + "/Site.url").c_str());
+  std::remove((folder + "/page.html").c_str());
   Expect(Send(R"({"do":"downloadsOpen","on":false})") && Has("\"downloads\":{}"), "closes");
 }
 

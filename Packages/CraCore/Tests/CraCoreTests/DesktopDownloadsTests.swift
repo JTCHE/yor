@@ -29,6 +29,16 @@ import Testing
         #expect(all.listed { _ in false }.isEmpty)
     }
 
+    @Test func aPageOrALinkOpensInCraNotInTheDefaultBrowser() {
+        #expect(DesktopDownloads.opening("C:/Users/ada/Downloads/my page.HTML", windows: true) == .tab("file:///C:/Users/ada/Downloads/my%20page.HTML"))
+        #expect(DesktopDownloads.opening("/home/ada/a#b.mhtml", windows: false) == .tab("file:///home/ada/a%23b.mhtml"))
+        #expect(DesktopDownloads.opening("C:/d/Site.url", windows: true) == .link)
+        for name in ["a.zip", "a.pdf", "setup.exe", "html", "folder"] { #expect(DesktopDownloads.opening("/d/" + name) == .system) }
+        #expect(DesktopDownloads.address(inLink: Data("[{000214A0}]\r\nProp3=19,2\r\n[InternetShortcut]\r\nIDList=\r\nURL=https://example.com/a?b=c\r\n".utf8)) == "https://example.com/a?b=c")
+        #expect(DesktopDownloads.address(inLink: Data("[InternetShortcut]\nURL=steam://run/1\n".utf8)) == nil)
+        #expect(DesktopDownloads.address(inLink: Data([0xFF, 0x00])) == nil)
+    }
+
     @Test func cancelledFailedAndRemoved() {
         var all = DesktopDownloads()
         _ = all.report(report(1, .cancelled), now: start)
