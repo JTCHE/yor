@@ -77,6 +77,7 @@ extension Shared {
 
     /// A page's document is another one now.
     func committed(_ id: UUID, url: String) {
+        if pages[id] == nil { loadedTurns += 1 }
         let page = pages[id] ?? StyledPage(id: id, url: url)
         pages[id] = page
         page.browser.currentURL = url

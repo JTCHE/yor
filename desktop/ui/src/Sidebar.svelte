@@ -3,7 +3,7 @@
   import DownloadBadge from "./DownloadBadge.svelte";
   import Downloads from "./Downloads.svelte";
   import Favicon from "./Favicon.svelte";
-  import { favoriteColumns } from "./favorites";
+  import { favoriteGrid } from "./favorites";
   import type { Command, Download, Row, ShellState, Space } from "./host";
   import Icon from "./Icon.svelte";
   import LibraryButton from "./LibraryButton.svelte";
@@ -73,7 +73,10 @@
     const on = shell.ring;
     (node?.querySelector("nav .ringed, .favorites .ringed") ?? (on ? null : node?.querySelector("nav .row.selected")))?.scrollIntoView?.({ block: "nearest" });
   });
+  const grid = $derived(favoriteGrid(space.favorites.length, width - 16, shell.favoritesPerRow, shell.stretchesFavorites));
 </script>
+
+{#snippet newTab()}<button class={["new", { active: shell.bar && !shell.bar.push.text && (!space.selectedTab || tab), ringed: shell.ring === "newTab" }]} onclick={() => perform("newTab")}><Icon name="plus" line={1.5} />New Tab</button>{/snippet}
 
 <aside class={{ floating: floats, docking }} style:width="{width}px" bind:this={node} in:enter|global out:leave|global onintroend={() => settled(false)}
   style:--edge={space.palette.floatingDark ? (shell.floating?.edge ?? 0) : 0} style:--rest="{shell.floating?.margin ?? 5}px" style:--corner="{shell.floating?.corner ?? 12}px" onpointermove={near} onpointerleave={() => hovers(false)}>
@@ -106,9 +109,9 @@
       <section style={colours} in:slide={{ by: way }} out:slide={{ by: -way }}>
         {#if space.favorites.length || drag.id}
           <div class={["favorites", { blank: !space.favorites.length }]} role="presentation" ondragover={(e) => overEnd(e, space.favoritesList, "favorites", space.favorites.length)}
-            style:grid-template-columns="repeat({favoriteColumns(space.favorites.length, width - 16)}, 1fr)">
+            style:grid-template-columns="repeat({grid.tracks}, 1fr)" style:gap={grid.gap === 8 ? undefined : `${grid.gap}px`} style:--tileHeight={grid.height ? `${grid.height}px` : undefined}>
             {#each space.favorites as f, i (f.id)}
-              <button class={{ selected: f.id === space.selectedTab, target: drag.over?.row === f.id, ringed: shell.ring === f.id }} title={f.title} aria-label={f.title} draggable="true"
+              <button class={{ selected: f.id === space.selectedTab, target: drag.over?.row === f.id, ringed: shell.ring === f.id }} title={f.title} aria-label={f.title} draggable="true" style:grid-column={grid.span > 1 || grid.wide > 1 ? `span ${i < grid.short ? grid.span : grid.wide}` : undefined}
                 ondragstart={() => { drag.id = f.id; drag.tab = f; }} ondragend={endDrag}
                 ondragover={(e) => { if (!drag.id) return; e.preventDefault(); e.stopPropagation(); drag.over = { list: space.favoritesList, index: i, row: f.id, after: false }; }}
                 oncontextmenu={(e) => menu(e, f, true)} onclick={() => send({ do: "selectTab", id: f.id })}><Favicon url={f.url} row={f} /></button>
@@ -128,8 +131,9 @@
           <div class={["line", { target: drag.over?.row === "line" }]} role="presentation" ondragover={(e) => overEnd(e, space.pinnedList, "line", space.pinned.length)}>
             <hr />{#if space.today.length}<button aria-label="Clear Today" onclick={() => send({ do: "act", id: space.id, title: "clearToday" })}><Icon name="down" size={12} line={1.5} />Clear</button>{/if}
           </div>
-          <button class={["new", { active: shell.bar && !shell.bar.push.text && (!space.selectedTab || tab), ringed: shell.ring === "newTab" }]} onclick={() => perform("newTab")}><Icon name="plus" line={1.5} />New Tab</button>
+          {#if !shell.newTabBelow}{@render newTab()}{/if}
           {#each space.today as row, i (row.id)}<TabRow {row} selected={space.selectedTab} pinned={false} list={space.todayList} index={i} renaming={shell.renaming} ring={shell.ring} {send} {menu} />{/each}
+          {#if shell.newTabBelow}{@render newTab()}{/if}
           <div class="rest" role="presentation" ondragover={(e) => overEnd(e, space.todayList, "rest", space.today.length)}
             oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(space, shell, "list"), e.clientX, e.clientY); }}></div>
         </nav>

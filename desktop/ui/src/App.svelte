@@ -252,6 +252,8 @@
     // The next one's place is told with this one's going.
     return () => { covers.delete(mine); queueMicrotask(() => send({ do: "notice", at: [...covers.values()] })); };
   };
+  /** Settings ▸ Click beside the Library closes it: the press goes no further, nor a second one while it leaves. */
+  const leaveBeside = (e: PointerEvent) => { if (e.button === 0 && shell?.library) send({ do: "library", title: "leave" }); };
   // A tab over the panes: a room opens where it would go.
   let last = "";
   function overPanes(event: DragEvent) {
@@ -349,9 +351,10 @@
       style:transform={back.x === 1 && back.y === 1 ? undefined : `scale(${back.x}, ${back.y})`} style:clip-path={mainCut}
       style:margin-left={reveal ? `${tabbed ? 0 : Math.max(0, inset - column)}px` : undefined} class={{ alone: !shell.sidebar, blank: !row, bare: panes || !row || away(row.id) }} bind:this={page} role="presentation" ondragover={overPanes} ondragleave={leavePanes} ondrop={dropOnPanes}>
       {#if shell.home}<Home page={shell.home} bar={shell.home.searching ? shell.bar : undefined} covered={busy} {send} open={(items, x, y, up, end) => (menu = { items, x, y, up, end })} />{/if}
-      {#if panes}<Panes {panes} window={shell.window} {away} slide={shell.slide} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />
+      {#if panes}<Panes {panes} besideLibrary={library?.besideLeaves ? leaveBeside : undefined} settled={reveal === 1 ? wide : 0} window={shell.window} {away} slide={shell.slide} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />
       {:else if tab && away(tab.id)}{#key tab.id}<Elsewhere window={shell.window} id={tab.id} {send} />{/key}
-      {:else if drag.tab}<div class="over" {@attach cover()}></div>{/if}
+      {:else if drag.tab}<div class="over" {@attach cover()}></div>
+      {:else if tab && !shell.home && library?.besideLeaves}<div class="over" data-beside {@attach cover(wide, reveal === 1, around)} role="presentation" onpointerdown={leaveBeside}></div>{/if}
     </main>
     {#if backness}
       <div class="veil" style:clip-path={peekCut}><div class="veil" style:clip-path={veiled}><div class="ground" style:background={space.palette.ground} style:opacity={Math.min(1, Math.max(0, (1 - peekLook.pageAlpha) * backness))}>

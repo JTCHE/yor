@@ -391,6 +391,15 @@ export function demoHost(): Host {
         }
         case "openSettings": state.settings = settings(command.title); break;
         case "closeSettings": delete state.settings; break;
+        case "settingsSearch": {
+          const now = state.settings;
+          if (!now) return;
+          const rows = ["general", "newTabs", "privacy"].flatMap((page) => settings(page).sections.flatMap((s) => s.rows.map((r) => ({ tab: page === "newTabs" ? "tabs" : page, title: r.title, trail: [page, s.title].filter(Boolean).join(" ▸ "), detail: r.detail, page, row: r.id }))));
+          const found = command.title ? rows.filter((r) => r.title.toLowerCase().includes(command.title.toLowerCase())) : undefined;
+          if (command.n === undefined) { if (found) now.found = found; else delete now.found; }
+          else state.settings = { ...settings(found![command.n]!.page), lit: { row: found![command.n]!.row, n: ++made } };
+          break;
+        }
         case "setSetting": if (command.title === "blockLists") blockLists = listsSheet(); else values[command.title] = command.url; state.settings = settings(state.settings!.page); break;
         case "setShortcut": { const s = state.settings!.shortcuts!.find((r) => r.id === command.title)!; s.custom = true; s.keys = command.n ? [`Ctrl+${String.fromCharCode(command.n)}`] : []; break; }
         case "cancelSpace": state.makingSpace = false; break;

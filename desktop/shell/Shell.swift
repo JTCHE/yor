@@ -24,7 +24,7 @@ struct ShellCommand: Decodable {
         /// The tab switcher (Shell+Switcher.swift): the pointer on card `n`, a click there, and away from it.
         case switcherHover, switcherPick, switcherCancel
         /// Settings (Shell+Settings.swift).
-        case openSettings, closeSettings, setSetting, folderPicked, setShortcut, setShortcutPriority, resetShortcut, resetShortcuts
+        case openSettings, closeSettings, setSetting, settingsSearch, folderPicked, setShortcut, setShortcutPriority, resetShortcut, resetShortcuts
         /// A row's menu, by `title` (Shell+Menu.swift).
         case act
         /// The command bar (Shell+Bar.swift).
@@ -252,6 +252,11 @@ struct ShellState: Encodable {
     var cards: Bool?
     /// Where a Blank Window's tabs can move.
     var moveTo: [SpaceMenuState.Target]?
+    /// The + New Tab row is under the tabs.
+    var newTabBelow: Bool?
+    /// Settings ▸ Favorites per row, past Arc's four, and Stretch the last row of favorites.
+    var favoritesPerRow: Int?
+    var stretchesFavorites: Bool?
 }
 
 /// Something for the engine to do now, told as {"run": …}: never part of the state, which can be told twice.
@@ -277,6 +282,8 @@ final class Shell {
     var renaming: UUID?
     var makingSpace = false
     var settingsPage: DesktopSettings.Page?
+    var settingsQuery = ""
+    var settingsLit: SettingsState.Lit?
     /// The one on the right of Settings ▸ Profiles; nil: Default.
     var settingsProfile: UUID?
     var syncNotice: String?
@@ -432,7 +439,9 @@ final class Shell {
            renaming: renaming.flatMap { store.item($0) == nil && store.space($0) == nil ? nil : $0 }, makingSpace: makingSpace, switcher: switcherState, settings: settingsState,
            theme: themeEditor.map { DesktopThemeEditorLook($0.editor, systemDark: shownDark) }, forcedDark: forcedDark, permission: permissionState, downloads: downloadsState, siteControls: siteControlsState,
            panes: panesState, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url, profile: profileFolder(of: $0.source)) } + littleLeaving, importing: importFlow?.state(systemDark: systemDark), dialog: asking.map { $0.dialog.look(held: $0.held) }, profiles: profileRows, profileDialog: profileDialogState, pops: pops, home: homeState, slide: slide, back: nav.back, forward: nav.forward, loading: nav.loading,
-           hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, moveTo: moveTargets)
+           hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, moveTo: moveTargets,
+           newTabBelow: store.settings.newTabButtonAtTop ? nil : true, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
+           stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil)
     }
 
     /// A Little Window's: no tabs, and the space "Open in" names for its colours.
@@ -459,6 +468,9 @@ final class Shell {
                 row.inked = TabCustomIcon.followsTheme(key: key) ? true : nil
             }
             if $0.isTab, $0.title != nil { row.renamed = true }
+            if RenamedTabTitle.showsPage(enabled: store.settings.renamedPinnedTabsShowPage, renamed: $0.title != nil, pinned: store.isPinned($0.id), navigatedAway: row.away), let url = $0.tab?.url {
+                row.title = TidyTitleRules.arc.tidy($0.pageTitle, url: url)
+            }
             if HomePage.rowShowsMark(opens: store.settings.newTabOpens, emptyTab: $0.isEmptyTab, customIcon: $0.tab?.customIconKey != nil) { row.mark = true }
             if $0.isTab { row.profile = profileFolder(of: $0.id) }
             if let split = $0.split {
@@ -471,7 +483,12 @@ final class Shell {
                 let look = FolderIconLook.drawn($0, enabled: store.settings.moreFolderIcons)
                 row.look = .init(icon: look.pick?.pickerID, alone: look.replacesFolder ? true : nil, style: $0.folderIcon)
                 if !row.expanded {
-                    let peeked = store.peekedTabs(in: $0.id, window: window).compactMap { tab in
+                    let folder = $0.id
+                    if store.settings.showLoadedTabsInClosedFolders { _ = shared.loadedTurns }
+                    // The page's tab, and with Show loaded tabs in closed folders each that has a page.
+                    let shown = FolderPeek.shown(peeked: store.peekedTabs(in: folder, window: window).map(\.id), showsLoaded: store.settings.showLoadedTabsInClosedFolders,
+                                                 isLoaded: store.hasPage) { store.tabs(under: folder).map(\.id) }
+                    let peeked = shown.compactMap(store.item).compactMap { tab in
                         tab.parentID.map { list in ShellState.Row.Peeked(row: self.row(tab), list: list, index: store.children(of: list).firstIndex { $0.id == tab.id } ?? 0) }
                     }
                     row.peeked = peeked.isEmpty ? nil : peeked
@@ -507,7 +524,7 @@ final class Shell {
             switcher?.selected = n
         case .switcherPick: commitSwitcher(at: command.n)
         case .switcherCancel: switcher = nil
-        case .openSettings, .closeSettings, .setSetting, .folderPicked, .setShortcut, .setShortcutPriority, .resetShortcut, .resetShortcuts:
+        case .openSettings, .closeSettings, .setSetting, .settingsSearch, .folderPicked, .setShortcut, .setShortcutPriority, .resetShortcut, .resetShortcuts:
             return run(settings: command)
         case .setIcon, .tintIcon: return run(icon: command)
         case .spaceEngine: return command.id.map { setEngine(command.title, ofSpace: $0) } ?? false
@@ -579,6 +596,8 @@ final class Shell {
         case .pageGone:
             guard let id = command.id else { return false }
             shared.pages[id] = nil
+            shared.shown.remove(id)
+            shared.loadedTurns += 1
             shared.capturing.remove(id)
             shared.pictures.gone(id)
         case .popupOpens:

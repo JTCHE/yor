@@ -45,6 +45,8 @@ export interface Bar {
 export interface SettingRow { id: string; title: string; detail: string; value: string; options?: { value: string; title: string; rule?: boolean; detail?: string; label?: string }[]; button?: string;
   /** Its options are pictures; or it is a field, with what it shows empty. */
   pictures?: boolean; placeholder?: string;
+  /** A slider's ends. */
+  range?: number[];
   buttons?: { value: string; title: string }[]; busy?: boolean;
   /** A row that only tells something, and in red. */
   note?: string; failed?: boolean }
@@ -66,6 +68,8 @@ export interface LibraryState {
   page: LibraryPage; pages: { id: LibraryPage; title: string }[]; fromHidden: boolean; prompt: string; query: string; hasFilter: boolean; filterActive: boolean;
   filter?: { title: string; questions: { title: string; chips: { id: string; label: string; on: boolean }[] }[] };
   days: { day: string; rows: LibraryRow[] }[]; more: boolean; empty?: { title: string; detail?: string }; canClear: boolean;
+  /** A left press on the page beside leaves it. */
+  besideLeaves?: boolean;
 }
 export interface EnginesState {
   list: { id: string; name: string; keyword: string; address: string }[];
@@ -95,7 +99,10 @@ export interface ImportState {
 }
 /** Settings ▸ Profiles: `chosen` is the one whose cards the sections are; none: Default. */
 export interface ProfilesState { intro: string; list: { id?: string; name: string; count: string }[]; chosen?: string; canDelete: boolean; pages: { title: string; symbol: string; colour: string; url: string }[] }
+export interface FoundSetting { tab: string; title: string; trail: string; detail: string; page: string; row?: string }
 export interface SettingsState {
+  /** What the search finds, once something is typed; and the row a pick went to, lit for a moment. */
+  found?: FoundSetting[]; lit?: { row: string; n: number };
   /** Block lists ▸ Advanced…, while it is open. */
   blockLists?: BlockListsState;
   engines?: EnginesState; profiles?: ProfilesState;
@@ -142,6 +149,10 @@ export interface ShellState {
   cards?: boolean;
   /** Where a Blank Window's tabs can move. */
   moveTo?: MoveTarget[];
+  /** The + New Tab row is under the tabs. */
+  newTabBelow?: boolean;
+  /** Past Arc's four; and a short last row fills the width. */
+  favoritesPerRow?: number; stretchesFavorites?: boolean;
 }
 /** The home page (Shell+Home.swift): places are x, y, width, height in the card. */
 export interface HomeRow { action?: string; title: string; on?: boolean; off?: boolean; indent?: boolean; under?: HomeRow[][] }
@@ -246,6 +257,8 @@ export type Command =
   | { do: "theme"; title: string; n?: number; x?: number; y?: number; url?: string }
   | { do: "openSettings" | "resetShortcut"; title: string }
   | { do: "closeSettings" | "resetShortcuts" }
+  /** `title` is typed in Settings' search; `n`: that row of what it finds is picked. */
+  | { do: "settingsSearch"; title: string; n?: number }
   | { do: "setSetting" | "setShortcutPriority"; title: string; url: string }
   /** `n`: the key's code, `x`: its modifiers; neither leaves the command without keys. */
   | { do: "setShortcut"; title: string; n?: number; x?: number }

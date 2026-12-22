@@ -45,8 +45,9 @@ Netflix ou Disney+, ni la synchro avec un vrai Mac.
 
 ### Ce qui n'est qu'approché
 
-- Réglages : une page au-dessus de la fenêtre, pas une fenêtre à part. Les onglets sont ceux du Mac, avec les pages à gauche ; il manque encore des lignes, et
-  les onglets IA et Extensions. L'éditeur de thème est opaque.
+- Réglages : une page au-dessus de la fenêtre, pas une fenêtre à part. Les onglets sont ceux du Mac, avec les pages à gauche ; la recherche (Ctrl+F) ne trouve
+  que les lignes qui existent ici. Il manque les onglets IA et Extensions, la page Previews, et les lignes sans effet hors du Mac ou qui demandent le moteur (taille des
+  onglets, couleurs, coins, sites sombres, Boosts, DNS, traduction, mémoire…). « Click beside the Library closes it » retient aussi le clic droit. L'éditeur de thème est opaque.
 - Page d'accueil : sans la lumière qui court autour de la recherche à l'arrivée, ni la dictée, ni le fond d'écran du bureau.
   « Open a tab or file » ne propose que les onglets, et « Try It for a Week » manque : les deux demandent du C++ dans le moteur.
 - Fond : sans la transparence du bureau. Sans compositeur, la fenêtre a un bord de 4 px.

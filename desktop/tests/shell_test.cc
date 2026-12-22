@@ -274,6 +274,32 @@ void Settings() {
   const bool was = OpensAtLogin();
   Expect(login(was ? "off" : "on") && OpensAtLogin() != was && login(was ? "on" : "off") && OpensAtLogin() == was && !login("maybe"), "and has it open at login or not");
   Expect(Send("{\"do\":\"openSettings\",\"title\":\"about\"}") && Has("\"tab\":\"system\"") && Has("\"warnBeforeQuitting\""), "System has its page");
+  const auto set = [](const std::string& what, const std::string& to) { return Send("{\"do\":\"setSetting\",\"title\":\"" + what + "\",\"url\":\"" + to + "\"}"); };
+  Expect(!Has("\"newTabBelow\"") && set("newTabButtonAtTop", "off") && Has("\"newTabBelow\":true") && set("newTabButtonAtTop", "on") && !Has("\"newTabBelow\""), "the New Tab row goes under the tabs");
+  Expect(set("favoritesPerRow", "6") && Has("\"favoritesPerRow\":6,") && set("favoritesPerRow", "4") && !Has("\"favoritesPerRow\":4,"), "more favorites in a row");
+  Expect(set("spaceHeader", "never") && Has("\"headerHidden\":true") && set("spaceHeader", "always") && !Has("\"headerHidden\"") && !set("spaceHeader", "maybe"), "the space's header, or none");
+  Expect(set("sharedFavorites", "on") && set("sharedFavorites", "off") && !set("sharedFavorites", "maybe"), "favorites shared and back");
+  // A closed folder keeps its loaded tabs in sight.
+  const std::string papers = IdOf("Papers"), menu = IdOf("Menu"), page = "\"id\":\"" + menu + "\"";
+  Expect(Send("{\"do\":\"selectTab\",\"id\":\"" + IdOf("First") + "\"}"), "from another tab");
+  if (state.find("\"expanded\":true") == std::string::npos) Send("{\"do\":\"toggleFolder\",\"id\":\"" + papers + "\"}");
+  Expect(Send("{\"do\":\"toggleFolder\",\"id\":\"" + papers + "\"}") && Send("{\"do\":\"pageCommitted\"," + page + ",\"url\":\"https://example.com/menu\"}") && !Has("\"peeked\":["), "a closed folder shows none of its tabs");
+  Expect(set("showLoadedTabsInClosedFolders", "on") && Has("\"peeked\":["), "but the loaded ones when asked");
+  Expect(Send("{\"do\":\"pageGone\"," + page + "}") && !Has("\"peeked\":["), "until their page goes");
+  Expect(set("showLoadedTabsInClosedFolders", "off") && Send("{\"do\":\"toggleFolder\",\"id\":\"" + papers + "\"}") && Send("{\"do\":\"selectTab\",\"id\":\"" + menu + "\"}"), "and as it was");
+  Expect(!Has("\"besideLeaves\"") && set("libraryClickBesideCloses", "on") && Send("{\"do\":\"library\",\"title\":\"open\"}") && Has("\"besideLeaves\":true") &&
+             Send("{\"do\":\"library\",\"title\":\"leave\"}") && set("libraryClickBesideCloses", "off"), "a press beside the Library leaves it");
+  // A renamed pinned tab, once browsed away from the page it is pinned to.
+  const std::string first = IdOf("First");
+  const auto at = [&](const char* url, const char* title) { return Send("{\"do\":\"pageChanged\",\"id\":\"" + first + "\",\"url\":\"" + url + "\",\"title\":\"" + title + "\"}"); };
+  Expect(Send("{\"do\":\"renameItem\",\"id\":\"" + first + "\",\"title\":\"Mine\"}") && at("https://example.com/away", "Elsewhere there") && Has("\"title\":\"Mine\"") && !Has("\"title\":\"Elsewhere there\""), "a renamed tab keeps its name");
+  Expect(set("renamedPinnedTabsShowPage", "on") && Has("\"title\":\"Elsewhere there\"") && set("renamedPinnedTabsShowPage", "off") && Has("\"title\":\"Mine\""), "or shows the page's title away from its own");
+  Expect(at("https://example.com/a", "First") && Send("{\"do\":\"renameItem\",\"id\":\"" + first + "\",\"title\":\"\"}") && Has("\"title\":\"First\""), "until it is as it was");
+  Expect(set("loadPinnedTabsOnLaunch", "on"), "pinned tabs load at the next launch");
+  // The search over them.
+  Expect(Send("{\"do\":\"settingsSearch\",\"title\":\"favourites per\"}") && Has("\"found\":[{") && Has("\"trail\":\"Design ▸ Sidebar ▸ Favorites\""), "the search finds a row");
+  Expect(!Send("{\"do\":\"settingsSearch\",\"title\":\"favourites per\",\"n\":9}") && Send("{\"do\":\"settingsSearch\",\"title\":\"favourites per\",\"n\":0}") &&
+             Has("\"page\":\"sidebar\"") && Has("\"lit\":{\"n\":1,\"row\":\"favoritesPerRow\"}") && !Has("\"found\""), "and goes to it");
   Expect(Send("{\"do\":\"openSettings\",\"title\":\"profiles\"}") && Has("\"searchEngine\""), "an engine is a profile's own");
   const auto engine = [](const char* name, const char* keyword, const char* url, int built_in) {
     return std::string("{\"id\":1,\"name\":\"") + name + "\",\"keyword\":\"" + keyword + "\",\"url\":\"" + url +
@@ -1212,6 +1238,8 @@ int main(int argc, char** argv) {
     Expect(Send("{\"do\":\"openSettings\",\"title\":\"profiles\"}") && Has("\"value\":\"duckduckgo.com\""), "the engine chosen is kept");
     Expect(Send("{\"do\":\"openSettings\",\"title\":\"shortcuts\"}") && Has("\"Ctrl+Alt+Q\""), "and the shortcut");
     Expect(Send("{\"do\":\"resetShortcuts\"}") && !Has("\"Ctrl+Alt+Q\"") && Send("{\"do\":\"closeSettings\"}"), "until reset");
+    const std::string load = "{\"run\":{\"do\":\"load\",\"id\":\"" + IdOf("Menu") + "\"}}";
+    Until([&] { return orders.find(load) != std::string::npos; }, "the pinned tabs load on their own");
     Expect(Send("{\"do\":\"reopenTab\"}"), "reopens the closed tab");
     Expect(Has("example.org/other") && !Has("\"Third\""), "the last closed first");
     Expect(Key('T', 5, 0) == 1, "Ctrl+Shift+T reopens the one before");

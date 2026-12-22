@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addressFor, shownAddress } from "../src/address";
 import App from "../src/App.svelte";
 import { demoHost } from "../src/demo";
-import { favoriteColumns } from "../src/favorites";
+import { favoriteColumns, favoriteGrid } from "../src/favorites";
 import { engineHost, type Command, type Host, type LittleState, type PeekState, type ShellState } from "../src/host";
 import { rightAlt, shellKey } from "../src/keys";
 import { spot } from "../src/drop";
@@ -92,6 +92,14 @@ describe("favorites", () => {
   // The cases FavoritesLayout documents from Arc: one fills the row, five go 3 + 2, nine 3 × 3, four at 200 pt 2 × 2.
   it.each([[1, 312, 1], [4, 312, 4], [5, 312, 3], [9, 312, 3], [4, 200, 2], [0, 312, 4], [3, 40, 1]])(
     "%i in %i pt: %i across", (count, width, columns) => expect(favoriteColumns(count, width)).toBe(columns));
+  // FavoritesLayout's: a 230 pt sidebar fits five of eight, 32 pt at least and square.
+  it("puts more in a row than Arc, and stretches a short last one", () => {
+    expect(favoriteColumns(3, 214, 8)).toBe(5);
+    expect(favoriteGrid(8, 484, 8)).toEqual({ tracks: 8, gap: 6, height: 47, span: 1, short: 8, wide: 1 });
+    expect(favoriteGrid(8, 214, 5).height).toBe(38);
+    expect(favoriteGrid(10, 312, 4, true)).toEqual({ tracks: 8, gap: 8, span: 2, short: 8, wide: 4 });
+    expect(favoriteGrid(8, 312, 4, true)).toMatchObject({ tracks: 4, span: 1, wide: 1 });
+  });
 });
 
 describe("the engine", () => {
@@ -566,6 +574,52 @@ describe("the window", () => {
     expect(sent.findLast((c) => c.do === "act")).toEqual({ do: "act", id, title: "usePageTitle" });
   });
 
+  it("Settings' search takes the tabs' place, and lights the row picked", () => {
+    press(",", 188, { ctrlKey: true });
+    const settings = () => document.querySelector<HTMLElement>("[aria-label=Settings]")!;
+    press("f", 70, { ctrlKey: true });
+    const input = settings().querySelector<HTMLInputElement>("input[aria-label='Search every setting']")!;
+    expect(document.activeElement).toBe(input);
+    expect(settings().querySelector("[role=tablist]")).toBeNull();
+    expect(settings().querySelector("strong")!.textContent).toBe("Search Settings");
+    expect(settings().querySelector(".none")!.textContent).toBe("Type what you’re looking for: a setting, a switch or a tab.");
+    type("zzz", input);
+    expect(sent).toContainEqual({ do: "settingsSearch", title: "zzz" });
+    expect(settings().querySelector(".none")!.textContent).toBe("No settings match “zzz”.");
+    type("block", input);
+    const chosen = () => [...settings().querySelectorAll("[role=option]")].map((o) => o.getAttribute("aria-selected"));
+    expect(chosen().slice(0, 2)).toEqual(["true", "false"]);
+    press("ArrowDown", 40, {}, input);
+    expect(chosen().slice(0, 2)).toEqual(["false", "true"]);
+    press("ArrowUp", 38, {}, input);
+    press("Enter", 13, {}, input);
+    expect(sent).toContainEqual({ do: "settingsSearch", title: "block", n: 0 });
+    expect(settings().querySelector(".lit")!.getAttribute("data-row")).toBe("blocksAdsAndTrackers");
+    expect(settings().querySelector("[role=tablist]")).not.toBeNull();
+    // Esc closes the search, then Settings.
+    click("Search Settings");
+    press("Escape", 27, {}, settings().querySelector(".seek input")!);
+    expect(settings().querySelector("[role=tablist]")).not.toBeNull();
+    press("Escape", 27);
+    expect(settings()).toBeNull();
+  });
+  it("Settings' slider sets a number", () => {
+    retell((s) => ({ ...s, settings: { page: "sidebar", tab: "design", tabs: [{ id: "design", title: "Design", first: "sidebar", pages: [{ id: "sidebar", title: "Sidebar" }] }], sections: [{ title: "Favorites", rows: [{ id: "favoritesPerRow", title: "Favorites per row", detail: "", value: "5", range: [4, 8] }] }] } }));
+    const slider = document.querySelector<HTMLInputElement>("[type=range]")!;
+    expect([slider.min, slider.max, slider.value, slider.nextElementSibling!.textContent]).toEqual(["4", "8", "5", "5"]);
+    slider.value = "7";
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(sent).toContainEqual({ do: "setSetting", title: "favoritesPerRow", url: "7" });
+  });
+  it("the New Tab row goes under the tabs, and favorites fill their row", () => {
+    const rows = () => [...document.querySelectorAll("nav .new, nav .row")].map((e) => e.textContent!.trim());
+    expect(rows().at(-1)).not.toBe("New Tab");
+    retell((s) => ({ ...s, newTabBelow: true, favoritesPerRow: 5, stretchesFavorites: true, spaces: s.spaces.map((x) => ({ ...x, favorites: [...x.favorites, ...x.favorites.map((f) => ({ ...f, id: `${f.id}-2` }))].slice(0, 7) })) }));
+    expect(rows().at(-1)).toBe("New Tab");
+    const tiles = [...document.querySelectorAll<HTMLElement>(".favorites button")];
+    expect(document.querySelector<HTMLElement>(".favorites")!.style.gridTemplateColumns).toBe("repeat(10, 1fr)");
+    expect(tiles.map((t) => t.style.gridColumn)).toEqual([...Array(5).fill("span 2"), ...Array(2).fill("span 5")]);
+  });
   it("Settings' pictures choose what a new tab opens, and its page is typed", () => {
     press(",", 188, { ctrlKey: true });
     const settings = document.querySelector<HTMLElement>("[aria-label=Settings]")!;
@@ -1098,6 +1152,19 @@ describe("the window", () => {
     expect(ask().textContent).toContain("wants to use your camera and microphone");
     ask().querySelector<HTMLElement>("button")!.click();
     expect(sent).toContainEqual({ do: "permission", n: 1, on: false });
+  });
+  it("a press on the page beside the Library leaves it, when Settings says so", () => {
+    press("l", 76, { ctrlKey: true, shiftKey: true });
+    const beside = () => document.querySelectorAll<HTMLElement>("[data-beside]");
+    expect(beside().length).toBe(0);
+    retell((s) => ({ ...s, library: { ...s.library!, besideLeaves: true } }));
+    expect(beside().length).toBe(1);
+    const down = (button: number) => { beside()[0]!.dispatchEvent(new MouseEvent("pointerdown", { button, bubbles: true })); flushSync(); };
+    sent.length = 0;
+    down(2);
+    expect(sent).not.toContainEqual({ do: "library", title: "leave" });
+    down(0);
+    expect(sent).toContainEqual({ do: "library", title: "leave" });
   });
   it("hovering the Library button lists the downloads, and leaving closes them", async () => {
     const aside = document.querySelector<HTMLElement>("aside")!, library = document.querySelector<HTMLElement>("[aria-label=Library]")!;

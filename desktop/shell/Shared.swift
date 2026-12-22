@@ -31,6 +31,10 @@ final class Shared {
     var pageNavs: [UUID: PageNav] = [:]
     /// The pages the engine has, by their tab.
     @ObservationIgnored var pages: [UUID: StyledPage] = [:]
+    /// The tabs that came on screen, whose page may not have answered yet.
+    @ObservationIgnored var shown: Set<UUID> = []
+    /// Goes up as a page comes or goes, for what lists the loaded tabs.
+    var loadedTurns = 0
     /// The windows the engine has, by their session's id.
     var windows: [UUID: Shell] = [:]
     var isDefaultBrowser = false
@@ -67,6 +71,7 @@ final class Shared {
         bindings.offers = { [weak self] id in self.map { Shell.offers(id, store: $0.store) } ?? false }
         downloads = DesktopDownloads(entries: downloadsFile.load(or: { [] }))
         if !store.settings.restoreWindows { store.keepOnlyActiveWindow() }
+        store.hasPage = { [weak self] id in self.map { $0.pages[id] != nil || $0.shown.contains(id) } ?? false }
         connectHistory()
         connectProfiles()
         archivePasses()
@@ -127,6 +132,7 @@ final class Shared {
             barComing.insert(session.id)
         }
         if barComing.remove(session.id) != nil { shell.within { shell.openBar(.newTab) } }
+        if first, !incognito { loadPinnedTabs(in: session.id) }
         // The last run's others.
         if first, !incognito {
             for w in store.prefs.windows where w.id != session.id && !coming.contains(w.id) && !w.isIncognito {
@@ -135,6 +141,18 @@ final class Shared {
             }
         }
         return (shell, fresh)
+    }
+
+    /// AppDelegate.loadPinnedTabsAtLaunch: one every 0.2 s, from a second after the first window.
+    private func loadPinnedTabs(in window: UUID) {
+        guard store.settings.loadPinnedTabsOnLaunch else { return }
+        let ids = PinnedLaunchLoad.tabs(in: store.orderedSpaces.flatMap { [$0.favoritesContainerID, $0.pinnedContainerID] }) { store.item($0) }
+        for (i, id) in ids.enumerated() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1 + Double(i) * 0.2) { [weak self] in
+                guard let self, store.settings.loadPinnedTabsOnLaunch, pages[id] == nil, store.item(id) != nil, windows[window] != nil else { return }
+                order("load", id: id, in: window)
+            }
+        }
     }
 
     /// Where a new window goes; nothing: anywhere.
@@ -229,6 +247,7 @@ final class Shared {
                     if shell.little == nil {
                         shell.settlePeeks()
                         shell.settleHome(active: id == active)
+                        if let tab = store.selectedTabID(in: store.focusedSpaceID(window: id), window: id) { shown.formUnion([tab] + store.paneTabIDs(for: tab)) }
                         shell.settleFloating()
                         shell.settleSync()
                     }
