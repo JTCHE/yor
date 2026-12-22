@@ -107,6 +107,7 @@
 #include "ui/gfx/animation/tween.h"
 #include "ui/gfx/codec/jpeg_codec.h"
 #include "ui/gfx/scrollbar_size.h"
+#include "ui/views/focus/focus_manager.h"
 #include "ui/views/view_targeter.h"
 #include "ui/views/view_targeter_delegate.h"
 #include "ui/events/event.h"
@@ -2242,6 +2243,15 @@ void CraView::TakeKeysOfBlank() {
   // A window behind waits for its turn: focus in it would bring it to the front.
   if (ShowsBlank() && !HasFocus() && GetWidget() && GetWidget()->IsActive()) {
     RequestFocus();
+    return;
+  }
+  // Nor to its own tab's while a page of another profile is shown: that one has it back after a dialog or a file window.
+  if (side_page_ && !ShowsBlank() && GivesKeys()) {
+    views::View* focused = GetFocusManager()->GetFocusedView();
+    auto* page = views::AsViewClass<views::WebView>(focused);
+    if (!focused || (page && page->web_contents() && model_ && page->web_contents() == model_->GetActiveWebContents())) {
+      FocusPage();
+    }
   }
 }
 

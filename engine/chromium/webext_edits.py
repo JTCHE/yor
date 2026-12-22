@@ -105,6 +105,14 @@ EDITS = [each for name, files in PARTS.items() for each in mac_patches.hunks((ma
     (TOOLS, "    if (!devtools_ui_controller || !devtools_ui_controller->CanDockDevtools()) {\n",
      "    if (!devtools_ui_controller || !devtools_ui_controller->CanDockDevtools() ||\n"
      "        (cra_desktop::g_front && cra_desktop::g_front(browser))) {\n"),
+    # Their keys are Chrome's own, which a window out of sight doesn't run.
+    (VIEW, "  if (browser_widget_->HandleKeyboardEvent(event)) {\n    return true;\n  }\n",
+     "  if (cra_desktop::g_front && cra_desktop::g_front(browser_)) {\n"
+     "    const auto key = accelerator_table_.find(ui::GetAcceleratorFromNativeWebKeyboardEvent(event));\n"
+     "    if (key != accelerator_table_.end() &&\n"
+     "        (key->second == IDC_DEV_TOOLS || key->second == IDC_DEV_TOOLS_CONSOLE || key->second == IDC_DEV_TOOLS_INSPECT ||\n"
+     "         key->second == IDC_DEV_TOOLS_TOGGLE)) {\n      return chrome::ExecuteCommand(browser_, key->second);\n    }\n  }\n"
+     "  if (browser_widget_->HandleKeyboardEvent(event)) {\n    return true;\n  }\n"),
     (TOOLS, "void DevToolsWindow::LoadCompleted() {\n",
      "void DevToolsWindow::LoadCompleted() {\n  if (cra_desktop::g_devtools_shown && can_dock_) {\n    cra_desktop::g_devtools_shown(main_web_contents_);\n  }\n"),
     # navigator.share on Linux, which Chrome leaves out there: Cra asks what to do with the text or the link

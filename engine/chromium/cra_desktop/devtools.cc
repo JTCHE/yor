@@ -39,13 +39,13 @@ constexpr std::string_view kHandle = R"JS(import('./ui/legacy/legacy.js').then((
     ${h}.vbox:not(:has(> .shadow-split-widget-main:first-child)) > .shadow-split-widget-resizer { background: ${edges('top', dark)}; }
     ${h}.shadow-split-widget-resizer::after { background: ${dark ? 'rgb(255 255 255 / .1)' : 'rgb(0 0 0 / .1)'}; }`; };
   style.textContent = `${side('hbox', true, 'right')} ${side('hbox', false, 'left')} ${side('vbox', true, 'bottom')} ${side('vbox', false, 'top')}
-    .hbox > .shadow-split-widget-resizer { width: 10px; margin-inline: -1px !important; }
-    .vbox > .shadow-split-widget-resizer { height: 10px; margin-block: -1px !important; }
+    .shadow-split-widget.hbox > .shadow-split-widget-resizer { width: 10px !important; margin-inline: -1px !important; transform: none !important; }
+    .shadow-split-widget.vbox > .shadow-split-widget-resizer { height: 10px !important; margin-block: -1px !important; transform: none !important; }
     .shadow-split-widget-resizer::after { content: ''; position: absolute; left: calc(50% - 3px); top: calc(50% - 3px); width: 6px; height: 6px; border-radius: 50%; }
     ${drawn(false)} ${drawn(true)}`;
   root.append(style);
   split.doResize();
-})JS";
+}))JS";
 
 void RunInFrontend(content::WebContents* contents, std::string_view script) {
   DevToolsWindow* window = contents ? DevToolsWindow::GetInstanceForInspectedWebContents(contents) : nullptr;
