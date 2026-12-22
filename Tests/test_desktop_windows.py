@@ -111,7 +111,7 @@ class Registration(unittest.TestCase):
         found = {name: data for key, name, data in registration.entries(self.names) if key == server}
         self.assertEqual(found, {"": '"$INSTDIR\\notification_helper.exe"', "ServerExecutable": "$INSTDIR\\notification_helper.exe"})
         # In both: the program answers under it, and the Start menu's shortcut names it.
-        self.assertIn("{0x" + registration.TOAST[1:9] + ",", [new for *_, new in registration.edits().EDITS])
+        self.assertIn("{0x" + registration.TOAST[1:9] + ",", [new for *_, new in registration.yor_name().EDITS])
         self.assertIn('"${YOR_TOAST}"', (registration.ROOT / "desktop/windows/yor.nsi").read_text())
 
     def test_the_names_are_yor_exes(self):
