@@ -1,0 +1,74 @@
+import Foundation
+
+/// Where the browsers Cra imports from keep their data on Windows and Linux, and the names their passwords' key goes by.
+public enum DesktopBrowsers {
+    public enum System: Sendable { case linux, windows }
+
+    public struct Browser: Equatable, Sendable {
+        public let id: String
+        public let name: String
+        /// "Chrome" in "Chrome Safe Storage", the key's label in a Linux keyring; nil for a browser that keeps none there.
+        public let keyring: String?
+        /// The folder to read, tried in this order: the browser's own, then its Flatpak's and its Snap's.
+        public let folders: [String]
+    }
+
+    /// The person's folders. `config`: $XDG_CONFIG_HOME, or %APPDATA%. `local`: %LOCALAPPDATA%.
+    public struct Places: Sendable {
+        public let home: String, config: String, local: String
+        public init(home: String, config: String, local: String = "") { (self.home, self.config, self.local) = (home, config, local) }
+    }
+
+    /// Every browser Cra knows that exists on `system`.
+    public static func all(_ system: System, _ at: Places) -> [Browser] {
+        func linux(_ folder: String, flatpak: String? = nil, snap: String? = nil) -> [String] {
+            ["\(at.config)/\(folder)"] + (flatpak.map { ["\(at.home)/.var/app/\($0)/config/\(folder)"] } ?? []) + (snap.map { ["\(at.home)/snap/\($0)"] } ?? [])
+        }
+        switch system {
+        case .linux:
+            return [
+                Browser(id: "chrome", name: "Chrome", keyring: "Chrome", folders: linux("google-chrome", flatpak: "com.google.Chrome")),
+                Browser(id: "brave", name: "Brave", keyring: "Brave",
+                        folders: linux("BraveSoftware/Brave-Browser", flatpak: "com.brave.Browser", snap: "brave/current/.config/BraveSoftware/Brave-Browser")),
+                Browser(id: "edge", name: "Edge", keyring: "Chromium", folders: linux("microsoft-edge", flatpak: "com.microsoft.Edge")),
+                Browser(id: "opera", name: "Opera", keyring: "Chromium", folders: linux("opera", flatpak: "com.opera.Opera", snap: "opera/current/.config/opera")),
+                Browser(id: "vivaldi", name: "Vivaldi", keyring: "Chrome", folders: linux("vivaldi", flatpak: "com.vivaldi.Vivaldi", snap: "vivaldi/current/.config/vivaldi")),
+                Browser(id: "chromium", name: "Chromium", keyring: "Chromium", folders: linux("chromium", flatpak: "org.chromium.Chromium", snap: "chromium/common/chromium")),
+                Browser(id: "helium", name: "Helium", keyring: "Chromium", folders: linux("net.imput.helium", flatpak: "net.imput.helium")),
+                Browser(id: "firefox", name: "Firefox", keyring: nil,
+                        // Firefox 147 and later follow $XDG_CONFIG_HOME; a profile made before stays where it was.
+                        folders: ["\(at.home)/.mozilla/firefox", "\(at.config)/mozilla/firefox", "\(at.home)/.var/app/org.mozilla.firefox/.mozilla/firefox",
+                                  "\(at.home)/.var/app/org.mozilla.firefox/config/mozilla/firefox", "\(at.home)/snap/firefox/common/.mozilla/firefox"]),
+                Browser(id: "zen", name: "Zen", keyring: nil,
+                        folders: ["\(at.home)/.zen", "\(at.config)/zen", "\(at.home)/.var/app/app.zen_browser.zen/.zen", "\(at.home)/.var/app/app.zen_browser.zen/config/zen"]),
+            ]
+        case .windows:
+            func data(_ folder: String) -> [String] { ["\(at.local)/\(folder)/User Data"] }
+            return [
+                Browser(id: "arc", name: "Arc", keyring: nil, folders: ["\(at.local)/Packages/TheBrowserCompany.Arc_ttt1ap7aakyb4/LocalCache/Local/Arc"]),
+                Browser(id: "chrome", name: "Chrome", keyring: nil, folders: data("Google/Chrome")),
+                Browser(id: "brave", name: "Brave", keyring: nil, folders: data("BraveSoftware/Brave-Browser")),
+                Browser(id: "edge", name: "Edge", keyring: nil, folders: data("Microsoft/Edge")),
+                Browser(id: "opera", name: "Opera", keyring: nil, folders: ["\(at.config)/Opera Software/Opera Stable"]),
+                Browser(id: "operagx", name: "Opera GX", keyring: nil, folders: ["\(at.config)/Opera Software/Opera GX Stable"]),
+                Browser(id: "vivaldi", name: "Vivaldi", keyring: nil, folders: data("Vivaldi")),
+                Browser(id: "chromium", name: "Chromium", keyring: nil, folders: data("Chromium")),
+                Browser(id: "helium", name: "Helium", keyring: nil, folders: data("imput/Helium")),
+                Browser(id: "firefox", name: "Firefox", keyring: nil, folders: ["\(at.config)/Mozilla/Firefox"]),
+                Browser(id: "zen", name: "Zen", keyring: nil, folders: ["\(at.config)/zen"]),
+            ]
+        }
+    }
+}
+
+extension DesktopBrowsers.Browser {
+    /// The folder to read: the first that is there, else its own, which isn't. Asks about the folders themselves, nothing in them.
+    public func folder(exists: (String) -> Bool) -> String { folders.first(where: exists) ?? folders[0] }
+}
+
+/// The interface's words for this computer, where the shared files say "Mac".
+public enum DesktopWords {
+    public static func onThisComputer(_ text: String) -> String {
+        text.replacingOccurrences(of: "this Mac", with: "this computer").replacingOccurrences(of: "macOS did not unlock", with: "Your keyring did not unlock")
+    }
+}

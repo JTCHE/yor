@@ -218,13 +218,15 @@ public enum CommandBarScore {
         if needle.count == 1 {
             found = memchr(start, Int32(nBase[0]), remaining)
         } else {
-            #if canImport(Darwin) || canImport(Glibc)
+            #if canImport(Darwin)
             found = memmem(start, remaining, nBase, needle.count)
-            #else
+            #else // Windows has none, and Swift sees glibc's only on some distributions.
             var hit: UnsafeMutableRawPointer? = nil
-            let n = needle.count
-            if remaining >= n {
-                for i in 0...(remaining - n) where memcmp(start + i, nBase, n) == 0 { hit = UnsafeMutableRawPointer(mutating: start + i); break }
+            var at = start
+            let last = start + (remaining - needle.count)
+            while at <= last, let next = memchr(at, Int32(nBase[0]), last - at + 1) {
+                if memcmp(next, nBase, needle.count) == 0 { hit = next; break }
+                at = UnsafePointer(next.assumingMemoryBound(to: UInt8.self)) + 1
             }
             found = hit
             #endif

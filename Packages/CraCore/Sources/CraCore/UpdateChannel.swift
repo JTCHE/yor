@@ -1,5 +1,5 @@
 import Foundation
-#if canImport(FoundationXML)
+#if canImport(FoundationXML) && !CRA_DESKTOP
 import FoundationXML
 #endif
 
@@ -69,6 +69,7 @@ public struct AppcastRelease: Equatable, Sendable {
         self.build.compare(build, options: .numeric) == .orderedAscending
     }
 
+    #if !CRA_DESKTOP // the Mac's updater reads it; FoundationXML needs a libxml2 that differs between distributions
     /// The releases in a feed, in its order. An item without a version or an archive is left out.
     public static func parse(_ data: Data) -> [AppcastRelease] {
         let reader = FeedReader()
@@ -77,8 +78,10 @@ public struct AppcastRelease: Equatable, Sendable {
         parser.parse()
         return reader.releases
     }
+    #endif
 }
 
+#if !CRA_DESKTOP
 private final class FeedReader: NSObject, XMLParserDelegate {
     var releases: [AppcastRelease] = []
     private var inItem = false
@@ -121,3 +124,4 @@ private final class FeedReader: NSObject, XMLParserDelegate {
         text = ""
     }
 }
+#endif

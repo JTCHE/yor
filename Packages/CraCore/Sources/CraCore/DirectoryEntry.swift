@@ -11,5 +11,10 @@ public enum DirectoryEntry {
                                            count: Int(entry.pointee.d_namlen))
         return String(decoding: bytes, as: UTF8.self)
     }
+#elseif os(Linux)
+    /// Linux gives no length: the name ends at its zero byte, inside the entry.
+    public static func name(_ entry: UnsafePointer<dirent>) -> String {
+        String(cString: (UnsafeRawPointer(entry) + MemoryLayout<dirent>.offset(of: \dirent.d_name)!).assumingMemoryBound(to: CChar.self))
+    }
 #endif
 }

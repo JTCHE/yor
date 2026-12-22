@@ -49,6 +49,10 @@ struct CommandBarScoreTests {
             for q in [slice, text(1 + Int(rng.next() % 4)), String(title.prefix(3)), slice + " " + text(1 + Int(rng.next() % 3))] {
                 let q = q.lowercased().trimmingCharacters(in: .whitespaces)
                 guard !q.isEmpty else { continue }
+                #if !canImport(Darwin)
+                // Foundation's contains(_:) finds a lone accent inside "é" here and not on the Mac, so the reference is off.
+                if q.precomposedStringWithCanonicalMapping.unicodeScalars.contains("\u{301}") { continue }
+                #endif
                 #expect(CommandBarScore.score(q, k) == CommandBarScore.stringScore(q, k), "\(q.debugDescription) in \(title.debugDescription) | \(url.debugDescription)")
             }
         }

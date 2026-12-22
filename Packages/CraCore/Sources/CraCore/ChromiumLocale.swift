@@ -18,7 +18,11 @@ public enum ChromiumLocale {
             .filter { !["_FEMININE", "_MASCULINE", "_NEUTER"].contains(where: $0.hasSuffix) && $0 != "Base" }
             .map { $0.replacingOccurrences(of: "_", with: "-") }
         guard !candidates.isEmpty else { return nil }
+        #if canImport(Darwin)
         guard let match = Bundle.preferredLocalizations(from: candidates, forPreferences: preferredLanguages).first else { return nil }
+        #else
+        guard let match = LocalizationMatch.best(available: candidates, preferred: preferredLanguages) else { return nil }
+        #endif
         // On disk Chromium's en-US is just "en" (crbug.com/25578); Chrome maps it back.
         return match == "en" ? "en-US" : match
     }

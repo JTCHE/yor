@@ -12,6 +12,7 @@ struct AppIconCatalogTests {
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent()
 
+    #if os(macOS)
     @Test(.bug("https://github.com/crabrowser/cra/issues/739")) func theBundledIconHasALightADarkAndATintedLook() throws {
         let out = FileManager.default.temporaryDirectory.appendingPathComponent("cra-app-icon-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: out) }
@@ -27,6 +28,7 @@ struct AppIconCatalogTests {
             .compactMap { $0["Appearance"] as? String })
         #expect(looks.isSuperset(of: ["NSAppearanceNameAqua", "NSAppearanceNameDarkAqua", "ISAppearanceTintable"]), "\(looks)")
     }
+    #endif
 
     /// The icon is Gilad's as he made it in Icon Composer (PR #690), with the macOS 27 features Xcode 27's actool renders
     /// (refraction, the specular highlight inside each segment). 3225cbae took them out so Xcode 26.6 could compile it,

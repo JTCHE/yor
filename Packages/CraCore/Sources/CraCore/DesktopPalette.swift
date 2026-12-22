@@ -1,0 +1,183 @@
+import Foundation
+
+/// A space's colours for the Windows and Linux sidebar, as CSS. The same rules as the Mac's palette (Theme.swift,
+/// `fixedPalette`): the window has no blurred desktop behind it to let through, so a theme the Mac lays over its
+/// material is drawn as the Mac draws it opaque, over that material's own grey (`SpaceBackground.opaquePreview`).
+public struct DesktopPalette: Codable, Equatable, Sendable {
+    public var dark: Bool
+    /// The window's ground, as a CSS background: Arc's 45° gradient, a third colour over it from the top down.
+    public var ground: String
+    public struct Grain: Codable, Equatable, Sendable {
+        public var texture: ThemeOverlay
+        public var opacity: Double
+        public var blend: ThemeGrain.Blend
+    }
+    /// The texture over the ground; nil when it wouldn't change a pixel.
+    public var grain: Grain?
+    /// Row titles.
+    public var ink: String
+    public var secondaryInk: String
+    public var hover: String
+    public var selected: String
+    public var separator: String
+    /// Favorite tiles and the address field.
+    public var pill: String
+    public var pillHover: String
+    /// The page's address in the address field, and its "Search…".
+    public var address: String
+    public var placeholder: String
+    /// The space's name over its rows.
+    public var sectionTitle: String
+    /// "Clear" on the line above Today.
+    public var clear: String
+    /// A row's speaker and its ✕.
+    public var rowGlyph: String
+    public var rowClose: String
+    /// A renamed split's count (`countBadgeFill`).
+    public var badge: String
+    /// The white over a card with no page (`PaneCardView.noTabVeil`).
+    public var emptyCard: String
+    /// Library ▸ Spaces' add button, and the icons of the page shown on its rail.
+    public var addFill, addInk, railLines, railInside: String
+    /// A folder's glyph: its outline, its front and its back.
+    public var folderTint, folderFill, folderBack: String
+    /// The sidebar over the page is dark, and has a line inside its edge.
+    public var floatingDark: Bool
+
+    /// `systemDark`: Windows' or the Linux desktop's own; `forcedDark`: View ▸ Appearance set to Light or Dark.
+    public init(theme: SpaceTheme, systemDark: Bool, forcedDark: Bool? = nil, incognito: Bool = false) {
+        let shownDark = forcedDark ?? systemDark
+        let lightMaterial = theme.usesLightMaterial(systemDark: shownDark, forcedDark: forcedDark)
+        let theme = theme.resolved(systemDark: shownDark)
+        let dark = theme.isDark
+        self.dark = dark
+        floatingDark = SidebarBackdrop.floatingMaterialDark(paletteDark: dark, overMaterial: theme.solid, lightMaterial: lightMaterial)
+        let shown = Ground(theme: theme, dark: dark, lightMaterial: lightMaterial, systemDark: systemDark)
+        ground = shown.css
+        let texture = theme.texture, laid = theme.noise * ThemeGrain.strength(texture, isDark: dark)
+        grain = theme.noise > 0 && ThemeOverlay.isVisible(opacity: laid)
+            ? Grain(texture: texture, opacity: laid, blend: ThemeGrain.blend(texture, isDark: dark)) : nil
+        ink = dark ? "rgb(255 255 255 / 0.92)" : Self.css(theme.shadedDark)
+        secondaryInk = dark ? "rgb(255 255 255 / 0.6)" : "rgb(0 0 0 / 0.5)"
+        hover = dark ? "rgb(255 255 255 / 0.07)" : "rgb(0 0 0 / 0.045)"
+        selected = dark ? "rgb(255 255 255 / 0.13)" : "rgb(255 255 255 / 0.74)"
+        separator = dark ? "rgb(255 255 255 / 0.12)" : "rgb(0 0 0 / 0.09)"
+        pill = Self.css(SidebarTones.pill(dark: dark))
+        pillHover = Self.css(SidebarTones.pillHover(dark: dark))
+        address = SidebarTones.address(dark: dark).map(Self.css) ?? ink
+        placeholder = Self.css(SidebarTones.addressPlaceholder(dark: dark))
+        sectionTitle = Self.css(SidebarTones.sectionTitle(dark: dark))
+        clear = Self.css(SidebarTones.todayClear(dark: dark))
+        rowGlyph = Self.css(SidebarTones.rowGlyph(dark: dark, close: false))
+        rowClose = Self.css(SidebarTones.rowGlyph(dark: dark, close: true))
+        let accent = theme.accent ?? theme.colors.first ?? "#DDDDDD"
+        badge = dark ? HexColor.components(accent).map { Self.css(.init($0.r, $0.g, $0.b)).replacingOccurrences(of: ")", with: " / 0.6)") } ?? "transparent"
+            : Self.css(FolderTones(themeColor: accent, dark: false).front)
+        // LibraryView.accent and its rail's icons.
+        let folder = FolderTones(themeColor: accent, dark: false)
+        addFill = dark ? "rgb(0 0 0)" : Self.css(folder.front)
+        addInk = dark ? "rgb(255 255 255 / 0.94)" : Self.css(folder.outline)
+        if dark {
+            // White over the sidebar, opaque: the top colour over the material's grey.
+            let under = theme.drawnOverMaterial && lightMaterial ? 0.75 : 0.2
+            let top = RGB(under, under, under).mixed(with: shown.first, shown.firstAlpha)
+            folderTint = Self.css(top.mixed(with: .white, 0.85))
+            folderFill = Self.css(top.mixed(with: .white, 0.14))
+            folderBack = folderFill
+        } else {
+            let wide = theme.extendedColors?.first.flatMap { $0.count >= 3 ? RGB($0[0], $0[1], $0[2]) : nil }
+            let tones = wide.map { FolderTones(themeRGB: $0, dark: false) } ?? folder
+            (folderTint, folderFill, folderBack) = (Self.css(tones.outline), Self.css(tones.front), Self.css(tones.back))
+        }
+        let rail = LibraryRailTile.iconColors(theme: theme, dark: dark)
+        (railLines, railInside) = (Self.css(rail.lines), Self.css(rail.inside))
+        let light = IncognitoLook.cardLight(theme.appearance, systemDark: systemDark, forcedDark: forcedDark, incognito: incognito)
+        emptyCard = "rgb(255 255 255 / \(CardVeil.noTabCard(light: light, groundLightness: CardVeil.lightness(of: theme.colors))))"
+    }
+
+    static func css(_ tone: SidebarTones.Tone) -> String { "rgb(\(tone.white ? "255 255 255" : "0 0 0") / \(tone.alpha))" }
+
+    /// "#RRGGBB".
+    public static func hex(_ c: RGB) -> String {
+        "#" + [c.r, c.g, c.b].map { String(format: "%02X", Int((min(1, max(0, $0)) * 255).rounded())) }.joined()
+    }
+
+    public static func css(_ c: RGB) -> String {
+        let byte = { (x: Double) in Int((min(1, max(0, x)) * 255).rounded()) }
+        return "rgb(\(byte(c.r)) \(byte(c.g)) \(byte(c.b)))"
+    }
+}
+
+/// `fixedPalette`'s gradient and overlay, sampled as the Mac samples them (`SpaceBackground.samples`).
+private struct Ground {
+    static let sampleCount = 9
+    var base: [SpaceGradient.RGBA]
+    var overlay: [SpaceGradient.RGBA]?
+    /// The theme's first colour, and how much of it covers the material at the top.
+    var first: RGB
+    var firstAlpha: Double
+
+    init(theme: SpaceTheme, dark: Bool, lightMaterial: Bool, systemDark: Bool) {
+        let layers = SpaceGradient.layers(theme.colors.isEmpty ? ["#DDDDDD"] : theme.colors)
+        let intensity = theme.intensity, see = theme.vibrant || theme.solid, over = theme.drawnOverMaterial
+        let pull = see ? 0 : (1 - intensity) * (dark ? 0.35 : 0.6)
+        let far = dark ? RGB.black : .white
+        let read = { (hex: String) in HexColor.components(hex).map { RGB($0.r, $0.g, $0.b) } ?? RGB(0.5, 0.5, 0.5) }
+        let tone = { (hex: String) -> RGB in
+            let c = read(hex)
+            guard !see, !dark else { return c.mixed(with: far, pull) }
+            let lit = { OpaqueThemeLight.channel($0, intensity: intensity) }
+            return RGB(lit(c.r), lit(c.g), lit(c.b))
+        }
+        var stops = layers.base.map(tone), third = layers.overlay.map(tone)
+        if see || (dark && pull == 0), let wide = theme.extendedColors, wide.count >= stops.count {
+            let exact = wide.map { $0.count >= 3 ? RGB($0[0], $0[1], $0[2]) : nil }
+            stops = stops.indices.map { exact[$0] ?? stops[$0] }
+            if third != nil, exact.count > 2 { third = exact[2] ?? third }
+        }
+        if stops.count == 1 {
+            stops.append(!see && !dark ? stops[0].mixed(with: .white, 0.15) : read(layers.base[0]).mixed(with: far, pull + 0.15))
+        }
+        let full = { (light: Double) in dark ? max(0.35, min(0.9, intensity * 2.2)) : min(0.95, intensity * light) }
+        let top = over ? SpaceTheme.solidAlpha(intensity: intensity) : theme.vibrant ? full(1.70) : 1
+        let bottom = over ? top : theme.vibrant ? full(2.35) : 1
+        (first, firstAlpha) = (stops[0], top)
+
+        // SpaceBackground.opaquePreview's grey under a see-through theme.
+        let grey: Double
+        if lightMaterial || !dark {
+            grey = 0.75
+        } else if over {
+            let shade: SidebarBackdrop = theme.drawnOverDarkGradientMaterial ? .solidActiveDarkGradient
+                : systemDark && theme.solid && theme.lightTranslucency != true ? .solidActiveDarkOneColour : .solidActive
+            grey = shade.liftTop + (1 - shade.liftTop) * (1 - shade.dim) * 0.18
+        } else {
+            grey = 0.287 + (1 - 0.287) * (1 - 0.804) * 0.18
+        }
+        let ends = [(stops[0], top), (stops[stops.count - 1], bottom)].map { SpaceGradient.RGBA(r: $0.r, g: $0.g, b: $0.b, a: $1) }
+        base = SpaceGradient.samples(ends, count: Self.sampleCount).map { c in
+            let on = { (v: Double) in c.a * v + (1 - c.a) * grey }
+            return .init(r: on(c.r), g: on(c.g), b: on(c.b))
+        }
+        overlay = third.map { c in
+            (0..<Self.sampleCount).map { i in
+                let t = Double(i) / Double(Self.sampleCount - 1)
+                return .init(r: c.r, g: c.g, b: c.b, a: SpaceGradient.overlayLayerOpacity(at: t, baseOpacity: top + (bottom - top) * t))
+            }
+        }
+    }
+
+    /// CSS's 135° line runs from the window's top left at 45° in points, as Arc's axis does, to the far corner; Arc's
+    /// last colour is `SpaceGradient.reach` of the way.
+    var css: String {
+        let list = { (colours: [SpaceGradient.RGBA], reach: Double) in
+            colours.enumerated().map { i, c in
+                let place = (Double(i) / Double(colours.count - 1) * reach * 10000).rounded() / 100
+                let alpha = c.a >= 1 ? "" : " / \((c.a * 1000).rounded() / 1000)"
+                return DesktopPalette.css(RGB(c.r, c.g, c.b)).dropLast() + "\(alpha)) \(place)%"
+            }.joined(separator: ", ")
+        }
+        let gradient = "linear-gradient(135deg, \(list(base, SpaceGradient.reach)))"
+        return overlay.map { "linear-gradient(180deg, \(list($0, 1))), \(gradient)" } ?? gradient
+    }
+}

@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// The search engine's own suggestions for what is typed. Arc takes them from Chromium's
 /// omnibox ("Chromium: Search Suggestion" / "Navigate Suggest"); Cra's command bar isn't
@@ -51,7 +54,7 @@ final class SearchSuggestions {
         guard cache[key] == nil, let url = engine.suggestURL(query) else { return }
         pending = q
         task = Task { [session, weak self] in
-            let answer = Self.debugHeld ? await self?.debugWait(q) : try? await session.data(from: url)
+            let answer = Self.debugHeld ? await self?.debugWait(q) : try? await session.finishedData(for: URLRequest(url: url))
             guard !Task.isCancelled, let self else { return }
             self.pending = nil
             guard let (data, response) = answer, (response as? HTTPURLResponse)?.statusCode == 200 else {

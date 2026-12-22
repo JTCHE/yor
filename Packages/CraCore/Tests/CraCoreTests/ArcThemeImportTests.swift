@@ -43,7 +43,9 @@ struct ArcThemeImportTests {
     @Test(.bug("https://github.com/crabrowser/cra/issues/1581"))
     func vibrantLightGradient() throws {
         let theme = try #require(Self.theme("gradientVibrantLight"))
-        #expect(theme == SpaceTheme(colors: ["#F1E58A", "#E5E579", "#FF9185"], intensity: 0.25217215013901756, noise: 0.35,
+        // The last digit of the intensity is the platform's math library's.
+        #expect(abs(theme.intensity - 0.25217215013901756) < 1e-12)
+        #expect(theme == SpaceTheme(colors: ["#F1E58A", "#E5E579", "#FF9185"], intensity: theme.intensity, noise: 0.35,
                                     appearance: "light", vibrant: true, accent: "#F8D558"))
     }
 

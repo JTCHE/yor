@@ -134,31 +134,8 @@ extension DownloadHistory {
             return
         }
         if (failed || cancelled), live.first(where: { $0.id == id })?.running ?? true { lastEnded = now }
-        var l = live.first { $0.id == id } ?? Live(id: id, name: name, path: path, started: now, received: received, total: total,
-                                                    percent: percent, updated: now)
-        l.incognito = incognito
-        if let host = URL(string: url)?.host, !host.isEmpty { l.host = host }
-        if !url.isEmpty { l.url = url }
-        if l.sampleAt == .distantPast {
-            (l.sampleBytes, l.sampleAt) = (received, now)
-        } else if let speed = DownloadRow.speed(fromBytes: l.sampleBytes, at: l.sampleAt, toBytes: received, at: now) {
-            // Steadied, so the time left counts down rather than jumping with each sample (#898).
-            l.bytesPerSecond = DownloadRow.smoothed(l.bytesPerSecond, speed)
-            (l.sampleBytes, l.sampleAt) = (received, now)
-        }
-        l.updated = now
-        // Paused or resumed: the wait for bytes starts again.
-        if received != l.received || (paused && !failed && !cancelled) != l.paused { l.moved = now }
-        l.name = name
-        if !path.isEmpty { l.path = path }
-        l.received = received
-        l.total = total
-        l.percent = percent
-        l.failed = failed
-        l.cancelled = cancelled
-        l.paused = paused && !failed && !cancelled
-        // A paused download has no speed; it starts measuring again when it resumes.
-        if l.paused { (l.bytesPerSecond, l.sampleAt) = (nil, .distantPast) }
+        let l = Live.reported(live.first { $0.id == id }, id: id, name: name, path: path, received: received, total: total, percent: percent,
+                              cancelled: cancelled, failed: failed, paused: paused, incognito: incognito, url: url, now: now)
         if let i = live.firstIndex(where: { $0.id == id }) { live[i] = l } else { live.append(l) }
     }
 

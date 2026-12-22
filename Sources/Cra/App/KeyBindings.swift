@@ -144,6 +144,9 @@ extension KeyBindingRegistry {
         NotificationCenter.default.post(name: .craKeyBindingsChanged, object: nil)
     }
 
+    /// Writes a change still waiting out its delay, before the process ends.
+    func flushSaves() { overridesFile.flush() }
+
     func resetOverrides() {
         overrides = KeyBindingOverrides()
         overridesFile.saveNow(overrides)
@@ -175,6 +178,13 @@ extension KeyBindingRegistry {
     // Arc's defaults, read from Arc 1.168's menu bar on this Mac (see
     // docs/arc-reverse-engineering.md, "Key bindings"). Items Cra doesn't
     // have (Little Arc, Easels, Split View, Capture) are left out.
+    /// Arc and Dia are the ones most people come from on the Mac; elsewhere it is Arc's own name for the command.
+    #if os(macOS)
+    private static let importName = "Import from Arc or Dia…"
+    #else
+    private static let importName = "Import from Another Browser…"
+    #endif
+
     static let defaults: [KeyAction] = {
         let cmd: NSEvent.ModifierFlags = .command
         let cmdShift: NSEvent.ModifierFlags = [.command, .shift]
@@ -407,7 +417,7 @@ extension KeyBindingRegistry {
                       symbol: "gift"),
             // Arc's app menu shows ⌘♡ beside it, a glyph no key types (see buildMenus).
             KeyAction(id: "setDefaultBrowser", name: "Set as Default Browser", section: .app, shortcuts: [], triggers: ["default browser"]),
-            KeyAction(id: "importData", name: "Import from Arc or Dia…", section: .app, shortcuts: [], triggers: ["import", "arc", "dia"]),
+            KeyAction(id: "importData", name: importName, section: .app, shortcuts: [], triggers: ["import", "arc", "dia"]),
             // Not in Arc: Settings ▸ AI ▸ Agents, where Claude, Codex, Cursor and the others get Cra with one click (1 Dec 2026).
             KeyAction(id: "connectAgent", name: "Connect an Agent…", section: .app, shortcuts: [],
                       triggers: ["agent", "agents", "mcp", "claude", "claude code", "codex", "cursor", "ai agent"],

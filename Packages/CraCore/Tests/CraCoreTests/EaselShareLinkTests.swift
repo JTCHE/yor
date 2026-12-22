@@ -152,7 +152,13 @@ struct EaselShareLinkTests {
     @Test func versionOneLinkIsPinned() throws {
         let (easel, pictures) = Self.versionOneEasel()
         let made = try #require(EaselShareLink.link(for: easel, picture: pictures))
+        #if canImport(Darwin)
         #expect(made.link == Self.versionOneLink)
+        #else
+        // Another compressor writes other bytes for the same easel: what counts is that the link opens as the same one.
+        let own = try #require(EaselShareLink.easel(from: made.link))
+        #expect(own.easel.title == "Board" && own.easel.items.count == 4 && made.link.count < Self.versionOneLink.count * 5 / 4)
+        #endif
         let back = try #require(EaselShareLink.easel(from: Self.versionOneLink))
         #expect(back.easel.title == "Board" && back.easel.palette == .chill && back.easel.items.count == 4)
         #expect(back.easel.items[1].shade == .purple && back.pictures.values.first == Data([0xFF, 0xD8, 0xFF, 0xD9]))

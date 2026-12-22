@@ -20,6 +20,7 @@ struct LiveFolderPluginTests {
         #expect(catalog.packages.count == 1 && catalog.failures.count == 2)
     }
 
+    #if os(macOS)
     /// An app run from a path under /private (App Translocation from Downloads or the DMG,
     /// /private/tmp) saw its own GitHub and GitLab plugins as installed ones and refused them:
     /// the package path is resolved to /tmp/…, the bundle's path is not.
@@ -36,6 +37,7 @@ struct LiveFolderPluginTests {
         #expect(package.isInside(root.deletingLastPathComponent()))
         #expect(!package.isInside(URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library")))
     }
+    #endif
 
     @Test func pluginConfigurationRoundTripsWithSessionIsolation() throws {
         var folder = LiveFolderData()

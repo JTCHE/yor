@@ -27,7 +27,9 @@ struct DataFolderPathTests {
     /// turn back into /tmp. A folder that isn't there yet stays as given.
     @Test(.bug("https://github.com/crabrowser/cra/issues/906"))
     func resolvedAsChromiumResolvesIt() {
+        #if canImport(Darwin)
         #expect(DataFolderPath.resolved(URL(fileURLWithPath: "/tmp", isDirectory: true)).path == "/private/tmp")
+        #endif
         let missing = URL(fileURLWithPath: "/tmp/cra-906-not-there-\(UUID().uuidString)", isDirectory: true)
         #expect(DataFolderPath.resolved(missing) == missing)
     }

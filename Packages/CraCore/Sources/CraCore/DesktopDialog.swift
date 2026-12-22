@@ -1,0 +1,169 @@
+import Foundation
+
+/// Arc's confirmation sheet (UI/Windows/AppDialog.swift) on Windows and Linux: what one says, and the Mac's measures for it.
+/// The interface draws it over the window in DialogPalette's colours.
+public struct DesktopDialog: Equatable, Sendable {
+    public enum Icon: String, Codable, Sendable { case mark, application, extensionInstall, none }
+
+    public var title: String
+    public var message: String
+    public var heading: String?
+    public var lines: [ExtensionInstallAsk.Permission]
+    public var actions: DialogActions
+    public var icon: Icon
+    /// The extension's, a PNG in base64.
+    public var picture: String?
+    /// The text its field opens with, all of it selected; nil without one.
+    public var input: String?
+    public var requiresInput: Bool
+    /// How long the default button stays off.
+    public var holds: TimeInterval
+    /// Space over the content, the message or box, the field and the buttons.
+    public var top: Double
+    public var messageSpacing: Double
+    public var inputSpacing: Double
+    public var buttonSpacing: Double
+
+    public init(title: String, message: String = "", heading: String? = nil, lines: [ExtensionInstallAsk.Permission] = [], actions: [DialogAction] = [DialogAction("OK")],
+                icon: Icon = .mark, picture: String? = nil, input: String? = nil, requiresInput: Bool = false, holds: TimeInterval = 0,
+                top: Double = 38.5, messageSpacing: Double = 16, inputSpacing: Double = 18, buttonSpacing: Double = 38) {
+        self.title = title
+        self.message = message
+        self.heading = heading
+        self.lines = lines
+        self.actions = DialogActions(actions)
+        self.icon = icon
+        self.picture = picture
+        self.input = input
+        self.requiresInput = requiresInput
+        self.holds = holds
+        self.top = top
+        self.messageSpacing = messageSpacing
+        self.inputSpacing = inputSpacing
+        self.buttonSpacing = buttonSpacing
+    }
+
+    /// ExtensionInstallPrompts.sheet.
+    public static func install(_ ask: ExtensionInstallAsk, picture: String?) -> DesktopDialog {
+        let text = ExtensionInstallDialogText(ask), boxed = text.heading != nil
+        return .init(title: text.title, message: text.message ?? "", heading: text.heading, lines: text.lines,
+                     actions: [DialogAction(ExtensionInstallDialogText.accept), .cancel], icon: .extensionInstall, picture: picture,
+                     holds: ExtensionInstallDialogText.acceptDelay, messageSpacing: boxed ? 8.5 : 8, buttonSpacing: boxed ? 23.5 : 15)
+    }
+
+    /// ExtensionsMenu.confirmRemove, with the one profile there is.
+    public static func removeExtension(_ name: String) -> DesktopDialog {
+        .init(title: "Remove “\(name)”?", message: ExtensionRemoval.message(isShared: false, isCraCopy: false, profileCount: 1),
+              actions: [DialogAction("Remove", role: .destructive), .cancel])
+    }
+
+    /// AppDelegate.confirmDeleteSpace.
+    public static func deleteSpace(_ title: String) -> DesktopDialog {
+        .init(title: "Delete your “\(title)” Space?", message: "This will archive all the tabs and folders inside it.",
+              actions: [DialogAction("Delete", role: .destructive), .cancel])
+    }
+
+    /// MainWindowController.showRenameTabDialog.
+    public static func renameTab(_ name: String) -> DesktopDialog {
+        .init(title: TabRenameDialog.title, actions: TabRenameDialog.actions, icon: .none, input: name, top: 54.5, inputSpacing: 24, buttonSpacing: 21.5)
+    }
+
+    /// What quitting asks first (AppDelegate.confirmQuit, confirmQuitCancellingDownloads); nil when it asks nothing.
+    public static func quit(_ prompt: QuitPrompt) -> DesktopDialog? {
+        switch prompt {
+        case .none: nil
+        case .confirmQuit:
+            .init(title: "Quit Cra?", actions: [DialogAction("Quit"), .cancel, DialogAction("Quit, and don’t ask again", role: .secondary)],
+                  icon: .application, buttonSpacing: 45.5)
+        case .downloadsInProgress:
+            .init(title: "Downloads in progress", message: "There are downloads in progress. Closing the application will cancel them.",
+                  actions: [DialogAction("Close Cra"), DialogAction("Keep browsing", role: .cancel)], icon: .application)
+        }
+    }
+
+    /// Whether the button at `index` takes a press, `held` while the default one is off.
+    public func takes(_ index: Int, input: String?, held: Bool) -> Bool {
+        actions.buttons.indices.contains(index) && actions.isEnabled(at: index, input: input, requiresInput: requiresInput, held: held)
+    }
+
+    /// As the interface draws it.
+    public struct Look: Encodable, Equatable, Sendable {
+        public struct Button: Encodable, Equatable, Sendable {
+            /// Its place in the dialog's actions, back with a press.
+            public var n: Int
+            public var title: String
+            public var key: String
+            public var style: String
+            /// At the card's left edge.
+            public var leading: Bool
+        }
+        public struct Line: Encodable, Equatable, Sendable { public var line: String; public var details: [String] }
+        public var title: String
+        public var message: String
+        public var heading: String?
+        public var lines: [Line]
+        public var icon: Icon
+        public var picture: String?
+        public var input: String?
+        public var requiresInput: Bool
+        public var held: Bool
+        public var spacing: [Double]
+        /// Left to right.
+        public var buttons: [Button]
+    }
+
+    public func look(held: Bool) -> Look {
+        let leading = actions.leadingOrder
+        return Look(title: title, message: message, heading: heading, lines: lines.map { .init(line: $0.line, details: $0.details) }, icon: icon, picture: picture,
+                    input: input, requiresInput: requiresInput, held: held, spacing: [top, messageSpacing, inputSpacing, buttonSpacing],
+                    buttons: (leading + actions.trailingOrder).map { n in
+            let button = actions.buttons[n]
+            let style = switch button.role {
+            case .primary: "accent"
+            case .destructive: "destructive"
+            case .secondary, .cancel: "secondary"
+            }
+            return .init(n: n, title: button.title, key: actions.key(at: n), style: style, leading: leading.contains(n))
+        })
+    }
+
+    /// DialogPalette's two sheets as CSS colours (desktop/ui/src/dialog.json).
+    public static var json: String {
+        func hex(_ c: RGB) -> String { "#" + [c.r, c.g, c.b].map { let v = Int(($0 * 255).rounded()); return (v < 16 ? "0" : "") + String(v, radix: 16) }.joined() }
+        func pair(_ of: (DialogPalette) -> RGB?) -> String {
+            let (light, dark) = (of(.light).map(hex) ?? "transparent", of(.dark).map(hex) ?? "transparent")
+            return light == dark ? light : "light-dark(\(light), \(dark))"
+        }
+        let colours: [(String, (DialogPalette) -> RGB?)] = [
+            ("card", { $0.card }), ("title", { $0.title }), ("body", { $0.body }), ("label", { $0.label }),
+            ("secondaryFill", { $0.secondaryFill }), ("secondaryEdge", { $0.secondaryEdge }), ("secondaryLip", { $0.secondaryLip }),
+            ("secondaryBadge", { $0.secondaryBadge }), ("secondaryKey", { $0.secondaryKey }), ("secondaryHover", { $0.secondaryHover }),
+            ("accentFill", { $0.accentFill }), ("accentEdge", { $0.accentEdge }), ("accentBadge", { $0.accentBadge }), ("accentLip", { $0.accentLip }),
+            ("destructiveFill", { $0.destructiveFill }), ("destructiveLip", { $0.destructiveLip }),
+            ("fieldFill", { $0.fieldFill }), ("fieldEdge", { $0.fieldEdge }), ("fieldText", { $0.fieldText }), ("arrow", { $0.arrow }), ("listFill", { $0.listFill }),
+        ]
+        return "{\n" + colours.map { "  \"\($0.0)\": \"\(pair($0.1))\"" }.joined(separator: ",\n") + "\n}\n"
+    }
+}
+
+/// Chromium's install prompt as the engine tells it (engine/chromium/cra_desktop/install_prompt.cc), read by the Mac's rules.
+public struct DesktopInstallAsk: Codable, Equatable, Sendable {
+    public struct Permission: Codable, Equatable, Sendable {
+        public var line: String
+        public var details: [String]?
+    }
+    public var type: String
+    public var name: String
+    public var permissions: [Permission]
+    public var extras: [String]
+    public var icon: String?
+
+    /// The sheet that asks it; nil when the prompt stays Chromium's.
+    public var dialog: DesktopDialog? {
+        let ask = ExtensionInstallAsk(bridge: [
+            ExtensionInstallAsk.Key.type: type, ExtensionInstallAsk.Key.name: name, ExtensionInstallAsk.Key.extras: extras,
+            ExtensionInstallAsk.Key.permissions: permissions.map { [ExtensionInstallAsk.Key.line: $0.line, ExtensionInstallAsk.Key.details: $0.details ?? []] as [String: Any] },
+        ])
+        return ask.flatMap { ExtensionInstallDialogText.takes($0) ? .install($0, picture: icon) : nil }
+    }
+}

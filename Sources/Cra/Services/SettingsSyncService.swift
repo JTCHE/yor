@@ -2,7 +2,9 @@ import CryptoKit
 import Foundation
 import IOKit
 import Observation
+#if canImport(Security)
 import Security
+#endif
 
 /// Settings ▸ General ▸ Sync: the sidebar, the settings, the shortcut overrides and the easels kept
 /// the same on the user's Macs, through iCloud (the app's iCloud Documents container) or through

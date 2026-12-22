@@ -1,5 +1,7 @@
 import AppKit
+#if os(macOS)
 import UniformTypeIdentifiers
+#endif
 
 /// Every space's favorites, pinned tabs and folders as a Netscape bookmark file: the
 /// format Chrome, Safari, Firefox and Cra's Safari import all read,
@@ -51,13 +53,14 @@ enum SidebarExport {
         return out
     }
 
+    #if os(macOS)
     /// Asks where to save, then writes the file. `window` hosts the panel as a sheet.
     @MainActor
     static func run(_ store: SidebarStore, in window: NSWindow?) {
         let panel = NSSavePanel()
         panel.title = "Export Spaces"
         panel.message = "Spaces, favorites and pinned tabs, as a bookmarks file any browser can import."
-        panel.nameFieldStringValue = "Cra Spaces \(Date().formatted(.iso8601.year().month().day())).html"
+        panel.nameFieldStringValue = fileName()
         panel.allowedContentTypes = [.html]
         panel.canCreateDirectories = true
         let html = bookmarksHTML(store)
@@ -106,6 +109,11 @@ enum SidebarExport {
             DispatchQueue.main.async { AppDialog(error: error).runModal(over: window ?? AppDialog.parentWindow) }
         }
     }
+
+    #endif
+
+    /// The bookmarks file's name, with the day.
+    static func fileName(date: Date = Date()) -> String { "Cra Spaces \(date.formatted(.iso8601.year().month().day())).html" }
 
     private static func stamp(_ date: Date) -> Int { Int(date.timeIntervalSince1970) }
 

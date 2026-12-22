@@ -59,3 +59,43 @@ let package = Package(
     swiftLanguageVersions: [.v5],
     cxxLanguageStandard: .cxx20
 )
+
+#if os(Linux) || os(Windows)
+// Windows and Linux (docs/windows-linux-plan.md): the app's own files that need no Apple framework, with the desktop
+// shell's, in one library the engine loads through the C API in desktop/shell. The Mac app's targets need macOS.
+let shared = ["App/CraCoreExports", "App/FeatureFlags", "Perf/Perf", 
+              "Services/CraLog", "Services/EaselFolder", "Services/BundleDirectory", "Services/SettingsSyncService", "Services/CloudSyncMirror", "Services/CloudSyncTransport", "Services/Persistence", "Services/Scheduler",
+              "Services/SidebarIntegrity", "Services/SidebarStore", "Services/SplitDropEdit", "App/KeyBindings",
+              "Services/SuggestionEngine", "Services/SearchSuggestions", "Services/ChromiumHistory",
+              "Services/BlockLists", "Services/FilterPageScripts", "Services/PageStyle", "Services/SidebarExport",
+              "Services/Import/Importers", "Services/Import/ImportTree", "Services/Import/BrowserSources", "Services/Import/ImportPlanLoader",
+              "Services/Import/ChromiumImporter", "Services/Import/FirefoxImporter", "Services/Import/ZenImporter",
+              "Services/Import/SafariImporter", "Services/Import/BookmarksFileImporter", "Services/Import/CredentialImport",
+              "Services/Import/YabImporter", "Services/Import/ArdiaImporter", "Services/Import/PhiImporter", "Services/Import/CrestImporter",
+              "UI/CommandBar/CommandBarController"]
+package.products = [.library(name: "CraShell", type: .dynamic, targets: ["CraShell"])]
+package.targets = [
+    // Modules of Apple's and the engine's names, with the little the shared files use of them.
+    .target(name: "AppKit", path: "desktop/stand-ins/AppKit"),
+    .target(name: "SwiftUI", path: "desktop/stand-ins/SwiftUI"),
+    .target(name: "CraEngine", path: "desktop/stand-ins/CraEngine"),
+    .target(name: "Compression", path: "desktop/stand-ins/Compression"),
+    .target(name: "CryptoKit", path: "desktop/stand-ins/CryptoKit"),
+    .target(name: "IOKit", path: "desktop/stand-ins/IOKit"),
+    // scripts/fetch-sqlite.sh. Hidden: Chromium has its own.
+    .target(name: "SQLite3", path: "vendor/sqlite", cSettings: [.define("SQLITE_OMIT_LOAD_EXTENSION"), .define("SQLITE_THREADSAFE", to: "1"),
+                                                                .unsafeFlags(["-fvisibility=hidden", "-w"])]),
+    .target(name: "CraShell", dependencies: [.product(name: "CraCore", package: "CraCore"), "AppKit", "SwiftUI", "CraEngine", "Compression", "CryptoKit", "IOKit", "SQLite3"], path: ".",
+            exclude: ["Packages", "engine", "docs", "iOS", "resources", "scripts", "Tests", "brand", "boosts", "desktop/ui", "desktop/stand-ins", "vendor"],
+            sources: shared.map { "Sources/Cra/\($0).swift" } + ["desktop/shell"]),
+]
+// scripts/test-desktop-store.sh: the Mac's own store and sync tests, on the same files.
+if Context.environment["CRA_STORE_TESTS"] != nil {
+    let shell = package.targets.removeLast()
+    package.products = [.executable(name: "StoreTests", targets: ["StoreTests"])]
+    package.targets.append(.executableTarget(
+        name: "StoreTests", dependencies: shell.dependencies, path: ".", exclude: shell.exclude.filter { $0 != "Tests" },
+        sources: shell.sources! + ["Sources/Cra/App/AppComposition.swift", "desktop/tests/StoreTestSupport.swift", "build/store-tests/StoreTests.swift",
+                                   "Tests/Support/ManualScheduler.swift", "Tests/Support/LegacyLiveFolderResults.swift"]))
+}
+#endif

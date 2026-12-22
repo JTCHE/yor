@@ -66,6 +66,7 @@ struct ImportSource: Identifiable, Hashable {
 
     var rawValue: String { name }
 
+    #if os(macOS)   // Windows and Linux: desktop/shell/ImportSources.swift.
     private static var support: URL {
         FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support", isDirectory: true)
     }
@@ -111,6 +112,7 @@ struct ImportSource: Identifiable, Hashable {
         ImportSource(id: "bookmarks-file", name: "Bookmarks File", bundleID: "", kind: .bookmarksFile,
                      dataDir: FileManager.default.homeDirectoryForCurrentUser),
     ]
+    #endif
 
     /// Offered in the import list: its own folder is there. A browser someone already deleted is
     /// still offered while its folder is; Safari always is. Whether the folder holds a profile, and
@@ -210,6 +212,7 @@ struct ImportSource: Identifiable, Hashable {
         }
     }
 
+    #if os(macOS)
     /// The installed app's own icon, else a logo bundled in resources/browsers for a
     /// browser that may already be deleted (Dia bundles its browser logos).
     var icon: NSImage {
@@ -223,6 +226,7 @@ struct ImportSource: Identifiable, Hashable {
            let image = NSImage(contentsOf: url) { return image }
         return NSImage(systemSymbolName: "globe", accessibilityDescription: name) ?? NSImage()
     }
+    #endif
 }
 
 extension ImportSource.Kind {

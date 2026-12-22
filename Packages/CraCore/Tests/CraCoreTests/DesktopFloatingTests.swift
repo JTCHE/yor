@@ -1,0 +1,119 @@
+import Foundation
+import Testing
+@testable import CraCore
+
+@Suite struct DesktopFloatingTests {
+    private let window = CGSize(width: 1200, height: 800)
+    private func hidden() -> DesktopFloating {
+        var f = DesktopFloating()
+        f.present(.hidden)
+        return f
+    }
+    private func look(_ x: Double, _ y: Double = 400, pressed: Bool = false, over: Bool = true, active: Bool = true) -> DesktopFloating.Look {
+        .init(point: CGPoint(x: x, y: y), window: window, pressed: pressed, over: over, active: active)
+    }
+
+    @Test func thePointerRestingAtTheEdgeBringsItOutAndLeavingSendsItBack() {
+        var f = hidden()
+        f.look(look(3), sidebarWidth: 264, now: 10)
+        #expect(!f.out)
+        f.look(look(3), sidebarWidth: 264, now: 10.05)
+        f.look(look(400), sidebarWidth: 264, now: 10.06) // brushed
+        f.look(look(3), sidebarWidth: 264, now: 10.11)
+        #expect(!f.out)
+        f.look(look(3), sidebarWidth: 264, now: 10.22)
+        #expect(f.out && !f.placed)
+        f.look(look(345), sidebarWidth: 264, now: 11) // 264 + 5 + 76
+        #expect(f.out)
+        f.look(look(346, pressed: true), sidebarWidth: 264, now: 11)
+        #expect(f.out)
+        f.look(look(346), sidebarWidth: 264, now: 11)
+        #expect(!f.out)
+        f.look(look(3), sidebarWidth: 264, wait: 0, now: 12)
+        #expect(f.out)
+    }
+
+    @Test func thrownPastTheEdgeOnlyInTheWindowInUse() {
+        for active in [true, false] {
+            var f = hidden()
+            f.look(look(300, active: active), sidebarWidth: 264, now: 1)
+            f.look(look(-60, active: active), sidebarWidth: 264, now: 1.03)
+            f.look(look(-60, active: active), sidebarWidth: 264, now: 1.13)
+            #expect(f.out == active)
+        }
+    }
+
+    @Test func notUnderADialogNorUnderAnotherWindow() {
+        var f = hidden()
+        for t in [1.0, 2] { f.look(look(3), sidebarWidth: 264, sheet: true, now: t) }
+        #expect(!f.out)
+        for t in [3.0, 4] { f.look(look(3, over: false), sidebarWidth: 264, now: t) }
+        #expect(!f.out)
+        for t in [5.0, 6] { f.look(look(3), sidebarWidth: 264, now: t) }
+        f.sheetCameUp(heldOpen: true)
+        #expect(f.out)
+        f.sheetCameUp(heldOpen: false)
+        #expect(!f.out)
+    }
+
+    @Test func whatHangsFromItKeepsIt() {
+        var f = hidden()
+        for t in [1.0, 2] { f.look(look(3), sidebarWidth: 264, now: t) }
+        f.look(look(900), sidebarWidth: 264, keepOut: .init(siteControlsOpen: true), now: 3)
+        #expect(f.out)
+        f.look(look(900), sidebarWidth: 264, now: 4)
+        #expect(!f.out)
+    }
+
+    @Test func aWindowWithNoTabHoldsItOutInPlace() {
+        var f = DesktopFloating()
+        #expect(!f.tracks)
+        f.present(.heldOpen)
+        #expect(f.out && f.placed && f.tracks)
+        f.look(look(900), sidebarWidth: 264, mayRetract: false, now: 1)
+        #expect(f.out)
+        f.present(.hidden) // a tab opened: the pointer decides
+        #expect(f.out)
+        f.look(look(900), sidebarWidth: 264, now: 2)
+        #expect(!f.out)
+        f.present(.heldOpen)
+        f.present(.docked)
+        #expect(!f.out && !f.tracks)
+    }
+
+    @Test func revealCurrentTabHoldsItThreeSeconds() {
+        var f = hidden()
+        f.revealByKey(now: 1)
+        f.look(look(900), sidebarWidth: 264, now: 3.9)
+        #expect(f.out && f.byKey)
+        f.look(look(900), sidebarWidth: 264, now: 4.1)
+        #expect(!f.out)
+        f.revealByKey(now: 5)
+        f.revealByKey(now: 6) // each press toggles it
+        #expect(!f.out)
+        f.revealByKey(now: 7)
+        #expect(f.escape() && !f.out && !f.escape())
+        f.revealByKey(now: 8)
+        f.look(look(100, pressed: true), sidebarWidth: 264, now: 8.1)
+        #expect(f.out)
+        f.look(look(900, pressed: true), sidebarWidth: 264, now: 8.2)
+        #expect(!f.out)
+        for t in [9.0, 10] { f.look(look(3), sidebarWidth: 264, now: t) }
+        #expect(f.out && !f.escape()) // out for the pointer, it keeps to the pointer
+    }
+
+    @Test func anotherAppInFrontSendsItBackWithThePointerBesideTheWindow() {
+        var f = hidden()
+        for t in [1.0, 2] { f.look(look(3), sidebarWidth: 264, now: t) }
+        f.resignedActive(mayRetract: true)
+        #expect(f.out)
+        f.look(look(-100), sidebarWidth: 264, now: 3)
+        #expect(f.out)
+        f.resignedActive(mayRetract: true)
+        #expect(!f.out)
+    }
+
+    @Test func itRestsFivePointsIn() {
+        #expect(DesktopFloating.frame(width: 264, window: window) == CGRect(x: 5, y: 5, width: 264, height: 790))
+    }
+}

@@ -1022,7 +1022,7 @@ final class SuggestionEngine {
         // The commands of cards only while Open folders on cards is on (TabGroupEdits.offers).
         let cards = store.settings.folderCards
         let pageURL = currentTabID.flatMap { store.item($0)?.tab?.url }
-        for a in bindings.actions where a.inCommandBar && TabGroupEdits.offers(action: a.id, cards: cards) {
+        for a in bindings.actions where a.inCommandBar && bindings.offers(a.id) && TabGroupEdits.offers(action: a.id, cards: cards) {
             if a.id == PageWatchCommand.id, !PageWatchCommand.offered(url: pageURL, incognito: incognito) { continue }
             // On cards New Folder is New Group (TabGroupEdits.commandName).
             let name = TabGroupEdits.commandName(a.id, name: a.name, cards: cards)

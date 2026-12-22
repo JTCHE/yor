@@ -1,0 +1,70 @@
+import Foundation
+import Testing
+@testable import CraCore
+
+@Suite struct DesktopPaletteTests {
+    private func theme(_ colors: [String], _ intensity: Double = 1, _ appearance: String = "light", solid: Bool = false) -> SpaceTheme {
+        SpaceTheme(colors: colors, intensity: intensity, noise: 0, appearance: appearance, solid: solid)
+    }
+
+    private func ground(_ theme: SpaceTheme, systemDark: Bool = false, forcedDark: Bool? = nil) -> String {
+        DesktopPalette(theme: theme, systemDark: systemDark, forcedDark: forcedDark).ground
+    }
+
+    @Test func darkThemesTakeWhiteTextAndLightOnesTheirOwnInk() {
+        let dark = DesktopPalette(theme: theme(["#102030"], 1, "dark"), systemDark: false)
+        #expect(dark.dark && dark.ink == "rgb(255 255 255 / 0.92)" && dark.ground.hasPrefix("linear-gradient(135deg, rgb(16 32 48) 0.0%"))
+        let light = DesktopPalette(theme: theme(["#F8D558"]), systemDark: true)
+        #expect(!light.dark && light.ink.hasPrefix("rgb(") && !light.ink.contains("255 255 255"))
+    }
+
+    @Test func anIncognitoWindowsEmptyCardIsNeverLight() {
+        let light = theme(["#F8D558"])
+        #expect(DesktopPalette(theme: light, systemDark: false, incognito: true).emptyCard
+            == DesktopPalette(theme: theme(["#F8D558"], 1, "dark"), systemDark: false).emptyCard)
+        #expect(DesktopPalette(theme: light, systemDark: false).emptyCard != DesktopPalette(theme: light, systemDark: false, incognito: true).emptyCard)
+    }
+
+    @Test func theGradientIsArcsAxisInNineOklabSteps() {
+        let css = ground(theme(["#FF0000", "#0000FF"], 1, "dark"))
+        #expect(css.hasPrefix("linear-gradient(135deg, rgb(255 0 0) 0.0%") && css.hasSuffix("rgb(0 0 255) 76.0%)"))
+        #expect(css.components(separatedBy: "%").count == 10)
+        // Halfway in Oklab, not the sRGB (128 0 128).
+        let half = SpaceGradient.mix(.init(r: 1, g: 0, b: 0), .init(r: 0, g: 0, b: 1), 0.5)
+        #expect(css.contains(DesktopPalette.css(RGB(half.r, half.g, half.b)) + " 38.0%"))
+        #expect(ground(theme([])).contains("76.0%") && ground(theme(["#F8D558"])).contains("76.0%"))
+    }
+
+    @Test func aThirdColourIsAnOverlayFromTheTopDown() {
+        let css = ground(theme(["#FF0000", "#0000FF", "#00FF00"], 1, "dark"))
+        #expect(css.hasPrefix("linear-gradient(180deg, rgb(0 255 0 / 0.0) 0.0%"))
+        #expect(css.contains("rgb(0 255 0 / 0.92) 100.0%), linear-gradient(135deg, rgb(255 0 0) 0.0%"))
+    }
+
+    @Test func anUnreadableColourIsGreyNotACrash() {
+        #expect(ground(theme(["nope"], 1, "dark")).contains("rgb(128 128 128) 0.0%"))
+    }
+
+    @Test func aThemeTheMacDrawsSeeThroughIsMixedWithItsMaterial() {
+        // 0.74 of the red over 75 % white.
+        #expect(ground(theme(["#FF0000"], 1, "light", solid: true)).contains("rgb(238 50 50) 0.0%"))
+    }
+
+    @Test func viewAppearanceDecidesForEverySpace() {
+        let auto = SpaceTheme.firstSpace
+        #expect(ground(auto, systemDark: false, forcedDark: true) == ground(auto, systemDark: true))
+        #expect(ground(auto, systemDark: true, forcedDark: false) == ground(auto, systemDark: false))
+        #expect(ground(auto, systemDark: true) != ground(auto, systemDark: false))
+    }
+
+    @Test func grainIsLaidAsTheMacLaysIt() {
+        var noisy = theme(["#102030"], 1, "dark")
+        #expect(DesktopPalette(theme: noisy, systemDark: false).grain == nil)
+        noisy.noise = 0.5
+        #expect(DesktopPalette(theme: noisy, systemDark: false).grain == .init(texture: .grain, opacity: 0.031, blend: .hardLight))
+        noisy.texture = .denim
+        #expect(DesktopPalette(theme: noisy, systemDark: false).grain?.blend == .screen)
+        noisy.appearance = "light"
+        #expect(DesktopPalette(theme: noisy, systemDark: false).grain?.blend == .multiply)
+    }
+}

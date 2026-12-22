@@ -1,6 +1,9 @@
 import CraCore
 import CraEngine
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 import Observation
 
 /// Settings ▸ Privacy ▸ Block lists (#507): lists added on top of the one Cra ships. Each is
@@ -129,12 +132,16 @@ extension BlockLists {
     func setPausedHosts(_ hosts: Set<String>) {
         guard hosts != pausedHosts else { return }
         pausedHosts = hosts
-        let table = scriptlets
-        let paused = hosts.sorted()
-        queue.async {
-            let json = table.json(paused: paused)
-            DispatchQueue.main.async { [self] in
-                if pausedHosts.sorted() == paused { FilterPageScripts.install(table: json) }
+        // At launch the table is still empty: the one kept from the last run, made for the same sites, stays until the
+        // lists are read.
+        if publishedKey != nil {
+            let table = scriptlets
+            let paused = hosts.sorted()
+            queue.async {
+                let json = table.json(paused: paused)
+                DispatchQueue.main.async { [self] in
+                    if pausedHosts.sorted() == paused { FilterPageScripts.install(table: json) }
+                }
             }
         }
         if CraEngineRuntime.responds(to: NSSelectorFromString("setContentBlockingPausedHosts:")) {
@@ -181,7 +188,7 @@ extension BlockLists {
         return url
     }
 
-    private static func cacheURL(_ address: String) -> URL {
+    nonisolated private static func cacheURL(_ address: String) -> URL {
         folder.appendingPathComponent(CustomBlocklist.cacheFileName(for: address))
     }
 
@@ -566,6 +573,9 @@ extension BlockLists {
         URL(string: address).flatMap { $0.isFileURL ? "file" : $0.host } ?? "?"
     }
 
+    /// One session for every list: Foundation for Linux ends the process when a session goes away while its connections close.
+    private static let web = URLSession(configuration: .ephemeral)
+
     private static func load(_ url: URL) async -> Result<String, BlockListError> {
         if url.isFileURL {
             guard let data = try? Data(contentsOf: url) else { return .failure(.unreadable) }
@@ -575,7 +585,7 @@ extension BlockLists {
         request.httpShouldHandleCookies = false
         request.setValue("text/plain, */*", forHTTPHeaderField: "Accept")
         do {
-            let (data, response) = try await URLSession(configuration: .ephemeral).data(for: request)
+            let (data, response) = try await web.finishedData(for: request)
             if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
                 return .failure(.status(http.statusCode))
             }

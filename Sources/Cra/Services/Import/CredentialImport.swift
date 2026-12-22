@@ -1,7 +1,9 @@
+#if canImport(Security)
 import CommonCrypto
 import CryptoKit
-import Foundation
 import Security
+#endif
+import Foundation
 import SQLite3
 
 // Passwords and cookies from other browsers (Dia's "Unlock your data for import"
@@ -59,7 +61,7 @@ struct ImportedLogin: Codable {
     }
 }
 
-struct ImportedCredentials {
+struct ImportedCredentials: Codable {
     var cookies: [ImportedCookie] = []
     var logins: [ImportedLogin] = []
     var isEmpty: Bool { cookies.isEmpty && logins.isEmpty }
@@ -86,6 +88,7 @@ enum ChromiumTime {
     static func fromUnix(seconds s: Double) -> Int64 { Int64((s + Double(epochDelta)) * 1_000_000) }
 }
 
+#if canImport(Security)   // Windows and Linux: desktop/shell/Credentials.swift.
 // MARK: - Chromium crypto (macOS: v10 = AES-128-CBC, key PBKDF2-SHA1 of the Keychain secret)
 
 enum ChromiumCrypto {
@@ -141,6 +144,8 @@ enum ChromiumCrypto {
         return String(data: data, encoding: .utf8)
     }
 }
+
+#endif
 
 // MARK: - SQLite
 
@@ -282,6 +287,7 @@ enum SQLite {
     }
 }
 
+#if canImport(Security)
 // MARK: - Staging and applying
 
 enum CredentialImport {
@@ -534,3 +540,4 @@ enum CredentialImport {
         }
     }
 }
+#endif

@@ -1,0 +1,132 @@
+#if canImport(CoreGraphics)
+import CoreGraphics
+#else
+import Foundation
+#endif
+import Foundation
+
+/// The hidden sidebar coming out over the page and going back, on Windows and Linux: what `FloatingSidebarController` does
+/// with the pointer on the Mac, by the same rules (`FloatingSidebarGeometry`, `FloatingSidebarOffEdge`, `FloatingSidebarKeepOut`).
+/// Points are in the window, y downward.
+public struct DesktopFloating: Equatable {
+    /// One look at the pointer.
+    public struct Look: Equatable, Sendable {
+        public var point: CGPoint
+        public var window: CGSize
+        /// A button is held.
+        public var pressed: Bool
+        /// No other window covers this one there.
+        public var over: Bool
+        /// The window is the one in use.
+        public var active: Bool
+
+        public init(point: CGPoint, window: CGSize, pressed: Bool = false, over: Bool = true, active: Bool = true) {
+            (self.point, self.window, self.pressed, self.over, self.active) = (point, window, pressed, over, active)
+        }
+    }
+
+    public private(set) var out = false
+    /// It didn't slide out: a window with no tab holds it there (`FloatingSidebarController.showInPlace`).
+    public private(set) var placed = false
+    public private(set) var byKey = false
+    private var hidden = false
+    private var revealedAt: TimeInterval?
+    private var dwell = FloatingSidebarRevealDwell()
+    private var offEdge = FloatingSidebarOffEdge()
+    private var last: Look?
+
+    public init() {}
+
+    public static func == (a: Self, b: Self) -> Bool { a.out == b.out && a.placed == b.placed && a.byKey == b.byKey && a.hidden == b.hidden }
+
+    /// Whether the pointer decides anything.
+    public var tracks: Bool { hidden }
+
+    /// The window shows its sidebar this way now.
+    public mutating func present(_ mode: SidebarPresentation.Mode) {
+        hidden = mode != .docked
+        switch mode {
+        case .docked: hide()
+        case .heldOpen: if !out { (out, placed) = (true, true) }
+        case .hidden: break
+        }
+    }
+
+    /// - Parameters:
+    ///   - keepOut: what hangs from the sidebar; `revealedByKey` is worked out here.
+    ///   - mayRetract: `SidebarPresentation.mayRetract`.
+    ///   - sheet: a dialog is up over the window.
+    ///   - wait: `FloatingSidebarGeometry.revealWait`.
+    public mutating func look(_ look: Look, sidebarWidth: Double, keepOut: FloatingSidebarKeepOut = .init(), mayRetract: Bool = true,
+                              sheet: Bool = false, wait: TimeInterval = FloatingSidebarGeometry.revealDwell, now: TimeInterval) {
+        last = look
+        guard hidden else { return }
+        let bounds = CGRect(origin: .zero, size: look.window), width = CGFloat(sidebarWidth)
+        if !out {
+            guard FloatingSidebarGeometry.pointerMayReveal(capturing: false, sheetOpen: sheet) else { return rest() }
+            let inside = bounds.contains(look.point)
+            let strip = FloatingSidebarGeometry.shouldReveal(at: look.point, in: bounds) && (inside ? look.over : look.active)
+            var thrown = false
+            if look.active { thrown = offEdge.sample(look.point, in: bounds, sidebarWidth: width, at: now) == .reveal } else { offEdge.reset() }
+            dwell.wait = wait
+            if dwell.sample(inStrip: strip, at: now) || thrown { show() }
+            return
+        }
+        let panel = Self.frame(width: sidebarWidth, window: look.window)
+        if look.pressed, mayRetract, FloatingSidebarKeepOut.revealEnds(by: .click(look.point), openedByKey: byKey, panelFrame: panel) { return hide() }
+        guard mayRetract else { return }
+        var keepOut = keepOut
+        let clock = { Date(timeIntervalSinceReferenceDate: $0) }
+        keepOut.revealedByKey = FloatingSidebarKeepOut.revealHolds(since: revealedAt.map(clock), now: clock(now), pointer: look.point, panelFrame: panel)
+        guard !keepOut.staysOut(now: clock(now)) else { return }
+        if FloatingSidebarGeometry.shouldHide(at: look.point, in: bounds, sidebarWidth: width, pressedMouseButtons: look.pressed ? 1 : 0)
+            || (!look.pressed && !look.active && !look.over) { hide() }
+    }
+
+    /// Reveal Current Tab with the sidebar hidden: out, or back when it was what brought it out.
+    public mutating func revealByKey(now: TimeInterval) {
+        guard hidden else { return }
+        if out, FloatingSidebarKeepOut.revealPressSlidesBack(revealOut: byKey) { return hide() }
+        show()
+        (byKey, revealedAt) = (true, now)
+    }
+
+    /// Esc; whether it was the sidebar's.
+    public mutating func escape() -> Bool {
+        guard out, FloatingSidebarKeepOut.revealEnds(by: .escape, openedByKey: byKey, panelFrame: nil) else { return false }
+        hide()
+        return true
+    }
+
+    /// Another window or app came to the front: out with the pointer beside the window, it goes.
+    public mutating func resignedActive(mayRetract: Bool) {
+        guard out, mayRetract, let last, !CGRect(origin: .zero, size: last.window).contains(last.point) else { return }
+        hide()
+    }
+
+    /// A dialog came up over the window (`FloatingSidebarUnderSheet.hidesSidebar`).
+    public mutating func sheetCameUp(heldOpen: Bool) {
+        if FloatingSidebarUnderSheet.hidesSidebar(askedFromSidebar: false, heldOpen: heldOpen) { hide() }
+    }
+
+    /// Where it rests, in the window.
+    public static func frame(width: Double, window: CGSize) -> CGRect {
+        let m = FloatingSidebarGeometry.margin
+        return CGRect(x: m, y: m, width: CGFloat(width), height: window.height - 2 * m)
+    }
+
+    private mutating func show() {
+        (out, placed, byKey, revealedAt) = (true, false, false, nil)
+        rest()
+    }
+
+    private mutating func hide() {
+        (out, placed, byKey, revealedAt) = (false, false, false, nil)
+        rest()
+    }
+
+    private mutating func rest() {
+        dwell.reset()
+        offEdge.reset()
+    }
+}
