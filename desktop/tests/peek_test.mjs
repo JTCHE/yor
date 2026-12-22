@@ -52,8 +52,9 @@ test("peek_test", async () => {
   await landed();
   await sleep(500);
   await until("it grows out of its link, step by step, as the page stands back", async () => {
+    // Arc's spring goes a little past the card's place, and back.
     const seen = await frames(), widths = seen.map((f) => f[2]), moving = new Set(widths.map(Math.round)).size;
-    if (off(seen[0]) > 60 || seen[0][4] > 0.3 || moving < 6 || widths.some((w, i) => i && w < widths[i - 1] - 0.01) || Math.abs(seen.at(-1)[5] - card[2] + 18) > 0.5) throw new Error(JSON.stringify(seen.filter((_, i) => i < 20)));
+    if (off(seen[0]) > 60 || seen[0][4] > 0.3 || moving < 6 || widths.some((w, i) => (i && w < widths[i - 1] - 0.01 && w < widths.at(-1) - 0.01) || w > widths.at(-1) * 1.03) || Math.abs(seen.at(-1)[5] - card[2] + 18) > 0.5) throw new Error(JSON.stringify(seen.filter((_, i) => i < 20)));
     return true;
   });
   const peeked = await page("/peeked");
