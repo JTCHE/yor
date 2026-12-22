@@ -1,0 +1,120 @@
+# Moteur Windows, compilé depuis Linux
+
+Étape 3 de [windows-linux-plan.md](windows-linux-plan.md). Chromium et le pont se compilent sur Linux ; le shell Swift
+(`CraShell.dll`) se compile sur le PC Windows. Les deux se rejoignent dans le dossier du navigateur.
+
+## 1. L'archive des outils Microsoft (sur le PC Windows)
+
+Versions lues dans les sources de Chromium 159.0.8154.113 (`build/vs_toolchain.py`, `docs/windows_build_instructions.md`)
+et dans `depot_tools/win_toolchain/package_from_installed.py` :
+
+| Quoi | Version | Pourquoi |
+|---|---|---|
+| Visual Studio **Community** 2026 (ou Professional, Enterprise) | 18.x, une seule installation | le script cherche `vswhere` = 18. « Build Tools » seul n'est pas vu |
+| `Microsoft.VisualStudio.Workload.NativeDesktop` | avec les composants recommandés | compilateur, en-têtes, `DIA SDK` |
+| `Microsoft.VisualStudio.Component.VC.ATLMFC` | | ATL/MFC, exigés par Chromium |
+| Outils MSVC | **un seul** dossier dans `VC\Tools\MSVC` et un seul dans `VC\Redist\MSVC` | le script s'arrête s'il en trouve deux |
+| SDK Windows | **10.0.28000.2270** (dossier `10.0.28000.0`) | `SDK_VERSION` de Chromium |
+| Debugging Tools for Windows | 10.0.26100.3323 ou plus | une case du SDK ; sans elle l'archivage s'arrête |
+| `Windows Kits\10\Redist\D3D\x64\d3dcompiler_47.dll` | avec le SDK | le seul fichier du kit que le build copie nommément |
+
+```bat
+vs_community.exe --add Microsoft.VisualStudio.Workload.NativeDesktop --add Microsoft.VisualStudio.Component.VC.ATLMFC --includeRecommended
+```
+
+Le SDK s'installe avec l'installeur de Visual Studio s'il propose la 28000, sinon depuis le site de Microsoft. Pour les outils
+de débogage : Applications installées ▸ Windows Software Development Kit ▸ Modifier ▸ Debugging Tools for Windows.
+
+Puis, avec Python 3 et Git :
+
+```bat
+git clone https://chromium.googlesource.com/chromium/tools/depot_tools.git
+cd depot_tools\win_toolchain
+python package_from_installed.py 2026 -w 10.0.28000.0 --noarm --dryrun
+python package_from_installed.py 2026 -w 10.0.28000.0 --noarm
+```
+
+`--dryrun` dit d'abord ce qui manque. Le résultat s'appelle `<10 caractères>.zip`. Le nom est l'empreinte du contenu : ne pas
+le changer. Le copier sur le PC Linux dans `~/chromium-cra-win/toolchain/`.
+
+**Cette archive ne va jamais dans le dépôt ni sur internet** : la licence de Microsoft ne permet pas de la redistribuer.
+
+## 2. Chromium (sur Linux)
+
+```sh
+scripts/build-chromium-windows.sh plain    # sync, outils, gn, compilation, puis ~/chromium-cra-win/chromium-win-x64.zip
+```
+
+Ou étape par étape : `sync`, `toolchain`, `gen`, `build`, `zip`. Le dossier `~/chromium-cra-win` est à part : le build Linux
+n'est pas touché. La première synchro copie celui de Linux (instantané sur Btrfs). Les en-têtes de Microsoft veulent un
+disque qui ignore la casse : `ciopfs`, fourni par Chromium, le monte dans le conteneur.
+
+Sur Windows : décompresser, lancer `Cra\chrome.exe`. À vérifier : la fenêtre, une page, une vidéo, le zoom d'écran.
+
+Ensuite, avec le pont, dans le même dossier de sortie (seul ce qui change est recompilé) :
+
+```sh
+scripts/build-chromium-windows.sh bridge && scripts/build-chromium-windows.sh gen
+scripts/build-chromium-windows.sh build && scripts/build-chromium-windows.sh zip   # ~/chromium-cra-win/cra-win-x64.zip
+```
+
+## 3. Le shell Swift (sur le PC Windows)
+
+Il faut Swift 6.4.4 pour Windows x64 (swift.org), le Visual Studio ci-dessus et, si l'interface n'est pas déjà construite, Node.
+Depuis PowerShell, à la racine du dépôt :
+
+```powershell
+scripts\build-desktop-windows.ps1 -To C:\chemin\vers\Cra
+```
+
+`-To` est le dossier qui contient `chrome.exe`. Le script télécharge SQLite (version et empreinte de `scripts/fetch-sqlite.sh`),
+compile, vérifie les fonctions exportées et remplit `Cra\cra\` : `CraShell.dll`, les DLL de Swift, `ui`, `blocklist`.
+La compilation seule :
+
+```powershell
+swift build -c release --scratch-path .build\desktop -Xswiftc -DCRA_DESKTOP --product CraShell
+```
+
+Sans dossier `cra`, ou si la DLL ne se charge pas, `chrome.exe` ouvre un Chromium ordinaire et l'écrit dans son journal
+(`--enable-logging=stderr`).
+
+### L'API C attendue
+
+[desktop/include/cra_shell.h](../desktop/include/cra_shell.h) fait foi. Huit fonctions, convention C, exportées par leur nom,
+textes en UTF-8, toutes appelées sur le même thread, le principal du navigateur :
+
+| Fonction | Rôle |
+|---|---|
+| `int cra_shell_start(CraShellListener, void*)` | charge le dossier de données ; 1, ou 0 si déjà démarré |
+| `int cra_shell_window(int incognito, char id[37], double frame[4])` | nouvelle fenêtre ; 1, 2 (personne ne l'a demandée) ou 0 |
+| `void cra_shell_window_closed(const char* window)` | fenêtre fermée pour de bon |
+| `int cra_shell_send(const char* window, const char* json)` | une commande ; 1 ou 0 |
+| `int cra_shell_open(const char* window, const char* url, const char* opener, int select, char id[37])` | un onglet pour une page qui existe déjà |
+| `int cra_shell_key(const char* window, int code, int modifiers, int phase)` | une touche ; 1 si elle est à Cra |
+| `double cra_shell_pump(void)` | minuteries et files dues ; secondes avant le prochain appel |
+| `void cra_shell_stop(void)` | écrit ce qui reste |
+
+Les chemins passent avec des `/`, même sous Windows (`C:/Users/…`) : `PathToShell` et `PathFromShell` font la conversion.
+
+## Ce qui est propre à Linux, et son équivalent
+
+| Où | Linux | Windows |
+|---|---|---|
+| `install.cc` | dossier `~/.config/cra/Chromium` par `CHROME_USER_DATA_DIR` | `%LOCALAPPDATA%\Cra\Chromium`, dans `chrome/install_static/user_data_dir.cc` : `chrome.exe` le lit avant de charger `chrome.dll` |
+| `install.cc` | `CHROME_DESKTOP`, `cra.desktop` | noms de Cra dans `chromium_install_modes.h` (registre, barre des tâches, navigateur par défaut) |
+| `shell_library.cc` | `cra/libCraShell.so` à côté du programme | `cra\CraShell.dll` à côté de `chrome.dll` |
+| boutons de la fenêtre | `browser_frame_view_linux.cc` | `browser_frame_view_win.cc` |
+| `downloads.cc` | `XDGTrash` dans le shell | Corbeille par `SHFileOperation` |
+| `chrome/BUILD.gn` | lié au programme `chrome` | lié à `chrome.dll` |
+| `SyncStandIns.swift` | inotify, descripteurs POSIX | `WindowsStandIns.swift` : `FindFirstChangeNotification`, `MoveFileEx`… |
+| `BundleDirectory.swift` (Mac et Linux) | `openat`, sans suivre de lien | `WindowsBundleDirectory.swift` : chaque dossier est vérifié par son chemin |
+| `Shell+Onboarding.swift` | dossier `autostart` | clé `Run` du registre, et le choix fait dans le Gestionnaire des tâches |
+| `Blocking.swift` | `/proc/self/maps` | `GetModuleFileName` |
+| `IOKit.swift` (nom de l'ordinateur) | `/etc/machine-id` | `COMPUTERNAME` |
+| `Credentials.swift` | libsecret, KWallet, AES-CBC | rien : l'import des mots de passe n'est pas proposé. Chrome lie les siens à son propre programme depuis 2024 |
+
+## État
+
+- Vérifié sur Linux : `gn gen` accepte la configuration Windows avec et sans le pont, sur de faux outils vides.
+- **Jamais compilé :** le C++ du pont pour Windows (il manque l'archive) et tout le Swift propre à Windows.
+- Pas commencé : installeur, icône et nom de `chrome.exe`, mises à jour, raccourci global, Mica.
