@@ -1,0 +1,50 @@
+{
+  "find" : {
+    "arrowBox" : [
+      11.75,
+      12.75
+    ],
+    "arrowLine" : 1.75,
+    "closeGap" : 6,
+    "down" : "M5.875 0.875L5.875 11.875M5.875 11.875L0.875 6.875M5.875 11.875L10.875 6.875",
+    "height" : 32,
+    "inset" : 10,
+    "none" : "NOT FOUND",
+    "placeholder" : "Find in page...",
+    "red" : "rgb(204 92 66)",
+    "side" : 26,
+    "textGap" : 8,
+    "trailing" : 3,
+    "up" : "M5.875 11.875L5.875 0.875M5.875 0.875L0.875 5.875M5.875 0.875L10.875 5.875",
+    "width" : 300
+  },
+  "history" : {
+    "corner" : 12,
+    "gap" : 10,
+    "icon" : 16,
+    "iconX" : 16,
+    "padding" : 8,
+    "row" : 40,
+    "rowCorner" : 7,
+    "rowInset" : 8,
+    "stand" : 14,
+    "tail" : 7,
+    "tailHalf" : 6,
+    "tailMargin" : 18,
+    "titleEnd" : 20,
+    "titleX" : 40,
+    "width" : 220
+  },
+  "hold" : 750,
+  "link" : {
+    "expand" : 1000,
+    "fadeIn" : 120,
+    "fadeOut" : 200,
+    "height" : 24,
+    "hide" : 250,
+    "inset" : 6,
+    "max" : 528,
+    "padding" : 10,
+    "show" : 80
+  }
+}

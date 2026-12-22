@@ -5,7 +5,9 @@
   import BoostSparks from "./BoostSparks.svelte";
   import type { Command, Row, ShellState } from "./host";
   import Icon from "./Icon.svelte";
-  let { shell, tab, width, send }: { shell: ShellState; tab?: Row; width: number; send: (c: Command) => void } = $props();
+  import type { MenuItem } from "./menus";
+  import { histories } from "./pages.svelte";
+  let { shell, tab, width, send, open }: { shell: ShellState; tab?: Row; width: number; send: (c: Command) => void; open: (items: MenuItem[], x: number, y: number) => void } = $props();
   const perform = (title: string) => send({ do: "perform", title });
   /** As many as leave the address its room. */
   const pins = $derived(tab?.url ? (shell.rowPins ?? []).slice(0, Math.max(0, Math.floor((width - 640) / 34))) : []);
@@ -14,11 +16,11 @@
 <header class="toolbar" data-drag role="toolbar" tabindex="-1" aria-label="Toolbar">
   <div class="group" data-control>
     <button aria-label={shell.sidebar ? "Hide Sidebar" : "Show Sidebar"} onclick={() => perform("toggleSidebar")}><Icon name="sidebar" /></button>
-    <button aria-label="Back" disabled={!shell.back} onclick={() => perform("goBack")}><Icon name="back" /></button>
-    <button aria-label="Forward" disabled={!shell.forward} onclick={() => perform("goForward")}><Icon name="forward" /></button>
+    <button aria-label="Back" disabled={!shell.back} {@attach histories(false)} onclick={() => perform("goBack")}><Icon name="back" /></button>
+    <button aria-label="Forward" disabled={!shell.forward} {@attach histories(true)} onclick={() => perform("goForward")}><Icon name="forward" /></button>
     <button aria-label="Reload" onclick={() => perform("reload")}><Icon name="reload" /></button>
   </div>
-  <div class="field" data-control><Address {shell} {tab} {send} /></div>
+  <div class="field" data-control><Address {shell} {tab} {send} {open} /></div>
   {#if tab?.url}
     <div class="group" data-control>
       {#each pins as pin (pin.id)}

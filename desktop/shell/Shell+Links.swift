@@ -46,6 +46,25 @@ extension Shell {
         order("load", id: tab)
     }
 
+    /// Pop-ups Chromium held back on `page`, as tabs of its (BrowserManager.openBlockedPopups): the one `n`, or all.
+    func openPopups(_ n: Int?, of page: UUID) {
+        let source = peeks[page]?.source ?? page
+        guard store.item(source) != nil, let picked = shared.popups[page]?.open(n), !picked.isEmpty else { return }
+        let space = store.spaceID(ofItem: source) ?? store.focusedSpaceID
+        for o in BlockedPopups.openings(picked, backgroundTabsBelowCurrent: store.settings.backgroundTabsBelowCurrent,
+                                        pageHasSlot: store.linkTabSlot(below: source, afterEarlierLinks: false, space: space) != nil,
+                                        pinnedPage: store.isPinned(source), newTabsAtTop: store.settings.newTabsAtTop, routedSpace: { _ in nil }) {
+            let slot = linkSlot(from: source, space: space, trying: LinkTabPlacement.popupSlots(
+                background: true, backgroundTabsBelowCurrent: o.afterEarlierLinks, standalone: isStandalone(space),
+                pinnedFolderLinks: store.settings.linksStayInPinnedFolders)).slot
+            let tab = store.createTab(url: o.popup.url, in: space, select: o.shown, parent: slot?.parent, index: slot?.index, window: window, referrer: source).id
+            if !o.shown {
+                openedBehind(tab)
+                order("load", id: tab)
+            }
+        }
+    }
+
     func isStandalone(_ space: UUID) -> Bool { store.isStandalone(window: window) || store.isStandalone(space: space) }
 
     func peekExpandSlot(from source: UUID, space: UUID) -> LinkTabPlacement.Slot? {

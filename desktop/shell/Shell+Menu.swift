@@ -54,12 +54,12 @@ extension Shell {
         case "separateAll" where item.isSplit: store.separateAll(id)
         case "flip" where item.isSplit: store.flipSplitOrientation(id)
         case "resetName" where item.isSplit: store.resetSplitNameAndIcon(id)
-        case "archive" where item.isSplit: for pane in item.children { store.archiveTab(pane, reason: .manual) }
+        case "archive" where item.isSplit: for pane in item.children { archive(pane) }
         case "close" where item.isSplit: if let pane = item.children.first { close(pane) }
         case "archiveOthers" where item.isSplit: if let pane = item.children.first { store.archiveOtherTabs(pane) }
         case "archiveBelow" where item.isSplit: if let pane = item.children.first { store.archiveTabsBelow(pane) }
         // Arc's Archive Tab, and Remove Pin on a pinned tab, which archives it too.
-        case "archive" where tab != nil: store.archiveTab(id, reason: .manual)
+        case "archive" where tab != nil: archive(id)
         case "archiveOthers" where tab != nil: store.archiveOtherTabs(id)
         case "archiveBelow" where tab != nil: store.archiveTabsBelow(id)
         case "archiveAbove" where tab != nil: store.archiveTabsAbove(id)

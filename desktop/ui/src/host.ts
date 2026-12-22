@@ -175,6 +175,7 @@ export interface ShellState {
   library?: LibraryState;
   slide?: { n: number; curve: number[] };
   peek?: PeekState;
+  page?: PageExtras;
   /** The Boost editor (Shell+Boosts.swift), and whether the page has one on. */
   boost?: BoostState; boosted?: boolean;
   /** This is a Little Window, and has no sidebar. */
@@ -257,7 +258,17 @@ export interface DialogState {
 /** A page's request: `question` in the popover, `message` in the card; `symbol` is PermissionPrompt.symbol's. */
 export interface PermissionState { n: number; question: string; message: string; symbol: string }
 
+/** Over the pages (Shell+Page.swift). `page`: the tab's or the Peek's id. */
+export interface PageExtras {
+  link?: { page: string; address: string; lead: string; emphasis: string; trail: string; fill: string };
+  /** `matches`: "2/7"; `none`: nothing found. `focus` goes up as the field takes the keys. */
+  find?: { page: string; query: string; matches?: string; none?: boolean; focus: number };
+  popups?: { page: string; title: string; heading: string; rows: { n: number; title: string; url: string }[]; all?: string; allow?: string; allowed?: boolean }[];
+  history?: { n: number; page: string; forward: boolean; rows: { n: number; title: string; url: string }[]; fill: string; hover: string; ink: string };
+}
 export type Command =
+  /** `title` done over the page `id`, or the one shown. */
+  | { do: "page"; title: string; id?: string; n?: number; on?: boolean; text?: string }
   | { do: "openTab"; url: string }
   /** Settings ▸ Profiles: choose, rename, delete or page, of the profile `id` (none: Default). */
   | { do: "profile"; title: string; id?: string; url?: string }

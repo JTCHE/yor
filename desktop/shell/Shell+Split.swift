@@ -268,7 +268,7 @@ extension Shell {
 
     func closePane(_ id: UUID) {
         guard store.splitContaining(id) != nil else { return close(id) }
-        if store.item(id)?.isEmptyTab == true || store.isPinned(id) { store.archiveTab(id, reason: .manual) } else { close(id) }
+        if store.item(id)?.isEmptyTab == true || store.isPinned(id) { archive(id) } else { close(id) }
     }
 
     func separate(_ id: UUID) {

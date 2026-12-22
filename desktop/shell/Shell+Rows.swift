@@ -80,7 +80,7 @@ extension Shell {
             return
         }
         let group = group(for: id)
-        if group.count == 1, store.isPinned(id), store.selectedTabID != id { return store.archiveTab(id, reason: .manual) }
+        if group.count == 1, store.isPinned(id), store.selectedTabID != id { return archive(id) }
         closeInOrder(group) { self.close($0) }
         hand.picks.picks.subtract(group)
     }

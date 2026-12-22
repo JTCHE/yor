@@ -129,7 +129,7 @@ extension Shell {
         case "archive":
             for id in ids where store.item(id)?.isFolder == true { store.deleteFolder(id) }
             closeInOrder(tabs.filter { store.item($0) != nil }) { id in
-                if store.isPinned(id) { store.archiveTab(id, reason: .manual) } else { close(id, commandW: facts.cards) }
+                if store.isPinned(id) { archive(id) } else { close(id, commandW: facts.cards) }
             }
             clearPicks()
         default: return false
@@ -151,7 +151,7 @@ extension Shell {
         let action = SidebarClose.commandW(anyToday: ids.contains { !store.isPinned($0) }), open = store.selectedTabID
         if action == .archive { store.keepClosedPicks(ids.flatMap { store.isPinned($0) ? store.paneTabIDs(for: $0) : [$0] }, front: open) }
         closeInOrder(Array(ids)) { id in
-            if action == .keep || !store.isPinned(id) { close(id, commandW: true) } else { for pane in store.paneTabIDs(for: id) { store.archiveTab(pane, reason: .manual) } }
+            if action == .keep || !store.isPinned(id) { close(id, commandW: true) } else { for pane in store.paneTabIDs(for: id) { archive(pane) } }
         }
         return true
     }

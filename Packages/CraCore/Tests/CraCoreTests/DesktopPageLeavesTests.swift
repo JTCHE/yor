@@ -16,9 +16,9 @@ import Testing
 
     @Test func aPageThatStaysKeepsTheTab() {
         var leaves = DesktopPageLeaves()
-        leaves.ask(.tab(tab, commandW: false), pages: [tab, other], window: window)
+        leaves.ask(.tab(tab, commandW: false, fromItsMenu: true), pages: [tab, other], window: window)
         #expect(leaves.answered(tab, leaves: true) == nil)
-        #expect(leaves.answered(other, leaves: false) == .stays(.tab(tab, commandW: false), window: window))
+        #expect(leaves.answered(other, leaves: false) == .stays(.tab(tab, commandW: false, fromItsMenu: true), window: window))
         #expect(leaves.isEmpty)
     }
 

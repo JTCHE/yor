@@ -22,6 +22,8 @@
   import Peek from "./Peek.svelte";
   import { allBut, around as cut, cardIn, look as peekLook, popAt, standing, standingMs, stands } from "./peek";
   import Switcher from "./Switcher.svelte";
+  import PageOver from "./PageOver.svelte";
+  import { over as pageOver } from "./pages.svelte";
   import Panes from "./Panes.svelte";
   import { drag, endDrag } from "./TabRow.svelte";
   import Dialog from "./Dialog.svelte";
@@ -139,7 +141,9 @@
     else if (going !== goes || state.library || !moves()) { out = false; going = undefined; }
     if (shell && !shell.sidebar !== !state.sidebar && !shell.floating && !state.floating && !shell.library && !state.library && !reveal && moves()) pass();
     shell = state;
+    pageOver.popups = state.page?.popups ?? [];
   });
+  pageOver.send = send;
 
   const space = $derived(shell?.spaces.find((s) => s.id === shell?.focusedSpace));
   const ground = $derived(JSON.stringify([space?.palette.ground, space?.palette.grain]));
@@ -159,7 +163,7 @@
   const panes = $derived(shell?.panes);
   const away = (id: string) => shell?.elsewhere.includes(id) ?? false;
   const colours = $derived(space && coloursOf(space));
-  const busy = $derived(!!menu || !!picking || !!media || !!shell?.makingSpace || !!shell?.settings || !!shell?.importing || !!shell?.dialog || !!shell?.profileDialog || !!shell?.switcher || !!shell?.theme || !!shell?.siteControls || !!shell?.ring || !!shell?.little?.menu || !!shell?.little?.extensionsOpen);
+  const busy = $derived(!!menu || !!shell?.page?.history || !!picking || !!media || !!shell?.makingSpace || !!shell?.settings || !!shell?.importing || !!shell?.dialog || !!shell?.profileDialog || !!shell?.switcher || !!shell?.theme || !!shell?.siteControls || !!shell?.ring || !!shell?.little?.menu || !!shell?.little?.extensionsOpen);
   const over = $derived(!!shell?.bar || busy);
   /** What is over the page is a panel in its middle, away from the strip: that still moves the window. */
   const stripFree = $derived(!!shell?.caption && !shell.bar && !menu && !picking && !media && !shell.theme && !shell.ring && !shell.switcher && !shell.little);
@@ -210,6 +214,13 @@
   $effect(() => () => cancelAnimationFrame(stepping));
   let toldScale = "1 1";
   $effect(() => { const s = `${back.x} ${back.y}`; if (s !== toldScale) { toldScale = s; send({ do: "pageScale", x: back.x, y: back.y }); } });
+  /** Where a page is in the window, as it stands. */
+  const spot = (id: string) => {
+    if (id === peek?.id) return peekHole;
+    const pane = panes?.panes.find((p) => p.id === id), bar = pane?.bar ? 32 : 0;
+    if (!hole || (panes && !pane)) return undefined;
+    return pane ? { x: hole.x + pane.frame.x, y: hole.y + pane.frame.y + bar, w: pane.frame.width, h: pane.frame.height - bar } : { x: hole.x, y: hole.y, w: hole.width, h: hole.height };
+  };
   const corners = $derived(peek?.bar ? 0 : peekLook.corner), under = $derived(peek?.bar ? peekLook.bar : 0);
   const peekHole = $derived(peek && peekLanded ? { x: peekCard.x, y: peekCard.y + under, w: peekCard.w, h: peekCard.h - under } : undefined);
   const peekCut = $derived(peekHole && allBut([cut(peekHole, corners, peekLook.corner)]));
@@ -365,6 +376,7 @@
 {#if shell?.little && space}
   <div class={["window", { caption: shell.caption }]} style={colours} style:color-scheme="light dark" bind:this={frame}>
     <Little little={shell.little} caption={!!shell.caption} back={shell.back} bar={!!shell.bar} bind:page {cover} {send} />
+    <PageOver extras={shell.page} {spot} {cover} {send} />
     {#if shell.bar}<CommandBar bar={shell.bar} dark={shell.little.card} little={shell.little.card ? "card" : "window"} {send} />{/if}
     {#if shell.dialog}{#key shell.dialog.title}<Dialog dialog={shell.dialog} {send} />{/key}{/if}
     {#if shell.permission}<div class="under">{#key shell.permission.n}<Permission permission={shell.permission} sidebar={false} width={0} {cover} {send} />{/key}</div>{/if}
@@ -389,7 +401,7 @@
       <div class="shelf"><Library {library} {shell} dark={space.palette.dark} lines={space.palette.railLines} inside={space.palette.railInside} width={wide} x={(reveal - 1) * wide} {send} open={(items, x, y, up) => (menu = { items, x, y, up })} show={(path, from) => (media = { path, from })} /></div>
       {#if !shell.caption}<div class="lights"><Lights {send} /></div>{/if}
     {/if}
-    {#if shell.row && !shell.importing?.onboarding}<WindowRow {shell} tab={addressed} width={around} {send} />{:else if shell.caption}<div class="strip" data-drag style:left="{(shell.sidebar || reveal) && !shell.importing?.onboarding ? column : 0}px"></div>{/if}
+    {#if shell.row && !shell.importing?.onboarding}<WindowRow {shell} tab={addressed} width={around} {send} open={(items, x, y) => (menu = { items, x, y })} />{:else if shell.caption}<div class="strip" data-drag style:left="{(shell.sidebar || reveal) && !shell.importing?.onboarding ? column : 0}px"></div>{/if}
     {#if out}<div class="out" style:width="{width + 5}px" {@attach cover(width)}></div>{/if}
     {#if beside && !reveal}<div class={["handle", { floating: off }]} style:left={off ? `${off + width - 6}px` : undefined} role="separator" aria-orientation="vertical" onpointerdown={resize}
       ondblclick={() => send({ do: "sidebarResize", title: "reset" })}></div>{/if}
@@ -414,6 +426,7 @@
       {#key peek.id}<Peek {peek} area={peekArea} card={peekCard} lands={(there) => (peekLanded = there)} {veil} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}
     {/if}
     {#if shell.boost}{#key shell.boost.editor.id}<BoostEditor above={shell.caption ? pageTop + 6 : 0} editor={shell.boost.editor} width={around} height={tall} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}{/if}
+    <PageOver extras={shell.page} {spot} {cover} {send} />
     {#if shell.bar && !shell.home?.searching}<CommandBar bar={shell.bar} dark={shell.incognito} {send} />{/if}
     {#if shell.makingSpace}<NewSpace {send} />{/if}
     {#if shell.settings}<Settings settings={shell.settings} {send} />{/if}

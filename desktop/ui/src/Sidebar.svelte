@@ -7,6 +7,7 @@
   import type { Command, Download, Row, ShellState, Space } from "./host";
   import { clickFavorite, clickHeader, hand } from "./hand.svelte";
   import Icon from "./Icon.svelte";
+  import { histories } from "./pages.svelte";
   import LibraryButton from "./LibraryButton.svelte";
   import Lights from "./Lights.svelte";
   import BoostSparks from "./BoostSparks.svelte";
@@ -98,12 +99,12 @@
     {#if !narrow}<button class="toggle" data-control aria-label="Hide Sidebar" onclick={() => perform("toggleSidebar")}><Icon name="sidebar" /></button>{/if}
     <span class="fill"></span>
     {#if !shell.navigationInBar}<div class="nav" data-control>
-      <button aria-label="Back" disabled={!shell.back} onclick={() => perform("goBack")}><Icon name="back" /></button>
-      <button aria-label="Forward" disabled={!shell.forward} onclick={() => perform("goForward")}><Icon name="forward" /></button>
+      <button aria-label="Back" disabled={!shell.back} {@attach histories(false)} onclick={() => perform("goBack")}><Icon name="back" /></button>
+      <button aria-label="Forward" disabled={!shell.forward} {@attach histories(true)} onclick={() => perform("goForward")}><Icon name="forward" /></button>
       <button aria-label="Reload" onclick={() => perform("reload")}><Icon name="reload" /></button>
     </div>{/if}
   </header>{/if}
-  {#if !shell.addressInBar}<Address {shell} {tab} {send} />{/if}
+  {#if !shell.addressInBar}<Address {shell} {tab} {send} {open} />{/if}
 
   <div class="column" bind:this={list}>
   <div class={["spaces", { under: listOpen }]} style:--list="{listed.length * 56 - 16}px" role="presentation" ondrop={(e) => land(e, send)} ondragover={(e) => { if (drag.id) e.preventDefault(); }}>

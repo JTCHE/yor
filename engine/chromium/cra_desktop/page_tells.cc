@@ -55,8 +55,11 @@ void PopupsChanged(content::WebContents* contents) {
     ids.Append(id);
     urls.Append(url.spec());
   }
+  const GURL& page = contents->GetLastCommittedURL();
+  HostContentSettingsMap* settings = HostContentSettingsMapFactory::GetForProfile(contents->GetBrowserContext());
+  const bool allowed = settings && settings->GetContentSetting(page, page, ContentSettingsType::POPUPS) == CONTENT_SETTING_ALLOW;
   Tell(contents, "pagePopups",
-       base::DictValue().Set("text", base::WriteJson(base::DictValue().Set("ids", std::move(ids)).Set("urls", std::move(urls))).value_or("{}")));
+       base::DictValue().Set("on", allowed).Set("text", base::WriteJson(base::DictValue().Set("ids", std::move(ids)).Set("urls", std::move(urls))).value_or("{}")));
 }
 
 // What the page's searches find, for as long as the page is there.
@@ -169,6 +172,7 @@ bool RunPageOrder(content::WebContents* contents, const std::string& id, const b
     HostContentSettingsMap* settings = HostContentSettingsMapFactory::GetForProfile(contents->GetBrowserContext());
     if (settings && url.is_valid()) {
       settings->SetContentSettingDefaultScope(url, url, ContentSettingsType::POPUPS, n == 1 ? CONTENT_SETTING_ALLOW : CONTENT_SETTING_DEFAULT);
+      PopupsChanged(contents);
     }
   } else if (*verb == "tellHistory") {
     Tell(contents, "pageHistory", base::DictValue().Set("text", History(contents->GetController())));
