@@ -34,7 +34,7 @@ extension Shell {
 
     /// The Mac's alert stands over Sync until it is answered, a relaunch later too.
     func settleSync() {
-        guard settingsPage == .general, asking == nil, let found = shared.sync.pendingChoice else { return }
+        guard settingsPage == .sync, asking == nil, let found = shared.sync.pendingChoice else { return }
         ask(.useOtherSidebar(found)) { [weak self] n, _ in
             guard let sync = self?.shared.sync, sync.pendingChoice != nil else { return }
             switch n {
@@ -49,6 +49,7 @@ extension Shell {
 
     /// From the engine: the folder picked for `title`.
     func picked(_ command: ShellCommand) -> Bool {
+        if let profile = command.title?.split(separator: " "), profile.count == 2, profile[0] == "downloads" { return picked(downloads: command.path, for: String(profile[1])) }
         guard let what = command.title.flatMap(DesktopSync.Pick.init), let path = command.path, path.hasPrefix("/") || path.dropFirst().hasPrefix(":") else { return false }
         let url = URL(fileURLWithPath: path, isDirectory: true), sync = shared.sync
         syncNotice = nil

@@ -468,6 +468,7 @@ describe("the window", () => {
 
   it("Settings says how sync goes, and asks for a folder", () => {
     press(",", 188, { ctrlKey: true });
+    document.querySelector<HTMLElement>("[role=tab][aria-label=Cra]")!.click(); flushSync();
     const settings = document.querySelector<HTMLElement>("[aria-label=Settings]")!;
     expect(settings.textContent).toContain("Synced 2 minutes ago");
     expect(settings.textContent).toContain("Also on Studio");
@@ -606,8 +607,39 @@ describe("the window", () => {
     choose("Remove Pin");
     expect(titles()).not.toContain("Plan");
   });
+  it("Settings ▸ Profiles: the list, its tools, the chosen one's cards and pages", () => {
+    press(",", 188, { ctrlKey: true });
+    [...document.querySelectorAll<HTMLElement>("[role=tab]")].find((e) => e.textContent === "Profiles")!.click();
+    flushSync();
+    const names = [...document.querySelectorAll<HTMLElement>("[role=option]")];
+    expect(names.map((e) => [e.textContent, e.getAttribute("aria-selected")])).toEqual([["Default2 Spaces", "false"], ["Studio0 Spaces", "true"]]);
+    names[0]!.click();
+    expect(sent.at(-1)).toEqual({ do: "profile", title: "choose" });
+    click("Rename Profile…");
+    expect(sent.at(-1)).toEqual({ do: "profile", title: "rename", id: "P1" });
+    click("Delete Profile…");
+    expect(sent.at(-1)).toEqual({ do: "profile", title: "delete", id: "P1" });
+    click("Create Profile…");
+    expect(sent.at(-1)).toEqual({ do: "profileDialog", on: true });
+    [...document.querySelectorAll<HTMLElement>(".data button")][0]!.click();
+    expect(sent.at(-1)).toEqual({ do: "profile", title: "page", id: "P1", url: "chrome://password-manager/passwords" });
+    // The engines added come right under the engine, before "Manage search".
+    const card = document.querySelector(".cards .card")!.textContent!;
+    expect(card.indexOf("Dictionary")).toBeLessThan(card.indexOf("Manage search"));
+    // Other… only asks for a folder: the menu goes on showing the one set.
+    const folder = document.querySelector<HTMLSelectElement>("select[aria-label='Download location']")!;
+    expect(folder.querySelector("hr")!.nextElementSibling!.textContent).toBe("Ask Where to Save Each File");
+    folder.value = "other";
+    folder.dispatchEvent(new Event("change", { bubbles: true }));
+    flushSync();
+    expect(sent.at(-1)).toEqual({ do: "setSetting", title: "downloadLocation", url: "other" });
+    expect(folder.value).toBe("folder");
+    expect(document.querySelector<HTMLButtonElement>("[aria-label='Website languages: Change…']")!.disabled && document.querySelector<HTMLInputElement>("[role=switch]")!.disabled).toBe(true);
+  });
   it("adds, changes and removes a search engine", () => {
     press(",", 188, { ctrlKey: true });
+    [...document.querySelectorAll<HTMLElement>("[role=tab]")].find((e) => e.textContent === "Profiles")!.click();
+    flushSync();
     const input = (name: string) => document.querySelector<HTMLInputElement>(`input[aria-label="${name}"]`)!;
     const button = (text: string) => [...document.querySelectorAll<HTMLButtonElement>("[role=dialog] button")].find((e) => e.textContent!.trim() === text)!;
     type("https://a.example/", input("Address"));
@@ -627,13 +659,16 @@ describe("the window", () => {
   });
   it("Ctrl+, opens Settings: a menu, a switch, a recorded shortcut", () => {
     press(",", 188, { ctrlKey: true });
+    [...document.querySelectorAll<HTMLElement>("[role=tab]")].find((e) => e.textContent === "Profiles")!.click();
+    flushSync();
     const engine = document.querySelector<HTMLSelectElement>(".setting select")!;
     engine.value = "duckduckgo";
     engine.dispatchEvent(new Event("change", { bubbles: true }));
     flushSync();
     expect(sent.at(-1)).toEqual({ do: "setSetting", title: "searchEngine", url: "duckduckgo" });
     const tab = (title: string) => { [...document.querySelectorAll<HTMLElement>("[role=tab]")].find((e) => e.textContent === title)!.click(); flushSync(); };
-    tab("New tabs");
+    tab("Tabs & Links");
+    expect([...document.querySelectorAll("[role=dialog] nav button")].map((e) => [e.textContent, e.getAttribute("aria-current")])).toEqual([["New tabs", "page"], ["Views", null]]);
     document.querySelector<HTMLInputElement>("[role=switch]")!.click();
     flushSync();
     expect(sent.at(-1)).toEqual({ do: "setSetting", title: "newTabsAtTop", url: "on" });

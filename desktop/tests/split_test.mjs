@@ -145,5 +145,16 @@ test("split_test", async () => {
   await until("with its pages", async () => !!(await target((url) => url === `${site}/left`)) && !!(await target((url) => url === `${site}/right`)));
   await sleep(500);
   picture("restarted");
+
+  // The focused page closes itself: Chrome goes to the other by its own choice, which was in a pane.
+  await ui.click("[data-pane]:nth-of-type(1) header");
+  await until("the first has the focus", async () => (await focused()) === "Left");
+  await ui.key("Escape", 27); // the click was on its address
+  const other = await page("/right"), first = await page("/left");
+  await first.send("Page.close").catch(() => {});
+  await until("the other is left", async () => (await names()).length === 0 && (await shown(ui)) === "Right");
+  await until("over the whole page", async () => { const [w, , seen] = await size(other); return seen === "visible" && w > 600; });
+  await sleep(300);
+  picture("alone");
   await quit();
 });

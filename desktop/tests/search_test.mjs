@@ -7,7 +7,8 @@ test("search_test", async () => {
   let ui = await start("--window-size=1000,800");
   const settings = async () => {
     await real("tap Control_L+comma");
-    await until("Settings open", () => ui.eval(`!!document.querySelector(".setting select")`));
+    await until("Settings open", () => ui.eval(`(() => { const tab = [...document.querySelectorAll("[role=tab]")].find((e) => e.textContent === "Profiles"); tab?.click(); return !!tab; })()`));
+    await until("on Profiles", () => ui.eval(`!!document.querySelector(".setting select")`));
   };
   const close = async () => { await real("tap Escape"); await until("Settings close", () => ui.eval(`!document.querySelector("[role=dialog]")`)); };
   const engines = () => ui.eval(`[...document.querySelector(".setting select").options].map((o) => o.textContent)`);

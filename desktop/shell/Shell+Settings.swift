@@ -3,7 +3,6 @@ import Foundation
 
 /// Settings as the interface draws them: the page in view, and on Shortcuts the commands with their keys.
 struct SettingsState: Encodable {
-    struct PageRow: Encodable { var id: DesktopSettings.Page; var title: String }
     struct ShortcutRow: Encodable {
         var id: String
         var name: String
@@ -17,23 +16,30 @@ struct SettingsState: Encodable {
     struct Priority: Encodable { var id: ShortcutPriority; var title: String; var subtitle: String }
 
     var page: DesktopSettings.Page
-    var pages: [PageRow]
+    var tab: String
+    var tabs: [DesktopSettings.Tab]
     var sections: [DesktopSettings.Section]
     var shortcuts: [ShortcutRow]?
     var priorities: [Priority]?
     var engines: EnginesState?
+    var profiles: ProfilesState?
     var blockLists: BlockListsState?
 }
 
 extension Shell {
     var settingsState: SettingsState? {
         guard let page = settingsPage else { return nil }
-        return SettingsState(page: page, pages: DesktopSettings.Page.allCases.map { .init(id: $0, title: $0.title) },
-                             sections: DesktopSettings.sections(page, store.settings, engine: page == .general ? engineChoice : nil, listsInUse: page == .privacy ? BlockLists.shared.inUse : nil,
-                                                                browsers: page == .general ? ImportSource.allCases.filter { !$0.kind.takesExportedFile && $0.isAvailable }.map(\.name) : [],
-                                                                sync: page == .general ? syncState : nil), shortcuts: page == .shortcuts ? shortcutRows : nil,
+        return SettingsState(page: page, tab: page.tab.rawValue, tabs: DesktopSettings.tabs(fullName: store.settings.memberName ?? ""),
+                             sections: page == .profiles ? profileSections : DesktopSettings.sections(page, store.settings, listsInUse: page == .privacy ? BlockLists.shared.inUse : nil,
+                                                                system: page == .general ? system : nil,
+                                                                browsers: page == .sync ? ImportSource.allCases.filter { !$0.kind.takesExportedFile && $0.isAvailable }.map(\.name) : [],
+                                                                sync: page == .sync ? syncState : nil), shortcuts: page == .shortcuts ? shortcutRows : nil,
                              priorities: page == .shortcuts ? ShortcutPriority.allCases.map { .init(id: $0, title: $0.title, subtitle: $0.subtitle) } : nil,
-                             engines: page == .general ? enginesState : nil, blockLists: blockListsState)
+                             engines: page == .profiles ? enginesState : nil, profiles: page == .profiles ? profilesState : nil, blockLists: blockListsState)
+    }
+
+    private var system: DesktopSettings.System {
+        .init(isDefaultBrowser: shared.isDefaultBrowser, opensAtLogin: shared.loginTurns >= 0 && LoginItem.isOn, engine: engineChoice, defaultProfile: store.profiles.isEmpty ? nil : store.profileName(nil))
     }
 
     /// ShortcutsPane's list: every command this app has, by name.
@@ -57,14 +63,33 @@ extension Shell {
         shared.order("saveFile", text: text, title: name, n: reveal ? 1 : 0, in: window)
     }
 
+    func open(settings page: DesktopSettings.Page) {
+        settingsPage = page
+        showsBlockLists = false
+        (engineProblem, engineWaiting) = (nil, nil)
+        if page == .profiles { choose(profile: settingsProfile) }
+        // It may have changed since.
+        if page == .general { shared.tellEngine("defaultBrowser") }
+    }
+
     func run(settings command: ShellCommand) -> Bool {
         switch command.do {
         case .openSettings:
             guard let page = DesktopSettings.Page(rawValue: command.title ?? DesktopSettings.Page.general.rawValue) else { return false }
-            settingsPage = page
-            showsBlockLists = false
+            open(settings: page)
         case .closeSettings: (settingsPage, engineProblem, engineWaiting, syncNotice) = (nil, nil, nil, nil)
+        case .setSetting where settingsPage == .profiles: return set(profile: command)
         case .setSetting where command.title == "blockLists": showsBlockLists = true
+        case .setSetting where command.title == "searchEngine": return pickEngine(command.url ?? "")
+        case .setSetting where command.title == "defaultBrowser": shared.tellEngine("defaultBrowser", n: 1)
+        case .setSetting where command.title == "openAtLogin":
+            guard command.url == "on" || command.url == "off" else { return false }
+            LoginItem.set(command.url == "on")
+            // It is a file, which nothing watches.
+            shared.loginTurns += 1
+        case .setSetting where command.title == "moreSettings":
+            settingsPage = nil
+            open(page: "chrome://settings", inProfile: nil)
         case .setSetting where command.title == "importData": perform("importData")
         case .setSetting where command.title == "exportSpaces": save(SidebarExport.bookmarksHTML(store), as: SidebarExport.fileName(), reveal: true)
         case .setSetting where command.title == "exportData": save(ArcDataExport.markdown(store.document), as: ArcDataExport.fileName, reveal: false)
@@ -74,7 +99,6 @@ extension Shell {
         case .setSetting where command.title == DesktopSync.stop: shared.sync.disable()
         case .setSetting where command.title.flatMap(DesktopSync.Pick.init) != nil: if let what = command.title.flatMap(DesktopSync.Pick.init) { pick(what) }
         case .folderPicked: return picked(command)
-        case .setSetting where command.title == "searchEngine": return pickEngine(command.url ?? "")
         case .setSetting:
             guard let id = command.title, let value = command.url, let changed = DesktopSettings.setting(id, to: value, in: store.settings) else { return false }
             store.settings = changed

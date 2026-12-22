@@ -1,11 +1,25 @@
 <script lang="ts">
-  import type { Command, SettingsState, ShortcutRow } from "./host";
+  import type { Command, SettingRow, SettingsState, ShortcutRow } from "./host";
   import BlockLists from "./BlockLists.svelte";
   import Icon from "./Icon.svelte";
+  import Profiles from "./Profiles.svelte";
   import SearchEngines from "./SearchEngines.svelte";
 
   let { settings, send }: { settings: SettingsState; send: (c: Command) => void } = $props();
   const close = () => send({ do: "closeSettings" });
+  const go = (title: string) => { recording = false; send({ do: "openSettings", title }); };
+  const tab = $derived(settings.tabs.find((t) => t.id === settings.tab) ?? settings.tabs[0]!);
+  // Phosphor's, for the Mac's symbols (SettingsTab.symbol).
+  const glyphs: Record<string, string> = {
+    sync: "M200,112a8,8,0,0,1-8,8H152a8,8,0,0,1,0-16h40A8,8,0,0,1,200,112Zm-8,24H152a8,8,0,0,0,0,16h40a8,8,0,0,0,0-16Zm40-80V200a16,16,0,0,1-16,16H40a16,16,0,0,1-16-16V56A16,16,0,0,1,40,40H216A16,16,0,0,1,232,56ZM216,200V56H40V200H216Zm-80.26-34a8,8,0,1,1-15.5,4c-2.63-10.26-13.06-18-24.25-18s-21.61,7.74-24.25,18a8,8,0,1,1-15.5-4,39.84,39.84,0,0,1,17.19-23.34,32,32,0,1,1,45.12,0A39.76,39.76,0,0,1,135.75,166ZM96,136a16,16,0,1,0-16-16A16,16,0,0,0,96,136Z",
+    general: "M40,88H73a32,32,0,0,0,62,0h81a8,8,0,0,0,0-16H135a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16Zm64-24A16,16,0,1,1,88,80,16,16,0,0,1,104,64ZM216,168H199a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16h97a32,32,0,0,0,62,0h17a8,8,0,0,0,0-16Zm-48,24a16,16,0,1,1,16-16A16,16,0,0,1,168,192Z",
+    profiles: "M230.92,212c-15.23-26.33-38.7-45.21-66.09-54.16a72,72,0,1,0-73.66,0C63.78,166.78,40.31,185.66,25.08,212a8,8,0,1,0,13.85,8c18.84-32.56,52.14-52,89.07-52s70.23,19.44,89.07,52a8,8,0,1,0,13.85-8ZM72,96a56,56,0,1,1,56,56A56.06,56.06,0,0,1,72,96Z",
+    design: "M232,32a8,8,0,0,0-8-8c-44.08,0-89.31,49.71-114.43,82.63A60,60,0,0,0,32,164c0,30.88-19.54,44.73-20.47,45.37A8,8,0,0,0,16,224H92a60,60,0,0,0,57.37-77.57C182.3,121.31,232,76.08,232,32ZM92,208H34.63C41.38,198.41,48,183.92,48,164a44,44,0,1,1,44,44Zm32.42-94.45q5.14-6.66,10.09-12.55A76.23,76.23,0,0,1,155,121.49q-5.9,4.94-12.55,10.09A60.54,60.54,0,0,0,124.42,113.55Zm42.7-2.68a92.57,92.57,0,0,0-22-22c31.78-34.53,55.75-45,69.9-47.91C212.17,55.12,201.65,79.09,167.12,110.87Z",
+    tabs: "M216,40H72A16,16,0,0,0,56,56V72H40A16,16,0,0,0,24,88V200a16,16,0,0,0,16,16H184a16,16,0,0,0,16-16V184h16a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM184,88v16H40V88Zm0,112H40V120H184v80Zm32-32H200V88a16,16,0,0,0-16-16H72V56H216Z",
+    shortcuts: "M224,48H32A16,16,0,0,0,16,64V192a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V64A16,16,0,0,0,224,48Zm0,144H32V64H224V192Zm-16-64a8,8,0,0,1-8,8H56a8,8,0,0,1,0-16H200A8,8,0,0,1,208,128Zm0-32a8,8,0,0,1-8,8H56a8,8,0,0,1,0-16H200A8,8,0,0,1,208,96ZM72,160a8,8,0,0,1-8,8H56a8,8,0,0,1,0-16h8A8,8,0,0,1,72,160Zm96,0a8,8,0,0,1-8,8H96a8,8,0,0,1,0-16h64A8,8,0,0,1,168,160Zm40,0a8,8,0,0,1-8,8h-8a8,8,0,0,1,0-16h8A8,8,0,0,1,208,160Z",
+    system: "M128,80a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Zm109.94-52.79a8,8,0,0,0-3.89-5.4l-29.83-17-.12-33.62a8,8,0,0,0-2.83-6.08,111.91,111.91,0,0,0-36.72-20.67,8,8,0,0,0-6.46.59L128,41.85,97.88,25a8,8,0,0,0-6.47-.6A112.1,112.1,0,0,0,54.73,45.15a8,8,0,0,0-2.83,6.07l-.15,33.65-29.83,17a8,8,0,0,0-3.89,5.4,106.47,106.47,0,0,0,0,41.56,8,8,0,0,0,3.89,5.4l29.83,17,.12,33.62a8,8,0,0,0,2.83,6.08,111.91,111.91,0,0,0,36.72,20.67,8,8,0,0,0,6.46-.59L128,214.15,158.12,231a7.91,7.91,0,0,0,3.9,1,8.09,8.09,0,0,0,2.57-.42,112.1,112.1,0,0,0,36.68-20.73,8,8,0,0,0,2.83-6.07l.15-33.65,29.83-17a8,8,0,0,0,3.89-5.4A106.47,106.47,0,0,0,237.94,107.21Zm-15,34.91-28.57,16.25a8,8,0,0,0-3,3c-.58,1-1.19,2.06-1.81,3.06a7.94,7.94,0,0,0-1.22,4.21l-.15,32.25a95.89,95.89,0,0,1-25.37,14.3L134,199.13a8,8,0,0,0-3.91-1h-.19c-1.21,0-2.43,0-3.64,0a8.08,8.08,0,0,0-4.1,1l-28.84,16.1A96,96,0,0,1,67.88,201l-.11-32.2a8,8,0,0,0-1.22-4.22c-.62-1-1.23-2-1.8-3.06a8.09,8.09,0,0,0-3-3.06l-28.6-16.29a90.49,90.49,0,0,1,0-28.26L61.67,97.63a8,8,0,0,0,3-3c.58-1,1.19-2.06,1.81-3.06a7.94,7.94,0,0,0,1.22-4.21l.15-32.25a95.89,95.89,0,0,1,25.37-14.3L122,56.87a8,8,0,0,0,4.1,1c1.21,0,2.43,0,3.64,0a8.08,8.08,0,0,0,4.1-1l28.84-16.1A96,96,0,0,1,188.12,55l.11,32.2a8,8,0,0,0,1.22,4.22c.62,1,1.23,2,1.8,3.06a8.09,8.09,0,0,0,3,3.06l28.6,16.29A90.49,90.49,0,0,1,222.9,142.12Z",
+    privacy: "M188,88a27.75,27.75,0,0,0-12,2.71V60a28,28,0,0,0-41.36-24.6A28,28,0,0,0,80,44v6.71A27.75,27.75,0,0,0,68,48,28,28,0,0,0,40,76v76a88,88,0,0,0,176,0V116A28,28,0,0,0,188,88Zm12,64a72,72,0,0,1-144,0V76a12,12,0,0,1,24,0v44a8,8,0,0,0,16,0V44a12,12,0,0,1,24,0v68a8,8,0,0,0,16,0V60a12,12,0,0,1,24,0v68.67A48.08,48.08,0,0,0,120,176a8,8,0,0,0,16,0,32,32,0,0,1,32-32,8,8,0,0,0,8-8V116a12,12,0,0,1,24,0Z",
+  };
   let query = $state("");
   let chosen = $state<string>();
   let recording = $state(false);
@@ -27,8 +41,39 @@
     else if (!held && (event.key === "Backspace" || event.key === "Delete")) { recording = false; send({ do: "setShortcut", title: shortcut.id }); }
     else if (held & 3 || event.key === "F12") { recording = false; send({ do: "setShortcut", title: shortcut.id, n: event.keyCode, x: held }); }
   }
+  /** The menu shows what is set, not a choice that only asks (Other…) or was refused. */
+  function choose(menu: HTMLSelectElement, row: SettingRow) {
+    const url = menu.value;
+    menu.value = row.value;
+    send({ do: "setSetting", title: row.id, url });
+  }
   const focus = (node: HTMLElement): void => { node.focus(); };
 </script>
+
+{#snippet cards()}
+    {#each settings.sections as section}
+      {#if section.title}<h3 class="over">{section.title}</h3>{/if}
+      <div class="card">
+        {#each section.rows as r (r.id)}
+          <svelte:element this={r.button || r.buttons || r.note !== undefined ? "div" : "label"} class="setting">
+            <span><b class={{ dim: r.note !== undefined, failed: r.failed }}>{r.title}</b>{#if r.detail}<small>{r.detail}</small>{/if}</span>
+            {#if r.button}<button class="plain" aria-label="{r.title}: {r.button}" disabled={r.busy} onclick={() => send({ do: "setSetting", title: r.id, url: "" })}>{r.button}</button>
+            {:else if r.buttons}{#each r.buttons as b (b.value)}<button class="plain" aria-label="{r.title}: {b.title}" disabled={r.busy} onclick={() => send({ do: "setSetting", title: b.value, url: "" })}>{b.title}</button>{/each}
+            {:else if r.note !== undefined}<em>{r.note}</em>
+            {:else if r.id === "adBlockingLevel"}
+              <!-- A segmented picker, as on the Mac. -->
+              <span class="segments" role="radiogroup" aria-label={r.title}>{#each r.options as o (o.value)}<button role="radio" aria-checked={o.value === r.value} onclick={() => send({ do: "setSetting", title: r.id, url: o.value })}>{o.title}</button>{/each}</span>
+            {:else if r.options}
+              <select value={r.value} aria-label={r.title} disabled={r.busy} onchange={(e) => choose(e.currentTarget, r)}>{#each r.options as o (o.value)}{#if o.rule}<hr />{/if}<option value={o.value}>{o.title}</option>{/each}</select>
+            {:else}<input type="checkbox" role="switch" checked={r.value === "on"} disabled={r.busy} onchange={(e) => send({ do: "setSetting", title: r.id, url: e.currentTarget.checked ? "on" : "off" })} />{/if}
+          </svelte:element>
+          {#if r.id === "searchEngine" && settings.engines}<SearchEngines engines={settings.engines} {send} />{/if}
+        {/each}
+      </div>
+      {#if section.footnote}<p class="foot">{section.footnote}</p>{/if}
+      {#each section.buttons ?? [] as b (b.value)}<button class="plain more" onclick={() => send({ do: "setSetting", title: b.value, url: "" })}>{b.title}</button>{/each}
+    {/each}
+{/snippet}
 
 <!-- On the window: a field that goes leaves the keyboard to nothing. -->
 <svelte:window onkeydown={(e) => { if (e.key === "Escape" && !e.defaultPrevented) close(); }} />
@@ -36,10 +81,19 @@
   <div class="window" role="dialog" aria-label="Settings" tabindex="-1" {@attach focus}>
     <button class="shut" aria-label="Close Settings" onclick={close}><Icon name="close" size={13} line={1.7} /></button>
     <div class="tabs" role="tablist">
-      {#each settings.pages as page (page.id)}
-        <button role="tab" aria-selected={page.id === settings.page} onclick={() => { recording = false; send({ do: "openSettings", title: page.id }); }}>{page.title}</button>
+      {#each settings.tabs as t (t.id)}
+        <button role="tab" aria-label={t.title} aria-selected={t.id === settings.tab} onclick={() => go(t.first)}><svg width="21" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d={glyphs[t.id]} /></svg>{t.title}</button>
       {/each}
     </div>
+    <strong>{tab.title}</strong>
+    <div class="halves">
+    {#if tab.pages.length}
+      <nav aria-label={tab.title}>
+        {#each tab.pages as p (p.id)}
+          <button aria-current={p.id === settings.page ? "page" : undefined} onclick={() => go(p.id)}><span>{p.title}</span><svg width="7" height="10" viewBox="0 0 7 10" aria-hidden="true"><path d="M1.5 1 5.5 5 1.5 9" /></svg></button>
+        {/each}
+      </nav>
+    {/if}
     {#if settings.shortcuts}
       <div class="body shortcuts">
         <div class="list">
@@ -73,53 +127,45 @@
           {:else}<button class="plain" disabled={!settings.shortcuts.some((s) => s.custom)} onclick={() => send({ do: "resetShortcuts" })}>Reset All Shortcuts</button>{/if}
         </div>
       </div>
+    {:else if settings.profiles}
+      <Profiles profiles={settings.profiles} {send} {cards} />
     {:else}
       <div class="body">
-        {#each settings.sections as section}
-          {#if section.title}<h3 class="over">{section.title}</h3>{/if}
-          <div class="card">
-            {#each section.rows as r (r.id)}
-              <svelte:element this={r.button || r.buttons || r.note !== undefined ? "div" : "label"} class="setting">
-                <span><b class={{ dim: r.note !== undefined, failed: r.failed }}>{r.title}</b>{#if r.detail}<small>{r.detail}</small>{/if}</span>
-                {#if r.button}<button class="plain" aria-label="{r.title}: {r.button}" onclick={() => send({ do: "setSetting", title: r.id, url: "" })}>{r.button}</button>
-                {:else if r.buttons}{#each r.buttons as b (b.value)}<button class="plain" aria-label="{r.title}: {b.title}" disabled={r.busy} onclick={() => send({ do: "setSetting", title: b.value, url: "" })}>{b.title}</button>{/each}
-                {:else if r.note !== undefined}<em>{r.note}</em>
-                {:else if r.id === "adBlockingLevel"}
-                  <!-- A segmented picker, as on the Mac. -->
-                  <span class="segments" role="radiogroup" aria-label={r.title}>{#each r.options as o (o.value)}<button role="radio" aria-checked={o.value === r.value} onclick={() => send({ do: "setSetting", title: r.id, url: o.value })}>{o.title}</button>{/each}</span>
-                {:else if r.options}
-                  <select value={r.value} onchange={(e) => send({ do: "setSetting", title: r.id, url: e.currentTarget.value })}>{#each r.options as o (o.value)}<option value={o.value}>{o.title}</option>{/each}</select>
-                {:else}<input type="checkbox" role="switch" checked={r.value === "on"} onchange={(e) => send({ do: "setSetting", title: r.id, url: e.currentTarget.checked ? "on" : "off" })} />{/if}
-              </svelte:element>
-            {/each}
-            {#if settings.engines && section.rows.some((r) => r.id === "searchEngine")}<SearchEngines engines={settings.engines} {send} />{/if}
-          </div>
-          {#if section.footnote}<p class="foot">{section.footnote}</p>{/if}
-        {/each}
+        {@render cards()}
       </div>
     {/if}
+    </div>
     {#if settings.blockLists}<BlockLists lists={settings.blockLists} {send} />{/if}
   </div>
 </div>
 
 <style>
-  /* SettingsKit.swift's SettingsMetrics and SettingsPalette: 684 × 650, tabs from y 32 to 88, cards 64 in and 20 down. */
+  /* SettingsKit.swift's SettingsMetrics and SettingsPalette: 864 × 650, of which 179 are the list of pages where a tab has one, tabs from y 32 to 88, cards 64 in and 20 down. */
   .veil { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; }
   .window { --line: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.1)); --dim: light-dark(rgb(0 0 0 / 0.5), rgb(255 255 255 / 0.55)); --accent: light-dark(#007aff, #0a84ff);
-    position: relative; display: flex; flex-direction: column; width: min(684px, 100vw - 40px); height: min(650px, 100vh - 40px); border-radius: 12px; overflow: hidden; outline: 0; font-size: 13px;
+    position: relative; display: flex; flex-direction: column; width: min(864px, 100vw - 40px); height: min(650px, 100vh - 40px); border-radius: 12px; overflow: hidden; outline: 0; font-size: 13px;
     color: light-dark(rgb(0 0 0 / 0.85), rgb(255 255 255 / 0.85)); background: light-dark(#ececec, #282828); box-shadow: 0 24px 88px rgb(0 0 0 / 0.41), 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.2), rgb(255 255 255 / 0.2)); }
   .shut { position: absolute; left: 12px; top: 10px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color: var(--dim); }
   .shut:hover { background: var(--line); }
-  .tabs { display: flex; justify-content: center; align-items: center; gap: 4px; flex: none; height: 56px; margin-top: 32px; border-bottom: 1px solid light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.08)); }
-  .tabs button { min-width: 55px; height: 47px; padding: 0 14px; border-radius: 7px; color: var(--dim); text-align: center; }
-  .tabs [aria-selected=true] { background: light-dark(#fff, rgb(255 255 255 / 0.1)); color: var(--accent); font-weight: 500; }
-  .body { flex: 1; min-height: 0; overflow-y: auto; padding: 20px 64px; }
+  .tabs { display: flex; justify-content: center; gap: 1px; flex: none; height: 56px; margin-top: 32px; border-bottom: 1px solid light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.08)); }
+  .tabs button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 55px; height: 47px; padding: 0 5.5px; border-radius: 7px; font-size: 12px; line-height: 15px; white-space: nowrap; color: var(--dim); }
+  .tabs svg { height: 24px; }
+  .tabs [aria-selected=true] { color: var(--accent); background: light-dark(#fff, rgb(255 255 255 / 0.1)); box-shadow: inset 0 0 0 1px light-dark(#fff, rgb(255 255 255 / 0.12)), 0 2px 12px light-dark(rgb(0 0 0 / 0.12), transparent); }
+  strong { position: absolute; top: 0; left: 0; right: 0; font-weight: 700; line-height: 28px; text-align: center; color: var(--dim); pointer-events: none; }
+  .halves { flex: 1; min-height: 0; display: flex; }
+  nav { flex: none; display: flex; flex-direction: column; gap: 2px; width: 179px; padding: 16px 10px 0; border-right: 1px solid light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.08)); }
+  nav button { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 7px; color: var(--dim); }
+  nav span { flex: 1; }
+  nav path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0.5; }
+  nav button:hover { background: light-dark(rgb(0 0 0 / 0.04), rgb(255 255 255 / 0.04)); }
+  nav [aria-current] { color: light-dark(rgb(0 0 0 / 0.85), rgb(255 255 255 / 0.85)); background: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.08)); }
+  .body { flex: 1; min-width: 0; min-height: 0; box-sizing: border-box; overflow-y: auto; padding: 20px 64px; }
   p.foot { margin: -14px 10px 20px; font-size: 11px; }
   .over { margin: 0 0 6px 10px; font-size: 11px; font-weight: 400; color: var(--dim); }
   .card { margin-bottom: 20px; border-radius: 5.5px; background: light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.05)); box-shadow: inset 0 0 0 1px var(--line); }
   .setting { display: flex; align-items: center; gap: 14px; margin: 0 10px; padding: 9px 0; }
-  .setting + .setting { border-top: 1px solid var(--line); }
-  .setting span { flex: 1; min-width: 0; }
+  .setting:not(:first-child) { border-top: 1px solid var(--line); }
+  .setting > span { flex: 1; min-width: 0; }
   .setting .segments { display: flex; flex: none; padding: 1px; border-radius: 6px; background: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.08)); }
   .segments button { height: 22px; padding: 0 10px; border-radius: 5px; }
   .segments [aria-checked=true] { background: light-dark(#fff, rgb(255 255 255 / 0.25)); box-shadow: 0 0 0 0.5px var(--line), 0 1px 1px rgb(0 0 0 / 0.1); }
@@ -131,6 +177,7 @@
   option { color: light-dark(#000, #fff); background: light-dark(#fff, #333); }
   input[type=checkbox] { appearance: none; position: relative; flex: none; width: 26px; height: 15px; margin: 0; border-radius: 8px; background: light-dark(rgb(0 0 0 / 0.16), rgb(255 255 255 / 0.2)); transition: background 0.15s; }
   input[type=checkbox]::after { content: ""; position: absolute; left: 1px; top: 1px; width: 13px; height: 13px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 0.25); transition: translate 0.15s; }
+  select:disabled, input:disabled { opacity: 0.45; }
   input[type=checkbox]:checked { background: var(--accent); }
   input[type=checkbox]:checked::after { translate: 11px 0; }
   .shortcuts { display: flex; gap: 16px; overflow: hidden; }
@@ -156,5 +203,6 @@
   hr { width: 100%; height: 1px; margin: 22px 0 16px; border: 0; background: var(--line); }
   .fill { flex: 1; }
   .plain { height: 24px; padding: 0 10px; border-radius: 5.5px; background: light-dark(#fff, rgb(255 255 255 / 0.14)); box-shadow: 0 0 0 0.5px var(--line); }
+  .more { margin: -6px 0 20px; }
   .plain:disabled { opacity: 0.45; }
 </style>

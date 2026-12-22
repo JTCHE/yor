@@ -99,19 +99,25 @@ export function demoHost(): Host {
       ({ id: id!, title: title!, detail: detail!, state: "waiting", skipped: id === "tabs" ? [{ title: "Old", url: "data:text/html,x", reason: "This kind of address can't be opened" }] : [], text: "Old" })),
   });
   const settings = (page: string): SettingsState => ({
-    page, pages: [{ id: "general", title: "General" }, { id: "newTabs", title: "New tabs" }, { id: "privacy", title: "Privacy" }, { id: "shortcuts", title: "Shortcuts" }],
-    sections: page === "general" ? [{ title: "Browsing", rows: [{ id: "searchEngine", title: "Search engine", detail: "What the command bar searches with.", value: values["searchEngine"]!,
-      options: [{ value: "google", title: "Google" }, { value: "duckduckgo", title: "DuckDuckGo" }] }] },
+    page, tab: page === "newTabs" ? "tabs" : page, tabs: [["sync", "Cra"], ["general", "General"], ["profiles", "Profiles"], ["tabs", "Tabs & Links"], ["shortcuts", "Shortcuts"], ["privacy", "Privacy"]]
+      .map(([id, title]) => ({ id: id!, title: title!, first: id === "tabs" ? "newTabs" : id!, pages: id === "tabs" ? [{ id: "newTabs", title: "New tabs" }, { id: "views", title: "Views" }] : [] })),
+    sections: page === "sync" ? [
       { title: "Sync", footnote: "Spaces, tabs, settings and shortcuts sync. Logins and history stay on each computer.", rows: [
         { id: "syncStop", title: "Sync folder", detail: "~/Sync", value: "", button: "Stop Syncing" }, { id: "syncStatus", title: "Synced 2 minutes ago", detail: "", value: "", note: "Also on Studio", failed: false },
         { id: "settingsFile", title: "Settings file", detail: "", value: "", buttons: [{ value: "syncExport", title: "Export…" }, { value: "syncImport", title: "Import…" }], busy: false }] }]
+      : page === "profiles" ? [{ rows: [{ id: "searchEngine", title: "Search engine", detail: "", value: values["searchEngine"]!, options: [{ value: "google", title: "Google" }, { value: "duckduckgo", title: "DuckDuckGo" }] },
+          { id: "searchSettings", title: "Manage search", detail: "", value: "", button: "Search Settings…" }] },
+        { rows: [{ id: "downloadLocation", title: "Download location", detail: "", value: "folder", options: [{ value: "folder", title: "Downloads" }, { value: "other", title: "Other…" }, { value: "ask", title: "Ask Where to Save Each File", rule: true }] },
+          { id: "languages", title: "Website languages", detail: "Danish, English", value: "", button: "Change…", busy: true }, { id: "spellCheck", title: "Check spelling while typing", detail: "", value: "on", busy: true }] }]
       : page === "newTabs" ? [{ rows: [{ id: "newTabsAtTop", title: "New tabs at the top", detail: "A new tab goes above your other tabs instead of below them.", value: values["newTabsAtTop"]! }] }]
       : page === "privacy" ? [{ title: "Content blocking", rows: [
           { id: "blocksAdsAndTrackers", title: "Block ads and trackers", detail: "Blocks known ad and tracker domains. Turn it off per site.", value: values["blocksAdsAndTrackers"]! },
           { id: "adBlockingLevel", title: "Blocking", detail: "Well-known ad servers and YouTube ads. Rarely breaks a page.", value: values["adBlockingLevel"]!, options: [{ value: "standard", title: "Standard" }, { value: "strict", title: "Strict" }] },
           { id: "blockLists", title: "Block lists", detail: "Pick lists one by one, add a list by its address or write your own filters. In use: 48,210 rules from 2 lists.", value: "", button: "Advanced…" }] }] : [],
     ...(page === "privacy" && blockLists ? { blockLists } : {}),
-    ...(page === "general" ? { engines: { list: [{ id: "dict", name: "Dictionary", keyword: "dict", address: "https://dict.example/?q=%s" }], hint: "Put %s where the search words go", taken: 0 } } : {}),
+    ...(page === "profiles" ? { profiles: { intro: "Profiles help keep your data separate across Spaces.", list: [{ name: "Default", count: "2 Spaces" }, { id: "P1", name: "Studio", count: "0 Spaces" }],
+      chosen: "P1", canDelete: true, pages: [{ title: "Passwords", symbol: "key.fill", colour: "rgb(77 184 89)", url: "chrome://password-manager/passwords" }] },
+      engines: { list: [{ id: "dict", name: "Dictionary", keyword: "dict", address: "https://dict.example/?q=%s" }], hint: "Put %s where the search words go", taken: 0 } } : {}),
     ...(page === "shortcuts" ? {
       shortcuts: [["closeTab", "Close Tab", "Ctrl+W"], ["newTab", "New Tab…", "Ctrl+T"], ["pinTab", "Pin Tab", "Ctrl+D"], ["reopenClosedTab", "Reopen Closed Tab", "Ctrl+Shift+T"]]
         .map(([id, name, key]) => ({ id: id!, name: name!, keys: [key!], custom: false, priority: "preferCra", conflicts: [] })),
@@ -194,12 +200,12 @@ export function demoHost(): Host {
     if (id === "newTab") { if (state.bar) delete state.bar; else state.bar = ask(""); }
     else if (id === "editURL") { delete state.bar; state.bar = { ...ask(url ?? "", false), rows: [], places: 0 }; }
     else if (id === "askPermission") state.permission = { n: 1, question: "Allow meet.example.com to access your camera, microphone?", message: "https://meet.example.com/ wants to use your camera and microphone", symbol: "camera.fill" };
-    else if (id === "quit") state.dialog = { title: "Quit Cra?", message: "", lines: [], icon: "application", requiresInput: false, held: false, spacing: [38.5, 16, 18, 45.5], buttons: [
+    else if (id === "quit") state.dialog = { title: "Quit Cra?", message: "", lines: [], icon: "application", requiresInput: false, held: false, spacing: [38.5, 16, 18, 45.5], width: 450, outset: 10.5, buttons: [
       { n: 2, title: "Quit, and don’t ask again", key: "", style: "secondary", leading: true }, { n: 1, title: "Cancel", key: "ESC", style: "secondary", leading: false }, { n: 0, title: "Quit", key: "↩", style: "accent", leading: false }] };
     else if (id === "install") state.dialog = { title: "Add the “Buoy” extension to Cra?", message: "", heading: "It can:", lines: [{ line: "Read and change your data on a number of websites", details: ["example.com"] }, { line: "Display notifications", details: [] }],
-      icon: "extensionInstall", requiresInput: false, held: true, spacing: [38.5, 8.5, 18, 23.5], buttons: [{ n: 1, title: "Cancel", key: "ESC", style: "secondary", leading: false }, { n: 0, title: "Add Extension", key: "↩", style: "accent", leading: false }] };
+      icon: "extensionInstall", requiresInput: false, held: true, spacing: [38.5, 8.5, 18, 23.5], width: 450, outset: 10.5, buttons: [{ n: 1, title: "Cancel", key: "ESC", style: "secondary", leading: false }, { n: 0, title: "Add Extension", key: "↩", style: "accent", leading: false }] };
     else if (id === "installReady") state.dialog!.held = false;
-    else if (id === "renameFavorite") state.dialog = { title: "Rename Tab…", message: "", lines: [], icon: "none", input: "Mail", requiresInput: false, held: false, spacing: [54.5, 16, 24, 21.5], buttons: [
+    else if (id === "renameFavorite") state.dialog = { title: "Rename Tab…", message: "", lines: [], icon: "none", input: "Mail", requiresInput: false, held: false, spacing: [54.5, 16, 24, 21.5], width: 450, outset: 10.5, buttons: [
       { n: 1, title: "Cancel", key: "ESC", style: "secondary", leading: false }, { n: 0, title: "Rename", key: "↩", style: "accent", leading: false }] };
     else if (id === "copyURL") state.toast = { n: (state.toast?.n ?? 0) + 1, text: "Copied Current URL" };
     else if (id === "toggleSidebar") state.sidebar = !state.sidebar;

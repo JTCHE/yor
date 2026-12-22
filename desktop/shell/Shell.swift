@@ -14,6 +14,8 @@ struct ShellCommand: Decodable {
         case setIcon, tintIcon
         /// Profiles (Shell+Profiles.swift): space `id` takes `title`, a new one named `title` for the spaces `ids`, its dialog.
         case setProfile, newProfile, profileDialog
+        /// `title` done to the profile `id` (none: Default) in Settings; from the engine: a profile loaded, and what Chromium keeps for it.
+        case profile, profileSettings
         /// A command of KeyBindingRegistry's, by `title`.
         case perform
         case favoriteTab, renameItem, toggleFolder, moveItem
@@ -80,6 +82,9 @@ struct ShellCommand: Decodable {
     var `do`: Verb
     var id: UUID?
     var ids: [UUID]?
+    /// A Chromium profile's folder; none: Default's.
+    var profile: String?
+    var languages: String?
     var url: String?
     var title: String?
     var emoji: String?
@@ -256,6 +261,8 @@ final class Shell {
     var renaming: UUID?
     var makingSpace = false
     var settingsPage: DesktopSettings.Page?
+    /// The one on the right of Settings ▸ Profiles; nil: Default.
+    var settingsProfile: UUID?
     var syncNotice: String?
     var showsBlockLists = false
     /// The import window, while it is open.
@@ -482,7 +489,7 @@ final class Shell {
         case .openSettings, .closeSettings, .setSetting, .folderPicked, .setShortcut, .setShortcutPriority, .resetShortcut, .resetShortcuts:
             return run(settings: command)
         case .setIcon, .tintIcon: return run(icon: command)
-        case .setProfile, .newProfile, .profileDialog: return run(profiles: command)
+        case .setProfile, .newProfile, .profileDialog, .profile, .profileSettings: return run(profiles: command)
         case .openTheme, .closeTheme, .theme: return run(theme: command)
         case .dialog, .installAsked, .installWithdrawn: return run(dialog: command)
         case .pictureFound, .pictureInPicture: return shared.picture(command)
@@ -556,7 +563,9 @@ final class Shell {
             return BlockLists.shared.blocksPopup(url: url, opener: opener)
         case .blockLists: return run(blockLists: command)
         case .importing: return run(importing: command)
-        case .defaultBrowser: importFlow?.onboarding?.isDefault = command.on == true
+        case .defaultBrowser:
+            shared.isDefaultBrowser = command.on == true
+            importFlow?.onboarding?.isDefault = command.on == true
         case .historyTaken:
             guard let n = command.n else { return false }
             shared.historyTaken(n)
@@ -604,6 +613,8 @@ public func craShellStart(_ listener: @escaping ShellListener, _ context: Unsafe
     nonisolated(unsafe) let context = context
     return MainActor.assumeIsolated {
         guard Shared.running == nil else { return 0 }
+        // Deleted profiles' folders, before Chromium opens them.
+        ProfileCleanup.run()
         Shared.running = Shared { window, json in (window?.uuidString ?? "").withCString { window in json.withCString { listener(context, window, $0) } } }
         Shared.running?.startBlocking()
         Shared.running?.startImports()

@@ -33,6 +33,11 @@ final class Shared {
     @ObservationIgnored var pages: [UUID: StyledPage] = [:]
     /// The windows the engine has, by their session's id.
     var windows: [UUID: Shell] = [:]
+    var isDefaultBrowser = false
+    /// Goes up as Cra is put among the login items or taken off.
+    var loginTurns = 0
+    /// What the engine told of the profiles it has loaded, by folder.
+    var kept: [String: ProfileKept] = [:]
     /// Sessions the engine was asked a window for.
     @ObservationIgnored private var coming: [UUID] = []
     @ObservationIgnored var littlesComing: [UUID: LittleStart] = [:]
@@ -60,6 +65,7 @@ final class Shared {
         downloads = DesktopDownloads(entries: downloadsFile.load(or: { [] }))
         if !store.settings.restoreWindows { store.keepOnlyActiveWindow() }
         connectHistory()
+        connectProfiles()
         archivePasses()
         startSync()
     }
@@ -112,6 +118,11 @@ final class Shared {
         store.activeWindowID = session.id
         // A fresh install (AppDelegate.needsOnboarding).
         if first, !incognito, !store.settings.hasSeenImportPrompt, store.allTabs().count <= 2 { shell.importFlow = ImportFlow(self, firstRun: true) }
+        let launch = LaunchStart.launch(firstRun: shell.importFlow != nil, automaticUpdate: false, withLinks: false)
+        if first, !incognito, LaunchStart.startsOnNewTab(enabled: store.settings.startOnNewTab, launch: launch) {
+            store.selectTab(nil, window: session.id)
+            barComing.insert(session.id)
+        }
         if barComing.remove(session.id) != nil { shell.within { shell.openBar(.newTab) } }
         // The last run's others.
         if first, !incognito {

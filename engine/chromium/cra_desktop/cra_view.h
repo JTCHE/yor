@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted_memory.h"
@@ -105,6 +106,8 @@ class CraView : public views::WebView,
   const std::optional<gfx::Rect>& page_bounds() const { return page_bounds_; }
 
   Panes& panes() { return panes_; }
+  // Chrome's own view of the active page.
+  void PagesGoIn(views::WebView* view);
   // The tab whose page is the window's active one, and whether that is no page at all.
   std::string ActiveTab();
   bool ShowsBlank() const;
@@ -249,7 +252,6 @@ class CraView : public views::WebView,
   raw_ptr<BrowserWindowInterface> browser_;
   raw_ptr<TabStripModel> model_;
   std::shared_ptr<Downloads> downloads_;
-  std::shared_ptr<SearchEngines> search_engines_;
   Extensions extensions_;
   // The interface's site controls button.
   gfx::Rect sites_;
@@ -263,6 +265,7 @@ class CraView : public views::WebView,
   raw_ptr<content::WebContents> side_page_ = nullptr;
   Interface interface_;
   Panes panes_;
+  base::CallbackListSubscription page_leaves_;
   std::string shown_;
   std::string window_;
   gfx::Rect first_frame_;

@@ -15,6 +15,10 @@ test("sync_test", async () => {
   const settings = `document.querySelector("[role=dialog][aria-label=Settings]")`;
   const says = (ui, text) => until(`Settings says “${text}”`, () => ui.eval(`${settings}.textContent.includes(${JSON.stringify(text)})`));
   const press = (ui, name) => until(`presses ${name}`, () => ui.eval(`(() => { const b = [...document.querySelectorAll("button")].find((e) => (e.getAttribute("aria-label") ?? e.textContent.trim()) === ${JSON.stringify(name)} && !e.disabled); b?.click(); return !!b; })()`));
+  const openSync = async (ui) => {
+    await ui.key(",", 188, { ctrl: true });
+    await until("the first tab", () => ui.eval(`(() => { const tab = document.querySelector("[role=tab][aria-label=Cra]"); tab?.click(); return !!tab; })()`));
+  };
   const useFolder = async (ui) => {
     await press(ui, "Sync through a folder in Dropbox, OneDrive or a similar service: Use a Folder…");
     await sleep(2500);
@@ -27,7 +31,7 @@ test("sync_test", async () => {
 
   let ui = await start();
   await open(ui, "/desk", "From the desk");
-  await ui.key(",", 188, { ctrl: true });
+  await openSync(ui);
   await says(ui, "Spaces, tabs, settings and shortcuts sync. Logins and history stay on each computer.");
   await sleep(400);
   picture("off");
@@ -39,7 +43,7 @@ test("sync_test", async () => {
 
   const laptop = await another("laptop", { CRA_SYNC_DEVICE: "Laptop" });
   await open(laptop.ui, "/own", "Its own");
-  await laptop.ui.key(",", 188, { ctrl: true });
+  await openSync(laptop.ui);
   await useFolder(laptop.ui);
   await until("the question comes", () => laptop.ui.eval(`document.body.textContent.includes("Use the sidebar from your other computer?") && document.body.textContent.includes("Desk saved ")`));
   await sleep(500);
@@ -63,7 +67,7 @@ test("sync_test", async () => {
   await quit();
   ui = await start();
   await has(ui, "From the laptop");
-  await ui.key(",", 188, { ctrl: true });
+  await openSync(ui);
   await says(ui, "Also on Laptop");
   await press(ui, "Sync folder: Stop Syncing");
   await says(ui, "Use a Folder…");

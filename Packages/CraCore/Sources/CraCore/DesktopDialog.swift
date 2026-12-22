@@ -23,10 +23,14 @@ public struct DesktopDialog: Equatable, Sendable {
     public var messageSpacing: Double
     public var inputSpacing: Double
     public var buttonSpacing: Double
+    public var width: Double
+    /// How far the buttons reach past the text, each side.
+    public var buttonOutset: Double
 
     public init(title: String, message: String = "", heading: String? = nil, lines: [ExtensionInstallAsk.Permission] = [], actions: [DialogAction] = [DialogAction("OK")],
                 icon: Icon = .mark, picture: String? = nil, input: String? = nil, requiresInput: Bool = false, holds: TimeInterval = 0,
-                top: Double = 38.5, messageSpacing: Double = 16, inputSpacing: Double = 18, buttonSpacing: Double = 38) {
+                top: Double = 38.5, messageSpacing: Double = 16, inputSpacing: Double = 18, buttonSpacing: Double = 38,
+                width: Double = 450, buttonOutset: Double = 10.5) {
         self.title = title
         self.message = message
         self.heading = heading
@@ -41,6 +45,8 @@ public struct DesktopDialog: Equatable, Sendable {
         self.messageSpacing = messageSpacing
         self.inputSpacing = inputSpacing
         self.buttonSpacing = buttonSpacing
+        self.width = width
+        self.buttonOutset = buttonOutset
     }
 
     /// ExtensionInstallPrompts.sheet.
@@ -66,6 +72,18 @@ public struct DesktopDialog: Equatable, Sendable {
     /// MainWindowController.showRenameTabDialog.
     public static func renameTab(_ name: String) -> DesktopDialog {
         .init(title: TabRenameDialog.title, actions: TabRenameDialog.actions, icon: .none, input: name, top: 54.5, inputSpacing: 24, buttonSpacing: 21.5)
+    }
+
+    /// ProfilesPane.rename.
+    public static func renameProfile(_ name: String) -> DesktopDialog {
+        .init(title: "Rename your Profile", message: "This won’t affect the names of any of the Spaces associated with this Profile.",
+              actions: [DialogAction("Save"), .cancel], icon: .none, input: name, requiresInput: true, buttonSpacing: 30, width: 496, buttonOutset: 0)
+    }
+
+    /// ProfilesPane.delete.
+    public static func deleteProfile(_ name: String) -> DesktopDialog {
+        .init(title: "Delete “\(name)”?", message: "Deleting this Profile will permanently remove any cookies, history, preferences, and logins that belong to it.",
+              actions: [DialogAction("Delete Profile", role: .destructive), .cancel])
     }
 
     /// What quitting asks first (AppDelegate.confirmQuit, confirmQuitCancellingDownloads); nil when it asks nothing.
@@ -108,6 +126,8 @@ public struct DesktopDialog: Equatable, Sendable {
         public var requiresInput: Bool
         public var held: Bool
         public var spacing: [Double]
+        public var width: Double
+        public var outset: Double
         /// Left to right.
         public var buttons: [Button]
     }
@@ -115,7 +135,7 @@ public struct DesktopDialog: Equatable, Sendable {
     public func look(held: Bool) -> Look {
         let leading = actions.leadingOrder
         return Look(title: title, message: message, heading: heading, lines: lines.map { .init(line: $0.line, details: $0.details) }, icon: icon, picture: picture,
-                    input: input, requiresInput: requiresInput, held: held, spacing: [top, messageSpacing, inputSpacing, buttonSpacing],
+                    input: input, requiresInput: requiresInput, held: held, spacing: [top, messageSpacing, inputSpacing, buttonSpacing], width: width, outset: buttonOutset,
                     buttons: (leading + actions.trailingOrder).map { n in
             let button = actions.buttons[n]
             let style = switch button.role {

@@ -150,7 +150,7 @@ extension Shell {
             guard let current else { break }
             unload(current)
         case "clearToday": store.clearToday(space, playing: audible)
-        case "settings": settingsPage = settingsPage == nil ? .general : nil
+        case "settings": if settingsPage == nil { open(settings: .general) } else { settingsPage = nil }
         case "importData": if importFlow == nil { (settingsPage, importFlow) = (nil, ImportFlow(shared)) }
         case "openExtensions": openExtensions(held: held & 1 != 0)
         case "toggleToolbar": store.settings.showToolbar.toggle()

@@ -48,6 +48,7 @@ test("import_test", async () => {
 
   // From Settings.
   await ui.key(",", 188, { ctrl: true });
+  await until("Settings opens", () => ui.eval(`(() => { const tab = document.querySelector("[role=tab][aria-label=Cra]"); tab?.click(); return !!tab; })()`));
   await until("Settings names the browsers here", () => ui.eval(`document.querySelector("[aria-label=Settings]").textContent.includes("Bring tabs and passwords from Chrome, Firefox and more.")`));
   picture("your-data");
   await button("Export spaces and tabs as text: Export Data", "document");

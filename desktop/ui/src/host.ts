@@ -36,7 +36,7 @@ export interface Bar {
   preview?: string; previewVersion: number; completion?: string; selected: number; rows: BarRow[]; places: number;
   scope?: string; hint?: string; selection: string; fieldSelection: string;
 }
-export interface SettingRow { id: string; title: string; detail: string; value: string; options?: { value: string; title: string }[]; button?: string;
+export interface SettingRow { id: string; title: string; detail: string; value: string; options?: { value: string; title: string; rule?: boolean }[]; button?: string;
   buttons?: { value: string; title: string }[]; busy?: boolean;
   /** A row that only tells something, and in red. */
   note?: string; failed?: boolean }
@@ -85,11 +85,14 @@ export interface ImportState {
   onboarding?: OnboardingState;
   ready: boolean; busy: boolean; finished: boolean; succeeded: boolean; problem?: string; takes: string; file?: string;
 }
+/** Settings ▸ Profiles: `chosen` is the one whose cards the sections are; none: Default. */
+export interface ProfilesState { intro: string; list: { id?: string; name: string; count: string }[]; chosen?: string; canDelete: boolean; pages: { title: string; symbol: string; colour: string; url: string }[] }
 export interface SettingsState {
   /** Block lists ▸ Advanced…, while it is open. */
   blockLists?: BlockListsState;
-  engines?: EnginesState;
-  page: string; pages: { id: string; title: string }[]; sections: { title?: string; rows: SettingRow[]; footnote?: string }[];
+  engines?: EnginesState; profiles?: ProfilesState;
+  page: string; tab: string; tabs: { id: string; title: string; first: string; pages: { id: string; title: string }[] }[];
+  sections: { title?: string; rows: SettingRow[]; footnote?: string; buttons?: { value: string; title: string }[] }[];
   shortcuts?: ShortcutRow[]; priorities?: { id: string; title: string; subtitle: string }[];
 }
 export interface ThemeEditorState {
@@ -149,10 +152,10 @@ export interface PeekState {
 export interface Tile { id: string; name: string; icon?: string; pinned: boolean; ringed: boolean; menu: { action: string; title: string }[][] }
 export interface SiteControlsState { tiles: Tile[]; more: { action: string; title: string }[][]; settings: { id: string; title: string; detail: string; on: boolean }[]; secure: boolean; accent?: string }
 export interface Download { id: string; name: string; line: string; picture: "file" | "badge" | "none"; progress?: number; path?: string; menu: { action: string; title: string }[][] }
-/** A sheet over the window (CraCore's DesktopDialog.Look); `spacing`: over the content, the message or box, the field, the buttons. */
+/** A sheet over the window (CraCore's DesktopDialog.Look); `spacing`: over the content, the message or box, the field, the buttons; `outset`: how far the buttons reach past the text. */
 export interface DialogState {
   title: string; message: string; heading?: string; lines: { line: string; details: string[] }[]; icon: "mark" | "application" | "extensionInstall" | "none"; picture?: string;
-  input?: string; requiresInput: boolean; held: boolean; spacing: [number, number, number, number];
+  input?: string; requiresInput: boolean; held: boolean; spacing: [number, number, number, number]; width: number; outset: number;
   buttons: { n: number; title: string; key: string; style: "accent" | "destructive" | "secondary"; leading: boolean }[];
 }
 /** A page's request: `question` in the popover, `message` in the card; `symbol` is PermissionPrompt.symbol's. */
@@ -160,6 +163,8 @@ export interface PermissionState { n: number; question: string; message: string;
 
 export type Command =
   | { do: "openTab"; url: string }
+  /** Settings ▸ Profiles: choose, rename, delete or page, of the profile `id` (none: Default). */
+  | { do: "profile"; title: string; id?: string; url?: string }
   | { do: "selectTab" | "closeTab" | "pinTab" | "unpinTab" | "favoriteTab" | "focusSpace" | "toggleFolder"; id: string }
   | { do: "createSpace"; title: string; emoji: string }
   /** One of `emoji`, `title` (a symbol) and `path` (a picture, tinted when `on`), or none of them. */

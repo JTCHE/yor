@@ -2,17 +2,30 @@
 
 #include <map>
 #include <memory>
+#include <optional>
+#include <string_view>
 #include <utility>
 
+#include "base/containers/fixed_flat_set.h"
+#include "base/files/file_path.h"
+#include "base/functional/bind.h"
+#include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
+#include "base/logging.h"
 #include "base/no_destructor.h"
 #include "base/strings/utf_string_conversions.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
+#include "chrome/common/pref_names.h"
+#include "components/language/core/browser/pref_names.h"
 #include "components/omnibox/browser/omnibox_pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_data.h"
+#include "components/spellcheck/browser/pref_names.h"
+#include "cra_desktop/decisions.h"
 #include "cra_desktop/shell_library.h"
 #include "extensions/browser/disable_reason.h"
 #include "extensions/browser/extension_registrar.h"
@@ -20,16 +33,79 @@
 
 namespace cra_desktop {
 
+namespace {
+
+std::map<Profile*, std::unique_ptr<SearchEngines>>& All() {
+  static base::NoDestructor<std::map<Profile*, std::unique_ptr<SearchEngines>>> all;
+  return *all;
+}
+
+std::string FolderOf(Profile* profile) {
+  return profile->GetBaseName().AsUTF8Unsafe();
+}
+
+}  // namespace
+
 // static
-std::shared_ptr<SearchEngines> SearchEngines::For(Profile* profile) {
-  static base::NoDestructor<std::map<Profile*, std::weak_ptr<SearchEngines>>> all;
+SearchEngines* SearchEngines::For(Profile* profile) {
   profile = profile->GetOriginalProfile();
-  std::shared_ptr<SearchEngines> one = (*all)[profile].lock();
+  std::unique_ptr<SearchEngines>& one = All()[profile];
   if (!one) {
-    one = std::make_shared<SearchEngines>(profile);
-    (*all)[profile] = one;
+    one = std::make_unique<SearchEngines>(profile);
   }
-  return one;
+  return one.get();
+}
+
+// static
+bool SearchEngines::Run(const std::string& verb, const std::string& folder, const std::string& text, int n) {
+  static constexpr auto kVerbs = base::MakeFixedFlatSet<std::string_view>({"setSearchEngine", "turnOffExtension", "setSpellCheck", "setDownloads", "setProfileName"});
+  const bool loads = verb == "loadProfile";
+  if (!loads && !kVerbs.contains(verb)) {
+    return false;
+  }
+  // A folder of Cra's own, never a path out of Chrome's.
+  const std::string& name = loads ? text : folder;
+  if (!IsProfileFolder(name)) {
+    LOG(WARNING) << "Cra: no profile " << name;
+    return true;
+  }
+  ProfileManager* profiles = g_browser_process->profile_manager();
+  profiles->CreateProfileAsync(profiles->user_data_dir().AppendASCII(name),
+                               base::BindOnce(
+                                   [](const std::string& verb, const std::string& text, int n, Profile* profile) {
+                                     if (profile) {
+                                       For(profile)->Do(verb, text, n);
+                                     }
+                                   },
+                                   verb, text, n));
+  return true;
+}
+
+void SearchEngines::Do(const std::string& verb, const std::string& text, int n) {
+  PrefService* prefs = profile_->GetPrefs();
+  if (verb == "setSearchEngine") {
+    if (std::optional<base::DictValue> engine = base::JSONReader::ReadDict(text, base::JSON_PARSE_RFC)) {
+      Pick(*engine);
+    }
+  } else if (verb == "turnOffExtension") {
+    TurnOff(text);
+  } else if (verb == "setSpellCheck") {
+    prefs->SetBoolean(spellcheck::prefs::kSpellCheckEnable, text == "on");
+  } else if (verb == "setProfileName") {
+    // ProfileNames.chromiumPrefs: Chrome copies it to its own list.
+    prefs->SetString(prefs::kProfileName, text);
+    prefs->SetBoolean(prefs::kProfileUsingDefaultName, false);
+  } else if (verb == "setDownloads") {
+    const base::FilePath folder = base::FilePath::FromUTF8Unsafe(text);
+    if (folder.empty()) {
+      prefs->ClearPref(prefs::kDownloadDefaultDirectory);
+    } else if (prefs->GetFilePath(prefs::kDownloadDefaultDirectory) != folder) {
+      prefs->SetFilePath(prefs::kDownloadDefaultDirectory, folder);
+      // A new folder is where the save dialog starts too.
+      prefs->SetFilePath(prefs::kSaveFileDefaultDirectory, folder);
+    }
+    prefs->SetBoolean(prefs::kPromptForDownload, n == 1);
+  }
 }
 
 SearchEngines::SearchEngines(Profile* profile) : profile_(profile) {
@@ -38,6 +114,12 @@ SearchEngines::SearchEngines(Profile* profile) : profile_(profile) {
   if (const PrefService::Preference* space = prefs->FindPreference(omnibox::kKeywordSpaceTriggeringEnabled); space && space->IsDefaultValue()) {
     prefs->SetBoolean(omnibox::kKeywordSpaceTriggeringEnabled, false);
   }
+  living_.Observe(profile);
+  prefs_.Init(prefs);
+  for (const char* pref : {language::prefs::kAcceptLanguages, spellcheck::prefs::kSpellCheckEnable}) {
+    prefs_.Add(pref, base::BindRepeating(&SearchEngines::TellSettings, base::Unretained(this)));
+  }
+  TellSettings();
   if (TemplateURLService* service = TemplateURLServiceFactory::GetForProfile(profile)) {
     service_.Observe(service);
     service->Load();
@@ -51,6 +133,20 @@ SearchEngines::~SearchEngines() = default;
 
 void SearchEngines::OnTemplateURLServiceChanged() {
   Tell();
+}
+
+void SearchEngines::OnProfileWillBeDestroyed(Profile* profile) {
+  All().erase(profile);  // Deletes this.
+}
+
+void SearchEngines::TellSettings() {
+  PrefService* prefs = profile_->GetPrefs();
+  ShellLibrary::Get().Send("", base::WriteJson(base::DictValue()
+                                                   .Set("do", "profileSettings")
+                                                   .Set("profile", FolderOf(profile_))
+                                                   .Set("languages", prefs->GetString(language::prefs::kAcceptLanguages))
+                                                   .Set("on", prefs->GetBoolean(spellcheck::prefs::kSpellCheckEnable)))
+                                   .value_or(""));
 }
 
 void SearchEngines::OnTemplateURLServiceShuttingDown() {
@@ -86,6 +182,7 @@ void SearchEngines::Tell() {
   }
   base::DictValue told;
   told.Set("do", "searchEngines");
+  told.Set("profile", FolderOf(profile_));
   told.Set("on", profile_->GetPrefs()->GetBoolean(omnibox::kKeywordSpaceTriggeringEnabled));
   // The person picked it, or an extension did: Cra's older setting is left out of it.
   told.Set("back", service->default_search_provider_source() != DefaultSearchManager::FROM_FALLBACK);

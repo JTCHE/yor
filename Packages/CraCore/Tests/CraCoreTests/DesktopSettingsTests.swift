@@ -5,8 +5,8 @@ import Testing
 @Suite struct DesktopSettingsTests {
     private static let ids = DesktopSettings.Page.allCases.flatMap { DesktopSettings.sections($0, AppSettings()).flatMap(\.rows).filter { $0.button == nil && $0.buttons == nil }.map(\.id) }
 
-    @Test func everyPageButShortcutsHasRows() {
-        for page in DesktopSettings.Page.allCases where page != .shortcuts {
+    @Test func everyPageOfSwitchesHasRows() {
+        for page in DesktopSettings.Page.allCases where page != .shortcuts && page != .profiles {
             #expect(!DesktopSettings.sections(page, AppSettings()).flatMap(\.rows).isEmpty)
         }
         #expect(Set(Self.ids).count == Self.ids.count)
@@ -31,7 +31,7 @@ import Testing
     /// MemberCardView.swift's importDetail.
     @Test func yourDataNamesTheBrowsersHere() throws {
         func detail(_ browsers: [String]) throws -> String {
-            let section = try #require(DesktopSettings.sections(.general, AppSettings(), browsers: browsers).first { $0.title == "Your data" })
+            let section = try #require(DesktopSettings.sections(.sync, AppSettings(), browsers: browsers).first { $0.title == "Your data" })
             #expect(section.rows.map(\.button) == ["Import…", "Export…", "Export Data"])
             return section.rows[0].detail
         }
@@ -51,6 +51,26 @@ import Testing
         #expect(!rows(off).contains { $0.id == "adBlockingLevel" } && off.customBlocklists.isEmpty)
         #expect(rows(AppSettings(), inUse: (40_213, 2))[3].detail.hasSuffix(" " + BlockListCount.inUse(rules: 40_213, lists: 2)))
         #expect(DesktopSettings.setting("clearData", to: "on", in: AppSettings()) == nil)
+    }
+
+    /// SettingsTab's order and names, and its pages down the left of a tab that has them.
+    @Test func tabsAreTheMacs() {
+        let tabs = DesktopSettings.tabs()
+        #expect(tabs.map(\.title) == ["Cra", "General", "Profiles", "Design", "Tabs & Links", "Shortcuts", "System", "Privacy"])
+        #expect(tabs.map { $0.pages.map(\.title) } == [[], [], [], ["Command bar"], ["Behavior", "New tabs", "Views"], [], ["About"], []])
+        #expect(DesktopSettings.tabs(fullName: "Ada Lovelace").first?.title == "Ada")
+        #expect(DesktopSettings.Page.allCases.allSatisfy { page in tabs.contains { $0.id == page.tab.rawValue && ($0.first == page || $0.pages.contains { $0.id == page }) } })
+    }
+
+    /// GeneralPage.swift.
+    @Test func generalTellsOfThisComputer() {
+        func rows(_ isDefault: Bool, profile: String? = nil) -> [DesktopSettings.Row] {
+            DesktopSettings.sections(.general, AppSettings(), system: .init(isDefaultBrowser: isDefault, opensAtLogin: true, engine: ([.init(value: "g", title: "Google")], "g"), defaultProfile: profile)).flatMap(\.rows)
+        }
+        #expect(rows(true).map(\.id) == ["defaultBrowser", "searchEngine", "openAtLogin", "restoreWindows", "startOnNewTab"])
+        #expect(rows(true)[0].note == "Default" && rows(true)[0].button == nil && rows(false)[0].button == "Make Default")
+        #expect(rows(true)[1].detail == "What the command bar searches with." && rows(true, profile: "Home")[1].detail == "What Home searches with. Profiles sets the rest.")
+        #expect(rows(true)[2].value == "on")
     }
 
     @Test func refusesARowThereIsNot() { #expect(DesktopSettings.setting("nonsense", to: "on", in: AppSettings()) == nil) }

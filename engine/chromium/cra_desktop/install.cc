@@ -14,6 +14,8 @@
 #include "chrome/browser/cra_desktop_hooks.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/views/frame/contents_web_view.h"
+#include "chrome/browser/ui/views/frame/multi_contents_view.h"
 #include "chrome/common/chrome_switches.h"
 #include "components/input/native_web_keyboard_event.h"
 #include "content/public/browser/navigation_controller.h"
@@ -82,6 +84,7 @@ std::unique_ptr<BrowserViewLayout> MakeLayout(std::unique_ptr<BrowserViewLayoutD
                                               BrowserWindowInterface* browser,
                                               BrowserViewLayoutViews views) {
   CraView* cra = views.browser_view->AddChildViewAt(std::make_unique<CraView>(browser), 0);
+  cra->PagesGoIn(views.multi_contents_view->GetActiveContentsView());
   return std::make_unique<CraLayout>(std::move(delegate), std::move(views), cra);
 }
 

@@ -33,7 +33,7 @@
 
 <svelte:window onkeydowncapture={key} />
 <div class="veil" role="presentation" style={vars}>
-  <div class="card" role="alertdialog" aria-modal="true" aria-label={dialog.title} tabindex="-1" style:padding-top="{top}px" {@attach named ? () => {} : focus}>
+  <div class="card" role="alertdialog" aria-modal="true" aria-label={dialog.title} tabindex="-1" style:width="{dialog.width}px" style:padding-top="{top}px" {@attach named ? () => {} : focus}>
     <div class="details">
       {#if dialog.icon === "mark"}<img class="mark" src={mark} alt="" />
       {:else if dialog.icon === "application"}<img class="application" src={icon} alt="" />
@@ -51,13 +51,13 @@
       {/if}
     </div>
     {#if named}<input bind:value={text} aria-label={dialog.title} style:margin-top="{input}px" spellcheck="false" autocomplete="off" {@attach focus} />{/if}
-    <footer style:margin-top="{buttons}px">{@render row(true)}<i></i>{@render row(false)}</footer>
+    <footer style:margin="{buttons}px {-dialog.outset}px 0">{@render row(true)}<i></i>{@render row(false)}</footer>
   </div>
 </div>
 
 <style>
   .veil { position: absolute; inset: 0; z-index: 12; display: grid; place-items: center; background: light-dark(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.4)); animation: veil 0.2s ease-out; }
-  .card { box-sizing: border-box; width: 450px; max-width: 100vw; padding: 0 38.5px 28px; border-radius: 16px; outline: 0; background: var(--card); box-shadow: 0 16px 60px rgb(0 0 0 / 0.4), inset 0 0 0 1px light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.2)), 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.15), transparent); animation: drop 0.2s ease-out; }
+  .card { box-sizing: border-box;  max-width: 100vw; padding: 0 38.5px 28px; border-radius: 16px; outline: 0; background: var(--card); box-shadow: 0 16px 60px rgb(0 0 0 / 0.4), inset 0 0 0 1px light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.2)), 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.15), transparent); animation: drop 0.2s ease-out; }
   @keyframes veil { from { opacity: 0; } }
   @keyframes drop { from { opacity: 0; transform: translateY(-8px); } }
   .details { max-height: max(140px, 100vh - 250px); overflow: hidden auto; }
@@ -80,7 +80,7 @@
   li::before { content: "•"; position: absolute; left: 7px; }
   small { display: block; margin-top: 2px; font-size: 12px; line-height: 15px; }
   input { box-sizing: border-box; width: 100%; height: 37px; padding: 0 12px; border: 1px solid var(--fieldEdge); border-radius: 6px; outline: 0; font: 14px var(--font); color: var(--fieldText); background: var(--fieldFill); user-select: text; }
-  footer { display: flex; gap: 7px; margin-inline: -10.500px; }
+  footer { display: flex; gap: 7px; }
   footer i { flex: 1; margin-right: -7px; }
   button { --hover: transparent; flex: none; display: flex; align-items: center; gap: 9px; box-sizing: border-box; height: 37px; padding: 0 11px 0 11.500px; border: 1px solid var(--secondaryEdge); border-radius: 8px; font-size: 13px; letter-spacing: -0.1px; font-weight: 500; white-space: nowrap; color: var(--label);
     background: linear-gradient(var(--hover), var(--hover)) border-box var(--secondaryFill); box-shadow: 0 1.500px 0 var(--secondaryLip); transition: --hover 0.1s ease-out; }

@@ -510,7 +510,7 @@ CraView::CraView(BrowserWindowInterface* browser)
   const base::DictValue* little = state ? state->FindDict("little") : nullptr;
   little_ = little != nullptr;
   minimum_ = !little ? kMinimum : little->FindBool("card").value_or(false) ? first_frame_.size() : kLittleMinimum;
-  search_engines_ = SearchEngines::For(browser->GetProfile());
+  SearchEngines::For(browser->GetProfile());
   fresh_ = made.fresh;
   model_->AddObserver(this);
   captures_.Observe(MediaCaptureDevicesDispatcher::GetInstance()->GetMediaStreamCaptureIndicator().get());
@@ -565,7 +565,9 @@ bool CraView::IsOutOfSight(const views::View* view) {
 }
 
 CraView::Side::Side(BrowserWindowInterface* browser)
-    : browser(browser), model(browser->GetTabStripModel()), downloads(Downloads::For(browser->GetProfile())), extensions(browser) {}
+    : browser(browser), model(browser->GetTabStripModel()), downloads(Downloads::For(browser->GetProfile())), extensions(browser) {
+  SearchEngines::For(browser->GetProfile());
+}
 CraView::Side::~Side() = default;
 
 bool CraView::IsOwn(const std::string& folder) const {
@@ -1134,12 +1136,8 @@ void CraView::RunOrder(const std::string& json) {
     if (!ShowsBlank() && !overlay_ && GetWidget()->IsActive()) {
       Shown()->Focus();
     }
-  } else if (*verb == "setSearchEngine" && text) {
-    if (std::optional<base::DictValue> engine = base::JSONReader::ReadDict(*text, base::JSON_PARSE_RFC)) {
-      search_engines_->Pick(*engine);
-    }
-  } else if (*verb == "turnOffExtension" && text) {
-    search_engines_->TurnOff(*text);
+  } else if (const std::string* folder = run->FindString("title");
+             text && SearchEngines::Run(*verb, folder ? *folder : "", *text, run->FindInt("n").value_or(0))) {
   } else if (!ShownExtensions().Run(*verb, text) && !Downloads::RunIn(*downloads_, *verb, run->FindInt("n").value_or(0), text)) {
     LOG(WARNING) << "Cra: the engine can't " << *verb;
   }
@@ -1859,6 +1857,18 @@ void CraView::OnTabStripModelChanged(TabStripModel* model,
       Send(Json(base::DictValue().Set("do", "selectTab").Set("id", page->id).Set("on", true)));
     }
   }
+}
+
+void CraView::PagesGoIn(views::WebView* view) {
+  // Chrome goes to a tab by itself as one closes, or for an extension: it empties its view, then puts the page in. A page
+  // is never in two views: the second to let go would take it out of the window.
+  page_leaves_ = view->AddWebContentsDetachedCallback(base::BindRepeating(
+      [](CraView* self, views::WebView*) {
+        if (content::WebContents* next = self->model_ ? self->model_->GetActiveWebContents() : nullptr) {
+          self->panes_.Drop(next);
+        }
+      },
+      base::Unretained(this)));
 }
 
 void CraView::WillCloseAllTabs(TabStripModel* model) {

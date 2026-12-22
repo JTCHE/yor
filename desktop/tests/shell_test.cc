@@ -183,8 +183,58 @@ void History() {
 }
 
 
+// Settings ▸ Profiles: each its own engine, folder, languages and spelling, from the engine and back to it.
+void Profiles(const std::string& engines) {
+  const auto value = [](const char* row) {
+    size_t at = state.find(std::string("\"id\":\"") + row + "\"", state.find("\"sections\":"));
+    // Its options come first, with values of their own.
+    if (const std::string options = "\"options\":["; state.compare(state.find(',', at) + 1, options.size(), options) == 0) {
+      at = state.find(']', at);
+    }
+    at = state.find("\"value\":\"", at);
+    return state.substr(at + 9, state.find('"', at + 9) - at - 9);
+  };
+  const auto profile = [](const std::string& title, const std::string& id, const std::string& rest = "") {
+    return Send("{\"do\":\"profile\",\"title\":\"" + title + "\"" + (id.empty() ? "" : ",\"id\":\"" + id + "\"") + rest + "}");
+  };
+  const auto set = [](const char* row, const char* to) { return Send(std::string("{\"do\":\"setSetting\",\"title\":\"") + row + "\",\"url\":\"" + to + "\"}"); };
+  Expect(Send("{\"do\":\"newProfile\",\"title\":\"Studio\"}") && Has("\"count\":\"0 Spaces\""), "a profile no space uses is listed");
+  const size_t list = state.find("\"list\":[{\"count\"");
+  const std::string row = state.substr(0, state.find("\"name\":\"Studio\"", list)), id = row.substr(row.rfind("\"id\":\"") + 6, 36), folder = "Profile " + id;
+  orders.clear();
+  Expect(profile("choose", id) && Has("\"chosen\":\"" + id + "\"") && orders.find("loadProfile") != std::string::npos && orders.find(folder) != std::string::npos, "the one chosen loads");
+  orders.clear();
+  Expect(Send("{\"do\":\"searchEngines\",\"profile\":\"" + folder + "\",\"on\":false,\"back\":true,\"title\":\"google.com\"," + engines + "}") && value("searchEngine") == "google.com", "with its own engine");
+  Expect(set("searchEngine", "duckduckgo.com") && value("searchEngine") == "duckduckgo.com" && orders.find("\"title\":\"" + folder + "\"") != std::string::npos, "picked for it");
+  orders.clear();
+  Expect(Send("{\"do\":\"profileSettings\",\"profile\":\"" + folder + "\",\"languages\":\"da,en\",\"on\":false}") && Has("Danish, English") && value("spellCheck") == "off", "its languages and spelling are Chromium's");
+  Expect(orders.find("setProfileName") != std::string::npos && orders.find("Studio") != std::string::npos && orders.find("setDownloads") != std::string::npos, "which learns its name and folder");
+  Expect(!set("spellCheck", "on") && !set("languages", ""), "no space to open them in");
+  orders.clear();
+  Expect(set("downloadLocation", "ask") && value("downloadLocation") == "ask" && orders.find("\"n\":1") != std::string::npos, "it asks where to save");
+  Expect(set("downloadLocation", "other") && orders.find("pickFolder") != std::string::npos && orders.find("downloads " + id) != std::string::npos, "or a folder is picked");
+  orders.clear();
+  Expect(Send("{\"do\":\"folderPicked\",\"title\":\"downloads " + id + "\",\"path\":\"/tmp\"}") && value("downloadLocation") == "folder" && Has("\"title\":\"tmp\"") &&
+             orders.find("\"text\":\"/tmp\"") != std::string::npos, "where its downloads go");
+  Expect(set("autoArchive", "never") && value("autoArchive") == "never" && set("newDocuments", "googleDoc") && value("newDocuments") == "googleDoc", "its timer and documents");
+  Expect(profile("choose", "") && value("autoArchive") != "never" && value("downloadLocation") == "folder" && !Has("\"title\":\"tmp\"") && value("newDocuments") == "none", "are not Default's");
+  Expect(profile("rename", id) && Has("Rename your Profile") && Send("{\"do\":\"dialog\",\"n\":0,\"title\":\"Atelier\"}") && Has("\"name\":\"Atelier\"") && !Has("\"name\":\"Studio\""), "it is renamed");
+  Expect(!profile("delete", "") && !profile("page", "", ",\"url\":\"https://example.com\""), "Default stays, and only its own pages open");
+  Expect(profile("delete", id) && Has("Delete “Atelier”?") && Send("{\"do\":\"dialog\",\"n\":0}") && !Has("\"name\":\"Atelier\""), "it is deleted");
+  Expect(profile("page", "", ",\"url\":\"chrome://settings/privacy\"") && !Has("\"settings\":{") && Has("\"url\":\"chrome://settings/privacy\""), "a page of Chromium's opens in a tab");
+  Expect(Send("{\"do\":\"openSettings\",\"title\":\"profiles\"}") && profile("page", "", ",\"url\":\"chrome://settings/privacy\"") &&
+             state.find("chrome://settings/privacy") == state.rfind("chrome://settings/privacy"), "once");
+}
+
 void Settings() {
-  Expect(Key(0xBC, kCtrl, kBefore) == 0 && Key(0xBC, kCtrl, kAfter) == 1 && Has("\"settings\":{") && Has("\"searchEngine\""), "Ctrl+, opens Settings");
+  Expect(Key(0xBC, kCtrl, kBefore) == 0 && Key(0xBC, kCtrl, kAfter) == 1 && Has("\"settings\":{") && Has("\"tab\":\"general\"") && Has("\"openAtLogin\"") && orders.find("defaultBrowser") != std::string::npos, "Ctrl+, opens Settings");
+  Expect(Has("\"button\":\"Make Default\"") && Send("{\"do\":\"defaultBrowser\",\"on\":true}") && Has("\"note\":\"Default\""), "which says whether Cra opens links");
+  const std::string entry = std::string(getenv("XDG_CONFIG_HOME")) + "/autostart/cra.desktop";
+  const auto login = [](const char* to) { return Send(std::string("{\"do\":\"setSetting\",\"title\":\"openAtLogin\",\"url\":\"") + to + "\"}"); };
+  const bool was = std::filesystem::exists(entry);
+  Expect(login(was ? "off" : "on") && std::filesystem::exists(entry) != was && login(was ? "on" : "off") && std::filesystem::exists(entry) == was && !login("maybe"), "and has it open at login or not");
+  Expect(Send("{\"do\":\"openSettings\",\"title\":\"about\"}") && Has("\"tab\":\"system\"") && Has("\"warnBeforeQuitting\""), "System has its page");
+  Expect(Send("{\"do\":\"openSettings\",\"title\":\"profiles\"}") && Has("\"searchEngine\""), "an engine is a profile's own");
   const auto engine = [](const char* name, const char* keyword, const char* url, int built_in) {
     return std::string("{\"id\":1,\"name\":\"") + name + "\",\"keyword\":\"" + keyword + "\",\"url\":\"" + url +
            "\",\"suggest\":\"\",\"icon\":\"\",\"prepopulated\":" + std::to_string(built_in) + ",\"replaceable\":true,\"active\":1,\"starter\":0,\"guid\":\"g-" + keyword + "\"}";
@@ -211,6 +261,7 @@ void Settings() {
   Expect(Send("{\"do\":\"engine\",\"title\":\"remove\",\"id\":\"" + own + "\"}") && !Has("\"address\":\"https://dict.example"), "and removed");
   Expect(Send("{\"do\":\"setSetting\",\"title\":\"searchEngine\",\"url\":\"duckduckgo.com\"}"), "back to another");
   Expect(!Send("{\"do\":\"setSetting\",\"title\":\"searchEngine\",\"url\":\"altavista\"}"), "of those there are");
+  Profiles(engines);
   Expect(Send("{\"do\":\"openSettings\",\"title\":\"shortcuts\"}") && Has("\"Ctrl+Shift+T\""), "Shortcuts lists this keyboard's keys");
   Expect(Send("{\"do\":\"setShortcut\",\"title\":\"pinTab\",\"n\":81,\"x\":3}") && Has("\"Ctrl+Alt+Q\""), "one is recorded");
   Expect(!Send("{\"do\":\"setShortcut\",\"title\":\"pinTab\",\"n\":81,\"x\":0}"), "not a key that types");
@@ -781,7 +832,7 @@ void Import() {
   Expect(Send("{\"do\":\"barClose\"}"), "closes");
 
   // Settings > Your data.
-  Expect(Send("{\"do\":\"openSettings\"}") && Has("Bring tabs and passwords from Chrome, Firefox and more."), "Settings says which are here");
+  Expect(Send("{\"do\":\"openSettings\",\"title\":\"sync\"}") && Has("Bring tabs and passwords from Chrome, Firefox and more."), "Settings says which are here");
   orders.clear();
   Expect(Send("{\"do\":\"setSetting\",\"title\":\"exportSpaces\",\"url\":\"\"}") && Ordered("\"do\":\"saveFile\"") && Ordered("NETSCAPE-Bookmark-file-1") && Ordered("Docs</A>") && Ordered("\"title\":\"Cra Spaces 20"), "saves the pinned tabs");
   Expect(Send("{\"do\":\"setSetting\",\"title\":\"exportData\",\"url\":\"\"}") && Ordered("\"title\":\"Cra Data Export.md\""), "and everything as text");
@@ -919,7 +970,7 @@ std::string Read(const std::string& path) {
 
 void Sync(const std::string& step, const std::string& folder) {
   const std::string manifest = folder + "/Cra/manifest.json", picked = "{\"do\":\"folderPicked\",\"title\":\"syncFolder\",\"path\":\"" + folder + "\"}";
-  Expect(Send("{\"do\":\"openSettings\",\"title\":\"general\"}"), "Settings opens");
+  Expect(Send("{\"do\":\"openSettings\",\"title\":\"sync\"}"), "Settings opens");
   if (step == "sync-desk") {
     Expect(Has("Use a Folder\xE2\x80\xA6") && !Has("Stop Syncing"), "off, Sync offers a folder");
     Expect(Send("{\"do\":\"openTab\",\"url\":\"https://desk.example/\",\"title\":\"From the desk\"}"), "a tab here");
@@ -1035,7 +1086,7 @@ int main(int argc, char** argv) {
     Expect(NewWindow(false) == 1 && window != first && !Has("\"bar\":{") && !Has("\"incognito\":true"), "and comes back as it was");
     cra_shell_window_closed(window.c_str());
     Turn(first);
-    Expect(Send("{\"do\":\"openSettings\"}") && Has("\"value\":\"duckduckgo.com\""), "the engine chosen is kept");
+    Expect(Send("{\"do\":\"openSettings\",\"title\":\"profiles\"}") && Has("\"value\":\"duckduckgo.com\""), "the engine chosen is kept");
     Expect(Send("{\"do\":\"openSettings\",\"title\":\"shortcuts\"}") && Has("\"Ctrl+Alt+Q\""), "and the shortcut");
     Expect(Send("{\"do\":\"resetShortcuts\"}") && !Has("\"Ctrl+Alt+Q\"") && Send("{\"do\":\"closeSettings\"}"), "until reset");
     Expect(Send("{\"do\":\"reopenTab\"}"), "reopens the closed tab");

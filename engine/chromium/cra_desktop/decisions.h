@@ -39,15 +39,16 @@ inline void LeaveElsewhere(Tabs& tabs, const std::set<std::string>& elsewhere) {
   std::erase_if(tabs.panes, [&](const std::string& id) { return elsewhere.contains(id); });
 }
 
+// Whether `name` is a profile's folder: none that could lead out of Chrome's data folder.
+inline bool IsProfileFolder(const std::string& name) {
+  return !name.empty() && !name.starts_with('.') && name.find_first_of("/\\:") == std::string::npos;
+}
+
 // The folder of `id`'s page. One that could lead out of the data folder is none of Cra's: Default's instead.
 inline std::string ProfileOf(const Tabs& tabs, const std::string& id) {
   constexpr std::string_view kDefault = "Default";
   const auto found = tabs.profiles.find(id);
-  if (found == tabs.profiles.end() || found->second.empty() || found->second.starts_with('.') ||
-      found->second.find_first_of("/\\:") != std::string::npos) {
-    return std::string(kDefault);
-  }
-  return found->second;
+  return found != tabs.profiles.end() && IsProfileFolder(found->second) ? found->second : std::string(kDefault);
 }
 
 // The pages, by tab with the folder each is in, whose tab is another profile's now: a page can't change profile, so it

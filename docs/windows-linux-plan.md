@@ -37,7 +37,7 @@ réglages, raccourcis ; export et import des réglages), icônes des espaces, de
 `scripts/package-linux.sh` en fait un dossier et une archive, avec un `install.sh` sans root ; `package_test` l'installe, le
 lance et l'enlève.
 
-Pas encore faits : la page Profils des réglages, un moteur de recherche par profil, l'import dans un profil choisi,
+Pas encore faits : l'import dans un profil choisi,
 médias, Easels et Boosts de la Bibliothèque, Boosts, Easels, dossiers
 dynamiques, tout Windows, mises à jour, paquets des distributions. Jamais essayé : un vrai film sur
 Netflix ou Disney+, ni la synchro avec un vrai Mac.
@@ -46,7 +46,8 @@ Netflix ou Disney+, ni la synchro avec un vrai Mac.
 
 ### Ce qui n'est qu'approché
 
-- Réglages : une page au-dessus de la fenêtre, pas une fenêtre à part. L'éditeur de thème est opaque.
+- Réglages : une page au-dessus de la fenêtre, pas une fenêtre à part. Les onglets sont ceux du Mac, avec les pages à gauche ; il manque encore des lignes, et
+  les onglets IA et Extensions. L'éditeur de thème est opaque.
 - Fond : sans la transparence du bureau. Sans compositeur, la fenêtre a un bord de 4 px.
 - Téléchargements : pas d'animation d'envol, pas de glisser vers le bureau, icônes de fichier au lieu de vignettes.
 - Synchro : le Mac doit choisir le même dossier (« Use a Folder… »). L'iPhone ne lit qu'iCloud : il ne voit pas ce dossier.

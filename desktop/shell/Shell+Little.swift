@@ -358,5 +358,7 @@ extension Shared {
             store.createTab(url: url, select: true, window: window, fresh: true)
             bring(window, from: source)
         }
+        // Started on a new tab by this link: its page is what the window shows.
+        if store.settings.startOnNewTab, let shell = windows[store.activeWindowID], shell.commandBar.isOpen { shell.commandBar.close() }
     }
 }

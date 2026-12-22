@@ -31,6 +31,7 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
   python3 desktop/tests/make_home.py "$test_dir/home"
   CRA_DATA_DIR="$test_dir/first" XDG_CONFIG_HOME="$test_dir/config" CRA_IMPORT_HOME="$test_dir/home" CRA_IMPORT_KEYRING="a secret in the keyring" "$test_dir/shell_test" onboarding
   for each in data import; do mkdir -p "$test_dir/$each"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/$each/settings.json"; done
+  export XDG_CONFIG_HOME="$test_dir/config-make"
   "$test_dir/shell_test" make
   "$test_dir/shell_test" check
   # One folder, two computers.

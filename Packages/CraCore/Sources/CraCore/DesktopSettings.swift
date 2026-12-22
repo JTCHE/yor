@@ -4,25 +4,70 @@ import Foundation
 /// the desktop app does is listed: a switch with no effect would be a lie.
 public enum DesktopSettings {
     public enum Page: String, CaseIterable, Codable, Sendable {
-        case general, commandBar, behavior, newTabs, views, privacy, shortcuts
+        case sync, general, profiles, commandBar, behavior, newTabs, views, shortcuts, about, privacy
+
+        /// The tab it is, or is listed in.
+        public var tab: SettingsTab {
+            switch self {
+            case .sync: .sync
+            case .general: .general
+            case .profiles: .profiles
+            case .commandBar: .design
+            case .behavior, .newTabs, .views: .tabs
+            case .shortcuts: .shortcuts
+            case .about: .system
+            case .privacy: .privacy
+            }
+        }
 
         public var title: String {
             switch self {
-            case .general: SettingsTab.general.title
+            case .sync, .general, .profiles: tab.title
+            case .about: SettingsPage.about.title
             case .commandBar: SettingsPage.commandBar.title
             case .behavior: SettingsPage.behavior.title
             case .newTabs: SettingsPage.newTabs.title
             case .views: SettingsPage.views.title
-            case .privacy: SettingsTab.privacy.title
-            case .shortcuts: SettingsTab.shortcuts.title
+            case .privacy, .shortcuts: tab.title
             }
+        }
+    }
+
+    /// The tabs there are, in the Mac's order, each with its pages down the left; a tab that is one page lists none.
+    public struct Tab: Encodable, Equatable, Sendable {
+        public struct Listed: Encodable, Equatable, Sendable { public var id: Page; public var title: String }
+        /// SettingsTab's name.
+        public var id: String
+        public var title: String
+        public var pages: [Listed]
+        /// What a press on the tab opens.
+        public var first: Page
+    }
+    public static func tabs(fullName: String = "") -> [Tab] {
+        SettingsTab.allCases.compactMap { tab in
+            let pages = Page.allCases.filter { $0.tab == tab }
+            return pages.first.map { .init(id: tab.rawValue, title: tab.title(fullName: fullName), pages: tab.pages.isEmpty ? [] : pages.map { .init(id: $0, title: $0.title) }, first: $0) }
+        }
+    }
+
+    /// What General tells of this computer and Default's engine.
+    public struct System: Sendable {
+        public var isDefaultBrowser: Bool
+        public var opensAtLogin: Bool
+        public var engine: (choices: [Option], value: String)
+        /// Default's name, when there are other profiles.
+        public var defaultProfile: String?
+        public init(isDefaultBrowser: Bool, opensAtLogin: Bool, engine: (choices: [Option], value: String), defaultProfile: String?) {
+            (self.isDefaultBrowser, self.opensAtLogin, self.engine, self.defaultProfile) = (isDefaultBrowser, opensAtLogin, engine, defaultProfile)
         }
     }
 
     public struct Option: Codable, Equatable, Sendable {
         public var value: String
         public var title: String
-        public init(value: String, title: String) { (self.value, self.title) = (value, title) }
+        /// A line over it.
+        public var rule: Bool?
+        public init(value: String, title: String, rule: Bool? = nil) { (self.value, self.title, self.rule) = (value, title, rule) }
     }
 
     /// A switch, a menu when it has options, or a button. `value` is "on", "off" or the chosen option's.
@@ -35,7 +80,7 @@ public enum DesktopSettings {
         public var button: String?
         /// Several, each with what it sends.
         public var buttons: [Option]?
-        /// Its buttons take no press for now.
+        /// It takes no change or press for now.
         public var busy: Bool?
         /// At the end of a row that only tells something; `failed`: in red.
         public var note: String?
@@ -47,17 +92,30 @@ public enum DesktopSettings {
         public var rows: [Row]
         /// Under the card.
         public var footnote: String?
+        /// Buttons of their own under it, each with what it sends.
+        public var buttons: [Option]?
     }
 
     /// `listsInUse`: the block lists' rules and how many lists they come from. `browsers`: those on this computer to import from.
-    public static func sections(_ page: Page, _ settings: AppSettings, engine: (choices: [Option], value: String)? = nil,
-                                listsInUse: (rules: Int, lists: Int)? = nil, browsers: [String] = [], sync: DesktopSync? = nil, home: String = NSHomeDirectory(), now: Date = Date()) -> [Section] {
+    public static func sections(_ page: Page, _ settings: AppSettings,
+                                listsInUse: (rules: Int, lists: Int)? = nil, system: System? = nil, browsers: [String] = [], sync: DesktopSync? = nil, home: String = NSHomeDirectory(), now: Date = Date()) -> [Section] {
         layout(page).map { title, ids in
             if ids == ["sync"] { return (sync ?? DesktopSync()).section(home: home, now: now) }
             return Section(title: title, rows: ids.compactMap { id in
-                // The profile's own list (SearchEnginePicker).
-                if id == "searchEngine" {
-                    return engine.map { Row(id: id, title: "Search engine", detail: "What the command bar searches with.", value: $0.value, options: $0.choices) }
+                // General's, of this computer (GeneralPage.swift).
+                switch id {
+                case "defaultBrowser":
+                    return system.map { system in
+                        system.isDefaultBrowser
+                            ? Row(id: id, title: "Default browser", detail: "Links you click in other apps open in Cra.", value: "", note: "Default")
+                            : Row(id: id, title: "Default browser", detail: "Links you click in other apps open in another browser. Cra works best as your default browser.", value: "", button: "Make Default")
+                    }
+                case "searchEngine":
+                    return system.map { Row(id: id, title: "Search engine", detail: $0.defaultProfile.map { "What \($0) searches with. Profiles sets the rest." } ?? "What the command bar searches with.",
+                                            value: $0.engine.value, options: $0.engine.choices) }
+                case "openAtLogin":
+                    return system.map { Row(id: id, title: "Open Cra at login", detail: "Cra opens by itself when you log in to your computer.", value: $0.opensAtLogin ? "on" : "off") }
+                default: break
                 }
                 if id == "blockLists" {
                     return Row(id: id, title: "Block lists", detail: "Pick lists one by one, add a list by its address or write your own filters."
@@ -82,7 +140,7 @@ public enum DesktopSettings {
                 if id == "adBlockingLevel", !settings.blocksAdsAndTrackers { return nil }
                 if id == "peekInEveryTab", !SettingsGate.peekInEveryTab.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 return control(id)?.row(id, settings)
-            })
+            }, buttons: page == .about ? [Option(value: "moreSettings", title: "More Settings…")] : nil)
         }
     }
 
@@ -95,7 +153,9 @@ public enum DesktopSettings {
 
     private static func layout(_ page: Page) -> [(String?, [String])] {
         switch page {
-        case .general: [("Browsing", ["searchEngine", "autoArchive"]), ("Sync", ["sync"]), ("Your data", ["importData", "exportSpaces", "exportData"]), ("Quitting", ["warnBeforeQuitting"])]
+        case .sync: [("Sync", ["sync"]), ("Your data", ["importData", "exportSpaces", "exportData"])]
+        case .general: [("Browsing", ["defaultBrowser", "searchEngine"]), ("When Cra opens", ["openAtLogin", "restoreWindows", "startOnNewTab"])]
+        case .about: [("Opening and quitting", ["warnBeforeQuitting"])]
         case .commandBar: [(nil, ["commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"])]
         case .behavior: [(nil, ["reuseExistingTabs", "followSidebarOrderOnClose", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection",
                                 "recentTabsInCurrentSpace", "resetPinnedTabsOnLaunch"]),
@@ -106,7 +166,8 @@ public enum DesktopSettings {
                       ("Split View", ["splitMorePanes", "splitGrid", "splitStacks"])]
         case .privacy: [("Content blocking", ["blocksAdsAndTrackers", "adBlockingLevel", "blockCookieBanners", "blockLists"]),
                         ("Connection security", ["httpsOnly"]), ("Data", ["clearData"])]
-        case .shortcuts: []
+        // DesktopProfiles has its cards.
+        case .profiles, .shortcuts: []
         }
     }
 
@@ -145,14 +206,6 @@ public enum DesktopSettings {
 
     private static func control(_ id: String) -> Control? {
         switch id {
-        case "autoArchive":
-            .menu("Archive tabs after", "Tabs you haven’t used for this long leave the sidebar for the Archive.",
-                  AutoArchiveThreshold.allCases.map { Option(value: $0.rawValue, title: $0.label) } + [Option(value: "never", title: "Never")],
-                  { settings in
-                      if case .after(let threshold) = settings.autoArchive(profileID: nil) { threshold.rawValue } else { "never" }
-                  }) { settings, value in
-                settings.setAutoArchive(AutoArchiveThreshold(rawValue: value).map(AutoArchiveChoice.after) ?? .never, profileID: nil, otherProfiles: [])
-            }
         case "commandBarRecentRows":
             .menu("Recent tabs", "Recent tabs listed before you type.", numbers(CommandBarRowWindow.recentRowChoices) + [Option(value: "0", title: "None")],
                   { String($0.commandBarRecentRows) }) { $0.commandBarRecentRows = Int($1) ?? $0.commandBarRecentRows }
@@ -210,6 +263,9 @@ public enum DesktopSettings {
             .toggle("Ctrl+Tab stays in the current Space", "Ctrl+Tab lists recent tabs from this Space only.", \.recentTabsInCurrentSpace)
         case "resetPinnedTabsOnLaunch":
             .toggle("Reset pinned tabs when Cra opens", "Pinned tabs start on their pinned page when Cra opens.", \.resetPinnedTabsOnLaunch)
+        case "restoreWindows": .toggle("Restore windows from the last session", "Reopen every window you had open when you quit.", \.restoreWindows)
+        case "startOnNewTab":
+            .toggle("Start on a new tab", "When Cra opens, it starts on a new tab instead of the tab you used last.", \.startOnNewTab)
         case "warnBeforeQuitting": .toggle("Warn before quitting", "Ctrl+Q asks “Quit Cra?” first.", \.warnBeforeQuitting)
         case "autoPictureInPicture":
             .toggle("Enable Picture in Picture when you leave a video tab", "", \.autoPictureInPicture)

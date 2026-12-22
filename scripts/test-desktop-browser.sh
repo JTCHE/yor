@@ -23,3 +23,5 @@ podman run --rm --init "${NET[@]}" --userns=keep-id --security-opt label=disable
   sleep 1; openbox --config-file "$HOME/rc.xml" >/dev/null 2>&1 &
   timeout "${LIMIT:-110}" dbus-run-session -- /chromium/third_party/node/linux/node-linux-x64/bin/node "/src/desktop/tests/$TEST.mjs" \
     "$PROGRAM" /result 2> >(tee /result/log.txt >&2)'
+# A CHECK Chromium lets pass today ends the browser in a version to come.
+! grep -a "Check failed" "$OUT/log.txt" || { echo "FAILED: a check of Chromium's"; exit 1; }
