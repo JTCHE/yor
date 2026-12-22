@@ -40,14 +40,23 @@ struct ArcThemeImportTests {
     /// Fitted to Arc's rendering in 0.1.23; a change here changes how imported spaces look. This space has three
     /// colours: until #1581 its salmon overlay was baked into the second stop (#FBC67D); now the base keeps its own
     /// two stops and the overlay comes over as the third colour, drawn over them from the top down as Arc does.
+    #if canImport(Darwin)
     @Test(.bug("https://github.com/crabrowser/cra/issues/1581"))
     func vibrantLightGradient() throws {
+        let theme = try #require(Self.theme("gradientVibrantLight"))
+        #expect(theme == SpaceTheme(colors: ["#F1E58A", "#E5E579", "#FF9185"], intensity: 0.25217215013901756, noise: 0.35,
+                                    appearance: "light", vibrant: true, accent: "#F8D558"))
+    }
+    #else
+    // The same promise, as far as this Foundation lets it be asked.
+    @Test func vibrantLightGradientOffTheMac() throws {
         let theme = try #require(Self.theme("gradientVibrantLight"))
         // The last digit of the intensity is the platform's math library's.
         #expect(abs(theme.intensity - 0.25217215013901756) < 1e-12)
         #expect(theme == SpaceTheme(colors: ["#F1E58A", "#E5E579", "#FF9185"], intensity: theme.intensity, noise: 0.35,
                                     appearance: "light", vibrant: true, accent: "#F8D558"))
     }
+    #endif
 
     /// Arc's Auto theme keeps both halves and follows macOS (#155; until 0.1.28 only the dark half came over).
     @Test func appearanceBasedGradientKeepsBothHalves() throws {

@@ -25,12 +25,18 @@ struct DataFolderPathTests {
 
     /// The way Chromium spells it (realpath): /tmp is /private/tmp, which Foundation's resolvingSymlinksInPath would
     /// turn back into /tmp. A folder that isn't there yet stays as given.
+    #if canImport(Darwin)
     @Test(.bug("https://github.com/crabrowser/cra/issues/906"))
     func resolvedAsChromiumResolvesIt() {
-        #if canImport(Darwin)
         #expect(DataFolderPath.resolved(URL(fileURLWithPath: "/tmp", isDirectory: true)).path == "/private/tmp")
-        #endif
         let missing = URL(fileURLWithPath: "/tmp/cra-906-not-there-\(UUID().uuidString)", isDirectory: true)
         #expect(DataFolderPath.resolved(missing) == missing)
     }
+    #else
+    // The same promise, as far as this Foundation lets it be asked.
+    @Test func resolvedAsChromiumResolvesItOffTheMac() {
+        let missing = URL(fileURLWithPath: "/tmp/cra-906-not-there-\(UUID().uuidString)", isDirectory: true)
+        #expect(DataFolderPath.resolved(missing) == missing)
+    }
+    #endif
 }

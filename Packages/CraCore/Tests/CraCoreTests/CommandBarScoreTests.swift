@@ -34,6 +34,7 @@ struct CommandBarScoreTests {
     /// milliseconds a keystroke. `unicodeScore` skips the rows the NFC bytes rule out and must give `stringScore`'s
     /// answer for every query and text: accents precomposed and not, combining marks with no precomposed form, joined
     /// emoji, "\r\n", a space with a mark on it.
+    #if canImport(Darwin)
     @Test(.bug("https://github.com/crabrowser/cra/issues/974"))
     func unicodeScoresAsStringsDo() {
         var rng = SplitMix(seed: 1)
@@ -49,14 +50,33 @@ struct CommandBarScoreTests {
             for q in [slice, text(1 + Int(rng.next() % 4)), String(title.prefix(3)), slice + " " + text(1 + Int(rng.next() % 3))] {
                 let q = q.lowercased().trimmingCharacters(in: .whitespaces)
                 guard !q.isEmpty else { continue }
-                #if !canImport(Darwin)
-                // Foundation's contains(_:) finds a lone accent inside "é" here and not on the Mac, so the reference is off.
-                if q.precomposedStringWithCanonicalMapping.unicodeScalars.contains("\u{301}") { continue }
-                #endif
                 #expect(CommandBarScore.score(q, k) == CommandBarScore.stringScore(q, k), "\(q.debugDescription) in \(title.debugDescription) | \(url.debugDescription)")
             }
         }
     }
+    #else
+    // The same promise, as far as this Foundation lets it be asked.
+    @Test func unicodeScoresAsStringsDoOffTheMac() {
+        var rng = SplitMix(seed: 1)
+        let pieces = ["a", "e", "o", "i", "q", " ", "-", "/", ".", "è", "é", "e\u{301}", "q\u{303}", "à", "ò", "ü", "ß", "ı", "\u{301}",
+                      "👨", "👨\u{200D}👩\u{200D}👧", "\u{200D}", "🇮🇹", "\r\n", "\r", "\n", " \u{301}", "ab", "che", "possibile", "仮名", "ح"]
+        func text(_ n: Int) -> String { (0..<n).map { _ in pieces[Int(rng.next() % UInt64(pieces.count))] }.joined() }
+        for _ in 0..<20_000 {
+            let title = text(Int(rng.next() % 16)), url = text(Int(rng.next() % 16)), host = text(Int(rng.next() % 5))
+            let k = key(title, url, host)
+            let source = [title, url, host][Int(rng.next() % 3)]
+            let start = source.isEmpty ? 0 : Int(rng.next() % UInt64(source.count))
+            let slice = String(source.dropFirst(start).prefix(1 + Int(rng.next() % 6)))
+            for q in [slice, text(1 + Int(rng.next() % 4)), String(title.prefix(3)), slice + " " + text(1 + Int(rng.next() % 3))] {
+                let q = q.lowercased().trimmingCharacters(in: .whitespaces)
+                guard !q.isEmpty else { continue }
+                        // Foundation's contains(_:) finds a lone accent inside "é" here and not on the Mac, so the reference is off.
+                if q.precomposedStringWithCanonicalMapping.unicodeScalars.contains("\u{301}") { continue }
+                        #expect(CommandBarScore.score(q, k) == CommandBarScore.stringScore(q, k), "\(q.debugDescription) in \(title.debugDescription) | \(url.debugDescription)")
+            }
+        }
+    }
+    #endif
 
     @Test func knownScores() {
         let k = key("React Hooks Guide - GitHub", "github.com/facebook/react", "www.github.com")
