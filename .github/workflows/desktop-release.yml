@@ -44,10 +44,60 @@ jobs:
           compression-level: 0
           if-no-files-found: error
 
+  windows-shell:
+    name: The shell for Windows
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - name: Swift
+        run: |
+          $Setup = "$env:RUNNER_TEMP\swift.exe"
+          curl.exe -fL --retry 3 -o $Setup "https://download.swift.org/swift-6.4.4-release/windows10/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE-windows10.exe"
+          $Done = Start-Process $Setup -ArgumentList "/quiet", "/norestart" -Wait -PassThru
+          if ($Done.ExitCode -notin 0, 3010) { throw "Swift's installer: $($Done.ExitCode)" }
+          # What it wrote in the registry, for the next steps.
+          foreach ($Scope in "Machine", "User") {
+            foreach ($Folder in [Environment]::GetEnvironmentVariable("Path", $Scope) -split ";") { if ($Folder -match "Swift") { Add-Content $env:GITHUB_PATH $Folder } }
+            foreach ($Name in "SDKROOT") { $Value = [Environment]::GetEnvironmentVariable($Name, $Scope); if ($Value) { Add-Content $env:GITHUB_ENV "$Name=$Value" } }
+          }
+      - name: The shell and the interface
+        run: scripts\build-desktop-windows.ps1 -To "$env:RUNNER_TEMP\Cra"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-shell
+          path: ${{ runner.temp }}/Cra
+          if-no-files-found: error
+
+  windows:
+    name: Windows installer
+    needs: [windows-shell]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: The engine for these sources
+        run: scripts/desktop-engine.sh fetch windows "$RUNNER_TEMP/Cra"
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-shell
+          path: ${{ runner.temp }}/Cra
+      - name: Cra-Setup.exe
+        run: |
+          number="${VERSION#desktop-v}"; rm "$RUNNER_TEMP/Cra/ENGINE"
+          VERSION="${number%%-*}" scripts/package-windows.sh "$RUNNER_TEMP/Cra"
+          mv build/windows/cra-setup-x64.exe "build/windows/Cra-Setup-$number.exe"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: build/windows/Cra-Setup-*.exe
+          compression-level: 0
+          if-no-files-found: error
+
   release:
     name: Release
     if: github.event_name == 'push'
-    needs: [linux]
+    needs: [linux, windows]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -56,8 +106,9 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: files
+          pattern: "{linux,windows}"
           merge-multiple: true
       - name: Publish as a prerelease
         run: |
           (cd files && sha256sum -- * > SHA256SUMS)
-          gh release create "$VERSION" files/* --verify-tag --prerelease --latest=false --title "Cra ${VERSION#desktop-v} for Linux" --notes-file docs/desktop-release-notes.md
+          gh release create "$VERSION" files/* --verify-tag --prerelease --latest=false --title "Cra ${VERSION#desktop-v} for Linux and Windows" --notes-file docs/desktop-release-notes.md
