@@ -110,11 +110,17 @@ Les chemins passent avec des `/`, même sous Windows (`C:/Users/…`) : `PathToS
 | `BundleDirectory.swift` (Mac et Linux) | `openat`, sans suivre de lien | `WindowsBundleDirectory.swift` : chaque dossier est vérifié par son chemin |
 | `Shell+Onboarding.swift` | dossier `autostart` | clé `Run` du registre, et le choix fait dans le Gestionnaire des tâches |
 | `Blocking.swift` | `/proc/self/maps` | `GetModuleFileName` |
-| `IOKit.swift` (nom de l'ordinateur) | `/etc/machine-id` | `COMPUTERNAME` |
+| `IOKit.swift` (nom de l'ordinateur) | `/etc/machine-id` | `MachineGuid` du registre |
 | `Credentials.swift` | libsecret, KWallet, AES-CBC | rien : l'import des mots de passe n'est pas proposé. Chrome lie les siens à son propre programme depuis 2024 |
 
 ## État
 
 - Vérifié sur Linux : `gn gen` accepte la configuration Windows avec et sans le pont, sur de faux outils vides.
 - **Jamais compilé :** le C++ du pont pour Windows (il manque l'archive) et tout le Swift propre à Windows.
+- À regarder au premier lancement : une Little Window est un peu plus petite que demandé (Windows compte ses bords
+  invisibles), Ctrl+Alt sur un clavier AZERTY, les touches et la souris quand le shell travaille, l'extinction de Windows
+  avec Cra ouvert (rien ne doit être perdu).
+- Différences acceptées pour l'instant : une fenêtre se ferme sans fondu, pas de menu d'ancrage de Windows 11 sur le bouton
+  de zoom.
+- Avant un installeur : les services d'élévation et de traçage ont encore les identifiants COM de Chromium.
 - Pas commencé : installeur, icône et nom de `chrome.exe`, mises à jour, raccourci global, Mica.

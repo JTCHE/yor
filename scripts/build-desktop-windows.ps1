@@ -1,0 +1,71 @@
+# build-desktop-windows.ps1 [-To folder] [-Config release|debug]: Cra's `cra` folder for Windows, run on Windows
+# (docs/windows-engine.md): the shell (CraShell.dll) with the Swift libraries it needs, the interface and the block lists.
+# -To is the unpacked browser's folder, the one with chrome.exe; default: build\windows. Without its `cra` folder the
+# browser is plain Chromium. Needs Swift 6.4.4, Visual Studio with the Windows SDK, and Node for the interface.
+param([string]$To = "$PSScriptRoot\..\build\windows", [string]$Config = "release")
+$ErrorActionPreference = "Stop"
+$Repo = (Resolve-Path "$PSScriptRoot\..").Path
+Set-Location $Repo
+function Check([string]$What) { if ($LASTEXITCODE -ne 0) { throw "$What failed ($LASTEXITCODE)" } }
+
+# scripts/fetch-sqlite.sh is the one place the version is written.
+$Fetch = Get-Content "$Repo\scripts\fetch-sqlite.sh" -Raw
+if ($Fetch -notmatch 'VERSION=(\d+) YEAR=(\d+) SHA256="([0-9a-f]+)"') { throw "no SQLite version in fetch-sqlite.sh" }
+$Version = $Matches[1]; $Year = $Matches[2]; $Sum = $Matches[3]; $Sqlite = "$Repo\vendor\sqlite"
+if (-not (Test-Path "$Sqlite\VERSION") -or (Get-Content "$Sqlite\VERSION" -Raw).Trim() -ne $Version) {
+    $Temp = Join-Path ([IO.Path]::GetTempPath()) "cra-sqlite-$Version"
+    New-Item -ItemType Directory -Force $Temp, "$Sqlite\include" | Out-Null
+    Invoke-WebRequest "https://sqlite.org/$Year/sqlite-amalgamation-$Version.zip" -OutFile "$Temp\sqlite.zip" -UseBasicParsing
+    if ((Get-FileHash "$Temp\sqlite.zip" -Algorithm SHA256).Hash -ne $Sum) { throw "SQLite's archive isn't the pinned one" }
+    Expand-Archive "$Temp\sqlite.zip" $Temp -Force
+    Copy-Item "$Temp\sqlite-amalgamation-$Version\sqlite3.c" $Sqlite
+    Copy-Item "$Temp\sqlite-amalgamation-$Version\sqlite3.h" "$Sqlite\include"
+    [IO.File]::WriteAllText("$Sqlite\include\module.modulemap", "module SQLite3 {`n  header `"sqlite3.h`"`n  export *`n}`n")
+    [IO.File]::WriteAllText("$Sqlite\VERSION", "$Version`n")
+}
+
+$Flags = @("-c", $Config, "--scratch-path", ".build\desktop", "-Xswiftc", "-DCRA_DESKTOP", "--product", "CraShell")
+swift build @Flags; Check "swift build"
+$Bin = (swift build @Flags --show-bin-path | Select-Object -Last 1).Trim(); Check "swift build --show-bin-path"
+$Dll = "$Bin\CraShell.dll"
+
+# Every entry point of the C API, or the browser says the library is from another version.
+$VsWhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+$DumpBin = & $VsWhere -latest -prerelease -products * -find "VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe" | Select-Object -Last 1
+if (-not $DumpBin) { throw "no dumpbin.exe: install Visual Studio's C++ tools" }
+$Exports = & $DumpBin /nologo /exports $Dll | Out-String
+$Names = [regex]::Matches((Get-Content "$Repo\desktop\include\cra_shell.h" -Raw), 'cra_shell_[a-z_]+(?=\()') | ForEach-Object Value | Sort-Object -Unique
+foreach ($Name in $Names) { if ($Exports -notmatch "(?m)\s$Name(\s|$)") { throw "CraShell.dll has no $Name" } }
+
+if (-not (Test-Path "$Repo\desktop\ui\dist\index.html")) {
+    Push-Location "$Repo\desktop\ui"
+    try { npm ci; Check "npm ci"; npm run build; Check "npm run build" } finally { Pop-Location }
+}
+
+New-Item -ItemType Directory -Force $To | Out-Null
+$Cra = "$((Resolve-Path $To).Path)\cra"
+foreach ($Old in "ui", "blocklist") { if (Test-Path "$Cra\$Old") { Remove-Item -Recurse -Force "$Cra\$Old" } }
+New-Item -ItemType Directory -Force $Cra, "$Cra\blocklist\chromium" | Out-Null
+
+# What it loads of Swift's runtime, and what those load: never a Swift the person has or hasn't.
+$Runtime = @($env:Path -split ';' | Where-Object { $_ -and (Test-Path (Join-Path $_ "swiftCore.dll")) })[0]
+if (-not $Runtime) { throw "swiftCore.dll is in no folder of PATH" }
+$Queue = [Collections.Generic.Queue[string]]::new(); $Queue.Enqueue($Dll); $Seen = @{}
+while ($Queue.Count) {
+    $File = $Queue.Dequeue(); $Leaf = Split-Path $File -Leaf
+    if ($Seen[$Leaf]) { continue }
+    $Seen[$Leaf] = $true
+    Copy-Item $File $Cra -Force
+    & $DumpBin /nologo /dependents $File | Where-Object { $_ -match '^\s+(\S+\.dll)\s*$' } | ForEach-Object {
+        $Next = $_.Trim()
+        foreach ($Folder in $Bin, $Runtime) { if (Test-Path "$Folder\$Next") { $Queue.Enqueue("$Folder\$Next"); break } }
+    }
+}
+
+Copy-Item -Recurse "$Repo\desktop\ui\dist" "$Cra\ui"
+foreach ($Name in "adaway.txt", "anudeep.txt", "NOTICE.txt", "page-recovery.js", "procedural.js", "scriptlet-host-gate.js", "scriptlets.js") {
+    Copy-Item "$Repo\resources\blocklist\$Name" "$Cra\blocklist"
+}
+Copy-Item "$Repo\resources\blocklist\chromium\adshield.js" "$Cra\blocklist\chromium"
+Get-ChildItem $Cra | Format-Table Name, Length
+Write-Host "Cra's folder is $Cra"
