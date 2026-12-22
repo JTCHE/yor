@@ -3,6 +3,9 @@
 #ifndef CRA_DESKTOP_BLOCKING_H_
 #define CRA_DESKTOP_BLOCKING_H_
 
+#include <string>
+
+#include "base/functional/callback_forward.h"
 #include "base/values.h"
 
 class GURL;
@@ -22,6 +25,8 @@ void StartBlocking(Profile* profile);
 
 // The first profile, which orders for the engine itself are for; null before it and once it is gone.
 Profile* EngineProfile();
+// The profile of a Chromium folder, Default's without, loaded if it isn't yet; null for a name that is none.
+void WithProfile(const std::string* folder, base::OnceCallback<void(Profile*)> then);
 
 // The shell's {"do":…} for the engine itself. False when it is another's.
 bool RunBlocking(const base::DictValue& run);

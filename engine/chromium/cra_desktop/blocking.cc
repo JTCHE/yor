@@ -21,8 +21,10 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/extensions/component_loader.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/common/chrome_isolated_world_ids.h"
 #include "chrome/common/pref_names.h"
 #include "components/js_injection/browser/js_communication_host.h"
@@ -34,6 +36,7 @@
 #include "content/public/browser/web_contents_user_data.h"
 #include "content/public/common/isolated_world_ids.h"
 #include "cra_desktop/content_blocker.h"
+#include "cra_desktop/decisions.h"
 #include "cra_desktop/shell_library.h"
 #include "extensions/browser/api/declarative_net_request/rules_monitor_service.h"
 #include "extensions/browser/extension_registry.h"
@@ -326,6 +329,24 @@ bool RunBlocking(const base::DictValue& run) {
 
 Profile* EngineProfile() {
   return AllRules().empty() ? nullptr : AllRules().front()->profile();
+}
+
+void WithProfile(const std::string* folder, base::OnceCallback<void(Profile*)> then) {
+  if (!folder || *folder == "Default") {
+    std::move(then).Run(EngineProfile());
+    return;
+  }
+  if (!IsProfileFolder(*folder)) {
+    std::move(then).Run(nullptr);
+    return;
+  }
+  ProfileManager* profiles = g_browser_process->profile_manager();
+  const base::FilePath path = profiles->user_data_dir().AppendASCII(*folder);
+  if (Profile* open = profiles->GetProfileByPath(path)) {
+    std::move(then).Run(open);
+    return;
+  }
+  profiles->CreateProfileAsync(path, std::move(then));
 }
 
 void AddPageScripts(content::WebContents* contents) {

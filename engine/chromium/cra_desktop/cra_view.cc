@@ -67,6 +67,8 @@
 #include "cra_desktop/save_file.h"
 #include "cra_desktop/site_data.h"
 #include "cra_desktop/tab_sleep.h"
+#include "cra_desktop/watched_pages.h"
+#include "cra_desktop/web_apps.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/ssl_status.h"
 #include "net/base/filename_util.h"
@@ -869,7 +871,7 @@ void CraView::OnShellOrder(const std::string& window, const std::string& json) {
     const std::optional<base::DictValue> told = base::JSONReader::ReadDict(json, base::JSON_PARSE_RFC);
     const base::DictValue* run = told ? told->FindDict("run") : nullptr;
     if (!run || !run->FindString("do") || RunBlocking(*run) || RunDefaultBrowser(*run) || RunInstallAnswer(*run) || RunImport(EngineProfile(), *run) ||
-        RunMedia(*run) || RunFetch(*run) || RunIcons(*run) || RunAppAnswer(*run) || RunPageAnswer(*run) || RunSecureDNS(*run) || RunLinkHandlers(*run) || RunMemory(*run)) {
+        RunMedia(*run) || RunFetch(*run) || RunIcons(*run) || RunAppAnswer(*run) || RunPageAnswer(*run) || RunSecureDNS(*run) || RunLinkHandlers(*run) || RunMemory(*run) || RunWebApps(*run) || RunWatchedPages(*run)) {
       return;
     }
     if (*run->FindString("do") == "quit") {
@@ -885,7 +887,7 @@ void CraView::OnShellOrder(const std::string& window, const std::string& json) {
     if (CraView* view = id ? Holding(*id) : nullptr) {
       content::WebContents* contents = view->PageFor(*id)->web_contents();
       if (!RunPicture(contents, *id, *run) && !RunPageOrder(contents, *id, *run) && !RunPlayer(contents, *id, *run) &&
-          !RunSleep(contents, *id, *run)) {
+          !RunSleep(contents, *id, *run) && !RunWebAppOrder(contents, *id, *run)) {
         RunOnPage(contents, *id, *run);
       }
     }

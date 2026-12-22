@@ -46,7 +46,9 @@ WEB_CONTENTS_USER_DATA_KEY_IMPL(Tint);
 void Answer(const std::string& id, const std::string& token, base::Value value) {
   base::DictValue told;
   told.Set("do", "evaluated");
-  told.Set("id", id);
+  if (!id.empty()) {
+    told.Set("id", id);
+  }
   told.Set("title", token);
   if (value.is_string()) {
     told.Set("text", value.GetString());
