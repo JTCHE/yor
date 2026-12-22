@@ -1,6 +1,6 @@
 # Windows et Linux face au Mac : ce qui manque
 
-Ce que Cra fait sur Mac, et où en est chaque chose sous Windows et Linux. Relevé du 22 décembre 2026, fait en lisant le code des deux
+Ce que Cra fait sur Mac, et où en est chaque chose sous Windows et Linux. Relevé du 23 décembre 2026, pour la bêta 1, fait en lisant le code des deux
 côtés, de l'interface au moteur, sans relancer le navigateur. « Fait » veut donc dire : le code est là d'un bout à l'autre.
 Les approximations déjà connues sont dans [windows-linux-plan.md](windows-linux-plan.md).
 
@@ -8,15 +8,14 @@ Les approximations déjà connues sont dans [windows-linux-plan.md](windows-linu
 
 | État | Lignes | Sens |
 |---|---|---|
-| fait | 153 | le code est là, de l'interface au moteur |
-| partiel | 58 | marche, mais il manque ce que dit la ligne |
-| absent | 9 | rien à l'écran |
-| en cours | 9 | un autre agent y travaille en ce moment |
-| sans objet | 16 | n'a pas de sens hors du Mac |
-| **total** | **245** | |
+| fait | 184 | le code est là, de l'interface au moteur |
+| partiel | 45 | marche, mais il manque ce que dit la ligne |
+| absent | 0 | rien à l'écran |
+| sans objet | 17 | n'a pas de sens hors du Mac |
+| **total** | **246** | |
 
-Il reste donc **67 lignes** à faire : 44 petites (S), 20 moyennes (M), 3 grandes (L). 34 demandent du C++, donc une
-recompilation du moteur. Une ligne « fait » en regroupe souvent plusieurs du Mac : ces nombres comparent des sujets, pas un pourcentage.
+Il reste donc **45 lignes** à finir. Une ligne « fait » en regroupe souvent plusieurs du Mac : ces nombres comparent des sujets, pas un
+pourcentage.
 
 Le même relevé, compté dans les sources :
 
@@ -33,9 +32,9 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 
 | Sur Mac | État | Ce qui manque | C++ | Taille | Lot | Où |
 |---|---|---|---|---|---|---|
-| Boutons de la fenêtre | en cours | Dessinés comme sur Mac, à gauche ; il les faut à droite, comme sous Windows | oui | S |  | `Lights.svelte` |
-| Une seule barre d'adresse | en cours | Deux adresses se voient à la fois | non | S |  | `Sidebar.svelte`, `PaneBar.svelte` |
-| Rouvrir après un arrêt brutal | en cours | La barre « Restaurer » de Chrome s'affiche | oui | S |  | `cra_layout.cc`, `apply-desktop.py` |
+| Boutons de la fenêtre | fait |  |  |  |  | `Lights.svelte` |
+| Une seule barre d'adresse | fait |  |  |  |  | `Sidebar.svelte`, `PaneBar.svelte` |
+| Rouvrir après un arrêt brutal | fait |  |  |  |  | `cra_layout.cc`, `apply-desktop.py` |
 | Déplacer la fenêtre par le haut de la barre | fait |  |  |  |  | `cra_view.cc` (Drags) |
 | Plusieurs fenêtres, navigation privée, Blank Window | fait |  |  |  |  | `windows_test` |
 | Rouvrir les fenêtres et onglets au démarrage | partiel | Sous Wayland, la place n'est pas retrouvée (une application n'y sait pas où elle est) | non | S |  | `Shell.swift`, `commands_test` |
@@ -49,7 +48,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Plein écran de la fenêtre | fait | Barre latérale à sa place, ou cachée et sortie du bord ; la page remplit alors l'écran |  |  |  | `cra_layout.cc`, `look_test` (pas encore lancé) |
 | Quitter : question, téléchargements en cours | fait | Fermer la dernière fenêtre pendant un téléchargement pose la question de Cra |  |  |  | `Shell+Dialog.swift`, `downloads.cc`, `quit_test` |
 | Premier lancement : animation, import, favoris, thème | fait | Dans sa propre fenêtre ; « Try It for a Week » est sur la page d'accueil, comme sur le Mac. Windows ne laisse que la personne rendre les liens à l'autre navigateur : ses réglages s'ouvrent | non | S | H | `Shell+Onboarding.swift`, `Shell+Panel.swift` |
-| Import de Zen | en cours | Les espaces ne viennent pas | non | M |  | `ZenImporter.swift`, `Shell+Import.swift` |
+| Import de Zen | fait |  |  |  |  | `ZenImporter.swift`, `Shell+Import.swift` |
 | Import d'Arc, Dia, Chrome, Edge, Firefox | partiel | Dia sous Windows sans ses espaces (fichier chiffré) ; mots de passe de Chrome sous Windows par un fichier CSV ; extensions proposées en pages du magasin | non | M | H | `DesktopBrowsers.swift` |
 | Import de Safari, Crest, Phi, Yab, Ardia | sans objet | Ces navigateurs n'existent que sur Mac |  |  |  | `Services/Import` |
 | Menu du Dock, icône dans la barre des menus | sans objet | Remplacés par la liste de la barre des tâches (partie 15) |  |  |  | `MenuBarItem.swift` |
@@ -140,7 +139,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Raccourci Little Window depuis une autre application | partiel | Ctrl+Alt+N, à changer ou à couper dans les réglages ; à essayer sous Windows et Wayland | oui | S | H | `global_keys.cc`, partie 15 |
 | Air Traffic Control : tel site dans tel espace | fait |  |  |  |  | `Routes.svelte`, `Shell+Routes.swift` |
 | Liens d'autres applications vers Cra | fait |  |  |  |  | `little_test` |
-| Clic sur un lien qui part dans un autre navigateur | en cours | Chrome s'est ouvert à côté | oui | S |  | `g_external_link` |
+| Clic sur un lien qui part dans un autre navigateur | fait |  |  |  |  | `g_external_link` |
 | Demander avant d'ouvrir une application (mailto, Zoom) | fait | La question est celle de Cra ; les sites qui ouvrent des liens sont dans les réglages, comme sur Mac, qui n'a pas de liste des applications |  |  |  | `page_tells.cc`, `link_handlers.cc`, `LinkHandlers.svelte`, `taken_test` |
 
 ## 5. Adresse, navigation et page
@@ -227,9 +226,9 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 
 | Sur Mac | État | Ce qui manque | C++ | Taille | Lot | Où |
 |---|---|---|---|---|---|---|
-| Bouton de la Bibliothèque | en cours | Un clic en bas fait planter Cra | oui | S |  | `LibraryButton.svelte` |
+| Bouton de la Bibliothèque | fait |  |  |  |  | `LibraryButton.svelte` |
 | Téléchargements, archives, espaces | fait |  |  |  |  | `library_test` |
-| Médias | en cours | L'essai n'avait pas été lancé | non | S |  | `media_test` |
+| Médias | fait |  |  |  |  | `media_test` |
 | Boosts dans la Bibliothèque | fait | Interrupteur, Rename, Share Boost…, Delete ; `boosts_test` passe |  |  |  | `boosts_test` |
 | Easels | fait | La page de la Bibliothèque ; voir la partie 14 |  |  |  | `EaselGrid.svelte`, `easels_test` |
 | Téléchargement : animation, vignette, glisser le fichier dehors | fait |  |  |  |  | `DownloadFlight.svelte`, `drag_file.cc` |
