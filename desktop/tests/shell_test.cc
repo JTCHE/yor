@@ -275,7 +275,8 @@ void Menus() {
   const std::string folder = IdOf("New Folder");
   Expect(Has("\"renaming\":\"" + folder + "\""), "and asks for its name");
   Expect(Send("{\"do\":\"renameItem\",\"id\":\"" + folder + "\",\"title\":\" Papers \"}") && Has("\"Papers\""), "named, trimmed");
-  Expect(Send("{\"do\":\"takeKeys\"}") && Sent("focusInterface"), "a name's field gets the keys");
+  Expect(Send("{\"do\":\"takeKeys\"}"), "a name's field asks for the keys");
+  Until([&] { return orders.find("focusInterface") != std::string::npos; }, "and gets them");
   Expect(Send("{\"do\":\"moveItem\",\"id\":\"" + tab + "\",\"url\":\"" + folder + "\",\"n\":0}") && In("pinned", "Menu"), "a tab dropped in it");
   Expect(Send("{\"do\":\"moveItem\",\"id\":\"" + tab + "\",\"url\":\"" + List("today") + "\",\"n\":0}") && In("today", "Menu"), "and out, by the list's id");
   Expect(Send("{\"do\":\"moveItem\",\"id\":\"" + tab + "\",\"url\":\"" + folder + "\",\"n\":0}"), "and in again");
