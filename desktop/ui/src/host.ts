@@ -36,7 +36,9 @@ export interface Bar {
   preview?: string; previewVersion: number; completion?: string; selected: number; rows: BarRow[]; places: number;
   scope?: string; hint?: string; selection: string; fieldSelection: string;
 }
-export interface SettingRow { id: string; title: string; detail: string; value: string; options?: { value: string; title: string; rule?: boolean }[]; button?: string;
+export interface SettingRow { id: string; title: string; detail: string; value: string; options?: { value: string; title: string; rule?: boolean; detail?: string; label?: string }[]; button?: string;
+  /** Its options are pictures; or it is a field, with what it shows empty. */
+  pictures?: boolean; placeholder?: string;
   buttons?: { value: string; title: string }[]; busy?: boolean;
   /** A row that only tells something, and in red. */
   note?: string; failed?: boolean }

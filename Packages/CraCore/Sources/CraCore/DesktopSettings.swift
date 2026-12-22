@@ -67,7 +67,12 @@ public enum DesktopSettings {
         public var title: String
         /// A line over it.
         public var rule: Bool?
-        public init(value: String, title: String, rule: Bool? = nil) { (self.value, self.title, self.rule) = (value, title, rule) }
+        /// Under a picture's name, and what a screen reader says of it.
+        public var detail: String?
+        public var label: String?
+        public init(value: String, title: String, rule: Bool? = nil, detail: String? = nil, label: String? = nil) {
+            (self.value, self.title, self.rule, self.detail, self.label) = (value, title, rule, detail, label)
+        }
     }
 
     /// A switch, a menu when it has options, or a button. `value` is "on", "off" or the chosen option's.
@@ -85,6 +90,10 @@ public enum DesktopSettings {
         /// At the end of a row that only tells something; `failed`: in red.
         public var note: String?
         public var failed: Bool?
+        /// Its options are pictures beside each other (PictureChoiceTile).
+        public var pictures: Bool?
+        /// A field to type in, and what it shows empty.
+        public var placeholder: String?
     }
 
     public struct Section: Codable, Equatable, Sendable {
@@ -98,9 +107,10 @@ public enum DesktopSettings {
 
     /// `listsInUse`: the block lists' rules and how many lists they come from. `browsers`: those on this computer to import from.
     public static func sections(_ page: Page, _ settings: AppSettings,
-                                listsInUse: (rules: Int, lists: Int)? = nil, system: System? = nil, browsers: [String] = [], sync: DesktopSync? = nil, home: String = NSHomeDirectory(), now: Date = Date()) -> [Section] {
-        layout(page).map { title, ids in
+                                listsInUse: (rules: Int, lists: Int)? = nil, toolbarKeys: String? = nil, system: System? = nil, browsers: [String] = [], sync: DesktopSync? = nil, home: String = NSHomeDirectory(), now: Date = Date()) -> [Section] {
+        layout(page).compactMap { title, ids in
             if ids == ["sync"] { return (sync ?? DesktopSync()).section(home: home, now: now) }
+            if ids == ["newTabPageAddress"], settings.newTabOpens != .webPage { return nil }
             return Section(title: title, rows: ids.compactMap { id in
                 // General's, of this computer (GeneralPage.swift).
                 switch id {
@@ -140,7 +150,8 @@ public enum DesktopSettings {
                 if id == "adBlockingLevel", !settings.blocksAdsAndTrackers { return nil }
                 if id == "peekInEveryTab", !SettingsGate.peekInEveryTab.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 return control(id)?.row(id, settings)
-            }, buttons: page == .about ? [Option(value: "moreSettings", title: "More Settings…")] : nil)
+            }, footnote: ids == ["addressBarPlacement"] ? toolbarKeys.map { "\($0) switches it too." } : nil,
+               buttons: page == .about ? [Option(value: "moreSettings", title: "More Settings…")] : nil)
         }
     }
 
@@ -154,7 +165,8 @@ public enum DesktopSettings {
     private static func layout(_ page: Page) -> [(String?, [String])] {
         switch page {
         case .sync: [("Sync", ["sync"]), ("Your data", ["importData", "exportSpaces", "exportData"])]
-        case .general: [("Browsing", ["defaultBrowser", "searchEngine"]), ("When Cra opens", ["openAtLogin", "restoreWindows", "startOnNewTab"])]
+        case .general: [("Address bar", ["addressBarPlacement"]), ("New tab opens", ["newTabOpens"]), (nil, ["newTabPageAddress"]),
+                         ("Browsing", ["defaultBrowser", "searchEngine"]), ("When Cra opens", ["openAtLogin", "restoreWindows", "startOnNewTab"])]
         case .about: [("Opening and quitting", ["warnBeforeQuitting"])]
         case .commandBar: [(nil, ["commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"])]
         case .behavior: [(nil, ["reuseExistingTabs", "followSidebarOrderOnClose", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection",
@@ -179,9 +191,11 @@ public enum DesktopSettings {
         /// A detail that depends on the value.
         var explain: ((AppSettings) -> String)?
         var write: (inout AppSettings, String) -> Bool
+        var placeholder: String?
 
         func row(_ id: String, _ settings: AppSettings) -> Row {
-            Row(id: id, title: title, detail: explain?(settings) ?? detail, value: read(settings), options: options)
+            Row(id: id, title: title, detail: explain?(settings) ?? detail, value: read(settings), options: options,
+                pictures: options?.contains { $0.detail != nil } == true ? true : nil, placeholder: placeholder)
         }
 
         static func toggle(_ title: String, _ detail: String, _ path: WritableKeyPath<AppSettings, Bool>) -> Control {
@@ -263,6 +277,16 @@ public enum DesktopSettings {
             .toggle("Ctrl+Tab stays in the current Space", "Ctrl+Tab lists recent tabs from this Space only.", \.recentTabsInCurrentSpace)
         case "resetPinnedTabsOnLaunch":
             .toggle("Reset pinned tabs when Cra opens", "Pinned tabs start on their pinned page when Cra opens.", \.resetPinnedTabsOnLaunch)
+        case "addressBarPlacement":
+            .menu("Address bar", "", AddressBarPlacement.allCases.map { .init(value: $0.rawValue, title: $0.title, detail: $0.detail, label: "\($0.title): the address bar \($0.detail.lowercased())") },
+                  { $0.addressBarPlacement.rawValue }) { settings, value in AddressBarPlacement(rawValue: value).map { settings.addressBarPlacement = $0 } }
+        // GeneralPage.swift's NewTabOpensTile. The home page isn't here yet.
+        case "newTabOpens":
+            .menu("New tab opens", "", [.init(value: NewTabOpens.commandBar.rawValue, title: "Command Bar", detail: "Over the page, as in Arc", label: "Command Bar: Ctrl+T opens the command bar over the page"),
+                                        .init(value: NewTabOpens.webPage.rawValue, title: "Web Page", detail: "A page or an extension’s", label: "Web Page: Ctrl+T opens a new tab with your page")],
+                  { $0.newTabOpens == .webPage ? NewTabOpens.webPage.rawValue : NewTabOpens.commandBar.rawValue }) { settings, value in NewTabOpens(rawValue: value).map { settings.newTabOpens = $0 } }
+        case "newTabPageAddress":
+            Control(title: "Web page", detail: "Leave it empty for an extension’s new tab page.", read: \.newTabPageAddress, write: { $0.newTabPageAddress = $1; return true }, placeholder: NewTabPage.chromeNewTab)
         case "restoreWindows": .toggle("Restore windows from the last session", "Reopen every window you had open when you quit.", \.restoreWindows)
         case "startOnNewTab":
             .toggle("Start on a new tab", "When Cra opens, it starts on a new tab instead of the tab you used last.", \.startOnNewTab)

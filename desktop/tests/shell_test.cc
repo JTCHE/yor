@@ -784,6 +784,14 @@ void Blocking() {
 
 }  // namespace
 
+// New tab opens > Web Page.
+void NewTabPage() {
+  const auto opens = [](const char* what) { return Send(std::string("{\"do\":\"setSetting\",\"title\":\"newTabOpens\",\"url\":\"") + what + "\"}"); };
+  Expect(Send("{\"do\":\"openSettings\",\"title\":\"general\"}") && Has("Ctrl+Shift+D switches it too.") && opens("webPage") && Send("{\"do\":\"setSetting\",\"title\":\"newTabPageAddress\",\"url\":\"start.example/new\"}"), "Settings has what a new tab opens");
+  Expect(Send("{\"do\":\"perform\",\"title\":\"newTab\"}") && Has("https://start.example/new") && !Has("\"bar\":{"), "a page of one's own, without the bar");
+  Expect(Send("{\"do\":\"perform\",\"title\":\"closeTab\"}") && Send("{\"do\":\"openSettings\",\"title\":\"general\"}") && opens("commandBar") && !Has("newTabPageAddress") && Send("{\"do\":\"closeSettings\"}"), "or the bar, as ever");
+}
+
 // Another browser's data (desktop/tests/make_home.py), each by the window's own buttons.
 void Import() {
   const auto act = [](const std::string& title, const std::string& more = "") { return Send("{\"do\":\"importing\",\"title\":\"" + title + "\"" + more + "}"); };
@@ -1058,6 +1066,7 @@ int main(int argc, char** argv) {
     Windows();
     Little();
     Blocking();
+    NewTabPage();
     Expect(Send("{\"do\":\"closeTab\",\"id\":\"" + IdOf("Third") + "\"}"), "closes one");
     Settle();
     Expect(Send("{\"do\":\"createSpace\",\"title\":\"Travail\",\"emoji\":\"\xF0\x9F\x92\xBC\"}"), "makes a space");

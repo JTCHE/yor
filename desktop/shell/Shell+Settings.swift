@@ -31,7 +31,7 @@ extension Shell {
         guard let page = settingsPage else { return nil }
         return SettingsState(page: page, tab: page.tab.rawValue, tabs: DesktopSettings.tabs(fullName: store.settings.memberName ?? ""),
                              sections: page == .profiles ? profileSections : DesktopSettings.sections(page, store.settings, listsInUse: page == .privacy ? BlockLists.shared.inUse : nil,
-                                                                system: page == .general ? system : nil,
+                                                                toolbarKeys: bindings.action("toggleToolbar")?.primary.map { DesktopKeys.press(for: $0).display }, system: page == .general ? system : nil,
                                                                 browsers: page == .sync ? ImportSource.allCases.filter { !$0.kind.takesExportedFile && $0.isAvailable }.map(\.name) : [],
                                                                 sync: page == .sync ? syncState : nil), shortcuts: page == .shortcuts ? shortcutRows : nil,
                              priorities: page == .shortcuts ? ShortcutPriority.allCases.map { .init(id: $0, title: $0.title, subtitle: $0.subtitle) } : nil,

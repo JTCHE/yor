@@ -37,9 +37,8 @@ réglages, raccourcis ; export et import des réglages), icônes des espaces, de
 `scripts/package-linux.sh` en fait un dossier et une archive, avec un `install.sh` sans root ; `package_test` l'installe, le
 lance et l'enlève.
 
-Pas encore faits : l'import dans un profil choisi,
-médias, Easels et Boosts de la Bibliothèque, Boosts, Easels, dossiers
-dynamiques, tout Windows, mises à jour, paquets des distributions. Jamais essayé : un vrai film sur
+Pas encore faits : la page d'accueil (« New tab opens » ▸ Home Page), médias, Easels et Boosts de la
+Bibliothèque, Boosts, Easels, dossiers dynamiques, tout Windows, mises à jour, paquets des distributions. Jamais essayé : un vrai film sur
 Netflix ou Disney+, ni la synchro avec un vrai Mac.
 
 `scripts/test-desktop-store.sh` lance sous Linux les tests du store écrits pour le Mac (`Tests/StoreTests.swift`), synchro comprise.
@@ -73,7 +72,7 @@ Netflix ou Disney+, ni la synchro avec un vrai Mac.
 - Blocage des pubs : pas de « Choose File… » pour une liste, pas de réglage du DNS sécurisé ni d'anti-empreinte dans Privacy.
   Au tout premier lancement, une page ouverte dans la première seconde peut passer avant que les listes soient lues.
   `NETWORK=1 scripts/test-desktop-browser.sh <dossier> strict_test` essaie Strict avec les vraies listes.
-- Import : pas d'extensions, pas de mots de passe sous Windows. Tout va dans le profil Default. Avec le portefeuille de KDE, jamais
+- Import : pas d'extensions, pas de mots de passe sous Windows. Tout va dans le profil Default, comme sur le Mac (seuls Arc et Dia y apportent leurs profils). Avec le portefeuille de KDE, jamais
   essayé. `scripts/test-desktop-host.sh` essaie un vrai trousseau GNOME, isolé, avec les bibliothèques et le réseau de la machine.
 - Réseau : une requête abandonnée va au bout (`finishedData`). L'annuler arrêtait tout le navigateur, un défaut de
   swift-corelibs-foundation 6.4.4, quand la réponse arrivait au même moment.

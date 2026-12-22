@@ -4,6 +4,7 @@
   import Icon from "./Icon.svelte";
   import Profiles from "./Profiles.svelte";
   import SearchEngines from "./SearchEngines.svelte";
+  import SettingsArt from "./SettingsArt.svelte";
 
   let { settings, send }: { settings: SettingsState; send: (c: Command) => void } = $props();
   const close = () => send({ do: "closeSettings" });
@@ -55,6 +56,11 @@
       {#if section.title}<h3 class="over">{section.title}</h3>{/if}
       <div class="card">
         {#each section.rows as r (r.id)}
+          {#if r.pictures}
+            <div class="pictures" role="radiogroup" aria-label={r.title}>{#each r.options ?? [] as o (o.value)}
+              <button role="radio" aria-checked={o.value === r.value} aria-label={o.label} onclick={() => send({ do: "setSetting", title: r.id, url: o.value })}><i><SettingsArt name={o.value} /></i><b>{o.title}</b><small>{o.detail}</small></button>
+            {/each}</div>
+          {:else}
           <svelte:element this={r.button || r.buttons || r.note !== undefined ? "div" : "label"} class="setting">
             <span><b class={{ dim: r.note !== undefined, failed: r.failed }}>{r.title}</b>{#if r.detail}<small>{r.detail}</small>{/if}</span>
             {#if r.button}<button class="plain" aria-label="{r.title}: {r.button}" disabled={r.busy} onclick={() => send({ do: "setSetting", title: r.id, url: "" })}>{r.button}</button>
@@ -63,10 +69,12 @@
             {:else if r.id === "adBlockingLevel"}
               <!-- A segmented picker, as on the Mac. -->
               <span class="segments" role="radiogroup" aria-label={r.title}>{#each r.options as o (o.value)}<button role="radio" aria-checked={o.value === r.value} onclick={() => send({ do: "setSetting", title: r.id, url: o.value })}>{o.title}</button>{/each}</span>
+            {:else if r.placeholder !== undefined}<input class="field" value={r.value} placeholder={r.placeholder} aria-label={r.title} spellcheck="false" autocomplete="off" onchange={(e) => send({ do: "setSetting", title: r.id, url: e.currentTarget.value })} />
             {:else if r.options}
               <select value={r.value} aria-label={r.title} disabled={r.busy} onchange={(e) => choose(e.currentTarget, r)}>{#each r.options as o (o.value)}{#if o.rule}<hr />{/if}<option value={o.value}>{o.title}</option>{/each}</select>
             {:else}<input type="checkbox" role="switch" checked={r.value === "on"} disabled={r.busy} onchange={(e) => send({ do: "setSetting", title: r.id, url: e.currentTarget.checked ? "on" : "off" })} />{/if}
           </svelte:element>
+          {/if}
           {#if r.id === "searchEngine" && settings.engines}<SearchEngines engines={settings.engines} {send} />{/if}
         {/each}
       </div>
@@ -159,10 +167,11 @@
   nav path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0.5; }
   nav button:hover { background: light-dark(rgb(0 0 0 / 0.04), rgb(255 255 255 / 0.04)); }
   nav [aria-current] { color: light-dark(rgb(0 0 0 / 0.85), rgb(255 255 255 / 0.85)); background: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.08)); }
-  .body { flex: 1; min-width: 0; min-height: 0; box-sizing: border-box; overflow-y: auto; padding: 20px 64px; }
+  .body { flex: 1; min-width: 0; min-height: 0; box-sizing: border-box; overflow-y: auto; scrollbar-width: thin; scrollbar-gutter: stable both-edges; padding: 20px 54px; }
   p.foot { margin: -14px 10px 20px; font-size: 11px; }
   .over { margin: 0 0 6px 10px; font-size: 11px; font-weight: 400; color: var(--dim); }
   .card { margin-bottom: 20px; border-radius: 5.5px; background: light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.05)); box-shadow: inset 0 0 0 1px var(--line); }
+  .body > .card:has(+ .card) { margin-bottom: 8px; }
   .setting { display: flex; align-items: center; gap: 14px; margin: 0 10px; padding: 9px 0; }
   .setting:not(:first-child) { border-top: 1px solid var(--line); }
   .setting > span { flex: 1; min-width: 0; }
@@ -203,6 +212,17 @@
   hr { width: 100%; height: 1px; margin: 22px 0 16px; border: 0; background: var(--line); }
   .fill { flex: 1; }
   .plain { height: 24px; padding: 0 10px; border-radius: 5.5px; background: light-dark(#fff, rgb(255 255 255 / 0.14)); box-shadow: 0 0 0 0.5px var(--line); }
+  /* PictureChoiceTile: the ring is 2.5 wide, 3 out from the picture. */
+  .pictures { display: flex; justify-content: center; gap: 12px; padding: 12px 0 8px; }
+  .pictures button { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .pictures i { padding: 5.5px; border-radius: 13.5px; }
+  .pictures i :global(svg) { border-radius: 8px; outline: 1px solid light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.1)); outline-offset: -1px; }
+  .pictures b { font-weight: 400; }
+  .pictures small { margin: 0; }
+  .pictures [aria-checked=true] i { box-shadow: inset 0 0 0 2.5px var(--accent); }
+  .pictures [aria-checked=true] b { font-weight: 600; }
+  .setting .field { box-sizing: border-box; width: 200px; height: 24px; padding: 0 7px; border: 0; border-radius: 5.5px; outline: 0; font: 13px var(--font); color: inherit; background: light-dark(#fff, rgb(255 255 255 / 0.08)); box-shadow: inset 0 0 0 1px var(--line); user-select: text; }
+  .setting .field:focus { box-shadow: inset 0 0 0 1px var(--line), 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent); }
   .more { margin: -6px 0 20px; }
   .plain:disabled { opacity: 0.45; }
 </style>

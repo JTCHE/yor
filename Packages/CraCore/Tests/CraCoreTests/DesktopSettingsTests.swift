@@ -67,10 +67,23 @@ import Testing
         func rows(_ isDefault: Bool, profile: String? = nil) -> [DesktopSettings.Row] {
             DesktopSettings.sections(.general, AppSettings(), system: .init(isDefaultBrowser: isDefault, opensAtLogin: true, engine: ([.init(value: "g", title: "Google")], "g"), defaultProfile: profile)).flatMap(\.rows)
         }
-        #expect(rows(true).map(\.id) == ["defaultBrowser", "searchEngine", "openAtLogin", "restoreWindows", "startOnNewTab"])
-        #expect(rows(true)[0].note == "Default" && rows(true)[0].button == nil && rows(false)[0].button == "Make Default")
-        #expect(rows(true)[1].detail == "What the command bar searches with." && rows(true, profile: "Home")[1].detail == "What Home searches with. Profiles sets the rest.")
-        #expect(rows(true)[2].value == "on")
+        #expect(rows(true).map(\.id) == ["addressBarPlacement", "newTabOpens", "defaultBrowser", "searchEngine", "openAtLogin", "restoreWindows", "startOnNewTab"])
+        #expect(rows(true)[2].note == "Default" && rows(true)[2].button == nil && rows(false)[2].button == "Make Default")
+        #expect(rows(true)[3].detail == "What the command bar searches with." && rows(true, profile: "Home")[3].detail == "What Home searches with. Profiles sets the rest.")
+        #expect(rows(true)[4].value == "on")
+    }
+
+    /// GeneralPage.swift's two rows of pictures, and Web Page's address under its own (#2008).
+    @Test func picturesAndTheNewTabsPage() throws {
+        let sections = DesktopSettings.sections(.general, AppSettings(), toolbarKeys: "Ctrl+Shift+D")
+        #expect(sections.prefix(2).map(\.title) == ["Address bar", "New tab opens"] && sections[0].footnote == "Ctrl+Shift+D switches it too.")
+        #expect(sections[0].rows[0].pictures == true && sections[0].rows[0].options?.map(\.detail) == ["At the top of the sidebar", "In a toolbar above the page"])
+        #expect(sections[0].rows[0].options?.last?.label == "Toolbar: the address bar in a toolbar above the page")
+        #expect(!sections.flatMap(\.rows).contains { $0.id == "newTabPageAddress" })
+        let web = try #require(DesktopSettings.setting("newTabOpens", to: "webPage", in: AppSettings()))
+        let address = try #require(DesktopSettings.sections(.general, web)[2].rows.first)
+        #expect(address.placeholder == "chrome://newtab/" && address.value.isEmpty)
+        #expect(DesktopSettings.setting("newTabPageAddress", to: "example.com", in: web)?.newTabPageAddress == "example.com")
     }
 
     @Test func refusesARowThereIsNot() { #expect(DesktopSettings.setting("nonsense", to: "on", in: AppSettings()) == nil) }

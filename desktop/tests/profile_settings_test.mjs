@@ -1,7 +1,7 @@
 // Settings ▸ Profiles and General in the real browser: an engine, a download folder and a name for one profile only, one of Chromium's
 // pages in it, and its folder gone once it is deleted.
 import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
-import { existsProfile, go, out, page, pages, picture, quit, real, site, sleep, start, target, test, until } from "./browser.mjs";
+import { existsProfile, go, list, out, page, pages, picture, quit, real, shown, site, sleep, start, target, test, until } from "./browser.mjs";
 
 pages["/files"] = `<title>Files</title><a id=get download="notes.txt" href="data:text/plain,hello">get</a>`;
 for (const words of ["cats%20dogs"]) pages[`/find?w=${words}`] = "<title>Found</title><h1>Found</h1>";
@@ -95,6 +95,18 @@ test("profile_settings_test", async () => {
   await until("General is Default's engine", async () => (await chosen("Search engine")) === "Google");
   await sleep(300);
   picture("general");
+  await send({ do: "setSetting", title: "newTabOpens", url: "webPage" });
+  await sleep(300);
+  picture("web-page");
+  await send({ do: "closeSettings" });
+  await ui.key("t", 84, { ctrl: true });
+  await until("a new tab is Chrome's page", async () => (await list()).some((t) => t.type === "page" && /^chrome:\/\/new-?tab/.test(t.url)) && !(await ui.eval(`!!document.querySelector(".bar input")`)));
+  await until("with its name", async () => (await shown(ui)) === "New Tab");
+  await sleep(500);
+  picture("new-tab-page");
+  await ui.key("w", 87, { ctrl: true });
+  await send({ do: "openSettings", title: "general" });
+  await send({ do: "setSetting", title: "newTabOpens", url: "commandBar" });
   await send({ do: "setSetting", title: "startOnNewTab", url: "on" });
   await quit();
   ui = await start("--window-size=1000,800");

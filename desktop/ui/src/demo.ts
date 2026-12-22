@@ -109,6 +109,10 @@ export function demoHost(): Host {
           { id: "searchSettings", title: "Manage search", detail: "", value: "", button: "Search Settings…" }] },
         { rows: [{ id: "downloadLocation", title: "Download location", detail: "", value: "folder", options: [{ value: "folder", title: "Downloads" }, { value: "other", title: "Other…" }, { value: "ask", title: "Ask Where to Save Each File", rule: true }] },
           { id: "languages", title: "Website languages", detail: "Danish, English", value: "", button: "Change…", busy: true }, { id: "spellCheck", title: "Check spelling while typing", detail: "", value: "on", busy: true }] }]
+      : page === "general" ? [
+          { title: "New tab opens", rows: [{ id: "newTabOpens", title: "New tab opens", detail: "", value: values["newTabOpens"] ?? "commandBar", pictures: true, options: [
+            { value: "commandBar", title: "Command Bar", detail: "Over the page, as in Arc", label: "Command Bar: Ctrl+T opens the command bar over the page" }, { value: "webPage", title: "Web Page", detail: "A page or an extension’s", label: "Web Page: Ctrl+T opens a new tab with your page" }] }] },
+          { rows: [{ id: "newTabPageAddress", title: "Web page", detail: "Leave it empty for an extension’s new tab page.", value: "", placeholder: "chrome://newtab/" }] }]
       : page === "newTabs" ? [{ rows: [{ id: "newTabsAtTop", title: "New tabs at the top", detail: "A new tab goes above your other tabs instead of below them.", value: values["newTabsAtTop"]! }] }]
       : page === "privacy" ? [{ title: "Content blocking", rows: [
           { id: "blocksAdsAndTrackers", title: "Block ads and trackers", detail: "Blocks known ad and tracker domains. Turn it off per site.", value: values["blocksAdsAndTrackers"]! },

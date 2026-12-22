@@ -466,6 +466,20 @@ describe("the window", () => {
     expect(sent.findLast((c) => c.do === "act")).toEqual({ do: "act", id, title: "usePageTitle" });
   });
 
+  it("Settings' pictures choose what a new tab opens, and its page is typed", () => {
+    press(",", 188, { ctrlKey: true });
+    const settings = document.querySelector<HTMLElement>("[aria-label=Settings]")!;
+    const tiles = () => [...settings.querySelectorAll<HTMLElement>("[role=radiogroup][aria-label='New tab opens'] [role=radio]")];
+    expect(tiles().map((t) => [t.querySelector("b")!.textContent, t.getAttribute("aria-checked"), !!t.querySelector("svg")])).toEqual([["Command Bar", "true", true], ["Web Page", "false", true]]);
+    tiles()[1]!.click(); flushSync();
+    expect(sent.at(-1)).toEqual({ do: "setSetting", title: "newTabOpens", url: "webPage" });
+    expect(tiles().map((t) => t.getAttribute("aria-checked"))).toEqual(["false", "true"]);
+    const field = settings.querySelector<HTMLInputElement>("[aria-label='Web page']")!;
+    expect(field.placeholder).toBe("chrome://newtab/");
+    field.value = "example.com"; field.dispatchEvent(new Event("change", { bubbles: true })); flushSync();
+    expect(sent.at(-1)).toEqual({ do: "setSetting", title: "newTabPageAddress", url: "example.com" });
+  });
+
   it("Settings says how sync goes, and asks for a folder", () => {
     press(",", 188, { ctrlKey: true });
     document.querySelector<HTMLElement>("[role=tab][aria-label=Cra]")!.click(); flushSync();

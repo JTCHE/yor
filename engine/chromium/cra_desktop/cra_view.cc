@@ -399,7 +399,8 @@ class CraView::Page : public content::WebContentsObserver {
  private:
   void TellPage() {
     const std::string url = web_contents()->GetLastCommittedURL().spec();
-    if (IsNowhere(url) || view_->closing_) {
+    // A new tab page is a tab's own only when the shell asked for it (New tab opens > Web Page).
+    if ((IsNowhere(url) && (id.empty() || !url.starts_with("chrome://"))) || view_->closing_) {
       return;
     }
     if (id.empty()) {
