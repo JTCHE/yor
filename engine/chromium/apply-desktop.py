@@ -22,6 +22,7 @@ PERMISSIONS = "chrome/browser/ui/views/permissions/"
 DOWNLOADS = "chrome/browser/download/chrome_download_manager_delegate.cc"
 PICTURE = "chrome/browser/ui/views/overlay/video_overlay_window_views"
 CLIENT = "chrome/browser/chrome_content_browser_client.cc"
+TOPLEVEL = "ui/ozone/platform/wayland/host/wayland_toplevel_window.cc"
 STARTUP = "chrome/browser/ui/startup/startup_browser_creator_impl.cc"
 RULES = "extensions/browser/api/declarative_net_request/ruleset_manager.cc"
 REQUESTS = "extensions/browser/api/web_request/web_request_proxying_url_loader_factory.cc"
@@ -488,6 +489,24 @@ EDITS = mac_patches.edits() + [
      "    cra_controls_->SetPlaying(is_active);\n  }\n"),
     (PICTURE + ".cc", "void VideoOverlayWindowViews::Close() {\n",
      "void VideoOverlayWindowViews::Close() {\n  if (cra_desktop::g_picture_left && has_been_shown_) {\n    cra_desktop::g_picture_left(GetBounds());\n  }\n"),
+    # Two fingers over the window (picture_gesture.cc).
+    (PICTURE + ".h", "  void OnGestureEvent(ui::GestureEvent* event) override;\n",
+     "  void OnGestureEvent(ui::GestureEvent* event) override;\n  void OnScrollEvent(ui::ScrollEvent* event) override;\n"),
+    (PICTURE + ".cc", "void VideoOverlayWindowViews::OnMouseEvent(ui::MouseEvent* event) {\n",
+     "void VideoOverlayWindowViews::OnMouseEvent(ui::MouseEvent* event) {\n  if (cra_desktop::g_picture_event && cra_desktop::g_picture_event(this, *event)) {\n    event->SetHandled();\n    return;\n  }\n"),
+    (PICTURE + ".cc", "void VideoOverlayWindowViews::OnGestureEvent(ui::GestureEvent* event) {\n",
+     "void VideoOverlayWindowViews::OnScrollEvent(ui::ScrollEvent* event) {\n  if (cra_desktop::g_picture_event && cra_desktop::g_picture_event(this, *event)) {\n    event->SetHandled();\n    return;\n  }\n"
+     "  views::Widget::OnScrollEvent(event);\n}\n\n"
+     "void VideoOverlayWindowViews::OnGestureEvent(ui::GestureEvent* event) {\n  if (cra_desktop::g_picture_event && cra_desktop::g_picture_event(this, *event)) {\n    event->SetHandled();\n    return;\n  }\n"),
+    # A window the Wayland desktop no longer shows (covered.cc).
+    (TOPLEVEL, '#include "ui/ozone/platform/wayland/host/wayland_toplevel_window.h"\n',
+     '#include "ui/ozone/platform/wayland/host/wayland_toplevel_window.h"\n#include "cra_desktop/covered_hook.h"\n'),
+    (TOPLEVEL, "    frame_manager()->OnWindowSuspensionChanged();\n",
+     "    frame_manager()->OnWindowSuspensionChanged();\n    if (cra_desktop::g_window_suspended) {\n      cra_desktop::g_window_suspended(GetWidget(), is_suspended_);\n    }\n"),
+    # The page a call shares has the shell's yellow ring (TabSharing), not Chrome's blue one.
+    (FRAME + "contents_container_view.cc", "    capture_contents_border_view_->SetVisible(true);\n", "    capture_contents_border_view_->SetVisible(false);\n"),
+    # What the desktop's media panel calls the player on the bus (MPRIS); its name there is the product's.
+    ("components/system_media_controls/linux/system_media_controls_linux.cc", '    "org.mpris.MediaPlayer2.chromium.instance%i";\n', '    "org.mpris.MediaPlayer2.yor.instance%i";\n'),
     # Tabs asleep keep their history, as Chrome discards them in place, and those out of sight may be frozen (the Mac's
     # bridge.mm turns the same two on).
     ("chrome/browser/chrome_browser_field_trials.cc", '#include "components/metrics/metrics_features.h"\n',

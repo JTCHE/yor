@@ -1,6 +1,7 @@
 // The bridge's decisions (engine/chromium/cra_desktop/decisions.h), without Chromium.
 #include "../../engine/chromium/cra_desktop/decisions.h"
 #include "../../engine/chromium/cra_desktop/picture_layout.h"
+#include "../../engine/chromium/cra_desktop/picture_throw.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -128,6 +129,27 @@ int main() {
   }
 #define RATE(up, rate) Expect(ScrubberRate(up) == rate, "the seek rate at " #up);
 #define FRAME(aspect, free, left, frame) Expect(near(PictureFrame(aspect, free, left), frame), "where it opens: " #aspect " " #left);
+#define THROWN(frame, speed, free, to) Expect(near(ThrownTo(frame, speed, free), to), "thrown: " #speed);
+#define REST(frame, free, to) Expect(near(RestAt(frame, free), to), "let go: " #frame);
+#define RELEASE(moves, speed)                                                                 \
+  {                                                                                          \
+    PictureFingers fingers;                                                                  \
+    int n = 0;                                                                               \
+    for (const double dx : moves) {                                                          \
+      fingers.Move(dx, 0, ++n * 0.01);                                                       \
+    }                                                                                        \
+    Expect(std::abs(fingers.Release(0.03).value_or(Speed{}).x - (speed)) < 1e-6, "lifted: " #moves); \
+  }
+#define FLIGHT(n, to_x, to_y) \
+  flight.Step(0.05);          \
+  Expect(std::abs(flight.x() - (to_x)) < 1e-6 && std::abs(flight.y() - (to_y)) < 1e-6, "it flies: " #n);
+#define PINCH(frame, ax, ay, by, min_width, min_height, max_width, max_height, free, to) \
+  {                                                                                      \
+    /* Halves round the other way with y going down: its place is a point off at most. */   \
+    const Box is = PicturePinch(frame, ax, ay).Magnify(by, min_width, min_height, max_width, max_height, free), at = to; \
+    Expect(is.x == at.x && std::abs(is.y - at.y) <= 1 && is.width == at.width && is.height == at.height, "pinched: " #frame " " #by); \
+  }
+  PictureFlight flight(100, 100, {1500, 0}, 900, 400);
 #include "picture_samples.inc"
   // Two fingers over the sidebar: down once, off once, however the pad says it; a mouse's wheel is told apart.
   bool down = false;
