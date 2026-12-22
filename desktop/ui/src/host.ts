@@ -190,6 +190,8 @@ export interface ShellState {
   ring?: string;
   /** Goes up as the open tab's row is to be brought into sight. */
   reveals: number;
+  /** With no tab, the pinned extensions: for the window's top, no page's bar being there. */
+  loosePins?: Tile[];
   home?: HomeState;
   bar?: Bar; toast?: { n: number; text: string; tab?: string; updates?: boolean; /** Its Save button is for this picture. */ saves?: number }; capture?: CaptureState; portrait?: PortraitState; /** Share… lists what to do with a link. */ shares?: string; renaming?: string; makingSpace: boolean; settings?: SettingsState; importing?: ImportState; dialog?: DialogState; switcher?: SwitcherState; theme?: ThemeEditorState; permission?: PermissionState; downloads: { progress?: number; rows?: Download[]; flight?: DownloadFlight; renamed?: DownloadRenamed }; player?: PlayerState;
   /** SVG, by live folder plugin. */

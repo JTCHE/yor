@@ -110,6 +110,8 @@ test("floating_test", async () => {
     await until(`${left} left`, async () => (await titles(ui)).length === left || (await ui.eval(`!document.querySelector("aside")`)) && left === 1);
   }
   await until("the sidebar is held out over an empty window", out);
+  await set("addressBarPlacement", "toolbar");
+  await until("with the address above the page, no row on top: its foot has the button that shows it", async () => (await box("aside header"))?.[3] === 8 && !!(await box("aside footer [aria-label='Show Sidebar']")));
   await sleep(300);
   picture("empty");
   await quit();

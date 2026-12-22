@@ -640,7 +640,7 @@ void Boosts() {
   orders.clear();
   Expect(act("size", ",\"n\":5") && ordered("html { zoom: 1.5 !important; }") && ordered("__craBoost") && ordered(page), "an edit shows on the page at once");
   Expect(Has("\"canUndo\":true") && Has("\"boosted\":true"), "and lights the address's button");
-  Expect(act("contrast", ",\"x\":80") && ordered("contrast(1.6)"), "a filter");
+  Expect(act("contrast", ",\"x\":80") && ordered("contrast(1.16"), "a filter");
   Until([&] { return ordered("return String(window.__craAnswer"); }, "looks at the page's background");
   Expect(answer(page, "window.__craAnswer", "yes"), "which has none");
   Until([&] { return ordered("background-color: Canvas"); }, "and gets one");
@@ -713,6 +713,7 @@ void SiteControls() {
   orders.clear();
   Expect(Send(R"({"do":"extensionAct","title":"run","url":"a"})") && orders == R"({"run":{"do":"runExtension","text":"a"}})" && !Has("siteControls"), "a click runs one");
   Expect(!Send(R"({"do":"extensionAct","title":"run","url":"gone"})"), "not one that is gone");
+  Expect(!Has("\"loosePins\":["), "with a tab the pinned ones are on its bar");
   orders.clear();
   Expect(Key('E', kCtrl, kAfter) == 1 && Has("\"ringed\":true"), "Ctrl+E rings the first");
   Expect(Key('E', kCtrl, kInterface) == 1, "and again the next");
@@ -723,6 +724,15 @@ void SiteControls() {
   Expect(Send(R"({"do":"pageChanged","id":")" + tab + R"(","on":true,"x":0,"y":0})") && Send(R"({"do":"siteControls","on":true})") && Has("\"secure\":true"), "a page's connection is secure");
   Expect(Send(R"({"do":"pageChanged","id":")" + tab + R"(","on":true,"x":1,"y":0})") && Has("\"secure\":false"), "or not");
   Expect(Send(R"({"do":"siteAct","title":"clearCookies"})") && orders.find("Storage.clearDataForOrigin") != std::string::npos && orders.find("https://") != std::string::npos, "clears the site's cookies");
+  // Its bar goes with the last tab: the pinned are at the window's top then.
+  const std::string first = window;
+  const auto bar = [](const char* to) { return Send(std::string(R"({"do":"setSetting","title":"addressBarPlacement","url":")") + to + "\"}"); };
+  Expect(NewWindow(false) == 2 && !Has("\"selectedTab\":\""), "a window with no tab");
+  Expect(Send(R"({"do":"extensions","extensions":[{"id":"b","name":"Buoy","icon":"AAAA","options":false,"fromWebStore":true},{"id":"a","name":"Anchor","options":true,"fromWebStore":false}]})") && bar("sidebar") && !Has("\"loosePins\":["), "its address in the sidebar, as the extensions");
+  Expect(bar("toolbar") && Has("\"loosePins\":[") && Has("\"name\":\"Buoy\"") && !Has("Anchor"), "above the page, the pinned are at the window's top");
+  cra_shell_window_closed(window.c_str());
+  Turn(first);
+  Expect(bar("sidebar"), "as it was");
 }
 
 // Arc's Ctrl+Tab: a tap switches, holding shows the cards, letting go of Ctrl picks.

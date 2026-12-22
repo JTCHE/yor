@@ -301,6 +301,8 @@ struct ShellState: Encodable {
     var downloads: DownloadsState
     var siteControls: SiteControlsState?
     var panes: PanesState?
+    /// With no tab there is no page's bar: the pinned extensions, for the window's top.
+    var loosePins: [DesktopExtensions.Tile]?
     var library: LibraryState?
     /// The Peek on screen, and every one the window keeps the page of.
     var peek: PeekState?
@@ -503,7 +505,8 @@ final class Shell {
         self.window = window
         sidebarWidth = SidebarWidth.clamped(shared.store.prefs.sidebarWidth)
         commandBar = CommandBarController(engine: shared.suggestions, store: shared.store)
-        extensions = DesktopExtensions(pins: shared.pinsFile.load(or: { .init() }))
+        // Another window has what was just pinned; the file, a moment later.
+        extensions = DesktopExtensions(pins: shared.windows.values.first?.extensions.pins ?? shared.pinsFile.load(or: { .init() }))
         makeBar()
     }
 
@@ -586,7 +589,7 @@ final class Shell {
            bar: barState, toast: toastText,
            renaming: renaming.flatMap { store.item($0) == nil && store.space($0) == nil ? nil : $0 }, makingSpace: makingSpace, switcher: switcherState, settings: settingsState,
            theme: themeEditor.map { DesktopThemeEditorLook($0.editor, systemDark: shownDark) }, forcedDark: forcedDark, permission: permissionState, downloads: downloadsState, siteControls: siteControlsState,
-           panes: panesState, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url, profile: profileFolder(of: $0.source)) } + littleLeaving, importing: importFlow?.state(systemDark: systemDark), dialog: asking.map { $0.dialog.look(held: $0.held) }, profiles: profileRows, profileDialog: profileDialogState, pops: pops, home: homeState, slide: slide, boost: boostState, boosted: isBoosted ? true : nil, page: pageExtras, back: goesBack(shownPage, nav), forward: nav.forward, loading: nav.loading,
+           panes: panesState, loosePins: loosePins, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url, profile: profileFolder(of: $0.source)) } + littleLeaving, importing: importFlow?.state(systemDark: systemDark), dialog: asking.map { $0.dialog.look(held: $0.held) }, profiles: profileRows, profileDialog: profileDialogState, pops: pops, home: homeState, slide: slide, boost: boostState, boosted: isBoosted ? true : nil, page: pageExtras, back: goesBack(shownPage, nav), forward: nav.forward, loading: nav.loading,
            hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, moveTo: moveTargets,
            newTabBelow: store.settings.newTabButtonAtTop ? nil : true, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
             stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, swipeOff: store.settings.swipeBetweenSpaces ? nil : true, tabCards: store.settings.tabHoverCard ? true : nil, tipKeys: tipKeys, picks: picksState, groups: groupsState, player: playerState, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true,

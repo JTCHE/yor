@@ -75,10 +75,10 @@ extension Shell {
         guard let ended else { return }
         Task { @MainActor [weak self] in
             // This load's, not one that began since.
-            func mine() -> Bool { self?.pageNavs[id].map { !$0.loading && $0.since == since } == true }
+            @MainActor func mine() -> Bool { self?.pageNavs[id].map { !$0.loading && $0.since == since } == true }
             var answer: String? = "false"
             while mine(), DesktopEmptyPage.stillEmpty(answer: answer, waited: Date().timeIntervalSince(ended)) {
-                self?.ask(id, DesktopEmptyPage.drawn) { [weak self] said in
+                self?.shared.ask(id, DesktopEmptyPage.drawn) { [weak self] said in
                     answer = said
                     if said != "false", self?.pageNavs[id].map({ !$0.loading && $0.since == since }) == true {
                         self?.pageNavs[id]?.since = nil
@@ -102,6 +102,12 @@ extension Shell {
         return DesktopSplit(ids: store.paneTabIDs(for: selected), data: data, area: area,
                             gap: PageMargin.splitGap(margin: PageMargin.arc, fillsWindow: false), grid: store.settings.splitGrid,
                             stacking: store.settings.splitStacks, limit: store.splitPaneLimit, drop: paneDrop)
+    }
+
+    var loosePins: [DesktopExtensions.Tile]? {
+        guard store.selectedTabID == nil, store.settings.showToolbar else { return nil }
+        let pins = extensions.tiles.filter(\.pinned)
+        return pins.isEmpty ? nil : pins
     }
 
     var panesState: PanesState? {

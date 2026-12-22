@@ -2368,7 +2368,8 @@ void CraView::Stack() {
       if (peek_seen_ && peek_bounds_) {
         places.pages.push_back(*peek_bounds_);
       }
-    } else if (panes_.shown().empty()) {
+    } else if (panes_.shown().empty() && !ShowsBlank()) {
+      // With no tab the interface is all there is: its search takes the clicks under a sidebar held out.
       places.pages.push_back(*page_bounds_);
     }
     for (const Panes::Pane& pane : peeks ? std::vector<Panes::Pane>() : panes_.shown()) {

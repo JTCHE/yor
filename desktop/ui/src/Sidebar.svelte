@@ -91,7 +91,9 @@
   });
   // What came last decides how it goes: Svelte asks once it is on its way out.
   /** Over a page whose bar has the address, the arrows and the button that shows the sidebar: its own row would be a hole. */
-  const headless = $derived(floats && !!shell.caption && !!shell.addressInBar && !!shell.navigationInBar && !shell.floating?.placed && !shell.home);
+  const headless = $derived(floats && !!shell.caption && !!shell.addressInBar && !!shell.navigationInBar);
+  /** Held out over a window with no tab there is no such bar: that button is in its foot. */
+  const footed = $derived(headless && (!!shell.floating?.placed || !!shell.home));
   const enter = (n: HTMLElement) => still ? { duration: 0 } : floats ? reveal(n, { spring: shell.floating?.placed ? undefined : shell.floating?.spring }) : sidebarSlide(n);
   const leave = (n: HTMLElement) => n.classList.contains("floating") ? tuck(n) : sidebarSlide(n);
 
@@ -180,6 +182,7 @@
   <footer>
     <LibraryButton keys={shell.tipKeys?.openLibrary} bind:node={library} dark={space.palette.dark} press={() => shell.downloads.progress === undefined ? send({ do: "library", title: "open" }) : send({ do: "library", title: "show", url: "downloads" })}>{#if shell.downloads.progress !== undefined}<span class="bin" transition:fade={{ duration: 200 }}><DownloadBadge progress={shell.downloads.progress} /></span>{/if}</LibraryButton>
     <Dock spaces={shell.standalone || shell.hidesDock ? [] : shell.spaces} {space} find={findRow} keys={shell.tipKeys} profile={(s) => (shell.profiles?.length ? shell.profiles.find((p) => p.id === s.profile)?.name : undefined)} menu={(s, x, y) => open(spaceMenu(s, shell, "dock"), x, y, true)} {send} />
+    {#if footed}<button class="side" aria-label={t("Show Sidebar")} title={t("Show Sidebar")} onclick={() => perform("toggleSidebar")}><Icon name="sidebar" /></button>{/if}
     {#if appMenuHere}<button class="side" aria-label={t("Cra menu")} title={t("Cra menu")} onclick={(e) => { const b = e.currentTarget.getBoundingClientRect(); open(appMenu(shell), b.x, b.y - 6, true); }}><Icon name="more" /></button>{/if}
     {#if shell.incognito}<span class="side"></span>{:else}<button class="side add" aria-label={t("Create")} onclick={(e) => { const b = e.currentTarget.getBoundingClientRect(); open(createMenu(space, shell.standalone), b.x + b.width / 2 - 194, b.y - 10, true); }}><Icon name="plus" /></button>{/if}
   </footer>

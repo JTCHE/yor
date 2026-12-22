@@ -2288,11 +2288,32 @@ describe("Windows' own buttons, and one address", () => {
     expect([has("aside header.headless"), has("aside header .toggle")]).toEqual([0, 1]);
     alter({ caption: true, sidebar: false, floating });
     expect([has("aside header.headless"), has("aside header .toggle")]).toEqual([1, 0]);
-    // Without that bar the row has them; and a window with no tab holds it out, with no bar beside it.
+    // Without that bar the row has them.
     alter({ caption: true, sidebar: false, floating, addressInBar: false, navigationInBar: false });
     expect([has("aside header.headless"), has("aside header .toggle")]).toEqual([0, 1]);
+    // Held out over a window with no tab, it has no row either: no page's bar shows the sidebar again, so its foot does.
+    const foot = () => has("aside footer [aria-label='Show Sidebar']");
+    expect(foot()).toBe(0);
+    alter({ caption: true, sidebar: false, floating });
+    expect(foot()).toBe(0);
     alter({ caption: true, sidebar: false, floating: { ...floating!, placed: true } });
-    expect(has("aside header.headless")).toBe(0);
+    expect([has("aside header.headless"), has("aside header .toggle"), foot()]).toEqual([1, 0, 1]);
+    tap("aside footer [aria-label='Show Sidebar']");
+    expect(sent).toContainEqual({ do: "perform", title: "toggleSidebar" });
+  });
+  it("with no tab the pinned extensions are at the window's top, before Windows' buttons", () => {
+    const pin = (id: string) => ({ id, name: id, icon: "AA==", pinned: true, ringed: false, menu: [] });
+    open({ toolbar: true, caption: true });
+    expect(has(".loose")).toBe(0);
+    alter({ caption: true, panes: undefined, loosePins: [pin("one"), pin("two")] });
+    expect(labels(".loose button")).toEqual(["one", "two"]);
+    expect(document.querySelector<HTMLElement>(".loose")!.style.right).toContain("--captionWidth");
+    // Its popup opens under the last one.
+    expect(document.querySelector("[data-bar-sites]")!.getAttribute("aria-label")).toBe("two");
+    tap(".loose [aria-label='one']");
+    expect(sent).toContainEqual({ do: "extensionAct", url: "one", title: "run" });
+    alter({ panes: undefined, loosePins: [pin("one")] });
+    expect(document.querySelector<HTMLElement>(".window")!.style.getPropertyValue("--pageTop")).toBe("32px");
   });
   it("the sidebar hidden with the address in it, its buttons stay at the window's top", () => {
     open({ caption: true });

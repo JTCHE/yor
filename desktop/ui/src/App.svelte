@@ -99,7 +99,7 @@
   /** How far the page goes past the window beside the Library: its bar's end stays in sight. */
   const past = $derived(reveal ? Math.round(Math.max(0, wide + pageWidth(around, wide, tabbed ? width : undefined, inset) - around + inset) * Math.min(1, reveal)) : 0);
   /** What is above the page: contentInset, or the strip with Windows' buttons. */
-  const pageTop = $derived(shell?.caption && !corner ? 32 : inset);
+  const pageTop = $derived((shell?.caption && !corner) || (shell?.loosePins && !shell.little) ? 32 : inset);
   /** Where Windows' buttons end; without them, the window's top. */
   const buttonsEnd = $derived(corner ? inset + 32 : shell?.caption ? 32 : 0);
   let told = $state.raw<WindowTold>({ active: true, maximized: false, hovered: "", pressed: "" });
@@ -249,6 +249,8 @@
   const over = $derived(!!shell?.bar || busy);
   /** The page has the whole screen: the interface comes over it for a toast, and shows nothing else. */
   const full = $derived(!!shell?.page?.full && !over);
+  /** The pinned extensions, in a window with no page's bar for them. */
+  const loose = $derived(shell && !shell.little && !full && !shell.importing ? (shell.loosePins ?? []) : []);
   /** What is over the page is a panel in its middle, away from the strip: that still moves the window. */
   const stripFree = $derived(!!shell?.caption && (!shell.bar || !!shell.home?.searching) && !menu && !picking && !media && !shell.theme && !shell.ring && !shell.switcher && !shell.little);
   /** The sidebar's own buttons stay at the window's top while it is hidden and no page's bar has them. */
@@ -355,7 +357,7 @@
   $effect(() => {
     const box = page, within = frame;
     if (!box || !within) return;
-    void shell?.sidebar, void shell?.floating, void moved, void column, void library, void panes, void over, void stripFree, void corner, void busy, void shell?.home;
+    void shell?.sidebar, void shell?.floating, void moved, void column, void library, void panes, void over, void stripFree, void corner, void loose, void busy, void shell?.home;
     const rects = (which: string) => [...within.querySelectorAll(which)].filter((e) => !e.closest("[inert]")).map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
     const tell = () => {
       const r = unscaled(box), inBar = rects("[data-bar-sites]")[0];
@@ -516,6 +518,10 @@
     {#if !full && !reveal}<LoadingBar since={shell.loadingSince} tab={tab?.id} dark={space.palette.dark} left={shell.sidebar ? column : inset} right={inset} />{/if}
     {#if shell.caption}<div class="strip" data-drag style:height="{pageTop}px" style:left="{(shell.sidebar || reveal) && !shell.importing?.onboarding ? column : 0}px"></div>{/if}
     {#if hiddenTops}<Navigation toggle back={shell.back} forward={shell.forward} {send} />{/if}
+    {#if loose.length}<div class="loose" data-control style:right={shell.caption ? "calc(6px + 3 * var(--captionWidth))" : "6px"}>
+      {#each loose as pin, i (pin.id)}<button data-bar-sites={i === loose.length - 1 || undefined} aria-label={pin.name} title={pin.name} onclick={() => send({ do: "extensionAct", url: pin.id, title: "run" })}>
+        {#if pin.icon}<img src="data:image/png;base64,{pin.icon}" alt="" width="28" height="28" />{:else}<span>{pin.name.slice(0, 1)}</span>{/if}</button>{/each}
+    </div>{/if}
     {#if out}<div class="out" style:width="{width + 5}px" {@attach cover(width)}></div>{/if}
     {#if beside && !reveal}<div class={["handle", { floating: off }]} style:left={off ? `${off + width - 6}px` : undefined} role="separator" aria-orientation="vertical" onpointerdown={resize}
       ondblclick={() => send({ do: "sidebarResize", title: "reset" })}></div>{/if}
@@ -583,6 +589,10 @@
   .handle.floating { position: absolute; z-index: 3; top: 5px; bottom: 5px; width: 6px; margin: 0; }
   .out { position: absolute; left: 0; top: 0; bottom: 0; pointer-events: none; }
   /* The card is the page alone (Settings ▸ toolbar off, Arc's default), contentInset from the window's edges. */
+  .loose { position: absolute; z-index: 1; top: 3px; display: flex; gap: 4px; }
+  .loose button { display: grid; place-items: center; width: 32px; height: 26px; border-radius: 7px; color: var(--secondary); transition: background 0.15s; }
+  .loose button:hover { background: var(--hover); }
+  .loose img { margin: -1px 0; }
   main { position: relative; flex: 1; min-width: 0; margin: var(--pageTop) var(--contentInset) var(--contentInset) 0; border-radius: var(--contentCornerRadius); box-shadow: 0 2px 6px rgb(0 0 0 / 0.25); }
   main.alone { margin-left: var(--contentInset); }
   main.bare { box-shadow: none; }
