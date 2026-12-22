@@ -16,9 +16,14 @@ class BrowserWindowInterface;
 class ChromeBrowserMainExtraParts;
 struct BrowserViewLayoutViews;
 class GURL;
+namespace aura {
+class Window;
+}
 namespace content {
+struct ContextMenuParams;
 struct GlobalRenderFrameHostId;
 class NavigationThrottleRegistry;
+class WeakDocumentPtr;
 class WebContents;
 }
 namespace gfx {
@@ -34,6 +39,9 @@ class PendingRemote;
 }
 namespace network::mojom {
 class URLLoaderFactory;
+}
+namespace ui {
+class SimpleMenuModel;
 }
 namespace url {
 class Origin;
@@ -115,6 +123,31 @@ inline void (*g_window_closing)(BrowserWindowInterface* browser) = nullptr;
 // A request no page navigates with, before extensions see it. True: Cra's lists block it. `top_frame`: the page's, for a
 // frame's navigation, else null.
 inline bool (*g_block_request)(const GURL& url, const content::GlobalRenderFrameHostId& frame, const url::Origin* top_frame) = nullptr;
+
+// The page the shell closes, or has asked already: its "Leave site?" is answered "Leave" without a word.
+inline bool (*g_closing_without_asking)(content::WebContents* contents) = nullptr;
+
+// The last window closes while files download. True: Cra asks, and the window stays.
+inline bool (*g_asks_about_downloads)(BrowserWindowInterface* browser) = nullptr;
+
+// The link under the pointer in a page, "" for none. True: Cra shows it, and Chrome's bubble stays away.
+inline bool (*g_target_url)(content::WebContents* source, const GURL& url) = nullptr;
+
+// A page wants another program, whose name is `program`. True: Cra asks.
+inline bool (*g_open_app)(content::WebContents* contents, const GURL& url, const std::optional<url::Origin>& origin,
+                          content::WeakDocumentPtr document, const std::u16string& program) = nullptr;
+
+// Whether the window is Cra's: Chrome's zoom bubble stays away.
+inline bool (*g_is_cra)(const BrowserWindowInterface* browser) = nullptr;
+
+// A page's own column of the window, which it takes for its window. False: it has all of it.
+inline bool (*g_page_window)(aura::Window* page, gfx::Rect* bounds) = nullptr;
+
+// A page's right-click menu, once Chrome has made it; and its commands. True: the command was Cra's.
+inline constexpr int kMenuOpenLinkSplitView = 56701;
+inline constexpr int kMenuOpenLinkLittleWindow = 56702;
+inline void (*g_page_menu_built)(content::WebContents* contents, const content::ContextMenuParams& params, ui::SimpleMenuModel* model) = nullptr;
+inline bool (*g_page_menu_command)(content::WebContents* contents, const content::ContextMenuParams& params, int command) = nullptr;
 
 }  // namespace cra_desktop
 

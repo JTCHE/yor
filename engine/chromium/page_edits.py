@@ -2,6 +2,13 @@
 Chrome's text, Cra's). Chrome's text must be there exactly once."""
 
 INCLUDE = '#include "chrome/browser/cra_desktop_hooks.h"\n'
+HERE = '#include "chrome/browser/cra_desktop_hooks.h"  // nogncheck: Cra\'s layer\n'
+DIALOGS = "components/javascript_dialogs/app_modal_dialog_manager.cc"
+UNLOAD = "chrome/browser/ui/unload_controller.cc"
+PROFILE = "chrome/browser/profiles/profile_impl.cc"
+PROGRAMS = "chrome/browser/ui/views/external_protocol_dialog.cc"
+MENU = "chrome/browser/renderer_context_menu/render_view_context_menu.cc"
+VIEW = "content/browser/renderer_host/render_widget_host_view_aura.cc"
 SPELLING = "chrome/browser/spellchecker/spellcheck_hunspell_dictionary.cc"
 
 EDITS = [
@@ -22,4 +29,61 @@ EDITS = [
      "    const base::FilePath own = program.Append(\"Dictionaries\").Append(dict_path.BaseName());\n"
      "    if (base::PathExists(own)) {\n      dict_path = own;\n    }\n  }\n#endif\n\n"
      "  return OpenDictionaryFile(task_runner, dict_path);\n"),
+    # patches/cra-close-without-asking: a page the shell closes has been asked.
+    (DIALOGS, '#include "components/javascript_dialogs/app_modal_dialog_manager_delegate.h"\n',
+     HERE + '#include "components/javascript_dialogs/app_modal_dialog_manager_delegate.h"\n'),
+    (DIALOGS, "  // Build the dialog message. We explicitly do _not_ allow the webpage to\n",
+     "  if (cra_desktop::g_closing_without_asking && cra_desktop::g_closing_without_asking(web_contents)) {\n"
+     "    std::move(callback).Run(true, std::u16string());\n    return;\n  }\n\n"
+     "  // Build the dialog message. We explicitly do _not_ allow the webpage to\n"),
+    # The last window closed while files download: Cra's own question.
+    (UNLOAD, '#include "chrome/browser/ui/unload_controller.h"\n', '#include "chrome/browser/ui/unload_controller.h"\n' + INCLUDE),
+    (UNLOAD, "  // `CanCloseWithInProgressDownloads()` may trigger a modal dialog.\n",
+     "  if (int count = 0; cra_desktop::g_asks_about_downloads &&\n"
+     "                     OkToCloseWithInProgressDownloads(&count) == DownloadCloseType::kBrowserShutdown &&\n"
+     "                     cra_desktop::g_asks_about_downloads(browser_)) {\n    return WarnBeforeClosingResult::kDoNotClose;\n  }\n\n"
+     "  // `CanCloseWithInProgressDownloads()` may trigger a modal dialog.\n"),
+    # patches/cra-session-cookies: Cra restores its own tabs, so a site's sign-in kept in a session cookie lasts too.
+    (PROFILE, '#include "chrome/browser/profiles/profile_impl.h"\n', '#include "chrome/browser/profiles/profile_impl.h"\n' + INCLUDE),
+    (PROFILE, "bool ProfileImpl::ShouldRestoreOldSessionCookies() {\n#if BUILDFLAG(IS_ANDROID)\n",
+     "bool ProfileImpl::ShouldRestoreOldSessionCookies() {\n  if (cra_desktop::g_takes_window) {\n    return true;\n  }\n#if BUILDFLAG(IS_ANDROID)\n"),
+    (PROFILE, "          features::kClearSessionStorageDiskStateOnStartup)) {\n    return false;\n  }\n",
+     "          features::kClearSessionStorageDiskStateOnStartup) ||\n      cra_desktop::g_takes_window /* as the cookies */) {\n    return false;\n  }\n"),
+    # The link under the pointer.
+    ("chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc",
+     "                                                 const GURL& url) {\n  std::vector<StatusBubble*> status_bubbles =\n",
+     "                                                 const GURL& url) {\n"
+     "  if (cra_desktop::g_target_url && cra_desktop::g_target_url(source, url)) {\n    return;\n  }\n"
+     "  std::vector<StatusBubble*> status_bubbles =\n"),
+    # Cra's toast says the zoom.
+    ("chrome/browser/ui/views/frame/browser_view.cc",
+     "  toolbar_button_provider()->ZoomChangedForActiveTab(can_show_bubble &&\n",
+     "  can_show_bubble = can_show_bubble && !(cra_desktop::g_is_cra && cra_desktop::g_is_cra(browser_.get()));\n"
+     "  toolbar_button_provider()->ZoomChangedForActiveTab(can_show_bubble &&\n"),
+    # "Open <program>?" is Cra's sheet.
+    (PROGRAMS, '#include "chrome/browser/ui/views/external_protocol_dialog.h"\n',
+     '#include "chrome/browser/ui/views/external_protocol_dialog.h"\n' + INCLUDE),
+    (PROGRAMS, "  // Windowing system takes ownership.\n  new ExternalProtocolDialog(",
+     "  if (cra_desktop::g_open_app && cra_desktop::g_open_app(web_contents, url, initiating_origin, initiator_document, program_name)) {\n"
+     "    return;\n  }\n\n  // Windowing system takes ownership.\n  new ExternalProtocolDialog("),
+    # patches/cra-page-menu.
+    (MENU, '#include "chrome/browser/renderer_context_menu/render_view_context_menu.h"\n',
+     '#include "chrome/browser/renderer_context_menu/render_view_context_menu.h"\n' + INCLUDE),
+    (MENU, "        !took_simplified_page_items_path) {\n      AppendReadAnythingItem();\n    }\n  }\n}\n",
+     "        !took_simplified_page_items_path) {\n      AppendReadAnythingItem();\n    }\n  }\n\n"
+     "  if (cra_desktop::g_page_menu_built) {\n    cra_desktop::g_page_menu_built(source_web_contents_, params_, &menu_model_);\n  }\n}\n"),
+    (MENU, "bool RenderViewContextMenu::IsCommandIdEnabled(int id) const {\n",
+     "bool RenderViewContextMenu::IsCommandIdEnabled(int id) const {\n"
+     "  if (id == cra_desktop::kMenuOpenLinkSplitView || id == cra_desktop::kMenuOpenLinkLittleWindow) {\n    return true;\n  }\n"),
+    (MENU, "void RenderViewContextMenu::ExecuteCommand(int id, int event_flags) {\n",
+     "void RenderViewContextMenu::ExecuteCommand(int id, int event_flags) {\n"
+     "  if (cra_desktop::g_page_menu_command && cra_desktop::g_page_menu_command(source_web_contents_, params_, id)) {\n"
+     "    command_executed_ = true;\n    return;\n  }\n"),
+    # patches/cra-page-window-bounds: beside the sidebar, outerWidth - innerWidth looks like open DevTools to a site.
+    (VIEW, '#include "content/browser/renderer_host/render_widget_host_view_aura.h"\n',
+     '#include "content/browser/renderer_host/render_widget_host_view_aura.h"\n\n' + HERE),
+    (VIEW, "gfx::Rect RenderWidgetHostViewAura::GetBoundsInScreen() {\n",
+     "gfx::Rect RenderWidgetHostViewAura::GetBoundsInScreen() {\n"
+     "  if (gfx::Rect column; widget_type_ == WidgetType::kFrame && cra_desktop::g_page_window &&\n"
+     "                        cra_desktop::g_page_window(window_, &column)) {\n    return column;\n  }\n"),
 ]

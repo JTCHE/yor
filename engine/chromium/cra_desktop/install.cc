@@ -34,7 +34,9 @@
 #include "cra_desktop/install_prompt.h"
 #include "cra_desktop/interface_ui.h"
 #include "cra_desktop/media.h"
+#include "cra_desktop/page_menu.h"
 #include "cra_desktop/page_orders.h"
+#include "cra_desktop/page_tells.h"
 #include "cra_desktop/permission_hook.h"
 #include "cra_desktop/permission_prompt.h"
 #include "cra_desktop/picture_controls.h"
@@ -219,6 +221,16 @@ void Install() {
     }
     return true;
   };
+  g_closing_without_asking = &CraView::ClosesUnasked;
+  g_asks_about_downloads = [](BrowserWindowInterface* browser) {
+    CraView* view = CraView::ForBrowser(browser);
+    return view && ShellLibrary::Get().Send(view->window(), R"({"do":"lastCloses"})");
+  };
+  g_is_cra = [](const BrowserWindowInterface* browser) { return CraView::ShowingFor(browser) != nullptr; };
+  g_page_window = &CraView::PageWindow;
+  g_page_menu_built = &BuildPageMenu;
+  g_page_menu_command = &RunPageMenu;
+  InstallPageTells();
   g_document_factories = &AddMediaFactory;
   g_boost_tint = &BoostTint;
   g_split = [](BrowserWindowInterface* browser, content::WebContents* from, const GURL& url) {

@@ -1,0 +1,136 @@
+#include "cra_desktop/page_menu.h"
+
+#include <optional>
+#include <string>
+
+#include "base/json/json_writer.h"
+#include "base/logging.h"
+#include "base/strings/string_util.h"
+#include "base/strings/utf_string_conversions.h"
+#include "base/values.h"
+#include "chrome/app/chrome_command_ids.h"
+#include "chrome/browser/browser_process.h"
+#include "chrome/browser/cra_desktop_hooks.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/search_engines/template_url_service_factory.h"
+#include "components/search_engines/template_url.h"
+#include "components/search_engines/template_url_service.h"
+#include "content/public/browser/context_menu_params.h"
+#include "content/public/browser/web_contents.h"
+#include "cra_desktop/cra_view.h"
+#include "cra_desktop/shell_library.h"
+#include "third_party/blink/public/mojom/context_menu/context_menu.mojom.h"
+#include "ui/menus/simple_menu_model.h"
+
+namespace cra_desktop {
+namespace {
+
+// No separator first, last or twice in a row, among the items that show.
+void TidySeparators(ui::SimpleMenuModel* model) {
+  bool separator_after = true;  // walking back from the end, which counts as one
+  for (size_t i = model->GetItemCount(); i-- > 0;) {
+    if (model->GetTypeAt(i) != ui::MenuModel::TYPE_SEPARATOR) {
+      separator_after = separator_after && !model->IsVisibleAt(i);
+    } else if (separator_after) {
+      model->RemoveItemAt(i);
+    } else {
+      separator_after = true;
+    }
+  }
+  for (size_t i = 0; i < model->GetItemCount();) {
+    if (model->GetTypeAt(i) == ui::MenuModel::TYPE_SEPARATOR) {
+      model->RemoveItemAt(i);
+    } else if (model->IsVisibleAt(i)) {
+      break;
+    } else {
+      ++i;
+    }
+  }
+}
+
+std::u16string SearchEngine(content::WebContents* contents) {
+  TemplateURLService* engines = TemplateURLServiceFactory::GetForProfile(Profile::FromBrowserContext(contents->GetBrowserContext()));
+  const TemplateURL* engine = engines ? engines->GetDefaultSearchProvider() : nullptr;
+  return engine ? engine->short_name() : std::u16string();
+}
+
+void Send(content::WebContents* contents, const char* what, const GURL& url) {
+  base::DictValue told;
+  told.Set("do", what);
+  told.Set("id", CraView::TabAnywhere(contents));
+  told.Set("url", url.spec());
+  ShellLibrary::Get().Send(CraView::WindowOf(contents), base::WriteJson(told).value_or("{}"));
+}
+
+}  // namespace
+
+void BuildPageMenu(content::WebContents* contents, const content::ContextMenuParams& params, ui::SimpleMenuModel* model) {
+  if (!contents || CraView::TabAnywhere(contents).empty()) {
+    return;
+  }
+  // Under New Window: Split View, then Little Window, which incognito has none of.
+  if (std::optional<size_t> at = model->GetIndexOfCommandId(IDC_CONTENT_CONTEXT_OPENLINKNEWWINDOW)) {
+    model->InsertItemAt(*at + 1, kMenuOpenLinkSplitView, u"Open Link in Split View");
+    if (!contents->GetBrowserContext()->IsOffTheRecord()) {
+      model->InsertItemAt(*at + 2, kMenuOpenLinkLittleWindow, u"Open Link in Little Window");
+    }
+  }
+  for (int id : {IDC_CONTENT_CONTEXT_GENERATE_QR_CODE, IDC_CONTENT_CONTEXT_OPENLINKINPROFILE, IDC_CONTENT_CONTEXT_OPENLINKSPLITVIEW,
+                 IDC_CONTENT_CONTEXT_OPENLINKBOOKMARKAPP, IDC_CONTENT_CONTEXT_SEARCHLENSFORVIDEOFRAME,
+                 IDC_CONTENT_CONTEXT_SEARCHWEBFORVIDEOFRAME, IDC_CONTENT_CONTEXT_OPEN_IN_READING_MODE,
+                 IDC_CONTENT_CONTEXT_LISTEN_TO_THIS_PAGE}) {
+    while (std::optional<size_t> at = model->GetIndexOfCommandId(id)) {
+      model->RemoveItemAt(*at);
+    }
+  }
+  TidySeparators(model);
+  // Translate sits with Save As…, Print… and Cast…: no separator before it.
+  if (std::optional<size_t> translate = model->GetIndexOfCommandId(IDC_CONTENT_CONTEXT_TRANSLATE); translate && *translate > 0) {
+    size_t before = *translate - 1;
+    while (before > 0 && model->GetTypeAt(before) != ui::MenuModel::TYPE_SEPARATOR && !model->IsVisibleAt(before)) {
+      --before;
+    }
+    if (model->GetTypeAt(before) == ui::MenuModel::TYPE_SEPARATOR) {
+      model->RemoveItemAt(before);
+    }
+  }
+  // Selected text: Search <engine> for "…" before Copy, but not with a link.
+  const std::optional<size_t> search = model->GetIndexOfCommandId(IDC_CONTENT_CONTEXT_SEARCHWEBFOR);
+  const std::optional<size_t> copy = model->GetIndexOfCommandId(IDC_CONTENT_CONTEXT_COPY);
+  if (params.link_url.is_empty() && !params.is_editable && search && copy && *search > *copy) {
+    const std::u16string label = model->GetLabelAt(*search);
+    model->RemoveItemAt(*search);
+    model->InsertItemAt(*copy, IDC_CONTENT_CONTEXT_SEARCHWEBFOR, label);
+  }
+  // Google Lens's item becomes the engine's own search for the picture. Its words are English alone: in another language
+  // Chrome's item stays, as on the Mac.
+  if (std::optional<size_t> lens = model->GetIndexOfCommandId(IDC_CONTENT_CONTEXT_SEARCHLENSFORIMAGE);
+      lens && base::StartsWith(g_browser_process->GetApplicationLocale(), "en")) {
+    if (const std::u16string engine = SearchEngine(contents); !engine.empty()) {
+      model->RemoveItemAt(*lens);
+      model->InsertItemAt(*lens, IDC_CONTENT_CONTEXT_SEARCHWEBFORIMAGE, u"Search " + engine + u" for Image");
+    }
+  }
+  TidySeparators(model);
+  // For desktop/tests/page_menu_test.mjs: --vmodule=page_menu=1.
+  if (VLOG_IS_ON(1)) {
+    for (size_t i = 0; i < model->GetItemCount(); ++i) {
+      if (model->IsVisibleAt(i)) {
+        VLOG(1) << "page menu: " << (model->GetTypeAt(i) == ui::MenuModel::TYPE_SEPARATOR ? "-" : base::UTF16ToUTF8(model->GetLabelAt(i)));
+      }
+    }
+    VLOG(1) << "page menu shown";
+  }
+}
+
+bool RunPageMenu(content::WebContents* contents, const content::ContextMenuParams& params, int command) {
+  if (command != kMenuOpenLinkSplitView && command != kMenuOpenLinkLittleWindow) {
+    return false;
+  }
+  if (contents) {
+    Send(contents, command == kMenuOpenLinkSplitView ? "openLinkInSplit" : "openLinkInLittle", params.link_url);
+  }
+  return true;
+}
+
+}  // namespace cra_desktop
