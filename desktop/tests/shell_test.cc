@@ -897,6 +897,12 @@ void Pages() {
   Expect(Open("https://child.test/", source.c_str(), 1, child) == 1 && Selected() == child && Has("\"back\":true"), "a link's tab goes back");
   Expect(Send(R"({"do":"pageCommitted","id":")" + std::string(child) + R"(","url":"https://child.test/"})") && Send(R"({"do":"perform","title":"goBack"})") && Selected() == child, "is asked");
   Expect(answers(child, true) && !Has(child) && Selected() == source, "to the page the link was on");
+  // And two fingers do the same, where the engine finds nothing behind the page.
+  const auto swipes = [&](const std::string& page, bool ends) { return Send(R"({"do":"swipesBack","id":")" + page + R"(","on":)" + (ends ? "true}" : "false}")); };
+  Expect(!swipes(source, false) && Open("https://child.test/", source.c_str(), 1, child) == 1 && Send(R"({"do":"pageCommitted","id":")" + std::string(child) + R"(","url":"https://child.test/"})"), "a page that came from nowhere stays");
+  orders.clear();
+  Expect(swipes(child, false) && !told("leavePage", child) && swipes(child, true) && told("leavePage", child), "a swipe asks first, then closes a link's tab");
+  Expect(answers(child, true) && !Has(child) && Selected() == source, "to the page it came from");
 
   // The link under the pointer, and what a click with the keys held does.
   Send(R"({"do":"deactivateWindow"})");

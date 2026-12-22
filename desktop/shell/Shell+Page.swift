@@ -182,6 +182,10 @@ extension Shell {
                 return false
             }
             order("exitFullscreen", id: id)
+        // ChromiumHistorySwipe: two fingers back on a page with nothing behind it; `on`: they went all the way. True: Cra closes it.
+        case .swipesBack:
+            guard let id = command.id, let close = swipeBackClose(id) else { return false }
+            if command.on == true { close() }
         case .appAsked: return askForApp(command)
         case .page: return act(overPage: command)
         case .openLinkInLittle:
@@ -274,6 +278,17 @@ extension Shell {
     func peekGone(_ id: UUID) {
         guard peeks.gone(id) else { return }
         leave(.peek(id), asking: hasPage(id) ? [id] : [])
+    }
+
+    /// What the swipe back closes: a tab a link opened, a Little Window (#495), and a Peek with its setting on (#2062).
+    private func swipeBackClose(_ id: UUID) -> (() -> Void)? {
+        let nav = pageNavs[id]?.back == true, peek = shownPeek?.id == id
+        if peek || littlePage?.id == id {
+            guard LittleWindowBack.step(pageCanGoBack: nav, hasPage: true, peek: peek, peekClosesOnBack: store.settings.peekClosesOnBack) == .close else { return nil }
+            return peek ? { self.close(peek: id, by: .escape(prefersConfirmation: false)) } : { self.closeLittle() }
+        }
+        guard store.item(id)?.isTab == true, case .close = store.backStep(id, canGoBack: nav) else { return nil }
+        return { self.goBack(id) }
     }
 
     /// Back on a tab with no page before.

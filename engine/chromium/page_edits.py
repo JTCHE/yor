@@ -16,6 +16,7 @@ TAB_DIALOGS = "chrome/browser/ui/views/tab_dialogs_views.cc"
 DELEGATE = "chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc"
 OS_LINKS = "chrome/browser/custom_handlers/chrome_protocol_handler_registry_delegate.cc"
 TAKEN = "chrome/browser/ui/exclusive_access/exclusive_access_manager.cc"
+SWIPE = "content/browser/web_contents/aura/gesture_nav_simple.cc"
 SPELLING = "chrome/browser/spellchecker/spellcheck_hunspell_dictionary.cc"
 
 EDITS = [
@@ -155,6 +156,21 @@ EDITS = [
     (TAB_DIALOGS, "void TabDialogsViews::HideManagePasswordsBubble() {\n",
      "void TabDialogsViews::HideManagePasswordsBubble() {\n"
      "  if (cra_desktop::g_password_prompt_closes) {\n    cra_desktop::g_password_prompt_closes(web_contents_);\n  }\n"),
+    # A swipe back over a page with nothing behind it closes what a link opened (the Mac's ChromiumHistorySwipe.swift).
+    (SWIPE, '#include "content/browser/web_contents/aura/gesture_nav_simple.h"\n',
+     '#include "content/browser/web_contents/aura/gesture_nav_simple.h"\n\n' + HERE),
+    (SWIPE, "// Records user action for the cancelled overscroll.\n",
+     "// Cra closes what a link opened; `goes`: the fingers went all the way.\n"
+     "bool SwipesBack(WebContents* contents, OverscrollMode mode, bool goes) {\n"
+     "  return mode == (base::i18n::IsRTL() ? OVERSCROLL_WEST : OVERSCROLL_EAST) && cra_desktop::g_swipes_back &&\n"
+     "         !contents->GetController().CanGoBack() && cra_desktop::g_swipes_back(contents, goes);\n}\n\n"
+     "// Records user action for the cancelled overscroll.\n"),
+    (SWIPE, "    RecordAction(base::UserMetricsAction(\"Overscroll_Navigated.Back\"));\n  } else {\n",
+     "    RecordAction(base::UserMetricsAction(\"Overscroll_Navigated.Back\"));\n"
+     "  } else if (SwipesBack(web_contents_, overscroll_mode, /*goes=*/true)) {\n"
+     "    // Closed on a later turn.\n  } else {\n"),
+    (SWIPE, "      !ShouldNavigateBack(&controller, mode_)) {\n",
+     "      !ShouldNavigateBack(&controller, mode_) && !SwipesBack(web_contents_, mode_, /*goes=*/false)) {\n"),
     # On Linux it is told this one.
     (VIEW, "gfx::Rect RenderWidgetHostViewAura::GetBoundsInScreenWithoutTransform() {\n",
      "gfx::Rect RenderWidgetHostViewAura::GetBoundsInScreenWithoutTransform() {\n"

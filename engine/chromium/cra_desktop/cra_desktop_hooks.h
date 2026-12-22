@@ -103,6 +103,9 @@ inline bool (*g_outside_link)(const GURL& url) = nullptr;
 // clicked. True: it was Cra's.
 inline bool (*g_external_link)(const GURL& url, bool from_page, bool user_gesture) = nullptr;
 
+// Two fingers swiped back over a page with nothing behind it; `goes`: all the way. True: Cra closes its tab or its window for it, on a later turn.
+inline bool (*g_swipes_back)(content::WebContents* contents, bool goes) = nullptr;
+
 // The ways a document of the origin `document` has to addresses of its own: Library ▸ Media's files, for the interface.
 inline void (*g_document_factories)(const std::optional<url::Origin>& document,
                                     std::map<std::string, mojo::PendingRemote<network::mojom::URLLoaderFactory>>* factories) = nullptr;
