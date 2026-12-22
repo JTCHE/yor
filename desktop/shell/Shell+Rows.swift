@@ -30,7 +30,9 @@ extension Shell {
         let group = group(for: id), own = store.spaceID(ofItem: id), folder = into.isFolder && !into.isLiveFolder && index == 0
         guard !group.contains(where: { $0 == list || store.folderChain(of: list).contains($0) }) else { return false }
         if copying, SidebarOptionDrop.copies(allowsCopy: true, allowsMove: false, draggedIsTab: store.item(id)?.isTab == true, picked: group.count, place: folder ? .folder : .slot) {
-            return store.withPinningWindow(window) { store.copyTab(id, to: list, index: index ?? into.children.count, window: window) } != nil
+            var made: SidebarItem?
+            store.withPinningWindow(window) { made = store.copyTab(id, to: list, index: index ?? into.children.count, window: window) }
+            return made != nil
         }
         store.withPinningWindow(window) {
             if folder, !store.isExpanded(list) { store.dropIntoFolder(group, folder: list) } else { store.moveItems(group, to: list, index: index ?? into.children.count) }
