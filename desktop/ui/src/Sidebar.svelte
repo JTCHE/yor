@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Address from "./Address.svelte";
+  import { shownAddress } from "./address";
   import DownloadBadge from "./DownloadBadge.svelte";
   import UpdateCard from "./UpdateCard.svelte";
   import Downloads from "./Downloads.svelte";
@@ -12,7 +12,8 @@
   import LibraryButton from "./LibraryButton.svelte";
   import Lights from "./Lights.svelte";
   import BoostSparks from "./BoostSparks.svelte";
-  import { createMenu, folderMenu, pickedMenu, spaceMenu, splitMenu, tabMenu, type MenuItem } from "./menus";
+  import Address from "./Address.svelte";
+  import { appMenu, createMenu, folderMenu, pickedMenu, spaceMenu, splitMenu, tabMenu, type MenuItem } from "./menus";
   import { moves, reveal, sidebar as sidebarSlide, sidebarMs, slide, tuck } from "./motion";
   import { fade } from "svelte/transition";
   import { marks } from "./PluginMark.svelte";
@@ -20,8 +21,8 @@
   import SpaceIcon from "./SpaceIcon.svelte";
   import TabRow, { drag, endDrag, land, overEnd } from "./TabRow.svelte";
 
-  let { shell, space, tab, colours, width, way, still, send, open, settled, gone }: {
-    shell: ShellState; space: Space; tab?: Row; colours?: string; width: number; way: number; /** The Library uncovers it: it is there at once. */ still: boolean; send: (c: Command) => void;
+  let { shell, appMenuHere, space, tab, colours, width, way, still, send, open, settled, gone }: {
+    shell: ShellState; /** Not at the end of a page's bar. */ appMenuHere: boolean; space: Space; tab?: Row; colours?: string; width: number; way: number; /** The Library uncovers it: it is there at once. */ still: boolean; send: (c: Command) => void;
     open: (items: MenuItem[], x: number, y: number, up?: boolean) => void;
     /** It stopped moving; `docked` when it came from over the page. */
     settled: (docked: boolean) => void;
@@ -95,7 +96,7 @@
   {#if floats || docking}<div class="ground" style:background={space.palette.ground}>
     {#if space.palette.grain}<i style:background-image="url(./grain/{space.palette.grain.texture}.png)" style:opacity={space.palette.grain.opacity} style:mix-blend-mode={space.palette.grain.blend}></i>{/if}
   </div>{/if}
-  {#if !shell.row}<header data-drag class={{ caption: shell.caption }}>
+  <header data-drag class={{ caption: shell.caption }}>
     {#if !shell.caption}<Lights {send} />{/if}
     {#if !narrow}<button class="toggle" data-control aria-label="Hide Sidebar" onclick={() => perform("toggleSidebar")}><Icon name="sidebar" /></button>{/if}
     <span class="fill"></span>
@@ -104,7 +105,7 @@
       <button aria-label="Forward" disabled={!shell.forward} {@attach histories(true)} onclick={() => perform("goForward")}><Icon name="forward" /></button>
       <button aria-label="Reload" onclick={() => perform("reload")}><Icon name="reload" /></button>
     </div>{/if}
-  </header>{/if}
+  </header>
   {#if !shell.addressInBar}<Address {shell} {tab} {send} {open} />{/if}
 
   <div class="column" bind:this={list}>
@@ -158,6 +159,7 @@
           onclick={() => send({ do: "focusSpace", id: s.id })}>{#if s.emoji || s.symbol || s.image}<SpaceIcon icon={s} size={11} picture={16} />{/if}</button>
       {/each}
     </div>
+    {#if appMenuHere}<button class="side" aria-label="Cra menu" title="Cra menu" onclick={(e) => { const b = e.currentTarget.getBoundingClientRect(); open(appMenu(shell), b.x, b.y - 6, true); }}><Icon name="more" /></button>{/if}
     {#if shell.incognito}<span class="side"></span>{:else}<button class="side add" aria-label="Create" onclick={(e) => { const b = e.currentTarget.getBoundingClientRect(); open(createMenu(space, shell.standalone), b.x + b.width / 2 - 194, b.y - 10, true); }}><Icon name="plus" /></button>{/if}
   </footer>
 </aside>
@@ -165,7 +167,7 @@
 <style>
   aside { display: flex; flex-direction: column; flex: none; min-width: 0; }
   /* [FloatingSidebarController] 7 % black round it, 5 px out with a 1.5 px Gaussian edge. */
-  .floating { position: absolute; z-index: 2; left: var(--rest); top: calc(var(--rowTop, 0px) + var(--rest)); bottom: var(--rest); border-radius: var(--corner); box-shadow: 0 0 3px 5px rgb(0 0 0 / 0.07); }
+  .floating { position: absolute; z-index: 2; left: var(--rest); top: var(--rest); bottom: var(--rest); border-radius: var(--corner); box-shadow: 0 0 3px 5px rgb(0 0 0 / 0.07); }
   .docking { z-index: 2; }
   .ground { position: absolute; inset: 0; z-index: -1; isolation: isolate; border-radius: inherit; overflow: hidden; }
   .ground i { position: absolute; inset: 0; background-size: 96px; }

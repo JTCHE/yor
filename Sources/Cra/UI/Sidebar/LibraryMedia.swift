@@ -4,12 +4,18 @@ import QuickLookThumbnailing
 import SwiftUI
 
 /// Library ▸ Media's files (MediaLibrary): the folders read off the main thread, top level only,
-/// as Arc reads them. Reading Desktop and Documents asks macOS for access the first time.
+/// as Arc reads them. Reading Desktop and Documents asks macOS for access the first time. While a Media page shows,
+/// its folders are watched and read again as files come and go, so a picture just saved or exported is there.
 @MainActor
 @Observable
 final class MediaScanner {
     static let shared = MediaScanner()
-    @ObservationIgnored private var thumbnails = NSCache<NSString, NSImage>()
+    /// A tile is about 300 KB and the grid holds up to 500 of them.
+    @ObservationIgnored private let thumbnails = {
+        let cache = NSCache<NSString, NSImage>()
+        cache.totalCostLimit = 32 << 20
+        return cache
+    }()
 
     static func url(_ folder: MediaLibrary.Folder) -> URL? {
         let fm = FileManager.default
@@ -37,6 +43,13 @@ final class MediaScanner {
     /// Moves when a page's files change; the pages watch it and read theirs with `files(for:)`.
     private(set) var generation = 0
 
+    /// The folders read so far: only those are watched, since opening one macOS hasn't asked about yet would wait on
+    /// its question.
+    @ObservationIgnored private var read: Set<MediaLibrary.Folder> = []
+    @ObservationIgnored private lazy var watch = FolderWatch(scheduler: LiveScheduler.shared) { [weak self] in self?.foldersChanged() }
+    /// Back in Cra from the app that exported: a file saved over an old one where it is changes nothing in its folder.
+    @ObservationIgnored private var comingForward: NSObjectProtocol?
+
     func rescan(_ folders: [MediaLibrary.Folder], query: String = "", hidden: Set<String> = [], for page: UUID) {
         if let start = scans.ask(Request(folders: folders, query: query, hidden: hidden), for: page) { scan(start) }
     }
@@ -44,7 +57,35 @@ final class MediaScanner {
     func files(for page: UUID) -> [MediaLibrary.File] { scans.files(for: page) ?? [] }
 
     /// A page gone: its files go too.
-    func forget(_ page: UUID) { scans.forget(page) }
+    func forget(_ page: UUID) {
+        scans.forget(page)
+        watchFolders()
+    }
+
+    /// A page on something else than Media: nothing is watched for it.
+    func rest(_ page: UUID) {
+        scans.rest(page)
+        watchFolders()
+    }
+
+    private func foldersChanged() {
+        if let start = scans.foldersChanged() { scan(start) }
+    }
+
+    /// Watches the folders the pages on Media show, once they were read; none while no page does. True when one is new.
+    @discardableResult
+    private func watchFolders() -> Bool {
+        let shown = scans.requests.reduce(into: Set<MediaLibrary.Folder>()) { $0.formUnion($1.folders) }
+        if shown.isEmpty {
+            if let comingForward { NotificationCenter.default.removeObserver(comingForward) }
+            comingForward = nil
+        } else if comingForward == nil {
+            comingForward = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.foldersChanged() }
+            }
+        }
+        return watch.watch(Set(shown.intersection(read).compactMap { Self.url($0)?.path }))
+    }
 
     private func scan(_ request: Request) {
         // One scan at a time; those asked for meanwhile are read next, once each.
@@ -55,13 +96,16 @@ final class MediaScanner {
                 let (changed, next) = self.scans.finished(result)
                 if changed { self.generation &+= 1 }
                 if let next { self.scan(next) }
+                self.read.formUnion(request.folders)
+                // What came between a folder's read and its watch is read now.
+                if self.watchFolders() { self.foldersChanged() }
             }
         }
     }
 
     /// A Quick Look thumbnail, cached; nil until it is drawn, then `done` runs on the main thread.
     func thumbnail(_ file: MediaLibrary.File, size: CGFloat, done: @escaping @MainActor (NSImage) -> Void) -> NSImage? {
-        let key = "\(file.path)|\(file.date.timeIntervalSince1970)" as NSString
+        let key = "\(file.path)|\(file.date.timeIntervalSince1970)|\(Int(size))" as NSString
         if let image = thumbnails.object(forKey: key) { return image }
         let scale = NSScreen.main?.backingScaleFactor ?? 2
         let request = QLThumbnailGenerator.Request(fileAt: URL(fileURLWithPath: file.path), size: CGSize(width: size, height: size),
@@ -70,7 +114,7 @@ final class MediaScanner {
             guard let image = rep?.nsImage else { return }
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
-                    self?.thumbnails.setObject(image, forKey: key)
+                    self?.thumbnails.setObject(image, forKey: key, cost: Int(image.size.width * scale * image.size.height * scale * 4))
                     done(image)
                 }
             }
@@ -172,7 +216,7 @@ final class MediaTile: NSView, NSDraggingSource {
         layer?.addSublayer(rim)
         picture.contentsGravity = .resizeAspect
         layer?.addSublayer(picture)
-        play.image = NSImage(systemSymbolName: "play.fill", accessibilityDescription: "Video")?
+        play.image = NSImage(systemSymbolName: "play.fill", accessibilityDescription: L10n.tr("Video"))?
             .withSymbolConfiguration(.init(pointSize: 24, weight: .regular))
         play.contentTintColor = .white
         play.imageScaling = .scaleNone
@@ -315,12 +359,12 @@ struct MediaOptInCard: View {
                 .font(.system(size: 28, weight: .medium))
                 .foregroundStyle(Color(red: 0.55, green: 0.47, blue: 0.93))
                 .padding(.top, 4)
-            Text("Your Media in the Library").font(.system(size: 13, weight: .semibold))
-            Text("Quickly grab screenshots, images, and videos from your computer by showing them in the Cra Library!")
+            Text(L10n.tr("Your Media in the Library")).font(.system(size: 13, weight: .semibold))
+            Text(L10n.tr("Quickly grab screenshots, images, and videos from your computer by showing them in the Cra Library!"))
                 .font(.system(size: 11.5)).multilineTextAlignment(.center).foregroundStyle(.primary.opacity(0.8))
                 .fixedSize(horizontal: false, vertical: true)
             Button(action: show) {
-                Text("Show Media").font(.system(size: 13, weight: .medium)).foregroundStyle(.white)
+                Text(L10n.tr("Show Media")).font(.system(size: 13, weight: .medium)).foregroundStyle(.white)
                     .frame(maxWidth: .infinity).frame(height: 32)
                     .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .fill(LinearGradient(colors: [Color(red: 0.85, green: 0.55, blue: 0.80), Color(red: 0.40, green: 0.42, blue: 0.95)],
@@ -330,7 +374,7 @@ struct MediaOptInCard: View {
             .padding(.top, 4)
             HStack(alignment: .top, spacing: 4) {
                 Image(systemName: "lock.fill").font(.system(size: 8))
-                Text("Media never leaves your computer and is not viewable by anyone but you.").font(.system(size: 10))
+                Text(L10n.tr("Media never leaves your computer and is not viewable by anyone but you.")).font(.system(size: 10))
             }
             .foregroundStyle(.secondary)
         }
@@ -356,10 +400,7 @@ enum MediaMenu {
             MenuItems.add(m, action.title(isVideo: video)) {
                 switch action {
                 case .copy:
-                    NSPasteboard.general.clearContents()
-                    var objects: [NSPasteboardWriting] = [url as NSURL]
-                    if !video, let image = NSImage(contentsOf: url) { objects.insert(image, at: 0) }
-                    NSPasteboard.general.writeObjects(objects)
+                    FileCopy.put(url, on: AppDelegate.pasteboard)
                 case .sendMessage: NSSharingService(named: .composeMessage)?.perform(withItems: [url])
                 case .airDrop: NSSharingService(named: .sendViaAirDrop)?.perform(withItems: [url])
                 case .showInFinder: NSWorkspace.shared.activateFileViewerSelecting([url])

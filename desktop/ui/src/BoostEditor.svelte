@@ -76,7 +76,7 @@
             {@render square("none", "Reset to original colors", false, () => act("colors"), 42, editor.plain)}
           </div>
           <div class="fonts" style:--picked={look.fontPicked} style:--fontHover={look.fontHover}>
-            {#each look.fonts as font, n (font.name)}<button class={{ picked: editor.font === n }} aria-label={font.name} aria-pressed={editor.font === n} title={font.name} style:font-family={font.family.replace(/^"-apple-system", |^"ui-[a-z]+", /, "")} onclick={() => act("font", { n })}>Aa</button>{/each}
+            {#each look.fonts as font (font.name)}<button class={{ picked: editor.font === font.at }} aria-label={font.name} aria-pressed={editor.font === font.at} title={font.name} style:font-family={font.family.replace(/^"-apple-system", |^"ui-[a-z]+", /, "")} onclick={() => act("font", { n: font.at })}>Aa</button>{/each}
           </div>
           <div class="pair">
             <button class="button" aria-haspopup="menu" title="Change text size" onclick={(e) => under(e, sizeMenu)}>Size</button>

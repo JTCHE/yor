@@ -232,6 +232,18 @@ void CommandBar() {
   Expect(Key('2', kAlt | kShift, kBefore) == 0 || Has("\"spaces\""), "Alt+Shift+2 moves a tab when there is one");
 }
 
+void Addresses() {
+  // One word and a path is a search, until the word was entered as an address (TypedURL.typedHosts).
+  const auto enter = [](const char* typed) { return Key('T', kCtrl, kBefore) == 1 && Send(std::string("{\"do\":\"barQuery\",\"title\":\"") + typed + "\"}") && Send("{\"do\":\"barReturn\"}"); };
+  Expect(enter("wiki/docs") && !Has("\"url\":\"http://wiki/docs\"") && Key('W', kCtrl, kBefore) == 1, "wiki/docs is searched");
+  Expect(enter("wiki/") && Has("\"url\":\"http://wiki/\"") && Key('W', kCtrl, kBefore) == 1, "wiki/ is an address");
+  Expect(enter("wiki/docs") && Has("\"url\":\"http://wiki/docs\"") && Key('W', kCtrl, kBefore) == 1, "then so is wiki/docs");
+  // A Quick Action in JavaScript (main writes it): Return waits for its answer.
+  Expect(enter("hop there"), "a quick action's alias and a word");
+  Until([] { return Has("\"url\":\"https://example.org/hop/there\""); }, "the script names the page");
+  Expect(Key('W', kCtrl, kBefore) == 1, "closed");
+}
+
 // The id a list of the first space goes by, for moveItem.
 std::string List(const std::string& name) {
   const size_t at = state.find("\"" + name + "List\":\"");
@@ -1000,13 +1012,9 @@ void Split() {
   Expect(Send(R"({"do":"selectTab","id":")" + page + R"("})") && Send(R"({"do":"openLinkInSplit","url":"https://split.test/four","id":")" + page + R"("})") &&
              Has("split.test/four") && Has("\"panes\":{"), "a link's Open Link in Split View");
   Expect(Send(R"({"do":"perform","title":"closeSplitPane"})") && !Has("\"panes\":{") && Selected() == page, "Close this Split Pane");
-  if (Has("\"caption\":true")) {
-    Expect(Send(R"({"do":"perform","title":"toggleToolbar"})") && Has("\"row\":true") && Has("\"rowPins\":[") && !Has("\"panes\":{"), "beside Windows' buttons the toolbar is a row over the window, and the page has no bar");
-  } else {
-    Expect(Send(R"({"do":"perform","title":"toggleToolbar"})") && Count("\"focused\":") == 1 && Has("\"kind\":\"addSplit\""), "a page alone has its bar when asked");
-  }
+  Expect(Send(R"({"do":"perform","title":"toggleToolbar"})") && Count("\"focused\":") == 1 && Has("\"kind\":\"addSplit\""), "a page alone has its bar when asked");
   Expect(Has("\"navigationInBar\":true") && Has("\"addressInBar\":true"), "which has the address and the arrows in the sidebar's place");
-  Expect(Send(R"({"do":"perform","title":"toggleToolbar"})") && !Has("\"panes\":{") && !Has("\"navigationInBar\"") && !Has("\"addressInBar\"") && !Has("\"row\""), "and none by default");
+  Expect(Send(R"({"do":"perform","title":"toggleToolbar"})") && !Has("\"panes\":{") && !Has("\"navigationInBar\"") && !Has("\"addressInBar\""), "and none by default");
   {
     char blocked[37] = "";
     const std::string opener = Selected();
@@ -1626,6 +1634,8 @@ void Dialogs() {
   Expect(press(0, ",\"title\":\" Post \"") && In("favorites", "Post"), "with its new name");
   Expect(Send("{\"do\":\"perform\",\"title\":\"favoriteTab\"}") && Act(mail, "archive"), "and put away");
 
+  Expect(Has(R"({"action":"settings","keys":"Ctrl+,","title":"Settings…"})") && Has(R"({"action":"quit","keys":"Ctrl+Q","title":"Quit Cra"})") && Has(R"("title":"Extensions")"), "the app's menu, with its keys");
+  Expect(Send("{\"do\":\"quit\"}") && Has("\"Quit Cra?\"") && press(1), "Quit Cra asks too");
   orders.clear();
   Expect(Key('Q', kCtrl, kBefore) == 1 && Has("\"Quit Cra?\"") && press(1) && orders.find("\"do\":\"quit\"") == std::string::npos, "Ctrl+Q asks");
   Expect(Key('Q', kCtrl, kBefore) == 1 && Key('Q', kCtrl | kRepeat, kInterface) == 1 && Has("\"dialog\":{"), "held down it goes on asking");
@@ -1754,6 +1764,7 @@ int main(int argc, char** argv) {
   const bool syncs = mode.starts_with("sync-") && argc > 2;
   Expect(syncs || mode == "update" || mode == "sidebar" || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || (mode == "places" && argc > 2) || mode == "onboarding",
          "usage: shell_test make|check|live|live-again|archive|import|kept|sidebar|places <ids>|onboarding");
+  if (mode == "sidebar") std::ofstream(std::string(getenv("CRA_DATA_DIR")) + "/quick-action-scripts.json") << R"({"hop": "return 'https://example.org/hop/' + args[0];"})";
   Expect(!Send("{\"do\":\"reopenTab\"}"), "no command before the start");
   Expect(cra_shell_start(&Listen, nullptr) == 1 && calls == 0, "starts, with no window yet");
   Expect(cra_shell_start(&Listen, nullptr) == 0, "starts once");
@@ -1783,6 +1794,7 @@ int main(int argc, char** argv) {
       Sync(mode, argv[2]);
     } else if (mode == "sidebar") {
       Sidebar();
+      Addresses();
     } else if (mode == "import") {
       Import();
     } else if (mode == "kept") {

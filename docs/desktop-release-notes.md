@@ -23,6 +23,8 @@ New in this one:
 - Import from Arc and Chromium on Windows. Zen and Firefox: the profile in use is the one read, and Cra says when Zen's spaces can't be.
 - Links and pages among the downloads open in Cra.
 - Fewer calls to Google when nothing is asked, by the Mac's own patches.
+- A ⋯ menu with Settings, the Library, extensions and new windows; with the address above the page it is at the end of its bar, before Windows' buttons.
+- The original Cra's work up to 22 December: new space icons, less memory for the block lists, fewer writes to the disk.
 - Chromium's fix for CVE-2026-141848.
 
 Known gaps: Netflix and other protected streaming are untried. Easels, captures, the reader, automatic updates and saving passwords aren't there yet.

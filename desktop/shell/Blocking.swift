@@ -93,13 +93,15 @@ enum ChromiumFilterLists {
 final class WebKitContentBlocking {
     static let shared = WebKitContentBlocking()
     func scriptsChanged() {}
+    /// No page of its engine is ever open, so nothing is compiled for one.
+    let isActivated = false
     func set(networkRules: [DesktopNetworkRules.Rule]) {}
+    func setDeferredNetworkRules(hasBlocks: Bool, provide: @escaping (@escaping @MainActor ([DesktopNetworkRules.Rule]) -> Void) -> Void) {}
 }
 final class WebKitBrowser: CraBrowser {}
 final class NativePage: CraBrowser {}
 enum PageEngines {
-    enum Engine { case chromium }
-    @MainActor static func engine(of browser: CraBrowser) -> Engine { .chromium }
+    @MainActor static func engine(of browser: CraBrowser) -> PageEngine { .chromium }
 }
 
 /// Cra's own page scripts (videos, protected media) aren't here yet.

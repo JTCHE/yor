@@ -51,7 +51,7 @@
       </div>
     {:else if item.note}<p>{item.title}</p>
     {:else if item.colours}{@render swatches(item.colours)}
-    {:else}<button style:padding-left={item.depth ? `${9 + item.depth * 16}px` : undefined} class={{ indent: item.indent }} role="menuitem" disabled={item.off} title={item.tip} onclick={() => choose(item)}>{#if item.page}<i class="space"><Favicon url={item.page} /></i>{:else if item.glyph}<i class="space"><Icon name={item.glyph} size={14} /></i>{/if}{@render mark(item.space)}{item.title}{#if item.on}<span class="on">✓</span>{/if}</button>{/if}
+    {:else}<button style:padding-left={item.depth ? `${9 + item.depth * 16}px` : undefined} class={{ indent: item.indent }} role="menuitem" disabled={item.off} title={item.tip} onclick={() => choose(item)}>{#if item.page}<i class="space"><Favicon url={item.page} /></i>{:else if item.glyph}<i class="space"><Icon name={item.glyph} size={14} /></i>{/if}{@render mark(item.space)}{item.title}{#if item.on}<span class="on">✓</span>{/if}{#if item.keys}<span class="keys">{item.keys}</span>{/if}</button>{/if}
   {/each}
 {/snippet}
 
@@ -76,6 +76,7 @@
   .space { display: grid; place-items: center; flex: none; width: 16px; height: 16px; margin-right: 6px; font-style: normal; }
   .indent { padding-left: 25px; }
   .on { margin-left: auto; padding-left: 18px; }
+  .keys { margin-left: auto; padding-left: 28px; opacity: 0.55; }
   p { max-width: 320px; margin: 0; padding: 4px 9px; font-size: 11px; font-weight: 600; opacity: 0.5; }
   .turn { rotate: -90deg; margin-left: 18px; opacity: 0.7; }
   button:hover:not(:disabled), button:focus-visible { background: light-dark(#2f7cf6, #2f6fe0); color: #fff; outline: 0; }

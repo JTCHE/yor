@@ -9,6 +9,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 IMAGE=docker.io/library/swift:6.4.4-jammy
 TO="${1:-${CHROMIUM_ROOT:-$HOME/chromium-cra}/src/out/Cra_linux_x64}/cra"
 [ -f "$REPO/desktop/ui/dist/index.html" ] || { echo "run scripts/desktop-ui.sh build first" >&2; exit 2; }
+[ -z "$(find "$REPO"/desktop/ui/{src,index.html,vite.config.ts} -newer "$REPO/desktop/ui/dist/index.html" -print -quit)" ] || { echo "the interface changed since: run scripts/desktop-ui.sh build again" >&2; exit 2; }
 podman image exists "$IMAGE" || podman pull "$IMAGE"
 mkdir -p "$TO/ui"
 podman run --rm --init --network none --userns=keep-id -e HOME=/tmp -e CONFIG="${SHELL_CONFIG:-release}" \

@@ -8,7 +8,7 @@ export interface Box { x: number; y: number; w: number; h: number }
 export interface Moment extends Box { opacity: number; buttons: number }
 
 const curve = (c: number[]) => bezier(c[0]!, c[1]!, c[2]!, c[3]!);
-const easeOut = curve(look.easeOut), easeOutCubic = curve(look.easeOutCubic), closes = curve(look.close);
+const easeOut = curve(look.easeOut), closes = curve(look.close);
 /** `ease` over `span` (from, for: milliseconds), `t` milliseconds in. */
 const along = (t: number, span: number[], ease: (u: number) => number) => ease((t - span[0]!) / span[1]!);
 
@@ -29,9 +29,11 @@ function between(from: Box, to: Box, p: number, q: number): Box {
   return { x: cx - w / 2, y: cy - h / 2, w, h };
 }
 
-export const openMs = Math.max(...[look.scale, look.height, look.buttons].map((s) => s[0]! + s[1]!));
+export const openMs = Math.max(look.openFor, look.buttons[0]! + look.buttons[1]!);
+/** `t` milliseconds into the open's spring, which goes a little past its place and back. */
+const sprung = (t: number) => (t <= 0 ? 0 : springAt([...look.open, 0], t / 1000));
 export const opening = (from: Box, card: Box, t: number): Moment => ({
-  ...between(from, card, along(t, look.scale, easeOutCubic), along(t, look.height, easeOutCubic)), opacity: along(t, look.fade, easeOut), buttons: along(t, look.buttons, easeOut),
+  ...(t >= look.openFor ? card : between(from, card, sprung(t), sprung(t - look.heightLag))), opacity: along(t, look.fade, easeOut), buttons: along(t, look.buttons, easeOut),
 });
 
 /** `whole`: to the whole area, its link is gone. */

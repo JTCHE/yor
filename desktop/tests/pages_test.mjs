@@ -5,15 +5,16 @@ import { go, list, out, page, pages, picture, real, site, sleep, start, test, un
 Object.assign(pages, {
   "/one": "<title>One</title><p>One</p>",
   "/two": `<title>Two</title><a id=l href=/link/ style="position:fixed;left:0;top:0;width:200px;height:200px">A link</a><p style="margin-top:300px">crab, crab and crab</p>
-    <button id=b style="position:fixed;left:300px;top:0;width:200px;height:200px" onclick="open('/pop?1'); open('/pop?2'); open('/pop?3')">Pop</button>`,
+    <button id=b style="position:fixed;left:300px;top:0;width:200px;height:200px" onclick="window.open('/pop?1'); window.open('/pop?2'); window.open('/pop?3')">Pop</button>`,
   "/pop?1": "<title>Pop 1</title>", "/pop?2": "<title>Pop 2</title>", "/pop?3": "<title>Pop 3</title>",
 });
 
 let seen = [];
 test("pages_test", async () => {
   const log = `${out}/page.log`;
-  const ui = await start("--window-size=1200,820", "--enable-logging", `--log-file=${log}`, "--vmodule=page_menu=1");
+  const ui = await start("--window-size=1200,820", "--enable-logging", `--log-file=${process.argv[2].endsWith("cra-in-wine") ? `Z:${log.replaceAll("/", "\\")}` : log}`, "--vmodule=page_menu=1");
   const at = async (x, y) => (await ui.eval(`(({ x, y }) => [screenX + x + ${x}, screenY + y + ${y}].map(Math.round).join(" "))(document.querySelector("main").getBoundingClientRect())`));
+  await real("tap Control_L+t");
   await go(ui, "/one");
   const first = await page("/one");
   await first.eval(`location.href = "/two"`);
@@ -64,6 +65,9 @@ test("pages_test", async () => {
   await sleep(300);
 
   await real(`click ${await at(400, 100)}`);
+  await until("the click's own pop-up comes in front", () => ui.eval(`document.querySelector("[aria-current=page]")?.textContent.includes("Pop 1")`));
+  await ui.eval(`[...document.querySelectorAll("nav .title")].find((e) => e.textContent === "Two").click()`);
+  await until("back on the page", () => ui.eval(`document.querySelector("[aria-current=page]")?.textContent.includes("Two")`));
   await until("the pop-ups held back are offered", () => ui.eval(`!!document.querySelector(".popups")`));
   await ui.eval(`document.querySelector(".popups").click()`);
   await until("in a menu", () => ui.eval(`[...document.querySelectorAll("[role=menuitem]")].some((e) => e.textContent.includes("Open All"))`));
