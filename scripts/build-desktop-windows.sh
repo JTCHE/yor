@@ -94,6 +94,9 @@ podman run --rm --init --network none --userns=keep-id --security-opt label=disa
   echo CraShell
   "${swift[@]}" -parse-as-library -module-name CraShell -emit-library -use-ld=lld "${shared[@]}" desktop/shell/*.swift $out/*.obj $out/*/*.o -o $out/CraShell.dll \
     -L "$vc/lib/x64" -L "$kits/lib/$version/um/x64" -L "$kits/lib/$version/ucrt/x64"
+  # The program agents start (docs/mcp.md), with the C runtime inside it.
+  clang -target x86_64-unknown-windows-msvc -O2 -fuse-ld=lld -fms-runtime-lib=static "${c[@]:6}" desktop/mcp/yor_mcp.c -o /cra/yor-mcp.exe \
+    -L "$vc/lib/x64" -L "$kits/lib/$version/um/x64" -L "$kits/lib/$version/ucrt/x64"
   # Every entry point of the C API, and only names Windows has or that come along.
   exported="$(llvm-objdump -p $out/CraShell.dll)"
   for name in $(grep -oE "cra_shell_[a-z_]+\(" desktop/include/cra_shell.h | tr -d "(" | sort -u); do

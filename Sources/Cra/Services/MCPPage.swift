@@ -1,6 +1,8 @@
 import AppKit
 import CraEngine
+#if canImport(ImageIO)
 import ImageIO
+#endif
 
 /// Bounded CDP calls shared by page inspection and native input. No DevTools port is opened.
 @MainActor
@@ -549,6 +551,7 @@ final class MCPPage {
         }
     }
 
+    #if canImport(ImageIO)
     /// `image` (Chromium's capture, at the display's pixels) drawn at `size` pixels, as a JPEG at MCPScreenshot.quality.
     static func jpeg(_ image: Data, size: CGSize) -> Data? { encode(image, size: size, format: .jpeg) }
 
@@ -627,6 +630,7 @@ final class MCPPage {
         CGImageDestinationAddImage(destination, finalImage, options)
         return CGImageDestinationFinalize(destination) ? out as Data : nil
     }
+    #endif
 
     func run(_ name: String, arguments: [String: Any], cdp: MCPCDP, allowsScripts: Bool = false, owner: UUID? = nil) async throws -> [String: Any] {
         // A windowless agent page has no delegate to hear its commits: each call notes one, so a page that showed a

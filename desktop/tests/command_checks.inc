@@ -148,7 +148,7 @@ void AppMenu() {
   Expect(Has(R"("title":"File","under":[[)") && Has(R"("title":"Troubleshooting","under":[[)") && Has(R"("action":"copyURLQuote")"), "the Mac's menus are in the ⋯ menu");
   Expect(Has(R"("title":"Websites will use:")") && Has(R"("action":"appearanceAutomatic","on":true)"), "with what is in force ticked");
   Expect(Has(R"("action":"readerMode")") && Has(R"("action":"newEasel")"), "Reader and easels among them");
-  Expect(!Has(R"("action":"connectAgent")"), "but nothing Cra doesn't have here");
+  Expect(Has(R"("action":"connectAgent")") && !Has(R"("action":"rebuildArcProfiles")"), "Connect an Agent\u2026 too, but nothing Cra doesn't have here");
 }
 
 void Routes() {

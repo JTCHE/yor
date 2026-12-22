@@ -7,6 +7,7 @@ DIALOGS = "components/javascript_dialogs/app_modal_dialog_manager.cc"
 UNLOAD = "chrome/browser/ui/unload_controller.cc"
 PROFILE = "chrome/browser/profiles/profile_impl.cc"
 PROGRAMS = "chrome/browser/ui/views/external_protocol_dialog.cc"
+MENUS = "chrome/browser/ui/views/tab_contents/chrome_web_contents_view_delegate_views.cc"
 MENU = "chrome/browser/renderer_context_menu/render_view_context_menu.cc"
 VIEW = "content/browser/renderer_host/render_widget_host_view_aura.cc"
 ASKS = "chrome/browser/ui/views/javascript_tab_modal_dialog_view_views.cc"
@@ -80,6 +81,13 @@ EDITS = [
      "  if (cra_desktop::g_open_app && cra_desktop::g_open_app(web_contents, url, initiating_origin, initiator_document, program_name)) {\n"
      "    return;\n  }\n\n  // Windowing system takes ownership.\n  new ExternalProtocolDialog("),
     # patches/cra-page-menu.
+    # An agent's right click is the page's alone (cra_desktop/agents.h).
+    (MENUS, '#include "chrome/browser/ui/views/tab_contents/chrome_web_contents_view_delegate_views.h"\n',
+     '#include "chrome/browser/ui/views/tab_contents/chrome_web_contents_view_delegate_views.h"\n' + INCLUDE),
+    (MENUS, "  BuildMenuAsync(render_frame_host, params,\n                 base::BindOnce(&ChromeWebContentsViewDelegateViews::ShowMenu,\n",
+     "  if (auto* page = content::WebContents::FromRenderFrameHost(&render_frame_host);\n"
+     "      cra_desktop::g_menu_comes_up && !cra_desktop::g_menu_comes_up(page)) {\n    page->NotifyContextMenuClosed(GURL());\n    return;\n  }\n"
+     "  BuildMenuAsync(render_frame_host, params,\n                 base::BindOnce(&ChromeWebContentsViewDelegateViews::ShowMenu,\n"),
     (MENU, '#include "chrome/browser/renderer_context_menu/render_view_context_menu.h"\n',
      '#include "chrome/browser/renderer_context_menu/render_view_context_menu.h"\n' + INCLUDE),
     (MENU, "        !took_simplified_page_items_path) {\n      AppendReadAnythingItem();\n    }\n  }\n}\n",

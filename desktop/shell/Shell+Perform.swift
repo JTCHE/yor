@@ -20,7 +20,7 @@ extension Shell {
         ReplacePinCommand.id, NewDocumentApp.commandID, "settings", "openExtensions", "clearCache", "clearCookies", "clearSiteData", "toggleToolbar",
         "revealTab", "openLibrary", "showArchive", "viewMedia", "viewBoosts", "viewEasels", "newBoost", "newEasel", "manageSpaces", "newWindow", "newIncognitoWindow", "newBlankWindow",
         "promoteLittleWindow", "littleWindowOpenInMenu", "newLittleWindow", "closeLittleWindows", OpenTabInLittleWindow.action,
-        "importData", "toggleDeveloperMode", "readerMode", "installApp", "notifyMe", "pictureInPicture", "pauseAllMedia", "newProfile", "changeProfile", "checkForUpdates", "joinNextMeeting",
+        "importData", "connectAgent", "toggleDeveloperMode", "readerMode", "installApp", "notifyMe", "pictureInPicture", "pauseAllMedia", "newProfile", "changeProfile", "checkForUpdates", "joinNextMeeting",
         "exportDiagnostics", "revealData", "copyAppInfo",
     ]
 
@@ -94,6 +94,8 @@ extension Shell {
             commandBar.close()
             return perform(capture: id)
         }
+        // MainWindowController.takeOverFromAgent: an agent at work is stopped before the page is.
+        if id == "stop", little == nil ? agents.pills.takeOver() : littlePage.flatMap({ shared.handoffs[$0.id] })?.takeOverHandoff() == true { return }
         if perform(easel: id) { return }
         if little != nil, Self.findCommands.contains(id) { return perform(find: id) }
         if little != nil, perform(little: id) { return }
@@ -194,6 +196,7 @@ extension Shell {
             unload(current)
         case "clearToday": store.clearToday(space, playing: audible)
         case "settings": if settingsPage == nil { open(settings: .general) } else { settingsPage = nil }
+        case "connectAgent": open(settings: .agents)
         case "importData": if importFlow == nil { (settingsPage, importFlow) = (nil, ImportFlow(shared)) }
         case "checkForUpdates":
             settingsPage = nil

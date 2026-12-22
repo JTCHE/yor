@@ -6,13 +6,13 @@ import Foundation
 /// same way. Files someone else wrote, with no marker of ours, are left alone.
 public enum MCPCommandLineInstall {
     /// The script's second line: ours, so Cra may rewrite it.
-    public static let scriptMarker = "# Written by Cra (Settings ▸ AI ▸ Agents ▸ Command line). Cra rewrites this file."
+    public static var scriptMarker: String { MCPBrand.words("# Written by Cra (Settings ▸ AI ▸ Agents ▸ Command line). Cra rewrites this file.") }
     /// Earlier markers written by older Cra versions, still recognized as ours so Cra upgrades them cleanly.
     public static let legacyScriptMarkers: [String] = [
         "# Written by Cra (Settings ▸ Agents ▸ Command line). Cra rewrites this file.",
     ]
     /// The skill's first line after its front matter.
-    public static let skillMarker = "<!-- Written by Cra."
+    public static var skillMarker: String { MCPBrand.words("<!-- Written by Cra.") }
 
     /// Whether `text` carries the current or a legacy Cra script marker.
     public static func hasScriptMarker(_ text: String) -> Bool {
@@ -24,25 +24,40 @@ public enum MCPCommandLineInstall {
 
     /// cra, or cra-dev for the development build, so the two never replace each other.
     public static func commandName(bundleIdentifier: String?) -> String {
-        bundleIdentifier?.hasSuffix(".dev") == true ? "cra-dev" : "cra"
+        MCPBrand.command(dev: bundleIdentifier?.hasSuffix(".dev") == true)
     }
 
-    public static func script(executable: String) -> String {
+    /// The command's file: a script without an ending, or a .cmd on Windows, where agents' shells run no other.
+    public static func fileName(command: String, windows: Bool = onWindows) -> String { windows ? command + ".cmd" : command }
+    #if os(Windows)
+    public static let onWindows = true
+    #else
+    public static let onWindows = false
+    #endif
+
+    public static func script(executable: String, windows: Bool = onWindows) -> String {
+        if windows {
+            // "%" starts a name's value there, and a file can have one in its name.
+            return "@echo off\r\nrem \(scriptMarker)\r\n\"\(executable.replacingOccurrences(of: "%", with: "%%"))\" --cli %*\r\n"
+        }
         let quoted = "'" + executable.replacingOccurrences(of: "'", with: "'\\''") + "'"
         return "#!/bin/sh\n\(scriptMarker)\nexec \(quoted) --cli \"$@\"\n"
     }
 
     /// The command on disk: absent, current (runs this Cra), outdated (ours, another location or older marker) or unreadable (not ours).
-    public static func scriptState(_ existing: Data?, executable: String) -> MCPEntryState {
+    public static func scriptState(_ existing: Data?, executable: String, windows: Bool = onWindows) -> MCPEntryState {
         guard let existing else { return .absent }
         let text = String(decoding: existing, as: UTF8.self)
-        if text == script(executable: executable) { return .current }
+        if text == script(executable: executable, windows: windows) { return .current }
         return hasScriptMarker(text) ? .outdated : .unreadable
     }
 
     /// The Cra a script of ours runs, nil for a file that isn't ours.
     public static func target(of script: Data) -> String? {
         let text = String(decoding: script, as: UTF8.self)
+        if hasScriptMarker(text), text.hasPrefix("@echo off"), let line = text.split(whereSeparator: \.isNewline).first(where: { $0.hasSuffix("\" --cli %*") }) {
+            return String(line.dropFirst().dropLast("\" --cli %*".count)).replacingOccurrences(of: "%%", with: "%")
+        }
         guard hasScriptMarker(text), let line = text.split(separator: "\n").first(where: { $0.hasPrefix("exec '") }),
               line.hasSuffix(" --cli \"$@\"") else { return nil }
         let quoted = line.dropFirst("exec ".count).dropLast(" --cli \"$@\"".count)

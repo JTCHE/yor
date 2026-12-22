@@ -63,6 +63,15 @@ public struct DesktopTabSleep: Sendable {
     /// It started or stopped playing sound.
     public mutating func heard(_ id: UUID, now: Date) { pages[id]?.audibleAt = now }
 
+    /// An agent works in the page: the time out of sight starts again (BrowserManager.touchedByAgent). True: it slept, to wake.
+    public mutating func touched(_ id: UUID, now: Date) -> Bool {
+        guard let page = pages[id] else { return false }
+        if page.hiddenAt != nil { pages[id]?.hiddenAt = now }
+        pages[id]?.asked = nil
+        pages[id]?.asleep = false
+        return page.asleep
+    }
+
     /// The tabs the windows show now. Gives the sleeping ones among them, to wake.
     public mutating func shows(_ tabs: Set<UUID>, now: Date) -> [UUID] {
         guard tabs != visible else { return [] }

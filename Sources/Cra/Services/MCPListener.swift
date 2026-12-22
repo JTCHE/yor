@@ -1,5 +1,8 @@
+#if !os(Windows)  // AgentsPipes.swift there
 import Foundation
+#if canImport(Darwin)
 import Darwin
+#endif
 
 /// Owns one profile endpoint. A second instance must never unlink the live server's socket.
 final class MCPListener {
@@ -50,3 +53,4 @@ final class MCPListener {
     }
     deinit { stop() }
 }
+#endif

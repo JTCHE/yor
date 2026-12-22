@@ -36,6 +36,7 @@ struct SettingsState: Encodable {
     var card: DesktopMemberCard?
     /// The banner over it: Cra isn't the default browser.
     var asksDefault: Bool?
+    var agents: AgentSettingsState?
     /// What the search finds, once something is typed.
     var found: [DesktopSettings.Found]?
     /// The row a pick went to, lit for a moment: `n` is new each time.
@@ -52,11 +53,11 @@ extension Shell {
                              engines: page == .profiles ? enginesState : nil, profiles: page == .profiles ? profilesState : nil, blockLists: blockListsState, keepActive: keepActiveState, linkHandlers: linkHandlersState, apps: appsState, extensions: extensionsState, containers: containersPage, watches: watchesState, routes: routesState, quickActions: quickActionsState,
                              appIcon: page == .appIcon && shared.appIconTurns >= 0 ? AppIcon.state : nil,
                              card: page == .sync ? memberCard : nil, asksDefault: page == .sync && !shared.isDefaultBrowser ? true : nil,
-                             found: settingsQuery.isEmpty ? nil : foundSettings, lit: settingsLit)
+                             agents: agentSettings, found: settingsQuery.isEmpty ? nil : foundSettings, lit: settingsLit)
     }
 
     private func sections(_ page: DesktopSettings.Page, _ settings: AppSettings) -> [DesktopSettings.Section] {
-        page == .profiles ? profileSections : withSecureDNS(DesktopSettings.sections(page, settings, listsInUse: page == .privacy ? BlockLists.shared.inUse : nil,
+        page == .agents ? DesktopAgents.sections(MCPServer.shared.shownSettings, on: MCPServer.shared.enabled) : page == .profiles ? profileSections : withSecureDNS(DesktopSettings.sections(page, settings, listsInUse: page == .privacy ? BlockLists.shared.inUse : nil,
                                                                        toolbarKeys: bindings.action("toggleToolbar")?.primary.map { DesktopKeys.press(for: $0).display }, system: page == .general ? system : nil,
                                                                        browsers: page == .sync ? ImportSource.allCases.filter { !$0.kind.takesExportedFile && $0.isAvailable }.map(\.name) : [],
                                                                        sync: page == .sync ? syncState : nil, updates: page == .about ? shared.updates.settings : nil,
@@ -102,6 +103,7 @@ extension Shell {
         // They may have changed since.
         shared.tellEngine("secureDNS")
         (sharingExtension, extensionProblem) = (nil, nil)
+        if page == .agents { MCPAgentInstaller.shared.refresh() }
         if page == .extensions { shared.listExtensions(loadedOnly: false) }
         if page == .general { shared.tellEngine("defaultBrowser") }
     }
@@ -127,6 +129,7 @@ extension Shell {
             (settingsPage, engineProblem, engineWaiting, syncNotice) = (nil, nil, nil, nil)
         case .setSetting where settingsPage == .profiles: return set(profile: command)
         case .setSetting where command.title == DesktopSecureDNS.row || command.title == DesktopSecureDNS.customRow: return pick(secureDNS: command.url ?? "", in: command.title ?? "")
+        case .setSetting where command.title.map(DesktopAgents.has) == true: return set(agent: command.title ?? "", to: command.url ?? "")
         case .setSetting where command.title == "blockLists": showsBlockLists = true
         case .setSetting where command.title == "keepActiveSites": showsKeepActive = .active
         case .setSetting where command.title == "lightWebsites": showsKeepActive = .light

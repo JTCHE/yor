@@ -88,7 +88,7 @@ describe("Agents", () => {
     const agents = { on: false, line: "Pick your agent below.", names: ["Codex"], more: 2, allProfiles: true, profiles: [{ name: "Default", on: true, colours: [] }, { id: "p", name: "Work", on: true, colours: [] }], profilesLine: "All profiles",
       tiles: [tile, { ...tile, id: "cursor", name: "Cursor", state: "current", word: "Added" }, { ...tile, id: "gemini-cli", name: "Gemini CLI", popular: false }, { ...tile, id: "vscode", name: "VS Code", installed: false }],
       failed: false, command: { name: "yor", word: "Install", current: false, failed: false }, answered: [{ id: "codex|path:/a", title: "Codex", detail: "Allowed · /a", path: true }], answeredNote: "Note" };
-    const settings = { page: "agents", tab: "max", tabs: [{ id: "max", title: "AI", first: "agents", pages: [{ id: "agents", title: "Agents" }] }],
+    const settings = { page: "agents", tab: "ai", tabs: [{ id: "ai", title: "AI", first: "agents", pages: [{ id: "agents", title: "Agents" }] }],
       sections: [{ title: "What agents may do", rows: [{ id: "agentScripts", title: "Let agents run JavaScript in pages", detail: "", value: "off" }] }], agents } as unknown as SettingsState;
     w.retell((s) => ({ ...s, settings }));
     const named = (name: string) => [...document.querySelectorAll<HTMLElement>("[role=dialog] button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent)!.trim() === name)!;

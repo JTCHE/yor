@@ -52,6 +52,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/drop_data.h"
+#include "cra_desktop/agents.h"
 #include "cra_desktop/app_icon.h"
 #include "cra_desktop/blocking.h"
 #include "cra_desktop/capture.h"
@@ -463,8 +464,13 @@ class CraView::Page : public content::WebContentsObserver {
   void Rename(const std::string& to) {
     ShellLibrary::Get().Send("", Json(base::DictValue().Set("do", "pageGone").Set("id", id)));
     id = to;
+    TellAll();
+  }
+  // What the shell doesn't know of a page that had another id, or was no tab's.
+  void TellAll() {
     new_document_ = true;
     TellPage();
+    TellNav();
     TellMedia(web_contents());
     TellIcon(web_contents());
   }
@@ -933,6 +939,28 @@ void CraView::TellDownloadStarted(content::WebContents* contents) {
   }
 }
 
+// static
+content::WebContents* CraView::PageAnywhere(const std::string& id) {
+  CraView* holder = Holding(id);
+  return holder ? holder->ContentsOf(id) : nullptr;
+}
+
+// static
+std::unique_ptr<content::WebContents> CraView::GiveBack(const std::string& id) {
+  CraView* holder = Holding(id);
+  std::unique_ptr<tabs::TabModel> tab = holder ? holder->Give(id) : nullptr;
+  return tab ? tabs::TabModel::DestroyAndTakeWebContents(std::move(tab)) : nullptr;
+}
+
+// static
+aura::Window* CraView::AnyWindow() {
+  if (aura::Window* seen = SeenWindow()) {
+    return seen;
+  }
+  const auto found = std::ranges::find_if(CraWindows(), [](CraView* view) { return !view->closing_ && view->GetWidget(); });
+  return found == CraWindows().end() ? nullptr : (*found)->GetWidget()->GetNativeWindow();
+}
+
 CraView* CraView::Holding(const std::string& id) {
   const auto found = std::ranges::find_if(CraWindows(), [&](CraView* view) { return view->PageFor(id) != nullptr; });
   return found == CraWindows().end() ? nullptr : *found;
@@ -956,7 +984,7 @@ void CraView::OnShellOrder(const std::string& window, const std::string& json) {
     const std::optional<base::DictValue> told = base::JSONReader::ReadDict(json, base::JSON_PARSE_RFC);
     const base::DictValue* run = told ? told->FindDict("run") : nullptr;
     if (!run || !run->FindString("do") || RunBlocking(*run) || RunDefaultBrowser(*run) || RunInstallAnswer(*run) || RunImport(EngineProfile(), *run) ||
-        RunMedia(*run) || RunFetch(*run) || RunEaselLive(*run) || RunHiddenPage(*run) || RunIcons(*run) || RunAppIcon(*run) || RunAppAnswer(*run) || RunPageAnswer(*run) || RunSecureDNS(*run) || RunDarkWebsites(*run) || RunLinkHandlers(*run) || RunMemory(*run) || RunWebApps(*run) || RunWatchedPages(*run) || RunProfileExtensions(*run)) {
+        RunMedia(*run) || RunFetch(*run) || RunEaselLive(*run) || RunHiddenPage(*run) || RunAgents(*run) || RunIcons(*run) || RunAppIcon(*run) || RunAppAnswer(*run) || RunPageAnswer(*run) || RunSecureDNS(*run) || RunDarkWebsites(*run) || RunLinkHandlers(*run) || RunMemory(*run) || RunWebApps(*run) || RunWatchedPages(*run) || RunProfileExtensions(*run)) {
       return;
     }
     if (*run->FindString("do") == "quit") {
@@ -1359,6 +1387,9 @@ void CraView::RunOrder(const std::string& json) {
     return;
   }
   if (*verb == "activateWindow") {
+    if (GetWidget()->IsMinimized()) {
+      GetWidget()->Restore();
+    }
     GetWidget()->Activate();
   } else if (*verb == "placeWindow" && text) {
     // The card grows into its Little Window.
@@ -1507,7 +1538,8 @@ void CraView::RunOrder(const std::string& json) {
     const std::optional<Tabs> tabs = state ? ReadTabs(*state) : std::nullopt;
     if (tabs && tabs->urls.contains(id) && !PageFor(id)) {
       base::AutoReset<bool> showing(&showing_, true);
-      AddTab(*tabs, id);
+      // 1: nothing in it yet, for an agent that looks at its first load.
+      AddTab(*tabs, id, /*empty=*/run->FindInt("n") == 1);
     }
   } else if (!id.empty() && RunOn(ContentsOf(id), *verb)) {
   } else if (const auto command = kEngineCommands.find(*verb); command != kEngineCommands.end()) {
@@ -2209,11 +2241,13 @@ content::WebContents* CraView::AddPage(TabStripModel& model, const std::string& 
     load.has_user_gesture = true;
     load.was_activated = blink::mojom::WasActivatedOption::kYes;
   }
-  added->GetController().LoadURLWithParams(load);
+  if (!url.empty()) {
+    added->GetController().LoadURLWithParams(load);
+  }
   return added;
 }
 
-content::WebContents* CraView::AddTab(const Tabs& tabs, const std::string& id) {
+content::WebContents* CraView::AddTab(const Tabs& tabs, const std::string& id, bool empty) {
   const std::string folder = ProfileOf(tabs, id);
   Side* side = IsOwn(folder) ? nullptr : SideFor(folder);
   if (!IsOwn(folder) && !side) {
@@ -2226,11 +2260,19 @@ content::WebContents* CraView::AddTab(const Tabs& tabs, const std::string& id) {
       return PageFor(id)->web_contents();
     }
   }
+  // One an agent hands over comes as it is.
+  if (std::unique_ptr<content::WebContents> handed = TakeAgentPage(id, strip.profile())) {
+    content::WebContents* contents = handed.get();
+    strip.InsertWebContentsAt(strip.count(), std::move(handed), ADD_NONE);
+    PageFor(contents)->id = id;
+    PageFor(contents)->TellAll();
+    return contents;
+  }
   const bool clicked = id == tabs.peek && peek_click_ == GURL(tabs.urls.at(id)) && !peek_click_.is_empty();
   if (id == tabs.peek) {
     peek_click_ = GURL();
   }
-  content::WebContents* contents = AddPage(strip, tabs.urls.at(id), /*show=*/false, clicked);
+  content::WebContents* contents = AddPage(strip, empty ? "" : tabs.urls.at(id), /*show=*/false, clicked);
   PageFor(contents)->id = id;
   // Its load began before it had its id, which nobody was told: the loading bar would miss it. After this state is done with.
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce([](base::WeakPtr<CraView> self, const std::string& id) {

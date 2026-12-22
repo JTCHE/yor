@@ -28,6 +28,8 @@ podman run --rm --init --network none --userns=keep-id -e HOME=/tmp -e CONFIG="$
   # What it loads from the toolchain, and what those load.
   LD_LIBRARY_PATH="$runtime" ldd "$lib" | sed -n "s|.* => \($runtime/[^ ]*\) .*|\1|p" | while read -r each; do install -m 755 "$each" /cra/; done
   mv /cra/libCraShell.so.new /cra/libCraShell.so
+  # The program agents start (docs/mcp.md).
+  clang -O2 -Wall -Wextra -Werror desktop/mcp/yor_mcp.c -o /cra/yor-mcp -ldl
   readelf -d /cra/libCraShell.so | grep -E "RUNPATH|RPATH"
   LD_LIBRARY_PATH= ldd /cra/libCraShell.so | { ! grep "not found"; }
   # Only libraries every desktop has, and no newer glibc than Ubuntu 22.04 has.

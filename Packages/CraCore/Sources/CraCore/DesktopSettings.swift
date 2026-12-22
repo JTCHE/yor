@@ -4,7 +4,7 @@ import Foundation
 /// the desktop app does is listed: a switch with no effect would be a lie.
 public enum DesktopSettings {
     public enum Page: String, CaseIterable, Codable, Sendable {
-        case sync, general, profiles, addressBar, sidebar, pages, appIcon, commandBar, previews, behavior, newTabs, views, containers, extensions, shortcuts, about, environment, privacy
+        case sync, general, profiles, addressBar, sidebar, pages, appIcon, commandBar, previews, behavior, newTabs, views, containers, extensions, shortcuts, about, environment, privacy, agents
 
         /// The tab it is, or is listed in.
         public var tab: SettingsTab {
@@ -18,13 +18,14 @@ public enum DesktopSettings {
             case .shortcuts: .shortcuts
             case .about, .environment: .system
             case .privacy: .privacy
+            case .agents: .ai
             }
         }
 
         public var title: String {
             switch self {
             case .sync, .general, .profiles: tab.title
-            case .addressBar, .sidebar, .pages, .appIcon, .about, .environment, .commandBar, .previews, .behavior, .newTabs, .views, .containers: listed?.title ?? tab.title
+            case .addressBar, .sidebar, .pages, .appIcon, .about, .environment, .commandBar, .previews, .behavior, .newTabs, .views, .containers, .agents: listed?.title ?? tab.title
             case .privacy, .extensions, .shortcuts: tab.title
             }
         }
@@ -277,7 +278,7 @@ public enum DesktopSettings {
         // Its lists are DesktopContainers'.
         case .containers: [(nil, ["tabContainersEnabled"])]
         // DesktopProfiles, DesktopExtensionList and DesktopAppIcon have their cards.
-        case .profiles, .extensions, .shortcuts, .appIcon: []
+        case .profiles, .extensions, .shortcuts, .appIcon, .agents: []
         }
     }
 

@@ -106,6 +106,10 @@ public enum MCPAgents {
         if let range = id.range(of: "|path:/", options: .backwards) {
             return .path(String(id[id.index(range.lowerBound, offsetBy: 6)...]))
         }
+        // Windows': a drive first, which no other path here has.
+        if let range = id.range(of: "|path:", options: .backwards), id[range.upperBound...].dropFirst().hasPrefix(":/") {
+            return .path(String(id[range.upperBound...]))
+        }
         return .unknown
     }
 
@@ -139,16 +143,15 @@ public enum MCPAgents {
 
     public static func approvalMessage(via: String, path: String?, signingID: String?,
                                        homeDirectory: String = NSHomeDirectory()) -> String {
-        let from = via.isEmpty ? "" : " It's asking from \(via)."
-        let launcher: String
+        var said = [L10n.tr("While it runs, it can open tabs, read your pages and act in them, signed in as you.")]
+        if !via.isEmpty { said.append(L10n.tr("It's asking from \(via).")) }
         if let path, !path.isEmpty {
-            launcher = " Started by \(abbreviatePath(path, homeDirectory: homeDirectory))."
+            said.append(L10n.tr("Started by \(abbreviatePath(path, homeDirectory: homeDirectory))."))
         } else if let cleanSigningID = normalizedSigningID(signingID) {
-            launcher = " Signed as \(cleanSigningID)."
-        } else {
-            launcher = ""
+            said.append(L10n.tr("Signed as \(cleanSigningID)."))
         }
-        return "While it runs, it can open tabs, read your pages and act in them, signed in as you.\(from)\(launcher) You can take this back in Settings ▸ AI ▸ Agents."
+        said.append(L10n.tr("You can take this back in Settings ▸ AI ▸ Agents."))
+        return said.joined(separator: " ")
     }
 
     /// Refreshes display metadata on an existing entry without altering its identity or order.

@@ -56,6 +56,8 @@ let SIGTRAP = SIGABRT   // CraLog's trap in a debug build
 /// A log file's descriptor, or with O_EVTONLY a number that stands for a folder to watch.
 func open(_ path: String, _ flags: Int32, _ mode: Int32 = 0) -> Int32 {
     if flags & O_EVTONLY != 0 { return WatchedFolders.add(path) }
+    if flags & (O_DIRECTORY | O_NOFOLLOW) != 0, let special = openSpecial(path, flags) { return special }
+    let flags = flags & ~(O_DIRECTORY | O_NOFOLLOW | O_NONBLOCK)
     var file: Int32 = -1
     let shares = Int32(_SH_DENYNO), rights = Int32(_S_IREAD | _S_IWRITE)
     return wide(path) { _wsopen_s(&file, $0, flags | _O_BINARY, shares, rights) } == 0 ? file : -1
@@ -64,25 +66,14 @@ func open(_ path: String, _ flags: Int32, _ mode: Int32 = 0) -> Int32 {
 /// Chromium's low descriptors are the Mac's concern: the same file again is enough.
 func fcntl(_ file: Int32, _ command: Int32, _ from: Int32) -> Int32 { command == F_DUPFD_CLOEXEC ? _dup(file) : -1 }
 
-@discardableResult func close(_ file: Int32) -> Int32 { WatchedFolders.remove(file) ? 0 : _close(file) }
+@discardableResult func close(_ file: Int32) -> Int32 { WatchedFolders.remove(file) || AgentPipes.close(file) || HeldFolders.remove(file) ? 0 : _close(file) }
 
-/// The names SettingsSyncService calls macOS's by.
+/// The names SettingsSyncService and the agents' files call macOS's by.
 enum Darwin {
-    struct stat { var st_ctimespec = (tv_sec: Int64(0), tv_nsec: Int64(0)) }
-}
-
-/// Only when the file's attributes last changed.
-func lstat(_ path: String, _ found: inout Darwin.stat) -> Int32 {
-    let share = DWORD(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE), flags = DWORD(FILE_FLAG_BACKUP_SEMANTICS) | DWORD(FILE_FLAG_OPEN_REPARSE_POINT)
-    let file = wide(path) { CreateFileW($0, DWORD(FILE_READ_ATTRIBUTES), share, nil, DWORD(OPEN_EXISTING), flags, nil) }
-    guard let file, file != INVALID_HANDLE_VALUE else { return -1 }
-    defer { CloseHandle(file) }
-    var info = FILE_BASIC_INFO()
-    guard GetFileInformationByHandleEx(file, FileBasicInfo, &info, DWORD(MemoryLayout<FILE_BASIC_INFO>.size)) else { return -1 }
-    // Tenths of a microsecond since 1601.
-    let ticks = info.ChangeTime.QuadPart - 116_444_736_000_000_000
-    found.st_ctimespec = (ticks / 10_000_000, ticks % 10_000_000 * 100)
-    return 0
+    typealias stat = FileStat
+    static func close(_ file: Int32) { _ = CraShell.close(file) }
+    static func read(_ file: Int32, _ to: UnsafeMutableRawPointer?, _ count: Int) -> Int { CraShell.read(file, to, count) }
+    static func write(_ file: Int32, _ from: UnsafeRawPointer?, _ count: Int) -> Int { CraShell.write(file, from, count) }
 }
 
 private enum WatchedFolders {

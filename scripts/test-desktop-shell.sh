@@ -49,6 +49,13 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
   CRA_DATA_DIR="$test_dir/developer" "$test_dir/shell_test" developer
   CRA_DATA_DIR="$test_dir/containers" "$test_dir/shell_test" containers
   CRA_DATA_DIR="$test_dir/easels" "$test_dir/shell_test" easels
+  # An agent, with the program it starts beside the library as a package has them.
+  mkdir -p "$test_dir/agents" "$test_dir/agents-home/.codex" "$test_dir/agents-home/.config/Code/User" "$test_dir/with-mcp"; ln -s /src/resources/* "$test_dir/with-mcp"; chmod 700 "$test_dir/agents"
+  echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/agents/settings.json"
+  clang -O2 -Wall -Wextra -Werror desktop/mcp/yor_mcp.c -o "$test_dir/with-mcp/yor-mcp" -ldl; ln -s "$lib/libCraShell.so" "$test_dir/with-mcp/"
+  (cd "$test_dir/agents"; export CRA_DATA_DIR="$test_dir/agents" CRA_RESOURCES="$test_dir/with-mcp" CRA_AGENT_CONFIG_HOME="$test_dir/agents-home"
+   PORTS_BEFORE="$(cat /proc/net/tcp /proc/net/tcp6 2>/dev/null | awk "\$4 == \"0A\" {print \$2}" | tr "\n" " ")" python3 /src/desktop/tests/agents_client.py "$test_dir/with-mcp/yor-mcp" "$test_dir/agents" "$test_dir/control" & client=$!
+   "$test_dir/shell_test" agents "$test_dir/control"; wait $client)
   # The computer in a language Cra has, and in one it does not.
   mkdir -p "$test_dir/package/cra" "$test_dir/package/locales"; ln -s /src/resources/* "$test_dir/package/cra"; touch "$test_dir/package/locales"/{en-US,fr,fr_FEMININE,nl}.pak
   for each in "french fr_FR.UTF-8" "other nl_NL.UTF-8"; do

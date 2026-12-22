@@ -268,7 +268,9 @@ EDITS = mac_patches.edits() + [
     (FRAME + "browser_view.cc", "  chrome::GetSavedWindowBoundsAndShowState(browser_.get(), bounds, show_state);\n",
      "  chrome::GetSavedWindowBoundsAndShowState(browser_.get(), bounds, show_state);\n"
      "  if (cra_desktop::g_window_place && cra_desktop::g_window_place(browser_.get(), bounds)) {\n"
-     "    *show_state = ui::mojom::WindowShowState::kNormal;\n  }\n"),
+     "    *show_state = ui::mojom::WindowShowState::kNormal;\n  }\n"
+     "  if (cra_desktop::g_starts_away && cra_desktop::g_starts_away()) {\n"
+     "    *show_state = ui::mojom::WindowShowState::kMinimized;\n  }\n"),
     (FRAME + "browser_view.cc", "  // Give beforeunload handlers, the user, or policy the chance to cancel the\n",
      "  if (cra_desktop::g_window_closing) {\n    cra_desktop::g_window_closing(browser_.get());\n  }\n\n"
      "  // Give beforeunload handlers, the user, or policy the chance to cancel the\n"),

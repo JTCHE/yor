@@ -78,6 +78,9 @@ while ($Queue.Count) {
     }
 }
 
+# The program agents start (docs/mcp.md), with the C runtime inside it: Swift's own clang makes it.
+clang -O2 -fuse-ld=lld -fms-runtime-lib=static "$Repo\desktop\mcp\yor_mcp.c" -o "$Cra\yor-mcp.exe"; Check "clang yor-mcp"
+
 Copy-Item -Recurse "$Repo\desktop\ui\dist" "$Cra\ui"
 foreach ($Name in "adaway.txt", "anudeep.txt", "NOTICE.txt", "page-recovery.js", "procedural.js", "scriptlet-host-gate.js", "scriptlets.js") {
     Copy-Item "$Repo\resources\blocklist\$Name" "$Cra\blocklist"

@@ -36,7 +36,8 @@ podman run --rm --init --network none --userns=keep-id --security-opt label=disa
   # The AppImage: the folder, a launcher and an icon, behind the runtime that mounts it.
   dir=/tmp/Cra.AppDir; mkdir $dir; cp -r /stage/opt/cra $dir/cra; cp /stage/usr/share/icons/hicolor/256x256/apps/cra.png $dir/cra.png; ln -s cra.png $dir/.DirIcon
   sed "s|@PROGRAM@|AppRun|" /linux/cra.desktop > $dir/cra.desktop
-  printf "#!/bin/sh\nexec \"\$(dirname \"\$(readlink -f \"\$0\")\")/cra/cra-browser\" \"\$@\"\n" > $dir/AppRun; chmod 755 $dir/AppRun
+  # An agent starts the AppImage itself as its helper, whose own place is only there while one runs.
+  printf "#!/bin/sh\nhere=\"\$(dirname \"\$(readlink -f \"\$0\")\")\"\ncase \"\$1\" in --mcp|--cli) for each in \"\$here\"/*/*/yor-mcp; do exec \"\$each\" \"\$@\"; done ;; esac\nexec \"\$here/cra/cra-browser\" \"\$@\"\n" > $dir/AppRun; chmod 755 $dir/AppRun
   mksquashfs $dir /tmp/fs -root-owned -noappend -comp zstd -Xcompression-level 15 -quiet -no-progress
   cat /runtime /tmp/fs > "/out/Cra-$VERSION-x86_64.AppImage"; chmod 755 "/out/Cra-$VERSION-x86_64.AppImage"'
 # GitHub renames a file with a ~ in it.

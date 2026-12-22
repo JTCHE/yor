@@ -74,7 +74,10 @@ let shared = ["App/CraCoreExports", "App/FeatureFlags", "Perf/Perf",
               "Services/Import/YabImporter", "Services/Import/ArdiaImporter", "Services/Import/PhiImporter", "Services/Import/CrestImporter",
               "Services/PageWatchService", "Services/PageWatchCommand", "Services/PageWatchNotifier", "Services/LiveFolderManager", "Services/LiveFolderPluginStore", "UI/Sidebar/LiveFolderViews",
               "Services/LiveCalendarClient", "Services/OutlookClient",
-              "UI/CommandBar/CommandBarController"]
+              "UI/CommandBar/CommandBarController",
+              // The agents' server (desktop/shell/Agents*.swift has what it stands on here).
+              "Services/MCPServer", "Services/MCPServer+Handoff", "Services/MCPPage", "Services/MCPInput", "Services/MCPTransfers", "Services/MCPClientChannel",
+              "Services/MCPListener", "Services/MCPConnection", "Services/BrowserHeadersService", "Services/MCPAgentInstaller", "Services/MCPCommandLineSetup"]
 // BundleDirectory holds its folders by POSIX descriptors: desktop/shell/WindowsBundleDirectory.swift is Windows'.
 #if os(Windows)
 let sharedHere = shared.filter { $0 != "Services/BundleDirectory" }

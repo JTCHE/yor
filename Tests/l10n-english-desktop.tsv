@@ -111,3 +111,14 @@ Packages/CraCore/Sources/CraCore/DesktopAppIcon.swift	Canary	an icon’s name, a
 Packages/CraCore/Sources/CraCore/DesktopAppIcon.swift	Early Birds	an icon’s name, as on the Mac
 desktop/shell/Shell+AppIcon.swift	app icon: not written	a log line
 desktop/shell/Shell+Member.swift	My Cra Card.png	a file’s name, as on the Mac
+desktop/shell/AgentsLaunch.swift	APPIMAGE	an environment variable
+desktop/shell/AgentsLaunch.swift	Yor	the app's name
+desktop/shell/AgentsPage.swift	The page is gone.	an agent's error, in English as every tool's
+desktop/shell/AgentsPage.swift	Page.captureScreenshot	a DevTools method
+desktop/shell/AgentsPills.swift	Ctrl	a key's name
+desktop/shell/AgentsPills.swift	mcp pill shows: %@	a log line
+desktop/shell/AgentsPills.swift	mcp pill: Take Over	a log line
+desktop/shell/AgentsPipes.swift	Windows didn't say who is signed in.	the doctor command's answer to an agent, in English
+desktop/shell/Shell+Agents.swift	Yor	the app's name
+desktop/shell/Shell+Agents.swift	its window	a log line
+desktop/shell/Shell+Agents.swift	Default	a profile's folder

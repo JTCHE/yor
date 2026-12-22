@@ -2,7 +2,7 @@
 @_exported import Foundation
 
 public final class NSEvent {
-    public enum EventType: Sendable { case keyDown, keyUp, flagsChanged }
+    public enum EventType: Sendable { case keyDown, keyUp, flagsChanged, leftMouseDown, rightMouseDown, otherMouseDown }
     public struct ModifierFlags: OptionSet, Sendable, Hashable {
         public let rawValue: UInt
         public init(rawValue: UInt) { self.rawValue = rawValue }
@@ -21,6 +21,10 @@ public final class NSEvent {
     nonisolated(unsafe) public static var mouseLocation = CGPoint.zero
 
     public let type: EventType
+    /// The shell tells the agents' server itself that the person did something (Shell+Agents.swift).
+    public let window: AnyObject? = nil
+    public static func addLocalMonitorForEvents(matching: [EventType], handler: @escaping (NSEvent) -> NSEvent?) -> Any? { nil }
+    public static func removeMonitor(_ monitor: Any) {}
     public let charactersIgnoringModifiers: String?
     public let keyCode: UInt16
     public let modifierFlags: ModifierFlags
@@ -44,6 +48,7 @@ public final class NSImage {
     public let data: Data
     /// Drawn in the ink of what it is on.
     public var isTemplate = false
+    init() { data = Data() }
     public init?(data: Data) { self.data = data }
     public init?(contentsOf url: URL) {
         guard let data = try? Data(contentsOf: url), !data.isEmpty else { return nil }
@@ -66,6 +71,12 @@ public final class NSApplication {
 }
 @MainActor public var NSApp: NSApplication! { .shared }
 
+/// The engine gives a page's own scale (devicePixelRatio): nothing here knows a screen's.
+public struct NSScreen {
+    public let backingScaleFactor: CGFloat
+    public static let main: NSScreen? = nil
+}
+
 public enum NSWindow {
     public static let didBecomeKeyNotification = Notification.Name("NSWindowDidBecomeKeyNotification")
 }
@@ -74,6 +85,10 @@ public enum NSWindow {
 public final class NSWorkspace: Sendable {
     public static let shared = NSWorkspace()
     public func urlForApplication(withBundleIdentifier: String) -> URL? { nil }
+    public func icon(forFile: String) -> NSImage { NSImage() }
+    /// Set by the shell: shows files in their folder.
+    nonisolated(unsafe) public static var reveals: (([URL]) -> Void)?
+    public func activateFileViewerSelecting(_ urls: [URL]) { Self.reveals?(urls) }
 }
 
 public struct CGEventType {

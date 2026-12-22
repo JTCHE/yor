@@ -102,6 +102,8 @@ final class WebKitBrowser: CraBrowser {}
 final class NativePage: CraBrowser {}
 enum PageEngines {
     @MainActor static func engine(of browser: CraBrowser) -> PageEngine { .chromium }
+    @MainActor static func engine(for url: String, tab: UUID?) -> PageEngine { .chromium }
+    @MainActor static func handoffTarget(from browser: CraBrowser, to url: String, method: String, tab: UUID?) -> PageEngine? { nil }
 }
 
 /// Cra's own page scripts (videos, protected media) aren't here yet.
