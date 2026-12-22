@@ -144,6 +144,9 @@ struct ShellCommand: Decodable {
         case reader, apps, appLink
         /// Shell+Watch.swift.
         case notifyMe, mayRead, notified
+        /// Shell+Translate.swift: `title` done in a translation's popover, list or selection. From the engine: a page's language, its
+        /// menu's Translate, a selection's, and what the translator says.
+        case translate, pageLanguage, translatePage, translateText, translator
         /// The sites' icons (Shell+SiteIcons.swift). From the engine: a page's own, those Chromium was given, and what a site it was
         /// asked about has. Then the row `id`, or a suggestion, at `url` has none.
         case pageIcon, iconsTaken, iconPage, iconFetched, iconWanted
@@ -393,6 +396,7 @@ struct ShellState: Encodable {
     var siteControls: SiteControlsState?
     var developerExtensions: DeveloperExtensionsState?
     var notifyMe: NotifyMeState?
+    var translate: TranslateState?
     /// The tabs' menus have Notify Me When This Page Changes….
     var watches: Bool?
     var panes: PanesState?
@@ -553,6 +557,11 @@ final class Shell {
     var sharingExtension: (id: String, home: String)?
     var extensionProblem: String?
     var showsWatches = false
+    var showsTranslation = false
+    var translationReset = false
+    var translateAsk: TranslateAsk?
+    var translateSelection: TranslateSelection?
+    @ObservationIgnored var selections = 0
     var notifyMe: NotifyMe?
     /// The import window, while it is open.
     var importFlow: ImportFlow?
@@ -757,7 +766,7 @@ final class Shell {
         }, pluginIcons: pluginIcons, sidebar: sidebarVisible || library.page != nil, sidebarWidth: sidebarWidth, floating: floatingState, tracks: floating.tracks || floatBar != nil, floatBar: floatBar, ring: ringState, folderPreview: folderPreviewState, folderPreviews: store.settings.folderPreviews ? true : nil, sitePreview: sitePreviewState, meeting: meetingState, switcherRing: switcherRing, reveals: reveals,
            bar: barState, toast: elsewhere ? nil : toastText,
            renaming: renaming.flatMap { store.item($0) == nil && store.space($0) == nil ? nil : $0 }, makingSpace: makingSpace, switcher: switcherState, settings: showsSheets ? settingsState : nil,
-           theme: themeEditor.map { DesktopThemeEditorLook($0.editor, systemDark: shownDark) }, forcedDark: forcedDark, permission: permissionState, downloads: downloadsState, siteControls: siteControlsState, developerExtensions: developerExtensionsState, notifyMe: notifyMeState, watches: store.settings.notifyMe && !incognito ? true : nil,
+           theme: themeEditor.map { DesktopThemeEditorLook($0.editor, systemDark: shownDark) }, forcedDark: forcedDark, permission: permissionState, downloads: downloadsState, siteControls: siteControlsState, developerExtensions: developerExtensionsState, notifyMe: notifyMeState, translate: translateState, watches: store.settings.notifyMe && !incognito ? true : nil,
            panes: panesState, loosePins: loosePins, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url, profile: profileFolder(of: $0.source)) } + littleLeaving, importing: showsSheets ? importFlow?.state(systemDark: systemDark) : nil, dialog: elsewhere ? nil : asking.map { $0.dialog.look(held: $0.held) }, profiles: profileRows, profileDialog: elsewhere ? nil : profileDialogState, pops: pops, home: homeState, easels: easelStates, easelShrink: store.activeWindowID == window ? shared.easelShrink : nil, slide: slide, boost: boostState, boosted: isBoosted ? true : nil, page: pageExtras, back: goesBack(shownPage, nav), forward: nav.forward, loading: nav.loading,
            hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, moveTo: moveTargets,
            newTabBelow: store.settings.newTabButtonAtTop ? nil : true, look: appearance, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
@@ -773,7 +782,7 @@ final class Shell {
                   selectedTab: littlePage?.id, favoritesList: space.favoritesContainerID, pinnedList: space.pinnedContainerID, todayList: space.todayContainerID,
                   favorites: [], pinned: [], today: []),
         ], sidebar: false, sidebarWidth: 0, tracks: floatBar != nil, floatBar: floatBar, reveals: 0, bar: barState, toast: toastText, makingSpace: false, forcedDark: forcedDark, permission: permissionState,
-           downloads: .init(), peeks: littlePages, little: little, dialog: asking.map { $0.dialog.look(held: $0.held) }, pops: 0, easels: easelStates, page: pageExtras, back: nav.back, forward: nav.forward, loading: nav.loading, capture: captureState, shutter: shutters == 0 ? nil : shutters, portrait: portraitState, shares: sharesState, icons: shared.icons.turns)
+           downloads: .init(), translate: translateState, peeks: littlePages, little: little, dialog: asking.map { $0.dialog.look(held: $0.held) }, pops: 0, easels: easelStates, page: pageExtras, back: nav.back, forward: nav.forward, loading: nav.loading, capture: captureState, shutter: shutters == 0 ? nil : shutters, portrait: portraitState, shares: sharesState, icons: shared.icons.turns)
     }
 
     /// Settings ▸ Design, in this window as it is.
@@ -865,11 +874,12 @@ final class Shell {
         // Any window's page, a tab's or not.
         if command.do == .pageChanged, let id = command.id, let url = command.url {
             shared.moved(id, to: url)
+            shared.translationMoved(id, to: url)
             shared.liveFoldersSaw(id, at: url)
         }
         if let ran = run(little: command) { return ran }
         if let id = command.id, peeks[id] != nil, let ran = run(peekPage: command, id) { return ran }
-        if ![.pointer, .fetches, .fetched, .hiddenPage, .rulesTaken, .pageCommitted, .pageGone, .popupOpens, .pageChanged, .pageAudible, .evaluated, .pictureFound, .pictureInPicture, .pageSharing, .windowCovered, .pageNav, .pageCapturing, .paneArea, .download, .downloadRemoved, .downloadStarted, .extensions, .captured, .capture, .activateWindow, .deactivateWindow, .windowFrame].contains(command.do) { tellArchived() }
+        if ![.pointer, .fetches, .fetched, .hiddenPage, .rulesTaken, .pageCommitted, .pageGone, .popupOpens, .pageChanged, .pageAudible, .evaluated, .pictureFound, .pictureInPicture, .pageSharing, .windowCovered, .pageNav, .pageCapturing, .paneArea, .download, .downloadRemoved, .downloadStarted, .extensions, .captured, .capture, .activateWindow, .deactivateWindow, .windowFrame, .pageLanguage, .translator].contains(command.do) { tellArchived() }
         switch command.do {
         case .openTab:
             guard let url = command.url, !url.isEmpty else { return false }
@@ -993,6 +1003,7 @@ final class Shell {
         case .pageCommitted:
             guard let id = command.id, let url = command.url else { return false }
             shared.committed(id, url: url)
+            shared.translationGone(id)
         case .pageGone:
             guard let id = command.id else { return false }
             shared.pages[id] = nil
@@ -1004,6 +1015,8 @@ final class Shell {
             shared.sleep.gone(id)
             shared.reclaimSoon()
             shared.pageWent(id)
+            shared.translationGone(id)
+            shared.translatedOnce.remove(id)
         case .popupOpens:
             guard let url = command.url, let opener = command.path else { return false }
             return BlockLists.shared.blocksPopup(url: url, opener: opener)
@@ -1021,6 +1034,7 @@ final class Shell {
         case .extensionList: return run(extensionList: command)
         case .containers: return run(containers: command)
         case .notifyMe, .mayRead, .notified: return run(watch: command)
+        case .translate, .pageLanguage, .translatePage, .translateText, .translator: return run(translate: command)
         case .routes: return run(routes: command)
         case .quickActions: return run(quickActions: command)
         case .appIcon: return run(appIcon: command)

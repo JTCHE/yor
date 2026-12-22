@@ -30,6 +30,7 @@ struct SettingsState: Encodable {
     var extensions: ExtensionsState?
     var containers: DesktopContainers.Page?
     var watches: WatchesState?
+    var translation: DesktopTranslation.Settings?
     var routes: RoutesState?
     var quickActions: QuickActionsState?
     var appIcon: AppIconState?
@@ -49,14 +50,27 @@ extension Shell {
         return SettingsState(page: page, tab: page.tab.rawValue, tabs: DesktopSettings.tabs(fullName: memberName, toolbar: store.settings.addressBarPlacement == .toolbar),
                              sections: sections(page, store.settings), shortcuts: page == .shortcuts ? shortcutRows : nil,
                              priorities: page == .shortcuts ? ShortcutPriority.allCases.map { .init(id: $0, title: $0.title, subtitle: $0.subtitle) } : nil,
-                             engines: page == .profiles ? enginesState : nil, profiles: page == .profiles ? profilesState : nil, blockLists: blockListsState, keepActive: keepActiveState, linkHandlers: linkHandlersState, apps: appsState, extensions: extensionsState, containers: containersPage, watches: watchesState, routes: routesState, quickActions: quickActionsState,
+                             engines: page == .profiles ? enginesState : nil, profiles: page == .profiles ? profilesState : nil, blockLists: blockListsState, keepActive: keepActiveState, linkHandlers: linkHandlersState, apps: appsState, extensions: extensionsState, containers: containersPage, watches: watchesState, translation: translationSettings, routes: routesState, quickActions: quickActionsState,
                              appIcon: page == .appIcon && shared.appIconTurns >= 0 ? AppIcon.state : nil,
                              card: page == .sync ? memberCard : nil, asksDefault: page == .sync && !shared.isDefaultBrowser ? true : nil,
                              found: settingsQuery.isEmpty ? nil : foundSettings, lit: settingsLit)
     }
 
     private func sections(_ page: DesktopSettings.Page, _ settings: AppSettings) -> [DesktopSettings.Section] {
-        page == .profiles ? profileSections : page == .reports ? DesktopPerformance.sections(settings, report: shared.performance.report) : withSecureDNS(DesktopSettings.sections(page, settings, listsInUse: page == .privacy ? BlockLists.shared.inUse : nil,
+        page == .profiles ? profileSections : page == .reports ? DesktopPerformance.sections(settings, report: shared.performance.report) : page == .about && translationReset ? resetSections(sectionsOf(page, settings)) : sectionsOf(page, settings)
+    }
+
+    /// The button that reset the translations' choices says so.
+    private func resetSections(_ sections: [DesktopSettings.Section]) -> [DesktopSettings.Section] {
+        sections.map { section in
+            var section = section
+            section.buttons = section.buttons?.map { $0.value == "resetTranslation" ? .init(value: $0.value, title: L10n.tr("Done")) : $0 }
+            return section
+        }
+    }
+
+    private func sectionsOf(_ page: DesktopSettings.Page, _ settings: AppSettings) -> [DesktopSettings.Section] {
+        withSecureDNS(DesktopSettings.sections(page, settings, listsInUse: page == .privacy ? BlockLists.shared.inUse : nil,
                                                                        toolbarKeys: bindings.action("toggleToolbar")?.primary.map { DesktopKeys.press(for: $0).display }, system: page == .general ? system : nil,
                                                                        browsers: page == .sync ? ImportSource.allCases.filter { !$0.kind.takesExportedFile && $0.isAvailable }.map(\.name) : [],
                                                                        sync: page == .sync ? syncState : nil, updates: page == .about ? shared.updates.settings : nil,
@@ -105,7 +119,7 @@ extension Shell {
         settingsPage = page
         (showsBlockLists, showsLinkHandlers, showsRoutes, showsQuickActions) = (false, false, false, false)
         closeKeepActive()
-        (showsApps, showsWatches) = (false, false)
+        (showsApps, showsWatches, showsTranslation, translationReset) = (false, false, false, false)
         (engineProblem, engineWaiting) = (nil, nil)
         if page == .profiles { choose(profile: settingsProfile) }
         // They may have changed since.
@@ -145,6 +159,16 @@ extension Shell {
             showsLinkHandlers = true
             shared.tellEngine("linkHandlers")
         case .setSetting where command.title == "watchedPages": showsWatches = true
+        case .setSetting where command.title == "translation": showsTranslation = true
+        // Its button says Done for a moment (ResetTranslatedSitesButton).
+        case .setSetting where command.title == "resetTranslation":
+            shared.translator.resetChoices()
+            shared.tellTranslateMenus()
+            translationReset = true
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(2))
+                self?.translationReset = false
+            }
         case .setSetting where command.title == "installedApps":
             showsApps = true
             shared.reloadApps()

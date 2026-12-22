@@ -17,6 +17,13 @@ desktop/shell/Shell+Onboarding.swift	Onboarding	who the import is from, kept in 
 desktop/shell/Shell+Onboarding.swift	login item: not written	a log line
 desktop/shell/Shell+Profiles.swift	Default	Chromium's folder for the default profile
 desktop/shell/Shell+SearchEngines.swift	Default	Chromium's folder for the default profile
+desktop/shell/Shell+Translate.swift	globalThis.__craTranslate?.stop()	a script for the page's frames
+desktop/shell/Shell+Translate.swift	(globalThis.__craTranslate?.take(%@))||'new'	a script for the page's frames
+desktop/shell/Shell+Translate.swift	%@;globalThis.__craTranslate.start(%@,'%@',%@)	a script for the page's frames
+desktop/shell/Shell+Translate.swift	globalThis.__craTranslate?.put(%@,%@)	a script for the page's frames
+desktop/shell/Translator.swift	Default	Chromium's folder for the default profile
+desktop/shell/Translator.swift	translation: %@ isn't the file it should be	a log line
+desktop/shell/Translator.swift	translation: %@ couldn't be kept: %@	a log line
 desktop/shell/WindowsStandIns.swift	*	names of Windows' own
 Packages/CraCore/Sources/CraCore/DesktopBoosts.swift	Georgia	a font's name
 Packages/CraCore/Sources/CraCore/DesktopBoosts.swift	Palatino	a font's name

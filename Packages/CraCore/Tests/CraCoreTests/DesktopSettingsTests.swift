@@ -49,7 +49,7 @@ import Testing
         func rows(_ settings: AppSettings, inUse: (rules: Int, lists: Int)? = nil) -> [DesktopSettings.Row] {
             DesktopSettings.sections(.privacy, settings, listsInUse: inUse).flatMap(\.rows)
         }
-        #expect(rows(AppSettings()).map(\.id) == ["blocksAdsAndTrackers", "adBlockingLevel", "blockCookieBanners", "fingerprintingProtection", "blockLists", "httpsOnly", "clearData"])
+        #expect(rows(AppSettings()).map(\.id) == ["blocksAdsAndTrackers", "adBlockingLevel", "blockCookieBanners", "fingerprintingProtection", "blockLists", "httpsOnly", "clearData", "translation"])
         let strict = try #require(DesktopSettings.setting("adBlockingLevel", to: "strict", in: AppSettings()))
         #expect(rows(strict)[1].detail == "Adds EasyList and EasyPrivacy. Catches more, breaks a page now and then.")
         let off = try #require(DesktopSettings.setting("blocksAdsAndTrackers", to: "off", in: strict))

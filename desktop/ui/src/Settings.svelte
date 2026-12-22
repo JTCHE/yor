@@ -9,6 +9,7 @@
   import Containers from "./Containers.svelte";
   import Extensions from "./Extensions.svelte";
   import Watches from "./Watches.svelte";
+  import Translations from "./Translations.svelte";
   import LinkHandlers from "./LinkHandlers.svelte";
   import QuickActions from "./QuickActions.svelte";
   import Routes from "./Routes.svelte";
@@ -260,6 +261,7 @@
     {/if}
     </div>
     {#if settings.apps}<Apps apps={settings.apps} {send} />{/if}
+    {#if settings.translation}<Translations translation={settings.translation} {send} />{/if}
     {#if settings.watches}<Watches watches={settings.watches} {send} />{/if}
     {#if settings.linkHandlers}<LinkHandlers sites={settings.linkHandlers} {send} />{/if}
     {#if settings.routes}<Routes routes={settings.routes} {spaces} {send} />{/if}

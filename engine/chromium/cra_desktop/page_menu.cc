@@ -20,6 +20,7 @@
 #include "content/public/browser/web_contents.h"
 #include "cra_desktop/cra_view.h"
 #include "cra_desktop/shell_library.h"
+#include "cra_desktop/translator.h"
 #include "third_party/blink/public/mojom/context_menu/context_menu.mojom.h"
 #include "ui/menus/simple_menu_model.h"
 
@@ -87,16 +88,6 @@ void BuildPageMenu(content::WebContents* contents, const content::ContextMenuPar
     }
   }
   TidySeparators(model);
-  // Translate sits with Save As…, Print… and Cast…: no separator before it.
-  if (std::optional<size_t> translate = model->GetIndexOfCommandId(IDC_CONTENT_CONTEXT_TRANSLATE); translate && *translate > 0) {
-    size_t before = *translate - 1;
-    while (before > 0 && model->GetTypeAt(before) != ui::MenuModel::TYPE_SEPARATOR && !model->IsVisibleAt(before)) {
-      --before;
-    }
-    if (model->GetTypeAt(before) == ui::MenuModel::TYPE_SEPARATOR) {
-      model->RemoveItemAt(before);
-    }
-  }
   // Selected text: Search <engine> for "…" before Copy, but not with a link.
   const std::optional<size_t> search = model->GetIndexOfCommandId(IDC_CONTENT_CONTEXT_SEARCHWEBFOR);
   const std::optional<size_t> copy = model->GetIndexOfCommandId(IDC_CONTENT_CONTEXT_COPY);
@@ -105,6 +96,7 @@ void BuildPageMenu(content::WebContents* contents, const content::ContextMenuPar
     model->RemoveItemAt(*search);
     model->InsertItemAt(*copy, IDC_CONTENT_CONTEXT_SEARCHWEBFOR, label);
   }
+  AddTranslateRows(contents, params, model);
   // Google Lens's item becomes the engine's own search for the picture. In a language Cra hasn't those words in,
   // Chrome's item stays, as on the Mac.
   if (std::optional<size_t> lens = model->GetIndexOfCommandId(IDC_CONTENT_CONTEXT_SEARCHLENSFORIMAGE);
@@ -134,6 +126,9 @@ void BuildPageMenu(content::WebContents* contents, const content::ContextMenuPar
 }
 
 bool RunPageMenu(content::WebContents* contents, const content::ContextMenuParams& params, int command) {
+  if (RunTranslateRow(contents, params, command)) {
+    return true;
+  }
   if (command == kMenuCaptureImage) {
     // In the page's pixels, as its picture is.
     if (content::RenderWidgetHostView* view = contents ? contents->GetRenderWidgetHostView() : nullptr) {

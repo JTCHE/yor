@@ -92,11 +92,15 @@ EDITS = [
     (MENU, "bool RenderViewContextMenu::IsCommandIdEnabled(int id) const {\n",
      "bool RenderViewContextMenu::IsCommandIdEnabled(int id) const {\n"
      "  if (id == cra_desktop::kMenuOpenLinkSplitView || id == cra_desktop::kMenuOpenLinkLittleWindow ||\n"
-     "      id == cra_desktop::kMenuCaptureImage) {\n    return true;\n  }\n"),
+     "      id == cra_desktop::kMenuCaptureImage || id == cra_desktop::kMenuTranslatePage || id == cra_desktop::kMenuTranslateSelection) {\n    return true;\n  }\n"),
     (MENU, "void RenderViewContextMenu::ExecuteCommand(int id, int event_flags) {\n",
      "void RenderViewContextMenu::ExecuteCommand(int id, int event_flags) {\n"
      "  if (cra_desktop::g_page_menu_command && cra_desktop::g_page_menu_command(source_web_contents_, params_, id)) {\n"
      "    command_executed_ = true;\n    return;\n  }\n"),
+    # A page's language is told by CLD3, in its own process: Chrome's newer reader waits for a model from Google that never comes.
+    ("components/translate/content/renderer/translate_agent.cc",
+     "  } else if (translate::IsTFLiteLanguageDetectionEnabled()) {\n    // Use TFLite and page contents",
+     "  } else if (translate::IsTFLiteLanguageDetectionEnabled() && translate_language_detection_model_->IsAvailable()) {\n    // Use TFLite and page contents"),
     # patches/cra-page-window-bounds: beside the sidebar, outerWidth - innerWidth looks like open DevTools to a site.
     (VIEW, '#include "content/browser/renderer_host/render_widget_host_view_aura.h"\n',
      '#include "content/browser/renderer_host/render_widget_host_view_aura.h"\n\n' + HERE),

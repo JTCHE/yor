@@ -34,6 +34,8 @@ podman run --rm --init --network none --userns=keep-id -e HOME=/tmp -e CONFIG="$
   if LD_LIBRARY_PATH= ldd /yor/*.so | grep -E "libxml2|libicu"; then echo "needs a library that differs between distributions" >&2; exit 1; fi'
 rm -rf "$TO/ui" "$TO/blocklist" "$TO/live-folder-plugins" "$TO/l10n"
 cp -r "$REPO/desktop/ui/dist" "$TO/ui"
+"$REPO/scripts/fetch-bergamot.sh" "$TO/ui/translator"
+cp "$REPO/resources/translation/models.json" "$TO/ui/translator/"
 # The block lists and their page scripts, without the Mac's helper extension.
 mkdir -p "$TO/blocklist/chromium"
 cp "$REPO"/resources/blocklist/{adaway.txt,anudeep.txt,NOTICE.txt,page-recovery.js,procedural.js,scriptlet-host-gate.js,scriptlets.js} "$TO/blocklist/"

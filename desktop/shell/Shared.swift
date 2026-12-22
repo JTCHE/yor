@@ -86,6 +86,12 @@ final class Shared {
     var linkHandlers: [String: [LinkHandlerSites.Site]] = [:]
     var taken: [UUID: DesktopPageTaken] = [:]
     var reader = DesktopReader()
+    /// Shell+Translate.swift: each page's language, the pages being translated, and those that ever were.
+    var translations: [UUID: DesktopTranslation.Page] = [:]
+    @ObservationIgnored var translationRuns: [UUID: TranslationRun] = [:]
+    @ObservationIgnored var translatedOnce: Set<UUID> = []
+    @ObservationIgnored var translationTurns = 0
+    @ObservationIgnored private(set) lazy var translator = Translator { [weak self] verb, text in self?.tellEngine(verb, text: text) }
     /// Every profile's, as Settings lists them, and those shared (Shell+Extensions.swift).
     var extensionList = DesktopExtensionList()
     var sharedExtensions = SharedExtensions()
@@ -460,6 +466,7 @@ final class Shared {
         flushEasels()
         bindings.flushSaves()
         sync.flushSaves()
+        translator.flush()
         let install = updates.leaves()
         waitForPersistenceWrites()
         install?()

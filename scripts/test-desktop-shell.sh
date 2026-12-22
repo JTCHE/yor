@@ -31,6 +31,7 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
   openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=localhost -addext subjectAltName=DNS:localhost -keyout "$test_dir/key" -out "$test_dir/cert" 2>/dev/null
   cat "$test_dir/key" "$test_dir/cert" > "$test_dir/both"; cp "$test_dir/cert" /etc/ssl/certs/ca-certificates.crt
   python3 desktop/tests/make_update.py "$test_dir/releases"
+  python3 desktop/tests/make_translation.py "$test_dir/releases"
   python3 desktop/tests/list_server.py "$test_dir/both" "$test_dir/releases" 2> "$test_dir/asked" & server=$!; trap "kill $server" EXIT
   export CRA_STANDARD_YOUTUBE_LISTS="https://localhost:8099/1,https://localhost:8099/2" CRA_STANDARD_POPUP_LISTS="https://localhost:8099/3,https://localhost:8099/4"
   fi
@@ -45,8 +46,9 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
   export XDG_DATA_HOME="$test_dir/share"
   CRA_DATA_DIR="$test_dir/first" XDG_CONFIG_HOME="$test_dir/config" CRA_IMPORT_HOME="$test_dir/home" CRA_IMPORT_KEYRING="a secret in the keyring" "$test_dir/shell_test" onboarding
   CRA_PANELS=1 CRA_DATA_DIR="$test_dir/panels" XDG_CONFIG_HOME="$test_dir/config-panels" CRA_IMPORT_HOME="$test_dir/home" CRA_IMPORT_KEYRING="" "$test_dir/shell_test" panels
-  for each in data import live kept sidebar reading extensions developer containers sleep easels; do mkdir -p "$test_dir/$each"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/$each/settings.json"; done
+  for each in data import live kept sidebar reading extensions developer containers sleep easels translate; do mkdir -p "$test_dir/$each"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/$each/settings.json"; done
   export XDG_CONFIG_HOME="$test_dir/config-make"
+  mkdir -p "$test_dir/translation/ui"; ln -s /src/resources/* "$test_dir/translation"; ln -s /src/desktop/ui/public/translator "$test_dir/translation/ui/translator"
   "$test_dir/shell_test" make
   CRA_WINDOW_BUTTONS=circles "$test_dir/shell_test" check
   CRA_DATA_DIR="$test_dir/sidebar" "$test_dir/shell_test" sidebar
@@ -70,6 +72,12 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
     env -u CRA_DATA_DIR HOME="$moved" XDG_CONFIG_HOME="$moved/config" XDG_DATA_HOME="$moved/data" XDG_CACHE_HOME="$moved/cache" "$test_dir/shell_test" moved $each
     [ $each != open ] || rm "$moved/config/cra/Chromium/SingletonLock"
   done
+  # Two runs: the languages and the choices are kept.
+  if [ -z "$NETWORK" ]; then
+    for each in translate translate-again; do
+      CRA_DATA_DIR="$test_dir/translate" CRA_TRANSLATION_MODELS="$test_dir/releases/translation.json" CRA_TRANSLATION_IDLE=1 CRA_RESOURCES="$test_dir/translation" "$test_dir/shell_test" $each
+    done
+  fi
   # The computer in a language Cra has, and in one it does not.
   mkdir -p "$test_dir/package/yor" "$test_dir/package/locales"; ln -s /src/resources/* "$test_dir/package/yor"; touch "$test_dir/package/locales"/{en-US,fr,fr_FEMININE,nl}.pak
   for each in "french fr_FR.UTF-8" "other nl_NL.UTF-8"; do

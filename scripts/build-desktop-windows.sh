@@ -111,6 +111,8 @@ podman run --rm --init --network none --userns=keep-id --security-opt label=disa
   done | sort -fu | tr "\n" " " | sed "s/^/of Windows: /"; echo'
 rm -rf "$TO/ui" "$TO/blocklist" "$TO/live-folder-plugins" "$TO/l10n"
 cp -r "$REPO/desktop/ui/dist" "$TO/ui"
+"$REPO/scripts/fetch-bergamot.sh" "$TO/ui/translator"
+cp "$REPO/resources/translation/models.json" "$TO/ui/translator/"
 mkdir -p "$TO/blocklist/chromium"
 cp "$REPO"/resources/blocklist/{adaway.txt,anudeep.txt,NOTICE.txt,page-recovery.js,procedural.js,scriptlet-host-gate.js,scriptlets.js} "$TO/blocklist/"
 cp "$REPO/resources/blocklist/chromium/adshield.js" "$TO/blocklist/chromium/"

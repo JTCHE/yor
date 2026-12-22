@@ -52,6 +52,7 @@
 #include "cra_desktop/shell_library.h"
 #include "cra_desktop/taskbar.h"
 #include "cra_desktop/tab_sleep.h"
+#include "cra_desktop/translator.h"
 #include "cra_desktop/watched_pages.h"
 #include "cra_desktop/web_apps.h"
 #include "ui/base/hit_test.h"
@@ -75,6 +76,7 @@ class CraParts : public ChromeBrowserMainExtraParts {
       ShellLibrary::Get().SetRunner(base::BindRepeating(&CraView::OnShellOrder));
       ShellLibrary::Get().SetListener(base::BindRepeating(&CraView::OnShellStates));
       content::WebUIConfigMap::GetInstance().AddWebUIConfig(std::make_unique<InterfaceUIConfig>());
+      content::WebUIConfigMap::GetInstance().AddWebUIConfig(std::make_unique<TranslatorUIConfig>());
       StartBlocking(profile);
       SetEaselLiveWindow(base::BindRepeating(&CraView::SeenWindow));
       // The live folders' requests are RunFetch's from here.

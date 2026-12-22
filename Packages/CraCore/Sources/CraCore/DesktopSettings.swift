@@ -200,6 +200,9 @@ public enum DesktopSettings {
                 if id == "linkHandlers" {
                     return Row(id: id, title: L10n.tr("Websites that open links"), detail: L10n.tr("Sites like Gmail that open email links instead of an app."), value: "", button: L10n.tr("Websites…"))
                 }
+                if id == "translation" {
+                    return Row(id: id, title: L10n.tr("Languages"), detail: L10n.tr("The languages on this computer, and those to always or never translate."), value: "", button: L10n.tr("Languages…"))
+                }
                 if id == "watchedPages" {
                     return settings.notifyMe ? Row(id: id, title: L10n.tr("Watched Pages"), detail: L10n.tr("What each is watched for, and how its last check went."), value: "", button: L10n.tr("Pages…")) : nil
                 }
@@ -242,7 +245,7 @@ public enum DesktopSettings {
             }, footnote: ids == ["addressBarPlacement"] ? toolbarKeys.map { L10n.tr("\($0) switches it too.") }
                 : ids == ["newTabOpens"] && settings.newTabOpens != .webPage ? L10n.tr("Right-click the Home Page to add your own sites.")
                 : title == "Memory" ? sleepNote(settings) : nil,
-               buttons: page == .about ? [Option(value: "moreSettings", title: L10n.tr("More Settings…"))] : nil)
+               buttons: page == .about && ids.contains("warnBeforeQuitting") ? [Option(value: "moreSettings", title: L10n.tr("More Settings…")), Option(value: "resetTranslation", title: L10n.tr("Reset Translated-site Prompts"))] : nil)
         }
     }
 
@@ -287,7 +290,7 @@ public enum DesktopSettings {
                       (L10n.tr("Peek"), ["peekOnShiftClick", "peekLinksToOtherSites", "peekInEveryTab", "peekExpandInSourceTab", "autoHidePeekToolbar", "peekClosesOnBack"]),
                       (L10n.tr("Split View"), ["splitMiddleClickAddsPane", "splitMorePanes", "splitGrid", "splitStacks"])]
         case .privacy: [(L10n.tr("Content blocking"), ["blocksAdsAndTrackers", "adBlockingLevel", "blockCookieBanners", "fingerprintingProtection", "blockLists"]),
-                        (L10n.tr("Connection security"), ["httpsOnly"]), (L10n.tr("Data"), ["clearData"])]
+                        (L10n.tr("Connection security"), ["httpsOnly"]), (L10n.tr("Data"), ["clearData"]), (L10n.tr("Translation"), ["translation"])]
         // Its lists are DesktopContainers'.
         case .containers: [(nil, ["tabContainersEnabled"])]
         // DesktopProfiles, DesktopExtensionList and DesktopAppIcon have their cards.
