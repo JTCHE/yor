@@ -1,4 +1,20 @@
 # Cra's bridge on Windows and Linux (engine/chromium/cra_desktop in the Cra repository).
+# The usual languages' dictionaries, beside the program (page_edits.py).
+copy("dictionaries") {
+  sources = [
+    "//third_party/hunspell_dictionaries/de-DE-3-1.bdic",
+    "//third_party/hunspell_dictionaries/en-GB-10-2.bdic",
+    "//third_party/hunspell_dictionaries/en-US-10-2.bdic",
+    "//third_party/hunspell_dictionaries/es-ES-3-0.bdic",
+    "//third_party/hunspell_dictionaries/fr-FR-3-1.bdic",
+    "//third_party/hunspell_dictionaries/it-IT-3-0.bdic",
+    "//third_party/hunspell_dictionaries/nl-NL-3-1.bdic",
+    "//third_party/hunspell_dictionaries/pt-BR-3-1.bdic",
+    "//third_party/hunspell_dictionaries/pt-PT-3-0.bdic",
+  ]
+  outputs = [ "$root_out_dir/Dictionaries/{{source_file_part}}" ]
+}
+
 source_set("cra_desktop") {
   sources = [
     "blocking.cc",
@@ -30,8 +46,12 @@ source_set("cra_desktop") {
     "interface_ui.h",
     "media.cc",
     "media.h",
+    "page_menu.cc",
+    "page_menu.h",
     "page_orders.cc",
     "page_orders.h",
+    "page_tells.cc",
+    "page_tells.h",
     "panes.cc",
     "panes.h",
     "permission_hook.h",
@@ -58,7 +78,9 @@ source_set("cra_desktop") {
     "//base",
     "//chrome/app:command_ids",
     "//chrome/browser/download",
+    "//chrome/browser/content_settings:content_settings_factory",
     "//chrome/browser/extensions",
+    "//chrome/browser/external_protocol",
     "//chrome/browser/lifetime",
     "//chrome/browser/profiles:profile",
     "//chrome/browser:shell_integration",
@@ -83,6 +105,9 @@ source_set("cra_desktop") {
     "//components/history/core/browser",
     "//components/input",
     "//components/js_injection/browser",
+    "//components/blocked_content",
+    "//components/content_settings/core/browser",
+    "//components/find_in_page",
     "//components/js_injection/common:enum_mojom",
     "//components/keyed_service/core",
     "//components/language/core/browser",
@@ -95,6 +120,7 @@ source_set("cra_desktop") {
     "//components/search_engines",
     "//components/spellcheck/browser",
     "//components/viz/common",
+    "//components/zoom",
     "//content/public/browser",
     "//extensions/browser",
     "//extensions/common",
@@ -118,9 +144,13 @@ source_set("cra_desktop") {
     "//ui/gfx/animation",
     "//ui/gfx/codec",
     "//ui/gfx/geometry",
+    "//ui/menus",
     "//ui/shell_dialogs",
     "//ui/views",
     "//ui/views/controls/webview",
     "//url",
   ]
+  if (is_linux) {
+    data_deps = [ ":dictionaries" ]
+  }
 }
