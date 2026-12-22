@@ -258,10 +258,12 @@ inline std::string MediaType(std::string_view path) {
   for (char& c : end) {
     c = c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
   }
-  constexpr std::array<std::pair<std::string_view, const char*>, 14> kTypes = {{
+  constexpr std::array<std::pair<std::string_view, const char*>, 16> kTypes = {{
       {"png", "image/png"}, {"jpg", "image/jpeg"}, {"jpeg", "image/jpeg"}, {"gif", "image/gif"}, {"heic", "image/heic"}, {"heif", "image/heif"},
       {"webp", "image/webp"}, {"tiff", "image/tiff"}, {"tif", "image/tiff"}, {"bmp", "image/bmp"}, {"avif", "image/avif"},
-      {"mov", "video/mp4"}, {"mp4", "video/mp4"}, {"m4v", "video/mp4"}}};
+      {"mov", "video/mp4"}, {"mp4", "video/mp4"}, {"m4v", "video/mp4"},
+      // An easel's card: its page's picture as it came, and its icon.
+      {"img", "image/png"}, {"ico", "image/x-icon"}}};
   for (const auto& [name_end, type] : kTypes) {
     if (end == name_end) {
       return type;

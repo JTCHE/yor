@@ -17,6 +17,8 @@ copy("dictionaries") {
 
 source_set("cra_desktop") {
   sources = [
+    "app_icon.cc",
+    "app_icon.h",
     "blocking.cc",
     "blocking.h",
     "adaptive_dark_policy.h",
@@ -38,6 +40,8 @@ source_set("cra_desktop") {
     "downloads.h",
     "drag_file.cc",
     "drag_file.h",
+    "easel_live.cc",
+    "easel_live.h",
     "extensions.cc",
     "extensions.h",
     "fetch.cc",
@@ -111,6 +115,7 @@ source_set("cra_desktop") {
   deps = [
     "//base",
     "//base/allocator/partition_allocator:partition_alloc",
+    "//base/version_info",
     "//chrome/app:command_ids",
     "//chrome/browser/download",
     "//chrome/browser/content_settings:content_settings_factory",

@@ -10,6 +10,63 @@ void Answered(const std::string& text) {
 
 
 void Captures();
+// Help > Troubleshooting, and About's version.
+void Troubleshooting() {
+  Expect(Has("\"exportDiagnostics\"") && Has("\"revealData\"") && Has("\"copyAppInfo\""), "Help > Troubleshooting has the Mac's rows");
+  Expect(Send(R"({"do":"engineVersion","title":"159.0.1.2"})"), "the engine says its version");
+  orders.clear();
+  Expect(Perform("copyAppInfo") && Has("Copied Cra Info!") && Copied("\\nChromium 159.0.1.2\\n"), "Copy Cra Info");
+  orders.clear();
+  Expect(Perform("revealData") && orders.find("\"do\":\"showFile\"") != std::string::npos, "Reveal Cra Data shows its folder");
+  Expect(Send(R"({"do":"openSettings","title":"about"})") && Has("Chromium 159.0.1.2") && Send(R"({"do":"setSetting","title":"about","url":""})") && Has("Cra version copied to clipboard") &&
+         Copied(" \u00b7 Chromium 159.0.1.2"), "a click on the version copies it");
+  Expect(Send(R"({"do":"closeSettings"})"), "closed");
+  orders.clear();
+  // A zip starts with PK\3\4.
+  Expect(Perform("exportDiagnostics") && orders.find("\"do\":\"saveFile\"") != std::string::npos && orders.find("\"n\":3") != std::string::npos && orders.find("\"UEsDB") != std::string::npos &&
+         orders.find("Cra Diagnostics 2") != std::string::npos, "Export Diagnostics… offers a zip");
+}
+
+// Settings > App Icon: files for the desktop's launcher, and the engine told.
+void AppIcons() {
+  const auto png = [](int side) {
+    std::string head("\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0", 18), out;
+    head += {static_cast<char>(side >> 8), static_cast<char>(side), 0, 0, static_cast<char>(side >> 8), static_cast<char>(side)};
+    constexpr char kLetters[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    for (size_t i = 0; i < head.size(); i += 3) {
+      const unsigned three = static_cast<unsigned char>(head[i]) << 16 | static_cast<unsigned char>(head[i + 1]) << 8 | static_cast<unsigned char>(head[i + 2]);
+      for (int shift : {18, 12, 6, 0}) out += kLetters[three >> shift & 63];
+    }
+    return "\"" + out + "\"";
+  };
+  std::string all;
+  for (int side : {16, 24, 32, 48, 64, 128, 256}) all += (all.empty() ? "" : ",") + png(side);
+  const char* shared = getenv("XDG_DATA_HOME");
+  const std::string launcher = (shared ? std::string(shared) : std::string(getenv("HOME")) + "/.local/share") + "/icons/hicolor/48x48/apps/cra.png";
+  Expect(Send(R"({"do":"openSettings","title":"appIcon"})") && Has("\"current\":\"plain\"") && Has("Fluted Glass"), "Settings > App Icon");
+  orders.clear();
+  Expect(Send("{\"do\":\"appIcon\",\"title\":\"neon\",\"paths\":[" + all + "]}") && Has("\"current\":\"neon\"") && std::ifstream(launcher).good(), "the launcher has the icon picked");
+  Expect(orders.find("\"do\":\"appIcon\"") != std::string::npos && orders.find("cra.ico") != std::string::npos, "and the engine is told");
+  Expect(!Send("{\"do\":\"appIcon\",\"title\":\"candy\",\"paths\":[" + png(16) + "]}") && Has("\"current\":\"neon\""), "not one that isn't whole");
+  Expect(Send("{\"do\":\"appIcon\",\"title\":\"custom\",\"paths\":[" + all + "]}") && Has("\"own\":\"iVBOR"), "one's own");
+  Expect(Send(R"({"do":"appIcon","title":"remove"})") && Has("\"current\":\"plain\"") && !Has("\"own\":\"iVBOR") && !std::ifstream(launcher).good(), "removed, Cra's own is back");
+  Expect(Send(R"({"do":"closeSettings"})"), "closed");
+}
+
+// Settings' first tab: the member card. Share Cra, and the shimmer as Cra starts.
+void MemberCard() {
+  Expect(Send(R"({"do":"openSettings","title":"sync"})") && Has("\"nickname\":\"") && Has("\"since\":\""), "the first tab has the member card");
+  const std::string since = state.substr(state.find("\"nickname\":"), 40);
+  Expect(Send(R"({"do":"memberCard","title":"name","text":"  Ada   Lovelace "})") && Has("\"name\":\"Ada Lovelace\"") && Has("\"chosen\":\"Ada Lovelace\"") && Has("\"title\":\"Ada\""), "a name of one's own, on the tab too");
+  Expect(Send(R"({"do":"memberCard","title":"name","text":" "})") && Has("\"chosen\":\"\"") && Has(since), "none: the same card as before");
+  orders.clear();
+  Expect(!Send(R"({"do":"memberCard","title":"save","text":"bm90IGEgcGljdHVyZQ=="})") && Send(R"({"do":"memberCard","title":"save","text":"iVBORw0KGgo="})") &&
+             orders.find("My Cra Card.png") != std::string::npos && orders.find("\"n\":2") != std::string::npos, "its picture is saved where one says");
+  Expect(Send(R"({"do":"closeSettings"})") && !Has("\"nickname\":\""), "closed");
+  Expect(Perform("shareCra") && Has("move-from-arc") && Send(R"({"do":"shareCra"})") && !Has("move-from-arc"), "Share Cra");
+  Expect(Has("\"launches\":true") && Send(R"({"do":"launched"})") && !Has("\"launches\":true"), "the shimmer rises once");
+}
+
 void PageCommands() {
   Tab("Quoted");
   orders.clear();
@@ -84,8 +141,8 @@ void BarsRow() {
 void AppMenu() {
   Expect(Has(R"("title":"File","under":[[)") && Has(R"("title":"Troubleshooting","under":[[)") && Has(R"("action":"copyURLQuote")"), "the Mac's menus are in the ⋯ menu");
   Expect(Has(R"("title":"Websites will use:")") && Has(R"("action":"appearanceAutomatic","on":true)"), "with what is in force ticked");
-  Expect(Has(R"("action":"readerMode")"), "Reader among them");
-  Expect(!Has(R"("action":"newEasel")"), "but nothing Cra doesn't have here");
+  Expect(Has(R"("action":"readerMode")") && Has(R"("action":"newEasel")"), "Reader and easels among them");
+  Expect(!Has(R"("action":"connectAgent")"), "but nothing Cra doesn't have here");
 }
 
 void Routes() {
@@ -124,6 +181,9 @@ void AliasList() {
 void Commands() {
   PageCommands();
   Captures();
+  Troubleshooting();
+  AppIcons();
+  MemberCard();
   PinnedAway();
   SomeWindows();
   BarsRow();

@@ -4,4 +4,7 @@ html, body { height: 100%; margin: 0; overflow: hidden; }
 body { font: var(--titleSize)/1.2 var(--font); user-select: none; cursor: default; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: default; text-align: left; }
 :focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
-@media (prefers-reduced-motion: reduce) { *, ::before { transition: none !important; } }
+/* Only what says that something is under way still turns. */
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; } :not(.spinner), ::before, ::after { animation: none !important; } }
+/* A finger scrolls lists up and down; across, it goes from space to space (App's `finger`). */
+[data-pages], [data-pages] * { touch-action: pan-y; }

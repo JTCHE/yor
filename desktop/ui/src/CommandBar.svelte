@@ -58,9 +58,9 @@
       {#if little}<button class="shut" aria-label={t("Close")} onclick={() => send({ do: "barClose" })}><Icon name="close" size={14} line={1.8} /></button>{/if}
     </div>
     {#if bar.rows.length}
-      <div class="rows" role="listbox" aria-label={t("Suggestions")} bind:this={list} onscroll={() => send({ do: "barScrolled" })}>
+      <div class="rows" id="suggestions" role="listbox" aria-label={t("Suggestions")} bind:this={list} onscroll={() => send({ do: "barScrolled" })}>
         {#each bar.rows as row, i (row.id)}
-          <div class={["row", { selected: i === bar.selected }]} role="option" tabindex="-1" aria-selected={i === bar.selected}
+          <div class={["row", { selected: i === bar.selected }]} id="suggestion-{i}" role="option" tabindex="-1" aria-selected={i === bar.selected}
             onpointermove={(e) => { if (i !== bar.selected) send({ do: "barHover", n: i, x: e.screenX, y: e.screenY }); }}
             onpointerdown={(e) => e.preventDefault()} onclick={() => send({ do: "barPick", n: i })} onkeydown={() => {}}>
             <span class={["tile", { framed: row.kind === "command" || row.pill, white: row.kind === "tab" || row.kind === "page" }]}>

@@ -2603,3 +2603,95 @@
 "Another app asked to open %@ in the “%@” container, with its sign-ins." = "Une autre app demande à ouvrir %@ dans le conteneur « %@ », avec ses connexions.";
 "Another app asked to open %@ in a new container named “%@”. Cra makes it for this page." = "Une autre app demande à ouvrir %@ dans un nouveau conteneur nommé « %@ ». Cra le crée pour cette page.";
 "Clear glass" = "Clair";
+/* EaselCanvasView.swift, EaselObjects.swift */
+"Cut" = "Couper";
+"Paste" = "Coller";
+"Bring to Front" = "Mettre au premier plan";
+"Send to Back" = "Mettre à l’arrière-plan";
+"Show Screenshot" = "Afficher la capture";
+"Show Live Website" = "Afficher le site en direct";
+"Copy Capture URL" = "Copier l’URL de la capture";
+"Add Alt Text…" = "Ajouter un texte alternatif…";
+"Edit Alt Text…" = "Modifier le texte alternatif…";
+"Alt Text" = "Texte alternatif";
+"Describe this image for people who can't see it." = "Décrivez cette image pour les personnes qui ne peuvent pas la voir.";
+"Reset to Default Thumbnail" = "Rétablir la vignette par défaut";
+"Set as Easel Thumbnail" = "Utiliser comme vignette de l’easel";
+"Color Palette" = "Palette de couleurs";
+"Use Alignment Guides" = "Utiliser les repères d’alignement";
+"Gray" = "Gris";
+"Light Green" = "Vert clair";
+"Dark Green" = "Vert foncé";
+"Light Blue" = "Bleu clair";
+"Dark Blue" = "Bleu foncé";
+"Select" = "Sélectionner";
+"Ellipse" = "Ellipse";
+"Rectangle" = "Rectangle";
+"Arrow" = "Flèche";
+"Draw" = "Dessiner";
+"Chill" = "Douce";
+"Vibrant" = "Vive";
+"Theme" = "Thème";
+
+/* EaselShare.swift, DesktopEasels.swift */
+"This Easel Is Empty" = "Cet easel est vide";
+"This Easel Is Too Big to Share" = "Cet easel est trop lourd pour être partagé";
+"Copied Easel URL" = "URL de l’easel copiée";
+"Copied Easel URL, Without Its Pictures" = "URL de l’easel copiée, sans ses images";
+"This Easel Link Doesn’t Work" = "Ce lien d’easel ne fonctionne pas";
+"Add the “%@” Easel?" = "Ajouter l’easel « %@ » ?";
+"Add Easel" = "Ajouter l’easel";
+"Cra Couldn’t Add This Easel" = "Cra n’a pas pu ajouter cet easel";
+"The Easel couldn’t be read or saved on this computer." = "L’easel n’a pas pu être lu ou enregistré sur cet ordinateur.";
+"Easel Added" = "Easel ajouté";
+"Out of ideas!" = "En panne d’idées !";
+"Choose File ▸ New Easel to create a new Easel." = "Choisissez Fichier ▸ Nouvel easel pour en créer un.";
+"Are you sure you want to delete this Easel?" = "Voulez-vous vraiment supprimer cet easel ?";
+"Doing so will delete the Easel permanently." = "L’easel sera supprimé définitivement.";
+"Replace this screenshot with the live website?" = "Remplacer cette capture par le site en direct ?";
+"See an up-to-date, interactive view of whatever you've captured. This does not work on all sites. You can always flip back to the screenshot from this menu." = "Affichez une vue à jour et interactive de ce que vous avez capturé. Cela ne fonctionne pas sur tous les sites. Vous pouvez revenir à la capture à tout moment depuis ce menu.";
+
+/* MemberCardView.swift */
+"Cra isn’t your default browser." = "Cra n’est pas votre navigateur par défaut.";
+"Make Cra your default" = "Utiliser Cra par défaut";
+"Save your card as a picture" = "Enregistrer votre carte en image";
+"Copy your card" = "Copier votre carte";
+"Edit the name on your card" = "Modifier le nom sur votre carte";
+"Name on your card" = "Nom sur votre carte";
+"Full name" = "Nom complet";
+"Reset" = "Réinitialiser";
+"Use your account’s full name" = "Utiliser le nom complet de votre compte";
+"OPEN\nSOURCE" = "OPEN\nSOURCE";
+"EARLY" = "PIONNIER";
+"Share Cra with a Friend" = "Partager Cra avec un proche";
+"Share Cra with a friend" = "Partager Cra avec un proche";
+"Share Cra" = "Partager Cra";
+"Cra is free and open source, and it grows by word of mouth. Know someone who’d like it? Send them the link." = "Cra est gratuit et open source, et se fait connaître de bouche à oreille. Il plairait à quelqu’un ? Envoyez-lui le lien.";
+"Share Cra\nwith a friend" = "Partager Cra\navec un proche";
+"Thanks for sharing Cra!" = "Merci de partager Cra !";
+"COPY LINK" = "COPIER LE LIEN";
+"COPIED!" = "COPIÉ !";
+
+/* AppIconPicker.swift */
+"Your own icon" = "Votre propre icône";
+"%@ app icon" = "Icône %@";
+"CURRENT ICON" = "ICÔNE ACTUELLE";
+"“%@” isn’t an image Cra can read." = "« %@ » n’est pas une image que Cra sait lire.";
+"Ready-made" = "Toutes faites";
+"Your own" = "La vôtre";
+"No Background" = "Sans fond";
+"Current icon: %@" = "Icône actuelle : %@";
+"Pick any image or drop one on “Your own icon”. The windows have it at once, the launcher and the shortcuts as soon as the desktop looks at them again." = "Choisissez une image ou déposez-la sur « Votre propre icône ». Les fenêtres l’ont tout de suite, le lanceur et les raccourcis dès que le bureau les relit.";
+
+/* Diagnostics.swift, SystemPages.swift */
+"Export Diagnostics…" = "Exporter le diagnostic…";
+"Copied Cra Info!" = "Infos de Cra copiées !";
+"Copy the Cra version" = "Copier la version de Cra";
+"Cra version copied to clipboard" = "Version de Cra copiée";
+
+/* EaselToolbar.swift, EaselSizePill.swift */
+"Easel" = "Easel";
+"Share Easel…" = "Partager l’easel…";
+"Title" = "Titre";
+"Easel tools" = "Outils de l’easel";
+"Change Font" = "Changer de police";

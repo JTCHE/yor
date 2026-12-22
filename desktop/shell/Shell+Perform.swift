@@ -18,9 +18,10 @@ extension Shell {
         "languageSettings", "clearBrowsingData", "manageExtensions", HistoryPage.action, "viewDownloads", "openPasswords",
         "appearanceAutomatic", "appearanceLight", "appearanceDark", "toggleDarkWebsites", "toggleDarkWebsiteForSite", "recentTab", "recentTabBackward", "recentTabAllSpaces", "recentTabAllSpacesBackward", "newTabInGroup",
         ReplacePinCommand.id, NewDocumentApp.commandID, "settings", "openExtensions", "clearCache", "clearCookies", "clearSiteData", "toggleToolbar",
-        "revealTab", "openLibrary", "showArchive", "viewMedia", "viewBoosts", "newBoost", "manageSpaces", "newWindow", "newIncognitoWindow", "newBlankWindow",
+        "revealTab", "openLibrary", "showArchive", "viewMedia", "viewBoosts", "viewEasels", "newBoost", "newEasel", "manageSpaces", "newWindow", "newIncognitoWindow", "newBlankWindow",
         "promoteLittleWindow", "littleWindowOpenInMenu", "newLittleWindow", "closeLittleWindows", OpenTabInLittleWindow.action,
         "importData", "toggleDeveloperMode", "readerMode", "installApp", "notifyMe", "pictureInPicture", "pauseAllMedia", "newProfile", "changeProfile", "checkForUpdates", "joinNextMeeting",
+        "exportDiagnostics", "revealData", "copyAppInfo",
     ]
 
     /// Whether this app has the command yet: one that would do nothing isn't listed and leaves its keys to the page.
@@ -93,6 +94,7 @@ extension Shell {
             commandBar.close()
             return perform(capture: id)
         }
+        if perform(easel: id) { return }
         if little != nil, Self.findCommands.contains(id) { return perform(find: id) }
         if little != nil, perform(little: id) { return }
         let barOpen = commandBar.isOpen, tabBefore = store.selectedTabID, spaceBefore = store.focusedSpaceID, openings = commandBar.openings
@@ -206,6 +208,11 @@ extension Shell {
         case "recentTab", "recentTabBackward", "recentTabAllSpaces", "recentTabAllSpacesBackward": cycleTabs(id, held: held)
         case "nextSpace": stepSpace(1)
         case "previousSpace": stepSpace(-1)
+        case "revealData": order("showFile", text: AppPaths.supportDir.path)
+        case "copyAppInfo":
+            order("copy", text: shared.diagnostics.info)
+            toast(L10n.tr("Copied Cra Info!"))
+        case "exportDiagnostics": exportDiagnostics()
         case "releaseNotes": store.createTab(url: "https://crabrowser.app/release-notes")
         case "languageSettings": store.createTab(url: BrowserLanguages.settingsPage)
         case "clearBrowsingData": store.createTab(url: BrowsingDataClear.pageURL)
@@ -216,7 +223,9 @@ extension Shell {
         case "showArchive": openLibrary(.archive, toggle: false)
         case "viewMedia": openLibrary(.media, toggle: false)
         case "viewBoosts": openLibrary(.boosts, toggle: false)
+        case "viewEasels": openLibrary(.easels, toggle: false)
         case "newBoost": openBoost()
+        case "newEasel": newEasel()
         case "manageSpaces": if !store.isStandalone(window: window) { openLibrary(.spaces, toggle: false) }
         case "openPasswords": store.createTab(url: "chrome://password-manager/passwords")
         case "appearanceAutomatic": store.settings.websiteAppearance = .automatic

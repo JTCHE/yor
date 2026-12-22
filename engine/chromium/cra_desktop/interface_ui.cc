@@ -19,6 +19,7 @@
 #include "cra_desktop/capture.h"
 #include "cra_desktop/cra_view.h"
 #include "cra_desktop/decisions.h"
+#include "cra_desktop/easel_live.h"
 #include "cra_desktop/media.h"
 #include "cra_desktop/page_icons.h"
 #include "cra_desktop/shell_library.h"
@@ -94,6 +95,10 @@ InterfaceUI::InterfaceUI(content::WebUI* web_ui) : WebUIController(web_ui) {
                              }
                              if (const std::string n = PictureTab(path, "capture/", ".png"); !n.empty()) {
                                std::move(done).Run(CapturePicture(n));
+                               return;
+                             }
+                             if (const std::string id = PictureTab(path, "easel/"); !id.empty()) {
+                               std::move(done).Run(EaselLivePicture(id));
                                return;
                              }
                              if (path.starts_with("icon.png?")) {

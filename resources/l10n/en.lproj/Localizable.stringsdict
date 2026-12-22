@@ -517,5 +517,21 @@
 			<string>%lld pages</string>
 		</dict>
 	</dict>
+	<key>It opens as a new Easel in this space, with %lld items. Changes you make stay on this computer.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>It opens as a new Easel in this space, with %lld item. Changes you make stay on this computer.</string>
+			<key>other</key>
+			<string>It opens as a new Easel in this space, with %lld items. Changes you make stay on this computer.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

@@ -30,7 +30,7 @@ public enum DesktopAppMenu {
         [.init(action: "openLibrary", title: L10n.tr("Library")), .init(action: "manageExtensions", title: L10n.tr("Extensions")),
          .init(action: "settings", title: L10n.tr("Settings…"))],
         // The Mac has them in its app menu (AppMenu).
-        [.init(action: "importData"), .init(action: "checkForUpdates")],
+        [.init(action: "shareCra"), .init(action: "importData"), .init(action: "checkForUpdates")],
         [.init(title: L10n.tr("File"), under: rows(FileMenu.sections)), .init(title: L10n.tr("Edit"), under: edit), .init(title: L10n.tr("View"), under: view),
          .init(title: L10n.tr("Spaces"), under: rows([["newSpace", "editTheme", "renameSpace", "changeProfile", "deleteSpace"], ["nextSpace", "previousSpace"], ["manageSpaces"]])),
          .init(title: L10n.tr("Tabs"), under: rows(TabsMenu.sections)),
@@ -58,7 +58,7 @@ public enum DesktopAppMenu {
     ] + rows([["openLibrary", "viewDownloads", "viewMedia", "viewBoosts"], ["littleWindowOpenInMenu", "closeLittleWindows"]])
     private static let help: [[Item]] = [
         [.init(action: "essentialShortcuts")] + HelpMenuLinks.all.map { $0.url == nil ? .init(action: "releaseNotes", title: $0.title) : .init(title: $0.title, url: $0.url) },
-        [.init(title: L10n.tr("Troubleshooting"), under: rows([["taskManager"]]))],
+        [.init(title: L10n.tr("Troubleshooting"), under: [[.init(action: "exportDiagnostics", title: L10n.tr("Export Diagnostics…"))]] + rows([["taskManager", "revealData", "copyAppInfo"]]))],
     ]
 
     /// The groups without the commands this app doesn't have, nor a menu or a group left empty.

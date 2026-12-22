@@ -111,7 +111,7 @@
       {/each}
     </div>
     <div class="count">
-      <button aria-label={t("Remove a color")} disabled={!theme.canRemove} onclick={() => run("remove")}><svg width="15" height="15" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2.600 8h10.800" /></svg></button>
+      <button aria-label={t("Remove a color")} disabled={!theme.canRemove} onclick={() => run("remove")}><svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2.600 8h10.800" /></svg></button>
       <button aria-label={t("Add a color")} disabled={!theme.canAdd} onclick={() => run("add")}><Icon name="plus" size={15} line={1.7} /></button>
     </div>
     <input aria-label={t("Hex color")} placeholder={t("#Hex")} title={t("Type a hex code and press Return. Two or three codes make a gradient.")} spellcheck="false" value={typing ?? theme.hex}

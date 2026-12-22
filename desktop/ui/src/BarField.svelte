@@ -70,7 +70,7 @@
   const focus = (node: HTMLInputElement): void => { node.focus(); };
 </script>
 
-<input bind:this={field} {@attach focus} oninput={edited} onkeydown={key} spellcheck="false" autocomplete="off" aria-label={t("Search or address")} {placeholder} />
+<input bind:this={field} {@attach focus} oninput={edited} onkeydown={key} spellcheck="false" autocomplete="off" role="combobox" aria-expanded={!!bar.rows.length} aria-controls="suggestions" aria-autocomplete="both" aria-activedescendant={bar.rows[bar.selected] ? `suggestion-${bar.selected}` : undefined} aria-label={t("Search or address")} {placeholder} />
 
 <style>
   input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; user-select: text; }

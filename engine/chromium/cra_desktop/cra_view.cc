@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "base/auto_reset.h"
+#include "base/base64.h"
 #include "base/containers/fixed_flat_map.h"
 #include "base/functional/bind.h"
 #include "base/json/json_reader.h"
@@ -51,12 +52,14 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/drop_data.h"
+#include "cra_desktop/app_icon.h"
 #include "cra_desktop/blocking.h"
 #include "cra_desktop/capture.h"
 #include "cra_desktop/dark_websites.h"
 #include "cra_desktop/default_browser.h"
 #include "cra_desktop/devtools.h"
 #include "cra_desktop/drag_file.h"
+#include "cra_desktop/easel_live.h"
 #include "cra_desktop/fetch.h"
 #include "cra_desktop/hidden_pages.h"
 #include "cra_desktop/history.h"
@@ -953,7 +956,7 @@ void CraView::OnShellOrder(const std::string& window, const std::string& json) {
     const std::optional<base::DictValue> told = base::JSONReader::ReadDict(json, base::JSON_PARSE_RFC);
     const base::DictValue* run = told ? told->FindDict("run") : nullptr;
     if (!run || !run->FindString("do") || RunBlocking(*run) || RunDefaultBrowser(*run) || RunInstallAnswer(*run) || RunImport(EngineProfile(), *run) ||
-        RunMedia(*run) || RunFetch(*run) || RunHiddenPage(*run) || RunIcons(*run) || RunAppAnswer(*run) || RunPageAnswer(*run) || RunSecureDNS(*run) || RunDarkWebsites(*run) || RunLinkHandlers(*run) || RunMemory(*run) || RunWebApps(*run) || RunWatchedPages(*run) || RunProfileExtensions(*run)) {
+        RunMedia(*run) || RunFetch(*run) || RunEaselLive(*run) || RunHiddenPage(*run) || RunIcons(*run) || RunAppIcon(*run) || RunAppAnswer(*run) || RunPageAnswer(*run) || RunSecureDNS(*run) || RunDarkWebsites(*run) || RunLinkHandlers(*run) || RunMemory(*run) || RunWebApps(*run) || RunWatchedPages(*run) || RunProfileExtensions(*run)) {
       return;
     }
     if (*run->FindString("do") == "quit") {
@@ -1013,6 +1016,7 @@ void CraView::AddedToWidget() {
   WebView::AddedToWidget();
   widget_.Observe(GetWidget());
   active_ = GetWidget()->IsActive();
+  PutAppIcon(GetWidget());
   TellFrame();
 #if BUILDFLAG(IS_LINUX)
   const bool floats = ui::OzonePlatform::GetInstance()->GetPlatformProperties().supports_global_screen_coordinates;
@@ -1379,7 +1383,8 @@ void CraView::RunOrder(const std::string& json) {
   } else if (*verb == "readClipboard") {
     ReadClipboard(run->FindInt("n").value_or(0) == 1);
   } else if (*verb == "paste") {
-    if (content::WebContents* typed = TypedIn()) {
+    // 1: on an easel, which the interface draws; it reads the clipboard as the paste comes.
+    if (content::WebContents* typed = run->FindInt("n") == 1 ? web_contents() : TypedIn()) {
       typed->Paste();
     }
   } else if (*verb == "fillScreen") {
@@ -1394,7 +1399,12 @@ void CraView::RunOrder(const std::string& json) {
   } else if (*verb == "stayOnTop") {
     GetWidget()->SetZOrderLevel(run->FindInt("n").value_or(0) == 1 ? ui::ZOrderLevel::kFloatingWindow : ui::ZOrderLevel::kNormal);
   } else if (const std::string* name = run->FindString("title"); *verb == "saveFile" && text && name) {
-    SaveFile(model_->profile(), GetWidget()->GetNativeWindow(), *name, *text, run->FindInt("n").value_or(0) == 1);
+    // 1: and shows it in its folder; 2: `text` is base64.
+    const int how = run->FindInt("n").value_or(0);
+    std::string bytes = *text;
+    if (!(how & 2) || base::Base64Decode(*text, &bytes)) {
+      SaveFile(model_->profile(), GetWidget()->GetNativeWindow(), *name, std::move(bytes), how & 1);
+    }
   } else if (*verb == "dragFile" && text) {
     if (content::WebContents* interface = web_contents()) {
       // Not inside the shell's answer: the drag runs until the file is let go.
@@ -1653,6 +1663,31 @@ bool CraView::StopsPopup(content::WebContents* source, const GURL& url) {
                                                                .Set("do", "popupOpens")
                                                                .Set("url", url.spec())
                                                                .Set("path", source->GetLastCommittedURL().spec())));
+}
+
+// static
+void CraView::EachWidget(base::FunctionRef<void(views::Widget*)> run) {
+  for (CraView* view : CraWindows()) {
+    if (views::Widget* widget = view->GetWidget(); widget && !view->closing_) {
+      run(widget);
+    }
+  }
+}
+
+// static
+aura::Window* CraView::SeenWindow() {
+  for (CraView* view : CraWindows()) {
+    const views::Widget* widget = view->GetWidget();
+    if (view->closing_ || !widget || !widget->IsVisible() || widget->IsMinimized()) {
+      continue;
+    }
+    aura::Window* window = widget->GetNativeWindow();
+    const aura::Window::OcclusionState seen = window->GetOcclusionState();
+    if (seen != aura::Window::OcclusionState::OCCLUDED && seen != aura::Window::OcclusionState::HIDDEN) {
+      return window;
+    }
+  }
+  return nullptr;
 }
 
 // static

@@ -1,7 +1,9 @@
 <script lang="ts">
   import { t } from "./l10n";
   import type { Command, SettingRow, SettingsState, ShortcutRow } from "./host";
+  import AppIcons from "./AppIcons.svelte";
   import BlockLists from "./BlockLists.svelte";
+  import MemberCard from "./MemberCard.svelte";
   import KeepActive from "./KeepActive.svelte";
   import Apps from "./Apps.svelte";
   import Containers from "./Containers.svelte";
@@ -15,6 +17,7 @@
   import Profiles from "./Profiles.svelte";
   import SearchEngines from "./SearchEngines.svelte";
   import SettingsArt from "./SettingsArt.svelte";
+  import mark from "../../../resources/brand/cra-mark@2x.png?url";
 
   let { settings, spaces = [], send }: { settings: SettingsState; spaces?: { id: string; title: string }[]; send: (c: Command) => void } = $props();
   const close = () => send({ do: "closeSettings" });
@@ -102,6 +105,7 @@
   <input type="range" min={r.range![0]} max={r.range![1]} step={r.step ?? 1} value={r.value} aria-label={r.title} oninput={(e) => send({ do: "setSetting", title: r.id, url: e.currentTarget.value })} /><output class={{ unit: r.unit }}>{r.value}{r.unit}</output>
 {/snippet}
 {#snippet cards()}
+    {#if settings.appIcon}<AppIcons icons={settings.appIcon} {send} />{/if}
     {#each settings.sections as section}
       {#if section.title}<h3 class="over">{section.title}</h3>{/if}
       <div class="card">
@@ -110,6 +114,10 @@
             <div class={["pictures", { lit: lit === r.id }]} data-row={r.id} role="radiogroup" aria-label={r.title}>{#each r.options ?? [] as o (o.value)}
               <button role="radio" aria-checked={o.value === r.value} aria-label={o.label} onclick={() => send({ do: "setSetting", title: r.id, url: o.value })}><i><SettingsArt name={o.value} /></i><b>{o.title}</b><small>{o.detail}</small></button>
             {/each}</div>
+          {:else if r.id === "about"}
+            <!-- SystemAboutPage's card: a click copies the version with its engine, for a report. -->
+            <div class={["about", { lit: lit === r.id }]} data-row={r.id}><img src={mark} alt="" width="48" height="48" />
+              <span><button title={r.button} aria-label="{r.title}: {r.button}" onclick={() => send({ do: "setSetting", title: r.id, url: "" })}>{r.title}</button><span>{r.detail}</span><small>{r.note}</small></span></div>
           {:else}
           <svelte:element this={r.button || r.buttons || r.lines || r.ticks || r.note !== undefined ? "div" : "label"} class={["setting", { lit: lit === r.id }]} data-row={r.id}>
             <span><b class={{ dim: r.note !== undefined, failed: r.failed }}>{r.title}</b>{#if r.detail}<small>{r.detail}</small>{/if}</span>
@@ -215,8 +223,14 @@
     {:else if settings.profiles}
       <Profiles profiles={settings.profiles} {send} {cards} />
     {:else}
-      <div class="body">
-        {@render cards()}
+      <div class={["body", { member: settings.card }]}>
+        {#if settings.card}
+          {#if settings.asksDefault}<div class="default">{t("Cra isn’t your default browser.")}<button onclick={() => send({ do: "memberCard", title: "default" })}><svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 14C3.500 10.600 1.500 8.300 1.500 5.700A3.300 3.300 0 0 1 8 4.300a3.300 3.300 0 0 1 6.500 1.400C14.500 8.300 12.500 10.600 8 14Z" /></svg>{t("Make Cra your default")}</button></div>{/if}
+          <MemberCard card={settings.card} {send} />
+          <div>{@render cards()}
+            <div class="card"><div class="setting"><span><b>{t("Share Cra with a Friend")}</b></span><button class="plain" onclick={() => send({ do: "shareCra", title: "open" })}>{t("Share Cra")}</button></div>
+              <p class="word">{t("Cra is free and open source, and it grows by word of mouth. Know someone who’d like it? Send them the link.")}</p></div></div>
+        {:else}{@render cards()}{/if}
       </div>
     {/if}
     {/if}
@@ -283,10 +297,19 @@
   nav button:hover { background: light-dark(rgb(0 0 0 / 0.04), rgb(255 255 255 / 0.04)); }
   nav [aria-current] { color: light-dark(rgb(0 0 0 / 0.85), rgb(255 255 255 / 0.85)); background: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.08)); }
   .body { flex: 1; min-width: 0; min-height: 0; box-sizing: border-box; overflow-y: auto; scrollbar-width: thin; scrollbar-gutter: stable both-edges; padding: 20px 54px; }
+  .member { display: grid; grid-template-columns: 240px minmax(0, 1fr); align-content: start; align-items: start; gap: 28px 34px; padding-inline: 34px; }
+  .default { display: flex; align-items: center; gap: 12px; height: 36px; grid-column: 1 / -1; justify-self: center; margin-top: -6px; padding: 0 6px 0 16px; border-radius: 7px; background: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.12)); }
+  .default button { display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 5.5px; font-weight: 500; color: #fff; background: var(--accent); }
+  .word { margin: 0; padding: 10px; border-top: 1px solid var(--line); color: var(--dim); }
   p.foot { margin: -14px 10px 20px; font-size: 11px; }
   .over { margin: 0 0 6px 10px; font-size: 11px; font-weight: 400; color: var(--dim); }
   .card { margin-bottom: 20px; border-radius: 5.5px; background: light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.05)); box-shadow: inset 0 0 0 1px var(--line); }
   .body > .card:has(+ .card) { margin-bottom: 8px; }
+  .about { display: flex; align-items: center; gap: 14px; padding: 14px; }
+  .about img { flex: none; object-fit: contain; }
+  .about > span { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; font-size: 12px; color: var(--dim); }
+  .about button { padding: 0; border: 0; border-radius: 3px; background: none; font: 600 14px var(--font); color: light-dark(#000, #fff); cursor: pointer; }
+  .about small { font-size: 11px; overflow-wrap: anywhere; user-select: text; }
   .setting { display: flex; align-items: center; gap: 14px; margin: 0 10px; padding: 9px 0; }
   .setting:not(:first-child) { border-top: 1px solid var(--line); }
   .setting > span { flex: 1; min-width: 0; }

@@ -134,7 +134,7 @@ export function tabMenu(row: Row, pinned: boolean, space: Space, shell: Shown): 
       { title: t("Show Hover Preview"), on: row.calendar.hover, run: act(row.id, "calendar:hover") }, { title: t("Show Time to Next Meeting"), on: row.calendar.countdown, run: act(row.id, "calendar:countdown") },
       { title: t("Show Next Meeting Link"), under: row.calendar.link.map((l) => ({ title: l.title, on: !!l.on, run: act(row.id, `calendar:${l.id}`) })) }] }, "line"] as MenuItem[] : []),
     ...(favorite && row.badges !== undefined ? [{ title: t("Show Unread Badge"), on: row.badges, run: act(row.id, "unreadBadge") }, "line"] as MenuItem[] : []),
-    { title: t("Copy Link"), run: act(row.id, "copyLink") }, ...(web ? [{ title: t("Share…"), run: act(row.id, "shareLink") }] : []), "line",
+    { title: t("Copy Link"), run: act(row.id, "copyLink") }, ...(web ? [{ title: t("Share…"), run: act(row.id, "shareLink") }] : []), ...(row.easel ? [{ title: t("Share Easel…"), run: act(row.id, "shareEasel") }] : []), "line",
     { title: t("Change Icon…"), icon: { id: row.id, at: "sidebar" } }, ...(row.icon ? [{ title: t("Use Site Icon"), run: { do: "setIcon", id: row.id } as Command }] : []),
     ...(shell.groups?.tabs && !favorite ? [{ title: t("Tab Color"), under: [colours(row, shell), { title: t("Remove Color"), off: !row.tint, run: act(row.id, "noColour") }] }] : []),
     ...(favorite ? [tile] : []),
@@ -239,6 +239,7 @@ function openRow(space: Space, rows: Row[] = [...space.favorites, ...space.pinne
 
 export const createMenu = (space: Space, alone = false): MenuItem[] => [
   ...(alone ? [] : [{ title: t("New Space…"), run: { do: "perform", title: "newSpace" } } as MenuItem]), { title: t("New Folder"), run: act(space.id, "newFolder") },
+  { title: t("New Easel"), run: { do: "perform", title: "newEasel" } },
   { title: t("New Boost"), off: !/^https?:/.test(openRow(space)?.url ?? ""), run: { do: "perform", title: "newBoost" } },
   { title: t("New Tab…"), run: { do: "perform", title: "newTab" } },
 ];

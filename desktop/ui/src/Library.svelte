@@ -6,6 +6,7 @@
   import Favicon from "./Favicon.svelte";
   import BoostList from "./BoostList.svelte";
   import type { Command, LibraryAct, LibraryPage, LibraryRow, LibraryState, ShellState } from "./host";
+  import EaselGrid from "./EaselGrid.svelte";
   import Icon from "./Icon.svelte";
   import { column, rail } from "./library";
   import Media from "./Media.svelte";
@@ -69,6 +70,7 @@
       </button>
     {/each}
     <button class="back" data-control aria-label={t("Exit the Library")} {@attach tip(() => ({ text: t("Exit the Library"), keys: t("Esc") }))} onclick={() => act("leave")}><Icon name="back" line={1.6} /></button>
+    <button class="back gift" data-control aria-label={t("Share Cra with a friend")} {@attach tip(() => ({ text: t("Share Cra with a friend") }))} onclick={() => send({ do: "shareCra", title: "open" })}><Icon name="gift" line={1.5} /></button>
   </div>
   <div class="page">
     {#if library.page === "spaces"}<SpaceCards {shell} {send} {open} />
@@ -90,7 +92,8 @@
       {/if}
       {#if library.page === "media" && library.media}{#key library.page}<Media {library} media={library.media} {dark} {send} {open} {show} {scrolled} />{/key}
       {:else}
-      {#if library.page === "boosts"}<BoostList boosts={library.boosts ?? []} {dark} {send} {open} />
+      {#if library.page === "easels" && library.easels}<EaselGrid easels={library.easels} {send} {open} />
+      {:else if library.page === "boosts"}<BoostList boosts={library.boosts ?? []} {dark} {send} {open} />
       {:else}<div class="list" onscroll={scrolled}>
         {#each library.days as day (day.day)}
           <h4>{day.day}</h4>
@@ -115,7 +118,7 @@
         {/each}
       </div>{/if}
       {#if library.empty}{#key library.page}
-        <div class="empty"><Icon name={library.page === "archive" ? "archive" : library.page === "boosts" ? "brush" : "downCircle"} size={56} line={2.6} /><strong>{library.empty.title}</strong>{#if library.empty.detail}<p>{library.empty.detail}</p>{/if}</div>
+        <div class="empty"><Icon name={library.page === "archive" ? "archive" : library.page === "easels" ? "scribble" : library.page === "boosts" ? "brush" : "downCircle"} size={56} line={2.6} /><strong>{library.empty.title}</strong>{#if library.empty.detail}<p>{library.empty.detail}</p>{/if}</div>
       {/key}{/if}
       {/if}
     {/if}
@@ -139,6 +142,7 @@
   .tile b.gone { opacity: 0; transition-duration: 0.1s; }
   .tile[aria-selected="true"] b { color: rgb(var(--i) / 0.85); }
   .back { position: absolute; left: 8px; bottom: 8px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: var(--secondary); transition: background 0.15s; }
+  .gift { left: auto; right: 8px; }
   .back:hover { background: var(--hover); }
   .page { position: relative; display: flex; flex-direction: column; flex: 1; min-width: 0; }
   .head { display: flex; gap: 3px; flex: none; height: 36px; margin: 10px 8px 0 7px; }

@@ -4,7 +4,7 @@ import Foundation
 /// the desktop app does is listed: a switch with no effect would be a lie.
 public enum DesktopSettings {
     public enum Page: String, CaseIterable, Codable, Sendable {
-        case sync, general, profiles, addressBar, sidebar, pages, commandBar, previews, behavior, newTabs, views, containers, extensions, shortcuts, about, environment, privacy
+        case sync, general, profiles, addressBar, sidebar, pages, appIcon, commandBar, previews, behavior, newTabs, views, containers, extensions, shortcuts, about, environment, privacy
 
         /// The tab it is, or is listed in.
         public var tab: SettingsTab {
@@ -12,7 +12,7 @@ public enum DesktopSettings {
             case .sync: .sync
             case .general: .general
             case .profiles: .profiles
-            case .addressBar, .sidebar, .pages, .commandBar: .design
+            case .addressBar, .sidebar, .pages, .appIcon, .commandBar: .design
             case .previews, .behavior, .newTabs, .views, .containers: .tabs
             case .extensions: .extensions
             case .shortcuts: .shortcuts
@@ -24,7 +24,7 @@ public enum DesktopSettings {
         public var title: String {
             switch self {
             case .sync, .general, .profiles: tab.title
-            case .addressBar, .sidebar, .pages, .about, .environment, .commandBar, .previews, .behavior, .newTabs, .views, .containers: listed?.title ?? tab.title
+            case .addressBar, .sidebar, .pages, .appIcon, .about, .environment, .commandBar, .previews, .behavior, .newTabs, .views, .containers: listed?.title ?? tab.title
             case .privacy, .extensions, .shortcuts: tab.title
             }
         }
@@ -61,6 +61,14 @@ public enum DesktopSettings {
         public init(isDefaultBrowser: Bool, opensAtLogin: Bool, engine: (choices: [Option], value: String), defaultProfile: String?) {
             (self.isDefaultBrowser, self.opensAtLogin, self.engine, self.defaultProfile) = (isDefaultBrowser, opensAtLogin, engine, defaultProfile)
         }
+    }
+
+    /// About's first card.
+    public struct About: Sendable {
+        public var cra: DesktopDiagnostics
+        /// Where Cra keeps its data.
+        public var folder: String
+        public init(cra: DesktopDiagnostics, folder: String) { (self.cra, self.folder) = (cra, folder) }
     }
 
     /// What About says of updates. No `version`: a build that has none.
@@ -125,9 +133,10 @@ public enum DesktopSettings {
 
     /// `listsInUse`: the block lists' rules and how many lists they come from. `browsers`: those on this computer to import from.
     public static func sections(_ page: Page, _ settings: AppSettings,
-                                listsInUse: (rules: Int, lists: Int)? = nil, toolbarKeys: String? = nil, system: System? = nil, browsers: [String] = [], sync: DesktopSync? = nil, updates: Updates? = nil, home: String = NSHomeDirectory(), now: Date = Date()) -> [Section] {
+                                listsInUse: (rules: Int, lists: Int)? = nil, toolbarKeys: String? = nil, system: System? = nil, browsers: [String] = [], sync: DesktopSync? = nil, updates: Updates? = nil, about: About? = nil, home: String = NSHomeDirectory(), now: Date = Date()) -> [Section] {
         layout(page).compactMap { title, ids in
             if ids == ["sync"] { return (sync ?? DesktopSync()).section(home: home, now: now) }
+            if ids == ["about"], about == nil { return nil }
             if title == "Updates", updates == nil { return nil }
             if ids == ["newTabPageAddress"], settings.newTabOpens != .webPage { return nil }
             return Section(title: title, rows: ids.compactMap { id in
@@ -144,6 +153,8 @@ public enum DesktopSettings {
                                             value: $0.engine.value, options: $0.engine.choices) }
                 case "openAtLogin":
                     return system.map { Row(id: id, title: L10n.tr("Open Cra at login"), detail: L10n.tr("Cra opens by itself when you log in to your computer."), value: $0.opensAtLogin ? "on" : "off") }
+                case "about":
+                    return about.map { Row(id: id, title: $0.cra.name, detail: $0.cra.engineLabel, value: "", button: L10n.tr("Copy the Cra version"), note: $0.folder) }
                 case "updates":
                     return updates.map { Row(id: id, title: L10n.tr("Update Cra"), detail: $0.mode.detail, value: $0.mode.rawValue, options: DesktopUpdate.Mode.allCases.map { .init(value: $0.rawValue, title: $0.title) }) }
                 case "checkForUpdates":
@@ -243,7 +254,7 @@ public enum DesktopSettings {
         case .sync: [(L10n.tr("Sync"), ["sync"]), (L10n.tr("Your data"), ["importData", "exportSpaces", "exportData"])]
         case .general: [(L10n.tr("Address bar"), ["addressBarPlacement"]), (L10n.tr("New tab opens"), ["newTabOpens"]), (nil, ["newTabPageAddress"]),
                          (L10n.tr("Browsing"), ["defaultBrowser", "searchEngine"]), (L10n.tr("When Cra opens"), ["openAtLogin", "restoreWindows", "startOnNewTab"])]
-        case .about: [(L10n.tr("Updates"), ["updates", "checkForUpdates"]), (L10n.tr("Opening and quitting"), ["warnBeforeQuitting"])]
+        case .about: [(nil, ["about"]), (L10n.tr("Updates"), ["updates", "checkForUpdates"]), (L10n.tr("Opening and quitting"), ["warnBeforeQuitting"])]
         // Without what has no effect here: the sounds, the trackpad's, the engine's and the window's shadow (Power).
         case .environment: [(L10n.tr("Memory"), ["tabSleepTimerEnabled", "tabSleepAfter", "tabSleepForMemory", "tabSleepMemoryLevel", "keepActiveSites"])]
         case .pages: [(nil, ["pageEdges", "edgeToEdgeRoundedCorners", "autoHideToolbar", "revealToolbarAtOnce", "darkenWebsites", "lightWebsites"]), (nil, ["shareThemeWithWebsites", "boostsEnabled", "showReaderButton", "notifyMe", "watchedPages"])]
@@ -265,8 +276,8 @@ public enum DesktopSettings {
                         (L10n.tr("Connection security"), ["httpsOnly"]), (L10n.tr("Data"), ["clearData"])]
         // Its lists are DesktopContainers'.
         case .containers: [(nil, ["tabContainersEnabled"])]
-        // DesktopProfiles and DesktopExtensionList have their cards.
-        case .profiles, .extensions, .shortcuts: []
+        // DesktopProfiles, DesktopExtensionList and DesktopAppIcon have their cards.
+        case .profiles, .extensions, .shortcuts, .appIcon: []
         }
     }
 

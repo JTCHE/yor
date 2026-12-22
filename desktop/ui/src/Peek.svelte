@@ -2,19 +2,20 @@
   import { t } from "./l10n";
   import { untrack } from "svelte";
   import type { Attachment } from "svelte/attachments";
-  import type { Command, PaneState, PeekState, ShellState } from "./host";
+  import type { Command, EaselState, PaneState, PeekState, ShellState } from "./host";
   import Hang from "./Hang.svelte";
   import Icon from "./Icon.svelte";
   import type { MenuItem } from "./menus";
   import { moves } from "./motion";
+  import Easel from "./Easel.svelte";
   import PaneBar from "./PaneBar.svelte";
   import { buttonsBeside, closeMs, closing, look, openMs, opening, still, type Box, type Moment } from "./peek";
   import PeekButton from "./PeekButton.svelte";
 
   /** Arc's Peek (LittleWindowController+Peek): a card over the page, whose own page is the engine's, under a hole in the interface.
       While the card moves the interface draws it: `lands` says when the hole is there, `veil` when the page behind stands back. */
-  let { peek, area, card, float, cover, lands, veil, send, open }: {
-    peek: PeekState; area: Box; card: Box; float?: ShellState["floatBar"]; cover: (...moves: unknown[]) => Attachment<HTMLElement>; lands: (there: boolean) => void; veil: (on: boolean, moving: boolean) => void;
+  let { peek, easel, area, card, float, cover, lands, veil, send, open }: {
+    peek: PeekState; /** Drawn here: it has no page of the engine's. */ easel?: EaselState; area: Box; card: Box; float?: ShellState["floatBar"]; cover: (...moves: unknown[]) => Attachment<HTMLElement>; lands: (there: boolean) => void; veil: (on: boolean, moving: boolean) => void;
     send: (c: Command) => void; open: (items: MenuItem[], x: number, y: number) => void;
   } = $props();
   const id = untrack(() => peek.id);
@@ -24,6 +25,9 @@
   const at = $derived<Moment>(moment ?? { ...card, opacity: 1, buttons: 1 });
   const s = $derived(card.w ? at.w / card.w : 1);
   const first = $derived(buttonsBeside(card)[0]!);
+  /** It leaves as it was, once the shell has closed it. */
+  let kept = $state.raw<EaselState>();
+  $effect.pre(() => { if (easel) kept = easel; });
   const box = (r?: number[]): Box => (r ? { x: r[0]!, y: r[1]!, w: r[2]!, h: r[3]! } : area);
   const pane = $derived<PaneState>({ id, title: peek.title, frame: { x: 0, y: 0, width: card.w, height: card.h }, focused: true, empty: false, bar: peek.bar, options: [] });
   const act = (title: string, on?: boolean) => send({ do: "peek", id, title, on });
@@ -41,7 +45,7 @@
   }
 
   // Its page is where the card's is, drawn once the card has landed.
-  $effect(() => send({ do: "peekPlace", id, at: [[card.x, card.y + bar, card.w, card.h - bar]], on: seen }));
+  $effect(() => { if (!peek.easel) send({ do: "peekPlace", id, at: [[card.x, card.y + bar, card.w, card.h - bar]], on: seen }); });
 
   let turn = 0;
   $effect(() => () => cancelAnimationFrame(turn));
@@ -80,7 +84,7 @@
       } else if (to === "leaving") {
         cancelAnimationFrame(turn);
         const image = new Image(), whole = !peek.target, target = box(peek.target);
-        image.src = `./peek/${id}.jpg`;
+        if (!peek.easel) image.src = `./peek/${id}.jpg`;
         const go = (there: boolean) => {
           [picture, landed] = [there, false];
           lands(false);
@@ -90,7 +94,7 @@
             if (moves()) run(closeMs(whole), (t) => closing(card, target, whole, t), () => act("gone")); else run(look.still, (t) => still(card, t, true), () => act("gone"));
           });
         };
-        image.decode().then(() => go(true), () => go(false));
+        if (peek.easel) go(false); else image.decode().then(() => go(true), () => go(false));
       }
     });
   });
@@ -104,7 +108,8 @@
     <div class="cut"><div class="content" style:width="{card.w}px" style:height="{card.h}px" style:transform={s === 1 ? undefined : `scale(${s})`}>
       {#snippet strip()}<PaneBar {pane} width={card.w} several={false} icons={{}} {open} send={(c) => { if (c.do === "paneAct") act(c.title); }} />{/snippet}
       {#if peek.bar && !peek.floats}{@render strip()}{:else if peek.bar && landed}<Hang bar={float} height={look.bar} {cover} {send}>{@render strip()}</Hang>{/if}
-      {#if !landed}<div class="page" style:background={peek.bar?.fill ?? "#fff"}>{#if picture}<img src="./peek/{id}.jpg" alt="" />{/if}</div>{/if}
+      {#if peek.easel}<div class="page">{#if kept}<Easel easel={kept} over {send} {open} />{/if}</div>
+      {:else if !landed}<div class="page" style:background={peek.bar?.fill ?? "#fff"}>{#if picture}<img src="./peek/{id}.jpg" alt="" />{/if}</div>{/if}
     </div></div>
   </div>
   <div class="buttons" style:left="{at.x + at.w + look.buttonGap * s}px" style:top="{at.y + look.buttonTop}px" style:transform={s === 1 ? undefined : `scale(${s})`} style:opacity={at.buttons}
@@ -114,7 +119,7 @@
       {#snippet held()}<Icon name={peek.hold?.call ? "hangUp" : "close"} size={16} line={1.9} />{/snippet}
     </PeekButton>
     <PeekButton label={t("Expand")} tip={t("Expand (Ctrl+O)")} pressed={peek.press?.control === "expand" ? peek.press.n : 0} act={(e) => act("expand", e.ctrlKey)}><Icon name="expand" size={16} line={1.8} /></PeekButton>
-    <PeekButton label={t("Add To Split")} tip={t("Add To Split")} pressed={0} act={() => act("split")}><Icon name="addSplit" size={16} line={1.7} /></PeekButton>
+    {#if !peek.easel}<PeekButton label={t("Add To Split")} tip={t("Add To Split")} pressed={0} act={() => act("split")}><Icon name="addSplit" size={16} line={1.7} /></PeekButton>{/if}
   </div>
 {/if}
 
@@ -122,7 +127,7 @@
   .card { position: absolute; z-index: 1; border-radius: 8px; --contentCornerRadius: 0px; }
   .content { display: flex; flex-direction: column; transform-origin: 0 0; }
   .cut { position: absolute; inset: 0; overflow: hidden; border-radius: 8px; }
-  .page { flex: 1; min-height: 0; overflow: hidden; }
+  .page { position: relative; flex: 1; min-height: 0; overflow: hidden; }
   .page img { display: block; width: 100%; }
   .buttons { position: absolute; z-index: 1; display: flex; flex-direction: column; transform-origin: 0 0; }
 </style>

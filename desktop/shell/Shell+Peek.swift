@@ -7,6 +7,15 @@ struct PeekPage: Encodable {
     var url: String
     /// As ShellState.Row's: the profile of the page it opened from.
     var profile: String?
+
+    private enum Key: String, CodingKey { case id, url, profile }
+    /// An easel has no address: the engine makes no page for one.
+    func encode(to encoder: Encoder) throws {
+        var told = encoder.container(keyedBy: Key.self)
+        try told.encode(id, forKey: .id)
+        try told.encode(Easel.id(fromURL: url) == nil ? url : "", forKey: .url)
+        try told.encodeIfPresent(profile, forKey: .profile)
+    }
 }
 
 /// The Peek on screen (LittleWindowController+Peek): its card, its buttons and where it moves from and to.
@@ -27,6 +36,8 @@ struct PeekState: Encodable {
     var bar: DesktopPaneBar?
     /// It hides until it is needed.
     var floats: Bool?
+    /// An easel, from the Library: it joins no split.
+    var easel: Bool?
     var fill: String
     var ink: String
 }
@@ -38,13 +49,14 @@ extension Shell {
 
     var peekState: PeekState? {
         guard let peek = shownPeek else { return nil }
+        let easel = Easel.id(fromURL: peek.url) != nil
         let nav = pageNavs[peek.id] ?? PageNav(), tones = PeekControlTones(theme: store.focusedSpace.theme, darkAppearance: shownDark, systemDark: systemDark)
         let place = { (r: CGRect) in [r.minX, r.minY, r.width, r.height].map(Double.init) }
         return PeekState(id: peek.id, url: peek.url, title: peek.title, phase: peek.phase, origin: peek.origin.map(place), target: peek.target.map(place),
                          hold: peek.hold.map { .init(call: $0 == .mediaInput, help: $0.help) }, press: peekPress,
-                         bar: PeekAddress.cardHasBar(showToolbar: store.settings.showToolbar, autoHidePeekToolbar: store.settings.autoHidePeekToolbar, easel: false)
+                         bar: PeekAddress.cardHasBar(showToolbar: store.settings.showToolbar, autoHidePeekToolbar: store.settings.autoHidePeekToolbar, easel: easel)
                              ? DesktopPaneBar(peek: peek.url, human: SuggestionEngine.humanURL(peek.url), back: nav.back, forward: nav.forward, loading: nav.loading, colour: ToolbarColor.hex(reported: nav.colour, remembered: nil)) : nil,
-                         floats: floatsKind == .peek ? true : nil,
+                         floats: floatsKind == .peek && !easel ? true : nil, easel: easel ? true : nil,
                          fill: DesktopPalette.css(tones.fill), ink: DesktopPalette.css(tones.ink))
     }
 
@@ -58,6 +70,12 @@ extension Shell {
     @discardableResult
     func openPeek(_ url: String, from source: UUID, reopened: Bool = false) -> UUID {
         let peek = peeks.open(url, from: source, reopened: reopened)
+        // It has no page for the engine to look under: it grows from the whole area, at once.
+        guard Easel.id(fromURL: url) == nil else {
+            _ = peeks.looks(peek.id, in: .zero, pointer: .zero, age: .infinity)
+            order("focusInterface")
+            return peek.id
+        }
         order("peekSource", id: peek.id, text: source.uuidString, n: reopened ? 1 : 0)
         return peek.id
     }
@@ -110,6 +128,7 @@ extension Shell {
         case .linkOpens:
             guard let url = command.url, let asked = command.title.flatMap(DesktopLittle.Asked.init) else { return false }
             if DesktopBoosts.isLink(url) { offerBoost(url); return true }
+            if DesktopEasels.isLink(url) { offerEasel(url); return true }
             return openLink(url, asked: asked, from: id, held: command.n ?? 0, age: command.y ?? -1, opener: command.on == true)
         // `screen`: the pointer, and the seconds since a button went down.
         case .peekFrom:
@@ -154,7 +173,7 @@ extension Shell {
         case .drops: closedPeek = .init(url: peek.url, tabID: peek.source, closedAt: store.clock.now)
         case .asks:
             closedPeek = .init(url: peek.url, tabID: peek.source, closedAt: store.clock.now)
-            order("peekLeave", id: id, text: peeks.again(id))
+            if Easel.id(fromURL: peek.url) != nil { peeks.leaves(id, nil, page: .zero) } else { order("peekLeave", id: id, text: peeks.again(id)) }
             // Whatever the engine and the interface do, it goes.
             after(1) { $0.peekGone(id) }
         }
@@ -234,7 +253,7 @@ extension Shell {
 
     private func expand(_ peek: DesktopPeeks.Peek, held: Bool) {
         guard !peek.isClosing else { return }
-        switch PeekExpand.target(commandClick: held, hasSourceTab: store.item(peek.source) != nil, settings: store.settings) {
+        switch PeekExpand.target(commandClick: held, hasSourceTab: store.item(peek.source) != nil && Easel.id(fromURL: peek.url) == nil, settings: store.settings) {
         case .newTab: expand(peek, into: nil)
         case .sourceTab:
             forget(peek.id)
@@ -264,7 +283,7 @@ extension Shell {
     /// LittleWindowController.promoteToSplit and MainWindowController.joinSplit.
     /// `link`: a page of its own beside the tab, and the Peek closes (WindowLinkClick's splitWithTab).
     func joinSplit(_ peek: DesktopPeeks.Peek, with link: String? = nil) {
-        guard !peek.isClosing, let source = store.selectedTabID else { return }
+        guard !peek.isClosing, let source = store.selectedTabID, Easel.id(fromURL: peek.url) == nil else { return }
         guard store.paneTabIDs(for: source).count < store.splitPaneLimit else { return toast(L10n.tr("Cannot Add New Pane")) }
         let space = store.spaceID(ofItem: source) ?? store.focusedSpaceID
         var partner = source

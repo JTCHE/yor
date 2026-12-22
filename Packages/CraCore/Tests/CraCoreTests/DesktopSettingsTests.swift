@@ -10,7 +10,7 @@ import Testing
     private static let ids: [String] = rows(AppSettings()).filter { $0.button == nil && $0.buttons == nil }.map(\.id)
 
     @Test func everyPageOfSwitchesHasRows() {
-        for page in DesktopSettings.Page.allCases where ![.shortcuts, .profiles, .extensions].contains(page) {
+        for page in DesktopSettings.Page.allCases where ![.shortcuts, .profiles, .extensions, .appIcon].contains(page) {
             // Design ▸ Address bar is there with the toolbar.
             #expect(!DesktopSettings.sections(page, DesktopSettings.unfolded(AppSettings())).flatMap(\.rows).isEmpty)
         }
@@ -103,9 +103,9 @@ import Testing
     @Test func tabsAreTheMacs() {
         let tabs = DesktopSettings.tabs()
         #expect(tabs.map(\.title) == ["Cra", "General", "Profiles", "Design", "Tabs & Links", "Shortcuts", "System", "Privacy", "Extensions"])
-        #expect(tabs.map { $0.pages.map(\.title) } == [[], [], [], ["Sidebar", "Pages", "Command bar"], ["Previews", "Behavior", "New tabs", "Views", "Containers"], [], ["About", "Environment"], [], []])
+        #expect(tabs.map { $0.pages.map(\.title) } == [[], [], [], ["Sidebar", "Pages", "App icon", "Command bar"], ["Previews", "Behavior", "New tabs", "Views", "Containers"], [], ["About", "Environment"], [], []])
         #expect(DesktopSettings.tabs(fullName: "Ada Lovelace").first?.title == "Ada")
-        #expect(DesktopSettings.tabs(toolbar: true)[3].pages.map(\.title) == ["Address bar", "Sidebar", "Pages", "Command bar"])
+        #expect(DesktopSettings.tabs(toolbar: true)[3].pages.map(\.title) == ["Address bar", "Sidebar", "Pages", "App icon", "Command bar"])
         #expect(DesktopSettings.Page.allCases.allSatisfy { page in DesktopSettings.tabs(toolbar: true).contains { $0.id == page.tab.rawValue && ($0.first == page || $0.pages.contains { $0.id == page }) } })
     }
 

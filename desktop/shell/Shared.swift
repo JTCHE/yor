@@ -41,6 +41,17 @@ final class Shared {
     /// The folders of Library ▸ Media the engine was told.
     @ObservationIgnored var mediaTold: [String] = []
     @ObservationIgnored var downloadPicturesTold: [String] = []
+    /// The easels some tab or Peek shows (Shell+Easels.swift), those deleted this session, whose closing tabs must not write one
+    /// back, and what Library ▸ Easels lists, read when it is first needed; the turn goes up as any changes.
+    var easels: [UUID: OpenEasel] = [:]
+    @ObservationIgnored var easelsDeleted: Set<UUID> = []
+    @ObservationIgnored var easelFiles: [UUID: (easel: Easel, edited: Date)]?
+    var easelTurn = 0
+    @ObservationIgnored var easelClip: EaselClip?
+    /// The captures shown live, by item, with their easel.
+    @ObservationIgnored var easelLives: [UUID: UUID] = [:]
+    var easelSharing: EaselSharing?
+    @ObservationIgnored var easelShares = 0
     var permissions = DesktopPermissions()
     var downloads = DesktopDownloads()
     /// The incognito windows' own, never saved.
@@ -62,6 +73,9 @@ final class Shared {
     var pageAsks: [UUID: DesktopPageAsk] = [:]
     /// The error code of each page whose process ended by itself.
     var crashed: [UUID: Int] = [:]
+    @ObservationIgnored let started = Date()
+    /// Chromium's version, as the engine says it.
+    var engineVersion: String?
     var secureDNS: DesktopSecureDNS?
     /// The sites each profile lets open links, by its folder; what each page has taken (the screen, the pointer).
     var linkHandlers: [String: [LinkHandlerSites.Site]] = [:]
@@ -95,6 +109,9 @@ final class Shared {
     @ObservationIgnored var homeSetsDefault = false
     /// Goes up as Cra is put among the login items or taken off.
     var loginTurns = 0
+    var appIconTurns = 0
+    /// The last run's windows, on their way as Cra starts.
+    @ObservationIgnored var launching: Set<UUID> = []
     /// What the engine told of the profiles it has loaded, by folder.
     var kept: [String: ProfileKept] = [:]
     /// The plugins' requests the engine makes, and whether it does.
@@ -143,6 +160,7 @@ final class Shared {
         connectHistory()
         connectProfiles()
         archivePasses()
+        startEasels()
         startSync()
     }
 
@@ -206,11 +224,14 @@ final class Shared {
             barComing.insert(session.id)
         }
         if barComing.remove(session.id) != nil { shell.within { shell.openBar(.newTab) } }
+        shell.launches = LaunchShimmer.plays(launching: first || launching.remove(session.id) != nil, onboarding: shell.importFlow != nil,
+                                             enteringFullScreen: store.window(session.id).fullScreen, reduceMotion: false)
         if first, !incognito { loadPinnedTabs(in: session.id) }
         // The last run's others.
         if first, !incognito {
             for w in store.prefs.windows where w.id != session.id && !coming.contains(w.id) && !w.isIncognito {
                 coming.append(w.id)
+                launching.insert(w.id)
                 order("newWindow", in: session.id)
             }
         }
@@ -324,6 +345,7 @@ final class Shared {
         var asks: [DesktopPictureInPicture.Ask] = []
         let states = withObservationTracking {
             settle()
+            settleEasels()
             settleMedia()
             settleDownloadPictures()
             settlePlayer()
@@ -392,6 +414,7 @@ final class Shared {
             shell.within { shell.closeTheme() }
         }
         store.flushSaves()
+        flushEasels()
         bindings.flushSaves()
         sync.flushSaves()
         let install = updates.leaves()
