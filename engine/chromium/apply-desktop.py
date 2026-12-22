@@ -107,7 +107,7 @@ EDITS = [
     (MODES, 'L"ChromiumPDF"', 'L"CraPDF"'),
     (MODES, 'L"Chromium PDF Document"', 'L"Cra PDF Document"'),
     (MODES, 'L"{7D2B3E1D-D096-4594-9D8F-A6667F12E0AC}"', 'L"{B2F3C0D4-6C0E-4B0B-9E57-0C1B5C3F7A21}"'),
-    # A clicked notification's own COM class. The elevation and tracing services' stay Chromium's: no installer has them yet.
+    # A clicked notification's own COM class. The elevation and tracing services' stay Chromium's: a per-person install doesn't register them.
     (MODES, "{0x635EFA6F,", "{0x635EFA70,"),
     # No chromium:// links of its own: they are an installed Chromium's. And Win+R's "chrome" stays Chrome's: Cra's is "cra".
     (MODES, '.direct_launch_url_scheme = "chromium",', '.direct_launch_url_scheme = "",'),
