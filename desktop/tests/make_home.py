@@ -94,7 +94,7 @@ shutil.copytree(f"{FIXTURES}/Zen", f"{HOME}/.zen")
 # Two of its Essentials' icons as Firefox keeps them: an SVG, whose width is 65535, beside a smaller PNG, and an ICO. The SVG would
 # load a picture and run a script if it could.
 svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" onload="fetch('http://tracker.example{PORT}/script')">
-<rect width="8" height="8" fill="#00c800"/><image width="8" height="8" href="http://tracker.example{PORT}/picture"/></svg>'''.encode()
+<rect width="8" height="8" fill="#00c800"/><image width="1" height="1" href="http://tracker.example{PORT}/picture"/></svg>'''.encode()
 blue = png((0, 0, 200))
 ico = struct.pack("<HHHBBBBHHII", 0, 1, 1, 32, 32, 0, 0, 1, 24, len(blue), 22) + blue
 database(f"{HOME}/.zen/abc.default-release/favicons.sqlite",

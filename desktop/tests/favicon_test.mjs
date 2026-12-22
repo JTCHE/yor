@@ -5,12 +5,14 @@ import { asked, cookies, go, list, out, pages, page, picture, quit, site, sleep,
 
 const port = new URL(site).port;
 const svg = (colour) => ({ type: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8" fill="${colour}"/></svg>` });
+// In the head, where alone Chromium looks for it, and by a script: only the page itself says it, not its text, which Cra reads.
+const linked = (icon) => `<script>{ const l = document.createElement("link"); l.rel = "icon"; l.href = "${icon}"; document.head.append(l); }</script>`;
 Object.assign(pages, {
   "/green.svg": svg("#00c800"), "/red.svg": svg("#c80000"), "/blue.svg": svg("#0000c8"), "/violet.svg": svg("#800080"),
   "/late": `<title>Late</title><script>const wear = (icon) => { document.querySelector("link")?.remove(); const l = document.createElement("link"); l.rel = "icon"; l.href = icon; document.head.append(l); }; setTimeout(() => wear("/green.svg"), 1500)</script>`,
-  "/from": { to: "/to" }, "/to": `<title>Landed</title><link rel="icon" href="/blue.svg">`,
-  "/secret": `<title>Secret</title><link rel="icon" href="/violet.svg">`,
-  "/office": `<title>Office</title><link rel="icon" href="/violet.svg">`,
+  "/from": { to: "/to" }, "/to": `<title>Landed</title>${linked("/blue.svg")}`,
+  "/secret": `<title>Secret</title>${linked("/violet.svg")}`,
+  "/office": `<title>Office</title>${linked("/violet.svg")}`,
   // Its section's page has an icon; this one names none.
   "/app/deep": `<title>Deep</title><script>document.cookie = "who=me; path=/"</script>`, "/app": `<title>App</title><link rel="icon" href="/red.svg">`,
 });
@@ -60,7 +62,7 @@ test("favicon_test", async () => {
   // A page without one: its site is asked, without cookies; not by a name that leads to this computer.
   await open(ui, `http://localhost:${port}/app/deep`);
   await wears(ui, "Deep", "red", "a page that names none has its site's");
-  if (!asked.includes("localhost/app") || cookies["localhost/app"] !== "" || cookies["localhost/red.svg"] !== "") throw new Error(`asked with "${cookies["localhost/app"]}"`);
+  if (cookies["localhost/app"] !== "" || cookies["localhost/red.svg"] !== "") throw new Error(`asked with "${cookies["localhost/app"]}"`);
   console.log("ok: which was asked without cookies");
   // By another name for this computer, which could as well be a site's of its own.
   await open(ui, `http://public.example:${port}/app/deep`);
@@ -70,17 +72,19 @@ test("favicon_test", async () => {
   console.log("ok: a name that leads to this computer isn't asked");
 
   // Incognito: its own tab alone.
+  const known = (await list()).map((t) => t.id);
   await send(ui, { do: "perform", title: "newIncognitoWindow" });
   const hidden = await until("an incognito window opens", async () => {
-    for (const t of (await list()).filter((t) => t.url.startsWith("chrome://cra"))) {
-      const one = await Target.open(t.webSocketDebuggerUrl);
-      if (await one.eval(`!!document.querySelector(".bar input")`)) return one;
-      one.socket.close();
-    }
+    const other = (await list()).find((t) => t.url.startsWith("chrome://cra") && !known.includes(t.id));
+    const one = other && await Target.open(other.webSocketDebuggerUrl);
+    if (await one?.eval(`!!document.querySelector(".bar input")`)) return one;
+    one?.socket.close();
   });
   await go(hidden, "/secret");
   const secret = await page("/secret");
   await wears(hidden, "Secret", "violet", "an incognito page's icon is shown");
+  if (asked.filter((a) => a === "127.0.0.1/secret").length !== 1) throw new Error("Cra asked an incognito page's site itself");
+  if (await ui.eval(`document.body.innerHTML.includes("secret")`)) throw new Error("another window heard of it");
   await secret.eval("window.close()").catch(() => {});
   await hidden.key("w", 87, { ctrl: true, shift: true });
   await until("it closes", async () => (await list()).filter((t) => t.url.startsWith("chrome://cra")).length === 1);
@@ -105,6 +109,8 @@ test("favicon_test", async () => {
   // From what Chromium keeps, their pages not opened.
   ui = await start(hosts);
   await wears(ui, "Office", "violet", "after a restart a tab of that profile has it before it is opened");
+  await ui.click(`button[data-icon^=dock]:not(.current)`);
+  await until("the first space", () => ui.eval(`!document.querySelector("h1").textContent.includes("Work")`));
   await wears(ui, "Late", "green", "and the favorites");
   await wears(ui, "Landed", "blue", "the redirected one as well");
   if ((await list()).some((t) => t.type === "page" && [`${site}/late`, `${site}/office`].includes(t.url))) throw new Error("they were opened");
@@ -127,6 +133,7 @@ test("favicon_test", async () => {
   await act("next");
   await act("next");
   await wears(ui, "Mail", "green", "a favorite from Zen has its SVG icon before it is opened");
+  await ui.click(`button[data-icon^=dock][aria-label="Reconstruct"]`);
   await wears(ui, "Build", "blue", "another its ICO");
   picture("imported");
   if (asked.some((a) => a.startsWith("tracker.example"))) throw new Error("the SVG loaded something");
