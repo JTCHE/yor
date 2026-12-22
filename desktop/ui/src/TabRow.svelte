@@ -168,7 +168,7 @@
     <SplitRow {row} {selected} {pinned} {depth} {renaming} {send} />
   </div>
 {:else}
-  <div transition:place class={["row", look, { ringed: ring === row.id, faded: row.faded }, mark]} style:--tint={row.folder ? undefined : row.tint?.box} role="presentation" draggable="true" ondragstart={start}
+  <div transition:place class={["row", look, { ringed: ring === row.id, faded: row.faded, shared: row.shared }, mark]} style:--tint={row.folder ? undefined : row.tint?.box} role="presentation" draggable="true" ondragstart={start}
     ondragend={ended} ondragover={over} oncontextmenu={(e) => menu(e, row, pinned)} {@attach tip(() => (row.previews && row.id !== selected && renaming !== row.id ? { text: "", site: row.id } : { text: renaming === row.id ? "" : row.title, at: "pointer", tab: row, pinned }))}>
     {#if look.selected}<i class="lit"></i>{/if}
     <!-- [RecordingDot] 7 px where the icon starts, which goes 14 px on. -->
@@ -183,6 +183,8 @@
     {#if row.audible || row.muted}
       <button class="glyph" aria-label={row.muted ? t("Unmute") : t("Mute")} {@attach tip(() => ({ text: row.muted ? t("Unmute Tab") : t("Mute Tab") }))} onclick={() => send({ do: "act", id: row.id, title: "mute" })}><Icon name={row.muted ? "muted" : "speaker"} /></button>
     {/if}
+    {#if row.instead && !row.shared && renaming !== row.id}<button class="close instead" aria-label={t("Share this tab instead")} {@attach tip(() => ({ text: t("Share this tab instead") }))} onclick={() => send({ do: "shareInstead", id: row.id })}>
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.400" stroke-linejoin="round" aria-hidden="true"><path d="M6 12.500H2.700A1.500 1.500 0 0 1 1.200 11V4.200a1.500 1.500 0 0 1 1.500-1.500h10.600a1.500 1.500 0 0 1 1.500 1.500v2" /><path fill="currentColor" stroke="none" d="M3.200 4.700h7.300v3a3.600 3.600 0 0 0-2.200 2.800H3.200ZM11.700 6.700a1.900 1.900 0 1 1 0 3.800 1.900 1.900 0 0 1 0-3.800ZM8.200 14.300c0-2 1.500-3.100 3.500-3.100s3.500 1.100 3.500 3.100Z" /></svg></button>{/if}
     <button class="close" aria-label={`${keeps ? t("Close and Keep Pinned") : t("Close")} ${row.title}`} {@attach tip(() => ({ text: keeps ? t("Close and Keep Pinned") : t("Archive this tab"), keys: row.id === selected ? hand.closeKeys : undefined }))} onclick={() => send(pinned && !keeps ? { do: "act", id: row.id, title: "archive" } : { do: "closeTab", id: row.id })}><Icon name={keeps ? "minus" : "close"} size={14} line={1.6} /></button>
   </div>
 {/if}
@@ -232,6 +234,9 @@
   button.glyph, .close { display: grid; place-items: center; flex: none; width: 24px; height: 24px; margin-right: 8px; border-radius: 6px; color: var(--rowGlyph); }
   .close { display: none; color: var(--rowClose); }
   .row:hover .close, .close:focus-visible { display: grid; }
+  .instead { margin-right: 0; }
+  /* [TabSharing.ringWidth] */
+  .shared::after { content: ""; position: absolute; inset: 0; border: 2px solid light-dark(#ffcc00, #ffd60a); border-radius: var(--tabFillCorner); pointer-events: none; }
   .close:hover, button.glyph:hover { background: var(--hover); }
   .before::before, .after::after { content: ""; position: absolute; left: 8px; right: 8px; height: 2px; border-radius: 1px; background: var(--ink); opacity: 0.6; }
   .before::before { top: -3px; }

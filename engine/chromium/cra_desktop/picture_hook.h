@@ -9,6 +9,7 @@
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/views/view.h"
+#include "ui/views/widget/widget.h"
 
 namespace content {
 class VideoPictureInPictureWindowController;
@@ -37,6 +38,8 @@ inline std::unique_ptr<PictureControls> (*g_picture_controls)(PictureActions act
 // Where a window for a video of this size opens, and where it was left.
 inline gfx::Rect (*g_picture_frame)(const gfx::Size& video, const gfx::Rect& free) = nullptr;
 inline void (*g_picture_left)(const gfx::Rect& frame) = nullptr;
+// Two fingers or the wheel over it; true: taken.
+inline bool (*g_picture_event)(views::Widget* window, const ui::Event& event) = nullptr;
 
 }  // namespace cra_desktop
 

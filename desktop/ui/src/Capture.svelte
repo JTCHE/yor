@@ -3,17 +3,19 @@
   import { onDestroy, onMount, untrack } from "svelte";
   import type { Attachment } from "svelte/attachments";
   import { fade } from "svelte/transition";
-  import { beside, box, captures, cursors, cut, grown, isDrag, lifted, menuHeight, picture, pixels, png, scaled, sections, selection, type Box } from "./capture";
+  import CaptureEditor from "./CaptureEditor.svelte";
+  import { beside, box, captures, cursors, cut, grown, isDrag, isEasel, lifted, menuHeight, picture, pixels, png, scaled, sections, selection, type Box } from "./capture";
   import look from "./capture.json";
   import type { CaptureState, Command } from "./host";
   import { t } from "./l10n";
+  import type { MenuItem } from "./menus";
   import { moves } from "./motion";
 
-  let { capture, at, cover, send }: { capture: CaptureState; at: { x: number; y: number; w: number; h: number }; cover: (...moves: unknown[]) => Attachment<HTMLElement>; send: (c: Command) => void } = $props();
+  let { capture, at, cover, send, open }: { capture: CaptureState; at: { x: number; y: number; w: number; h: number }; cover: (...moves: unknown[]) => Attachment<HTMLElement>; send: (c: Command) => void; open: (items: MenuItem[], x: number, y: number) => void } = $props();
   const n = untrack(() => capture.n), page = $derived({ x: 0, y: 0, w: at.w, h: at.h });
   /** The picture's pixels to one of the page's here. */
   const k = $derived(capture.size[0] / Math.max(1, at.w));
-  const does = (title: string, more: { x?: number; y?: number; on?: boolean; width?: number; height?: number } = {}) => send({ do: "capture", title, n, ...more });
+  const does = (title: string, more: { text?: string; x?: number; y?: number; on?: boolean; width?: number; height?: number } = {}) => send({ do: "capture", title, n, ...more });
   let root = $state<HTMLElement>(), field = $state<HTMLInputElement>();
 
   // The picture, kept until the next one is ready to draw.
@@ -68,7 +70,8 @@
   const element = $derived(capture.element && scaled(box(capture.element), 1 / k));
   const told = $derived(JSON.stringify(element));
   let drag = $state.raw<{ from: { x: number; y: number }; on?: Box }>();
-  let taken = $state.raw<{ rect: Box; image: HTMLCanvasElement; lifted: boolean; url: string }>();
+  /** `drawn`: with what Edit put on it, and `url` the picture that shows it. */
+  let taken = $state.raw<{ rect: Box; image: HTMLCanvasElement; lifted: boolean; url: string; drawn?: HTMLCanvasElement }>();
   $effect(() => {
     const now = told ? (JSON.parse(told) as Box) : undefined;
     untrack(() => { if (drag || taken) return; if (now) spring(grown(now, look.clearance)); else { wants = 0; run(); } });
@@ -109,13 +112,15 @@
     const image = cut(shown!, pixels(rect, page, { w: capture.size[0], h: capture.size[1] }));
     snap(lit);
     taken = { rect, image, lifted: false, url: "" };
+    does("taken");
   }
   /** Capture Image…: it springs from its place to the middle. */
   function lift(rect: Box) {
     const image = cut(shown!, pixels(rect, page, { w: capture.size[0], h: capture.size[1] }));
     taken = { rect, image, lifted: true, url: image.toDataURL("image/png") };
+    does("taken");
     snap(rect);
-    goal = lifted(rect, { w: look.menu.width, h: menuHeight(capture.rows) }, page).image;
+    goal = lifted(rect, { w: look.menu.width, h: menuHeight(sections(capture.rows, "", room)) }, page).image;
     run();
   }
   /** The page scrolls under the mode [#195]: a wheel's lines are 40 px each. */
@@ -129,23 +134,38 @@
 
   // The menu.
   let typed = $state(""), picked = $state(-1);
-  const rows = $derived(sections(capture.rows, typed)), flat = $derived(rows.flat());
+  const room = $derived(at.h - 2 * look.menu.margin);
+  const rows = $derived(sections(capture.rows, typed, room)), flat = $derived(rows.flat());
   const menuAt = $derived.by(() => {
     if (!taken) return undefined;
-    const whole = { w: look.menu.width, h: menuHeight(capture.rows) };
+    const whole = { w: look.menu.width, h: menuHeight(sections(capture.rows, "", room)) };
     const lit = taken.lifted ? undefined : grown(captureLit, look.ring);
     return lit ? beside(whole, lit, page) : lifted(taken.rect, whole, page).menu;
   });
+  /** Where a lifted image is. */
+  const captureLitOf = (rect: Box) => lens ?? rect;
   /** What stays lit once taken; the lens is there at once. */
   const captureLit = $derived(taken && !taken.lifted ? (lens ?? taken.rect) : { x: 0, y: 0, w: 0, h: 0 });
-  $effect(() => { if (taken) { typed = ""; picked = -1; field?.focus(); } });
+  const mine = $derived(taken?.rect);
+  $effect(() => { if (mine) { typed = ""; picked = -1; field?.focus(); } });
   function choose(action: string) {
     if (!taken) return;
-    if (action === "copy" || action === "save") send({ do: "captureDrawn", title: action, n, text: png(taken.image) });
-    else does(action);
+    const image = taken.drawn ?? taken.image;
+    if (action === "copy" || action === "save") send({ do: "captureDrawn", title: action, n, text: png(image) });
+    // Where it was on the page goes with it: an easel shows that part live.
+    else if (action === "newEasel" || isEasel(action)) { const r = scaled(taken.rect, k); does(action, { text: png(image), x: r.x, y: r.y, width: r.w, height: r.h }); } else does(action);
+  }
+  /** Edit is done. */
+  function edited(drawn?: HTMLCanvasElement) {
+    if (!taken) return;
+    taken = { ...taken, drawn, url: drawn || taken.lifted ? (drawn ?? taken.image).toDataURL("image/png") : "" };
+    does("edited");
+    field?.focus();
   }
   function key(e: KeyboardEvent) {
     if (e.isComposing) return;
+    // The editor's, which Escape doesn't close.
+    if (capture.editor) { e.stopPropagation(); return; }
     const ctrl = (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey, letter = e.key.toLowerCase();
     if (e.key === "Alt") { e.preventDefault(); return point(true); }
     if (e.key === "Escape") does("close");
@@ -169,13 +189,17 @@
     return `path(evenodd, "M0 0H${at.w}V${at.h}H0ZM${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h - r}A${r} ${r} 0 0 1 ${x + w - r} ${y + h}H${x + r}A${r} ${r} 0 0 1 ${x} ${y + h - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}Z")`;
   });
   const cursor = $derived(taken ? "default" : element && !drag ? cursors.camera : cursors.cross);
+  const drawn: Record<string, string> = {
+    retake: "M3.200 5.300a5.500 5.500 0 1 1-.6 4M3 2v3.500h3.500", newEasel: "M8 2.500v11M2.500 8h11", easel: "M1.800 6.800C3.800 3.200 6.600 2 6.600 4.400c0 2.800-4 5.600-2.400 6.800s4.800-6 6.800-5.200-2.800 4.800-1.200 5.600 2.800-.8 4-2.400",
+    edit: "M14.300 8A6.300 6.300 0 1 1 8 1.700M7 11.200l-1.900.500.500-1.900 6.300-6.300 1.400 1.400Z",
+  };
   const icons: Record<string, string> = {
     copy: "M5.200 1.500h5.300l3 3v5.700a1.300 1.300 0 0 1-1.300 1.300h-7a1.300 1.300 0 0 1-1.300-1.300V2.800a1.300 1.300 0 0 1 1.300-1.300ZM2.700 4.500v7a1.300 1.300 0 0 0 1.300 1.300h6.500v.4a1.300 1.300 0 0 1-1.300 1.300H2.800a1.300 1.300 0 0 1-1.300-1.300V5.800a1.300 1.300 0 0 1 1.200-1.300Z",
     save: "M7.300 1h1.400v7.300l2-2 1 1L8 11 4.300 7.300l1-1 2 2ZM3.300 5H5.500v1.400L3 7.300l5 5 5-5-2.500-.9V5h2.200A1.300 1.300 0 0 1 14 6.300v7a1.300 1.300 0 0 1-1.300 1.300H3.300A1.300 1.300 0 0 1 2 13.300v-7A1.300 1.300 0 0 1 3.300 5Z",
   };
 </script>
 
-<svelte:window onpointerdowncapture={(e) => { if (root && !root.contains(e.target as Node)) does("close"); }} />
+<svelte:window onpointerdowncapture={(e) => { if (root && !root.contains(e.target as Node) && !(capture.editor && (e.target as Element).closest?.(".menu, .veil"))) does("close"); }} />
 <svg width="0" height="0" class="filter" aria-hidden="true"><filter id="captureGrey" color-interpolation-filters="sRGB"><feColorMatrix values="0.22425 0.44025 0.0855 0 0  0.22425 0.44025 0.0855 0 0  0.22425 0.44025 0.0855 0 0  0 0 0 1 0" /></filter></svg>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -185,6 +209,7 @@
     <img src={shown.src} alt="" draggable="false" />
     <div class="grey" style:opacity={1 - alpha}><img src={shown.src} alt="" draggable="false" /></div>
     <div class="grey" style:clip-path={hole}><img src={shown.src} alt="" draggable="false" /></div>
+    {#if taken?.drawn && !taken.lifted}<img class="lifted" src={taken.url} alt="" draggable="false" style:left="{taken.rect.x}px" style:top="{taken.rect.y}px" style:width="{taken.rect.w}px" style:height="{taken.rect.h}px" style:border-radius="{inner}px" />{/if}
     {#if taken?.lifted && lens}<img class="lifted" src={taken.url} alt="" draggable="false" style:left="{lens.x}px" style:top="{lens.y}px" style:width="{lens.w}px" style:height="{lens.h}px" style:border-radius="{inner}px" />{/if}
     {#if lens && alpha}<div class="ring" style:left="{lens.x - look.ring}px" style:top="{lens.y - look.ring}px" style:width="{lens.w + 2 * look.ring}px" style:height="{lens.h + 2 * look.ring}px" style:border-width="{look.ring}px" style:border-radius="{inner + look.ring}px" style:opacity={alpha}></div>{/if}
     {#if !taken}<div class="bubble" role="status" in:fade={{ duration: 160 }}><span>{element && !drag ? t("Click or drag to capture a portion of this page") : t("Drag to capture a portion of this page")}</span></div>{/if}
@@ -197,11 +222,12 @@
           {#each group as row (row.action)}
             {const i = $derived(flat.indexOf(row))}
             <button role="menuitem" class={{ picked: i === picked }} style:height="{m.row}px" onpointerenter={() => (picked = i)} onpointerleave={() => { if (picked === i) picked = -1; }} onclick={() => choose(row.action)}>
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">{#if icons[row.action]}<path d={icons[row.action]} />{:else}<path d="M3.200 5.300a5.500 5.500 0 1 1-.6 4M3 2v3.500h3.500" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round" />{/if}</svg>{row.title}</button>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">{#if icons[row.action]}<path d={icons[row.action]} />{:else}<path d={drawn[isEasel(row.action) ? "easel" : row.action]} fill="none" stroke="currentColor" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round" />{/if}</svg>{row.title}</button>
           {/each}
         {/each}
       </div>
     {/if}
+    {#if taken && capture.editor}{#key capture.editor.board.id}<CaptureEditor editor={capture.editor} image={taken.image} from={taken.lifted ? captureLitOf(taken.rect) : taken.rect} {page} {send} {open} done={edited} />{/key}{/if}
   {/if}
 </div>
 

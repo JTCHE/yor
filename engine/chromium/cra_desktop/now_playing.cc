@@ -17,6 +17,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_user_data.h"
 #include "cra_desktop/cra_view.h"
+#include "cra_desktop/media_artwork.h"
 #include "cra_desktop/page_orders.h"
 #include "cra_desktop/shell_library.h"
 #include "mojo/public/cpp/bindings/receiver.h"
@@ -38,6 +39,8 @@ constexpr ActionName kActions[] = {
     {Action::kPause, "pause"},
     {Action::kPreviousTrack, "previoustrack"},
     {Action::kNextTrack, "nexttrack"},
+    {Action::kSeekBackward, "seekbackward"},
+    {Action::kSeekForward, "seekforward"},
     {Action::kToggleMicrophone, "togglemicrophone"},
     {Action::kToggleCamera, "togglecamera"},
 };
@@ -263,6 +266,8 @@ bool RunPlayer(content::WebContents* contents, const std::string& id, const base
     if (token) {
       Answer(id, *token, base::Value(handled));
     }
+  } else if (verb == "mediaArtwork" && text && token) {
+    LoadArtwork(contents, *text, base::BindOnce([](std::string id, std::string token, std::string picture) { Answer(id, token, base::Value(std::move(picture))); }, id, *token));
   } else if (verb == "pauseMedia" && token) {
     Pause(contents, id, *token);
   } else {

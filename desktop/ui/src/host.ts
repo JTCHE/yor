@@ -11,7 +11,7 @@ export interface Row {
   /** The container its page is in. */
   container?: Container;
   id: string; title: string; url?: string; folder: boolean; children: Row[];
-  expanded?: boolean; unread?: boolean; /** A favorite's dot, in light and in dark; and whether its site's is on. */ badge?: [string, string]; badges?: boolean; /** Its site has a card on hover. */ previews?: boolean; /** To a Calendar favorite's next meeting; and its Live Calendar menu. */ countdown?: string; calendar?: { on: boolean; status: string; hover: boolean; countdown: boolean; link: { id: string; title: string; on?: boolean }[] }; audible?: boolean; muted?: boolean; /** Its page uses the camera or microphone. */ recording?: boolean; away?: boolean; renamed?: boolean;
+  expanded?: boolean; unread?: boolean; /** A call shares it, or can switch to it [TabSharing]. */ shared?: boolean; instead?: boolean; /** A favorite's dot, in light and in dark; and whether its site's is on. */ badge?: [string, string]; badges?: boolean; /** Its site has a card on hover. */ previews?: boolean; /** To a Calendar favorite's next meeting; and its Live Calendar menu. */ countdown?: string; calendar?: { on: boolean; status: string; hover: boolean; countdown: boolean; link: { id: string; title: string; on?: boolean }[] }; audible?: boolean; muted?: boolean; /** Its page uses the camera or microphone. */ recording?: boolean; away?: boolean; renamed?: boolean;
   /** A live folder. `icon`: its plugin's, in pluginIcons; `status`: the line in it while it is open with no tabs. */
   live?: { icon?: string; busy?: boolean; warning?: { symbol: string; help: string }; help: string; status?: { text: string; url?: string }; menuTitle: string; menu: LiveMenuRow[][] };
   /** A live folder's tab: its plugin, whose icon it shows; and the line under a title. */
@@ -192,9 +192,13 @@ export interface PlayerCard {
   id: string; title: string; url?: string; profile?: string; icon?: string; inked?: boolean;
   playing: boolean; previous: boolean; next: boolean; video: boolean; volume: number;
   call?: { action: string; symbol: string; help?: string }[];
+  /** The player with artwork's: its words, its side buttons (no `help`: nothing to press), and where it is, read at `at` seconds since 1970 (no `duration`: live). */
+  island?: { name: string; artist?: string; artwork?: string; leading: PlayerSide; trailing: PlayerSide; clock?: PlayerClock };
 }
+export interface PlayerSide { action: string; symbol: string; help?: string }
+export interface PlayerClock { position: number; duration?: number; rate: number; playing: boolean; at: number }
 /** The oldest first; `look` in CSS colours. */
-export interface PlayerState { cards: PlayerCard[]; look: { dark: boolean; fill: string; ink: string; title: string; hover: string; placeholder: string; filled: string; empty: string; knob: string } }
+export interface PlayerState { cards: PlayerCard[]; /** Player with artwork. */ island?: boolean; look: { dark: boolean; fill: string; ink: string; title: string; hover: string; placeholder: string; filled: string; empty: string; knob: string } }
 export interface FoundSetting { tab: string; title: string; trail: string; detail: string; page: string; row?: string }
 /** The sites each profile lets open links; `name` when there are several. */
 export interface AppsState { rows: { name: string; host: string }[] }
@@ -271,7 +275,7 @@ export interface ShellState {
   /** With no tab, the pinned extensions: for the window's top, no page's bar being there. */
   loosePins?: Tile[];
   home?: HomeState;
-  bar?: Bar; toast?: { n: number; text: string; tab?: string; updates?: boolean; /** Its Save button is for this picture. */ saves?: number }; capture?: CaptureState; portrait?: PortraitState; /** Share… lists what to do with a link. */ shares?: string; renaming?: string; makingSpace: boolean; settings?: SettingsState; importing?: ImportState; dialog?: DialogState; switcher?: SwitcherState; theme?: ThemeEditorState; permission?: PermissionState; downloads: { progress?: number; rows?: Download[]; flight?: DownloadFlight; renamed?: DownloadRenamed }; player?: PlayerState;
+  bar?: Bar; toast?: { n: number; text: string; tab?: string; updates?: boolean; /** Its Save button is for this picture. */ saves?: number }; capture?: CaptureState; /** A new number: a capture was taken, and is heard. */ shutter?: number; portrait?: PortraitState; /** Share… lists what to do with a link. */ shares?: string; renaming?: string; makingSpace: boolean; settings?: SettingsState; importing?: ImportState; dialog?: DialogState; switcher?: SwitcherState; theme?: ThemeEditorState; permission?: PermissionState; downloads: { progress?: number; rows?: Download[]; flight?: DownloadFlight; renamed?: DownloadRenamed }; player?: PlayerState;
   /** SVG, by live folder plugin. */
   pluginIcons?: Record<string, string>;
   profiles?: Profile[]; profileDialog?: ProfileDialogState;
@@ -400,7 +404,7 @@ export interface TileMenuRow { action: string; title: string; on?: boolean; unde
 export interface Tile { id: string; name: string; icon?: string; pinned: boolean; ringed: boolean; menu: TileMenuRow[][] }
 export interface SiteControlsState { tiles: Tile[]; more: { action: string; title: string }[][]; settings: { id: string; title: string; detail: string; on: boolean }[]; canBoost: boolean; boosts: BoostRow[]; secure: boolean; certificate?: boolean; accent?: string; captureKeys?: string }
 /** Shell+Capture.swift. Places are [x, y, width, height] in the picture's pixels. */
-export interface CaptureState { page: string; n: number; shot: number; size: [number, number]; element?: number[]; lift?: number[]; rows: { action: string; title: string }[][]; dark: boolean }
+export interface CaptureState { page: string; n: number; shot: number; size: [number, number]; element?: number[]; lift?: number[]; rows: { action: string; title: string }[][]; dark: boolean; /** Edit is open: what is drawn over the capture. */ editor?: EaselState }
 export interface PortraitState { page: string; n: number; shot: number; size: [number, number]; look: { website: boolean; position: number; mark: boolean; leading: string; trailing: string; site: string; light: boolean } }
 /** Thrown from (`x`, `y`) at the Library button. */
 export interface DownloadFlight { n: number; x: number; y: number }
@@ -495,6 +499,7 @@ export type Command =
   /** To the engine, which knows where the files let go are: each it opens is a `dropLink`. */
   | { do: "dropFiles"; id: string; n: number }
   /** A tab let go at a point of the screen that took nothing: a window of its own, but over a window of Cra. */
+  | { do: "shareInstead"; id: string }
   | { do: "tearOff"; id: string; x: number; y: number }
   | { do: "dropLink"; id: string; n?: number; url?: string; name?: string; text?: string; path?: string }
   /** The row `id` let go on the space `url`'s icon. */
@@ -524,8 +529,9 @@ export type Command =
   /** `title` done to the extension `url`, or to the shown page (Shell+SiteControls.swift). */
   | { do: "extensionAct"; title: string; url: string }
   | { do: "siteAct"; title: string }
-  /** `title` done in the capture mode `n`: point (at `x`, `y`; `on`: Alt), out, wheel (by `width`, `height`), retake, close; keep: the picture `n` in a file. */
-  | { do: "capture"; title: string; n: number; x?: number; y?: number; on?: boolean; width?: number; height?: number }
+  /** `title` done in the capture mode `n`: point (at `x`, `y`; `on`: Alt), out, wheel (by `width`, `height`), retake, close; taken; edit, and edited once it is done; newEasel or easel:<id>, with
+      the capture in base64 and where it was in the picture; keep: the picture `n` in a file. */
+  | { do: "capture"; title: string; n: number; text?: string; x?: number; y?: number; on?: boolean; width?: number; height?: number }
   | { do: "portrait"; title: "website" | "color" | "watermark" | "close"; n: number; x?: number }
   /** The engine's: a picture drawn here, a PNG in base64, to copy, save, or copy as Portrait's. */
   | { do: "captureDrawn"; title: "copy" | "save" | "portrait"; n: number; text: string }

@@ -2700,3 +2700,12 @@
 "Move them" = "Les déplacer";
 "Move it" = "Le déplacer";
 "%@ is already in use by “%@”" = "%@ est déjà utilisé par « %@ »";
+"Edit Capture" = "Modifier la capture";
+"Play Yor sound effects" = "Jouer les effets sonores de Yor";
+"Player with artwork" = "Lecteur avec pochette";
+"A slim player with artwork, progress and 15-second skips." = "Un lecteur fin, avec la pochette, la progression et des sauts de 15 secondes.";
+"Back 15 Seconds" = "Reculer de 15 secondes";
+"Ahead 15 Seconds" = "Avancer de 15 secondes";
+"Live" = "En direct";
+"Progress" = "Progression";
+"Share this tab instead" = "Partager plutôt cet onglet";

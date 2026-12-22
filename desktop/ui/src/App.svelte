@@ -7,6 +7,7 @@
   import CommandBar from "./CommandBar.svelte";
   import Easel from "./Easel.svelte";
   import { shrunk, small } from "./easels";
+  import { shutter } from "./shutter";
   import Elsewhere from "./Elsewhere.svelte";
   import type { PaneState, BoostPick, Command, Host, LibraryState, Row, ShellState, IconOf, WheelTold, WindowTold } from "./host";
   import { held, rightAlt, shellKey } from "./keys";
@@ -441,6 +442,8 @@
 
   // A share link in the making: each picture drawn at the size asked, one at a time.
   let shrinking: number | undefined;
+  let heard: number | undefined;
+  $effect(() => { const n = shell?.shutter; if (n !== undefined && n !== heard) { heard = n; shutter(); } });
   $effect(() => {
     const asked = shell?.easelShrink;
     if (!asked || asked.n === shrinking) return;
@@ -555,7 +558,7 @@
 
 {#snippet keeps(n?: number)}{#if n !== undefined}<button class="keeps" onclick={() => send({ do: "capture", title: "keep", n })}>{t("Save")}</button>{/if}{/snippet}
 {#snippet captures()}
-  {#if shell?.capture}{const at = $derived(spot(shell.capture.page))}{#if at}{#key shell.capture.n}<Capture capture={shell.capture} {at} {cover} {send} />{/key}{/if}{/if}
+  {#if shell?.capture}{const at = $derived(spot(shell.capture.page))}{#if at}{#key shell.capture.n}<Capture capture={shell.capture} {at} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}{/if}{/if}
   {#if shell?.portrait}{const at = $derived(spot(shell.portrait.page))}{#if at}{#key shell.portrait.n}<Portrait portrait={shell.portrait} {at} width={around} height={tall} {send} />{/key}{/if}{/if}
 {/snippet}
 {#if shell?.little && space}

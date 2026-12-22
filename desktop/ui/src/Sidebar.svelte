@@ -19,6 +19,7 @@
   import Icon from "./Icon.svelte";
   import Navigation from "./Navigation.svelte";
   import Player from "./Player.svelte";
+  import Island from "./Island.svelte";
   import { restHeight } from "./player";
   import JumpButton from "./JumpButton.svelte";
   import LibraryButton from "./LibraryButton.svelte";
@@ -149,7 +150,7 @@
   {#if !shell.addressInBar}<Address {shell} {tab} {send} {open} />{/if}
 
   <div class={["column", { listing: listOpen }]} bind:this={list} bind:clientHeight={room}>
-  <div class={["spaces", { under: listOpen, moving: pager.moving }]} style:--list="{listed.length * 56 - 16}px" style:margin-bottom={shell.player ? `${restHeight(shell.player.cards.length)}px` : undefined} role="presentation" ondrop={(e) => land(e, send)} ondragovercapture={(e) => arrives(e, findRow)} ondragover={(e) => { if (drag.id) e.preventDefault(); }} ondragleave={departs}>
+  <div class={["spaces", { under: listOpen, moving: pager.moving }]} style:--list="{listed.length * 56 - 16}px" style:margin-bottom={shell.player ? `${restHeight(shell.player.cards.length, shell.player.island)}px` : undefined} role="presentation" ondrop={(e) => land(e, send)} ondragovercapture={(e) => arrives(e, findRow)} ondragover={(e) => { if (drag.id) e.preventDefault(); }} ondragleave={departs}>
     {#each strip as { s: space, by } (space.id)}
       <section class={{ glows: shell.look?.glow }} style={[colours(space), glow(shell.look, space.palette.dark)].filter(Boolean).join("; ")} style:translate={by - pager.at ? `${(by - pager.at) * width}px` : undefined} inert={!!by}>
         {#if space.favorites.length || drag.id}
@@ -187,7 +188,7 @@
       </section>
     {/each}
   </div>
-  {#if shell.player}<Player player={shell.player} {room} covered={listOpen} {send} />{/if}
+  {#if shell.player?.island}<Island player={shell.player} {room} covered={listOpen} {send} />{:else if shell.player}<Player player={shell.player} {room} covered={listOpen} {send} />{/if}
   <Downloads rows={listed} shown={listOpen} {send} {open} />
   {#if shell.downloads.renamed}{#key shell.downloads.renamed.n}<DownloadRenameCard card={shell.downloads.renamed} dark={space.palette.dark} {library} {send} />{/key}{/if}
   </div>

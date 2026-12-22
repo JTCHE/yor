@@ -198,6 +198,7 @@ public enum DesktopSettings {
                 }
                 if id == "autoPictureInPictureOnSpaceSwitch", !settings.autoPictureInPicture { return nil }
                 if id == "adBlockingLevel", !settings.blocksAdsAndTrackers { return nil }
+                if id == "nowPlayingStyle", !SettingsGate.playerArtwork.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 if id == "nowPlayingTint", !SettingsGate.playerTint.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 if id == "tabSleepAfter", !settings.tabSleepTimerEnabled { return nil }
                 if id == "tabSleepMemoryLevel", !settings.tabSleepForMemory { return nil }
@@ -255,11 +256,11 @@ public enum DesktopSettings {
         case .general: [(L10n.tr("Address bar"), ["addressBarPlacement"]), (L10n.tr("New tab opens"), ["newTabOpens"]), (nil, ["newTabPageAddress"]),
                          (L10n.tr("Browsing"), ["defaultBrowser", "searchEngine"]), (L10n.tr("When Cra opens"), ["openAtLogin", "restoreWindows", "startOnNewTab"])]
         case .about: [(nil, ["about"]), (L10n.tr("Updates"), ["updates", "checkForUpdates"]), (L10n.tr("Opening and quitting"), ["warnBeforeQuitting"])]
-        // Without what has no effect here: the sounds, the trackpad's, the engine's and the window's shadow (Power).
-        case .environment: [(L10n.tr("Memory"), ["tabSleepTimerEnabled", "tabSleepAfter", "tabSleepForMemory", "tabSleepMemoryLevel", "keepActiveSites"])]
+        // Without what has no effect here: the trackpad's, the engine's and the window's shadow (Power).
+        case .environment: [(nil, ["soundEffects"]), (L10n.tr("Memory"), ["tabSleepTimerEnabled", "tabSleepAfter", "tabSleepForMemory", "tabSleepMemoryLevel", "keepActiveSites"])]
         case .pages: [(nil, ["pageEdges", "edgeToEdgeRoundedCorners", "autoHideToolbar", "revealToolbarAtOnce", "darkenWebsites", "lightWebsites"]), (nil, ["shareThemeWithWebsites", "boostsEnabled", "showReaderButton", "notifyMe", "watchedPages"])]
         case .addressBar: [(nil, ["editAddressInPlace", "suggestionsUnderToolbarAddress", "toolbarShowsFullURL"])]
-        case .sidebar: [(nil, ["spaceHeader", "sidebarFollowsPage", "sidebarSide", "floatingSidebarOutline", "libraryClickBesideCloses", "sidebarPlayer", "nowPlayingTint"]), (L10n.tr("Tabs"), ["tabSize", "tabColors", "selectedTabGlow", "tabHoverCard", "swipeBetweenSpaces"]),
+        case .sidebar: [(nil, ["spaceHeader", "sidebarFollowsPage", "sidebarSide", "floatingSidebarOutline", "libraryClickBesideCloses", "sidebarPlayer", "nowPlayingTint", "nowPlayingStyle"]), (L10n.tr("Tabs"), ["tabSize", "tabColors", "selectedTabGlow", "tabHoverCard", "swipeBetweenSpaces"]),
                         (L10n.tr("Favorites"), ["favoriteLogoOutline", "favoritesPerRow", "stretchLastFavoritesRow", "narrowSidebar"]),
                         (L10n.tr("Folders"), ["folderCards", "siteIconsOnFolders", "showLoadedTabsInClosedFolders"])]
         case .commandBar: [(nil, ["commandBarSiteColor", "commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"]), (nil, ["quickActions"])]
@@ -373,6 +374,14 @@ public enum DesktopSettings {
                 settings.nowPlayingTint = value == "on" ? .theme : .arc
                 return true
             }
+        case "nowPlayingStyle":
+            Control(title: L10n.tr("Player with artwork"), detail: L10n.tr("A slim player with artwork, progress and 15-second skips."), read: { $0.nowPlayingStyle == .island ? "on" : "off" }) { settings, value in
+                guard value == "on" || value == "off" else { return false }
+                settings.nowPlayingStyle = value == "on" ? .island : .arc
+                return true
+            }
+        // SystemPages.swift's: the sound of a capture.
+        case "soundEffects": .toggle(L10n.tr("Play Yor sound effects"), "", \.soundEffects)
         // SystemPages.swift's Memory.
         case "tabSleepTimerEnabled":
             .toggle(L10n.tr("Free memory from unused tabs"), L10n.tr("Unused tabs are freed from memory and reload when opened."), \.tabSleepTimerEnabled)

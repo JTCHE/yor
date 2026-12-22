@@ -116,6 +116,9 @@ struct ShellCommand: Decodable {
         case home, filePicked
         /// From the engine (Shell+PictureInPicture.swift): what a page said of its video (`title`), and whether it is in the window.
         case pictureFound, pictureInPicture
+        /// From the engine: the window is out of sight, or no more (`on`); a call shares the page `id` (`on`), or can switch to it (`n`).
+        /// Then "Share this tab instead" on its row.
+        case windowCovered, pageSharing, shareInstead
         /// From the engine: what the script `title` gave on the page `id`, its `text` (Shell+Boosts.swift).
         case evaluated
         /// Boosts (Shell+Boosts.swift): `title` done to the boost `id`, or to the open editor.
@@ -226,6 +229,9 @@ struct ShellState: Encodable {
         var muted = false
         /// Its page uses the camera or microphone (RecordingDot).
         var recording: Bool?
+        /// A call shares it, or can switch to it (TabSharing).
+        var shared: Bool?
+        var instead: Bool?
         /// The Chromium folder its page loads in; none: Default's.
         var profile: String?
         /// The container its page is in.
@@ -458,6 +464,8 @@ struct ShellState: Encodable {
     var essentials: [Shell.EssentialRow]?
     /// Shell+Capture.swift; the page whose link Share… offers.
     var capture: CaptureState?
+    /// A new number: a capture was taken, and is heard.
+    var shutter: Int?
     var portrait: PortraitState?
     var shares: UUID?
     var shareCra: ShareCraState?
@@ -566,6 +574,11 @@ final class Shell {
     @ObservationIgnored var readsDownloadsAgain = false
     var downloadsMoment = DownloadsMoment()
     var capture: DesktopCapture?
+    var captureEditor: CaptureEditor?
+    /// The window is out of sight.
+    var covered = false
+    /// How many captures were heard.
+    var shutters = 0
     var portrait: DesktopPortrait?
     var shares: Sharing?
     @ObservationIgnored var captureSettles = 0
@@ -736,7 +749,7 @@ final class Shell {
            hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, moveTo: moveTargets,
            newTabBelow: store.settings.newTabButtonAtTop ? nil : true, look: appearance, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
             stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, swipeOff: store.settings.swipeBetweenSpaces ? nil : true, tabCards: store.settings.tabHoverCard ? true : nil, tipKeys: tipKeys, tip: tip, picks: picksState, groups: groupsState, player: playerState, fullScreen: store.window(window).fullScreen ? true : nil, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true, refreshMenu: top.refreshMenu ? true : nil,
-           appMenu: appMenu, reloadMenu: reloadMenu, editAddress: editAddress, update: updateWindow, updateCard: incognito ? nil : shared.updates.banner, essentials: essentials, capture: captureState, portrait: portraitState, shares: sharesState, shareCra: sharesCra ? .init() : nil, launches: launches ? true : nil, loadingSince: store.selectedTabID.flatMap { pageNavs[$0]?.since }, icons: shared.icons.turns)
+           appMenu: appMenu, reloadMenu: reloadMenu, editAddress: editAddress, update: updateWindow, updateCard: incognito ? nil : shared.updates.banner, essentials: essentials, capture: captureState, shutter: shutters == 0 ? nil : shutters, portrait: portraitState, shares: sharesState, shareCra: sharesCra ? .init() : nil, launches: launches ? true : nil, loadingSince: store.selectedTabID.flatMap { pageNavs[$0]?.since }, icons: shared.icons.turns)
     }
 
     /// A Little Window's: no tabs, and the space "Open in" names for its colours.
@@ -747,7 +760,7 @@ final class Shell {
                   selectedTab: littlePage?.id, favoritesList: space.favoritesContainerID, pinnedList: space.pinnedContainerID, todayList: space.todayContainerID,
                   favorites: [], pinned: [], today: []),
         ], sidebar: false, sidebarWidth: 0, tracks: floatBar != nil, floatBar: floatBar, reveals: 0, bar: barState, toast: toastText, makingSpace: false, forcedDark: forcedDark, permission: permissionState,
-           downloads: .init(), peeks: littlePages, little: little, dialog: asking.map { $0.dialog.look(held: $0.held) }, pops: 0, easels: easelStates, page: pageExtras, back: nav.back, forward: nav.forward, loading: nav.loading, capture: captureState, portrait: portraitState, shares: sharesState, icons: shared.icons.turns)
+           downloads: .init(), peeks: littlePages, little: little, dialog: asking.map { $0.dialog.look(held: $0.held) }, pops: 0, easels: easelStates, page: pageExtras, back: nav.back, forward: nav.forward, loading: nav.loading, capture: captureState, shutter: shutters == 0 ? nil : shutters, portrait: portraitState, shares: sharesState, icons: shared.icons.turns)
     }
 
     /// Settings ▸ Design, in this window as it is.
@@ -784,6 +797,7 @@ final class Shell {
             if $0.isTab { row.profile = profileFolder(of: $0.id) }
             row.container = store.container(ofItem: $0.id).map(DesktopContainers.Entry.init)
             if $0.isTab, shared.capturing.contains($0.id) { row.recording = true }
+            if $0.isTab { (row.shared, row.instead) = (shared.sharedTabs.contains($0.id) ? true : nil, shared.insteadTabs.contains($0.id) ? true : nil) }
             row.live = live($0)
             row.tint = tint(of: $0)
             row.off = dimmed($0)
@@ -839,7 +853,7 @@ final class Shell {
         }
         if let ran = run(little: command) { return ran }
         if let id = command.id, peeks[id] != nil, let ran = run(peekPage: command, id) { return ran }
-        if ![.pointer, .fetches, .fetched, .hiddenPage, .rulesTaken, .pageCommitted, .pageGone, .popupOpens, .pageChanged, .pageAudible, .evaluated, .pictureFound, .pictureInPicture, .pageNav, .pageCapturing, .paneArea, .download, .downloadRemoved, .downloadStarted, .extensions, .captured, .capture, .activateWindow, .deactivateWindow, .windowFrame].contains(command.do) { tellArchived() }
+        if ![.pointer, .fetches, .fetched, .hiddenPage, .rulesTaken, .pageCommitted, .pageGone, .popupOpens, .pageChanged, .pageAudible, .evaluated, .pictureFound, .pictureInPicture, .pageSharing, .windowCovered, .pageNav, .pageCapturing, .paneArea, .download, .downloadRemoved, .downloadStarted, .extensions, .captured, .capture, .activateWindow, .deactivateWindow, .windowFrame].contains(command.do) { tellArchived() }
         switch command.do {
         case .openTab:
             guard let url = command.url, !url.isEmpty else { return false }
@@ -878,6 +892,8 @@ final class Shell {
         case .easelLive: return shared.easelLive(command, from: self)
         case .filePicked: return command.path.flatMap(pickedForEasel) ?? picked(file: command.path)
         case .pictureFound, .pictureInPicture: return shared.picture(command)
+        case .windowCovered: covered = command.on == true
+        case .pageSharing, .shareInstead: return run(sharing: command)
         case .evaluated: return shared.answered(command)
         case .liveFolder: return run(liveFolder: command)
         case .update: return run(update: command)

@@ -81,6 +81,7 @@
 #include "cra_desktop/profile_extensions.h"
 #include "cra_desktop/save_file.h"
 #include "cra_desktop/site_data.h"
+#include "cra_desktop/tab_sharing.h"
 #include "cra_desktop/tab_sleep.h"
 #include "cra_desktop/watched_pages.h"
 #include "cra_desktop/web_apps.h"
@@ -471,6 +472,7 @@ class CraView::Page : public content::WebContentsObserver {
     AddPageScripts(contents);
     WatchMedia(contents);
     WatchIcon(contents);
+    WatchSharing(contents);
   }
 
   std::string id;      // "" until it goes somewhere
@@ -545,6 +547,7 @@ class CraView::Page : public content::WebContentsObserver {
     TellPage();
     TellMedia(web_contents());
     TellIcon(web_contents());
+    TellSharing(web_contents());
   }
   void DidStartLoading() override { TellNav(); }
   void DidStopLoading() override {
@@ -1086,7 +1089,7 @@ void CraView::OnShellOrder(const std::string& window, const std::string& json) {
     if (CraView* view = id ? Holding(*id) : nullptr) {
       content::WebContents* contents = view->PageFor(*id)->web_contents();
       if (!RunPicture(contents, *id, *run) && !RunPageOrder(contents, *id, *run) && !RunPlayer(contents, *id, *run) &&
-          !RunSleep(contents, *id, *run) && !RunWebAppOrder(contents, *id, *run)) {
+          !RunSharing(contents, *id, *run) && !RunSleep(contents, *id, *run) && !RunWebAppOrder(contents, *id, *run)) {
         RunOnPage(contents, *id, *run);
       }
     }
@@ -1135,6 +1138,11 @@ void CraView::AddedToWidget() {
     keyboard_->Follow(web_contents()->GetPrimaryMainFrame()->GetRenderWidgetHost());
   }
   PutAppIcon(GetWidget());
+  covered_ = std::make_unique<Covered>(GetWidget()->GetNativeWindow(), base::BindRepeating([](CraView* view, bool covered) {
+    if (!view->closing_) {
+      view->Send(Json(base::DictValue().Set("do", "windowCovered").Set("on", covered)));
+    }
+  }, base::Unretained(this)));
   TellFrame();
 #if BUILDFLAG(IS_LINUX)
   const bool floats = ui::OzonePlatform::GetInstance()->GetPlatformProperties().supports_global_screen_coordinates;
@@ -1159,6 +1167,7 @@ bool CraView::PageFillsScreen() const {
 
 void CraView::RemovedFromWidget() {
   DropFindBars();
+  covered_.reset();
   widget_.Reset();
   keyboard_.reset();
   frame_timer_.Stop();

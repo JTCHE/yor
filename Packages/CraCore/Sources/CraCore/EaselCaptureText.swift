@@ -30,9 +30,25 @@ extension Easel {
         /// band and parts the ones around it.
         public static func band(_ lines: [CGRect]) -> CGPath {
             let path = CGMutablePath()
-            var group: [CGRect] = []
+            for corners in outlines(lines) {
+                path.move(to: CGPoint(x: (corners[0].at.x + corners[1].at.x) / 2, y: corners[0].at.y))
+                for i in 1...corners.count {
+                    let corner = corners[i % corners.count]
+                    path.addArc(tangent1End: corner.at, tangent2End: corners[(i + 1) % corners.count].at, radius: corner.radius)
+                }
+                path.closeSubpath()
+            }
+            return path
+        }
+
+        /// A corner of the band's outline, and how round it is.
+        public struct Corner: Equatable, Sendable { public var at: CGPoint; public var radius: CGFloat }
+
+        /// The corners of each outline of the band, from the top left on round to the right.
+        public static func outlines(_ lines: [CGRect]) -> [[Corner]] {
+            var found: [[Corner]] = [], group: [CGRect] = []
             func close() {
-                if !group.isEmpty { add(group, to: path) }
+                if !group.isEmpty { found.append(outline(group)) }
                 group = []
             }
             for line in lines {
@@ -46,11 +62,11 @@ extension Easel {
                 group.append(row)
             }
             close()
-            return path
+            return found
         }
 
         /// One outline round `rows`, which touch: down the right sides and up the left ones.
-        private static func add(_ rows: [CGRect], to path: CGMutablePath) {
+        private static func outline(_ rows: [CGRect]) -> [Corner] {
             var corners = [CGPoint(x: rows[0].minX, y: rows[0].minY), CGPoint(x: rows[0].maxX, y: rows[0].minY)]
             for (row, next) in zip(rows, rows.dropFirst()) where row.maxX != next.maxX {
                 corners += [CGPoint(x: row.maxX, y: row.maxY), CGPoint(x: next.maxX, y: row.maxY)]
@@ -62,13 +78,10 @@ extension Easel {
             }
             func half(_ a: CGPoint, _ b: CGPoint) -> CGFloat { max(abs(a.x - b.x), abs(a.y - b.y)) / 2 }
             let n = corners.count
-            path.move(to: CGPoint(x: (corners[0].x + corners[1].x) / 2, y: corners[0].y))
-            for i in 1...n {
-                let before = corners[i - 1], corner = corners[i % n], after = corners[(i + 1) % n]
-                // A short step's two corners share it, which draws the soft S of Arc's.
-                path.addArc(tangent1End: corner, tangent2End: after, radius: min(cornerRadius, half(before, corner), half(corner, after)))
+            // A short step's two corners share it, which draws the soft S of Arc's.
+            return corners.indices.map { i in
+                .init(at: corners[i], radius: min(cornerRadius, half(corners[(i + n - 1) % n], corners[i]), half(corners[i], corners[(i + 1) % n])))
             }
-            path.closeSubpath()
         }
     }
 }

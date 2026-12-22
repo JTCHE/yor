@@ -22,6 +22,7 @@
 #include "base/values.h"
 #include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
+#include "cra_desktop/covered.h"
 #include "cra_desktop/decisions.h"
 #include "cra_desktop/downloads.h"
 #include "cra_desktop/extensions.h"
@@ -355,6 +356,7 @@ class CraView : public views::WebView,
   std::vector<gfx::Rect> controls_;
   bool drags_over_ = false;  // under what is over the page too
   std::unique_ptr<WindowButtons> buttons_;
+  std::unique_ptr<Covered> covered_;
   std::string told_window_;
   bool active_ = false;
   bool overlay_ = false;

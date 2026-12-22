@@ -46,10 +46,15 @@ export function lifted(image: { w: number; h: number }, menu: { w: number; h: nu
 }
 
 export type Rows = { action: string; title: string }[][];
-/** What the "Send To…" field leaves. */
-export function sections(rows: Rows, typed: string): Rows {
-  const needle = typed.trim().toLowerCase();
-  return needle ? rows.map((s) => s.filter((r) => r.title.toLowerCase().includes(needle))).filter((s) => s.length) : rows;
+export const isEasel = (action: string) => action.startsWith("easel:");
+/** What the "Send To…" field leaves: of the easels the latest, as many as the page has `room` for. */
+export function sections(rows: Rows, typed: string, room = Infinity): Rows {
+  const needle = typed.trim().toLowerCase(), kept = needle ? rows.map((s) => s.filter((r) => r.title.toLowerCase().includes(needle))) : rows;
+  for (let most = look.menu.easels; ; most--) {
+    let left = most;
+    const shown = kept.map((s) => s.filter((r) => !isEasel(r.action) || left-- > 0)).filter((s) => s.length);
+    if (most <= 0 || menuHeight(shown) <= room || !shown.flat().some((r) => isEasel(r.action))) return shown;
+  }
 }
 export function menuHeight(rows: Rows): number {
   const m = look.menu;
