@@ -136,6 +136,8 @@ public enum ContentCapture {
 
     private static func number(_ v: Any?) -> CGFloat? {
         if let d = v as? Double { return CGFloat(d) }
+        // Off the Mac one in Any is no Double.
+        if let f = v as? CGFloat { return f }
         if let n = v as? NSNumber { return CGFloat(n.doubleValue) }
         return nil
     }

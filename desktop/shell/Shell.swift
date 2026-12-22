@@ -48,6 +48,8 @@ struct ShellCommand: Decodable {
         case permissionAsked, permissionWithdrawn, permission
         /// Downloads (Shell+Downloads.swift): the engine's report on `n`, the list opened or closed, and `title` done to row `url`.
         case download, downloadRemoved, downloadsOpen, downloadAct
+        /// And: one started from this window's page, with the pointer at (`x`, `y`); `title` pressed on a renamed file's card `n`.
+        case downloadStarted, downloadRenamed
         /// The Site Control Center (Shell+SiteControls.swift): the engine's extensions, then the interface's.
         case extensions, siteControls, extensionAct, siteAct
         /// Split View (Shell+Split.swift): the room there is, a page's own state from the engine, then what the interface does.
@@ -108,7 +110,7 @@ struct ShellCommand: Decodable {
         /// From the page's menu: Open Link in Little Window.
         case openLinkInLittle
         /// From the engine (Shell+Asks.swift): a page's own dialog and "Save password?", asked and taken back; the secure DNS it has.
-        case pageAsked, pageAskGone, passwordAsked, passwordAskGone, secureDNS
+        case pageEnded, swipesBack, pageAsked, pageAskGone, passwordAsked, passwordAskGone, secureDNS
         /// And what a page took, Esc over its full screen, and the sites that open links (Shell+LinkHandlers.swift).
         case pageTook, fullscreenEscape, linkHandlers
         /// The sites' icons (Shell+SiteIcons.swift). From the engine: a page's own, those Chromium was given, and what a site it was
@@ -121,6 +123,9 @@ struct ShellCommand: Decodable {
         /// The sidebar's player (Shell+Player.swift): `title` pressed on the card of the tab `id`. From the engine: a page's media
         /// session, what it takes, and its video sent back from the window to play on in its tab.
         case player, pageMedia, pageControls, pictureMinimized
+        /// Shell+Capture.swift: `title` done in the capture mode or the portrait's popover `n`. From the engine: the picture `n` of a
+        /// page, `x` by `y`; one the interface drew; whether one is on the clipboard or in a file; Capture Image… at a place. Share…'s list.
+        case capture, portrait, captured, captureDrawn, captureKept, captureImage, share
         /// From the engine (Shell+Sleep.swift): how short of memory the computer is, and the sites Chrome keeps active.
         case memory, keepsActive
         /// Settings ▸ System ▸ Environment ▸ Sites…: `title` done to the site `id`.
@@ -232,6 +237,8 @@ struct ShellState: Encodable {
         var tab: UUID?
         /// A click does what the update's card does.
         var updates: Bool?
+        /// Its Save button puts this picture in a file.
+        var saves: Int?
     }
     struct SpaceRow: Encodable {
         var id: UUID
@@ -352,6 +359,10 @@ struct ShellState: Encodable {
     var update: DesktopUpdate.Window?
     var updateCard: DesktopUpdate.Banner?
     var essentials: [Shell.EssentialRow]?
+    /// Shell+Capture.swift; the page whose link Share… offers.
+    var capture: CaptureState?
+    var portrait: PortraitState?
+    var shares: UUID?
     /// The open tab's load, in milliseconds since 1970: the loading bar.
     var loadingSince: Double?
     /// DesktopIconTurns: the icons that came, by tab, host and profile.
@@ -372,6 +383,8 @@ struct EngineOrder: Encodable {
 final class Shell {
     /// How long a toast stays.
     static let toastTime: TimeInterval = 2.5
+    /// One with a button (ShinyToast.visibleFor).
+    static let buttonToastTime: TimeInterval = 4.85
 
     @ObservationIgnored let shared: Shared
     @ObservationIgnored let window: UUID
@@ -423,6 +436,14 @@ final class Shell {
     /// What the open list counts its ages from; nil while it is closed.
     var downloadsNow: Date?
     @ObservationIgnored var readsDownloads = false
+    @ObservationIgnored var readsDownloadsAgain = false
+    var downloadsMoment = DownloadsMoment()
+    var capture: DesktopCapture?
+    var portrait: DesktopPortrait?
+    var shares: Sharing?
+    @ObservationIgnored var captureSettles = 0
+    /// The picture of the whole page, or the framed one, on its way to the clipboard.
+    @ObservationIgnored var fullCapture: Int?
     var library = DesktopLibrary()
     var peeks = DesktopPeeks()
     var profileDialog: ProfileDialogAsk?
@@ -533,12 +554,12 @@ final class Shell {
         return NewWindowPlacement.of(source: frame.map(up), sourceFullScreen: false, screen: screen.map(up), defaultSize: .zero).frame.map(up)
     }
 
-    func toast(_ text: String, shows tab: UUID? = nil, updates: Bool = false) {
+    func toast(_ text: String, shows tab: UUID? = nil, updates: Bool = false, saves: Int? = nil) {
         toasts += 1
         let n = toasts
-        toastText = .init(n: n, text: text, tab: tab, updates: updates ? true : nil)
+        toastText = .init(n: n, text: text, tab: tab, updates: updates ? true : nil, saves: saves)
         Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(Self.toastTime))
+            try? await Task.sleep(for: .seconds(saves == nil ? Self.toastTime : Self.buttonToastTime))
             if self?.toastText?.n == n { self?.toastText = nil }
         }
     }
@@ -569,7 +590,7 @@ final class Shell {
            hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, moveTo: moveTargets,
            newTabBelow: store.settings.newTabButtonAtTop ? nil : true, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
             stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, swipeOff: store.settings.swipeBetweenSpaces ? nil : true, tabCards: store.settings.tabHoverCard ? true : nil, tipKeys: tipKeys, picks: picksState, groups: groupsState, player: playerState, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true,
-           appMenu: appMenu, reloadMenu: reloadMenu, editAddress: editAddress, update: updateWindow, updateCard: incognito ? nil : shared.updates.banner, essentials: essentials, loadingSince: store.selectedTabID.flatMap { pageNavs[$0]?.since }, icons: shared.icons.turns)
+           appMenu: appMenu, reloadMenu: reloadMenu, editAddress: editAddress, update: updateWindow, updateCard: incognito ? nil : shared.updates.banner, essentials: essentials, capture: captureState, portrait: portraitState, shares: sharesState, loadingSince: store.selectedTabID.flatMap { pageNavs[$0]?.since }, icons: shared.icons.turns)
     }
 
     /// A Little Window's: no tabs, and the space "Open in" names for its colours.
@@ -580,7 +601,7 @@ final class Shell {
                   selectedTab: littlePage?.id, favoritesList: space.favoritesContainerID, pinnedList: space.pinnedContainerID, todayList: space.todayContainerID,
                   favorites: [], pinned: [], today: []),
         ], sidebar: false, sidebarWidth: 0, tracks: false, reveals: 0, bar: barState, toast: toastText, makingSpace: false, forcedDark: forcedDark, permission: permissionState,
-           downloads: .init(), peeks: littlePages, little: little, dialog: asking.map { $0.dialog.look(held: $0.held) }, pops: 0, page: pageExtras, back: nav.back, forward: nav.forward, loading: nav.loading, icons: shared.icons.turns)
+           downloads: .init(), peeks: littlePages, little: little, dialog: asking.map { $0.dialog.look(held: $0.held) }, pops: 0, page: pageExtras, back: nav.back, forward: nav.forward, loading: nav.loading, capture: captureState, portrait: portraitState, shares: sharesState, icons: shared.icons.turns)
     }
 
     private func rows(_ parent: UUID) -> [ShellState.Row] { store.children(of: parent).map(row) }
@@ -650,7 +671,7 @@ final class Shell {
         }
         if let ran = run(little: command) { return ran }
         if let id = command.id, peeks[id] != nil, let ran = run(peekPage: command, id) { return ran }
-        if ![.pointer, .fetches, .fetched, .rulesTaken, .pageCommitted, .pageGone, .popupOpens, .pageChanged, .pageAudible, .evaluated, .pictureFound, .pictureInPicture, .pageNav, .pageCapturing, .paneArea, .download, .downloadRemoved, .extensions, .activateWindow, .deactivateWindow, .windowFrame].contains(command.do) { tellArchived() }
+        if ![.pointer, .fetches, .fetched, .rulesTaken, .pageCommitted, .pageGone, .popupOpens, .pageChanged, .pageAudible, .evaluated, .pictureFound, .pictureInPicture, .pageNav, .pageCapturing, .paneArea, .download, .downloadRemoved, .downloadStarted, .extensions, .captured, .capture, .activateWindow, .deactivateWindow, .windowFrame].contains(command.do) { tellArchived() }
         switch command.do {
         case .openTab:
             guard let url = command.url, !url.isEmpty else { return false }
@@ -692,13 +713,13 @@ final class Shell {
         case .update: return run(update: command)
         case .fetches, .fetched: return shared.fetched(command)
         case .permissionAsked, .permissionWithdrawn, .permission: return run(permission: command)
-        case .download, .downloadRemoved, .downloadsOpen, .downloadAct: return run(downloads: command)
+        case .download, .downloadRemoved, .downloadsOpen, .downloadAct, .downloadStarted, .downloadRenamed: return run(downloads: command)
         case .extensions, .siteControls, .extensionAct, .siteAct: return run(siteControls: command)
         case .paneArea, .pageNav, .divider, .paneAct, .paneDrag, .paneDrop, .paneMove, .combine: return run(split: command)
         case .outsideLink:
             guard let url = command.url, !url.isEmpty else { return false }
             if DesktopBoosts.isLink(url) { offerBoost(url) } else { shared.openOutside(url, from: self) }
-        case .little, .pageAnswered, .lastCloses, .pagePopups, .linkHover, .findFound, .pageZoomed, .pageHistory, .appAsked, .page, .openLinkInLittle, .pageAsked, .pageAskGone, .passwordAsked, .passwordAskGone, .secureDNS, .pageTook, .fullscreenEscape: return false
+        case .little, .pageEnded, .swipesBack, .pageAnswered, .lastCloses, .pagePopups, .linkHover, .findFound, .pageZoomed, .pageHistory, .appAsked, .page, .openLinkInLittle, .pageAsked, .pageAskGone, .passwordAsked, .passwordAskGone, .secureDNS, .pageTook, .fullscreenEscape: return false
         case .linkOpens, .peekFrom, .peekFound, .peekGoes, .pageCapturing, .peek: return run(peek: command)
         case .openLinkInSplit:
             guard let url = command.url, !url.isEmpty else { return false }
@@ -783,6 +804,8 @@ final class Shell {
         case .player: return run(player: command)
         case .keepActive: return run(keepActive: command)
         case .pageMedia, .pageControls, .pictureMinimized, .memory, .keepsActive, .pageIcon, .iconsTaken, .iconPage, .iconFetched, .iconWanted: return false
+        case .capture, .portrait, .captured, .captureDrawn, .captureKept, .captureImage: return run(capture: command)
+        case .share: return run(share: command)
         case .linkHandlers: return run(linkHandlers: command)
         case .routes: return run(routes: command)
         case .quickActions: return run(quickActions: command)

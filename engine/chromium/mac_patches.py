@@ -19,7 +19,7 @@ WHOLE = [
     # What pages do.
     "blocked-popups", "cra-history-no-expiry", "cra-returning-page-loads-fresh", "cra-paint-holding",
     # chrome://settings without the rows for Chrome's own window.
-    "settings-no-on-startup", "settings-like-arc",
+    "settings-no-on-startup", "settings-like-arc", "settings-cra-owns",
     # Crashes found on the Mac in code all three share.
     "cra-service-worker-bfcache-evict", "cra-dialog-dismissal-detached-contents",
     "cra-accessibility-selection-no-node", "cra-feature-observer-after-performance-manager", "renderer-startup-reused-process",
@@ -30,6 +30,8 @@ WHOLE = [
     "cra-prefs", "fingerprinting-protection",
 ]
 IN_PARTS = ["cra-boost-tint"]   # boost_tint.py
+# Files of theirs left as Chrome's: the Mac's spelling is one switch, but here the page also has its languages and dictionary.
+LEFT = {"chrome/browser/resources/settings/languages_page/spell_check_page.html.ts"}
 
 
 def hunks(patch: str) -> list[tuple[str, str, str]]:
@@ -73,7 +75,7 @@ def hunks(patch: str) -> list[tuple[str, str, str]]:
 
 
 def edits() -> list[tuple[str, str, str]]:
-    return [each for name in WHOLE for each in hunks((HERE / f"{name}.patch").read_text())]
+    return [each for name in WHOLE for each in hunks((HERE / f"{name}.patch").read_text()) if each[0] not in LEFT]
 
 
 if __name__ == "__main__":

@@ -123,7 +123,7 @@ describe("the rows' menus", () => {
     pinned: [row("p", "Docs"), row("f", "Shelf", { children: [row("g", "Inner", { children: [row("i", "Leaf")] })] })], today: [row("a", "Alpha", { awake: true, audible: true }), row("b", "Beta"), row("t", "Tidied", { kind: "tabs", children: [row("u", "Under")] })] }), ...more }));
   it("a tab of Today", () => {
     tell();
-    expect(w.menu(w.row("Beta"))).toEqual(["Copy Link", "—", "Change Icon…", "Rename…", "(Mute)", "—", "Open in Split View", "Duplicate", "Add to Favorites", "Move to ▸", "Move to Folder ▸", "—", "(Unload Tab)", "Archive Tab", "Archive Other Tabs", "Archive Tabs Below", "Archive Tabs Above"]);
+    expect(w.menu(w.row("Beta"))).toEqual(["Copy Link", "Share…", "—", "Change Icon…", "Rename…", "(Mute)", "—", "Open in Split View", "Duplicate", "Add to Favorites", "Move to ▸", "Move to Folder ▸", "—", "(Unload Tab)", "Archive Tab", "Archive Other Tabs", "Archive Tabs Below", "Archive Tabs Above"]);
     w.choose("Move to Folder", "Inner");
     expect(w.last("act")).toEqual({ do: "act", id: "b", title: "moveToFolder", url: "g" });
     const open = w.menu(w.row("Alpha"));
@@ -142,10 +142,10 @@ describe("the rows' menus", () => {
   });
   it("a pinned tab and a favorite", () => {
     tell();
-    expect(w.menu(w.row("Docs"))).toEqual(["Copy Link", "—", "Change Icon…", "Rename…", "Edit Pinned URL…", "(Replace Pinned URL with Current)", "(Mute)", "—", "Open in Split View", "Duplicate", "Add to Favorites", "Move to ▸", "Move to Folder ▸", "—", "(Unload Tab)", "Remove Pin"]);
+    expect(w.menu(w.row("Docs"))).toEqual(["Copy Link", "Share…", "—", "Change Icon…", "Rename…", "Edit Pinned URL…", "(Replace Pinned URL with Current)", "(Mute)", "—", "Open in Split View", "Duplicate", "Add to Favorites", "Move to ▸", "Move to Folder ▸", "—", "(Unload Tab)", "Remove Pin"]);
     w.choose("Edit Pinned URL…");
     expect(w.last("act")).toEqual({ do: "act", id: "p", title: "editPinned" });
-    expect(w.menu(document.querySelector(".favorites button")!)).toEqual(["Copy Link", "—", "Change Icon…", "Rename…", "Edit Pinned URL…", "(Replace Pinned URL with Current)", "(Mute)", "—", "Open in Split View", "Duplicate", "—", "Unload Tab", "Close Tab", "Remove Favorite"]);
+    expect(w.menu(document.querySelector(".favorites button")!)).toEqual(["Copy Link", "Share…", "—", "Change Icon…", "Rename…", "Edit Pinned URL…", "(Replace Pinned URL with Current)", "(Mute)", "—", "Open in Split View", "Duplicate", "—", "Unload Tab", "Close Tab", "Remove Favorite"]);
   });
   it("a folder, and Tidy Tabs' header", () => {
     tell();
@@ -167,7 +167,7 @@ describe("the rows' menus", () => {
     wheel.value = "#a0b0c0"; w.fire(wheel, "change");
     expect(w.last("act")).toEqual({ do: "act", id: "t", title: "colour:#A0B0C0" });
     const tab = w.menu(w.row("Beta"));
-    expect(tab.slice(2, 4)).toEqual(["Change Icon…", "Tab Color ▸"]);
+    expect(tab.slice(3, 5)).toEqual(["Change Icon…", "Tab Color ▸"]);
     expect(tab.slice(tab.indexOf("Duplicate"), -5)).toEqual(["Duplicate", "Add to Favorites", "New Group with Tab", "Move to Group ▸", "Move to ▸", "—"]);
   });
   it("a card is round an open group, in its colour, and its header has the chevron", () => {

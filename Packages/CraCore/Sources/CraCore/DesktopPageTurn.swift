@@ -90,7 +90,8 @@ public enum DesktopPageLook {
     struct Link: Encodable { var height, inset, padding, max, show, hide, fadeIn, fadeOut, expand: Double }
     struct Find: Encodable { var width, height, inset, side, trailing, closeGap, textGap, arrowLine: Double; var arrowBox: [Double]; var up, down: String; var placeholder, none, red: String }
     struct History: Encodable { var width, row, padding, corner, rowInset, rowCorner, iconX, icon, stand, titleX, titleEnd, tail, tailHalf, tailMargin, gap: Double }
-    struct Look: Encodable { var link: Link; var find: Find; var history: History; var hold: Double }
+    struct Crash: Encodable { var face, code: [Double]; var gap, block, font: Double; var ground, ink: String }
+    struct Look: Encodable { var link: Link; var find: Find; var history: History; var crash: Crash; var hold: Double }
 
     /// How long Back or Forward is held for its menu (ButtonHold.delay).
     public static let hold: TimeInterval = 0.75
@@ -103,6 +104,8 @@ public enum DesktopPageLook {
         // SVG's y goes down.
         let path = { (up: Bool) in F.Arrow.strokes(up: up).map { "M\($0.from.x) \(F.Arrow.box.height - $0.from.y)L\($0.to.x) \(F.Arrow.box.height - $0.to.y)" }.joined() }
         let red = F.notFoundRed
+        typealias C = CrashedPage
+        let grey = { (v: CGFloat) in let v = Int((v * 255).rounded()); return "rgb(\(v) \(v) \(v))" }
         let look = Look(
             link: .init(height: 24, inset: 6, padding: 10, max: Double(StatusBubbleStrip.maxWidth) - 12, show: ms(LinkPreviewFade.showDelay), hide: ms(LinkPreviewFade.hideDelay),
                         fadeIn: ms(LinkPreviewFade.fadeIn), fadeOut: ms(LinkPreviewFade.fadeOut), expand: ms(LinkPreview.expandDelay)),
@@ -113,6 +116,8 @@ public enum DesktopPageLook {
             history: .init(width: Double(H.width), row: Double(H.rowHeight), padding: Double(H.padding), corner: Double(H.cornerRadius), rowInset: Double(H.rowInset),
                            rowCorner: Double(H.rowCornerRadius), iconX: Double(H.faviconX), icon: Double(H.faviconSize), stand: Double(H.placeholderSize), titleX: Double(H.titleX),
                            titleEnd: Double(H.titleTrailing), tail: Double(H.tailHeight), tailHalf: Double(H.tailHalfWidth), tailMargin: Double(H.tailMargin), gap: Double(H.gap)),
+            crash: .init(face: [Double(C.face.width), Double(C.face.height)], code: [Double(C.codeInset.width), Double(C.codeInset.height)], gap: Double(C.gap), block: Double(C.block),
+                         font: Double(C.fontSize), ground: grey(C.ground), ink: grey(C.ink)),
             hold: ms(hold))
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes, .prettyPrinted]

@@ -12,6 +12,7 @@
 #include "base/json/json_writer.h"
 #include "base/logging.h"
 #include "base/no_destructor.h"
+#include "base/process/kill.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/bind_post_task.h"
 #include "base/values.h"
@@ -21,6 +22,7 @@
 #include "chrome/browser/download/download_core_service.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
+#include "chrome/browser/platform_util.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
@@ -48,7 +50,9 @@
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/drop_data.h"
 #include "cra_desktop/blocking.h"
+#include "cra_desktop/capture.h"
 #include "cra_desktop/default_browser.h"
+#include "cra_desktop/drag_file.h"
 #include "cra_desktop/fetch.h"
 #include "cra_desktop/history.h"
 #include "cra_desktop/import.h"
@@ -62,6 +66,7 @@
 #include "cra_desktop/page_orders.h"
 #include "cra_desktop/page_tells.h"
 #include "cra_desktop/permission_prompt.h"
+#include "cra_desktop/share.h"
 #include "cra_desktop/shell_library.h"
 #include "cra_desktop/privacy.h"
 #include "cra_desktop/save_file.h"
@@ -99,6 +104,7 @@
 #include "ui/views/event_monitor.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
+#include "url/url_constants.h"
 
 #if BUILDFLAG(IS_WIN)
 #include "ui/events/win/system_event_state_lookup.h"
@@ -348,6 +354,30 @@ class CraView::Presses : public ui::EventObserver {
   const std::unique_ptr<views::EventMonitor> monitor_;
 };
 
+namespace {
+
+// CrashedPage.shows(ended:)'s words, as the Mac's bridge says them.
+std::string_view EndedAs(base::TerminationStatus status) {
+  switch (status) {
+    case base::TERMINATION_STATUS_NORMAL_TERMINATION:
+      return "normal exit";
+    case base::TERMINATION_STATUS_ABNORMAL_TERMINATION:
+      return "abnormal termination";
+    case base::TERMINATION_STATUS_PROCESS_WAS_KILLED:
+      return "killed";
+    case base::TERMINATION_STATUS_PROCESS_CRASHED:
+      return "crashed";
+    case base::TERMINATION_STATUS_OOM:
+      return "out of memory";
+    case base::TERMINATION_STATUS_LAUNCH_FAILED:
+      return "launch failed";
+    default:
+      return "other";
+  }
+}
+
+}  // namespace
+
 // A loaded page and the tab it is.
 class CraView::Page : public content::WebContentsObserver {
  public:
@@ -408,6 +438,13 @@ class CraView::Page : public content::WebContentsObserver {
     }
     TellNav();
   }
+  // CrashedPage: the shell's card is over Chrome's own until the page has a process again.
+  void PrimaryMainFrameRenderProcessGone(base::TerminationStatus status) override {
+    if (!browser_shutdown::HasShutdownStarted()) {
+      TellEnded(EndedAs(status), web_contents()->GetCrashedErrorCode());
+    }
+  }
+  void RenderViewReady() override { TellEnded("", 0); }
   void WebContentsDestroyed() override { Gone(); }
   // For a load that began before it had its id.
   void TellLoad() { TellNav(); }
@@ -471,6 +508,13 @@ class CraView::Page : public content::WebContentsObserver {
   }
 
  private:
+  void TellEnded(std::string_view how, int code) {
+    if (!id.empty() && !view_->closing_ && (!how.empty() || ended_)) {
+      ended_ = !how.empty();
+      view_->Send(Json(base::DictValue().Set("do", "pageEnded").Set("id", id).Set("text", how).Set("n", code)));
+    }
+  }
+
   void Look() {
     if (id.empty() || view_->closing_ || view_->Shown() != web_contents() || web_contents()->IsLoading() || !view_->GetWidget() ||
         view_->GetWidget()->IsMinimized()) {
@@ -587,6 +631,8 @@ class CraView::Page : public content::WebContentsObserver {
   const raw_ref<CraView> view_;
   // Its document hasn't been told, or this page is another window's until now.
   bool new_document_ = true;
+  // Its process ended, and it has none yet.
+  bool ended_ = false;
   std::string told_;
   std::string told_nav_;
   std::string colour_;
@@ -857,6 +903,20 @@ std::string CraView::WindowOf(content::WebContents* contents) {
   }
   return "";
 }
+
+// static
+void CraView::TellDownloadStarted(content::WebContents* contents) {
+  for (CraView* view : CraWindows()) {
+    if (view->TabOf(contents).empty() || !view->GetWidget() || view->GetWidget()->IsMinimized()) {
+      continue;
+    }
+    gfx::Point at = display::Screen::Get()->GetCursorScreenPoint();
+    views::View::ConvertPointFromScreen(view, &at);
+    view->Send(Json(base::DictValue().Set("do", "downloadStarted").Set("x", at.x()).Set("y", at.y())));
+    return;
+  }
+}
+
 CraView* CraView::Holding(const std::string& id) {
   const auto found = std::ranges::find_if(CraWindows(), [&](CraView* view) { return view->PageFor(id) != nullptr; });
   return found == CraWindows().end() ? nullptr : *found;
@@ -1080,6 +1140,13 @@ void CraView::OnInterfaceMessage(const std::string& json) {
         break;
       }
     }
+  } else if (*verb == "captureDrawn") {
+    // The interface put a picture together: the engine keeps it, and the shell says what for.
+    const std::string* png = command->FindString("text");
+    const std::string* what = command->FindString("title");
+    const int n = command->FindInt("n").value_or(0);
+    const bool drawn = png && ReplaceCapture(n, *png);
+    Send(Json(base::DictValue().Set("do", "captureDrawn").Set("n", n).Set("title", what ? *what : "").Set("on", drawn)));
   } else if (*verb == "sites") {
     const std::vector<gfx::Rect> at = ReadRects(*command, "at");
     sites_ = at.empty() ? gfx::Rect() : at.front();
@@ -1295,6 +1362,18 @@ void CraView::RunOrder(const std::string& json) {
     GetWidget()->SetZOrderLevel(run->FindInt("n").value_or(0) == 1 ? ui::ZOrderLevel::kFloatingWindow : ui::ZOrderLevel::kNormal);
   } else if (const std::string* name = run->FindString("title"); *verb == "saveFile" && text && name) {
     SaveFile(model_->profile(), GetWidget()->GetNativeWindow(), *name, *text, run->FindInt("n").value_or(0) == 1);
+  } else if (*verb == "dragFile" && text) {
+    if (content::WebContents* interface = web_contents()) {
+      // Not inside the shell's answer: the drag runs until the file is let go.
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE, base::BindOnce(
+                         [](base::WeakPtr<content::WebContents> interface, const base::FilePath& file) {
+                           if (interface) {
+                             DragFile(interface->GetNativeView(), file);
+                           }
+                         },
+                         interface->GetWeakPtr(), PathFromShell(*text)));
+    }
   } else if (*verb == "pickFile") {
     PickFile(model_->profile(), GetWidget()->GetNativeWindow(),
              base::BindOnce(
@@ -1317,6 +1396,14 @@ void CraView::RunOrder(const std::string& json) {
     Unload(id);
   } else if (*verb == "leavePage") {
     AskToLeave(id);
+  } else if (RunCapture(id.empty() ? nullptr : ContentsOf(id), window_, model_->profile(), GetWidget()->GetNativeWindow(), *run)) {
+  } else if (*verb == "mail" && text) {
+    // Share…'s new message, in the program for it.
+    if (const GURL mail(*text); mail.SchemeIs(url::kMailToScheme)) {
+      platform_util::OpenExternal(mail);
+    }
+  } else if (*verb == "sharePage" && text) {
+    SharePage(Shown(), run->FindString("title") ? *run->FindString("title") : "", GURL(*text));
   } else if (RunPageOrder(ContentsOf(id), id, *run)) {
   } else if (*verb == "peekSource" && text) {
     peek_tabs_[id] = *text;

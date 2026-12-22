@@ -6,7 +6,7 @@
   import BoostSparks from "./BoostSparks.svelte";
   import type { Command, Row, ShellState } from "./host";
   import Icon from "./Icon.svelte";
-  import type { MenuItem } from "./menus";
+  import { addressMenu, type MenuItem } from "./menus";
   import Popups from "./Popups.svelte";
   let { shell, tab, send, open }: { shell: ShellState; tab?: Row; send: (c: Command) => void; open: (items: MenuItem[], x: number, y: number) => void } = $props();
   const perform = (title: string) => send({ do: "perform", title });
@@ -20,7 +20,7 @@
 </script>
 
 {#if editing}<div class="address editing" data-address><AddressEdit id={tab!.id} url={shell.editAddress!} ends={() => (edits = undefined)} {send} /></div>{:else}
-<button data-address class={["address", { empty: !tab?.url || shell.ring, asking: shell.permission || shell.siteControls }]} onclick={press}>
+<button data-address class={["address", { empty: !tab?.url || shell.ring, asking: shell.permission || shell.siteControls }]} onclick={press} oncontextmenu={(e) => { if (tab?.url && !shell.ring) { e.preventDefault(); open(addressMenu(tab), e.clientX, e.clientY); } }}>
   {#if !tab?.url || shell.ring}<Icon name="search" size={14} line={1.4} />{:else if shell.page?.insecure}
     <!-- [SidebarAddressField.lockSymbol]: http, off this computer. -->
     <svg class="lock" width="12" height="12" viewBox="0 0 12 12" fill="currentColor" role="img" aria-label={t("Not Secure")}><path d="M3.700 5V3.500a2.300 2.300 0 0 1 4.400-.9" fill="none" stroke="currentColor" stroke-width="1.400" /><path d="M2.900 5h5L2 11.200a1 1 0 0 1-.1-.4V6a1 1 0 0 1 1-1ZM9.700 5.700 4.200 11.500h4.900a1 1 0 0 0 1-1V6.400a1 1 0 0 0-.4-.7Z" /><path d="M10.800 1.300 1.200 11.300" fill="none" stroke="currentColor" stroke-width="1.200" stroke-linecap="round" /></svg>{/if}<span>{tab?.url && !shell.ring ? shownAddress(tab.url) : t("Search...")}</span>

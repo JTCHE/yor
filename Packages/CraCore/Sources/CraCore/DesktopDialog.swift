@@ -94,6 +94,12 @@ public struct DesktopDialog: Equatable, Sendable {
         .init(title: TabRenameDialog.title, actions: TabRenameDialog.actions, icon: .none, input: name, top: 54.5, inputSpacing: 24, buttonSpacing: 21.5)
     }
 
+    /// A download's Rename…: its name without its ending, which stays.
+    public static func renameFile(_ name: String) -> DesktopDialog {
+        .init(title: L10n.tr("Rename “\(name)”"), actions: TabRenameDialog.actions, icon: .none, input: (name as NSString).deletingPathExtension, requiresInput: true,
+              top: 54.5, inputSpacing: 24, buttonSpacing: 21.5)
+    }
+
     /// MainWindowController.showRenameSpaceDialog.
     public static func renameSpace(_ name: String) -> DesktopDialog {
         .init(title: SpaceRenameDialog.title(name), actions: SpaceRenameDialog.actions, icon: .none, input: name, requiresInput: true,

@@ -48,6 +48,9 @@ test("chrome_ui_test", async () => {
   await until("with its picture", () => ui.eval(`document.querySelector("ul.shown img")?.naturalWidth > 0 || !!document.querySelector("ul.shown i")`));
   await sleep(300);
   picture("download");
+  const menu = (row) => ui.eval(`(({ x, y }) => document.querySelector("ul.shown .row").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: x + 40, clientY: y + 10 })))(document.querySelector("ul.shown .row").getBoundingClientRect())`);
+  await menu();
+  await until("its menu renames it", () => ui.eval(`[...document.querySelectorAll("[role=menuitem]")].some((e) => e.textContent.startsWith("Rename"))`));
 
   ask.eval(`alert("Hello from the page")`).catch(() => {});
   await sleep(1000);

@@ -1,5 +1,5 @@
 <!-- The Site Control Center (SiteControlCenter.swift, its sizes and colours): a popover under the address field's site
-     controls. Its Share, captures and other settings aren't here yet. -->
+     controls. Its other settings aren't here yet. -->
 <script lang="ts">
   import { t } from "./l10n";
   import { fade } from "svelte/transition";
@@ -35,7 +35,10 @@
   <div class={["popover", { sidebar, themed: controls.accent }]} role="dialog" aria-label={t("Site Control Center")} style:left="{left}px" style:top={at && `${at[1]! + at[3]! + 9}px`} style:--theme={controls.accent} transition:fade={{ duration: 120 }}>
     {#if at || sidebar}<svg class="arrow" width="26" height="13" viewBox="0 0 26 13" style:left="{middle - left - 13}px" aria-hidden="true"><path d="M0 13C6 13 9.500 0 13 0s7 13 13 13Z" fill="currentColor" /></svg>{/if}
     <div class="actions">
+      <button aria-label={t("Share")} title={t("Share")} onclick={() => site("share")}><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 9.600V1.900M5.300 4.300 8 1.700l2.700 2.600M5 6.300H3.600v7.700h8.800V6.300H11" /></svg></button>
       {#if controls.canBoost}<button class="new" aria-label={t("New Boost")} title={t("New Boost")} onclick={() => site("newBoost")}><BoostGlyph name="brush" size={16} />{@render sparkle()}</button>{:else}<button aria-label={t("Copy URL")} title={t("Copy URL")} onclick={() => site("copyURL")}><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6.800 9.200a2.600 2.600 0 0 0 3.700 0l2-2a2.600 2.600 0 0 0-3.700-3.700l-.7.7M9.200 6.800a2.600 2.600 0 0 0-3.700 0l-2 2a2.600 2.600 0 0 0 3.700 3.700l.7-.7" /></svg></button>{/if}
+      <button aria-label={t("Capture a portion of this page")} title={t("Capture a portion of this page") + (controls.captureKeys ? ` (${controls.captureKeys})` : "")} onclick={() => site("capturePage")}><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.400" stroke-linejoin="round" aria-hidden="true"><path d="M5.400 4.200 6.400 2.700h3.200l1 1.500h2.200a1.300 1.300 0 0 1 1.300 1.300v6a1.300 1.300 0 0 1-1.300 1.300H3.200a1.300 1.300 0 0 1-1.300-1.300v-6a1.300 1.300 0 0 1 1.300-1.300Z" /><circle cx="8" cy="8.400" r="2.400" /></svg></button>
+      <button aria-label={t("Capture the full page")} title={t("Capture the full page")} onclick={() => site("captureFullPage")}><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.400" stroke-linecap="round" aria-hidden="true"><path d="M2 5V3.300A1.300 1.300 0 0 1 3.300 2H5M11 2h1.700A1.300 1.300 0 0 1 14 3.300V5M14 11v1.700a1.300 1.300 0 0 1-1.300 1.300H11M5 14H3.300A1.300 1.300 0 0 1 2 12.700V11M5 5.700h6M5 8h6M5 10.300h3.500" /></svg></button>
     </div>
     <section>
       <h2>{t("Extensions")}<button onclick={() => site("manageExtensions")}>{t("Manage")}</button></h2>

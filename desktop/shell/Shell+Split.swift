@@ -211,7 +211,7 @@ extension Shell {
         switch parts[0] {
         case "focus": break
         case "goBack", "goForward", "reload", "stop": order(name, id: id)
-        case "editURL", "copyURL", "addSplitView", "toggleSidebar": perform(name)
+        case "editURL", "copyURL", "addSplitView", "toggleSidebar", "capturePage", "captureFullPage", "manageExtensions", "toggleToolbar": perform(name)
         case "sites": siteControls = true
         case "extension" where parts.count == 2: shared.publish(); order("runExtension", text: parts[1])
         case "close": closePane(id)

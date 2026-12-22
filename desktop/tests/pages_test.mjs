@@ -88,4 +88,14 @@ test("pages_test", async () => {
   picture("popups");
   await ui.eval(`[...document.querySelectorAll("[role=menuitem]")].find((e) => e.textContent.includes("Open All")).click()`);
   await until("which opens them", async () => ["/pop?1", "/pop?2", "/pop?3"].every((path) => seen.includes(site + path)) || ((seen = (await list()).map((t) => t.url)), false));
+
+  // Its process ends by itself: Arc's card, whose link loads it again.
+  await ui.eval(`[...document.querySelectorAll("nav .title")].find((e) => e.textContent === "Two").click()`);
+  const dies = await page("/two");
+  dies.send("Page.crash").catch(() => {});
+  await until("the card of a crash", () => ui.eval(`document.querySelector(".crash")?.textContent.includes("Tab crashed.")`));
+  await sleep(300);
+  picture("crash");
+  await ui.eval(`document.querySelector(".crash button").click()`);
+  await until("the page is back", () => ui.eval(`!document.querySelector(".crash")`));
 });

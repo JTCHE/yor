@@ -35,6 +35,19 @@ function places(row: Row, space: Space, shell: Shown): MenuItem[] {
   return [{ title: t("Move to Folder"), under: [...rows, ...(rows.length ? ["line" as const] : []), { title: t("New Folder"), run: act(row.id, "newFolderWith") }] }];
 }
 
+/** The sidebar address's (SidebarView.addressMenu). */
+export function addressMenu(row: Row): MenuItem[] {
+  const does = (title: string, action: string): MenuItem => ({ title, run: { do: "perform", title: action } });
+  return [does(t("Copy URL"), "copyURL"), ...(/^https?:/.test(row.url ?? "") ? [does(t("Share…"), "share")] : []), does(t("Capture…"), "capturePage"), does(t("Capture Full Page"), "captureFullPage"), "line", does(t("Show as Toolbar"), "toggleToolbar")];
+}
+/** The bar's address (PaneToolbarView.addressMenu). */
+export function barMenu(pane: PaneState): MenuItem[] {
+  const does = (title: string, action: string): MenuItem => ({ title, run: { do: "paneAct", id: pane.id, title: action } });
+  return [does(t("Copy URL"), "copyURL"), does(t("Capture…"), "capturePage"), does(t("Capture Full Page"), "captureFullPage"), "line", does(t("Manage Extensions…"), "manageExtensions"), "line", does(t("Hide Toolbar"), "toggleToolbar")];
+}
+/** Share…'s, on Linux, which has no panel for it. */
+export const shareMenu = (): MenuItem[] => [{ title: t("Copy Link"), run: { do: "share", title: "copy" } }, { title: t("Email Link…"), run: { do: "share", title: "mail" } }];
+
 /** A pane's Split View Options, told by the shell. */
 export function paneMenu(pane: PaneState): MenuItem[] {
   const item = (r: PaneMenuRow): MenuItem => ({ title: r.title, ...(r.on ? { on: true } : {}), ...(r.under ? { under: r.under.map(item) } : { run: { do: "paneAct", id: pane.id, title: r.action } }) });
@@ -91,7 +104,7 @@ const archives = (id: string, near: { above: boolean; below: boolean }): MenuIte
 export function tabMenu(row: Row, pinned: boolean, space: Space, shell: Shown): MenuItem[] {
   const favorite = space.favorites.some((f) => f.id === row.id), open = row.id === space.selectedTab;
   return [
-    { title: t("Copy Link"), run: act(row.id, "copyLink") }, "line",
+    { title: t("Copy Link"), run: act(row.id, "copyLink") }, ...(/^https?:/.test(row.url ?? "") ? [{ title: t("Share…"), run: act(row.id, "shareLink") }] : []), "line",
     { title: t("Change Icon…"), icon: { id: row.id, at: "sidebar" } }, ...(row.icon ? [{ title: t("Use Site Icon"), run: { do: "setIcon", id: row.id } as Command }] : []),
     ...(shell.groups?.tabs && !favorite ? [{ title: t("Tab Color"), under: [colours(row, shell), { title: t("Remove Color"), off: !row.tint, run: act(row.id, "noColour") }] }] : []),
     { title: t("Rename…"), run: act(row.id, "rename") }, ...(row.renamed && !favorite ? [{ title: t("Use Page Title"), run: act(row.id, "usePageTitle") }] : []),

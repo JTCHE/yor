@@ -52,6 +52,12 @@ std::vector<base::FilePath>& Folders() {
   return *folders;
 }
 
+// Files anywhere whose small picture the interface may show: the pictures in its downloads list.
+std::vector<base::FilePath>& Files() {
+  static base::NoDestructor<std::vector<base::FilePath>> files;
+  return *files;
+}
+
 // The file `path` names once its links are followed, when it is right in one of `folders` and a picture or a video; else none.
 base::FilePath Allowed(const std::vector<base::FilePath>& folders, const std::string& path) {
   base::FilePath file;
@@ -78,12 +84,13 @@ bool IsAway(const base::FilePath& file) {
 #endif
 }
 
-std::optional<std::vector<uint8_t>> ReadPicture(const std::vector<base::FilePath>& folders, const std::string& path) {
+std::optional<std::vector<uint8_t>> ReadPicture(const std::vector<base::FilePath>& folders, const std::vector<base::FilePath>& files, const std::string& path) {
   // Before `Allowed`, which opens it.
   if (IsAway(PathFromShell(path))) {
     return std::nullopt;
   }
-  const base::FilePath file = Allowed(folders, path);
+  const base::FilePath named = PathFromShell(path);
+  const base::FilePath file = std::ranges::contains(files, named) && !MediaType(path).empty() ? named : Allowed(folders, path);
   constexpr size_t kMost = 100 * 1024 * 1024;
   return file.empty() ? std::nullopt : base::ReadFileToBytesWithMaxSize(file, kMost);
 }
@@ -162,15 +169,17 @@ class MediaFactory : public network::SelfDeletingURLLoaderFactory {
 }  // namespace
 
 bool RunMedia(const base::DictValue& run) {
-  if (*run.FindString("do") != "mediaFolders") {
+  const bool files = *run.FindString("do") == "mediaFiles";
+  if (!files && *run.FindString("do") != "mediaFolders") {
     return false;
   }
-  Folders().clear();
+  std::vector<base::FilePath>& list = files ? Files() : Folders();
+  list.clear();
   const std::string* text = run.FindString("text");
   if (const std::optional<base::ListValue> folders = text ? base::JSONReader::ReadList(*text, base::JSON_PARSE_RFC) : std::nullopt) {
     for (const base::Value& folder : *folders) {
       if (folder.is_string() && !folder.GetString().empty()) {
-        Folders().push_back(PathFromShell(folder.GetString()));
+        list.push_back(PathFromShell(folder.GetString()));
       }
     }
   }
@@ -184,7 +193,7 @@ void MediaThumbnail(const std::string& address, ThumbnailCallback done) {
     return;
   }
   base::ThreadPool::PostTaskAndReplyWithResult(FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
-                                               base::BindOnce(&ReadPicture, Folders(), asked->path),
+                                               base::BindOnce(&ReadPicture, Folders(), Files(), asked->path),
                                                base::BindOnce(&Shrink, asked->size, std::move(done)));
 }
 

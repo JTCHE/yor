@@ -19,6 +19,8 @@ source_set("cra_desktop") {
   sources = [
     "blocking.cc",
     "blocking.h",
+    "capture.cc",
+    "capture.h",
     "content_blocker.h",
     "cra_layout.cc",
     "cra_layout.h",
@@ -29,6 +31,8 @@ source_set("cra_desktop") {
     "default_browser.h",
     "downloads.cc",
     "downloads.h",
+    "drag_file.cc",
+    "drag_file.h",
     "extensions.cc",
     "extensions.h",
     "fetch.cc",
@@ -78,6 +82,8 @@ source_set("cra_desktop") {
     "save_file.h",
     "search_engines.cc",
     "search_engines.h",
+    "share.cc",
+    "share.h",
     "shell_library.cc",
     "shell_library.h",
     "site_data.cc",
@@ -100,6 +106,7 @@ source_set("cra_desktop") {
     "//chrome/browser/lifetime",
     "//chrome/browser/profiles:profile",
     "//chrome/browser:certificate_viewer",
+    "//chrome/browser:icon_manager",
     "//chrome/browser:shell_integration",
     "//chrome/browser/themes",
     "//chrome/browser/search_engines",
@@ -174,6 +181,9 @@ source_set("cra_desktop") {
     "//ui/views/controls/webview",
     "//url",
   ]
+  if (is_win) {
+    deps += [ "//chrome/browser/webshare" ]
+  }
   if (is_linux) {
     data_deps = [ ":dictionaries" ]
     deps += [ "//ui/ozone" ]

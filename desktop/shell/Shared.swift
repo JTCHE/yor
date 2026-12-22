@@ -38,6 +38,7 @@ final class Shared {
     @ObservationIgnored var asked = 0
     /// The folders of Library ▸ Media the engine was told.
     @ObservationIgnored var mediaTold: [String] = []
+    @ObservationIgnored var downloadPicturesTold: [String] = []
     var permissions = DesktopPermissions()
     var downloads = DesktopDownloads()
     /// The incognito windows' own, never saved.
@@ -57,6 +58,8 @@ final class Shared {
     var popupsAllowed: Set<UUID> = []
     /// What pages ask, and Chromium's secure DNS, with what it was just told to (Shell+Asks.swift).
     var pageAsks: [UUID: DesktopPageAsk] = [:]
+    /// The error code of each page whose process ended by itself.
+    var crashed: [UUID: Int] = [:]
     var secureDNS: DesktopSecureDNS?
     /// The sites each profile lets open links, by its folder; what each page has taken (the screen, the pointer).
     var linkHandlers: [String: [LinkHandlerSites.Site]] = [:]
@@ -100,6 +103,7 @@ final class Shared {
     /// The watch in force: a change seen by an older one was told already.
     @ObservationIgnored private var watch = 0
     @ObservationIgnored private var told: [UUID: Data] = [:]
+    @ObservationIgnored private var captures = 0
 
     init(tell: @escaping (UUID?, String) -> Void) {
         self.tell = tell
@@ -122,6 +126,12 @@ final class Shared {
     var current: Shell? { windows[store.activeWindowID] ?? browsers.values.first ?? windows.values.first }
     /// The windows with a session of the store's: all but the Little Windows.
     var browsers: [UUID: Shell] { windows.filter { $0.value.little == nil } }
+
+    /// A picture's number (Shell+Capture.swift).
+    func nextCapture() -> Int {
+        captures += 1
+        return captures
+    }
 
     func order(_ verb: String, id: UUID? = nil, text: String? = nil, title: String? = nil, n: Int? = nil, in window: UUID) {
         guard let data = try? encoder.encode(EngineOrder(run: .init(do: verb, id: id, text: text, title: title, n: n))) else { return }
@@ -291,6 +301,7 @@ final class Shared {
         let states = withObservationTracking {
             settle()
             settleMedia()
+            settleDownloadPictures()
             settlePlayer()
             asks = pictureAsks()
             let active = store.activeWindowID

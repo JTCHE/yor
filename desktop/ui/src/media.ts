@@ -11,7 +11,7 @@ export interface Size { w: number; h: number }
 export interface Box extends Size { x: number; y: number }
 
 /** A picture, drawn small by the engine from the file itself: `size` pixels at most. */
-export const thumbnail = (file: MediaFile) => `./media/thumb.png?size=${2 * G.tile}&t=${file.stamp}&path=${encodeURIComponent(file.path)}`;
+export const thumbnail = (file: Pick<MediaFile, "path" | "stamp">, side = G.tile) => `./media/thumb.png?size=${2 * side}&t=${file.stamp}&path=${encodeURIComponent(file.path)}`;
 /** The file as it is; the engine's own scheme, which reads only the folders ticked. */
 export const whole = (file: MediaFile) => `cra-media:file?t=${file.stamp}&path=${encodeURIComponent(file.path)}`;
 /** The system's icon for a file. The engine reads a program for its own; one in a cloud's care (`cloud`) would be brought down for that, and has its kind's: that of a name which is nowhere. */
