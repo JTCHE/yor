@@ -17,11 +17,11 @@ export const pageWidth = (window: number, library: number, tabs: number | undefi
 /** [SpaceCardReorder.preview] where the card dragged to `x` goes. */
 export const cardSlot = (x: number, count: number) => Math.floor(Math.min(Math.max(0, (x + C.gap / 2) / (C.card + C.gap)), count - 1));
 
-/** [LibraryRailTile.column], 44 and 40 px kept clear. */
+/** [LibraryRailTile.column], 57 and 47 px kept clear, 2 px between two tiles. */
 export function column(count: number, height: number) {
-  const slot = Math.min(T.slot, Math.max(T.icon + 4, Math.max(0, height - 84) / Math.max(1, count))), tile = Math.min(slot, T.height), labels = slot > T.floor;
+  const slot = Math.min(T.slot, Math.max(T.icon + 6, (height - 104) / Math.max(1, count))), tile = Math.min(slot - 2, T.height), labels = slot > T.floor;
   const stack = labels ? T.icon + T.gap + T.line : T.icon;
-  return { top: Math.max(44, (height - 40 - (slot * (count - 1) + tile)) / 2), slot, tile, labels, icon: (tile - stack) / 2 - (T.box - T.icon) / 2, label: (tile - T.icon - T.gap - T.line) / 2 + T.icon + T.gap };
+  return { top: Math.max(57, (height - (slot * (count - 1) + tile)) / 2 - 5), slot, tile, labels, icon: (tile - stack) / 2 - (T.box - T.icon) / 2, label: (tile - T.icon - T.gap - T.line) / 2 + T.icon + T.gap };
 }
 
 /** [LibraryGlyph.Pose]: the star's place and turn, the dot's, the triangle's place and turn. */

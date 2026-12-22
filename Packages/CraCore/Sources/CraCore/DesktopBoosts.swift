@@ -45,9 +45,9 @@ public enum DesktopBoosts {
     static func kind(ofFont index: Int) -> String {
         switch Boost.fonts[index] {
         case "-apple-system", "ui-rounded": "system-ui"
-        case "ui-serif", "Georgia", "Palatino", "Baskerville", "Didot", "American Typewriter", "Rockwell": "serif"
-        case "ui-monospace", "Menlo": "monospace"
-        case "Snell Roundhand": "cursive"
+        case "ui-serif", "Georgia", "Palatino", "Baskerville", "Didot", "American Typewriter", "Rockwell", "Times New Roman", "Charter", "Hoefler Text", "Luminari": "serif"
+        case "ui-monospace", "Menlo", "PT Mono", "Courier": "monospace"
+        case "Snell Roundhand", "SignPainter", "Apple Chancery": "cursive"
         default: "sans-serif"
         }
     }
@@ -95,7 +95,8 @@ public enum DesktopBoosts {
 
     /// BoostEditor.swift's, ZapShelf.swift's and LibraryBoostRow.swift's; the test compares them.
     struct Look: Encodable {
-        struct Font: Encodable { var name: String; var family: String }
+        /// `at`: its place in Boost.fonts, which a Boost keeps.
+        struct Font: Encodable { var name: String; var family: String; var at: Int }
         struct Choice: Encodable { var value: Double; var title: String }
         struct Spark: Encodable { var x, y, radius, start, life: Double }
         var width = 183.0, codeWidth = 480.0, height = 588.0, right = 10.0, top = 215.0, corner = 12.0
@@ -106,8 +107,8 @@ public enum DesktopBoosts {
         var wheel = 147.0, big = BoostWheel.bigHandleRadius, small = BoostWheel.smallHandleRadius
         /// CSS turns from 12 o'clock, the wheel from 3.
         var ring = "conic-gradient(from 90deg, " + BoostWheel.ringGradient.map { "\(css(RGB($0.1, $0.2, $0.3))) \(short($0.0 * 100))%" }.joined(separator: ", ") + ")"
-        var metal = "conic-gradient(from 270deg, " + [0.55, 0.25, 0.45, 0.85, 0.95, 0.7, 0.55].map { css(RGB($0, $0, $0)) }.joined(separator: ", ") + ")"
-        var fonts = Boost.fonts.indices.map { Font(name: fontName($0), family: family($0)) }
+        var metal = "conic-gradient(from 270deg, " + [0.85, 0.22, 0.37, 0.37, 0.37, 0.64, 0.87, 0.85, 0.85].map { css(RGB($0, $0, $0)) }.joined(separator: ", ") + ")"
+        var fonts = Boost.editorFontIndices.map { Font(name: fontName($0), family: family($0), at: $0) }
         var sizes = DesktopBoostEditor.sizes.map { Choice(value: $0, title: $0 == 1 ? "Original" : "\(Int($0 * 100)) %") }
         var cases = Boost.TextCase.allCases.map(\.title)
         var shelf = BoostZap.shelfHeight, cell = BoostZap.cellSide, inset = BoostZap.inset, cellGap = BoostZap.cellGap, cellCorner = BoostZap.cellCornerRadius, glyph = BoostZap.glyphSize
@@ -167,11 +168,7 @@ public struct DesktopBoostEditor: Equatable, Sendable {
             guard let last = history.popLast() else { return false }
             boost = last
         case "shuffle":
-            change {
-                $0.hue = .random(in: 0..<1)
-                $0.strength = .random(in: 0.3...0.8)
-                $0.font = .random(in: 0..<Boost.fonts.count)
-            }
+            change { $0.shuffleAppearance() }
         case "reset": change { $0 = Boost(id: $0.id, host: $0.host, name: $0.name) }
         case "invert": change { $0.invert.toggle() }
         case "colors": change { ($0.hue, $0.strength, $0.darkHue, $0.invert, $0.contrast, $0.brightness, $0.saturation) = (0, 0, BoostWheel.accentOffset, false, 50, 50, 50) }

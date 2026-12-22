@@ -71,7 +71,7 @@ public enum Insecure {
     }
 }
 
-public enum SHA256 {
+public struct SHA256 {
     private static let primes: [Int] = { var out: [Int] = [], n = 2; while out.count < 64 { if out.allSatisfy({ n % $0 != 0 }) { out.append(n) }; n += 1 }; return out }()
     /// The first 32 bits of the fraction of each prime's root, found in whole numbers: a Double's cube root isn't exact enough
     /// on every machine.
@@ -106,24 +106,66 @@ public enum SHA256 {
     private static let start = primes.prefix(8).map { fraction($0, power: 2) }
     private static let table = primes.map { fraction($0, power: 3) }
 
-    public static func hash(data: Data) -> [UInt8] {
-        var h = start
-        blocks(data, bigEndianLength: true) { block in
-            var w = (0..<16).map { big(block, $0 * 4) }
-            for i in 16..<64 {
-                let s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ w[i - 15] >> 3
-                let s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ w[i - 2] >> 10
-                w.append(w[i - 16] &+ s0 &+ w[i - 7] &+ s1)
-            }
-            var v = h
-            for i in 0..<64 {
-                let s1 = rotr(v[4], 6) ^ rotr(v[4], 11) ^ rotr(v[4], 25), choice = v[4] & v[5] ^ ~v[4] & v[6]
-                let t1 = v[7] &+ s1 &+ choice &+ table[i] &+ w[i]
-                let s0 = rotr(v[0], 2) ^ rotr(v[0], 13) ^ rotr(v[0], 22), most = v[0] & v[1] ^ v[0] & v[2] ^ v[1] & v[2]
-                v = [t1 &+ s0 &+ most, v[0], v[1], v[2], v[3] &+ t1, v[4], v[5], v[6]]
-            }
-            for i in 0..<8 { h[i] &+= v[i] }
+    public typealias Digest = [UInt8]
+
+    /// Every file Cra saves goes through here (JSONStore), the archive's megabytes too: no array is made on the way.
+    public static func hash(data: Data) -> Digest {
+        var it = SHA256()
+        it.update(data: data)
+        return it.finalize()
+    }
+
+    private var h = start
+    /// What came after the last whole block, and how many bytes came in all.
+    private var rest: [UInt8] = []
+    private var count: UInt64 = 0
+
+    public init() { rest.reserveCapacity(128) }
+
+    public mutating func update(data: Data) {
+        count += UInt64(data.count)
+        var from = 0
+        if !rest.isEmpty {
+            from = min(64 - rest.count, data.count)
+            rest.append(contentsOf: data.prefix(from))
+            guard rest.count == 64 else { return }
+            rest.withUnsafeBytes { Self.add($0, 0..<64, to: &h) }
+            rest.removeAll(keepingCapacity: true)
         }
+        let end = from + (data.count - from) / 64 * 64
+        if end > from { data.withUnsafeBytes { Self.add($0, from..<end, to: &h) } }
+        rest.append(contentsOf: data.dropFirst(end))
+    }
+
+    public func finalize() -> Digest {
+        var h = h, end = rest + [0x80]
+        while end.count % 64 != 56 { end.append(0) }
+        for i in 0..<8 { end.append(UInt8(truncatingIfNeeded: (count * 8) >> UInt64(8 * (7 - i)))) }
+        end.withUnsafeBytes { Self.add($0, 0..<$0.count, to: &h) }
         return bytes(h)
+    }
+
+    /// The blocks of 64 bytes in `range`.
+    private static func add(_ bytes: UnsafeRawBufferPointer, _ range: Range<Int>, to h: inout [UInt32]) {
+        table.withUnsafeBufferPointer { k in
+            withUnsafeTemporaryAllocation(of: UInt32.self, capacity: 64) { w in
+                for at in stride(from: range.lowerBound, to: range.upperBound, by: 64) {
+                    for i in 0..<16 { w[i] = UInt32(bigEndian: bytes.loadUnaligned(fromByteOffset: at + i * 4, as: UInt32.self)) }
+                    for i in 16..<64 {
+                        let s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ w[i - 15] >> 3
+                        let s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ w[i - 2] >> 10
+                        w[i] = w[i - 16] &+ s0 &+ w[i - 7] &+ s1
+                    }
+                    var (a, b, c, d) = (h[0], h[1], h[2], h[3]), (e, f, g, last) = (h[4], h[5], h[6], h[7])
+                    for i in 0..<64 {
+                        let s1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25), choice = e & f ^ ~e & g
+                        let t1 = last &+ s1 &+ choice &+ k[i] &+ w[i]
+                        let s0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22), most = a & b ^ a & c ^ b & c
+                        (last, g, f, e, d, c, b, a) = (g, f, e, d &+ t1, c, b, a, t1 &+ s0 &+ most)
+                    }
+                    h[0] &+= a; h[1] &+= b; h[2] &+= c; h[3] &+= d; h[4] &+= e; h[5] &+= f; h[6] &+= g; h[7] &+= last
+                }
+            }
+        }
     }
 }

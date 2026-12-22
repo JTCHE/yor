@@ -232,6 +232,18 @@ void CommandBar() {
   Expect(Key('2', kAlt | kShift, kBefore) == 0 || Has("\"spaces\""), "Alt+Shift+2 moves a tab when there is one");
 }
 
+void Addresses() {
+  // One word and a path is a search, until the word was entered as an address (TypedURL.typedHosts).
+  const auto enter = [](const char* typed) { return Key('T', kCtrl, kBefore) == 1 && Send(std::string("{\"do\":\"barQuery\",\"title\":\"") + typed + "\"}") && Send("{\"do\":\"barReturn\"}"); };
+  Expect(enter("wiki/docs") && !Has("\"url\":\"http://wiki/docs\"") && Key('W', kCtrl, kBefore) == 1, "wiki/docs is searched");
+  Expect(enter("wiki/") && Has("\"url\":\"http://wiki/\"") && Key('W', kCtrl, kBefore) == 1, "wiki/ is an address");
+  Expect(enter("wiki/docs") && Has("\"url\":\"http://wiki/docs\"") && Key('W', kCtrl, kBefore) == 1, "then so is wiki/docs");
+  // A Quick Action in JavaScript (main writes it): Return waits for its answer.
+  Expect(enter("hop there"), "a quick action's alias and a word");
+  Until([] { return Has("\"url\":\"https://example.org/hop/there\""); }, "the script names the page");
+  Expect(Key('W', kCtrl, kBefore) == 1, "closed");
+}
+
 // The id a list of the first space goes by, for moveItem.
 std::string List(const std::string& name) {
   const size_t at = state.find("\"" + name + "List\":\"");
@@ -1712,6 +1724,7 @@ int main(int argc, char** argv) {
   const bool syncs = mode.starts_with("sync-") && argc > 2;
   Expect(syncs || mode == "sidebar" || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || (mode == "places" && argc > 2) || mode == "onboarding",
          "usage: shell_test make|check|live|live-again|archive|import|kept|sidebar|places <ids>|onboarding");
+  if (mode == "sidebar") std::ofstream(std::string(getenv("CRA_DATA_DIR")) + "/quick-action-scripts.json") << R"({"hop": "return 'https://example.org/hop/' + args[0];"})";
   Expect(!Send("{\"do\":\"reopenTab\"}"), "no command before the start");
   Expect(cra_shell_start(&Listen, nullptr) == 1 && calls == 0, "starts, with no window yet");
   Expect(cra_shell_start(&Listen, nullptr) == 0, "starts once");
@@ -1735,6 +1748,7 @@ int main(int argc, char** argv) {
       Sync(mode, argv[2]);
     } else if (mode == "sidebar") {
       Sidebar();
+      Addresses();
     } else if (mode == "import") {
       Import();
     } else if (mode == "kept") {

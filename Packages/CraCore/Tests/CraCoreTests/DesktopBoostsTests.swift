@@ -79,7 +79,7 @@ import Testing
         let broken = DesktopBoosts.offer("cra-boost:nothing", boosts: [], boostsOn: true)
         #expect(broken.boost == nil && broken.dialog.title == "This Boost Link Doesn’t Work")
         let mac = try Self.mac("Services/BoostInstall.swift")
-        for words in ["This Boost Link Doesn’t Work", "It may have been cut short when it was copied.", " Boosts are turned off; adding this turns them on.", "Add Boost", "Replace Boost"] { #expect(mac.contains("\"\(words)\"")) }
+        for words in ["This Boost Link Doesn’t Work", "It may have been cut short when it was copied.", "Boosts are turned off; adding this turns them on.", "Add Boost", "Replace Boost"] { #expect(mac.contains("\"\(words)\"")) }
     }
 
     @Test func sharingCopiesTheLookAlone() throws {
@@ -110,7 +110,7 @@ import Testing
         #expect(e.edit("reset") && e.boost == first)
         #expect(e.edit("shuffle") && (0.3...0.8).contains(e.boost.strength) && e.boost.font != nil)
         #expect(e.edit("rename", text: "Warm") && !e.edit("rename", text: "") && e.boost.name == "Warm")
-        #expect(!e.edit("contrast", x: 101) && !e.edit("font", n: 20) && !e.edit("size", n: 9) && !e.edit("nothing"))
+        #expect(!e.edit("contrast", x: 101) && !e.edit("font", n: Boost.fonts.count) && !e.edit("size", n: 9) && !e.edit("nothing"))
         let steps = e.history.count
         #expect(e.edit("css", text: "p{}") && e.edit("js", text: "a()") && e.history.count == steps && e.boost.css == "p{}")
         #expect(e.state.text == "p{}")
@@ -157,10 +157,10 @@ import Testing
         if ProcessInfo.processInfo.environment["CRA_UPDATE_LOOK"] != nil { try DesktopBoosts.json.write(to: file, atomically: true, encoding: .utf8) }
         #expect(try String(contentsOf: file, encoding: .utf8) == DesktopBoosts.json)
         let editor = try Self.mac("UI/Boosts/BoostEditor.swift")
-        for part in ["NSRect(x: f.maxX - 10 - 183, y: f.maxY - 215 - 588, width: 183, height: 588)", "onWidth(on ? 480 : 183)", ".frame(width: 147, height: 147)",
-                     "[0.8, 0.9, 1, 1.1, 1.25, 1.5]", "Color(white: 0.55), Color(white: 0.25), Color(white: 0.45), Color(white: 0.85)", "Color(white: 0.95), Color(white: 0.7), Color(white: 0.55)"] {
+        for part in ["var x = f.maxX - 10 - 183", "NSRect(x: x, y: f.maxY - 215 - 588, width: 183, height: 588)", "onWidth(on ? 480 : 183)", ".frame(width: 147, height: 147)",
+                     "[0.8, 0.9, 1, 1.1, 1.25, 1.5]", "Color(white: 0.85), Color(white: 0.22), Color(white: 0.37), Color(white: 0.37),", "Color(white: 0.37), Color(white: 0.64), Color(white: 0.87), Color(white: 0.85), Color(white: 0.85)"] {
             #expect(editor.contains(part), "\(part)")
         }
-        #expect(DesktopBoostEditor.sizes == [0.8, 0.9, 1, 1.1, 1.25, 1.5] && DesktopBoosts.Look().fonts.count == 20)
+        #expect(DesktopBoostEditor.sizes == [0.8, 0.9, 1, 1.1, 1.25, 1.5] && DesktopBoosts.Look().fonts.map(\.at) == Boost.editorFontIndices && Boost.editorFontIndices.count == 20)
     }
 }

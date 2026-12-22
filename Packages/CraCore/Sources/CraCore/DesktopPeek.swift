@@ -232,9 +232,12 @@ public struct DesktopPeeks: Equatable, Sendable {
         var buttonGap, buttonTop, buttonPitch: Double
         var pageAlpha, pageInset, dismissInset: Double
         /// Milliseconds: from, for.
-        var fade, scale, height, buttons, closeFade: [Double]
+        var fade, buttons, closeFade: [Double]
+        /// The open's spring, how long it runs and how far its height is behind.
+        var open: [Double]
+        var openFor, heightLag: Double
         var closeScale, closeToArea, closeButtons, lead: Double
-        var easeOut, easeOutCubic, close: [Double]
+        var easeOut, close: [Double]
         /// Stiffness and damping.
         var back, comeBack, hover, press, pill: [Double]
         var rest, hovered, pressed, hoveredPressed: Button
@@ -259,10 +262,10 @@ public struct DesktopPeeks: Equatable, Sendable {
             shadowRadius: Double(P.shadowRadius), shadowOpacity: Double((P.shadowOpacity * 100).rounded()) / 100,
             button: [Double(P.buttonSize.width), Double(P.buttonSize.height)], buttonGap: Double(P.buttonGap), buttonTop: Double(P.buttonTop), buttonPitch: Double(P.buttonPitch),
             pageAlpha: Double(P.pageAlpha), pageInset: Double(P.pageInset), dismissInset: Double(P.dismissInset),
-            fade: [0, ms(P.openFadeDuration)], scale: [ms(P.openScaleDelay), ms(P.openScaleDuration)], height: [ms(P.openHeightDelay), ms(P.openHeightDuration)],
-            buttons: [ms(P.openButtonsDelay), ms(P.openButtonsDuration)], closeFade: [ms(P.closeFadeDelay), ms(P.closeFadeDuration)],
+            fade: [0, ms(P.openFadeDuration)], buttons: [ms(P.openButtonsDelay), ms(P.openButtonsDuration)], closeFade: [ms(P.closeFadeDelay), ms(P.closeFadeDuration)],
+            open: spring(P.openSpring), openFor: ms(P.openMotionDuration), heightLag: ms(P.openHeightLag),
             closeScale: ms(P.closeScaleDuration), closeToArea: ms(P.closeToAreaDuration), closeButtons: ms(P.closeButtonsDuration), lead: 30,
-            easeOut: curve(.easeOut), easeOutCubic: curve(.easeOutCubic), close: curve(.close),
+            easeOut: curve(.easeOut), close: curve(.close),
             back: spring(P.backdropSpring), comeBack: spring(P.backdropReturnSpring), hover: spring(PeekControlLook.hoverSpring), press: spring(PeekControlLook.pressSpring),
             pill: spring(PeekCloseHold.spring),
             rest: button(false, false), hovered: button(true, false), pressed: button(false, true), hoveredPressed: button(true, true),
@@ -281,7 +284,7 @@ public struct DesktopPeeks: Equatable, Sendable {
         func n(_ v: Double) -> Double { (v * 1000).rounded() / 1000 }
         func down(_ r: CGRect) -> [Double] { [r.minX, height - r.maxY, r.width, r.height].map { n(Double($0)) } }
         func at(_ t: Double, _ m: PeekLayout.Moment) -> [Double] { [t] + down(m.frame) + [n(m.cardOpacity), n(m.buttonsOpacity)] }
-        let rest = PeekLayout.Moment(frame: card, sourceOpacity: 0, buttonsOpacity: 1), times = [0, 0.02, 0.05, 0.08, 0.12, 0.15, 0.2, 0.238]
+        let rest = PeekLayout.Moment(frame: card, sourceOpacity: 0, buttonsOpacity: 1), times = [0, 0.02, 0.05, 0.08, 0.12, 0.15, 0.2, 0.238, 0.3, 0.37]
         return encoded(Samples(area: down(area), card: down(card), link: down(link), buttons: PeekLayout.buttons(beside: card).map(down),
                                opening: times.map { at($0, PeekLayout.opening(from: link, to: card, at: $0)) },
                                closing: times.map { at($0, PeekLayout.closing(from: rest, to: .link(link), swiped: false, at: $0)) },

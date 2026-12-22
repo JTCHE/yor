@@ -1,6 +1,6 @@
 #!/bin/bash
 # test-desktop-plugins.sh: the Mac's own tests of the live folder plugins (scripts/test-live-folder-plugins.sh) on Linux, in the
-# engine the desktop shell runs them with, and what that engine keeps from them.
+# engine the desktop shell runs them with, and what that engine keeps from them; and of Quick Actions in JavaScript.
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 "$REPO/scripts/fetch-quickjs.sh"
@@ -12,7 +12,7 @@ podman run --rm --init --network none --userns=keep-id -e HOME=/tmp -v "$REPO":/
   clang -O1 -Wall -Wextra -Werror -Ivendor/quickjs/include -Idesktop/plugin-engine/include -c desktop/plugin-engine/cra_plugin_engine.c -o "$out/engine.o"
   # The last test is of the Mac sandbox.
   sed "s/try sandboxed(executable: executable)/try PluginEngineTests.run()/; /    private static func sandboxed/,/^    }/d" Tests/LiveFolderPluginProcessTests.swift > "$out/Main.swift"
-  swiftc -swift-version 5 -wmo -parse-as-library -module-name CraCore -suppress-warnings -Xcc -fmodule-map-file=desktop/plugin-engine/include/module.modulemap -Idesktop/plugin-engine/include \
-    Packages/CraCore/Sources/CraCore/{LiveFolder*,GitLabLiveClient}.swift desktop/shell/PluginEngine.swift desktop/tests/PluginEngineTests.swift "$out/Main.swift" Tests/LiveFolderProviderTests.swift \
+  swiftc -swift-version 5 -wmo -parse-as-library -module-name CraCore -suppress-warnings -DCRA_DESKTOP -Xcc -fmodule-map-file=desktop/plugin-engine/include/module.modulemap -Idesktop/plugin-engine/include \
+    $(find Packages/CraCore/Sources/CraCore -name "*.swift") desktop/shell/PluginEngine.swift desktop/tests/PluginEngineTests.swift "$out/Main.swift" Tests/LiveFolderProviderTests.swift Tests/QuickActionScriptProcessTests.swift \
     "$out"/*.o -lm -o "$out/plugin-tests"
   "$out/plugin-tests" /none'

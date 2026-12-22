@@ -22,8 +22,8 @@ export const known = (name: string): Glyph | undefined => arc.get(name)?.glyph ?
 export const found = (all: More, name: string): Glyph => known(name) ?? all.glyphs[all.symbols[name] ?? all.near[name] ?? base.symbols["triangle.circle.fill"]!] ?? base.glyphs[base.symbols["triangle.circle.fill"]!]!;
 
 export type Scope = "suggested" | "all" | (string & {});
-// planet, pizza and skull: a search finds them by their own names, not by the symbols they stand in for.
-const stands = new Set(["globe.americas.fill", "birthday.cake.fill", "theatermasks.fill"]);
+// shapes, planet, pizza and skull: a search finds them by their own names, not by the symbols they stand in for.
+const stands = new Set(["triangle.circle.fill", "globe.americas.fill", "birthday.cake.fill", "theatermasks.fill"]);
 /** FolderIconPick.pickerSuggestions. */
 export const folderSuggestions = [...arc.keys(), ...suggestions.filter((s) => !stands.has(s))];
 

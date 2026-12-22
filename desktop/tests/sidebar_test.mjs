@@ -1,6 +1,6 @@
 // The sidebar by hand in the real browser: tabs picked with Ctrl and Shift and their menu, a folder made of them, middle and
 // double clicks, and Ctrl+Z, which a page's text field keeps for itself.
-import { go, page, pages, picture, quit, real, start, test, titles, until } from "./browser.mjs";
+import { go, page, pages, picture, quit, real, shown, sleep, start, test, titles, until } from "./browser.mjs";
 
 for (const name of ["One", "Two", "Three", "Four"]) pages[`/${name}`] = `<title>${name}</title><input value="kept" autofocus>${name}`;
 
@@ -20,14 +20,25 @@ await test("sidebar_test", async () => {
     await ui.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...at, modifiers });
     for (let clickCount = 1; clickCount <= times; clickCount++) for (const type of ["mousePressed", "mouseReleased"]) await ui.send("Input.dispatchMouseEvent", { type, ...at, button, clickCount, modifiers });
   }
-  const picked = () => ui.eval(`document.querySelectorAll("nav .row.picked").length`);
+  const picked = () => ui.eval(`[...document.querySelectorAll("nav .row.picked .title")].map((e) => e.textContent).join()`);
   const choose = (title) => until(`the menu has ${title}`, () => ui.eval(`(() => { const e = [...document.querySelectorAll("[role=menuitem]")].find((e) => e.textContent.trim() === ${JSON.stringify(title)}); e?.click(); return !!e; })()`));
 
   await click("Two", { ctrl: true });
-  await until("Ctrl-click picks a tab beside the open one", async () => (await picked()) === 1);
+  await until("Ctrl-click picks a tab beside the open one", async () => (await picked()) === "Two");
+  await sleep(300);
   picture("picked");
   await ui.key("Escape", 27);
-  await until("Escape lets them go", async () => (await picked()) === 0);
+  await until("Escape lets them go", async () => (await picked()) === "");
+
+  // The same with the keyboard's own Ctrl and the pointer.
+  const [x, y] = await ui.eval(`(() => { const r = ${row("Three")}.getBoundingClientRect(); return [Math.round(screenX + r.x + 60), Math.round(screenY + r.y + r.height / 2)]; })()`);
+  const open = await shown(ui);
+  await real("down Control_L");
+  await real(`click ${x} ${y}`);
+  await real("up Control_L");
+  await until("a real Ctrl-click picks too, and the open tab stays", async () => (await picked()) === "Three" && (await shown(ui)) === open);
+  await ui.key("Escape", 27);
+  await until("Escape lets it go", async () => (await picked()) === "");
 
   await click("One", { ctrl: true });
   await click("One", { button: "right" });

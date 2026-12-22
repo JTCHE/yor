@@ -46,7 +46,7 @@ const words: Record<string, string> = { ellipsis: "dots-three", person: "user", 
   iphone: "device-mobile", ipad: "device-tablet", applewatch: "watch", macbook: "laptop", music: "music-note", lightbulb: "lightbulb", location: "navigation-arrow", tray: "tray", wrench: "wrench", exclamationmark: "warning",
   questionmark: "question", externaldrive: "hard-drive", button: "square", app: "app-window", light: "lightbulb", die: "dice-five", fuelpump: "gas-pump", steeringwheel: "steering-wheel", suv: "car", convertible: "car", text: "text-align-left",
   arrow: "arrow-right", arrowshape: "arrow-fat-right", arrowtriangle: "caret-right", chevron: "caret-right", dollarsign: "currency-dollar", eurosign: "currency-eur", bitcoinsign: "currency-btc", moonphase: "moon", earbuds: "headphones",
-  hifispeaker: "speaker-hifi", poweroutlet: "plug", shoe: "sneaker", slider: "sliders-horizontal", capsule: "pill", wave: "waves", mug: "coffee", rosette: "medal", internaldrive: "hard-drive", display: "monitor", server: "hard-drives" };
+  hifispeaker: "speaker-hifi", poweroutlet: "plug", shoe: "sneaker", slider: "sliders-horizontal", capsule: "pill", wave: "waves", mug: "coffee", rosette: "medal", internaldrive: "hard-drive", display: "monitor", server: "hard-drives", archivebox: "archive" };
 
 /** What else can be drawn, by its name alone; for what only comes close, `near`: a space of the Mac's may have any of them. */
 export function more(): More {
