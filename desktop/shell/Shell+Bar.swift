@@ -37,6 +37,7 @@ struct BarState: Encodable {
     var places: Int
     /// The scope's name, in the pill before the field.
     var scope: String?
+    var scopeLook: DesktopScopeLook?
     /// "Search YouTube", with Tab.
     var hint: String?
     /// The selected row's fill, and the field's selected text's.
@@ -49,13 +50,16 @@ extension Shell {
     var barState: BarState? {
         let bar = commandBar
         guard bar.isOpen else { return nil }
-        let tones = CommandBarTones(theme: bar.theme ?? store.focusedSpace.theme.resolved(systemDark: shownDark), dark: little?.isCard == true || IncognitoLook.commandBarDark(incognito: incognito) ?? shownDark)
+        let dark = little?.isCard == true || IncognitoLook.commandBarDark(incognito: incognito) ?? shownDark
+        let tones = CommandBarTones(theme: bar.theme ?? store.focusedSpace.theme.resolved(systemDark: shownDark), dark: dark)
+        let site: SiteSearch? = if case .site(let site)? = bar.scope { site } else { nil }
+        let scoped = bar.scope.map { _ in DesktopScopeLook(siteColor: site?.color, isSite: site != nil, tones: tones, fills: store.settings.commandBarSiteColor, dark: dark) }
         return BarState(placeholder: bar.placeholder, query: bar.query,
                         push: .init(version: bar.fieldTextVersion, text: bar.fieldText, selected: bar.fieldTextSelected, caret: bar.fieldTextCaret),
                         preview: bar.previewText, previewVersion: bar.previewVersion, completion: bar.result.inlineCompletion,
                         selected: bar.selectedIndex, rows: bar.result.items.enumerated().map { row($1, deletable: bar.canDelete(row: $0)) },
-                        places: bar.rowPlaces, scope: bar.scope?.name, hint: bar.offeredScopeHint?.text, over: barOver,
-                        selection: tones.selection.css, fieldSelection: ArcThemeData.Color(tones.fieldSelection).css)
+                        places: bar.rowPlaces, scope: bar.scope?.name, scopeLook: scoped, hint: bar.offeredScopeHint?.text, over: barOver,
+                        selection: scoped?.highlight ?? tones.selection.css, fieldSelection: scoped?.highlight ?? ArcThemeData.Color(tones.fieldSelection).css)
     }
 
     /// CommandBarRowView.show's words.

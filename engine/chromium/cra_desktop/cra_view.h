@@ -76,6 +76,8 @@ class CraView : public views::WebView,
   // The id of a window of `profile`, "" for none.
   static std::string AnyOf(Profile* profile);
   // The shell's tab whose page this is, in any window; "" for none.
+  // Every window's pages.
+  static std::vector<content::WebContents*> OpenPages();
   static std::string TabAnywhere(content::WebContents* contents);
   // Whether the shell closes the page, or has asked it.
   static bool ClosesUnasked(content::WebContents* contents);
@@ -114,6 +116,8 @@ class CraView : public views::WebView,
   bool little() const { return little_; }
   // The least the window can be.
   const gfx::Size& minimum() const { return minimum_; }
+  // The window has the whole screen, and no page of it took it for itself.
+  bool WindowFillsScreen() const;
 
   // The window is about to close: its pages go on in another that lists their tabs.
   void HandOver();
@@ -214,6 +218,8 @@ class CraView : public views::WebView,
   void ReadClipboard(bool pressed);
   // Full screen as a window, not for a page.
   bool FillsScreen() const;
+  // Whether a page has the whole window.
+  bool PageFillsScreen() const;
   BrowserWindowInterface* ShownBrowser();
   // Of the profile of the page shown.
   Extensions& ShownExtensions();

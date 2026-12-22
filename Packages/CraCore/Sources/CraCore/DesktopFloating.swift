@@ -25,6 +25,29 @@ public struct DesktopFloating: Equatable {
         }
     }
 
+    /// Where the settings put it: its side, and how far in the page is, whose margin the pointer reaches it from.
+    public struct Place: Equatable, Sendable {
+        public var side: SidebarSide
+        public var pageMargin: Double
+        /// The page fills the window (`CardFill`).
+        public var fills: Bool
+
+        public init(side: SidebarSide = .left, pageMargin: Double = PageMargin.arc, fills: Bool = false) {
+            (self.side, self.pageMargin, self.fills) = (side, pageMargin, fills)
+        }
+
+        /// How far from the window's edges it rests, and its corners.
+        public var margin: Double { Double(FloatingSidebarGeometry.rest(pageMargin: pageMargin, fillsWindow: fills)) }
+        public func corner(card: Double) -> Double {
+            Double(FloatingSidebarGeometry.cornerRadius(rest: CGFloat(margin), cardInset: CGFloat(PageMargin.inset(margin: pageMargin, fillsWindow: fills)), cardRadius: CGFloat(card)))
+        }
+
+        /// Where it rests, in the window.
+        public func frame(width: Double, window: CGSize) -> CGRect {
+            side.place(CGRect(x: margin, y: margin, width: width, height: Double(window.height) - 2 * margin), in: CGRect(origin: .zero, size: window))
+        }
+    }
+
     public private(set) var out = false
     /// It didn't slide out: a window with no tab holds it there (`FloatingSidebarController.showInPlace`).
     public private(set) var placed = false
@@ -58,32 +81,33 @@ public struct DesktopFloating: Equatable {
     ///   - sheet: a dialog is up over the window.
     ///   - wait: none here, unlike Arc's 0.1 s on the Mac: it comes out as the pointer reaches the edge.
     public mutating func look(_ look: Look, sidebarWidth: Double, keepOut: FloatingSidebarKeepOut = .init(), mayRetract: Bool = true,
-                              sheet: Bool = false, wait: TimeInterval = 0, now: TimeInterval) {
+                              sheet: Bool = false, wait: TimeInterval = 0, place: Place = .init(), now: TimeInterval) {
         last = look
         guard hidden else { return }
         let bounds = CGRect(origin: .zero, size: look.window), width = CGFloat(sidebarWidth)
         if !out {
             guard FloatingSidebarGeometry.pointerMayReveal(capturing: false, sheetOpen: sheet) else { return rest() }
             let inside = bounds.contains(look.point)
-            let strip = FloatingSidebarGeometry.shouldReveal(at: look.point, in: bounds) && (inside ? look.over : look.active)
+            let strip = FloatingSidebarGeometry.shouldReveal(at: look.point, in: bounds, edgeToEdge: place.fills, side: place.side, pageMargin: place.pageMargin) && (inside ? look.over : look.active)
             var thrown = false
             if look.active {
                 // "Without waiting" holds for a pointer that flew past the edge too, onto the screen beside.
-                let step = offEdge.sample(look.point, in: bounds, sidebarWidth: width, at: now)
+                let step = offEdge.sample(look.point, in: bounds, sidebarWidth: width, side: place.side, at: now)
                 thrown = step == .reveal || (wait <= 0 && step == .waiting)
             } else { offEdge.reset() }
             dwell.wait = wait
             if dwell.sample(inStrip: strip, at: now) || thrown { show() }
             return
         }
-        let panel = Self.frame(width: sidebarWidth, window: look.window)
+        let panel = place.frame(width: sidebarWidth, window: look.window)
         if look.pressed, mayRetract, FloatingSidebarKeepOut.revealEnds(by: .click(look.point), openedByKey: byKey, panelFrame: panel) { return hide() }
         guard mayRetract else { return }
         var keepOut = keepOut
         let clock = { Date(timeIntervalSinceReferenceDate: $0) }
         keepOut.revealedByKey = FloatingSidebarKeepOut.revealHolds(since: revealedAt.map(clock), now: clock(now), pointer: look.point, panelFrame: panel)
         guard !keepOut.staysOut(now: clock(now)) else { return }
-        if FloatingSidebarGeometry.shouldHide(at: look.point, in: bounds, sidebarWidth: width, pressedMouseButtons: look.pressed ? 1 : 0)
+        if FloatingSidebarGeometry.shouldHide(at: look.point, in: bounds, sidebarWidth: width, pressedMouseButtons: look.pressed ? 1 : 0,
+                                              edgeToEdge: place.fills, side: place.side, pageMargin: place.pageMargin)
             || (!look.pressed && !look.active && !look.over) { hide() }
     }
 
@@ -111,12 +135,6 @@ public struct DesktopFloating: Equatable {
     /// A dialog came up over the window (`FloatingSidebarUnderSheet.hidesSidebar`).
     public mutating func sheetCameUp(heldOpen: Bool) {
         if FloatingSidebarUnderSheet.hidesSidebar(askedFromSidebar: false, heldOpen: heldOpen) { hide() }
-    }
-
-    /// Where it rests, in the window.
-    public static func frame(width: Double, window: CGSize) -> CGRect {
-        let m = FloatingSidebarGeometry.margin
-        return CGRect(x: m, y: m, width: CGFloat(width), height: window.height - 2 * m)
     }
 
     private mutating func show() {

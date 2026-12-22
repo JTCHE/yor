@@ -318,8 +318,10 @@ inline std::optional<MediaAddress> ReadMedia(std::string_view address, std::stri
 // How soon to look at the pointer again while the sidebar is hidden. 30 times a second is enough far from the window's left
 // edge. By it, or thrown past it (onto the next screen, say), a look each frame of a fast screen: none is late for the wait there.
 inline constexpr int kPointerMs = 33, kPointerNearMs = 8;
-inline int PointerMs(int x, bool resting) {
-  return !resting && x > -400 && x < 200 ? kPointerNearMs : kPointerMs;
+// The sidebar may be at either side.
+inline int PointerMs(int x, int width, bool resting) {
+  const int in = x < width - x ? x : width - x;
+  return !resting && in > -400 && in < 200 ? kPointerNearMs : kPointerMs;
 }
 // Looks at a pointer that rests before it is left alone: about 0.3 s, longer than any wait at the edge.
 inline int PointerLooks(int ms) {

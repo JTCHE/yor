@@ -4,7 +4,7 @@ import Foundation
 /// the desktop app does is listed: a switch with no effect would be a lie.
 public enum DesktopSettings {
     public enum Page: String, CaseIterable, Codable, Sendable {
-        case sync, general, profiles, addressBar, sidebar, pages, commandBar, behavior, newTabs, views, containers, extensions, shortcuts, about, environment, privacy
+        case sync, general, profiles, addressBar, sidebar, pages, commandBar, previews, behavior, newTabs, views, containers, extensions, shortcuts, about, environment, privacy
 
         /// The tab it is, or is listed in.
         public var tab: SettingsTab {
@@ -13,7 +13,7 @@ public enum DesktopSettings {
             case .general: .general
             case .profiles: .profiles
             case .addressBar, .sidebar, .pages, .commandBar: .design
-            case .behavior, .newTabs, .views, .containers: .tabs
+            case .previews, .behavior, .newTabs, .views, .containers: .tabs
             case .extensions: .extensions
             case .shortcuts: .shortcuts
             case .about, .environment: .system
@@ -24,7 +24,7 @@ public enum DesktopSettings {
         public var title: String {
             switch self {
             case .sync, .general, .profiles: tab.title
-            case .addressBar, .sidebar, .pages, .about, .environment, .commandBar, .behavior, .newTabs, .views, .containers: listed?.title ?? tab.title
+            case .addressBar, .sidebar, .pages, .about, .environment, .commandBar, .previews, .behavior, .newTabs, .views, .containers: listed?.title ?? tab.title
             case .privacy, .extensions, .shortcuts: tab.title
             }
         }
@@ -104,8 +104,14 @@ public enum DesktopSettings {
         public var pictures: Bool?
         /// A field to type in, and what it shows empty.
         public var placeholder: String?
-        /// A slider's ends.
+        /// A slider's ends, its step and what follows its number.
         public var range: [Int]?
+        public var step: Int?
+        public var unit: String?
+        /// Its options are ticked, several at once: `value` is theirs with commas between, or the first one's, which is none.
+        public var ticks: Bool?
+        /// Several sliders under each other, each a row of its own.
+        public var lines: [Row]?
     }
 
     public struct Section: Codable, Equatable, Sendable {
@@ -189,6 +195,20 @@ public enum DesktopSettings {
                     return Row(id: id, title: L10n.tr("Always keep these sites active"), detail: L10n.tr("These sites never go to sleep.") + (n == 0 ? "" : n == 1 ? L10n.tr(" 1 site listed.") : L10n.tr(" \(n) sites listed.")),
                                value: "", button: L10n.tr("Sites…"))
                 }
+                if id == "lightWebsites" {
+                    guard SettingsGate.sitesKeptLight.isOpen(SettingsGate.State(settings: settings)) else { return nil }
+                    let n = settings.lightWebsiteList.count
+                    return Row(id: id, title: L10n.tr("Sites kept light"), detail: L10n.tr("These sites stay light.") + (n == 0 ? "" : n == 1 ? L10n.tr(" 1 site listed.") : L10n.tr(" \(n) sites listed.")),
+                               value: "", button: L10n.tr("Sites…"))
+                }
+                if id == "tabSize" {
+                    return Row(id: id, title: L10n.tr("Tab size"), detail: L10n.tr("Tab height, text size and corner roundness."), value: "",
+                               lines: ["tabHeight", "tabTextSize", "cornerRoundness"].compactMap { control($0)?.row($0, settings) })
+                }
+                if id == "edgeToEdgeRoundedCorners", !SettingsGate.roundedCorners.isOpen(SettingsGate.State(settings: settings)) { return nil }
+                if id == "autoHideToolbar" || id == "revealToolbarAtOnce", !SettingsGate.toolbarAutoHide.isOpen(SettingsGate.State(settings: settings)) { return nil }
+                if id == "siteIconsOnFolders", !SettingsGate.siteIconsOnFolders.isOpen(SettingsGate.State(settings: settings)) { return nil }
+                if id == "revealToolbarAtOnce", !settings.autoHideToolbar { return nil }
                 if id == "sidebarCloseDirection", !settings.followSidebarOrderOnClose { return nil }
                 if id == "toolbarShowsFullURL", !SettingsGate.toolbarFullURL.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 if id == "suggestionsUnderToolbarAddress", !SettingsGate.toolbarSuggestions.isOpen(SettingsGate.State(settings: settings)) { return nil }
@@ -226,18 +246,20 @@ public enum DesktopSettings {
         case .about: [(L10n.tr("Updates"), ["updates", "checkForUpdates"]), (L10n.tr("Opening and quitting"), ["warnBeforeQuitting"])]
         // Without what has no effect here: the sounds, the trackpad's, the engine's and the window's shadow (Power).
         case .environment: [(L10n.tr("Memory"), ["tabSleepTimerEnabled", "tabSleepAfter", "tabSleepForMemory", "tabSleepMemoryLevel", "keepActiveSites"])]
-        case .pages: [(nil, ["boostsEnabled", "showReaderButton", "notifyMe", "watchedPages"])]
+        case .pages: [(nil, ["pageEdges", "edgeToEdgeRoundedCorners", "autoHideToolbar", "revealToolbarAtOnce", "darkenWebsites", "lightWebsites"]), (nil, ["shareThemeWithWebsites", "boostsEnabled", "showReaderButton", "notifyMe", "watchedPages"])]
         case .addressBar: [(nil, ["editAddressInPlace", "suggestionsUnderToolbarAddress", "toolbarShowsFullURL"])]
-        case .sidebar: [(nil, ["spaceHeader", "floatingSidebarOutline", "libraryClickBesideCloses", "sidebarPlayer", "nowPlayingTint"]), (L10n.tr("Favorites"), ["favoritesPerRow", "stretchLastFavoritesRow"]),
-                        (L10n.tr("Folders"), ["folderCards", "showLoadedTabsInClosedFolders"]), (L10n.tr("Tabs"), ["tabColors", "tabHoverCard", "swipeBetweenSpaces"])]
-        case .commandBar: [(nil, ["commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"]), (nil, ["quickActions"])]
+        case .sidebar: [(nil, ["spaceHeader", "sidebarFollowsPage", "sidebarSide", "floatingSidebarOutline", "libraryClickBesideCloses", "sidebarPlayer", "nowPlayingTint"]), (L10n.tr("Tabs"), ["tabSize", "tabColors", "selectedTabGlow", "tabHoverCard", "swipeBetweenSpaces"]),
+                        (L10n.tr("Favorites"), ["favoriteLogoOutline", "favoritesPerRow", "stretchLastFavoritesRow", "narrowSidebar"]),
+                        (L10n.tr("Folders"), ["folderCards", "siteIconsOnFolders", "showLoadedTabsInClosedFolders"])]
+        case .commandBar: [(nil, ["commandBarSiteColor", "commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"]), (nil, ["quickActions"])]
+        case .previews: [(nil, ["folderPreviews", "calendarHoverPreview", "favoritePreviews", "outlookCalendarPreviews", "outlookMailPreviews", "recentPagesPreviews", "notionCalendarPreviews", "pullRequestPreviews"])]
         case .behavior: [(nil, ["reuseExistingTabs", "sharedFavorites", "autoArchiveToast", "followSidebarOrderOnClose", "sidebarCloseDirection", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection",
-                                "recentTabsInCurrentSpace", "resetPinnedTabsOnLaunch", "loadPinnedTabsOnLaunch", "renamedPinnedTabsShowPage"]),
+                                "recentTabsInCurrentSpace", "tabSwitcherRingsAcrossSpaces", "fadeUnloadedTabs", "resetPinnedTabsOnLaunch", "loadPinnedTabsOnLaunch", "renamedPinnedTabsShowPage"]),
                          (L10n.tr("Links"), ["routes", "linkHandlers", "installedApps", "appLinks"]),
                          (L10n.tr("Videos"), ["autoPictureInPicture", "autoPictureInPictureOnSpaceSwitch"])]
         case .newTabs: [(nil, ["newTabsAtTop", "newFoldersAtTop", "newTabButtonAtTop", "backgroundTabsBelowCurrent", "groupCommandClickedLinks", "optionShiftClickOpensTabInGroup", "linksStayInPinnedFolders"])]
-        case .views: [(L10n.tr("Little Window"), ["littleWindowOnOptionCommandClick", "openExternalLinksInLittleWindow", "littleWindowArchiveAfter"]),
-                      (L10n.tr("Peek"), ["peekOnShiftClick", "peekLinksToOtherSites", "peekInEveryTab", "peekExpandInSourceTab", "peekClosesOnBack"]),
+        case .views: [(L10n.tr("Little Window"), ["littleWindowOnOptionCommandClick", "openExternalLinksInLittleWindow", "autoHideLittleWindowToolbar", "littleWindowArchiveAfter"]),
+                      (L10n.tr("Peek"), ["peekOnShiftClick", "peekLinksToOtherSites", "peekInEveryTab", "peekExpandInSourceTab", "autoHidePeekToolbar", "peekClosesOnBack"]),
                       (L10n.tr("Split View"), ["splitMiddleClickAddsPane", "splitMorePanes", "splitGrid", "splitStacks"])]
         case .privacy: [(L10n.tr("Content blocking"), ["blocksAdsAndTrackers", "adBlockingLevel", "blockCookieBanners", "fingerprintingProtection", "blockLists"]),
                         (L10n.tr("Connection security"), ["httpsOnly"]), (L10n.tr("Data"), ["clearData"])]
@@ -258,10 +280,23 @@ public enum DesktopSettings {
         var write: (inout AppSettings, String) -> Bool
         var placeholder: String?
         var range: [Int]?
+        var step: Int?
+        var unit: String?
+        var ticks: Bool?
 
         func row(_ id: String, _ settings: AppSettings) -> Row {
             Row(id: id, title: title, detail: explain?(settings) ?? detail, value: read(settings), options: options,
-                pictures: options?.contains { $0.detail != nil } == true ? true : nil, placeholder: placeholder, range: range)
+                pictures: options?.contains { $0.detail != nil } == true ? true : nil, placeholder: placeholder, range: range, step: step, unit: unit, ticks: ticks)
+        }
+
+        /// SettingsPointsSlider: whole numbers from one end to the other.
+        static func slider(_ title: String, _ detail: String, _ range: ClosedRange<Double>, step: Double = 1, unit: String? = nil,
+                           _ read: @escaping (AppSettings) -> Double, _ write: @escaping (inout AppSettings, Double) -> Void) -> Control {
+            Control(title: title, detail: detail, read: { String(Int(read($0))) }, write: { settings, value in
+                guard let n = Int(value) else { return false }
+                write(&settings, min(range.upperBound, max(range.lowerBound, Double(n))))
+                return true
+            }, range: [Int(range.lowerBound), Int(range.upperBound)], step: step == 1 ? nil : Int(step), unit: unit)
         }
 
         static func toggle(_ title: String, _ detail: String, _ path: WritableKeyPath<AppSettings, Bool>) -> Control {
@@ -286,6 +321,8 @@ public enum DesktopSettings {
 
     private static func control(_ id: String) -> Control? {
         switch id {
+        case "commandBarSiteColor":
+            .toggle(L10n.tr("Fill the command bar with the site’s color"), L10n.tr("Site searches, like YouTube’s, take the site’s color."), \.commandBarSiteColor)
         case "commandBarRecentRows":
             .menu(L10n.tr("Recent tabs"), L10n.tr("Recent tabs listed before you type."), numbers(CommandBarRowWindow.recentRowChoices) + [Option(value: "0", title: L10n.tr("None"))],
                   { String($0.commandBarRecentRows) }) { $0.commandBarRecentRows = Int($1) ?? $0.commandBarRecentRows }
@@ -293,6 +330,8 @@ public enum DesktopSettings {
             .menu(L10n.tr("Results"), L10n.tr("Results listed as you type."), numbers(CommandBarRowWindow.rowChoices),
                   { String($0.commandBarRows) }) { $0.commandBarRows = Int($1) ?? $0.commandBarRows }
         case "commandBarCurrentSpaceOnly": .toggle(L10n.tr("Only this space’s tabs"), L10n.tr("Find open tabs in this space only."), \.commandBarCurrentSpaceOnly)
+        case "darkenWebsites": .toggle(L10n.tr("Dark websites"), L10n.tr("Light-only sites are drawn dark too."), \.darkenWebsites)
+        case "shareThemeWithWebsites": .toggle(L10n.tr("Allow websites to get your theme data"), "", \.shareThemeWithWebsites)
         case "boostsEnabled": .toggle(L10n.tr("Enable Boosts on websites you visit"), "", \.boostsEnabled)
         case "appLinks":
             .menu(L10n.tr("Links to other sites in apps"), L10n.tr("A link you click in an installed app to another site opens in Cra, through Air Traffic Control, or stays in the app’s window."),
@@ -307,6 +346,13 @@ public enum DesktopSettings {
         case "spaceHeader":
             .menu(L10n.tr("Space header"), L10n.tr("When the space’s name shows above your tabs."), SpaceHeaderChoice.allCases.map { .init(value: $0.rawValue, title: $0.title) },
                   { SpaceHeaderChoice($0).rawValue }) { settings, value in SpaceHeaderChoice(rawValue: value).map { settings = $0.applied(to: settings) } }
+        case "sidebarFollowsPage": .toggle(L10n.tr("Sidebar follows the page"), L10n.tr("The sidebar takes the color of the page you’re on."), \.sidebarFollowsPage)
+        case "sidebarSide":
+            Control(title: L10n.tr("Sidebar on the right"), detail: L10n.desktop("The sidebar sits on the right, under the window’s buttons."), read: { $0.sidebarSide == .right ? "on" : "off" }) { settings, value in
+                guard value == "on" || value == "off" else { return false }
+                settings.sidebarSide = value == "on" ? .right : .left
+                return true
+            }
         case "floatingSidebarOutline": .toggle(L10n.tr("Floating sidebar outline"), L10n.tr("A thin white edge on the floating sidebar in dark mode."), \.floatingSidebarOutline)
         case "libraryClickBesideCloses": .toggle(L10n.tr("Click beside the Library closes it"), L10n.tr("Clicking the page beside the open Library closes it."), \.libraryClickBesideCloses)
         case "sidebarPlayer": .toggle(L10n.tr("Sidebar player"), L10n.tr("Shows what other tabs are playing at the bottom of the sidebar."), \.sidebarPlayer)
@@ -330,15 +376,33 @@ public enum DesktopSettings {
                 TabSleepMemoryLevel(rawValue: value).map { settings.tabSleepMemoryLevel = $0 }
             }
         case "favoritesPerRow":
-            Control(title: L10n.tr("Favorites per row"), detail: L10n.tr("How many favorites sit side by side."), read: { String(FavoritesLayout.clampedPerRow($0.favoritesPerRow)) }, write: { settings, value in
-                guard let n = Int(value) else { return false }
-                settings.favoritesPerRow = FavoritesLayout.clampedPerRow(n)
+            .slider(L10n.tr("Favorites per row"), L10n.tr("How many favorites sit side by side."), Double(FavoritesLayout.perRowRange.lowerBound)...Double(FavoritesLayout.perRowRange.upperBound),
+                    { Double(FavoritesLayout.clampedPerRow($0.favoritesPerRow)) }) { $0.favoritesPerRow = FavoritesLayout.clampedPerRow(Int($1)) }
+        // DesignPages.swift.
+        case "tabHeight": .slider(L10n.tr("Height"), "", TabSize.heightRange, { TabSize.clampedHeight($0.tabHeight) }) { $0.tabHeight = $1 }
+        case "tabTextSize": .slider(L10n.tr("Text"), "", TabSize.textRange, { TabSize.clampedText($0.tabTextSize) }) { $0.tabTextSize = $1 }
+        case "cornerRoundness":
+            .slider(L10n.tr("Corners"), "", CornerRoundness.percentRange, step: CornerRoundness.percentStep, unit: "%", { CornerRoundness.clampedPercent($0.cornerRoundness) }) { $0.cornerRoundness = CornerRoundness.clampedPercent($1) }
+        case "selectedTabGlow":
+            .menu(L10n.tr("Selected tab glow"), L10n.tr("A bright edge and soft glow on the open tab."), SelectedTabGlow.allCases.map { .init(value: $0.rawValue, title: $0.title) },
+                  { $0.selectedTabGlow.rawValue }) { settings, value in SelectedTabGlow(rawValue: value).map { settings.selectedTabGlow = $0 } }
+        case "favoriteLogoOutline": .toggle(L10n.tr("Colorful favorite outline"), L10n.tr("The open favorite’s rim takes every color in its logo."), \.favoriteLogoOutline)
+        case "narrowSidebar": .toggle(L10n.tr("Fit more in a narrow sidebar"), L10n.tr("Smaller favorites and icons for a sidebar under 200 pt."), \.narrowSidebar)
+        case "pageEdges":
+            .slider(L10n.tr("Page edges"), L10n.tr("The margin around pages, down to edge to edge."), PageEdges.range, unit: " px", PageEdges.value) { $0 = PageEdges.applied($1, to: $0) }
+        case "edgeToEdgeRoundedCorners": .toggle(L10n.tr("Rounded corners"), L10n.tr("Edge-to-edge pages keep their rounded corners."), \.edgeToEdgeRoundedCorners)
+        case "fadeUnloadedTabs":
+            Control(title: L10n.tr("Fade tabs that aren’t loaded"), detail: L10n.tr("Tabs that aren’t loaded show faded, and so do folders of them."), options: UnloadedTabFadeChoice.desktopOptions,
+                    read: { UnloadedTabFadeChoice($0).desktopValue }, write: { settings, value in
+                guard let choice = UnloadedTabFadeChoice(desktopValue: value) else { return false }
+                settings = choice.applied(to: settings)
                 return true
-            }, range: [FavoritesLayout.perRowRange.lowerBound, FavoritesLayout.perRowRange.upperBound])
+            }, ticks: true)
         case "stretchLastFavoritesRow": .toggle(L10n.tr("Stretch the last row of favorites"), L10n.tr("A short last row of favorites fills the width."), \.stretchLastFavoritesRow)
         case "tabHoverCard": .toggle(L10n.tr("Tab card on hover"), L10n.tr("Hover a tab for a card with its name and quick actions."), \.tabHoverCard)
         case "tabColors": .toggle(L10n.tr("Tab colors"), L10n.tr("Right-click a tab ▸ Tab Color tints its row."), \.tabColors)
         case "swipeBetweenSpaces": .toggle(L10n.tr("Swipe between spaces in the sidebar"), L10n.tr("Two fingers across the sidebar go from space to space."), \.swipeBetweenSpaces)
+        case "siteIconsOnFolders": .toggle(L10n.tr("Site icons on folders"), L10n.tr("A folder shows its first tab’s site icon."), \.siteIconsOnFolders)
         case "folderCards": .toggle(L10n.tr("Open folders on cards"), L10n.tr("An open folder sits on a colored card, as in Dia."), \.folderCards)
         case "showLoadedTabsInClosedFolders": .toggle(L10n.tr("Show loaded tabs in closed folders"), L10n.tr("A closed folder keeps its loaded tabs in sight."), \.showLoadedTabsInClosedFolders)
         // The shell moves the favorites as it turns (SidebarStore.setFavoritesShared).
@@ -381,6 +445,12 @@ public enum DesktopSettings {
                     \.littleWindowOnOptionCommandClick)
         case "openExternalLinksInLittleWindow":
             .toggle(L10n.tr("Links from other apps open in Little Window"), L10n.tr("Links from other apps open in a Little Window."), \.openExternalLinksInLittleWindow)
+        case "autoHideToolbar": .toggle(L10n.tr("Hide the toolbar until you need it"), L10n.tr("The toolbar slides in when the pointer reaches the top."), \.autoHideToolbar)
+        case "revealToolbarAtOnce": .toggle(L10n.tr("Show the toolbar without waiting"), L10n.tr("The hidden toolbar slides in without a pause."), \.revealToolbarAtOnce)
+        case "autoHideLittleWindowToolbar":
+            .toggle(L10n.tr("Hide the Little Window toolbar until you need it"), L10n.tr("The toolbar slides in when the pointer reaches the top."), \.autoHideLittleWindowToolbar)
+        case "autoHidePeekToolbar":
+            .toggle(L10n.tr("Hide the Peek toolbar until you need it"), L10n.tr("The Peek’s toolbar slides in when the pointer reaches the top."), \.autoHidePeekToolbar)
         case "littleWindowArchiveAfter":
             .menu(L10n.tr("Archive Little Windows after"), L10n.tr("Unused Little Windows close after this long."),
                   LittleWindowArchive.allCases.map { Option(value: $0.rawValue, title: $0.label) }, { $0.littleWindowArchiveAfter.rawValue }) { settings, value in
@@ -404,6 +474,16 @@ public enum DesktopSettings {
             .toggle(L10n.tr("Reopen tabs from this Space only"), L10n.tr("Ctrl+Shift+T reopens tabs from the Space you’re in."), \.reopenClosedTabCurrentSpaceOnly)
         case "reopenClosedTabKeepsSelection":
             .toggle(L10n.tr("Reopen tabs without switching to them"), L10n.tr("Ctrl+Shift+T reopens a tab without switching to it."), \.reopenClosedTabKeepsSelection)
+        case "folderPreviews": .toggle(L10n.tr("Folders"), L10n.desktop("Hover a closed folder to list its tabs."), \.folderPreviews)
+        case "calendarHoverPreview": .toggle(L10n.tr("Google Calendar"), "", \.calendarHoverPreview)
+        case "favoritePreviews": .toggle(L10n.tr("Google Mail"), "", \.favoritePreviews)
+        case "outlookCalendarPreviews": .toggle(L10n.tr("Outlook Calendar"), "", \.outlookCalendarPreviews)
+        case "outlookMailPreviews": .toggle(L10n.tr("Outlook Mail"), "", \.outlookMailPreviews)
+        case "recentPagesPreviews": .toggle(L10n.tr("Recent pages on Linear, Notion, and Figma"), "", \.recentPagesPreviews)
+        case "notionCalendarPreviews": .toggle(L10n.tr("Notion Calendar"), "", \.notionCalendarPreviews)
+        case "pullRequestPreviews": .toggle(L10n.tr("GitHub Pull Requests"), "", \.pullRequestPreviews)
+        case "tabSwitcherRingsAcrossSpaces":
+            .toggle(L10n.tr("Ring tabs the tab switcher brings from another Space"), L10n.tr("A tab Ctrl+Tab brings from another Space gets a ring."), \.tabSwitcherRingsAcrossSpaces)
         case "recentTabsInCurrentSpace":
             .toggle(L10n.tr("Ctrl+Tab stays in the current Space"), L10n.tr("Ctrl+Tab lists recent tabs from this Space only."), \.recentTabsInCurrentSpace)
         case "resetPinnedTabsOnLaunch":

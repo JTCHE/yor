@@ -47,7 +47,9 @@ gfx::Size CraLayout::GetMinimumSize(const views::View* host) const {
 BrowserViewLayoutImpl::ProposedLayout CraLayout::CalculateProposedLayout(const BrowserLayoutParams& params) const {
   ProposedLayout layout;
   const gfx::Rect window = params.visual_client_area;
-  const bool fullscreen = is_fullscreen(delegate().GetBrowserWindowState());
+  // A page that took the screen has all of it. A window that has it keeps its layout, whose page fills it once the sidebar is
+  // hidden.
+  const bool fullscreen = is_fullscreen(delegate().GetBrowserWindowState()) && !cra_->WindowFillsScreen();
   if (views().window_scrim) {
     layout.AddChild(views().window_scrim, window);
   }

@@ -15,8 +15,8 @@
   import RailIcon from "./RailIcon.svelte";
   import SpaceCards from "./SpaceCards.svelte";
 
-  let { library, shell, dark, lines, inside, width, x, send, open, show }: {
-    library: LibraryState; shell: ShellState; dark: boolean; lines: string; inside: string; width: number; x: number; send: (c: Command) => void;
+  let { library, shell, dark, lines, inside, width, x, right, capped, send, open, show }: {
+    library: LibraryState; shell: ShellState; dark: boolean; lines: string; inside: string; width: number; x: number; /** From the window's right edge. */ right?: boolean; /** Under Windows' buttons. */ capped?: boolean; send: (c: Command) => void;
     open: (items: MenuItem[], x: number, y: number, up?: boolean) => void; show: (path: string, from: DOMRect) => void;
   } = $props();
   const act = (title: LibraryAct, more: { id?: string; url?: string; on?: boolean } = {}) => send({ do: "library", title, ...more });
@@ -59,7 +59,7 @@
   }
 </script>
 
-<aside data-pages class={{ dark }} aria-label={t("Library")} style:width="{width}px" style:left="{x}px" bind:clientHeight={height}>
+<aside data-pages class={{ dark, capped }} aria-label={t("Library")} style:width="{width}px" style:left={right ? undefined : `${x}px`} style:right={right ? `${x}px` : undefined} bind:clientHeight={height}>
   <div class="rail" data-drag role="tablist" aria-label={t("Library pages")}>
     {#each library.pages as page, i (page.id)}
       <button class="tile" role="tab" data-control aria-label={page.title} aria-selected={library.page === page.id} {@attach tip(() => ({ text: col.labels ? "" : page.title }))} style:top="{col.top + i * col.slot}px" style:height="{col.tile}px"
@@ -124,6 +124,8 @@
 
 <style>
   aside { --i: 0 0 0; --active: 0.68; --over: #fff; position: absolute; top: 0; bottom: 0; z-index: 1; display: flex; }
+  /* Windows' buttons are over its top. */
+  .capped .page { padding-top: var(--captionHeight); }
   .dark { --i: 255 255 255; --active: 0.85; --over: #000; }
   .rail { position: relative; flex: none; width: 113px; border-right: 1px solid rgb(var(--i) / 0.09); background: linear-gradient(to right, rgb(var(--i) / 0.02), rgb(var(--i) / 0.045)); }
   .tile { position: absolute; left: 7.5px; width: 97px; }

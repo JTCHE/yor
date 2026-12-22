@@ -24,7 +24,8 @@ extension Shell {
             store.updateSpace(space)
             return true
         }
-        if store.item(id)?.isFolder == true {
+        if let group = store.item(id), group.isFolder {
+            if let done = pick(icon: picture, kind: command.title, choice: command.path == nil ? command.title : nil, for: group) { return done }
             guard command.path == nil, command.emoji == nil else { return false }
             store.setFolderIconPick(command.title.flatMap(FolderIconPick.init(pickerID:)), for: id)
             return true
@@ -38,8 +39,7 @@ extension Shell {
     private func run(tabIcon picture: Data?, kind: String?, _ id: UUID) -> Bool {
         let old = store.item(id)?.tab?.customIconKey
         if let picture {
-            let prefix = kind == "emoji" ? TabCustomIcon.emojiPrefix : kind == "symbol" ? TabCustomIcon.symbolPrefix : TabCustomIcon.imagePrefix
-            guard let key = TabIcons.keep(picture, prefix: prefix) else { return false }
+            guard let key = TabIcons.keep(picture, prefix: TabIcons.prefix(kind)) else { return false }
             store.setCustomIcon(key, for: id)
         } else {
             guard old != nil else { return false }
@@ -63,6 +63,9 @@ enum TabIcons {
         read[key] = data
         return data.isEmpty ? nil : data
     }
+
+    /// By what it was drawn from: "emoji", "symbol", or a picture.
+    static func prefix(_ kind: String?) -> String { kind == "emoji" ? TabCustomIcon.emojiPrefix : kind == "symbol" ? TabCustomIcon.symbolPrefix : TabCustomIcon.imagePrefix }
 
     static func keep(_ picture: Data, prefix: String) -> String? {
         let key = prefix + UUID().uuidString.lowercased()

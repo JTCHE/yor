@@ -11,7 +11,7 @@ export interface Row {
   /** The container its page is in. */
   container?: Container;
   id: string; title: string; url?: string; folder: boolean; children: Row[];
-  expanded?: boolean; unread?: boolean; audible?: boolean; muted?: boolean; /** Its page uses the camera or microphone. */ recording?: boolean; away?: boolean; renamed?: boolean;
+  expanded?: boolean; unread?: boolean; /** A favorite's dot, in light and in dark; and whether its site's is on. */ badge?: [string, string]; badges?: boolean; /** Its site has a card on hover. */ previews?: boolean; /** To a Calendar favorite's next meeting; and its Live Calendar menu. */ countdown?: string; calendar?: { on: boolean; status: string; hover: boolean; countdown: boolean; link: { id: string; title: string; on?: boolean }[] }; audible?: boolean; muted?: boolean; /** Its page uses the camera or microphone. */ recording?: boolean; away?: boolean; renamed?: boolean;
   /** A live folder. `icon`: its plugin's, in pluginIcons; `status`: the line in it while it is open with no tabs. */
   live?: { icon?: string; busy?: boolean; warning?: { symbol: string; help: string }; help: string; status?: { text: string; url?: string }; menuTitle: string; menu: LiveMenuRow[][] };
   /** A live folder's tab: its plugin, whose icon it shows; and the line under a title. */
@@ -25,9 +25,9 @@ export interface Row {
   /** Its colour as drawn, or its group's; `own` when it is on it. */
   tint?: { id: string; own?: boolean; box: string; title?: string };
   /** What its menu can't do; a Tidy Tabs group or one of links; a page is loaded for it; a closed folder's tabs. */
-  off?: string[]; kind?: "tabs" | "links"; awake?: boolean; count?: number;
+  off?: string[]; kind?: "tabs" | "links"; awake?: boolean; count?: number; /** Not loaded, and those are faded. */ faded?: boolean; /** A favorite's Tile Color. */ tile?: string;
   /** A folder's glyph: "folder:star" (Arc's own), an SF Symbol's name or "emoji:🌱". */
-  look?: { icon?: string; alone?: boolean; style?: "white" | "black" };
+  look?: { icon?: string; alone?: boolean; style?: "white" | "black"; logo?: { id?: string; url?: string; icon?: string; inked?: boolean; profile?: string; empty?: boolean }; picks?: "logo" | "folder" | "picked" };
   /** What a closed folder keeps in sight, and where each one is. */
   peeked?: { row: Row; list: string; index: number }[];
 }
@@ -49,6 +49,12 @@ export interface Space extends IconOf {
   /** Where Move to Folder ▸ goes. */
   places?: { id: string; title: string; depth: number }[];
 }
+/** Settings ▸ Design where it isn't Arc's (CraCore's DesktopAppearance): `css` goes over look.css, in points. */
+export interface Look {
+  css?: Record<string, number>; margin: number; corner: number; /** The page fills the window. */ fills?: boolean; narrow?: boolean;
+  glow?: Record<"light" | "dark", GlowLook>; /** The open favorite's rim has its logo's colours. */ logoOutline?: boolean; right?: boolean;
+}
+export interface GlowLook { fill: string; top: string; bottom: string; glow: string; blur: number; drop: number }
 export interface Swatch { id: string; css: string }
 /** Rows picked with Ctrl and Shift, and their menu from a row of Today or of Pinned. */
 export interface PicksState { ids: string[]; today: PickedRow[][]; pinned: PickedRow[][] }
@@ -67,13 +73,15 @@ export interface Bar {
   placeholder: string; query: string; push: { version: number; text: string; selected: boolean; /** Where the caret goes, when not at its end. */ caret?: number };
   preview?: string; previewVersion: number; completion?: string; selected: number; rows: BarRow[]; places: number;
   /** It hangs from an address: the sidebar's (SidebarAddressPanel) or the toolbar's (ToolbarAddressPanel). */
-  over?: "sidebar" | "toolbar"; scope?: string; hint?: string; selection: string; fieldSelection: string;
+  over?: "sidebar" | "toolbar"; scope?: string; /** [DesktopScopeLook] */ scopeLook?: { pill: string; highlight?: string; fill?: string }; hint?: string; selection: string; fieldSelection: string;
 }
 export interface SettingRow { id: string; title: string; detail: string; value: string; options?: { value: string; title: string; rule?: boolean; detail?: string; label?: string }[]; button?: string;
   /** Its options are pictures; or it is a field, with what it shows empty. */
   pictures?: boolean; placeholder?: string;
-  /** A slider's ends. */
-  range?: number[];
+  /** A slider's ends, its step and what follows its number; several under each other. */
+  range?: number[]; step?: number; unit?: string; lines?: SettingRow[];
+  /** Its options are ticked, several at once: `value` has them with commas between, or the first one alone. */
+  ticks?: boolean;
   buttons?: { value: string; title: string }[]; busy?: boolean;
   /** A row that only tells something, and in red. */
   note?: string; failed?: boolean }
@@ -145,7 +153,7 @@ export interface ImportState {
 /** Settings ▸ Profiles: `chosen` is the one whose cards the sections are; none: Default. */
 export interface ProfilesState { intro: string; list: { id?: string; name: string; count: string }[]; chosen?: string; canDelete: boolean; pages: { title: string; symbol: string; colour: string; url: string }[] }
 /** Environment ▸ Sites…: `open` are the sites of open tabs that can be added. */
-export interface KeepActiveState { sites: { id: string; host: string; subdomains: boolean }[]; open: string[] }
+export interface KeepActiveState { title: string; subtitle: string; empty: string; footnote: string; sites: { id: string; host: string; subdomains: boolean }[]; open: string[] }
 /** What plays in a tab that isn't on screen; `call`: its microphone and camera, in place of the rest (no `help`: nothing to press). */
 export interface PlayerCard {
   id: string; title: string; url?: string; profile?: string; icon?: string; inked?: boolean;
@@ -208,6 +216,20 @@ export interface ShellState {
   floating?: { placed: boolean; edge: number; spring: number[]; margin: number; corner: number };
   /** The row the keyboard is on, or "newTab". */
   ring?: string;
+  /** A closed folder's tabs, beside its row [DesktopFolderPreview]; and whether Settings has them. */
+  folderPreview?: { id: string; title: string; tabs: { id: string; age: string }[]; adds: boolean; height: number };
+  folderPreviews?: boolean;
+  /** The card beside a favorite or a pinned tab [DesktopSitePreview]. */
+  sitePreview?: { id: string; kind: "mails" | "pages" | "day" | "empty" | "signIn" | "pull"; beside: boolean; height?: number; text?: string; leaf?: boolean; url?: string;
+    rows?: { title: string; subject?: string; text?: string; age?: string; url?: string }[]; hours?: string[];
+    events?: { title: string; time: string; top: number; height: number; column: number; columns: number; past: boolean; compact: boolean; url?: string; join?: string }[];
+    now?: number; scroll?: number; plus?: { title: string; url: string }; gear?: { fetched: string; off: string };
+    pull?: { url: string; line: string; draft: boolean; states: boolean; waits: boolean; checks?: "passed" | "failed" | "pending"; done?: string; comments?: number; tasks?: string; failing: string[]; more?: string;
+      labels: { name: string; color?: string; ink?: string }[]; extra?: number } };
+  /** The meeting to join now, beside its favorite. */
+  meeting?: { id: string; title: string; time: string };
+  /** The tab the switcher brought from another space [TabSwitcherRing]. */
+  switcherRing?: string;
   /** Goes up as the open tab's row is to be brought into sight. */
   reveals: number;
   /** With no tab, the pinned extensions: for the window's top, no page's bar being there. */
@@ -248,6 +270,7 @@ export interface ShellState {
   moveTo?: MoveTarget[];
   /** The + New Tab row is under the tabs. */
   newTabBelow?: boolean;
+  look?: Look;
   /** Past Arc's four; and a short last row fills the width. */
   favoritesPerRow?: number; stretchesFavorites?: boolean;
   /** Settings ▸ Swipe between spaces is off. */
@@ -261,6 +284,10 @@ export interface ShellState {
   groups?: { swatches: Swatch[]; recents: Swatch[]; tabs?: boolean };
   /** The window's buttons are Windows' own, at its top right, not the Mac's circles (CraCore's DesktopWindowButtons). */
   caption?: boolean;
+  /** The bar that floats over its page: whether it is out, and its slide in and out in ms. */
+  floatBar?: { out: boolean; ms: number[] };
+  /** The window has the screen, and none of its buttons. */
+  fullScreen?: boolean;
   /** The bar above the page has the address, or ← → ↻, in the sidebar's place. */
   addressInBar?: boolean; navigationInBar?: boolean; /** The ⌄ after ↻: a Developer Mode site's. */ refreshMenu?: boolean;
   /** The "⋯" button's (CraCore's DesktopAppMenu). */
@@ -305,9 +332,9 @@ export interface Place { x: number; y: number; width: number; height: number }
 export interface BarItem { kind: "back" | "forward" | "reload" | "extension" | "toggleSidebar" | "sites" | "reader" | "addSplit" | "options" | "close" | "none" | "copyURL" | "divider" | "capturePortrait" | "capturePage" | "jsConsole" | "networkPanel" | "inspectElement" | "extensions"; enabled: boolean; id?: string; onHover: boolean; /** Reader is open. */ on?: boolean }
 export interface PaneBarState { left: BarItem[]; right: BarItem[]; lead: string; host: string; path: string; loading: boolean; fill?: string; ink?: string; dim?: string; hover?: string; rule?: string; /** Arc's, over a Developer Mode site; `typed`: what it reads was typed there and left. */ developer?: { address: string; typed?: boolean; glyph: "lock" | "info" | "insecure"; divider: string; selection: string } }
 export interface PaneMenuRow { action: string; title: string; on?: boolean; under?: PaneMenuRow[] }
-export interface PaneState { id: string; title: string; frame: Place; focused: boolean; empty: boolean; /** Its whole address, when a click edits it in place. */ edit?: string; bar?: PaneBarState; options: PaneMenuRow[][] }
+export interface PaneState { id: string; title: string; frame: Place; focused: boolean; empty: boolean; /** Its whole address, when a click edits it in place. */ edit?: string; bar?: PaneBarState; /** Its bar hides until it is needed (`floatBar`), and the page has its room. */ floats?: boolean; options: PaneMenuRow[][] }
 export interface PanesState {
-  panes: PaneState[]; pins: Tile[]; dividers: { frame: Place; sideways: boolean }[]; pill: number; pillHover: number; ring?: string; ringed?: string; glow: boolean;
+  panes: PaneState[]; pins: Tile[]; dividers: { frame: Place; sideways: boolean }[]; /** How far past its gap a divider is grabbed. */ grab?: number; pill: number; pillHover: number; ring?: string; ringed?: string; glow: boolean;
   region?: { frame: Place; label?: string }; replaces?: string;
 }
 /** The Peek over the page (Shell+Peek.swift); `origin` and `target` (x, y, width, height) are where it grows from and goes to, the whole area when there is none. */
@@ -315,11 +342,11 @@ export interface PanesState {
 export interface LittleState {
   id?: string; url: string; card: boolean; host?: string; insecure: boolean; space: string; keys?: string; chevron: boolean; tones: { light: boolean } & Record<string, string | boolean>;
   menu?: { id: string; title: string; emoji: string; fill: string; ink: string }[]; extensions: { id: string; name: string; icon?: string }[]; extensionsOpen: boolean;
-  download?: Download; backKeys?: string; copyKeys?: string;
+  download?: Download; backKeys?: string; copyKeys?: string; floats?: boolean; /** The page's profile, once there are several, and its menu. */ profile?: string; profiles?: { id?: string; name: string; on: boolean }[];
 }
 export interface PeekState {
   id: string; url: string; title: string; phase: "finding" | "opening" | "shown" | "asking" | "leaving"; origin?: number[]; target?: number[];
-  hold?: { call: boolean; help: string }; press?: { control: string; n: number }; bar?: PaneBarState; fill: string; ink: string;
+  hold?: { call: boolean; help: string }; press?: { control: string; n: number }; bar?: PaneBarState; floats?: boolean; fill: string; ink: string;
 }
 /** `icon` is a PNG in base64, 28 px with its badge; `menu` rows without an action only say something. */
 export interface TileMenuRow { action: string; title: string; on?: boolean; under?: TileMenuRow[][] }
@@ -465,6 +492,7 @@ export type Command =
   | { do: "setShortcut"; title: string; n?: number; x?: number }
   /** The room there is for the panes (Shell+Split.swift). */
   | { do: "paneArea"; x: number; y: number }
+  | { do: "barArea"; x: number; y: number; width: number; height: number; n: number }
   /** The divider `n`, `x` from where it was pressed. */
   | { do: "divider"; title: "drag" | "even" | "end"; n?: number; x?: number }
   /** Does `title` to a pane: its bar's buttons and its menu. */
@@ -473,9 +501,9 @@ export type Command =
   | { do: "paneDrag"; id: string; x?: number; y?: number }
   | { do: "paneDrop"; id: string }
   /** What happens to the Peek `id`, and its bar's buttons (`on`: Expand with Ctrl held). */
-  | { do: "peek"; id: string; title: string; on?: boolean }
+  | { do: "peek"; id: string; title: string; on?: boolean; x?: number; y?: number }
   /** `title` done to this Little Window; `url` is the space it opens in. */
-  | { do: "little"; title: string; url?: string }
+  | { do: "little"; title: string; url?: string; x?: number; y?: number }
   /** To the engine: where the Peek's page goes, and whether it is seen; how the other pages stand. */
   | { do: "peekPlace"; id: string; at: number[][]; on: boolean }
   | { do: "pageScale"; x: number; y: number }
@@ -486,7 +514,7 @@ export type Command =
   /** To the engine: a key pressed in the interface, or a modifier let go, as cra_shell_key takes it. */
   | { do: "key"; code: number; modifiers: number; up?: true }
   /** To the engine: where the page goes in the window, in CSS pixels. */
-  | { do: "pageBounds"; x: number; y: number; width: number; height: number }
+  | { do: "pageBounds"; x: number; y: number; width: number; height: number; /** The round of its corners. */ corner: number }
   /** To the engine: the interface comes in front of the page (the command bar, a menu), or goes back behind it. */
   | { do: "overlay"; on: boolean }
   /** To the engine: the interface is in front, but the page keeps the keyboard, and the pointer but over `at`. */
@@ -508,6 +536,11 @@ export type Command =
   /** `title` done to the Boost `id`, or to the open editor. */
   | { do: "boost"; title: string; id?: string; url?: string; n?: number; x?: number; y?: number; on?: boolean }
   | { do: "ring"; title: string } | { do: "ringEnd" }
+  /** `on`: the page had the keys on opening; false on closing: something else takes them. */
+  /** `hover`: the pointer is on the row `id`; `open`: `url` in it; `join`: beside it; `refresh` and `off`: the gear's. */
+  | { do: "sitePreview"; title: "hover" | "open" | "join" | "refresh" | "off" | "close"; id?: string; url?: string }
+  | { do: "meeting"; title: "join" | "dismiss" }
+  | { do: "folderPreview"; title: "open" | "duplicate" | "close"; id?: string; on?: boolean }
   | { do: "closeWindow" | "minimizeWindow" | "zoomWindow" | "fullScreenWindow" };
 
 export interface Host {

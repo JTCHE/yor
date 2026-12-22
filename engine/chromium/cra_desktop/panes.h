@@ -33,10 +33,13 @@ namespace cra_desktop {
 
 class Panes : public gfx::AnimationDelegate, public ui::EventObserver {
  public:
+  // Arc's round of a page's card.
+  static constexpr float kCorner = 6;
+
   struct Pane {
     std::string id;
     gfx::RectF frame;  // in the panes' area, its bar included
-    int bar = 0;  // its height; none without
+    int bar = 0;  // the height it takes; none without, or over the page
     bool empty = false;
   };
 
@@ -54,6 +57,8 @@ class Panes : public gfx::AnimationDelegate, public ui::EventObserver {
   // Where the page of `id` goes in `area`, under its bar; all of it for a page alone. Nothing for a pane with no page.
   std::optional<gfx::Rect> PageAt(const std::string& id, const gfx::Rect& area) const;
   gfx::RoundedCornersF CornersOf(const std::string& id) const;
+  // The round of the cards, as the interface draws them (Settings > Page edges).
+  void set_corner(float corner) { corner_ = corner; }
   // The pane with Arc's ring round it, bar and all.
   std::optional<gfx::Rect> RingAt(const gfx::Rect& area) const;
 
@@ -86,6 +91,8 @@ class Panes : public gfx::AnimationDelegate, public ui::EventObserver {
   int slides_ = 0;
   std::string ringed_;
   std::string ring_colour_;
+  float corner_ = kCorner;
+  float ring_corner_ = kCorner;
   std::map<content::WebContents*, raw_ptr<ContentsWebView>> views_;
   raw_ptr<views::View> ring_ = nullptr;
   bool waiting_ = false;

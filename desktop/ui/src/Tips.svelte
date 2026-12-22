@@ -4,9 +4,9 @@
   import { fade } from "svelte/transition";
   import { caps, fades, idle, measures, placed, renameHint, under, warm, type Tip } from "./hangs";
 
-  let { off, cards, edge, width, height, cover }: {
+  let { off, cards, edge, right, width, height, cover }: {
     /** Something is open over the window, or a row is dragged. */ off: boolean; /** Tabs have their card. */ cards: boolean;
-    /** The sidebar's right edge: past it the page has to make room. */ edge: number; width: number; height: number; cover: (...moves: unknown[]) => Attachment<HTMLElement>;
+    /** How much of the window the sidebar has: past it the page has to make room. */ edge: number; /** It is on the right. */ right?: boolean; width: number; height: number; cover: (...moves: unknown[]) => Attachment<HTMLElement>;
   } = $props();
   let shown = $state.raw<{ tip: Tip; node: Element; pointer: { x: number; y: number }; hint: boolean; n: number }>();
   let due: { node: Element; timer: ReturnType<typeof setTimeout> } | undefined;
@@ -50,7 +50,7 @@
     const spot = placed(now.tip.at ?? "corner", now.node.getBoundingClientRect(), now.pointer, { w: node.offsetWidth, h: node.offsetHeight }, { w: width, h: height });
     at = { ...spot, wraps };
     [node.style.left, node.style.top] = [`${spot.x}px`, `${spot.y}px`];
-    return spot.x + node.offsetWidth > edge ? cover()(node) : undefined;
+    return (right ? spot.x < width - edge : spot.x + node.offsetWidth > edge) ? cover()(node) : undefined;
   };
   const modifiers = new Set(["Control", "Shift", "Alt", "Meta"]);
 </script>

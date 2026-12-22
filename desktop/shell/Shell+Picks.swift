@@ -35,6 +35,7 @@ extension Shell {
 
     /// Another tab opened, another space came or a row went: the picks end, or lose it.
     func settlePicks() {
+        if let ringed = switcherRing, !TabSwitcherRing.stays(on: ringed, isTab: true, selected: store.selectedTabID) { switcherRing = nil }
         guard !picks.isEmpty else { return }
         let gone = picks.filter { store.item($0) == nil }
         if !gone.isEmpty { hand.picks.picks.subtract(gone) }

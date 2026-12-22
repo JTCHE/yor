@@ -9,6 +9,9 @@
   --blankFaviconSide: 14px;
   --captionHeight: 32px;
   --captionWidth: 46px;
+  --cardCorner: 10px;
+  --cardDeepCorner: 4px;
+  --cardInnerCorner: 6px;
   --commandBarWidth: 766px;
   --commandFieldSize: 18px;
   --contentCornerRadius: 6px;
@@ -16,6 +19,7 @@
   --dockCellWidth: 34px;
   --dockIconSize: 13px;
   --favicon: 16px;
+  --fieldCorner: 12px;
   --indent: 16px;
   --lightsLeading: 13px;
   --lightsPitch: 23px;
@@ -29,6 +33,7 @@
   --tabFillCorner: 12px;
   --tabTitleGap: 10px;
   --tileCorner: 12px;
+  --tileFavicon: 16px;
   --tileGap: 8px;
   --tileHeight: 47px;
   --titleSize: 14px;

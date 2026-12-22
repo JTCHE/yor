@@ -12,6 +12,10 @@ struct ShellCommand: Decodable {
         case createSpace, focusSpace, cancelSpace
         /// A space's or a split's icon (Shell+Icon.swift).
         case setIcon, tintIcon
+        /// A closed folder's tabs beside it (Shell+Previews.swift).
+        case folderPreview
+        /// The card beside a favorite or a pinned tab, and a meeting's (Shell+SitePreviews.swift); from the engine: its hidden pages.
+        case sitePreview, meeting, hiddenPage
         case quit
         /// The interface wants the translations (l10n.ts).
         case texts
@@ -58,6 +62,8 @@ struct ShellCommand: Decodable {
         case activateWindow, deactivateWindow, windowFrame
         /// The sidebar's edge and the hidden sidebar over the page (Shell+Floating.swift): the pointer, from the engine; then the interface's.
         case pointer, pointerAway, sidebarHold, sidebarResize
+        /// Shell+Toolbar.swift: the page whose bar hides until it is needed is at (`x`, `y`), and its bar is `n` high.
+        case barArea
         /// From the engine: Chrome's search engines (Shell+SearchEngines.swift), then what Settings does with Cra's own.
         case searchEngines, engine
         /// Updates (Updates.swift): `title`, a DesktopUpdate.Action.
@@ -179,6 +185,26 @@ struct ShellState: Encodable {
         var children: [Row]
         var expanded = false
         var unread = false
+        /// A favorite's dot: its colour in light and in dark [FavoriteBadge]; and whether its site has one.
+        var badge: [String]?
+        var badges: Bool?
+        /// Its site has a card on hover; a Calendar favorite's time to the next meeting, and its menu.
+        var previews: Bool?
+        var countdown: String?
+        var calendar: Calendar?
+        struct Calendar: Encodable {
+            /// Live Calendar is on: the rest says how.
+            var on: Bool
+            var status: String
+            var hover: Bool
+            var countdown: Bool
+            var link: [Link]
+            struct Link: Encodable {
+                var id: String
+                var title: String
+                var on: Bool?
+            }
+        }
         var audible = false
         var muted = false
         /// Its page uses the camera or microphone (RecordingDot).
@@ -220,6 +246,10 @@ struct ShellState: Encodable {
         var off: [String]?
         var kind: String?
         var awake: Bool?
+        /// A favorite's own colour (Tile Color).
+        var tile: String?
+        /// Not loaded, and Settings ▸ Fade tabs that aren’t loaded says so.
+        var faded: Bool?
         /// Tabs inside a closed folder.
         var count: Int?
         var look: Folder?
@@ -230,6 +260,19 @@ struct ShellState: Encodable {
             /// The icon alone, no folder drawn.
             var alone: Bool?
             var style: FolderIconStyle?
+            /// On cards, a group's own icon in the folder's place [GroupIcon]: its first tab's, or the one picked.
+            var logo: Logo?
+            /// Change Icon… is a tab's there: "logo", "folder", or "picked".
+            var picks: String?
+        }
+        struct Logo: Encodable {
+            /// The tab whose icon it is; nil for an empty group's slot, and for a picked one.
+            var id: UUID?
+            var url: String?
+            var icon: String?
+            var inked: Bool?
+            var profile: String?
+            var empty: Bool?
         }
         /// The tabs a closed folder keeps in sight (FolderPeek), and the list and place each is really in.
         var peeked: [Peeked]?
@@ -294,8 +337,16 @@ struct ShellState: Encodable {
     var floating: Shell.FloatingState?
     /// The engine follows the pointer.
     var tracks: Bool
+    /// The bar that floats over the page, out or not (Shell+Toolbar.swift).
+    var floatBar: Shell.FloatBar?
     /// The row the keyboard is on: its id, or "newTab".
     var ring: String?
+    var folderPreview: DesktopFolderPreview?
+    var folderPreviews: Bool?
+    var sitePreview: DesktopSitePreview?
+    var meeting: DesktopMeetingCard?
+    /// The switcher's, on a tab it brought from another space: it takes no keys.
+    var switcherRing: UUID?
     /// Goes up as the open tab's row is to be brought into sight.
     var reveals: Int
     var bar: BarState?
@@ -349,6 +400,8 @@ struct ShellState: Encodable {
     var moveTo: [SpaceMenuState.Target]?
     /// The + New Tab row is under the tabs.
     var newTabBelow: Bool?
+    /// Settings ▸ Design, where it isn't Arc's.
+    var look: DesktopAppearance?
     /// Settings ▸ Favorites per row, past Arc's four, and Stretch the last row of favorites.
     var favoritesPerRow: Int?
     var stretchesFavorites: Bool?
@@ -365,6 +418,8 @@ struct ShellState: Encodable {
     var player: PlayerState?
     /// The window's buttons are Windows' (DesktopWindowButtons), not the Mac's circles.
     var caption: Bool? = Self.windowButtons == .windows ? true : nil
+    /// The window has the screen, and none of its buttons.
+    var fullScreen: Bool?
     /// The bar above the page has the address, or ← → ↻: the sidebar doesn't (DesktopSidebarTop).
     var addressInBar: Bool?
     var navigationInBar: Bool?
@@ -424,7 +479,20 @@ final class Shell {
     var settingsProfile: UUID?
     var syncNotice: String?
     var showsBlockLists = false
-    var showsKeepActive = false
+    var showsKeepActive: DesktopKeepActive.List?
+    /// Two fingers over the page around a Peek.
+    var peekSwipe = PeekSwipe()
+    /// Two fingers across a Little Window's strip.
+    var littleSwipe = LittleBarSwipe()
+    /// The closed folder whose tabs are listed beside it (Shell+Previews.swift), and whether its field took the page's keys.
+    var folderPreview: UUID?
+    var previewTookKeys = false
+    /// The favorite or pinned tab whose card is asked for.
+    var sitePreview: UUID?
+    /// The file being chosen is a block list (Block lists ▸ Choose File…), and not a page to open.
+    var picksList = false
+    /// The tab the switcher brought from another space [TabSwitcherRing], while it is the open one.
+    var switcherRing: UUID?
     var showsQuickActions = false
     var showsRoutes = false
     var quickActionProblem: String?
@@ -504,6 +572,10 @@ final class Shell {
     @ObservationIgnored var barEmptyPane: UUID?
     /// Changed 30 times a second while the pointer moves, so told by `floatingTurn` when something comes of it.
     @ObservationIgnored var floating = DesktopFloating()
+    @ObservationIgnored var toolbar = DesktopFloatingBar()
+    /// Where the page is that a bar floats over, and the bar's height.
+    @ObservationIgnored var barArea: (page: CGRect, height: Double)?
+    var toolbarTurn = 0
     var floatingTurn = 0
     @ObservationIgnored var sheetWasUp = false
     /// A menu hangs from the sidebar.
@@ -523,6 +595,9 @@ final class Shell {
     /// This is a Little Window; its page, and those of its pages (or a Blank Window's) other windows are about to take.
     var little: DesktopLittle?
     var littlePage: PeekPage?
+    /// The profile it loads in, and the address it was opened on.
+    var littleProfile: UUID?
+    var littleOpened: String?
     var littleLeaving: [PeekPage] = []
     var littleTitle = ""
     /// The size it was last given, not by hand.
@@ -532,6 +607,7 @@ final class Shell {
 
     init(_ shared: Shared, window: UUID, little start: Shared.LittleStart? = nil) {
         (little, littlePage, littleMade) = (start?.little, start?.page, start?.place.size)
+        (littleProfile, littleOpened) = (start?.profile, start?.page?.url)
         self.shared = shared
         self.window = window
         sidebarWidth = SidebarWidth.clamped(shared.store.prefs.sidebarWidth)
@@ -610,20 +686,20 @@ final class Shell {
         return ShellState(window: window, incognito: incognito, standalone: store.isStandalone(window: window),
                           elsewhere: panes.filter { shared.holders[$0].map { $0 != window } ?? false },
                           focusedSpace: store.focusedSpaceID, spaces: store.pagedSpaces(window: window).map { space in
-            ShellState.SpaceRow(id: space.id, title: space.title, emoji: space.emoji, symbol: space.symbol, image: Self.picture(space.iconImage), tinted: space.tintsIconImage ? true : nil, profile: space.profileID, palette: DesktopPalette(theme: space.theme, systemDark: systemDark, forcedDark: forcedDark, incognito: incognito),
+            ShellState.SpaceRow(id: space.id, title: space.title, emoji: space.emoji, symbol: space.symbol, image: Self.picture(space.iconImage), tinted: space.tintsIconImage ? true : nil, profile: space.profileID, palette: DesktopPalette(theme: space.theme, pageColor: pageTint(of: space.id), systemDark: systemDark, forcedDark: forcedDark, incognito: incognito),
                                 selectedTab: store.selectedTabID(in: space.id),
                                 favoritesList: space.favoritesContainerID, pinnedList: space.pinnedContainerID,
                                 todayList: space.todayContainerID,
                                 favorites: rows(space.favoritesContainerID), pinned: rows(space.pinnedContainerID),
                                 today: rows(space.todayContainerID), liveFolders: liveFolderKinds(in: space.id), menu: menu(of: space), containers: containerMenu(of: space), headerHidden: store.hidesSpaceHeader(space.id) ? true : nil, places: places(in: space))
-        }, pluginIcons: pluginIcons, sidebar: sidebarVisible || library.page != nil, sidebarWidth: sidebarWidth, floating: floatingState, tracks: floating.tracks, ring: ringState, reveals: reveals,
+        }, pluginIcons: pluginIcons, sidebar: sidebarVisible || library.page != nil, sidebarWidth: sidebarWidth, floating: floatingState, tracks: floating.tracks || floatBar != nil, floatBar: floatBar, ring: ringState, folderPreview: folderPreviewState, folderPreviews: store.settings.folderPreviews ? true : nil, sitePreview: sitePreviewState, meeting: meetingState, switcherRing: switcherRing, reveals: reveals,
            bar: barState, toast: toastText,
            renaming: renaming.flatMap { store.item($0) == nil && store.space($0) == nil ? nil : $0 }, makingSpace: makingSpace, switcher: switcherState, settings: settingsState,
            theme: themeEditor.map { DesktopThemeEditorLook($0.editor, systemDark: shownDark) }, forcedDark: forcedDark, permission: permissionState, downloads: downloadsState, siteControls: siteControlsState, developerExtensions: developerExtensionsState, notifyMe: notifyMeState, watches: store.settings.notifyMe && !incognito ? true : nil,
            panes: panesState, loosePins: loosePins, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url, profile: profileFolder(of: $0.source)) } + littleLeaving, importing: importFlow?.state(systemDark: systemDark), dialog: asking.map { $0.dialog.look(held: $0.held) }, profiles: profileRows, profileDialog: profileDialogState, pops: pops, home: homeState, slide: slide, boost: boostState, boosted: isBoosted ? true : nil, page: pageExtras, back: goesBack(shownPage, nav), forward: nav.forward, loading: nav.loading,
            hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, moveTo: moveTargets,
-           newTabBelow: store.settings.newTabButtonAtTop ? nil : true, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
-            stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, swipeOff: store.settings.swipeBetweenSpaces ? nil : true, tabCards: store.settings.tabHoverCard ? true : nil, tipKeys: tipKeys, picks: picksState, groups: groupsState, player: playerState, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true, refreshMenu: top.refreshMenu ? true : nil,
+           newTabBelow: store.settings.newTabButtonAtTop ? nil : true, look: appearance, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
+            stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, swipeOff: store.settings.swipeBetweenSpaces ? nil : true, tabCards: store.settings.tabHoverCard ? true : nil, tipKeys: tipKeys, picks: picksState, groups: groupsState, player: playerState, fullScreen: store.window(window).fullScreen ? true : nil, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true, refreshMenu: top.refreshMenu ? true : nil,
            appMenu: appMenu, reloadMenu: reloadMenu, editAddress: editAddress, update: updateWindow, updateCard: incognito ? nil : shared.updates.banner, essentials: essentials, capture: captureState, portrait: portraitState, shares: sharesState, loadingSince: store.selectedTabID.flatMap { pageNavs[$0]?.since }, icons: shared.icons.turns)
     }
 
@@ -634,8 +710,19 @@ final class Shell {
             .init(id: space.id, title: space.title, emoji: space.emoji, symbol: space.symbol, image: Self.picture(space.iconImage), tinted: space.tintsIconImage ? true : nil, palette: DesktopPalette(theme: space.theme, systemDark: systemDark, forcedDark: forcedDark, incognito: false),
                   selectedTab: littlePage?.id, favoritesList: space.favoritesContainerID, pinnedList: space.pinnedContainerID, todayList: space.todayContainerID,
                   favorites: [], pinned: [], today: []),
-        ], sidebar: false, sidebarWidth: 0, tracks: false, reveals: 0, bar: barState, toast: toastText, makingSpace: false, forcedDark: forcedDark, permission: permissionState,
+        ], sidebar: false, sidebarWidth: 0, tracks: floatBar != nil, floatBar: floatBar, reveals: 0, bar: barState, toast: toastText, makingSpace: false, forcedDark: forcedDark, permission: permissionState,
            downloads: .init(), peeks: littlePages, little: little, dialog: asking.map { $0.dialog.look(held: $0.held) }, pops: 0, page: pageExtras, back: nav.back, forward: nav.forward, loading: nav.loading, capture: captureState, portrait: portraitState, shares: sharesState, icons: shared.icons.turns)
+    }
+
+    /// Settings ▸ Design, in this window as it is.
+    var appearance: DesktopAppearance? { .of(store.settings, fullScreen: store.window(window).fullScreen, sidebarShown: sidebarVisible || library.page != nil) }
+
+    private func fades(_ item: SidebarItem) -> Bool {
+        guard DesktopFade.isOn(store.settings), item.isTab || item.isFolder else { return false }
+        _ = shared.loadedTurns
+        let open = Set(store.spaces.keys.compactMap { store.selectedTabID(in: $0) }), pinned = store.isPinned(item.id)
+        if item.isFolder { return DesktopFade.folder(store.settings, pinned: pinned, tabs: store.tabs(under: item.id).map { (store.hasPage($0.id), open.contains($0.id)) }) }
+        return DesktopFade.tab(store.settings, favorite: store.isFavorite(item.id), pinned: pinned, awake: store.hasPage(item.id), open: open.contains(item.id))
     }
 
     private func rows(_ parent: UUID) -> [ShellState.Row] { store.children(of: parent).map(row) }
@@ -663,6 +750,13 @@ final class Shell {
             row.off = dimmed($0)
             row.kind = $0.isTabGroup ? "tabs" : $0.isLinkGroup ? "links" : nil
             if $0.isTab, store.hasPage($0.id) { row.awake = true }
+            if let hex = $0.tab?.tileColor, HexColor.components(hex) != nil, store.isFavorite($0.id) { row.tile = hex }
+            if fades($0) { row.faded = true }
+            row.badge = unreadBadge($0).map { [FavoriteBadge.color($0, dark: false), FavoriteBadge.color($0, dark: true)] }
+            row.badges = badges($0)
+            if previewKind($0) != nil { row.previews = true }
+            row.calendar = calendarMenu($0)
+            row.countdown = countdown($0)
             if $0.isFolder, !row.expanded { row.count = store.tabs(under: $0.id).count }
             row.liveIcon = liveIcon($0)
             row.subtitle = $0.tab?.sidebarSubtitle(developerMode: false)
@@ -674,7 +768,7 @@ final class Shell {
             }
             if $0.isFolder {
                 let look = FolderIconLook.drawn($0, enabled: store.settings.moreFolderIcons)
-                row.look = .init(icon: look.pick?.pickerID, alone: look.replacesFolder ? true : nil, style: $0.folderIcon)
+                row.look = .init(icon: look.pick?.pickerID, alone: look.replacesFolder ? true : nil, style: $0.folderIcon, logo: logo(of: $0), picks: iconPicks($0))
                 if !row.expanded {
                     let folder = $0.id
                     if store.settings.showLoadedTabsInClosedFolders { _ = shared.loadedTurns }
@@ -706,7 +800,7 @@ final class Shell {
         }
         if let ran = run(little: command) { return ran }
         if let id = command.id, peeks[id] != nil, let ran = run(peekPage: command, id) { return ran }
-        if ![.pointer, .fetches, .fetched, .rulesTaken, .pageCommitted, .pageGone, .popupOpens, .pageChanged, .pageAudible, .evaluated, .pictureFound, .pictureInPicture, .pageNav, .pageCapturing, .paneArea, .download, .downloadRemoved, .downloadStarted, .extensions, .captured, .capture, .activateWindow, .deactivateWindow, .windowFrame].contains(command.do) { tellArchived() }
+        if ![.pointer, .fetches, .fetched, .hiddenPage, .rulesTaken, .pageCommitted, .pageGone, .popupOpens, .pageChanged, .pageAudible, .evaluated, .pictureFound, .pictureInPicture, .pageNav, .pageCapturing, .paneArea, .download, .downloadRemoved, .downloadStarted, .extensions, .captured, .capture, .activateWindow, .deactivateWindow, .windowFrame].contains(command.do) { tellArchived() }
         switch command.do {
         case .openTab:
             guard let url = command.url, !url.isEmpty else { return false }
@@ -873,6 +967,7 @@ final class Shell {
         case .credentialsTaken:
             guard let id = command.id, let on = command.on else { return false }
             return shared.credentialsTaken(id, on)
+        case .barArea: return barArea(command)
         case .pointer, .pointerAway, .sidebarHold, .sidebarResize: return run(floating: command)
         case .ring:
             guard let key = command.title else { return false }
@@ -881,6 +976,10 @@ final class Shell {
         case .boost: return run(boost: command)
         case .searchEngines, .engine: return run(engines: command)
         case .ringEnd: keyRing = nil
+        case .folderPreview: return run(folderPreview: command)
+        case .sitePreview: return run(sitePreview: command)
+        case .meeting: return run(meeting: command)
+        case .hiddenPage: return HiddenPage.told(command)
         case .reopenTab:
             return reopenClosed()
         case .selectTab, .closeTab, .pinTab, .unpinTab, .favoriteTab, .pageChanged, .pageAudible:
@@ -895,6 +994,7 @@ final class Shell {
         // `on`: Chromium went there itself, as "back to tab" does.
         case .selectTab:
             if command.on != true { clearPicks(anchor: id) }
+            switcherRing = nil
             store.selectTab(id, in: command.on == true ? shared.pictures.home(of: id) : nil)
         case .closeTab:
             hand.picks.picks.remove(id)
@@ -953,9 +1053,11 @@ public func craShellStart(_ listener: @escaping ShellListener, _ context: Unsafe
         // First: the others order the engine by what it sets.
         Shared.running?.startBlocking()
         Shared.running?.startSleep()
+        Shared.running?.watchDarkWebsites()
         Shared.running?.watchPageAsks()
         Shared.running?.startImports()
         Shared.running?.startLiveFolders()
+        Shared.running?.startSitePreviews()
         return 1
     }
 }
@@ -992,6 +1094,7 @@ public func craShellSend(_ window: UnsafePointer<CChar>?, _ json: UnsafePointer<
         guard let command = try? JSONDecoder().decode(ShellCommand.self, from: data) else { return 0 }
         // Before the first window too: a folder may be read as Cra starts.
         if [.fetches, .fetched].contains(command.do), let shared = Shared.running, shared.current == nil { return shared.fetched(command) ? 1 : 0 }
+        if command.do == .hiddenPage, Shared.running?.current == nil { return HiddenPage.told(command) ? 1 : 0 }
         return Shared.enter(window, or: 0, telling: command.do != .pointer && command.do != .linkHover) { $0.run(command) ? 1 : 0 }
     }
 }

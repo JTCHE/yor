@@ -4,6 +4,7 @@
   import type { MenuItem } from "./menus";
   import { moves } from "./motion";
   import DeveloperBar from "./DeveloperBar.svelte";
+  import Hang from "./Hang.svelte";
   import PaneBar from "./PaneBar.svelte";
   import { drag } from "./TabRow.svelte";
   import Elsewhere from "./Elsewhere.svelte";
@@ -32,6 +33,9 @@
   });
 
   let held = $state<number>();
+  /** [SplitPaneLayout.handleHitOutset] It takes the pointer over the pages' edges too. */
+  const grabbed = ({ frame: f, sideways }: PanesState["dividers"][number], by = panes.grab ?? 0): Place =>
+    sideways ? { ...f, x: f.x - by, width: f.width + 2 * by } : { ...f, y: f.y - by, height: f.height + 2 * by };
   function divide(event: PointerEvent, n: number, sideways: boolean) {
     if (event.button !== 0) return;
     const node = event.currentTarget as HTMLElement, from = sideways ? event.clientX : event.clientY;
@@ -72,14 +76,15 @@
   {#if panes.glow}{#each panes.panes as p (p.id)}{#if p.focused}<div class="glow" style={at(p.frame)}></div>{/if}{/each}{/if}
   {#each panes.panes as p (p.id)}
     <section class={["pane", { empty: p.empty }]} data-pane={p.id} aria-current={p.focused || undefined} aria-label={p.title} style={at(p.frame)}>
-      {#if p.bar}<div role="presentation" data-drag={(drags && !several) || undefined} onpointerdown={(e) => carry(e, p)}>{#if p.bar.developer}<DeveloperBar pane={p} {shell} room={p.id !== corner ? 0 : several && !shell.sidebar ? 206 : 174} past={p.id === corner ? past : 0} width={p.frame.width} {several} {icons} {send} {open} />{:else}<PaneBar pane={p} {shell} room={p.id !== corner ? 0 : several && !shell.sidebar ? 206 : 174} past={p.id === corner ? past : 0} width={p.frame.width} {several} {icons} {send} {open} />{/if}</div>{/if}
-      {#if away(p.id)}<div class="away" style:top="{barHeight(p.bar)}px"><Elsewhere {window} id={p.id} {send} /></div>{/if}
-      {#if besideLibrary && !p.empty && !away(p.id)}<div class="away" data-beside style:top="{barHeight(p.bar)}px" {@attach cover(settled, p.frame.x, p.frame.width, p.frame.height)} role="presentation" onpointerdown={besideLibrary}></div>{/if}
+      {#if p.bar && p.floats}<Hang bar={shell.peek ? undefined : shell.floatBar} height={32} corner="var(--contentCornerRadius) var(--contentCornerRadius) 0 0" {cover} {send}><PaneBar pane={p} {shell} width={p.frame.width} several={false} {icons} {send} {open} /></Hang>
+      {:else if p.bar}<div role="presentation" data-drag={(drags && !several) || undefined} onpointerdown={(e) => carry(e, p)}>{#if p.bar.developer}<DeveloperBar pane={p} {shell} room={p.id !== corner ? 0 : several && !shell.sidebar ? 206 : 174} past={p.id === corner ? past : 0} width={p.frame.width} {several} {icons} {send} {open} />{:else}<PaneBar pane={p} {shell} room={p.id !== corner ? 0 : several && !shell.sidebar ? 206 : 174} past={p.id === corner ? past : 0} lead={p.id !== corner && shell.look?.right && p.frame.x < 1 ? past : 0} width={p.frame.width} {several} {icons} {send} {open} />{/if}</div>{/if}
+      {#if away(p.id)}<div class="away" style:top="{p.floats ? 0 : barHeight(p.bar)}px"><Elsewhere {window} id={p.id} {send} /></div>{/if}
+      {#if besideLibrary && !p.empty && !away(p.id)}<div class="away" data-beside style:top="{p.floats ? 0 : barHeight(p.bar)}px" {@attach cover(settled, p.frame.x, p.frame.width, p.frame.height)} role="presentation" onpointerdown={besideLibrary}></div>{/if}
       {#if p.id === panes.ringed && panes.ring}<i class="ring" style:border-color={panes.ring}></i>{/if}
     </section>
   {/each}
   {#each panes.dividers as d, n (n)}
-    <div class={["divider", { sideways: d.sideways, held: held === n }]} role="separator" aria-orientation={d.sideways ? "vertical" : "horizontal"} style={at(d.frame)}
+    <div class={["divider", { sideways: d.sideways, held: held === n }]} role="separator" aria-orientation={d.sideways ? "vertical" : "horizontal"} style={at(grabbed(d))} {@attach cover(d.frame.x, d.frame.y, d.frame.width, d.frame.height)}
       style:--rest={panes.pill} style:--over={panes.pillHover} onpointerdown={(e) => divide(e, n, d.sideways)} ondblclick={() => send({ do: "divider", title: "even", n })}><i></i></div>
   {/each}
   {#if panes.region}<div class="region" style={at(panes.region.frame)}>{#if panes.region.label}<span>{panes.region.label}</span>{/if}</div>{/if}

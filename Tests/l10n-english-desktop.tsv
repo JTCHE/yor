@@ -67,3 +67,7 @@ Packages/CraCore/Sources/CraCore/DesktopReader.swift	window.__craReader?.close()
 Packages/CraCore/Sources/CraCore/DesktopReader.swift	window.__craReader?.look.replaceSync(%@)	a script
 desktop/shell/Shell+WebApps.swift	Default	Chromium's folder for the default profile
 desktop/shell/Shell+Extensions.swift	Default	Chromium's folder for the default profile
+desktop/shell/HiddenPage.swift	Network.disable	a method of Chrome's debugging protocol
+desktop/shell/HiddenPage.swift	Runtime.evaluate	a method of Chrome's debugging protocol
+desktop/shell/Shell+SitePreviews.swift	Outlook	a product's name
+desktop/shell/Shell+SitePreviews.swift	Google Calendar	a product's name

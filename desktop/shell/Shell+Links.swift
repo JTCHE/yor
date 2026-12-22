@@ -7,9 +7,9 @@ extension Shell {
     func adoptPage(url: String, opener: UUID?, select: Bool) -> UUID {
         // A script's window from a Little Window is another one, which takes the page once it is there.
         if little != nil {
-            let page = PeekPage(id: UUID(), url: url)
+            let page = PeekPage(id: UUID(), url: url, profile: littlePage?.profile)
             littleLeaving.append(page)
-            shared.openLittle(url, space: little?.target.picked, page: page.id, from: self)
+            shared.openLittle(url, space: little?.target.picked, page: page.id, from: self, tab: littlePage?.id)
             return page.id
         }
         // A pinned tab's sign-in window peeks (browserManagerPeekPopupHost).

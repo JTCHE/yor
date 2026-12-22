@@ -22,11 +22,13 @@ public enum DesktopLook {
             ("tabFillCorner", size.tabFillCorner), ("titleSize", size.textSize), ("tabTitleGap", SidebarRowLook.tabTitleGap),
             ("blankFaviconSide", SidebarRowLook.BlankFavicon.side), ("blankFaviconCorner", SidebarRowLook.BlankFavicon.corner),
             ("tileHeight", size.tileHeight), ("tileGap", FavoritesLayout.gap), ("tileCorner", size.tileCorner),
-            ("spaceNameSize", size.spaceNameSize), ("dockCellWidth", SpaceDock.cellWidth), ("dockIconSize", SpaceDock.iconPointSize),
+            ("tileFavicon", size.tileFavicon), ("spaceNameSize", size.spaceNameSize), ("dockCellWidth", SpaceDock.cellWidth), ("dockIconSize", SpaceDock.iconPointSize),
             ("toolbarHeight", Double(PaneBar.height)), ("commandFieldSize", CommandBarType.fieldSize),
             ("barTitleSize", CommandBarType.titleSize), ("addressHeight", CGFloat(TranslateURLLine.fieldHeight)),
             ("captionWidth", CGFloat(DesktopWindowButtons.width)), ("captionHeight", CGFloat(DesktopWindowButtons.height)),
             ("lightsLeading", CGFloat(TrafficLightLayout.leading)), ("lightsPitch", CGFloat(TrafficLightLayout.systemPitch(macOSMajor: 26))),
+            ("cardCorner", SidebarFolderCards.cornerRadius(level: 0)), ("cardInnerCorner", SidebarFolderCards.cornerRadius(level: 1)),
+            ("cardDeepCorner", SidebarFolderCards.cornerRadius(level: 2)), ("fieldCorner", 12),
         ].map { ($0.0, Double($0.1)) }
         let lines = (theme.map { ($0.name, $0.value) } + measured.map { ($0.name, $0.value) } + shared).sorted { $0.0 < $1.0 }.map { name, value in
             "  --\(name): \(value == value.rounded() ? String(Int(value)) : String(value))px;"

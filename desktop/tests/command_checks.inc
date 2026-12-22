@@ -102,6 +102,13 @@ void Routes() {
   Expect(Send(R"({"do":"routes","title":"opens","url":"recent"})") && Send(R"({"do":"routes","title":"close"})") && !Has("\"routes\":{"), "closed");
   Expect(Send(R"({"do":"closeSettings"})") && Send(R"({"do":"createSpace","title":"Other","emoji":"🐚"})") && Space() != space, "from another space");
   Expect(Send(R"({"do":"outsideLink","url":"https://www.side.test/routed/"})") && Space() == space && Has("https://www.side.test/routed/"), "a link of another program goes to its own");
+  // The tab switcher over to a tab of another space, with a ring when asked for.
+  const auto over = [&] { return Send("{\"do\":\"focusSpace\",\"id\":\"" + IdOf("Other") + "\"}") && Space() != space && Perform("recentTab") && Space() == space; };
+  Expect(over() && !Has("\"switcherRing\":"), "Ctrl+Tab goes over to another space's tab");
+  Expect(Send(R"({"do":"openSettings","title":"behavior"})") && Send(R"({"do":"setSetting","title":"tabSwitcherRingsAcrossSpaces","url":"on"})") && Send(R"({"do":"closeSettings"})"), "Settings has the ring");
+  Expect(over() && Has("\"switcherRing\":\"" + Selected() + "\""), "which is on the tab it brought");
+  Expect(Send("{\"do\":\"selectTab\",\"id\":\"" + Selected() + "\"}") && !Has("\"switcherRing\":"), "until it is clicked");
+  Expect(Send(R"({"do":"openSettings","title":"behavior"})") && Send(R"({"do":"setSetting","title":"tabSwitcherRingsAcrossSpaces","url":"off"})") && Send(R"({"do":"closeSettings"})"), "as before");
 }
 
 void AliasList() {

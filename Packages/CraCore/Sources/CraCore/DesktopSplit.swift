@@ -132,10 +132,10 @@ public struct DesktopSplit: Equatable {
     }
 
     /// What letting a tab go at (`x`, `y`) would do, from what is proposed now (`drop`).
-    public func proposal(x: Double, y: Double, sidebarSide: Bool) -> SplitDropProposal.Target? {
+    public func proposal(x: Double, y: Double, sidebarSide: Bool, sidebarOn: SidebarSide = .left) -> SplitDropProposal.Target? {
         SplitDropProposal.propose(at: CGPoint(x: x, y: Double(area.height) - y), ids: ids, frames: result().frames, orientation: data.orientation,
                                   area: CGRect(origin: .zero, size: area), region: result(drop).frames[Self.regionID], current: drop,
-                                  sidebarSide: sidebarSide, paneLimit: limit, stacking: canStack, lines: lines)
+                                  sidebarSide: sidebarSide, sidebarOn: sidebarOn, paneLimit: limit, stacking: canStack, lines: lines)
     }
 
     /// The pane on that side of `pane` (Focus Pane Left, Right, Up, Down).

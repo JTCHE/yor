@@ -66,7 +66,10 @@ extension Shell {
         guard let open = switcher else { return }
         switcher = nil
         let chosen = index ?? open.selected
-        if open.tabs.indices.contains(chosen), store.item(open.tabs[chosen]) != nil { store.selectTab(open.tabs[chosen]) }
+        guard open.tabs.indices.contains(chosen), store.item(open.tabs[chosen]) != nil, open.tabs[chosen] != store.selectedTabID else { return }
+        let space = store.focusedSpaceID
+        store.selectTab(open.tabs[chosen])
+        if TabSwitcherRing.rings(changedSpace: store.focusedSpaceID != space, ringsAcrossSpaces: store.settings.tabSwitcherRingsAcrossSpaces) { switcherRing = open.tabs[chosen] }
     }
 
     /// Every key is the switcher's while it is open. `code`: the engine's, `modifiers`: cra_shell_key's.

@@ -723,6 +723,8 @@ void SiteControls() {
   const std::string tab = Selected();
   Expect(Send(R"({"do":"pageChanged","id":")" + tab + R"(","on":true,"x":0,"y":0})") && Send(R"({"do":"siteControls","on":true})") && Has("\"secure\":true"), "a page's connection is secure");
   Expect(Send(R"({"do":"pageChanged","id":")" + tab + R"(","on":true,"x":1,"y":0})") && Has("\"secure\":false"), "or not");
+  Expect(Send(R"({"do":"siteAct","title":"allSiteSettings"})") && Has("\"peek\":{") && Has("chrome://settings/content/siteDetails?site="), "its settings open over the page");
+  Expect(Send(R"({"do":"perform","title":"closeTab"})") && !Has("\"peek\":{") && Selected() == tab && Send(R"({"do":"siteControls","on":true})"), "which stays");
   Expect(Send(R"({"do":"siteAct","title":"clearCookies"})") && orders.find("Storage.clearDataForOrigin") != std::string::npos && orders.find("https://") != std::string::npos, "clears the site's cookies");
   // Its bar goes with the last tab: the pinned are at the window's top then.
   const std::string first = window;
@@ -797,6 +799,27 @@ void Peek() {
   Expect(orders.find("\"do\":\"peekSource\",\"id\":\"" + first + "\",\"n\":0,\"text\":\"" + source) != std::string::npos, "the engine is asked for its link");
   Expect(Has(R"("peeks":[{"id":")" + first) && Selected() == source, "its page is the window's, and the tab stays");
   Expect(Key(0x1B, 0, kInterface) == 1 && PeekId().empty() && !Has(first), "closed before it was seen, it is gone");
+
+  // Two fingers over the page around it: far enough to the right and it closes [PeekSwipe].
+  {
+    const std::string swiped = open("https://other.test/swiped");
+    const auto fingers = [&](const char* what, const char* more = "") { return Send("{\"do\":\"peek\",\"id\":\"" + swiped + "\",\"title\":\"" + what + "\"" + more + "}"); };
+    const auto swipe = [&](const char* step, int steps) {
+      Expect(fingers("swipeBegan"), "two fingers on the pad");
+      for (int i = 0; i < steps; ++i) {
+        Expect(fingers("swipe", step), "go");
+        Settle();
+      }
+      Expect(fingers("swipeEnded"), "and lift");
+    };
+    swipe(",\"x\":10,\"y\":0", 4);
+    swipe(",\"x\":-30,\"y\":0", 6);
+    Expect(PeekId() == swiped && PeekIs("phase") == "\"shown\"", "too short, or to the left, leaves it");
+    orders.clear();
+    swipe(",\"x\":30,\"y\":1", 6);
+    Expect(orders.find("\"do\":\"peekLeave\",\"id\":\"" + swiped) != std::string::npos || PeekId().empty(), "to the right closes it");
+    Until([] { return PeekId().empty(); }, "and it goes");
+  }
 
   const std::string id = open("https://other.test/a");
   Expect(PeekIs("origin") == "[10,20,30,12]" && PeekIs("bar").empty(), "no bar with the address in the sidebar");
@@ -1128,6 +1151,7 @@ void Split() {
   Expect(Has("\"navigationInBar\":true") && !Has("\"addressInBar\""), "a split's panes have the arrows, the sidebar keeps the address");
   Expect(Send(R"({"do":"pageNav","id":")" + two + R"(","back":true,"forward":false,"on":true,"colour":"#101010"})") &&
              Has("\"back\":true") && Has("\"loading\":true") && Has("\"fill\":\"#101010\""), "its bar knows its page");
+  Expect(!Has("rgb(16 16 16)") && Send(R"({"do":"openSettings","title":"sidebar"})") && Send(R"({"do":"setSetting","title":"sidebarFollowsPage","url":"on"})") && Has("rgb(16 16 16)") && Send(R"({"do":"setSetting","title":"sidebarFollowsPage","url":"off"})") && !Has("rgb(16 16 16)") && Send(R"({"do":"closeSettings"})"), "the sidebar takes the page's colour, when asked");
 
   Expect(Send(R"({"do":"divider","title":"drag","n":0,"x":100})") && Has("\"width\":600,\"x\":0"), "a divider follows the pointer");
   Expect(Send(R"({"do":"divider","title":"drag","n":0,"x":150})") && Has("\"width\":650,\"x\":0"), "from where it was pressed");
@@ -1349,6 +1373,23 @@ void Little() {
              state.find("small.zip", state.find("\"little\":{")) != std::string::npos, "its page's download is in its card");
   Expect(Send("{\"do\":\"download\",\"id\":\"" + page + "\",\"n\":91,\"state\":\"cancelled\",\"title\":\"small.zip\",\"path\":\"/tmp/small.zip\",\"x\":1,\"y\":4}"), "until it ends");
 
+  // Two fingers across its strip [LittleBarSwipe].
+  const auto strip = [&](const char* x) {
+    return Send(R"({"do":"little","title":"swipeBegan"})") && Send(std::string(R"({"do":"little","title":"swipe","y":0,"x":)") + x + "}") && Send(R"({"do":"little","title":"swipeEnded"})");
+  };
+  Expect(Send("{\"do\":\"pageNav\",\"id\":\"" + page + "\",\"back\":true,\"forward\":true,\"on\":false}"), "it went on");
+  orders.clear();
+  Expect(strip("50") && !Ordered("goBack") && strip("70") && Ordered("goBack") && !Ordered("goForward") && strip("-70") && Ordered("goForward"), "a swipe goes back, or forward");
+
+  // Its profile, once there are several: it asks, loads the page there, and its site keeps it.
+  Expect(!Has("\"profiles\":[{\"name\":") && Send("{\"do\":\"newProfile\",\"title\":\"Tide\"}") && Has("\"profile\":\"Default\",\"profiles\":[{\"name\":\"Default\",\"on\":true}"), "the profile shows");
+  const size_t tide = state.find("\"name\":\"Tide\"", state.find("\"little\":{"));
+  const std::string other = state.substr(state.rfind("\"id\":\"", tide) + 6, 36);
+  const std::string to = "{\"do\":\"little\",\"title\":\"profile\",\"url\":\"" + other + "\"}";
+  Expect(Send(to) && Has("Open this page in Tide?") && Send("{\"do\":\"dialog\",\"n\":1}") && Has("\"profile\":\"Default\""), "asks first");
+  Expect(Send(to) && Send("{\"do\":\"dialog\",\"n\":0,\"on\":true}") && Has("\"profile\":\"Tide\"") && Has("\"peeks\":[{\"id\":\"" + page + "\",\"profile\":\"Profile "), "the page is that profile's");
+  Expect(Send("{\"do\":\"little\",\"title\":\"profile\"}") && !Has("Open this page in") && Has("\"profile\":\"Default\"") && !Send("{\"do\":\"little\",\"title\":\"profile\",\"url\":\"" + page + "\"}"), "and asks no more");
+
   // To a space: the very page becomes a tab of the browser window's.
   orders.clear();
   Expect(Send("{\"do\":\"little\",\"title\":\"open\"}") && Ordered("\"do\":\"rename\"") && Ordered("closeWindowOnceGiven") && Ordered("activateWindow"), "Open sends it to the space");
@@ -1419,6 +1460,23 @@ void Blocking() {
   Expect(!popup("https://news.example/"), "its pop-ups open");
   Expect(popup("https://other.example/"), "another site's don't");
   Expect(Send("{\"do\":\"siteAct\",\"title\":\"blocking\"}") && Has("\"detail\":\"On\",\"id\":\"blocking\"") && Send("{\"do\":\"siteControls\",\"on\":false}"), "on again");
+  // Dark websites: the engine's plan, the site's own switch, and the sites kept light.
+  const auto plan = [&](const char* what, const std::string& json) {
+    std::string text;
+    for (char c : json) { if (c == '"') text += '\\'; text += c; }
+    text = "\"do\":\"darkWebsites\",\"text\":\"" + text + "\"";
+    wait(what, text.c_str());
+  };
+  Expect(!Ordered("darkWebsites") && Send("{\"do\":\"openSettings\",\"title\":\"pages\"}") && !Has("Sites kept light") && Send("{\"do\":\"setSetting\",\"title\":\"darkenWebsites\",\"url\":\"on\"}") && Has("Sites kept light"), "Dark websites is off until asked for");
+  plan("the engine is told", "{\"dark\":false,\"everywhere\":true,\"light\":[],\"sites\":{}}");
+  Expect(Send("{\"do\":\"systemDark\",\"on\":true}"), "in the dark");
+  plan("pages are drawn dark", "{\"dark\":true,\"everywhere\":true,\"light\":[],\"sites\":{}}");
+  Expect(Send("{\"do\":\"siteControls\",\"on\":true}") && Has("\"detail\":\"On\",\"id\":\"darkWebsite\"") && Send("{\"do\":\"siteAct\",\"title\":\"darkWebsite\"}") && Has("\"detail\":\"Off\",\"id\":\"darkWebsite\"") && Send("{\"do\":\"siteControls\",\"on\":false}"), "the site's own switch");
+  plan("but this site", "{\"dark\":true,\"everywhere\":true,\"light\":[\"news.example\"],\"sites\":{}}");
+  Expect(Has("These sites stay light. 1 site listed.") && Send("{\"do\":\"setSetting\",\"title\":\"lightWebsites\"}") && Has("\"host\":\"news.example\"") && Has("\"title\":\"Sites kept light\"") && Send("{\"do\":\"keepActive\",\"title\":\"close\"}"), "which Settings lists");
+  Expect(Send("{\"do\":\"perform\",\"title\":\"toggleDarkWebsiteForSite\"}") && !Has("1 site listed.") && Send("{\"do\":\"perform\",\"title\":\"toggleDarkWebsites\"}") && !Has("Sites kept light"), "the menu's commands do the same");
+  plan("nothing is darkened", "{\"dark\":false,\"everywhere\":false,\"light\":[],\"sites\":{}}");
+  Expect(Send("{\"do\":\"systemDark\",\"on\":false}") && Send("{\"do\":\"closeSettings\"}"), "as before");
   Expect(Send("{\"do\":\"pageGone\",\"id\":\"" + page + "\"}"), "the page is gone");
   orders.clear();
   Expect(Send("{\"do\":\"closeTab\",\"id\":\"" + IdOf("News") + "\"}"), "so is the tab");
@@ -1508,6 +1566,9 @@ void HomePage() {
   const auto picked = [](const std::string& path) { return Send("{\"do\":\"filePicked\",\"path\":\"" + path + "\"}"); };
   Expect(!picked("a page.html") && !Send("{\"do\":\"filePicked\"}") && picked("/home/me/a page#1.html") && !Has("\"home\":{") && Ordered("\"do\":\"navigate\"") && Ordered("file:///home/me/a%20page%231.html"),
          "which opens in the tab");
+  Expect(Send(R"({"do":"openSettings","title":"privacy"})") && Send(R"({"do":"setSetting","title":"blockLists","url":""})") && Send(R"({"do":"blockLists","title":"file"})") && picked("/nowhere/my list.txt") && Has("\"id\":\"file:///nowhere/my%20list.txt\""),
+         "Choose File\xE2\x80\xA6 in the block lists takes one for them");
+  Expect(Send(R"({"do":"blockLists","title":"remove","url":"file:///nowhere/my%20list.txt"})") && Send(R"({"do":"blockLists","title":"close"})") && Send(R"({"do":"closeSettings"})") && !Has("my%20list.txt"), "and once");
   Expect(picked("/home/me/other.html") && Has("file:///home/me/other.html") && Has("file:///home/me/a%20page%231.html"), "or in a new one, with no New Tab left");
   for (const char* each : {"file:///home/me/other.html", "file:///home/me/a%20page%231.html"}) {
     const size_t at = state.find("\"url\":\"" + std::string(each));

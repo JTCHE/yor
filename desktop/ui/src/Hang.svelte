@@ -1,0 +1,39 @@
+<!-- [PaneCardView.setToolbarRevealed] a bar that hides until it is needed: it slides over the page's top, from above its card. -->
+<script lang="ts">
+  import type { Snippet } from "svelte";
+  import type { Attachment } from "svelte/attachments";
+  import type { Command } from "./host";
+  import { hang } from "./motion";
+
+  let { bar, height, corner = "", cover, send, children }: {
+    bar?: { out: boolean; ms: number[] }; height: number; /** The round of the card's top. */ corner?: string; cover?: (...moves: unknown[]) => Attachment<HTMLElement>; send: (c: Command) => void; children: Snippet;
+  } = $props();
+  let place = $state<HTMLElement>();
+  let told = "";
+  // Where the pointer finds it: the page it is over, which may move with the window.
+  $effect(() => {
+    void bar;
+    const page = place?.parentElement;
+    if (!page) return;
+    const tell = () => { const r = page.getBoundingClientRect(), now: Command = { do: "barArea", x: r.x, y: r.y, width: r.width, height: r.height, n: height }; if (told !== (told = JSON.stringify(now))) send(now); };
+    const watch = new ResizeObserver(tell);
+    tell();
+    watch.observe(page);
+    return () => watch.disconnect();
+  });
+</script>
+
+<div class="place" bind:this={place}></div>
+{#if bar?.out}
+  <div class="hang" style:height="{height + 1}px" style:border-radius={corner} {@attach cover?.(height)}>
+    <div in:hang|global={{ ms: bar.ms[0]! }} out:hang|global={{ ms: bar.ms[1]! }}>{@render children()}<i></i></div>
+  </div>
+{/if}
+
+<style>
+  .place { position: absolute; inset: 0; pointer-events: none; }
+  .hang { position: absolute; z-index: 2; inset: 0 0 auto; overflow: hidden; }
+  /* [PaneCardView.floatingEdge] */
+  i { position: absolute; inset: auto 0 0; height: 1px; background: rgb(0 0 0 / 0.14); }
+  .hang > div { position: relative; padding-bottom: 1px; }
+</style>

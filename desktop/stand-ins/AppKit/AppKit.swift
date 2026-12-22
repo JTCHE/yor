@@ -64,7 +64,7 @@ public final class NSApplication {
     nonisolated public static let didBecomeActiveNotification = Notification.Name("NSApplicationDidBecomeActiveNotification")
     nonisolated public static let didResignActiveNotification = Notification.Name("NSApplicationDidResignActiveNotification")
 }
-@MainActor public var NSApp: NSApplication? { .shared }
+@MainActor public var NSApp: NSApplication! { .shared }
 
 public enum NSWindow {
     public static let didBecomeKeyNotification = Notification.Name("NSWindowDidBecomeKeyNotification")
@@ -74,4 +74,23 @@ public enum NSWindow {
 public final class NSWorkspace: Sendable {
     public static let shared = NSWorkspace()
     public func urlForApplication(withBundleIdentifier: String) -> URL? { nil }
+}
+
+public struct CGEventType {
+    public init?(rawValue: UInt32) {}
+}
+
+/// How long the person has touched nothing: the engine's last word on it, which each question asks for anew.
+@MainActor
+public enum CGEventSource {
+    public enum State { case combinedSessionState }
+    /// Set by the shell: asks the engine.
+    public static var asks: (() -> Void)?
+    private static var heard: (idle: TimeInterval, at: TimeInterval)?
+    public static func told(idle: TimeInterval) { heard = (idle, ProcessInfo.processInfo.systemUptime) }
+    public static func secondsSinceLastEventType(_ state: State, eventType: CGEventType) -> TimeInterval {
+        asks?()
+        guard let heard else { return 0 }
+        return heard.idle + ProcessInfo.processInfo.systemUptime - heard.at
+    }
 }

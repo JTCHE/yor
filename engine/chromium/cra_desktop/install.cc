@@ -72,6 +72,7 @@ class CraParts : public ChromeBrowserMainExtraParts {
       StartBlocking(profile);
       // The live folders' requests are RunFetch's from here.
       ShellLibrary::Get().Send("", R"({"do":"fetches","on":true})");
+      ShellLibrary::Get().Send("", R"({"do":"hiddenPage","title":"ready"})");
       WatchMemory();
       InstallPictureControls(profile->GetPath());
       // The computer shuts down or the session ends: Chrome ends its process at once, without PostMainMessageLoopRun.

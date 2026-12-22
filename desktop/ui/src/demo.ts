@@ -546,7 +546,7 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
           else state.settings = { ...settings(found![command.n]!.page), lit: { row: found![command.n]!.row, n: ++made } };
           break;
         }
-        case "setSetting": if (command.title === "blockLists") blockLists = listsSheet(); else if (command.title === "keepActiveSites") keepActive = { sites: [], open: ["mail.example", "chat.example"] }; else values[command.title] = command.url; state.settings = settings(state.settings!.page); break;
+        case "setSetting": if (command.title === "blockLists") blockLists = listsSheet(); else if (command.title === "keepActiveSites") keepActive = { title: "Always keep these sites active", subtitle: "", empty: "Tabs on the sites you add here are never put to sleep or frozen, however long they stay hidden.", footnote: "", sites: [], open: ["mail.example", "chat.example"] }; else values[command.title] = command.url; state.settings = settings(state.settings!.page); break;
         case "setShortcut": { const s = state.settings!.shortcuts!.find((r) => r.id === command.title)!; s.custom = true; s.keys = command.n ? [`Ctrl+${String.fromCharCode(command.n)}`] : []; break; }
         case "cancelSpace": state.makingSpace = false; break;
         case "setIcon": case "tintIcon": {

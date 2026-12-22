@@ -5,14 +5,16 @@
   import { halves, t } from "./l10n";
   import type { Attachment } from "svelte/attachments";
   import Badge from "./DownloadBadge.svelte";
-  import type { Command, LittleState } from "./host";
+  import type { Command, LittleState, ShellState } from "./host";
+  import Hang from "./Hang.svelte";
   import Icon from "./Icon.svelte";
   import Lights from "./Lights.svelte";
   import look from "./little.json";
+  import type { MenuItem } from "./menus";
 
-  let { little, caption, back, bar, page = $bindable(), cover, send }: {
-    little: LittleState; /** Windows' buttons, at the right, not the Mac's circles. */ caption: boolean; back: boolean; /** The command bar is up. */ bar: boolean; page?: HTMLElement;
-    cover: (...moves: unknown[]) => Attachment<HTMLElement>; send: (c: Command) => void;
+  let { little, caption, back, bar, float, page = $bindable(), cover, send, open }: {
+    little: LittleState; /** Windows' buttons, at the right, not the Mac's circles. */ caption: boolean; back: boolean; /** The command bar is up. */ bar: boolean; /** Its strip's, when it hides until it is needed. */ float?: ShellState["floatBar"]; page?: HTMLElement;
+    cover: (...moves: unknown[]) => Attachment<HTMLElement>; send: (c: Command) => void; open: (items: MenuItem[], x: number, y: number) => void;
   } = $props();
   const act = (title: string, url?: string) => send({ do: "little", title, ...(url ? { url } : {}) });
   const tones = $derived(little.tones);
@@ -33,6 +35,23 @@
   }
   $effect(() => { if (bar || little.menu || little.extensionsOpen) unhover(); });
   $effect(() => unhover);
+
+  /** The profile's chip [LittleProfileChip]: the address is clear of it on both sides. */
+  let chipWidth = $state(0);
+  const clear = $derived(Math.max(80, chipWidth ? 4 + chipWidth + 8 : 80));
+  function pickProfile(event: MouseEvent) {
+    event.stopPropagation();
+    const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    open(little.profiles!.map((p) => ({ title: p.name, on: p.on, run: { do: "little", title: "profile", ...(p.id ? { url: p.id } : {}) } })), box.x, box.bottom + 4);
+  }
+
+  /** Two fingers across the strip [LittleBarSwipe]; the shell has their travel. */
+  let fingers = false;
+  export function wheeled(what: { phase: "began" | "ended"; touch: boolean }) {
+    if (what.phase === "began" ? !what.touch : !fingers) return;
+    fingers = what.phase === "began";
+    act(fingers ? "swipeBegan" : "swipeEnded");
+  }
 
   let asked = $state("");
   let selected = $state(0);
@@ -68,16 +87,17 @@
 <svelte:window bind:innerWidth={wide} bind:innerHeight={tall} />
 
 <div class={["little", { card: little.card, light: tones.light }]} style={colours}>
-  {#if !little.card}
-    <header data-drag style:height="{look.bar}px" style:padding-right={right ? `${right + look.right}px` : undefined}>
+  {#snippet strip()}
+    <header data-drag onwheel={(e) => { if (fingers) send({ do: "little", title: "swipe", x: -e.deltaX, y: -e.deltaY }); }} style:height="{look.bar}px" style:padding-right={right ? `${right + look.right}px` : undefined}>
       {#if !caption}<div class="lights"><Lights {send} /></div>{/if}
       {#if back}<button class="icon back" data-control style:left="{look.back - shift}px" aria-label={t("Go Back")} onpointerenter={(e) => hover(e, t("Go Back"), little.backKeys)} onpointerleave={unhover}
         onclick={() => act("goBack")}><Icon name="back" size={15} line={1.6} /></button>{/if}
       <div class="pill" data-control style:margin-left="{pillLeft}px" title={little.url} role="presentation" onclick={() => act("editURL")}>
-        <span class={["search", { insecure: little.insecure }]}>{#if little.insecure}
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" role="img" aria-label={t("Not secure")}><rect x="1.500" y="6.300" width="8" height="6" rx="1.300" /><path d="M7.500 6.200V4a2.300 2.300 0 0 1 4.600 0v1.300" /></svg>
-        {:else}<Icon name="search" size={15} line={1.6} />{/if}</span>
-        <button class="address" aria-label={t("Edit address")}>{little.host ?? little.url}</button>
+        {#snippet padlock()}<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" role="img" aria-label={t("Not secure")}><rect x="1.500" y="6.300" width="8" height="6" rx="1.300" /><path d="M7.500 6.200V4a2.300 2.300 0 0 1 4.600 0v1.300" /></svg>{/snippet}
+        {#if little.profile}
+          <button class="chip" bind:offsetWidth={chipWidth} aria-label={t("Change Profile")} aria-haspopup="menu" onclick={pickProfile}><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="5.900" /><path d="M5 5.300v.6M9 5.300v.6M4.500 8.400a2.900 2.900 0 0 0 5 0" /></svg><b>{little.profile}</b><Icon name="chevron" size={8} line={2.2} /></button>
+        {:else}<span class={["search", { insecure: little.insecure }]}>{#if little.insecure}{@render padlock()}{:else}<Icon name="search" size={15} line={1.6} />{/if}</span>{/if}
+        <button class="address" style:left="{clear}px" style:right="{clear}px" aria-label={t("Edit address")}>{#if little.profile && little.insecure}<i class="lock">{@render padlock()}</i>{/if}{little.host ?? little.url}</button>
         {#if little.extensions.length}<button class={["icon", { on: little.extensionsOpen }]} data-sites bind:this={puzzle} aria-label={t("Extensions")} aria-expanded={little.extensionsOpen}
           onpointerenter={(e) => hover(e, t("Extensions"))} onpointerleave={unhover} onclick={(e) => { e.stopPropagation(); act("extensions"); }}><Icon name="puzzle" size={16} line={1.4} /></button>{/if}
         <button class="icon link" aria-label={t("Copy URL")} onpointerenter={(e) => hover(e, t("Copy URL"), little.copyKeys)} onpointerleave={unhover} onclick={(e) => { e.stopPropagation(); act("copyURL"); }}><Icon name="link" size={16} line={1.5} /></button>
@@ -88,8 +108,9 @@
           onclick={() => act("menu")}><span class={{ up: little.menu }}><Icon name="chevron" size={12} line={2} /></span></button>{/if}
       </div>
     </header>
-  {/if}
-  <main bind:this={page}></main>
+  {/snippet}
+  {#if !little.card && !little.floats}{@render strip()}{/if}
+  <main class={{ whole: little.floats }} bind:this={page}>{#if little.floats}<Hang bar={float} height={look.bar} {cover} {send}>{@render strip()}</Hang>{/if}</main>
 
   {#if tip}<div class={["tip", { end: tip.end }]} role="tooltip" style:left={tip.end ? undefined : `${tip.x}px`} style:right={tip.end ? `${look.right + right}px` : undefined} {@attach cover(tip)}>{tip.text}{#if tip.keys}<span>{#each tip.keys.split("+") as key}<kbd>{key}</kbd>{/each}</span>{/if}</div>{/if}
 
@@ -145,10 +166,14 @@
   .back { position: absolute; top: 8px; width: 30px; height: 30px; }
   .pill { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 5px; height: 30px; padding-right: 2px; border-radius: 8px; background: var(--pill); }
   .pill:hover { background: var(--pillHover); }
-  .pill:has(.icon:hover) { background: var(--pill); }
+  .pill:has(.icon:hover), .pill:has(.chip:hover) { background: var(--pill); }
   .search { position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 34px; height: 30px; color: var(--icon); }
   .search.insecure { left: 4px; top: 4px; width: 22px; height: 22px; border-radius: 5px; color: var(--padlock); background: var(--padlockTile); }
-  .address { position: absolute; left: 80px; right: 80px; height: 30px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: 13px; color: var(--text); }
+  .chip { position: absolute; left: 4px; top: 4px; display: flex; align-items: center; height: 22px; padding: 0 6px; border-radius: 11px; font-size: 11px; color: var(--text); background: var(--chip); }
+  .chip:hover { color: var(--iconHot); background: var(--chipHover); }
+  .chip b { margin: 0 4px 0 3px; font-weight: 500; white-space: nowrap; }
+  .lock { display: inline-block; margin-right: 4px; vertical-align: -2px; color: var(--padlock); }
+  .address { position: absolute; height: 30px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: 13px; color: var(--text); }
   .open { flex: none; display: flex; height: 30px; overflow: hidden; border: 1px solid var(--buttonBorder); border-radius: 7px; background: var(--button); }
   .in { display: flex; align-items: center; gap: 6px; padding: 0 7px 0 9px; white-space: nowrap; font-size: 13px; font-weight: 500; color: var(--label); }
   .in span { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
@@ -160,6 +185,8 @@
   .up { rotate: 180deg; }
   /* The window's light rim round the page. */
   main { flex: 1; min-height: 0; margin: 0 1px 1px; box-shadow: 0 0 0 1px var(--left); }
+  main { position: relative; }
+  main.whole { margin-top: 1px; }
   .card main { box-shadow: none; }
 
   .tip { position: absolute; z-index: 3; top: 44px; display: flex; align-items: center; height: 28px; padding: 0 10px; border: 1px solid rgb(34 37 93); border-radius: 10px; translate: -50% 0; white-space: nowrap; font-size: 14px; font-weight: 600; color: rgb(222 223 253); background: rgb(10 13 75); pointer-events: none; }

@@ -21,9 +21,13 @@ extension Shell {
     var floatingState: FloatingState? {
         _ = floatingTurn
         guard floating.out, !sidebarVisible, library.page == nil else { return nil }
-        let margin = Double(FloatingSidebarGeometry.margin), spring = FloatingSidebarSpring.reveal(travel: sidebarWidth + margin)
+        let place = floatingPlace, margin = place.margin, spring = FloatingSidebarSpring.reveal(travel: sidebarWidth + margin)
         return .init(placed: floating.placed, edge: SidebarBackdrop.floatingEdgeAlpha(dark: true, enabled: store.settings.floatingSidebarOutline),
-                     spring: [spring.stiffness, spring.damping, spring.initialVelocity], margin: margin, corner: Double(FloatingSidebarGeometry.cornerRadius))
+                     spring: [spring.stiffness, spring.damping, spring.initialVelocity], margin: margin, corner: place.corner(card: appearance?.corner ?? DesktopAppearance.cardRadius))
+    }
+
+    var floatingPlace: DesktopFloating.Place {
+        .init(side: store.settings.sidebarSide, pageMargin: store.settings.pageMargin, fills: appearance?.fills == true)
     }
 
     /// A dialog covers the window.
@@ -47,10 +51,12 @@ extension Shell {
             now.look(.init(point: CGPoint(x: x, y: y), window: CGSize(width: width, height: height), pressed: n & 1 != 0, over: n & 2 != 0, active: n & 4 != 0),
                      sidebarWidth: sidebarWidth,
                      keepOut: .init(siteControlsOpen: siteControls, addressOpen: commandBar.isOpen && commandBar.mode == .editURL,
-                                    popoverOpen: sidebarHeld || themeEditor != nil || makingSpace),
-                     mayRetract: presentation.mayRetract, sheet: sheetUp, now: ProcessInfo.processInfo.systemUptime)
+                                    popoverOpen: sidebarHeld || folderPreviewState != nil || sitePreview != nil || themeEditor != nil || makingSpace),
+                     mayRetract: presentation.mayRetract, sheet: sheetUp, place: floatingPlace, now: ProcessInfo.processInfo.systemUptime)
             keep(now)
+            lookAtToolbar(command)
         case .pointerAway:
+            toolbarAway()
             var now = floating
             now.resignedActive(mayRetract: presentation.mayRetract)
             keep(now)
@@ -62,7 +68,7 @@ extension Shell {
                 hiddenByResize = false
             case "drag":
                 guard let by = command.x, var drag = resizing else { return false }
-                let outcome = drag.update(translation: by, speed: command.y ?? 0)
+                let outcome = drag.update(translation: store.settings.sidebarSide.place(dx: by), speed: command.y ?? 0)
                 resizing = drag
                 switch outcome {
                 case .hidden where !sidebarVisible && !hiddenByResize: sidebarWidth = SidebarWidth.minimum

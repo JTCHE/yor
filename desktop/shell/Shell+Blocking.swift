@@ -151,8 +151,12 @@ extension Shell {
             case "personal": store.settings.personalFiltersEnabled = on
             default: store.settings.setFilterList(list, enabled: on)
             }
-        case "add":
-            switch CustomBlocklist.adding(command.url ?? "", to: store.settings.customBlocklists, httpsOnly: false) {
+        case "file":
+            picksList = true
+            order("pickFile")
+        case "add", "picked":
+            let lists = store.settings.customBlocklists
+            switch action == "add" ? CustomBlocklist.adding(command.url ?? "", to: lists, httpsOnly: false) : CustomBlocklist.adding(URL(fileURLWithPath: command.path ?? "", isDirectory: false), to: lists) {
             case .invalid:
                 blockListProblem = L10n.tr("Enter the list’s web address, like https://example.com/list.txt.")
                 return true

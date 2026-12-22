@@ -109,6 +109,19 @@ extension Shell {
             guard item.isTab, let group = store.newGroup(with: id) else { return false }
             renaming = group
         case "colour" where parts.count == 2: return paint(item, parts[1])
+        // A favorite's Tile Color ▸ (SpaceColumnView's menu).
+        case "tile" where store.isFavorite(id):
+            let hex = parts.count == 2 ? parts[1] : nil
+            guard hex.map({ HexColor.components($0) != nil }) ?? true else { return false }
+            store.setTileColor(hex, for: [id])
+        // A favorite's Show Unread Badge, for its site.
+        case "unreadBadge":
+            guard badges(item) != nil, let host = item.tab.flatMap({ FavoriteBadge.host(of: $0.url) }) else { return false }
+            store.settings.toggleFavoriteBadge(host: host)
+        case "calendar" where parts.count == 2: return act(calendar: parts[1], item)
+        case "tileForAll" where store.isFavorite(id):
+            guard let space = store.space(store.focusedSpaceID) else { return false }
+            store.setTileColor(item.tab?.tileColor, for: store.favoriteTabs(in: space).map(\.id))
         case "undoNew" where item.isFolder: return undoesFromNameField(id, typed: item.title ?? "")
         case "noColour" where item.isTab: store.setTabColor(nil, for: id)
         case "noColour" where item.isFolder: store.setGroupColor(nil, for: id)

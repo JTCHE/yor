@@ -252,6 +252,7 @@ extension Shell {
             homeRow.order = hosts
         case "openFile":
             commandBar.close()
+            picksList = false
             order("pickFile")
         case "whatsNew": store.createTab(url: shared.updates.notes)
         case "dismissWhatsNew": store.settings.homePage.whatsNewDismissed = HomeWhatsNew.version(updatedTo: shared.updates.updatedTo?.description, choices: store.settings.homePage)
@@ -335,6 +336,12 @@ extension Shell {
     /// onOpenFile's panel, answered: the page may have gone since.
     func picked(file path: String?) -> Bool {
         guard little == nil, let path, HostPath.isAbsolute(path) else { return false }
+        if picksList {
+            picksList = false
+            var add = ShellCommand(do: .blockLists)
+            (add.title, add.path) = ("picked", path)
+            return showsBlockLists && run(blockLists: add)
+        }
         fill(with: URL(fileURLWithPath: path, isDirectory: false).absoluteString)
         return true
     }

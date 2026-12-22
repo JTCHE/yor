@@ -33,9 +33,14 @@ extension Shell {
         guard let blocks = blocksHere else { return [] }
         let pictures = store.settings.allowsAutoPictureInPicture(url: shownURL)
         let developer = store.settings.isDeveloperMode(url: shownURL)
-        return [.init(id: "developerMode", title: L10n.tr("Developer Mode"), detail: developer ? L10n.tr("On") : L10n.tr("Off"), on: developer),
+        var rows: [SiteControlsState.Setting] = [.init(id: "developerMode", title: L10n.tr("Developer Mode"), detail: developer ? L10n.tr("On") : L10n.tr("Off"), on: developer),
                 .init(id: "blocking", title: L10n.tr("Ad Blocking"), detail: blocks ? L10n.tr("On") : L10n.tr("Off · Reload page"), on: blocks),
                 .init(id: "autoPictureInPicture", title: L10n.tr("Automatic Picture-In-Picture"), detail: pictures ? L10n.tr("Allowed") : L10n.tr("Disabled"), on: pictures)]
+        if offersDarkSite {
+            let dark = store.settings.darkensSite(url: shownURL)
+            rows.append(.init(id: "darkWebsite", title: L10n.tr("Dark Website"), detail: dark ? L10n.tr("On") : L10n.tr("Off"), on: dark))
+        }
+        return rows
     }
 
     var siteControlsState: SiteControlsState? {
@@ -125,6 +130,10 @@ extension Shell {
             guard let action = command.title else { return false }
             // A switch leaves the panel open.
             if action == "blocking" { return toggleBlocking() }
+            if action == "darkWebsite" {
+                toggleDarkSite()
+                return true
+            }
             if action == "autoPictureInPicture" {
                 store.settings.toggleAutoPictureInPicture(url: shownURL)
                 return true
@@ -153,7 +162,10 @@ extension Shell {
         case "manageBoosts": openLibrary(.boosts, toggle: false)
         case "manageExtensions": store.createTab(url: DesktopExtensions.managePage)
         case "addExtension": store.createTab(url: DesktopExtensions.webStore)
-        case "allSiteSettings": if let page = SiteSettingsPage.url(for: shownURL) { store.createTab(url: page) }
+        case "allSiteSettings":
+            guard let page = SiteSettingsPage.url(for: shownURL) else { break }
+            // Over the page; a Peek's own waits on its tab (#1815).
+            if little == nil, let tab = store.selectedTabID, SiteSettingsPage.opensInPeek(fromPeek: shownPeek != nil) { _ = openPeek(page, from: tab) } else { store.createTab(url: page) }
         default: return false
         }
         return true

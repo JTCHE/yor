@@ -14,6 +14,8 @@ struct PanesState: Encodable {
         /// Its whole address, when a click edits it in place.
         var edit: String?
         var bar: DesktopPaneBar?
+        /// It hides until it is needed, and the page has its room.
+        var floats: Bool?
         /// Its Split View Options.
         var options: [[MenuRow]]
     }
@@ -22,6 +24,8 @@ struct PanesState: Encodable {
     /// The pinned extensions on the bars.
     var pins: [DesktopExtensions.Tile]
     var dividers: [DesktopSplit.Divider]
+    /// How far past its gap each is grabbed.
+    var grab = Double(SplitPaneLayout.Constants.handleHitOutset)
     var pill: Double
     var pillHover: Double
     /// Arc's ring round the focused pane, and its glow on a dark space.
@@ -100,7 +104,7 @@ extension Shell {
         var data = split?.split ?? SplitData()
         if let drag = dividerDrag, drag.split == split?.id { data = drag.now }
         return DesktopSplit(ids: store.paneTabIDs(for: selected), data: data, area: area,
-                            gap: PageMargin.splitGap(margin: PageMargin.arc, fillsWindow: false), grid: store.settings.splitGrid,
+                            gap: PageMargin.splitGap(margin: store.settings.pageMargin, fillsWindow: appearance?.fills == true), grid: store.settings.splitGrid,
                             stacking: store.settings.splitStacks, limit: store.splitPaneLimit, drop: paneDrop)
     }
 
@@ -128,6 +132,7 @@ extension Shell {
             guard let item = store.item(id), let frame = frames[id] else { return nil }
             return .init(id: id, title: item.displayTitle, frame: frame, focused: id == selected, empty: item.isEmptyTab, edit: editAddress(of: item),
                          bar: several || hasBar(item) ? bar(of: item, focused: id == selected, inSplit: several, pinned: pinned) : nil,
+                         floats: floatsWindowBar && !isDeveloper(item) ? true : nil,
                          options: several ? options(of: id) : [])
         }, pins: pins, dividers: split.dividers, pill: SplitPaneLook.pillWhite(darkSpace: dark, hovered: false), pillHover: SplitPaneLook.pillWhite(darkSpace: dark, hovered: true),
            ring: several || replaces != nil ? DesktopPalette.hex(store.focusedSpace.theme.shadedDark) : nil,
@@ -208,7 +213,7 @@ extension Shell {
 
     private func proposal(for id: UUID, x: Double, y: Double) -> SplitDropProposal.Target? {
         guard let split, store.item(id)?.isTab == true, !split.ids.contains(id) else { return nil }
-        return split.proposal(x: x, y: y, sidebarSide: sidebarVisible)
+        return split.proposal(x: x, y: y, sidebarSide: sidebarVisible, sidebarOn: store.settings.sidebarSide)
     }
 
     private func divide(_ command: ShellCommand) -> Bool {

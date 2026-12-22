@@ -3,7 +3,7 @@ import { t } from "./l10n";
 import type { IconName } from "./Icon.svelte";
 import type { AppMenuRow, Command, Download, IconOf, LiveMenuRow, PaneMenuRow, PaneState, Row, ShellState, Space, Swatch, Tile, TileMenuRow } from "./host";
 
-export type MenuItem = { title: string; /** A colour before it. */ dot?: string; /** Its shortcut. */ keys?: string; run?: Command; off?: boolean; on?: boolean; note?: true; /** Under the row before it. */ indent?: boolean; /** Folders deep. */ depth?: number; /** The interface's own. */ pick?: () => void; /** A page, its icon before the title. */ page?: string; /** One of Cra's. */ glyph?: IconName; /** Opens the icon picker at what shows this one's icon: in the dock, a card or the sidebar. */ icon?: { id: string; at: "sidebar" | "dock" | "card" }; /** A space's own, before its name. */ space?: IconOf; /** All of a name cut short. */ tip?: string; under?: MenuItem[]; /** A row of colours for the tab or group `id`: `drawn` is ringed, and a click on its `own` takes it off. */ colours?: { id: string; swatches: Swatch[]; drawn?: string; own?: boolean }; /** A live folder plugin, whose icon it has. */ mark?: string } | "line";
+export type MenuItem = { title: string; /** Its shortcut. */ keys?: string; run?: Command; off?: boolean; on?: boolean; note?: true; /** Under the row before it. */ indent?: boolean; /** Folders deep. */ depth?: number; /** The interface's own. */ pick?: () => void; /** A page, its icon before the title. */ page?: string; /** One of Cra's. */ glyph?: IconName; /** A 12 px dot of that colour, hollow without one [TileColor.swatch]. */ dot?: string; /** Opens the system's colours: what is picked goes to `act`. */ colour?: { id: string; act: string; value?: string }; /** Opens the icon picker at what shows this one's icon: in the dock, a card or the sidebar. */ icon?: { id: string; at: "sidebar" | "dock" | "card" }; /** A space's own, before its name. */ space?: IconOf; /** All of a name cut short. */ tip?: string; under?: MenuItem[]; /** A row of colours for the tab or group `id`: `drawn` is ringed, and a click on its `own` takes it off. */ colours?: { id: string; swatches: Swatch[]; drawn?: string; own?: boolean }; /** A live folder plugin, whose icon it has. */ mark?: string } | "line";
 
 const act = (id: string, title: string, url?: string): Command => ({ do: "act", id, title, ...(url ? { url } : {}) });
 /** SpaceMenuTitle: a space's name keeps 24 characters in a menu, whatever is around it. */
@@ -114,13 +114,30 @@ const archives = (id: string, near: { above: boolean; below: boolean }): MenuIte
   { title: t("Archive Tabs Below"), off: !near.below, run: act(id, "archiveBelow") }, { title: t("Archive Tabs Above"), off: !near.above, run: act(id, "archiveAbove") },
 ];
 
+/** [TileColor.presets] */
+const tileColours = (): [name: string, hex: string][] => [
+  [t("White"), "#FFFFFF"], [t("Light Gray"), "#D9D9DE"], [t("Graphite"), "#48484A"], [t("Black"), "#000000"], [t("Red"), "#FF453A"], [t("Orange"), "#FF9F0A"],
+  [t("Yellow"), "#FFD60A"], [t("Green"), "#30D158"], [t("Teal"), "#40C8E0"], [t("Blue"), "#0A84FF"], [t("Purple"), "#BF5AF2"], [t("Pink"), "#FF375F"],
+];
+
 /** SidebarMenus.tab and .favorite. */
 export function tabMenu(row: Row, pinned: boolean, space: Space, shell: Shown): MenuItem[] {
   const favorite = space.favorites.some((f) => f.id === row.id), open = row.id === space.selectedTab, web = /^https?:/.test(row.url ?? "");
+  const painted = tileColours(), own = row.tile && !painted.some(([, hex]) => hex === row.tile);
+  const tile: MenuItem = { title: t("Tile Color"), under: [
+    { title: t("Default"), dot: "", on: !row.tile, run: act(row.id, "tile:") }, ...painted.map(([title, hex]): MenuItem => ({ title, dot: hex, on: row.tile === hex, run: act(row.id, `tile:${hex}`) })),
+    ...(own ? [{ title: t("Custom"), dot: row.tile, on: true, run: act(row.id, `tile:${row.tile}`) }] : []), { title: t("Other Color…"), colour: { id: row.id, act: "tile", value: row.tile } }, "line",
+    { title: t("Use This Color for All Favorites"), run: act(row.id, "tileForAll") }] };
   return [
-    { title: t("Copy Link"), run: act(row.id, "copyLink") }, ...(/^https?:/.test(row.url ?? "") ? [{ title: t("Share…"), run: act(row.id, "shareLink") }] : []), "line",
+    ...(favorite && row.calendar ? [{ title: t("Live Calendar"), under: !row.calendar.on ? [{ title: t("Enable Live Calendar"), run: act(row.id, "calendar:on") }] : [
+      { title: row.calendar.status, off: true }, { title: t("Refresh"), run: act(row.id, "calendar:refresh") }, "line",
+      { title: t("Show Hover Preview"), on: row.calendar.hover, run: act(row.id, "calendar:hover") }, { title: t("Show Time to Next Meeting"), on: row.calendar.countdown, run: act(row.id, "calendar:countdown") },
+      { title: t("Show Next Meeting Link"), under: row.calendar.link.map((l) => ({ title: l.title, on: !!l.on, run: act(row.id, `calendar:${l.id}`) })) }] }, "line"] as MenuItem[] : []),
+    ...(favorite && row.badges !== undefined ? [{ title: t("Show Unread Badge"), on: row.badges, run: act(row.id, "unreadBadge") }, "line"] as MenuItem[] : []),
+    { title: t("Copy Link"), run: act(row.id, "copyLink") }, ...(web ? [{ title: t("Share…"), run: act(row.id, "shareLink") }] : []), "line",
     { title: t("Change Icon…"), icon: { id: row.id, at: "sidebar" } }, ...(row.icon ? [{ title: t("Use Site Icon"), run: { do: "setIcon", id: row.id } as Command }] : []),
     ...(shell.groups?.tabs && !favorite ? [{ title: t("Tab Color"), under: [colours(row, shell), { title: t("Remove Color"), off: !row.tint, run: act(row.id, "noColour") }] }] : []),
+    ...(favorite ? [tile] : []),
     { title: t("Rename…"), run: act(row.id, "rename") }, ...(row.renamed && !favorite ? [{ title: t("Use Page Title"), run: act(row.id, "usePageTitle") }] : []),
     ...(pinned && !row.liveIcon ? [{ title: t("Edit Pinned URL…"), run: act(row.id, "editPinned") }, { title: t("Replace Pinned URL with Current"), off: !row.away, run: act(row.id, "replacePin") }] : []),
     { title: row.muted ? t("Unmute") : t("Mute"), off: !row.muted && !row.audible, run: act(row.id, "mute") },

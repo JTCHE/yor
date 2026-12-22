@@ -28,7 +28,6 @@ namespace {
 // ToolbarMetrics' bar, and a Developer Mode site's (barHeight in toolbar.ts), the card's corner and SplitPaneLook's ring.
 constexpr int kBar = 32;
 constexpr int kDeveloperBar = 40;
-constexpr float kCorner = 6;
 constexpr int kRing = 2;
 
 // A list of a page, or a menu.
@@ -69,7 +68,7 @@ void Panes::Read(const base::DictValue& state) {
       const auto at = [&](std::string_view key) { return static_cast<float>(frame->FindDouble(key).value_or(0)); };
       next.push_back({.id = *id,
                       .frame = gfx::RectF(at("x"), at("y"), at("width"), at("height")),
-                      .bar = !bar ? 0 : bar->FindDict("developer") ? kDeveloperBar : kBar,
+                      .bar = !bar || pane->FindBool("floats").value_or(false) ? 0 : bar->FindDict("developer") ? kDeveloperBar : kBar,
                       .empty = pane->FindBool("empty").value_or(false)});
     }
   }
@@ -101,9 +100,10 @@ void Panes::Read(const base::DictValue& state) {
       ring_->SetCanProcessEventsWithinSubtree(false);
     }
     uint32_t rgb = 0;
-    if (*colour != ring_colour_ && colour->size() == 7 && base::HexStringToUInt(colour->substr(1), &rgb)) {
+    if ((*colour != ring_colour_ || ring_corner_ != corner_) && colour->size() == 7 && base::HexStringToUInt(colour->substr(1), &rgb)) {
       ring_colour_ = *colour;
-      ring_->SetBorder(views::CreateRoundedRectBorder(kRing, kCorner, SkColorSetA(rgb, SK_AlphaOPAQUE)));
+      ring_corner_ = corner_;
+      ring_->SetBorder(views::CreateRoundedRectBorder(kRing, corner_, SkColorSetA(rgb, SK_AlphaOPAQUE)));
     }
   }
 }
@@ -135,7 +135,7 @@ std::optional<gfx::Rect> Panes::PageAt(const std::string& id, const gfx::Rect& a
 
 gfx::RoundedCornersF Panes::CornersOf(const std::string& id) const {
   const Pane* pane = Find(id);
-  return pane && pane->bar ? gfx::RoundedCornersF(0, 0, kCorner, kCorner) : gfx::RoundedCornersF(kCorner);
+  return pane && pane->bar ? gfx::RoundedCornersF(0, 0, corner_, corner_) : gfx::RoundedCornersF(corner_);
 }
 
 std::optional<gfx::Rect> Panes::RingAt(const gfx::Rect& area) const {

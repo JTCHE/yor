@@ -1,7 +1,9 @@
 <script lang="ts">
   import { t } from "./l10n";
   import { untrack } from "svelte";
-  import type { Command, PaneState, PeekState } from "./host";
+  import type { Attachment } from "svelte/attachments";
+  import type { Command, PaneState, PeekState, ShellState } from "./host";
+  import Hang from "./Hang.svelte";
   import Icon from "./Icon.svelte";
   import type { MenuItem } from "./menus";
   import { moves } from "./motion";
@@ -11,20 +13,32 @@
 
   /** Arc's Peek (LittleWindowController+Peek): a card over the page, whose own page is the engine's, under a hole in the interface.
       While the card moves the interface draws it: `lands` says when the hole is there, `veil` when the page behind stands back. */
-  let { peek, area, card, lands, veil, send, open }: {
-    peek: PeekState; area: Box; card: Box; lands: (there: boolean) => void; veil: (on: boolean, moving: boolean) => void;
+  let { peek, area, card, float, cover, lands, veil, send, open }: {
+    peek: PeekState; area: Box; card: Box; float?: ShellState["floatBar"]; cover: (...moves: unknown[]) => Attachment<HTMLElement>; lands: (there: boolean) => void; veil: (on: boolean, moving: boolean) => void;
     send: (c: Command) => void; open: (items: MenuItem[], x: number, y: number) => void;
   } = $props();
   const id = untrack(() => peek.id);
   let moment = $state.raw<Moment>();
   let landed = $state(false), seen = $state(false), picture = $state(false);
-  const bar = $derived(peek.bar ? look.bar : 0);
+  const bar = $derived(peek.bar && !peek.floats ? look.bar : 0);
   const at = $derived<Moment>(moment ?? { ...card, opacity: 1, buttons: 1 });
   const s = $derived(card.w ? at.w / card.w : 1);
   const first = $derived(buttonsBeside(card)[0]!);
   const box = (r?: number[]): Box => (r ? { x: r[0]!, y: r[1]!, w: r[2]!, h: r[3]! } : area);
   const pane = $derived<PaneState>({ id, title: peek.title, frame: { x: 0, y: 0, width: card.w, height: card.h }, focused: true, empty: false, bar: peek.bar, options: [] });
   const act = (title: string, on?: boolean) => send({ do: "peek", id, title, on });
+
+  /** Two fingers over the page around the card [PeekSwipe]: to the right they close it. The shell has their travel, and the
+      card stays put meanwhile: its page is the engine's. */
+  let fingers = false;
+  export function wheeled(what: { phase: "began" | "ended"; touch: boolean }) {
+    if (what.phase === "began" ? !what.touch || phase !== "shown" : !fingers) return;
+    fingers = what.phase === "began";
+    act(fingers ? "swipeBegan" : "swipeEnded");
+  }
+  function wheel(event: WheelEvent) {
+    if (fingers && !(event.target as Element).closest?.("aside, .card, [data-pages]")) send({ do: "peek", id, title: "swipe", x: -event.deltaX, y: -event.deltaY });
+  }
 
   // Its page is where the card's is, drawn once the card has landed.
   $effect(() => send({ do: "peekPlace", id, at: [[card.x, card.y + bar, card.w, card.h - bar]], on: seen }));
@@ -82,11 +96,14 @@
   });
 </script>
 
+<svelte:window onwheel={wheel} />
+
 {#if phase !== "finding" && (moment || seen || landed)}
   <div class="card" data-peek={phase} style:left="{at.x}px" style:top="{at.y}px" style:width="{at.w}px" style:height="{at.h}px" style:opacity={at.opacity}
     style:box-shadow="0 0 {2 * look.shadowRadius}px rgb(0 0 0 / {look.shadowOpacity})" role="dialog" aria-label={peek.title || t("Peek")}>
     <div class="cut"><div class="content" style:width="{card.w}px" style:height="{card.h}px" style:transform={s === 1 ? undefined : `scale(${s})`}>
-      {#if peek.bar}<PaneBar {pane} width={card.w} several={false} icons={{}} {open} send={(c) => { if (c.do === "paneAct") act(c.title); }} />{/if}
+      {#snippet strip()}<PaneBar {pane} width={card.w} several={false} icons={{}} {open} send={(c) => { if (c.do === "paneAct") act(c.title); }} />{/snippet}
+      {#if peek.bar && !peek.floats}{@render strip()}{:else if peek.bar && landed}<Hang bar={float} height={look.bar} {cover} {send}>{@render strip()}</Hang>{/if}
       {#if !landed}<div class="page" style:background={peek.bar?.fill ?? "#fff"}>{#if picture}<img src="./peek/{id}.jpg" alt="" />{/if}</div>{/if}
     </div></div>
   </div>

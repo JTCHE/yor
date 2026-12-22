@@ -143,7 +143,7 @@ public struct DesktopLittle: Equatable, Sendable {
     /// The strip's and the menus' colours, in CSS.
     public struct Tones: Codable, Equatable, Sendable {
         public var light: Bool
-        public var left, right, pill, pillHover, text, icon, iconHot, iconHover: String
+        public var chip, chipHover, left, right, pill, pillHover, text, icon, iconHot, iconHover: String
         public var label, button, buttonBorder, buttonHover, badge, badgeText: String
         public var menuGlyph, menuPlaceholder, menuTitle, spaceName, padlock, padlockTile, highlight: String
     }
@@ -155,7 +155,7 @@ public struct DesktopLittle: Equatable, Sendable {
             return "rgb(\(v) \(v) \(v) / \((Double(w.alpha) * 1000).rounded() / 1000))"
         }
         let css = { (c: RGB) in DesktopPalette.css(c) }
-        return Tones(light: t.light, left: css(t.left), right: css(t.right), pill: wash(t.pill), pillHover: wash(t.pillHover), text: css(t.text), icon: css(t.icon),
+        return Tones(light: t.light, chip: wash(t.chip), chipHover: wash(t.chipHover), left: css(t.left), right: css(t.right), pill: wash(t.pill), pillHover: wash(t.pillHover), text: css(t.text), icon: css(t.icon),
                      iconHot: css(t.iconHot), iconHover: wash(t.iconHover), label: css(t.label), button: css(t.button), buttonBorder: css(t.buttonBorder),
                      buttonHover: css(t.buttonHover), badge: css(t.badge), badgeText: css(t.badgeText), menuGlyph: css(t.menuGlyph),
                      menuPlaceholder: css(t.menuPlaceholder), menuTitle: css(t.menuTitle), spaceName: css(t.spaceName), padlock: css(t.padlock),

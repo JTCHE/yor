@@ -134,13 +134,13 @@ extension Shared {
 
 extension Shell {
     var keepActiveState: DesktopKeepActive? {
-        guard settingsPage == .environment, showsKeepActive else { return nil }
-        return .init(store.settings, addresses: store.allTabs().filter { !store.isIncognito(item: $0.id) }.compactMap { $0.tab?.url })
+        guard let list = showsKeepActive, settingsPage == (list == .active ? .environment : .pages) else { return nil }
+        return .init(store.settings, list: list, addresses: store.allTabs().filter { !store.isIncognito(item: $0.id) }.compactMap { $0.tab?.url })
     }
 
     /// `title`: "add" the site `url`, or a new one to type; to the site `id`: "host" (`url`), "subdomains" (`on`), "remove"; "close".
     func run(keepActive command: ShellCommand) -> Bool {
-        guard showsKeepActive else { return false }
+        guard let list = showsKeepActive else { return false }
         let act: DesktopKeepActive.Act
         switch (command.title, command.id) {
         case ("add", _): act = .add(command.url ?? "")
@@ -152,13 +152,13 @@ extension Shell {
             return true
         default: return false
         }
-        return DesktopKeepActive.act(act, in: &store.settings)
+        return DesktopKeepActive.act(act, on: list, in: &store.settings)
     }
 
     func closeKeepActive() {
-        guard showsKeepActive else { return }
-        showsKeepActive = false
-        _ = DesktopKeepActive.act(.close, in: &store.settings)
+        guard let list = showsKeepActive else { return }
+        showsKeepActive = nil
+        _ = DesktopKeepActive.act(.close, on: list, in: &store.settings)
     }
 }
 

@@ -11,6 +11,39 @@
     "buttonHover": "light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.08))",
     "shadow": "light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.35))"
   },
+  "folder": { "width": 240.0, "corner": 10.0, "search": 48.0, "inset": 4.0, "pitch": 45.0, "row": 44.0, "rowCorner": 4.0, "side": 4.0, "icon": 20.0, "text": 36.0, "gap": 4.0, "window": 18.0, "scale": 0.8 },
+  "folderMs": { "show": 380, "motion": 100, "grace": 100 },
+  "folderTones": {
+    "fill": "light-dark(rgb(250 249 242), rgb(25 24 23))",
+    "edge": "light-dark(rgb(165 164 159), rgb(41 41 41))",
+    "highlight": "light-dark(rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.1))",
+    "title": "light-dark(rgb(0 0 0 / 0.85), rgb(255 255 255 / 0.83))",
+    "secondary": "light-dark(rgb(0 0 0 / 0.5), rgb(255 255 255 / 0.55))",
+    "row": "light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.078))",
+    "line": "light-dark(rgb(233 232 225), rgb(255 255 255 / 0.08))"
+  },
+  "site": { "width": 238.0, "corner": 10.0, "mail": 84.0, "page": 36.0, "inset": 11.0, "hoverInset": 3.0, "button": 32.0, "buttonInset": 9.5, "buttonGap": 8.0, "hour": 42.0, "left": 42.0, "right": 5.0, "openScale": 0.8, "closeScale": 0.95 },
+  "siteMs": { "show": 250, "open": 75, "grace": 150, "close": 70 },
+  "siteTones": {
+    "fill": "light-dark(rgb(250 249 242), rgb(25 24 23))",
+    "edge": "light-dark(rgb(165 164 159), rgb(63 62 60))",
+    "line": "light-dark(rgb(233 232 225), rgb(255 255 255 / 0.08))",
+    "text": "light-dark(rgb(0 0 0 / 0.85), rgb(255 255 255 / 0.9))",
+    "secondary": "light-dark(rgb(0 0 0 / 0.5), rgb(255 255 255 / 0.5))",
+    "hover": "light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.07))",
+    "now": "light-dark(rgb(104 85 14), rgb(255 240 199))",
+    "muted": "light-dark(rgb(0 0 0 / 0.7), rgb(255 255 255 / 0.78))",
+    "event": "light-dark(rgb(0 0 0 / 0.07), rgb(56 56 56))",
+    "eventHover": "light-dark(rgb(0 0 0 / 0.11), rgb(69 69 69))",
+    "eventTime": "light-dark(rgb(0 0 0 / 0.55), rgb(255 255 255 / 0.6))",
+    "gear": "light-dark(rgb(228 228 228), rgb(255 255 255 / 0.24))",
+    "gearHover": "light-dark(rgb(218 218 218), rgb(255 255 255 / 0.3))",
+    "plus": "light-dark(rgb(255 255 255), rgb(36 36 36))",
+    "plusHover": "light-dark(rgb(242 242 242), rgb(51 51 51))",
+    "plusRing": "light-dark(rgb(207 207 206), rgb(255 255 255 / 0.14))",
+    "glyph": "light-dark(rgb(35 35 35), rgb(255 255 255 / 0.9))",
+    "buttonShadow": "light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.35))"
+  },
   "jump": { "side": 28.0, "inset": 7.0, "fill": "#EDEDF0", "arrow": "#252528", "arrowSize": 13.0, "hover": 1.0747330960854091, "press": 0.9288256227758007, "hoverMs": 120, "pressMs": 80, "scrollMs": 200 },
   "tip": { "tabMs": 1500, "rename": "Double-click to rename" }
 }

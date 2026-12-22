@@ -51,8 +51,8 @@ Netflix ou Disney+, ni la synchro avec un vrai Mac.
 ### Ce qui n'est qu'approché
 
 - Réglages : une page au-dessus de la fenêtre, pas une fenêtre à part. Les onglets sont ceux du Mac, avec les pages à gauche ; la recherche (Ctrl+F) ne trouve
-  que les lignes qui existent ici. Il manque les onglets IA et Extensions, la page Previews, et les lignes sans effet hors du Mac ou qui demandent le moteur (taille des
-  onglets, couleurs, coins, sites sombres, DNS, traduction, économie d'énergie, sons…). « Click beside the Library closes it » retient aussi le clic droit. L'éditeur de thème est opaque.
+  que les lignes qui existent ici. Il manque les onglets IA et Extensions, et les lignes sans effet hors du Mac ou qui demandent le moteur
+  (DNS, traduction, économie d'énergie, sons…). « Click beside the Library closes it » retient aussi le clic droit. L'éditeur de thème est opaque.
 - Page d'accueil : sans la lumière qui court autour de la recherche à l'arrivée, ni la dictée, ni le fond d'écran du bureau.
   « Try It for a Week » manque : il faudrait connaître le navigateur par défaut d'avant.
 - Fond : sans la transparence du bureau. Sans compositeur, la fenêtre a un bord de 4 px.
@@ -60,7 +60,7 @@ Netflix ou Disney+, ni la synchro avec un vrai Mac.
 - Synchro : le Mac doit choisir le même dossier (« Use a Folder… »). L'iPhone ne lit qu'iCloud : il ne voit pas ce dossier.
   Un Easel reçu d'un Mac ne s'ouvre pas.
 - Icônes : les SF Symbols n'existent que chez Apple. Leurs dessins viennent d'Ionicons (les 56 d'Arc) et de Phosphor ; un
-  symbole sans équivalent prend le plus proche, et son nom est gardé. « More folder icons » n'a pas encore son réglage.
+  symbole sans équivalent prend le plus proche, et son nom est gardé. « More folder icons » a son réglage.
 - Bibliothèque : pas de bouton « Share Cra », un fichier ne se glisse pas
   hors de la liste, et le balayage à deux doigts ne l'ouvre pas.
 - Médias : la vignette d'une vidéo est sa première image, lue dans le fichier quand elle approche de l'écran, sans vignette gardée. Les fichiers
@@ -72,19 +72,22 @@ Netflix ou Disney+, ni la synchro avec un vrai Mac.
   feuille de Cra. En vue partagée, la barre de Zap est sous tous les volets. Le bouton des outils de développement ne sait pas
   s'ils ont été fermés autrement. Vérifié par `boosts_test`.
 - Extensions : la fenêtre d'une extension est celle de Chrome ; son menu n'a ni ses propres lignes ni l'accès aux sites.
-- Centre de contrôle du site : sans Partager ni captures ; des réglages du site, seulement « Ad Blocking ».
-- Split View : un séparateur s'attrape sur ses 10 px, pas sur 4 px de plus de chaque côté. L'image qui suit un onglet
+- Centre de contrôle du site : sans Partager ni captures ; des réglages du site, sans « Developer Mode ».
+- Aperçus à côté d'un favori : l'agenda et Outlook sont lus sur une page cachée du moteur (`cra_desktop/hidden_pages.cc`), avec les
+  cookies du profil, comme sur Mac. Jamais essayé avec un vrai compte Google ou Microsoft. `previews_test` n'a pas encore été lancé.
+- Peek : deux doigts vers la droite le ferment, mais la carte ne suit pas les doigts.
+- Split View : l'image qui suit un onglet
   glissé est celle de sa ligne, pas la carte de 216 × 238 px. Pas de « Share Split View… » ; un split
   renommé s'ouvre sur son premier volet, pas sur le dernier utilisé.
-- Peek : pas de fermeture en balayant à deux doigts, pas de barre qui se cache toute seule, et « Quitter le site ? » n'est pas
+- Peek : pas de fermeture en balayant à deux doigts, et « Quitter le site ? » n'est pas
   demandé à la fermeture. Une page qui s'ouvre avec des
   dimensions (une connexion) reste une fenêtre de Chrome.
-- Little Windows : pas d'animation d'agrandissement à l'ouverture, pas de balayage sur la barre, pas de barre qui se cache
-  toute seule, pas de pastille de profil. Ctrl+Alt+N ne marche que dans Cra, pas depuis les autres applications. Beaucoup de
+- Little Windows : pas d'animation d'agrandissement à l'ouverture, pas de balayage sur la barre,
+  pas de pastille de profil. Ctrl+Alt+N ne marche que dans Cra, pas depuis les autres applications. Beaucoup de
   bureaux Linux gardent Alt-clic pour déplacer les fenêtres : il n'atteint alors pas la page.
 - Barre flottante : fond opaque, comme sur Mac avec « Réduire la transparence », et non la page floutée. Elle ne sort pas
-  au-dessus d'une page en plein écran, ni à droite. Sous Wayland, le pointeur hors de la fenêtre n'est pas connu. Le clic
-  qui ferme le parcours au clavier n'atteint pas la page. Le réglage de la marge des pages n'est pas pris en compte.
+  au-dessus d'une page qui a pris l'écran. Sous Wayland, le pointeur hors de la fenêtre n'est pas connu. Le clic
+  qui ferme le parcours au clavier n'atteint pas la page.
 - Blocage des pubs : pas de « Choose File… » pour une liste, pas de réglage du DNS sécurisé ni d'anti-empreinte dans Privacy.
   Au tout premier lancement, une page ouverte dans la première seconde peut passer avant que les listes soient lues.
   `NETWORK=1 scripts/test-desktop-browser.sh <dossier> strict_test` essaie Strict avec les vraies listes.

@@ -148,7 +148,7 @@ describe("the rows' menus", () => {
     expect(w.menu(w.row("Docs"))).toEqual(["Copy Link", "Share…", "—", "Change Icon…", "Rename…", "Edit Pinned URL…", "(Replace Pinned URL with Current)", "(Mute)", "Cast…", "—", "Open in Split View", "Duplicate", "Add to Favorites", "Move to ▸", "Move to Folder ▸", "—", "(Unload Tab)", "Remove Pin"]);
     w.choose("Edit Pinned URL…");
     expect(w.last("act")).toEqual({ do: "act", id: "p", title: "editPinned" });
-    expect(w.menu(document.querySelector(".favorites button")!)).toEqual(["Copy Link", "Share…", "—", "Change Icon…", "Rename…", "Edit Pinned URL…", "(Replace Pinned URL with Current)", "(Mute)", "—", "Open in Split View", "Duplicate", "—", "Unload Tab", "Close Tab", "Remove Favorite"]);
+    expect(w.menu(document.querySelector(".favorites button")!)).toEqual(["Copy Link", "Share…", "—", "Change Icon…", "Tile Color ▸", "Rename…", "Edit Pinned URL…", "(Replace Pinned URL with Current)", "(Mute)", "—", "Open in Split View", "Duplicate", "—", "Unload Tab", "Close Tab", "Remove Favorite"]);
   });
   it("a folder, and Tidy Tabs' header", () => {
     tell();
