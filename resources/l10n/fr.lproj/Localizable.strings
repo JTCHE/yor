@@ -2698,3 +2698,15 @@
 "Title" = "Titre";
 "Easel tools" = "Outils de l’easel";
 "Change Font" = "Changer de police";
+
+/* DownloadRow.swift, LinkPreview.swift, KeyBindings.swift */
+"Cancelled · from %@" = "Annulé · depuis %@";
+"Open %@ in Peek" = "Ouvrir %@ dans un Peek";
+"Open %@ in Split View" = "Ouvrir %@ en écran partagé";
+"Open %@ in a Little Window" = "Ouvrir %@ dans une petite fenêtre";
+"Open %@ in a new window" = "Ouvrir %@ dans une nouvelle fenêtre";
+"Open %@ in a new tab and focus it" = "Ouvrir %@ dans un nouvel onglet et l’afficher";
+"Open %@ in a new tab" = "Ouvrir %@ dans un nouvel onglet";
+"Go to Last Tab" = "Aller au dernier onglet";
+"Go to Tab %@" = "Aller à l’onglet %@";
+"Netflix and other protected videos play once Cra restarts" = "Netflix et les autres vidéos protégées marcheront après un redémarrage de Cra";
