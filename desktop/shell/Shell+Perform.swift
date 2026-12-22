@@ -6,7 +6,7 @@ import Foundation
 extension Shell {
     /// Commands the engine runs on the shown page or its window, by Cra's own ids (cra_view.cc's kEngineCommands).
     static let engineCommands: Set<String> = [
-        "goForward", "reload", "hardReload", "stop", "print", "savePageAs", "find", "findNext", "findPrevious", "zoomIn", "zoomOut",
+        "goForward", "reload", "hardReload", "stop", "print", "savePageAs", "zoomIn", "zoomOut",
         "resetZoom", "viewSource", "devTools", "jsConsole", "inspectElement", "taskManager", "cast",
         "closeWindow",
     ]
@@ -24,7 +24,7 @@ extension Shell {
 
     /// Whether this app has the command yet: one that would do nothing isn't listed and leaves its keys to the page.
     static func has(_ id: String) -> Bool {
-        engineCommands.contains(id) || own.contains(id) || splitCommands.contains(id) || LiveFolderPluginStore.shared.entry(forCommand: id) != nil
+        engineCommands.contains(id) || own.contains(id) || splitCommands.contains(id) || findCommands.contains(id) || LiveFolderPluginStore.shared.entry(forCommand: id) != nil
             || ["item", "space", "moveTabToSpace", "splitPane"].contains { id.hasPrefix($0) && Int(id.dropFirst($0.count)) != nil }
     }
 
@@ -74,6 +74,7 @@ extension Shell {
     func perform(_ id: String, held: Int = 0) {
         guard offers(id), !isOnboarding && asking == nil || id == "closeWindow" else { return }
         store.recordCommandUse(id)
+        if little != nil, Self.findCommands.contains(id) { return perform(find: id) }
         if little != nil, perform(little: id) { return }
         let barOpen = commandBar.isOpen, tabBefore = store.selectedTabID, spaceBefore = store.focusedSpaceID, openings = commandBar.openings
         defer {
@@ -83,6 +84,7 @@ extension Shell {
                 commandBar.close()
             }
         }
+        if Self.findCommands.contains(id) { return perform(find: id) }
         if let peek = shownPeek, perform(peek: id, on: peek, held: held) { return }
         if Self.engineCommands.contains(id) { return order(id, id: tabBefore) }
         if addLiveFolder(command: id) { return }
@@ -113,7 +115,7 @@ extension Shell {
             guard let item = current.flatMap(store.item), let url = item.tab?.url else { break }
             order("copy", text: CleanURL.markdown(title: item.displayTitle, url: url))
             toast("Copied URL as Markdown")
-        case "goBack": order("goBack", id: current)
+        case "goBack": goBack(current)
         case "toggleSidebar":
             // From the Library over a hidden sidebar, the tab list stays (pinSidebarFromLibrary).
             leaveLibrary()
@@ -194,16 +196,29 @@ extension Shell {
     }
 
     /// MainWindowController.closeTab: a Today tab is archived; a pinned one keeps its row and unloads; a favorite is
-    /// only deselected.
+    /// only deselected. The pages that go with it are asked first.
     func close(_ id: UUID, commandW: Bool = false) {
+        guard store.item(id)?.isTab == true else { return }
+        let pinned = store.isPinned(id)
+        leave(.tab(id, commandW: commandW), asking: TabCloseQuestion.pages(tab: id, pinned: pinned, unloads: pinned && pinnedClose(id) == .unloadToPinnedPage,
+                                                                          panes: store.paneTabIDs(for: id), loaded: hasPage))
+    }
+
+    private func isAway(_ id: UUID) -> Bool { store.item(id)?.tab.map { !$0.savedURL.isEmpty && $0.url != $0.savedURL } ?? false }
+
+    private func pinnedClose(_ id: UUID) -> CloseSuccessor.PinnedClose {
+        CloseSuccessor.pinnedClose(isFavorite: store.isFavorite(id), fromItsMenu: false, audible: audible.contains(id), awayFromPinnedPage: isAway(id))
+    }
+
+    func closeNow(_ id: UUID, commandW: Bool = false) {
         guard store.item(id)?.isTab == true else { return }
         guard store.isPinned(id) else {
             if commandW { store.archiveTabClosedWithCommandW(id) } else { store.archiveTab(id, reason: .manual) }
             return
         }
         let window = store.activeWindowID, wasSelected = store.selectedTabID == id
-        let away = store.item(id)?.tab.map { !$0.savedURL.isEmpty && $0.url != $0.savedURL } ?? false
-        switch CloseSuccessor.pinnedClose(isFavorite: store.isFavorite(id), fromItsMenu: false, audible: audible.contains(id), awayFromPinnedPage: away) {
+        let away = isAway(id)
+        switch pinnedClose(id) {
         case .deselectKeepingPage, .deselectGoingHome:
             store.favoritesClosedWithCmdW.insert(id)
             if wasSelected { store.selectTab(store.closeSuccessor(ofDeselectedFavorite: id, window: window)) }

@@ -1,0 +1,308 @@
+import CraCore
+import Foundation
+
+/// What a window has over its pages, and asks them.
+struct PageTurn: Equatable {
+    var link = DesktopLink()
+    var find: DesktopFind?
+    /// The last words searched here, which the bar opens with.
+    var searched = ""
+    var history: PageExtras.History?
+    /// Which side's menu the page's history was asked for.
+    var historyAsked: (page: UUID, forward: Bool)?
+    var histories = 0
+    /// Ctrl+F waits for the page's selection.
+    var finds = 0
+
+    static func == (a: PageTurn, b: PageTurn) -> Bool {
+        (a.link, a.find, a.searched, a.history, a.histories, a.finds) == (b.link, b.find, b.searched, b.history, b.histories, b.finds)
+            && a.historyAsked?.page == b.historyAsked?.page && a.historyAsked?.forward == b.historyAsked?.forward
+    }
+}
+
+struct PageExtras: Encodable {
+    /// The link under the pointer, over the page it is in.
+    struct Link: Encodable { var page: UUID; var address, lead, emphasis, trail, fill: String }
+    struct Find: Encodable { var page: UUID; var query: String; var matches: String?; var none: Bool?; var focus: Int }
+    struct Popups: Encodable {
+        struct Row: Encodable { var n: Int; var title, url: String }
+        var page: UUID
+        var title, heading: String
+        var rows: [Row]
+        var all, allow: String?
+        var allowed: Bool?
+    }
+    /// Back's or Forward's menu: `n` is new each time.
+    struct History: Encodable, Equatable {
+        struct Row: Encodable, Equatable { var n: Int; var title, url: String }
+        var n: Int
+        var page: UUID
+        var forward: Bool
+        var rows: [Row]
+        var fill, hover, ink: String
+    }
+    var link: Link?
+    var find: Find?
+    /// Of each page on screen that has some.
+    var popups: [Popups]?
+    var history: History?
+}
+
+extension Shell {
+    static let findCommands: Set<String> = ["find", "findNext", "findPrevious", "useSelectionForFind", "jumpToSelection"]
+
+    var pageExtras: PageExtras? {
+        let panes = little != nil ? [littlePage?.id].compactMap { $0 } : store.selectedTabID.map(store.paneTabIDs) ?? [], shown = panes + [shownPeek?.id].compactMap { $0 }
+        let popups = shown.compactMap(popupsState)
+        let find = pageTurn.find.flatMap { f -> PageExtras.Find? in
+            guard f.page == shownPage else { return nil }
+            var matches: String?
+            if case .matches(let text) = f.trailing { matches = text }
+            return .init(page: f.page, query: f.query, matches: matches, none: f.trailing == .notFound ? true : nil, focus: f.focus)
+        }
+        let extras = PageExtras(link: linkState(shown), find: find, popups: popups.isEmpty ? nil : popups, history: pageTurn.history.flatMap { shown.contains($0.page) ? $0 : nil })
+        return extras.link == nil && extras.find == nil && extras.popups == nil && extras.history == nil ? nil : extras
+    }
+
+    private func linkState(_ shown: [UUID]) -> PageExtras.Link? {
+        let link = pageTurn.link
+        guard let page = link.page, shown.contains(page) else { return nil }
+        let surface: LinkPreview.Surface = little != nil ? .littleWindow : peeks[page] != nil ? .peek : .tab
+        let grouped = little == nil && store.item(page) != nil && store.groupLinkClickSlot(link.address, from: page, clickModifiers: DesktopLittle.modifiers(held: 6), clickAge: 0) != nil
+        let text = link.text(surface: surface, inGroup: grouped, incognito: incognito, settings: store.settings)
+        let theme = little != nil ? (store.space(littleTarget) ?? store.focusedSpace).theme : store.focusedSpace.theme
+        let fill = LinkPreview.fill(themeColor: theme.resolved(systemDark: shownDark).paletteSource)
+        return .init(page: page, address: link.address, lead: text.lead, emphasis: text.emphasis, trail: text.trail,
+                     fill: Self.css(fill))
+    }
+
+    private static func css(_ c: RGB) -> String { "rgb(\([c.r, c.g, c.b].map { String(Int(($0 * 255).rounded())) }.joined(separator: " ")))" }
+
+    private func popupsState(_ page: UUID) -> PageExtras.Popups? {
+        // A Little Window has no tabs to open them in.
+        guard little == nil, let waiting = shared.popups[page]?.waiting, !waiting.isEmpty else { return nil }
+        let url = peeks[page]?.url ?? store.item(page)?.tab?.url ?? ""
+        return .init(page: page, title: BlockedPopups.buttonTitle(count: waiting.count), heading: BlockedPopups.heading(count: waiting.count),
+                     rows: waiting.map { .init(n: $0.id, title: BlockedPopups.menuTitle(url: $0.url), url: $0.url) },
+                     all: waiting.count > 1 ? BlockedPopups.openAllTitle(count: waiting.count) : nil, allow: BlockedPopups.allowTitle(pageURL: url),
+                     allowed: shared.popupsAllowed.contains(page) ? true : nil)
+    }
+
+    /// Whether Back does something: a tab a link opened closes to where it came from.
+    func goesBack(_ page: UUID?, _ nav: PageNav) -> Bool {
+        guard !nav.back, little == nil, let page, store.item(page)?.isTab == true else { return nav.back }
+        return store.backStep(page, canGoBack: false) != .none
+    }
+
+    // MARK: Commands
+
+    /// What pages say, and what is done over them; nil for another command. A page's address and load are only looked at.
+    func run(page command: ShellCommand) -> Bool? {
+        switch command.do {
+        case .pageChanged:
+            if let id = command.id, id == pageTurn.find?.page, let url = command.url, !url.isEmpty, pageTurn.find?.moved(to: url) == true { closeFind() }
+            return nil
+        case .pageNav:
+            if let id = command.id, id == pageTurn.find?.page, pageTurn.find?.loading(command.on == true) == true { search(forward: true) }
+            return nil
+        // Its keys go up in another window.
+        case .deactivateWindow:
+            pageTurn.link.holds(0)
+            return nil
+        case .pageAnswered:
+            guard let id = command.id, let on = command.on, let answer = shared.leaves.answered(id, leaves: on) else { return false }
+            switch answer {
+            case .closes(let what, let window): (shared.windows[window] ?? self).leave(what)
+            case .stays(let what, let window): (shared.windows[window] ?? self).stay(what)
+            }
+        case .lastCloses: quit()
+        case .pagePopups:
+            guard let id = command.id, let told = command.text.flatMap({ try? JSONDecoder().decode(PopupList.self, from: Data($0.utf8)) }) else { return false }
+            var list = shared.popups[id] ?? BlockedPopups()
+            list.update(ids: told.ids, urls: told.urls)
+            shared.popups[id] = list.listed.isEmpty ? nil : list
+            if command.on == true { shared.popupsAllowed.insert(id) } else { shared.popupsAllowed.remove(id) }
+        case .linkHover:
+            guard let id = command.id else { return false }
+            pageTurn.link.hovers(command.url ?? "", on: id)
+        case .findFound:
+            guard let id = command.id, id == pageTurn.find?.page, let n = command.n else { return false }
+            pageTurn.find?.found(n, active: Int(command.x ?? 0))
+        case .pageZoomed:
+            guard let level = command.x else { return false }
+            toast(PageZoomSteps.label(level: level))
+        case .pageHistory:
+            guard let id = command.id, let json = command.text, let asked = pageTurn.historyAsked, asked.page == id else { return false }
+            pageTurn.historyAsked = nil
+            pageTurn.histories += 1
+            let rows = BackForwardMenu.rows(history: json, direction: asked.forward ? .forward : .back)
+            let tones = ArcMenuTones(theme: store.focusedSpace.theme.resolved(systemDark: shownDark), dark: shownDark)
+            pageTurn.history = rows.isEmpty ? nil : .init(n: pageTurn.histories, page: id, forward: asked.forward, rows: rows.map { .init(n: $0.entryID, title: $0.title, url: $0.url) },
+                                                          fill: Self.css(tones.fill), hover: Self.css(tones.hover), ink: Self.css(tones.ink))
+        case .appAsked: return askForApp(command)
+        case .page: return act(overPage: command)
+        default: return nil
+        }
+        return true
+    }
+
+    private struct PopupList: Decodable { var ids: [Int]; var urls: [String] }
+
+    /// The interface's `title`, about the page `id` or the one shown.
+    private func act(overPage command: ShellCommand) -> Bool {
+        guard let page = command.id ?? shownPage else { return false }
+        switch command.title {
+        case "find":
+            guard let text = command.text, page == pageTurn.find?.page else { return false }
+            if pageTurn.find?.types(text) == true { search(forward: true) }
+        case "findNext", "findPrevious": search(forward: command.title == "findNext")
+        case "findClose": closeFind()
+        // `on`: Forward's.
+        case "history":
+            pageTurn.historyAsked = (page, command.on == true)
+            order("tellHistory", id: page)
+        case "historyClosed": pageTurn.history = nil
+        // `on`: Ctrl was held, its page opens in a new tab.
+        case "goTo":
+            guard let history = pageTurn.history, let row = history.rows.first(where: { $0.n == command.n }) else { return false }
+            pageTurn.history = nil
+            guard BackForwardMenu.pick(commandHeld: command.on == true) == .newTab else {
+                order("goToEntry", id: history.page, n: row.n)
+                break
+            }
+            let source = peeks[history.page]?.source ?? history.page
+            if store.item(source) == nil { shared.newWindow(from: self, url: row.url) } else {
+                store.createTab(url: row.url, title: row.title, in: store.spaceID(ofItem: source), select: true, referrer: source)
+            }
+        // `n`: that one, else all.
+        case "popup": openPopups(command.n, of: page)
+        case "allowPopups": order("allowPopups", id: page, n: command.on == true ? 1 : 0)
+        default: return false
+        }
+        return true
+    }
+
+    // MARK: "Leave site?"
+
+    /// Closes at once what has no page to ask, else once each has answered.
+    func leave(_ what: DesktopPageLeaves.What, asking pages: [UUID]) {
+        guard !pages.isEmpty else { return leave(what) }
+        shared.leaves.ask(what, pages: pages, window: window)
+        for page in pages { order("leavePage", id: page) }
+    }
+
+    private func leave(_ what: DesktopPageLeaves.What) {
+        within {
+            switch what {
+            case .tab(let id, let commandW): closeNow(id, commandW: commandW)
+            case .archive(let id): store.archiveTab(id, reason: .manual)
+            case .peek(let id): forget(id)
+            case .back(let id, let referrer):
+                store.item(referrer) == nil ? closeNow(id) : store.closeToReferrer(id, referrer: referrer, window: window)
+            }
+        }
+    }
+
+    private func stay(_ what: DesktopPageLeaves.What) {
+        guard case .peek(let id) = what, let peek = peeks[id] else { return }
+        peeks.comesBack(id)
+        closedPeek = nil
+        order("peekSource", id: id, text: peek.source.uuidString, n: 1)
+    }
+
+    func archive(_ id: UUID) { leave(.archive(id), asking: hasPage(id) ? [id] : []) }
+
+    func hasPage(_ id: UUID) -> Bool { shared.pages[id] != nil }
+
+    /// The closing Peek is out of sight: its page is asked behind it.
+    func peekGone(_ id: UUID) {
+        guard peeks.gone(id) else { return }
+        leave(.peek(id), asking: hasPage(id) ? [id] : [])
+    }
+
+    /// Back on a tab with no page before.
+    func goBack(_ id: UUID?) {
+        guard let id, case .close(let referrer) = store.backStep(id, canGoBack: pageNavs[id]?.back == true) else { return order("goBack", id: id) }
+        leave(.back(id, to: referrer), asking: hasPage(id) ? [id] : [])
+    }
+
+    // MARK: Find in page
+
+    func perform(find id: String) {
+        guard let page = shownPage else { return }
+        guard let command = FindCommand(action: id) else { return order("showSelection", id: page) }
+        let shown = pageTurn.find?.page == page
+        switch command.effect(barShown: shown) {
+        case .search(let forward): search(forward: forward)
+        case .showBar, .searchSelection:
+            pageTurn.finds += 1
+            let mine = pageTurn.finds
+            shared.ask(page, FindCommand.selectionScript) { [weak self] selection in
+                guard let self, self.pageTurn.finds == mine else { return }
+                self.pageTurn.finds += 1
+                let query = command == .useSelection ? selection.trimmingCharacters(in: .whitespacesAndNewlines) : FindCommand.query(fromSelection: selection)
+                if let query, !query.isEmpty { self.openFind(query, on: page) } else if command != .useSelection { self.openFind(nil, on: page) }
+            }
+            guard command != .useSelection else { break }
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(FindCommand.selectionWait))
+                guard let self, self.pageTurn.finds == mine else { return }
+                self.pageTurn.finds += 1
+                self.openFind(nil, on: page)
+            }
+        }
+    }
+
+    private func openFind(_ text: String?, on page: UUID) {
+        guard page == shownPage else { return }
+        let new = pageTurn.find?.page != page
+        if new {
+            if let old = pageTurn.find?.page { order("findStop", id: old) }
+            let url = littlePage?.id == page ? littlePage?.url : peeks[page]?.url ?? store.item(page)?.tab?.url
+            pageTurn.find = DesktopFind(page: page, address: url ?? "", query: text ?? pageTurn.searched)
+        } else { pageTurn.find?.opens(text) }
+        // A closed bar's words are found again from the first.
+        if new || text != nil { search(forward: true) }
+        order("focusInterface")
+    }
+
+    private func search(forward: Bool) {
+        guard let find = pageTurn.find else { return }
+        pageTurn.searched = find.query
+        if find.query.isEmpty { order("findStop", id: find.page) } else { order("findText", id: find.page, text: find.query, n: forward ? 1 : 0) }
+    }
+
+    func closeFind() {
+        guard let find = pageTurn.find else { return }
+        pageTurn.find = nil
+        order("findStop", id: find.page, n: 1)
+        if find.page == shownPage { order("focusPage") }
+    }
+
+    // MARK: Another program
+
+    /// False: Chromium asks, with its own dialog.
+    private func askForApp(_ command: ShellCommand) -> Bool {
+        guard let n = command.n, let name = command.title, !name.isEmpty else { return false }
+        let page = command.id.flatMap { id in littlePage?.id == id ? littlePage?.url : peeks[id]?.url ?? store.item(id)?.tab?.url }
+        let ask = AppLinks.ask(app: name, initiator: command.url, rememberable: command.on == true, pageHost: page.flatMap { URL(string: $0)?.host })
+        let always = ask.alwaysAllow.map { [DialogAction($0, role: .secondary)] } ?? []
+        // The sheet has no box to tick: "Always allow" is a button, as "Quit, and don't ask again" is.
+        return self.ask(DesktopDialog(title: ask.title, message: ask.message, actions: [DialogAction("Open \(name)"), .cancel] + always)) { [shared] button, _ in
+            shared.tellEngine("answerApp", text: button == 0 ? "open" : button == 2 ? "always" : "cancel", n: n)
+        }
+    }
+}
+
+extension Shared {
+    /// The engine has the page no more.
+    func pageWent(_ id: UUID) {
+        popups[id] = nil
+        popupsAllowed.remove(id)
+        for shell in windows.values {
+            shell.pageTurn.link.gone(id)
+            if shell.pageTurn.find?.page == id { shell.pageTurn.find = nil }
+            if shell.pageTurn.history?.page == id { shell.pageTurn.history = nil }
+        }
+    }
+}

@@ -88,7 +88,7 @@ extension Shell {
         return true
     }
 
-    private func forget(_ id: UUID) {
+    func forget(_ id: UUID) {
         peeks[id] = nil
         pageNavs[id] = nil
         connections[id] = nil
@@ -117,7 +117,7 @@ extension Shell {
             guard let peek = peeks[id] else { return false }
             switch command.title {
             case "landed": peeks.landed(id)
-            case "gone": if peek.isClosing { forget(id) }
+            case "gone": peekGone(id)
             case "close": close(peek: id, by: .closeButton)
             case "background": close(peek: id, by: .background)
             case "expand": expand(peek, held: command.on == true)
@@ -143,7 +143,7 @@ extension Shell {
             closedPeek = .init(url: peek.url, tabID: peek.source, closedAt: store.clock.now)
             order("peekLeave", id: id, text: peeks.again(id))
             // Whatever the engine and the interface do, it goes.
-            after(1) { $0.forget(id) }
+            after(1) { $0.peekGone(id) }
         }
     }
 
