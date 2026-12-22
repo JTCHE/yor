@@ -79,11 +79,6 @@ class DraftHousekeepingTests(unittest.TestCase):
         self.assertIn("scripts/draft-housekeeping.py", (ROOT / "CONTRIBUTING.md").read_text())
         self.assertIn("quiet for 3 days", (ROOT / "CONTRIBUTING.md").read_text())
 
-    def test_it_runs_daily_and_takes_no_mac(self):
-        workflow = (ROOT / ".github/workflows/draft-housekeeping.yml").read_text()
-        self.assertRegex(workflow, r'cron: "\d+ \d+ \* \* \*"')
-        self.assertEqual(workflow.count("runs-on:"), 1)
-        self.assertIn("runs-on: ubuntu-latest", workflow)
 
 
 if __name__ == "__main__":

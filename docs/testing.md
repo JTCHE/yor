@@ -1,5 +1,8 @@
 # Testing
 
+On GitHub, this repository runs one workflow, `desktop-release.yml`: the Windows and Linux packages, on a `desktop-v*` tag. The
+CI, nightly and release jobs named below are Cra for Mac's, in its own repository; here the tests are run by hand.
+
 How Cra is tested, what runs when, and the numbers that gate a change (GitHub #44, #45).
 Commands for each piece are in [development.md](development.md#tests).
 

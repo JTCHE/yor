@@ -41,7 +41,7 @@ CORE_MIN = 85.0
 NOT_HARNESSES = {"scripts/test-update.sh", "scripts/test.sh"}
 # The Windows and Linux version's, run in Linux containers by podman and never on a Mac (Tests/test_harnesses.py).
 ON_LINUX = {f"scripts/test-{name}.sh" for name in (
-    "core-linux", "desktop-browser", "desktop-browser-windows", "desktop-host", "desktop-installer-windows", "desktop-shell",
+    "core-linux", "desktop-browser", "desktop-browser-windows", "desktop-host", "desktop-installer-windows", "desktop-plugins", "desktop-shell",
     "desktop-shell-windows", "desktop-store", "packages-linux")}
 JOBS = max(1, int(os.environ.get("CRA_TEST_JOBS") or os.cpu_count() or 1))
 # One at a time, never two at once, beside the other suites: windows ordered on screen or sheets that need the
