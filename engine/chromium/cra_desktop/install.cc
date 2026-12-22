@@ -34,6 +34,7 @@
 #include "cra_desktop/install_prompt.h"
 #include "cra_desktop/interface_ui.h"
 #include "cra_desktop/media.h"
+#include "cra_desktop/page_asks.h"
 #include "cra_desktop/page_menu.h"
 #include "cra_desktop/page_orders.h"
 #include "cra_desktop/page_tells.h"
@@ -215,6 +216,7 @@ void Install() {
       return true;
     }
     const char* how = disposition == WindowOpenDisposition::kNewForegroundTab   ? "newTab"
+                      : disposition == WindowOpenDisposition::kNewPopup         ? "newTab"
                       : disposition == WindowOpenDisposition::kNewWindow        ? "window"
                       : disposition == WindowOpenDisposition::kNewBackgroundTab ? "behind"
                       : disposition == WindowOpenDisposition::kNewSplitView     ? "split"
@@ -243,6 +245,8 @@ void Install() {
   g_page_window = &CraView::PageWindow;
   g_page_menu_built = &BuildPageMenu;
   g_page_menu_command = &RunPageMenu;
+  g_test_copy = base::Environment::Create()->HasVar("CRA_DATA_DIR");
+  InstallPageAsks();
   InstallPageTells();
   g_document_factories = &AddMediaFactory;
   g_boost_tint = &BoostTint;

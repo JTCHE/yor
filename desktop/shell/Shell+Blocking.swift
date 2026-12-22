@@ -58,6 +58,7 @@ extension Shared {
         watch({ ($0.store.settings.adAwayEnabled ? ["adaway"] : []) + ($0.store.settings.anudeepEnabled ? ["anudeep"] : []) }) { BlockLists.shared.setBundledSources($0) }
         watch({ $0.store.settings.customBlocklists }) { BlockLists.shared.set(addresses: $0, clock: LiveScheduler.shared) }
         watch({ $0.store.settings.activePersonalFilters }) { BlockLists.shared.setPersonal($0) }
+        watch({ $0.store.settings.fingerprintingProtection }) { [weak self] in self?.tellEngine("fingerprinting", n: $0 ? 1 : 0) }
         watch({ $0.store.settings.httpsOnly }) { [weak self] in self?.tellEngine("httpsOnly", n: $0 ? 1 : 0) }
         let refresh: () -> Void = { [weak self] in
             guard let self else { return }

@@ -290,6 +290,11 @@ extension Shell {
                 guard asked != .behind, asked != .split, asked != .download,
                       DesktopPeeks.opens(url, from: tab.url, shiftClick: asked == .window, newTab: asked == .newTab, held: held, age: age,
                                          fromPinned: store.isPinned(id), settings: settings) else { return false }
+                // Its page is made already, and answers the one that asked: it goes in the Peek itself (adoptPage).
+                if opener, asked == .newTab {
+                    pageTurn.peeksPopup = id
+                    return false
+                }
                 openPeek(url, from: id)
                 return true
             }

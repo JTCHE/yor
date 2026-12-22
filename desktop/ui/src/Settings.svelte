@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Command, SettingRow, SettingsState, ShortcutRow } from "./host";
   import BlockLists from "./BlockLists.svelte";
+  import LinkHandlers from "./LinkHandlers.svelte";
   import Icon from "./Icon.svelte";
   import { moves } from "./motion";
   import Profiles from "./Profiles.svelte";
@@ -191,6 +192,7 @@
     {/if}
     {/if}
     </div>
+    {#if settings.linkHandlers}<LinkHandlers sites={settings.linkHandlers} {send} />{/if}
     {#if settings.blockLists}<BlockLists lists={settings.blockLists} {send} />{/if}
   </div>
 </div>

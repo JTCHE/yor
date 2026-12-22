@@ -185,11 +185,15 @@ std::vector<Rules*>& AllRules() {
   return *rules;
 }
 
+// patches/cra-prefs.patch has it, and patches/fingerprinting-protection.patch follows it.
+constexpr char kFingerprinting[] = "cra.fingerprinting_protection";
+
 // What a profile that opens later starts from.
 struct Latest {
   std::string revision;
   base::FilePath file;
   std::optional<bool> https_only;
+  std::optional<bool> fingerprinting;
 };
 Latest& TheLatest() {
   static base::NoDestructor<Latest> latest;
@@ -265,6 +269,9 @@ void StartBlocking(Profile* profile) {
   if (!TheLatest().revision.empty()) {
     rules->Take(TheLatest().revision, TheLatest().file);
   }
+  if (TheLatest().fingerprinting) {
+    profile->GetPrefs()->SetBoolean(kFingerprinting, *TheLatest().fingerprinting);
+  }
   if (TheLatest().https_only) {
     profile->GetPrefs()->SetBoolean(prefs::kHttpsOnlyModeEnabled, *TheLatest().https_only);
   }
@@ -295,6 +302,13 @@ bool RunBlocking(const base::DictValue& run) {
       TheLatest().file = PathFromShell(text);
       for (Rules* rules : AllRules()) {
         rules->Take(*revision, TheLatest().file);
+      }
+    }
+  } else if (*verb == "fingerprinting") {
+    TheLatest().fingerprinting = on;
+    for (Rules* rules : AllRules()) {
+      if (rules->profile()) {
+        rules->profile()->GetPrefs()->SetBoolean(kFingerprinting, on);
       }
     }
   } else if (*verb == "httpsOnly") {

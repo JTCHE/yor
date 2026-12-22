@@ -27,6 +27,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_user_data.h"
 #include "cra_desktop/cra_view.h"
+#include "cra_desktop/privacy.h"
 #include "cra_desktop/shell_library.h"
 #include "url/gurl.h"
 #include "url/origin.h"
@@ -60,6 +61,23 @@ void PopupsChanged(content::WebContents* contents) {
   const bool allowed = settings && settings->GetContentSetting(page, page, ContentSettingsType::POPUPS) == CONTENT_SETTING_ALLOW;
   Tell(contents, "pagePopups",
        base::DictValue().Set("on", allowed).Set("text", base::WriteJson(base::DictValue().Set("ids", std::move(ids)).Set("urls", std::move(urls))).value_or("{}")));
+}
+
+// The page that has the screen, the pointer or the keyboard: once none has, it is the one that let go.
+bool TellTaken(content::WebContents* contents, int type, bool force, bool full) {
+  static base::NoDestructor<base::WeakPtr<content::WebContents>> last;
+  if (!contents) {
+    if (*last && type == 0) {
+      Tell(last->get(), "pageTook", base::DictValue().Set("n", 0));
+      last->reset();
+    }
+    return false;
+  }
+  if (!Tell(contents, "pageTook", base::DictValue().Set("n", type).Set("on", force).Set("x", full ? 1 : 0))) {
+    return false;
+  }
+  *last = contents->GetWeakPtr();
+  return true;
 }
 
 // What the page's searches find, for as long as the page is there.
@@ -140,6 +158,8 @@ bool AskForApp(content::WebContents* contents, const GURL& url, const std::optio
 
 void InstallPageTells() {
   blocked_content::PopupBlockerTabHelper::SetCraListChangedCallback(base::BindRepeating(&PopupsChanged));
+  g_is_page = [](content::WebContents* contents) { return !CraView::TabAnywhere(contents).empty(); };
+  g_exclusive_access = &TellTaken;
   g_target_url = [](content::WebContents* source, const GURL& url) {
     if (!source || CraView::TabAnywhere(source).empty()) {
       return false;
@@ -184,6 +204,10 @@ bool RunPageOrder(content::WebContents* contents, const std::string& id, const b
         break;
       }
     }
+  } else if (*verb == "showCertificate") {
+    ShowCertificate(contents);
+  } else if (*verb == "exitFullscreen") {
+    contents->ExitFullscreen(/*will_cause_resize=*/true);
   } else if (*verb == "showSelection") {
     contents->CenterSelection();
   } else {

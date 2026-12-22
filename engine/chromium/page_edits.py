@@ -9,6 +9,13 @@ PROFILE = "chrome/browser/profiles/profile_impl.cc"
 PROGRAMS = "chrome/browser/ui/views/external_protocol_dialog.cc"
 MENU = "chrome/browser/renderer_context_menu/render_view_context_menu.cc"
 VIEW = "content/browser/renderer_host/render_widget_host_view_aura.cc"
+ASKS = "chrome/browser/ui/views/javascript_tab_modal_dialog_view_views.cc"
+ASKED = "chrome/browser/ui/javascript_dialogs/javascript_tab_modal_dialog_manager_delegate_desktop.cc"
+PASSWORDS = "chrome/browser/ui/views/passwords/password_bubble_view_base.cc"
+TAB_DIALOGS = "chrome/browser/ui/views/tab_dialogs_views.cc"
+DELEGATE = "chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc"
+OS_LINKS = "chrome/browser/custom_handlers/chrome_protocol_handler_registry_delegate.cc"
+TAKEN = "chrome/browser/ui/exclusive_access/exclusive_access_manager.cc"
 SPELLING = "chrome/browser/spellchecker/spellcheck_hunspell_dictionary.cc"
 
 EDITS = [
@@ -91,4 +98,60 @@ EDITS = [
      "gfx::Rect RenderWidgetHostViewAura::GetBoundsInScreenWithoutTransform() {\n"
      "  if (gfx::Rect column; widget_type_ == WidgetType::kFrame && cra_desktop::g_page_window &&\n"
      "                        cra_desktop::g_page_window(window_, &column)) {\n    return column;\n  }\n"),
+    # A page's alert(), confirm() and prompt() in Cra's sheet, over the page (patches/cra-native-page-dialogs).
+    (ASKS, '#include "chrome/browser/ui/views/javascript_tab_modal_dialog_view_views.h"\n',
+     '#include "chrome/browser/ui/views/javascript_tab_modal_dialog_view_views.h"\n\n#include "cra_desktop/page_ask_hook.h"\n'),
+    (ASKS, "    base::OnceClosure dialog_force_closed_callback) {\n  return (new JavaScriptTabModalDialogViewViews(\n",
+     "    base::OnceClosure dialog_force_closed_callback) {\n"
+     "  if (cra_desktop::g_page_dialog) {\n"
+     "    if (auto asked = cra_desktop::g_page_dialog(web_contents_, title, dialog_type, message_text, default_prompt_text, dialog_callback)) {\n"
+     "      return asked;\n    }\n  }\n  return (new JavaScriptTabModalDialogViewViews(\n"),
+    (ASKED, '#include "chrome/browser/profiles/profile.h"\n', INCLUDE + '#include "chrome/browser/profiles/profile.h"\n'),
+    (ASKED, "bool JavaScriptTabModalDialogManagerDelegateDesktop::IsWebContentsForemost() {\n",
+     "bool JavaScriptTabModalDialogManagerDelegateDesktop::IsWebContentsForemost() {\n"
+     "  if (cra_desktop::g_page_in_sight && cra_desktop::g_page_in_sight(web_contents_)) {\n    return true;\n  }\n"),
+    # The window a page asks for with a size (a sign-in) is a tab of Cra's, or a Peek, never a window of Chrome's.
+    (DELEGATE, "  if (disposition == ui::mojom::WindowOpenDisposition::kNewSplitView &&\n      !user_gesture) {\n",
+     "  if (disposition == ui::mojom::WindowOpenDisposition::kNewPopup && source && cra_desktop::g_is_page && cra_desktop::g_is_page(source)) {\n"
+     "    disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;\n  }\n\n"
+     "  if (disposition == ui::mojom::WindowOpenDisposition::kNewSplitView &&\n      !user_gesture) {\n"),
+    (DELEGATE, "  chrome::ConfigureTabGroupForNavigation(popup_delegate->nav_params());\n",
+     "  if (NavigateParams* asked = popup_delegate->nav_params(); asked->disposition == ui::mojom::WindowOpenDisposition::kNewPopup && source &&\n"
+     "                                                            cra_desktop::g_is_page && cra_desktop::g_is_page(source)) {\n"
+     "    asked->disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;\n  }\n\n"
+     "  chrome::ConfigureTabGroupForNavigation(popup_delegate->nav_params());\n"),
+    # A site that asks as it loads to open a kind of link (Gmail) asks in Cra's card too (patches/cra-link-handlers).
+    (DELEGATE, "      PageSpecificContentSettingsDelegate::FromWebContents(web_contents);\n  if (!user_gesture) {\n",
+     "      PageSpecificContentSettingsDelegate::FromWebContents(web_contents);\n"
+     "  if (!user_gesture && !(cra_desktop::g_is_page && cra_desktop::g_is_page(web_contents))) {\n"),
+    (OS_LINKS, '#include "build/build_config.h"\n', '#include "build/build_config.h"\n' + INCLUDE),
+    (OS_LINKS, "::RegisterWithOSAsDefaultClient(\n    const std::string& protocol,\n    DefaultClientCallback callback) {\n",
+     "::RegisterWithOSAsDefaultClient(\n    const std::string& protocol,\n    DefaultClientCallback callback) {\n"
+     "  if (cra_desktop::g_test_copy) {\n    std::move(callback).Run(true);\n    return;\n  }\n"),
+    # What a page takes, said in Cra's toast (patches/cra-exclusive-access-notice).
+    (TAKEN, '#include "chrome/browser/app_mode/app_mode_utils.h"\n', '#include "chrome/browser/app_mode/app_mode_utils.h"\n' + INCLUDE),
+    (TAKEN, "    ExclusiveAccessBubbleHideCallback first_hide_callback,\n    bool force_update) {\n",
+     "    ExclusiveAccessBubbleHideCallback first_hide_callback,\n    bool force_update) {\n"
+     "  if (cra_desktop::g_exclusive_access) {\n"
+     "    content::WebContents* tab = fullscreen_controller_.exclusive_access_tab();\n"
+     "    if (!tab) {\n      tab = pointer_lock_controller_.exclusive_access_tab();\n    }\n"
+     "    if (!tab) {\n      tab = keyboard_lock_controller_.exclusive_access_tab();\n    }\n"
+     "    if (cra_desktop::g_exclusive_access(tab, GetExclusiveAccessExitBubbleType(), force_update,\n"
+     "                                        fullscreen_controller_.IsFullscreenForBrowser())) {\n"
+     "      exclusive_access_context_->UpdateExclusiveAccessBubble(\n"
+     "          {.origin = GetExclusiveAccessBubbleOrigin(), .type = EXCLUSIVE_ACCESS_BUBBLE_TYPE_NONE},\n"
+     "          std::move(first_hide_callback));\n      return;\n    }\n  }\n"),
+    # "Save password?" in Cra's sheet (patches/cra-password-save-prompt).
+    (PASSWORDS, '#include "chrome/browser/profiles/profile.h"\n', INCLUDE + '#include "chrome/browser/profiles/profile.h"\n'),
+    (PASSWORDS, "void PasswordBubbleViewBase::ShowBubble(content::WebContents* web_contents,\n                                        DisplayReason reason) {\n",
+     "void PasswordBubbleViewBase::ShowBubble(content::WebContents* web_contents,\n                                        DisplayReason reason) {\n"
+     "  if (cra_desktop::g_password_prompt &&\n"
+     "      cra_desktop::g_password_prompt(web_contents, reason == LocationBarBubbleDelegateView::USER_GESTURE)) {\n    return;\n  }\n"),
+    (PASSWORDS, "void PasswordBubbleViewBase::CloseCurrentBubble() {\n",
+     "void PasswordBubbleViewBase::CloseCurrentBubble() {\n"
+     "  if (cra_desktop::g_password_prompt_closes) {\n    cra_desktop::g_password_prompt_closes(nullptr);\n  }\n"),
+    (TAB_DIALOGS, '#include "build/build_config.h"\n', '#include "build/build_config.h"\n' + INCLUDE),
+    (TAB_DIALOGS, "void TabDialogsViews::HideManagePasswordsBubble() {\n",
+     "void TabDialogsViews::HideManagePasswordsBubble() {\n"
+     "  if (cra_desktop::g_password_prompt_closes) {\n    cra_desktop::g_password_prompt_closes(web_contents_);\n  }\n"),
 ]

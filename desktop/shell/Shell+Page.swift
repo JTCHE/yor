@@ -9,7 +9,9 @@ struct PageTurn: Equatable {
     var searched = ""
     var history: PageExtras.History?
     /// Which side's menu the page's history was asked for.
-    var historyAsked: (page: UUID, forward: Bool)?
+    /// The pinned tab whose pop-up, on its way, goes in a Peek.
+    var peeksPopup: UUID?
+    var historyAsked: (page: UUID, forward: Bool, newTab: Bool)?
     var histories = 0
     /// Ctrl+F waits for the page's selection.
     var finds = 0
@@ -46,6 +48,13 @@ struct PageExtras: Encodable {
     /// Of each page on screen that has some.
     var popups: [Popups]?
     var history: History?
+    /// The sheet over each page that asks something.
+    struct Ask: Encodable { var page: UUID; var n: Int; var dialog: DesktopDialog.Look }
+    var asks: [Ask]?
+    /// The address shown is of a page anyone on the way can read (DeveloperBarAddress).
+    var insecure: Bool?
+    /// It has the whole screen: only what Cra says shows over it.
+    var full: Bool?
 }
 
 extension Shell {
@@ -60,8 +69,10 @@ extension Shell {
             if case .matches(let text) = f.trailing { matches = text }
             return .init(page: f.page, query: f.query, matches: matches, none: f.trailing == .notFound ? true : nil, focus: f.focus)
         }
-        let extras = PageExtras(link: linkState(shown), find: find, popups: popups.isEmpty ? nil : popups, history: pageTurn.history.flatMap { shown.contains($0.page) ? $0 : nil })
-        return extras.link == nil && extras.find == nil && extras.popups == nil && extras.history == nil ? nil : extras
+        let extras = PageExtras(link: linkState(shown), find: find, popups: popups.isEmpty ? nil : popups, history: pageTurn.history.flatMap { shown.contains($0.page) ? $0 : nil },
+                                asks: asksState(shown), insecure: DeveloperBarAddress.glyph(url: shownURL) == .insecure ? true : nil,
+                                full: shownPage.flatMap { shared.taken[$0]?.hasScreen } == true ? true : nil)
+        return extras.link == nil && extras.find == nil && extras.popups == nil && extras.history == nil && extras.asks == nil && extras.insecure == nil && extras.full == nil ? nil : extras
     }
 
     private func linkState(_ shown: [UUID]) -> PageExtras.Link? {
@@ -134,11 +145,30 @@ extension Shell {
         case .pageHistory:
             guard let id = command.id, let json = command.text, let asked = pageTurn.historyAsked, asked.page == id else { return false }
             pageTurn.historyAsked = nil
+            if asked.newTab {
+                if let row = BackForwardMenu.newTabPage(history: json, direction: asked.forward ? .forward : .back) { openHistoryPage(row.url, row.title, from: id) }
+                break
+            }
             pageTurn.histories += 1
             let rows = BackForwardMenu.rows(history: json, direction: asked.forward ? .forward : .back)
             let tones = ArcMenuTones(theme: store.focusedSpace.theme.resolved(systemDark: shownDark), dark: shownDark)
             pageTurn.history = rows.isEmpty ? nil : .init(n: pageTurn.histories, page: id, forward: asked.forward, rows: rows.map { .init(n: $0.entryID, title: $0.title, url: $0.url) },
                                                           fill: Self.css(tones.fill), hover: Self.css(tones.hover), ink: Self.css(tones.ink))
+        // `n`: ExclusiveAccessNotice; `x`: the window was full screen before.
+        case .pageTook:
+            guard let id = command.id, let n = command.n else { return false }
+            var taken = shared.taken[id] ?? DesktopPageTaken()
+            let says = taken.takes(n, force: command.on == true, windowWasFull: command.x == 1, little: little != nil)
+            shared.taken[id] = taken.isNothing ? nil : taken
+            if let says { toast(says) }
+        // True: it was the press that leaves; else the page has it.
+        case .fullscreenEscape:
+            guard let id = shownPage, let outcome = shared.taken[id]?.pressesEscape(at: ProcessInfo.processInfo.systemUptime, offerTime: Self.toastTime) else { return false }
+            guard outcome == .exitFullscreen else {
+                toast(DesktopPageTaken.again)
+                return false
+            }
+            order("exitFullscreen", id: id)
         case .appAsked: return askForApp(command)
         case .page: return act(overPage: command)
         case .openLinkInLittle:
@@ -161,8 +191,9 @@ extension Shell {
         case "findNext", "findPrevious": search(forward: command.title == "findNext")
         case "findClose": closeFind()
         // `on`: Forward's.
-        case "history":
-            pageTurn.historyAsked = (page, command.on == true)
+        // historyTab: Ctrl was held on the button, and the nearest page opens in a new tab.
+        case "history", "historyTab":
+            pageTurn.historyAsked = (page, command.on == true, command.title == "historyTab")
             order("tellHistory", id: page)
         case "historyClosed": pageTurn.history = nil
         // `on`: Ctrl was held, its page opens in a new tab.
@@ -173,16 +204,22 @@ extension Shell {
                 order("goToEntry", id: history.page, n: row.n)
                 break
             }
-            let source = peeks[history.page]?.source ?? history.page
-            if store.item(source) == nil { shared.newWindow(from: self, url: row.url) } else {
-                store.createTab(url: row.url, title: row.title, in: store.spaceID(ofItem: source), select: true, referrer: source)
-            }
+            openHistoryPage(row.url, row.title, from: history.page)
         // `n`: that one, else all.
         case "popup": openPopups(command.n, of: page)
+        case "answer": return answer(page: page, command)
         case "allowPopups": order("allowPopups", id: page, n: command.on == true ? 1 : 0)
         default: return false
         }
         return true
+    }
+
+    /// MainWindowController.openHistoryPage: in a new tab in front; the page stays where it is.
+    private func openHistoryPage(_ url: String, _ title: String, from page: UUID) {
+        let source = peeks[page]?.source ?? page
+        if store.item(source) == nil { shared.newWindow(from: self, url: url) } else {
+            store.createTab(url: url, title: title, in: store.spaceID(ofItem: source), select: true, referrer: source)
+        }
     }
 
     // MARK: "Leave site?"
@@ -302,6 +339,8 @@ extension Shared {
     func pageWent(_ id: UUID) {
         popups[id] = nil
         popupsAllowed.remove(id)
+        pageAsks[id] = nil
+        taken[id] = nil
         for shell in windows.values {
             shell.pageTurn.link.gone(id)
             if shell.pageTurn.find?.page == id { shell.pageTurn.find = nil }

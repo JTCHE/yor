@@ -54,10 +54,13 @@
 #include "cra_desktop/install_prompt.h"
 #include "cra_desktop/interface_ui.h"
 #include "cra_desktop/media.h"
+#include "cra_desktop/link_handlers.h"
+#include "cra_desktop/page_asks.h"
 #include "cra_desktop/page_orders.h"
 #include "cra_desktop/page_tells.h"
 #include "cra_desktop/permission_prompt.h"
 #include "cra_desktop/shell_library.h"
+#include "cra_desktop/privacy.h"
 #include "cra_desktop/save_file.h"
 #include "cra_desktop/site_data.h"
 #include "content/public/browser/navigation_entry.h"
@@ -844,7 +847,7 @@ void CraView::OnShellOrder(const std::string& window, const std::string& json) {
     const std::optional<base::DictValue> told = base::JSONReader::ReadDict(json, base::JSON_PARSE_RFC);
     const base::DictValue* run = told ? told->FindDict("run") : nullptr;
     if (!run || !run->FindString("do") || RunBlocking(*run) || RunDefaultBrowser(*run) || RunInstallAnswer(*run) || RunImport(EngineProfile(), *run) ||
-        RunMedia(*run) || RunFetch(*run) || RunAppAnswer(*run)) {
+        RunMedia(*run) || RunFetch(*run) || RunAppAnswer(*run) || RunPageAnswer(*run) || RunSecureDNS(*run) || RunLinkHandlers(*run)) {
       return;
     }
     if (*run->FindString("do") == "quit") {
@@ -1137,7 +1140,9 @@ bool CraView::OnKey(const input::NativeWebKeyboardEvent& event, bool unhandled) 
   }
   // Escape leaves a page's full screen before anything of Cra's.
   if (event.windows_key_code == ui::VKEY_ESCAPE && Shown() && Shown()->IsFullscreen()) {
-    return false;
+    // The shell counts them while the page holds the keyboard (KeyboardLockEscape).
+    return event.GetType() == WebInputEvent::Type::kRawKeyDown && !unhandled && !(event.GetModifiers() & WebInputEvent::kIsAutoRepeat) &&
+           ShellLibrary::Get().Send(window_, R"({"do":"fullscreenEscape"})");
   }
   const int modifiers = event.GetModifiers();
   bool alt_graph = (modifiers & WebInputEvent::kAltGrKey) != 0, both = false;
@@ -2184,7 +2189,9 @@ void CraView::Stack() {
   }
   if (!overlay_ && front && page_bounds_) {
     NoticePlaces places{.parts = notice_};
-    if (peeks) {
+    if (GetWidget()->IsFullscreen()) {
+      places.pages.push_back(GetLocalBounds());
+    } else if (peeks) {
       if (peek_seen_ && peek_bounds_) {
         places.pages.push_back(*peek_bounds_);
       }
