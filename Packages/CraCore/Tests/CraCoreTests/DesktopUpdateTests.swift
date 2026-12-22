@@ -58,6 +58,21 @@ import Testing
         #expect(found(appImage: true, keyed: false) == .package)
     }
 
+    @Test func ourPackagesAreInstalledByTheirManager() {
+        func found(_ manager: DesktopUpdate.Install?, windows: Bool = false, appImage: Bool = false, marked: Bool = true, script: Bool = false, keyed: Bool = true) -> DesktopUpdate.Install {
+            .found(windows: windows, appImage: appImage, marked: marked, uninstaller: false, script: script, writable: false, keyed: keyed, manager: manager)
+        }
+        for manager in [DesktopUpdate.Install.deb, .rpm, .arch] { #expect(found(manager) == manager && manager.isPackage) }
+        #expect(found(nil) == .package && found(.deb, marked: false) == .package && found(.deb, script: true) == .package && found(.deb, appImage: true) == .package && found(.deb, keyed: false) == .package)
+        // The releases' own names (desktop-v0.1.0-alpha.4).
+        #expect([DesktopUpdate.Install.deb, .rpm, .arch].map { $0.file(v("0.1.0-alpha.4")) } == ["cra-browser_0.1.0-alpha.4_amd64.deb", "cra-browser-0.1.0-alpha.4-1.x86_64.rpm", "cra-browser-0.1.0alpha.4-1-x86_64.pkg.tar.zst"])
+        // Never by itself, and the window says that a password is asked.
+        #expect(!DesktopUpdate.Record().downloads(v("0.1.0"), install: .deb))
+        let release = DesktopUpdate.Release(version: v("0.1.1"), notes: [])
+        #expect(DesktopUpdate.window(.found(release), version: v("0.1.0"), install: .rpm).button?.action == .download)
+        #expect(DesktopUpdate.window(.ready(release), version: v("0.1.0"), install: .arch).status.contains("password"))
+    }
+
     // MARK: Signatures. The Ed25519 itself is tested where it is (desktop/tests/signature_test.c); here, who is asked and when.
 
     private let key = Data(repeating: 7, count: 32), signature = Data(repeating: 1, count: 64), sum = String(repeating: "a", count: 64)
@@ -89,6 +104,31 @@ import Testing
     @Test func aKeyIs32Bytes() {
         #expect(DesktopUpdate.key(key.base64EncodedString()) == key)
         for bad in ["", "AAAA", Data(count: 32).base64EncodedString(), "not base64"] { #expect(DesktopUpdate.key(bad) == nil) }
+    }
+
+    // MARK: Restarting by itself, and going on
+
+    /// SoftwareUpdater.considerAutoRestart's.
+    @Test func thePersonIsAway() {
+        #expect(DesktopUpdate.isAway(background: 600, idle: 120) && DesktopUpdate.isAway(background: 0, idle: 1800))
+        #expect(!DesktopUpdate.isAway(background: 600, idle: 119) && !DesktopUpdate.isAway(background: 599, idle: 1799))
+        #expect(DesktopUpdate.isAway(background: 3, idle: 3, quick: 3) && !DesktopUpdate.isAway(background: 0, idle: 2, quick: 3))
+        var record = DesktopUpdate.Record()
+        _ = record.starts(v("0.1.0"))
+        (record.installing, record.restarts, record.away) = (v("0.1.1"), true, true)
+        let start = record.starts(v("0.1.1"))
+        #expect(start.restarted && start.away && !record.away)
+        #expect(!record.starts(v("0.1.1")).away)
+    }
+
+    @Test func aBrokenDownloadGoesOnFromWhereItWas() {
+        #expect(DesktopUpdate.resume(status: 206, contentRange: "bytes 100-199/200", had: 100) == .append(total: 200))
+        // Not what was asked for: what is there would be wrong.
+        for (range, had) in [("bytes 0-199/200", 100), ("bytes 100-199/*", 100), ("bytes 200-199/200", 200), (nil, 100)] as [(String?, Int64)] {
+            #expect(DesktopUpdate.resume(status: 206, contentRange: range, had: had) == .fail)
+        }
+        #expect(DesktopUpdate.resume(status: 200, contentRange: nil, had: 100) == .restart)
+        for status in [404, 416, 500, 0] { #expect(DesktopUpdate.resume(status: status, contentRange: nil, had: 100) == .fail) }
     }
 
     // MARK: Between runs

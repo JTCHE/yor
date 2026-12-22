@@ -86,6 +86,10 @@ public struct DesktopDialog: Equatable, Sendable {
               actions: [DialogAction(L10n.tr("Delete"), role: .destructive), .cancel])
     }
 
+    /// PerformancePane.confirmClear.
+    public static let clearPerformance = DesktopDialog(title: L10n.tr("Clear the performance recording?"), message: L10n.tr("This session's numbers are deleted."),
+                                                       actions: [DialogAction(L10n.tr("Clear"), role: .destructive), .cancel])
+
     /// The same, for the only one.
     public static let lastSpace = DesktopDialog(title: L10n.tr("You need at least one space."))
 

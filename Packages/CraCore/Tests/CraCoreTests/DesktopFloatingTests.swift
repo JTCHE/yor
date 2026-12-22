@@ -157,4 +157,33 @@ import Testing
             #expect(f.out == out)
         }
     }
+
+    /// A touch screen: no pointer rests at the edge.
+    @Test func aFingerFromTheEdgeBringsItOutAndOneOnThePageSendsItBack() {
+        let window = CGSize(width: 1200, height: 800)
+        func swiped(_ x: Double, side: SidebarSide = .left, sheet: Bool = false) -> DesktopFloating {
+            var it = DesktopFloating()
+            it.present(.hidden)
+            it.swipedIn(from: CGPoint(x: x, y: 400), window: window, sheet: sheet, place: .init(side: side))
+            return it
+        }
+        #expect(swiped(20).out && swiped(1180, side: .right).out)
+        #expect(!swiped(40).out && !swiped(20, side: .right).out && !swiped(20, sheet: true).out)
+        var it = swiped(20)
+        func finger(_ x: Double) { it.look(.init(point: CGPoint(x: x, y: 400), window: window, pressed: true, finger: true), sidebarWidth: 240, now: 1) }
+        // The mouse rests over the page, as it did.
+        for now in 1 ... 5 { it.look(.init(point: CGPoint(x: 900, y: 100), window: window), sidebarWidth: 240, now: Double(now)) }
+        finger(100)
+        #expect(it.out)
+        finger(700)
+        #expect(!it.out)
+        // A finger at the edge is no pointer: only a swipe brings it out.
+        finger(2)
+        #expect(!it.out)
+        // The mouse moves: it decides again.
+        it = swiped(20)
+        it.look(.init(point: CGPoint(x: 900, y: 100), window: window), sidebarWidth: 240, now: 1)
+        it.look(.init(point: CGPoint(x: 901, y: 100), window: window), sidebarWidth: 240, now: 9)
+        #expect(!it.out)
+    }
 }
