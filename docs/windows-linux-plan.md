@@ -9,6 +9,7 @@ Objectif : toutes les fonctions de Cra pour Mac, utilisables au quotidien sur Wi
 - **Compilation :** sur le PC de développement, une fois de l'espace libéré (250 Go libres visés). Linux d'abord.
 - **Public :** usage personnel d'abord, publication ensuite (étape 6).
 - **Indispensables :** extensions Chrome, synchro avec Cra Mac et iPhone, Netflix et Disney+ (sans garantie, voir Risques).
+- **Pour la 1.0.0 :** Windows ARM et Linux ARM aussi (22 décembre 2026) : un moteur, un shell et des paquets de plus pour chacun, essayés sur de vraies machines ARM.
 - **Pas indispensable :** Arc Max (IA). À reprendre après l'étape 5, avec un modèle local.
 
 ## Où on en est

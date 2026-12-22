@@ -2074,6 +2074,11 @@ describe("a page's bar", () => {
   const items = (...kinds: BarItem["kind"][]): BarItem[] => kinds.map((kind, i) => ({ kind, id: `${i}`, enabled: true, onHover: false }));
   const left = items("back", "forward", "reload"), right = items("extension", "extension", "sites", "options", "close");
   it("centres the address with its copy glyph", () => {
+    // Windows' buttons take the bar's end: the address stays in the bar's middle, under the loading bar, until it meets the page's buttons.
+    const middle = (text: number, taken: number) => { const l = layBar(left, right, text, 1900 - taken, false, taken); return l.x + ((l.copy ? 20 : 0) + l.width) / 2; };
+    expect([middle(130, 0), middle(130, 170)]).toEqual([950, 950]);
+    const long = layBar(left, right, 1300, 1730, false, 170);
+    expect(long.x + long.width).toBeLessThanOrEqual(1730 - 14);
     const at = layBar(left, right, 100, 900, true);
     expect(at).toMatchObject({ copy: true, width: 134, x: (900 - 20 - 134) / 2 });
     expect(at.right).toHaveLength(5);
