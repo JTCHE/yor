@@ -20,6 +20,7 @@
   import { moves, sidebarEase, sidebarMs, spaceMs } from "./motion";
   import { Pager } from "./pager.svelte";
   import { colours as coloursOf } from "./palette";
+  import Navigation from "./Navigation.svelte";
   import NewSpace from "./NewSpace.svelte";
   import Peek from "./Peek.svelte";
   import { allBut, around as cut, cardIn, look as peekLook, popAt, standing, standingMs, stands } from "./peek";
@@ -246,6 +247,8 @@
   const full = $derived(!!shell?.page?.full && !over);
   /** What is over the page is a panel in its middle, away from the strip: that still moves the window. */
   const stripFree = $derived(!!shell?.caption && (!shell.bar || !!shell.home?.searching) && !menu && !picking && !media && !shell.theme && !shell.ring && !shell.switcher && !shell.little);
+  /** The sidebar's own buttons stay at the window's top while it is hidden and no page's bar has them. */
+  const hiddenTops = $derived(!!shell?.caption && !shell.sidebar && !corner && !full && !reveal && !shell.little && !shell.importing);
   /** Everything but the page's place: the page shows through when the interface is in front, and never blinks as it comes or goes. */
   const holes = $derived.by(() => {
     if (!row || !hole) return undefined;
@@ -494,6 +497,7 @@
     {/if}
     {#if !full && !reveal}<LoadingBar since={shell.loadingSince} tab={tab?.id} dark={space.palette.dark} left={shell.sidebar ? column : inset} right={inset} />{/if}
     {#if shell.caption}<div class="strip" data-drag style:height="{pageTop}px" style:left="{(shell.sidebar || reveal) && !shell.importing?.onboarding ? column : 0}px"></div>{/if}
+    {#if hiddenTops}<Navigation toggle back={shell.back} forward={shell.forward} {send} />{/if}
     {#if out}<div class="out" style:width="{width + 5}px" {@attach cover(width)}></div>{/if}
     {#if beside && !reveal}<div class={["handle", { floating: off }]} style:left={off ? `${off + width - 6}px` : undefined} role="separator" aria-orientation="vertical" onpointerdown={resize}
       ondblclick={() => send({ do: "sidebarResize", title: "reset" })}></div>{/if}

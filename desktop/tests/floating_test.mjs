@@ -21,6 +21,14 @@ test("floating_test", async () => {
   await until("Ctrl+S hides the sidebar", async () => !(await box("aside")));
   await until("the page takes its room", async () => (await wide()) > beside + 250);
   const full = await wide();
+  // Its buttons stay at the window's top, and take the pointer there.
+  const reload = await box(".nav.top [aria-label=Reload]");
+  if (!reload || reload[1] < 0 || reload[1] + reload[3] > 32) throw new Error(`in the strip above the page: ${reload}`);
+  picture("buttons");
+  await two.eval("window.before = true");
+  await press(reload[0] + reload[2] / 2, reload[1] + reload[3] / 2);
+  await until("Reload works with the sidebar hidden", () => two.eval("window.before !== true && document.readyState === 'complete'"));
+  if (await out()) throw new Error("and the sidebar stays in");
   await to(3);
   await until("it comes out at the window's edge", out);
   await sleep(500);
