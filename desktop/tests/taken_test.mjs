@@ -8,7 +8,7 @@ Object.assign(pages, {
   "/full": `<title>Full</title>${button("document.documentElement.requestFullscreen()")}`,
   "/keys": `<title>Keys</title>${button("document.documentElement.requestFullscreen().then(() => navigator.keyboard.lock())")}`,
   "/asks": `<title>Asks</title>${button("window.open('/sign', 'sign', 'width=400,height=300')")}<script>onmessage = (e) => { said.textContent = e.data }</script>`,
-  "/sign": `<title>Sign</title>${button("opener.postMessage('signed', '*'); close()")}`,
+  "/sign": `<title>Sign</title>${button("opener.postMessage('signed', '*'); window.close()")}`,
   "/mail": `<title>Mail</title>${button("navigator.registerProtocolHandler('mailto', '/compose?%s')")}`,
 });
 
