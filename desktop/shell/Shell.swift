@@ -154,6 +154,10 @@ struct ShellCommand: Decodable {
         case memory, keepsActive
         /// Settings ▸ System ▸ Environment ▸ Sites…: `title` done to the site `id`.
         case keepActive
+        /// From the engine (Shell+System.swift): `title`, what it tells of the computer: the shortcut everywhere, the power, the idle time.
+        case system
+        /// From the engine: the menu of the icon asks for `title`.
+        case launcher
     }
     var `do`: Verb
     var id: UUID?
@@ -460,6 +464,8 @@ struct ShellState: Encodable {
     var launches: Bool?
     /// The open tab's load, in milliseconds since 1970: the loading bar.
     var loadingSince: Double?
+    /// To save power, this window's loading bar keeps still behind the others (LoadingIndicator.animates).
+    var loadingStill: Bool?
     /// DesktopIconTurns: the icons that came, by tab, host and profile.
     var icons: [String: Int]?
 
@@ -725,7 +731,7 @@ final class Shell {
            hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, moveTo: moveTargets,
            newTabBelow: store.settings.newTabButtonAtTop ? nil : true, look: appearance, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
             stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, swipeOff: store.settings.swipeBetweenSpaces ? nil : true, tabCards: store.settings.tabHoverCard ? true : nil, tipKeys: tipKeys, picks: picksState, groups: groupsState, player: playerState, fullScreen: store.window(window).fullScreen ? true : nil, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true, refreshMenu: top.refreshMenu ? true : nil,
-           appMenu: appMenu, reloadMenu: reloadMenu, editAddress: editAddress, update: updateWindow, updateCard: incognito ? nil : shared.updates.banner, essentials: essentials, capture: captureState, portrait: portraitState, shares: sharesState, shareCra: sharesCra ? .init() : nil, launches: launches ? true : nil, loadingSince: store.selectedTabID.flatMap { pageNavs[$0]?.since }, icons: shared.icons.turns)
+           appMenu: appMenu, reloadMenu: reloadMenu, editAddress: editAddress, update: updateWindow, updateCard: incognito ? nil : shared.updates.banner, essentials: essentials, capture: captureState, portrait: portraitState, shares: sharesState, shareCra: sharesCra ? .init() : nil, launches: launches ? true : nil, loadingSince: store.selectedTabID.flatMap { pageNavs[$0]?.since }, loadingStill: LoadingIndicator.animates(isKey: false, isMain: inFront, powerSaving: shared.savesPower) ? nil : true, icons: shared.icons.turns)
     }
 
     /// A Little Window's: no tabs, and the space "Open in" names for its colours.
@@ -821,6 +827,8 @@ final class Shell {
         if command.do == .iconWanted { return wantIcon(command) }
         if command.do == .memory { return shared.memory(command) }
         if command.do == .keepsActive { return shared.keepsActive(command) }
+        if command.do == .system { return shared.system(command) }
+        if command.do == .launcher { return shared.launched(command) }
         // Any window's page, a tab's or not.
         if command.do == .pageChanged, let id = command.id, let url = command.url {
             shared.moved(id, to: url)
@@ -964,7 +972,7 @@ final class Shell {
         case .blockLists: return run(blockLists: command)
         case .player: return run(player: command)
         case .keepActive: return run(keepActive: command)
-        case .pageMedia, .pageControls, .pictureMinimized, .memory, .keepsActive, .pageIcon, .iconsTaken, .iconPage, .iconFetched, .iconWanted: return false
+        case .pageMedia, .pageControls, .pictureMinimized, .memory, .keepsActive, .system, .launcher, .pageIcon, .iconsTaken, .iconPage, .iconFetched, .iconWanted: return false
         case .capture, .portrait, .captured, .captureDrawn, .captureKept, .captureImage: return run(capture: command)
         case .share: return run(share: command)
         case .linkHandlers: return run(linkHandlers: command)
@@ -992,6 +1000,7 @@ final class Shell {
             importFlow?.onboarding?.isDefault = command.on == true
         case .windowMade:
             shared.windowsFloat = command.on == true
+            if little == nil, !incognito, let asked = shared.launchAsked { _ = shared.launched(asked) }
             if store.window(window).fullScreen {
                 fillsScreen = true
                 order("fillScreen")
@@ -1099,6 +1108,7 @@ public func craShellStart(_ listener: @escaping ShellListener, _ context: Unsafe
         Shared.running?.startImports()
         Shared.running?.startLiveFolders()
         Shared.running?.startSitePreviews()
+        Shared.running?.startSystem()
         return 1
     }
 }
@@ -1133,8 +1143,11 @@ public func craShellSend(_ window: UnsafePointer<CChar>?, _ json: UnsafePointer<
     nonisolated(unsafe) let window = window
     return MainActor.assumeIsolated {
         guard let command = try? JSONDecoder().decode(ShellCommand.self, from: data) else { return 0 }
+        if let shared = Shared.running { shared.performance.saw(command, shared) }
         // Before the first window too: a folder may be read as Cra starts.
         if [.fetches, .fetched].contains(command.do), let shared = Shared.running, shared.current == nil { return shared.fetched(command) ? 1 : 0 }
+        if command.do == .system, let shared = Shared.running, shared.current == nil { return shared.system(command) ? 1 : 0 }
+        if command.do == .launcher, let shared = Shared.running, shared.current == nil { return shared.launched(command) ? 1 : 0 }
         if command.do == .hiddenPage, Shared.running?.current == nil { return HiddenPage.told(command) ? 1 : 0 }
         return Shared.enter(window, or: 0, telling: command.do != .pointer && command.do != .linkHover) { $0.run(command) ? 1 : 0 }
     }

@@ -56,6 +56,14 @@ good.mkdir()
 package(at / "new/cra", NEW)
 run("tar", "-C", at / "new", "--zstd", "-cf", good / "cra-linux-x64.tar.zst", "cra")
 program(good / f"Cra-{NEW}-x86_64.AppImage", NEW)
+(good / f"cra-browser_{NEW}_amd64.deb").write_text("a package of the new version\n")
+# pkexec: closed the first time, then the password is given. What it was asked to run is kept.
+asks = at / "asks"
+asks.write_text(f"""#!/bin/sh
+[ -e '{at}/closed' ] || {{ touch '{at}/closed'; exit 126; }}
+echo "$2 $(cat "$3") $4" > '{at}/asked-root'
+""")
+asks.chmod(0o755)
 if len(sys.argv) > 2:
     shutil.copy(sys.argv[2], good / f"Cra-Setup-{NEW}.exe")
 listed = [{"tag_name": f"desktop-v{NEW}", "draft": False, "prerelease": True, "body": "An alpha.\n\n- **What** is new\n"}]
@@ -63,7 +71,7 @@ listed = [{"tag_name": f"desktop-v{NEW}", "draft": False, "prerelease": True, "b
 
 
 def sums(folder, named=NEW):
-    files = sorted(p for p in folder.iterdir() if p.name.endswith((".zst", ".AppImage", ".exe")))
+    files = sorted(p for p in folder.iterdir() if p.name.endswith((".zst", ".AppImage", ".exe", ".deb")))
     (folder / "SHA256SUMS").write_text("".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name.replace(NEW, named)}\n" for p in files))
 
 

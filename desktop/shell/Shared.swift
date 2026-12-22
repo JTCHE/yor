@@ -99,6 +99,14 @@ final class Shared {
     @ObservationIgnored var siteIcons = SiteIconQueue()
     @ObservationIgnored var siteIconPages: [String: String] = [:]
     @ObservationIgnored var siteIconAsks: [UUID: SiteIconAsk] = [:]
+    /// What the system answered of the shortcut everywhere, and whether power is saved now (Shell+System.swift).
+    var globalKey: DesktopGlobalKey.Answer?
+    var savesPower = false
+    let performance = PerformanceRecorder()
+    /// What the menu of the icon asked for before there was a window.
+    @ObservationIgnored var launchAsked: ShellCommand?
+    /// One of Cra's windows is in front of the other applications'.
+    var inFront = true
     /// The windows the engine has, by their session's id.
     var windows: [UUID: Shell] = [:]
     var isDefaultBrowser = false
@@ -218,7 +226,7 @@ final class Shared {
         store.activeWindowID = session.id
         // A fresh install (AppDelegate.needsOnboarding).
         if first, !incognito, !store.settings.hasSeenImportPrompt, store.allTabs().count <= 2 { shell.importFlow = ImportFlow(self, firstRun: true) }
-        let launch = LaunchStart.launch(firstRun: shell.importFlow != nil, automaticUpdate: false, withLinks: false)
+        let launch = LaunchStart.launch(firstRun: shell.importFlow != nil, automaticUpdate: updates.restartedAway, withLinks: false)
         if first, !incognito, LaunchStart.startsOnNewTab(enabled: store.settings.startOnNewTab, launch: launch) {
             store.selectTab(nil, window: session.id)
             barComing.insert(session.id)

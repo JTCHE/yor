@@ -11,12 +11,19 @@ StartupWMClass=cra
 Terminal=false
 Categories=Network;WebBrowser;
 MimeType=application/pdf;application/rdf+xml;application/rss+xml;application/xhtml+xml;application/xhtml_xml;application/xml;image/gif;image/jpeg;image/png;image/webp;text/html;text/xml;x-scheme-handler/http;x-scheme-handler/https;x-scheme-handler/cra-boost;x-scheme-handler/ext+container;
-Actions=new-window;new-private-window;
+Actions=new-window;new-private-window;new-little-window;
 
 [Desktop Action new-window]
 Name=New Window
+Name[fr]=Nouvelle fenêtre
 Exec=@PROGRAM@ --new-window
 
 [Desktop Action new-private-window]
 Name=New Incognito Window
+Name[fr]=Nouvelle fenêtre de navigation privée
 Exec=@PROGRAM@ --incognito
+
+[Desktop Action new-little-window]
+Name=New Little Window
+Name[fr]=Nouvelle Little Window
+Exec=@PROGRAM@ --new-little-window
