@@ -27,8 +27,8 @@ PROTOCOLS = ["http", "https", "irc", "mailto", "mms", "news", "nntp", "sms", "sm
 DEFAULT_FILES = [".htm", ".html", ".shtml", ".xht", ".xhtml"]
 DEFAULT_PROTOCOLS = ["http", "https"]
 HTML_ICON, PDF_ICON = 3, 4
-# Not Chromium's: a shared Boost's link (SharedBoost.installScheme).
-BOOST = "cra-boost"
+# Not Chromium's: a shared Boost's link (SharedBoost.installScheme), and a page's in a named container (ContainerLink.scheme).
+LINKS = {"cra-boost": "Boost", "ext+container": "Container"}
 
 ABOUT = "Access the Internet"
 LONG_ABOUT = ("Cra is a web browser that runs webpages and applications with lightning speed. It's fast, stable, and easy to use. "
@@ -87,8 +87,9 @@ def entries(n):
     out += [(rf"{APP_PATHS}\{n['alias']}", "", exe), (rf"{APP_PATHS}\{n['alias']}", "Path", "$INSTDIR")]
     out += [(rf"{CLASSES}\{ext}\OpenWithProgids", n["html"], "") for ext in FILES]
     out += [(rf"{CLASSES}\.pdf\OpenWithProgids", n["pdf"], "")]
-    boost = rf"{CLASSES}\{BOOST}"
-    out += [(boost, "", f"URL:{n['name']} Boost"), (boost, "URL Protocol", ""), (boost + r"\DefaultIcon", "", f"{exe},0"), (boost + OPEN, "", f'"{exe}" --single-argument %1')]
+    for scheme, what in LINKS.items():
+        key = rf"{CLASSES}\{scheme}"
+        out += [(key, "", f"URL:{n['name']} {what}"), (key, "URL Protocol", ""), (key + r"\DefaultIcon", "", f"{exe},0"), (key + OPEN, "", f'"{exe}" --single-argument %1')]
     # Last: Windows lists Cra once all of it is there.
     return out + [(APPLICATIONS, n["name"], can)]
 
@@ -126,8 +127,9 @@ def nsis(n):
         key = rf"{CLASSES}\{each}"
         ours(key, f"DeleteRegKey HKCU {quoted(key + chr(92) + 'shell')}", f"DeleteRegKey HKCU {quoted(key + chr(92) + 'DefaultIcon')}",
              f"DeleteRegValue HKCU {quoted(key)} 'URL Protocol'", f"DeleteRegKey /ifempty HKCU {quoted(key)}")
-    boost = rf"{CLASSES}\{BOOST}"
-    ours(boost, f"DeleteRegKey HKCU {quoted(boost)}")
+    for scheme in LINKS:
+        key = rf"{CLASSES}\{scheme}"
+        ours(key, f"DeleteRegKey HKCU {quoted(key)}")
     alias = rf"{APP_PATHS}\{n['alias']}"
     out += [f"  ReadRegStr $1 HKCU {quoted(alias)} ''", r'  ${If} $1 == "$INSTDIR\chrome.exe"', f"    DeleteRegKey HKCU {quoted(alias)}", "  ${EndIf}", "!macroend",
             f"!define CRA_NAME {quoted(n['name'])}", f"!define CRA_APP_ID {quoted(n['id'])}", f"!define CRA_ABOUT {quoted(ABOUT)}", f"!define CRA_COMPANY {quoted(company())}"]

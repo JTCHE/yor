@@ -181,6 +181,8 @@ namespace {
 
 // SharedBoost.installScheme.
 constexpr char kBoostScheme[] = "cra-boost";
+// ContainerLink's: a page in a named tab container.
+constexpr char kContainerScheme[] = "ext+container";
 
 // A clicked link of a page's own tab, before its request goes out (CraNavigationThrottle on the Mac).
 class LinkThrottle : public content::NavigationThrottle {
@@ -263,7 +265,7 @@ void Install() {
   g_download_opens = [](content::WebContents* source, const GURL& url) { return CraView::OpensPeek(source, url, "download"); };
   g_outside_link = &CraView::OpensOutside;
   g_external_link = [](const GURL& url, bool from_page, bool user_gesture) {
-    if (!url.SchemeIs(kBoostScheme)) {
+    if (!url.SchemeIs(kBoostScheme) && !url.SchemeIs(kContainerScheme)) {
       return false;
     }
     // A page can't ask by itself.

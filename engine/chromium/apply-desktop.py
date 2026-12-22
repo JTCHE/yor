@@ -313,16 +313,16 @@ EDITS = mac_patches.edits() + [
     (STARTUP, "  // Launchers that only need to hand a URL to an already-running browser can\n",
      "  // Links other programs open, and nothing else.\n"
      "  if (cra_desktop::g_outside_link && process_startup == chrome::startup::IsProcessStartup::kNo &&\n"
-     "      std::ranges::all_of(tabs, [](const StartupTab& tab) { return tab.url.SchemeIsHTTPOrHTTPS() || tab.url.SchemeIsFile() || tab.url.SchemeIs(\"cra-boost\"); }) &&\n"
+     "      std::ranges::all_of(tabs, [](const StartupTab& tab) { return tab.url.SchemeIsHTTPOrHTTPS() || tab.url.SchemeIsFile() || tab.url.SchemeIs(\"cra-boost\") || tab.url.SchemeIs(\"ext+container\"); }) &&\n"
      "      cra_desktop::g_outside_link(tabs.front().url)) {\n"
      "    for (size_t i = 1; i < tabs.size(); ++i) {\n      cra_desktop::g_outside_link(tabs[i].url);\n    }\n"
      "    return browser ? browser : GetLastActiveBrowserWindowInterfaceWithAnyProfile();\n  }\n\n"
      "  // Launchers that only need to hand a URL to an already-running browser can\n"),
-    # A shared Boost's link: from a program, and typed or clicked.
+    # A shared Boost's link, and a container's: from a program, and typed or clicked.
     ("chrome/browser/ui/startup/url_util.cc", '#include "chrome/browser/ui/startup/url_util.h"\n',
      '#include "chrome/browser/ui/startup/url_util.h"\n' + INCLUDE),
     ("chrome/browser/ui/startup/url_util.cc", "      url.spec() == url::kAboutBlankURL) {\n",
-     "      url.spec() == url::kAboutBlankURL ||\n      (cra_desktop::g_external_link && url.SchemeIs(\"cra-boost\"))) {\n"),
+     "      url.spec() == url::kAboutBlankURL ||\n      (cra_desktop::g_external_link && (url.SchemeIs(\"cra-boost\") || url.SchemeIs(\"ext+container\")))) {\n"),
     (CLIENT, "  CHECK(content::BrowserThread::CurrentlyOn(content::BrowserThread::UI));\n\n  // Direct launch schemes (google-chrome:, chromium:) are not supported on\n",
      "  CHECK(content::BrowserThread::CurrentlyOn(content::BrowserThread::UI));\n\n"
      "  if (cra_desktop::g_external_link &&\n      cra_desktop::g_external_link(url, initiating_origin.has_value(), has_user_gesture)) {\n    return true;\n  }\n\n"
