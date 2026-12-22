@@ -53,7 +53,7 @@ Netflix ou Disney+, ni la synchro avec un vrai Mac.
   que les lignes qui existent ici. Il manque les onglets IA et Extensions, la page Previews, et les lignes sans effet hors du Mac ou qui demandent le moteur (taille des
   onglets, couleurs, coins, sites sombres, DNS, traduction, mémoire…). « Click beside the Library closes it » retient aussi le clic droit. L'éditeur de thème est opaque.
 - Page d'accueil : sans la lumière qui court autour de la recherche à l'arrivée, ni la dictée, ni le fond d'écran du bureau.
-  « Open a tab or file » ne propose que les onglets, et « Try It for a Week » manque : les deux demandent du C++ dans le moteur.
+  « Try It for a Week » manque : il faudrait connaître le navigateur par défaut d'avant.
 - Fond : sans la transparence du bureau. Sans compositeur, la fenêtre a un bord de 4 px.
 - Téléchargements : pas d'animation d'envol, pas de glisser vers le bureau, icônes de fichier au lieu de vignettes.
 - Synchro : le Mac doit choisir le même dossier (« Use a Folder… »). L'iPhone ne lit qu'iCloud : il ne voit pas ce dossier.
@@ -62,12 +62,12 @@ Netflix ou Disney+, ni la synchro avec un vrai Mac.
   symbole sans équivalent prend le plus proche, et son nom est gardé. « More folder icons » n'a pas encore son réglage.
 - Bibliothèque : pas de bouton « Share Cra », un fichier ne se glisse pas
   hors de la liste, et le balayage à deux doigts ne l'ouvre pas.
-- Médias : le moteur ne sert pas encore les images elles-mêmes (`./media/thumb` et `./media/file`, à écrire dans `interface_ui.cc`) ; en
-  attendant, l'icône du système les remplace et l'aperçu est vide. « Open » ne nomme pas l'application. Les captures d'écran sont
+- Médias : la vignette d'une vidéo est sa première image, lue dans le fichier quand elle approche de l'écran, sans vignette gardée. Les fichiers
+  passent par `cra-media:` (`cra_desktop/media.cc`), pour l'interface seule et dans les seuls dossiers cochés. Une image HEIC ou TIFF, que
+  Chromium ne lit pas, a l'icône du système. « Open » ne nomme pas l'application. Les captures d'écran sont
   cherchées dans `Screenshots` parmi les images, sinon sur le bureau. `media_test` n'a pas encore été lancé.
-- Boosts : le JavaScript d'un Boost ne s'exécute pas encore (l'ordre `evaluateInPage` n'existe pas dans `cra_view.cc`), et la teinte
-  est un filtre CSS qui colore aussi les images, faute de l'ordre `boostTint`. Un lien `cra-boost:` ne marche ni depuis une page
-  ni depuis le système. Les polices d'Apple absentes ont un équivalent du même genre. Renommer et Supprimer passent par la
+- Boosts : la teinte est celle du Mac, dessinée par le moteur (`boost_tint.py` reprend le code de `patches/cra-boost-tint.patch`).
+  Les polices d'Apple absentes ont un équivalent du même genre. Renommer et Supprimer passent par la
   feuille de Cra. En vue partagée, la barre de Zap est sous tous les volets. Le bouton des outils de développement ne sait pas
   s'ils ont été fermés autrement. `boosts_test` n'a pas encore été lancé.
 - Extensions : la fenêtre d'une extension est celle de Chrome ; son menu n'a ni ses propres lignes ni l'accès aux sites.
@@ -98,8 +98,7 @@ Netflix ou Disney+, ni la synchro avec un vrai Mac.
   fenêtre de Cra est recouverte. Pour un appel, c'est Chrome qui ouvre sa propre fenêtre. Les icônes sont redessinées.
 - Premier lancement : dans la fenêtre du navigateur, pas dans la sienne ; pas de ligne sur le partage des statistiques, Cra n'en
   envoyant pas ici.
-- Dossiers dynamiques : tant que le pont n'exécute pas l'ordre `fetch` (`Shell+LiveFolders.swift`), les pages sont demandées sans les
-  cookies : un flux RSS public marche, GitHub, GitLab, Jira, Azure DevOps et Documents demandent une connexion. Les plugins tournent
+- Dossiers dynamiques : le moteur demande les pages avec les cookies du profil (`cra_desktop/fetch.cc`), pas encore essayé avec un vrai compte. Les plugins tournent
   dans QuickJS, dans le navigateur : ni fichiers ni réseau, mais pas de processus isolé comme sur le Mac, donc pas de plugin à
   installer depuis les réglages. Pas de carte d'aperçu d'une pull request.
   `scripts/test-desktop-plugins.sh` lance sur ce moteur les tests des plugins écrits pour le Mac.
