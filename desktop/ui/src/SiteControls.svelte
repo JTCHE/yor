@@ -2,6 +2,10 @@
      controls. Its Share, captures and other settings aren't here yet. -->
 <script lang="ts">
   import { fade } from "svelte/transition";
+  import { boost } from "./boosts";
+  import BoostGlyph from "./BoostGlyph.svelte";
+  import BoostSparks from "./BoostSparks.svelte";
+  import Icon from "./Icon.svelte";
   import type { Command, SiteControlsState, Tile } from "./host";
   import type { MenuItem } from "./menus";
 
@@ -21,13 +25,15 @@
   }
 </script>
 
+{#snippet sparkle()}<svg class="sparkle" width="7" height="7" viewBox="-3.500 -3.500 7 7" fill="currentColor" aria-hidden="true"><path d="M0-3.500Q.600-.600 3.500 0 .600.600 0 3.500-.600.600-3.500 0-.600-.600 0-3.500Z" /></svg>{/snippet}
+
 <svelte:window onkeydown={(e) => { if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); close(); } }} />
 
 <div class="veil" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) close(); }}>
   <div class={["popover", { sidebar, themed: controls.accent }]} role="dialog" aria-label="Site Control Center" style:left="{left}px" style:--theme={controls.accent} transition:fade={{ duration: 120 }}>
     {#if sidebar}<svg class="arrow" width="26" height="13" viewBox="0 0 26 13" style:left="{middle - left - 13}px" aria-hidden="true"><path d="M0 13C6 13 9.500 0 13 0s7 13 13 13Z" fill="currentColor" /></svg>{/if}
     <div class="actions">
-      <button aria-label="Copy URL" title="Copy URL" onclick={() => site("copyURL")}><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6.800 9.200a2.600 2.600 0 0 0 3.700 0l2-2a2.600 2.600 0 0 0-3.700-3.700l-.7.7M9.200 6.800a2.600 2.600 0 0 0-3.700 0l-2 2a2.600 2.600 0 0 0 3.700 3.700l.7-.7" /></svg></button>
+      {#if controls.canBoost}<button class="new" aria-label="New Boost" title="New Boost" onclick={() => site("newBoost")}><BoostGlyph name="brush" size={16} />{@render sparkle()}</button>{:else}<button aria-label="Copy URL" title="Copy URL" onclick={() => site("copyURL")}><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6.800 9.200a2.600 2.600 0 0 0 3.700 0l2-2a2.600 2.600 0 0 0-3.700-3.700l-.7.7M9.200 6.800a2.600 2.600 0 0 0-3.700 0l-2 2a2.600 2.600 0 0 0 3.700 3.700l.7-.7" /></svg></button>{/if}
     </div>
     <section>
       <h2>Extensions<button onclick={() => site("manageExtensions")}>Manage</button></h2>
@@ -44,6 +50,20 @@
         <span class="cell"><button class="tile" aria-label="Add Extension" title="Add Extension" onclick={() => site("addExtension")}><svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M7 1.500v11M1.500 7h11" /></svg></button></span>
       </div>
     </section>
+    {#if controls.boosts.length}
+      <section class="settings">
+        <h2>Boosts<button onclick={() => site("manageBoosts")}>Manage</button></h2>
+        {#each controls.boosts as b (b.id)}
+          <div class="boost">
+            <button class={["switch", { on: b.on }]} role="switch" aria-checked={b.on} aria-label="{b.name}, {b.on ? "Enabled" : "Disabled"}" onclick={() => send(boost("toggle", { id: b.id }))}>
+              <i><span class="brush"><BoostGlyph name="brush" size={14} /></span>{#if b.on}<span class="sparks"><BoostSparks spread={0.8} /></span>{:else}{@render sparkle()}{/if}</i>
+              <span class="text">{b.name}<small>{b.on ? "Enabled" : "Disabled"}</small></span>
+            </button>
+            {#if !b.builtIn}<button class="edit" aria-label="Edit {b.name}" onclick={() => send(boost("edit", { id: b.id }))}><Icon name="chevron" size={16} line={1.8} /></button>{/if}
+          </div>
+        {/each}
+      </section>
+    {/if}
     {#if controls.settings.length}
       <section class="settings">
         <h2>Settings<button onclick={() => site("allSiteSettings")}>More</button></h2>
@@ -97,10 +117,23 @@
   .settings { margin-top: 15px; }
   .switch { display: flex; align-items: center; gap: 8px; width: 208px; height: 33px; text-align: left; }
   .switch + .switch { margin-top: 10px; }
+  .boost { position: relative; }
+  .boost + .boost { margin-top: 10px; }
+  .boost:hover { opacity: 0.85; }
+  .boost i { position: relative; }
+  .brush { margin: 1px 0 0 1px; height: 14px; }
+  .sparks { position: absolute; left: 7px; top: 7px; height: 18px; }
+  .sparkle { position: absolute; left: 6px; top: 6.500px; }
+  .new .sparkle { left: 15px; top: 7px; }
+  .boost .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .edit { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 36px; height: 33px; padding-left: 9px; rotate: none; color: var(--quiet); opacity: 0; }
+  .edit :global(svg) { rotate: -90deg; }
+  .boost:hover .edit, .edit:focus-visible { opacity: 1; }
   .switch:hover { opacity: 0.85; }
+  .boost .switch:hover { opacity: 1; }
   .switch i { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; color: var(--glyphOff); background: var(--inactive); }
   .switch.on i { color: var(--glyphOn); background: var(--accent); }
-  .switch span { font-size: 14px; line-height: 17px; font-weight: 600; }
+  .switch > span { font-size: 14px; line-height: 17px; font-weight: 600; }
   .switch small { display: block; font-size: 13px; line-height: 16px; font-weight: 400; color: var(--quiet); }
   hr { height: 1px; margin: 13px 0 12px; border: 0; background: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.1)); }
   footer { display: flex; justify-content: space-between; }

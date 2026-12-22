@@ -1,7 +1,7 @@
 // The sidebar's menus, in the Mac's order and words (SidebarMenus.swift). What isn't here yet has no row.
 import type { Command, Download, PaneMenuRow, PaneState, Profile, Row, Space } from "./host";
 
-export type MenuItem = { title: string; run?: Command; off?: boolean; on?: boolean; note?: true; /** Opens the icon picker at what shows this one's icon: in the dock, a card or the sidebar. */ icon?: { id: string; at: "sidebar" | "dock" | "card" }; under?: MenuItem[] } | "line";
+export type MenuItem = { title: string; run?: Command; /** Something of the interface's own. */ pick?: () => void; off?: boolean; on?: boolean; note?: true; /** Opens the icon picker at what shows this one's icon: in the dock, a card or the sidebar. */ icon?: { id: string; at: "sidebar" | "dock" | "card" }; under?: MenuItem[] } | "line";
 
 const act = (id: string, title: string, url?: string): Command => ({ do: "act", id, title, ...(url ? { url } : {}) });
 const moves = (id: string, spaces: Space[], here: string): MenuItem[] => spaces.length < 2 ? [] : [{
@@ -50,7 +50,8 @@ export function tabMenu(row: Row, pinned: boolean, space: Space, spaces: Space[]
     { title: "Change Icon…", icon: { id: row.id, at: "sidebar" } }, ...(row.icon ? [{ title: "Use Site Icon", run: { do: "setIcon", id: row.id } as Command }] : []),
     { title: "Rename…", run: act(row.id, "rename") }, ...(row.renamed ? [{ title: "Use Page Title", run: act(row.id, "usePageTitle") }] : []),
     ...(pinned && row.away ? [{ title: "Replace Pinned URL with Current", run: act(row.id, "replacePin") }, { title: "Go to Pinned URL", run: act(row.id, "reset") }] : []),
-    { title: row.muted ? "Unmute" : "Mute", run: act(row.id, "mute") }, "line",
+    { title: row.muted ? "Unmute" : "Mute", run: act(row.id, "mute") },
+    ...(row.id === space.selectedTab && /^https?:/.test(row.url ?? "") ? [{ title: "Customize Page…", run: { do: "perform", title: "newBoost" } as Command }] : []), "line",
     ...(row.id === space.selectedTab ? [{ title: "Add Split View", run: act(row.id, "addSplitView") }]
       : space.selectedTab ? [{ title: "Open in Split View", run: act(row.id, "openInSplit") }] : []),
     { title: "Duplicate", run: act(row.id, "duplicate") },

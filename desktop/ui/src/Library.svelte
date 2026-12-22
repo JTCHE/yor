@@ -2,6 +2,7 @@
 <script lang="ts">
   import DownloadBadge from "./DownloadBadge.svelte";
   import Favicon from "./Favicon.svelte";
+  import BoostList from "./BoostList.svelte";
   import type { Command, LibraryAct, LibraryPage, LibraryRow, LibraryState, ShellState } from "./host";
   import Icon from "./Icon.svelte";
   import { column, rail } from "./library";
@@ -77,7 +78,8 @@
       {/if}
       {#if library.page === "media" && library.media}{#key library.page}<Media {library} media={library.media} {dark} {send} {open} {show} {scrolled} />{/key}
       {:else}
-      <div class="list" onscroll={scrolled}>
+      {#if library.page === "boosts"}<BoostList boosts={library.boosts ?? []} {dark} {send} {open} />
+      {:else}<div class="list" onscroll={scrolled}>
         {#each library.days as day (day.day)}
           <h4>{day.day}</h4>
           {#each day.rows as row (row.id)}
@@ -99,9 +101,9 @@
             </div>
           {/each}
         {/each}
-      </div>
+      </div>{/if}
       {#if library.empty}{#key library.page}
-        <div class="empty"><Icon name={library.page === "archive" ? "archive" : "downCircle"} size={56} line={2.6} /><strong>{library.empty.title}</strong>{#if library.empty.detail}<p>{library.empty.detail}</p>{/if}</div>
+        <div class="empty"><Icon name={library.page === "archive" ? "archive" : library.page === "boosts" ? "brush" : "downCircle"} size={56} line={2.6} /><strong>{library.empty.title}</strong>{#if library.empty.detail}<p>{library.empty.detail}</p>{/if}</div>
       {/key}{/if}
       {/if}
     {/if}
