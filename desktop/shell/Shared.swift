@@ -22,6 +22,16 @@ final class Shared {
     /// The pages that use the camera or microphone.
     @ObservationIgnored var capturing: Set<UUID> = []
     @ObservationIgnored var pictures = DesktopPictureInPicture()
+    /// The sidebar's player (Shell+Player.swift), and each page's sound as it is, before its speaker's two seconds more.
+    var player = DesktopPlayer()
+    @ObservationIgnored var sounds: [UUID: AudibleHold] = [:]
+    @ObservationIgnored var quiets: [UUID: Int] = [:]
+    @ObservationIgnored var soundTurns = 0
+    /// Tabs put to sleep (Shell+Sleep.swift), how short of memory the computer is, and what each profile's Chrome was told.
+    @ObservationIgnored var sleep = DesktopTabSleep()
+    @ObservationIgnored var pressure = PerfSystemSample.Pressure.normal
+    @ObservationIgnored var reclaims = 0
+    @ObservationIgnored var keptActive: [String: Set<String>] = [:]
     /// What pages were asked, by number (Shell+Boosts.swift).
     @ObservationIgnored var asks: [Int: (String) -> Void] = [:]
     @ObservationIgnored var asked = 0
@@ -255,9 +265,12 @@ final class Shared {
     func publish() {
         watch += 1
         let mine = watch
+        var asks: [DesktopPictureInPicture.Ask] = []
         let states = withObservationTracking {
             settle()
             settleMedia()
+            settlePlayer()
+            asks = pictureAsks()
             let active = store.activeWindowID
             return windows.map { id, shell in
                 (id, shell.within {
@@ -283,7 +296,7 @@ final class Shared {
             told[id] = data
             tell(id, String(decoding: data, as: UTF8.self))
         }
-        settlePictures()
+        asks.forEach(run)
     }
 
     /// `telling`: false for a call that nearly always changes nothing; what it does change is told by the watch.

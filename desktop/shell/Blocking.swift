@@ -66,7 +66,7 @@ enum ChromiumFilterLists {
         let paused = Set(siteExceptions.flatMap { $0.condition.requestDomains ?? [] }).sorted()
         let handler = Bundle.main.path(forResource: "adshield", ofType: "js", inDirectory: "blocklist/chromium").flatMap { try? String(contentsOfFile: $0, encoding: .utf8) }
         let shield = LoaderShield(rules: rules, paused: paused).flatMap { shield in handler.map(shield.script) }
-        CraEngineRuntime.orders?("quietScript", shield ?? "", nil, nil)
+        PageProbes.tell(shield: shield ?? "")
         return last
     }
 
