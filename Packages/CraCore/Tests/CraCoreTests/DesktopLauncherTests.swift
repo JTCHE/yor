@@ -30,10 +30,10 @@ struct DesktopLauncherTests {
 
     @Test func theirOwnEntryIsChangedInPlaceAndAnothersNever() {
         let own = system.replacingOccurrences(of: "/opt/yor/yor-browser", with: "\"/home/a b/yor/yor-browser\"")
-        guard case .write(let made) = DesktopLauncher.change(own: own, system: nil, folder: "/home/a b/cra", spaces: spaces) else { Issue.record("nothing written"); return }
+        guard case .write(let made) = DesktopLauncher.change(own: own, system: nil, folder: "/home/a b/yor", spaces: spaces) else { Issue.record("nothing written"); return }
         #expect(made.contains("Exec=\"/home/a b/yor/yor-browser\" --space=") && !made.contains("TryExec"))
-        #expect(DesktopLauncher.change(own: made, system: nil, folder: "/home/a b/cra", spaces: spaces) == .none)
-        #expect(DesktopLauncher.change(own: made, system: nil, folder: "/home/a b/cra", spaces: []) == .write(own))
+        #expect(DesktopLauncher.change(own: made, system: nil, folder: "/home/a b/yor", spaces: spaces) == .none)
+        #expect(DesktopLauncher.change(own: made, system: nil, folder: "/home/a b/yor", spaces: []) == .write(own))
         #expect(DesktopLauncher.change(own: own, system: system, folder: "/opt/yor", spaces: spaces) == .none)
         #expect(DesktopLauncher.change(own: nil, system: system, folder: "/tmp/.mount_Yor", spaces: spaces) == .none)
         #expect(DesktopLauncher.change(own: nil, system: nil, folder: "/opt/yor", spaces: spaces) == .none)

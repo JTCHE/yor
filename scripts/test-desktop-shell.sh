@@ -100,7 +100,7 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
     mkdir -p "$test_dir/managers"; for each in apt-get dnf pacman; do printf "#!/bin/sh\necho \"\${0##*/} \$*\"; for last; do :; done; cat \"\$last\"\n" > "$test_dir/managers/$each"; done; chmod 755 "$test_dir"/managers/*
     sed "s|^PATH=|PATH=$test_dir/managers:|" desktop/linux/install-package.sh > "$test_dir/install-package.sh"
     echo a package > "$test_dir/some.package"; sum="$(sha256sum "$test_dir/some.package" | cut -d" " -f1)"
-    for each in "deb apt-get install -y .*/cra.deb" "rpm dnf install -y .*/cra.rpm" "arch pacman -U --noconfirm .*/cra.pkg.tar.zst"; do
+    for each in "deb apt-get install -y .*/yor.deb" "rpm dnf install -y .*/yor.rpm" "arch pacman -U --noconfirm .*/yor.pkg.tar.zst"; do
       said="$(sh "$test_dir/install-package.sh" "${each%% *}" "$test_dir/some.package" "$sum" | tr "\n" "|")"
       [[ "$said" =~ ^${each#* }.a.package.$ ]] || { echo "FAILED: installing a package: $said"; exit 1; }
     done
@@ -123,11 +123,11 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
       updates off good 0.1.0-alpha.2 $each "$target"
     done
     # By itself with nobody there, after a download the network ended twice.
-    rm -f "$test_dir/update-folder/update.json"; sed -i s/alpha.3/alpha.2/ "$UPDATES/installed/cra/version"
+    rm -f "$test_dir/update-folder/update.json"; sed -i s/alpha.3/alpha.2/ "$UPDATES/installed/yor/version"
     CRA_UPDATE_IDLE_SECONDS=1 updates away broken 0.1.0-alpha.2 folder "$UPDATES/installed"
     for n in $(seq 100); do [ ! -e "$UPDATES/opened" ] || break; sleep 0.1; done
     [ "$(cat "$UPDATES/opened")" = 0.1.0-alpha.3 ] || { echo "FAILED: the new version did not open by itself"; exit 1; }
-    [ "$(grep -c "GET /updates-broken/there/cra-linux-x64.tar.zst.* 206" "$test_dir/asked")" = 2 ] || { echo "FAILED: the download began again"; grep broken "$test_dir/asked"; exit 1; }
+    [ "$(grep -c "GET /updates-broken/there/yor-linux-x64.tar.zst.* 206" "$test_dir/asked")" = 2 ] || { echo "FAILED: the download began again"; grep broken "$test_dir/asked"; exit 1; }
     grep -q "\"away\" *: *true" "$test_dir/update-folder/update.json" || { echo "FAILED: it is not known that Cra restarted by itself"; exit 1; }
     echo "updates put in place: ok"
   fi
