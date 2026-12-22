@@ -54,11 +54,52 @@ import Testing
         #expect(DesktopSettings.setting("clearData", to: "on", in: AppSettings()) == nil)
     }
 
+    /// SystemPages.swift's Memory: the time and the level under their switches, and what stays in memory.
+    @Test func memoryFollowsItsSwitches() throws {
+        func section(_ settings: AppSettings) throws -> DesktopSettings.Section { try #require(DesktopSettings.sections(.environment, settings).first) }
+        var settings = AppSettings()
+        #expect(try section(settings).rows.map(\.id) == ["tabSleepTimerEnabled", "tabSleepAfter", "tabSleepForMemory", "tabSleepMemoryLevel", "keepActiveSites"])
+        #expect(try section(settings).footnote == "Tabs playing sound, recording or holding text you typed stay in memory. So do the 10 tabs you used last, unless the computer is short of memory.")
+        #expect(DesktopKeepActive.act(.add("example.com"), in: &settings) == true)
+        #expect(try section(settings).rows.last?.detail == "These sites never go to sleep. 1 site listed.")
+        #expect(try section(settings).footnote?.hasSuffix(" Sites you keep active are the last to go when the computer is short of memory.") == true)
+        settings.tabSleepTimerEnabled = false
+        settings.tabSleepForMemory = false
+        #expect(try section(settings).rows.map(\.id) == ["tabSleepTimerEnabled", "tabSleepForMemory", "keepActiveSites"])
+        #expect(try section(settings).footnote == "Tabs playing sound, recording or holding text you typed stay in memory.")
+    }
+
+    @Test func thePlayersColourNeedsThePlayer() {
+        var settings = AppSettings()
+        func ids() -> [String] { DesktopSettings.sections(.sidebar, settings)[0].rows.map(\.id) }
+        #expect(ids().suffix(2) == ["sidebarPlayer", "nowPlayingTint"])
+        settings.sidebarPlayer = false
+        #expect(ids().last == "sidebarPlayer")
+    }
+
+    /// KeepActiveSitesView: the sites of open tabs no entry covers, those with most tabs first.
+    @Test func sitesKeptActive() throws {
+        var settings = AppSettings()
+        let open = ["https://www.b.example/1", "https://a.example/", "https://b.example/2", "https://c.example/", "chrome://settings"]
+        #expect(DesktopKeepActive(settings, addresses: open).open == ["b.example", "a.example", "c.example"])
+        #expect(DesktopKeepActive.act(.add(""), in: &settings) == true)
+        let id = try #require(DesktopKeepActive(settings, addresses: open).sites.first?.id)
+        #expect(DesktopKeepActive.act(.host(id, "*.b.example"), in: &settings) == true)
+        #expect(DesktopKeepActive.act(.subdomains(id, false), in: &settings) == true)
+        #expect(DesktopKeepActive.act(.add("  "), in: &settings) == true)
+        #expect(DesktopKeepActive(settings, addresses: open).open == ["a.example", "c.example"])
+        #expect(DesktopKeepActive.act(.close, in: &settings) == true)
+        #expect(settings.keepActiveSites.map(\.host) == ["b.example"])
+        #expect(DesktopKeepActive.act(.remove(UUID()), in: &settings) == false)
+        #expect(DesktopKeepActive.act(.remove(id), in: &settings) == true)
+        #expect(settings.keepActiveSites.isEmpty)
+    }
+
     /// SettingsTab's order and names, and its pages down the left of a tab that has them.
     @Test func tabsAreTheMacs() {
         let tabs = DesktopSettings.tabs()
         #expect(tabs.map(\.title) == ["Cra", "General", "Profiles", "Design", "Tabs & Links", "Shortcuts", "System", "Privacy"])
-        #expect(tabs.map { $0.pages.map(\.title) } == [[], [], [], ["Sidebar", "Pages", "Command bar"], ["Behavior", "New tabs", "Views"], [], ["About"], []])
+        #expect(tabs.map { $0.pages.map(\.title) } == [[], [], [], ["Sidebar", "Pages", "Command bar"], ["Behavior", "New tabs", "Views"], [], ["About", "Environment"], []])
         #expect(DesktopSettings.tabs(fullName: "Ada Lovelace").first?.title == "Ada")
         #expect(DesktopSettings.tabs(toolbar: true)[3].pages.map(\.title) == ["Address bar", "Sidebar", "Pages", "Command bar"])
         #expect(DesktopSettings.Page.allCases.allSatisfy { page in DesktopSettings.tabs(toolbar: true).contains { $0.id == page.tab.rawValue && ($0.first == page || $0.pages.contains { $0.id == page }) } })
@@ -94,7 +135,7 @@ import Testing
     /// DesignPages.swift and TabsLinksPages.swift: the rows, and the one that hangs on another.
     @Test func designAndTabsHaveTheMacsRows() throws {
         func ids(_ page: DesktopSettings.Page, _ settings: AppSettings = AppSettings()) -> [String] { DesktopSettings.sections(page, settings).flatMap(\.rows).map(\.id) }
-        #expect(ids(.sidebar) == ["spaceHeader", "floatingSidebarOutline", "revealHiddenSidebarAtOnce", "libraryClickBesideCloses", "favoritesPerRow", "stretchLastFavoritesRow", "folderCards", "showLoadedTabsInClosedFolders", "tabColors", "tabHoverCard", "swipeBetweenSpaces"])
+        #expect(ids(.sidebar) == ["spaceHeader", "floatingSidebarOutline", "revealHiddenSidebarAtOnce", "libraryClickBesideCloses", "sidebarPlayer", "nowPlayingTint", "favoritesPerRow", "stretchLastFavoritesRow", "folderCards", "showLoadedTabsInClosedFolders", "tabColors", "tabHoverCard", "swipeBetweenSpaces"])
         let never = try #require(DesktopSettings.setting("spaceHeader", to: "never", in: AppSettings()))
         #expect(!never.showSpaceHeader && SpaceHeaderChoice(never) == .never && DesktopSettings.setting("spaceHeader", to: "sometimes", in: never) == nil)
         let row = try #require(DesktopSettings.sections(.sidebar, AppSettings())[1].rows.first)

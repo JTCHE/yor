@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""list_server.py <certificate and key>: block lists as real servers send them: over TLS, late, in pieces, on a connection left open.
+"""list_server.py <certificate and key> [folder of releases]: block lists as real servers send them: over TLS, late, in pieces, on a connection left open.
 
 And feeds for the live folders: /feed.xml, which gets one more story each time it is asked, /moved that leads to it, /private and
-/nothing. On port 8099 of localhost; says what it was asked.
+/nothing. And releases to update to, from the folder given second (make_update.py). On port 8099 of localhost; says what it was asked.
 """
+import pathlib
 import ssl
 import sys
 import time
@@ -21,7 +22,7 @@ class Lists(BaseHTTPRequestHandler):
     asked = 0
 
     def answer(self, status, text="", **headers):
-        body = text.encode()
+        body = text if isinstance(text, bytes) else text.encode()
         self.send_response(status)
         for name, value in headers.items():
             self.send_header(name, value)
@@ -37,6 +38,15 @@ class Lists(BaseHTTPRequestHandler):
             return self.answer(302, Location="/feed.xml")
         if self.path in ("/private", "/nothing"):
             return self.answer(401 if self.path == "/private" else 200, "<html></html>")
+        if self.path.startswith("/updates-"):
+            kind, _, rest = self.path[1:].partition("/")
+            at = pathlib.Path(sys.argv[2], kind, rest.split("/")[-1])
+            if not at.is_file():
+                return self.answer(404)
+            # As GitHub: a file is somewhere else.
+            if rest.startswith("download/"):
+                return self.answer(302, Location=f"/{kind}/there/{at.name}")
+            return self.answer(200, at.read_bytes())
         body = f"||fetched{self.path.strip('/')}.example^\n".encode() * 4000
         self.send_response(200)
         self.send_header("Content-Length", str(len(body)))

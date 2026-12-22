@@ -5,7 +5,7 @@
   import type { MenuItem } from "./menus";
   import { moves } from "./motion";
   import PaneBar from "./PaneBar.svelte";
-  import { buttonsBeside, closeMs, closing, look, openMs, opening, type Box, type Moment } from "./peek";
+  import { buttonsBeside, closeMs, closing, look, openMs, opening, still, type Box, type Moment } from "./peek";
   import PeekButton from "./PeekButton.svelte";
 
   /** Arc's Peek (LittleWindowController+Peek): a card over the page, whose own page is the engine's, under a hole in the interface.
@@ -53,7 +53,7 @@
       if (to === "opening") {
         const from = box(peek.origin);
         cancelAnimationFrame(turn);
-        if (!moves()) { veil(true, false); return land(); }
+        if (!moves()) { veil(true, false); return run(look.still, (t) => still(card, t, false), land); }
         moment = opening(from, card, 0);
         const wait = performance.now() + look.lead, hold = () => { if (performance.now() < wait) turn = requestAnimationFrame(hold); else { veil(true, true); run(openMs, (t) => opening(from, card, t), land); } };
         hold();
@@ -72,7 +72,7 @@
           drawn(() => {
             seen = false;
             veil(false, moves());
-            if (moves()) run(closeMs(whole), (t) => closing(card, target, whole, t), () => act("gone")); else act("gone");
+            if (moves()) run(closeMs(whole), (t) => closing(card, target, whole, t), () => act("gone")); else run(look.still, (t) => still(card, t, true), () => act("gone"));
           });
         };
         image.decode().then(() => go(true), () => go(false));

@@ -166,7 +166,9 @@
 {:else}
   <div transition:place class={["row", look, { ringed: ring === row.id }, mark]} style:--tint={row.folder ? undefined : row.tint?.box} role="presentation" draggable="true" ondragstart={start}
     ondragend={ended} ondragover={over} oncontextmenu={(e) => menu(e, row, pinned)} {@attach tip(() => ({ text: renaming === row.id ? "" : row.title, at: "pointer", tab: row, pinned }))}>
-    <button class="open" style:padding-left={lead} aria-current={row.id === selected ? "page" : undefined}
+    <!-- [RecordingDot] 7 px where the icon starts, which goes 14 px on. -->
+    {#if row.recording}<i class="recording" style:left={lead} {@attach tip(() => ({ text: "This tab is using your camera or microphone" }))}></i>{/if}
+    <button class="open" style:padding-left={row.recording ? `calc(${lead} + 14px)` : lead} aria-current={row.id === selected ? "page" : undefined}
       onclick={(e) => clickTab(e, row, open, send)}
       onauxclick={(e) => { if (e.button === 1) send({ do: "act", id: row.id, title: "middleClick" }); }}>
       <Favicon url={row.url} {row} />
@@ -222,6 +224,9 @@
   .before::before { top: -3px; }
   .after::after { bottom: -4px; }
   .combine, .combine:hover { gap: 1px; padding: 0; background-color: var(--selected); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 35%, transparent), 0 2px 6px rgb(0 0 0 / 0.1); border-width: 0; border-radius: 12px; animation: grow 0.34s cubic-bezier(0.34, 1.36, 0.64, 1); }
+  .recording { position: absolute; z-index: 1; top: calc(50% - 3.5px); width: 7px; height: 7px; border-radius: 50%; background: var(--red); --red: light-dark(#ff3b30, #ff453a); animation: record 0.75s ease-in-out infinite alternate; }
+  @keyframes record { to { background: color-mix(in srgb, #fff 35%, var(--red)); } }
+  @media (prefers-reduced-motion: reduce) { .recording { animation: none; } }
   .combine.leading { flex-direction: row-reverse; }
   .half { position: relative; display: flex; align-items: center; gap: 11px; flex: 1; min-width: 0; height: 100%; padding: 0 14px 0 10px; animation: open 0.34s cubic-bezier(0.34, 1.36, 0.64, 1); }
   .dashed::before { content: ""; position: absolute; inset: 4px; border: 1.25px dashed color-mix(in srgb, var(--ink) 45%, transparent); border-radius: 9px; background: var(--hover); z-index: -1; }

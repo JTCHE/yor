@@ -2,7 +2,7 @@
 // ShellState and ShellCommand.
 export interface Row {
   id: string; title: string; url?: string; folder: boolean; children: Row[];
-  expanded?: boolean; unread?: boolean; audible?: boolean; muted?: boolean; away?: boolean; renamed?: boolean;
+  expanded?: boolean; unread?: boolean; audible?: boolean; muted?: boolean; /** Its page uses the camera or microphone. */ recording?: boolean; away?: boolean; renamed?: boolean;
   /** A live folder. `icon`: its plugin's, in pluginIcons; `status`: the line in it while it is open with no tabs. */
   live?: { icon?: string; busy?: boolean; warning?: { symbol: string; help: string }; help: string; status?: { text: string; url?: string }; menuTitle: string; menu: LiveMenuRow[][] };
   /** A live folder's tab: its plugin, whose icon it shows; and the line under a title. */
@@ -135,6 +135,16 @@ export interface ImportState {
 }
 /** Settings ▸ Profiles: `chosen` is the one whose cards the sections are; none: Default. */
 export interface ProfilesState { intro: string; list: { id?: string; name: string; count: string }[]; chosen?: string; canDelete: boolean; pages: { title: string; symbol: string; colour: string; url: string }[] }
+/** Environment ▸ Sites…: `open` are the sites of open tabs that can be added. */
+export interface KeepActiveState { sites: { id: string; host: string; subdomains: boolean }[]; open: string[] }
+/** What plays in a tab that isn't on screen; `call`: its microphone and camera, in place of the rest (no `help`: nothing to press). */
+export interface PlayerCard {
+  id: string; title: string; url?: string; profile?: string; icon?: string; inked?: boolean;
+  playing: boolean; previous: boolean; next: boolean; video: boolean; volume: number;
+  call?: { action: string; symbol: string; help?: string }[];
+}
+/** The oldest first; `look` in CSS colours. */
+export interface PlayerState { cards: PlayerCard[]; look: { dark: boolean; fill: string; ink: string; title: string; hover: string; placeholder: string; filled: string; empty: string; knob: string } }
 export interface FoundSetting { tab: string; title: string; trail: string; detail: string; page: string; row?: string }
 /** The sites each profile lets open links; `name` when there are several. */
 export interface LinkHandlersState { groups: { id: string; name?: string; rows: { n: number; host: string; detail: string; scheme: string; tip: string }[] }[] }
@@ -143,6 +153,7 @@ export interface SettingsState {
   found?: FoundSetting[]; lit?: { row: string; n: number };
   /** Block lists ▸ Advanced…, while it is open. */
   blockLists?: BlockListsState;
+  keepActive?: KeepActiveState;
   /** Websites that open links ▸ Websites…, while it is open. */
   linkHandlers?: LinkHandlersState;
   routes?: RoutesState;
@@ -157,6 +168,11 @@ export interface ThemeEditorState {
   controls: boolean; intensity: number; wave: number; thumb: number[]; noise: number; lit: boolean[]; grain?: { texture: string; opacity: number; size: number };
 }
 export interface SwitcherState { cards: { id: string; title: string; url?: string; space?: string }[]; selected: number; dark: boolean; highlight: string }
+/** The updater's window (CraCore's DesktopUpdate.Window); `progress`: -1 while how much there is isn't known. */
+export interface UpdateState {
+  version: string; status: string; button?: { title: string; action: string }; plain?: { title: string; action: string };
+  progress?: number; label?: string; notes?: string[];
+}
 export interface ShellState {
   window: string; incognito: boolean;
   /** Its one space is its own: an incognito or Blank Window. */
@@ -171,7 +187,7 @@ export interface ShellState {
   /** Goes up as the open tab's row is to be brought into sight. */
   reveals: number;
   home?: HomeState;
-  bar?: Bar; toast?: { n: number; text: string; tab?: string }; renaming?: string; makingSpace: boolean; settings?: SettingsState; importing?: ImportState; dialog?: DialogState; switcher?: SwitcherState; theme?: ThemeEditorState; permission?: PermissionState; downloads: { progress?: number; rows?: Download[] };
+  bar?: Bar; toast?: { n: number; text: string; tab?: string; updates?: boolean }; renaming?: string; makingSpace: boolean; settings?: SettingsState; importing?: ImportState; dialog?: DialogState; switcher?: SwitcherState; theme?: ThemeEditorState; permission?: PermissionState; downloads: { progress?: number; rows?: Download[] }; player?: PlayerState;
   /** SVG, by live folder plugin. */
   pluginIcons?: Record<string, string>;
   profiles?: Profile[]; profileDialog?: ProfileDialogState;
@@ -182,6 +198,7 @@ export interface ShellState {
   library?: LibraryState;
   slide?: { n: number; curve: number[] };
   peek?: PeekState;
+  update?: UpdateState; updateCard?: { title: string; subtitle: string };
   page?: PageExtras;
   /** The Boost editor (Shell+Boosts.swift), and whether the page has one on. */
   boost?: BoostState; boosted?: boolean;
@@ -303,6 +320,7 @@ export type Command =
   /** `title` done over the page `id`, or the one shown. */
   | { do: "page"; title: string; id?: string; n?: number; on?: boolean; text?: string }
   | { do: "openTab"; url: string }
+  | { do: "update"; title: string }
   /** Settings ▸ Profiles: choose, rename, delete or page, of the profile `id` (none: Default). */
   | { do: "profile"; title: string; id?: string; url?: string }
   | { do: "selectTab" | "closeTab" | "pinTab" | "unpinTab" | "favoriteTab" | "focusSpace" | "toggleFolder"; id: string }
@@ -318,6 +336,10 @@ export type Command =
   | { do: "address"; id?: string; title?: string } | { do: "essentials"; title?: "all" }
   | { do: "linkHandlers"; title: string; url?: string; n?: number }
   | { do: "blockLists"; title: string; url?: string; on?: boolean }
+  /** `title` done to the site `id` kept active: add (`url`), host (`url`), subdomains (`on`), remove; or close. */
+  | { do: "keepActive"; title: string; id?: string; url?: string; on?: boolean }
+  /** `title` pressed on the card of the tab `id`; "volume": to `x`, 0 to 1. */
+  | { do: "player"; title: string; id: string; x?: number }
   | { do: "importing"; title: string; url?: string; name?: string; n?: number; on?: boolean }
   /** A command of the Mac's KeyBindingRegistry, by its id. */
   | { do: "perform"; title: string }

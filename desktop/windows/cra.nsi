@@ -1,6 +1,8 @@
 ; Cra's installer for Windows, for the person who runs it alone: no administrator rights, everything under their own
 ; folders and HKCU. scripts/package-windows.sh makes it. Run again to update. Command line: /S (no questions), /DESKTOP=1
 ; or 0 (the desktop's shortcut), /D=folder (last, unquoted). Exit codes: 0; 1 cancelled; 2 failed; 3 Cra was open.
+; Cra's own updates (desktop/shell/Updates.swift) add /WAIT=process, to begin once it has ended, and /OPEN=1, to open Cra
+; after, the old one if it failed.
 Unicode true
 Target amd64-unicode
 !addincludedir "${WORK}"
@@ -69,6 +71,24 @@ VIAddVersionKey ProductVersion "${VERSION}"
 
 Var Suffix
 Var OnDesktop
+Var Opens
+; Half seconds Cra's last processes are still waited for; empty: they aren't.
+Var Lingers
+
+; Ends, with Cra open if that was asked.
+!macro Leave code
+  SetErrorLevel ${code}
+  Call OpenIfAsked
+  Quit
+!macroend
+Function OpenIfAsked
+  ${If} $Opens == 1
+  ${AndIf} ${FileExists} "$INSTDIR\chrome.exe"
+    SetOutPath "$INSTDIR"
+    Exec '"$INSTDIR\chrome.exe"'
+    SetOutPath "$TEMP"
+  ${EndIf}
+FunctionEnd
 
 ; Whether `file` can't be written to because it runs: 1 or 0 in $0. A file that isn't there doesn't.
 !macro InUse file
@@ -95,9 +115,18 @@ Function ${un}AskToClose
     ${If} $0 == 0
       ${Break}
     ${EndIf}
+    ${If} $Lingers > 0
+      IntOp $Lingers $Lingers - 1
+      Sleep 500
+      ${Continue}
+    ${EndIf}
     MessageBox MB_RETRYCANCEL|MB_ICONINFORMATION "Cra is open. Close it to continue: your tabs will be there when you open it again.$\r$\n$\r$\nThen choose Retry." /SD IDCANCEL IDRETRY again
-    SetErrorLevel 3
-    Quit
+    !if "${un}" == ""
+      !insertmacro Leave 3
+    !else
+      SetErrorLevel 3
+      Quit
+    !endif
     again:
   ${Loop}
 FunctionEnd
@@ -210,6 +239,18 @@ Function .onInit
   ${IfNot} ${Errors}
     StrCpy $OnDesktop $1
   ${EndIf}
+  ClearErrors
+  ${GetOptions} $0 "/OPEN=" $Opens
+  ClearErrors
+  ${GetOptions} $0 "/WAIT=" $1
+  ${IfNot} ${Errors}
+    StrCpy $Lingers 40
+    System::Call 'kernel32::OpenProcess(i0x00100000, i0, i$1)p.r2'   ; SYNCHRONIZE
+    ${If} $2 P<> 0
+      System::Call 'kernel32::WaitForSingleObject(pr2, i120000)'
+      System::Call 'kernel32::CloseHandle(pr2)'
+    ${EndIf}
+  ${EndIf}
   ${If} $OnDesktop == 1
     !insertmacro SelectSection 1
   ${EndIf}
@@ -235,6 +276,7 @@ Section "Cra" Main
   ClearErrors
   File /r "${CRA}/*"
   File "/oname=${MARK}" "${WORK}/mark"
+  File "/oname=cra\version" "${WORK}/version"
   File "/oname=LICENSE.txt" "${REPO}/LICENSE"
   SetOutPath "$INSTDIR.cra-new\licenses"
   File /r "${REPO}/resources/licenses/*"
@@ -244,8 +286,7 @@ Section "Cra" Main
     RMDir /r "$INSTDIR.cra-new"
     DetailPrint "Cra could not be written to $INSTDIR."
     MessageBox MB_OK|MB_ICONSTOP "Cra could not be written to $INSTDIR. Is the disk full? Nothing was changed." /SD IDOK
-    SetErrorLevel 2
-    Quit
+    !insertmacro Leave 2
   ${EndIf}
   ; Opened again meanwhile?
   Call AskToClose
@@ -284,8 +325,7 @@ Section "Cra" Main
     ${EndIf}
     MessageBox MB_RETRYCANCEL|MB_ICONINFORMATION "Another program is using Cra's folder, $INSTDIR. Close it, then choose Retry." /SD IDCANCEL IDRETRY again
     RMDir /r "$INSTDIR.cra-new"
-    SetErrorLevel 2
-    Quit
+    !insertmacro Leave 2
     again:
   ${Loop}
   RMDir /r "$INSTDIR.cra-old"
@@ -321,6 +361,7 @@ SectionEnd
 
 Section
   System::Call 'shell32::SHChangeNotify(i0x08000000, i0, p0, p0)'   ; the kinds of files changed
+  Call OpenIfAsked
 SectionEnd
 
 ; In $0's place on the stack: 1 when that command, a key under HKCU, opens the Cra being removed.

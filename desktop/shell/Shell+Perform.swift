@@ -20,12 +20,13 @@ extension Shell {
         ReplacePinCommand.id, NewDocumentApp.commandID, "settings", "openExtensions", "clearCache", "clearCookies", "clearSiteData", "toggleToolbar",
         "revealTab", "openLibrary", "showArchive", "viewMedia", "viewBoosts", "newBoost", "manageSpaces", "newWindow", "newIncognitoWindow", "newBlankWindow",
         "promoteLittleWindow", "littleWindowOpenInMenu", "newLittleWindow", "closeLittleWindows", OpenTabInLittleWindow.action,
-        "importData", "pictureInPicture", "newProfile", "changeProfile",
+        "importData", "pictureInPicture", "pauseAllMedia", "newProfile", "changeProfile", "checkForUpdates",
     ]
 
     /// Whether this app has the command yet: one that would do nothing isn't listed and leaves its keys to the page.
     static func has(_ id: String) -> Bool {
-        engineCommands.contains(id) || own.contains(id) || moreCommands.contains(id) || splitCommands.contains(id) || findCommands.contains(id) || LiveFolderPluginStore.shared.entry(forCommand: id) != nil
+        if id == "checkForUpdates" { return Shared.running?.updates.version != nil }
+        return engineCommands.contains(id) || own.contains(id) || moreCommands.contains(id) || splitCommands.contains(id) || findCommands.contains(id) || LiveFolderPluginStore.shared.entry(forCommand: id) != nil
             || ["item", "space", "moveTabToSpace", "splitPane"].contains { id.hasPrefix($0) && Int(id.dropFirst($0.count)) != nil }
     }
 
@@ -105,6 +106,7 @@ extension Shell {
             if CommandBarShortcut.newTabClosesBar(openMode: commandBar.isOpen ? commandBar.mode : nil, overPage: !home.searches) { commandBar.close() } else { openBar(.newTab) }
         case "editURL": openBar(.editURL)
         case "pictureInPicture": if let current { shared.togglePicture(current) }
+        case "pauseAllMedia": shared.pauseAllMedia(from: self)
         case "newTabInGroup": if let group = current.flatMap({ store.groupForNewTab(of: $0) }) { openBar(.newTab, group: group) }
         case "newGroupWithTab": newGroupWithTab()
         case "newSpace":
@@ -179,6 +181,9 @@ extension Shell {
         case "clearToday": store.clearToday(space, playing: audible)
         case "settings": if settingsPage == nil { open(settings: .general) } else { settingsPage = nil }
         case "importData": if importFlow == nil { (settingsPage, importFlow) = (nil, ImportFlow(shared)) }
+        case "checkForUpdates":
+            settingsPage = nil
+            shared.updates.check(in: window)
         case "openExtensions": openExtensions(held: held & 1 != 0)
         case "toggleToolbar": store.settings.showToolbar.toggle()
         case "clearCache": clear(.cache)

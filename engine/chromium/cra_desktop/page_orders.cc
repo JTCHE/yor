@@ -41,6 +41,8 @@ class Tint : public content::WebContentsUserData<Tint> {
 
 WEB_CONTENTS_USER_DATA_KEY_IMPL(Tint);
 
+}  // namespace
+
 void Answer(const std::string& id, const std::string& token, base::Value value) {
   base::DictValue told;
   told.Set("do", "evaluated");
@@ -53,8 +55,6 @@ void Answer(const std::string& id, const std::string& token, base::Value value) 
   }
   ShellLibrary::Get().Send("", base::WriteJson(told).value_or(""));
 }
-
-}  // namespace
 
 bool RunOnPage(content::WebContents* contents, const std::string& id, const base::DictValue& run) {
   const std::string& verb = *run.FindString("do");

@@ -1,7 +1,7 @@
 // A stand-in shell for working on the interface in a plain browser (npm run dev). Its rules are only rough copies:
 // the real ones are the store's, in Swift.
 import { addressFor } from "./address";
-import type { HomeState, BoostEditorState, BoostRow, BarItem, BlockListRow, BlockListsState, ImportState, LibraryPage, OnboardingState, LibraryState, MediaFile, MediaState, Download, Bar, BarRow, Command, Host, Palette, PanesState, PaneState, Row, SettingsState, ShellState, Space, ThemeEditorState } from "./host";
+import type { KeepActiveState, PlayerCard, PlayerState, HomeState, BoostEditorState, BoostRow, BarItem, BlockListRow, BlockListsState, ImportState, LibraryPage, OnboardingState, LibraryState, MediaFile, MediaState, Download, Bar, BarRow, Command, Host, Palette, PanesState, PaneState, Row, SettingsState, ShellState, Space, ThemeEditorState } from "./host";
 
 const palette = (stops: string[], dark = false): Palette => {
   const tone = (light: number, night: number) => (dark ? `rgb(255 255 255 / ${night})` : `rgb(0 0 0 / ${light})`);
@@ -24,6 +24,11 @@ const spaceMenu = () => ({ header: menuRows(), dock: menuRows(), library: menuRo
 const lists = (id: string) => ({ favoritesList: `${id}-favorites`, pinnedList: `${id}-pinned`, todayList: `${id}-today`, menu: spaceMenu() });
 
 /** `look`: Windows' own buttons; the toolbar above the page. */
+/** What plays, for the demonstration and the tests. */
+export const demoPlayer = (...cards: (Partial<PlayerCard> & { id: string; title: string })[]): PlayerState => ({
+  cards: cards.map((c) => ({ playing: true, previous: false, next: true, video: false, volume: 1, ...c })),
+  look: { dark: false, fill: "#fcfdfe", ink: "rgb(0 0 0 / 0.5)", title: "rgb(0 0 0 / 0.85)", hover: "rgb(0 0 0 / 0.08)", placeholder: "rgb(0 0 0 / 0.15)", filled: "#3a5a7c", empty: "rgb(0 0 0 / 0.18)", knob: "#fff" },
+});
 export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages?: boolean } = {}): Host {
   const first: Space = {
     id: "studio", ...lists("studio"), title: "Studio", emoji: "🎨", palette: palette(["rgb(214 214 250)", "rgb(249 232 236)"]),
@@ -161,6 +166,7 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
 
   const values: Record<string, string> = { searchEngine: "google", newTabsAtTop: "off", blocksAdsAndTrackers: "on", adBlockingLevel: "standard" };
   let blockLists: BlockListsState | undefined;
+  let keepActive: KeepActiveState | undefined;
   const onboarding = (): OnboardingState => ({
     intro: true, neighbours: ["firefox", "chrome"], isDefault: false, setDefault: true, atLogin: false, adAway: true, anudeep: true,
     pins: ["Gmail", "Calendar", "Slack", "Notion"].map((name, i) => ({ host: `${name.toLowerCase()}.example`, name, on: i < 2 })), swatches: [["#dce6f0", "#c4d3e2"], ["#f29bbb", "#a6729d"]],
@@ -190,12 +196,15 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
           { title: "New tab opens", rows: [{ id: "newTabOpens", title: "New tab opens", detail: "", value: values["newTabOpens"] ?? "commandBar", pictures: true, options: [
             { value: "commandBar", title: "Command Bar", detail: "Over the page, as in Arc", label: "Command Bar: Ctrl+T opens the command bar over the page" }, { value: "homePage", title: "Home Page", detail: "A New Tab with search, as in Dia", label: "Home Page: Ctrl+T opens a New Tab with the home page" }, { value: "webPage", title: "Web Page", detail: "A page or an extension’s", label: "Web Page: Ctrl+T opens a new tab with your page" }] }] },
           { rows: [{ id: "newTabPageAddress", title: "Web page", detail: "Leave it empty for an extension’s new tab page.", value: "", placeholder: "chrome://newtab/" }] }]
+      : page === "environment" ? [{ title: "Memory", footnote: "Tabs playing sound, recording or holding text you typed stay in memory.", rows: [
+          { id: "keepActiveSites", title: "Always keep these sites active", detail: "These sites never go to sleep.", value: "", button: "Sites…" }] }]
       : page === "newTabs" ? [{ rows: [{ id: "newTabsAtTop", title: "New tabs at the top", detail: "A new tab goes above your other tabs instead of below them.", value: values["newTabsAtTop"]! }] }]
       : page === "privacy" ? [{ title: "Content blocking", rows: [
           { id: "blocksAdsAndTrackers", title: "Block ads and trackers", detail: "Blocks known ad and tracker domains. Turn it off per site.", value: values["blocksAdsAndTrackers"]! },
           { id: "adBlockingLevel", title: "Blocking", detail: "Well-known ad servers and YouTube ads. Rarely breaks a page.", value: values["adBlockingLevel"]!, options: [{ value: "standard", title: "Standard" }, { value: "strict", title: "Strict" }] },
           { id: "blockLists", title: "Block lists", detail: "Pick lists one by one, add a list by its address or write your own filters. In use: 48,210 rules from 2 lists.", value: "", button: "Advanced…" }] }] : [],
     ...(page === "privacy" && blockLists ? { blockLists } : {}),
+    ...(page === "environment" && keepActive ? { keepActive } : {}),
     ...(page === "profiles" ? { profiles: { intro: "Profiles help keep your data separate across Spaces.", list: [{ name: "Default", count: "2 Spaces" }, { id: "P1", name: "Studio", count: "0 Spaces" }],
       chosen: "P1", canDelete: true, pages: [{ title: "Passwords", symbol: "key.fill", colour: "rgb(77 184 89)", url: "chrome://password-manager/passwords" }] },
       engines: { list: [{ id: "dict", name: "Dictionary", keyword: "dict", address: "https://dict.example/?q=%s" }], hint: "Put %s where the search words go", taken: 0 } } : {}),
@@ -236,8 +245,8 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
     if (location.hash === "#loading") state.loadingSince = Date.now() - 4000;
     if (location.hash === "#waiting") state.loadingSince = Date.now() + 60000;
     if (location.hash === "#essentials") state.essentials = [{ title: "Open a New Tab", detail: "Open the Command Bar", keys: ["Ctrl", "T"] }, { title: "Switch Between Recent Tabs", detail: "Hold Ctrl and press Tab", keys: ["Ctrl", "Tab"] }, { title: "Copy the Current URL", detail: "Copy a link in one stroke", keys: ["Ctrl", "Shift", "C"] }];
-    if (location.hash === "#routes") state.routes = { routes: [{ id: "r1", match: "contains", text: "mail.example", to: { opens: "s1" } }, { id: "r2", match: "equals", text: "news.example/today", to: { opens: "recent" } }], usual: { opens: "little", little: "recent" } };
-    if (location.hash === "#quick") state.quickActions = { rows: [{ alias: "team", url: "https://team.example/board" }, { alias: "hop", script: "return 'https://a.example/' + input" }], template: "return null", taken: 0 };
+    if (location.hash === "#routes" && state.settings) state.settings.routes = { routes: [{ id: "r1", match: "contains", text: "mail.example", to: { opens: "s1" } }, { id: "r2", match: "equals", text: "news.example/today", to: { opens: "recent" } }], usual: { opens: "little", little: "recent" } };
+    if (location.hash === "#quick" && state.settings) state.settings.quickActions = { rows: [{ alias: "team", url: "https://team.example/board" }, { alias: "hop", script: "return 'https://a.example/' + input" }], template: "return null", taken: 0 };
     if (location.hash === "#place") state.editAddress = "https://site.example/a/long/address?with=more";
     state.addressInBar = look.toolbar;
     state.navigationInBar = look.toolbar || (state.panes?.panes.length ?? 0) > 1;
@@ -318,7 +327,11 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
     } else if (id === "newTab") { if (state.bar) delete state.bar; else state.bar = ask(""); }
     else if (id === "editURL") { delete state.bar; state.bar = { ...ask(url ?? "", false), rows: [], places: 0 }; }
     else if (id === "askPermission") state.permission = { n: 1, question: "Allow meet.example.com to access your camera, microphone?", message: "https://meet.example.com/ wants to use your camera and microphone", symbol: "camera.fill" };
-    else if (id === "quit") state.dialog = { title: "Quit Cra?", message: "", lines: [], icon: "application", requiresInput: false, held: false, spacing: [38.5, 16, 18, 45.5], width: 450, outset: 10.5, buttons: [
+    else if (id === "checkForUpdates") {
+      state.updateCard = { title: "An update is ready!", subtitle: "Click to restart" };
+      state.update = { version: "0.1.0-alpha.2", status: "You have v0.1.0-alpha.2. Would you like to install v0.1.0-alpha.3 now?", button: { title: "Install and Relaunch", action: "restart" }, plain: { title: "Remind me Later", action: "later" },
+        notes: ["Updates come by themselves, checked with a signature.", "The window has Windows’ own buttons, at the top right."] };
+    } else if (id === "quit") state.dialog = { title: "Quit Cra?", message: "", lines: [], icon: "application", requiresInput: false, held: false, spacing: [38.5, 16, 18, 45.5], width: 450, outset: 10.5, buttons: [
       { n: 2, title: "Quit, and don’t ask again", key: "", style: "secondary", leading: true }, { n: 1, title: "Cancel", key: "ESC", style: "secondary", leading: false }, { n: 0, title: "Quit", key: "↩", style: "accent", leading: false }] };
     else if (id === "install") state.dialog = { title: "Add the “Buoy” extension to Cra?", message: "", heading: "It can:", lines: [{ line: "Read and change your data on a number of websites", details: ["example.com"] }, { line: "Display notifications", details: [] }],
       icon: "extensionInstall", requiresInput: false, held: true, spacing: [38.5, 8.5, 18, 23.5], width: 450, outset: 10.5, buttons: [{ n: 1, title: "Cancel", key: "ESC", style: "secondary", leading: false }, { n: 0, title: "Add Extension", key: "↩", style: "accent", leading: false }] };
@@ -471,6 +484,24 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
         case "boost": boost(command); break;
         case "siteAct": if (command.title === "newBoost") { perform("newBoost"); break; }
           if (command.title === "blocking") { blocking = !blocking; state.siteControls = controls(); } else delete state.siteControls; break;
+        case "keepActive": {
+          const site = keepActive?.sites.find((x) => x.id === command.id);
+          if (!keepActive || command.title === "close") keepActive = undefined;
+          else if (command.title === "add") { keepActive.sites.push({ id: `K${keepActive.sites.length}`, host: command.url!, subdomains: true }); keepActive.open = keepActive.open.filter((x) => x !== command.url); }
+          else if (command.title === "host") site!.host = command.url!;
+          else if (command.title === "subdomains") site!.subdomains = command.on!;
+          else if (command.title === "remove") keepActive.sites = keepActive.sites.filter((x) => x !== site);
+          state.settings = settings("environment");
+          break;
+        }
+        case "player": {
+          const card = state.player?.cards.find((x) => x.id === command.id);
+          if (!card) break;
+          if (command.title === "toggle") card.playing = !card.playing;
+          else if (command.title === "volume") card.volume = command.x!;
+          else if (command.title === "dismiss") { state.player!.cards = state.player!.cards.filter((x) => x !== card); if (!state.player!.cards.length) delete state.player; }
+          break;
+        }
         case "blockLists": {
           const all = blockLists && [...blockLists.builtIn, ...blockLists.groups.flatMap((g) => g.rows), ...blockLists.custom];
           if (!blockLists || command.title === "close") blockLists = undefined;
@@ -486,6 +517,7 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
         }
         case "permission": delete state.permission; break;
         case "dialog": delete state.dialog; break;
+        case "update": if (command.title === "dismiss") delete state.updateCard; else if (command.title === "banner") perform("checkForUpdates"); else delete state.update; break;
         case "openTheme": state.theme = theme(); break;
         case "closeTheme": delete state.theme; break;
         case "theme": {
@@ -510,7 +542,7 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
           else state.settings = { ...settings(found![command.n]!.page), lit: { row: found![command.n]!.row, n: ++made } };
           break;
         }
-        case "setSetting": if (command.title === "blockLists") blockLists = listsSheet(); else values[command.title] = command.url; state.settings = settings(state.settings!.page); break;
+        case "setSetting": if (command.title === "blockLists") blockLists = listsSheet(); else if (command.title === "keepActiveSites") keepActive = { sites: [], open: ["mail.example", "chat.example"] }; else values[command.title] = command.url; state.settings = settings(state.settings!.page); break;
         case "setShortcut": { const s = state.settings!.shortcuts!.find((r) => r.id === command.title)!; s.custom = true; s.keys = command.n ? [`Ctrl+${String.fromCharCode(command.n)}`] : []; break; }
         case "cancelSpace": state.makingSpace = false; break;
         case "setIcon": case "tintIcon": {

@@ -31,7 +31,7 @@ jobs:
       - name: The interface
         run: scripts/desktop-ui.sh build
       - name: The browser's folder
-        run: ENGINE="$RUNNER_TEMP/engine" scripts/package-linux.sh
+        run: VERSION="${VERSION#desktop-v}" ENGINE="$RUNNER_TEMP/engine" scripts/package-linux.sh
       - name: .deb, .rpm, Arch and AppImage
         run: scripts/package-linux-distros.sh "${VERSION#desktop-v}"
       - uses: actions/upload-artifact@v7
@@ -87,7 +87,7 @@ jobs:
       - name: Cra-Setup.exe
         run: |
           number="${VERSION#desktop-v}"; rm "$RUNNER_TEMP/Cra/ENGINE"
-          VERSION="${number%%-*}" scripts/package-windows.sh "$RUNNER_TEMP/Cra"
+          VERSION="$number" scripts/package-windows.sh "$RUNNER_TEMP/Cra"
           mv build/windows/cra-setup-x64.exe "build/windows/Cra-Setup-$number.exe"
       - uses: actions/upload-artifact@v7
         with:
@@ -110,7 +110,10 @@ jobs:
           path: files
           pattern: "{linux,windows}"
           merge-multiple: true
-      - name: Publish as a prerelease
+      - name: Sign and publish as a prerelease
+        env:
+          DESKTOP_UPDATE_KEY: ${{ secrets.DESKTOP_UPDATE_KEY }}
         run: |
           (cd files && sha256sum -- * > SHA256SUMS)
+          scripts/update-key.sh sign files
           gh release create "$VERSION" files/* --verify-tag --prerelease --latest=false --title "Cra ${VERSION#desktop-v} for Linux and Windows" --notes-file docs/desktop-release-notes.md

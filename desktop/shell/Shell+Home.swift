@@ -101,7 +101,7 @@ extension Shell {
         if case .search? = picked?.kind { searchURL = picked?.url }
         let searching = home.searches && commandBar.isOpen
         let go = searching ? DesktopHome.go(searchURL: searchURL, query: commandBar.query, selected: commandBar.selectedIndex) : ("Go", false)
-        let now = Date(), version = choices.whatsNew ? HomeWhatsNew.version(updatedTo: nil, choices: choices) : nil
+        let now = Date(), version = choices.whatsNew ? HomeWhatsNew.version(updatedTo: shared.updates.updatedTo?.description, choices: choices) : nil
         let ask = homeAsk(choices, isPrivate: isPrivate, now: now)
         let tip = HomeTips.tip(max(0, home.shows - 1)) { id -> [String]? in
             self.offers(id) ? self.shortcut(id).map { DesktopHome.caps($0.display) } : nil
@@ -244,8 +244,8 @@ extension Shell {
         case "openFile":
             commandBar.close()
             order("pickFile")
-        case "whatsNew": perform("releaseNotes")
-        case "dismissWhatsNew": store.settings.homePage.whatsNewDismissed = HomeWhatsNew.version(updatedTo: nil, choices: store.settings.homePage)
+        case "whatsNew": store.createTab(url: shared.updates.notes)
+        case "dismissWhatsNew": store.settings.homePage.whatsNewDismissed = HomeWhatsNew.version(updatedTo: shared.updates.updatedTo?.description, choices: store.settings.homePage)
         case "setDefault":
             commandBar.close()
             shared.homeSetsDefault = true

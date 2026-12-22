@@ -56,16 +56,17 @@ class PageAsk : public javascript_dialogs::TabModalDialogView {
       : n_(n), contents_(contents->GetWeakPtr()), modal_(std::move(modal)), prompt_(prompt), reply_(std::move(reply)) {}
 
   void Answer(bool accepted, const std::u16string& typed) {
-    DialogReply reply = std::move(reply_);
+    // Alive until it has replied: Chrome's manager answers the page only while it can see its view.
+    const std::unique_ptr<PageAsk> me = Take();
     // Gone before the page runs on: it may ask again at once.
-    Drop();
-    std::move(reply).Run(accepted, accepted ? typed : std::u16string());
+    modal_.reset();
+    std::move(reply_).Run(accepted, accepted ? typed : std::u16string());
   }
 
   // javascript_dialogs::TabModalDialogView:
   void CloseDialogWithoutCallback() override {
     Tell(contents_.get(), "pageAskGone", base::DictValue().Set("n", n_));
-    Drop();
+    Take();
   }
   // Only DevTools asks, answering in the person's place: what the field opened with.
   std::u16string GetUserInput() override { return prompt_; }
@@ -73,7 +74,7 @@ class PageAsk : public javascript_dialogs::TabModalDialogView {
   base::WeakPtr<TabModalDialogView> GetWeakPtr() { return weak_factory_.GetWeakPtr(); }
 
  private:
-  void Drop();
+  std::unique_ptr<PageAsk> Take();
 
   const int n_;
   const base::WeakPtr<content::WebContents> contents_;
@@ -88,10 +89,11 @@ std::map<int, std::unique_ptr<PageAsk>>& PageAsks() {
   return *asks;
 }
 
-void PageAsk::Drop() {
+std::unique_ptr<PageAsk> PageAsk::Take() {
   const auto found = PageAsks().find(n_);
   std::unique_ptr<PageAsk> me = std::move(found->second);
   PageAsks().erase(found);
+  return me;
 }
 
 // g_page_dialog. Null, and nothing taken: Chrome shows its own.

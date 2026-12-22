@@ -2,6 +2,7 @@
   import Dock from "./Dock.svelte";
   import { shownAddress } from "./address";
   import DownloadBadge from "./DownloadBadge.svelte";
+  import UpdateCard from "./UpdateCard.svelte";
   import Downloads from "./Downloads.svelte";
   import Favicon from "./Favicon.svelte";
   import { markRow } from "./drop";
@@ -11,6 +12,8 @@
   import { tip } from "./hangs";
   import Icon from "./Icon.svelte";
   import { histories } from "./pages.svelte";
+  import Player from "./Player.svelte";
+  import { restHeight } from "./player";
   import JumpButton from "./JumpButton.svelte";
   import LibraryButton from "./LibraryButton.svelte";
   import Lights from "./Lights.svelte";
@@ -53,6 +56,7 @@
   let listed = $state<Download[]>([]);
   let library = $state<HTMLElement>();
   let list = $state<HTMLElement>();
+  let room = $state(0);
   let hover: ReturnType<typeof setTimeout> | undefined;
   const listOpen = $derived(!!shell.downloads.rows?.length);
   $effect(() => { if (shell.downloads.rows?.length) listed = shell.downloads.rows; });
@@ -126,8 +130,8 @@
   </header>
   {#if !shell.addressInBar}<Address {shell} {tab} {send} {open} />{/if}
 
-  <div class="column" bind:this={list}>
-  <div class={["spaces", { under: listOpen, moving: pager.moving }]} style:--list="{listed.length * 56 - 16}px" role="presentation" ondrop={(e) => land(e, send)} ondragovercapture={(e) => arrives(e, findRow)} ondragover={(e) => { if (drag.id) e.preventDefault(); }} ondragleave={departs}>
+  <div class={["column", { listing: listOpen }]} bind:this={list} bind:clientHeight={room}>
+  <div class={["spaces", { under: listOpen, moving: pager.moving }]} style:--list="{listed.length * 56 - 16}px" style:margin-bottom={shell.player ? `${restHeight(shell.player.cards.length)}px` : undefined} role="presentation" ondrop={(e) => land(e, send)} ondragovercapture={(e) => arrives(e, findRow)} ondragover={(e) => { if (drag.id) e.preventDefault(); }} ondragleave={departs}>
     {#each strip as { s: space, by } (space.id)}
       <section style={colours(space)} style:translate={by - pager.at ? `${(by - pager.at) * width}px` : undefined} inert={!!by}>
         {#if space.favorites.length || drag.id}
@@ -165,9 +169,11 @@
       </section>
     {/each}
   </div>
+  {#if shell.player}<Player player={shell.player} {room} covered={listOpen} {send} />{/if}
   <Downloads rows={listed} shown={listOpen} {send} {open} />
   </div>
 
+  {#if shell.updateCard}<UpdateCard card={shell.updateCard} dark={space.palette.dark} {send} />{/if}
   {#if pager.shown}<NewSpacePlus {pager} dark={space.palette.dark} />{/if}
 
   <footer>

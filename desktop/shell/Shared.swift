@@ -10,6 +10,7 @@ final class Shared {
 
     @ObservationIgnored let store = SidebarStore()
     @ObservationIgnored let sync: SettingsSyncService
+    @ObservationIgnored let updates = Updates()
     @ObservationIgnored var leaving: Task<Void, Never>?
     @ObservationIgnored let bindings = KeyBindingRegistry.shared
     @ObservationIgnored let suggestions: SuggestionEngine
@@ -20,8 +21,18 @@ final class Shared {
     var systemDark = false
     var audible: Set<UUID> = []
     /// The pages that use the camera or microphone.
-    @ObservationIgnored var capturing: Set<UUID> = []
+    var capturing: Set<UUID> = []
     @ObservationIgnored var pictures = DesktopPictureInPicture()
+    /// The sidebar's player (Shell+Player.swift), and each page's sound as it is, before its speaker's two seconds more.
+    var player = DesktopPlayer()
+    @ObservationIgnored var sounds: [UUID: AudibleHold] = [:]
+    @ObservationIgnored var quiets: [UUID: Int] = [:]
+    @ObservationIgnored var soundTurns = 0
+    /// Tabs put to sleep (Shell+Sleep.swift), how short of memory the computer is, and what each profile's Chrome was told.
+    @ObservationIgnored var sleep = DesktopTabSleep()
+    @ObservationIgnored var pressure = PerfSystemSample.Pressure.normal
+    @ObservationIgnored var reclaims = 0
+    @ObservationIgnored var keptActive: [String: Set<String>] = [:]
     /// What pages were asked, by number (Shell+Boosts.swift).
     @ObservationIgnored var asks: [Int: (String) -> Void] = [:]
     @ObservationIgnored var asked = 0
@@ -91,9 +102,10 @@ final class Shared {
         suggestions = SuggestionEngine(store: store, bindings: bindings)
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         encoder.dateEncodingStrategy = .iso8601
+        if let version = updates.updatedTo { store.settings.homePage.noteUpdate(to: version.description) }
         bindings.offers = { [weak self] id in self.map { Shell.offers(id, store: $0.store) } ?? false }
         downloads = DesktopDownloads(entries: downloadsFile.load(or: { [] }))
-        if !store.settings.restoreWindows { store.keepOnlyActiveWindow() }
+        if !store.settings.restoreWindows, !updates.restarted { store.keepOnlyActiveWindow() }
         store.hasPage = { [weak self] id in self.map { $0.pages[id] != nil || $0.shown.contains(id) } ?? false }
         connectHistory()
         connectProfiles()
@@ -270,9 +282,12 @@ final class Shared {
     func publish() {
         watch += 1
         let mine = watch
+        var asks: [DesktopPictureInPicture.Ask] = []
         let states = withObservationTracking {
             settle()
             settleMedia()
+            settlePlayer()
+            asks = pictureAsks()
             let active = store.activeWindowID
             return windows.map { id, shell in
                 (id, shell.within {
@@ -284,6 +299,7 @@ final class Shared {
                         shell.settleFloating()
                         shell.settleSync()
                         shell.settleMedia()
+                        shell.settleUpdate(active: id == active)
                     }
                     return shell.state
                 })
@@ -298,7 +314,7 @@ final class Shared {
             told[id] = data
             tell(id, String(decoding: data, as: UTF8.self))
         }
-        settlePictures()
+        asks.forEach(run)
     }
 
     /// `telling`: false for a call that nearly always changes nothing; what it does change is told by the watch.
@@ -327,6 +343,8 @@ final class Shared {
         store.flushSaves()
         bindings.flushSaves()
         sync.flushSaves()
+        let install = updates.leaves()
         waitForPersistenceWrites()
+        install?()
     }
 }

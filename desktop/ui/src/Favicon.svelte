@@ -4,7 +4,7 @@
   import PluginMark from "./PluginMark.svelte";
   // Chrome's own favicon service; the rounded square (SidebarRowLook.BlankFavicon: 14 in 16, corner 3) without one.
   /** `row`: a tab's, which may have an icon of its own. */
-  let { url, row }: { url?: string; row?: Row } = $props();
+  let { url, row }: { url?: string; row?: Pick<Row, "id"> & Partial<Row> } = $props();
   let failed = $state(false);
   const source = $derived(url && window.craEngine ? `chrome://favicon2/?size=16&scaleFactor=2x&pageUrl=${encodeURIComponent(url)}` : undefined);
   $effect(() => { void source; failed = false; });

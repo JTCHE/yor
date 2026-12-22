@@ -4,7 +4,7 @@ import Foundation
 /// the desktop app does is listed: a switch with no effect would be a lie.
 public enum DesktopSettings {
     public enum Page: String, CaseIterable, Codable, Sendable {
-        case sync, general, profiles, addressBar, sidebar, pages, commandBar, behavior, newTabs, views, shortcuts, about, privacy
+        case sync, general, profiles, addressBar, sidebar, pages, commandBar, behavior, newTabs, views, shortcuts, about, environment, privacy
 
         /// The tab it is, or is listed in.
         public var tab: SettingsTab {
@@ -15,7 +15,7 @@ public enum DesktopSettings {
             case .addressBar, .sidebar, .pages, .commandBar: .design
             case .behavior, .newTabs, .views: .tabs
             case .shortcuts: .shortcuts
-            case .about: .system
+            case .about, .environment: .system
             case .privacy: .privacy
             }
         }
@@ -23,7 +23,7 @@ public enum DesktopSettings {
         public var title: String {
             switch self {
             case .sync, .general, .profiles: tab.title
-            case .addressBar, .sidebar, .pages, .about, .commandBar, .behavior, .newTabs, .views: listed?.title ?? tab.title
+            case .addressBar, .sidebar, .pages, .about, .environment, .commandBar, .behavior, .newTabs, .views: listed?.title ?? tab.title
             case .privacy, .shortcuts: tab.title
             }
         }
@@ -60,6 +60,15 @@ public enum DesktopSettings {
         public init(isDefaultBrowser: Bool, opensAtLogin: Bool, engine: (choices: [Option], value: String), defaultProfile: String?) {
             (self.isDefaultBrowser, self.opensAtLogin, self.engine, self.defaultProfile) = (isDefaultBrowser, opensAtLogin, engine, defaultProfile)
         }
+    }
+
+    /// What About says of updates. No `version`: a build that has none.
+    public struct Updates: Sendable {
+        public var version: DesktopVersion?
+        public var mode: DesktopUpdate.Mode
+        /// DesktopUpdate.lastCheck.
+        public var checked: String
+        public init(version: DesktopVersion?, mode: DesktopUpdate.Mode, checked: String) { (self.version, self.mode, self.checked) = (version, mode, checked) }
     }
 
     public struct Option: Codable, Equatable, Sendable {
@@ -109,9 +118,10 @@ public enum DesktopSettings {
 
     /// `listsInUse`: the block lists' rules and how many lists they come from. `browsers`: those on this computer to import from.
     public static func sections(_ page: Page, _ settings: AppSettings,
-                                listsInUse: (rules: Int, lists: Int)? = nil, toolbarKeys: String? = nil, system: System? = nil, browsers: [String] = [], sync: DesktopSync? = nil, home: String = NSHomeDirectory(), now: Date = Date()) -> [Section] {
+                                listsInUse: (rules: Int, lists: Int)? = nil, toolbarKeys: String? = nil, system: System? = nil, browsers: [String] = [], sync: DesktopSync? = nil, updates: Updates? = nil, home: String = NSHomeDirectory(), now: Date = Date()) -> [Section] {
         layout(page).compactMap { title, ids in
             if ids == ["sync"] { return (sync ?? DesktopSync()).section(home: home, now: now) }
+            if title == "Updates", updates == nil { return nil }
             if ids == ["newTabPageAddress"], settings.newTabOpens != .webPage { return nil }
             return Section(title: title, rows: ids.compactMap { id in
                 // General's, of this computer (GeneralPage.swift).
@@ -127,6 +137,10 @@ public enum DesktopSettings {
                                             value: $0.engine.value, options: $0.engine.choices) }
                 case "openAtLogin":
                     return system.map { Row(id: id, title: "Open Cra at login", detail: "Cra opens by itself when you log in to your computer.", value: $0.opensAtLogin ? "on" : "off") }
+                case "updates":
+                    return updates.map { Row(id: id, title: "Update Cra", detail: $0.mode.detail, value: $0.mode.rawValue, options: DesktopUpdate.Mode.allCases.map { .init(value: $0.rawValue, title: $0.title) }) }
+                case "checkForUpdates":
+                    return updates.map { Row(id: id, title: $0.version.map { "Cra \($0)" } ?? "Cra", detail: $0.checked, value: "", button: "Check for Updates…", busy: $0.version == nil ? true : nil) }
                 default: break
                 }
                 if id == "blockLists" {
@@ -160,15 +174,34 @@ public enum DesktopSettings {
                 }
                 if id == "autoPictureInPictureOnSpaceSwitch", !settings.autoPictureInPicture { return nil }
                 if id == "adBlockingLevel", !settings.blocksAdsAndTrackers { return nil }
+                if id == "nowPlayingTint", !SettingsGate.playerTint.isOpen(SettingsGate.State(settings: settings)) { return nil }
+                if id == "tabSleepAfter", !settings.tabSleepTimerEnabled { return nil }
+                if id == "tabSleepMemoryLevel", !settings.tabSleepForMemory { return nil }
+                if id == "keepActiveSites" {
+                    let n = settings.keepActiveSites.count
+                    return Row(id: id, title: "Always keep these sites active", detail: "These sites never go to sleep." + (n == 0 ? "" : n == 1 ? " 1 site listed." : " \(n) sites listed."),
+                               value: "", button: "Sites…")
+                }
                 if id == "sidebarCloseDirection", !settings.followSidebarOrderOnClose { return nil }
                 if id == "toolbarShowsFullURL", !SettingsGate.toolbarFullURL.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 if id == "suggestionsUnderToolbarAddress", !SettingsGate.toolbarSuggestions.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 if id == "peekInEveryTab", !SettingsGate.peekInEveryTab.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 return control(id)?.row(id, settings)
             }, footnote: ids == ["addressBarPlacement"] ? toolbarKeys.map { "\($0) switches it too." }
-                : ids == ["newTabOpens"] && settings.newTabOpens != .webPage ? "Right-click the Home Page to add your own sites." : nil,
+                : ids == ["newTabOpens"] && settings.newTabOpens != .webPage ? "Right-click the Home Page to add your own sites."
+                : title == "Memory" ? sleepNote(settings) : nil,
                buttons: page == .about ? [Option(value: "moreSettings", title: "More Settings…")] : nil)
         }
+    }
+
+    /// SystemEnvironmentPage.tabSleepNote.
+    private static func sleepNote(_ s: AppSettings) -> String {
+        var note = "Tabs playing sound, recording or holding text you typed stay in memory."
+        if s.tabSleepTimerEnabled, TabSleepPolicy.timer(s.tabSleepAfter).keepsRecentTabs {
+            note += s.tabSleepForMemory ? " So do the 10 tabs you used last, unless the computer is short of memory." : " So do the 10 tabs you used last."
+        }
+        if !s.keepActiveSites.isEmpty, s.tabSleepForMemory { note += " Sites you keep active are the last to go when the computer is short of memory." }
+        return note
     }
 
     /// `settings` with `value` in the row `id`; nil for a row or a value there isn't.
@@ -183,10 +216,12 @@ public enum DesktopSettings {
         case .sync: [("Sync", ["sync"]), ("Your data", ["importData", "exportSpaces", "exportData"])]
         case .general: [("Address bar", ["addressBarPlacement"]), ("New tab opens", ["newTabOpens"]), (nil, ["newTabPageAddress"]),
                          ("Browsing", ["defaultBrowser", "searchEngine"]), ("When Cra opens", ["openAtLogin", "restoreWindows", "startOnNewTab"])]
-        case .about: [("Opening and quitting", ["warnBeforeQuitting"])]
+        case .about: [("Updates", ["updates", "checkForUpdates"]), ("Opening and quitting", ["warnBeforeQuitting"])]
+        // Without what has no effect here: the sounds, the trackpad's, the engine's and the window's shadow (Power).
+        case .environment: [("Memory", ["tabSleepTimerEnabled", "tabSleepAfter", "tabSleepForMemory", "tabSleepMemoryLevel", "keepActiveSites"])]
         case .pages: [(nil, ["boostsEnabled"])]
         case .addressBar: [(nil, ["editAddressInPlace", "suggestionsUnderToolbarAddress", "toolbarShowsFullURL"])]
-        case .sidebar: [(nil, ["spaceHeader", "floatingSidebarOutline", "revealHiddenSidebarAtOnce", "libraryClickBesideCloses"]), ("Favorites", ["favoritesPerRow", "stretchLastFavoritesRow"]),
+        case .sidebar: [(nil, ["spaceHeader", "floatingSidebarOutline", "revealHiddenSidebarAtOnce", "libraryClickBesideCloses", "sidebarPlayer", "nowPlayingTint"]), ("Favorites", ["favoritesPerRow", "stretchLastFavoritesRow"]),
                         ("Folders", ["folderCards", "showLoadedTabsInClosedFolders"]), ("Tabs", ["tabColors", "tabHoverCard", "swipeBetweenSpaces"])]
         case .commandBar: [(nil, ["commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"]), (nil, ["quickActions"])]
         case .behavior: [(nil, ["reuseExistingTabs", "sharedFavorites", "autoArchiveToast", "followSidebarOrderOnClose", "sidebarCloseDirection", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection",
@@ -261,6 +296,26 @@ public enum DesktopSettings {
         case "revealHiddenSidebarAtOnce":
             .toggle("Show the hidden sidebar without waiting", "The hidden sidebar slides out without Arc’s short pause.", \.revealHiddenSidebarAtOnce)
         case "libraryClickBesideCloses": .toggle("Click beside the Library closes it", "Clicking the page beside the open Library closes it.", \.libraryClickBesideCloses)
+        case "sidebarPlayer": .toggle("Sidebar player", "Shows what other tabs are playing at the bottom of the sidebar.", \.sidebarPlayer)
+        case "nowPlayingTint":
+            Control(title: "Player in the space’s colour", detail: "The player takes your space’s colour.", read: { $0.nowPlayingTint == .theme ? "on" : "off" }) { settings, value in
+                guard value == "on" || value == "off" else { return false }
+                settings.nowPlayingTint = value == "on" ? .theme : .arc
+                return true
+            }
+        // SystemPages.swift's Memory.
+        case "tabSleepTimerEnabled":
+            .toggle("Free memory from unused tabs", "Unused tabs are freed from memory and reload when opened.", \.tabSleepTimerEnabled)
+        case "tabSleepAfter":
+            .menu("After", "", TabSleepThreshold.allCases.map { .init(value: "\($0.rawValue)", title: $0.label) }, { "\($0.tabSleepAfter.rawValue)" }) { settings, value in
+                TabSleepThreshold.allCases.first { "\($0.rawValue)" == value }.map { settings.tabSleepAfter = $0 }
+            }
+        case "tabSleepForMemory":
+            .toggle("Free memory when the computer runs short", "When memory runs short, the longest-hidden tabs are freed.", \.tabSleepForMemory)
+        case "tabSleepMemoryLevel":
+            .menu("When", "", TabSleepMemoryLevel.allCases.map { .init(value: $0.rawValue, title: $0.label) }, { $0.tabSleepMemoryLevel.rawValue }) { settings, value in
+                TabSleepMemoryLevel(rawValue: value).map { settings.tabSleepMemoryLevel = $0 }
+            }
         case "favoritesPerRow":
             Control(title: "Favorites per row", detail: "How many favorites sit side by side.", read: { String(FavoritesLayout.clampedPerRow($0.favoritesPerRow)) }, write: { settings, value in
                 guard let n = Int(value) else { return false }

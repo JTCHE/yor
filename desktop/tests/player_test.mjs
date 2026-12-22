@@ -1,0 +1,77 @@
+// What plays in other tabs in the real browser: a card at the bottom of the sidebar, whose buttons are the page's own media
+// session's, its volume, Pause All Media, and a call's microphone with the red dot on its row.
+import { readFileSync } from "node:fs";
+import { go, page, pages, picture, quit, shown, sleep, start, test, until } from "./browser.mjs";
+
+Object.assign(pages, {
+  "/clip.mp4": readFileSync(new URL("tone.mp4", import.meta.url)),
+  "/song": `<title>Song</title><h1>Song</h1><audio src=/clip.mp4 loop autoplay></audio><script>
+    let went = 0; const audio = document.querySelector("audio");
+    navigator.mediaSession.setActionHandler("nexttrack", () => { document.title = "Next " + ++went; });</script>`,
+  "/call": `<title>Call</title><h1>Call</h1><script>
+    let on = true; navigator.mediaDevices.getUserMedia({ audio: true, video: true }).then((s) => { window.stream = s; document.title = "On a call"; });
+    navigator.mediaSession.setMicrophoneActive(true);
+    navigator.mediaSession.setActionHandler("togglemicrophone", () => { on = !on; navigator.mediaSession.setMicrophoneActive(on); });</script>`,
+  "/notes": `<title>Notes</title><h1>Notes</h1>`,
+});
+
+test("player_test", async () => {
+  const ui = await start("--autoplay-policy=no-user-gesture-required", "--disable-audio-output", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream");
+  const open = async (path) => { await ui.key("t", 84, { ctrl: true }); await go(ui, path); return page(path); };
+  const cards = () => ui.eval(`[...document.querySelectorAll(".player article")].map((a) => a.ariaLabel)`);
+  const press = (what) => ui.eval(`document.querySelector(".player article:last-child .${what}").click()`);
+  const row = (title) => ui.eval(`[...document.querySelectorAll("nav .row")].find((e) => e.querySelector(".title")?.textContent === ${JSON.stringify(title)}).querySelector(".open").click()`);
+
+  const song = await open("/song"), audio = (what) => song.eval(`document.querySelector("audio").${what}`);
+  await until("the song plays", async () => !(await audio("paused")) && (await audio("currentTime")) > 0.3);
+  await sleep(500);
+  if ((await cards()).length) throw new Error("a card for the tab on screen");
+  await open("/notes");
+  await until("another tab in front, it has a card", async () => `${await cards()}` === "Song");
+  picture("card");
+  await ui.click(".player article");
+  await until("open under the pointer", () => ui.eval(`!!document.querySelector(".player.open")`));
+  await sleep(300);
+  picture("open");
+  await until("it takes its next track, and has none before", () => ui.eval(`!document.querySelector(".player .next").disabled && document.querySelector(".player .previous").disabled`));
+  await press("play");
+  await until("Pause", () => audio("paused"));
+  await until("the button is Play", () => ui.eval(`document.querySelector(".player .play").title === "Play"`));
+  await press("play");
+  await until("which plays", async () => !(await audio("paused")));
+  await press("next");
+  await until("its own next track, whose title the card has", async () => `${await cards()}` === "Next 1");
+  await press("loud");
+  await ui.eval(`document.querySelector(".player [role=slider]").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }))`);
+  await until("quieter by a twentieth", async () => Math.abs(await audio("volume") - 0.95) < 0.001);
+  picture("volume");
+  await press("icon");
+  await until("Back to Tab", async () => (await shown(ui)) === "Next 1" && !(await cards()).length);
+  await row("Notes");
+  await until("its card again", async () => (await cards()).length === 1);
+
+  await ui.key("t", 84, { ctrl: true });
+  await until("the bar", () => ui.eval(`!!document.querySelector(".bar input")`));
+  await ui.send("Input.insertText", { text: "pause all media" });
+  await until("offers Pause All Media", () => ui.eval(`document.querySelector(".bar .row.selected")?.textContent.includes("Pause All Media")`));
+  await ui.key("Enter", 13);
+  await until("which pauses it", () => audio("paused"));
+  await until("and says how many", () => ui.eval(`document.querySelector("output")?.textContent.includes("Paused 1 Tab")`));
+  await audio("play()");
+  await until("plays again", async () => (await cards()).length === 1);
+  await press("shut");
+  await until("the cross pauses it, its card gone", async () => (await audio("paused")) && !(await cards()).length);
+
+  const call = await open("/call");
+  await until("the call has the microphone", () => call.eval("!!window.stream"));
+  await until("its row has the red dot", () => ui.eval(`!!document.querySelector("nav .recording")`));
+  await row("Notes");
+  await until("its card has the call's buttons alone", () => ui.eval(`!!document.querySelector(".player .microphone") && !document.querySelector(".player .play")`));
+  picture("call");
+  await until("the one its page takes", () => ui.eval(`!document.querySelector(".player .microphone").disabled && document.querySelector(".player .camera").disabled`));
+  await press("microphone");
+  await until("muted by the page", () => ui.eval(`!!document.querySelector(".player [data-name='mic.slash']")`));
+  await call.eval("stream.getTracks().forEach((t) => t.stop())");
+  await until("ended, no card and no dot", () => ui.eval(`!document.querySelector(".player, nav .recording")`));
+  await quit();
+});

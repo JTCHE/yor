@@ -95,8 +95,10 @@ package.targets = [
     // scripts/fetch-quickjs.sh, and the one call the shell makes of it: live folder plugins (desktop/shell/PluginEngine.swift).
     .target(name: "QuickJS", path: "vendor/quickjs", cSettings: [.define("_GNU_SOURCE"), .unsafeFlags(["-fvisibility=hidden", "-w"])]),
     .target(name: "PluginEngine", dependencies: ["QuickJS"], path: "desktop/plugin-engine", cSettings: [.unsafeFlags(["-fvisibility=hidden"])]),
-    .target(name: "CraShell", dependencies: [.product(name: "CraCore", package: "CraCore"), "AppKit", "SwiftUI", "CraEngine", "Compression", "CryptoKit", "IOKit", "SQLite3", "PluginEngine"], path: ".",
-            exclude: ["Packages", "engine", "docs", "iOS", "resources", "scripts", "Tests", "brand", "boosts", "desktop/ui", "desktop/stand-ins", "desktop/plugin-engine", "vendor"],
+    // Checks an update before it is installed (docs/desktop-updates.md).
+    .target(name: "Signature", path: "desktop/signature", exclude: ["tweetnacl.inc"], cSettings: [.unsafeFlags(["-fvisibility=hidden", "-w"])]),
+    .target(name: "CraShell", dependencies: [.product(name: "CraCore", package: "CraCore"), "AppKit", "SwiftUI", "CraEngine", "Compression", "CryptoKit", "IOKit", "SQLite3", "PluginEngine", "Signature"], path: ".",
+            exclude: ["Packages", "engine", "docs", "iOS", "resources", "scripts", "Tests", "brand", "boosts", "desktop/ui", "desktop/stand-ins", "desktop/plugin-engine", "desktop/signature", "vendor"],
             sources: sharedHere.map { "Sources/Cra/\($0).swift" } + ["desktop/shell"]),
 ]
 // scripts/test-desktop-store.sh: the Mac's own store and sync tests, on the same files.
