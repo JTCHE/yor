@@ -71,7 +71,6 @@ Netflix ou Disney+, ni la synchro avec un vrai Mac.
   Les polices d'Apple absentes ont un équivalent du même genre. Renommer et Supprimer passent par la
   feuille de Cra. En vue partagée, la barre de Zap est sous tous les volets. Le bouton des outils de développement ne sait pas
   s'ils ont été fermés autrement. Vérifié par `boosts_test`.
-- Extensions : la fenêtre d'une extension est celle de Chrome ; son menu n'a ni ses propres lignes ni l'accès aux sites.
 - Centre de contrôle du site : sans Partager ni captures ; des réglages du site, sans « Developer Mode ».
 - Aperçus à côté d'un favori : l'agenda et Outlook sont lus sur une page cachée du moteur (`cra_desktop/hidden_pages.cc`), avec les
   cookies du profil, comme sur Mac. Jamais essayé avec un vrai compte Google ou Microsoft. `previews_test` n'a pas encore été lancé.
@@ -89,7 +88,7 @@ Netflix ou Disney+, ni la synchro avec un vrai Mac.
   au-dessus d'une page qui a pris l'écran. Sous Wayland, le pointeur hors de la fenêtre n'est pas connu. Le clic
   qui ferme le parcours au clavier n'atteint pas la page.
 - Blocage des pubs : pas de « Choose File… » pour une liste, pas de réglage du DNS sécurisé ni d'anti-empreinte dans Privacy.
-  Au tout premier lancement, une page ouverte dans la première seconde peut passer avant que les listes soient lues.
+  Une page ouverte au lancement attend que les listes soient lues, 2,5 s au plus.
   `NETWORK=1 scripts/test-desktop-browser.sh <dossier> strict_test` essaie Strict avec les vraies listes.
 - Import : les extensions arrivent comme leurs pages du Chrome Web Store, dans un dossier « Extensions to Add » : le moteur n'en installe
   que de là (celles du magasin d'Edge restent). Dia pour Windows (octobre 2026) est lu comme un Chromium : favoris, onglets, historique,
@@ -112,8 +111,8 @@ Netflix ou Disney+, ni la synchro avec un vrai Mac.
 - Premier lancement : dans la fenêtre du navigateur, pas dans la sienne ; pas de ligne sur le partage des statistiques, Cra n'en
   envoyant pas ici.
 - Dossiers dynamiques : le moteur demande les pages avec les cookies du profil (`cra_desktop/fetch.cc`), pas encore essayé avec un vrai compte. Les plugins tournent
-  dans QuickJS, dans le navigateur : ni fichiers ni réseau, mais pas de processus isolé comme sur le Mac, donc pas de plugin à
-  installer depuis les réglages. Pas de carte d'aperçu d'une pull request.
+  dans QuickJS : sous Linux dans un processus à part (`desktop/plugin-host`), que seccomp prive de fichiers, de réseau et de tout le reste
+  avant qu'il lise le script ; sous Windows dans le navigateur, et seulement ceux qui viennent avec lui.
   `scripts/test-desktop-plugins.sh` lance sur ce moteur les tests des plugins écrits pour le Mac.
 - Moteurs de recherche : pas de lien de session Kagi.
 - Boutons de la fenêtre, sous Windows et Linux : ceux de Windows 11, en haut à droite, dans une bande qui déplace la fenêtre ; avec la barre d’adresse au-dessus de la page, ils sont au bout de cette barre. `CRA_WINDOW_BUTTONS=circles` rend les trois ronds du Mac, à gauche. La barre latérale à droite n'existe pas encore ici.
