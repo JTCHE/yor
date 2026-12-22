@@ -132,6 +132,36 @@ extension Shared {
     }
 }
 
+extension Shell {
+    var keepActiveState: DesktopKeepActive? {
+        guard settingsPage == .environment, showsKeepActive else { return nil }
+        return .init(store.settings, addresses: store.allTabs().filter { !store.isIncognito(item: $0.id) }.compactMap { $0.tab?.url })
+    }
+
+    /// `title`: "add" the site `url`, or a new one to type; to the site `id`: "host" (`url`), "subdomains" (`on`), "remove"; "close".
+    func run(keepActive command: ShellCommand) -> Bool {
+        guard showsKeepActive else { return false }
+        let act: DesktopKeepActive.Act
+        switch (command.title, command.id) {
+        case ("add", _): act = .add(command.url ?? "")
+        case ("host", let id?): act = .host(id, command.url ?? "")
+        case ("subdomains", let id?): act = .subdomains(id, command.on == true)
+        case ("remove", let id?): act = .remove(id)
+        case ("close", _):
+            closeKeepActive()
+            return true
+        default: return false
+        }
+        return DesktopKeepActive.act(act, in: &store.settings)
+    }
+
+    func closeKeepActive() {
+        guard showsKeepActive else { return }
+        showsKeepActive = false
+        _ = DesktopKeepActive.act(.close, in: &store.settings)
+    }
+}
+
 /// What Cra's own world has in every page (PageScript.isolatedWorld): the fields the user typed in, and the tab's volume.
 enum PageProbes {
     private static let lock = NSLock()

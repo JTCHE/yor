@@ -2,7 +2,8 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addressFor, shownAddress } from "../src/address";
 import App from "../src/App.svelte";
-import { demoHost } from "../src/demo";
+import { demoHost, demoPlayer } from "../src/demo";
+import { places, restHeight } from "../src/player";
 import { favoriteColumns, favoriteGrid } from "../src/favorites";
 import { engineHost, type Command, type HomeState, type Host, type LittleState, type PeekState, type Row, type ShellState, type WindowTold } from "../src/host";
 import { arc, look as boostLook, sparkAt, star } from "../src/boosts";
@@ -1997,6 +1998,19 @@ describe("a page's bar", () => {
   });
 });
 
+describe("the sidebar's player", () => {
+  const cards = demoPlayer({ id: "a", title: "A" }, { id: "b", title: "B" }, { id: "c", title: "C" }, { id: "d", title: "D" }).cards;
+  it("rests three deep, the newest in front, in the room the Mac gives it", () => {
+    expect([0, 1, 2, 3, 9].map(restHeight)).toEqual([0, 41, 48, 55, 55]);
+    expect(places(cards, false, undefined, 600)).toEqual([
+      { x: 18, y: 14, height: 33, alpha: 0 }, { x: 18, y: 14, height: 33, alpha: 0.6 }, { x: 13, y: 7, height: 33, alpha: 0.8 }, { x: 8, y: 0, height: 33, alpha: 1 }]);
+  });
+  it("open, they go up one over the other, taller by a drawer, and one with no room is out of sight", () => {
+    expect(places(cards, true, "d", 200)).toEqual([
+      { x: 8, y: 244.5, height: 65.5, alpha: 0 }, { x: 8, y: 174, height: 65.5, alpha: 0 }, { x: 8, y: 103.5, height: 65.5, alpha: 1 }, { x: 8, y: 0, height: 98.5, alpha: 1 }]);
+  });
+});
+
 describe("Windows' own buttons, and one address", () => {
   let app: Record<string, unknown>;
   let sent: Command[];
@@ -2052,6 +2066,83 @@ describe("Windows' own buttons, and one address", () => {
     expect(has("aside [aria-label='Hide Sidebar']")).toBe(0);
     alter({ sidebarWidth: 200, caption: true });
     expect(has("aside [aria-label='Hide Sidebar']")).toBe(1);
+  });
+  const player = () => document.querySelector<HTMLElement>(".player")!;
+  const hover = (on: boolean) => { player().dispatchEvent(new Event(on ? "pointerenter" : "pointerleave")); flushSync(); };
+  const tap = (selector: string) => { document.querySelector<HTMLElement>(selector)!.click(); flushSync(); };
+
+  it("what other tabs play is at the bottom of the list, opens under the pointer and has the Mac's buttons", () => {
+    open({});
+    expect(has(".player")).toBe(0);
+    alter({ player: demoPlayer({ id: "old", title: "Old" }, { id: "new", title: "New", video: true, volume: 0.4 }) });
+    expect(document.querySelector<HTMLElement>(".spaces")!.style.marginBottom).toBe("48px");
+    expect([...document.querySelectorAll<HTMLElement>(".player article")].map((a) => [a.style.bottom, a.style.left])).toEqual([["7px", "13px"], ["0px", "8px"]]);
+    expect(has(".player.open")).toBe(0);
+    hover(true);
+    expect([has(".player.open"), player().style.height]).toEqual([1, "136px"]);
+    const last = ".player article:last-child ";
+    expect([...document.querySelectorAll(`${last}button`)].map((b) => b.getAttribute("title"))).toEqual([null, "Open Picture in Picture", "Close Mini Player", "Back to Tab", null, "Pause", "Next Track", "Adjust Tab Volume"]);
+    expect(document.querySelector<HTMLButtonElement>(`${last}.previous`)!.disabled).toBe(true);
+    expect(has(`${last}[data-name="speaker.wave.1.fill"]`)).toBe(1);
+    expect(has(".player article:first-child .pip")).toBe(0);
+    for (const [button, title] of [["pip", "pictureInPicture"], ["play", "toggle"], ["next", "nexttrack"], ["shut", "dismiss"]]) { tap(`${last}.${button}`); expect(sent.at(-1)).toEqual({ do: "player", id: "new", title }); }
+    for (const button of ["icon", "title"]) { tap(`${last}.${button}`); expect(sent.at(-1)).toEqual({ do: "selectTab", id: "new" }); }
+  });
+  it("its volume has a drawer, moved by the pointer and the keys, shut with the stack", () => {
+    open({});
+    alter({ player: demoPlayer({ id: "new", title: "New", volume: 0.5 }) });
+    hover(true);
+    tap(".player .loud");
+    const slider = document.querySelector<HTMLElement>(".player [role=slider]")!;
+    expect([slider.getAttribute("aria-label"), slider.getAttribute("aria-valuetext"), document.querySelector<HTMLElement>(".player article")!.style.height]).toEqual(["Volume", "50%", "98.5px"]);
+    slider.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })); flushSync();
+    expect(sent.at(-1)).toEqual({ do: "player", id: "new", title: "volume", x: 0.55 });
+    slider.getBoundingClientRect = () => ({ x: 100, width: 220 }) as DOMRect;
+    const point = (type: string, x: number) => { slider.dispatchEvent(new MouseEvent(type, { clientX: x, bubbles: true })); flushSync(); };
+    point("pointerdown", 160);
+    expect(sent.at(-1)).toEqual({ do: "player", id: "new", title: "volume", x: 0.25 });
+    point("pointermove", 0);
+    expect([slider.getAttribute("aria-valuetext"), has("[data-name='speaker.fill']")]).toEqual(["0%", 1]);
+    point("pointerup", 0);
+    hover(false);
+    expect([has(".player.open"), has(".player [role=slider]")]).toEqual([0, 0]);
+  });
+  it("a call's card has its microphone and camera alone, one of them dimmed", () => {
+    open({});
+    alter({ player: demoPlayer({ id: "call", title: "Call", video: true, call: [{ action: "togglemicrophone", symbol: "mic.slash", help: "Toggle Microphone" }, { action: "togglecamera", symbol: "video.fill" }] }) });
+    hover(true);
+    expect([has(".player .play"), has(".player .pip"), has("[data-name='mic.slash']")]).toEqual([0, 0, 1]);
+    expect(document.querySelector<HTMLButtonElement>(".player .camera")!.disabled).toBe(true);
+    tap(".player .microphone");
+    expect(sent.at(-1)).toEqual({ do: "player", id: "call", title: "togglemicrophone" });
+  });
+  it("under the downloads the cards stay folded", () => {
+    open({});
+    alter({ player: demoPlayer({ id: "new", title: "New" }), downloads: { rows: [{ id: "f", name: "f", line: "", picture: "badge", progress: 0.5 }] as never } });
+    hover(true);
+    expect(has(".player.open")).toBe(0);
+    alter({ player: demoPlayer({ id: "new", title: "New" }), downloads: {} });
+    expect(has(".player.open")).toBe(1);
+  });
+  it("the sites kept active have a sheet: added from the open ones or typed, with or without subdomains", () => {
+    open({});
+    const last = () => sent.filter((c) => c.do === "keepActive").at(-1);
+    const change = (selector: string, value: string) => { const e = document.querySelector<HTMLInputElement>(selector)!; e.value = value; e.dispatchEvent(new Event("change", { bubbles: true })); flushSync(); };
+    demoSend({ do: "openSettings", title: "environment" });
+    tap("[aria-label='Always keep these sites active: Sites…']");
+    expect(document.querySelector(".empty")!.textContent).toContain("never put to sleep or frozen");
+    change("[aria-label='Add Site']", "=mail.example");
+    expect(last()).toEqual({ do: "keepActive", title: "add", url: "mail.example" });
+    change("[aria-label='Scope']", "off");
+    expect(last()).toEqual({ do: "keepActive", title: "subdomains", id: "K0", on: false });
+    change("[aria-label='Add Site']", "type");
+    expect(last()).toEqual({ do: "keepActive", title: "add", url: "" });
+    change(".site:last-child [aria-label='Address']", "new.example");
+    expect(last()).toEqual({ do: "keepActive", title: "host", id: "K1", url: "new.example" });
+    tap("[aria-label='Remove mail.example']");
+    expect(last()).toEqual({ do: "keepActive", title: "remove", id: "K0" });
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); flushSync();
+    expect([last(), has(".site"), has("[aria-label='Settings']")]).toEqual([{ do: "keepActive", title: "close" }, 0, 1]);
   });
   it("a page's bar moves the window beside its buttons and address, but in a split, where it moves its pane", () => {
     open({ toolbar: true });

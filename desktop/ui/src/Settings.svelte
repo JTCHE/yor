@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Command, SettingRow, SettingsState, ShortcutRow } from "./host";
   import BlockLists from "./BlockLists.svelte";
+  import KeepActive from "./KeepActive.svelte";
   import Icon from "./Icon.svelte";
   import { moves } from "./motion";
   import Profiles from "./Profiles.svelte";
@@ -192,6 +193,7 @@
     {/if}
     </div>
     {#if settings.blockLists}<BlockLists lists={settings.blockLists} {send} />{/if}
+    {#if settings.keepActive}<KeepActive list={settings.keepActive} {send} />{/if}
   </div>
 </div>
 

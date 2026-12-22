@@ -134,12 +134,23 @@ export interface ImportState {
 }
 /** Settings ▸ Profiles: `chosen` is the one whose cards the sections are; none: Default. */
 export interface ProfilesState { intro: string; list: { id?: string; name: string; count: string }[]; chosen?: string; canDelete: boolean; pages: { title: string; symbol: string; colour: string; url: string }[] }
+/** Environment ▸ Sites…: `open` are the sites of open tabs that can be added. */
+export interface KeepActiveState { sites: { id: string; host: string; subdomains: boolean }[]; open: string[] }
+/** What plays in a tab that isn't on screen; `call`: its microphone and camera, in place of the rest (no `help`: nothing to press). */
+export interface PlayerCard {
+  id: string; title: string; url?: string; profile?: string; icon?: string; inked?: boolean;
+  playing: boolean; previous: boolean; next: boolean; video: boolean; volume: number;
+  call?: { action: string; symbol: string; help?: string }[];
+}
+/** The oldest first; `look` in CSS colours. */
+export interface PlayerState { cards: PlayerCard[]; look: { dark: boolean; fill: string; ink: string; title: string; hover: string; placeholder: string; filled: string; empty: string; knob: string } }
 export interface FoundSetting { tab: string; title: string; trail: string; detail: string; page: string; row?: string }
 export interface SettingsState {
   /** What the search finds, once something is typed; and the row a pick went to, lit for a moment. */
   found?: FoundSetting[]; lit?: { row: string; n: number };
   /** Block lists ▸ Advanced…, while it is open. */
   blockLists?: BlockListsState;
+  keepActive?: KeepActiveState;
   engines?: EnginesState; profiles?: ProfilesState;
   page: string; tab: string; tabs: { id: string; title: string; first: string; pages: { id: string; title: string }[] }[];
   sections: { title?: string; rows: SettingRow[]; footnote?: string; buttons?: { value: string; title: string }[] }[];
@@ -164,7 +175,7 @@ export interface ShellState {
   /** Goes up as the open tab's row is to be brought into sight. */
   reveals: number;
   home?: HomeState;
-  bar?: Bar; toast?: { n: number; text: string; tab?: string }; renaming?: string; makingSpace: boolean; settings?: SettingsState; importing?: ImportState; dialog?: DialogState; switcher?: SwitcherState; theme?: ThemeEditorState; permission?: PermissionState; downloads: { progress?: number; rows?: Download[] };
+  bar?: Bar; toast?: { n: number; text: string; tab?: string }; renaming?: string; makingSpace: boolean; settings?: SettingsState; importing?: ImportState; dialog?: DialogState; switcher?: SwitcherState; theme?: ThemeEditorState; permission?: PermissionState; downloads: { progress?: number; rows?: Download[] }; player?: PlayerState;
   /** SVG, by live folder plugin. */
   pluginIcons?: Record<string, string>;
   profiles?: Profile[]; profileDialog?: ProfileDialogState;
@@ -279,6 +290,10 @@ export type Command =
   | { do: "cancelSpace" }
   /** `title`: open, close, update, turn, add, remove or personal; `url`: the list, the address or the filters. */
   | { do: "blockLists"; title: string; url?: string; on?: boolean }
+  /** `title` done to the site `id` kept active: add (`url`), host (`url`), subdomains (`on`), remove; or close. */
+  | { do: "keepActive"; title: string; id?: string; url?: string; on?: boolean }
+  /** `title` pressed on the card of the tab `id`; "volume": to `x`, 0 to 1. */
+  | { do: "player"; title: string; id: string; x?: number }
   | { do: "importing"; title: string; url?: string; name?: string; n?: number; on?: boolean }
   /** A command of the Mac's KeyBindingRegistry, by its id. */
   | { do: "perform"; title: string }

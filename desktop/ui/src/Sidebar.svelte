@@ -8,6 +8,8 @@
   import { clickFavorite, clickHeader, hand } from "./hand.svelte";
   import Icon from "./Icon.svelte";
   import { histories } from "./pages.svelte";
+  import Player from "./Player.svelte";
+  import { restHeight } from "./player";
   import LibraryButton from "./LibraryButton.svelte";
   import Lights from "./Lights.svelte";
   import BoostSparks from "./BoostSparks.svelte";
@@ -46,6 +48,7 @@
   let listed = $state<Download[]>([]);
   let library = $state<HTMLElement>();
   let list = $state<HTMLElement>();
+  let room = $state(0);
   let hover: ReturnType<typeof setTimeout> | undefined;
   const listOpen = $derived(!!shell.downloads.rows?.length);
   $effect(() => { if (shell.downloads.rows?.length) listed = shell.downloads.rows; });
@@ -107,8 +110,8 @@
   </header>
   {#if !shell.addressInBar}<Address {shell} {tab} {send} {open} />{/if}
 
-  <div class="column" bind:this={list}>
-  <div class={["spaces", { under: listOpen }]} style:--list="{listed.length * 56 - 16}px" role="presentation" ondrop={(e) => land(e, send)} ondragover={(e) => { if (drag.id) e.preventDefault(); }}>
+  <div class={["column", { listing: listOpen }]} bind:this={list} bind:clientHeight={room}>
+  <div class={["spaces", { under: listOpen }]} style:--list="{listed.length * 56 - 16}px" style:margin-bottom={shell.player ? `${restHeight(shell.player.cards.length)}px` : undefined} role="presentation" ondrop={(e) => land(e, send)} ondragover={(e) => { if (drag.id) e.preventDefault(); }}>
     {#key space.id}
       <section style={colours} in:slide={{ by: way }} out:slide={{ by: -way }}>
         {#if space.favorites.length || drag.id}
@@ -145,6 +148,7 @@
       </section>
     {/key}
   </div>
+  {#if shell.player}<Player player={shell.player} {room} covered={listOpen} {send} />{/if}
   <Downloads rows={listed} shown={listOpen} {send} {open} />
   </div>
 

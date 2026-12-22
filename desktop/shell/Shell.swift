@@ -105,6 +105,8 @@ struct ShellCommand: Decodable {
         case player, pageMedia, pageControls, pictureMinimized
         /// From the engine (Shell+Sleep.swift): how short of memory the computer is, and the sites Chrome keeps active.
         case memory, keepsActive
+        /// Settings ▸ System ▸ Environment ▸ Sites…: `title` done to the site `id`.
+        case keepActive
     }
     var `do`: Verb
     var id: UUID?
@@ -356,6 +358,7 @@ final class Shell {
     var settingsProfile: UUID?
     var syncNotice: String?
     var showsBlockLists = false
+    var showsKeepActive = false
     /// The import window, while it is open.
     var importFlow: ImportFlow?
     var asking: Asking?
@@ -717,6 +720,7 @@ final class Shell {
             return BlockLists.shared.blocksPopup(url: url, opener: opener)
         case .blockLists: return run(blockLists: command)
         case .player: return run(player: command)
+        case .keepActive: return run(keepActive: command)
         case .pageMedia, .pageControls, .pictureMinimized, .memory, .keepsActive: return false
         case .importing: return run(importing: command)
         case .defaultBrowser:
