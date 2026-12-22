@@ -141,4 +141,23 @@ import CoreGraphics
             #expect(try String(contentsOf: file, encoding: .utf8) == json)
         }
     }
+
+    /// Cancel in "Leave site?" (GitHub #944): it grows back out of the pointer.
+    @Test func itsPageIsAskedOnceItIsGoneAndBringsItBack() {
+        var peeks = DesktopPeeks()
+        let id = shown(&peeks, from: a, link: link)
+        #expect(!peeks.gone(id) && peeks.close(id, by: .closeButton) == .asks)
+        peeks.leaves(id, says(link), page: page)
+        #expect(peeks.gone(id) && !peeks.gone(id))
+        #expect(peeks.shown(over: [a]) == nil && peeks[id] != nil, "out of sight, its page kept")
+        #expect(peeks.close(id, by: .closeShortcut) == .nothing)
+        peeks.settle(onScreen: [a]) { _ in true }
+        #expect(peeks[id]?.phase == .away)
+        peeks.comesBack(id)
+        #expect(peeks.shown(over: [a])?.phase == .finding && peeks[id]?.target == nil)
+        #expect(peeks.looks(id, in: page, pointer: .init(x: 60, y: 70), age: 9) == nil)
+        #expect(peeks[id]?.phase == .opening && peeks[id]?.origin == CGRect(x: 58, y: 68, width: 4, height: 4) && peeks[id]?.fromLink == false)
+        peeks.landed(id)
+        #expect(peeks.close(id, by: .closeButton) == .asks, "and closes again")
+    }
 }

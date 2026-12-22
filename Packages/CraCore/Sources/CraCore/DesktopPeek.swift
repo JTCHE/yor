@@ -14,6 +14,8 @@ public struct DesktopPeeks: Equatable, Sendable {
         /// Its second close came: the engine takes its picture and looks for its link again.
         case asking
         case leaving
+        /// Gone from the screen, while its page is asked "Leave site?".
+        case away
     }
 
     public struct Peek: Equatable, Sendable, Identifiable {
@@ -41,7 +43,10 @@ public struct DesktopPeeks: Equatable, Sendable {
         /// Its page uses the camera or the microphone.
         public var capturing = false
 
-        public var isClosing: Bool { phase == .asking || phase == .leaving }
+        /// Its page stayed: it grows back out of the pointer (PeekCloseQuestion.returnSource).
+        fileprivate var returns = false
+
+        public var isClosing: Bool { phase == .asking || phase == .leaving || phase == .away }
     }
 
     public private(set) var all: [Peek] = []
@@ -66,7 +71,7 @@ public struct DesktopPeeks: Equatable, Sendable {
 
     /// The Peek on screen with these tabs.
     public func shown(over panes: [UUID]) -> Peek? {
-        all.first { PeekPresence.of(peekFrom: $0.source, onScreen: panes, tabExists: true) == .shown }
+        all.first { $0.phase != .away && PeekPresence.of(peekFrom: $0.source, onScreen: panes, tabExists: true) == .shown }
     }
 
     /// Those whose tab is gone go with it, and those off screen land or are over: neither moves out of sight.
@@ -94,6 +99,10 @@ public struct DesktopPeeks: Equatable, Sendable {
         guard var peek = self[id], peek.phase == .finding else { return nil }
         (peek.page, peek.pointer, peek.age) = (page, pointer, age)
         self[id] = peek
+        if peek.returns {
+            grows(id, from: .click(Self.flipped(PeekCloseQuestion.returnSource(pointer: pointer, area: page))))
+            return nil
+        }
         if peek.reopened || page.isEmpty {
             grows(id, from: peek.reopened ? PeekLayout.reopenOrigin(pointer: Self.flipped(pointer), in: Self.flipped(page)) : nil)
             return nil
@@ -184,6 +193,20 @@ public struct DesktopPeeks: Equatable, Sendable {
             case .area: peek.target = nil
             }
         }
+        self[id] = peek
+    }
+
+    /// Its card has gone, or should have by now. True: its page is asked whether it lets go (PeekCloseQuestion.asks).
+    public mutating func gone(_ id: UUID) -> Bool {
+        guard let peek = self[id], peek.phase == .asking || peek.phase == .leaving else { return false }
+        self[id]?.phase = .away
+        return true
+    }
+
+    /// Its page stayed: it comes back as it was.
+    public mutating func comesBack(_ id: UUID) {
+        guard var peek = self[id], peek.phase == .away else { return }
+        (peek.phase, peek.origin, peek.target, peek.fromLink, peek.returns, peek.escapes) = (.finding, nil, nil, false, true, .init())
         self[id] = peek
     }
 
