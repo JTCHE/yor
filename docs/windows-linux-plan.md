@@ -138,7 +138,7 @@ pour réutiliser ceux qui ne dépendent pas de macOS : c'est la mesure de l'avan
 | Synchro iCloud | dossier synchronisé, déjà prévu par Cra | dossier synchronisé (Syncthing, Nextcloud…) |
 | Apple Intelligence (Arc Max), après l'étape 5 | modèle local | modèle local |
 | Netflix, Disney+… par WebKit et FairPlay **[à vérifier]** | Widevine | Widevine |
-| Sparkle | mise à jour intégrée | paquet de la distribution ou AppImage |
+| Sparkle | mise à jour intégrée, depuis les Releases GitHub du dépôt | la même, depuis les Releases GitHub |
 | Effet de verre | Mica ou Acrylic | transparence si le bureau la permet, sinon couleur unie |
 | ⌘ | Ctrl, avec une table de conflits | Ctrl, avec une table de conflits |
 | Raccourci global | API Win32 | portail `GlobalShortcuts` sous Wayland **[à vérifier]** |
