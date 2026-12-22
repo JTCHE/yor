@@ -82,6 +82,12 @@ test("agents_test", async () => {
   // Out of sight: nothing in the sidebar, no window, and everything works.
   const { tabId } = JSON.parse(await agent.call("tab_open", { url: `${site}/form`, windowless: true }));
   await agent.call("page_wait", { tabId, selector: "#send" });
+  // Each is there for the very next call.
+  for (let n = 0; n < 4; n++) {
+    const next = JSON.parse(await agent.call("tab_open", { url: `${site}/form`, windowless: true })).tabId;
+    await agent.call("page_wait", { tabId: next, selector: "#send" });
+    await agent.call("tab_close", { tabId: next });
+  }
   is("it reads a page nobody sees", (await agent.call("page_read", { tabId })).includes("Order"));
   is("which is no tab", !(await ui.eval(`document.querySelector("nav").textContent`)).includes("Form"));
   await agent.call("page_fill", { tabId, selector: "#name", text: "Zoé" });

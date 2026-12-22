@@ -1709,7 +1709,22 @@ extension MCPServer {
             if handoffCapable {
                 handoffs.register(tabID: id, owner: owner, handoffCapable: true, clean: false, keptSession: keptSessionOwners.contains(owner))
             }
+            #if canImport(Darwin)
             completion(try! MCPCDP.content(reply))
+            #else
+            // The engine makes the page a moment later there, and the agent's next call needs it. One slow to load is left to page_wait.
+            Task { @MainActor [weak self] in
+                guard let self, let browser = self.agentTabs[id]?.browser else {
+                    completion(MCPError.content("Page is not ready or has closed.", code: .pageUnavailable)); return
+                }
+                _ = await self.waitUntil({ browser.isCreated && MCPProtocol.navigable(browser.currentURL) },
+                                         whileActive: { !browser.isClosed && canContinue() })
+                guard browser.isCreated, !browser.isClosed else {
+                    completion(MCPError.content("The windowless page didn't start in time. Try again.", code: browser.isClosed ? .pageUnavailable : .timedOut)); return
+                }
+                completion(try! MCPCDP.content(reply))
+            }
+            #endif
             return
         }
         // A sized, colour-scheme-emulated, network-captured, or header-overridden page starts blank and loads once its
