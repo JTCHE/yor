@@ -96,6 +96,7 @@ extension Shell {
         guard was == nil else { return }
         commandBar.close()
         downloadsNow = nil
+        FilesOnDisk.shared.refresh()
         keyRing = nil
         order("focusInterface")
     }

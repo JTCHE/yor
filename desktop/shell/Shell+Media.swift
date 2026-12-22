@@ -76,6 +76,8 @@ struct MediaState: Encodable {
         var age: String
         /// Changes with the file, so that its picture is read again.
         var stamp: Int
+        /// No picture of it, only its kind's icon: reading it would bring it down.
+        var cloud: Bool?
     }
     var enabled: Bool
     var folders: [DesktopMedia.Folder]
@@ -108,7 +110,7 @@ extension Shell {
 
     func mediaState(_ files: [MediaLibrary.File], now: Date) -> MediaState {
         .init(enabled: store.settings.mediaLibraryEnabled, folders: DesktopMedia.folders(store.settings),
-              files: files.map { .init(path: $0.path, name: $0.name, video: MediaLibrary.isVideo($0.path), age: MediaPreview.age($0.date, now: now), stamp: Int($0.date.timeIntervalSince1970)) },
+              files: files.map { .init(path: $0.path, name: $0.name, video: MediaLibrary.isVideo($0.path), age: MediaPreview.age($0.date, now: now), stamp: Int($0.date.timeIntervalSince1970), cloud: $0.isAway ? true : nil) },
               pictureMenu: DesktopMedia.menu(isVideo: false, windows: Self.onWindows), videoMenu: DesktopMedia.menu(isVideo: true, windows: Self.onWindows))
     }
 

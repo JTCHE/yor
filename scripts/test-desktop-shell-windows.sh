@@ -25,8 +25,8 @@ podman run --rm --init --network none --userns=keep-id --security-opt label=disa
   mkdir -p /tmp/home /tmp/run; cp /cra/*.dll /shell_test.exe /userenv.dll /tmp/run/; cp -r /cra/ui /cra/blocklist /tmp/run/
   wineboot -i >/dev/null 2>&1; wineserver -w
   run() { local data="$1"; shift; mkdir -p "/tmp/$data"; [ -f "/tmp/$data/settings.json" ] || echo "{\"hasSeenImportPrompt\": true}" > "/tmp/$data/settings.json"
-    CRA_DATA_DIR="Z:/tmp/$data" CRA_TEST_DOWNLOADS_DIR="Z:/tmp/downloads" CRA_IMPORT_HOME="Z:/tmp/${HOME_OF:-none}" wine /tmp/run/shell_test.exe "$@"; }
-  mkdir /tmp/downloads /tmp/shared; echo other > /tmp/downloads/other.txt
+    CRA_DATA_DIR="Z:/tmp/$data" CRA_TEST_CLOUD_FILES="in the cloud" CRA_TEST_DOWNLOADS_DIR="Z:/tmp/downloads" CRA_IMPORT_HOME="Z:/tmp/${HOME_OF:-none}" wine /tmp/run/shell_test.exe "$@"; }
+  mkdir /tmp/downloads /tmp/shared; echo other > /tmp/downloads/other.txt; echo other > "/tmp/downloads/in the cloud.exe"
   run data make; run data check
   for each in desk laptop desk-again; do
     device="${each%-again}"; CRA_SYNC_DEVICE="${device^}" run "sync-$device" "sync-$each" "Z:/tmp/shared"

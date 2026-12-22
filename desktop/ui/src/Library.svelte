@@ -7,7 +7,7 @@
   import Icon from "./Icon.svelte";
   import { column, rail } from "./library";
   import Media from "./Media.svelte";
-  import { foldersMenu } from "./media";
+  import { foldersMenu, icon } from "./media";
   import { downloadMenu, type MenuItem } from "./menus";
   import RailIcon from "./RailIcon.svelte";
   import SpaceCards from "./SpaceCards.svelte";
@@ -89,7 +89,7 @@
                 <span class={["art", { none: file && file.picture !== "badge" && (!file.path || bare[file.path]) }]}>
                   {#if !file}<Favicon url={row.url} />
                   {:else if file.picture === "badge"}<DownloadBadge progress={file.progress ?? 0} />
-                  {:else if file.path && !bare[file.path]}<img src="chrome://fileicon/?path={encodeURIComponent(file.path)}&scale=2x&iconsize=normal" alt="" onerror={() => (bare[file.path!] = true)} />{/if}
+                  {:else if file.path && !bare[file.path]}<img src={icon(file)} alt="" onerror={() => (bare[file.path!] = true)} />{/if}
                 </span>
                 <span class="title">{row.title}</span><span class="detail">{row.detail}</span>
               </button>

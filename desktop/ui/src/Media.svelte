@@ -40,8 +40,8 @@
           <span class="rim" style:left="{box.x - G.frame}px" style:top="{box.y - G.frame}px" style:width="{box.w + 2 * G.frame}px" style:height="{box.h + 2 * G.frame}px" style:border-radius="{G.rimRadius}px"></span>
           <span class="picture" data-media={file.path} style:left="{box.x}px" style:top="{box.y}px" style:width="{box.w}px" style:height="{box.h}px">
             {#key key(file)}
-              {#if !bare[key(file)]}<MediaPicture {file} sized={(w, h) => (sizes[key(file)] = { w, h })} failed={() => (bare[key(file)] = 1)} />
-              {:else if bare[key(file)] === 1}<img src={icon(file)} alt="" draggable="false" loading="lazy"
+              {#if !bare[key(file)] && !file.cloud}<MediaPicture {file} sized={(w, h) => (sizes[key(file)] = { w, h })} failed={() => (bare[key(file)] = 1)} />
+              {:else if bare[key(file)] !== 2}<img src={icon(file)} alt="" draggable="false" loading="lazy"
                 onload={(e) => { const { naturalWidth: w, naturalHeight: h } = e.currentTarget as HTMLImageElement; if (w && h) sizes[key(file)] = { w, h }; }} onerror={() => (bare[key(file)] = 2)} />{/if}
             {/key}
           </span>

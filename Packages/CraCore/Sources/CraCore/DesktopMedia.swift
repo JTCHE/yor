@@ -57,14 +57,23 @@ public enum DesktopMedia {
     /// folder once whatever name it is reached by.
     public static func newest(in folders: [URL], query: String = "", hidden: Set<String> = [], limit: Int = 500) -> [MediaLibrary.File] {
         var newest = MediaLibrary.Newest(query: query, hidden: hidden, limit: limit), read = Set<String>()
+        #if canImport(Darwin)
         let files = FileManager.default
+        #endif
         for folder in folders where read.insert(folder.resolvingSymlinksInPath().path).inserted {
+            #if canImport(Darwin)
             for name in (try? files.contentsOfDirectory(atPath: folder.path)) ?? [] {
                 let path = folder.appendingPathComponent(name).path
                 guard newest.wants(path), let about = try? files.attributesOfItem(atPath: path), about[.type] as? FileAttributeType == .typeRegular,
                       let date = about[.modificationDate] as? Date else { continue }
                 newest.add(.init(path: path, date: date))
             }
+            #else
+            FolderFiles.each(in: folder.path) { file in
+                let path = folder.path + "/" + file.name
+                if file.kind == .file, newest.wants(path) { newest.add(.init(path: path, date: file.date, isAway: file.onDisk == .away)) }
+            }
+            #endif
         }
         return newest.files
     }

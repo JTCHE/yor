@@ -52,10 +52,13 @@ public enum DownloadsFolder {
         return URL(fileURLWithPath: path, isDirectory: true)
     }
 
+    /// Windows names no Downloads folder while the one a person moved it to isn't there (a drive or a cloud's folder away).
+    public static func system(found: [URL], home: URL) -> URL { found.first ?? home.appendingPathComponent("Downloads", isDirectory: true) }
+
     /// This process's: the user's Downloads folder unless the environment names a test run's.
     public static var current: URL {
         url(environment: ProcessInfo.processInfo.environment,
-            system: FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0])
+            system: system(found: FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask), home: URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)))
     }
 }
 
