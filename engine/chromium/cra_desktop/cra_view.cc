@@ -519,6 +519,10 @@ class CraView::Page : public content::WebContentsObserver {
     if (navigation->IsInPrimaryMainFrame() && navigation->HasCommitted() && !navigation->IsErrorPage()) {
       new_document_ |= !navigation->IsSameDocument();
       TellPage();
+      // A site's next view, without a load: YouTube, GitHub. A place in the same page isn't one.
+      if (navigation->IsSameDocument() && !navigation->GetURL().EqualsIgnoringRef(navigation->GetPreviousPrimaryMainFrameURL())) {
+        Repaints();
+      }
     }
     TellNav();
   }
@@ -547,6 +551,9 @@ class CraView::Page : public content::WebContentsObserver {
     LookSoon();
     ReadColour();
   }
+  // The site went dark, or light.
+  void OnBackgroundColorChanged() override { Repaints(); }
+  void DidChangeThemeColor() override { Repaints(); }
   void NavigationListPruned(const content::PrunedDetails&) override { TellNav(); }
   void OnVisibilityChanged(content::Visibility visibility) override {
     if (visibility == content::Visibility::VISIBLE && colour_.empty() && !web_contents()->IsLoading()) {
@@ -557,6 +564,9 @@ class CraView::Page : public content::WebContentsObserver {
   // The keyboard may be the interface's, and a click then brings no focus event.
   void DidGetUserInteraction(const blink::WebInputEvent& event) override {
     const bool down = event.GetType() == blink::WebInputEvent::Type::kMouseDown;
+    if (down || event.GetType() == blink::WebInputEvent::Type::kRawKeyDown) {
+      MayRepaint();
+    }
     if (down) {
       pressed = base::TimeTicks::Now();
     }
@@ -684,8 +694,8 @@ class CraView::Page : public content::WebContentsObserver {
     }
   }
 
-  // ToolbarSample: 2 x 12 pt at the page's top right corner, beside a scroll bar.
-  void ReadColour() {
+  // ToolbarSample: 2 x 12 pt at the page's top right corner, beside a scroll bar. Nothing is said of a page that loads.
+  void ReadCorner(base::OnceCallback<void(std::string)> read) {
     content::RenderWidgetHostView* view = web_contents()->GetRenderWidgetHostView();
     if (id.empty() || !view || !view->IsSurfaceAvailableForCopy()) {
       return;
@@ -696,7 +706,7 @@ class CraView::Page : public content::WebContentsObserver {
     }
     view->CopyFromSurface(gfx::Rect(right - 2, 0, 2, 12), gfx::Size(2, 12), base::Seconds(1),
                           base::BindPostTaskToCurrentDefault(base::BindOnce(
-                              [](base::WeakPtr<Page> self, const content::CopyFromSurfaceResult& result) {
+                              [](base::WeakPtr<Page> self, base::OnceCallback<void(std::string)> read, const content::CopyFromSurfaceResult& result) {
                                 if (!self || !result.has_value() || self->web_contents()->IsLoading()) {
                                   return;
                                 }
@@ -706,10 +716,39 @@ class CraView::Page : public content::WebContentsObserver {
                                     pixels.push_back(result->bitmap.getColor(x, y) & 0xFFFFFF);
                                   }
                                 }
-                                self->colour_ = MeanColour(pixels);
-                                self->TellNav();
+                                std::move(read).Run(MeanColour(pixels));
                               },
-                              weak_factory_.GetWeakPtr())));
+                              weak_factory_.GetWeakPtr(), std::move(read))));
+  }
+  void ReadColour() { ReadCorner(base::BindOnce(&Page::TakeColour, weak_factory_.GetWeakPtr())); }
+  void TakeColour(std::string colour) {
+    colour_ = std::move(colour);
+    TellNav();
+  }
+  // Arc and the Mac read the colour once a load; here the bar follows a page that changes its own (asked for on 22 December
+  // 2026). Read once it has painted, and again after a slow transition.
+  void Repaints() {
+    repaint_.Start(FROM_HERE, base::Milliseconds(250), base::BindOnce(&Page::ReadColour, base::Unretained(this)));
+    settled_.Start(FROM_HERE, base::Milliseconds(1200), base::BindOnce(&Page::ReadColour, base::Unretained(this)));
+  }
+  // A click or a key may switch a site's header alone. Only a corner that it changed counts: scrolled, the corner is whatever
+  // passes there.
+  void MayRepaint() {
+    if (!pressed_corner_.IsRunning()) {
+      ReadCorner(base::BindOnce([](base::WeakPtr<Page> self, std::string corner) {
+        if (self) {
+          self->corner_ = std::move(corner);
+        }
+      }, weak_factory_.GetWeakPtr()));
+    }
+    pressed_corner_.Start(FROM_HERE, base::Milliseconds(600), base::BindOnce(&Page::ReadPressed, base::Unretained(this)));
+  }
+  void ReadPressed() {
+    ReadCorner(base::BindOnce([](base::WeakPtr<Page> self, std::string corner) {
+      if (self && !self->corner_.empty() && corner != self->corner_) {
+        self->TakeColour(std::move(corner));
+      }
+    }, weak_factory_.GetWeakPtr()));
   }
 
   const raw_ref<CraView> view_;
@@ -720,7 +759,8 @@ class CraView::Page : public content::WebContentsObserver {
   std::string told_;
   std::string told_nav_;
   std::string colour_;
-  base::OneShotTimer look_;
+  std::string corner_;  // as a click or a key found it
+  base::OneShotTimer look_, repaint_, settled_, pressed_corner_;
   base::WeakPtrFactory<Page> weak_factory_{this};
 };
 
