@@ -8,6 +8,21 @@ import re
 HERE = pathlib.Path(__file__).resolve().parent / "patches"
 WHOLE = [
     "blink-xr-camera-update-uaf",   # CVE-2026-141848; goes when the Mac drops it
+    # Nothing goes to Google at rest (desktop/tests/network_test.mjs).
+    "ungoogled/0003-disable-autofill-download-manager", "ungoogled/0021-disable-rlz", "ungoogled/disable-dial-repeating-discovery",
+    "ungoogled/disable-domain-reliability", "ungoogled/disable-fetching-field-trials", "ungoogled/disable-fonts-googleapis-references",
+    "ungoogled/disable-intranet-redirect-detector", "ungoogled/disable-mei-preload", "ungoogled/disable-network-time-tracker",
+    "ungoogled/disable-profile-avatar-downloading", "ungoogled/disable-untraceable-urls", "ungoogled/disable-webrtc-log-uploader",
+    "ungoogled/safe_browsing-disable-incident-reporting", "ungoogled/safe_browsing-disable-reporting-of-safebrowsing-over",
+    "safe-browsing-update-interval", "safe-browsing-launch-update",
+    # What pages do.
+    "blocked-popups", "cra-history-no-expiry", "cra-returning-page-loads-fresh", "cra-paint-holding",
+    # chrome://settings without the rows for Chrome's own window.
+    "settings-no-on-startup", "settings-like-arc",
+    # Crashes found on the Mac in code all three share.
+    "cra-service-worker-bfcache-evict", "cra-dialog-dismissal-detached-contents",
+    "cra-accessibility-selection-no-node", "cra-feature-observer-after-performance-manager", "renderer-startup-reused-process",
+    "tab-group-sync-closed-window",
 ]
 IN_PARTS = ["cra-boost-tint"]   # boost_tint.py
 
