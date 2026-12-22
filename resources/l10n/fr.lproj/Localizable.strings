@@ -2692,11 +2692,11 @@
 "Netflix and other protected videos play once Cra restarts" = "Netflix et les autres vidéos protégées marcheront après un redémarrage de Cra";
 
 "%@ of %@ %@" = "%@ sur %@ %@";
-"Move tabs to %@?" = "Déplacer les onglets vers %@ ?";
-"Move tab to %@?" = "Déplacer l’onglet vers %@ ?";
-"%@ is using a different Profile, so you might get logged out or lose your progress in these tabs." = "%@ utilise un autre profil : vous pourriez être déconnecté ou perdre ce que vous faisiez dans ces onglets.";
-"%@ is using a different Profile, so you might get logged out or lose your progress in this tab." = "%@ utilise un autre profil : vous pourriez être déconnecté ou perdre ce que vous faisiez dans cet onglet.";
-"This can’t be undone!" = "Cette action est irréversible !";
+"Move tabs to %@?" = "Déplacer les onglets vers %@ ?";
+"Move tab to %@?" = "Déplacer l’onglet vers %@ ?";
+"%@ is using a different Profile, so you might get logged out or lose your progress in these tabs." = "%@ utilise un autre profil : vous pourriez être déconnecté ou perdre ce que vous faisiez dans ces onglets.";
+"%@ is using a different Profile, so you might get logged out or lose your progress in this tab." = "%@ utilise un autre profil : vous pourriez être déconnecté ou perdre ce que vous faisiez dans cet onglet.";
+"This can’t be undone!" = "Cette action est irréversible !";
 "Move them" = "Les déplacer";
 "Move it" = "Le déplacer";
-"%@ is already in use by “%@”" = "%@ est déjà utilisé par « %@ »";
+"%@ is already in use by “%@”" = "%@ est déjà utilisé par « %@ »";
