@@ -37,8 +37,14 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
   clang -shared -fPIC -O2 -w -Idesktop/signature/include desktop/signature/cra_signature.c -o "$test_dir/signature.so"
   python3 desktop/tests/signature_test.py "$test_dir/signature.so"
   python3 desktop/tests/make_home.py "$test_dir/home"
+  # The desktop, whose links go to another browser.
+  printf "%s\n" "#!/bin/sh" "case \$1 in get) echo other.desktop;; set) [ \$3 = other.desktop ];; esac" > "$test_dir/xdg-settings"; chmod +x "$test_dir/xdg-settings"
+  printf "\377\330\377\340 a wallpaper" > "$test_dir/wallpaper.jpg"
+  export CRA_TEST_WALLPAPER="$test_dir/wallpaper.jpg"
+  export CRA_TEST_XDG_SETTINGS="$test_dir/xdg-settings"
   export XDG_DATA_HOME="$test_dir/share"
   CRA_DATA_DIR="$test_dir/first" XDG_CONFIG_HOME="$test_dir/config" CRA_IMPORT_HOME="$test_dir/home" CRA_IMPORT_KEYRING="a secret in the keyring" "$test_dir/shell_test" onboarding
+  CRA_PANELS=1 CRA_DATA_DIR="$test_dir/panels" XDG_CONFIG_HOME="$test_dir/config-panels" CRA_IMPORT_HOME="$test_dir/home" CRA_IMPORT_KEYRING="" "$test_dir/shell_test" panels
   for each in data import live kept sidebar reading extensions developer containers sleep easels; do mkdir -p "$test_dir/$each"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/$each/settings.json"; done
   export XDG_CONFIG_HOME="$test_dir/config-make"
   "$test_dir/shell_test" make

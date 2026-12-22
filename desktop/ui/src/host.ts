@@ -245,6 +245,8 @@ export interface ShellState {
   window: string; incognito: boolean;
   /** Its one space is its own: an incognito or Blank Window. */
   standalone: boolean;
+  /** This window is only that (Shell+Panel.swift). */
+  panel?: "settings" | "importing";
   /** Tabs on screen here whose page another window has. */
   elsewhere: string[];
   focusedSpace: string; spaces: Space[]; sidebar: boolean; sidebarWidth: number;
@@ -357,7 +359,7 @@ export interface WindowTold { active: boolean; maximized: boolean; hovered: stri
 export interface HomeRow { action?: string; title: string; on?: boolean; off?: boolean; indent?: boolean; under?: HomeRow[][] }
 export interface HomeSite { host: string; url: string; title: string; /** None: it doesn't fit. */ at?: number[] }
 export interface HomeState {
-  look: { light: boolean; card: string; veil?: string; mark: string[]; power: string; accent: string };
+  look: { light: boolean; card: string; veil?: string; mark: string[]; power: string; accent: string; /** The space's colours made vivid, for the light it comes in with. */ lights?: string[] };
   bar: number[]; sites: HomeSite[];
   /** How far in from the card's sides the page is, beside a sidebar over it. */
   beside?: number[];
@@ -367,7 +369,7 @@ export interface HomeState {
   searching: boolean;
   go: { title: string; on: boolean }; tabs: { id: string; title: string; url: string }[]; greeting?: string; space?: string; whatsNew?: { text: string; link: string };
   /** The Default Browser bar; `press` and `close`: what its button and its × ask for. */
-  ask?: { text: string; button: string; press: string; close: string };
+  ask?: { text: string; button: string; press: string; close: string; /** The quieter one: a week's try, or going back. */ other: string; otherPress: string };
   tip?: { keys: string[]; text: string }; menu: HomeRow[]; corner: HomeRow[];
   /** `data`: a JPEG in base64, while asked for. */
   background?: { kind: string; colors: string[]; file?: string; data?: string };
@@ -440,6 +442,8 @@ export interface ReaderChoice { id: string; title: string; on: boolean; dot?: st
 export interface ReaderLook { ink: string; dark: boolean; menu?: { fonts: ReaderChoice[]; widths: ReaderChoice[]; themes: ReaderChoice[]; size: string; shrinks: boolean; grows: boolean } }
 export type Command =
   | { do: "texts" }
+  /** A Peek's card is `at`, pulled `x` to the side and `y` times its size. */
+  | { do: "peekTug"; x: number; y: number; at: number[][] }
   /** The interface draws see-through over a dark glass or a pale one; its parts that are glass over the page (glass.cc). */
   | { do: "glass"; on: boolean; dark: boolean } | { do: "glassPanels"; at: number[][]; corners: number[] }
   /** `title` done over the page `id`, or the one shown. */

@@ -36,6 +36,7 @@
   import PageOver from "./PageOver.svelte";
   import Portrait from "./Portrait.svelte";
   import { over as pageOver } from "./pages.svelte";
+  import PanelWindow from "./PanelWindow.svelte";
   import Panes from "./Panes.svelte";
   import { drag, endDrag } from "./TabRow.svelte";
   import Dialog from "./Dialog.svelte";
@@ -269,7 +270,7 @@
   const drawn = $derived(space && groundOf(space.palette, told));
   // The engine keeps the window clear, and the desktop blurred, only while something shows of it.
   let clear = "";
-  $effect(() => { const s = drawn?.clear && !shell?.little ? `1${space!.palette.dark}` : ""; if (s !== clear) { clear = s; send({ do: "glass", on: !!s, dark: s === "1true" }); } });
+  $effect(() => { const s = drawn?.clear && !shell?.little && !shell?.panel ? `1${space!.palette.dark}` : ""; if (s !== clear) { clear = s; send({ do: "glass", on: !!s, dark: s === "1true" }); } });
   /** A space's ground fades in as it comes; one being edited follows the pad. */
   const groundMs = () => (moves() && !shell?.theme && !pager.moving ? spaceMs : 0);
   /** The ground of the space a swipe or a change of space is part of the way from, or to. */
@@ -319,6 +320,8 @@
   const peekArea = $derived({ x: beside && shell?.sidebar && !right ? column : 0, y: Math.max(0, buttonsEnd - inset), w: around - (beside && shell?.sidebar ? column : 0), h: tall - Math.max(0, buttonsEnd - inset) });
   const peekCard = $derived(cardIn(peekArea));
   let peekLanded = $state(false);
+  /** Where two fingers have its card. */
+  let peekAt = $state.raw<{ x: number; y: number; w: number; h: number }>();
   /** How far back the page is: 0 its place, 1 behind the Peek. */
   let backness = $state(0);
   let pop = $state(1);
@@ -341,7 +344,7 @@
   $effect.pre(() => {
     const id = peek?.id, pops = shell?.pops;
     untrack(() => {
-      if (id !== peeked) { peeked = id; peekLanded = false; if (!returning) veil(false, false); }
+      if (id !== peeked) { peeked = id; peekLanded = false; peekAt = undefined; if (!returning) veil(false, false); }
       if (pops !== popped && popped !== undefined && moves()) each(peekLook.pop[1]!, (t) => (pop = popAt(t)), () => (pop = 1));
       popped = pops;
     });
@@ -357,7 +360,11 @@
     return pane ? { x: hole.x + pane.frame.x, y: hole.y + pane.frame.y + bar, w: pane.frame.width, h: pane.frame.height - bar } : { x: hole.x, y: hole.y, w: hole.width, h: hole.height };
   };
   const peekBar = $derived(peek?.bar && !peek.floats), corners = $derived(peekBar ? 0 : peekLook.corner), under = $derived(peekBar ? peekLook.bar : 0);
-  const peekHole = $derived(peek && peekLanded && !peek.easel ? { x: peekCard.x, y: peekCard.y + under, w: peekCard.w, h: peekCard.h - under } : undefined);
+  const peekHole = $derived.by(() => {
+    if (!peek || !peekLanded || peek.easel) return undefined;
+    const at = peekAt ?? peekCard, top = under * (at.w / peekCard.w || 1);
+    return { x: at.x, y: at.y + top, w: at.w, h: at.h - top };
+  });
   const peekCut = $derived(peekHole && allBut([cut(peekHole, corners, peekLook.corner)]));
   /** The same hole in the page's card, which is drawn scaled about its middle. */
   const mainCut = $derived.by(() => {
@@ -430,7 +437,7 @@
         { do: "pageBounds", x: r.x, y: r.y, width: r.width, height: r.height, corner: round },
         // The button's place in the address field, drawn or not.
         { do: "sites", at: shell?.little ? rects("[data-sites]") : inBar ? [inBar] : beside && !reveal ? [[right ? around - off - 40 : off + width - 40, off + 50 + (buttoned && right && !shell?.navigationInBar && width < 290 ? 32 : 0), 28, 28]] : [] },
-        { do: "drag", at: rects(over && stripFree && (busy || !shell?.home?.searching) ? ".strip, main [data-drag]" : "[data-drag]"), but: rects("[data-control]"), over: stripFree },
+        { do: "drag", at: rects(over && stripFree && !shell?.panel && (busy || !shell?.home?.searching) ? ".strip, main [data-drag]" : "[data-drag]"), but: rects("[data-control]"), over: stripFree || !!shell?.panel },
         { do: "windowButtons", at: rects("[data-caption]") },
       ];
       // Every state from the shell comes through here, most with nothing moved.
@@ -578,6 +585,11 @@
     {#if shell.caption && !shell.little.card && (!shell.little.floats || shell.floatBar?.out)}<WindowButtons dark={!shell.little.tones.light} {told} {send} />{/if}
     {#if shell.toast}{#key shell.toast.n}<output class="little" aria-live="off" {@attach cover()} in:fade={{ duration: 120 }} out:fade={{ duration: 180 }}>{shell.toast.text}{@render keeps(shell.toast.saves)}</output>{/key}{/if}
   </div>
+{:else if shell?.panel && space}
+  <div class={["window", { caption: shell.caption }]} style={colours} bind:this={frame}><div class="only" bind:this={page}>
+    <PanelWindow {shell} {told} {send} />
+    {#if shell.toast}{#key shell.toast.n}<output aria-live="off" in:fade={{ duration: 120 }} out:fade={{ duration: 180 }}>{shell.toast.text}</output>{/key}{/if}
+  </div></div>
 {:else if shell && space}
   <!-- What closes at the right closes its panels there too. -->
   <div class={["window", { full, rightClose: shell.caption, right }]} style={[colours, variables(shell.look)].filter(Boolean).join("; ")} style:--pageTop="{pageTop}px" style:--hangTop="{Math.max(inset, buttonsEnd) + 12}px" style:--off="{off}px" style:--sideRight={right && (shell.sidebar || reveal) ? `${column - inset}px` : undefined} style:color-scheme="light dark" bind:this={frame} {@attach fingers} onpointerdown={finger} onpointermove={finger} onpointerup={finger} onpointercancel={finger} onwheel={wheel} onmousedown={side} onmouseup={side} role="presentation">
@@ -602,7 +614,7 @@
     {/if}
     {#if !full && !reveal}<LoadingBar since={shell.loadingSince} tab={tab?.id} dark={space.palette.dark} left={shell.sidebar && !right ? column : inset} right={shell.sidebar && right ? column : inset} />{/if}
     {#if buttoned}<div class="strip" data-drag style:height="{pageTop}px" style:left="{(shell.sidebar || reveal) && !right && !shell.importing?.onboarding ? column : 0}px" style:right="{capped && !shell.importing?.onboarding ? column : 0}px"></div>{/if}
-    {#if hiddenTops}<Navigation toggle back={shell.back} forward={shell.forward} {send} />{/if}
+    {#if hiddenTops}<Navigation toggle keys={shell.tipKeys} back={shell.back} forward={shell.forward} {send} />{/if}
     {#if loose.length}<div class="loose" data-control style:right={capped ? `${column + 6}px` : buttoned ? "calc(6px + 3 * var(--captionWidth))" : "6px"}>
       {#each loose as pin, i (pin.id)}<button data-bar-sites={i === loose.length - 1 || undefined} aria-label={pin.name} title={pin.name} onclick={() => send({ do: "extensionAct", url: pin.id, title: "run" })}>
         {#if pin.icon}<img src="data:image/png;base64,{pin.icon}" alt="" width="28" height="28" />{:else}<span>{pin.name.slice(0, 1)}</span>{/if}</button>{/each}
@@ -630,7 +642,7 @@
     {/if}
     {#if peek}
       <div class="dismiss" style:left="{Math.max(peekLook.dismissInset, peekArea.x)}px" style:inset-block="{peekArea.y + peekLook.dismissInset}px {peekLook.dismissInset}px" style:right="{Math.max(peekLook.dismissInset, right && beside && shell.sidebar ? column : 0)}px" role="presentation" onclick={() => send({ do: "peek", id: peek.id, title: "background" })}></div>
-      {#key peek.id}<Peek bind:this={peekOver} {peek} easel={peekEasel} area={peekArea} card={peekCard} lands={(there) => (peekLanded = there)} {veil} float={shell.floatBar} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}
+      {#key peek.id}<Peek bind:this={peekOver} {peek} easel={peekEasel} area={peekArea} card={peekCard} lands={(there) => (peekLanded = there)} moved={(at) => (peekAt = at)} {veil} float={shell.floatBar} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}
     {/if}
     {#if shell.boost}{#key shell.boost.editor.id}<BoostEditor above={shell.caption ? buttonsEnd + 6 : 0} editor={shell.boost.editor} width={around} height={tall} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}{/if}
     <PageOver extras={shell.page} {spot} {cover} {send} />
@@ -668,6 +680,7 @@
 <style>
   .window { position: relative; isolation: isolate; display: flex; height: 100vh; overflow: hidden; color: var(--ink); }
   .window.right { flex-direction: row-reverse; }
+  .only { position: absolute; inset: 0; --hangTop: 100px; }
   .side { display: flex; flex: none; }
   .receding > :global(aside) { scale: var(--shrink); opacity: var(--fade); transform-origin: var(--about); }
   .receding :global(.lights) { visibility: hidden; }

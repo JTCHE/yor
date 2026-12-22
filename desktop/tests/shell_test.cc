@@ -1504,6 +1504,7 @@ void Blocking() {
 #include "command_checks.inc"
 #include "capture_checks.inc"
 #include "easel_checks.inc"
+#include "panel_checks.inc"
 }  // namespace
 
 // New tab opens > Web Page.
@@ -1536,11 +1537,20 @@ void HomePage() {
   Expect(home("type", ",\"name\":\"q\"") && Has("\"query\":\"q\"") && Has("\"searching\":true") && Has("\"on\":true,\"title\":\"") && !Has("\"rows\":[]"), "a key starts the search");
   Expect(Send("{\"do\":\"barEscape\"}") && Has("\"home\":{"), "Escape with a word typed keeps the tab");
   // Its foot, and its menu.
-  Expect(Send("{\"do\":\"defaultBrowser\",\"on\":false}") && Has("Cra works best as your default browser") && !Has("\"tip\":"), "it asks to be the default browser");
+  Expect(Send("{\"do\":\"defaultBrowser\",\"on\":false}") && Has("Cra works best as your default browser") && Has("Try It for a Week") && !Has("\"tip\":"), "it asks to be the default browser");
   orders.clear();
   Expect(home("dismissDefault") && !Has("Cra works best") && Has("\"tip\":{\"keys\":["), "for a week not, and a tip comes back");
+#ifndef _WIN32
+  // A week's try (OtherBrowser.swift): from once Cra has the links, and back to the browser before.
+  Expect(home("tryDefault"), "a week's try");
+  Until([] { return orders.find("\"do\":\"defaultBrowser\",\"n\":1") != std::string::npos; }, "asks for the links");
+  orders.clear();
+  Expect(Send("{\"do\":\"defaultBrowser\",\"on\":true}") && home("switchBack"), "it has them, and goes back");
+  Until([] { return orders.find("\"do\":\"defaultBrowser\",\"n\":0") != std::string::npos; }, "to the browser before");
+  Expect(Send("{\"do\":\"defaultBrowser\",\"on\":false}") && !Has("Cra works best"), "then asks nothing for a week");
+#endif
   Expect(act("toggle.greeting") && Has("\"greeting\":\"Good ") && act("toggle.greeting") && !Has("\"greeting\":\""), "the greeting");
-  Expect(!act("toggle.nonsense") && !act("background.wallpaper") && !home("nonsense"), "nothing else");
+  Expect(!act("toggle.nonsense") && !home("nonsense"), "nothing else");
   // Sites.
   Expect(act("addWebsite") && Has("Add a Website") && Has("\"hints\":[\"Optional\",\"example.com\"]") && dialog("", "github.com") && Has("\"host\":\"github.com\"") && Has("\"at\":[458,432,84,86]"), "a site added shows in the middle");
   Expect(act("addWebsite") && dialog("Docs", "docs.example/start") && Has("\"at\":[412,432,84,86],\"host\":\"github.com\"") && Has("\"at\":[504,432,84,86],\"host\":\"docs.example\",\"title\":\"Docs\",\"url\":\"https://docs.example/start\""), "another beside it");
@@ -1556,6 +1566,11 @@ void HomePage() {
   Expect(home("mean", ",\"x\":0.2,\"y\":0.15,\"width\":0.3") && Has("\"light\":false") && Has("\"veil\":\"rgb(0 0 0 / "), "and its veil once measured");
   Expect(!home("picture", ",\"path\":\"bm90IGEgcGljdHVyZQ==\"") && home("picture", ",\"path\":\"/9j/4AAQSkZJRg==\"") && Has("\"kind\":\"picture\"") && Has("Your Picture") && !Has("\"data\":"), "a picture of one's own");
   Expect(home("wantPicture") && Has("\"data\":\"/9j/4AAQSkZJRg==\"") && home("havePicture") && !Has("\"data\":"), "told when asked for");
+#ifndef _WIN32
+  Until([] { return Has("Desktop Wallpaper"); }, "the desktop's own picture is offered where it can be read");
+  Expect(act("background.wallpaper") && Has("\"kind\":\"wallpaper\"") && !Has("\"data\":") && home("wantPicture") && Has("\"data\":\"/9j/") && home("havePicture"), "and shown");
+  Expect(act("background.picture"), "the other is kept");
+#endif
   Expect(act("background.none") && !Has("\"background\":{") && Has("Your Picture"), "none, and it is kept");
   // What it opens fills the tab; one left empty goes.
   orders.clear();
@@ -2121,7 +2136,7 @@ int main(int argc, char** argv) {
   if (mode == "trust" && argc > 2) return Trust(argv[2]);
 #endif
   const bool syncs = mode.starts_with("sync-") && argc > 2;
-  Expect(syncs || mode == "update" || mode == "sidebar" || mode == "easels" || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || mode == "sleep" || (mode == "places" && argc > 2) || mode == "onboarding" || mode == "french" || mode == "other",
+  Expect(syncs || mode == "update" || mode == "sidebar" || mode == "easels" || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || mode == "sleep" || (mode == "places" && argc > 2) || mode == "onboarding" || mode == "panels" || mode == "french" || mode == "other",
          "usage: shell_test make|check|live|live-again|archive|import|kept|sleep|sidebar|easels|reading|places <ids>|onboarding|french|other");
   if (mode == "sidebar") std::ofstream(std::string(getenv("CRA_DATA_DIR")) + "/quick-action-scripts.json") << R"({"hop": "return 'https://example.org/hop/' + args[0];"})";
   Expect(!Send("{\"do\":\"reopenTab\"}"), "no command before the start");
@@ -2155,7 +2170,7 @@ int main(int argc, char** argv) {
     std::printf("shell_test archive: ok\n");
     return 0;
   }
-  if (syncs || mode == "sidebar" || mode == "easels" || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || mode == "import" || mode == "kept" || mode == "sleep" || mode == "places" || mode == "onboarding") {
+  if (syncs || mode == "sidebar" || mode == "easels" || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || mode == "import" || mode == "kept" || mode == "sleep" || mode == "places" || mode == "onboarding" || mode == "panels") {
     if (syncs) {
       Sync(mode, argv[2]);
     } else if (mode == "sidebar") {
@@ -2178,6 +2193,8 @@ int main(int argc, char** argv) {
       Kept();
     } else if (mode == "sleep") {
       TabSleep();
+    } else if (mode == "panels") {
+      PanelWindows();
     } else if (mode == "places") {
       Places({argv + 2, argv + argc}, getenv("CRA_IMPORT_HOME"));
     } else {

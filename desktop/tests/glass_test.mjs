@@ -52,6 +52,7 @@ test("glass_test", async () => {
 
     // Blurred: more of it, and the blur asked for where the window shows something of it.
     run("xprop", "-root", "-f", BLUR, "32c", "-set", BLUR, "0");
+    await sleep(1100);
     await ui.eval(`craEngine.send('{"do":"zoomWindow"}')`);
     await sleep(600);
     await ui.eval(`craEngine.send('{"do":"zoomWindow"}')`);

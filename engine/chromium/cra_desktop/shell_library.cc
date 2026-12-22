@@ -2,6 +2,7 @@
 
 #include <string_view>
 
+#include "base/environment.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/native_library.h"
@@ -91,6 +92,11 @@ bool ShellLibrary::Start() {
   }
   if (!Load()) {
     return false;
+  }
+  // It makes Settings and the import windows of their own (CraView's `fixed_`). A test that sets 0 has them over the page.
+  auto environment = base::Environment::Create();
+  if (!environment->HasVar("CRA_PANELS")) {
+    environment->SetVar("CRA_PANELS", "1");
   }
   running_ = start_(&OnTold, this) == 1;
   if (running_) {

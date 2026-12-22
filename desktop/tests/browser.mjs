@@ -143,10 +143,11 @@ export async function another(name, env = {}) {
 }
 
 let browser;
+/** Settings, the import and the first launch are over the page here; panels_test, with CRA_PANELS=1, has the windows a person gets. */
 export async function start(...more) {
   browser = spawn(process.argv[2], [`--remote-debugging-port=${PORT}`, "--remote-allow-origins=*", ...(process.env.BARE ? [] : ["--no-first-run", "--no-default-browser-check"]), ...(process.env.GPU ? [] : ["--disable-gpu"]), "--password-store=basic",
     "--window-size=1200,760", "--window-position=20,20", ...more, ...(process.env.CHROME_FLAGS ?? "").split(" ").filter(Boolean)],
-    { env: { ...process.env, CRA_DATA_DIR: `${out}/data` }, stdio: ["ignore", "inherit", "inherit"] });
+    { env: { CRA_PANELS: "0", ...process.env, CRA_DATA_DIR: `${out}/data` }, stdio: ["ignore", "inherit", "inherit"] });
   const mine = browser;
   mine.gone = new Promise((done) => mine.once("exit", (code, signal) => { mine.ended = `${code ?? signal}`; done(); }));
   const ui = await until("Cra's interface opens", async () => { if (browser.ended) throw new Error(`the browser ended: ${browser.ended}`); return target((url) => url.startsWith("chrome://cra")); });

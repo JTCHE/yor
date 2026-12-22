@@ -1,6 +1,6 @@
 // Settings ▸ Design in the window. The numbers are CraCore's (DesktopAppearanceTests).
 import { flushSync } from "svelte";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { centring, iconSize, overflows, squeezed, widths } from "../src/dock";
 import { favoriteColumns, favoriteGrid } from "../src/favorites";
 import type { Look, SettingRow, ShellState } from "../src/host";
@@ -200,6 +200,20 @@ describe("Settings ▸ Design", () => {
     moves(document.querySelector("aside")!);
     w.fingers({ phase: "ended", touch: true });
     expect(told()).toEqual([{ do: "peek", id: "P", title: "swipeBegan" }, { do: "peek", id: "P", title: "swipe", x: 30, y: -2 }, { do: "peek", id: "P", title: "swipeEnded" }]);
+    tell({ ...w.now, peek: undefined });
+  });
+  it("moves a Peek's card, the engine's page and the hole for it with the fingers, and back", async () => {
+    const peek = { id: "P", url: "https://a.test/", title: "A", phase: "shown", fill: "red", ink: "red" };
+    const tell = w.retell((s) => ({ ...s, peek }) as unknown as ShellState), card = () => document.querySelector<HTMLElement>("[data-peek]")!.style.left;
+    const home = card(), hole = document.querySelector<HTMLElement>(".grounds")!.style.clipPath;
+    w.fingers({ phase: "began", touch: true });
+    w.fire(document.querySelector("main")!, "wheel", {}, { deltaX: -200, deltaY: 0 });
+    expect(w.last("peekTug")).toMatchObject({ x: 12, y: 0.988 });
+    expect(card()).not.toBe(home);
+    expect(document.querySelector<HTMLElement>(".grounds")!.style.clipPath).not.toBe(hole);
+    w.fingers({ phase: "ended", touch: true });
+    await vi.waitFor(() => { flushSync(); expect(card()).toBe(home); });
+    expect(w.last("peekTug")).toMatchObject({ x: 0, y: 1 });
     tell({ ...w.now, peek: undefined });
   });
   it("rings the tab the switcher brought", () => {

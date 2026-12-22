@@ -391,6 +391,8 @@ struct ShellState: Encodable {
     /// This is a Little Window, and has no sidebar.
     var little: LittleState?
     var importing: ImportState?
+    /// This window is only that: "settings" or "importing" (Shell+Panel.swift).
+    var panel: String?
     var dialog: DesktopDialog.Look?
     var profiles: [Profile] = []
     var profileDialog: ProfileDialogState?
@@ -617,6 +619,8 @@ final class Shell {
     var reveals = 0
     var toastText: ShellState.Toast?
     @ObservationIgnored private var toasts = 0
+    /// This window shows what another has open.
+    var panel: PanelWindow?
     /// This is a Little Window; its page, and those of its pages (or a Blank Window's) other windows are about to take.
     var little: DesktopLittle?
     var littlePage: PeekPage?
@@ -649,7 +653,7 @@ final class Shell {
     var permissions: DesktopPermissions { get { shared.permissions } set { shared.permissions = newValue } }
     var connections: [UUID: ConnectionSecurity.Status] { get { shared.connections } set { shared.connections = newValue } }
     var pageNavs: [UUID: PageNav] { get { shared.pageNavs } set { shared.pageNavs = newValue } }
-    var incognito: Bool { little == nil && store.window(window).isIncognito }
+    var incognito: Bool { little == nil && panel == nil && store.window(window).isIncognito }
     var downloads: DesktopDownloads {
         get { incognito ? shared.incognitoDownloads : shared.downloads }
         set { if incognito { shared.incognitoDownloads = newValue } else { shared.downloads = newValue } }
@@ -658,6 +662,7 @@ final class Shell {
 
     /// Runs `body` with this window as the store's, then gives the one in use its place back, unless `body` went to another.
     func within<T>(_ body: () -> T) -> T {
+        if let panel { return panel.host.within(body) }
         let before = store.activeWindowID, normal = store.lastNormalWindowID
         // The store has no Little Window: its commands are for the browser window used last (useNormalWindow).
         if little != nil {
@@ -704,7 +709,9 @@ final class Shell {
     var shownDark: Bool { forcedDark ?? systemDark }
 
     var state: ShellState {
+        if let panel { return state(of: panel) }
         if let little = littleState { return state(of: little) }
+        let elsewhere = saysInPanel
         let nav = shownPage.flatMap { pageNavs[$0] } ?? PageNav()
         let panes = store.selectedTabID.map(store.paneTabIDs) ?? []
         let top = DesktopSidebarTop(toolbarShown: store.settings.showToolbar, splitShown: panes.count > 1, developer: isDeveloper(store.selectedTab))
@@ -718,14 +725,14 @@ final class Shell {
                                 favorites: rows(space.favoritesContainerID), pinned: rows(space.pinnedContainerID),
                                 today: rows(space.todayContainerID), liveFolders: liveFolderKinds(in: space.id), menu: menu(of: space), containers: containerMenu(of: space), headerHidden: store.hidesSpaceHeader(space.id) ? true : nil, places: places(in: space))
         }, pluginIcons: pluginIcons, sidebar: sidebarVisible || library.page != nil, sidebarWidth: sidebarWidth, floating: floatingState, tracks: floating.tracks || floatBar != nil, floatBar: floatBar, ring: ringState, folderPreview: folderPreviewState, folderPreviews: store.settings.folderPreviews ? true : nil, sitePreview: sitePreviewState, meeting: meetingState, switcherRing: switcherRing, reveals: reveals,
-           bar: barState, toast: toastText,
-           renaming: renaming.flatMap { store.item($0) == nil && store.space($0) == nil ? nil : $0 }, makingSpace: makingSpace, switcher: switcherState, settings: settingsState,
+           bar: barState, toast: elsewhere ? nil : toastText,
+           renaming: renaming.flatMap { store.item($0) == nil && store.space($0) == nil ? nil : $0 }, makingSpace: makingSpace, switcher: switcherState, settings: showsSheets ? settingsState : nil,
            theme: themeEditor.map { DesktopThemeEditorLook($0.editor, systemDark: shownDark) }, forcedDark: forcedDark, permission: permissionState, downloads: downloadsState, siteControls: siteControlsState, developerExtensions: developerExtensionsState, notifyMe: notifyMeState, watches: store.settings.notifyMe && !incognito ? true : nil,
-           panes: panesState, loosePins: loosePins, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url, profile: profileFolder(of: $0.source)) } + littleLeaving, importing: importFlow?.state(systemDark: systemDark), dialog: asking.map { $0.dialog.look(held: $0.held) }, profiles: profileRows, profileDialog: profileDialogState, pops: pops, home: homeState, easels: easelStates, easelShrink: store.activeWindowID == window ? shared.easelShrink : nil, slide: slide, boost: boostState, boosted: isBoosted ? true : nil, page: pageExtras, back: goesBack(shownPage, nav), forward: nav.forward, loading: nav.loading,
+           panes: panesState, loosePins: loosePins, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url, profile: profileFolder(of: $0.source)) } + littleLeaving, importing: showsSheets ? importFlow?.state(systemDark: systemDark) : nil, dialog: elsewhere ? nil : asking.map { $0.dialog.look(held: $0.held) }, profiles: profileRows, profileDialog: elsewhere ? nil : profileDialogState, pops: pops, home: homeState, easels: easelStates, easelShrink: store.activeWindowID == window ? shared.easelShrink : nil, slide: slide, boost: boostState, boosted: isBoosted ? true : nil, page: pageExtras, back: goesBack(shownPage, nav), forward: nav.forward, loading: nav.loading,
            hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, moveTo: moveTargets,
            newTabBelow: store.settings.newTabButtonAtTop ? nil : true, look: appearance, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
             stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, swipeOff: store.settings.swipeBetweenSpaces ? nil : true, tabCards: store.settings.tabHoverCard ? true : nil, tipKeys: tipKeys, picks: picksState, groups: groupsState, player: playerState, fullScreen: store.window(window).fullScreen ? true : nil, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true, refreshMenu: top.refreshMenu ? true : nil,
-           appMenu: appMenu, reloadMenu: reloadMenu, editAddress: editAddress, update: updateWindow, updateCard: incognito ? nil : shared.updates.banner, essentials: essentials, capture: captureState, portrait: portraitState, shares: sharesState, shareCra: sharesCra ? .init() : nil, launches: launches ? true : nil, loadingSince: store.selectedTabID.flatMap { pageNavs[$0]?.since }, icons: shared.icons.turns)
+           appMenu: appMenu, reloadMenu: reloadMenu, editAddress: editAddress, update: updateWindow, updateCard: incognito ? nil : shared.updates.banner, essentials: essentials, capture: captureState, portrait: portraitState, shares: sharesState, shareCra: elsewhere ? nil : shareCraState, launches: launches ? true : nil, loadingSince: store.selectedTabID.flatMap { pageNavs[$0]?.since }, icons: shared.icons.turns)
     }
 
     /// A Little Window's: no tabs, and the space "Open in" names for its colours.
@@ -814,6 +821,7 @@ final class Shell {
     }
 
     func run(_ command: ShellCommand) -> Bool {
+        if let panel { return run(panel: panel, command) }
         if let ran = run(page: command) ?? run(asks: command) { return ran }
         if command.do == .pageCapturing, let id = command.id { shared.captures(id, command.on == true) }
         if [.pageMedia, .pageControls, .pictureMinimized].contains(command.do) { return shared.media(command) }
@@ -989,6 +997,7 @@ final class Shell {
             shared.knowsDefaultBrowser = true
             if shared.homeSetsDefault, command.on == true { store.settings.homePage.choseCraAsDefault() }
             shared.homeSetsDefault = false
+            startTrial(isDefault: command.on == true)
             importFlow?.onboarding?.isDefault = command.on == true
         case .windowMade:
             shared.windowsFloat = command.on == true

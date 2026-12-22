@@ -48,6 +48,8 @@ source_set("cra_desktop") {
     "fetch.h",
     "glass.cc",
     "glass.h",
+    "growth.cc",
+    "growth.h",
     "hidden_pages.cc",
     "hidden_pages.h",
     "history.cc",

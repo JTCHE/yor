@@ -666,10 +666,21 @@ CraView::CraView(BrowserWindowInterface* browser)
   const std::optional<base::DictValue> state = ShellState();
   const base::DictValue* little = state ? state->FindDict("little") : nullptr;
   little_ = little != nullptr;
-  minimum_ = !little ? kMinimum : little->FindBool("card").value_or(false) ? first_frame_.size() : kLittleMinimum;
+  if (const base::ListValue* grows = little ? little->FindList("grows") : nullptr) {
+    for (const base::Value& scale : *grows) {
+      grows_.push_back(static_cast<float>(scale.GetIfDouble().value_or(1)));
+    }
+  }
+  // A window that is only Settings, or the import: its size is its own.
+  fixed_ = state && state->FindString("panel");
+  if (fixed_) {
+    const gfx::Rect room = display::Screen::Get()->GetDisplayForNewWindows().work_area();
+    first_frame_.set_origin(gfx::Point(room.x() + std::max(0, (room.width() - first_frame_.width()) / 2), room.y() + std::max(0, (room.height() - first_frame_.height()) / 2)));
+  }
+  minimum_ = fixed_ ? first_frame_.size() : !little ? kMinimum : little->FindBool("card").value_or(false) ? first_frame_.size() : kLittleMinimum;
 #if BUILDFLAG(IS_WIN)
   // Windows adds its frame to the smallest size, which would then be more than the card's own.
-  if (little && minimum_ == first_frame_.size()) {
+  if ((little || fixed_) && minimum_ == first_frame_.size()) {
     minimum_ = gfx::Size(1, 1);
   }
 #endif
@@ -1018,6 +1029,13 @@ std::optional<base::DictValue> CraView::ShellState() const {
 void CraView::AddedToWidget() {
   WebView::AddedToWidget();
   widget_.Observe(GetWidget());
+  if (fixed_) {
+    GetWidget()->widget_delegate()->SetCanResize(false);
+    GetWidget()->widget_delegate()->SetCanMaximize(false);
+  }
+  if (!grows_.empty()) {
+    growth_ = Growth::Of(GetWidget(), std::exchange(grows_, {}));
+  }
   glass_ = std::make_unique<Glass>(GetWidget(), base::BindRepeating(&CraView::TellWindow, base::Unretained(this)));
   active_ = GetWidget()->IsActive();
   PutAppIcon(GetWidget());
@@ -1046,6 +1064,7 @@ bool CraView::PageFillsScreen() const {
 void CraView::RemovedFromWidget() {
   DropFindBars();
   glass_.reset();
+  growth_.reset();
   widget_.Reset();
   frame_timer_.Stop();
   FollowPointer(false);
@@ -1117,6 +1136,9 @@ void CraView::SetInterface(Interface interface) {
     interface_.Run("onState", ShellLibrary::Get().state(window_));
     told_window_.clear();
     TellWindow();
+    if (growth_) {
+      growth_->Start();
+    }
   }
 }
 
@@ -1163,6 +1185,13 @@ void CraView::OnInterfaceMessage(const std::string& json) {
       if (moved) {
         Relayout();
       }
+    }
+  } else if (*verb == "peekTug") {
+    if (const std::vector<gfx::Rect> at = ReadRects(*command, "at"); at.size() == 1) {
+      peek_card_ = at.front();
+      peek_tug_ = static_cast<float>(command->FindDouble("x").value_or(0));
+      peek_size_ = static_cast<float>(command->FindDouble("y").value_or(1));
+      PutPages();
     }
   } else if (*verb == "pageScale") {
     page_scale_ = gfx::Vector2dF(command->FindDouble("x").value_or(1), command->FindDouble("y").value_or(1));
@@ -1645,7 +1674,11 @@ void CraView::PutPages() {
     view->SetBackgroundVisible(peek || page_scale_ == kWhole);
     if (view->web_contents()) {
       aura::Window* window = view->web_contents()->GetNativeView();
-      const gfx::Transform standing = Standing(peek ? kWhole : page_scale_, centre, window->bounds().origin());
+      gfx::Transform standing = Standing(peek ? gfx::Vector2dF(peek_size_, peek_size_) : page_scale_,
+                                         peek ? gfx::RectF(ConvertRectToWidget(peek_card_)).CenterPoint() : centre, window->bounds().origin());
+      if (peek) {
+        standing.PostTranslate(peek_tug_, 0);
+      }
       if (window->transform() != standing) {
         window->SetTransform(standing);
       }
@@ -2125,6 +2158,8 @@ void CraView::ShowTabs() {
     peek_ = tabs->peek;
     peek_bounds_.reset();
     peek_seen_ = false;
+    peek_tug_ = 0;
+    peek_size_ = 1;
     std::erase_if(peek_tabs_, [&](const auto& pair) { return !tabs->urls.contains(pair.first); });
   }
   const base::DictValue* peek = state->FindDict("peek");

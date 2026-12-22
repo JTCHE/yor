@@ -26,6 +26,7 @@
 #include "cra_desktop/downloads.h"
 #include "cra_desktop/extensions.h"
 #include "cra_desktop/glass.h"
+#include "cra_desktop/growth.h"
 #include "cra_desktop/panes.h"
 #include "cra_desktop/search_engines.h"
 #include "cra_desktop/wheels.h"
@@ -329,6 +330,8 @@ class CraView : public views::WebView,
   gfx::Rect first_frame_;
   gfx::Size minimum_;
   bool little_ = false;
+  // Settings or the import in a window of its own (Shell+Panel.swift).
+  bool fixed_ = false;
   // A Little Window whose page is on its way to a tab: it closes with it gone.
   bool closes_once_given_ = false;
   // Nobody asked the shell for the window, and nothing was looked for in it yet.
@@ -349,6 +352,9 @@ class CraView : public views::WebView,
   bool drags_over_ = false;  // under what is over the page too
   std::unique_ptr<WindowButtons> buttons_;
   std::string told_window_;
+  // A Little Window's way in: its sizes, until it is made.
+  std::vector<float> grows_;
+  std::unique_ptr<Growth> growth_;
   std::unique_ptr<Glass> glass_;
   PageBlurs page_blurs_;
   bool active_ = false;
@@ -357,6 +363,10 @@ class CraView : public views::WebView,
   std::string peek_;
   std::optional<gfx::Rect> peek_bounds_;
   bool peek_seen_ = false;
+  // Two fingers have its card, `peek_card_` at rest: so far to the side, and so much of its size.
+  float peek_tug_ = 0;
+  float peek_size_ = 1;
+  gfx::Rect peek_card_;
   bool peek_bar_ = false;
   // The tab each Peek is over.
   std::map<std::string, std::string> peek_tabs_;

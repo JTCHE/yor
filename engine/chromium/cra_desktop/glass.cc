@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "base/no_destructor.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
 #include "third_party/skia/include/core/SkPath.h"
 #include "third_party/skia/include/core/SkRRect.h"
@@ -46,11 +47,18 @@ bool IsX11() {
   return delegate && delegate->GetBackend() == ui::LinuxUiBackend::kX11;
 }
 
-// KWin lists the effect on the root window while it runs it.
+// KWin lists the effect on the root window while it runs it. The X server is asked once a second at most: a window being
+// resized says where it is on every frame.
 bool X11Blurs() {
-  auto* connection = x11::Connection::Get();
-  const auto listed = connection->ListProperties(connection->default_root()).Sync();
-  return listed && std::ranges::contains(listed->atoms, connection->GetAtom(kKwinBlur));
+  static base::TimeTicks asked;
+  static bool blurs = false;
+  if (const base::TimeTicks now = base::TimeTicks::Now(); asked.is_null() || now - asked > base::Seconds(1)) {
+    asked = now;
+    auto* connection = x11::Connection::Get();
+    const auto listed = connection->ListProperties(connection->default_root()).Sync();
+    blurs = listed && std::ranges::contains(listed->atoms, connection->GetAtom(kKwinBlur));
+  }
+  return blurs;
 }
 
 std::vector<Glass*>& Glasses() {

@@ -31,7 +31,7 @@ extension Shell {
     }
 
     /// A dialog covers the window.
-    private var sheetUp: Bool { settingsPage != nil || importFlow != nil || asking != nil }
+    private var sheetUp: Bool { sheetOpen || asking != nil }
 
     /// The floating sidebar after anything changed.
     func settleFloating() {
