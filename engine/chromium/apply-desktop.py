@@ -7,6 +7,9 @@ import pathlib
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))  # python3 -I leaves the script's folder out
+import windows_icon  # noqa: E402
+
 FRAME = "chrome/browser/ui/views/frame/"
 EXTENSIONS = "chrome/browser/ui/views/extensions/"
 INSTALL = "chrome/browser/ui/views/extensions/extension_install_dialog_view.cc"
@@ -17,6 +20,8 @@ STARTUP = "chrome/browser/ui/startup/startup_browser_creator_impl.cc"
 REQUESTS = "extensions/browser/api/web_request/web_request_proxying_url_loader_factory.cc"
 RENDERER = "chrome/renderer/chrome_content_renderer_client.cc"
 MODES = "chrome/install_static/chromium_install_modes.h"
+THEME = "chrome/app/theme/chromium/"
+STRINGS = "chrome/app/chromium_strings.grd"
 INCLUDE = '#include "chrome/browser/cra_desktop_hooks.h"\n'
 
 # (file, Chrome's text, Cra's). Chrome's text must be there exactly once.
@@ -104,6 +109,17 @@ EDITS = [
     (MODES, 'L"{7D2B3E1D-D096-4594-9D8F-A6667F12E0AC}"', 'L"{B2F3C0D4-6C0E-4B0B-9E57-0C1B5C3F7A21}"'),
     # A clicked notification's own COM class. The elevation and tracing services' stay Chromium's: no installer has them yet.
     (MODES, "{0x635EFA6F,", "{0x635EFA70,"),
+    # No chromium:// links of its own: they are an installed Chromium's. And Win+R's "chrome" stays Chrome's: Cra's is "cra".
+    (MODES, '.direct_launch_url_scheme = "chromium",', '.direct_launch_url_scheme = "",'),
+    ("chrome/installer/util/shell_util.cc", "                    chrome_exe.BaseName().value()});\n", '                    L"cra.exe"});\n'),
+    # A profile for each space isn't a person: the desktop's shortcut isn't renamed after one.
+    ("chrome/browser/profiles/profile_shortcut_manager_win.cc", "  return chrome::IsUsingDefaultOrEnforcedDataDirectory().value_or(false);\n",
+     "  return false;  // Cra's profiles are its spaces'.\n"),
+    # The name Windows' Default apps, the windows' titles and the shortcuts say (not translated; the other strings still say Chromium).
+    (STRINGS, '"The Chrome application name" translateable="false">\n            Chromium\n',
+     '"The Chrome application name" translateable="false">\n            Cra\n'),
+    (STRINGS, '"The Chrome application short name." translateable="false">\n            Chromium\n',
+     '"The Chrome application short name." translateable="false">\n            Cra\n'),
     # Its pages' permission prompts are Cra's.
     (PERMISSIONS + "permission_prompt_factory.cc", '#include "chrome/browser/ui/views/permissions/permission_prompt_factory.h"\n',
      '#include "chrome/browser/ui/views/permissions/permission_prompt_factory.h"\n#include "cra_desktop/permission_hook.h"\n'),
@@ -378,6 +394,10 @@ def plan(src: pathlib.Path) -> dict[pathlib.Path, bytes]:
         files[src / folder / source.name] = source.read_bytes()
     # The Mac bridge's own matching.
     files[src / "cra_desktop/content_blocker.h"] = (HERE.parents[1] / "Sources/CraEngine/CraContentBlocker.h").read_bytes()
+    # chrome.exe's name and company in its version resource, and its icon, which web pages and PDFs on the disk get too.
+    files[src / THEME / "BRANDING"] = (HERE / "branding/BRANDING").read_bytes()
+    for name in ("chromium", "chromium_doc", "chromium_pdf"):
+        files[src / THEME / f"win/{name}.ico"] = windows_icon.cra()
     return {path: data for path, data in files.items() if not path.exists() or path.read_bytes() != data}
 
 
