@@ -16,6 +16,7 @@ New in this one:
 - **Its name is Yor**, with a new icon, `yor://` addresses, and folders of its own. An installed Cra becomes Yor by its own update or by the installer, with your tabs, spaces, sign-ins, passwords and extensions. The files called `Cra-…` below are the same ones, for that update.
 - **Copy and paste**: Ctrl+C and Ctrl+V reach the page again after a click in the sidebar or a quick Ctrl+Tab.
 - **Page translation**, on your computer with Mozilla's models: nothing of the page is sent anywhere. A language is downloaded once, after asking.
+- **Two windows**: the mouse in one no longer lights things up in the page of the other.
 - **A see-through window**, on Windows 11 and KDE, off at first: Settings ▸ Design.
 - **An editor for captures**: arrows, shapes, text, drawing, colours, and undo.
 - **Little Window from any application**, with one shortcut for the whole computer.
@@ -28,5 +29,5 @@ New in this one:
 - Power saving, a Performance page, downloads counted on the icon, and spaces in its menu.
 - Cra for Mac's latest work, up to 22 December.
 
-Known gaps: the Windows installer isn't signed, there is no ARM version, and there are no AI features. Netflix plays on Linux; on Windows, and Disney+ on both, it is untried.
+Known gaps: the Windows installer isn't signed, there is no ARM version, there are no AI features, and Chromium's own speech recognition is off, as it would fetch its models from Google. Netflix plays on Linux; on Windows, and Disney+ on both, it is untried.
 Tell us what breaks in the issues, or on [Discord](https://discord.gg/dT5fgt6yVk).
