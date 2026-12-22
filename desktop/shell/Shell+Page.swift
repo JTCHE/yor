@@ -141,6 +141,9 @@ extension Shell {
                                                           fill: Self.css(tones.fill), hover: Self.css(tones.hover), ink: Self.css(tones.ink))
         case .appAsked: return askForApp(command)
         case .page: return act(overPage: command)
+        case .openLinkInLittle:
+            guard let url = command.url, !url.isEmpty else { return false }
+            shared.openLittle(url, from: self)
         default: return nil
         }
         return true

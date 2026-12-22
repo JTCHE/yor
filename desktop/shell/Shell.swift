@@ -93,6 +93,8 @@ struct ShellCommand: Decodable {
         /// pop-ups held back, the link under the pointer, a search's matches, a new zoom, the history asked for, another program
         /// asked for. Then `title` done over the page.
         case pageAnswered, lastCloses, pagePopups, linkHover, findFound, pageZoomed, pageHistory, appAsked, page
+        /// From the page's menu: Open Link in Little Window.
+        case openLinkInLittle
     }
     var `do`: Verb
     var id: UUID?
@@ -582,7 +584,7 @@ final class Shell {
         case .outsideLink:
             guard let url = command.url, !url.isEmpty else { return false }
             if DesktopBoosts.isLink(url) { offerBoost(url) } else { shared.openOutside(url, from: self) }
-        case .little, .pageAnswered, .lastCloses, .pagePopups, .linkHover, .findFound, .pageZoomed, .pageHistory, .appAsked, .page: return false
+        case .little, .pageAnswered, .lastCloses, .pagePopups, .linkHover, .findFound, .pageZoomed, .pageHistory, .appAsked, .page, .openLinkInLittle: return false
         case .linkOpens, .peekFrom, .peekFound, .peekGoes, .pageCapturing, .peek: return run(peek: command)
         case .openLinkInSplit:
             guard let url = command.url, !url.isEmpty else { return false }
