@@ -52,9 +52,11 @@ extension Shell {
     }
 
     /// AppDelegate.openPeek. The engine answers where it grows from with peekFrom.
-    func openPeek(_ url: String, from source: UUID, reopened: Bool = false) {
+    @discardableResult
+    func openPeek(_ url: String, from source: UUID, reopened: Bool = false) -> UUID {
         let peek = peeks.open(url, from: source, reopened: reopened)
         order("peekSource", id: peek.id, text: source.uuidString, n: reopened ? 1 : 0)
+        return peek.id
     }
 
     /// AppDelegate.reopenClosedTab.

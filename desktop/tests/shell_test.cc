@@ -915,6 +915,81 @@ void Pages() {
   cra_shell_window_closed(window.c_str());
   Turn(here);
 
+  // A page's own dialog, over it alone.
+  const auto asks = [&](int n, int kind) {
+    return Send(R"({"do":"pageAsked","id":")" + source + R"(","n":)" + std::to_string(n) + R"(,"x":)" + std::to_string(kind) + R"(,"title":"source.test says","text":"Name?","url":"Crab"})");
+  };
+  const auto presses = [&](int n, const std::string& text) { return Send(R"({"do":"page","title":"answer","id":")" + source + R"(","n":)" + std::to_string(n) + R"(,"text":")" + text + "\"}"); };
+  Expect(Selected() == source && asks(1, 2) && Has("\"asks\":[{") && Has("\"input\":\"Crab\"") && Has("source.test says"), "prompt() is asked over the page");
+  Until([&] { return orders.find("focusInterface") != std::string::npos; }, "and has the keys");
+  Expect(!asks(2, 0), "one at a time");
+  orders.clear();
+  Expect(presses(0, "Lobster") && orders.find(R"("do":"answerPage")") != std::string::npos && orders.find(R"("text":"ok")") != std::string::npos && orders.find("Lobster") != std::string::npos && !Has("\"asks\""), "OK sends what is typed");
+  Until([&] { return orders.find("focusPage") != std::string::npos; }, "and the page has the keys again");
+  orders.clear();
+  Expect(asks(3, 1) && presses(1, "") && orders.find(R"("text":"cancel")") != std::string::npos && !presses(0, ""), "Cancel, once");
+  Expect(asks(4, 0) && !Send(R"({"do":"pageAskGone","id":")" + source + R"(","n":3})") && Send(R"({"do":"pageAskGone","id":")" + source + R"(","n":4})") && !Has("\"asks\""), "Chromium takes one back");
+  Expect(asks(5, 0) && Has("\"asks\""), "one more");
+  const std::string beside = open("http://plain.test/");
+  Expect(!Has("\"asks\"") && Has("\"insecure\":true") && Send(R"({"do":"selectTab","id":")" + source + "\"}") && Has("\"asks\"") && presses(0, ""), "which stays with its tab");
+  Expect(Send(R"({"do":"closeTab","id":")" + beside + "\"}") && answers(beside, true), "closed");
+
+  // A pinned tab's sign-in window: the page it made is the Peek's, and answers it.
+  Expect(Send(R"({"do":"pinTab","id":")" + source + "\"}"), "pinned");
+  const auto signs = [&](const std::string& how) { return Send(R"({"do":"linkOpens","id":")" + source + R"(","url":"https://sign.test/","title":"newTab","n":0,"y":0.1,"on":)" + how + "}"); };
+  char popped2[37] = "";
+  Expect(!signs("true") && PeekId().empty() && Open("https://sign.test/", source.c_str(), 1, popped2) == 1 && PeekId() == popped2 && Selected() == source, "the sign-in is in a Peek");
+  Expect(Send(R"({"do":"closeTab","id":")" + std::string(popped2) + "\"}") && PeekId().empty() && Has(source), "which goes as it closes itself");
+  Expect(Open("https://later.test/", source.c_str(), 1, popped2) == 1 && Selected() == popped2 && PeekId().empty() && Send(R"({"do":"closeTab","id":")" + std::string(popped2) + "\"}"), "the next page is a tab");
+  Expect(Send(R"({"do":"unpinTab","id":")" + source + "\"}") && Send(R"({"do":"selectTab","id":")" + source + "\"}"), "unpinned");
+
+  // What the page takes.
+  const auto took = [&](int n, const std::string& more = "") { return Send(R"({"do":"pageTook","id":")" + source + R"(","n":)" + std::to_string(n) + more + "}"); };
+  Expect(Selected() == source && took(1) && Has("To exit full screen, press Esc.") && Has("\"full\":true"), "a page's full screen says the way out, over the page alone");
+  orders.clear();
+  Expect(!Send(R"({"do":"fullscreenEscape"})") && took(4) && !Send(R"({"do":"fullscreenEscape"})") && Has("Esc again to exit fullscreen"), "with the keyboard too, Esc is the page's first");
+  Expect(Send(R"({"do":"fullscreenEscape"})") && orders.find(R"("do":"exitFullscreen")") != std::string::npos && took(0) && !Has("\"full\""), "the second leaves");
+  Expect(took(3) && Has("Your cursor is hidden") && !Has("\"full\"") && took(0), "the pointer's");
+
+  // Ctrl-click on Back.
+  orders.clear();
+  Expect(Send(R"({"do":"page","title":"historyTab","on":false})") && orders.find("tellHistory") != std::string::npos &&
+             Send(R"({"do":"pageHistory","id":")" + source + R"(","text":"{\"currentIndex\":1,\"entries\":[{\"id\":1,\"url\":\"https://before.test/\",\"title\":\"Before\"},{\"id\":2,\"url\":\"https://source.test/\",\"title\":\"Source\"}]}"})") &&
+             Selected() != source && !Has("\"history\":{") && Has("before.test"), "Ctrl-click on Back opens the page before in a tab in front");
+  const std::string wentBack = Selected();
+  Expect(Send(R"({"do":"closeTab","id":")" + wentBack + "\"}") && Send(R"({"do":"selectTab","id":")" + source + "\"}"), "closed");
+
+  // The sites that open links.
+  orders.clear();
+  Expect(Send(R"({"do":"openSettings","title":"views"})") && Send(R"({"do":"setSetting","title":"linkHandlers","url":""})") && orders.find(R"("do":"linkHandlers")") != std::string::npos && Has("\"linkHandlers\":{\"groups\":[]}"), "Websites… asks the engine");
+  Expect(Send(R"({"do":"linkHandlers","text":"{\"Default\":[{\"scheme\":\"mailto\",\"url\":\"https://mail.test/%s\",\"host\":\"mail.test\",\"isDefault\":true,\"blocked\":false}]}"})") && Has("Opens email links"), "and lists them");
+  orders.clear();
+  Expect(Send(R"({"do":"linkHandlers","title":"remove","url":"Default","n":0})") && orders.find(R"("do":"removeLinkHandler")") != std::string::npos && orders.find("mail.test") != std::string::npos && !Send(R"({"do":"linkHandlers","title":"remove","url":"Default","n":1})"), "one is removed");
+  Expect(Send(R"({"do":"linkHandlers","title":"close"})") && !Has("\"linkHandlers\":{") && Send(R"({"do":"closeSettings"})"), "closed");
+  orders.clear();
+  Expect(Send(R"({"do":"setSetting","title":"fingerprintingProtection","url":"on"})"), "fingerprinting protection");
+  Until([&] { return orders.find(R"("do":"fingerprinting","n":1)") != std::string::npos; }, "is the engine's to do");
+
+  // "Save password?"
+  const std::string password = R"({"do":"passwordAsked","n":9,"id":")" + source + R"(","title":"source.test","text":"crab"})";
+  orders.clear();
+  Expect(Send(password) && Has("Save password for source.test?") && !Send(password) && Send(R"({"do":"dialog","n":2})") && orders.find(R"("do":"answerPassword")") != std::string::npos && orders.find(R"("text":"never")") != std::string::npos,
+         "a password is saved from Cra's sheet, one at a time");
+  orders.clear();
+  Expect(Send(password) && !Send(R"({"do":"passwordAskGone","n":8})") && Send(R"({"do":"passwordAskGone","n":9})") && !Has("Save password") && orders.find("answerPassword") == std::string::npos, "and Chromium takes it back");
+
+  // DNS over HTTPS: what Chromium has, and what it is told.
+  orders.clear();
+  Expect(Send(R"({"do":"openSettings","title":"privacy"})") && orders.find(R"("do":"secureDNS")") != std::string::npos && !Has("DNS over HTTPS"), "Settings asks what it is");
+  Expect(Send(R"({"do":"secureDNS","on":false,"text":"automatic","title":""})") && Has("DNS over HTTPS") && Has("\"value\":\"automatic\""), "and shows it");
+  orders.clear();
+  Expect(Send(R"({"do":"setSetting","title":"secureDNS","url":"off"})") && orders.find(R"("text":"off")") != std::string::npos && Has("\"value\":\"automatic\""), "a pick is Chromium's to make");
+  Expect(Send(R"({"do":"secureDNS","on":false,"text":"off","title":""})") && Has("Lookups go in plain text"), "and then it is");
+  orders.clear();
+  Expect(Send(R"({"do":"setSetting","title":"secureDNS","url":"custom"})") && Has("Custom provider") && orders.find("secureDNS") == std::string::npos, "Custom asks for an address first");
+  Expect(Send(R"({"do":"setSetting","title":"secureDNSCustom","url":"dns.test"})") && Has("Enter one or more https") && orders.find("secureDNS") == std::string::npos, "a wrong one is said");
+  Expect(Send(R"({"do":"setSetting","title":"secureDNSCustom","url":"https://dns.test/q"})") && orders.find("https://dns.test/q") != std::string::npos && Send(R"({"do":"closeSettings"})"), "a right one is sent");
+
   // Another program.
   const auto wants = [&](int n) { return Send(R"({"do":"appAsked","id":")" + source + R"(","n":)" + std::to_string(n) + R"(,"title":"Mail","text":"mailto","url":"https://source.test","on":true})"); };
   orders.clear();

@@ -8,6 +8,8 @@ struct Asking {
     var held: Bool
     /// The engine's number for the install it asks about.
     var install: Int?
+    /// Its number for the "Save password?" it asks.
+    var password: Int?
     /// Ctrl+Q again is its first button.
     var quits = false
     /// The pressed button, nil when it went without one, and the field's text.
@@ -17,9 +19,9 @@ struct Asking {
 extension Shell {
     /// Asks over this window. False, and `answer` is never called, while it has a sheet up.
     @discardableResult
-    func ask(_ dialog: DesktopDialog, install: Int? = nil, quits: Bool = false, answer: @escaping @MainActor (Int?, String) -> Void) -> Bool {
+    func ask(_ dialog: DesktopDialog, install: Int? = nil, password: Int? = nil, quits: Bool = false, answer: @escaping @MainActor (Int?, String) -> Void) -> Bool {
         guard asking == nil else { return false }
-        asking = Asking(dialog: dialog, held: dialog.holds > 0, install: install, quits: quits, answer: answer)
+        asking = Asking(dialog: dialog, held: dialog.holds > 0, install: install, password: password, quits: quits, answer: answer)
         asked += 1
         guard dialog.holds > 0 else { return true }
         let mine = asked

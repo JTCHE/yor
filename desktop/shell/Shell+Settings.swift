@@ -24,6 +24,7 @@ struct SettingsState: Encodable {
     var engines: EnginesState?
     var profiles: ProfilesState?
     var blockLists: BlockListsState?
+    var linkHandlers: LinkHandlersState?
     /// What the search finds, once something is typed.
     var found: [DesktopSettings.Found]?
     /// The row a pick went to, lit for a moment: `n` is new each time.
@@ -37,15 +38,15 @@ extension Shell {
         return SettingsState(page: page, tab: page.tab.rawValue, tabs: DesktopSettings.tabs(fullName: store.settings.memberName ?? "", toolbar: store.settings.addressBarPlacement == .toolbar),
                              sections: sections(page, store.settings), shortcuts: page == .shortcuts ? shortcutRows : nil,
                              priorities: page == .shortcuts ? ShortcutPriority.allCases.map { .init(id: $0, title: $0.title, subtitle: $0.subtitle) } : nil,
-                             engines: page == .profiles ? enginesState : nil, profiles: page == .profiles ? profilesState : nil, blockLists: blockListsState,
+                             engines: page == .profiles ? enginesState : nil, profiles: page == .profiles ? profilesState : nil, blockLists: blockListsState, linkHandlers: linkHandlersState,
                              found: settingsQuery.isEmpty ? nil : foundSettings, lit: settingsLit)
     }
 
     private func sections(_ page: DesktopSettings.Page, _ settings: AppSettings) -> [DesktopSettings.Section] {
-        page == .profiles ? profileSections : DesktopSettings.sections(page, settings, listsInUse: page == .privacy ? BlockLists.shared.inUse : nil,
+        page == .profiles ? profileSections : withSecureDNS(DesktopSettings.sections(page, settings, listsInUse: page == .privacy ? BlockLists.shared.inUse : nil,
                                                                        toolbarKeys: bindings.action("toggleToolbar")?.primary.map { DesktopKeys.press(for: $0).display }, system: page == .general ? system : nil,
                                                                        browsers: page == .sync ? ImportSource.allCases.filter { !$0.kind.takesExportedFile && $0.isAvailable }.map(\.name) : [],
-                                                                       sync: page == .sync ? syncState : nil, updates: page == .about ? shared.updates.settings : nil)
+                                                                       sync: page == .sync ? syncState : nil, updates: page == .about ? shared.updates.settings : nil))
     }
 
     private var foundSettings: [DesktopSettings.Found] {
@@ -79,10 +80,11 @@ extension Shell {
 
     func open(settings page: DesktopSettings.Page) {
         settingsPage = page
-        showsBlockLists = false
+        (showsBlockLists, showsLinkHandlers) = (false, false)
         (engineProblem, engineWaiting) = (nil, nil)
         if page == .profiles { choose(profile: settingsProfile) }
-        // It may have changed since.
+        // They may have changed since.
+        shared.tellEngine("secureDNS")
         if page == .general { shared.tellEngine("defaultBrowser") }
     }
 
@@ -105,7 +107,11 @@ extension Shell {
             (settingsQuery, settingsLit) = ("", nil)
             (settingsPage, engineProblem, engineWaiting, syncNotice) = (nil, nil, nil, nil)
         case .setSetting where settingsPage == .profiles: return set(profile: command)
+        case .setSetting where command.title == DesktopSecureDNS.row || command.title == DesktopSecureDNS.customRow: return pick(secureDNS: command.url ?? "", in: command.title ?? "")
         case .setSetting where command.title == "blockLists": showsBlockLists = true
+        case .setSetting where command.title == "linkHandlers":
+            showsLinkHandlers = true
+            shared.tellEngine("linkHandlers")
         case .setSetting where command.title == "searchEngine": return pickEngine(command.url ?? "")
         case .setSetting where command.title == "defaultBrowser": shared.tellEngine("defaultBrowser", n: 1)
         case .setSetting where command.title == "openAtLogin":

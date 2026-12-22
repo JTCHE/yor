@@ -135,11 +135,15 @@ export interface ImportState {
 /** Settings ▸ Profiles: `chosen` is the one whose cards the sections are; none: Default. */
 export interface ProfilesState { intro: string; list: { id?: string; name: string; count: string }[]; chosen?: string; canDelete: boolean; pages: { title: string; symbol: string; colour: string; url: string }[] }
 export interface FoundSetting { tab: string; title: string; trail: string; detail: string; page: string; row?: string }
+/** The sites each profile lets open links; `name` when there are several. */
+export interface LinkHandlersState { groups: { id: string; name?: string; rows: { n: number; host: string; detail: string; scheme: string; tip: string }[] }[] }
 export interface SettingsState {
   /** What the search finds, once something is typed; and the row a pick went to, lit for a moment. */
   found?: FoundSetting[]; lit?: { row: string; n: number };
   /** Block lists ▸ Advanced…, while it is open. */
   blockLists?: BlockListsState;
+  /** Websites that open links ▸ Websites…, while it is open. */
+  linkHandlers?: LinkHandlersState;
   engines?: EnginesState; profiles?: ProfilesState;
   page: string; tab: string; tabs: { id: string; title: string; first: string; pages: { id: string; title: string }[] }[];
   sections: { title?: string; rows: SettingRow[]; footnote?: string; buttons?: { value: string; title: string }[] }[];
@@ -250,11 +254,11 @@ export interface PeekState {
 }
 /** `icon` is a PNG in base64, 28 px with its badge; `menu` rows without an action only say something. */
 export interface Tile { id: string; name: string; icon?: string; pinned: boolean; ringed: boolean; menu: { action: string; title: string }[][] }
-export interface SiteControlsState { tiles: Tile[]; more: { action: string; title: string }[][]; settings: { id: string; title: string; detail: string; on: boolean }[]; canBoost: boolean; boosts: BoostRow[]; secure: boolean; accent?: string }
+export interface SiteControlsState { tiles: Tile[]; more: { action: string; title: string }[][]; settings: { id: string; title: string; detail: string; on: boolean }[]; canBoost: boolean; boosts: BoostRow[]; secure: boolean; certificate?: boolean; accent?: string }
 export interface Download { id: string; name: string; line: string; picture: "file" | "badge" | "none"; progress?: number; path?: string; cloud?: boolean; menu: { action: string; title: string }[][] }
 /** A sheet over the window (CraCore's DesktopDialog.Look); `spacing`: over the content, the message or box, the field, the buttons; `outset`: how far the buttons reach past the text. */
 export interface DialogState {
-  title: string; message: string; heading?: string; lines: { line: string; details: string[] }[]; icon: "mark" | "application" | "extensionInstall" | "envelope" | "none"; picture?: string;
+  title: string; message: string; heading?: string; lines: { line: string; details: string[] }[]; icon: "mark" | "application" | "extensionInstall" | "envelope" | "passwordKey" | "none"; picture?: string;
   input?: string; placeholder?: string; requiresInput: boolean;
   /** A second field, for an address; the words shown in both while empty, and beside them. */
   address?: { value: string; hints: string[]; labels: string[] };
@@ -271,6 +275,12 @@ export interface PageExtras {
   find?: { page: string; query: string; matches?: string; none?: boolean; focus: number };
   popups?: { page: string; title: string; heading: string; rows: { n: number; title: string; url: string }[]; all?: string; allow?: string; allowed?: boolean }[];
   history?: { n: number; page: string; forward: boolean; rows: { n: number; title: string; url: string }[]; fill: string; hover: string; ink: string };
+  /** A page's own dialog, over it. */
+  asks?: { page: string; n: number; dialog: DialogState }[];
+  /** The address shown is http, off this computer. */
+  insecure?: boolean;
+  /** The page has the whole screen: only a toast shows over it. */
+  full?: boolean;
 }
 export type Command =
   /** `title` done over the page `id`, or the one shown. */
@@ -285,6 +295,7 @@ export type Command =
   | { do: "setIcon"; id: string; emoji?: string; title?: string; path?: string; on?: boolean } | { do: "tintIcon"; id: string; on: boolean }
   | { do: "cancelSpace" }
   /** `title`: open, close, update, turn, add, remove or personal; `url`: the list, the address or the filters. */
+  | { do: "linkHandlers"; title: string; url?: string; n?: number }
   | { do: "blockLists"; title: string; url?: string; on?: boolean }
   | { do: "importing"; title: string; url?: string; name?: string; n?: number; on?: boolean }
   /** A command of the Mac's KeyBindingRegistry, by its id. */
