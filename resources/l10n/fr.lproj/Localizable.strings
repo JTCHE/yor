@@ -2710,3 +2710,9 @@
 "Go to Last Tab" = "Aller au dernier onglet";
 "Go to Tab %@" = "Aller à l’onglet %@";
 "Netflix and other protected videos play once Cra restarts" = "Netflix et les autres vidéos protégées marcheront après un redémarrage de Cra";
+
+/* DesktopSettings.swift: what Windows' and Linux's app is made from */
+"Based on Cra by Victor Kildahl" = "Basé sur Cra de Victor Kildahl";
+"Open source, under the MIT License. Its engine is Chromium." = "Open source, sous licence MIT. Son moteur est Chromium.";
+"Website" = "Site web";
+"Licenses" = "Licences";

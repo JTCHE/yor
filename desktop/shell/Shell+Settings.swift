@@ -149,6 +149,9 @@ extension Shell {
         case .setSetting where command.title == "moreSettings":
             settingsPage = nil
             open(page: "chrome://settings", inProfile: nil)
+        case .setSetting where command.title == "craSite" || command.title == "credits":
+            settingsPage = nil
+            open(page: command.title == "credits" ? "chrome://credits" : DesktopLinks.cra, inProfile: nil)
         case .setSetting where command.title == "updates":
             guard let mode = command.url.flatMap(DesktopUpdate.Mode.init) else { return false }
             shared.updates.set(mode)
@@ -157,8 +160,8 @@ extension Shell {
             toast(L10n.tr("Cra version copied to clipboard"))
         case .setSetting where command.title == "checkForUpdates": perform("checkForUpdates")
         case .setSetting where command.title == "importData": perform("importData")
-        case .setSetting where command.title == "exportSpaces": save(SidebarExport.bookmarksHTML(store), as: SidebarExport.fileName(), reveal: true)
-        case .setSetting where command.title == "exportData": save(ArcDataExport.markdown(store.document), as: ArcDataExport.fileName, reveal: false)
+        case .setSetting where command.title == "exportSpaces": save(DesktopBrand.yor.exported(SidebarExport.bookmarksHTML(store)), as: L10n.named(SidebarExport.fileName()), reveal: true)
+        case .setSetting where command.title == "exportData": save(ArcDataExport.markdown(store.document), as: L10n.named(ArcDataExport.fileName), reveal: false)
         case .setSetting where command.title == "clearData":
             settingsPage = nil
             store.createTab(url: BrowsingDataClear.pageURL)

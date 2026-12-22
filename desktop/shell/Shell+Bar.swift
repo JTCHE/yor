@@ -158,6 +158,8 @@ extension Shell {
         if little != nil { return commit(little: s, typed: typed) }
         let query = commandBar.query
         func open(_ url: String, address: Bool = false) {
+            // yor://archive: a place of the app's, not a page.
+            if address, let place = DesktopAddress.place(typed: url) { return perform(place) }
             store.recordQuerySelection(query: query, url: url)
             if let peek = barPeek, peeks[peek] != nil { return loadPeek(url, in: peek) }
             let selected = store.selectedTab, fillsEmpty = selected?.isEmptyTab == true

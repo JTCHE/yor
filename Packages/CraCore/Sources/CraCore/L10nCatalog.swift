@@ -25,6 +25,11 @@ public struct L10nCatalog: @unchecked Sendable {
     let pluralForms: L10nPluralForms?, englishPluralForms: L10nPluralForms?
     #endif
 
+    /// The app's name where its text says "Cra", on Windows and Linux; nil on the Mac and the iPhone.
+    public var brand: DesktopBrand?
+
+    private func named(_ text: String) -> String { brand?.words(text) ?? text }
+
     /// The pseudo-language (`CRA_PSEUDO_L10N=1`): every looked-up text comes back accented, longer and in brackets,
     /// so text that skips the lookup, or gets cut off, stands out.
     public static let pseudoLanguage = "pseudo"
@@ -68,16 +73,17 @@ public struct L10nCatalog: @unchecked Sendable {
 
     #if !canImport(Darwin)
     /// What the desktop's interface looks its own text up in: the translations, and the counted forms by "key|form".
-    public var texts: [String: String] { strings.merging(pluralForms?.flat ?? [:]) { own, _ in own } }
+    public var texts: [String: String] { strings.merging(pluralForms?.flat ?? [:]) { own, _ in own }.mapValues(named) }
     #endif
 
     public var isPseudo: Bool { language == Self.pseudoLanguage }
 
     /// The text for `english` in this language: its translation filled with its values, else the English.
     public func text(_ english: L10nString) -> String {
-        if isPseudo { return L10nFormat.fill(L10nPseudo.transform(english.key), english.args) ?? english.english }
-        if let translated = strings[english.key], let filled = L10nFormat.fill(translated, english.args) { return filled }
-        return english.english
+        if isPseudo { return L10nFormat.fill(L10nPseudo.transform(named(english.key)), english.args) ?? english.english }
+        if let translated = strings[english.key], let filled = L10nFormat.fill(named(translated), english.args) { return filled }
+        guard brand != nil else { return english.english }
+        return L10nFormat.fill(named(english.key), english.args) ?? named(english.key)
     }
 
     /// The text for English that was written somewhere else (a command's name, a settings row's title): its
@@ -109,14 +115,14 @@ public struct L10nCatalog: @unchecked Sendable {
 
     /// The translation of `key`, else `english`: for a word that needs a translation of its own (L10n.lookup).
     public func lookup(_ key: String, english: String) -> String {
-        isPseudo ? lookup(english) : strings[key] ?? english
+        isPseudo ? lookup(english) : named(strings[key] ?? english)
     }
 
     /// Counted text, as `%lld tabs` with `count`: the language's `.stringsdict` form for that count, else English's,
     /// else the key with the count in it.
     public func plural(_ key: String, one: String? = nil, _ count: Int) -> String {
         let format = pluralFormat(key, one: count == 1 ? one : nil, count)
-        let text = String(format: format.text, locale: Locale(identifier: format.language), Int64(count))
+        let text = String(format: named(format.text), locale: Locale(identifier: format.language), Int64(count))
         return isPseudo ? L10nPseudo.transform(text) : text
     }
 

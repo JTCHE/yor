@@ -59,7 +59,7 @@ import Testing
     }
 
     @Test func aCaptureIsNamedAsOnTheMac() {
-        #expect(DesktopCapture.fileName(Date(timeIntervalSince1970: 0), in: TimeZone(secondsFromGMT: 0)!) == "Cra Capture 1970-01-01 at 00.00.00.png")
+        #expect(DesktopCapture.fileName(Date(timeIntervalSince1970: 0), in: TimeZone(secondsFromGMT: 0)!) == "Yor Capture 1970-01-01 at 00.00.00.png")
     }
 
     @Test func aSharedPageGoesInAMessageWhole() {

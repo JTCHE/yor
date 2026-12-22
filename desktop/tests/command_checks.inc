@@ -15,17 +15,17 @@ void Troubleshooting() {
   Expect(Has("\"exportDiagnostics\"") && Has("\"revealData\"") && Has("\"copyAppInfo\""), "Help > Troubleshooting has the Mac's rows");
   Expect(Send(R"({"do":"engineVersion","title":"159.0.1.2"})"), "the engine says its version");
   orders.clear();
-  Expect(Perform("copyAppInfo") && Has("Copied Cra Info!") && Copied("\\nChromium 159.0.1.2\\n"), "Copy Cra Info");
+  Expect(Perform("copyAppInfo") && Has("Copied Yor Info!") && Copied("\\nChromium 159.0.1.2\\n"), "Copy Cra Info");
   orders.clear();
   Expect(Perform("revealData") && orders.find("\"do\":\"showFile\"") != std::string::npos, "Reveal Cra Data shows its folder");
-  Expect(Send(R"({"do":"openSettings","title":"about"})") && Has("Chromium 159.0.1.2") && Send(R"({"do":"setSetting","title":"about","url":""})") && Has("Cra version copied to clipboard") &&
+  Expect(Send(R"({"do":"openSettings","title":"about"})") && Has("Chromium 159.0.1.2") && Send(R"({"do":"setSetting","title":"about","url":""})") && Has("Yor version copied to clipboard") &&
          Copied(" \u00b7 Chromium 159.0.1.2"), "a click on the version copies it");
   Expect(Send(R"({"do":"closeSettings"})"), "closed");
   orders.clear();
-  Expect(Send(R"({"do":"videosReady"})") && Has("play once Cra restarts"), "Widevine that came while Cra runs is told");
+  Expect(Send(R"({"do":"videosReady"})") && Has("play once Yor restarts"), "Widevine that came while Cra runs is told");
   // A zip starts with PK\3\4.
   Expect(Perform("exportDiagnostics") && orders.find("\"do\":\"saveFile\"") != std::string::npos && orders.find("\"n\":3") != std::string::npos && orders.find("\"UEsDB") != std::string::npos &&
-         orders.find("Cra Diagnostics 2") != std::string::npos, "Export Diagnostics… offers a zip");
+         orders.find("Yor Diagnostics 2") != std::string::npos, "Export Diagnostics… offers a zip");
 }
 
 // Settings > App Icon: files for the desktop's launcher, and the engine told.
@@ -67,7 +67,7 @@ void MemberCard() {
   Expect(Send(R"({"do":"memberCard","title":"name","text":" "})") && Has("\"chosen\":\"\"") && Has(since), "none: the same card as before");
   orders.clear();
   Expect(!Send(R"({"do":"memberCard","title":"save","text":"bm90IGEgcGljdHVyZQ=="})") && Send(R"({"do":"memberCard","title":"save","text":"iVBORw0KGgo="})") &&
-             orders.find("My Cra Card.png") != std::string::npos && orders.find("\"n\":2") != std::string::npos, "its picture is saved where one says");
+             orders.find("My Yor Card.png") != std::string::npos && orders.find("\"n\":2") != std::string::npos, "its picture is saved where one says");
   Expect(Send(R"({"do":"closeSettings"})") && !Has("\"nickname\":\""), "closed");
   Expect(Perform("shareCra") && Has("move-from-arc") && Send(R"({"do":"shareCra"})") && !Has("move-from-arc"), "Share Cra");
   Expect(Has("\"launches\":true") && Send(R"({"do":"launched"})") && !Has("\"launches\":true"), "the shimmer rises once");

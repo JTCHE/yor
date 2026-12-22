@@ -57,7 +57,7 @@ public enum DesktopAppMenu {
         [.init(action: "stayOnTop"), .init(action: "minimizeWindow", title: L10n.tr("Minimize Window")), .init(action: "zoomWindow", title: L10n.tr("Zoom"))],
     ] + rows([["openLibrary", "viewDownloads", "viewMedia", "viewBoosts"], ["littleWindowOpenInMenu", "closeLittleWindows"]])
     private static let help: [[Item]] = [
-        [.init(action: "essentialShortcuts")] + HelpMenuLinks.all.map { $0.url == nil ? .init(action: "releaseNotes", title: $0.title) : .init(title: $0.title, url: $0.url) },
+        [.init(action: "essentialShortcuts")] + DesktopLinks.help.map { $0.url == nil ? .init(action: "releaseNotes", title: $0.title) : .init(title: $0.title, url: $0.url) },
         [.init(title: L10n.tr("Troubleshooting"), under: [[.init(action: "exportDiagnostics", title: L10n.tr("Export Diagnostics…"))]] + rows([["taskManager", "revealData", "copyAppInfo"]]))],
     ]
 

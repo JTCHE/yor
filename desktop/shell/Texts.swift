@@ -11,9 +11,14 @@ import WinSDK
     static func install() {
         guard !installed else { return }
         installed = true
+        var named = L10nCatalog.english
+        named.brand = .yor
+        L10n.install(named)
         guard let folder = Bundle.main.resourceURL?.appendingPathComponent("l10n", isDirectory: true) else { return }
-        L10n.install(L10nLaunch.catalog(folder: folder, platform: "desktop", preferred: preferred, environment: ProcessInfo.processInfo.environment,
-                                        previewDefault: nil, list: L10nLaunch.desktopList))
+        var catalog = L10nLaunch.catalog(folder: folder, platform: "desktop", preferred: preferred, environment: ProcessInfo.processInfo.environment,
+                                         previewDefault: nil, list: L10nLaunch.desktopList)
+        catalog.brand = .yor
+        L10n.install(catalog)
     }
 
     private static var installed = false

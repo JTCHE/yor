@@ -3,8 +3,8 @@ import Foundation
 
 /// "Share Cra with a friend" (ShareCraSheet), over the window.
 struct ShareCraState: Encodable {
-    var message = ShareCra.message
-    var link = ShareCra.link
+    var message = L10n.named(ShareCra.message)
+    var link = DesktopLinks.share
 }
 
 /// Settings' first tab: the member card, and Cra shared with a friend.
@@ -13,7 +13,7 @@ extension Shell {
     var memberName: String { store.settings.memberFullName(macName: accountName) }
 
     var memberCard: DesktopMemberCard {
-        .init(MemberCard(fullName: memberName, since: Self.joined, now: Date()), chosen: store.settings.memberName, account: accountName, locale: Locale(identifier: L10n.language))
+        .init(MemberCard(fullName: memberName.allSatisfy(\.isWhitespace) ? L10n.named("Cra Member") : memberName, since: Self.joined, now: Date()), chosen: store.settings.memberName, account: accountName, locale: Locale(identifier: L10n.language))
     }
 
     private static let joined: Date = {
@@ -36,7 +36,7 @@ extension Shell {
             // A test's, in place of the dialog.
             if ProcessInfo.processInfo.environment["CRA_TEST_EXPORT_DATA"] == "1" {
                 try? png.write(to: AppPaths.file("card.png"))
-            } else { shared.order("saveFile", text: picture, title: "My Cra Card.png", n: 2, in: window) }
+            } else { shared.order("saveFile", text: picture, title: "My Yor Card.png", n: 2, in: window) }
         case "default": perform("setDefaultBrowser")
         default: return false
         }

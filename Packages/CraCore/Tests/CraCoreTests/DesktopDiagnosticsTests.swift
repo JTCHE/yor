@@ -6,9 +6,9 @@ import Testing
     private let cra = DesktopDiagnostics(version: "0.1.0-alpha.4", engine: "159.0.8154.113", system: "Ubuntu 24.04.1 LTS")
 
     @Test func theVersionIsCopiedAsOnTheMac() {
-        #expect(cra.line == "Cra 0.1.0-alpha.4 · Chromium 159.0.8154.113")
-        #expect(cra.info == "Cra 0.1.0-alpha.4\nChromium 159.0.8154.113\nUbuntu 24.04.1 LTS")
-        #expect(DesktopDiagnostics(version: nil, engine: nil, system: "Windows 11").info == "Cra dev\nWindows 11")
+        #expect(cra.line == "Yor 0.1.0-alpha.4 · Chromium 159.0.8154.113")
+        #expect(cra.info == "Yor 0.1.0-alpha.4\nChromium 159.0.8154.113\nUbuntu 24.04.1 LTS")
+        #expect(DesktopDiagnostics(version: nil, engine: nil, system: "Windows 11").info == "Yor dev\nWindows 11")
     }
 
     @Test func aboutHasTheVersionTheEngineAndTheFolder() throws {
@@ -38,7 +38,7 @@ import Testing
         #expect(zip.contains("F/summary.txt") && zip.contains("Running from: ~/Cra") && zip.contains("opened https://a.example/…") && !zip.contains("inbox"))
         let hidden = String(decoding: DesktopDiagnostics.zip(files, in: "F", home: #"C:\Users\jo"#, hiding: ["a.example"]), as: UTF8.self)
         #expect(hidden.contains("site-1") && !hidden.contains("a.example") && hidden.contains(" ~/x"))
-        #expect(DesktopDiagnostics.folder(Date(timeIntervalSince1970: 0), zone: .gmt) == "Cra Diagnostics 1970-01-01 00.00")
+        #expect(DesktopDiagnostics.folder(Date(timeIntervalSince1970: 0), zone: .gmt) == "Yor Diagnostics 1970-01-01 00.00")
     }
 
     @Test func aZipIsWhatItsReadersExpect() {

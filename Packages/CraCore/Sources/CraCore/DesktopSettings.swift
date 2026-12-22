@@ -155,6 +155,9 @@ public enum DesktopSettings {
                     return system.map { Row(id: id, title: L10n.tr("Open Cra at login"), detail: L10n.tr("Cra opens by itself when you log in to your computer."), value: $0.opensAtLogin ? "on" : "off") }
                 case "about":
                     return about.map { Row(id: id, title: $0.cra.name, detail: $0.cra.engineLabel, value: "", button: L10n.tr("Copy the Cra version"), note: $0.folder) }
+                case "credits":
+                    return Row(id: id, title: L10n.tr("Based on Cra by Victor Kildahl"), detail: L10n.tr("Open source, under the MIT License. Its engine is Chromium."), value: "",
+                               buttons: [.init(value: "craSite", title: L10n.tr("Website")), .init(value: "credits", title: L10n.tr("Licenses"))])
                 case "updates":
                     return updates.map { Row(id: id, title: L10n.tr("Update Cra"), detail: $0.mode.detail, value: $0.mode.rawValue, options: DesktopUpdate.Mode.allCases.map { .init(value: $0.rawValue, title: $0.title) }) }
                 case "checkForUpdates":
@@ -254,7 +257,7 @@ public enum DesktopSettings {
         case .sync: [(L10n.tr("Sync"), ["sync"]), (L10n.tr("Your data"), ["importData", "exportSpaces", "exportData"])]
         case .general: [(L10n.tr("Address bar"), ["addressBarPlacement"]), (L10n.tr("New tab opens"), ["newTabOpens"]), (nil, ["newTabPageAddress"]),
                          (L10n.tr("Browsing"), ["defaultBrowser", "searchEngine"]), (L10n.tr("When Cra opens"), ["openAtLogin", "restoreWindows", "startOnNewTab"])]
-        case .about: [(nil, ["about"]), (L10n.tr("Updates"), ["updates", "checkForUpdates"]), (L10n.tr("Opening and quitting"), ["warnBeforeQuitting"])]
+        case .about: [(nil, ["about"]), (nil, ["credits"]), (L10n.tr("Updates"), ["updates", "checkForUpdates"]), (L10n.tr("Opening and quitting"), ["warnBeforeQuitting"])]
         // Without what has no effect here: the sounds, the trackpad's, the engine's and the window's shadow (Power).
         case .environment: [(L10n.tr("Memory"), ["tabSleepTimerEnabled", "tabSleepAfter", "tabSleepForMemory", "tabSleepMemoryLevel", "keepActiveSites"])]
         case .pages: [(nil, ["pageEdges", "edgeToEdgeRoundedCorners", "autoHideToolbar", "revealToolbarAtOnce", "darkenWebsites", "lightWebsites"]), (nil, ["shareThemeWithWebsites", "boostsEnabled", "showReaderButton", "notifyMe", "watchedPages"])]

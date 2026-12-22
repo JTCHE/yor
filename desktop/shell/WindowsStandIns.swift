@@ -134,7 +134,7 @@ final class DispatchSourceFileSystemObject: @unchecked Sendable {
             if let stop { CloseHandle(stop) }
             queue.async(execute: ends)
         }
-        thread.name = "Cra folder watch"
+        thread.name = "Yor folder watch"
         thread.start()
     }
 

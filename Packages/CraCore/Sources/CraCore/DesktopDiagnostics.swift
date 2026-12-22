@@ -17,9 +17,9 @@ public struct DesktopDiagnostics: Sendable {
     public var name: String { version.map { L10n.tr("Cra \($0)") } ?? L10n.tr("Cra") }
     public var engineLabel: String { engine.map(EngineVersion.label) ?? "" }
     /// A click on the version.
-    public var line: String { CraVersion.line(short: version ?? "dev", build: "", engine: engineLabel) }
+    public var line: String { DesktopBrand.yor.words(CraVersion.line(short: version ?? "dev", build: "", engine: engineLabel)) }
     /// Copy Cra Info.
-    public var info: String { ["Cra \(version ?? "dev")", engineLabel, system].filter { !$0.isEmpty }.joined(separator: "\n") }
+    public var info: String { ["Yor \(version ?? "dev")", engineLabel, system].filter { !$0.isEmpty }.joined(separator: "\n") }
 
     /// What the zip says of Cra and this computer.
     public struct Facts: Sendable {
@@ -33,7 +33,7 @@ public struct DesktopDiagnostics: Sendable {
     }
 
     public func summary(_ facts: Facts, settings: AppSettings) -> String {
-        ([info, "\(facts.memory >> 30) GB, \(facts.cores) cores", "Running from: \(facts.program)", "Up for: \(facts.minutes) min (Cra)", "",
+        ([info, "\(facts.memory >> 30) GB, \(facts.cores) cores", "Running from: \(facts.program)", "Up for: \(facts.minutes) min (Yor)", "",
           "Spaces: \(facts.spaces), profiles: \(facts.profiles), tabs: \(facts.tabs)", "", "Settings:"] + Self.lines(settings)
             + ["", "Extensions:"] + facts.extensions.map { "  " + $0 }).joined(separator: "\n") + "\n"
     }
@@ -69,7 +69,7 @@ public struct DesktopDiagnostics: Sendable {
     public static func folder(_ now: Date, zone: TimeZone = .current) -> String {
         let f = DateFormatter()
         (f.locale, f.timeZone, f.dateFormat) = (Locale(identifier: "en_US_POSIX"), zone, "yyyy-MM-dd HH.mm")
-        return "Cra Diagnostics \(f.string(from: now))"
+        return "Yor Diagnostics \(f.string(from: now))"
     }
 
     /// The zip: every text without addresses, the home folder and, with `sites` (Hide site names), without the sites.

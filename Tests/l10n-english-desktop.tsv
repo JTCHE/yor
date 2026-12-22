@@ -57,11 +57,11 @@ desktop/shell/Updates.swift	APPIMAGE	the environment's
 desktop/shell/Updates.swift	APPDIR	the environment's
 desktop/shell/Updates.swift	OWD	the environment's
 Packages/CraCore/Sources/CraCore/DesktopTabSleep.swift	no reply	a log line
-Packages/CraCore/Sources/CraCore/DesktopUpdate.swift	Cra	the app's name
-Packages/CraCore/Sources/CraCore/DesktopUpdate.swift	Cra-Setup-%@.exe	a file's name
-Packages/CraCore/Sources/CraCore/DesktopUpdate.swift	Cra-%@-x86_64.AppImage	a file's name
+Packages/CraCore/Sources/CraCore/DesktopUpdate.swift	Yor	the app's name
+Packages/CraCore/Sources/CraCore/DesktopUpdate.swift	Yor-Setup-%@.exe	a file's name
+Packages/CraCore/Sources/CraCore/DesktopUpdate.swift	Yor-%@-x86_64.AppImage	a file's name
 desktop/shell/UpdateKey.swift	1u2lArcqSrifHbIjzXKW7BrDVBlPXXXTJUlc5LSX6Ag=	a public key
-Packages/CraCore/Sources/CraCore/DesktopCapture.swift	Cra Capture %@.png	a file's name, the Mac's own
+Packages/CraCore/Sources/CraCore/DesktopCapture.swift	Yor Capture %@.png	a file's name
 Packages/CraCore/Sources/CraCore/DesktopCapture.swift	ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~	the letters an address keeps
 Packages/CraCore/Sources/CraCore/DesktopReader.swift	window.__craReader?.close()	a script
 Packages/CraCore/Sources/CraCore/DesktopReader.swift	window.__craReader?.look.replaceSync(%@)	a script
@@ -101,13 +101,9 @@ desktop/shell/Shell+Easels.swift	Windows NT 10.0; Win64; x64	a request’s heade
 desktop/shell/Shell+Easels.swift	X11; Linux x86_64	a request’s header
 Packages/CraCore/Sources/CraCore/DesktopDiagnostics.swift	*	the diagnostics and the version a report has, read by who fixes it, in English as on the Mac
 desktop/shell/Shell+Troubleshooting.swift	diagnostics export started	a log line
-Packages/CraCore/Sources/CraCore/DesktopAppIcon.swift	Candy	an icon’s name, as on the Mac
-Packages/CraCore/Sources/CraCore/DesktopAppIcon.swift	Hologram	an icon’s name, as on the Mac
-Packages/CraCore/Sources/CraCore/DesktopAppIcon.swift	Neon	an icon’s name, as on the Mac
-Packages/CraCore/Sources/CraCore/DesktopAppIcon.swift	Fluted Glass	an icon’s name, as on the Mac
-Packages/CraCore/Sources/CraCore/DesktopAppIcon.swift	Schoolbook	an icon’s name, as on the Mac
-Packages/CraCore/Sources/CraCore/DesktopAppIcon.swift	Colorful	an icon’s name, as on the Mac
-Packages/CraCore/Sources/CraCore/DesktopAppIcon.swift	Canary	an icon’s name, as on the Mac
-Packages/CraCore/Sources/CraCore/DesktopAppIcon.swift	Early Birds	an icon’s name, as on the Mac
+Packages/CraCore/Sources/CraCore/DesktopAppIcon.swift	*	the icons’ names, which no language translates
 desktop/shell/Shell+AppIcon.swift	app icon: not written	a log line
-desktop/shell/Shell+Member.swift	My Cra Card.png	a file’s name, as on the Mac
+desktop/shell/Shell+Member.swift	My Yor Card.png	a file’s name
+Packages/CraCore/Sources/CraCore/DesktopBrand.swift	*	the app's name, and the words round Cra's that keep it
+Packages/CraCore/Sources/CraCore/DesktopDataFolders.swift	*	folders and files, and a note left in one
+desktop/shell/Shell+Member.swift	Cra Member	the Mac’s name for a card without one, which it doesn’t translate
