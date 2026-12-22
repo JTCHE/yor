@@ -609,8 +609,10 @@ class CraView::Page : public content::WebContentsObserver {
   void DidGetUserInteraction(const blink::WebInputEvent& event) override {
     const bool down = event.GetType() == blink::WebInputEvent::Type::kMouseDown;
     if (event.GetType() == blink::WebInputEvent::Type::kGestureScrollBegin) {
-      // What passes in the corner now is no answer to the click before.
+      // What passes in the corner now is no answer to the click, or the change, before.
       scrolled_ = base::TimeTicks::Now();
+      repaint_.Stop();
+      settled_.Stop();
       pressed_corner_.Stop();
     } else if (down || (event.GetType() == blink::WebInputEvent::Type::kRawKeyDown &&
                         !KeyScrolls(static_cast<const blink::WebKeyboardEvent&>(event).windows_key_code))) {
