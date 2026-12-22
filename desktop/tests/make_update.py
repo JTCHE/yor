@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""make_update.py <folder>: releases to update to, as GitHub has them (list_server.py), signed with a key made here for this run:
-updates-good, and updates-unsigned, -forged, -old and -damaged that must be refused. Beside them, an installed folder and an AppImage."""
+"""make_update.py <folder> [setup of the new version]: releases to update to, as GitHub has them (list_server.py), signed with a key made here for this run:
+updates-good, and updates-unsigned, -forged, -old and -damaged that must be refused. Beside them, an installed folder and an AppImage.
+The setup is Windows' (scripts/made-up-setups-windows.sh)."""
 import hashlib
 import json
 import os
@@ -55,12 +56,14 @@ good.mkdir()
 package(at / "new/cra", NEW)
 run("tar", "-C", at / "new", "--zstd", "-cf", good / "cra-linux-x64.tar.zst", "cra")
 program(good / f"Cra-{NEW}-x86_64.AppImage", NEW)
+if len(sys.argv) > 2:
+    shutil.copy(sys.argv[2], good / f"Cra-Setup-{NEW}.exe")
 listed = [{"tag_name": f"desktop-v{NEW}", "draft": False, "prerelease": True, "body": "An alpha.\n\n- **What** is new\n"}]
 (good / "releases").write_text(json.dumps(listed))
 
 
 def sums(folder, named=NEW):
-    files = sorted(p for p in folder.iterdir() if p.name.endswith((".zst", ".AppImage")))
+    files = sorted(p for p in folder.iterdir() if p.name.endswith((".zst", ".AppImage", ".exe")))
     (folder / "SHA256SUMS").write_text("".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name.replace(NEW, named)}\n" for p in files))
 
 
@@ -72,5 +75,7 @@ for kind in ["unsigned", "forged", "old", "damaged"]:
 sign(at / "updates-forged", "other")
 sums(at / "updates-old", OLD)
 sign(at / "updates-old", "key")
-with open(at / "updates-damaged/cra-linux-x64.tar.zst", "ab") as file:
-    file.write(b"x")
+for each in (at / "updates-damaged").iterdir():
+    if each.name.endswith((".zst", ".exe")):
+        with open(each, "ab") as file:
+            file.write(b"x")
