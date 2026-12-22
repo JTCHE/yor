@@ -193,6 +193,8 @@ public enum DesktopSettings {
                                lines: ["tabHeight", "tabTextSize", "cornerRoundness"].compactMap { control($0)?.row($0, settings) })
                 }
                 if id == "edgeToEdgeRoundedCorners", !SettingsGate.roundedCorners.isOpen(SettingsGate.State(settings: settings)) { return nil }
+                if id == "autoHideToolbar" || id == "revealToolbarAtOnce", !SettingsGate.toolbarAutoHide.isOpen(SettingsGate.State(settings: settings)) { return nil }
+                if id == "revealToolbarAtOnce", !settings.autoHideToolbar { return nil }
                 if id == "sidebarCloseDirection", !settings.followSidebarOrderOnClose { return nil }
                 if id == "toolbarShowsFullURL", !SettingsGate.toolbarFullURL.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 if id == "suggestionsUnderToolbarAddress", !SettingsGate.toolbarSuggestions.isOpen(SettingsGate.State(settings: settings)) { return nil }
@@ -230,7 +232,7 @@ public enum DesktopSettings {
         case .about: [(L10n.tr("Updates"), ["updates", "checkForUpdates"]), (L10n.tr("Opening and quitting"), ["warnBeforeQuitting"])]
         // Without what has no effect here: the sounds, the trackpad's, the engine's and the window's shadow (Power).
         case .environment: [(L10n.tr("Memory"), ["tabSleepTimerEnabled", "tabSleepAfter", "tabSleepForMemory", "tabSleepMemoryLevel", "keepActiveSites"])]
-        case .pages: [(nil, ["pageEdges", "edgeToEdgeRoundedCorners"]), (nil, ["boostsEnabled"])]
+        case .pages: [(nil, ["pageEdges", "edgeToEdgeRoundedCorners", "autoHideToolbar", "revealToolbarAtOnce"]), (nil, ["boostsEnabled"])]
         case .addressBar: [(nil, ["editAddressInPlace", "suggestionsUnderToolbarAddress", "toolbarShowsFullURL"])]
         case .sidebar: [(nil, ["spaceHeader", "sidebarSide", "floatingSidebarOutline", "libraryClickBesideCloses", "sidebarPlayer", "nowPlayingTint"]), (L10n.tr("Tabs"), ["tabSize", "tabColors", "selectedTabGlow", "tabHoverCard", "swipeBetweenSpaces"]),
                         (L10n.tr("Favorites"), ["favoriteLogoOutline", "favoritesPerRow", "stretchLastFavoritesRow", "narrowSidebar"]),
@@ -241,8 +243,8 @@ public enum DesktopSettings {
                          (L10n.tr("Links"), ["routes", "linkHandlers"]),
                          (L10n.tr("Videos"), ["autoPictureInPicture", "autoPictureInPictureOnSpaceSwitch"])]
         case .newTabs: [(nil, ["newTabsAtTop", "newFoldersAtTop", "newTabButtonAtTop", "backgroundTabsBelowCurrent", "groupCommandClickedLinks", "optionShiftClickOpensTabInGroup", "linksStayInPinnedFolders"])]
-        case .views: [(L10n.tr("Little Window"), ["littleWindowOnOptionCommandClick", "openExternalLinksInLittleWindow", "littleWindowArchiveAfter"]),
-                      (L10n.tr("Peek"), ["peekOnShiftClick", "peekLinksToOtherSites", "peekInEveryTab", "peekExpandInSourceTab", "peekClosesOnBack"]),
+        case .views: [(L10n.tr("Little Window"), ["littleWindowOnOptionCommandClick", "openExternalLinksInLittleWindow", "autoHideLittleWindowToolbar", "littleWindowArchiveAfter"]),
+                      (L10n.tr("Peek"), ["peekOnShiftClick", "peekLinksToOtherSites", "peekInEveryTab", "peekExpandInSourceTab", "autoHidePeekToolbar", "peekClosesOnBack"]),
                       (L10n.tr("Split View"), ["splitMiddleClickAddsPane", "splitMorePanes", "splitGrid", "splitStacks"])]
         case .privacy: [(L10n.tr("Content blocking"), ["blocksAdsAndTrackers", "adBlockingLevel", "blockCookieBanners", "fingerprintingProtection", "blockLists"]),
                         (L10n.tr("Connection security"), ["httpsOnly"]), (L10n.tr("Data"), ["clearData"])]
@@ -414,6 +416,12 @@ public enum DesktopSettings {
                     \.littleWindowOnOptionCommandClick)
         case "openExternalLinksInLittleWindow":
             .toggle(L10n.tr("Links from other apps open in Little Window"), L10n.tr("Links from other apps open in a Little Window."), \.openExternalLinksInLittleWindow)
+        case "autoHideToolbar": .toggle(L10n.tr("Hide the toolbar until you need it"), L10n.tr("The toolbar slides in when the pointer reaches the top."), \.autoHideToolbar)
+        case "revealToolbarAtOnce": .toggle(L10n.tr("Show the toolbar without waiting"), L10n.tr("The hidden toolbar slides in without a pause."), \.revealToolbarAtOnce)
+        case "autoHideLittleWindowToolbar":
+            .toggle(L10n.tr("Hide the Little Window toolbar until you need it"), L10n.tr("The toolbar slides in when the pointer reaches the top."), \.autoHideLittleWindowToolbar)
+        case "autoHidePeekToolbar":
+            .toggle(L10n.tr("Hide the Peek toolbar until you need it"), L10n.tr("The Peek’s toolbar slides in when the pointer reaches the top."), \.autoHidePeekToolbar)
         case "littleWindowArchiveAfter":
             .menu(L10n.tr("Archive Little Windows after"), L10n.tr("Unused Little Windows close after this long."),
                   LittleWindowArchive.allCases.map { Option(value: $0.rawValue, title: $0.label) }, { $0.littleWindowArchiveAfter.rawValue }) { settings, value in

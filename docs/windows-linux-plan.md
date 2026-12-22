@@ -75,11 +75,11 @@ Netflix ou Disney+, ni la synchro avec un vrai Mac.
 - Split View : un séparateur s'attrape sur ses 10 px, pas sur 4 px de plus de chaque côté. L'image qui suit un onglet
   glissé est celle de sa ligne, pas la carte de 216 × 238 px. Pas de « Share Split View… » ; un split
   renommé s'ouvre sur son premier volet, pas sur le dernier utilisé.
-- Peek : pas de fermeture en balayant à deux doigts, pas de barre qui se cache toute seule, et « Quitter le site ? » n'est pas
+- Peek : pas de fermeture en balayant à deux doigts, et « Quitter le site ? » n'est pas
   demandé à la fermeture. Une page qui s'ouvre avec des
   dimensions (une connexion) reste une fenêtre de Chrome.
-- Little Windows : pas d'animation d'agrandissement à l'ouverture, pas de balayage sur la barre, pas de barre qui se cache
-  toute seule, pas de pastille de profil. Ctrl+Alt+N ne marche que dans Cra, pas depuis les autres applications. Beaucoup de
+- Little Windows : pas d'animation d'agrandissement à l'ouverture, pas de balayage sur la barre,
+  pas de pastille de profil. Ctrl+Alt+N ne marche que dans Cra, pas depuis les autres applications. Beaucoup de
   bureaux Linux gardent Alt-clic pour déplacer les fenêtres : il n'atteint alors pas la page.
 - Barre flottante : fond opaque, comme sur Mac avec « Réduire la transparence », et non la page floutée. Elle ne sort pas
   au-dessus d'une page qui a pris l'écran. Sous Wayland, le pointeur hors de la fenêtre n'est pas connu. Le clic

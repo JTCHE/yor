@@ -42,6 +42,26 @@ test("look_test", async () => {
   await until("and goes back", async () => !(await box("aside")));
   await set("sidebarSide", "off");
 
+  // The page's bar hides until it is needed.
+  await perform("toggleSidebar");
+  await set("addressBarPlacement", "toolbar");
+  await until("a bar above the page", async () => !!(await box("[data-bar]")));
+  const tall = () => two.eval("innerHeight"), under = await tall();
+  await set("autoHideToolbar", "on");
+  await to(700, 400);
+  await until("away, and the page has its room but for the window's buttons", async () => !(await box("[data-bar]")) && (await tall()) === under + 10);
+  const top = (await box("main"))[1];
+  await to(700, top + 2);
+  await until("the page's top brings it out", async () => !!(await box(".hang [data-bar]")));
+  await sleep(300);
+  picture("bar");
+  if ((await tall()) !== under + 10) throw new Error("the page keeps its room");
+  await to(700, 400);
+  await until("and it goes", async () => !(await box("[data-bar]")));
+  await set("autoHideToolbar", "off");
+  await set("addressBarPlacement", "sidebar");
+  await perform("toggleSidebar");
+
   await ui.eval(`craEngine.send(JSON.stringify({ do: "fullScreenWindow" }))`);
   await until("the page has the whole screen", () => two.eval("innerWidth === screen.width && innerHeight === screen.height"));
   await real("move 1 300");

@@ -33,6 +33,7 @@ extension DesktopSettings {
         all.followSidebarOrderOnClose = true
         all.sidebarPlayer = true
         all.edgeToEdgeContent = true
+        all.autoHideToolbar = true
         all.tabSleepTimerEnabled = true
         if !all.tabSleepForMemory { all.tabSleepForMemory = true }
         return all

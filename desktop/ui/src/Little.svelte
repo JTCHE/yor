@@ -5,13 +5,14 @@
   import { halves, t } from "./l10n";
   import type { Attachment } from "svelte/attachments";
   import Badge from "./DownloadBadge.svelte";
-  import type { Command, LittleState } from "./host";
+  import type { Command, LittleState, ShellState } from "./host";
+  import Hang from "./Hang.svelte";
   import Icon from "./Icon.svelte";
   import Lights from "./Lights.svelte";
   import look from "./little.json";
 
-  let { little, caption, back, bar, page = $bindable(), cover, send }: {
-    little: LittleState; /** Windows' buttons, at the right, not the Mac's circles. */ caption: boolean; back: boolean; /** The command bar is up. */ bar: boolean; page?: HTMLElement;
+  let { little, caption, back, bar, float, page = $bindable(), cover, send }: {
+    little: LittleState; /** Windows' buttons, at the right, not the Mac's circles. */ caption: boolean; back: boolean; /** The command bar is up. */ bar: boolean; /** Its strip's, when it hides until it is needed. */ float?: ShellState["floatBar"]; page?: HTMLElement;
     cover: (...moves: unknown[]) => Attachment<HTMLElement>; send: (c: Command) => void;
   } = $props();
   const act = (title: string, url?: string) => send({ do: "little", title, ...(url ? { url } : {}) });
@@ -68,7 +69,7 @@
 <svelte:window bind:innerWidth={wide} bind:innerHeight={tall} />
 
 <div class={["little", { card: little.card, light: tones.light }]} style={colours}>
-  {#if !little.card}
+  {#snippet strip()}
     <header data-drag style:height="{look.bar}px" style:padding-right={right ? `${right + look.right}px` : undefined}>
       {#if !caption}<div class="lights"><Lights {send} /></div>{/if}
       {#if back}<button class="icon back" data-control style:left="{look.back - shift}px" aria-label={t("Go Back")} onpointerenter={(e) => hover(e, t("Go Back"), little.backKeys)} onpointerleave={unhover}
@@ -88,8 +89,9 @@
           onclick={() => act("menu")}><span class={{ up: little.menu }}><Icon name="chevron" size={12} line={2} /></span></button>{/if}
       </div>
     </header>
-  {/if}
-  <main bind:this={page}></main>
+  {/snippet}
+  {#if !little.card && !little.floats}{@render strip()}{/if}
+  <main class={{ whole: little.floats }} bind:this={page}>{#if little.floats}<Hang bar={float} height={look.bar} {cover} {send}>{@render strip()}</Hang>{/if}</main>
 
   {#if tip}<div class={["tip", { end: tip.end }]} role="tooltip" style:left={tip.end ? undefined : `${tip.x}px`} style:right={tip.end ? `${look.right + right}px` : undefined} {@attach cover(tip)}>{tip.text}{#if tip.keys}<span>{#each tip.keys.split("+") as key}<kbd>{key}</kbd>{/each}</span>{/if}</div>{/if}
 
@@ -160,6 +162,8 @@
   .up { rotate: 180deg; }
   /* The window's light rim round the page. */
   main { flex: 1; min-height: 0; margin: 0 1px 1px; box-shadow: 0 0 0 1px var(--left); }
+  main { position: relative; }
+  main.whole { margin-top: 1px; }
   .card main { box-shadow: none; }
 
   .tip { position: absolute; z-index: 3; top: 44px; display: flex; align-items: center; height: 28px; padding: 0 10px; border: 1px solid rgb(34 37 93); border-radius: 10px; translate: -50% 0; white-space: nowrap; font-size: 14px; font-weight: 600; color: rgb(222 223 253); background: rgb(10 13 75); pointer-events: none; }

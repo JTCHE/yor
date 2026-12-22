@@ -186,6 +186,20 @@ void Look() {
   Expect(Send("{\"do\":\"windowFrame\",\"on\":true}") && Has("\"fullScreen\":true") && !Has("\"fills\":true"), "a full screen window keeps its sidebar");
   Expect(Send("{\"do\":\"perform\",\"title\":\"toggleSidebar\"}") && Has("\"fills\":true") && Has("\"margin\":0") && Has("\"tracks\":true"), "without it the page has it all");
   Expect(Send("{\"do\":\"perform\",\"title\":\"toggleSidebar\"}") && Send("{\"do\":\"windowFrame\",\"x\":40,\"y\":50,\"width\":900,\"height\":600,\"screen\":[0,0,1920,1080]}") && !Has("\"fullScreen\":true") && !Has("\"look\":{\"corner\""), "and back");
+  // "Hide the toolbar until you need it": the page's top brings the bar out.
+  const auto pointer = [](int x, int y) { return Send("{\"do\":\"pointer\",\"x\":" + std::to_string(x) + ",\"y\":" + std::to_string(y) + ",\"width\":1200,\"height\":800,\"n\":6}"); };
+  const std::string tern = Tab("Tern");
+  Expect(Send("{\"do\":\"paneArea\",\"x\":862,\"y\":758}") && set("addressBarPlacement", "toolbar") && Has("\"bar\":{") && !Has("\"floatBar\":"), "a bar over the page");
+  Expect(set("autoHideToolbar", "on") && set("revealToolbarAtOnce", "on") && Has("\"floatBar\":{\"ms\":[60,80],\"out\":false}") && Has("\"floats\":true") && Has("\"tracks\":true"), "that hides, and the pointer is followed");
+  Expect(Send("{\"do\":\"barArea\",\"x\":328,\"y\":32,\"width\":862,\"height\":758,\"n\":32}") && pointer(600, 34), "the pointer at the page's top");
+  Until([] { return Has("\"out\":true"); }, "brings it out");
+  pointer(600, 300);
+  Until([] { return Has("\"out\":false"); }, "and leaving it sends it away");
+  Expect(Send("{\"do\":\"siteControls\",\"on\":true}") && Has("\"out\":true") && pointer(600, 300) && Send("{\"do\":\"sidebarHold\",\"on\":false}") && Has("\"out\":true"), "what hangs from it holds it");
+  Expect(Send("{\"do\":\"siteControls\",\"on\":false}") && pointer(600, 301), "until it closes");
+  Until([] { return Has("\"out\":false"); }, "then it goes");
+  Expect(set("revealToolbarAtOnce", "off") && set("autoHideToolbar", "off") && !Has("\"floatBar\":") && !Has("\"floats\":true") && set("addressBarPlacement", "sidebar"), "in its place again");
+  Do("closeTab", tern);
   const std::string emu = IdOf("Emu");
   Expect(Act(emu, "tile:#FF453A") && Has("\"tile\":\"#FF453A\"") && Act(emu, "tile:") && !Has("\"tile\":\"#FF453A\""), "a favorite's own colour, and back");
   Expect(!Act(emu, "tile:red"), "only a colour");

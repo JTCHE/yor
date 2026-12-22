@@ -66,7 +66,7 @@ void Panes::Read(const base::DictValue& state) {
       const auto at = [&](std::string_view key) { return static_cast<float>(frame->FindDouble(key).value_or(0)); };
       next.push_back({.id = *id,
                       .frame = gfx::RectF(at("x"), at("y"), at("width"), at("height")),
-                      .bar = pane->FindDict("bar") != nullptr,
+                      .bar = pane->FindDict("bar") && !pane->FindBool("floats").value_or(false),
                       .empty = pane->FindBool("empty").value_or(false)});
     }
   }

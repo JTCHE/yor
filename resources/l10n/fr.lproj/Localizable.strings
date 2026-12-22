@@ -367,6 +367,13 @@
 "The margin around pages, down to edge to edge." = "La marge autour des pages, jusqu’à aucune.";
 "Rounded corners" = "Coins arrondis";
 "Edge-to-edge pages keep their rounded corners." = "Les pages sans marge gardent leurs coins arrondis.";
+"Hide the toolbar until you need it" = "Masquer la barre d’outils jusqu’à ce qu’elle serve";
+"The toolbar slides in when the pointer reaches the top." = "La barre d’outils apparaît quand le pointeur atteint le haut.";
+"Show the toolbar without waiting" = "Afficher la barre d’outils sans attendre";
+"The hidden toolbar slides in without a pause." = "La barre d’outils masquée apparaît sans pause.";
+"Hide the Little Window toolbar until you need it" = "Masquer la barre des Little Windows jusqu’à ce qu’elle serve";
+"Hide the Peek toolbar until you need it" = "Masquer la barre d’un Peek jusqu’à ce qu’elle serve";
+"The Peek’s toolbar slides in when the pointer reaches the top." = "La barre du Peek apparaît quand le pointeur atteint le haut.";
 "Fade tabs that aren’t loaded" = "Estomper les onglets non chargés";
 "Tabs that aren’t loaded show faded, and so do folders of them." = "Les onglets non chargés sont estompés, et les dossiers qui n’ont qu’eux aussi.";
 "Pinned tabs" = "Onglets épinglés";

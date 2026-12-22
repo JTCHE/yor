@@ -73,3 +73,10 @@ export function sidebar(node: Element, right?: boolean): TransitionConfig {
   const width = node.getBoundingClientRect().width;
   return { duration: moves() ? sidebarMs : 0, easing: sidebarEase, css: (_, u) => `margin-${right ? "right" : "left"}: ${-u * width}px` };
 }
+
+/** A bar over its page's top [ToolbarAutoHide]: from above the card, and back. */
+export function hang(node: Element, { ms }: { ms: number }): TransitionConfig {
+  const height = (node as HTMLElement).offsetHeight;
+  // Svelte runs a way out from 1 to 0: Arc's ease in then is this ease out seen from its end.
+  return { duration: moves() ? ms : 0, easing: bezier(0, 0, 0.58, 1), css: (_, u) => `transform: translateY(${-u * (height + 1)}px)` };
+}

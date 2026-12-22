@@ -54,6 +54,8 @@ struct ShellCommand: Decodable {
         case activateWindow, deactivateWindow, windowFrame
         /// The sidebar's edge and the hidden sidebar over the page (Shell+Floating.swift): the pointer, from the engine; then the interface's.
         case pointer, pointerAway, sidebarHold, sidebarResize
+        /// Shell+Toolbar.swift: the page whose bar hides until it is needed is at (`x`, `y`), and its bar is `n` high.
+        case barArea
         /// From the engine: Chrome's search engines (Shell+SearchEngines.swift), then what Settings does with Cra's own.
         case searchEngines, engine
         /// Updates (Updates.swift): `title`, a DesktopUpdate.Action.
@@ -278,6 +280,8 @@ struct ShellState: Encodable {
     var floating: Shell.FloatingState?
     /// The engine follows the pointer.
     var tracks: Bool
+    /// The bar that floats over the page, out or not (Shell+Toolbar.swift).
+    var floatBar: Shell.FloatBar?
     /// The row the keyboard is on: its id, or "newTab".
     var ring: String?
     /// Goes up as the open tab's row is to be brought into sight.
@@ -456,6 +460,10 @@ final class Shell {
     @ObservationIgnored var barEmptyPane: UUID?
     /// Changed 30 times a second while the pointer moves, so told by `floatingTurn` when something comes of it.
     @ObservationIgnored var floating = DesktopFloating()
+    @ObservationIgnored var toolbar = DesktopFloatingBar()
+    /// Where the page is that a bar floats over, and the bar's height.
+    @ObservationIgnored var barArea: (page: CGRect, height: Double)?
+    var toolbarTurn = 0
     var floatingTurn = 0
     @ObservationIgnored var sheetWasUp = false
     /// A menu hangs from the sidebar.
@@ -567,7 +575,7 @@ final class Shell {
                                 todayList: space.todayContainerID,
                                 favorites: rows(space.favoritesContainerID), pinned: rows(space.pinnedContainerID),
                                 today: rows(space.todayContainerID), liveFolders: liveFolderKinds(in: space.id), menu: menu(of: space), headerHidden: store.hidesSpaceHeader(space.id) ? true : nil, places: places(in: space))
-        }, pluginIcons: pluginIcons, sidebar: sidebarVisible || library.page != nil, sidebarWidth: sidebarWidth, floating: floatingState, tracks: floating.tracks, ring: ringState, reveals: reveals,
+        }, pluginIcons: pluginIcons, sidebar: sidebarVisible || library.page != nil, sidebarWidth: sidebarWidth, floating: floatingState, tracks: floating.tracks || floatBar != nil, floatBar: floatBar, ring: ringState, reveals: reveals,
            bar: barState, toast: toastText,
            renaming: renaming.flatMap { store.item($0) == nil && store.space($0) == nil ? nil : $0 }, makingSpace: makingSpace, switcher: switcherState, settings: settingsState,
            theme: themeEditor.map { DesktopThemeEditorLook($0.editor, systemDark: shownDark) }, forcedDark: forcedDark, permission: permissionState, downloads: downloadsState, siteControls: siteControlsState,
@@ -585,7 +593,7 @@ final class Shell {
             .init(id: space.id, title: space.title, emoji: space.emoji, symbol: space.symbol, image: Self.picture(space.iconImage), tinted: space.tintsIconImage ? true : nil, palette: DesktopPalette(theme: space.theme, systemDark: systemDark, forcedDark: forcedDark, incognito: false),
                   selectedTab: littlePage?.id, favoritesList: space.favoritesContainerID, pinnedList: space.pinnedContainerID, todayList: space.todayContainerID,
                   favorites: [], pinned: [], today: []),
-        ], sidebar: false, sidebarWidth: 0, tracks: false, reveals: 0, bar: barState, toast: toastText, makingSpace: false, forcedDark: forcedDark, permission: permissionState,
+        ], sidebar: false, sidebarWidth: 0, tracks: floatBar != nil, floatBar: floatBar, reveals: 0, bar: barState, toast: toastText, makingSpace: false, forcedDark: forcedDark, permission: permissionState,
            downloads: .init(), peeks: littlePages, little: little, dialog: asking.map { $0.dialog.look(held: $0.held) }, pops: 0, page: pageExtras, back: nav.back, forward: nav.forward, loading: nav.loading, icons: shared.icons.turns)
     }
 
@@ -827,6 +835,7 @@ final class Shell {
         case .credentialsTaken:
             guard let id = command.id, let on = command.on else { return false }
             return shared.credentialsTaken(id, on)
+        case .barArea: return barArea(command)
         case .pointer, .pointerAway, .sidebarHold, .sidebarResize: return run(floating: command)
         case .ring:
             guard let key = command.title else { return false }

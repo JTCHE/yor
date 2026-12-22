@@ -25,6 +25,9 @@
   const left = $derived(pane.empty ? shows(bar.left) : laid.left);
   const right = $derived(pane.empty ? shows(bar.right) : laid.right);
 
+  // One that hides until it is needed stays while its address is changed.
+  $effect(() => { if (pane.floats && editing) { send({ do: "sidebarHold", on: true }); return () => send({ do: "sidebarHold", on: false }); } });
+
   // Refresh turns to stop half a second into a load.
   let stops = $state(false);
   $effect(() => {

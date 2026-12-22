@@ -1938,7 +1938,7 @@ void CraView::ShowTabs() {
     std::erase_if(peek_tabs_, [&](const auto& pair) { return !tabs->urls.contains(pair.first); });
   }
   const base::DictValue* peek = state->FindDict("peek");
-  peek_bar_ = peek && peek->FindDict("bar");
+  peek_bar_ = peek && peek->FindDict("bar") && !peek->FindBool("floats").value_or(false);
   shown_ = tabs->shown;
   // A view keeps the transform a page comes with as the page's own.
   for (const auto& [loaded, unused] : pages_) {

@@ -306,6 +306,7 @@ final class Shared {
                         shell.settleMedia()
                         shell.settleUpdate(active: id == active)
                     }
+                    shell.settleToolbar()
                     return shell.state
                 })
             }

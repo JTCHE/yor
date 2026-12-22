@@ -24,6 +24,8 @@ struct LittleState: Encodable {
     /// The keys in the buttons' tips.
     var backKeys: String?
     var copyKeys: String?
+    /// Its strip hides until it is needed.
+    var floats: Bool?
 }
 
 extension Shell {
@@ -43,7 +45,7 @@ extension Shell {
                            menu: little.menuOpen ? DesktopLittle.rows(store.orderedSpaces, target: space.id, dark: shownDark) : nil,
                            extensions: extensions.tiles, extensionsOpen: little.extensionsOpen,
                            download: live.map { downloadRow(.live($0), now: Date()) },
-                           backKeys: shortcut("goBack")?.display, copyKeys: shortcut("copyURL")?.display)
+                           backKeys: shortcut("goBack")?.display, copyKeys: shortcut("copyURL")?.display, floats: floatsKind == .little ? true : nil)
     }
 
     /// The pages it keeps: its own, and those on their way to another window.
@@ -66,7 +68,9 @@ extension Shell {
             pageNavs[id] = PageNav(back: command.back == true, forward: command.forward == true, loading: command.on == true, colour: command.colour).after(pageNavs[id])
         // It closed itself.
         case .closeTab where command.id == littlePage?.id: leaveLittle()
-        case .pageChanged, .pageNav, .closeTab, .pageAudible, .pageCapturing, .selectTab, .paneArea, .pointer, .systemDark, .openBar, .windowMade: break
+        case .pageChanged, .pageNav, .closeTab, .pageAudible, .pageCapturing, .selectTab, .paneArea, .systemDark, .openBar, .windowMade: break
+        case .pointer: lookAtToolbar(command)
+        case .barArea: return barArea(command)
         case .windowFrame:
             guard let x = command.x, let y = command.y, let width = command.width, let height = command.height else { return false }
             let now = CGRect(x: x, y: y, width: width, height: height), before = frame

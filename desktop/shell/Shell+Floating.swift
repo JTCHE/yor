@@ -54,7 +54,9 @@ extension Shell {
                                     popoverOpen: sidebarHeld || themeEditor != nil || makingSpace),
                      mayRetract: presentation.mayRetract, sheet: sheetUp, place: floatingPlace, now: ProcessInfo.processInfo.systemUptime)
             keep(now)
+            lookAtToolbar(command)
         case .pointerAway:
+            toolbarAway()
             var now = floating
             now.resignedActive(mayRetract: presentation.mayRetract)
             keep(now)

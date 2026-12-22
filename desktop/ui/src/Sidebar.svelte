@@ -100,7 +100,7 @@
   /** The window's buttons are over its top there, and its own row beside them while it has the room. */
   const topped = $derived(right && !!shell.caption && !shell.fullScreen), lowered = $derived(topped && !shell.navigationInBar && width < 290);
   const enter = (n: HTMLElement) => still ? { duration: 0 } : floats ? reveal(n, { spring: shell.floating?.placed ? undefined : shell.floating?.spring, right }) : sidebarSlide(n, right);
-  const leave = (n: HTMLElement) => n.classList.contains("floating") ? tuck(n, right) : sidebarSlide(n, right);
+  const leave = (n: HTMLElement) => n.classList.contains("floating") ? tuck(n, n.classList.contains("right")) : sidebarSlide(n, n.classList.contains("right"));
 
   $effect(() => {
     void shell.reveals;

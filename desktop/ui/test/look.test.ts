@@ -141,4 +141,25 @@ describe("Settings ▸ Design", () => {
     expect(win().style.getPropertyValue("--pageTop")).toBe("0px");
     expect(w.last("pageBounds")).toMatchObject({ corner: 0 });
   });
+  it("hides the page's bar until it is needed", () => {
+    const bar = { left: [], right: [], lead: "", host: "one.test", path: "", loading: false };
+    const panes = (s: ShellState, floats: boolean) => ({ ...s, caption: true, addressInBar: true, navigationInBar: true,
+      panes: { panes: [{ id: s.spaces[0]!.selectedTab!, title: "One", frame: { x: 0, y: 0, width: 862, height: 758 }, focused: true, empty: false, bar, floats: floats || undefined, options: [] }], pins: [], dividers: [], pill: 0, pillHover: 0, glow: false },
+      floatBar: floats ? { out: false, ms: [160, 120] } : undefined }) as ShellState;
+    const tell = w.retell((s) => panes(s, false));
+    expect(document.querySelectorAll("[data-bar]").length).toBe(1);
+    // With its bar the page's top has the window's buttons; without it they have a strip of their own.
+    expect(win().style.getPropertyValue("--pageTop")).toBe("10px");
+    tell(panes(w.now, true));
+    expect(document.querySelector("[data-bar]")).toBeNull();
+    expect(win().style.getPropertyValue("--pageTop")).toBe("32px");
+    expect(w.last("barArea")).toMatchObject({ n: 32 });
+    const now = panes(w.now, true);
+    tell({ ...now, floatBar: { out: true, ms: [160, 120] } });
+    expect(document.querySelector(".hang [data-bar]")!.textContent).toContain("one.test");
+    // The interface is over the page there, and takes its clicks.
+    expect((w.last("notice") as { at: number[][] }).at.length).toBe(1);
+    tell({ ...now, floatBar: { out: false, ms: [160, 120] } });
+    expect(document.querySelector(".hang")).toBeNull();
+  });
 });

@@ -97,8 +97,10 @@
     const tops = shell.panes?.panes.filter((p) => p.frame.y < 1) ?? [];
     const last = tops.reduce<(typeof tops)[number] | undefined>((a, p) => (!a || p.frame.x > a.frame.x ? p : a), undefined);
     // Too narrow for its own buttons and these: they have their strip.
-    return last?.bar && last.frame.width >= (tops.length > 1 ? 360 : 320) ? last : undefined;
+    return last?.bar && !last.floats && last.frame.width >= (tops.length > 1 ? 360 : 320) ? last : undefined;
   });
+  /** The room a pane's bar takes above its page. */
+  const barOf = (p: { bar?: unknown; floats?: boolean }) => (p.bar && !p.floats ? 32 : 0);
   /** How far the page goes past the window beside the Library: its bar's end stays in sight. */
   const past = $derived(reveal ? Math.round(Math.max(0, wide + pageWidth(around, wide, tabbed ? width : undefined, inset) - around + inset) * Math.min(1, reveal)) : 0);
   /** What is above the page: contentInset, or the strip with Windows' buttons. */
@@ -259,7 +261,7 @@
     if (!row || !hole) return undefined;
     const { x: left, y: top } = hole, mid = { x: left + hole.width / 2, y: top + hole.height / 2 };
     // A page under its bar is square at the top.
-    const pages = panes ? panes.panes.filter((p) => !p.empty && !away(p.id)).map((p) => ({ x: left + p.frame.x, y: top + p.frame.y + (p.bar ? 32 : 0), w: p.frame.width, h: p.frame.height - (p.bar ? 32 : 0), t: p.bar ? 0 : round }))
+    const pages = panes ? panes.panes.filter((p) => !p.empty && !away(p.id)).map((p) => ({ x: left + p.frame.x, y: top + p.frame.y + barOf(p), w: p.frame.width, h: p.frame.height - barOf(p), t: barOf(p) ? 0 : round }))
       : tab && !away(tab.id) ? [{ x: left, y: top, w: hole.width, h: hole.height, t: round }] : [];
     if (!pages.length) return undefined;
     return allBut(pages.map(({ x, y, w, h, t }) => cut({ x: mid.x + (x - mid.x) * back.x, y: mid.y + (y - mid.y) * back.y, w: w * back.x, h: h * back.y }, t, round)));
@@ -304,11 +306,11 @@
   /** Where a page is in the window, as it stands. */
   const spot = (id: string) => {
     if (id === peek?.id) return peekHole;
-    const pane = panes?.panes.find((p) => p.id === id), bar = pane?.bar ? 32 : 0;
+    const pane = panes?.panes.find((p) => p.id === id), bar = pane ? barOf(pane) : 0;
     if (!hole || (panes && !pane)) return undefined;
     return pane ? { x: hole.x + pane.frame.x, y: hole.y + pane.frame.y + bar, w: pane.frame.width, h: pane.frame.height - bar } : { x: hole.x, y: hole.y, w: hole.width, h: hole.height };
   };
-  const corners = $derived(peek?.bar ? 0 : peekLook.corner), under = $derived(peek?.bar ? peekLook.bar : 0);
+  const peekBar = $derived(peek?.bar && !peek.floats), corners = $derived(peekBar ? 0 : peekLook.corner), under = $derived(peekBar ? peekLook.bar : 0);
   const peekHole = $derived(peek && peekLanded ? { x: peekCard.x, y: peekCard.y + under, w: peekCard.w, h: peekCard.h - under } : undefined);
   const peekCut = $derived(peekHole && allBut([cut(peekHole, corners, peekLook.corner)]));
   /** The same hole in the page's card, which is drawn scaled about its middle. */
@@ -356,7 +358,7 @@
   $effect(() => {
     const box = page, within = frame;
     if (!box || !within) return;
-    void shell?.sidebar, void shell?.floating, void moved, void column, void library, void panes, void over, void stripFree, void corner, void round;
+    void shell?.sidebar, void shell?.floating, void moved, void column, void library, void panes, void over, void stripFree, void corner, void round, void shell?.floatBar?.out;
     const rects = (which: string) => [...within.querySelectorAll(which)].filter((e) => !e.closest("[inert]")).map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
     const tell = () => {
       const r = unscaled(box), inBar = rects("[data-bar-sites]")[0];
@@ -470,12 +472,12 @@
 
 {#if shell?.little && space}
   <div class={["window", { caption: shell.caption, full }]} style={colours} style:color-scheme="light dark" bind:this={frame}>
-    <Little little={shell.little} caption={!!shell.caption} back={shell.back} bar={!!shell.bar} bind:page {cover} {send} />
+    <Little little={shell.little} caption={!!shell.caption} back={shell.back} bar={!!shell.bar} float={shell.floatBar} bind:page {cover} {send} />
     <PageOver extras={shell.page} {spot} {cover} {send} />
     {#if shell.bar}<CommandBar bar={shell.bar} dark={shell.little.card} little={shell.little.card ? "card" : "window"} {send} />{/if}
     {#if shell.dialog}{#key shell.dialog.title}<Dialog dialog={shell.dialog} {send} />{/key}{/if}
     {#if shell.permission}<div class="under">{#key shell.permission.n}<Permission permission={shell.permission} sidebar={false} width={0} {cover} {send} />{/key}</div>{/if}
-    {#if shell.caption && !shell.little.card}<WindowButtons dark={!shell.little.tones.light} {told} {send} />{/if}
+    {#if shell.caption && !shell.little.card && (!shell.little.floats || shell.floatBar?.out)}<WindowButtons dark={!shell.little.tones.light} {told} {send} />{/if}
     {#if shell.toast}{#key shell.toast.n}<output class="little" {@attach cover()} in:fade={{ duration: 120 }} out:fade={{ duration: 180 }}>{shell.toast.text}</output>{/key}{/if}
   </div>
 {:else if shell && space}
@@ -523,7 +525,7 @@
     {/if}
     {#if peek}
       <div class="dismiss" style:left="{Math.max(peekLook.dismissInset, peekArea.x)}px" style:inset-block="{peekArea.y + peekLook.dismissInset}px {peekLook.dismissInset}px" style:right="{Math.max(peekLook.dismissInset, right && beside && shell.sidebar ? column : 0)}px" role="presentation" onclick={() => send({ do: "peek", id: peek.id, title: "background" })}></div>
-      {#key peek.id}<Peek {peek} area={peekArea} card={peekCard} lands={(there) => (peekLanded = there)} {veil} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}
+      {#key peek.id}<Peek {peek} area={peekArea} card={peekCard} lands={(there) => (peekLanded = there)} {veil} float={shell.floatBar} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}
     {/if}
     {#if shell.boost}{#key shell.boost.editor.id}<BoostEditor above={shell.caption ? buttonsEnd + 6 : 0} editor={shell.boost.editor} width={around} height={tall} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}{/if}
     <PageOver extras={shell.page} {spot} {cover} {send} />

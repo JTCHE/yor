@@ -14,6 +14,8 @@ struct PanesState: Encodable {
         /// Its whole address, when a click edits it in place.
         var edit: String?
         var bar: DesktopPaneBar?
+        /// It hides until it is needed, and the page has its room.
+        var floats: Bool?
         /// Its Split View Options.
         var options: [[MenuRow]]
     }
@@ -96,6 +98,7 @@ extension Shell {
             guard let item = store.item(id), let frame = frames[id] else { return nil }
             return .init(id: id, title: item.displayTitle, frame: frame, focused: id == selected, empty: item.isEmptyTab, edit: editAddress(of: item),
                          bar: several || store.settings.showToolbar ? bar(of: item, focused: id == selected, inSplit: several, pinned: pinned) : nil,
+                         floats: floatsWindowBar ? true : nil,
                          options: several ? options(of: id) : [])
         }, pins: pins, dividers: split.dividers, pill: SplitPaneLook.pillWhite(darkSpace: dark, hovered: false), pillHover: SplitPaneLook.pillWhite(darkSpace: dark, hovered: true),
            ring: several || replaces != nil ? DesktopPalette.hex(store.focusedSpace.theme.shadedDark) : nil,

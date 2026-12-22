@@ -168,6 +168,13 @@ import Testing
         #expect(edge.edgeToEdgeContent && pages(edge).starts(with: ["pageEdges", "edgeToEdgeRoundedCorners"]))
         let back = try #require(DesktopSettings.setting("pageEdges", to: "4", in: edge))
         #expect(!back.edgeToEdgeContent && back.pageMargin == 4)
+        // The toolbar's own, once there is one [SettingsGate.toolbarAutoHide].
+        var bar = try #require(DesktopSettings.setting("addressBarPlacement", to: "toolbar", in: AppSettings()))
+        #expect(pages(bar).contains("autoHideToolbar") && !pages(bar).contains("revealToolbarAtOnce"))
+        bar.autoHideToolbar = true
+        #expect(pages(bar).contains("revealToolbarAtOnce"))
+        bar.showToolbar = false
+        #expect(!pages(bar).contains("autoHideToolbar"))
         let two = try #require(DesktopSettings.setting("fadeUnloadedTabs", to: "favorites,today", in: AppSettings()))
         #expect(two.fadeUnloadedFavorites && two.fadeUnloadedTodayTabs && !two.fadeUnloadedPinnedTabs)
         let row = try #require(DesktopSettings.sections(.behavior, two).flatMap(\.rows).first { $0.id == "fadeUnloadedTabs" })

@@ -243,6 +243,8 @@ export interface ShellState {
   groups?: { swatches: Swatch[]; recents: Swatch[]; tabs?: boolean };
   /** The window's buttons are Windows' own, at its top right, not the Mac's circles (CraCore's DesktopWindowButtons). */
   caption?: boolean;
+  /** The bar that floats over its page: whether it is out, and its slide in and out in ms. */
+  floatBar?: { out: boolean; ms: number[] };
   /** The window has the screen, and none of its buttons. */
   fullScreen?: boolean;
   /** The bar above the page has the address, or ← → ↻, in the sidebar's place. */
@@ -289,7 +291,7 @@ export interface Place { x: number; y: number; width: number; height: number }
 export interface BarItem { kind: "back" | "forward" | "reload" | "extension" | "toggleSidebar" | "sites" | "addSplit" | "options" | "close" | "none"; enabled: boolean; id?: string; onHover: boolean }
 export interface PaneBarState { left: BarItem[]; right: BarItem[]; lead: string; host: string; path: string; loading: boolean; fill?: string; ink?: string; dim?: string; hover?: string; rule?: string }
 export interface PaneMenuRow { action: string; title: string; on?: boolean; under?: PaneMenuRow[] }
-export interface PaneState { id: string; title: string; frame: Place; focused: boolean; empty: boolean; /** Its whole address, when a click edits it in place. */ edit?: string; bar?: PaneBarState; options: PaneMenuRow[][] }
+export interface PaneState { id: string; title: string; frame: Place; focused: boolean; empty: boolean; /** Its whole address, when a click edits it in place. */ edit?: string; bar?: PaneBarState; /** Its bar hides until it is needed (`floatBar`), and the page has its room. */ floats?: boolean; options: PaneMenuRow[][] }
 export interface PanesState {
   panes: PaneState[]; pins: Tile[]; dividers: { frame: Place; sideways: boolean }[]; pill: number; pillHover: number; ring?: string; ringed?: string; glow: boolean;
   region?: { frame: Place; label?: string }; replaces?: string;
@@ -299,11 +301,11 @@ export interface PanesState {
 export interface LittleState {
   id?: string; url: string; card: boolean; host?: string; insecure: boolean; space: string; keys?: string; chevron: boolean; tones: { light: boolean } & Record<string, string | boolean>;
   menu?: { id: string; title: string; emoji: string; fill: string; ink: string }[]; extensions: { id: string; name: string; icon?: string }[]; extensionsOpen: boolean;
-  download?: Download; backKeys?: string; copyKeys?: string;
+  download?: Download; backKeys?: string; copyKeys?: string; floats?: boolean;
 }
 export interface PeekState {
   id: string; url: string; title: string; phase: "finding" | "opening" | "shown" | "asking" | "leaving"; origin?: number[]; target?: number[];
-  hold?: { call: boolean; help: string }; press?: { control: string; n: number }; bar?: PaneBarState; fill: string; ink: string;
+  hold?: { call: boolean; help: string }; press?: { control: string; n: number }; bar?: PaneBarState; floats?: boolean; fill: string; ink: string;
 }
 /** `icon` is a PNG in base64, 28 px with its badge; `menu` rows without an action only say something. */
 export interface Tile { id: string; name: string; icon?: string; pinned: boolean; ringed: boolean; menu: { action: string; title: string }[][] }
@@ -419,6 +421,7 @@ export type Command =
   | { do: "setShortcut"; title: string; n?: number; x?: number }
   /** The room there is for the panes (Shell+Split.swift). */
   | { do: "paneArea"; x: number; y: number }
+  | { do: "barArea"; x: number; y: number; width: number; height: number; n: number }
   /** The divider `n`, `x` from where it was pressed. */
   | { do: "divider"; title: "drag" | "even" | "end"; n?: number; x?: number }
   /** Does `title` to a pane: its bar's buttons and its menu. */
