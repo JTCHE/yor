@@ -182,7 +182,13 @@ export interface ShellState {
   newTabBelow?: boolean;
   /** Past Arc's four; and a short last row fills the width. */
   favoritesPerRow?: number; stretchesFavorites?: boolean;
+  /** The window's buttons are Windows' own, at its top right, not the Mac's circles (CraCore's DesktopWindowButtons). */
+  caption?: boolean;
+  /** The bar above the page has the address, or ← → ↻, in the sidebar's place. */
+  addressInBar?: boolean; navigationInBar?: boolean;
 }
+/** The engine's word on the window, and which of its buttons the pointer is on and holds: "minimize", "maximize", "close" or "". */
+export interface WindowTold { active: boolean; maximized: boolean; hovered: string; pressed: string }
 /** The home page (Shell+Home.swift): places are x, y, width, height in the card. */
 export interface HomeRow { action?: string; title: string; on?: boolean; off?: boolean; indent?: boolean; under?: HomeRow[][] }
 export interface HomeSite { host: string; url: string; title: string; /** None: it doesn't fit. */ at?: number[] }
@@ -322,7 +328,9 @@ export type Command =
   /** To the engine: the interface is in front, but the page keeps the keyboard, and the pointer but over `at`. */
   | { do: "notice"; at: number[][] }
   /** To the engine: where the window can be dragged, but for the controls there. */
-  | { do: "drag"; at: number[][]; but: number[][] }
+  | { do: "drag"; at: number[][]; but: number[][]; /** Under what is over the page as well. */ over: boolean }
+  /** To the engine: where minimise, maximise and close are; nothing without Windows' own. */
+  | { do: "windowButtons"; at: number[][] }
   /** This window is the one in use: it gets its pages back. */
   | { do: "activateWindow" }
   /** A menu hangs from the sidebar. */
@@ -340,12 +348,14 @@ export type Command =
 export interface Host {
   send(command: Command): void;
   listen(told: (state: ShellState) => void): void;
+  /** Heard before `listen`. */
+  window?(told: (state: WindowTold) => void): void;
 }
 
 declare global {
   interface Window {
     /** The engine (engine/chromium/cra_desktop), at chrome://cra; it calls onState. */
-    craEngine?: { send(json: string): void; onState?: (json: string) => void };
+    craEngine?: { send(json: string): void; onState?: (json: string) => void; onWindow?: (json: string) => void };
     chrome?: { send?: (message: string, args: string[]) => void };
   }
 }
@@ -360,5 +370,6 @@ export function engineHost(): Host | undefined {
   return {
     send: (command) => engine.send(JSON.stringify(command)),
     listen: (told) => { engine.onState = (json) => told(JSON.parse(json) as ShellState); engine.send('{"do":"ready"}'); },
+    window: (told) => { engine.onWindow = (json) => told(JSON.parse(json) as WindowTold); },
   };
 }

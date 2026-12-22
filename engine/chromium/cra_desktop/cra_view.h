@@ -26,6 +26,7 @@
 #include "cra_desktop/extensions.h"
 #include "cra_desktop/panes.h"
 #include "cra_desktop/search_engines.h"
+#include "cra_desktop/window_buttons.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
@@ -130,8 +131,8 @@ class CraView : public views::WebView,
   void SetInterface(Interface interface);
   void OnInterfaceMessage(const std::string& json);
 
-  // Whether the window moves when dragged from `point`, in this view.
-  bool Drags(const gfx::Point& point) const;
+  // What part of the window's frame `point`, in this view, is.
+  FramePart PartAt(const gfx::Point& point) const;
 
   // The shell's tab whose page this is, "" for none.
   std::string TabOf(content::WebContents* contents);
@@ -200,6 +201,8 @@ class CraView : public views::WebView,
   bool Send(const std::string& json);
   std::optional<base::DictValue> ShellState() const;
   void TellInterface();
+  // Whether the window is the active one and fills the screen, and which of its buttons is under the pointer or held.
+  void TellWindow();
   // With no tab, the keyboard is the interface's: the blank page is out of sight.
   void TakeKeysOfBlank();
   void TellFrame();
@@ -293,6 +296,10 @@ class CraView : public views::WebView,
   // Where the interface lets the window be dragged, and its controls there.
   std::vector<gfx::Rect> drags_;
   std::vector<gfx::Rect> controls_;
+  bool drags_over_ = false;  // under what is over the page too
+  std::unique_ptr<WindowButtons> buttons_;
+  std::string told_window_;
+  bool active_ = false;
   bool overlay_ = false;
   // The Peek on screen: its page's place and whether that is seen, and its card has a bar.
   std::string peek_;

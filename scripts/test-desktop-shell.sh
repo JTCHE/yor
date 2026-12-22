@@ -34,7 +34,7 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
   for each in data import live kept; do mkdir -p "$test_dir/$each"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/$each/settings.json"; done
   export XDG_CONFIG_HOME="$test_dir/config-make"
   "$test_dir/shell_test" make
-  "$test_dir/shell_test" check
+  CRA_WINDOW_BUTTONS=windows "$test_dir/shell_test" check
   # Live folders, on feeds of that server.
   [ -n "$NETWORK" ] || for each in live live-again; do CRA_DATA_DIR="$test_dir/live" "$test_dir/shell_test" $each; done
   # One folder, two computers.

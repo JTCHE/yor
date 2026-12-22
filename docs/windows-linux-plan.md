@@ -107,6 +107,8 @@ Netflix ou Disney+, ni la synchro avec un vrai Mac.
   installer depuis les réglages. Pas de carte d'aperçu d'une pull request.
   `scripts/test-desktop-plugins.sh` lance sur ce moteur les tests des plugins écrits pour le Mac.
 - Moteurs de recherche : pas de lien de session Kagi.
+- Boutons de la fenêtre : sous Windows, ceux de Windows 11, en haut à droite, dans une bande qui déplace la fenêtre (la barre d'une
+  page seule aussi) ; sous Linux, les trois ronds du Mac. `CRA_WINDOW_BUTTONS=windows` ou `circles` choisit, pour les essais. La barre latérale à droite n'existe pas encore ici.
 - Fenêtres : pas d'onglet détaché en le glissant dehors ; le plein écran n'est pas
   retrouvé. Sous Wayland, le bureau place les fenêtres lui-même. Les pop-ups sont ceux de Chrome.
 

@@ -809,6 +809,7 @@ void Split() {
              Send(R"({"do":"barReturn"})"), "a page typed for it");
   const std::string two = Selected();
   Expect(In("today", "2 Tabs") && Has("split.test/two") && !Has("\"empty\":true") && two != page, "fills it");
+  Expect(Has("\"navigationInBar\":true") && !Has("\"addressInBar\""), "a split's panes have the arrows, the sidebar keeps the address");
   Expect(Send(R"({"do":"pageNav","id":")" + two + R"(","back":true,"forward":false,"on":true,"colour":"#101010"})") &&
              Has("\"back\":true") && Has("\"loading\":true") && Has("\"fill\":\"#101010\""), "its bar knows its page");
 
@@ -861,7 +862,15 @@ void Split() {
              Has("split.test/four") && Has("\"panes\":{"), "a link's Open Link in Split View");
   Expect(Send(R"({"do":"perform","title":"closeSplitPane"})") && !Has("\"panes\":{") && Selected() == page, "Close this Split Pane");
   Expect(Send(R"({"do":"perform","title":"toggleToolbar"})") && Count("\"focused\":") == 1 && Has("\"kind\":\"addSplit\""), "a page alone has its bar when asked");
-  Expect(Send(R"({"do":"perform","title":"toggleToolbar"})") && !Has("\"panes\":{"), "and none by default");
+  Expect(Has("\"navigationInBar\":true") && Has("\"addressInBar\":true"), "which has the address and the arrows in the sidebar's place");
+  Expect(Send(R"({"do":"perform","title":"toggleToolbar"})") && !Has("\"panes\":{") && !Has("\"navigationInBar\"") && !Has("\"addressInBar\""), "and none by default");
+  {
+    char blocked[37] = "";
+    const std::string opener = Selected();
+    Expect(Open("about:blank#blocked", opener.c_str(), 1, blocked) && Selected() == blocked && Has("\"title\":\"about:blank#blocked\"") && !Has("\"panes\":{"),
+           "a window a page opens on an address it may not is a tab with its own name, not a New Tab");
+    Expect(Send(std::string(R"({"do":"closeTab","id":")") + blocked + R"("})") && Selected() == opener, "closed, its page is back");
+  }
   Expect(Send(R"({"do":"closeTab","id":")" + two + R"("})"), "the test's own tabs go");
   Expect(Send(R"({"do":"closeTab","id":")" + page + R"("})"), "both");
   if (!before.empty()) Expect(Send(R"({"do":"selectTab","id":")" + before + R"("})"), "back where it was");
@@ -1567,6 +1576,11 @@ int main(int argc, char** argv) {
   Expect(Send("{\"do\":\"fetches\",\"on\":true}") && Send("{\"do\":\"fetches\",\"on\":false}"), "the engine says before any window that it makes the requests");
   double frame[4] = {};
   Expect(NewWindow(false, frame) == 1 && calls == 1 && Has("\"window\":\"" + window + "\""), "the first window is the last run's, and told");
+#ifdef _WIN32
+  Expect(Has("\"caption\":true"), "Windows' own buttons");
+#else
+  Expect(Has("\"caption\":true") == (getenv("CRA_WINDOW_BUTTONS") != nullptr), "the Mac's circles, or Windows' buttons when asked");
+#endif
   if (mode == "archive") {
     Expect(!In("today", "Second") && In("pinned", "First"), "a tab unused for long is archived, a pinned one isn't");
     Expect(Send("{\"do\":\"systemDark\",\"on\":true}") && Has("Auto archived "), "and a toast says so");

@@ -5,7 +5,7 @@
   import { boost, look as boostLook, pickMenu } from "./boosts";
   import CommandBar from "./CommandBar.svelte";
   import Elsewhere from "./Elsewhere.svelte";
-  import type { BoostPick, Command, Host, LibraryState, Row, ShellState, IconOf } from "./host";
+  import type { BoostPick, Command, Host, LibraryState, Row, ShellState, IconOf, WindowTold } from "./host";
   import { held, rightAlt, shellKey } from "./keys";
   import Library from "./Library.svelte";
   import Little from "./Little.svelte";
@@ -33,6 +33,7 @@
   import ThemeEditor from "./ThemeEditor.svelte";
   import ZapShelf from "./ZapShelf.svelte";
   import Sidebar from "./Sidebar.svelte";
+  import WindowButtons from "./WindowButtons.svelte";
 
   let { host }: { host: Host } = $props();
   let shell = $state.raw<ShellState>();
@@ -71,6 +72,9 @@
   const tabbed = $derived(shell?.library ? !shell.library.fromHidden : !!shell?.sidebar);
   const base = $derived(tabbed ? width : 0);
   const inset = 10;
+  /** What is above the page: contentInset, or the strip with Windows' buttons. */
+  const pageTop = $derived(shell?.caption ? 32 : inset);
+  let told = $state.raw<WindowTold>({ active: true, maximized: false, hovered: "", pressed: "" });
   /** What the sidebar's place takes of the window. */
   const column = $derived(reveal ? Math.round(base + (wide - base) * reveal) : width);
   let sliding = 0, widening = 0;
@@ -111,6 +115,8 @@
   // svelte-ignore state_referenced_locally
   const send = host.send;
   // svelte-ignore state_referenced_locally
+  host.window?.((state) => { told = state; });
+  // svelte-ignore state_referenced_locally
   host.listen((state) => {
     const at = (id?: string) => state.spaces.findIndex((s) => s.id === id);
     if (shell && shell.focusedSpace !== state.focusedSpace) way = at(state.focusedSpace) < at(shell.focusedSpace) ? -1 : 1;
@@ -140,6 +146,8 @@
   const colours = $derived(space && coloursOf(space));
   const busy = $derived(!!menu || !!picking || !!media || !!shell?.makingSpace || !!shell?.settings || !!shell?.importing || !!shell?.dialog || !!shell?.profileDialog || !!shell?.switcher || !!shell?.theme || !!shell?.siteControls || !!shell?.ring || !!shell?.little?.menu || !!shell?.little?.extensionsOpen);
   const over = $derived(!!shell?.bar || busy);
+  /** What is over the page is a panel in its middle, away from the strip: that still moves the window. */
+  const stripFree = $derived(!!shell?.caption && !shell.bar && !menu && !picking && !media && !shell.theme && !shell.ring && !shell.switcher && !shell.little);
   /** Everything but the page's place: the page shows through when the interface is in front, and never blinks as it comes or goes. */
   const holes = $derived.by(() => {
     if (!row || !hole) return undefined;
@@ -154,7 +162,7 @@
   // A Peek over the page [PeekInWindow]: the page stands back and fades into the ground, and its card's page shows through a
   // hole of its own.
   const peek = $derived(shell?.peek);
-  const peekArea = $derived({ x: beside && shell?.sidebar ? column : 0, y: 0, w: around - (beside && shell?.sidebar ? column : 0), h: tall });
+  const peekArea = $derived({ x: beside && shell?.sidebar ? column : 0, y: pageTop - inset, w: around - (beside && shell?.sidebar ? column : 0), h: tall - pageTop + inset });
   const peekCard = $derived(cardIn(peekArea));
   let peekLanded = $state(false);
   /** How far back the page is: 0 its place, 1 behind the Peek. */
@@ -201,6 +209,8 @@
     const dx = (hole.width * (1 - back.x)) / 2, dy = (hole.height * (1 - back.y)) / 2;
     return `inset(${hole.y + dy}px ${around - hole.x - hole.width + dx}px ${tall - hole.y - hole.height + dy}px ${hole.x + dx}px round 6px)`;
   });
+  /** The site controls of the focused pane's bar, which come before the sidebar's (siteControlsAnchor): x, y, width, height. */
+  let barSites = $state.raw<number[]>();
   /** What the sidebar's address shows. */
   const addressed = $derived(tab && peek ? { ...tab, url: peek.url } : tab);
 
@@ -216,7 +226,7 @@
   $effect(() => { if (over) { send({ do: "overlay", on: true }); return () => send({ do: "overlay", on: false }); } });
 
   // The engine lays the real page over this box, and drags the window by the title bar.
-  let told = "";
+  let toldPlaces = "";
   /** Its place at rest: behind a Peek it is drawn smaller. */
   const unscaled = (node: HTMLElement) => {
     // As it is drawn, which the state may be ahead of.
@@ -226,20 +236,22 @@
   $effect(() => {
     const box = page, within = frame;
     if (!box || !within) return;
-    void shell?.sidebar, void shell?.floating, void moved, void column, void library;
+    void shell?.sidebar, void shell?.floating, void moved, void column, void library, void panes, void over, void stripFree;
     const rects = (which: string) => [...within.querySelectorAll(which)].filter((e) => !e.closest("[inert]")).map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
     const tell = () => {
-      const r = unscaled(box);
+      const r = unscaled(box), inBar = rects("[data-bar-sites]")[0];
       const places: Command[] = [
         { do: "paneArea", x: r.width, y: r.height },
         { do: "pageBounds", x: r.x, y: r.y, width: r.width, height: r.height },
         // The button's place in the address field, drawn or not.
-        { do: "sites", at: shell?.little ? rects("[data-sites]") : beside && !reveal ? [[off + width - 40, off + 50, 28, 28]] : [] },
-        { do: "drag", at: rects("[data-drag]"), but: rects("[data-control]") },
+        { do: "sites", at: shell?.little ? rects("[data-sites]") : inBar ? [inBar] : beside && !reveal ? [[off + width - 40, off + 50, 28, 28]] : [] },
+        { do: "drag", at: rects(over && stripFree ? ".strip" : "[data-drag]"), but: rects("[data-control]"), over: stripFree },
+        { do: "windowButtons", at: rects("[data-caption]") },
       ];
       // Every state from the shell comes through here, most with nothing moved.
-      if (told === (told = JSON.stringify(places))) return;
+      if (toldPlaces === (toldPlaces = JSON.stringify(places))) return;
       hole = r;
+      barSites = inBar;
       places.forEach(send);
     };
     const watch = new ResizeObserver(tell);
@@ -335,15 +347,16 @@
 <svelte:window bind:innerWidth={around} bind:innerHeight={tall} ondragenter={(e) => { if (drag.id) e.preventDefault(); }} onpointerdowncapture={(e) => { if (shell?.ring) send({ do: "ringEnd" }); if (!shell?.theme) { click = e.clientY; const card = (e.target as Element).closest?.(".card")?.getBoundingClientRect(); cardEdge = card && Math.min(card.right, around - 380); } }} onkeydown={key} onkeyup={released} oncontextmenu={(e) => { if (!(e.target instanceof HTMLInputElement)) e.preventDefault(); }} />
 
 {#if shell?.little && space}
-  <div class="window" style={colours} style:color-scheme="light dark" bind:this={frame}>
-    <Little little={shell.little} back={shell.back} bar={!!shell.bar} bind:page {cover} {send} />
+  <div class={["window", { caption: shell.caption }]} style={colours} style:color-scheme="light dark" bind:this={frame}>
+    <Little little={shell.little} caption={!!shell.caption} back={shell.back} bar={!!shell.bar} bind:page {cover} {send} />
     {#if shell.bar}<CommandBar bar={shell.bar} dark={shell.little.card} little={shell.little.card ? "card" : "window"} {send} />{/if}
     {#if shell.dialog}{#key shell.dialog.title}<Dialog dialog={shell.dialog} {send} />{/key}{/if}
     {#if shell.permission}<div class="under">{#key shell.permission.n}<Permission permission={shell.permission} sidebar={false} width={0} {cover} {send} />{/key}</div>{/if}
+    {#if shell.caption && !shell.little.card}<WindowButtons dark={!shell.little.tones.light} {told} {send} />{/if}
     {#if shell.toast}{#key shell.toast.n}<output class="little" {@attach cover()} in:fade={{ duration: 120 }} out:fade={{ duration: 180 }}>{shell.toast.text}</output>{/key}{/if}
   </div>
 {:else if shell && space}
-  <div class="window" style={colours} style:--off="{off}px" style:color-scheme="light dark" bind:this={frame}>
+  <div class="window" style={colours} style:--pageTop="{pageTop}px" style:--off="{off}px" style:color-scheme="light dark" bind:this={frame}>
     <div class="grounds" style:clip-path={peekCut}><div class="grounds" style:clip-path={holes}>
       {#key ground}<div class="ground" style:background={space.palette.ground} in:fade={{ duration: groundMs() }} out:fade={{ delay: groundMs(), duration: 0 }}>
         {#if space.palette.grain}<i style:background-image="url(./grain/{space.palette.grain.texture}.png)" style:opacity={space.palette.grain.opacity} style:mix-blend-mode={space.palette.grain.blend}></i>{/if}
@@ -358,8 +371,9 @@
     </div>
     {#if reveal && library}
       <Library {library} {shell} dark={space.palette.dark} lines={space.palette.railLines} inside={space.palette.railInside} width={wide} x={(reveal - 1) * wide} {send} open={(items, x, y, up) => (menu = { items, x, y, up })} show={(path, from) => (media = { path, from })} />
-      <div class="lights"><Lights {send} /></div>
+      {#if !shell.caption}<div class="lights"><Lights {send} /></div>{/if}
     {/if}
+    {#if shell.caption}<div class="strip" data-drag style:left="{(shell.sidebar || reveal) && !shell.importing?.onboarding ? column : 0}px"></div>{/if}
     {#if out}<div class="out" style:width="{width + 5}px" {@attach cover(width)}></div>{/if}
     {#if beside && !reveal}<div class={["handle", { floating: off }]} style:left={off ? `${off + width - 6}px` : undefined} role="separator" aria-orientation="vertical" onpointerdown={resize}
       ondblclick={() => send({ do: "sidebarResize", title: "reset" })}></div>{/if}
@@ -368,7 +382,7 @@
       style:margin-bottom={shell.boost?.shelf ? `calc(var(--contentInset) + ${boostLook.shelf}px)` : undefined}
       style:margin-left={reveal ? `${tabbed ? 0 : Math.max(0, inset - column)}px` : undefined} class={{ alone: !shell.sidebar, blank: !row, bare: panes || !row || away(row.id) }} bind:this={page} role="presentation" ondragover={overPanes} ondragleave={leavePanes} ondrop={dropOnPanes}>
       {#if shell.home}<Home page={shell.home} bar={shell.home.searching ? shell.bar : undefined} covered={busy} {send} open={(items, x, y, up, end) => (menu = { items, x, y, up, end })} />{/if}
-      {#if panes}<Panes {panes} besideLibrary={library?.besideLeaves ? leaveBeside : undefined} settled={reveal === 1 ? wide : 0} window={shell.window} {away} slide={shell.slide} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />
+      {#if panes}<Panes {panes} drags={!!shell.caption && !shell.peek} besideLibrary={library?.besideLeaves ? leaveBeside : undefined} settled={reveal === 1 ? wide : 0} window={shell.window} {away} slide={shell.slide} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />
       {:else if tab && away(tab.id)}{#key tab.id}<Elsewhere window={shell.window} id={tab.id} {send} />{/key}
       {:else if drag.tab}<div class="over" {@attach cover()}></div>
       {:else if tab && !shell.home && library?.besideLeaves}<div class="over" data-beside {@attach cover(wide, reveal === 1, around)} role="presentation" onpointerdown={leaveBeside}></div>{/if}
@@ -380,7 +394,7 @@
       </div></div></div>
     {/if}
     {#if peek}
-      <div class="dismiss" style:left="{Math.max(peekLook.dismissInset, peekArea.x)}px" style:inset-block="{peekLook.dismissInset}px" style:right="{peekLook.dismissInset}px" role="presentation" onclick={() => send({ do: "peek", id: peek.id, title: "background" })}></div>
+      <div class="dismiss" style:left="{Math.max(peekLook.dismissInset, peekArea.x)}px" style:inset-block="{peekArea.y + peekLook.dismissInset}px {peekLook.dismissInset}px" style:right="{peekLook.dismissInset}px" role="presentation" onclick={() => send({ do: "peek", id: peek.id, title: "background" })}></div>
       {#key peek.id}<Peek {peek} area={peekArea} card={peekCard} lands={(there) => (peekLanded = there)} {veil} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}
     {/if}
     {#if shell.boost}{#key shell.boost.editor.id}<BoostEditor editor={shell.boost.editor} width={around} height={tall} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}{/if}
@@ -390,14 +404,15 @@
     {#if shell.importing}<Import state={shell.importing} {send} />{/if}
     {#if shell.theme}<ThemeEditor theme={shell.theme} palette={space.palette} left={cardEdge ?? (beside ? column + off : 0)} {click} {send} />{/if}
     {#if shell.switcher}<Switcher switcher={shell.switcher} {send} />{/if}
-    {#if shell.permission}{#key shell.permission.n}<Permission permission={shell.permission} sidebar={shell.sidebar} width={column} {cover} {send} />{/key}{/if}
-    {#if shell.siteControls}<SiteControls controls={shell.siteControls} sidebar={beside} width={column + off} {send} open={(items, x, y) => (menu = { items, x, y })} />{/if}
+    {#if shell.permission}{#key shell.permission.n}<Permission permission={shell.permission} sidebar={shell.sidebar && !shell.addressInBar} width={column} at={barSites} {cover} {send} />{/key}{/if}
+    {#if shell.siteControls}<SiteControls controls={shell.siteControls} sidebar={beside && !shell.addressInBar} width={column + off} at={barSites} {send} open={(items, x, y) => (menu = { items, x, y })} />{/if}
     {#if media}<MediaPreview library={shell.library} {...media} width={around} height={tall} still={!!menu} {send} open={(items, x, y) => (menu = { items, x, y })} close={() => (media = undefined)} />{/if}
     {#if menu}<Menu {...menu} {send} pick={pickIcon} close={closeMenu} />{/if}
     {#if picking && picked}<IconPicker {...picking} {...picked} {send} close={() => (picking = undefined)} />{/if}
     {#if shell.profileDialog}<ProfileDialog asked={shell.profileDialog} spaces={shell.spaces} profiles={shell.profiles ?? []} {send} />{/if}
     {#if shell.dialog}{#key shell.dialog.title}<Dialog dialog={shell.dialog} {send} />{/key}{/if}
     {#if shell.toast}{#key shell.toast.n}<output {@attach cover()} in:fade={{ duration: 120 }} out:fade={{ duration: 180 }}>{#if shell.toast.tab}<button onclick={() => send({ do: "library", title: "view", id: shell!.toast!.tab })}>{shell.toast.text}</button>{:else}{shell.toast.text}{/if}</output>{/key}{/if}
+    {#if shell.caption}<WindowButtons dark={space.palette.dark} {told} {send} />{/if}
   </div>
 {/if}
 
@@ -419,14 +434,16 @@
   .handle.floating { position: absolute; z-index: 3; top: 5px; bottom: 5px; width: 6px; margin: 0; }
   .out { position: absolute; left: 0; top: 0; bottom: 0; pointer-events: none; }
   /* The card is the page alone (Settings ▸ toolbar off, Arc's default), contentInset from the window's edges. */
-  main { position: relative; flex: 1; min-width: 0; margin: var(--contentInset) var(--contentInset) var(--contentInset) 0; border-radius: var(--contentCornerRadius); box-shadow: 0 2px 6px rgb(0 0 0 / 0.25); }
+  main { position: relative; flex: 1; min-width: 0; margin: var(--pageTop) var(--contentInset) var(--contentInset) 0; border-radius: var(--contentCornerRadius); box-shadow: 0 2px 6px rgb(0 0 0 / 0.25); }
   main.alone { margin-left: var(--contentInset); }
   main.bare { box-shadow: none; }
   main.blank { background: var(--emptyCard); }
   .over { position: absolute; inset: 0; }
-  .under { position: absolute; inset: 46px 0 0; --contentInset: 0px; pointer-events: none; }
+  .strip { position: absolute; top: 0; right: 0; height: var(--captionHeight); }
+  .under { position: absolute; inset: 46px 0 0; --contentInset: 0px; --pageTop: 0px; pointer-events: none; }
   .under > :global(*) { pointer-events: auto; }
   /* [LittlePalette.toast] */
   output.little { right: 8px; top: 8px; background: linear-gradient(rgb(41 18 77), rgb(33 16 61)); box-shadow: inset 0 0 0 1px rgb(33 14 66), 0 6px 22px rgb(0 0 0 / 0.3); }
-  output { position: absolute; z-index: 6; right: 22px; top: 22px; padding: 9px 14px; border-radius: 10px; font-size: 13px; font-weight: 500; color: #fff; background: rgb(26 26 26 / 0.92); box-shadow: 0 6px 22px rgb(0 0 0 / 0.3); }
+  .caption output.little { right: calc(8px + 3 * var(--captionWidth)); }
+  output { position: absolute; z-index: 6; right: 22px; top: calc(var(--pageTop) + 12px); padding: 9px 14px; border-radius: 10px; font-size: 13px; font-weight: 500; color: #fff; background: rgb(26 26 26 / 0.92); box-shadow: 0 6px 22px rgb(0 0 0 / 0.3); }
 </style>

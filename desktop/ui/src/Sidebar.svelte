@@ -25,8 +25,8 @@
   } = $props();
   $effect.pre(() => { marks.all = shell.pluginIcons ?? {}; });
   const perform = (title: string) => send({ do: "perform", title });
-  // SidebarTopBar: under 212 pt there is no room for the toggle.
-  const narrow = $derived(width < 212);
+  // SidebarTopBar: under 212 pt there is no room for the toggle beside the circles.
+  const narrow = $derived(!shell.caption && width < 212);
 
   function menu(event: MouseEvent, row: Row, pinned: boolean) {
     event.preventDefault();
@@ -86,17 +86,17 @@
   {#if floats || docking}<div class="ground" style:background={space.palette.ground}>
     {#if space.palette.grain}<i style:background-image="url(./grain/{space.palette.grain.texture}.png)" style:opacity={space.palette.grain.opacity} style:mix-blend-mode={space.palette.grain.blend}></i>{/if}
   </div>{/if}
-  <header data-drag>
-    <Lights {send} />
+  <header data-drag class={{ caption: shell.caption }}>
+    {#if !shell.caption}<Lights {send} />{/if}
     {#if !narrow}<button class="toggle" data-control aria-label="Hide Sidebar" onclick={() => perform("toggleSidebar")}><Icon name="sidebar" /></button>{/if}
     <span class="fill"></span>
-    <div class="nav" data-control>
+    {#if !shell.navigationInBar}<div class="nav" data-control>
       <button aria-label="Back" disabled={!shell.back} onclick={() => perform("goBack")}><Icon name="back" /></button>
       <button aria-label="Forward" disabled={!shell.forward} onclick={() => perform("goForward")}><Icon name="forward" /></button>
       <button aria-label="Reload" onclick={() => perform("reload")}><Icon name="reload" /></button>
-    </div>
+    </div>{/if}
   </header>
-  <button class={["address", { empty: !tab?.url || shell.ring, asking: shell.permission || shell.siteControls }]} onclick={() => perform(tab?.url ? "editURL" : "newTab")}>
+  {#if !shell.addressInBar}<button class={["address", { empty: !tab?.url || shell.ring, asking: shell.permission || shell.siteControls }]} onclick={() => perform(tab?.url ? "editURL" : "newTab")}>
     {#if !tab?.url || shell.ring}<Icon name="search" size={14} line={1.4} />{/if}<span>{tab?.url && !shell.ring ? shownAddress(tab.url) : "Search..."}</span>
     {#if tab?.url && !shell.ring}
       <span class="link" role="button" tabindex="-1" aria-label="Copy Link" title="Copy Link" onkeydown={() => {}}
@@ -104,7 +104,7 @@
       <span class="sites" data-sites role="button" tabindex="-1" aria-label="Site Control Center" title="Site Control Center" onkeydown={() => {}}
         onclick={(e) => { e.stopPropagation(); send({ do: "siteControls", on: true }); }}>{#if shell.boosted}<BoostSparks button />{:else}<Icon name="sites" />{/if}</span>
     {/if}
-  </button>
+  </button>{/if}
 
   <div class="column" bind:this={list}>
   <div class={["spaces", { under: listOpen }]} style:--list="{listed.length * 56 - 16}px" role="presentation" ondrop={(e) => land(e, send)} ondragover={(e) => { if (drag.id) e.preventDefault(); }}>
@@ -177,6 +177,10 @@
   .nav button:disabled { opacity: 0.35; background: none; }
   .toggle { position: absolute; left: 77px; }
   .nav { display: flex; gap: 2px; }
+  /* Without the circles the row starts where they did. */
+  .caption { padding: 4px 0 0 6px; }
+  .caption .toggle { position: static; margin-right: 2px; }
+  .caption .fill { order: 1; }
   header .toggle:hover, .nav button:hover, .side:hover { background: var(--hover); }
   .address { display: flex; align-items: center; gap: 9px; flex: none; height: var(--addressHeight); margin: 2px 8px 8px; padding: 0 4px 0 13px; border-radius: 12px; background: var(--pill); color: var(--address);
              font-size: 13px; transition: background 0.15s; overflow: hidden; }

@@ -59,8 +59,11 @@ inline bool (*g_draws_buttons)(BrowserWindowInterface* browser) = nullptr;
 // A key in a page, before the page sees it and (`unhandled`) after it left it. True: Cra ran it.
 inline bool (*g_key)(BrowserWindowInterface* browser, const input::NativeWebKeyboardEvent& event, bool unhandled) = nullptr;
 
-// Whether the window moves when dragged from `point`, in `browser_view`: the interface's own title bar.
-inline bool (*g_drags)(views::View* browser_view, const gfx::Point& point) = nullptr;
+// What `point`, in `browser_view`, is of the window's frame (ui/base/hit_test.h): HTCAPTION in the interface's own title bar,
+// HTMINBUTTON, HTMAXBUTTON or HTCLOSE on its buttons, HTNOWHERE for the rest.
+inline int (*g_hit_test)(views::View* browser_view, const gfx::Point& point) = nullptr;
+// How many pixels at the top of a window of Cra's resize it, on its buttons and beside them (Windows). Set with g_draws_buttons.
+inline int (*g_top_edge)(bool on_button) = nullptr;
 
 // Where an extension's popup of this window opens: `anchor`'s place, from its top right corner (under the button that was
 // pressed) or its top left. Null: Chrome's own button.

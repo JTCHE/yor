@@ -4,7 +4,7 @@ import { addressFor, shownAddress } from "../src/address";
 import App from "../src/App.svelte";
 import { demoHost } from "../src/demo";
 import { favoriteColumns, favoriteGrid } from "../src/favorites";
-import { engineHost, type Command, type HomeState, type Host, type LittleState, type PeekState, type Row, type ShellState } from "../src/host";
+import { engineHost, type Command, type HomeState, type Host, type LittleState, type PeekState, type Row, type ShellState, type WindowTold } from "../src/host";
 import { arc, look as boostLook, sparkAt, star } from "../src/boosts";
 import { rightAlt, shellKey } from "../src/keys";
 import { spot } from "../src/drop";
@@ -1886,5 +1886,118 @@ describe("a page's bar", () => {
       expect(l.x).toBeGreaterThanOrEqual(2.5 + l.left.length * 37 + 6 + 14);
       expect(l.width).toBeGreaterThanOrEqual(0);
     }
+  });
+});
+
+describe("Windows' own buttons, and one address", () => {
+  let app: Record<string, unknown>;
+  let sent: Command[];
+  let native: (told: WindowTold) => void;
+  let alter: (more: Partial<ShellState>) => void;
+  let shown: () => ShellState;
+  let demoSend: (c: Command) => void;
+  function open(look: Parameters<typeof demoHost>[0]) {
+    window.matchMedia = (query: string) => ({ matches: query.includes("reduced-motion"), addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList;
+    window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
+    HTMLCanvasElement.prototype.getContext = () => null;
+    sent = [];
+    const demo = demoHost(look);
+    let more: Partial<ShellState> = {}, last: ShellState;
+    shown = () => last;
+    demoSend = (c) => { demo.send(c); flushSync(); };
+    const host: Host = { listen: (told) => { alter = (to) => { more = to; told({ ...last, ...more }); flushSync(); }; demo.listen((s) => { last = s; told({ ...s, ...more }); }); }, send: (c) => { sent.push(c); demo.send(c); }, window: (told) => { native = told; } };
+    app = mount(App, { target: document.body, props: { host } });
+    flushSync();
+  }
+  afterEach(() => unmount(app));
+  const has = (selector: string) => document.querySelectorAll(selector).length;
+  const labels = (selector: string) => [...document.querySelectorAll(selector)].map((e) => e.getAttribute("aria-label"));
+
+  it("Linux keeps the Mac's circles, and has no strip", () => {
+    open({});
+    expect([has("header .lights"), has("[data-caption]"), has(".strip")]).toEqual([1, 0, 0]);
+    expect(document.querySelector<HTMLElement>(".window")!.style.getPropertyValue("--pageTop")).toBe("10px");
+    expect(sent).toContainEqual({ do: "windowButtons", at: [] });
+  });
+  it("Windows has minimise, maximise and close, in a strip that drags, and no circle", () => {
+    open({ caption: true });
+    expect([has(".lights"), has(".strip[data-drag]")]).toEqual([0, 1]);
+    expect(labels("[data-caption]")).toEqual(["Minimize", "Maximize", "Close"]);
+    expect(document.querySelector<HTMLElement>(".window")!.style.getPropertyValue("--pageTop")).toBe("32px");
+    expect(document.querySelector<HTMLElement>(".strip")!.style.left).toBe("328px");
+    expect(sent.find((c) => c.do === "windowButtons")).toMatchObject({ at: [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]] });
+    document.querySelectorAll<HTMLElement>("[data-caption]").forEach((b) => b.click());
+    expect(sent.slice(-3).map((c) => c.do)).toEqual(["minimizeWindow", "zoomWindow", "closeWindow"]);
+  });
+  it("they show what the engine says: held, restored, and dimmed behind another window", () => {
+    open({ caption: true });
+    native({ active: true, maximized: true, hovered: "maximize", pressed: "maximize" }); flushSync();
+    expect(labels("[data-caption]")[1]).toBe("Restore");
+    expect(document.querySelector(".hovered.pressed")!.getAttribute("data-caption")).toBe("maximize");
+    expect(has(".caption.away")).toBe(0);
+    native({ active: false, maximized: false, hovered: "", pressed: "" }); flushSync();
+    expect([has(".caption.away"), has(".hovered"), has(".pressed")]).toEqual([1, 0, 0]);
+  });
+  it("a narrow sidebar has room for its toggle without the circles", () => {
+    open({});
+    alter({ sidebarWidth: 200 });
+    expect(has("aside [aria-label='Hide Sidebar']")).toBe(0);
+    alter({ sidebarWidth: 200, caption: true });
+    expect(has("aside [aria-label='Hide Sidebar']")).toBe(1);
+  });
+  it("a page's bar moves the window beside its buttons and address, but in a split, where it moves its pane", () => {
+    open({ caption: true, toolbar: true });
+    expect(has("main [data-drag] [role=toolbar]")).toBe(1);
+    expect([...document.querySelectorAll("main [data-drag] button")].every((b) => b.closest("[data-control]"))).toBe(true);
+    unmount(app);
+    open({ toolbar: true });
+    expect(has("main [data-drag]")).toBe(0);
+    const [a, b] = shown().spaces[0]!.today;
+    sent.length = 0;
+    alter({});
+    demoSend({ do: "combine", id: b!.id, url: a!.id, on: false });
+    alter({ caption: true });
+    expect([has("main [role=toolbar]"), has("main [data-drag]")]).toEqual([2, 0]);
+  });
+  it("the strip moves the window with Settings open, not with a menu or the command bar", () => {
+    open({ caption: true });
+    const last = () => sent.filter((c) => c.do === "drag").at(-1);
+    expect(last()).toMatchObject({ over: true });
+    demoSend({ do: "openSettings", title: "general" });
+    expect(last()).toMatchObject({ over: true, at: [[0, 0, 0, 0]] });
+    demoSend({ do: "closeSettings" });
+    demoSend({ do: "perform", title: "newTab" });
+    expect(last()).toMatchObject({ over: false });
+    unmount(app);
+    open({});
+    expect(last()).toMatchObject({ over: false });
+  });
+  it("the strip has the whole width without the sidebar", () => {
+    open({ caption: true });
+    alter({ sidebar: false });
+    expect(document.querySelector<HTMLElement>(".strip")!.style.left).toBe("0px");
+  });
+  it("the page's address and arrows are in the sidebar, or in the bar above the page, never both", () => {
+    open({});
+    expect([has("aside .address"), has("aside .nav"), has("main [role=toolbar]")]).toEqual([1, 1, 0]);
+    unmount(app);
+    open({ toolbar: true, caption: true });
+    expect([has("aside .address"), has("aside .nav"), has("main [role=toolbar]")]).toEqual([0, 0, 1]);
+    expect(has("aside [aria-label='Hide Sidebar']")).toBe(1);
+  });
+  it("a split keeps the address in the sidebar", () => {
+    open({});
+    alter({ navigationInBar: true });
+    expect([has("aside .address"), has("aside .nav")]).toEqual([1, 0]);
+  });
+  it("with the bar above the page the site controls and a page's request hang from its button", () => {
+    open({ toolbar: true });
+    const button = document.querySelector<HTMLElement>("[data-bar-sites]")!;
+    button.getBoundingClientRect = () => new DOMRect(900, 13, 32, 26);
+    window.innerWidth = 1280; window.dispatchEvent(new Event("resize"));
+    alter({ permission: { n: 1, question: "q?", message: "m", symbol: "camera" } });
+    expect(sent).toContainEqual({ do: "sites", at: [[900, 13, 32, 26]] });
+    const popover = document.querySelector<HTMLElement>("[role=dialog]")!;
+    expect([popover.className.includes("popover"), popover.style.left, popover.style.top]).toEqual([true, "798px", "48px"]);
   });
 });
