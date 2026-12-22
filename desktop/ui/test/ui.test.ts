@@ -328,6 +328,13 @@ describe("the window", () => {
       expect(document.querySelector("nav .new.active")).toBeNull();
       expect(document.querySelector("main")!.style.background).toBe("rgba(255, 255, 255, 0.8)");
     });
+    it("is its search alone in a window with no tab", () => {
+      retell((s) => ({ ...s, home: { ...s.home!, alone: true, sites: [], ask: undefined, tip: undefined } }));
+      expect(home().querySelector(".bar input")).not.toBeNull();
+      expect(home().querySelectorAll(".mark, .corner, .tip, .ask, .site")).toHaveLength(0);
+      home().dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); flushSync();
+      expect(document.querySelector("[role=menu]")).toBeNull();
+    });
     it("sets what a row is of apart from its title", () => {
       const rows = [{ id: "one", kind: "tab" as const, title: "One", trailing: "Personal", detail: "one.example" }, { id: "go", kind: "tab" as const, title: "Go to", emoji: "🌙", pill: "Nuit" }];
       const titles = () => [...document.querySelectorAll(".bar .row .title")].map((e) => e.textContent);
@@ -2345,8 +2352,8 @@ describe("Windows' own buttons, and one address", () => {
       [...document.querySelectorAll<HTMLElement>("[role=menuitem]")].find((e) => e.textContent!.startsWith(title))!.click(); flushSync();
     };
     document.querySelector<HTMLElement>("[aria-label='Cra menu']")!.click(); flushSync();
-    expect([...document.querySelectorAll("[role=menuitem]")].map((e) => e.textContent)).toEqual(["New TabCtrl+T", "New WindowCtrl+N", "New Incognito WindowCtrl+Shift+N", "LibraryCtrl+Shift+L", "Extensions", "Settings…Ctrl+,", "Quit CraCtrl+Q"]);
-    expect(has("[role=menu] hr")).toBe(2);
+    expect([...document.querySelectorAll("[role=menuitem]")].map((e) => e.textContent)).toEqual(["New TabCtrl+T", "New WindowCtrl+N", "New Incognito WindowCtrl+Shift+N", "LibraryCtrl+Shift+L", "Extensions", "Settings…Ctrl+,", "File", "View", "Help", "Quit CraCtrl+Q"]);
+    expect(has("[role=menu] hr")).toBe(3);
     document.querySelector<HTMLElement>("[role=menu]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); flushSync();
     choose("Quit Cra");
     expect(sent).toContainEqual({ do: "quit" });

@@ -21,8 +21,7 @@ await test("sidebar_drag_test", async () => {
 
   const { origin } = new URL((await list()).find((t) => t.url.endsWith("/One")).url);
   await ui.eval(`(async () => { const d = new DataTransfer(); d.setData("text/uri-list", "${origin}/Dropped"); d.setData("text/html", '<a href="${origin}/Dropped">Dropped</a>'); await letGo("Two", 0.1, d); })()`);
-  await page("/Dropped");
-  await until("a link let go is a tab above that one", async () => { const t = await titles(ui); return t.includes("Dropped") && t.indexOf("Dropped") + 1 === t.indexOf("Two"); });
+  await until("a link let go is a tab above that one, behind", async () => { const t = await titles(ui); return t.includes("Dropped") && t.indexOf("Dropped") + 1 === t.indexOf("Two"); });
   picture("dropped");
 
   await ui.eval(`(async () => { const d = new DataTransfer(); sends(rowOf("One"), "dragstart", d); await letGo("Two", 0.9, d, { ctrlKey: true }); sends(document.body, "dragend", d); })()`);

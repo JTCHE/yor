@@ -33,6 +33,8 @@ struct HomeState: Encodable {
     var menu: [DesktopHome.Row]
     var corner: [DesktopHome.Row]
     var background: Background?
+    /// The search and nothing else (DesktopHome.Fill).
+    var alone: Bool?
 }
 
 /// The window's home page between two states.
@@ -55,11 +57,13 @@ struct HomeTurn {
 }
 
 extension Shell {
-    var homeShown: Bool {
-        guard little == nil else { return false }
+    var homeShown: Bool { homeFill != nil }
+
+    var homeFill: DesktopHome.Fill? {
+        guard little == nil else { return nil }
         let id = store.selectedTabID, item = id.flatMap(store.item)
-        return HomePage.shows(opens: store.settings.newTabOpens, panes: id.map { store.paneTabIDs(for: $0).count } ?? 0, noTab: id == nil,
-                              emptyTab: item?.isEmptyTab == true, inSplit: id.flatMap(store.splitContaining) != nil)
+        return DesktopHome.fill(opens: store.settings.newTabOpens, panes: id.map { store.paneTabIDs(for: $0).count } ?? 0, noTab: id == nil,
+                                emptyTab: item?.isEmptyTab == true, inSplit: id.flatMap(store.splitContaining) != nil)
     }
 
     /// An incognito or Blank Window: no sites, no theme to edit, no Default Browser bar.
@@ -88,7 +92,7 @@ extension Shell {
     private func measured(_ background: HomeBackground) -> String { ([background.kind, background.file ?? ""] + homeColors).joined(separator: " ") }
 
     var homeState: HomeState? {
-        guard homeShown else { return nil }
+        guard let fill = homeFill else { return nil }
         let space = store.focusedSpace, choices = store.settings.homePage, isPrivate = homeIsPrivate, row = homeRow, sites = homeSites
         let background = isPrivate ? nil : space.homeBackground.flatMap { b in b.shown.map { (b, $0) } }
         let mean = background.flatMap { b, _ in home.mean.flatMap { $0.of == measured(b) ? $0.colour : nil } }
@@ -109,6 +113,11 @@ extension Shell {
         let others = store.recentTabs(in: store.focusedSpaceID, limit: 13, window: window).filter { $0 != store.selectedTabID }.compactMap { id -> HomeState.Tab? in
             guard let item = store.item(id), !item.isEmptyTab, let tab = item.tab else { return nil }
             return .init(id: id, title: tab.savedTitle.isEmpty ? SuggestionEngine.humanURL(tab.url) : tab.savedTitle, url: tab.url)
+        }
+        if fill == .search {
+            return HomeState(look: DesktopHome.look(colors: homeColors, appearanceLight: IncognitoLook.cardLight(space.theme.appearance, systemDark: systemDark, forcedDark: forcedDark, incognito: incognito), onTab: false),
+                             bar: DesktopHome.searchAlone(width: area.width, height: area.height), sites: [], plays: home.plays, searching: searching, go: .init(title: go.0, on: go.1),
+                             tabs: Array(others.prefix(12)), menu: [], corner: [], alone: true)
         }
         let name = [space.emoji, space.title].filter { !$0.isEmpty }.joined(separator: " ")
         return HomeState(look: look, bar: frames.bar, sites: sites.enumerated().map { i, s in
@@ -179,7 +188,7 @@ extension Shell {
 
     /// openBar's part for the page: a New Tab for it when it isn't on screen, and whether the bar opens on its box.
     func homeTakes(_ mode: CommandBarMode, group: UUID?, fromHome: Bool) -> Bool {
-        let newTab = HomePage.newTab(opens: store.settings.newTabOpens, homeShown: homeShown, forGroup: group != nil, standalone: store.isStandalone(window: window))
+        let newTab = DesktopHome.newTab(opens: store.settings.newTabOpens, fill: homeFill, forGroup: group != nil, standalone: store.isStandalone(window: window))
         if mode == .newTab, newTab == .homeTab {
             commandBar.close()
             leaveLibrary()

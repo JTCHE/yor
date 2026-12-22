@@ -69,7 +69,7 @@
     } });
     field.click();
   }
-  const menu = (event: MouseEvent) => { event.preventDefault(); open(homeMenu(page.menu, choosePicture), event.clientX, event.clientY); };
+  const menu = (event: MouseEvent) => { event.preventDefault(); if (!page.alone) open(homeMenu(page.menu, choosePicture), event.clientX, event.clientY); };
   function hang(event: MouseEvent, items: MenuItem[], corner = false) {
     const r = (event.currentTarget as HTMLElement).getBoundingClientRect();
     if (corner) open(items, r.right, r.top - 6, true, true); else open(items, r.left, r.bottom + 4);
@@ -108,7 +108,7 @@
 <svelte:window onkeydown={key} onpointerdowncapture={pressed} />
 <div class={["home", { light: page.look.light, plays }]} style="{vars}; --after: {after}ms" style:--power={page.look.power} style:--accent={page.look.accent} role="presentation" bind:clientHeight={height} oncontextmenu={menu}>
   {#if page.background}<HomeBackground background={page.background} veil={page.look.veil} {send} />{/if}
-  {#if y >= 74}
+  {#if y >= 74 && !page.alone}
     {#key turn}
       <button class="mark" tabindex="-1" aria-label="Cra" style:left="{x + wide / 2 - 42}px" style:top="{y - 98}px" onclick={() => turn++}>
         <svg width="96" height="96" viewBox="0 0 64 64" fill="none" stroke-width="12" stroke-linecap="round" aria-hidden="true">
@@ -148,9 +148,9 @@
     {:else if page.tip}
       <div class="tip in" style:--n="2">{#each page.tip.keys as k, i (i)}<kbd>{k}</kbd>{/each}<span>{page.tip.text}</span></div>
     {/if}
-    <button class="corner in" style:--n="3" title={t("Customize New Tab")} aria-label={t("Customize New Tab")} onclick={(e) => hang(e, cornerMenu(page, choosePicture), true)}>
+    {#if !page.alone}<button class="corner in" style:--n="3" title={t("Customize New Tab")} aria-label={t("Customize New Tab")} onclick={(e) => hang(e, cornerMenu(page, choosePicture), true)}>
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><path d="M3.5 2v5M3.5 11v3M8 2v2M8 8v6M12.5 2v6M12.5 12v2" /><circle cx="3.5" cy="9" r="1.7" /><circle cx="8" cy="6" r="1.7" /><circle cx="12.5" cy="10" r="1.7" /></svg>
-    </button>
+    </button>{/if}
   {/key}
 
   <div class="bar" role="search" aria-label={t("Search or enter address")} bind:this={box} style:left="{x}px" style:top="{y}px" style:width="{wide}px" style:height="{tall}px"

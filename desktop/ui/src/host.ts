@@ -57,7 +57,8 @@ export interface BarRow {
 export interface Bar {
   placeholder: string; query: string; push: { version: number; text: string; selected: boolean };
   preview?: string; previewVersion: number; completion?: string; selected: number; rows: BarRow[]; places: number;
-  scope?: string; hint?: string; selection: string; fieldSelection: string;
+  /** It hangs from an address: the sidebar's (SidebarAddressPanel) or the toolbar's (ToolbarAddressPanel). */
+  over?: "sidebar" | "toolbar"; scope?: string; hint?: string; selection: string; fieldSelection: string;
 }
 export interface SettingRow { id: string; title: string; detail: string; value: string; options?: { value: string; title: string; rule?: boolean; detail?: string; label?: string }[]; button?: string;
   /** Its options are pictures; or it is a field, with what it shows empty. */
@@ -233,6 +234,9 @@ export interface ShellState {
   addressInBar?: boolean; navigationInBar?: boolean;
   /** The "⋯" button's (CraCore's DesktopAppMenu). */
   appMenu?: AppMenuRow[][];
+  reloadMenu?: AppMenuRow[][];
+  /** The open tab's whole address, when a click on it in the sidebar edits it in place. */
+  editAddress?: string;
   /** Help ▸ Essential Keyboard Shortcuts is open: its rows, with the keys there are here. */
   /** When the open tab's load began, in milliseconds since 1970. */
   loadingSince?: number;
@@ -263,12 +267,14 @@ export interface HomeState {
   tip?: { keys: string[]; text: string }; menu: HomeRow[]; corner: HomeRow[];
   /** `data`: a JPEG in base64, while asked for. */
   background?: { kind: string; colors: string[]; file?: string; data?: string };
+  /** The search and nothing else: a window with no tab. */
+  alone?: boolean;
 }
 export interface Place { x: number; y: number; width: number; height: number }
 export interface BarItem { kind: "back" | "forward" | "reload" | "extension" | "toggleSidebar" | "sites" | "addSplit" | "options" | "close" | "none"; enabled: boolean; id?: string; onHover: boolean }
 export interface PaneBarState { left: BarItem[]; right: BarItem[]; lead: string; host: string; path: string; loading: boolean; fill?: string; ink?: string; dim?: string; hover?: string; rule?: string }
 export interface PaneMenuRow { action: string; title: string; on?: boolean; under?: PaneMenuRow[] }
-export interface PaneState { id: string; title: string; frame: Place; focused: boolean; empty: boolean; bar?: PaneBarState; options: PaneMenuRow[][] }
+export interface PaneState { id: string; title: string; frame: Place; focused: boolean; empty: boolean; /** Its whole address, when a click edits it in place. */ edit?: string; bar?: PaneBarState; options: PaneMenuRow[][] }
 export interface PanesState {
   panes: PaneState[]; pins: Tile[]; dividers: { frame: Place; sideways: boolean }[]; pill: number; pillHover: number; ring?: string; ringed?: string; glow: boolean;
   region?: { frame: Place; label?: string }; replaces?: string;
@@ -332,7 +338,7 @@ export type Command =
   | { do: "routes"; title: string; id?: string; url?: string }
   /** `title`: close, remove the alias `name`, or save it, in place of `path`'s, for the address `url` or the script `text`. */
   | { do: "quickActions"; title: string; name?: string; path?: string; url?: string; text?: string }
-  | { do: "essentials"; title?: "all" }
+  | { do: "address"; id?: string; title?: string } | { do: "essentials"; title?: "all" }
   | { do: "linkHandlers"; title: string; url?: string; n?: number }
   | { do: "blockLists"; title: string; url?: string; on?: boolean }
   /** `title` done to the site `id` kept active: add (`url`), host (`url`), subdomains (`on`), remove; or close. */

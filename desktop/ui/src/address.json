@@ -1,0 +1,4 @@
+{
+  "sidebar": { "fieldMin": 240.0, "fieldMax": 610.0, "chrome": 112.0, "margin": 8.0, "input": 45.0, "row": 46.0, "gap": 4.0, "top": 6.0, "bottom": 10.5, "corner": 10.0, "size": 13.0 },
+  "toolbar": { "row": 46.0, "gap": 4.0, "top": 6.0, "bottom": 11.5, "corner": 10.0 }
+}

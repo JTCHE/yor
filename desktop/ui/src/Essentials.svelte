@@ -23,7 +23,7 @@
     box-shadow: 0 24px 88px rgb(0 0 0 / 0.41), 0 0 0 0.5px rgb(255 255 255 / 0.2); }
   .close { position: absolute; right: 10px; top: 10px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color: rgb(255 255 255 / 0.62); }
   .close:hover { background: rgb(255 255 255 / 0.1); }
-  header { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 28px; padding: 37.5px 0 3px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 68.5px; padding: 37.5px 0 3px; }
   h2 { margin: 0; font-size: 20.5px; font-weight: 800; letter-spacing: -0.3px; white-space: nowrap; }
   .all { display: flex; align-items: center; justify-content: center; gap: 8px; width: 96px; height: 28px; flex: none; border-radius: 6px; font-size: 14px; color: rgb(255 255 255 / 0.92); background: #282d3f; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1); }
   .all:hover { background: rgb(40 45 63 / 0.8); }

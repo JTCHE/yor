@@ -5,6 +5,32 @@ import Foundation
 
 /// The home page (RiseHomeView) on Windows and Linux: its colours, its places and its menu, for the interface to draw.
 public enum DesktopHome {
+    /// What a card with no page shows on Windows and Linux.
+    public enum Fill: Equatable, Sendable {
+        /// The home page: New tab opens ▸ Home Page.
+        case page
+        /// Its search alone, in the middle: a window with no tab and New tab opens ▸ Command Bar, where the Mac's card
+        /// stays Arc's blank one (HomePage.shows). Asked for on Windows.
+        case search
+    }
+
+    public static func fill(opens: NewTabOpens, panes: Int, noTab: Bool, emptyTab: Bool, inSplit: Bool) -> Fill? {
+        if HomePage.shows(opens: opens, panes: panes, noTab: noTab, emptyTab: emptyTab, inSplit: inSplit) { return .page }
+        return opens == .commandBar && noTab && panes == 0 ? .search : nil
+    }
+
+    /// HomePage.newTab, which types in the search that is already there rather than in a second one over it.
+    public static func newTab(opens: NewTabOpens, fill: Fill?, forGroup: Bool, standalone: Bool) -> HomePage.NewTab {
+        if fill == .search, !forGroup { return .barOnHome }
+        return HomePage.newTab(opens: opens, homeShown: fill != nil, forGroup: forGroup, standalone: standalone)
+    }
+
+    /// The search alone: x, y, width, height, a little over the middle, where the eye lands (HomePageLayout.blockCentre).
+    public static func searchAlone(width: Double, height: Double) -> [Double] {
+        let bar = Frames(width: width, height: height, sites: 0).bar
+        return [bar[0], max(8, (height * Double(HomePageLayout.blockCentre) - bar[3] / 2).rounded(.down)), bar[2], bar[3]]
+    }
+
     /// How the page draws on its card (RiseHomeView.restyle, MainWindowController.syncHomePage), as CSS.
     public struct Look: Encodable, Equatable, Sendable {
         public var light: Bool

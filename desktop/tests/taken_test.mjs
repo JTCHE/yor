@@ -8,7 +8,7 @@ Object.assign(pages, {
   "/full": `<title>Full</title>${button("document.documentElement.requestFullscreen()")}`,
   "/keys": `<title>Keys</title>${button("document.documentElement.requestFullscreen().then(() => navigator.keyboard.lock())")}`,
   "/asks": `<title>Asks</title>${button("window.open('/sign', 'sign', 'width=400,height=300')")}<script>onmessage = (e) => { said.textContent = e.data }</script>`,
-  "/sign": `<title>Sign</title>${button("opener.postMessage('signed', '*'); close()")}`,
+  "/sign": `<title>Sign</title>${button("opener.postMessage('signed', '*'); window.close()")}`,
   "/mail": `<title>Mail</title>${button("navigator.registerProtocolHandler('mailto', '/compose?%s')")}`,
 });
 
@@ -89,7 +89,7 @@ test("taken_test", async () => {
   await until("Settings", () => ui.eval(`!!document.querySelector("[role=dialog][aria-label='Settings']")`));
   const press = (what) => ui.eval(`(() => { const b = [...document.querySelectorAll("[role=dialog][aria-label='Settings'] button")].find((e) => ${what}); b?.click(); return !!b; })()`);
   await until("its tabs", () => press(`e.role === "tab" && e.textContent === "Tabs"`));
-  await until("the page of links", () => press(`e.closest("nav") && e.textContent.trim() === "Views"`));
+  await until("the page of links", () => press(`e.closest("nav") && e.textContent.trim() === "Behavior"`));
   await until("Websites… is there", () => press(`e.textContent.trim() === "Websites…"`));
   await until("the site is listed", () => ui.eval(`!!document.querySelector("[aria-label^='Remove 127.0.0.1']")`));
   picture("links");

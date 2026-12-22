@@ -1042,7 +1042,7 @@
 "Enter an HTTP or HTTPS URL without a username or password." = "Saisissez une URL HTTP ou HTTPS sans nom d’utilisateur ni mot de passe.";
 "Enter a JavaScript snippet." = "Saisissez un extrait de JavaScript.";
 
-/* SidebarHeaderLayout.swift */
+/* ReloadMenuRows.swift */
 "Reload" = "Actualiser";
 
 /* ReplacePinCommand.swift */
@@ -1408,7 +1408,11 @@
 
 /* Little.svelte */
 "Not secure" = "Non sécurisé";
+
+/* AddressEdit.svelte */
 "Edit address" = "Modifier l’adresse";
+
+/* Little.svelte */
 "Open this page in %@ as a tab" = "Ouvrir cette page dans %@ comme onglet";
 "More Spaces" = "Plus d’espaces";
 "Open in" = "Ouvrir dans";
@@ -2277,3 +2281,12 @@
 "Skip back 15 seconds" = "Reculer de 15 secondes";
 "Skip ahead 15 seconds" = "Avancer de 15 secondes";
 "File on your device" = "Fichier sur votre appareil";
+
+/* DesktopSettings.swift */
+"Edit the address in place" = "Modifier l’adresse sur place";
+"Click the address to edit it in place. Ctrl+L still opens the command bar." = "Cliquez sur l’adresse pour la modifier sur place. Ctrl+L ouvre toujours la barre de commande.";
+"Show suggestions under the toolbar’s address" = "Suggestions sous l’adresse de la barre d’outils";
+"Click the toolbar’s address or press Ctrl+L to edit it in place, with suggestions below." = "Cliquez sur l’adresse de la barre d’outils ou appuyez sur Ctrl+L pour la modifier sur place, avec des suggestions dessous.";
+
+/* ReloadMenuRows.swift */
+"Refresh (Ignore Cache)" = "Actualiser (ignorer le cache)";

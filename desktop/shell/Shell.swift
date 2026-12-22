@@ -82,7 +82,7 @@ struct ShellCommand: Decodable {
         case defaultBrowser
         /// Shell+Commands.swift. From the engine: the window is there, `on` when one can stay over others, and the clipboard's `text`, `on` with the
         /// keys in a field. Then Essential Keyboard Shortcuts' window, closed or with `title` "all".
-        case windowMade, clipboard, essentials
+        case windowMade, clipboard, essentials, address
         /// Shell+Routes.swift.
         case routes, quickActions
         /// A sheet (Shell+Dialog.swift): its button `n` pressed, `title` in its field. From the engine: an extension install
@@ -341,6 +341,8 @@ struct ShellState: Encodable {
     var navigationInBar: Bool?
     /// Shell+AppMenu.swift.
     var appMenu: [[AppMenuRow]]?
+    var reloadMenu: [[AppMenuRow]]?
+    var editAddress: String?
     /// The updater's window, and its card in the sidebar (Updates.swift).
     var update: DesktopUpdate.Window?
     var updateCard: DesktopUpdate.Banner?
@@ -435,6 +437,7 @@ final class Shell {
     var peekPress: PeekState.Press?
     /// The Peek the bar edits the address of.
     @ObservationIgnored var barPeek: UUID?
+    @ObservationIgnored var barOver: BarOver?
     @ObservationIgnored var closedPeek: ReopenClosedTab.ClosedPeek?
     var extensions = DesktopExtensions()
     var siteControls = false
@@ -566,7 +569,7 @@ final class Shell {
            hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, moveTo: moveTargets,
            newTabBelow: store.settings.newTabButtonAtTop ? nil : true, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
             stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, swipeOff: store.settings.swipeBetweenSpaces ? nil : true, tabCards: store.settings.tabHoverCard ? true : nil, tipKeys: tipKeys, picks: picksState, groups: groupsState, player: playerState, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true,
-           appMenu: appMenu, update: updateWindow, updateCard: incognito ? nil : shared.updates.banner, essentials: essentials, loadingSince: store.selectedTabID.flatMap { pageNavs[$0]?.since })
+           appMenu: appMenu, reloadMenu: reloadMenu, editAddress: editAddress, update: updateWindow, updateCard: incognito ? nil : shared.updates.banner, essentials: essentials, loadingSince: store.selectedTabID.flatMap { pageNavs[$0]?.since })
     }
 
     /// A Little Window's: no tabs, and the space "Open in" names for its colours.
@@ -779,6 +782,7 @@ final class Shell {
         case .linkHandlers: return run(linkHandlers: command)
         case .routes: return run(routes: command)
         case .quickActions: return run(quickActions: command)
+        case .address: return run(address: command)
         case .importing: return run(importing: command)
         case .defaultBrowser:
             shared.isDefaultBrowser = command.on == true

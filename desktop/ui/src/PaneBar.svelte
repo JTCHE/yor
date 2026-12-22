@@ -1,9 +1,10 @@
 <script lang="ts">
   import { t } from "./l10n";
+  import AddressEdit from "./AddressEdit.svelte";
   import type { BarItem, Command, PaneState, ShellState } from "./host";
   import Icon, { type IconName } from "./Icon.svelte";
   import type { MenuItem } from "./menus";
-  import { appMenu, paneMenu } from "./menus";
+  import { appMenu, paneMenu, reloadMenu } from "./menus";
   import { swap } from "./motion";
   import { histories } from "./pages.svelte";
   import Popups from "./Popups.svelte";
@@ -34,6 +35,22 @@
   const names = { back: t("Go Back"), forward: t("Go Forward"), extension: "", toggleSidebar: t("Show Sidebar"), sites: t("Site Control Center"), addSplit: t("Add Split View"), options: t("Split View Options"), close: t("Close this Split Pane"), none: "", reload: "" };
   const glyphs: Record<BarItem["kind"], IconName> = { back: "back", forward: "forward", reload: "reload", extension: "sites", toggleSidebar: "sidebar", sites: "sites", addSplit: "addSplit", options: "options", close: "close", none: "more" };
   const name = (i: BarItem) => (i.kind === "reload" ? (stops ? t("Stop") : t("Reload")) : i.kind === "extension" ? icons[i.id!]?.name ?? t("Extension") : names[i.kind]);
+  // The same tab's, as long as it may be.
+  let edits = $state(false);
+  const editing = $derived(edits && pane.edit !== undefined);
+  function edit() {
+    if (pane.edit === undefined) return act("editURL");
+    if (!pane.focused) act("focus");
+    edits = true;
+  }
+  /** Refresh's right click ([ReloadMenuRows]). */
+  function more(i: BarItem, event: MouseEvent) {
+    if (i.kind !== "reload" || !shell?.reloadMenu) return;
+    event.preventDefault();
+    const at = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    if (!pane.focused) act("focus");
+    open(reloadMenu(shell), at.x, at.bottom + 4);
+  }
   function press(i: BarItem, event: MouseEvent) {
     const at = (event.currentTarget as HTMLElement).getBoundingClientRect();
     if (i.kind === "options") open(paneMenu(pane), at.x, at.bottom + 4);
@@ -46,11 +63,11 @@
   }
 </script>
 
-<header class={{ empty: pane.empty }} role="toolbar" tabindex="-1" aria-label={pane.title} onpointerenter={() => (hovered = true)} onpointerleave={() => (hovered = false)}
+<header data-bar={pane.focused || undefined} class={{ empty: pane.empty }} role="toolbar" tabindex="-1" aria-label={pane.title} onpointerenter={() => (hovered = true)} onpointerleave={() => (hovered = false)}
   style:background-color={bar.fill} style:--barInk={bar.ink} style:--barDim={bar.dim} style:--barHover={bar.hover} style:--rule={bar.rule}>
   <div class="group left">
     {#each left as item (item.kind)}
-      <button class="nav" data-control {@attach item.kind === "back" || item.kind === "forward" ? histories(item.kind === "forward", pane.id) : undefined} disabled={!item.enabled} aria-label={name(item)} title={name(item)} onclick={(e) => press(item, e)}>
+      <button class="nav" data-control {@attach item.kind === "back" || item.kind === "forward" ? histories(item.kind === "forward", pane.id) : undefined} disabled={!item.enabled} aria-label={name(item)} title={name(item)} onclick={(e) => press(item, e)} oncontextmenu={(e) => more(item, e)}>
         {#if item.kind === "reload"}
           {#key stops}<span class="glyph" in:swap out:swap><Icon name={stops ? "close" : "reload"} size={14} line={1.4} /></span>{/key}
         {:else}<Icon name={glyphs[item.kind]} size={pane.empty ? 15.5 : 14} line={1.4} />{/if}
@@ -59,10 +76,12 @@
   </div>
   {#if pane.empty}
     <button class="placeholder" data-control style:left="calc(50% - {(room + past) / 2}px)" onclick={() => act("editURL")}>{t("Search or Enter URL…")}</button>
+  {:else if editing}
+    <div class="address editing" data-control style:left="{left.length * 37 + 4}px" style:right="{room + past + right.length * 36 + 8}px"><AddressEdit id={pane.id} url={pane.edit!} ends={() => (edits = false)} {send} /></div>
   {:else}
     <div class="address" data-control style:left="{laid.x}px" style:width="{laid.width}px">
       {#if laid.copy}<button class="copy" aria-label={t("Copy URL")} title={t("Copy URL")} onclick={() => act("copyURL")}><Icon name="link" size={12} line={1.3} /></button>{/if}
-      <button class={["url", { copy: laid.copy }]} aria-label={t("Address")} onclick={() => act("editURL")}><span>{bar.lead}<b>{bar.host}</b>{bar.path}</span></button>
+      <button class={["url", { copy: laid.copy }]} aria-label={t("Address")} onclick={edit}><span>{bar.lead}<b>{bar.host}</b>{bar.path}</span></button>
     </div>
   {/if}
   {#if room}<div class="room" data-drag style:width="{room}px" style:right="{past}px">
@@ -96,6 +115,7 @@
   /* Boxes stand 4 px apart; options and close edge to edge. */
   .right button:not(.close, .options):not(:last-child) { margin-right: 4px; }
   .address { position: absolute; top: 2px; height: 28px; display: flex; color: var(--barDim); font-size: 13px; font-weight: 500; }
+  .editing { align-items: center; padding: 0 7px; border-radius: 7px; background: var(--barHover); color: var(--barInk); }
   .copy { position: absolute; left: -4px; top: 2px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; }
   .url { flex: 1; min-width: 0; height: 28px; padding: 0 7px; border-radius: 7px; overflow: hidden; white-space: nowrap; text-align: left; }
   .url.copy { position: static; display: block; width: auto; margin-left: 20px; }

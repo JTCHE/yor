@@ -144,10 +144,10 @@ import Testing
         var settings = AppSettings()
         settings.followSidebarOrderOnClose = false
         settings.showToolbar = false
-        #expect(!ids(.behavior, settings).contains("sidebarCloseDirection") && ids(.addressBar, settings).isEmpty)
+        #expect(!ids(.behavior, settings).contains("sidebarCloseDirection") && ids(.addressBar, settings) == ["editAddressInPlace"])
         settings.followSidebarOrderOnClose = true
         settings.showToolbar = true
-        #expect(ids(.behavior, settings).contains("sidebarCloseDirection") && ids(.addressBar, settings) == ["toolbarShowsFullURL"])
+        #expect(ids(.behavior, settings).contains("sidebarCloseDirection") && ids(.addressBar, settings) == ["editAddressInPlace", "suggestionsUnderToolbarAddress", "toolbarShowsFullURL"])
         #expect(DesktopSettings.setting("sidebarCloseDirection", to: "above", in: settings)?.sidebarCloseDirection == .above)
     }
 
