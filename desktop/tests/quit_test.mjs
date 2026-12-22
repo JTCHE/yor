@@ -11,7 +11,7 @@ test("quit_test", async () => {
   const asks = (it = ui) => it.eval(`document.querySelector("[role=alertdialog] h2")?.textContent ?? ""`);
   await sleep(500);
   await real("down Control_L"); await real("tap q"); await real("up Control_L");
-  await until("Ctrl+Q asks over a page that has the keys", async () => (await asks()) === "Quit Cra?");
+  await until("Ctrl+Q asks over a page that has the keys", async () => (await asks()) === "Quit Yor?");
   await sleep(400);
   picture("quit");
   await until("Cra brings its own font", () => ui.eval(`document.fonts.ready.then(() => [...document.fonts].some((f) => f.family.includes("Inter Variable") && f.status === "loaded"))`));

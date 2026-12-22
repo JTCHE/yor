@@ -20,10 +20,10 @@ test("onboarding_test", async () => {
   await at("Fast, secure, and packed with all your browser essentials");
   await sleep(400);
   picture("default-browser");
-  await tap("Open Cra at login");
+  await tap("Open Yor at login");
   await tap("Continue");
-  await at("Privacy in Cra, you're in control");
-  if (!readFileSync(`${out}/config/autostart/cra.desktop`, "utf8").includes(process.argv[2])) throw new Error("no login item");
+  await at("Privacy in Yor, you're in control");
+  if (!readFileSync(`${out}/config/autostart/yor.desktop`, "utf8").includes(process.argv[2])) throw new Error("no login item");
   await sleep(400);
   picture("privacy");
   await tap("Continue");

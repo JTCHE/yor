@@ -44,7 +44,7 @@ await test("french_test", async () => {
   await look("space-menu");
   await ui.key("Escape", 27);
 
-  await ui.eval(`document.querySelector("[aria-label='Menu de Cra']").click()`);
+  await ui.eval(`document.querySelector("[aria-label='Menu de Yor']").click()`);
   await until("the ⋯ menu", () => ui.eval(`[...document.querySelectorAll("[role=menuitem]")].some((e) => e.textContent.includes("Réglages"))`));
   await look("app-menu");
   await ui.key("Escape", 27);

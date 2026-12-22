@@ -48,7 +48,7 @@ test("media_test", async () => {
   await ui.click("[title='tone.mp4']");
   await until("a video plays at once", () => ui.eval(`${preview}?.querySelector("video[controls]")?.currentTime > 0`));
   await ui.eval(`document.querySelector("[role=dialog] [aria-label=More]").click()`);
-  await until("it has its menu", () => ui.eval(`[...document.querySelectorAll("[role=menuitem]")].map((e) => e.textContent).join() === "Copy Video,Show in Folder,Hide from Cra"`));
+  await until("it has its menu", () => ui.eval(`[...document.querySelectorAll("[role=menuitem]")].map((e) => e.textContent).join() === "Copy Video,Show in Folder,Hide from Yor"`));
   await sleep(400);
   picture("menu");
   await ui.eval(`[...document.querySelectorAll("[role=menuitem]")].at(-1).click()`);
