@@ -23,7 +23,10 @@ test("onboarding_test", async () => {
   await tap("Open Yor at login");
   await tap("Continue");
   await at("Privacy in Yor, you're in control");
-  if (!readFileSync(`${out}/config/autostart/yor.desktop`, "utf8").includes(process.argv[2])) throw new Error("no login item");
+  const login = process.argv[2].endsWith("yor-in-wine")
+    ? execFileSync("wine", ["reg", "query", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"], { encoding: "utf8" }).includes("yor.exe")
+    : readFileSync(`${out}/config/autostart/yor.desktop`, "utf8").includes(process.argv[2]);
+  if (!login) throw new Error("no login item");
   await sleep(400);
   picture("privacy");
   await tap("Continue");

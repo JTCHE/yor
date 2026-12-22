@@ -7,7 +7,9 @@ import { createInterface } from "node:readline";
 import { asked, go, headers, list, opened, out, page, pages, picture, quit, real, site, sleep, start, test, until } from "./browser.mjs";
 
 const folder = dirname(process.argv[2]);
-const helper = readdirSync(folder, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => join(folder, d.name, process.platform === "win32" ? "yor-mcp.exe" : "yor-mcp")).find((f) => existsSync(f));
+// In Wine, the program for Windows, which finds Yor by a named pipe.
+const wine = process.argv[2].endsWith("yor-in-wine"), inWindows = (path) => (wine ? `Z:${path.replaceAll("/", "\\")}` : path);
+const helper = wine ? "/tmp/Yor/yor/yor-mcp.exe" : readdirSync(folder, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => join(folder, d.name, "yor-mcp")).find((f) => existsSync(f));
 const place = `${out}/data/mcp.sock`;
 
 class Agent {
@@ -15,7 +17,7 @@ class Agent {
     this.name = name;
     this.n = 0;
     this.waiting = new Map();
-    this.process = spawn(helper, ["--mcp", place], { stdio: ["pipe", "pipe", "inherit"], env: { ...process.env, CRA_DATA_DIR: `${out}/data` } });
+    this.process = spawn(wine ? "wine" : helper, [...(wine ? [helper] : []), "--mcp", inWindows(place)], { stdio: ["pipe", "pipe", "inherit"], env: { ...process.env, CRA_DATA_DIR: inWindows(`${out}/data`) } });
     createInterface({ input: this.process.stdout }).on("line", (line) => { const m = JSON.parse(line); this.waiting.get(m.id)?.(m); this.waiting.delete(m.id); });
     this.gone = new Promise((done) => this.process.once("exit", done));
   }
@@ -48,7 +50,7 @@ Object.assign(pages, {
 });
 
 test("agents_test", async () => {
-  is("the helper is beside the library", helper, folder);
+  is("the helper is beside the library", helper && existsSync(helper), folder);
   const ui = await start();
   const send = (command) => ui.eval(`craEngine.send(${JSON.stringify(JSON.stringify(command))})`);
   const has = (selector) => ui.eval(`!!document.querySelector(${JSON.stringify(selector)})`);
@@ -61,7 +63,7 @@ test("agents_test", async () => {
   await until("the settings have the page", () => has(".status input"));
   picture("settings");
   await ui.click(".status input");
-  if (process.platform !== "win32") await until("Yor listens, for this person alone", () => lstatSync(place).isSocket() && (lstatSync(place).mode & 0o777) === 0o600);
+  if (!wine) await until("Yor listens, for this person alone", () => lstatSync(place).isSocket() && (lstatSync(place).mode & 0o777) === 0o600);
   await send({ do: "setSetting", title: "agentScripts", url: "on" });
   await send({ do: "setSetting", title: "agentGlow", url: "on" });
   await send({ do: "closeSettings" });
@@ -167,7 +169,7 @@ test("agents_test", async () => {
   await ui.click(".status input");
   await send({ do: "closeSettings" });
   await Promise.race([second.gone, sleep(10000).then(() => { throw new Error("the agent is still connected"); })]);
-  is("off, every agent is out", !existsSync(place) || process.platform === "win32");
+  is("off, every agent is out", !existsSync(place) || wine);
   is("nobody opened a window for it", !opened.some((o) => o.includes("popup")) && asked.length > 0);
   await quit();
 });

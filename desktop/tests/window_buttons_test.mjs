@@ -65,7 +65,7 @@ test("window_buttons_test", async () => {
   await until("the address is in the sidebar", async () => (await count("aside .address")) === 1 && (await count("main [role=toolbar]")) === 0);
   await toolbar();
   await until("with the bar above the page, it is only there", async () => (await count("aside .address")) === 0 && (await count("aside .nav")) === 0 && (await count("main [role=toolbar]")) === 1);
-  await until("which the buttons end, and reach the window's corner", () => eval1(`(({ top, right, bottom }) => top === 0 && Math.abs(right - innerWidth) < 1 && Math.abs(bottom - box("main [role=toolbar]").bottom) < 1)(box("[data-caption=close]")) && box("[aria-label='Cra menu']").right <= box("[data-caption=minimize]").left`));
+  await until("which the buttons end, and reach the window's corner", () => eval1(`(({ top, right, bottom }) => top === 0 && Math.abs(right - innerWidth) < 1 && Math.abs(bottom - box("main [role=toolbar]").bottom) < 1)(box("[data-caption=close]")) && box("[aria-label='Yor menu']").right <= box("[data-caption=minimize]").left`));
   picture("toolbar");
   await drags("the page's bar", await place("main [role=toolbar]", 0.2));
   await ui.eval(`craEngine.send(JSON.stringify({ do: "openSettings", title: "general" }))`);
