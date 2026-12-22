@@ -42,10 +42,10 @@ extension Shell {
     }
 
     private func sections(_ page: DesktopSettings.Page, _ settings: AppSettings) -> [DesktopSettings.Section] {
-        page == .profiles ? profileSections : DesktopSettings.sections(page, settings, listsInUse: page == .privacy ? BlockLists.shared.inUse : nil,
+        page == .profiles ? profileSections : withSecureDNS(DesktopSettings.sections(page, settings, listsInUse: page == .privacy ? BlockLists.shared.inUse : nil,
                                                                        toolbarKeys: bindings.action("toggleToolbar")?.primary.map { DesktopKeys.press(for: $0).display }, system: page == .general ? system : nil,
                                                                        browsers: page == .sync ? ImportSource.allCases.filter { !$0.kind.takesExportedFile && $0.isAvailable }.map(\.name) : [],
-                                                                       sync: page == .sync ? syncState : nil)
+                                                                       sync: page == .sync ? syncState : nil))
     }
 
     private var foundSettings: [DesktopSettings.Found] {
@@ -82,7 +82,8 @@ extension Shell {
         showsBlockLists = false
         (engineProblem, engineWaiting) = (nil, nil)
         if page == .profiles { choose(profile: settingsProfile) }
-        // It may have changed since.
+        // They may have changed since.
+        shared.tellEngine("secureDNS")
         if page == .general { shared.tellEngine("defaultBrowser") }
     }
 
@@ -105,6 +106,7 @@ extension Shell {
             (settingsQuery, settingsLit) = ("", nil)
             (settingsPage, engineProblem, engineWaiting, syncNotice) = (nil, nil, nil, nil)
         case .setSetting where settingsPage == .profiles: return set(profile: command)
+        case .setSetting where command.title == DesktopSecureDNS.row || command.title == DesktopSecureDNS.customRow: return pick(secureDNS: command.url ?? "", in: command.title ?? "")
         case .setSetting where command.title == "blockLists": showsBlockLists = true
         case .setSetting where command.title == "searchEngine": return pickEngine(command.url ?? "")
         case .setSetting where command.title == "defaultBrowser": shared.tellEngine("defaultBrowser", n: 1)

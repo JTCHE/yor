@@ -46,6 +46,11 @@ struct PageExtras: Encodable {
     /// Of each page on screen that has some.
     var popups: [Popups]?
     var history: History?
+    /// The sheet over each page that asks something.
+    struct Ask: Encodable { var page: UUID; var n: Int; var dialog: DesktopDialog.Look }
+    var asks: [Ask]?
+    /// The address shown is of a page anyone on the way can read (DeveloperBarAddress).
+    var insecure: Bool?
 }
 
 extension Shell {
@@ -60,8 +65,9 @@ extension Shell {
             if case .matches(let text) = f.trailing { matches = text }
             return .init(page: f.page, query: f.query, matches: matches, none: f.trailing == .notFound ? true : nil, focus: f.focus)
         }
-        let extras = PageExtras(link: linkState(shown), find: find, popups: popups.isEmpty ? nil : popups, history: pageTurn.history.flatMap { shown.contains($0.page) ? $0 : nil })
-        return extras.link == nil && extras.find == nil && extras.popups == nil && extras.history == nil ? nil : extras
+        let extras = PageExtras(link: linkState(shown), find: find, popups: popups.isEmpty ? nil : popups, history: pageTurn.history.flatMap { shown.contains($0.page) ? $0 : nil },
+                                asks: asksState(shown), insecure: DeveloperBarAddress.glyph(url: shownURL) == .insecure ? true : nil)
+        return extras.link == nil && extras.find == nil && extras.popups == nil && extras.history == nil && extras.asks == nil && extras.insecure == nil ? nil : extras
     }
 
     private func linkState(_ shown: [UUID]) -> PageExtras.Link? {
@@ -179,6 +185,7 @@ extension Shell {
             }
         // `n`: that one, else all.
         case "popup": openPopups(command.n, of: page)
+        case "answer": return answer(page: page, command)
         case "allowPopups": order("allowPopups", id: page, n: command.on == true ? 1 : 0)
         default: return false
         }
@@ -302,6 +309,7 @@ extension Shared {
     func pageWent(_ id: UUID) {
         popups[id] = nil
         popupsAllowed.remove(id)
+        pageAsks[id] = nil
         for shell in windows.values {
             shell.pageTurn.link.gone(id)
             if shell.pageTurn.find?.page == id { shell.pageTurn.find = nil }

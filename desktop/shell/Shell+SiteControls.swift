@@ -11,6 +11,8 @@ struct SiteControlsState: Encodable, Equatable {
     var canBoost: Bool
     var boosts: [DesktopBoosts.Row]
     var secure: Bool
+    /// The page came with a certificate to show.
+    var certificate: Bool?
     /// The pinned badge and the picker's ring on a light popover (SiteControlCenterTones); nil without a theme colour.
     var accent: String?
 
@@ -38,6 +40,7 @@ extension Shell {
         return .init(tiles: extensions.tiles, more: DesktopExtensions.more(boosts: canBoost),
                      settings: siteSettings, canBoost: canBoost, boosts: canBoost ? DesktopBoosts.onSite(shownURL, BoostStore.shared.boosts) : [],
                      secure: ConnectionSecurity.isSecure(url: shownURL, status: shownPage.flatMap { connections[$0] }),
+                     certificate: shownPage.flatMap { connections[$0] }?.secureConnection == true ? true : nil,
                      accent: SiteControlCenterTones.lightAccent(themeColor: theme.flatMap { $0.accent ?? $0.colors.first }).map(DesktopPalette.css))
     }
 
@@ -115,6 +118,7 @@ extension Shell {
     private func act(site action: String) -> Bool {
         switch action {
         case "copyURL": perform("copyURL")
+        case "certificate": order("showCertificate", id: shownPage)
         case "clearCache": clear(.cache)
         case "clearCookies": clear(.cookies)
         case "clearSiteData": clear(.siteData)

@@ -903,6 +903,45 @@ void Pages() {
   cra_shell_window_closed(window.c_str());
   Turn(here);
 
+  // A page's own dialog, over it alone.
+  const auto asks = [&](int n, int kind) {
+    return Send(R"({"do":"pageAsked","id":")" + source + R"(","n":)" + std::to_string(n) + R"(,"x":)" + std::to_string(kind) + R"(,"title":"source.test says","text":"Name?","url":"Crab"})");
+  };
+  const auto presses = [&](int n, const std::string& text) { return Send(R"({"do":"page","title":"answer","id":")" + source + R"(","n":)" + std::to_string(n) + R"(,"text":")" + text + "\"}"); };
+  Expect(Selected() == source && asks(1, 2) && Has("\"asks\":[{") && Has("\"input\":\"Crab\"") && Has("source.test says"), "prompt() is asked over the page");
+  Until([&] { return orders.find("focusInterface") != std::string::npos; }, "and has the keys");
+  Expect(!asks(2, 0), "one at a time");
+  orders.clear();
+  Expect(presses(0, "Lobster") && orders.find(R"("do":"answerPage")") != std::string::npos && orders.find(R"("text":"ok")") != std::string::npos && orders.find("Lobster") != std::string::npos && !Has("\"asks\""), "OK sends what is typed");
+  Until([&] { return orders.find("focusPage") != std::string::npos; }, "and the page has the keys again");
+  orders.clear();
+  Expect(asks(3, 1) && presses(1, "") && orders.find(R"("text":"cancel")") != std::string::npos && !presses(0, ""), "Cancel, once");
+  Expect(asks(4, 0) && !Send(R"({"do":"pageAskGone","id":")" + source + R"(","n":3})") && Send(R"({"do":"pageAskGone","id":")" + source + R"(","n":4})") && !Has("\"asks\""), "Chromium takes one back");
+  Expect(asks(5, 0) && Has("\"asks\""), "one more");
+  const std::string beside = open("http://plain.test/");
+  Expect(!Has("\"asks\"") && Has("\"insecure\":true") && Send(R"({"do":"selectTab","id":")" + source + "\"}") && Has("\"asks\"") && presses(0, ""), "which stays with its tab");
+  Expect(Send(R"({"do":"closeTab","id":")" + beside + "\"}") && answers(beside, true), "closed");
+
+  // "Save password?"
+  const std::string password = R"({"do":"passwordAsked","n":9,"id":")" + source + R"(","title":"source.test","text":"crab"})";
+  orders.clear();
+  Expect(Send(password) && Has("Save password for source.test?") && !Send(password) && Send(R"({"do":"dialog","n":2})") && orders.find(R"("do":"answerPassword")") != std::string::npos && orders.find(R"("text":"never")") != std::string::npos,
+         "a password is saved from Cra's sheet, one at a time");
+  orders.clear();
+  Expect(Send(password) && !Send(R"({"do":"passwordAskGone","n":8})") && Send(R"({"do":"passwordAskGone","n":9})") && !Has("Save password") && orders.find("answerPassword") == std::string::npos, "and Chromium takes it back");
+
+  // DNS over HTTPS: what Chromium has, and what it is told.
+  orders.clear();
+  Expect(Send(R"({"do":"openSettings","title":"privacy"})") && orders.find(R"("do":"secureDNS")") != std::string::npos && !Has("DNS over HTTPS"), "Settings asks what it is");
+  Expect(Send(R"({"do":"secureDNS","on":false,"text":"automatic","title":""})") && Has("DNS over HTTPS") && Has("\"value\":\"automatic\""), "and shows it");
+  orders.clear();
+  Expect(Send(R"({"do":"setSetting","title":"secureDNS","url":"off"})") && orders.find(R"("text":"off")") != std::string::npos && Has("\"value\":\"automatic\""), "a pick is Chromium's to make");
+  Expect(Send(R"({"do":"secureDNS","on":false,"text":"off","title":""})") && Has("Lookups go in plain text"), "and then it is");
+  orders.clear();
+  Expect(Send(R"({"do":"setSetting","title":"secureDNS","url":"custom"})") && Has("Custom provider") && orders.find("secureDNS") == std::string::npos, "Custom asks for an address first");
+  Expect(Send(R"({"do":"setSetting","title":"secureDNSCustom","url":"dns.test"})") && Has("Enter one or more https") && orders.find("secureDNS") == std::string::npos, "a wrong one is said");
+  Expect(Send(R"({"do":"setSetting","title":"secureDNSCustom","url":"https://dns.test/q"})") && orders.find("https://dns.test/q") != std::string::npos && Send(R"({"do":"closeSettings"})"), "a right one is sent");
+
   // Another program.
   const auto wants = [&](int n) { return Send(R"({"do":"appAsked","id":")" + source + R"(","n":)" + std::to_string(n) + R"(,"title":"Mail","text":"mailto","url":"https://source.test","on":true})"); };
   orders.clear();
