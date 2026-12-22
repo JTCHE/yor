@@ -122,12 +122,13 @@ test("clipboard_test", async () => {
   const [x, y] = (await row("One")).split(" ").map(Number);
   await real(`drag ${x} ${y} ${x} 600`);
   await real(`release ${x} 600`);
-  await real(`move ${x + 5} 560`);
+  let step = 0;
+  await until("the pointer moves on, the drag over", async () => { await real(`move ${x + 5 + (step++ % 9)} 560`); return two.eval("document.hasFocus()"); });
   await keeps("a tab dragged", two, "wordsTwo");
   await tap("Control_L+Tab");
   await until("a quick Ctrl+Tab goes to the last tab", async () => (await shown(ui)) === "One");
   await keeps("after it", one, "wordsOne");
-  await real("click 200 84");
+  await real(`click ${await at(ui, "[data-address]", [200, 600])}`);
   await until("the address, clicked, has the keys", () => ui.eval(`document.hasFocus() && document.activeElement?.matches("input")`));
   picture("address");
   await tap("Escape", "Escape");
