@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """make_update.py <folder>: releases to update to, as GitHub has them (list_server.py), signed with a key made here for this run:
 updates-good, and updates-unsigned, -forged, -old and -damaged that must be refused. Beside them, an installed folder and an AppImage."""
-import base64
 import hashlib
 import json
+import os
 import pathlib
 import shutil
 import subprocess
@@ -30,16 +30,22 @@ def package(folder, version):
     program(folder / "cra-browser", version)
 
 
+SCRIPT = pathlib.Path(__file__).resolve().parents[2] / "scripts/update-key.sh"
+
+
 def key(name):
-    run("openssl", "genpkey", "-algorithm", "ed25519", "-out", at / name)
-    return run("openssl", "pkey", "-in", at / name, "-pubout", "-outform", "DER")[-32:]
+    """As the person who publishes makes theirs; what it prints is UpdateKey.swift's line."""
+    line = run(SCRIPT, "make", at / name).decode().splitlines()[-1].strip()
+    (at / f"{name}.swift").write_text(line + "\n")
+    return line.split('"')[1]
 
 
 def sign(folder, name):
-    run("openssl", "pkeyutl", "-sign", "-inkey", at / name, "-rawin", "-in", folder / "SHA256SUMS", "-out", folder / "SHA256SUMS.sig")
+    """As the release workflow."""
+    subprocess.run([SCRIPT, "sign", folder], check=True, capture_output=True, env={**os.environ, "UPDATE_KEY_FILE": str(at / f"{name}.swift"), "DESKTOP_UPDATE_KEY": (at / name).read_text()})
 
 
-(at / "key.pub").write_text(base64.b64encode(key("key")).decode())
+(at / "key.pub").write_text(key("key"))
 key("other")
 package(at / "installed", OLD)
 program(at / "Cra of mine.AppImage", OLD)

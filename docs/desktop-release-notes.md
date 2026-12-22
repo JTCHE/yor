@@ -9,7 +9,7 @@ An alpha of Cra for Linux and Windows, for testing. Expect bugs, and keep your o
 | Others | `.AppImage` | make it executable, then open it |
 | Without installing for everyone | `cra-linux-x64.tar.zst` | unpack it and run `cra/install.sh` |
 
-There are no automatic updates yet: install the next one over this one. Your data stays.
+The next one: install it over this one. Your data stays. Cra says when it is out and, for the Windows installer, the AppImage and the folder, installs it by itself once releases are signed.
 
 New in this one:
 

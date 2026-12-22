@@ -1,13 +1,14 @@
 #!/bin/bash
 # package-windows.sh [folder or zip] [output folder]: Cra's installer for Windows, made on Linux with NSIS
 # (desktop/windows/cra.nsi): <output>/cra-setup-x64.exe, default build/windows. It takes what
-# scripts/build-chromium-windows.sh zip makes, or that folder unpacked. VERSION: what Settings > Apps shows.
+# scripts/build-chromium-windows.sh zip makes, or that folder unpacked. VERSION, 0.1.0 or 0.1.0-alpha.1: what it says it is,
+# and updates from; without one it never updates (docs/desktop-updates.md). Settings > Apps shows its three numbers.
 # FAST=1 compresses less, for a try. The installer isn't signed: SmartScreen warns about it.
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 FROM="$(realpath "${1:-${CHROMIUM_WIN_ROOT:-$HOME/chromium-cra-win}/cra-win-x64.zip}")"
 mkdir -p "${2:-$REPO/build/windows}"; OUT="$(cd "${2:-$REPO/build/windows}" && pwd)"
-VERSION="${VERSION:-$(cat "$REPO/scripts/stable-version")}"
+FULL="${VERSION:-}"; VERSION="${VERSION:-$(cat "$REPO/scripts/stable-version")}"; VERSION="${VERSION%%-*}"
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "VERSION must be three numbers: $VERSION" >&2; exit 2; }
 IMAGE=cra-nsis:3.11
 podman image exists "$IMAGE" || podman build -t "$IMAGE" - <<END
@@ -26,7 +27,7 @@ for each in chrome.exe chrome.dll cra/CraShell.dll cra/ui/index.html; do
 done
 python3 -I "$REPO/desktop/windows/registration.py" nsis "$WORK/registration.nsh"
 python3 -I "$REPO/engine/chromium/windows_icon.py" "$WORK/cra.ico" "$WORK/side.bmp"
-echo "$VERSION" > "$WORK/mark"
+echo "$VERSION" > "$WORK/mark"; echo "$FULL" > "$WORK/version"
 rm -f "$OUT/cra-setup-x64.exe"
 podman run --rm --init --network none --userns=keep-id --security-opt label=disable -e HOME=/tmp -v "$REPO":/repo:ro -v "$FROM":/cra:ro \
   -v "$WORK":/work:ro -v "$OUT":/out "$IMAGE" makensis -V2 -WX ${FAST:+-X"SetCompress off"} -DREPO=/repo -DCRA=/cra -DWORK=/work \

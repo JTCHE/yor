@@ -299,7 +299,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Barre d'adresse : édition sur place, suggestions, Reader | absent | Tout | non | S | D | `TabsLinksPages.swift` |
 | Système : mémoire, énergie, sons | absent | Tout | non | S | C | `SystemPages.swift` |
 | Traduction, langue | partiel | Langues et correcteur oui ; traduction non | oui | M | J | `TranslatePopover.swift` |
-| Mises à jour et canal | absent | Tout | non | S | H | `SystemPages.swift` |
+| Mises à jour et canal | partiel | Le canal New/Stable ; à sa place, un choix : seules, seulement prévenir, jamais | non | S | H | `SystemPages.swift`, `DesktopUpdate.swift` |
 | Mesure des performances | absent | Tout | non | M | L | `PerformancePane.swift` |
 | Retour haptique du pavé tactile | sans objet | Pavés tactiles d'Apple |  |  |  | `SidebarModel.swift` |
 | Moteur de Safari par site | sans objet | WebKit d'Apple |  |  |  | `SiteEnginesView.swift` |
@@ -326,7 +326,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 
 | Sur Mac | État | Ce qui manque | C++ | Taille | Lot | Où |
 |---|---|---|---|---|---|---|
-| Mises à jour automatiques (Sparkle) | absent | Rien ne prévient : ni les corrections de sécurité ni les versions. Windows : relancer l'installeur ; Linux : paquets ou avis | non | L | H | `SoftwareUpdater.swift` → nouveau `Updates.swift` |
+| Mises à jour automatiques (Sparkle) | partiel | Le redémarrage tout seul quand la personne est absente, la reprise d'un téléchargement. Jamais essayé sur un vrai Windows ni depuis GitHub, et rien n'est installé tant que la clé publique manque ([desktop-updates.md](desktop-updates.md)) | non | L | H | `SoftwareUpdater.swift` → `Updates.swift`, `DesktopUpdate.swift` |
 | Notifications du système | partiel | Celles de Chromium ; celle de Windows, une fois Cra fermé, n'a pas été essayée | oui | S | H | `SystemNotificationCenter.swift`, `registration.py` |
 | Touches de lecture du clavier, panneau de lecture du système | partiel | Chromium parle à Windows et à MPRIS ; jamais essayé, et le nom affiché peut être Chromium | oui | S | C | `NowPlaying.swift` |
 | Liste de la barre des tâches (menu du Dock) | partiel | Linux : New Window et Incognito. Windows : celle de Chromium, à vérifier ; ni Little Window ni espaces | oui | S | H | `cra.desktop` |
@@ -433,9 +433,9 @@ Taille et couleurs des onglets, barre à droite, sites sombres, transparence, ma
 Mises à jour, notifications, raccourci global, liste de la barre des tâches, essais sur de vrais postes.
 
 - **Lignes** : À propos de Cra, version copiée d'un clic ; Aide ▸ Dépannage (données, infos, diagnostics) ; Premier lancement : animation, import, favoris, thème ; Import d'Arc, Dia, Chrome, Edge, Firefox ; Un raccourci sur les autres claviers (AZERTY…) ; Raccourci Little Window depuis une autre application ; Films protégés (Widevine) ; Synchro par un dossier ; Mises à jour et canal ; Mises à jour automatiques (Sparkle) ; Notifications du système ; Liste de la barre des tâches (menu du Dock) ; Avancée et pastille sur l'icône ; Clair ou sombre du système ; Navigateur par défaut ; Raccourci global ; Clavier chinois, japonais, coréen ; Écrans à 125 %, 150 %, 200 % ; Plusieurs écrans, échelles différentes ; Trousseau (GNOME, KDE, Windows) ; Installeur signé, paquets, magasins ; Textes de Chromium.
-- **Commandes** : `rebuildArcProfiles`, `checkForUpdates`, `revealData`, `copyAppInfo`.
+- **Commandes** : `rebuildArcProfiles`, `revealData`, `copyAppInfo`.
 - **À suivre sur Mac** : `SoftwareUpdater.swift`, `UpdateBanner.swift`, `GlobalHotkey.swift`, `SystemNotificationCenter.swift`, `SystemPages.swift`.
-- **Fichiers touchés** : `desktop/linux`, `desktop/windows`, `scripts/package-*` ; nouveaux `Updates.swift`, `Update.svelte`, `cra_desktop/global_keys.cc`, `taskbar.cc`.
+- **Fichiers touchés** : `desktop/linux`, `desktop/windows`, `scripts/package-*` ; nouveaux `cra_desktop/global_keys.cc`, `taskbar.cc`.
 - **Essais** : `installer_test`, `package_test`, nouveau `update_test` (fausse version servie en local) ; une liste à cocher sur Windows 11, GNOME et KDE.
 
 ### Troisième temps
@@ -485,7 +485,7 @@ MCP, carte de membre, icône au choix, accessibilité, écran tactile, performan
 Celles de `KeyBindings.swift`. Une commande absente n'est ni proposée ni prise au clavier : la touche va à la page.
 
 - **fait** (100) : `newTab`, `newWindow`, `newBlankWindow`, `newIncognitoWindow`, `newLittleWindow`, `reopenClosedTab`, `editURL`, `newFolder`, `newSpace`, `newProfile`, `newBoost`, `closeWindow`, `closeTab`, `savePageAs`, `print`, `copyURL`, `copyURLMarkdown`, `find`, `findNext`, `findPrevious`, `toggleSidebar`, `toggleToolbar`, `appearanceAutomatic`, `appearanceLight`, `appearanceDark`, `collapsePinned`, `stop`, `exit`, `reload`, `hardReload`, `clearCache`, `clearCookies`, `clearSiteData`, `openPasswords`, `resetZoom`, `zoomIn`, `zoomOut`, `viewSource`, `devTools`, `inspectElement`, `jsConsole`, `cast`, `taskManager`, `pictureInPicture`, `addSplitView`, `addRightSplit`, `addBottomSplit`, `closeSplitPane`, `separateFromSplit`, `expandSplitPane`, `flipSplitOrientation`, `nextSplitPane`, `previousSplitPane`, `focusPaneLeft`, `focusPaneRight`, `focusPaneUp`, `focusPaneDown`, `nextSpace`, `previousSpace`, `changeProfile`, `manageSpaces`, `pinTab`, `nextTab`, `previousTab`, `revealTab`, `recentTab`, `recentTabBackward`, `recentTabAllSpaces`, `recentTabAllSpacesBackward`, `clearToday`, `favoriteTab`, `renameTab`, `duplicateTab`, `openTabInLittleWindow`, `newTabInGroup`, `resetTab`, `unloadTab`, `collapseAllFolders`, `expandAllFolders`, `manageExtensions`, `openExtensions`, `goBack`, `goForward`, `viewArchive`, `showArchive`, `clearArchive`, `openLibrary`, `viewDownloads`, `viewBoosts`, `viewMedia`, `promoteLittleWindow`, `littleWindowOpenInMenu`, `closeLittleWindows`, `settings`, `importData`, `clearBrowsingData`, `languageSettings`, `releaseNotes`, `replacePinWithCurrent`, `newDocument`.
-- **absent** (35) : `newEasel`, `share`, `capturePage`, `newChatGPTMessage`, `captureFullPage`, `capturePortrait`, `installApp`, `notifyMe`, `copyURLQuote`, `pasteAndGo`, `useSelectionForFind`, `jumpToSelection`, `toggleDarkWebsites`, `toggleDarkWebsiteForSite`, `readerMode`, `toggleDeveloperMode`, `editTheme`, `renameSpace`, `deleteSpace`, `joinNextMeeting`, `newGroupWithTab`, `muteTab`, `pauseAllMedia`, `resetSpaceTabs`, `viewEasels`, `stayOnTop`, `quickActions`, `shareCra`, `setDefaultBrowser`, `connectAgent`, `rebuildArcProfiles`, `checkForUpdates`, `essentialShortcuts`, `revealData`, `copyAppInfo`.
+- **absent** (34) : `newEasel`, `share`, `capturePage`, `newChatGPTMessage`, `captureFullPage`, `capturePortrait`, `installApp`, `notifyMe`, `copyURLQuote`, `pasteAndGo`, `useSelectionForFind`, `jumpToSelection`, `toggleDarkWebsites`, `toggleDarkWebsiteForSite`, `readerMode`, `toggleDeveloperMode`, `editTheme`, `renameSpace`, `deleteSpace`, `joinNextMeeting`, `newGroupWithTab`, `muteTab`, `pauseAllMedia`, `resetSpaceTabs`, `viewEasels`, `stayOnTop`, `quickActions`, `shareCra`, `setDefaultBrowser`, `connectAgent`, `rebuildArcProfiles`, `essentialShortcuts`, `revealData`, `copyAppInfo`.
 - **sans objet** (1) : `allowAppleEventsJavaScript`.
 
 Les suites numérotées (`splitPane1`…, `item1` à `item9`, `space1`…, `moveTabToSpace1`…) et celles des dossiers dynamiques sont faites.
