@@ -6,6 +6,7 @@
   import Favicon from "./Favicon.svelte";
   import BoostList from "./BoostList.svelte";
   import type { Command, LibraryAct, LibraryPage, LibraryRow, LibraryState, ShellState } from "./host";
+  import EaselGrid from "./EaselGrid.svelte";
   import Icon from "./Icon.svelte";
   import { column, rail } from "./library";
   import Media from "./Media.svelte";
@@ -90,7 +91,8 @@
       {/if}
       {#if library.page === "media" && library.media}{#key library.page}<Media {library} media={library.media} {dark} {send} {open} {show} {scrolled} />{/key}
       {:else}
-      {#if library.page === "boosts"}<BoostList boosts={library.boosts ?? []} {dark} {send} {open} />
+      {#if library.page === "easels" && library.easels}<EaselGrid easels={library.easels} {send} {open} />
+      {:else if library.page === "boosts"}<BoostList boosts={library.boosts ?? []} {dark} {send} {open} />
       {:else}<div class="list" onscroll={scrolled}>
         {#each library.days as day (day.day)}
           <h4>{day.day}</h4>
@@ -115,7 +117,7 @@
         {/each}
       </div>{/if}
       {#if library.empty}{#key library.page}
-        <div class="empty"><Icon name={library.page === "archive" ? "archive" : library.page === "boosts" ? "brush" : "downCircle"} size={56} line={2.6} /><strong>{library.empty.title}</strong>{#if library.empty.detail}<p>{library.empty.detail}</p>{/if}</div>
+        <div class="empty"><Icon name={library.page === "archive" ? "archive" : library.page === "easels" ? "scribble" : library.page === "boosts" ? "brush" : "downCircle"} size={56} line={2.6} /><strong>{library.empty.title}</strong>{#if library.empty.detail}<p>{library.empty.detail}</p>{/if}</div>
       {/key}{/if}
       {/if}
     {/if}

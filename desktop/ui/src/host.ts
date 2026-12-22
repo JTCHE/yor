@@ -9,6 +9,8 @@ export interface Row {
   live?: { icon?: string; busy?: boolean; warning?: { symbol: string; help: string }; help: string; status?: { text: string; url?: string }; menuTitle: string; menu: LiveMenuRow[][] };
   /** A live folder's tab: its plugin, whose icon it shows; and the line under a title. */
   liveIcon?: string; subtitle?: string;
+  /** An easel, which the interface draws: it has no address. */
+  easel?: boolean;
   /** Its own icon, a PNG in base64; `inked`: black, light in a dark space. */
   icon?: string; inked?: boolean;
   /** A New Tab: the Cra mark is its icon. */
@@ -82,7 +84,7 @@ export interface BlockListsState {
 export interface ShortcutRow { id: string; name: string; keys: string[]; custom: boolean; priority: string; conflicts: string[] }
 export type LibraryPage = "media" | "downloads" | "easels" | "spaces" | "boosts" | "archive";
 export type LibraryAct = "open" | "show" | "leave" | "search" | "more" | "filter" | "chip" | "restore" | "view" | "remove" | "copyLink" | "openFolder" | "moveSpace"
-  | "mediaOn" | "mediaFolder" | "mediaOpen" | "mediaCopy" | "mediaShow" | "mediaHide";
+  | "easelOpen" | "easelShare" | "easelDelete" | "mediaOn" | "mediaFolder" | "mediaOpen" | "mediaCopy" | "mediaShow" | "mediaHide";
 export interface LibraryRow { id: string; title: string; detail: string; url?: string; download?: Download; tip?: string }
 /** Library ▸ Media (Shell+Media.swift): its folders on every page, its files on its own. */
 export interface MediaFile { path: string; name: string; video: boolean; age: string; stamp: number; cloud?: boolean }
@@ -99,11 +101,37 @@ export interface BoostEditorState {
 /** The picker's menu, at the click in the panes' area. */
 export interface BoostPick { x: number; y: number; rows: { action: string; title: string; off: boolean }[] }
 export interface BoostState { editor: BoostEditorState; shelf?: Record<"bar" | "separator" | "cream" | "creamHover" | "ink" | "text", string>; pick?: BoostPick }
+/** What an easel has on it, as drawn (CraCore's DesktopEaselEditor.Drawn). */
+export interface EaselItem {
+  id: string; kind: "text" | "ellipse" | "rectangle" | "arrow" | "freehand" | "image" | "link" | "capture"; frame: Place; colour: string; text?: string; size?: number; style?: "standard" | "serif" | "wide" | "mono"; fixed?: boolean;
+  /** x and y in turn: an arrow with its two flares, or a stroke. */
+  points?: number[]; file?: string; icon?: string; alt?: string; url?: string; title?: string; video?: boolean; live?: boolean;
+  buttons?: { name: "open" | "showLive" | "showScreenshot"; title: string; at: Place }[];
+}
+export interface EaselMenuRow { action: string; title: string; on?: boolean; off?: boolean; key?: string; under?: EaselMenuRow[] }
+/** An easel on screen (Shell+Easels.swift), in the tab, the Peek or the Little Window `page`; its pictures are in `folder`, a live page's at `shots`. */
+export interface EaselState {
+  page: string; folder: string; shots?: Record<string, number>;
+  board: {
+    id: string; title: string; titleStyle?: EaselItem["style"]; titleSize: number; items: EaselItem[]; tool: string; picked: string[]; resizes: boolean; titlePicked: boolean; typing?: string;
+    band?: Place; preview?: EaselItem; guides: { vertical: boolean; at: number; from: number; to: number }[]; space?: { y: number; line: boolean; moves: string[] };
+    picker?: { box: Place; rows: { shade: string; colour: string; name: string; on?: boolean }[][] };
+    look: Record<"canvas" | "peek" | "ink" | "bar" | "glyph" | "picked" | "hover" | "line" | "pill" | "pillText" | "pillStep", string>;
+    menu?: { n: number; x: number; y: number; groups: EaselMenuRow[][] }; zoom?: { n: number; to: "zoomIn" | "zoomOut" | "resetZoom" };
+  };
+}
+/** What a hand does on an easel (DesktopEaselEditor.Event). */
+export interface EaselEvent {
+  act: string; x?: number; y?: number; clicks?: number; extend?: boolean; free?: boolean; keep?: boolean; edge?: number; scale?: number; view?: Place; item?: string; text?: string; longest?: number; height?: number;
+  points?: number[]; n?: number; width?: number; at?: number[];
+}
+/** Library ▸ Easels: each one's pictures are in `folder`, under its id. */
+export interface EaselTiles { folder: string; tiles: { id: string; title: string; items: EaselItem[]; box?: Place; picture?: string }[] }
 /** The Library in the sidebar's place (Shell+Library.swift). */
 export interface LibraryState {
   page: LibraryPage; pages: { id: LibraryPage; title: string }[]; fromHidden: boolean; prompt: string; query: string; hasFilter: boolean; filterActive: boolean;
   filter?: { title: string; questions: { title: string; chips: { id: string; label: string; on: boolean }[] }[] };
-  days: { day: string; rows: LibraryRow[] }[]; more: boolean; empty?: { title: string; detail?: string }; canClear: boolean; media?: MediaState; boosts?: BoostRow[];
+  days: { day: string; rows: LibraryRow[] }[]; more: boolean; empty?: { title: string; detail?: string }; canClear: boolean; media?: MediaState; boosts?: BoostRow[]; easels?: EaselTiles;
   /** A left press on the page beside leaves it. */
   besideLeaves?: boolean;
 }
@@ -244,6 +272,9 @@ export interface ShellState {
   /** Help ▸ Essential Keyboard Shortcuts is open: its rows, with the keys there are here. */
   /** When the open tab's load began, in milliseconds since 1970. */
   loadingSince?: number;
+  easels?: EaselState[];
+  /** A share link in the making: each picture is drawn at its size and given back. */
+  easelShrink?: { n: number; pictures: { file: string; path: string; side: number }[] };
   essentials?: { title: string; detail: string; keys: string[] }[];
 }
 /** A row of the "⋯" menu; without an action a menu, a page to open or a line that only says something. */
@@ -278,7 +309,7 @@ export interface Place { x: number; y: number; width: number; height: number }
 export interface BarItem { kind: "back" | "forward" | "reload" | "extension" | "toggleSidebar" | "sites" | "addSplit" | "options" | "close" | "none"; enabled: boolean; id?: string; onHover: boolean }
 export interface PaneBarState { left: BarItem[]; right: BarItem[]; lead: string; host: string; path: string; loading: boolean; fill?: string; ink?: string; dim?: string; hover?: string; rule?: string }
 export interface PaneMenuRow { action: string; title: string; on?: boolean; under?: PaneMenuRow[] }
-export interface PaneState { id: string; title: string; frame: Place; focused: boolean; empty: boolean; /** Its whole address, when a click edits it in place. */ edit?: string; bar?: PaneBarState; options: PaneMenuRow[][] }
+export interface PaneState { id: string; title: string; frame: Place; focused: boolean; empty: boolean; easel?: boolean; /** Its whole address, when a click edits it in place. */ edit?: string; bar?: PaneBarState; options: PaneMenuRow[][] }
 export interface PanesState {
   panes: PaneState[]; pins: Tile[]; dividers: { frame: Place; sideways: boolean }[]; pill: number; pillHover: number; ring?: string; ringed?: string; glow: boolean;
   region?: { frame: Place; label?: string }; replaces?: string;
@@ -292,7 +323,7 @@ export interface LittleState {
 }
 export interface PeekState {
   id: string; url: string; title: string; phase: "finding" | "opening" | "shown" | "asking" | "leaving"; origin?: number[]; target?: number[];
-  hold?: { call: boolean; help: string }; press?: { control: string; n: number }; bar?: PaneBarState; fill: string; ink: string;
+  hold?: { call: boolean; help: string }; press?: { control: string; n: number }; bar?: PaneBarState; easel?: boolean; fill: string; ink: string;
 }
 /** `icon` is a PNG in base64, 28 px with its badge; `menu` rows without an action only say something. */
 export interface Tile { id: string; name: string; icon?: string; pinned: boolean; ringed: boolean; menu: { action: string; title: string }[][] }
@@ -355,6 +386,8 @@ export type Command =
   | { do: "perform"; title: string }
   /** A row's menu (Shell+Menu.swift); `url` is the space it goes to. */
   | { do: "act"; id: string; title: string; url?: string }
+  /** Done on the easel in the page `id`; "shrunk": a picture of `easelShrink`, for no page. */
+  | { do: "easel"; id?: string; easel: EaselEvent }
   | { do: "renameItem"; id: string; title?: string }
   /** `url` is the list's or the folder's id. */
   | { do: "moveItem"; id: string; url: string; n?: number; /** With Alt held: a copy. */ on?: boolean }

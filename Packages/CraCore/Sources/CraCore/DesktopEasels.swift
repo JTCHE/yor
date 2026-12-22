@@ -272,7 +272,9 @@ public struct DesktopEaselEditor: Sendable {
                 (picked, typing) = ([id], id)
             } else { (picked, typing, titlePicked) = ([], nil, true) }
         case "finish":
-            typing = nil
+            // A box left for another says so once that one has the keyboard.
+            guard e.item == typing || e.item == nil else { return [] }
+            if e.item != nil { typing = nil }
             typed = false
             if e.item == nil { titlePicked = false }
         case "type": return type(e)
@@ -871,6 +873,12 @@ public enum DesktopEasels {
         var grab = Easel.cornerGrab
         var tileScale = Double(EaselTileHover.scale), tileSeconds = EaselTileHover.duration, tileRest = Double(EaselTileHover.restFill), tileHover = Double(EaselTileHover.hoverFill)
         var zooms = [-20.0, -1, 0, 0.5, 3, 20].map { [$0, Easel.magnification(zoomLevel: $0)] }
+        struct Pinch: Encodable { var to, from, home: Easel.Rect; var pointer: Double; var gives: Double }
+        var pinches: [Pinch] = {
+            func r(_ x: Double, _ w: Double) -> Easel.Rect { .init(x: x, y: 40, width: w, height: 600) }
+            let cases: [(Easel.Rect, Easel.Rect, Double)] = [(r(120, 1000), r(0, 900), 300), (r(200, 700), r(0, 900), 450), (r(-50, 700), r(0, 900), 10), (r(1100, 700), r(1000, 900), 1500), (r(700, 950), r(600, 900), 800)]
+            return cases.map { .init(to: $0, from: $1, home: Easel.home(width: 900), pointer: $2, gives: Easel.pinched(to: $0, from: $1, home: Easel.home(width: 900), pointer: $2).x) }
+        }()
         var extents: [Extent] = {
             func r(_ x: Double, _ y: Double, _ w: Double, _ h: Double) -> Easel.Rect { .init(x: x, y: y, width: w, height: h) }
             let cases: [(Double, [Easel.Rect], Easel.Rect, Easel.Rect?)] = [

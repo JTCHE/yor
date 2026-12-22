@@ -4,6 +4,8 @@
   import BoostEditor from "./BoostEditor.svelte";
   import { boost, look as boostLook, pickMenu } from "./boosts";
   import CommandBar from "./CommandBar.svelte";
+  import Easel from "./Easel.svelte";
+  import { shrunk, small } from "./easels";
   import Elsewhere from "./Elsewhere.svelte";
   import type { BoostPick, Command, Host, LibraryState, Row, ShellState, IconOf, WindowTold } from "./host";
   import { held, rightAlt, shellKey } from "./keys";
@@ -238,6 +240,8 @@
   /** Add Split View's pane has no page yet. */
   const tab = $derived(row?.url ? row : undefined);
   const panes = $derived(shell?.panes);
+  const easel = $derived(row?.easel && !panes ? shell?.easels?.find((e) => e.page === row.id) : undefined);
+  const peekEasel = $derived(shell?.easels?.find((e) => e.page === shell?.peek?.id));
   const away = (id: string) => shell?.elsewhere.includes(id) ?? false;
   const colours = $derived(space && coloursOf(space));
   const busy = $derived(!!menu || !!shell?.page?.history || !!picking || !!media || !!shell?.makingSpace || !!shell?.settings || !!shell?.importing || !!shell?.update || !!shell?.dialog || !!shell?.essentials || !!shell?.profileDialog || !!shell?.switcher || !!shell?.theme || !!shell?.siteControls || !!shell?.ring || !!shell?.little?.menu || !!shell?.little?.extensionsOpen);
@@ -251,7 +255,7 @@
     if (!row || !hole) return undefined;
     const { x: left, y: top } = hole, mid = { x: left + hole.width / 2, y: top + hole.height / 2 };
     // A page under its bar is square at the top.
-    const pages = panes ? panes.panes.filter((p) => !p.empty && !away(p.id)).map((p) => ({ x: left + p.frame.x, y: top + p.frame.y + (p.bar ? 32 : 0), w: p.frame.width, h: p.frame.height - (p.bar ? 32 : 0), t: p.bar ? 0 : 6 }))
+    const pages = panes ? panes.panes.filter((p) => !p.empty && !p.easel && !away(p.id)).map((p) => ({ x: left + p.frame.x, y: top + p.frame.y + (p.bar ? 32 : 0), w: p.frame.width, h: p.frame.height - (p.bar ? 32 : 0), t: p.bar ? 0 : 6 }))
       : tab && !away(tab.id) ? [{ x: left, y: top, w: hole.width, h: hole.height, t: 6 }] : [];
     if (!pages.length) return undefined;
     return allBut(pages.map(({ x, y, w, h, t }) => cut({ x: mid.x + (x - mid.x) * back.x, y: mid.y + (y - mid.y) * back.y, w: w * back.x, h: h * back.y }, t, 6)));
@@ -301,7 +305,7 @@
     return pane ? { x: hole.x + pane.frame.x, y: hole.y + pane.frame.y + bar, w: pane.frame.width, h: pane.frame.height - bar } : { x: hole.x, y: hole.y, w: hole.width, h: hole.height };
   };
   const corners = $derived(peek?.bar ? 0 : peekLook.corner), under = $derived(peek?.bar ? peekLook.bar : 0);
-  const peekHole = $derived(peek && peekLanded ? { x: peekCard.x, y: peekCard.y + under, w: peekCard.w, h: peekCard.h - under } : undefined);
+  const peekHole = $derived(peek && peekLanded && !peek.easel ? { x: peekCard.x, y: peekCard.y + under, w: peekCard.w, h: peekCard.h - under } : undefined);
   const peekCut = $derived(peekHole && allBut([cut(peekHole, corners, peekLook.corner)]));
   /** The same hole in the page's card, which is drawn scaled about its middle. */
   const mainCut = $derived.by(() => {
@@ -370,6 +374,22 @@
     tell(); // a window that is covered draws nothing, and observes nothing
     watch.observe(box);
     return () => watch.disconnect();
+  });
+
+  // A share link in the making: each picture drawn at the size asked, one at a time.
+  let shrinking: number | undefined;
+  $effect(() => {
+    const asked = shell?.easelShrink;
+    if (!asked || asked.n === shrinking) return;
+    shrinking = asked.n;
+    void (async () => {
+      for (const { file, path, side } of asked.pictures) {
+        const image = new Image();
+        image.src = small(path, side);
+        const text = await image.decode().then(() => shrunk(image, side, side <= 64), () => undefined);
+        send({ do: "easel", easel: { act: "shrunk", n: asked.n, at: [side], text: `${file}|${text ?? ""}` } });
+      }
+    })();
   });
 
   const covers = new Map<symbol, number[]>();
@@ -462,10 +482,11 @@
 
 {#if shell?.little && space}
   <div class={["window", { caption: shell.caption, full }]} style={colours} style:color-scheme="light dark" bind:this={frame}>
-    <Little little={shell.little} caption={!!shell.caption} back={shell.back} bar={!!shell.bar} bind:page {cover} {send} />
+    <Little little={shell.little} easel={shell.easels?.[0]} open={(items, x, y) => (menu = { items, x, y })} caption={!!shell.caption} back={shell.back} bar={!!shell.bar} bind:page {cover} {send} />
     <PageOver extras={shell.page} {spot} {cover} {send} />
     {#if shell.bar}<CommandBar bar={shell.bar} dark={shell.little.card} little={shell.little.card ? "card" : "window"} {send} />{/if}
     {#if shell.dialog}{#key shell.dialog.title}<Dialog dialog={shell.dialog} {send} />{/key}{/if}
+    {#if menu}<Menu {...menu} {send} pick={pickIcon} close={closeMenu} />{/if}
     {#if shell.permission}<div class="under">{#key shell.permission.n}<Permission permission={shell.permission} sidebar={false} width={0} {cover} {send} />{/key}</div>{/if}
     {#if shell.caption && !shell.little.card}<WindowButtons dark={!shell.little.tones.light} {told} {send} />{/if}
     {#if shell.toast}{#key shell.toast.n}<output class="little" {@attach cover()} in:fade={{ duration: 120 }} out:fade={{ duration: 180 }}>{shell.toast.text}</output>{/key}{/if}
@@ -503,7 +524,9 @@
       style:margin-left={reveal ? `${tabbed ? 0 : Math.max(0, inset - column)}px` : undefined} class={{ alone: !shell.sidebar, blank: !row, bare: panes || !row || away(row.id) }} bind:this={page} role="presentation" ondragover={overPanes} ondragleave={leavePanes} ondrop={dropOnPanes}>
       {#if shell.home}<Home page={shell.home} bar={shell.home.searching ? shell.bar : undefined} covered={busy} {send} open={(items, x, y, up, end) => (menu = { items, x, y, up, end })} />{/if}
       {#if panes}<Panes {panes} corner={corner?.id} {past} drags={!!shell.caption && !shell.peek} besideLibrary={library?.besideLeaves ? leaveBeside : undefined} settled={reveal === 1 ? wide : 0} window={shell.window} {away} slide={shell.slide} {cover} {send} open={(items, x, y, end) => (menu = { items, x, y, end })} {shell} />
-      {:else if tab && away(tab.id)}{#key tab.id}<Elsewhere window={shell.window} id={tab.id} {send} />{/key}
+      {:else if row && away(row.id)}{#key row.id}<Elsewhere window={shell.window} id={row.id} {send} />{/key}
+      {:else if easel}{#key easel.board.id}<Easel {easel} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}
+        {#if library?.besideLeaves}<div class="over" data-beside role="presentation" onpointerdown={leaveBeside}></div>{/if}
       {:else if drag.tab}<div class="over" {@attach cover()}></div>
       {:else if tab && !shell.home && library?.besideLeaves}<div class="over" data-beside {@attach cover(wide, reveal === 1, around)} role="presentation" onpointerdown={leaveBeside}></div>{/if}
       {#if shell.boost?.shelf}<ZapShelf shelf={shell.boost.shelf} zapped={shell.boost.editor.zapped} {send} />{/if}
@@ -515,7 +538,7 @@
     {/if}
     {#if peek}
       <div class="dismiss" style:left="{Math.max(peekLook.dismissInset, peekArea.x)}px" style:inset-block="{peekArea.y + peekLook.dismissInset}px {peekLook.dismissInset}px" style:right="{peekLook.dismissInset}px" role="presentation" onclick={() => send({ do: "peek", id: peek.id, title: "background" })}></div>
-      {#key peek.id}<Peek {peek} area={peekArea} card={peekCard} lands={(there) => (peekLanded = there)} {veil} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}
+      {#key peek.id}<Peek {peek} easel={peekEasel} area={peekArea} card={peekCard} lands={(there) => (peekLanded = there)} {veil} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}
     {/if}
     {#if shell.boost}{#key shell.boost.editor.id}<BoostEditor above={shell.caption ? buttonsEnd + 6 : 0} editor={shell.boost.editor} width={around} height={tall} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}{/if}
     <PageOver extras={shell.page} {spot} {cover} {send} />

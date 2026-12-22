@@ -194,6 +194,118 @@
   "pillPoint" : 6,
   "pillRow" : 24,
   "pillWidth" : 36,
+  "pinches" : [
+    {
+      "from" : {
+        "height" : 600,
+        "width" : 900,
+        "x" : 0,
+        "y" : 40
+      },
+      "gives" : -50,
+      "home" : {
+        "height" : 2436,
+        "width" : 900,
+        "x" : 0,
+        "y" : 0
+      },
+      "pointer" : 300,
+      "to" : {
+        "height" : 600,
+        "width" : 1000,
+        "x" : 120,
+        "y" : 40
+      }
+    },
+    {
+      "from" : {
+        "height" : 600,
+        "width" : 900,
+        "x" : 0,
+        "y" : 40
+      },
+      "gives" : 200,
+      "home" : {
+        "height" : 2436,
+        "width" : 900,
+        "x" : 0,
+        "y" : 0
+      },
+      "pointer" : 450,
+      "to" : {
+        "height" : 600,
+        "width" : 700,
+        "x" : 200,
+        "y" : 40
+      }
+    },
+    {
+      "from" : {
+        "height" : 600,
+        "width" : 900,
+        "x" : 0,
+        "y" : 40
+      },
+      "gives" : 0,
+      "home" : {
+        "height" : 2436,
+        "width" : 900,
+        "x" : 0,
+        "y" : 0
+      },
+      "pointer" : 10,
+      "to" : {
+        "height" : 600,
+        "width" : 700,
+        "x" : -50,
+        "y" : 40
+      }
+    },
+    {
+      "from" : {
+        "height" : 600,
+        "width" : 900,
+        "x" : 1000,
+        "y" : 40
+      },
+      "gives" : 1100,
+      "home" : {
+        "height" : 2436,
+        "width" : 900,
+        "x" : 0,
+        "y" : 0
+      },
+      "pointer" : 1500,
+      "to" : {
+        "height" : 600,
+        "width" : 700,
+        "x" : 1100,
+        "y" : 40
+      }
+    },
+    {
+      "from" : {
+        "height" : 600,
+        "width" : 900,
+        "x" : 600,
+        "y" : 40
+      },
+      "gives" : 575,
+      "home" : {
+        "height" : 2436,
+        "width" : 900,
+        "x" : 0,
+        "y" : 0
+      },
+      "pointer" : 800,
+      "to" : {
+        "height" : 600,
+        "width" : 950,
+        "x" : 700,
+        "y" : 40
+      }
+    }
+  ],
   "pitch" : 26,
   "reach" : 1000000,
   "spaceCorner" : 4,

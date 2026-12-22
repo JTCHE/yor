@@ -2348,3 +2348,12 @@
 "Doing so will delete the Easel permanently." = "L’easel sera supprimé définitivement.";
 "Replace this screenshot with the live website?" = "Remplacer cette capture par le site en direct ?";
 "See an up-to-date, interactive view of whatever you've captured. This does not work on all sites. You can always flip back to the screenshot from this menu." = "Affichez une vue à jour et interactive de ce que vous avez capturé. Cela ne fonctionne pas sur tous les sites. Vous pouvez revenir à la capture à tout moment depuis ce menu.";
+
+/* EaselToolbar.swift, EaselSizePill.swift */
+"Easel" = "Easel";
+"Share Easel…" = "Partager l’easel…";
+"Title" = "Titre";
+"Easel tools" = "Outils de l’easel";
+"Larger Text" = "Agrandir le texte";
+"Smaller Text" = "Réduire le texte";
+"Change Font" = "Changer de police";

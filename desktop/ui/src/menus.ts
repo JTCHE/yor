@@ -91,7 +91,7 @@ const archives = (id: string, near: { above: boolean; below: boolean }): MenuIte
 export function tabMenu(row: Row, pinned: boolean, space: Space, shell: Shown): MenuItem[] {
   const favorite = space.favorites.some((f) => f.id === row.id), open = row.id === space.selectedTab;
   return [
-    { title: t("Copy Link"), run: act(row.id, "copyLink") }, "line",
+    { title: t("Copy Link"), run: act(row.id, "copyLink") }, ...(row.easel ? [{ title: t("Share Easel…"), run: act(row.id, "shareEasel") }] : []), "line",
     { title: t("Change Icon…"), icon: { id: row.id, at: "sidebar" } }, ...(row.icon ? [{ title: t("Use Site Icon"), run: { do: "setIcon", id: row.id } as Command }] : []),
     ...(shell.groups?.tabs && !favorite ? [{ title: t("Tab Color"), under: [colours(row, shell), { title: t("Remove Color"), off: !row.tint, run: act(row.id, "noColour") }] }] : []),
     { title: t("Rename…"), run: act(row.id, "rename") }, ...(row.renamed && !favorite ? [{ title: t("Use Page Title"), run: act(row.id, "usePageTitle") }] : []),
@@ -192,6 +192,7 @@ function openRow(space: Space, rows: Row[] = [...space.favorites, ...space.pinne
 
 export const createMenu = (space: Space, alone = false): MenuItem[] => [
   ...(alone ? [] : [{ title: t("New Space…"), run: { do: "perform", title: "newSpace" } } as MenuItem]), { title: t("New Folder"), run: act(space.id, "newFolder") },
+  { title: t("New Easel"), run: { do: "perform", title: "newEasel" } },
   { title: t("New Boost"), off: !/^https?:/.test(openRow(space)?.url ?? ""), run: { do: "perform", title: "newBoost" } },
   { title: t("New Tab…"), run: { do: "perform", title: "newTab" } },
 ];
