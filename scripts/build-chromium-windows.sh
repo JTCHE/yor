@@ -161,7 +161,7 @@ package() {
 import pathlib, sys, zipfile
 out, to = pathlib.Path(sys.argv[1]), sys.argv[2]
 names = {line.strip().removeprefix("./") for line in (out / "runtime_deps.txt").read_text().splitlines()}
-if (out / "cra").is_dir():
+if (out / "cra").is_dir() and (out.parents[1] / "cra_desktop").is_dir():
     names.add("cra")
 with zipfile.ZipFile(to, "w", zipfile.ZIP_DEFLATED) as z:
     for name in sorted(names):
