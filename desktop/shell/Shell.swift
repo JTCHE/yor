@@ -695,7 +695,8 @@ public func craShellKey(_ window: UnsafePointer<CChar>?, _ code: Int32, _ modifi
 
 @_cdecl("cra_shell_pump")
 public func craShellPump() -> Double {
-    let next = RunLoop.main.limitDate(forMode: .default)
+    // Never RunLoop's `main`: on Windows, naming it has the loop take the process's window messages, which are Chromium's.
+    let next = RunLoop.current.limitDate(forMode: .default)
     // Work queued from another thread has no timer to wait for: look again within 50 ms.
     return min(max(next?.timeIntervalSinceNow ?? 0.05, 0), 0.05)
 }

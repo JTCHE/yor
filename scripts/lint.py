@@ -45,6 +45,9 @@ gains a finding fails, one that loses one is reported so the baseline can come d
       Packages/CraCore importing AppKit, Cocoa, SwiftUI, UIKit or CraEngine. The core is models and
       decisions that build and test without a window or Chromium (#51); what needs one stays in
       the app, with the pure part in CraCore (Shortcut over KeyChord, FaviconCache over FaviconKey).
+  desktop-runloop-main
+      RunLoop.main in desktop/: on Windows, naming it once has CoreFoundation's loop take the process's window messages
+      (_CFRunLoopSetWindowsMessageQueueMask), so keys and clicks never reach Chromium. RunLoop.current is the same loop.
   legacy-notifications-in-app
       NSUserNotificationCenter or NSUserNotification anywhere in Sources/Cra. macOS keeps an app on one kind of
       notification client and remembers it: once 0.1.65-0.1.67 had used UNUserNotificationCenter, it refused every
@@ -368,6 +371,16 @@ def findings():
                         hit("wait-until-exit", os.path.relpath(full, ROOT), i)
                     if os.path.relpath(full, ROOT).startswith(PERF_CORE) and NETWORK.search(code(line)):
                         hit("perf-no-network", os.path.relpath(full, ROOT), i)
+    for dirpath, _, names in os.walk(os.path.join(ROOT, "desktop")):
+        if "node_modules" in dirpath:
+            continue
+        for n in sorted(names):
+            if n.endswith(".swift"):
+                full = os.path.join(dirpath, n)
+                with open(full, encoding="utf-8") as f:
+                    for i, line in enumerate(f, 1):
+                        if "RunLoop.main" in code(line):
+                            hit("desktop-runloop-main", os.path.relpath(full, ROOT), i)
     for folder in ("scripts", "Tests"):
         for n in sorted(os.listdir(os.path.join(ROOT, folder))):
             if n.endswith(".sh"):

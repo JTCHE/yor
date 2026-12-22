@@ -11,7 +11,8 @@ extension ImportSource {
         let env = ProcessInfo.processInfo.environment, test = env["CRA_IMPORT_HOME"]
         let home = test ?? FileManager.default.homeDirectoryForCurrentUser.path
         #if os(Windows)
-        let browsers = DesktopBrowsers.all(.windows, .init(home: home, config: env["APPDATA"] ?? "\(home)/AppData/Roaming", local: env["LOCALAPPDATA"] ?? "\(home)/AppData/Local"))
+        let browsers = DesktopBrowsers.all(.windows, .init(home: home, config: (test == nil ? env["APPDATA"] : nil) ?? "\(home)/AppData/Roaming",
+                                                         local: (test == nil ? env["LOCALAPPDATA"] : nil) ?? "\(home)/AppData/Local"))
         #else
         let browsers = DesktopBrowsers.all(.linux, .init(home: home, config: test == nil ? env["XDG_CONFIG_HOME"] ?? "\(home)/.config" : "\(home)/.config"))
         #endif

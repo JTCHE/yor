@@ -73,6 +73,12 @@ let shared = ["App/CraCoreExports", "App/FeatureFlags", "Perf/Perf",
               "Services/Import/SafariImporter", "Services/Import/BookmarksFileImporter", "Services/Import/CredentialImport",
               "Services/Import/YabImporter", "Services/Import/ArdiaImporter", "Services/Import/PhiImporter", "Services/Import/CrestImporter",
               "UI/CommandBar/CommandBarController"]
+// BundleDirectory holds its folders by POSIX descriptors: desktop/shell/WindowsBundleDirectory.swift is Windows'.
+#if os(Windows)
+let sharedHere = shared.filter { $0 != "Services/BundleDirectory" }
+#else
+let sharedHere = shared
+#endif
 package.products = [.library(name: "CraShell", type: .dynamic, targets: ["CraShell"])]
 package.targets = [
     // Modules of Apple's and the engine's names, with the little the shared files use of them.
@@ -87,7 +93,7 @@ package.targets = [
                                                                 .unsafeFlags(["-fvisibility=hidden", "-w"])]),
     .target(name: "CraShell", dependencies: [.product(name: "CraCore", package: "CraCore"), "AppKit", "SwiftUI", "CraEngine", "Compression", "CryptoKit", "IOKit", "SQLite3"], path: ".",
             exclude: ["Packages", "engine", "docs", "iOS", "resources", "scripts", "Tests", "brand", "boosts", "desktop/ui", "desktop/stand-ins", "vendor"],
-            sources: shared.map { "Sources/Cra/\($0).swift" } + ["desktop/shell"]),
+            sources: sharedHere.map { "Sources/Cra/\($0).swift" } + ["desktop/shell"]),
 ]
 // scripts/test-desktop-store.sh: the Mac's own store and sync tests, on the same files.
 if Context.environment["CRA_STORE_TESTS"] != nil {

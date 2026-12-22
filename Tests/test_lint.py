@@ -55,6 +55,10 @@ class LocalTypeTests(unittest.TestCase):
                 ["        typealias K = Int", "    }"]
         self.assertEqual([start for start, _ in lint.long_functions_with_local_types(lines)], [1])
 
+    def test_the_desktop_never_names_the_main_run_loop(self):
+        found, where = findings()
+        self.assertEqual({k: where[k] for k in found if k[0] == "desktop-runloop-main"}, {})
+
     def test_the_app_has_none(self):
         found, where = findings()
         hits = {k: where[k] for k in found if k[0] == "local-type-in-long-function"}

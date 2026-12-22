@@ -15,7 +15,7 @@ struct Bundle: Sendable {
     private static let folder: String = {
         if let set = ProcessInfo.processInfo.environment["CRA_RESOURCES"], !set.isEmpty { return set }
         #if os(Windows)
-        return URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent().appendingPathComponent("cra").path
+        return WindowsModule.path(of: "CraShell.dll").map { URL(fileURLWithPath: $0).deletingLastPathComponent().path } ?? "."
         #else
         // Glibc's module leaves dladdr out.
         let maps = (try? String(contentsOfFile: "/proc/self/maps", encoding: .utf8)) ?? ""

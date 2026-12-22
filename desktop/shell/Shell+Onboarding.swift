@@ -113,7 +113,7 @@ final class Onboarding {
     }
 }
 
-/// "Open Cra at login": DesktopLoginItem's file.
+/// "Open Cra at login": DesktopLoginItem's file, or on Windows its value.
 enum LoginItem {
     #if os(Linux)
     private static var file: String {
@@ -130,8 +130,19 @@ enum LoginItem {
         } catch { CraLog.note("login item: not written") }
     }
     #else
-    static var isOn: Bool { false }
-    static func set(_ on: Bool) {}
+    static var isOn: Bool {
+        let command = Registry.string(DesktopLoginItem.runKey, DesktopLoginItem.valueName)
+        return DesktopLoginItem.starts(command: command, approved: Registry.bytes(DesktopLoginItem.approvedKey, DesktopLoginItem.valueName))
+    }
+    static func set(_ on: Bool) {
+        // Turned off in Task Manager, it would stay off.
+        Registry.remove(DesktopLoginItem.approvedKey, DesktopLoginItem.valueName)
+        guard on else { return Registry.remove(DesktopLoginItem.runKey, DesktopLoginItem.valueName) }
+        guard let program = WindowsModule.path(of: nil),
+              Registry.set(DesktopLoginItem.runKey, DesktopLoginItem.valueName, DesktopLoginItem.command(program: program)) else {
+            return CraLog.note("login item: not written")
+        }
+    }
     #endif
 }
 
