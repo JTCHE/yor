@@ -222,7 +222,6 @@ This repository also holds the code of the original, unchanged in what it does. 
 
 - [Cra for Mac](https://github.com/crabrowser/cra), with its [releases](https://github.com/crabrowser/cra/releases/latest) and [help](https://crabrowser.app/help)
 - [Cra for iPhone](https://apps.apple.com/app/id6834101298) on the App Store
-- [Sponsor Victor](https://github.com/sponsors/VictorKildahl), who makes Cra: without that work Yor wouldn't exist
 
 ## Support Yor
 

@@ -10,7 +10,7 @@ public enum DesktopLinks {
     /// Share Yor with a Friend: the site's page for those who leave Arc, as the Mac's.
     public static let share = site + "/move-from-arc"
     public static let cra = "https://crabrowser.app"
-    /// Gifts to whoever makes Yor: the site's page, which also names Cra's author, and the two places it leads to.
+    /// Gifts to whoever makes Yor: the site's page, and the two places it leads to.
     public static let support = site + "/support"
     public static let sponsors = "https://github.com/sponsors/dodolereporter", kofi = "https://ko-fi.com/dodolereporter"
 
