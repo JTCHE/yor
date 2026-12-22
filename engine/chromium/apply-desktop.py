@@ -11,6 +11,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))  # python3 -I leaves the script's folder out
 import boost_tint  # noqa: E402
 import mac_patches  # noqa: E402
+import page_edits  # noqa: E402
 import windows_icon  # noqa: E402
 
 FRAME = "chrome/browser/ui/views/frame/"
@@ -412,7 +413,7 @@ EDITS = [
      '        "//chrome/browser:chrome_process_singleton",\n        "//chrome/browser:process_singleton",\n        "//cra_desktop",\n'),
     ("chrome/BUILD.gn", '      "//chrome/browser/win/isolated_browser:isolated_browser_support",\n      "//chrome/chrome_elf",\n',
      '      "//chrome/browser/win/isolated_browser:isolated_browser_support",\n      "//chrome/chrome_elf",\n      "//cra_desktop",\n'),
-] + boost_tint.edits() + mac_patches.edits()
+] + boost_tint.edits() + mac_patches.edits() + page_edits.EDITS
 
 
 def chromes(src: pathlib.Path, name: str) -> str:
@@ -442,6 +443,8 @@ def plan(src: pathlib.Path) -> dict[pathlib.Path, bytes]:
         files[src / folder / source.name] = source.read_bytes()
     # The Mac bridge's own matching.
     files[src / "cra_desktop/content_blocker.h"] = (HERE.parents[1] / "Sources/CraEngine/CraContentBlocker.h").read_bytes()
+    # When Safe Browsing's lists are asked for after a launch (safe-browsing-launch-update.patch).
+    files[src / "cra/CraSafeBrowsingUpdate.h"] = (HERE.parents[1] / "Sources/CraEngine/CraSafeBrowsingUpdate.h").read_bytes()
     # chrome.exe's name and company in its version resource, and its icon, which web pages and PDFs on the disk get too.
     files[src / THEME / "BRANDING"] = (HERE / "branding/BRANDING").read_bytes()
     for name in ("chromium", "chromium_doc", "chromium_pdf"):

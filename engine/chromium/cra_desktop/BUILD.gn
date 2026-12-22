@@ -1,4 +1,20 @@
 # Cra's bridge on Windows and Linux (engine/chromium/cra_desktop in the Cra repository).
+# The usual languages' dictionaries, beside the program (page_edits.py).
+copy("dictionaries") {
+  sources = [
+    "//third_party/hunspell_dictionaries/de-DE-3-1.bdic",
+    "//third_party/hunspell_dictionaries/en-GB-10-2.bdic",
+    "//third_party/hunspell_dictionaries/en-US-10-2.bdic",
+    "//third_party/hunspell_dictionaries/es-ES-3-0.bdic",
+    "//third_party/hunspell_dictionaries/fr-FR-3-1.bdic",
+    "//third_party/hunspell_dictionaries/it-IT-3-0.bdic",
+    "//third_party/hunspell_dictionaries/nl-NL-3-1.bdic",
+    "//third_party/hunspell_dictionaries/pt-BR-3-1.bdic",
+    "//third_party/hunspell_dictionaries/pt-PT-3-0.bdic",
+  ]
+  outputs = [ "$root_out_dir/Dictionaries/{{source_file_part}}" ]
+}
+
 source_set("cra_desktop") {
   sources = [
     "blocking.cc",
@@ -120,4 +136,7 @@ source_set("cra_desktop") {
     "//ui/views/controls/webview",
     "//url",
   ]
+  if (is_linux) {
+    data_deps = [ ":dictionaries" ]
+  }
 }
