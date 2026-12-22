@@ -41,10 +41,10 @@ public enum BrowserLanguages {
         return list.isEmpty ? nil : list
     }
 
-    /// A code's English name, as Cra's interface is English: "da" is "Danish", "en-GB" "English
+    /// A code's English name, or its name in Cra's language on Windows and Linux: "da" is "Danish", "en-GB" "English
     /// (United Kingdom)". A code Foundation doesn't know stays as it is.
     public static func name(_ code: String) -> String {
-        Locale(identifier: "en_US").localizedString(forIdentifier: code) ?? code
+        L10n.numbers.localizedString(forIdentifier: code) ?? code
     }
 
     /// The row's summary: "Danish, English (United Kingdom), English".

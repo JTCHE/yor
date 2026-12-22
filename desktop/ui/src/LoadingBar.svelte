@@ -1,6 +1,7 @@
 <!-- Arc's loading bar at the top middle of the window, in the margin over the page (LoadingIndicatorView.swift, with LoadingIndicator's numbers): a pill that
      pulses, widening after three seconds into a track that a segment sweeps, then a flash that shrinks away. It moves whatever Reduce Motion says, as Arc's. -->
 <script lang="ts">
+  import { t } from "./l10n";
   import look from "./loading.json";
 
   let { since, tab, dark, left, right }: { since?: number; tab?: string; dark: boolean; /** The card's sides. */ left: number; right: number } = $props();
@@ -69,7 +70,7 @@
   }
 </script>
 
-<div class="loading" role="progressbar" aria-label="Loading" aria-hidden={phase === "hidden"} data-phase={phase} style:height="{look.height}px" style:top="{(look.band - look.height) / 2}px" style:left="{left}px" style:right="{right}px" style:--ink={dark ? "#fff" : "#000"}>
+<div class="loading" role="progressbar" aria-label={t("Loading")} aria-hidden={phase === "hidden"} data-phase={phase} style:height="{look.height}px" style:top="{(look.band - look.height) / 2}px" style:left="{left}px" style:right="{right}px" style:--ink={dark ? "#fff" : "#000"}>
   <div class="track" bind:this={track}><i bind:this={segment} style:--lit="{look.bright * 100}%"></i></div>
 </div>
 

@@ -23,8 +23,8 @@ public struct DesktopDialog: Equatable, Sendable {
     public struct Address: Encodable, Equatable, Sendable {
         public var value: String
         /// Shown in the empty name and address.
-        public var hints = ["Optional", "example.com"]
-        public var labels = ["Name", "URL"]
+        public var hints = [L10n.tr("Optional"), "example.com"]
+        public var labels = [L10n.tr("Name"), L10n.tr("URL")]
     }
     /// A box under the message that keeps it from asking again.
     public var suppression: String?
@@ -41,7 +41,7 @@ public struct DesktopDialog: Equatable, Sendable {
     /// How far the buttons reach past the text, each side.
     public var buttonOutset: Double
 
-    public init(title: String, message: String = "", heading: String? = nil, lines: [ExtensionInstallAsk.Permission] = [], actions: [DialogAction] = [DialogAction("OK")],
+    public init(title: String, message: String = "", heading: String? = nil, lines: [ExtensionInstallAsk.Permission] = [], actions: [DialogAction] = [DialogAction(L10n.tr("OK"))],
                 icon: Icon = .mark, picture: String? = nil, input: String? = nil, placeholder: String? = nil, requiresInput: Bool = false, holds: TimeInterval = 0,
                 top: Double = 38.5, messageSpacing: Double = 16, inputSpacing: Double = 18, buttonSpacing: Double = 38,
                 width: Double = 450, buttonOutset: Double = 10.5, suppression: String? = nil, inset: Double = 38.5) {
@@ -76,18 +76,18 @@ public struct DesktopDialog: Equatable, Sendable {
 
     /// ExtensionsMenu.confirmRemove, with the one profile there is.
     public static func removeExtension(_ name: String) -> DesktopDialog {
-        .init(title: "Remove “\(name)”?", message: ExtensionRemoval.message(isShared: false, isCraCopy: false, profileCount: 1),
-              actions: [DialogAction("Remove", role: .destructive), .cancel])
+        .init(title: L10n.tr("Remove “\(name)”?"), message: ExtensionRemoval.message(isShared: false, isCraCopy: false, profileCount: 1),
+              actions: [DialogAction(L10n.tr("Remove"), role: .destructive), .cancel])
     }
 
     /// AppDelegate.confirmDeleteSpace.
     public static func deleteSpace(_ title: String) -> DesktopDialog {
-        .init(title: "Delete your “\(title)” Space?", message: "This will archive all the tabs and folders inside it.",
-              actions: [DialogAction("Delete", role: .destructive), .cancel])
+        .init(title: L10n.tr("Delete your “\(title)” Space?"), message: L10n.tr("This will archive all the tabs and folders inside it."),
+              actions: [DialogAction(L10n.tr("Delete"), role: .destructive), .cancel])
     }
 
     /// The same, for the only one.
-    public static let lastSpace = DesktopDialog(title: "You need at least one space.")
+    public static let lastSpace = DesktopDialog(title: L10n.tr("You need at least one space."))
 
     /// MainWindowController.showRenameTabDialog.
     public static func renameTab(_ name: String) -> DesktopDialog {
@@ -102,23 +102,23 @@ public struct DesktopDialog: Equatable, Sendable {
 
     /// SidebarMenus.confirmShare: a link others can open is about to be copied.
     public static func shareLink(kind: String) -> DesktopDialog {
-        .init(title: "Send this \(kind) to anyone, on any browser.",
-              message: "Anyone with this link can view your \(kind). Viewers won’t receive future updates and this permalink cannot be deleted.",
-              actions: [DialogAction("Copy Link to \(kind)"), .cancel], icon: .envelope, top: 44, messageSpacing: 8, buttonSpacing: 32,
-              width: 560, buttonOutset: 21, suppression: "Never show me this again.", inset: 48.5)
+        .init(title: L10n.tr("Send this \(kind) to anyone, on any browser."),
+              message: L10n.tr("Anyone with this link can view your \(kind). Viewers won’t receive future updates and this permalink cannot be deleted."),
+              actions: [DialogAction(L10n.tr("Copy Link to \(L10n.inline(kind))")), .cancel], icon: .envelope, top: 44, messageSpacing: 8, buttonSpacing: 32,
+              width: 560, buttonOutset: 21, suppression: L10n.tr("Never show me this again."), inset: 48.5)
     }
 
     /// MainWindowController.showEditPinnedURLDialog.
     public static func pinnedURL(_ url: String) -> DesktopDialog {
-        .init(title: "Edit Pinned URL", message: "This is what opens first when you click this tab or its favicon.",
-              actions: [DialogAction("Save"), .cancel], icon: .none, input: url, placeholder: "Enter a URL…",
+        .init(title: L10n.tr("Edit Pinned URL"), message: L10n.tr("This is what opens first when you click this tab or its favicon."),
+              actions: [DialogAction(L10n.tr("Save")), .cancel], icon: .none, input: url, placeholder: L10n.tr("Enter a URL…"),
               top: 55, inputSpacing: 15.5, buttonSpacing: 21, width: 393)
     }
 
     /// RiseHomeView.siteSheet: Add Website…, and a card's Edit….
-    public static let addWebsite = website("Add a Website", "It shows in the row of sites under the search.", button: "Add", name: "", url: "")
+    public static var addWebsite: DesktopDialog { website(L10n.tr("Add a Website"), L10n.tr("It shows in the row of sites under the search."), button: L10n.tr("Add"), name: "", url: "") }
     public static func editWebsite(name: String, url: String) -> DesktopDialog {
-        website("Edit “\(name)”", "The card opens this address.", button: "Save", name: name, url: url)
+        website(L10n.tr("Edit “\(name)”"), L10n.tr("The card opens this address."), button: L10n.tr("Save"), name: name, url: url)
     }
     private static func website(_ title: String, _ message: String, button: String, name: String, url: String) -> DesktopDialog {
         var dialog = DesktopDialog(title: title, message: message, actions: [DialogAction(button), .cancel], icon: .none, input: name, buttonSpacing: 30)
@@ -128,14 +128,14 @@ public struct DesktopDialog: Equatable, Sendable {
 
     /// ProfilesPane.rename.
     public static func renameProfile(_ name: String) -> DesktopDialog {
-        .init(title: "Rename your Profile", message: "This won’t affect the names of any of the Spaces associated with this Profile.",
-              actions: [DialogAction("Save"), .cancel], icon: .none, input: name, requiresInput: true, buttonSpacing: 30, width: 496, buttonOutset: 0)
+        .init(title: L10n.tr("Rename your Profile"), message: L10n.tr("This won’t affect the names of any of the Spaces associated with this Profile."),
+              actions: [DialogAction(L10n.tr("Save")), .cancel], icon: .none, input: name, requiresInput: true, buttonSpacing: 30, width: 496, buttonOutset: 0)
     }
 
     /// ProfilesPane.delete.
     public static func deleteProfile(_ name: String) -> DesktopDialog {
-        .init(title: "Delete “\(name)”?", message: "Deleting this Profile will permanently remove any cookies, history, preferences, and logins that belong to it.",
-              actions: [DialogAction("Delete Profile", role: .destructive), .cancel])
+        .init(title: L10n.tr("Delete “\(name)”?"), message: L10n.tr("Deleting this Profile will permanently remove any cookies, history, preferences, and logins that belong to it."),
+              actions: [DialogAction(L10n.tr("Delete Profile"), role: .destructive), .cancel])
     }
 
     /// What quitting asks first (AppDelegate.confirmQuit, confirmQuitCancellingDownloads); nil when it asks nothing.
@@ -143,11 +143,11 @@ public struct DesktopDialog: Equatable, Sendable {
         switch prompt {
         case .none: nil
         case .confirmQuit:
-            .init(title: "Quit Cra?", actions: [DialogAction("Quit"), .cancel, DialogAction("Quit, and don’t ask again", role: .secondary)],
+            .init(title: L10n.tr("Quit Cra?"), actions: [DialogAction(L10n.tr("Quit")), .cancel, DialogAction(L10n.tr("Quit, and don’t ask again"), role: .secondary)],
                   icon: .application, buttonSpacing: 45.5)
         case .downloadsInProgress:
-            .init(title: "Downloads in progress", message: "There are downloads in progress. Closing the application will cancel them.",
-                  actions: [DialogAction("Close Cra"), DialogAction("Keep browsing", role: .cancel)], icon: .application)
+            .init(title: L10n.tr("Downloads in progress"), message: L10n.tr("There are downloads in progress. Closing the application will cancel them."),
+                  actions: [DialogAction(L10n.tr("Close Cra")), DialogAction(L10n.tr("Keep browsing"), role: .cancel)], icon: .application)
         }
     }
 

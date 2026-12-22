@@ -19,7 +19,7 @@ public enum TabGroupEdits {
     /// Folder…, and on cards Share Group…, as New Group in the same menu says Group. Its question and its toast say the
     /// same word (`containerName`).
     public static func shareRow(cards: Bool) -> String {
-        L10n.tr("Share \(containerName(cards: cards))…")
+        L10n.tr("Share \(L10n.inline(containerName(cards: cards)))…")
     }
 
     /// The commands only cards offer: Settings ▸ Shortcuts and the command bar list them, and their keys run them, while
@@ -473,19 +473,19 @@ public enum TabGroupEdits {
     /// The submenu of a tab's menu that lists the folders of its space (discussion #987; Arc's tab menu has none): Move to
     /// Folder, and on cards Move to Group, as cards draw each folder it lists as a group (`containerName`).
     public static func moveToRow(cards: Bool) -> String {
-        L10n.tr("Move to \(containerName(cards: cards))")
+        L10n.tr("Move to \(L10n.inline(containerName(cards: cards)))")
     }
 
     /// The last row of that submenu, which makes a folder at the top of Pinned with the tab in it, its name ready to
     /// type: New Folder, and on cards New Group, as New Group in a folder's menu says (`containerName`).
     public static func moveToNewRow(cards: Bool) -> String {
-        L10n.tr("New \(containerName(cards: cards))")
+        L10n.tr("New \(L10n.inline(containerName(cards: cards)))")
     }
 
     /// The name a new folder gets when none is given, before it is typed over (SidebarStore.createFolder(with:), the
     /// agent's folder_create): Arc's New Folder, and on cards New Group (`containerName`).
     public static func newName(cards: Bool) -> String {
-        L10n.tr("New \(containerName(cards: cards))")
+        L10n.tr("New \(L10n.inline(containerName(cards: cards)))")
     }
 
     /// Where Arc's New Folder puts its empty folder in a space's Pinned that holds `count` rows (the menu bar's Tabs, the
@@ -499,6 +499,6 @@ public enum TabGroupEdits {
     /// The tooltip of the button on a Tidy Tabs group's header that makes a folder in Pinned from the group: Arc's Create
     /// Folder, and on cards Create Group, as cards draw that folder as a group (`containerName`).
     public static func createFolderHelp(cards: Bool) -> String {
-        L10n.tr("Create \(containerName(cards: cards))")
+        L10n.tr("Create \(L10n.inline(containerName(cards: cards)))")
     }
 }

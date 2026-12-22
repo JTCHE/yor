@@ -42,9 +42,9 @@ extension Shell {
     func copyQuote(from page: UUID, url: String) {
         shared.ask(page, "getSelection()") { [weak self] text in
             guard let self else { return }
-            guard let quote = CleanURL.quote(text, url: url) else { return self.toast("Select Text to Copy as a Quote") }
+            guard let quote = CleanURL.quote(text, url: url) else { return self.toast(L10n.tr("Select Text to Copy as a Quote")) }
             self.order("copy", text: quote)
-            self.toast("Copied URL as Quote")
+            self.toast(L10n.tr("Copied URL as Quote"))
         }
     }
 

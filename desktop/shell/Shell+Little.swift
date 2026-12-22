@@ -117,11 +117,11 @@ extension Shell {
         case "copyURL":
             guard let page = littlePage else { break }
             order("copy", text: CleanURL.withoutTrackers(page.url))
-            toast("Copied Current URL")
+            toast(L10n.tr("Copied Current URL"))
         case "copyURLMarkdown":
             guard let page = littlePage else { break }
             order("copy", text: CleanURL.markdown(title: littleTitle, url: page.url))
-            toast("Copied URL as Markdown")
+            toast(L10n.tr("Copied URL as Markdown"))
         case "copyURLQuote": if let page = littlePage { copyQuote(from: page.id, url: page.url) }
         case "pasteAndGo", "stayOnTop": return perform(more: id, current: nil)
         case "clearCache", "clearCookies", "clearSiteData":

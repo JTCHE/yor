@@ -1,5 +1,6 @@
 <!-- Library ▸ Media: the grid, and the card until Show Media is pressed (LibraryMedia.swift; its measures). -->
 <script lang="ts">
+  import { t } from "./l10n";
   import type { Command, LibraryState, MediaFile, MediaState } from "./host";
   import { fileMenu, icon, inTile, look, overhang, tileSide, type Size } from "./media";
   import MediaPicture from "./MediaPicture.svelte";
@@ -24,11 +25,11 @@
     <svg class="photos" width="35" height="29" viewBox="0 0 35 29" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
       <path d="m7 21.2-1.8.3a2.6 2.6 0 0 1-3-2.200L1.3 7.400a2.6 2.6 0 0 1 2.2-3l16.8-2.500a2.6 2.6 0 0 1 3 2.200l.2 1.3" />
       <rect x="10.2" y="8.8" width="22.8" height="18.2" rx="2.9" /><circle cx="16" cy="14.3" r="1.9" fill="currentColor" stroke="none" /><path d="m11 24 5.8-5.2 3.2 2.8 5.3-5.2 7 6.4" /></svg>
-    <strong>Your Media in the Library</strong>
-    <p>Quickly grab screenshots, images, and videos from your computer by showing them in the Cra Library!</p>
-    <button onclick={() => send({ do: "library", title: "mediaOn", on: true })}>Show Media</button>
+    <strong>{t("Your Media in the Library")}</strong>
+    <p>{t("Quickly grab screenshots, images, and videos from your computer by showing them in the Cra Library!")}</p>
+    <button onclick={() => send({ do: "library", title: "mediaOn", on: true })}>{t("Show Media")}</button>
     <small><svg width="7" height="9" viewBox="0 0 7 9" aria-hidden="true"><path d="M1.5 4V2.600a2 2 0 0 1 4 0V4" fill="none" stroke="currentColor" /><rect y="3.8" width="7" height="5.2" rx="1.2" fill="currentColor" /></svg>
-      <span>Media never leaves your computer and is not viewable by anyone but you.</span></small>
+      <span>{t("Media never leaves your computer and is not viewable by anyone but you.")}</span></small>
   </div>
 {:else}
   <div class="scroll" bind:clientWidth={width} onscroll={scrolled} style:margin-top="{14 - room}px" style:margin-left="-{G.viewportOffset}px">
@@ -45,7 +46,7 @@
                 onload={(e) => { const { naturalWidth: w, naturalHeight: h } = e.currentTarget as HTMLImageElement; if (w && h) sizes[key(file)] = { w, h }; }} onerror={() => (bare[key(file)] = 2)} />{/if}
             {/key}
           </span>
-          {#if file.video}<svg class="play" width="24" height="24" viewBox="0 0 24 24" fill="#fff" role="img" aria-label="Video"><path d="M4.2 3.300c0-1.1 1.2-1.8 2.2-1.300l14 8.600c.9.6.9 1.9 0 2.500l-14 8.800c-1 .6-2.2-.1-2.2-1.200Z" /></svg>{/if}
+          {#if file.video}<svg class="play" width="24" height="24" viewBox="0 0 24 24" fill="#fff" role="img" aria-label={t("Video")}><path d="M4.2 3.300c0-1.1 1.2-1.8 2.2-1.300l14 8.600c.9.6.9 1.9 0 2.500l-14 8.800c-1 .6-2.2-.1-2.2-1.200Z" /></svg>{/if}
         </button>
       {/each}
     </div>

@@ -30,7 +30,7 @@ public struct SecureDNS: Equatable, Sendable {
         case "off": return "off"
         case "": return "unset"
         default:
-            if servers.isEmpty { return L10n.tr("\(mode), no provider\(mode == "automatic" ? " (system resolver)" : "")") }
+            if servers.isEmpty { return L10n.tr("\(mode), no provider\(mode == "automatic" ? L10n.desktop(" (system resolver)") : "")") }
             return L10n.tr("\(mode) via \(servers.joined(separator: ", "))")
         }
     }

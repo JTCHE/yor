@@ -82,13 +82,13 @@ class PictureButton : public views::Button {
   METADATA_HEADER(PictureButton, views::Button)
 
  public:
-  PictureButton(Glyph glyph, double size, const char16_t* name, base::RepeatingClosure press)
+  PictureButton(Glyph glyph, double size, const std::u16string& name, base::RepeatingClosure press)
       : views::Button(std::move(press)), glyph_(glyph), size_(size) {
     SetName(name);
     SetInstallFocusRingOnFocus(true);
   }
 
-  void Become(Glyph glyph, const char16_t* name) {
+  void Become(Glyph glyph, const std::u16string& name) {
     glyph_ = glyph;
     SetName(name);
     SchedulePaint();
@@ -120,7 +120,7 @@ class PictureButton : public views::Button {
  private:
   static constexpr int kBackWidth = 18;
 
-  void SetName(const char16_t* name) {
+  void SetName(const std::u16string& name) {
     GetViewAccessibility().SetName(name);
     SetTooltipText(name);
   }
@@ -202,7 +202,7 @@ class PictureScrubber : public views::View {
  public:
   explicit PictureScrubber(const PictureActions& actions) : actions_(actions) {
     GetViewAccessibility().SetRole(ax::mojom::Role::kSlider);
-    GetViewAccessibility().SetName(u"Time");
+    GetViewAccessibility().SetName(Text("Time"));
   }
 
   bool dragging() const { return drag_; }
@@ -281,12 +281,12 @@ class ArcControls : public PictureControls {
     layer()->SetFillsBoundsOpaquely(false);
     layer()->SetOpacity(0);
     layer()->SetName("CraPictureControls");
-    back_ = AddChildView(std::make_unique<PictureButton>(Glyph::kBack, 13, u"Back to Tab", actions_.back));
-    minimize_ = AddChildView(std::make_unique<PictureButton>(Glyph::kMinimize, 12, u"Minimize", base::BindRepeating(&Minimize, actions_.minimize)));
-    close_ = AddChildView(std::make_unique<PictureButton>(Glyph::kClose, 12, u"Close", actions_.close));
-    play_ = AddChildView(std::make_unique<PictureButton>(Glyph::kPlay, 28, u"Play", actions_.toggle));
-    skip_back_ = AddChildView(std::make_unique<PictureButton>(Glyph::kSkipBack, 28, u"Skip back 15 seconds", base::BindRepeating(actions_.skip, base::Seconds(-kPictureSkip))));
-    skip_ahead_ = AddChildView(std::make_unique<PictureButton>(Glyph::kSkipAhead, 28, u"Skip ahead 15 seconds", base::BindRepeating(actions_.skip, base::Seconds(kPictureSkip))));
+    back_ = AddChildView(std::make_unique<PictureButton>(Glyph::kBack, 13, Text("Back to Tab"), actions_.back));
+    minimize_ = AddChildView(std::make_unique<PictureButton>(Glyph::kMinimize, 12, Text("Minimize"), base::BindRepeating(&Minimize, actions_.minimize)));
+    close_ = AddChildView(std::make_unique<PictureButton>(Glyph::kClose, 12, Text("Close"), actions_.close));
+    play_ = AddChildView(std::make_unique<PictureButton>(Glyph::kPlay, 28, Text("Play"), actions_.toggle));
+    skip_back_ = AddChildView(std::make_unique<PictureButton>(Glyph::kSkipBack, 28, Text("Skip back 15 seconds"), base::BindRepeating(actions_.skip, base::Seconds(-kPictureSkip))));
+    skip_ahead_ = AddChildView(std::make_unique<PictureButton>(Glyph::kSkipAhead, 28, Text("Skip ahead 15 seconds"), base::BindRepeating(actions_.skip, base::Seconds(kPictureSkip))));
     scrubber_ = AddChildView(std::make_unique<PictureScrubber>(actions_));
     scrubber_->SetVisible(false);
   }
@@ -325,13 +325,13 @@ class ArcControls : public PictureControls {
   }
 
   void SetPlaying(bool playing) override {
-    play_->Become(playing ? Glyph::kPause : Glyph::kPlay, playing ? u"Pause" : u"Play");
+    play_->Become(playing ? Glyph::kPause : Glyph::kPlay, playing ? Text("Pause") : Text("Play"));
     scrubber_->SetPlaying(playing);
   }
 
   void Layout(PassKey) override {
     const std::u16string address = Address();
-    back_->SetWords(LabelsBackToTab(width()) ? u"Back to Tab" : u"");
+    back_->SetWords(LabelsBackToTab(width()) ? Text("Back to Tab") : std::u16string());
     const int wanted = address.empty() ? 0 : gfx::GetStringWidth(address, AddressFont()) + 8;
     const PictureTopBar bar = TopBarOf(width(), back_->WidthWanted(), wanted);
     back_->SetBoundsRect(Whole(bar.back));
@@ -369,7 +369,7 @@ class ArcControls : public PictureControls {
   // PictureInPictureLayout.address(of:)
   std::u16string Address() const {
     const GURL& url = actions_.controller->GetWebContents()->GetLastCommittedURL();
-    return url.SchemeIsFile() ? u"File on your device" : base::UTF8ToUTF16(url.host());
+    return url.SchemeIsFile() ? Text("File on your device") : base::UTF8ToUTF16(url.host());
   }
 
   const PictureActions actions_;

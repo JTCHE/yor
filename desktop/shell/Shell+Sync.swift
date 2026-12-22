@@ -68,15 +68,15 @@ extension Shell {
         case .export:
             sync.export(to: url) { [weak self] failed in
                 let shown = DesktopSync.shown(path)
-                self?.syncNotice = failed.map { "Not exported: \($0)" } ?? "Exported to \(shown)/Cra."
+                self?.syncNotice = failed.map { L10n.tr("Not exported: \($0)") } ?? L10n.tr("Exported to \(shown)/Cra.")
             }
         case .import:
             sync.summary(ofBundleIn: url) { [weak self] found in
                 guard let self else { return }
-                guard let found else { return self.syncNotice = "The folder holds no Cra settings." }
+                guard let found else { return self.syncNotice = L10n.tr("The folder holds no Cra settings.") }
                 self.ask(.importSettings(found)) { [weak self] n, _ in
                     guard n == 0 else { return }
-                    sync.importBundle(from: url) { [weak self] failed in self?.syncNotice = failed ?? "Settings imported." }
+                    sync.importBundle(from: url) { [weak self] failed in self?.syncNotice = failed ?? L10n.tr("Settings imported.") }
                 }
             }
         }

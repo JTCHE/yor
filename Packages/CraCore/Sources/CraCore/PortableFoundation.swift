@@ -301,7 +301,7 @@ private struct Inflater {
     }
 }
 
-// MARK: RelativeDateTimeFormatter (English, as Cra words everything)
+// MARK: RelativeDateTimeFormatter (in Cra's language)
 
 public final class RelativeDateTimeFormatter {
     public enum UnitsStyle: Sendable { case full, spellOut, short, abbreviated }
@@ -323,18 +323,22 @@ public final class RelativeDateTimeFormatter {
         let past = date < reference
         let (from, to) = past ? (date, reference) : (reference, date)
         let c = calendar.dateComponents([.year, .month, .weekOfMonth, .day, .hour, .minute, .second], from: from, to: to)
-        let units: [(Int?, String, String?, String?)] = [
-            (c.year, "year", "last year", "next year"), (c.month, "month", "last month", "next month"),
-            (c.weekOfMonth, "week", "last week", "next week"), (c.day, "day", "yesterday", "tomorrow"),
-            (c.hour, "hour", nil, nil), (c.minute, "minute", nil, nil), (c.second, "second", nil, nil),
+        let units: [(Int?, String, String?)] = [
+            (c.year, "year", "next year"), (c.month, "month", "next month"),
+            (c.weekOfMonth, "week", "next week"), (c.day, "day", "tomorrow"),
+            (c.hour, "hour", nil), (c.minute, "minute", nil), (c.second, "second", nil),
         ]
-        for (value, unit, lastName, nextName) in units {
+        for (value, unit, nextName) in units {
             guard let value, value > 0 else { continue }
-            if dateTimeStyle == .named, value == 1, let name = past ? lastName : nextName { return name }
+            if past, let age = DesktopLanguage.Age(rawValue: unit) {
+                if dateTimeStyle == .named, value == 1, let name = DesktopLanguage.last(age) { return name }
+                return DesktopLanguage.ago(value, age)
+            }
+            if dateTimeStyle == .named, value == 1, let nextName { return nextName }
             let phrase = "\(value) \(unit)\(value == 1 ? "" : "s")"
-            return past ? "\(phrase) ago" : "in \(phrase)"
+            return "in \(phrase)"
         }
-        return dateTimeStyle == .named ? "now" : (past ? "0 seconds ago" : "in 0 seconds")
+        return dateTimeStyle == .named ? "now" : (past ? DesktopLanguage.ago(0, .second) : "in 0 seconds")
     }
 }
 

@@ -50,7 +50,7 @@ extension Shell {
     var reloadMenu: [[AppMenuRow]] {
         ReloadMenuRows.shown(developerMode: false).map { group in
             group.filter(offers).map { id in
-                AppMenuRow(action: id, title: ReloadMenuRows.title(id) ?? bindings.action(id)?.name ?? id, keys: shortcut(id)?.display, on: id == "reload" ? true : nil)
+                AppMenuRow(action: id, title: L10n.lookup(ReloadMenuRows.title(id) ?? bindings.action(id)?.name ?? id), keys: shortcut(id)?.display, on: id == "reload" ? true : nil)
             }
         }.filter { !$0.isEmpty }
     }

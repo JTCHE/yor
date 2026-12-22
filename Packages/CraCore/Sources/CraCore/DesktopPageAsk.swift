@@ -22,7 +22,7 @@ public struct DesktopPageAsk: Equatable, Sendable {
 
     /// The Mac's sheet for it (engine/chromium/cra/page_dialog_sheet.mm) in AppDialog's look.
     public var dialog: DesktopDialog {
-        DesktopDialog(title: title, message: message, actions: kind == .alert ? [DialogAction("OK")] : [DialogAction("OK"), .cancel],
+        DesktopDialog(title: title, message: message, actions: kind == .alert ? [DialogAction(L10n.tr("OK"))] : [DialogAction(L10n.tr("OK")), .cancel],
                       icon: .none, input: kind == .prompt ? prompt : nil, messageSpacing: 10, inputSpacing: 16, buttonSpacing: 26)
     }
 
@@ -49,8 +49,8 @@ public struct DesktopSecureDNS: Equatable, Sendable {
     public init(prefs: SecureDNSPrefs, isManaged: Bool) { (self.prefs, self.isManaged) = (prefs, isManaged) }
 
     public static let row = "secureDNS", customRow = "secureDNSCustom"
-    static let invalid = "Enter one or more https:// templates, like https://dns.example/dns-query{?dns}."
-    static let refused = "Cra couldn’t change secure DNS."
+    static let invalid = L10n.tr("Enter one or more https:// templates, like https://dns.example/dns-query{?dns}.")
+    static let refused = L10n.tr("Cra couldn’t change secure DNS.")
 
     private static func value(_ choice: SecureDNSChoice) -> String {
         switch choice {
@@ -91,13 +91,13 @@ public struct DesktopSecureDNS: Equatable, Sendable {
 
     public var rows: [DesktopSettings.Row] {
         let summary = SecureDNS(mode: prefs.mode, templates: prefs.templates).summary
-        let detail = summary.isEmpty ? "Encrypted lookups of site addresses." : (isManaged ? "Set by your organization. " : "") + summary
-        let options = [DesktopSettings.Option(value: "automatic", title: "Use System DNS (Default)"), .init(value: "off", title: "Off")]
+        let detail = summary.isEmpty ? L10n.tr("Encrypted lookups of site addresses.") : (isManaged ? L10n.tr("Set by your organization. ") : "") + summary
+        let options = [DesktopSettings.Option(value: "automatic", title: L10n.tr("Use System DNS (Default)")), .init(value: "off", title: L10n.tr("Off"))]
             + SecureDNSProvider.all.enumerated().map { .init(value: $1.template, title: $1.name, rule: $0 == 0 ? true : nil) }
-            + [.init(value: "custom", title: "Custom…", rule: true)]
+            + [.init(value: "custom", title: L10n.tr("Custom…"), rule: true)]
         var rows = [DesktopSettings.Row(id: Self.row, title: "DNS over HTTPS", detail: detail, value: Self.value(shown), options: options, busy: isManaged ? true : nil)]
         if shown == .custom {
-            rows.append(.init(id: Self.customRow, title: "Custom provider", detail: "", value: prefs.choice == .custom ? prefs.templates : "",
+            rows.append(.init(id: Self.customRow, title: L10n.tr("Custom provider"), detail: "", value: prefs.choice == .custom ? prefs.templates : "",
                               busy: isManaged ? true : nil, placeholder: "https://dns.example/dns-query{?dns}"))
         }
         return rows

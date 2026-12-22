@@ -25,7 +25,7 @@ public enum DesktopBoosts {
         return shown.sorted { $0.host < $1.host }.map(row)
     }
     public static func empty(any: Bool) -> (title: String, detail: String?) {
-        any ? ("No matches", nil) : ("Nothing Boosted Yet!", "Type “New Boost” in the command bar on any site to make your own.")
+        any ? (L10n.tr("No matches"), nil) : (L10n.tr("Nothing Boosted Yet!"), L10n.tr("Type “New Boost” in the command bar on any site to make your own."))
     }
 
     /// The Site Control Center's Boosts section: the site's own, on or off.
@@ -69,26 +69,26 @@ public enum DesktopBoosts {
     /// What a `cra-boost:` link asks; `boost`: what a yes adds, nil when there is nothing to add.
     public static func offer(_ link: String, boosts: [Boost], boostsOn: Bool) -> (dialog: DesktopDialog, boost: Boost?) {
         guard let shared = SharedBoost.from(link: link) else {
-            return (.init(title: "This Boost Link Doesn’t Work", message: "It may have been cut short when it was copied."), nil)
+            return (.init(title: L10n.tr("This Boost Link Doesn’t Work"), message: L10n.tr("It may have been cut short when it was copied.")), nil)
         }
         let problems = shared.problems
-        guard problems.isEmpty else { return (.init(title: "Cra Can’t Add “\(shared.name)”", message: problems.joined(separator: "\n")), nil) }
+        guard problems.isEmpty else { return (.init(title: L10n.tr("Cra Can’t Add “\(shared.name)”"), message: problems.joined(separator: "\n")), nil) }
         let existing = boosts.first { $0.host == shared.host && $0.name == shared.name && !BuiltInBoosts.isBuiltIn($0.id) }
         var message = shared.about.map { $0 + "\n\n" } ?? ""
-        message += "It changes how \(shared.host) looks. No code runs."
-        if !boostsOn { message += " Boosts are turned off; adding this turns them on." }
-        if existing != nil { message += "\n\nYou already have a Boost by this name for \(shared.host); this replaces it." }
+        message += L10n.tr("It changes how \(shared.host) looks. No code runs.")
+        if !boostsOn { message += " " + L10n.tr("Boosts are turned off; adding this turns them on.") }
+        if existing != nil { message += "\n\n" + L10n.tr("You already have a Boost by this name for \(shared.host); this replaces it.") }
         var boost = shared.boost()
         if let existing { boost.id = existing.id }
-        return (.init(title: "Add the “\(shared.name)” Boost to \(shared.host)?", message: message,
-                      actions: [DialogAction(existing == nil ? "Add Boost" : "Replace Boost"), .cancel]), boost)
+        return (.init(title: L10n.tr("Add the “\(shared.name)” Boost to \(shared.host)?"), message: message,
+                      actions: [DialogAction(existing == nil ? L10n.tr("Add Boost") : L10n.tr("Replace Boost")), .cancel]), boost)
     }
 
     /// Share Boost…: the link to copy, if there is one, and what the toast says.
     public static func share(_ boost: Boost) -> (link: String?, toast: String) {
         let shared = SharedBoost(boost)
-        guard let link = shared.link else { return (nil, shared.isEmpty ? "This Boost Doesn’t Change Anything Yet" : "This Boost Can’t Be Shared") }
-        return (link, boost.js.isEmpty ? "Copied Boost URL" : "Copied Boost URL, Without Its JavaScript")
+        guard let link = shared.link else { return (nil, shared.isEmpty ? L10n.tr("This Boost Doesn’t Change Anything Yet") : L10n.tr("This Boost Can’t Be Shared")) }
+        return (link, boost.js.isEmpty ? L10n.tr("Copied Boost URL") : L10n.tr("Copied Boost URL, Without Its JavaScript"))
     }
 
     // MARK: The interface's measures
@@ -109,7 +109,7 @@ public enum DesktopBoosts {
         var ring = "conic-gradient(from 90deg, " + BoostWheel.ringGradient.map { "\(css(RGB($0.1, $0.2, $0.3))) \(short($0.0 * 100))%" }.joined(separator: ", ") + ")"
         var metal = "conic-gradient(from 270deg, " + [0.85, 0.22, 0.37, 0.37, 0.37, 0.64, 0.87, 0.85, 0.85].map { css(RGB($0, $0, $0)) }.joined(separator: ", ") + ")"
         var fonts = Boost.editorFontIndices.map { Font(name: fontName($0), family: family($0), at: $0) }
-        var sizes = DesktopBoostEditor.sizes.map { Choice(value: $0, title: $0 == 1 ? "Original" : "\(Int($0 * 100)) %") }
+        var sizes = DesktopBoostEditor.sizes.map { Choice(value: $0, title: $0 == 1 ? L10n.key("Original") : "\(Int($0 * 100)) %") }
         var cases = Boost.TextCase.allCases.map(\.title)
         var shelf = BoostZap.shelfHeight, cell = BoostZap.cellSide, inset = BoostZap.inset, cellGap = BoostZap.cellGap, cellCorner = BoostZap.cellCornerRadius, glyph = BoostZap.glyphSize
         var unzapGap = BoostZap.unzapHintGap, pillGap = BoostZap.restorePillGap, pill = BoostZap.restorePillHeight, doneWidth = BoostZap.doneSize.width
@@ -125,10 +125,10 @@ public enum DesktopBoosts {
     /// BoostFontCell.name.
     static func fontName(_ index: Int) -> String {
         switch Boost.fonts[index] {
-        case "-apple-system": "System"
-        case "ui-rounded": "Rounded"
-        case "ui-serif": "Serif"
-        case "ui-monospace": "Monospace"
+        case "-apple-system": L10n.key("System")
+        case "ui-rounded": L10n.key("Rounded")
+        case "ui-serif": L10n.key("Serif")
+        case "ui-monospace": L10n.key("Monospace")
         case let family: family
         }
     }
@@ -269,9 +269,9 @@ private extension RGB {
 extension DesktopDialog {
     /// BoostEditorView.rename and delete.
     public static func renameBoost(_ name: String) -> DesktopDialog {
-        .init(title: "Rename this Boost", actions: [DialogAction("Rename"), .cancel], icon: .none, input: name, top: 54.5, inputSpacing: 24, buttonSpacing: 21.5)
+        .init(title: L10n.tr("Rename this Boost"), actions: [DialogAction(L10n.tr("Rename")), .cancel], icon: .none, input: name, top: 54.5, inputSpacing: 24, buttonSpacing: 21.5)
     }
     public static func deleteBoost(host: String) -> DesktopDialog {
-        .init(title: "Delete this Boost?", message: "Its changes to \(host) go away.", actions: [DialogAction("Delete", role: .destructive), .cancel])
+        .init(title: L10n.tr("Delete this Boost?"), message: L10n.tr("Its changes to \(host) go away."), actions: [DialogAction(L10n.tr("Delete"), role: .destructive), .cancel])
     }
 }

@@ -70,7 +70,7 @@ extension Shell {
             let human = s.url.map(SuggestionEngine.humanURL) ?? ""
             if human.lowercased() != s.title.lowercased() { detail = human }
         }
-        var trailing = s.tabID == nil ? s.pillName == nil ? s.trailing : nil : space?.title ?? "Switch to Tab"
+        var trailing = s.tabID == nil ? s.pillName == nil ? s.trailing : nil : space?.title ?? L10n.tr("Switch to Tab")
         if case .command(let id) = s.kind { trailing = shortcut(id)?.display }
         return BarState.Row(id: s.id, kind: kind, title: s.pillName == nil ? s.title : CommandBarSpaceRow.lead, detail: detail, url: s.url,
                             symbol: s.symbol, trailing: trailing, pill: s.pillName, emoji: s.pillName == nil ? nil : space?.emoji,
@@ -238,7 +238,7 @@ extension Shell {
             return openInSplit(tab: id)
         }
         guard store.paneTabIDs(for: current).count < store.splitPaneLimit else {
-            toast("Cannot Add New Pane")
+            toast(L10n.tr("Cannot Add New Pane"))
             return true
         }
         guard let url = pageURL(s, typed: typed) else { return false }

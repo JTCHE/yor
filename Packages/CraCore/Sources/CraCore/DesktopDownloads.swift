@@ -49,7 +49,7 @@ public struct DesktopDownloads: Sendable {
     /// The line under a name there: a finished file's kind and site.
     public func libraryLine(_ row: DownloadList.Listed, now: Date) -> String {
         guard case .finished(let e) = row else { return line(row, now: now) }
-        return DownloadRow.libraryDetail(kind: DownloadMenu.Kind.named(e.name), whereFroms: origins[e.path].map { [$0] } ?? [])
+        return DesktopLanguage.origin(DownloadRow.libraryDetail(kind: DownloadMenu.Kind.named(e.name), whereFroms: origins[e.path].map { [$0] } ?? []))
     }
 
     /// True when `entries` changed, and with them downloads.json.
@@ -100,13 +100,13 @@ public struct DesktopDownloads: Sendable {
     /// A row's menu: the Mac's groups. A held download is kept or cancelled.
     public func menu(for row: DownloadList.Listed, windows: Bool, fileExists: (String) -> Bool) -> [[MenuItem]] {
         if case .live(let l) = row, held.contains(l.id) {
-            return [[.init(action: "keep", title: "Keep File"), .init(action: "cancel", title: "Cancel Download")]]
+            return [[.init(action: "keep", title: L10n.tr("Keep File")), .init(action: "cancel", title: L10n.tr("Cancel Download"))]]
         }
         return DownloadMenu.sections(for: row, fileExists: fileExists).map { group in
             group.map { action in
                 let title = switch action {
-                case .showInFinder: windows ? "Show in Explorer" : "Show in Folder"
-                case .moveToTrash where windows: "Move to Recycle Bin"
+                case .showInFinder: windows ? L10n.tr("Show in Explorer") : L10n.tr("Show in Folder")
+                case .moveToTrash where windows: L10n.tr("Move to Recycle Bin")
                 default: DownloadMenu.title(action, kind: DownloadMenu.Kind.named(row.name), fileName: row.name)
                 }
                 return .init(action: "\(action)", title: title)
@@ -150,7 +150,7 @@ public struct DesktopDownloads: Sendable {
     public func line(_ row: DownloadList.Listed, now: Date) -> String {
         switch row {
         case .finished(let e): DownloadRow.subtitle(.finished(at: e.date), now: now)
-        case .live(let l): held.contains(l.id) ? "This file may be harmful" : DownloadRow.subtitle(l.row, now: now, host: l.host)
+        case .live(let l): held.contains(l.id) ? L10n.tr("This file may be harmful") : DesktopLanguage.line(DownloadRow.subtitle(l.row, now: now, host: l.host))
         }
     }
 }

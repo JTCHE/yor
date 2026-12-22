@@ -1,6 +1,7 @@
 <!-- A page's permission request. With the sidebar, PermissionPromptView: a popover under the address field's site controls.
      Without it, PermissionCardView: a card 12 px into the page's corner. Sizes and colours are theirs. -->
 <script lang="ts">
+  import { halves, t } from "./l10n";
   import type { Attachment } from "svelte/attachments";
   import { fade } from "svelte/transition";
   import type { Command, PermissionState } from "./host";
@@ -23,14 +24,14 @@
     <svg class="arrow" width="26" height="13" viewBox="0 0 26 13" style:left="{middle - left - 13}px" aria-hidden="true"><path d="M0 13C6 13 9.500 0 13 0s7 13 13 13Z" fill="currentColor" /></svg>
     <span class="badge"><PermissionGlyph name={permission.symbol} /></span>
     <p>{permission.question}</p>
-    <div class="buttons"><button onclick={() => answer(false)}>Not Now</button><button class="allow" onclick={() => answer(true)}>Allow</button></div>
+    <div class="buttons"><button onclick={() => answer(false)}>{t("Not Now")}</button><button class="allow" onclick={() => answer(true)}>{t("Allow")}</button></div>
   </div>
 {:else}
   <div class="card" role="dialog" aria-label={permission.message} {@attach cover()}>
     <span class="info" aria-hidden="true">i</span>
     <p>{permission.message}</p>
-    <small>Click the <svg width="8" height="10" viewBox="0 0 8 10" fill="currentColor" role="img" aria-label="lock"><path d="M1 4V3a3 3 0 0 1 6 0v1a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Zm1.200 0h3.600V3a1.800 1.800 0 0 0-3.600 0Z" /></svg> to change this any time</small>
-    <div class="buttons"><button onclick={() => answer(false)}>Not Now</button><button class="allow" onclick={() => answer(true)}>Allow</button></div>
+    <small>{halves("Click the %@ to change this any time")[0]}<svg width="8" height="10" viewBox="0 0 8 10" fill="currentColor" role="img" aria-label={t("lock")}><path d="M1 4V3a3 3 0 0 1 6 0v1a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Zm1.200 0h3.600V3a1.800 1.800 0 0 0-3.600 0Z" /></svg>{halves("Click the %@ to change this any time")[1]}</small>
+    <div class="buttons"><button onclick={() => answer(false)}>{t("Not Now")}</button><button class="allow" onclick={() => answer(true)}>{t("Allow")}</button></div>
   </div>
 {/if}
 

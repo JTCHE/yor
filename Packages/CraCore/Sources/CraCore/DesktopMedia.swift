@@ -23,7 +23,7 @@ public enum DesktopMedia {
             return switch action {
             case .copy: [.init(action: "mediaCopy", title: title)]
             case .sendMessage, .airDrop: nil
-            case .showInFinder: [.init(action: "mediaShow", title: windows ? "Show in Explorer" : "Show in Folder")]
+            case .showInFinder: [.init(action: "mediaShow", title: windows ? L10n.tr("Show in Explorer") : L10n.tr("Show in Folder"))]
             case .hide: [.init(action: "mediaHide", title: title)]
             }
         }
@@ -50,7 +50,7 @@ public enum DesktopMedia {
     /// The page without a tile, in the Mac's words (LibraryView.reload).
     public static func empty(scanned: [MediaLibrary.File], query: String) -> (title: String, detail: String?) {
         let state = MediaLibrary.emptyState(scanned: scanned, query: query)
-        return (state.title, state.explains ? "Screenshots, pictures and videos in the folders you show appear here." : nil)
+        return (state.title, state.explains ? L10n.tr("Screenshots, pictures and videos in the folders you show appear here.") : nil)
     }
 
     /// The newest media at the top level of `folders`, as MediaFolderScan reads them on the Mac: files alone, no link, each

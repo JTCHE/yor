@@ -61,7 +61,7 @@ extension Shell {
             days = DesktopLibrary.byDay(shown.prefix(library.room), now: now, date: \.date).map { day, rows in
                 .init(day: day, rows: rows.map { row in
                     var tip: String?
-                    if case .live(let l) = row, l.running { tip = DownloadRow.speedText(l.bytesPerSecond) }
+                    if case .live(let l) = row, l.running { tip = DownloadRow.speedText(l.bytesPerSecond).map { DesktopLanguage.line($0) } }
                     return .init(id: row.id, title: row.name, detail: downloads.libraryLine(row, now: now), download: downloadRow(row, now: now), tip: tip)
                 })
             }
@@ -78,7 +78,7 @@ extension Shell {
                                                               profiles: [("Default", store.profileName(nil))] + store.profiles.map { ($0.directoryName, $0.name) }) : nil
         return .init(page: page, pages: DesktopLibrary.offered(incognito: incognito).map { .init(id: $0, title: $0.title) }, fromHidden: !sidebarVisible,
                      prompt: page.searchPrompt, query: library.query, hasFilter: library.hasFilter, filterActive: library.filterActive,
-                     filter: questions.map { .init(title: page == .archive ? "Filter Archived Tabs" : "Filter Downloads…", questions: $0) },
+                     filter: questions.map { .init(title: page == .archive ? L10n.tr("Filter Archived Tabs") : L10n.tr("Filter Downloads…"), questions: $0) },
                      days: days, more: more, empty: empty.map { .init(title: $0.title, detail: $0.detail) }, canClear: !store.archive.isEmpty,
                      media: mediaState(files, now: now), boosts: boosts,
                      besideLeaves: LibraryClickBeside.leaves(setting: store.settings.libraryClickBesideCloses, libraryOpen: true, button: .left, control: false, place: .page,

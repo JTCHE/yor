@@ -6,6 +6,7 @@
 #include "base/logging.h"
 #include "base/native_library.h"
 #include "base/path_service.h"
+#include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "build/build_config.h"
 #include "ui/gfx/geometry/rect_conversions.h"
@@ -40,8 +41,21 @@ ShellLibrary& ShellLibrary::Get() {
   return *library;
 }
 
-bool ShellLibrary::Start() {
-  if (running_) {
+std::u16string Text(const char* english) {
+  return ShellLibrary::Get().TextOf(english);
+}
+
+std::string ShellLibrary::Locale() {
+  char locale[32] = "";
+  return Load() && locale_(locale, sizeof(locale)) == 1 ? locale : "";
+}
+
+std::u16string ShellLibrary::TextOf(const char* english) {
+  return base::UTF8ToUTF16(running_ ? text_(english) : english);
+}
+
+bool ShellLibrary::Load() {
+  if (loaded_) {
     return true;
   }
 #if BUILDFLAG(IS_WIN)
@@ -61,10 +75,21 @@ bool ShellLibrary::Start() {
         base::GetFunctionPointerFromNativeLibrary(library, name));
     return function != nullptr;
   };
-  if (!find(start_, "cra_shell_start") || !find(window_, "cra_shell_window") ||
+  if (!find(locale_, "cra_shell_locale") || !find(text_, "cra_shell_text") || !find(start_, "cra_shell_start") || !find(window_, "cra_shell_window") ||
       !find(window_closed_, "cra_shell_window_closed") || !find(send_, "cra_shell_send") || !find(open_, "cra_shell_open") ||
       !find(key_, "cra_shell_key") || !find(pump_, "cra_shell_pump") || !find(stop_, "cra_shell_stop")) {
     LOG(ERROR) << "Cra: " << path << " is from another version";
+    return false;
+  }
+  loaded_ = true;
+  return true;
+}
+
+bool ShellLibrary::Start() {
+  if (running_) {
+    return true;
+  }
+  if (!Load()) {
     return false;
   }
   running_ = start_(&OnTold, this) == 1;

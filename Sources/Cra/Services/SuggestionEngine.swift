@@ -1200,12 +1200,12 @@ final class SuggestionEngine {
             let sid = store.spaceID(ofItem: id)
             let spaceName = sid.flatMap { store.space($0)?.title } ?? ""
             s.spaceID = sid
-            s.subtitle = [spaceName, store.isPinned(id) ? "Pinned" : "", Self.humanURL(s.url ?? "")].filter { !$0.isEmpty }.joined(separator: " · ")
+            s.subtitle = [spaceName, store.isPinned(id) ? L10n.desktop("Pinned") : "", Self.humanURL(s.url ?? "")].filter { !$0.isEmpty }.joined(separator: " · ")
         case .archived(let id) where s.id.hasPrefix("arch:"):
             guard let entry = store.archive.first(where: { $0.id == id }) else { break }
             let spaceName = entry.sourceSpaceID.flatMap { store.space($0)?.title } ?? ""
             s.spaceID = spaceName.isEmpty ? nil : entry.sourceSpaceID
-            s.subtitle = ["Archived \(Self.relative(entry.archivedAt))", spaceName, Self.humanURL(s.url ?? "")].filter { !$0.isEmpty }.joined(separator: " · ")
+            s.subtitle = [L10n.tr("Archived \(Self.relative(entry.archivedAt))"), spaceName, Self.humanURL(s.url ?? "")].filter { !$0.isEmpty }.joined(separator: " · ")
         case .history where s.id.hasPrefix("hist:"):
             s.subtitle = Self.humanURL(s.url ?? "")
             s.faviconKey = s.url.flatMap { FaviconKey.sectionKey(for: $0) }

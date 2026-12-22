@@ -104,7 +104,7 @@ extension Shell {
         var searchURL: String?
         if case .search? = picked?.kind { searchURL = picked?.url }
         let searching = home.searches && commandBar.isOpen
-        let go = searching ? DesktopHome.go(searchURL: searchURL, query: commandBar.query, selected: commandBar.selectedIndex) : ("Go", false)
+        let go = searching ? DesktopHome.go(searchURL: searchURL, query: commandBar.query, selected: commandBar.selectedIndex) : (L10n.tr("Go"), false)
         let now = Date(), version = choices.whatsNew ? HomeWhatsNew.version(updatedTo: shared.updates.updatedTo?.description, choices: choices) : nil
         let ask = homeAsk(choices, isPrivate: isPrivate, now: now)
         let tip = HomeTips.tip(max(0, home.shows - 1)) { id -> [String]? in

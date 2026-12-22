@@ -61,11 +61,17 @@ VIAddVersionKey ProductVersion "${VERSION}"
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
-!define MUI_UNCONFIRMPAGE_TEXT_TOP "Cra will be removed from this computer. Your data stays: spaces, tabs, history, passwords and settings are kept in $LOCALAPPDATA\Cra, and are there again if you install Cra later."
+; The uninstaller's box "Also delete my Cra data", and what its last page says of the data.
+Var DataBox
+Var DeletesData
+Var DataSaid
+!define MUI_UNCONFIRMPAGE_TEXT_TOP "Cra will be removed from this computer. Your data stays in $LOCALAPPDATA\Cra, and is there again if you install Cra later, unless you tick the box below."
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW un.ShowDataBox
+!define MUI_PAGE_CUSTOMFUNCTION_LEAVE un.ReadDataBox
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !define MUI_FINISHPAGE_TITLE "Cra is removed"
-!define MUI_FINISHPAGE_TEXT "Your data is still in $LOCALAPPDATA\Cra. Delete that folder if you don't want to keep it."
+!define MUI_FINISHPAGE_TEXT "$DataSaid"
 !insertmacro MUI_UNPAGE_FINISH
 !insertmacro MUI_LANGUAGE English
 
@@ -406,6 +412,106 @@ Function un.NoLogin
   ${Loop}
 FunctionEnd
 
+; The box under the page's text, unticked. Its page is never there when silent, so nothing else can ask for it.
+Function un.ShowDataBox
+  System::Call '*(i 0, i 72, i 300, i 98)p.r1'   ; in the page's own units
+  System::Call 'user32::MapDialogRect(p$mui.UnConfirmPage, pr1)'
+  System::Call '*$1(i.r2, i.r3, i.r4, i.r5)'
+  System::Free $1
+  IntOp $4 $4 - $2
+  IntOp $5 $5 - $3
+  StrCpy $0 "Also delete my Cra data (spaces, tabs, history, passwords, settings).$\r$\nThis can't be undone."
+  ; A child, shown, reached with Tab, that ticks itself, on several lines, its box by the first.
+  System::Call 'user32::CreateWindowExW(i0, w"BUTTON", wr0, i0x50012403, ir2, ir3, ir4, ir5, p$mui.UnConfirmPage, i1300, p0, p0)p.r6'
+  StrCpy $DataBox $6
+  SendMessage $mui.UnConfirmPage.Text ${WM_GETFONT} 0 0 $0
+  SendMessage $DataBox ${WM_SETFONT} $0 1
+FunctionEnd
+Function un.ReadDataBox
+  SendMessage $DataBox ${BM_GETCHECK} 0 0 $DeletesData
+FunctionEnd
+
+; Deletes the folder $0 and all in it. A link goes, what it leads to stays. Errors are left for the caller to see.
+Function un.DeleteTree
+  Push $1
+  Push $2
+  Push $3
+  Push $4
+  FindFirst $1 $2 "$0\*"
+  ${DoWhile} $2 != ""
+    ${If} $2 != "."
+    ${AndIf} $2 != ".."
+      System::Call 'kernel32::GetFileAttributesW(w"$0\$2")i.r3'
+      IntOp $4 $3 & 0x1   ; FILE_ATTRIBUTE_READONLY
+      ${If} $4 <> 0
+        System::Call 'kernel32::SetFileAttributesW(w"$0\$2", i0x80)'
+      ${EndIf}
+      IntOp $4 $3 & 0x10   ; FILE_ATTRIBUTE_DIRECTORY
+      IntOp $3 $3 & 0x400   ; FILE_ATTRIBUTE_REPARSE_POINT
+      ${If} $4 = 0
+        System::Call 'kernel32::DeleteFileW(w"$0\$2")'
+      ${ElseIf} $3 <> 0
+        System::Call 'kernel32::RemoveDirectoryW(w"$0\$2")'
+      ${Else}
+        Push $0
+        StrCpy $0 "$0\$2"
+        Call un.DeleteTree
+        Pop $0
+      ${EndIf}
+    ${EndIf}
+    FindNext $1 $2
+  ${Loop}
+  FindClose $1
+  System::Call 'kernel32::RemoveDirectoryW(wr0)'
+  Pop $4
+  Pop $3
+  Pop $2
+  Pop $1
+FunctionEnd
+
+; The person's data, $LOCALAPPDATA\Cra and nothing else, once they ticked the box.
+Function un.DeleteData
+  StrCpy $DataSaid "Your data is still in $LOCALAPPDATA\Cra. Delete that folder if you don't want to keep it."
+  ${If} ${Silent}
+  ${OrIf} $DeletesData != 1
+  ${OrIf} $LOCALAPPDATA == ""
+  ${OrIfNot} ${FileExists} "$LOCALAPPDATA\Cra\*.*"
+    Return
+  ${EndIf}
+  System::Call 'kernel32::GetFileAttributesW(w"$LOCALAPPDATA\Cra")i.r0'
+  IntOp $0 $0 & 0x400
+  ${If} $0 <> 0
+    StrCpy $DataSaid "Your data was not deleted: $LOCALAPPDATA\Cra is a link to another folder. Delete that one yourself if you don't want to keep it."
+    Return
+  ${EndIf}
+  ; Another Cra, from another folder, may use it. Under another name first: Windows refuses that while a file in it is open,
+  ; so all of it goes or none.
+  StrCpy $1 0
+  ${Do}
+    GetTempFileName $2 "$LOCALAPPDATA"
+    Delete $2
+    ClearErrors
+    Rename "$LOCALAPPDATA\Cra" "$2"
+    ${IfNot} ${Errors}
+      ${Break}
+    ${EndIf}
+    IntOp $1 $1 + 1
+    ${If} $1 >= 10
+      StrCpy $DataSaid "Your data was not deleted: a program is using $LOCALAPPDATA\Cra. Close it, then delete that folder yourself."
+      Return
+    ${EndIf}
+    Sleep 500
+  ${Loop}
+  ; Past 260 characters too.
+  StrCpy $0 "\\?\$2"
+  Call un.DeleteTree
+  ${If} ${FileExists} "$2\*.*"
+    StrCpy $DataSaid "Some of your data could not be deleted. What is left is in $2."
+  ${Else}
+    StrCpy $DataSaid "Your data is deleted too."
+  ${EndIf}
+FunctionEnd
+
 Section Uninstall
   ${IfNot} ${FileExists} "$INSTDIR\${MARK}"
     MessageBox MB_OK|MB_ICONSTOP "$INSTDIR isn't Cra's folder." /SD IDOK
@@ -430,5 +536,6 @@ Section Uninstall
   ${EndIf}
   RMDir /r "$INSTDIR"
   RMDir /r "$INSTDIR.cra-old"
+  Call un.DeleteData
   System::Call 'shell32::SHChangeNotify(i0x08000000, i0, p0, p0)'
 SectionEnd

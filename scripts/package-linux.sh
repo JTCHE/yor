@@ -16,7 +16,7 @@ mkdir -p "$TO/linux/icons"; touch "$TO/.cra-package"
 install -m 644 "$REPO/desktop/linux/update.sh" "$TO/cra/update.sh"
 rm -f "$TO/cra/version"; [ -z "${VERSION:-}" ] || echo "$VERSION" > "$TO/cra/version"
 cp "$REPO/desktop/linux/cra.desktop" "$TO/linux/"
-for size in 16 24 48 64 128 256; do cp "$REPO/engine/chromium/branding/theme/chromium/product_logo_$size.png" "$TO/linux/icons/$size.png"; done
+for size in 16 24 48 64 128 256; do cp "$REPO/engine/chromium/branding/desktop/$size.png" "$TO/linux/icons/$size.png"; done
 install -m 755 "$REPO/desktop/linux/install.sh" "$TO/install.sh"
 cp "$REPO/LICENSE" "$TO/"
 cp -r "$REPO/resources/licenses" "$TO/licenses"

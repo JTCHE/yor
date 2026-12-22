@@ -86,7 +86,7 @@ public struct KeepActiveSite: Codable, Equatable, Hashable, Identifiable, Sendab
 
     /// The scope as the list shows it.
     public var scopeLabel: String {
-        (Self.parse(host)?.includesSubdomains ?? includesSubdomains) ? "and its subdomains" : "this address only"
+        (Self.parse(host)?.includesSubdomains ?? includesSubdomains) ? L10n.desktop("and its subdomains") : L10n.desktop("this address only")
     }
 }
 

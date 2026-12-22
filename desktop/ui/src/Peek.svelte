@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "./l10n";
   import { untrack } from "svelte";
   import type { Command, PaneState, PeekState } from "./host";
   import Icon from "./Icon.svelte";
@@ -83,7 +84,7 @@
 
 {#if phase !== "finding" && (moment || seen || landed)}
   <div class="card" data-peek={phase} style:left="{at.x}px" style:top="{at.y}px" style:width="{at.w}px" style:height="{at.h}px" style:opacity={at.opacity}
-    style:box-shadow="0 0 {2 * look.shadowRadius}px rgb(0 0 0 / {look.shadowOpacity})" role="dialog" aria-label={peek.title || "Peek"}>
+    style:box-shadow="0 0 {2 * look.shadowRadius}px rgb(0 0 0 / {look.shadowOpacity})" role="dialog" aria-label={peek.title || t("Peek")}>
     <div class="cut"><div class="content" style:width="{card.w}px" style:height="{card.h}px" style:transform={s === 1 ? undefined : `scale(${s})`}>
       {#if peek.bar}<PaneBar {pane} width={card.w} several={false} icons={{}} {open} send={(c) => { if (c.do === "paneAct") act(c.title); }} />{/if}
       {#if !landed}<div class="page" style:background={peek.bar?.fill ?? "#fff"}>{#if picture}<img src="./peek/{id}.jpg" alt="" />{/if}</div>{/if}
@@ -91,12 +92,12 @@
   </div>
   <div class="buttons" style:left="{at.x + at.w + look.buttonGap * s}px" style:top="{at.y + look.buttonTop}px" style:transform={s === 1 ? undefined : `scale(${s})`} style:opacity={at.buttons}
     style:gap="{look.buttonPitch - first.h}px" style:--peekFill={peek.fill} style:--peekInk={peek.ink} inert={phase === "leaving"}>
-    <PeekButton label="Close" tip="Close (Ctrl+W)" pressed={peek.press?.control === "close" ? peek.press.n : 0} hold={peek.hold} act={() => act("close")}>
+    <PeekButton label={t("Close")} tip={t("Close (Ctrl+W)")} pressed={peek.press?.control === "close" ? peek.press.n : 0} hold={peek.hold} act={() => act("close")}>
       <Icon name="close" size={16} line={1.9} />
       {#snippet held()}<Icon name={peek.hold?.call ? "hangUp" : "close"} size={16} line={1.9} />{/snippet}
     </PeekButton>
-    <PeekButton label="Expand" tip="Expand (Ctrl+O)" pressed={peek.press?.control === "expand" ? peek.press.n : 0} act={(e) => act("expand", e.ctrlKey)}><Icon name="expand" size={16} line={1.8} /></PeekButton>
-    <PeekButton label="Add To Split" tip="Add To Split" pressed={0} act={() => act("split")}><Icon name="addSplit" size={16} line={1.7} /></PeekButton>
+    <PeekButton label={t("Expand")} tip={t("Expand (Ctrl+O)")} pressed={peek.press?.control === "expand" ? peek.press.n : 0} act={(e) => act("expand", e.ctrlKey)}><Icon name="expand" size={16} line={1.8} /></PeekButton>
+    <PeekButton label={t("Add To Split")} tip={t("Add To Split")} pressed={0} act={() => act("split")}><Icon name="addSplit" size={16} line={1.7} /></PeekButton>
   </div>
 {/if}
 

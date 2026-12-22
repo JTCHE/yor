@@ -134,7 +134,7 @@ extension Shell {
             shared.kept[folder, default: .init(languages: [], checksSpelling: true)].checksSpelling = value == "on"
             shared.order("setSpellCheck", text: value, title: folder, in: window)
         case "downloadLocation" where value == "other":
-            shared.order("pickFolder", text: "Choose where \(store.profileName(profile)) saves downloaded files.", title: "downloads \(DownloadLocation.key(profileID: profile))", in: window)
+            shared.order("pickFolder", text: L10n.tr("Choose where \(store.profileName(profile)) saves downloaded files."), title: "downloads \(DownloadLocation.key(profileID: profile))", in: window)
         default:
             guard let changed = DesktopProfiles.setting(id, to: value, in: store.settings, profile: profile, others: store.profiles.map(\.id)) else { return false }
             store.settings = changed

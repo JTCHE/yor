@@ -78,7 +78,7 @@ extension Shell {
             try? await Task.sleep(for: .seconds(UseBothPresses.offerAfter))
             guard let self, self.useBoth.pageKept(action.id, pressedAt: pressedAt, now: ProcessInfo.processInfo.systemUptime,
                                                  offerTime: Self.toastTime) else { return }
-            self.toast("\(press.display) \(UseBothPresses.againText(action.name))")
+            self.toast("\(press.display) \(UseBothPresses.againText(L10n.lookup(action.name)))")
         }
     }
 
@@ -125,7 +125,7 @@ extension Shell {
             if let url = barCopies {
                 order("copy", text: url)
                 commandBar.close()
-                toast("Copied Current URL")
+                toast(L10n.tr("Copied Current URL"))
                 break
             }
             let picked = CleanURL.tabsToCopy(picked: picks, listed: store.listedTabIDs(in: space, window: window), open: current).compactMap { store.item($0)?.tab?.url }
@@ -135,11 +135,11 @@ extension Shell {
             }
             guard let url = picked.first.map(CleanURL.withoutTrackers) else { break }
             order("copy", text: url)
-            toast("Copied Current URL")
+            toast(L10n.tr("Copied Current URL"))
         case "copyURLMarkdown":
             guard let item = current.flatMap(store.item), let url = item.tab?.url else { break }
             order("copy", text: CleanURL.markdown(title: item.displayTitle, url: url))
-            toast("Copied URL as Markdown")
+            toast(L10n.tr("Copied URL as Markdown"))
         case "goBack": goBack(current)
         case "toggleSidebar":
             // From the Library over a hidden sidebar, the tab list stays (pinSidebarFromLibrary).

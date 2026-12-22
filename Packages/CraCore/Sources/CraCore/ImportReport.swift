@@ -10,7 +10,7 @@ public enum ImportKind: Hashable, Sendable, CaseIterable {
     /// "42 of 42 tabs", "12 of 12 favorites"; the archive tile counts tabs too, as it does before
     /// the import, and "1500 of 1501 archived" doesn't fit the tile.
     func summary(copied: Int, total: Int) -> String {
-        let noun = self == .favorites ? "favorite" : "tab"
+        let noun = self == .favorites ? L10n.desktop("favorite") : L10n.desktop("tab")
         return total == 0 ? L10n.tr("No \(noun)s") : L10n.tr("\(copied) of \(total) \(noun)\(total == 1 ? "" : "s")")
     }
 }

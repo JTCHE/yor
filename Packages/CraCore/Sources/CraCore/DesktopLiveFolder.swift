@@ -51,36 +51,47 @@ public enum DesktopLiveFolder {
     public static func menu(_ live: LiveFolderData, presentation: LiveFolderPluginPresentation?, refreshing: Bool, updated: String, repositories: [String],
                             defaultInterval: TimeInterval) -> [[Item]] {
         let plugin = live.plugin
-        var top = [Item.note(refreshing ? "Updating…" : updated)]
-        if let detail = plugin?.detailLabel { top.append(.note(detail)) }
+        var top = [Item.note(refreshing ? L10n.tr("Updating…") : updated)]
+        if let detail = plugin?.detailLabel { top.append(.note(L10n.lookup(detail))) }
         if let intervals = presentation?.refreshIntervals, !intervals.isEmpty {
             let current = live.effectiveRefreshInterval(default: presentation?.defaultRefreshInterval ?? defaultInterval)
-            top.append(Item("Fetch Interval", under: [intervals.map {
+            top.append(Item(L10n.tr("Fetch Interval"), under: [intervals.map {
                 Item(LiveFolderRefreshInterval.title(for: $0), .interval, value: String($0), on: abs(current - $0) < 1)
             }]))
         }
-        top.append(Item("Refresh", .refresh))
+        top.append(Item(L10n.tr("Refresh"), .refresh))
         var groups = [top]
-        groups.append((presentation?.filters ?? []).map { Item($0.title, .filter, name: $0.id, on: plugin?.filters.contains($0.id) == true) })
+        groups.append((presentation?.filters ?? []).map { Item(L10n.lookup($0.title), .filter, name: $0.id, on: plugin?.filters.contains($0.id) == true) })
         groups.append((presentation?.optionGroups ?? []).map { group in
             let selected = plugin?.selectedOption(for: group)
-            return Item(group.title, under: [group.choices.map { Item($0.title, .option, name: group.id, value: $0.id, on: $0.id == selected) }])
+            return Item(L10n.lookup(group.title), under: [group.choices.map { Item(L10n.lookup($0.title), .option, name: group.id, value: $0.id, on: $0.id == selected) }])
         })
         if !repositories.isEmpty, let shown = presentation?.groups {
-            groups.append([Item(shown.title, under: [[.note(shown.description)], repositories.map {
+            groups.append([Item(L10n.lookup(shown.title), under: [[.note(L10n.lookup(shown.description))], repositories.map {
                 Item($0, .repository, name: $0, on: !live.filter.isRepositoryHidden($0))
             }])])
         }
         if let toggle = presentation?.signInSwitch, let plugin,
            !plugin.signInRequired || plugin.snapshot?.warning != nil || plugin.snapshot?.actions.isEmpty == false {
-            groups.append([Item(toggle.title, under: [(toggle.note.map { [.note($0)] } ?? []) + [Item(toggle.item, .signInRequired, on: plugin.signInRequired)]])])
+            groups.append([Item(L10n.lookup(toggle.title), under: [(toggle.note.map { [.note(L10n.lookup($0))] } ?? []) + [Item(L10n.lookup(toggle.item), .signInRequired, on: plugin.signInRequired)]])])
         }
         if live.lastError == .notSignedIn, let signIn = plugin?.signIn {
-            groups.append([Item(signIn.title, .open, value: signIn.url)])
+            groups.append([Item(L10n.lookup(signIn.title), .open, value: signIn.url)])
         } else if let plugin, !plugin.heldBackActions.isEmpty {
-            groups.append((plugin.snapshot?.actionMessage.map { [.note($0)] } ?? []) + plugin.heldBackActions.map { Item($0.title, .open, value: $0.url) })
+            groups.append((plugin.snapshot?.actionMessage.map { [.note(L10n.lookup($0))] } ?? []) + plugin.heldBackActions.map { Item(action($0.title), .open, value: $0.url) })
         }
         return groups.filter { !$0.isEmpty }
+    }
+
+    /// What a held back action says: a line of its plugin's, or GitHub's, with the organization in its middle.
+    static func action(_ title: String) -> String {
+        organization(signingInBy: title).map { L10n.tr("Sign In to \($0) with SSO…") } ?? L10n.lookup(title)
+    }
+
+    static func organization(signingInBy title: String) -> String? {
+        let lead = "Sign In to ", tail = " with SSO…"
+        guard title.hasPrefix(lead), title.hasSuffix(tail), title.count > lead.count + tail.count else { return nil }
+        return String(title.dropFirst(lead.count).dropLast(tail.count))
     }
 
     /// The line inside an open live folder with no tabs, and where a click on it goes.
@@ -92,11 +103,11 @@ public enum DesktopLiveFolder {
 
     public static func status(_ live: LiveFolderData, hasTabs: Bool) -> Status? {
         guard !hasTabs, let plugin = live.plugin else { return nil }
-        if live.lastError == .notSignedIn, let text = plugin.signInWarning { return .init(text: text, url: plugin.signIn?.url) }
-        if live.lastError != nil, let text = plugin.failureText { return .init(text: text, url: plugin.failureURL) }
-        if let text = plugin.heldBackWarning { return .init(text: text, url: plugin.heldBackActions.first?.url) }
+        if live.lastError == .notSignedIn, let text = plugin.signInWarning { return .init(text: L10n.lookup(text), url: plugin.signIn?.url) }
+        if live.lastError != nil, let text = plugin.failureText { return .init(text: L10n.lookup(text), url: plugin.failureURL) }
+        if let text = plugin.heldBackWarning { return .init(text: L10n.lookup(text), url: plugin.heldBackActions.first?.url) }
         guard live.lastFetch != nil, let text = plugin.emptyText else { return nil }
-        return .init(text: text)
+        return .init(text: L10n.lookup(text))
     }
 
     /// A kind of live folder, and the space's folders of it.
@@ -132,19 +143,19 @@ public enum DesktopLiveFolder {
 extension DesktopDialog {
     /// SidebarMenus.confirmDeleteLiveFolder.
     public static func deleteLiveFolder(_ title: String?) -> DesktopDialog {
-        .init(title: "Delete your \(title ?? "Pull Requests") Live Folder?", message: "You can restore this folder at any time by right-clicking the sidebar.",
-              actions: [DialogAction("Delete Folder", role: .destructive), .cancel])
+        .init(title: L10n.tr("Delete your \(title ?? L10n.tr("Pull Requests")) Live Folder?"), message: L10n.tr("You can restore this folder at any time by right-clicking the sidebar."),
+              actions: [DialogAction(L10n.tr("Delete Folder"), role: .destructive), .cancel])
     }
 
     /// SidebarMenus.addPluginFolder: the address a new one reads.
     public static func addLiveFolder(_ setup: LiveFolderPluginPresentation.Setup) -> DesktopDialog {
-        .init(title: setup.title, message: setup.message, actions: [DialogAction("Add Folder"), .cancel], icon: .none, input: "", placeholder: setup.placeholder,
+        .init(title: L10n.lookup(setup.title), message: L10n.lookup(setup.message), actions: [DialogAction(L10n.tr("Add Folder")), .cancel], icon: .none, input: "", placeholder: setup.placeholder,
               buttonSpacing: 30, width: 496, buttonOutset: 0)
     }
 
     public static func liveFolderAddress(refusedBy setup: LiveFolderPluginPresentation.Setup) -> DesktopDialog {
-        .init(title: setup.invalidTitle, message: setup.invalidMessage)
+        .init(title: L10n.lookup(setup.invalidTitle), message: L10n.lookup(setup.invalidMessage))
     }
 
-    public static func liveFolderFailed(_ why: String) -> DesktopDialog { .init(title: "Could not add live folder", message: why) }
+    public static func liveFolderFailed(_ why: String) -> DesktopDialog { .init(title: L10n.tr("Could not add live folder"), message: why) }
 }

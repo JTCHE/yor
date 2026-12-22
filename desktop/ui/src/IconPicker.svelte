@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { lookup, t } from "./l10n";
   // SpaceIconPicker.swift: Arc's 272 × 272 popover, its Emoji, Icon and Image tabs, eight 31 pt cells a row.
   import type { More } from "../icons";
   import type { Command, IconOf } from "./host";
@@ -63,15 +64,15 @@
 
 <svelte:window onkeydowncapture={key} />
 <div class="veil" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) close(); }}>
-  <div class={["popover", { up }]} role="dialog" aria-label="Space icon" style:left="{LEFT}px" style:top={up ? undefined : `${y + 11}px`} style:bottom={up ? `${innerHeight - y + 11}px` : undefined} style:--arrow="{x - LEFT}px">
+  <div class={["popover", { up }]} role="dialog" aria-label={t("Space icon")} style:left="{LEFT}px" style:top={up ? undefined : `${y + 11}px`} style:bottom={up ? `${innerHeight - y + 11}px` : undefined} style:--arrow="{x - LEFT}px">
     <div class="top">
-      {#if kind === "folder"}<b>Icon</b>{:else}<div class="tabs" role="radiogroup" aria-label="Kind" style:width={kind !== "split" ? "160px" : "108px"}>
-        {#each kind !== "split" ? ["Emoji", "Icon", "Image"] : ["Emoji", "Icon"] as name, i (name)}<button role="radio" aria-checked={tab === i} onclick={() => (tab = i)}>{name}</button>{/each}
+      {#if kind === "folder"}<b>{t("Icon")}</b>{:else}<div class="tabs" role="radiogroup" aria-label={t("Kind")} style:width={kind !== "split" ? "160px" : "108px"}>
+        {#each kind !== "split" ? [t("Emoji"), t("Icon"), t("Image")] : [t("Emoji"), t("Icon")] as name, i (name)}<button role="radio" aria-checked={tab === i} onclick={() => (tab = i)}>{name}</button>{/each}
       </div>{/if}
-      {#if kind !== "folder" || icon.symbol || icon.emoji}<button class="bin" title="Remove Icon" aria-label="Remove Icon" onclick={() => pick({})}><Icon name="trash" size={16} /></button>{/if}
+      {#if kind !== "folder" || icon.symbol || icon.emoji}<button class="bin" title={t("Remove Icon")} aria-label={t("Remove Icon")} onclick={() => pick({})}><Icon name="trash" size={16} /></button>{/if}
     </div>
     {#if tab === 0}
-      <label class="search"><Icon name="search" size={13} /><input {@attach focus} bind:value={query} spellcheck="false" placeholder="Search" aria-label="Search emoji" /></label>
+      <label class="search"><Icon name="search" size={13} /><input {@attach focus} bind:value={query} spellcheck="false" placeholder={t("Search")} aria-label={t("Search emoji")} /></label>
       <div class="grid emoji" bind:this={grid}>
         {#each emojis as [e, name] (e)}<button class={{ current: e === icon.emoji }} title={name} aria-label={name} data-emoji={e} onclick={() => pick({ emoji: e })}><span>{e}</span></button>{/each}
       </div>
@@ -80,25 +81,25 @@
       </div>
     {:else if tab === 1}
       <div class="find">
-        <label class="search"><Icon name="search" size={13} /><input {@attach focus} bind:value={symbolQuery} spellcheck="false" placeholder="Search" aria-label="Search icons"
+        <label class="search"><Icon name="search" size={13} /><input {@attach focus} bind:value={symbolQuery} spellcheck="false" placeholder={t("Search")} aria-label={t("Search icons")}
           onkeydown={(e) => { if (e.key === "Enter" && !e.isComposing && symbolQuery.trim() && symbols[0]) pick({ symbol: symbols[0] }); }} /></label>
-        <span class="scope"><SpaceIcon icon={{ emoji: "", symbol: scopeIcon }} size={13} /><select title="Symbol Category" aria-label="Symbol Category" bind:value={scope}>
-          <option value="suggested">Suggested</option><option value="all">All Symbols</option><hr />
-          {#each all?.categories ?? [] as [c, title] (c)}<option value={c}>{title}</option>{/each}
+        <span class="scope"><SpaceIcon icon={{ emoji: "", symbol: scopeIcon }} size={13} /><select title={t("Symbol Category")} aria-label={t("Symbol Category")} bind:value={scope}>
+          <option value="suggested">{t("Suggested")}</option><option value="all">{t("All Symbols")}</option><hr />
+          {#each all?.categories ?? [] as [c, title] (c)}<option value={c}>{lookup(title)}</option>{/each}
         </select></span>
       </div>
       <div class="grid symbols" bind:this={grid}>
         {#each symbols as name (name)}<button class={{ current: name === icon.symbol }} title={titleOf(name)} aria-label={titleOf(name)} onclick={() => pick({ symbol: name })}><span><SpaceIcon icon={{ emoji: "", symbol: name }} size={13} /></span></button>
-        {:else}<p>No Symbols</p>{/each}
+        {:else}<p>{t("No Symbols")}</p>{/each}
       </div>
     {:else}
       <div class="image">
         <div class={["drop", { over, empty: !icon.image }]} role="presentation" ondragover={(e) => { e.preventDefault(); over = true; }} ondragleave={() => (over = false)} ondrop={(e) => { e.preventDefault(); over = false; take(e.dataTransfer?.files[0]); }}>
-          {#if icon.image}<SpaceIcon {icon} size={51.2} />{:else}<Icon name="plus" size={22} /><small>Drop a PNG or SVG here</small>{/if}
+          {#if icon.image}<SpaceIcon {icon} size={51.2} />{:else}<Icon name="plus" size={22} /><small>{t("Drop a PNG or SVG here")}</small>{/if}
         </div>
-        <button class="choose" onclick={choose}>{icon.image ? "Choose Another…" : "Choose Image…"}</button>
-        {#if icon.image}<label><input type="checkbox" checked={icon.tinted} onchange={(e) => send({ do: "tintIcon", id, on: e.currentTarget.checked })} />Tint with theme</label>{/if}
-        <p class={{ failed }}>{failed ? "That file isn't a picture Cra can read." : icon.tinted ? "Drawn in the theme's colour, as the symbols are." : "Shown in full colour when the space is open, faded when it isn't."}</p>
+        <button class="choose" onclick={choose}>{icon.image ? t("Choose Another…") : t("Choose Image…")}</button>
+        {#if icon.image}<label><input type="checkbox" checked={icon.tinted} onchange={(e) => send({ do: "tintIcon", id, on: e.currentTarget.checked })} />{t("Tint with theme")}</label>{/if}
+        <p class={{ failed }}>{failed ? t("That file isn't a picture Cra can read.") : icon.tinted ? t("Drawn in the theme's colour, as the symbols are.") : t("Shown in full colour when the space is open, faded when it isn't.")}</p>
       </div>
     {/if}
   </div>

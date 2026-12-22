@@ -14,14 +14,15 @@ import Testing
     }
 
     @Test func thePointerRestingAtTheEdgeBringsItOutAndLeavingSendsItBack() {
+        let arc = FloatingSidebarGeometry.revealDwell
         var f = hidden()
-        f.look(look(3), sidebarWidth: 264, now: 10)
+        f.look(look(3), sidebarWidth: 264, wait: arc, now: 10)
         #expect(!f.out)
-        f.look(look(3), sidebarWidth: 264, now: 10.05)
-        f.look(look(400), sidebarWidth: 264, now: 10.06) // brushed
-        f.look(look(3), sidebarWidth: 264, now: 10.11)
+        f.look(look(3), sidebarWidth: 264, wait: arc, now: 10.05)
+        f.look(look(400), sidebarWidth: 264, wait: arc, now: 10.06) // brushed
+        f.look(look(3), sidebarWidth: 264, wait: arc, now: 10.11)
         #expect(!f.out)
-        f.look(look(3), sidebarWidth: 264, now: 10.22)
+        f.look(look(3), sidebarWidth: 264, wait: arc, now: 10.22)
         #expect(f.out && !f.placed)
         f.look(look(345), sidebarWidth: 264, now: 11) // 264 + 5 + 76
         #expect(f.out)
@@ -29,7 +30,7 @@ import Testing
         #expect(f.out)
         f.look(look(346), sidebarWidth: 264, now: 11)
         #expect(!f.out)
-        f.look(look(3), sidebarWidth: 264, wait: 0, now: 12)
+        f.look(look(3), sidebarWidth: 264, now: 12) // at once unless told otherwise
         #expect(f.out)
     }
 
@@ -52,8 +53,8 @@ import Testing
         }
         // From beside the window it is no throw.
         var f = hidden()
-        f.look(look(-200), sidebarWidth: 264, wait: 0, now: 1)
-        f.look(look(-60), sidebarWidth: 264, wait: 0, now: 1.03)
+        f.look(look(-200), sidebarWidth: 264, now: 1)
+        f.look(look(-60), sidebarWidth: 264, now: 1.03)
         #expect(!f.out)
     }
 

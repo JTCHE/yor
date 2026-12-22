@@ -1,5 +1,6 @@
 <!-- Library ▸ Spaces (SpacesManagerView.swift, its measures): each space a card in its own colours. -->
 <script lang="ts">
+  import { t } from "./l10n";
   import { tip } from "./hangs";
   import type { Command, Row, ShellState, Space } from "./host";
   import Icon from "./Icon.svelte";
@@ -63,7 +64,7 @@
         <span class="emoji" data-icon="card {space.id}"><SpaceIcon icon={space} size={13} /></span>
         {#if naming === space.id}<Rename id={space.id} title={space.title} send={(c) => { naming = undefined; send(c); }} />
         {:else}<button class="name" onclick={() => (naming = space.id)}>{space.title}</button>{/if}
-        <button class="brush" aria-label="Edit Theme Color" {@attach tip(() => ({ text: "Edit Theme Color" }))} onclick={() => send({ do: "openTheme", id: space.id })}><Icon name="brush" size={14} /></button>
+        <button class="brush" aria-label={t("Edit Theme Color")} {@attach tip(() => ({ text: t("Edit Theme Color") }))} onclick={() => send({ do: "openTheme", id: space.id })}><Icon name="brush" size={14} /></button>
       </header>
       <nav aria-label={space.title}>
         {#each space.pinned as row, i (row.id)}<TabRow {row} selected={space.selectedTab} pinned list={space.pinnedList} index={i} renaming={shell.renaming} {send} menu={(e, r, p) => menu(e, r, p, space)} />{/each}
@@ -71,11 +72,11 @@
         {#each space.today as row, i (row.id)}<TabRow {row} selected={space.selectedTab} pinned={false} list={space.todayList} index={i} renaming={shell.renaming} {send} menu={(e, r, p) => menu(e, r, p, space)} />{/each}
         <div class="rest" role="presentation" ondragover={(e) => overEnd(e, space.todayList, `rest-${space.id}`, space.today.length)}></div>
       </nav>
-      <button class="move" aria-label="Drag to Reorder Space" {@attach tip(() => ({ text: "Drag to Reorder Space" }))} onpointerdown={(e) => hold(e, space.id, at)}><Icon name="reorder" /></button>
-      <button class="more" aria-label="{space.title} options" onclick={(e) => open(spaceMenu(space, shell, "library"), e.clientX, e.clientY)}><Icon name="more" /></button>
+      <button class="move" aria-label={t("Drag to Reorder Space")} {@attach tip(() => ({ text: t("Drag to Reorder Space") }))} onpointerdown={(e) => hold(e, space.id, at)}><Icon name="reorder" /></button>
+      <button class="more" aria-label={t("%@ options", space.title)} onclick={(e) => open(spaceMenu(space, shell, "library"), e.clientX, e.clientY)}><Icon name="more" /></button>
     </section>
   {/each}
-  <button class="plus" aria-label="New Space" {@attach tip(() => ({ text: "New Space" }))} style:left="{cardX(shell.spaces.length) - C.gap + C.plusGap}px" onclick={() => send({ do: "perform", title: "newSpace" })}><Icon name="plus" line={1.8} /></button>
+  <button class="plus" aria-label={t("New Space")} {@attach tip(() => ({ text: t("New Space") }))} style:left="{cardX(shell.spaces.length) - C.gap + C.plusGap}px" onclick={() => send({ do: "perform", title: "newSpace" })}><Icon name="plus" line={1.8} /></button>
   <span class="end" style:left="{cardX(shell.spaces.length) - C.gap + C.plusGap + C.plus}px"></span>
 </div>
 

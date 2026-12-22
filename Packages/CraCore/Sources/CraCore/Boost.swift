@@ -35,10 +35,10 @@ public struct Boost: Codable, Equatable, Identifiable, Sendable {
         case none, upper, lower, capitalize
         public var title: String {
             switch self {
-            case .none: "As Is"
-            case .upper: "UPPERCASE"
-            case .lower: "lowercase"
-            case .capitalize: "Title Case"
+            case .none: L10n.desktop("As Is")
+            case .upper: L10n.desktop("UPPERCASE")
+            case .lower: L10n.desktop("lowercase")
+            case .capitalize: L10n.desktop("Title Case")
             }
         }
     }

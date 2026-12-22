@@ -53,16 +53,16 @@ public enum DesktopUpdate {
         case automatic, tell, off
         public var title: String {
             switch self {
-            case .automatic: "Automatic"
-            case .tell: "Only tell me"
-            case .off: "Off"
+            case .automatic: L10n.tr("Automatic")
+            case .tell: L10n.tr("Only tell me")
+            case .off: L10n.tr("Off")
             }
         }
         public var detail: String {
             switch self {
-            case .automatic: "Download updates in the background and install them on restart."
-            case .tell: "Cra says when a version is out, and downloads it when you ask."
-            case .off: "Cra looks for a version only when you press Check for Updates…"
+            case .automatic: L10n.tr("Download updates in the background and install them on restart.")
+            case .tell: L10n.tr("Cra says when a version is out, and downloads it when you ask.")
+            case .off: L10n.tr("Cra looks for a version only when you press Check for Updates…")
             }
         }
     }
@@ -142,11 +142,11 @@ public enum DesktopUpdate {
 
         public var text: String {
             switch self {
-            case .unsigned: "This update isn’t signed, so Cra won’t install it."
-            case .badSignature: "This update’s signature isn’t Cra’s, so Cra won’t install it."
-            case .otherVersion: "This update’s signature is another version’s, so Cra won’t install it."
-            case .noFile: "This update has no file for this computer."
-            case .damaged: "The download isn’t the file that was signed, so Cra won’t install it."
+            case .unsigned: L10n.tr("This update isn’t signed, so Cra won’t install it.")
+            case .badSignature: L10n.tr("This update’s signature isn’t Cra’s, so Cra won’t install it.")
+            case .otherVersion: L10n.tr("This update’s signature is another version’s, so Cra won’t install it.")
+            case .noFile: L10n.tr("This update has no file for this computer.")
+            case .damaged: L10n.tr("The download isn’t the file that was signed, so Cra won’t install it.")
             }
         }
     }
@@ -227,14 +227,14 @@ public enum DesktopUpdate {
 
     /// SoftwareUpdater.lastCheckSummary.
     public static func lastCheck(_ checked: Date?, updates: Bool, now: Date, timeZone: TimeZone = .current) -> String {
-        guard updates else { return "Development builds don’t update." }
-        guard let checked else { return "Not checked yet." }
+        guard updates else { return L10n.tr("Development builds don’t update.") }
+        guard let checked else { return L10n.tr("Not checked yet.") }
         let format = DateFormatter()
-        (format.locale, format.timeZone) = (Locale(identifier: "en_US_POSIX"), timeZone)
+        (format.locale, format.timeZone) = (Locale(identifier: L10n.language == "en" ? "en_US_POSIX" : L10n.language), timeZone)
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
-        format.dateFormat = calendar.isDate(checked, inSameDayAs: now) ? "'today at' HH:mm" : "d MMMM 'at' HH:mm"
-        return "Last checked \(format.string(from: checked))."
+        format.dateFormat = calendar.isDate(checked, inSameDayAs: now) ? L10n.tr("'today at' HH:mm") : L10n.tr("d MMMM 'at' HH:mm")
+        return L10n.tr("Last checked \(format.string(from: checked)).")
     }
 
     // MARK: Where it is, and its window
@@ -287,34 +287,34 @@ public enum DesktopUpdate {
 
     public static func window(_ phase: Phase, version: DesktopVersion, install: Install) -> Window {
         var w = Window(version: version.description, status: "")
-        let cancel = Window.Button(title: "Cancel", action: .later), close = Window.Button(title: "Close", action: .later)
+        let cancel = Window.Button(title: L10n.tr("Cancel"), action: .later), close = Window.Button(title: L10n.tr("Close"), action: .later)
         switch phase {
-        case .idle, .upToDate: (w.status, w.plain) = ("Your browser is up to date", close)
-        case .checking: (w.status, w.plain, w.progress) = ("Checking for updates…", cancel, -1)
+        case .idle, .upToDate: (w.status, w.plain) = (L10n.tr("Your browser is up to date"), close)
+        case .checking: (w.status, w.plain, w.progress) = (L10n.tr("Checking for updates…"), cancel, -1)
         case .found(let r):
             w.notes = r.notes
-            w.plain = .init(title: "Remind me Later", action: .later)
+            w.plain = .init(title: L10n.tr("Remind me Later"), action: .later)
             if install == .package {
-                w.status = "You have v\(version). v\(r.version) is out: update Cra the way you installed it."
-                w.button = .init(title: "Open its Page", action: .page)
+                w.status = L10n.tr("You have v\(version). v\(r.version) is out: update Cra the way you installed it.")
+                w.button = .init(title: L10n.tr("Open its Page"), action: .page)
             } else {
-                w.status = "You have v\(version). Would you like to download v\(r.version) now?"
-                w.button = .init(title: "Download", action: .download)
+                w.status = L10n.tr("You have v\(version). Would you like to download v\(r.version) now?")
+                w.button = .init(title: L10n.tr("Download"), action: .download)
             }
         case .downloading(_, let received, let expected):
-            w.status = "Downloading…"
+            w.status = L10n.tr("Downloading…")
             w.progress = expected > 0 ? min(1, max(0, Double(received) / Double(expected))) : -1
             w.label = expected > 0 ? "\(size(received)) of \(size(expected))" : nil
             w.plain = cancel
-        case .preparing: (w.status, w.progress) = ("Preparing update…", -1)
+        case .preparing: (w.status, w.progress) = (L10n.tr("Preparing update…"), -1)
         case .ready(let r):
             w.notes = r.notes
-            w.status = "You have v\(version). Would you like to install v\(r.version) now?"
-            (w.button, w.plain) = (.init(title: "Install and Relaunch", action: .restart), .init(title: "Remind me Later", action: .later))
-        case .installing: (w.status, w.progress) = ("Installing update…", -1)
+            w.status = L10n.tr("You have v\(version). Would you like to install v\(r.version) now?")
+            (w.button, w.plain) = (.init(title: L10n.tr("Install and Relaunch"), action: .restart), .init(title: L10n.tr("Remind me Later"), action: .later))
+        case .installing: (w.status, w.progress) = (L10n.tr("Installing update…"), -1)
         case .failed(let why, let release):
             (w.status, w.plain) = (why, close)
-            if release != nil { w.button = .init(title: "Download Manually", action: .page) }
+            if release != nil { w.button = .init(title: L10n.tr("Download Manually"), action: .page) }
         }
         return w
     }
@@ -327,7 +327,7 @@ public enum DesktopUpdate {
     public static func banner(_ phase: Phase, dismissed: Bool, updatedTo: DesktopVersion?) -> Banner? {
         if let notice = UpdateNotice.current(ready: phase.readyVersion, found: phase.foundVersion, dismissed: dismissed) { return .init(title: notice.title, subtitle: notice.subtitle) }
         // Refused, or not installed: never passed over in silence.
-        if case .failed(_, _?) = phase { return .init(title: "The update wasn’t installed", subtitle: "Click to see why") }
-        return updatedTo.map { .init(title: "Cra updated!", subtitle: "See what’s new in \($0)") }
+        if case .failed(_, _?) = phase { return .init(title: L10n.tr("The update wasn’t installed"), subtitle: L10n.tr("Click to see why")) }
+        return updatedTo.map { .init(title: L10n.tr("Cra updated!"), subtitle: L10n.tr("See what’s new in \($0)")) }
     }
 }

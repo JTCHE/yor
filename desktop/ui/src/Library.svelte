@@ -1,5 +1,6 @@
 <!-- The Library in the sidebar's place (LibraryView.swift, LibraryFilterPanel.swift; their measures). -->
 <script lang="ts">
+  import { t } from "./l10n";
   import { tip } from "./hangs";
   import DownloadBadge from "./DownloadBadge.svelte";
   import Favicon from "./Favicon.svelte";
@@ -35,15 +36,15 @@
 
   function railMenu(event: MouseEvent, page: LibraryPage) {
     event.preventDefault();
-    const items: MenuItem[] = page === "media" ? (library.media ? foldersMenu(library.media) : []) : page === "downloads" ? [{ title: "Open Downloads Folder", run: { do: "library", title: "openFolder" } }]
-      : page === "archive" ? [{ title: "Clear Archive", off: !library.canClear, run: { do: "perform", title: "clearArchive" } }] : [];
+    const items: MenuItem[] = page === "media" ? (library.media ? foldersMenu(library.media) : []) : page === "downloads" ? [{ title: t("Open Downloads Folder"), run: { do: "library", title: "openFolder" } }]
+      : page === "archive" ? [{ title: t("Clear Archive"), off: !library.canClear, run: { do: "perform", title: "clearArchive" } }] : [];
     if (items.length) open(items, event.clientX, event.clientY);
   }
   function rowMenu(event: MouseEvent, row: LibraryRow) {
     event.preventDefault();
     open(row.download ? downloadMenu(row.download) : [
-      { title: "Restore", run: { do: "library", title: "restore", id: row.id } }, { title: "Copy Link", run: { do: "library", title: "copyLink", id: row.id } }, "line",
-      { title: "Remove from Archive", run: { do: "library", title: "remove", id: row.id } },
+      { title: t("Restore"), run: { do: "library", title: "restore", id: row.id } }, { title: t("Copy Link"), run: { do: "library", title: "copyLink", id: row.id } }, "line",
+      { title: t("Remove from Archive"), run: { do: "library", title: "remove", id: row.id } },
     ], event.clientX, event.clientY);
   }
   const pick = (row: LibraryRow) => { if (!row.download) act("restore", { id: row.id }); else if (row.download.path) send({ do: "downloadAct", title: "open", url: row.id }); };
@@ -58,8 +59,8 @@
   }
 </script>
 
-<aside data-pages class={{ dark }} aria-label="Library" style:width="{width}px" style:left="{x}px" bind:clientHeight={height}>
-  <div class="rail" data-drag role="tablist" aria-label="Library pages">
+<aside data-pages class={{ dark }} aria-label={t("Library")} style:width="{width}px" style:left="{x}px" bind:clientHeight={height}>
+  <div class="rail" data-drag role="tablist" aria-label={t("Library pages")}>
     {#each library.pages as page, i (page.id)}
       <button class="tile" role="tab" data-control aria-label={page.title} aria-selected={library.page === page.id} {@attach tip(() => ({ text: col.labels ? "" : page.title }))} style:top="{col.top + i * col.slot}px" style:height="{col.tile}px"
         onclick={() => act("show", { url: page.id })} oncontextmenu={(e) => railMenu(e, page.id)}>
@@ -67,14 +68,14 @@
         <b class={{ gone: !col.labels }} style:top="{col.label - 0.5}px">{page.title}</b>
       </button>
     {/each}
-    <button class="back" data-control aria-label="Exit the Library" {@attach tip(() => ({ text: "Exit the Library", keys: "Esc" }))} onclick={() => act("leave")}><Icon name="back" line={1.6} /></button>
+    <button class="back" data-control aria-label={t("Exit the Library")} {@attach tip(() => ({ text: t("Exit the Library"), keys: t("Esc") }))} onclick={() => act("leave")}><Icon name="back" line={1.6} /></button>
   </div>
   <div class="page">
     {#if library.page === "spaces"}<SpaceCards {shell} {send} {open} />
     {:else}
       {#if library.filter}
         <div class="panel" data-control>
-          <h2>{library.filter.title}<button onclick={() => act("filter", { on: false })}>Done</button></h2>
+          <h2>{library.filter.title}<button onclick={() => act("filter", { on: false })}>{t("Done")}</button></h2>
           {#each library.filter.questions as question (question.title)}
             <h3>{question.title}</h3>
             <div class="chips">{#each question.chips as chip (chip.id)}<button class={{ on: chip.on }} aria-pressed={chip.on} onclick={() => act("chip", { url: chip.id })}>{chip.label}</button>{/each}</div>
@@ -84,7 +85,7 @@
         <div class="head" data-control>
           {#key library.page}<label class="search"><Icon name="search" size={19} line={1.6} /><input placeholder={library.prompt} aria-label={library.prompt} value={library.query} spellcheck="false"
             oninput={(e) => act("search", { url: e.currentTarget.value })} /></label>{/key}
-          {#if library.hasFilter}<button class={["filter", { on: library.filterActive }]} onclick={() => act("filter", { on: true })}><Icon name="filter" size={14} line={1.4} />Filter</button>{/if}
+          {#if library.hasFilter}<button class={["filter", { on: library.filterActive }]} onclick={() => act("filter", { on: true })}><Icon name="filter" size={14} line={1.4} />{t("Filter")}</button>{/if}
         </div>
       {/if}
       {#if library.page === "media" && library.media}{#key library.page}<Media {library} media={library.media} {dark} {send} {open} {show} {scrolled} />{/key}
@@ -104,10 +105,10 @@
                 </span>
                 <span class="title">{row.title}</span><span class="detail">{row.detail}</span>
               </button>
-              {#if file}<button class="act" aria-label="More" onclick={(e) => rowMenu(e, row)}><Icon name="more" /></button>
+              {#if file}<button class="act" aria-label={t("More")} onclick={(e) => rowMenu(e, row)}><Icon name="more" /></button>
               {:else}
-                <button class="act bin" aria-label="Delete" onclick={() => act("remove", { id: row.id })}><Icon name="trash" /></button>
-                <button class="act" aria-label="Restore" onclick={() => act("restore", { id: row.id })}><Icon name="undo" /></button>
+                <button class="act bin" aria-label={t("Delete")} onclick={() => act("remove", { id: row.id })}><Icon name="trash" /></button>
+                <button class="act" aria-label={t("Restore")} onclick={() => act("restore", { id: row.id })}><Icon name="undo" /></button>
               {/if}
             </div>
           {/each}

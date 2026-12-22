@@ -185,8 +185,8 @@ enum ImportError: LocalizedError {
     case unreadable(String)
     var errorDescription: String? {
         switch self {
-        case .notFound(let s): return "\(s) data was not found on this Mac."
-        case .unreadable(let s): return "Could not read \(s)."
+        case .notFound(let s): return L10n.desktop("\(s) data was not found on this Mac.")
+        case .unreadable(let s): return L10n.desktop("Could not read \(s).")
         }
     }
 }

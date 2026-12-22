@@ -17,7 +17,7 @@ public struct DesktopPageTaken: Equatable, Sendable {
         let notice = ExclusiveAccessNotice(rawValue: type) ?? .none
         if notice != .keyboardLock { escape.reset() }
         guard let toast = notices.update(notice, force: force, inLittleWindow: little), !(windowWasFull && toast == .exitFullscreen) else { return nil }
-        return toast.text.replacingOccurrences(of: "⎋", with: "Esc").replacingOccurrences(of: "'esc'", with: "Esc")
+        return toast.text.replacingOccurrences(of: "⎋", with: L10n.tr("Esc")).replacingOccurrences(of: "'esc'", with: L10n.tr("Esc"))
     }
 
     /// Esc pressed at `time`. Only a page that holds the keyboard has it counted: Chromium leaves any other's full screen itself.
@@ -25,7 +25,7 @@ public struct DesktopPageTaken: Equatable, Sendable {
         notices.current == .keyboardLock ? escape.press(at: time, offerTime: offerTime) : nil
     }
 
-    public static let again = "Esc \(KeyboardLockEscape.againText)"
+    public static let again = L10n.tr("Esc \(KeyboardLockEscape.againText)")
 }
 
 extension LinkHandlerSites {

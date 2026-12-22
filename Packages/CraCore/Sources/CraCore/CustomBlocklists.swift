@@ -104,11 +104,11 @@ public enum CustomBlocklist {
     public static func summary(domains: Int, skippedRules: Int) -> String {
         let f = NumberFormatter()
         f.numberStyle = .decimal
-        f.locale = Locale(identifier: "en_US")
+        f.locale = L10n.numbers
         let n = { (value: Int) in f.string(from: NSNumber(value: value)) ?? String(value) }
-        var text = domains == 1 ? "1 domain" : L10n.tr("\(n(domains)) domains")
+        var text = domains == 1 ? L10n.desktop("1 domain") : L10n.tr("\(n(domains)) domains")
         if skippedRules > 0 {
-            text += " · \(n(skippedRules)) " + (skippedRules == 1 ? "rule" : "rules") + L10n.tr(" Cra can’t use")
+            text += " · \(n(skippedRules)) " + (skippedRules == 1 ? L10n.desktop("rule") : L10n.desktop("rules")) + L10n.tr(" Cra can’t use")
         }
         return text
     }
@@ -119,11 +119,11 @@ public enum CustomBlocklist {
         guard rules.hasFilterRules else { return summary(domains: rules.domains.count, skippedRules: rules.skippedRules) }
         let f = NumberFormatter()
         f.numberStyle = .decimal
-        f.locale = Locale(identifier: "en_US")
+        f.locale = L10n.numbers
         let n = { (value: Int) in f.string(from: NSNumber(value: value)) ?? String(value) }
-        var text = rules.appliedRules == 1 ? "1 rule" : L10n.tr("\(n(rules.appliedRules)) rules")
+        var text = rules.appliedRules == 1 ? L10n.desktop("1 rule") : L10n.tr("\(n(rules.appliedRules)) rules")
         if rules.skippedRules > 0 {
-            text += " · \(n(rules.skippedRules)) " + (rules.skippedRules == 1 ? "rule" : "rules") + L10n.tr(" Cra can’t use")
+            text += " · \(n(rules.skippedRules)) " + (rules.skippedRules == 1 ? L10n.desktop("rule") : L10n.desktop("rules")) + L10n.tr(" Cra can’t use")
         }
         return text
     }

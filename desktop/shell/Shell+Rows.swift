@@ -256,7 +256,7 @@ extension Shell {
             return FolderMoveTarget.menu(in: space, children: { store.children(of: $0) }).map { .init(id: $0.folderID, title: $0.name, depth: $0.depth) }
         }
         return TabGroupEdits.moveTargets(in: [space.pinnedContainerID, space.todayContainerID], item: { store.item($0) }).compactMap(store.item).map {
-            .init(id: $0.id, title: $0.title ?? ($0.isTabGroup ? "Untitled" : "Folder"), depth: 0)
+            .init(id: $0.id, title: $0.title ?? ($0.isTabGroup ? L10n.tr("Untitled") : L10n.tr("Folder")), depth: 0)
         }
     }
 }

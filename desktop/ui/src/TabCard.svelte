@@ -1,5 +1,6 @@
 <!-- [TabHoverCardController] a tab's name, its site and what can be done with it, beside its row. -->
 <script lang="ts">
+  import { t } from "./l10n";
   import type { Attachment } from "svelte/attachments";
   import Favicon from "./Favicon.svelte";
   import { cardTop, measures, site, tip, under } from "./hangs";
@@ -59,8 +60,8 @@
     if (!row) return [];
     const { id } = row, shown = id === open;
     return [
-      ...(blank ? [] : [{ icon: on!.pinned ? "pinOff" : "pin", help: on!.pinned ? "Unpin Tab" : "Pin Tab", run: { do: on!.pinned ? "unpinTab" : "pinTab", id } }, { icon: "star", help: "Add to Favorites", run: { do: "favoriteTab", id } }] as const),
-      { icon: "split", help: shown ? "Add Split View" : "Open in Split View", off: !shown && !splits, run: { do: "act", id, title: shown ? "addSplitView" : "openInSplit" } },
+      ...(blank ? [] : [{ icon: on!.pinned ? "pinOff" : "pin", help: on!.pinned ? t("Unpin Tab") : t("Pin Tab"), run: { do: on!.pinned ? "unpinTab" : "pinTab", id } }, { icon: "star", help: t("Add to Favorites"), run: { do: "favoriteTab", id } }] as const),
+      { icon: "split", help: shown ? t("Add Split View") : t("Open in Split View"), off: !shown && !splits, run: { do: "act", id, title: shown ? "addSplitView" : "openInSplit" } },
     ];
   });
   let tall = $state(card.height);

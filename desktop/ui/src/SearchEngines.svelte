@@ -1,5 +1,6 @@
 <!-- CustomSearchEngineRows: the engines added, each with a pencil and a remove button, then a field that adds one. -->
 <script lang="ts">
+  import { t } from "./l10n";
   import type { Command, EnginesState } from "./host";
 
   let { engines, send }: { engines: EnginesState; send: (c: Command) => void } = $props();
@@ -21,34 +22,34 @@
 </script>
 
 {#if engines.blocked}
-  <div class="row col" role="alertdialog" aria-label="Turn off the extension">
-    <b>“{engines.blocked.name}” sets your search engine</b>
-    <small>Turn it off to search with {engines.blocked.engine}. You can turn it on again in Extensions.</small>
-    <div class="line end"><button onclick={() => send({ do: "engine", title: "cancel" })}>Cancel</button><button onclick={() => send({ do: "engine", title: "turnOff" })}>Turn Off</button></div>
+  <div class="row col" role="alertdialog" aria-label={t("Turn off the extension")}>
+    <b>{t("“%@” sets your search engine", engines.blocked.name)}</b>
+    <small>{t("Turn it off to search with %@. You can turn it on again in Extensions.", engines.blocked.engine)}</small>
+    <div class="line end"><button onclick={() => send({ do: "engine", title: "cancel" })}>{t("Cancel")}</button><button onclick={() => send({ do: "engine", title: "turnOff" })}>{t("Turn Off")}</button></div>
   </div>
 {/if}
 {#each engines.list as e (e.id)}
   {#if editing === e.id}
     <div class="row col">
-      <div class="line"><input aria-label="Name" placeholder="Name" bind:value={name} spellcheck="false" onkeydown={enter(() => save(e.id), stop)} />
-        <input class="keyword" aria-label="Keyword" placeholder="Keyword" bind:value={keyword} spellcheck="false" onkeydown={enter(() => save(e.id), stop)} /></div>
+      <div class="line"><input aria-label={t("Name")} placeholder={t("Name")} bind:value={name} spellcheck="false" onkeydown={enter(() => save(e.id), stop)} />
+        <input class="keyword" aria-label={t("Keyword")} placeholder={t("Keyword")} bind:value={keyword} spellcheck="false" onkeydown={enter(() => save(e.id), stop)} /></div>
       {#if engines.problem}<small class="problem" role="alert">{engines.problem}</small>{/if}
-      <div class="line"><small class="fill cut">{e.address}</small><button onclick={stop}>Cancel</button><button onclick={() => save(e.id)}>Save</button></div>
+      <div class="line"><small class="fill cut">{e.address}</small><button onclick={stop}>{t("Cancel")}</button><button onclick={() => save(e.id)}>{t("Save")}</button></div>
     </div>
   {:else}
     <div class="row" title={e.address}>
       <span class="fill cut">{e.name} <small>{e.keyword}</small></span>
-      <button class="bare" aria-label="Edit {e.name}" title="Change the name and the keyword" onclick={() => { send({ do: "engine", title: "clear" }); [editing, name, keyword] = [e.id, e.name, e.keyword]; }}>
+      <button class="bare" aria-label={t("Edit %@", e.name)} title={t("Change the name and the keyword")} onclick={() => { send({ do: "engine", title: "clear" }); [editing, name, keyword] = [e.id, e.name, e.keyword]; }}>
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" aria-hidden="true"><path d="M9.600 1.900 12.100 4.400 4.700 11.800 1.700 12.300 2.200 9.300ZM8 3.500 10.500 6" /></svg></button>
-      <button class="bare" aria-label="Remove {e.name}" title="Remove" onclick={() => { if (editing === e.id) editing = undefined; send({ do: "engine", title: "remove", id: e.id }); }}>
+      <button class="bare" aria-label={t("Remove %@", e.name)} title={t("Remove")} onclick={() => { if (editing === e.id) editing = undefined; send({ do: "engine", title: "remove", id: e.id }); }}>
         <svg width="15" height="15" viewBox="0 0 15 15" aria-hidden="true"><circle cx="7.500" cy="7.500" r="6.500" fill="currentColor" /><path d="M4.500 7.500h6" stroke="light-dark(#fff, #333)" stroke-width="1.500" stroke-linecap="round" /></svg></button>
     </div>
   {/if}
 {/each}
 <div class="row col">
-  <span>Add a search engine</span>
-  <small>Its address, with %s where the search words go. Every profile gets it.</small>
-  <div class="line"><input aria-label="Address" placeholder="https://example.com/search?q=%s" bind:value={address} spellcheck="false" onkeydown={enter(add)} /><button disabled={!canAdd} onclick={add}>Add</button></div>
+  <span>{t("Add a search engine")}</span>
+  <small>{t("Its address, with %%s where the search words go. Every profile gets it.")}</small>
+  <div class="line"><input aria-label={t("Address")} placeholder="https://example.com/search?q=%s" bind:value={address} spellcheck="false" onkeydown={enter(add)} /><button disabled={!canAdd} onclick={add}>{t("Add")}</button></div>
   {#if !editing}{#if engines.problem}<small class="problem" role="alert">{engines.problem}</small>{:else if address.trim() && !canAdd}<small>{engines.hint}</small>{/if}{/if}
 </div>
 

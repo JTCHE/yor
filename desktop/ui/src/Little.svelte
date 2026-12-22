@@ -2,6 +2,7 @@
      its page under it. Sizes are CraCore's (little.json, written by DesktopLittle.json); `card` is Ctrl+Alt+N's, only the
      command bar. -->
 <script lang="ts">
+  import { halves, t } from "./l10n";
   import type { Attachment } from "svelte/attachments";
   import Badge from "./DownloadBadge.svelte";
   import type { Command, LittleState } from "./host";
@@ -14,7 +15,7 @@
     cover: (...moves: unknown[]) => Attachment<HTMLElement>; send: (c: Command) => void;
   } = $props();
   const act = (title: string, url?: string) => send({ do: "little", title, ...(url ? { url } : {}) });
-  const t = $derived(little.tones);
+  const tones = $derived(little.tones);
   const colours = $derived(Object.entries(little.tones).filter(([k]) => k !== "light").map(([k, v]) => `--${k}: ${v}`).join("; "));
   /** Without the circles the strip starts as far in as it ends. */
   const shift = $derived(caption ? look.back - look.right : 0);
@@ -66,24 +67,24 @@
 
 <svelte:window bind:innerWidth={wide} bind:innerHeight={tall} />
 
-<div class={["little", { card: little.card, light: t.light }]} style={colours}>
+<div class={["little", { card: little.card, light: tones.light }]} style={colours}>
   {#if !little.card}
     <header data-drag style:height="{look.bar}px" style:padding-right={right ? `${right + look.right}px` : undefined}>
       {#if !caption}<div class="lights"><Lights {send} /></div>{/if}
-      {#if back}<button class="icon back" data-control style:left="{look.back - shift}px" aria-label="Go Back" onpointerenter={(e) => hover(e, "Go Back", little.backKeys)} onpointerleave={unhover}
+      {#if back}<button class="icon back" data-control style:left="{look.back - shift}px" aria-label={t("Go Back")} onpointerenter={(e) => hover(e, t("Go Back"), little.backKeys)} onpointerleave={unhover}
         onclick={() => act("goBack")}><Icon name="back" size={15} line={1.6} /></button>{/if}
       <div class="pill" data-control style:margin-left="{pillLeft}px" title={little.url} role="presentation" onclick={() => act("editURL")}>
         <span class={["search", { insecure: little.insecure }]}>{#if little.insecure}
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" role="img" aria-label="Not secure"><rect x="1.500" y="6.300" width="8" height="6" rx="1.300" /><path d="M7.500 6.200V4a2.300 2.300 0 0 1 4.600 0v1.300" /></svg>
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" role="img" aria-label={t("Not secure")}><rect x="1.500" y="6.300" width="8" height="6" rx="1.300" /><path d="M7.500 6.200V4a2.300 2.300 0 0 1 4.600 0v1.300" /></svg>
         {:else}<Icon name="search" size={15} line={1.6} />{/if}</span>
-        <button class="address" aria-label="Edit address">{little.host ?? little.url}</button>
-        {#if little.extensions.length}<button class={["icon", { on: little.extensionsOpen }]} data-sites bind:this={puzzle} aria-label="Extensions" aria-expanded={little.extensionsOpen}
-          onpointerenter={(e) => hover(e, "Extensions")} onpointerleave={unhover} onclick={(e) => { e.stopPropagation(); act("extensions"); }}><Icon name="puzzle" size={16} line={1.4} /></button>{/if}
-        <button class="icon link" aria-label="Copy URL" onpointerenter={(e) => hover(e, "Copy URL", little.copyKeys)} onpointerleave={unhover} onclick={(e) => { e.stopPropagation(); act("copyURL"); }}><Icon name="link" size={16} line={1.5} /></button>
+        <button class="address" aria-label={t("Edit address")}>{little.host ?? little.url}</button>
+        {#if little.extensions.length}<button class={["icon", { on: little.extensionsOpen }]} data-sites bind:this={puzzle} aria-label={t("Extensions")} aria-expanded={little.extensionsOpen}
+          onpointerenter={(e) => hover(e, t("Extensions"))} onpointerleave={unhover} onclick={(e) => { e.stopPropagation(); act("extensions"); }}><Icon name="puzzle" size={16} line={1.4} /></button>{/if}
+        <button class="icon link" aria-label={t("Copy URL")} onpointerenter={(e) => hover(e, t("Copy URL"), little.copyKeys)} onpointerleave={unhover} onclick={(e) => { e.stopPropagation(); act("copyURL"); }}><Icon name="link" size={16} line={1.5} /></button>
       </div>
       <div class="open" data-control>
-        <button class="in" title="Open this page in {little.space} as a tab{little.keys ? ` (${little.keys})` : ''}" onclick={() => little.url && act("open")}><span>Open in <b>{little.space}</b></span>{#if little.keys}<kbd>{little.keys}</kbd>{/if}</button>
-        {#if little.chevron}<button class="more" style:width="{look.chevron}px" aria-label="More Spaces" aria-expanded={!!little.menu} onpointerenter={(e) => hover(e, "More Spaces", undefined, true)} onpointerleave={unhover}
+        <button class="in" title={t("Open this page in %@ as a tab", little.space) + (little.keys ? ` (${little.keys})` : "")} onclick={() => little.url && act("open")}><span>{halves("Open in %@")[0]}<b>{little.space}</b>{halves("Open in %@")[1]}</span>{#if little.keys}<kbd>{little.keys}</kbd>{/if}</button>
+        {#if little.chevron}<button class="more" style:width="{look.chevron}px" aria-label={t("More Spaces")} aria-expanded={!!little.menu} onpointerenter={(e) => hover(e, t("More Spaces"), undefined, true)} onpointerleave={unhover}
           onclick={() => act("menu")}><span class={{ up: little.menu }}><Icon name="chevron" size={12} line={2} /></span></button>{/if}
       </div>
     </header>
@@ -94,25 +95,25 @@
 
   {#if little.menu || little.extensionsOpen}<div class="veil" role="presentation" onpointerdown={() => act("closeMenus")}></div>{/if}
   {#if little.menu}
-    <div class="menu" role="dialog" aria-label="Open in" style:width="{look.menuWidth}px" style:top="{look.menuTop}px" style:right="{look.menuRight + right}px" style:border-radius="{look.menuCorner}px">
+    <div class="menu" role="dialog" aria-label={t("Open in")} style:width="{look.menuWidth}px" style:top="{look.menuTop}px" style:right="{look.menuRight + right}px" style:border-radius="{look.menuCorner}px">
       <div class="head" style:height="{look.menuHeader}px">
         <span class="glass"><Icon name="search" size={15} line={1.6} /></span>
-        <input {@attach focus} bind:value={asked} oninput={() => (selected = 0)} placeholder="Search Spaces..." aria-label="Search Spaces" spellcheck="false" autocomplete="off" style:left="{look.menuTextX}px"
+        <input {@attach focus} bind:value={asked} oninput={() => (selected = 0)} placeholder={t("Search Spaces...")} aria-label={t("Search Spaces")} spellcheck="false" autocomplete="off" style:left="{look.menuTextX}px"
           onkeydown={(e) => step(e, rows.length, (n) => act("openIn", rows[n]!.id))} />
-        <i></i><button aria-label="Close" onclick={() => act("closeMenus")}><Icon name="chevron" size={13} line={1.8} /></button>
+        <i></i><button aria-label={t("Close")} onclick={() => act("closeMenus")}><Icon name="chevron" size={13} line={1.8} /></button>
       </div>
       {#if rows.length}
-        <div class="spaces" role="listbox" aria-label="Spaces" bind:this={list} style:max-height="{look.menuList}px">
+        <div class="spaces" role="listbox" aria-label={t("Spaces")} bind:this={list} style:max-height="{look.menuList}px">
           {#each rows as row, i (row.id)}
             <button role="option" aria-selected={i === selected} class={{ selected: i === selected }} style:height="{look.menuRow}px" style:padding-left="{look.menuTileX}px" onpointermove={() => (selected = i)} onclick={() => act("openIn", row.id)}>
               <span class="tile" style:width="{look.menuTile}px" style:height="{look.menuTile}px" style:border-radius="{look.menuTileRadius}px" style:background={row.fill} style:color={row.ink}>{row.emoji}</span><span class="name">{row.title}</span></button>
           {/each}
         </div>
-      {:else}<p style:height="{look.menuNone}px">No results</p>{/if}
+      {:else}<p style:height="{look.menuNone}px">{t("No results")}</p>{/if}
     </div>
   {/if}
   {#if popover}
-    <div class="extensions" role="menu" tabindex="-1" aria-label="Extensions" {@attach focus} style:left="{popover.x}px" style:top="{look.bar + look.extGap + look.extArrow}px" style:width="{look.extWidth}px"
+    <div class="extensions" role="menu" tabindex="-1" aria-label={t("Extensions")} {@attach focus} style:left="{popover.x}px" style:top="{look.bar + look.extGap + look.extArrow}px" style:width="{look.extWidth}px"
       onkeydown={(e) => step(e, little.extensions.length, (n) => send({ do: "extensionAct", title: "run", url: little.extensions[n]!.id }))}>
       <svg width={look.extArrow * 2} height={look.extArrow + 0.5} viewBox="0 0 {look.extArrow * 2} {look.extArrow + 0.5}" style:left="{popover.arrow - look.extArrow}px" style:top="{-look.extArrow}px" aria-hidden="true"><path d="M0 {look.extArrow + 0.5}L{look.extArrow} 0L{look.extArrow * 2} {look.extArrow + 0.5}Z" fill="currentColor" /></svg>
       <div class="list" bind:this={list} style:max-height="{look.extList}px">
@@ -128,7 +129,7 @@
     <div class="down" role="group" aria-label={down.name} style:left="{look.edge + look.downInset}px" style:bottom="{look.edge + look.downInset}px" style:width="min({look.downWidth}px, 100vw - {2 * (look.edge + look.downInset)}px)"
       style:height="{look.downHeight}px" style:border-radius="{look.downCorner}px" {@attach cover(wide, tall)}>
       <span class="picture"><Badge progress={down.progress ?? 0} size={look.downBadge} /></span><span class="name">{down.name}</span><span class="line">{down.line}</span>
-      <button aria-label="Cancel Download" onclick={() => send({ do: "downloadAct", title: "cancel", url: down.id })}><Icon name="close" size={14} line={1.7} /></button>
+      <button aria-label={t("Cancel Download")} onclick={() => send({ do: "downloadAct", title: "cancel", url: down.id })}><Icon name="close" size={14} line={1.7} /></button>
     </div>
   {/if}
 </div>
@@ -189,7 +190,7 @@
   .light .list button { color: var(--menuTitle); }
   .list .selected { background: var(--highlight); }
   .art { flex: none; display: grid; place-items: center; width: 24px; height: 24px; }
-  .art img { width: 24px; height: 24px; object-fit: contain; }
+  .art img { width: 28px; height: 28px; margin: -2px; max-width: none; }
 
   .down { position: absolute; z-index: 2; display: grid; grid-template: 17px 15px / 1fr; align-content: center; gap: 3px; padding: 0 34px 0 57px; border: 1px solid rgb(255 255 255 / 0.08); color: rgb(255 255 255 / 0.9); background: rgb(28 28 28 / 0.97); box-shadow: 0 4px 14px rgb(0 0 0 / 0.3); }
   .down .picture { position: absolute; left: 7px; top: 7px; display: grid; place-items: center; width: 40px; height: 40px; }

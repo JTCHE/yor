@@ -1,5 +1,6 @@
 <!-- The address field of the sidebar. -->
 <script lang="ts">
+  import { t } from "./l10n";
   import { shownAddress } from "./address";
   import AddressEdit from "./AddressEdit.svelte";
   import BoostSparks from "./BoostSparks.svelte";
@@ -22,12 +23,12 @@
 <button data-address class={["address", { empty: !tab?.url || shell.ring, asking: shell.permission || shell.siteControls }]} onclick={press}>
   {#if !tab?.url || shell.ring}<Icon name="search" size={14} line={1.4} />{:else if shell.page?.insecure}
     <!-- [SidebarAddressField.lockSymbol]: http, off this computer. -->
-    <svg class="lock" width="12" height="12" viewBox="0 0 12 12" fill="currentColor" role="img" aria-label="Not Secure"><path d="M3.700 5V3.500a2.300 2.300 0 0 1 4.400-.9" fill="none" stroke="currentColor" stroke-width="1.400" /><path d="M2.900 5h5L2 11.200a1 1 0 0 1-.1-.4V6a1 1 0 0 1 1-1ZM9.700 5.700 4.200 11.500h4.900a1 1 0 0 0 1-1V6.400a1 1 0 0 0-.4-.7Z" /><path d="M10.800 1.300 1.200 11.300" fill="none" stroke="currentColor" stroke-width="1.200" stroke-linecap="round" /></svg>{/if}<span>{tab?.url && !shell.ring ? shownAddress(tab.url) : "Search..."}</span>
+    <svg class="lock" width="12" height="12" viewBox="0 0 12 12" fill="currentColor" role="img" aria-label={t("Not Secure")}><path d="M3.700 5V3.500a2.300 2.300 0 0 1 4.400-.9" fill="none" stroke="currentColor" stroke-width="1.400" /><path d="M2.900 5h5L2 11.200a1 1 0 0 1-.1-.4V6a1 1 0 0 1 1-1ZM9.700 5.700 4.200 11.500h4.900a1 1 0 0 0 1-1V6.400a1 1 0 0 0-.4-.7Z" /><path d="M10.800 1.300 1.200 11.300" fill="none" stroke="currentColor" stroke-width="1.200" stroke-linecap="round" /></svg>{/if}<span>{tab?.url && !shell.ring ? shownAddress(tab.url) : t("Search...")}</span>
   {#if tab?.url && !shell.ring}
     <Popups id={shell.peek?.id ?? tab.id} {open} />
-    <span class="link" role="button" tabindex="-1" aria-label="Copy Link" title="Copy Link" onkeydown={() => {}}
+    <span class="link" role="button" tabindex="-1" aria-label={t("Copy Link")} title={t("Copy Link")} onkeydown={() => {}}
       onclick={(e) => { e.stopPropagation(); perform("copyURL"); }}><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M6.800 9.200a2.600 2.600 0 0 0 3.700 0l2-2a2.600 2.600 0 0 0-3.700-3.700l-.7.7M9.200 6.800a2.600 2.600 0 0 0-3.700 0l-2 2a2.600 2.600 0 0 0 3.700 3.700l.7-.7" /></svg></span>
-    <span class="sites" data-sites role="button" tabindex="-1" aria-label="Site Control Center" title="Site Control Center" onkeydown={() => {}}
+    <span class="sites" data-sites role="button" tabindex="-1" aria-label={t("Site Control Center")} title={t("Site Control Center")} onkeydown={() => {}}
       onclick={(e) => { e.stopPropagation(); send({ do: "siteControls", on: true }); }}>{#if shell.boosted}<BoostSparks button />{:else}<Icon name="sites" />{/if}</span>
   {/if}
 </button>{/if}

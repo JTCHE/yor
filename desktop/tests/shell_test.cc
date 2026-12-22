@@ -218,6 +218,8 @@ void CommandBar() {
   Expect(Send("{\"do\":\"barQuery\",\"title\":\"fir\"}"), "types");
   Expect(Has("\"title\":\"First\",\"trailing\":\"Personal\""), "an open tab is offered, with its space");
   Expect(Send("{\"do\":\"barQuery\",\"title\":\"pin\"}") && Has("\"trailing\":\"Ctrl+D\""), "a command, with this keyboard's keys");
+  Expect(Send("{\"do\":\"barQuery\",\"title\":\"import\"}") && Has("\"title\":\"Import from Another Browser…\""), "the import, by its name");
+  Expect(state.find("\"action\":\"importData\"", state.find("\"appMenu\":")) != std::string::npos, "and in the menu of the ⋯ button");
   Expect(Send("{\"do\":\"barQuery\",\"title\":\"easel\"}") && !Has("\"title\":\"New Easel\""), "but none that isn't here");
   Expect(Send("{\"do\":\"barQuery\",\"title\":\"example.org/typed\"}") && Send("{\"do\":\"barReturn\"}"), "an address, and Return");
   Expect(!Has("\"bar\":{") && Has("\"url\":\"https://example.org/typed\"") , "opens it and closes the bar");
@@ -273,6 +275,7 @@ void Menus() {
   const std::string folder = IdOf("New Folder");
   Expect(Has("\"renaming\":\"" + folder + "\""), "and asks for its name");
   Expect(Send("{\"do\":\"renameItem\",\"id\":\"" + folder + "\",\"title\":\" Papers \"}") && Has("\"Papers\""), "named, trimmed");
+  Expect(Send("{\"do\":\"takeKeys\"}") && Sent("focusInterface"), "a name's field gets the keys");
   Expect(Send("{\"do\":\"moveItem\",\"id\":\"" + tab + "\",\"url\":\"" + folder + "\",\"n\":0}") && In("pinned", "Menu"), "a tab dropped in it");
   Expect(Send("{\"do\":\"moveItem\",\"id\":\"" + tab + "\",\"url\":\"" + List("today") + "\",\"n\":0}") && In("today", "Menu"), "and out, by the list's id");
   Expect(Send("{\"do\":\"moveItem\",\"id\":\"" + tab + "\",\"url\":\"" + folder + "\",\"n\":0}"), "and in again");
@@ -1683,6 +1686,16 @@ int Protect(const std::string& text) {
   for (DWORD i = 0; i < out.cbData; ++i) std::printf("%02x", out.pbData[i]);
   return 0;
 }
+
+// The certificate in a file (DER) is one this Windows trusts: the tests' own server, in a Wine made for them.
+int Trust(const std::string& path) {
+  std::ifstream file(path, std::ios::binary);
+  const std::string bytes((std::istreambuf_iterator<char>(file)), {});
+  const HCERTSTORE store = CertOpenSystemStoreW(0, L"ROOT");
+  const bool added = store && CertAddEncodedCertificateToStore(store, X509_ASN_ENCODING, reinterpret_cast<const BYTE*>(bytes.data()), static_cast<DWORD>(bytes.size()), CERT_STORE_ADD_REPLACE_EXISTING, nullptr);
+  if (store) CertCloseStore(store, 0);
+  return added ? 0 : 1;
+}
 #endif
 
 // The sheets: what asks first, and what each button does.
@@ -1912,6 +1925,23 @@ void Sync(const std::string& step, const std::string& folder) {
   }
 }
 
+// The computer's language: French, which Cra has, or one it doesn't, which leaves it in English.
+void Texts(bool french) {
+  Expect(Has("\"language\":\"fr\"") == french, "the interface is told the language, and none for English");
+  Expect(Has("\"Nouvel onglet\"") == french && Has("\"New Tab\"") != french, "the menus are in it");
+  Expect(!Has("\"texts\":"), "the translations aren't sent unasked");
+  Expect(cra_shell_text("Open Link in Split View") == std::string(french ? "Ouvrir le lien en écran partagé" : "Open Link in Split View") &&
+             cra_shell_text("nobody's") == std::string("nobody's"), "and what the engine draws itself is in it too");
+  if (!french) return;
+  Settle();
+  Expect(Send("{\"do\":\"texts\"}") && Has("\"texts\":{"), "the interface asks for them, and has them though nothing else changed");
+  Expect(Has("\"Show Sidebar\":\"Afficher la barre latérale\"") && Has("\"%lld tabs|one\":\"%lld onglet\""), "its own and the counted ones");
+  Expect(Send("{\"do\":\"openTab\",\"url\":\"https://example.com/a\",\"title\":\"First\"}") && !Has("\"texts\":"), "once");
+  Expect(Send("{\"do\":\"openSettings\",\"title\":\"general\"}"), "Settings opens");
+  Settle();
+  Expect(Has("Onglets et liens") && !Has("Tabs & Links"), "in French too");
+}
+
 // Updates (docs/desktop-updates.md), on releases of the test's own server signed with keys made for the run (make_update.py).
 void Update(const std::string& what) {
   if (what == "after") {
@@ -1956,12 +1986,19 @@ int main(int argc, char** argv) {
   const std::string mode = argc > 1 ? argv[1] : "";
 #ifdef _WIN32
   if (mode == "protect" && argc > 2) return Protect(argv[2]);
+  if (mode == "trust" && argc > 2) return Trust(argv[2]);
 #endif
   const bool syncs = mode.starts_with("sync-") && argc > 2;
-  Expect(syncs || mode == "update" || mode == "sidebar" || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || mode == "sleep" || (mode == "places" && argc > 2) || mode == "onboarding",
-         "usage: shell_test make|check|live|live-again|archive|import|kept|sleep|sidebar|places <ids>|onboarding");
+  Expect(syncs || mode == "update" || mode == "sidebar" || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || mode == "sleep" || (mode == "places" && argc > 2) || mode == "onboarding" || mode == "french" || mode == "other",
+         "usage: shell_test make|check|live|live-again|archive|import|kept|sleep|sidebar|places <ids>|onboarding|french|other");
   if (mode == "sidebar") std::ofstream(std::string(getenv("CRA_DATA_DIR")) + "/quick-action-scripts.json") << R"({"hop": "return 'https://example.org/hop/' + args[0];"})";
   Expect(!Send("{\"do\":\"reopenTab\"}"), "no command before the start");
+  if (mode == "french" || mode == "other") {
+    // Before the start, as the engine asks. The locales are beside the shell's folder, as in a package.
+    char locale[32] = "", small[2] = "";
+    Expect(cra_shell_locale(locale, sizeof(locale)) == 1 && locale == std::string(mode == "french" ? "fr" : "nl"), "Chromium speaks Cra's language, or the computer's");
+    Expect(cra_shell_locale(small, sizeof(small)) == 0 && !small[0], "which has to fit");
+  }
   Expect(cra_shell_start(&Listen, nullptr) == 1 && calls == 0, "starts, with no window yet");
   Expect(orders.find("\"do\":\"quietScript\"") != std::string::npos, "the engine has what Cra sees in pages (the text typed in them) from the start");
   Expect(cra_shell_start(&Listen, nullptr) == 0, "starts once");
@@ -2019,6 +2056,12 @@ int main(int argc, char** argv) {
       Until([] { return Has("\"icon\":\"cra.rss\""); }, "the folder is known in the next run");
       Expect(In("pinned", "The News") && Has("Story 1 & more") && Has("\"on\":true,\"title\":\"5 items\""), "with its tabs and what was chosen");
     }
+    cra_shell_stop();
+    std::printf("shell_test %s: ok\n", mode.c_str());
+    return 0;
+  }
+  if (mode == "french" || mode == "other") {
+    Texts(mode == "french");
     cra_shell_stop();
     std::printf("shell_test %s: ok\n", mode.c_str());
     return 0;

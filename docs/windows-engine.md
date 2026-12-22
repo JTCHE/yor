@@ -80,6 +80,9 @@ Le compilateur Swift de Linux produit aussi du code Windows. Le script prend les
 officiel de swift.org (2,1 Go, une fois) et utilise les outils Microsoft de l'étape 1. Il vérifie les fonctions exportées et copie les
 DLL de Swift nécessaires. À lancer avant `build-chromium-windows.sh zip`, qui prend le dossier `cra`.
 
+Le dernier essai est une mise à jour entière : la DLL la télécharge d'un serveur local, la vérifie, et l'installeur d'un faux Cra la
+met en place et l'ouvre.
+
 Wine n'est pas Windows : ces tests attrapent les erreurs grossières, l'essai sur un vrai PC reste à faire.
 
 ### Sur un PC Windows
@@ -105,7 +108,9 @@ scripts/test-desktop-installer-windows.sh       # installer, mettre à jour, dé
 Fait sur Linux avec NSIS ([desktop/windows/cra.nsi](../desktop/windows/cra.nsi)), sans droits d'administrateur : `%LOCALAPPDATA%\Programs\Cra`,
 menu Démarrer, bureau au choix, Paramètres ▸ Applications. Le relancer met à jour : la nouvelle version est écrite en entier à côté,
 puis les dossiers sont échangés. Si Cra est ouvert, il demande de le fermer et ne le ferme jamais lui-même. La désinstallation laisse
-`%LOCALAPPDATA%\Cra` (et `HKCU\Software\Cra`, où Chromium protège les réglages du profil), et le dit. En ligne de commande : `/S`,
+`%LOCALAPPDATA%\Cra` (et `HKCU\Software\Cra`, où Chromium protège les réglages du profil), et le dit. Sa fenêtre a une case, décochée, « Also delete my Cra data » : cochée, tout
+`%LOCALAPPDATA%\Cra` est supprimé, sans retour. Jamais avec `/S`, ni si un programme utilise ce dossier ou s'il est un lien vers un
+autre ; un lien dedans est retiré, pas ce qu'il désigne. En ligne de commande : `/S`,
 `/DESKTOP=1`, `/D=dossier` en dernier ; code 3 si Cra était ouvert.
 
 [desktop/windows/registration.py](../desktop/windows/registration.py) écrit dans HKCU ce qui fait de Cra un navigateur pour Windows, et
@@ -118,12 +123,14 @@ raccourci a toujours le suffixe de la personne, comme les fenêtres du navigateu
 
 ### L'API C attendue
 
-[desktop/include/cra_shell.h](../desktop/include/cra_shell.h) fait foi. Huit fonctions, convention C, exportées par leur nom,
+[desktop/include/cra_shell.h](../desktop/include/cra_shell.h) fait foi. Dix fonctions, convention C, exportées par leur nom,
 textes en UTF-8, toutes appelées sur le même thread, le principal du navigateur :
 
 | Fonction | Rôle |
 |---|---|
 | `int cra_shell_start(CraShellListener, void*)` | charge le dossier de données ; 1, ou 0 si déjà démarré |
+| `int cra_shell_locale(char* out, int size)` | la langue que doit parler Chromium (`fr`, `en-US`) ; 0 : à lui de choisir. Avant `cra_shell_start` |
+| `const char* cra_shell_text(const char* english)` | un texte dessiné par le moteur, dans la langue de Cra |
 | `int cra_shell_window(int incognito, char id[37], double frame[4])` | nouvelle fenêtre ; 1, 2 (personne ne l'a demandée) ou 0 |
 | `void cra_shell_window_closed(const char* window)` | fenêtre fermée pour de bon |
 | `int cra_shell_send(const char* window, const char* json)` | une commande ; 1 ou 0 |

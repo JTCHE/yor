@@ -29,30 +29,30 @@ public struct DesktopSync: Equatable, Sendable {
 
         public var title: String {
             switch self {
-            case .sync: "Choose a folder your computers share, in Dropbox, OneDrive or a similar service"
-            case .export: "Choose where to save a “Cra” folder with your sidebar, settings, shortcuts and easels"
-            case .import: "Choose the folder that holds the exported “Cra” folder, or that folder itself"
+            case .sync: L10n.tr("Choose a folder your computers share, in Dropbox, OneDrive or a similar service")
+            case .export: L10n.tr("Choose where to save a “Cra” folder with your sidebar, settings, shortcuts and easels")
+            case .import: L10n.tr("Choose the folder that holds the exported “Cra” folder, or that folder itself")
             }
         }
     }
 
     public static let stop = "syncStop"
-    static let footnote = "Spaces, tabs, settings and shortcuts sync. Logins and history stay on each computer."
+    static var footnote: String { L10n.tr("Spaces, tabs, settings and shortcuts sync. Logins and history stay on each computer.") }
 
     /// `home`: the user's folder, written "~".
     func section(home: String, now: Date) -> DesktopSettings.Section {
         typealias Row = DesktopSettings.Row
         var rows: [Row] = []
         if let folder {
-            rows.append(Row(id: Self.stop, title: "Sync folder", detail: Self.shown(folder, home: home), value: "", button: "Stop Syncing"))
+            rows.append(Row(id: Self.stop, title: L10n.tr("Sync folder"), detail: Self.shown(folder, home: home), value: "", button: L10n.tr("Stop Syncing")))
             rows.append(Row(id: "syncStatus", title: status(now: now), detail: "", value: "",
-                            note: otherDevices.isEmpty ? "" : "Also on " + otherDevices.joined(separator: ", "), failed: error != nil))
+                            note: otherDevices.isEmpty ? "" : L10n.tr("Also on \(otherDevices.joined(separator: ", "))"), failed: error != nil))
         } else {
-            rows.append(Row(id: Pick.sync.rawValue, title: "Sync through a folder in Dropbox, OneDrive or a similar service", detail: "", value: "", button: "Use a Folder…"))
+            rows.append(Row(id: Pick.sync.rawValue, title: L10n.tr("Sync through a folder in Dropbox, OneDrive or a similar service"), detail: "", value: "", button: L10n.tr("Use a Folder…")))
         }
-        rows.append(Row(id: "settingsFile", title: "Settings file", detail: "", value: "",
-                        buttons: [.init(value: Pick.export.rawValue, title: "Export…"), .init(value: Pick.import.rawValue, title: "Import…")], busy: transferring))
-        return .init(title: "Sync", rows: rows, footnote: notice.map(Self.words) ?? Self.footnote)
+        rows.append(Row(id: "settingsFile", title: L10n.tr("Settings file"), detail: "", value: "",
+                        buttons: [.init(value: Pick.export.rawValue, title: L10n.tr("Export…")), .init(value: Pick.import.rawValue, title: L10n.tr("Import…"))], busy: transferring))
+        return .init(title: L10n.tr("Sync"), rows: rows, footnote: notice.map { Self.words($0) } ?? Self.footnote)
     }
 
     /// A path as the Mac writes one: the user's folder is "~".
@@ -62,22 +62,29 @@ public struct DesktopSync: Equatable, Sendable {
 
     func status(now: Date) -> String {
         if let error { return Self.words(error) }
-        if arriving { return "Waiting for your other computer’s sidebar to arrive…" }
-        if asks { return "Waiting for your choice" }
-        return lastSync.map { "Synced " + Self.ago($0, now: now) } ?? "Not synced yet"
+        if arriving { return L10n.tr("Waiting for your other computer’s sidebar to arrive…") }
+        if asks { return L10n.tr("Waiting for your choice") }
+        return lastSync.map { L10n.tr("Synced \(Self.ago($0, now: now))") } ?? L10n.tr("Not synced yet")
     }
 
     /// RelativeDateTimeFormatter's full style, which Foundation has on Apple's systems alone.
     static func ago(_ date: Date, now: Date) -> String {
         let seconds = max(0, Int(now.timeIntervalSince(date)))
-        guard seconds > 0 else { return "just now" }
-        let (n, unit) = seconds < 60 ? (seconds, "second") : seconds < 3600 ? (seconds / 60, "minute") : seconds < 86400 ? (seconds / 3600, "hour") : (seconds / 86400, "day")
-        return "\(n) \(unit)\(n == 1 ? "" : "s") ago"
+        guard seconds > 0 else { return L10n.tr("just now") }
+        return seconds < 60 ? DesktopLanguage.ago(seconds, .second) : seconds < 3600 ? DesktopLanguage.ago(seconds / 60, .minute)
+            : seconds < 86400 ? DesktopLanguage.ago(seconds / 3600, .hour) : DesktopLanguage.ago(seconds / 86400, .day)
     }
 
     /// The sync service's lines, which it says of Macs.
-    public static func words(_ line: String) -> String {
-        line.replacingOccurrences(of: "\\bMac(s?)\\b", with: "computer$1", options: .regularExpression)
+    public static func words(_ line: String, in catalog: L10nCatalog = L10n.catalog) -> String {
+        let own = catalog.lookup
+        // In another language "computer" may take other words around it: the translators give the pairs the lines have.
+        let pairs = catalog.language == "en" ? [] : [(own(L10n.key("your other Mac")), own(L10n.key("your other computer"))), (own(L10n.key("this Mac")), own(L10n.key("this computer")))]
+        let line = pairs.reduce(line) { line, pair in
+            let capital = { (s: String) in s.prefix(1).uppercased() + s.dropFirst() }
+            return line.replacingOccurrences(of: pair.0, with: pair.1).replacingOccurrences(of: capital(pair.0), with: capital(pair.1))
+        }
+        return line.replacingOccurrences(of: "\\bMac(s?)\\b", with: own(L10n.key("computer")) + "$1", options: .regularExpression)
     }
 }
 
@@ -85,21 +92,21 @@ extension DesktopDialog {
     /// SyncSection's "Use the sidebar from your other Mac?": the first button takes that one, the second keeps this computer's.
     /// The Mac's "Replace It with This Mac’s" doesn't fit the sheet, so the message says that part.
     public static func useOtherSidebar(_ found: SyncBundleSummary) -> DesktopDialog {
-        .init(title: "Use the sidebar from your other computer?",
-              message: describe(found) + " Using it replaces this computer’s sidebar, settings and shortcuts, and adds its easels without removing any of this computer’s. Keep Mine replaces it with this computer’s.",
-              actions: [DialogAction("Use That Sidebar"), DialogAction("Keep Mine", role: .secondary), .cancel])
+        .init(title: L10n.tr("Use the sidebar from your other computer?"),
+              message: describe(found) + " " + L10n.tr("Using it replaces this computer’s sidebar, settings and shortcuts, and adds its easels without removing any of this computer’s. Keep Mine replaces it with this computer’s."),
+              actions: [DialogAction(L10n.tr("Use That Sidebar")), DialogAction(L10n.tr("Keep Mine"), role: .secondary), .cancel])
     }
 
     /// SyncSection's "Import these settings?".
     public static func importSettings(_ found: SyncBundleSummary) -> DesktopDialog {
-        .init(title: "Import these settings?",
-              message: describe(found) + " Importing replaces this computer’s sidebar, settings and shortcuts, and adds its easels without removing any of this computer’s.",
-              actions: [DialogAction("Import"), .cancel])
+        .init(title: L10n.tr("Import these settings?"),
+              message: describe(found) + " " + L10n.tr("Importing replaces this computer’s sidebar, settings and shortcuts, and adds its easels without removing any of this computer’s."),
+              actions: [DialogAction(L10n.tr("Import")), .cancel])
     }
 
     private static func describe(_ s: SyncBundleSummary) -> String {
-        let when = DateFormatter()
+        let when = DesktopLanguage.dates()
         (when.dateStyle, when.timeStyle) = (.medium, .short)
-        return "\(s.device) saved \(s.spaces) \(s.spaces == 1 ? "space" : "spaces") and \(s.tabs) \(s.tabs == 1 ? "tab" : "tabs") on \(when.string(from: s.writtenAt))."
+        return L10n.tr("\(s.device) saved \(L10n.plural("%lld spaces", one: "%lld space", s.spaces)) and \(L10n.plural("%lld tabs", one: "%lld tab", s.tabs)) on \(when.string(from: s.writtenAt)).")
     }
 }

@@ -1,5 +1,6 @@
 <!-- The import window (UI/Onboarding/ImportFlowViews.swift, OnboardingSteps.swift), 928 × 544, over the browser window. -->
 <script lang="ts">
+  import { plural, t } from "./l10n";
   import { fly, scale } from "svelte/transition";
   import type { Command, ImportState } from "./host";
   import mark from "../../../resources/brand/cra-mark@2x.png?url";
@@ -12,7 +13,6 @@
   const act = (title: string, more: { url?: string; name?: string; n?: number; on?: boolean } = {}) => send({ do: "importing", title, ...more });
   const logos = import.meta.glob<string>("../../../resources/browsers/*.png", { eager: true, import: "default", query: "?url" });
   const logo = (id: string) => Object.entries(logos).find(([path]) => path.endsWith(`/${id}.png`))?.[1];
-  const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
   const first = $derived(s.onboarding);
   /** The intro over the cover, and how far the cover's own parts have come in meanwhile. */
   const intro = $derived(!!first?.intro && moves());
@@ -37,23 +37,24 @@
   };
   // Windows opens what is the person's without asking; a keyring asks.
   const windows = navigator.userAgent.includes("Windows");
-  const title = $derived(s.step === "source" ? "Import now to get connected" : s.step === "unlock" ? "Unlock your data for import"
-    : s.step === "file" ? (s.takes === "html" ? "Import a bookmarks file" : `Import ${s.name} passwords`) : s.step === "spaces" ? "Select spaces to import" : s.step === "pins" ? "Keep your favorites handy" : s.step === "personalize" ? "Make it yours"
-    : `${s.finished ? "Imported" : "Importing"} from ${s.name}`);
-  const subtitle = $derived(s.step === "source" ? "Import once and stay in your flow. Your spaces, tabs, folders and passwords come with you."
-    : s.step === "unlock" ? (windows ? "Some data is encrypted. Windows opens it for you, and it goes straight into Cra." : s.profiles.length > 1 ? "Some data is encrypted, so your keyring may ask for your password to open the selected profiles."
-      : "Some data is encrypted, so your keyring may ask for your password to bring it securely into Cra.")
-    : s.step === "file" ? (s.takes === "html" ? "Export your bookmarks as an HTML file from any browser, then drop the file here. Only bookmarks come over."
-      : `${s.kept ? `${s.kept} To bring its passwords, in` : "In"} ${s.name}, open Settings ▸ Passwords ▸ ⋯ ▸ Export Passwords, then drop the file here.`)
-    : s.step === "pins" ? "Pin the apps you use most so they're always a click away in Cra." : s.step === "personalize" ? "Pick the theme color and layout that feel right for you."
-    : s.takes === "html" ? "Your bookmarks come over as one space, with their folders." : `We'll import your ${s.name} spaces, tabs, and folders to Cra.`);
+  const title = $derived(s.step === "source" ? t("Import now to get connected") : s.step === "unlock" ? t("Unlock your data for import")
+    : s.step === "file" ? (s.takes === "html" ? t("Import a bookmarks file") : t("Import %@ passwords", s.name)) : s.step === "spaces" ? t("Select spaces to import") : s.step === "pins" ? t("Keep your favorites handy") : s.step === "personalize" ? t("Make it yours")
+    : s.finished ? t("Imported from %@", s.name) : t("Importing from %@", s.name));
+  const subtitle = $derived(s.step === "source" ? t("Import once and stay in your flow. Your spaces, tabs, folders and passwords come with you.")
+    : s.step === "unlock" ? (windows ? t("Some data is encrypted. Windows opens it for you, and it goes straight into Cra.") : s.profiles.length > 1 ? t("Some data is encrypted, so your keyring may ask for your password to open the selected profiles.")
+      : t("Some data is encrypted, so your keyring may ask for your password to bring it securely into Cra."))
+    : s.step === "file" ? (s.takes === "html" ? t("Export your bookmarks as an HTML file from any browser, then drop the file here. Only bookmarks come over.")
+      : s.kept ? t("%@ To bring its passwords, in %@, open Settings ▸ Passwords ▸ ⋯ ▸ Export Passwords, then drop the file here.", s.kept, s.name)
+      : t("In %@, open Settings ▸ Passwords ▸ ⋯ ▸ Export Passwords, then drop the file here.", s.name))
+    : s.step === "pins" ? t("Pin the apps you use most so they're always a click away in Cra.") : s.step === "personalize" ? t("Pick the theme color and layout that feel right for you.")
+    : s.takes === "html" ? t("Your bookmarks come over as one space, with their folders.") : t("We'll import your %@ spaces, tabs, and folders to Cra.", s.name));
 </script>
 
 <svelte:window bind:innerWidth={wide} bind:innerHeight={high} onkeydowncapture={key} />
 
 {#snippet box(on: boolean)}<i class={["box", { on }]}>{#if on}<Glyph name="check" size={10} />{/if}</i>{/snippet}
 {#snippet next(label: string, wide = true)}<button class={["main", { wide }]} disabled={!s.ready} onclick={() => act("next")}>{label}<Glyph name="return" size={12} /></button>{/snippet}
-{#snippet pair(label: string)}<div class="buttons"><button class="skip" onclick={() => act("skip")}>Skip</button>{@render next(label, false)}</div>{/snippet}
+{#snippet pair(label: string)}<div class="buttons"><button class="skip" onclick={() => act("skip")}>{t("Skip")}</button>{@render next(label, false)}</div>{/snippet}
 {#snippet row(on: boolean, toggle: () => void, name: string, detail: string, glyph?: GlyphName, emoji?: string, point?: () => void)}
   <button class="row" role="checkbox" aria-checked={on} onclick={toggle} onpointerenter={point}>
     <span class="mark">{#if glyph}<Glyph name={glyph} size={16} />{:else}{emoji}{/if}</span><span class="fill"><b>{name}</b><small>{detail}</small></span>{@render box(on)}
@@ -67,52 +68,52 @@
 {/snippet}
 
 <div class={["veil", { first }]} role="presentation" style:background={first?.palette.ground}>
-  <div class="window" role="dialog" aria-label="Import" tabindex="-1" style:zoom={fit} {@attach focus}>
+  <div class="window" role="dialog" aria-label={t("Import")} tabindex="-1" style:zoom={fit} {@attach focus}>
     {#if s.step !== "outro"}<ImportArt state={s} />{/if}
     {#key s.step}
       <section class={{ outro: s.step === "outro" }} in:fly={{ x: 16 * way, duration: 280 }} out:fly={{ x: -16 * way, duration: 280 }}>
-        {#if ["unlock", "file", "spaces"].includes(s.step)}<button class="back" onclick={() => act("back")}><Glyph name="back" size={11} />Back</button>{/if}
+        {#if ["unlock", "file", "spaces"].includes(s.step)}<button class="back" onclick={() => act("back")}><Glyph name="back" size={11} />{t("Back")}</button>{/if}
         {#if !["result", "cover", "defaultBrowser", "privacy", "outro"].includes(s.step)}<h1>{title}</h1>{/if}
         {#if !["progress", "result", "cover", "defaultBrowser", "privacy", "outro"].includes(s.step)}<p class="subtitle">{subtitle}</p>{/if}
 
         {#if s.step === "source"}
-          <div class="list tall"><div class="cards" role="radiogroup" aria-label="Browser">
+          <div class="list tall"><div class="cards" role="radiogroup" aria-label={t("Browser")}>
             {#each s.browsers as b (b.id)}
               {const picked = $derived(b.id === s.browser)}
               {const file = $derived(b.id === "bookmarks-file")}
               <button class={["card", { picked }]} role="radio" aria-checked={picked} aria-label={b.name} disabled={!b.here} onclick={() => act("pick", { url: b.id })} ondblclick={() => { if (s.ready) act("next"); }}>
                 {#if file}<span class="logo sheet"><Glyph name="bookmark" size={26} /></span>{:else}<img class="logo" src={logo(b.id)} alt="" />{/if}
-                <span class="name"><b>{file ? "Bookmarks" : b.name}</b>
-                  {#if file}<small>An HTML file</small>{:else if !b.here}<small>Not on this computer</small>
-                  {:else if picked && s.spaces.length}<small class="count">{s.spaces.filter((x) => x.on).length} of {plural(s.spaces.length, "space")}</small>{/if}</span>
+                <span class="name"><b>{file ? t("Bookmarks") : b.name}</b>
+                  {#if file}<small>{t("An HTML file")}</small>{:else if !b.here}<small>{t("Not on this computer")}</small>
+                  {:else if picked && s.spaces.length}<small class="count">{t("%@ of %@", s.spaces.filter((x) => x.on).length, plural("%lld spaces", "%lld space", s.spaces.length))}</small>{/if}</span>
                 {#if b.here}<i class={["dot", { on: picked }]}></i>{/if}
               </button>
             {/each}
           </div></div>
           {#if s.problem}<p class="problem" role="alert">{s.problem}</p>{/if}
-          {#if first}{@render pair("Continue")}{:else}{@render next("Continue")}{/if}
+          {#if first}{@render pair(t("Continue"))}{:else}{@render next(t("Continue"))}{/if}
         {:else if s.step === "cover"}
           <div class="pitch">
             <img src={mark} alt="" width="56" height="56" style:opacity={intro ? cover.mark : 1} />
-            <h1 style={reveal(cover.title)}>A calmer way<br />to browse</h1>
-            <p style={reveal(cover.body)}>Cra is a browser with a sidebar instead of a tab strip. Spaces, pinned tabs, a command bar that learns, and an archive that tidies up after you.</p>
+            <h1 style={reveal(cover.title)}>{t("A calmer way")}<br />{t("to browse")}</h1>
+            <p style={reveal(cover.body)}>{t("Cra is a browser with a sidebar instead of a tab strip. Spaces, pinned tabs, a command bar that learns, and an archive that tidies up after you.")}</p>
           </div>
-          <div class="start" style={reveal(cover.button)} inert={intro}>{@render next("Get Started", false)}</div>
+          <div class="start" style={reveal(cover.button)} inert={intro}>{@render next(t("Get Started"), false)}</div>
         {:else if s.step === "defaultBrowser" && first}
-          <h1 class="two">Fast, secure, and packed with all your browser essentials</h1>
+          <h1 class="two">{t("Fast, secure, and packed with all your browser essentials")}</h1>
           <div class="list still">
-            {@render tick(first.isDefault || first.setDefault, "setDefault", "Set Cra as default browser", first.isDefault ? "Cra already opens your links" : "Open links and web pages in Cra by default", undefined, first.isDefault)}
-            {@render tick(first.atLogin, "atLogin", "Open Cra at login", "Automatically open Cra when you sign in")}
+            {@render tick(first.isDefault || first.setDefault, "setDefault", t("Set Cra as default browser"), first.isDefault ? t("Cra already opens your links") : t("Open links and web pages in Cra by default"), undefined, first.isDefault)}
+            {@render tick(first.atLogin, "atLogin", t("Open Cra at login"), t("Automatically open Cra when you sign in"))}
           </div>
-          {@render pair("Continue")}
+          {@render pair(t("Continue"))}
         {:else if s.step === "privacy" && first}
-          <h1 class="two high">Privacy in Cra,<br />you're in control</h1>
-          <p class="subtitle low">Cra works fully signed out. Your spaces, tabs and archive are plain files on this computer.</p>
+          <h1 class="two high">{t("Privacy in Cra,")}<br />{t("you're in control")}</h1>
+          <p class="subtitle low">{t("Cra works fully signed out. Your spaces, tabs and archive are plain files on this computer.")}</p>
           <div class="list still">
-            {@render tick(first.adAway, "adAway", "Enable AdAway", "Block third-party ad and tracker domains with this offline list.", "hand")}
-            {@render tick(first.anudeep, "anudeep", "Enable Anudeep’s Blacklist", "Block additional advertising and tracking servers.", "hand")}
+            {@render tick(first.adAway, "adAway", t("Enable AdAway"), t("Block third-party ad and tracker domains with this offline list."), "hand")}
+            {@render tick(first.anudeep, "anudeep", t("Enable Anudeep’s Blacklist"), t("Block additional advertising and tracking servers."), "hand")}
           </div>
-          {@render next("Continue")}
+          {@render next(t("Continue"))}
         {:else if s.step === "pins" && first}
           <div class="list pinning"><div class="pins">{#each first.pins as p (p.host)}
             <button class={["pin", { on: p.on }]} role="checkbox" aria-checked={p.on} aria-label={p.name} onclick={() => act("pin", { url: p.host, on: !p.on })}>
@@ -121,15 +122,15 @@
             </button>
           {/each}</div></div>
           {const count = $derived(first.pins.filter((p) => p.on).length)}
-          {@render next(count ? `Pin ${count}` : "Skip")}
+          {@render next(count ? t("Pin %@", count) : t("Skip"))}
         {:else if s.step === "personalize" && first}
-          <div class="swatches" role="radiogroup" aria-label="Theme color">{#each first.swatches as [one, two], n (n)}
-            <button class={{ on: n === first.swatch }} role="radio" aria-checked={n === first.swatch} aria-label="Color {n + 1}" style:background="linear-gradient(135deg, {one}, {two})" onclick={() => act("swatch", { n })}>
+          <div class="swatches" role="radiogroup" aria-label={t("Theme color")}>{#each first.swatches as [one, two], n (n)}
+            <button class={{ on: n === first.swatch }} role="radio" aria-checked={n === first.swatch} aria-label={t("Color %@", n + 1)} style:background="linear-gradient(135deg, {one}, {two})" onclick={() => act("swatch", { n })}>
               {#if n === first.swatch}<Glyph name="check" size={14} />{/if}</button>
           {/each}</div>
-          <p class="where">Choose where the address bar goes:</p>
-          <div class="layouts" role="radiogroup" aria-label="Address bar">{#each first.layouts as l (l.id)}
-            <button role="radio" aria-checked={l.id === first.layout} aria-label="{l.title}: the address bar {l.detail.toLowerCase()}" onclick={() => act("layout", { url: l.id })}>
+          <p class="where">{t("Choose where the address bar goes:")}</p>
+          <div class="layouts" role="radiogroup" aria-label={t("Address bar")}>{#each first.layouts as l (l.id)}
+            <button role="radio" aria-checked={l.id === first.layout} aria-label={t("%@: the address bar %@", l.title, l.detail.toLowerCase())} onclick={() => act("layout", { url: l.id })}>
               <svg width="214" height="167.500" viewBox="0 0 230 180" aria-hidden="true">
                 {#if l.id === first.layout}<rect x="1.500" y="1.500" width="227" height="177" rx="13.500" fill="none" stroke="var(--pickRing)" stroke-width="3" />{/if}
                 <rect x="5" y="5" width="220" height="170" rx="10" fill="var(--artWindow)" />
@@ -140,68 +141,68 @@
               </svg>{l.title}
             </button>
           {/each}</div>
-          {@render next("Continue")}
+          {@render next(t("Continue"))}
         {:else if s.step === "outro"}
-          <div class="end-of-it"><img src={mark} alt="" width="76" height="76" /><h1>Welcome to your new<br />home on the internet</h1><div>{@render next("Start browsing", false)}</div></div>
+          <div class="end-of-it"><img src={mark} alt="" width="76" height="76" /><h1>{t("Welcome to your new")}<br />{t("home on the internet")}</h1><div>{@render next(t("Start browsing"), false)}</div></div>
         {:else if s.step === "unlock"}
           {#if s.profiles.length > 1}
-            <div class="list">{#each s.profiles as p (p.id)}{@render row(p.on, () => act("profile", { url: p.id, on: !p.on }), p.name, "Passwords and sign-ins", "profile")}{/each}</div>
-          {:else}<div class="row alone"><span class="mark"><Glyph name="key" size={16} /></span><span class="fill"><b>Passwords and sign-ins</b><small>So you don't have to enter all your passwords again</small></span></div>{/if}
+            <div class="list">{#each s.profiles as p (p.id)}{@render row(p.on, () => act("profile", { url: p.id, on: !p.on }), p.name, t("Passwords and sign-ins"), "profile")}{/each}</div>
+          {:else}<div class="row alone"><span class="mark"><Glyph name="key" size={16} /></span><span class="fill"><b>{t("Passwords and sign-ins")}</b><small>{t("So you don't have to enter all your passwords again")}</small></span></div>{/if}
           {#if s.problem}<p class="problem" role="alert">{s.problem}</p>{/if}
-          {@render pair(s.busy ? (windows ? "Reading…" : "Waiting for password") : "Continue")}
+          {@render pair(s.busy ? (windows ? t("Reading…") : t("Waiting for password")) : t("Continue"))}
         {:else if s.step === "file"}
           <div class="drop">
             <input type="file" accept=".{s.takes}" hidden bind:this={chooser} onchange={(e) => { void read(e.currentTarget.files?.[0]); e.currentTarget.value = ""; }} />
-            <div class={["well", { over, has: s.file }]} role="group" aria-label="File" ondragover={(e) => { e.preventDefault(); over = true; }} ondragleave={() => (over = false)}
+            <div class={["well", { over, has: s.file }]} role="group" aria-label={t("File")} ondragover={(e) => { e.preventDefault(); over = true; }} ondragleave={() => (over = false)}
               ondrop={(e) => { e.preventDefault(); over = false; void read(e.dataTransfer?.files[0]); }}>
-              {#if s.busy}<i class="spinner"></i><span class="dim">Reading…</span>
-              {:else if s.file}<Glyph name="done" size={18} /><b class="fill">{s.file}</b><button class="bare" aria-label="Remove the file" onclick={() => act("forgetFile")}><Glyph name="clear" size={16} /></button>
-              {:else}<button class="choose" onclick={() => chooser?.click()}><Glyph name="document" size={18} />Choose .{s.takes} file or drag it here</button>{/if}
+              {#if s.busy}<i class="spinner"></i><span class="dim">{t("Reading…")}</span>
+              {:else if s.file}<Glyph name="done" size={18} /><b class="fill">{s.file}</b><button class="bare" aria-label={t("Remove the file")} onclick={() => act("forgetFile")}><Glyph name="clear" size={16} /></button>
+              {:else}<button class="choose" onclick={() => chooser?.click()}><Glyph name="document" size={18} />{t("Choose .%@ file or drag it here", s.takes)}</button>{/if}
             </div>
             {#if s.problem}<small class="problem" role="alert">{s.problem}</small>{/if}
           </div>
-          {@render pair("Continue")}
+          {@render pair(t("Continue"))}
         {:else if s.step === "spaces"}
           <div class="list">
-            {#each s.spaces as x (x.id)}{@render row(x.on, () => act("space", { n: x.id, on: !x.on }), x.title, plural(x.tabs, "tab"), undefined, x.emoji, () => act("preview", { n: x.id }))}{/each}
-            {#if s.extras.length}<h2>Also bring over</h2>{/if}
+            {#each s.spaces as x (x.id)}{@render row(x.on, () => act("space", { n: x.id, on: !x.on }), x.title, plural("%lld tabs", "%lld tab", x.tabs), undefined, x.emoji, () => act("preview", { n: x.id }))}{/each}
+            {#if s.extras.length}<h2>{t("Also bring over")}</h2>{/if}
             {#each s.extras as x (x.id)}{@render row(x.on, () => act(x.id, { on: !x.on }), x.title, x.detail, x.id === "favorites" ? "star" : x.id === "archive" ? "archive" : x.id === "extensions" ? "puzzle" : "gear")}{/each}
           </div>
-          {@render next("Continue")}
+          {@render next(t("Continue"))}
         {:else if s.step === "progress"}
-          <p class={["subtitle", "state", { dim: !s.finished }]}>{#if !s.finished}<i class="spinner"></i>Hold on while we fetch your data{:else}Everything is in place.{/if}</p>
+          <p class={["subtitle", "state", { dim: !s.finished }]}>{#if !s.finished}<i class="spinner"></i>{t("Hold on while we fetch your data")}{:else}{t("Everything is in place.")}{/if}</p>
           <div class={["tiles", { compact }]}>
-            {#each s.tiles as t (t.id)}
-              <button class="tile" disabled={!t.skipped.length} aria-label="{t.title}, {t.detail}" onclick={() => (skipped = t.id)}>
-                <span class="glyph"><Glyph name={tileGlyph[t.id] ?? "spaces"} size={16} /></span><span class="fill"><b>{t.title}</b><small>{t.detail}{t.skipped.length ? " ›" : ""}</small></span>
-                <span class="end">{#if t.state === "waiting"}<i class="ring"></i>{:else if t.state === "working"}<i class="spinner"></i>
-                  {:else if t.state === "done"}<span in:scale={{ duration: 200, start: 0.5 }}><Glyph name="done" size={18} /></span>{:else}<span class="failed"><Glyph name="warning" size={17} /></span>{/if}</span>
+            {#each s.tiles as tile (tile.id)}
+              <button class="tile" disabled={!tile.skipped.length} aria-label="{tile.title}, {tile.detail}" onclick={() => (skipped = tile.id)}>
+                <span class="glyph"><Glyph name={tileGlyph[tile.id] ?? "spaces"} size={16} /></span><span class="fill"><b>{tile.title}</b><small>{tile.detail}{tile.skipped.length ? " ›" : ""}</small></span>
+                <span class="end">{#if tile.state === "waiting"}<i class="ring"></i>{:else if tile.state === "working"}<i class="spinner"></i>
+                  {:else if tile.state === "done"}<span in:scale={{ duration: 200, start: 0.5 }}><Glyph name="done" size={18} /></span>{:else}<span class="failed"><Glyph name="warning" size={17} /></span>{/if}</span>
               </button>
             {/each}
           </div>
-          {@render next("Continue")}
+          {@render next(t("Continue"))}
         {:else}
           <div class="result">
             <span class={{ failed: !s.succeeded }}><Glyph name={s.succeeded ? "done" : "warning"} size={44} /></span>
-            <h1>{s.succeeded ? "You're all set" : "Something went wrong"}</h1>
-            <p>{s.succeeded && s.kept ? `${s.kept} You'll sign in to those sites again in Cra.` : s.succeeded ? "Your passwords and cookies are now available in Cra. Start browsing and you'll be signed in to your sites."
-              : "Cra was unable to import your passwords and cookies. You can try again now or skip this step."}</p>
+            <h1>{s.succeeded ? t("You're all set") : t("Something went wrong")}</h1>
+            <p>{s.succeeded && s.kept ? t("%@ You'll sign in to those sites again in Cra.", s.kept) : s.succeeded ? t("Your passwords and cookies are now available in Cra. Start browsing and you'll be signed in to your sites.")
+              : t("Cra was unable to import your passwords and cookies. You can try again now or skip this step.")}</p>
           </div>
-          {#if s.succeeded}{@render next("Continue")}{:else}{@render pair("Try Again")}{/if}
+          {#if s.succeeded}{@render next(t("Continue"))}{:else}{@render pair(t("Try Again"))}{/if}
         {/if}
       </section>
     {/key}
     {#if skipped}
       {const tile = $derived(s.tiles.find((t) => t.id === skipped))}
       <div class="cover" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) skipped = undefined; }}>
-        {#if tile}<div class="skips" role="dialog" aria-label="Not imported">
-          <header><b>{tile.skipped.length} not imported</b><button class="copy" onclick={() => void navigator.clipboard.writeText(tile.text)}>Copy</button></header>
+        {#if tile}<div class="skips" role="dialog" aria-label={t("Not imported")}>
+          <header><b>{t("%@ not imported", tile.skipped.length)}</b><button class="copy" onclick={() => void navigator.clipboard.writeText(tile.text)}>{t("Copy")}</button></header>
           <div>{#each tile.skipped as x, i (i)}<p><b>{x.title || x.url}</b>{#if x.url}<small>{x.url}</small>{/if}<small class="why">{x.reason}</small></p>{/each}</div>
         </div>{/if}
       </div>
     {/if}
     {#if intro}<Intro bind:cover over={() => act("introOver")} />{/if}
-    {#if closes}<button class="close" aria-label="Close" onclick={() => act("close")}><svg width="13" height="13" viewBox="0 0 13 13" stroke="currentColor" stroke-width="1.200" stroke-linecap="round" aria-hidden="true"><path d="m1.500 1.500 10 10M11.500 1.500l-10 10" /></svg></button>{/if}
+    {#if closes}<button class="close" aria-label={t("Close")} onclick={() => act("close")}><svg width="13" height="13" viewBox="0 0 13 13" stroke="currentColor" stroke-width="1.200" stroke-linecap="round" aria-hidden="true"><path d="m1.500 1.500 10 10M11.500 1.500l-10 10" /></svg></button>{/if}
   </div>
 </div>
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "./l10n";
   // The end of a live folder's row (FolderRowView.rebuildAccessory): a spinner while it is read, else the warning, else the
   // refresh button under the pointer.
   import type { Command, Row } from "./host";
@@ -9,7 +10,7 @@
   const act = (title: string) => send({ do: "liveFolder", id: row.id, title });
 </script>
 
-{#if live.busy}<span class="slot" role="progressbar" aria-label="Updating {row.title}"><i></i></span>
+{#if live.busy}<span class="slot" role="progressbar" aria-label={t("Updating %@", row.title)}><i></i></span>
 {:else if live.warning}<button class="slot" {@attach tip(() => ({ text: live.warning?.help ?? "" }))} aria-label={live.warning.help} onclick={() => act("warning")}><Icon name={live.warning.symbol === "key" ? "key" : "warning"} size={13} line={1.2} /></button>
 {:else}<button class="slot refresh" {@attach tip(() => ({ text: live.help }))} aria-label={live.help} onclick={() => act("refresh")}><Icon name="reload" size={12} line={1.4} /></button>{/if}
 

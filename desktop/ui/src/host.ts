@@ -176,6 +176,8 @@ export interface UpdateState {
   progress?: number; label?: string; notes?: string[];
 }
 export interface ShellState {
+  /** The language Cra is in, none for English; and once, when asked (`texts`), its translations (l10n.ts). */
+  language?: string; texts?: Record<string, string>;
   window: string; incognito: boolean;
   /** Its one space is its own: an incognito or Blank Window. */
   standalone: boolean;
@@ -323,6 +325,7 @@ export interface PageExtras {
   full?: boolean;
 }
 export type Command =
+  | { do: "texts" }
   /** `title` done over the page `id`, or the one shown. */
   | { do: "page"; title: string; id?: string; n?: number; on?: boolean; text?: string }
   | { do: "openTab"; url: string }
@@ -352,7 +355,8 @@ export type Command =
   | { do: "perform"; title: string }
   /** A row's menu (Shell+Menu.swift); `url` is the space it goes to. */
   | { do: "act"; id: string; title: string; url?: string }
-  | { do: "renameItem"; id: string; title?: string }
+  | { do: "renameItem"; id: string; title?: string; on?: boolean }
+  | { do: "takeKeys" }
   /** `url` is the list's or the folder's id. */
   | { do: "moveItem"; id: string; url: string; n?: number; /** With Alt held: a copy. */ on?: boolean }
   /** A link, text or file let go in the list `id`. */

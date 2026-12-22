@@ -23,7 +23,7 @@ extension Shell {
             guard let target, store.space(target) != nil else { return false }
             store.moveTab(id, toSpace: target, window: window)
         case "newFolderInside" where item.isFolder:
-            let folder = store.createFolder(named: "New Folder", in: id, index: 0)
+            let folder = store.createFolder(named: L10n.tr("New Folder"), in: id, index: 0)
             store.setExpanded(id, true)
             renaming = folder.id
         case "folderAuto" where item.isFolder: store.setFolderIcon(nil, for: id)
@@ -64,7 +64,7 @@ extension Shell {
         case "archiveBelow" where tab != nil: store.archiveTabsBelow(id)
         case "archiveAbove" where tab != nil: store.archiveTabsAbove(id)
         case "archiveAbove" where item.isSplit: if let pane = item.children.first { store.archiveTabsAbove(pane) }
-        case "share" where item.isSplit: share(FolderShareLink.url(for: FolderShareLink.picked(item.children.compactMap(store.item))), kind: "Split View", copied: "Folder")
+        case "share" where item.isSplit: share(FolderShareLink.url(for: FolderShareLink.picked(item.children.compactMap(store.item))), kind: L10n.tr("Split View"), copied: L10n.tr("Folder"))
         default: return act(more: name, on: item, to: target)
         }
         return true

@@ -144,7 +144,7 @@ public struct UseBothPresses: Equatable, Sendable {
     /// The toast's words after the keys' cap, as Arc's "[⌘S] again to Hide Sidebar" (#2135): the action's
     /// name without a menu's "…".
     public static func againText(_ action: String) -> String {
-        "again to " + action.trimmingCharacters(in: CharacterSet(charactersIn: "…"))
+        L10n.desktop("again to ") + action.trimmingCharacters(in: CharacterSet(charactersIn: "…"))
     }
 
     /// `offerAfter` after the press of `action` at `pressedAt`: true when the page kept it. Cra then

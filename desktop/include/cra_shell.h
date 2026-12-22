@@ -15,6 +15,14 @@ typedef void (*CraShellListener)(void* context, const char* window, const char* 
 // Returns 1, or 0 when already started.
 int cra_shell_start(CraShellListener listener, void* context);
 
+// The language Chromium's own text goes in ("fr", "en-US"), one of its locales/*.pak: Cra's, else the computer's first that it
+// speaks. Writes at most `size` bytes with the NUL and returns 1, or 0 to leave it to Chromium. May come before cra_shell_start.
+int cra_shell_locale(char* out, int size);
+
+// `english`, a text of the engine's own (Text("…") in engine/chromium/cra_desktop), in Cra's language; itself when it has none.
+// Valid until the next call.
+const char* cra_shell_text(const char* english);
+
 // The engine has a new window: writes the id it goes by, 36 characters and a NUL, and where it was or goes (x, y, width,
 // height from the screen's top left; no width: anywhere). Returns 1, or 2 when nobody asked the shell for it and it is
 // empty, or 0. Its state is told before it returns.

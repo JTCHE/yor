@@ -166,15 +166,15 @@ extension Shell {
 
     func copyLinks(_ urls: [String]) {
         order("copy", text: CleanURL.links(urls))
-        toast("Copied item links")
+        toast(L10n.tr("Copied item links"))
     }
 
     /// Asks first, unless told never to again (SidebarMenus.confirmShare).
-    func share(_ link: String?, kind: String = "Folder", copied: String? = nil) {
+    func share(_ link: String?, kind: String = L10n.tr("Folder"), copied: String? = nil) {
         guard let link else { return }
         let copy = { [weak self] in
             self?.order("copy", text: link)
-            self?.toast("Copied \(copied ?? kind) URL")
+            self?.toast(L10n.tr("Copied \(L10n.inline(copied ?? kind)) URL"))
         }
         guard !UserDefaults.standard.bool(forKey: Self.skipsShareWarningKey) else { return copy() }
         ask(.shareLink(kind: kind)) { [weak self] n, _ in

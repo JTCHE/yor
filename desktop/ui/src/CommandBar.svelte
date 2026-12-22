@@ -3,6 +3,7 @@
   export const icon = (row: BarRow): IconName => symbols[row.symbol ?? "globe"] ?? (row.kind === "command" ? "command" : "globe");
 </script>
 <script lang="ts">
+  import { t } from "./l10n";
   import look from "./address.json";
   import BarField from "./BarField.svelte";
   import Favicon from "./Favicon.svelte";
@@ -28,17 +29,17 @@
 </script>
 
 <div class="veil" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) send({ do: "barClose" }); }}>
-  <div class={["bar", little, at && `at ${bar.over}`]} {@attach hang} role="dialog" aria-label="Command Bar" style:color-scheme={dark ? "dark" : undefined} style:--selection={bar.selection} style:--fieldSelection={bar.fieldSelection} style:--places={bar.places}
+  <div class={["bar", little, at && `at ${bar.over}`]} {@attach hang} role="dialog" aria-label={t("Command Bar")} style:color-scheme={dark ? "dark" : undefined} style:--selection={bar.selection} style:--fieldSelection={bar.fieldSelection} style:--places={bar.places}
     style:left={at && `${at.left}px`} style:top={at && `${at.top}px`} style:width={at && `${at.width}px`} style:--field={at && `${at.field}px`} style:--text={at?.text !== undefined ? `${at.text}px` : undefined} style:--rowsTop="{panel.top}px" style:--rowsEnd="{panel.bottom}px" style:--round="{panel.corner}px">
     <div class="field">
       <span class="lead"><Icon name="search" size={18} line={1.8} /></span>
       {#if bar.scope}<span class="scope">{bar.scope}</span>{/if}
       <BarField {bar} {send} />
       {#if bar.hint}<span class="hint">{bar.hint}<kbd>Tab</kbd></span>{/if}
-      {#if little}<button class="shut" aria-label="Close" onclick={() => send({ do: "barClose" })}><Icon name="close" size={14} line={1.8} /></button>{/if}
+      {#if little}<button class="shut" aria-label={t("Close")} onclick={() => send({ do: "barClose" })}><Icon name="close" size={14} line={1.8} /></button>{/if}
     </div>
     {#if bar.rows.length}
-      <div class="rows" role="listbox" aria-label="Suggestions" bind:this={list} onscroll={() => send({ do: "barScrolled" })}>
+      <div class="rows" role="listbox" aria-label={t("Suggestions")} bind:this={list} onscroll={() => send({ do: "barScrolled" })}>
         {#each bar.rows as row, i (row.id)}
           <div class={["row", { selected: i === bar.selected }]} role="option" tabindex="-1" aria-selected={i === bar.selected}
             onpointermove={(e) => { if (i !== bar.selected) send({ do: "barHover", n: i, x: e.screenX, y: e.screenY }); }}
@@ -52,7 +53,7 @@
             {#if row.trailing}<span class="end">{row.trailing}</span>{/if}
             {#if row.arrow}<span class="tile framed go"><Icon name="arrow" /></span>{/if}
             {#if row.deletable && i === bar.selected}
-              <button class="tile" aria-label="Delete suggestion" onclick={(e) => { e.stopPropagation(); send({ do: "barDelete", n: i }); }}><Icon name="close" size={14} line={1.7} /></button>
+              <button class="tile" aria-label={t("Delete suggestion")} onclick={(e) => { e.stopPropagation(); send({ do: "barDelete", n: i }); }}><Icon name="close" size={14} line={1.7} /></button>
             {/if}
           </div>
         {/each}

@@ -1,4 +1,5 @@
 // The glyph an SF Symbol's name is drawn with, and the icon picker's search (SFSymbolCatalog.pickerResults).
+import { t } from "./l10n";
 import type { Glyph, More } from "../icons";
 import base from "virtual:glyphs";
 
@@ -10,10 +11,10 @@ let rest: Promise<More> | undefined;
 export const more = () => (rest ??= import("virtual:glyphs-more").then((m) => m.default));
 
 /** FolderSymbol: Arc's own 24, in its order, by the name of the Ionicon each is, and FolderSymbolImages' titles. */
-export const folders: [id: string, title: string, ion: string][] = [["star", "Star", "star"], ["bookmark", "Bookmark", "bookmark"], ["heart", "Heart", "heart"], ["bolt", "Lightning", "flash"], ["triangle", "Triangle", "triangle"],
-  ["asterisk", "Asterisk", "medical"], ["bell", "Bell", "notifications"], ["lightbulb", "Lightbulb", "bulb"], ["chat", "Chat", "chatbubble-ellipses"], ["people", "People", "people"], ["tools", "Tools", "construct"], ["egg", "Egg", "egg"],
-  ["circle", "Circle", "ellipse"], ["moon", "Moon", "moon"], ["planet", "Planet", "planet"], ["leaf", "Leaf", "leaf"], ["cloud", "Cloud", "cloud"], ["paw", "Paw", "paw"], ["cutlery", "Cutlery", "restaurant"], ["airplane", "Airplane", "airplane"],
-  ["music", "Music", "musical-note"], ["video", "Video", "videocam"], ["code", "Code", "code"], ["skull", "Skull", "skull"]];
+export const folders: [id: string, title: string, ion: string][] = [["star", t("Star"), "star"], ["bookmark", t("Bookmark"), "bookmark"], ["heart", t("Heart"), "heart"], ["bolt", t("Lightning"), "flash"], ["triangle", t("Triangle"), "triangle"],
+  ["asterisk", t("Asterisk"), "medical"], ["bell", t("Bell"), "notifications"], ["lightbulb", t("Lightbulb"), "bulb"], ["chat", t("Chat"), "chatbubble-ellipses"], ["people", t("People"), "people"], ["tools", t("Tools"), "construct"], ["egg", t("Egg"), "egg"],
+  ["circle", t("Circle"), "ellipse"], ["moon", t("Moon"), "moon"], ["planet", t("Planet"), "planet"], ["leaf", t("Leaf"), "leaf"], ["cloud", t("Cloud"), "cloud"], ["paw", t("Paw"), "paw"], ["cutlery", t("Cutlery"), "restaurant"], ["airplane", t("Airplane"), "airplane"],
+  ["music", t("Music"), "musical-note"], ["video", t("Video"), "videocam"], ["code", t("Code"), "code"], ["skull", t("Skull"), "skull"]];
 const arc = new Map(folders.map(([id, title, ion]) => [`folder:${id}`, { title, glyph: base.glyphs[`ion:${ion}`]! }]));
 /** What the grid's cell says it is. */
 export const titleOf = (name: string) => arc.get(name)?.title ?? name;

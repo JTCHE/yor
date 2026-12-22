@@ -1643,7 +1643,7 @@ describe("the window", () => {
     name.value = "Atelier";
     name.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     flushSync();
-    expect(sent).toContainEqual({ do: "renameItem", id: "studio", title: "Atelier" });
+    expect(sent).toContainEqual({ do: "renameItem", id: "studio", title: "Atelier", on: true });
     const handle = cards()[0]!.querySelector<HTMLElement>(".move")!;
     handle.setPointerCapture = () => {};
     const at = (type: string, x: number) => { handle.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: 700, bubbles: true })); flushSync(); };
@@ -2277,6 +2277,18 @@ describe("Windows' own buttons, and one address", () => {
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); flushSync();
     expect([last(), has(".site"), has("[aria-label='Settings']")]).toEqual([{ do: "keepActive", title: "close" }, 0, 1]);
   });
+  it("the hidden sidebar over the page has no empty row on top: the page's bar has its buttons", () => {
+    const floating = { placed: false, edge: 0, spring: [1134, 54, 9.1], margin: 5, corner: 12 } as ShellState["floating"];
+    open({ toolbar: true, caption: true });
+    expect([has("aside header.headless"), has("aside header .toggle")]).toEqual([0, 1]);
+    alter({ caption: true, sidebar: false, floating });
+    expect([has("aside header.headless"), has("aside header .toggle")]).toEqual([1, 0]);
+    // Without that bar the row has them; and a window with no tab holds it out, with no bar beside it.
+    alter({ caption: true, sidebar: false, floating, addressInBar: false, navigationInBar: false });
+    expect([has("aside header.headless"), has("aside header .toggle")]).toEqual([0, 1]);
+    alter({ caption: true, sidebar: false, floating: { ...floating!, placed: true } });
+    expect(has("aside header.headless")).toBe(0);
+  });
   it("a page's bar moves the window beside its buttons and address, but in a split, where it moves its pane", () => {
     open({ toolbar: true });
     expect(has("main [data-drag]")).toBe(0);
@@ -2299,9 +2311,33 @@ describe("Windows' own buttons, and one address", () => {
     demoSend({ do: "closeSettings" });
     demoSend({ do: "perform", title: "newTab" });
     expect(last()).toMatchObject({ over: false });
+    // The home page's own search is in the page: a window with no tab opens with it.
+    demoSend({ do: "barClose" });
+    demoSend({ do: "openSettings", title: "general" });
+    demoSend({ do: "setSetting", title: "newTabOpens", url: "homePage" });
+    demoSend({ do: "closeSettings" });
+    demoSend({ do: "perform", title: "newTab" });
+    expect(shown().home?.searching).toBe(true);
+    expect(last()).toMatchObject({ over: true });
     unmount(app);
     open({});
     expect(last()).toMatchObject({ over: false });
+  });
+  it("the find bar keeps what is typed while the shell still answers the letter before, and takes other words", () => {
+    open({});
+    const page = shown().spaces[0]!.selectedTab!, find = (query: string, n = 1) => alter({ page: { find: { page, query, focus: n } } });
+    find("");
+    const field = document.querySelector<HTMLInputElement>("[role=search] input")!;
+    const type = (text: string) => { field.value = text; field.dispatchEvent(new Event("input", { bubbles: true })); flushSync(); };
+    type("c");
+    type("cr");
+    find("c");
+    expect(field.value).toBe("cr");
+    type("cra");
+    find("cra");
+    expect(field.value).toBe("cra");
+    find("the page's own words", 2);
+    expect(field.value).toBe("the page's own words");
   });
   it("the strip has the whole width without the sidebar", () => {
     open({ caption: true });

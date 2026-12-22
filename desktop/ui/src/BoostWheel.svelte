@@ -1,6 +1,7 @@
 <!-- The Boost editor's colour wheel (BoostEditor.swift's ColorWheel, CraCore's BoostWheel): the shell says where its handles are,
      which one a press takes and what a drag picks. -->
 <script lang="ts">
+  import { t } from "./l10n";
   import { arc, boost, look } from "./boosts";
   import type { BoostEditorState, Command } from "./host";
   let { wheel, send }: { wheel: BoostEditorState["wheel"]; send: (c: Command) => void } = $props();
@@ -18,7 +19,7 @@
   }
 </script>
 
-<div class={["wheel", { held }]} role="group" aria-label="Color" style:--side="{look.wheel}px" onpointerdown={press}>
+<div class={["wheel", { held }]} role="group" aria-label={t("Color")} style:--side="{look.wheel}px" onpointerdown={press}>
   <div class="ground"><i style:background={look.ring}></i><b></b></div>
   <svg width={look.wheel} height={look.wheel} viewBox="{-c} {-c} {look.wheel} {look.wheel}" fill="none" aria-hidden="true">
     <circle {r} stroke="rgb(235 235 235)" stroke-width="1.500" /><path d={arc(wheel.big, wheel.sweep)} stroke={wheel.accent} stroke-width="2" />

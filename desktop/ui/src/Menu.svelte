@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "./l10n";
   import type { Command, IconOf } from "./host";
   import Favicon from "./Favicon.svelte";
   import Icon from "./Icon.svelte";
@@ -35,10 +36,10 @@
 {#snippet mark(icon?: IconOf)}{#if icon && (icon.emoji || icon.symbol || icon.image)}<i class="space"><SpaceIcon {icon} size={13} picture={16} /></i>{/if}{/snippet}
 <!-- [GroupColorSwatches] a click on its own colour takes it off; the ring after them is for one that isn't there. -->
 {#snippet swatches(c: NonNullable<Exclude<MenuItem, "line">["colours"]>)}
-  <div class="colours" role="group" aria-label="Color">
-    {#each c.swatches as s (s.id)}<button class={["swatch", { ringed: s.id === c.drawn, removes: s.id === c.drawn && c.own }]} role="menuitemradio" aria-checked={s.id === c.drawn} aria-label={s.id.startsWith("#") ? `Custom color ${s.id}` : s.id.replace(/^./, (a) => a.toUpperCase())}
+  <div class="colours" role="group" aria-label={t("Color")}>
+    {#each c.swatches as s (s.id)}<button class={["swatch", { ringed: s.id === c.drawn, removes: s.id === c.drawn && c.own }]} role="menuitemradio" aria-checked={s.id === c.drawn} aria-label={s.id.startsWith("#") ? t("Custom color %@", s.id) : s.id.replace(/^./, (a) => a.toUpperCase())}
       onclick={() => paint(c.id, s.id)}><i style:background={s.css}></i></button>{/each}
-    <label class="swatch wheel" title="Custom Color"><i></i><input type="color" aria-label="Custom Color" onchange={(e) => paint(c.id, e.currentTarget.value.toUpperCase())} /></label>
+    <label class="swatch wheel" title={t("Custom Color")}><i></i><input type="color" aria-label={t("Custom Color")} onchange={(e) => paint(c.id, e.currentTarget.value.toUpperCase())} /></label>
   </div>
 {/snippet}
 {#snippet rows(list: MenuItem[], depth: number)}

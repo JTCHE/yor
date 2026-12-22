@@ -72,9 +72,21 @@ class Icon(unittest.TestCase):
     def test_cras_has_windows_sizes_from_the_logos(self):
         found = list(images(icon.cra()))
         self.assertEqual([(w, h) for w, h, _ in found], [(n, n) for n in (16, 24, 32, 48, 64, 256)])
-        self.assertEqual(found[-1][2], (icon.THEME / "chromium/product_logo_256.png").read_bytes())
+        self.assertEqual(found[-1][2], (icon.PICTURES / "256.png").read_bytes())
         for width, _, data in found[:-1]:
             self.assertEqual(len(data), 40 + width * width * 4 + (width + 31) // 32 * 4 * width)
+
+    def test_they_have_no_ground_and_fill_their_height(self):
+        for logo in icon.LOGOS:
+            size, _, rgba = icon.pixels(logo.read_bytes())
+            solid = [n // size for n in range(size * size) if rgba[n * 4 + 3] > 100]
+            self.assertLessEqual(size - (max(solid) - min(solid) + 1), max(1, size // 16), logo.name)
+            self.assertEqual([rgba[corner * 4 + 3] for corner in (0, size - 1, size * size - 1)], [0, 0, 0], logo.name)
+
+    def test_chromes_own_logos_are_cras(self):
+        for name, data in icon.product_logos().items():
+            width = icon.pixels(data)[0]
+            self.assertEqual(width, int(name.split("_")[-1][:-4]) * (2 if "200" in name else 1), name)
 
     def test_the_installers_picture_has_the_logo_in_its_middle(self):
         data, (_, _, rgba) = icon.side(), icon.pixels(icon.LOGOS[-1].read_bytes())
@@ -148,6 +160,21 @@ class MacPatches(unittest.TestCase):
         puts = re.search(r"""result->append\(L"User Data"\);\\n', '  result->append\(L"(\w+)"\);""", text)
         looks = re.search(r'chrome_paths_win\.cc.*?result->Append\(L\\"(\w+)\\"\)', text, re.S)
         self.assertEqual(puts[1], looks[1])
+
+    def test_the_engines_menus_measure_what_the_interfaces_do(self):
+        """A page's right click is Chrome's own menu: it has Menu.svelte's sizes and colours."""
+        text = (ROOT / "engine/chromium/apply-desktop.py").read_text()
+        menu = (ROOT / "desktop/ui/src/Menu.svelte").read_text()
+        for css, engine in (("border-radius: 10px", "corner_radius = auxiliary_corner_radius = 10;"), ("height: 24px", "minimum_text_item_height = 24;"),
+                            ("font-size: 13px", "DeriveWithSizeDelta(13 -"), ("light-dark(#2f7cf6, #2f6fe0)", "SkColorSetRGB(0x2F, 0x6F, 0xE0) : SkColorSetRGB(0x2F, 0x7C, 0xF6)"),
+                            ("light-dark(#1c1c1e, #ececec)", "SkColorSetRGB(0xEC, 0xEC, 0xEC) : SkColorSetRGB(0x1C, 0x1C, 0x1E)")):
+            self.assertIn(css, menu)
+            self.assertIn(engine, text)
+
+    def test_an_extensions_popup_has_the_panels_corners(self):
+        text = (ROOT / "engine/chromium/apply-desktop.py").read_text()
+        self.assertIn("border-radius: 12px", (ROOT / "desktop/ui/src/SiteControls.svelte").read_text())
+        self.assertRegex(text, r'extension_popup\.cc", .*set_use_round_corners\(true\);.*set_corner_radius\(12\);')
 
 
 if __name__ == "__main__":

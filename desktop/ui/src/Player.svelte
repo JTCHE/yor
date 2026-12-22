@@ -1,6 +1,7 @@
 <!-- What plays in other tabs, at the bottom of the tab list (NowPlayingTray.swift, its measures): the cards lie one behind the
      other and open under the pointer. -->
 <script lang="ts">
+  import { t } from "./l10n";
   import { fade } from "svelte/transition";
   import Favicon from "./Favicon.svelte";
   import type { Command, PlayerCard, PlayerState } from "./host";
@@ -35,7 +36,7 @@
   <button class={place} aria-label={help ?? action} title={help} disabled={!help} onclick={press ?? (() => act(card, action))}><Glyph name={symbol} {size} /></button>
 {/snippet}
 
-<div class={["player", { open }]} role="group" aria-label="Sidebar player" style:height="{height}px" onpointerenter={() => (over = true)} onpointerleave={() => (over = false)}
+<div class={["player", { open }]} role="group" aria-label={t("Sidebar player")} style:height="{height}px" onpointerenter={() => (over = true)} onpointerleave={() => (over = false)}
   style:--fill={look.fill} style:--glyph={look.ink} style:--title={look.title} style:--over={look.hover} style:--blankIcon={look.placeholder} style:--filled={look.filled} style:--empty={look.empty} style:--knob={look.knob}>
   {#each player.cards as card, i (card.id)}
     {const level = $derived(player.cards.length - 1 - i)}
@@ -45,23 +46,23 @@
       <div class="content">
         <div class="heading">
           <button class={["title", { wide: !card.video || card.call }]} tabindex="-1" onclick={() => back(card)}>{card.title}</button>
-          {#if card.video && !card.call}{@render button(card, "pictureInPicture", "pip", "Open Picture in Picture", "pip", 12)}{/if}
-          {@render button(card, "dismiss", "xmark", "Close Mini Player", "shut", 14)}
+          {#if card.video && !card.call}{@render button(card, "pictureInPicture", "pip", t("Open Picture in Picture"), "pip", 12)}{/if}
+          {@render button(card, "dismiss", "xmark", t("Close Mini Player"), "shut", 14)}
         </div>
         <div class="controls">
-          <button class="icon" aria-label="Back to Tab" title="Back to Tab" onclick={() => back(card)}><Favicon url={card.url} row={{ id: `player ${card.id}`, title: card.title, icon: card.icon, inked: card.inked }} asks={false} /></button>
+          <button class="icon" aria-label={t("Back to Tab")} title={t("Back to Tab")} onclick={() => back(card)}><Favicon url={card.url} row={{ id: `player ${card.id}`, title: card.title, icon: card.icon, inked: card.inked }} asks={false} /></button>
           {#if card.call}
             {#each card.call as c, n (c.action)}{@render button(card, c.action, c.symbol, c.help, n ? "camera" : "microphone")}{/each}
           {:else}
-            {@render button(card, "previoustrack", "backward.end.fill", card.previous ? "Previous Track" : undefined, "previous")}
-            {@render button(card, "toggle", card.playing ? "pause.fill" : "play.fill", card.playing ? "Pause" : "Play", "play")}
-            {@render button(card, "nexttrack", "forward.end.fill", card.next ? "Next Track" : undefined, "next")}
-            {@render button(card, "volume", speaker(loud(card)), "Adjust Tab Volume", "loud", 14, () => (volume = volume === card.id ? undefined : card.id))}
+            {@render button(card, "previoustrack", "backward.end.fill", card.previous ? t("Previous Track") : undefined, "previous")}
+            {@render button(card, "toggle", card.playing ? "pause.fill" : "play.fill", card.playing ? t("Pause") : t("Play"), "play")}
+            {@render button(card, "nexttrack", "forward.end.fill", card.next ? t("Next Track") : undefined, "next")}
+            {@render button(card, "volume", speaker(loud(card)), t("Adjust Tab Volume"), "loud", 14, () => (volume = volume === card.id ? undefined : card.id))}
           {/if}
         </div>
       </div>
       {#if volume === card.id && !card.call}
-        <div class="slider" role="slider" tabindex="0" aria-label="Volume" aria-valuemin="0" aria-valuemax="1" aria-valuenow={loud(card)} aria-valuetext="{Math.round(loud(card) * 100)}%" style:--at={loud(card)}
+        <div class="slider" role="slider" tabindex="0" aria-label={t("Volume")} aria-valuemin="0" aria-valuemax="1" aria-valuenow={loud(card)} aria-valuetext="{Math.round(loud(card) * 100)}%" style:--at={loud(card)}
           onkeydown={(e) => key(e, card)} onpointerdown={(e) => { e.currentTarget.setPointerCapture?.(e.pointerId); held = { id: card.id, at: card.volume }; slide(card, along(e)); }}
           onpointermove={(e) => { if (held) slide(card, along(e)); }} onpointerup={() => (held = undefined)} onpointercancel={() => (held = undefined)}><i></i><b></b></div>
       {/if}

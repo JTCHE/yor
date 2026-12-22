@@ -1,5 +1,6 @@
 // Boosts' shapes and menus (BoostEditor, ZapShelf, BoostSparks, SiteControlsGlyph), whose numbers CraCore writes in
 // boosts.json (DesktopBoosts).
+import { lookup, t } from "./l10n";
 import look from "./boosts.json";
 import type { BoostEditorState, BoostPick, BoostRow, Command } from "./host";
 import type { MenuItem } from "./menus";
@@ -34,13 +35,13 @@ export const squircle = "M" + Array.from({ length: 72 }, (_, i) => {
 
 /** The editor's name (BoostEditorView.boostHeader). */
 export const boostMenu = (b: BoostEditorState): MenuItem[] => [
-  { title: "Rename this Boost…", run: boost("askRename") }, { title: "Shuffle", run: boost("shuffle") }, { title: "Reset all Edits", run: boost("reset") }, { title: "Delete this Boost", run: boost("askDelete") }, "line",
-  { title: "Share Boost…", off: !b.canShare, run: boost("share") }, { title: "All Boosts…", run: boost("all") },
+  { title: t("Rename this Boost…"), run: boost("askRename") }, { title: t("Shuffle"), run: boost("shuffle") }, { title: t("Reset all Edits"), run: boost("reset") }, { title: t("Delete this Boost"), run: boost("askDelete") }, "line",
+  { title: t("Share Boost…"), off: !b.canShare, run: boost("share") }, { title: t("All Boosts…"), run: boost("all") },
 ];
-export const sizeMenu: MenuItem[] = look.sizes.map((s, n) => ({ title: s.title, run: boost("size", { n }) }));
-export const caseMenu: MenuItem[] = look.cases.map((title, n) => ({ title, run: boost("case", { n }) }));
+export const sizeMenu: MenuItem[] = look.sizes.map((s, n) => ({ title: lookup(s.title), run: boost("size", { n }) }));
+export const caseMenu: MenuItem[] = look.cases.map((title, n) => ({ title: lookup(title), run: boost("case", { n }) }));
 /** A Library row's; `rename`: in its place. */
-export const boostRowMenu = (b: BoostRow, rename: () => void): MenuItem[] => b.builtIn ? [{ title: b.on ? "Turn Off" : "Turn On", run: boost("toggle", { id: b.id }) }] : [
-  { title: "Rename", pick: rename }, { title: "Share Boost…", off: !b.canShare, run: boost("share", { id: b.id }) }, { title: "Delete", run: boost("delete", { id: b.id }) },
+export const boostRowMenu = (b: BoostRow, rename: () => void): MenuItem[] => b.builtIn ? [{ title: b.on ? t("Turn Off") : t("Turn On"), run: boost("toggle", { id: b.id }) }] : [
+  { title: t("Rename"), pick: rename }, { title: t("Share Boost…"), off: !b.canShare, run: boost("share", { id: b.id }) }, { title: t("Delete"), run: boost("delete", { id: b.id }) },
 ];
 export const pickMenu = (pick: BoostPick): MenuItem[] => pick.rows.map((r) => ({ title: r.title, off: r.off, run: boost("picked", { url: r.action }) }));

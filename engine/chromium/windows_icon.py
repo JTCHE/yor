@@ -1,4 +1,4 @@
-"""Cra's icon for Windows, made from the product logos (branding/theme): apply-desktop.py puts it in chrome.exe, and
+"""Cra's icon for Windows, made from its pictures (branding/desktop): apply-desktop.py puts it in chrome.exe, and
 scripts/package-windows.sh in the installer.
 
     windows_icon.py OUT.ico [SIDE.bmp]
@@ -10,15 +10,14 @@ import struct
 import sys
 import zlib
 
-THEME = pathlib.Path(__file__).resolve().parent / "branding/theme"
+# Cra's Original icon (resources/AppIcon-Original.icon) without its grey ground, as large as fits.
+PICTURES = pathlib.Path(__file__).resolve().parent / "branding/desktop"
 # Windows' own sizes: title bar and task bar at 100, 150 and 200 %, the desktop, and the large views.
-LOGOS = [THEME / "chromium/product_logo_16.png", THEME / "chromium/product_logo_24.png",
-         THEME / "default_100_percent/chromium/product_logo_32.png", THEME / "chromium/product_logo_48.png",
-         THEME / "chromium/product_logo_64.png", THEME / "chromium/product_logo_256.png"]
+LOGOS = [PICTURES / f"{size}.png" for size in (16, 24, 32, 48, 64, 256)]
 
 
 def pixels(png: bytes) -> tuple[int, int, bytes]:
-    """Width, height and RGBA rows of a PNG with 8 bits a channel and alpha, which the logos are."""
+    """Width, height and RGBA rows of a PNG with 8 bits a channel and alpha, which the pictures are."""
     if png[:8] != b"\x89PNG\r\n\x1a\n":
         raise ValueError("not a PNG")
     at, data, head = 8, b"", None
@@ -83,6 +82,13 @@ def ico(pngs: list[bytes]) -> bytes:
 
 def cra() -> bytes:
     return ico([logo.read_bytes() for logo in LOGOS])
+
+
+def product_logos() -> dict[str, bytes]:
+    """Chrome's own product logos, by their place in chrome/app/theme: its pages and notifications show them."""
+    named = {f"chromium/product_logo_{n}.png": n for n in (16, 24, 48, 64, 128, 256)}
+    named |= {f"default_{scale}00_percent/chromium/product_logo_{n}.png": n * scale for scale in (1, 2) for n in (16, 32)}
+    return {name: (PICTURES / f"{size}.png").read_bytes() for name, size in named.items()}
 
 
 def side(width: int = 328, height: int = 628, ground: tuple[int, int, int] = (250, 245, 236)) -> bytes:

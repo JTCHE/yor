@@ -316,27 +316,26 @@ final class ImportFlow {
     private func run() {
         let plan = plan ?? ImportPlan(source: source?.name ?? "")
         let selection = plan.selecting(spaces: selected, favorites: favorites)
-        func count(_ n: Int, _ noun: String) -> String { "\(n) \(noun)\(n == 1 ? "" : "s")" }
         // A tile with only skips still shows, so a file that could not be read is seen.
         let expected = selection.report(includeArchive: archive)
         var all: [Tile] = []
-        if !selection.spaces.isEmpty { all.append(.init(id: "spaces", title: "Spaces", detail: count(selection.spaces.count, "space"))) }
-        if expected[.tabs].isShown { all.append(.init(id: "tabs", title: "Tabs & Folders", detail: count(expected[.tabs].copied, "tab"))) }
-        if expected[.favorites].isShown { all.append(.init(id: "favorites", title: "Favorites", detail: count(expected[.favorites].copied, "favorite"))) }
-        if expected[.archive].isShown { all.append(.init(id: "archive", title: "Archive", detail: count(expected[.archive].copied, "tab"))) }
-        if !credentials.logins.isEmpty { all.append(.init(id: "passwords", title: "Passwords", detail: count(credentials.logins.count, "password"))) }
-        if !credentials.cookies.isEmpty { all.append(.init(id: "cookies", title: "Sign-ins", detail: count(credentials.cookies.count, "cookie"))) }
-        if settings && !plan.settings.isEmpty { all.append(.init(id: "settings", title: "Settings", detail: "Auto-archive")) }
+        if !selection.spaces.isEmpty { all.append(.init(id: "spaces", title: L10n.tr("Spaces"), detail: L10n.plural("%lld spaces", one: "%lld space", selection.spaces.count))) }
+        if expected[.tabs].isShown { all.append(.init(id: "tabs", title: L10n.tr("Tabs & Folders"), detail: L10n.plural("%lld tabs", one: "%lld tab", expected[.tabs].copied))) }
+        if expected[.favorites].isShown { all.append(.init(id: "favorites", title: L10n.tr("Favorites"), detail: L10n.plural("%lld favorites", one: "%lld favorite", expected[.favorites].copied))) }
+        if expected[.archive].isShown { all.append(.init(id: "archive", title: L10n.tr("Archive"), detail: L10n.plural("%lld tabs", one: "%lld tab", expected[.archive].copied))) }
+        if !credentials.logins.isEmpty { all.append(.init(id: "passwords", title: L10n.tr("Passwords"), detail: L10n.plural("%lld passwords", one: "%lld password", credentials.logins.count))) }
+        if !credentials.cookies.isEmpty { all.append(.init(id: "cookies", title: L10n.tr("Sign-ins"), detail: L10n.plural("%lld cookies", one: "%lld cookie", credentials.cookies.count))) }
+        if settings && !plan.settings.isEmpty { all.append(.init(id: "settings", title: L10n.tr("Settings"), detail: L10n.tr("Auto-archive"))) }
         (tiles, finished, step) = (all, false, .progress)
 
         var bringing = selection
         if bringsExtensions && !extensions.isEmpty {
-            all.insert(.init(id: "extensions", title: "Extensions", detail: count(extensions.count, "page")), at: all.firstIndex { $0.id == "settings" } ?? all.count)
+            all.insert(.init(id: "extensions", title: L10n.tr("Extensions"), detail: L10n.plural("%lld pages", one: "%lld page", extensions.count)), at: all.firstIndex { $0.id == "settings" } ?? all.count)
             tiles = all
             // Each one's page in the Chrome Web Store, where it is added: a folder below the first space's pinned tabs.
             let pages = extensions.map { ImportedItem(customTitle: $0.name, pageTitle: $0.name, url: $0.page) }
             if bringing.spaces.isEmpty { bringing.spaces.append(ImportedSpace(title: plan.source, emoji: "🌐", theme: nil)) }
-            bringing.spaces[0].pinned.append(ImportedItem(customTitle: "Extensions to Add", pageTitle: "Extensions to Add", url: nil, isFolder: true, children: pages))
+            bringing.spaces[0].pinned.append(ImportedItem(customTitle: L10n.tr("Extensions to Add"), pageTitle: L10n.tr("Extensions to Add"), url: nil, isFolder: true, children: pages))
         }
         var result = shared.store.apply(bringing, includeArchive: archive, includeSettings: settings)
         // The tabs' tile counts the browser's own.
@@ -356,9 +355,9 @@ final class ImportFlow {
                     // Both go in one order; the first tile gives it.
                     if !credentialsIn && credentialProblem == nil {
                         credentialsIn = await shared.takeCredentials(taken)
-                        if !credentialsIn { credentialProblem = "Cra could not save the imported passwords and cookies." }
+                        if !credentialsIn { credentialProblem = L10n.tr("Cra could not save the imported passwords and cookies.") }
                     }
-                } else if tiles[i].id == "spaces" { tiles[i].detail = count(result.spaces, "space") }
+                } else if tiles[i].id == "spaces" { tiles[i].detail = L10n.plural("%lld spaces", one: "%lld space", result.spaces) }
                 else if let kind = ["tabs": ImportKind.tabs, "favorites": .favorites, "archive": .archive][tiles[i].id] {
                     tiles[i].detail = result.report[kind].summary
                     tiles[i].report = result.report[kind]
@@ -428,14 +427,14 @@ final class ImportFlow {
         case .spaces:
             state.spaces = spaces.enumerated().map { .init(id: $0, title: $1.title, emoji: $1.emoji, tabs: $1.itemCount, on: selected.contains($0)) }
             if let plan {
-                if !plan.favorites.isEmpty { state.extras.append(.init(id: "favorites", title: "Favorites", detail: "\(plan.favorites.count) in your current space", on: favorites)) }
-                if !plan.archive.isEmpty { state.extras.append(.init(id: "archive", title: "Archived Tabs", detail: "\(plan.archive.count) tabs", on: archive)) }
+                if !plan.favorites.isEmpty { state.extras.append(.init(id: "favorites", title: L10n.tr("Favorites"), detail: L10n.tr("\(plan.favorites.count) in your current space"), on: favorites)) }
+                if !plan.archive.isEmpty { state.extras.append(.init(id: "archive", title: L10n.tr("Archived Tabs"), detail: L10n.plural("%lld tabs", one: "%lld tab", plan.archive.count), on: archive)) }
                 if !extensions.isEmpty {
-                    state.extras.append(.init(id: "extensions", title: "Extensions", detail: "\(extensions.count) to add from the Chrome Web Store", on: bringsExtensions))
+                    state.extras.append(.init(id: "extensions", title: L10n.tr("Extensions"), detail: L10n.tr("\(extensions.count) to add from the Chrome Web Store"), on: bringsExtensions))
                 }
                 if !plan.settings.isEmpty {
-                    state.extras.append(.init(id: "settings", title: "Settings", detail: plan.settings.linkRoutes.isEmpty ? "Auto-archive, sidebar width and toolbar"
-                                                                                       : "Auto-archive, toolbar and Air Traffic Control", on: settings))
+                    state.extras.append(.init(id: "settings", title: L10n.tr("Settings"), detail: plan.settings.linkRoutes.isEmpty ? L10n.tr("Auto-archive, sidebar width and toolbar")
+                                                                                       : L10n.tr("Auto-archive, toolbar and Air Traffic Control"), on: settings))
                 }
             }
             if let preview, spaces.indices.contains(preview) {

@@ -13,7 +13,7 @@ extension Shell {
         guard settingsPage == .behavior, showsLinkHandlers else { return nil }
         let groups = linkHandlerFolders.compactMap { folder, name -> LinkHandlersState.Group? in
             guard let sites = shared.linkHandlers[folder], !sites.isEmpty else { return nil }
-            return .init(id: folder, name: name, rows: sites.enumerated().map { .init(n: $0, host: $1.host, detail: $1.detail, scheme: $1.scheme, tip: $1.blocked ? "Let it ask again" : "Stop it opening these links") })
+            return .init(id: folder, name: name, rows: sites.enumerated().map { .init(n: $0, host: $1.host, detail: $1.detail, scheme: $1.scheme, tip: $1.blocked ? L10n.tr("Let it ask again") : L10n.tr("Stop it opening these links")) })
         }
         return .init(groups: groups.count > 1 ? groups : groups.map { .init(id: $0.id, rows: $0.rows) })
     }

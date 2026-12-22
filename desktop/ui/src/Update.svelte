@@ -1,5 +1,6 @@
 <!-- The updater's window (UpdaterWindow.swift), over Cra's: its sizes and words, which come from the shell (CraCore's DesktopUpdate.window). -->
 <script lang="ts">
+  import { t } from "./l10n";
   import icon from "../../../resources/app-icons/original.png?url";
   import type { Command, UpdateState } from "./host";
   let { update, send }: { update: UpdateState; send: (c: Command) => void } = $props();
@@ -18,7 +19,7 @@
 
 <svelte:window onkeydowncapture={key} />
 <div class="veil" role="presentation">
-  <div class="card" role="dialog" aria-modal="true" aria-label="Software Update" tabindex="-1" {@attach focus}>
+  <div class="card" role="dialog" aria-modal="true" aria-label={t("Software Update")} tabindex="-1" {@attach focus}>
     <div class="controls">
       <img src={icon} alt="" />
       <h2>Cra</h2>
@@ -32,11 +33,11 @@
       {#if update.plain}<button class={update.button ? "plain" : "main"} onclick={() => act(update.plain!.action)}>{update.plain.title}</button>{/if}
     </div>
     {#if update.notes}
-      <section aria-label="Release notes">
-        <h3>New Version Available</h3>
+      <section aria-label={t("Release notes")}>
+        <h3>{t("New Version Available")}</h3>
         <div class="notes">
-          {#if update.notes.length}<ul>{#each update.notes as note, i (i)}<li>{note}</li>{/each}</ul>{:else}Release notes are unavailable.{/if}
-          <button class="link" onclick={() => act("page")}>Full Release Notes</button>
+          {#if update.notes.length}<ul>{#each update.notes as note, i (i)}<li>{note}</li>{/each}</ul>{:else}{t("Release notes are unavailable.")}{/if}
+          <button class="link" onclick={() => act("page")}>{t("Full Release Notes")}</button>
         </div>
       </section>
     {/if}
