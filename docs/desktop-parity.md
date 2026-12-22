@@ -74,7 +74,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Favori : clic du milieu, double-clic, ⌘-clic | fait |  |  |  |  | `hand.svelte.ts`, `Shell+Rows.swift` |
 | Double-clic sur le vide : nouvel onglet ; sur un nom : renommer | fait |  |  |  |  | `hand.svelte.ts` |
 | Carte au survol d'un onglet (titre, adresse, mémoire) | fait | Settings ▸ Tab card on hover, éteinte au départ comme sur Mac |  |  |  | `TabCard.svelte` |
-| Bulles d'aide d'Arc, avec le raccourci | partiel | Faites pour la barre, la Bibliothèque et les Little Windows ; celles du système en haut de la barre, dans l'adresse, la barre de la page et les réglages | non | S | B | `Tips.svelte`, `hangs.ts` |
+| Bulles d'aide d'Arc, avec le raccourci | partiel | Faites pour la barre, la Bibliothèque et les Little Windows ; dans la barre, leurs touches s'enfoncent quand on les tient, et la bulle part quand on tape le raccourci ; celles du système en haut de la barre, dans l'adresse, la barre de la page et les réglages | non | S | B | `Tips.svelte`, `hangs.ts`, `DesktopTip.swift` |
 | Pastille de messages non lus sur un favori | fait |  |  |  |  | `Shell+Previews.swift`, `FavoriteBadge` |
 | Favoris aux couleurs du site | fait | Couleur du site, Tile Color ▸, Colorful favorite outline |  |  |  | `tints.ts`, `look.test.ts` |
 | Haut-parleur, muet, onglet non lu, point d'enregistrement | fait |  |  |  |  | `TabRow.svelte`, `player_test` |
@@ -134,7 +134,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | New ChatGPT Message | partiel | La commande marche ; son interrupteur (Max) n'est pas dans les réglages | non | S | D | `Shell+Commands.swift` |
 | Commandes d'extensions dans la barre | fait |  |  |  |  | `ExtensionCommand`, `Shell+SiteControls.swift` |
 | Couleur du site sur la ligne choisie | fait |  |  |  |  | `DesktopScopeLook`, `CommandBar.svelte` |
-| Raccourcis modifiables, priorité page ou Cra | fait |  |  |  |  | `DesktopKeys.swift`, `settings_test` |
+| Raccourcis modifiables, priorité page ou Cra | fait | S'enregistrent sur la touche de la ligne ; celle qu'une autre commande a aussi est marquée ; la description de chaque commande et le menu « … » du Mac manquent |  |  |  | `DesktopKeys.swift`, `Settings.svelte`, `Smiley.svelte`, `settings_test` |
 | Un raccourci sur les autres claviers (AZERTY…) | partiel | Le moteur donne la lettre tapée ; jamais essayé sur Windows | non | S | H | `KeyboardLayoutCharacters.swift` |
 | Raccourci Little Window depuis une autre application | absent | Ctrl+Alt+N ne marche que dans Cra | oui | M | H | `GlobalHotkey.swift` → partie 15 |
 | Air Traffic Control : tel site dans tel espace | fait |  |  |  |  | `Routes.svelte`, `Shell+Routes.swift` |
@@ -166,7 +166,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Enregistrer la page (HTML, une seule page, PDF) | fait | Par la fenêtre de Chrome : HTML seul, un seul fichier, page complète ; un PDF s'enregistre tel quel, une page en PDF passe par Imprimer |  |  |  | `Shell+Perform.swift` |
 | Imprimer | fait | Aperçu de Chrome |  |  |  | `Shell+Perform.swift` |
 | Outils de développement | partiel | Ceux de Chrome, ancrés sans la poignée ni les coins d'Arc | oui | S | J | `EmbeddedDevTools.swift` |
-| Mode développeur par site, sa barre, ses captures | fait |  |  |  |  | `DesktopDeveloperBar.swift`, `Shell+Developer.swift`, `DeveloperBar.svelte`, `devtools.cc`, `developer_test` |
+| Mode développeur par site, sa barre, ses captures | fait | Le menu des extensions a Add Extension… et Manage Extensions…, et suit la pièce de puzzle |  |  |  | `DesktopDeveloperBar.swift`, `Shell+Developer.swift`, `DeveloperBar.svelte`, `devtools.cc`, `developer_test` |
 | En-têtes modifiés, avec leur bandeau | absent | L'outil `browser_headers` des agents, et le bandeau qui le dit : rien à montrer sans MCP. À faire avec lui, lot L | oui | M | L | `BrowserHeadersService.swift`, `HeaderOverrideBanner.swift` |
 
 ## 6. Ce que les pages demandent au navigateur
@@ -199,7 +199,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Split : saisir un séparateur | fait |  |  |  |  | `Panes.svelte` |
 | Split : image d'un onglet glissé, animation d'ouverture | partiel | La ligne suit le pointeur, pas la carte : ni Windows ni Linux ne changent l'image d'un glisser en cours. Le Mac n'anime pas l'ouverture | non | S | G | `SplitPaneTransition.swift` |
 | Split renommé : rouvrir le dernier volet utilisé | fait |  |  |  |  | `Shell+Split.swift` |
-| Peek : Maj-clic, liens d'autres sites, agrandir, fermer | fait |  |  |  |  | `Shell+Peek.swift`, `peek_test` |
+| Peek : Maj-clic, liens d'autres sites, agrandir, fermer | fait | Ctrl+Maj+T le rend avec ses pages précédentes et suivantes : à vérifier par `peek_test` sur un moteur reconstruit |  |  |  | `Shell+Peek.swift`, `page_state.cc`, `peek_test` |
 | Peek : fermer en balayant | partiel | Deux doigts vers la droite le ferment, avec les seuils du Mac ; la carte ne suit pas les doigts. À essayer sur un vrai pavé tactile | oui | S | G | `Peek.svelte`, `Shell+Peek.swift` |
 | Peek : barre qui se cache | fait |  |  |  |  | `DesktopFloatingBar`, `Peek.svelte` |
 | Little Window : ouvrir, déplacer dans un espace, extensions | fait |  |  |  |  | `Little.svelte`, `little_test` |
@@ -213,7 +213,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 |---|---|---|---|---|---|---|
 | Créer, renommer, ranger, supprimer, exporter un espace | fait |  |  |  |  | `Shell+SpaceMenu.swift` |
 | Glisser les espaces en bas de la barre | fait |  |  |  |  | `Dock.svelte` |
-| Profils séparés, un par espace | fait |  |  |  |  | `profiles_test` |
+| Profils séparés, un par espace | fait | Déplacer un onglet vers un espace d'un autre profil demande d'abord |  |  |  | `Shell+ProfileMove.swift`, `profiles_test` |
 | Éditeur de thème, grain, clair et sombre | partiel | Le panneau est opaque | non | S | G | `ThemeEditor.svelte` |
 | Fenêtre translucide | absent | Le bureau ne se voit pas à travers (Mica ou Acrylic sous Windows ; flou de KDE) | oui | M | G | `SidebarBackdrop` |
 | Verre liquide | sans objet | Matière de macOS 26 |  |  |  | `ArcGlassImage.swift` |

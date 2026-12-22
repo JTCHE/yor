@@ -207,15 +207,12 @@ extension Shell {
         case .history, .topDomain: open(s.url ?? "", address: true)
         case .command(let id): if !run(extensionCommand: id) { perform(id) }
         case .switchSpace(let id): store.focusSpace(id)
-        case .moveToSpace(let id): if let t = store.selectedTabID { store.moveTabAndFollow(t, toSpace: id) }
+        case .moveToSpace(let id): moveOpenTab(toSpace: id)
         case .revealFolder(let id):
             store.revealInSidebar(id)
             store.setExpanded(id, true)
             store.updateWindow(window) { $0.sidebarVisible = true }
-        case .moveToFolder(let id):
-            if let t = store.selectedTabID, store.moveTabToFolder(t, folder: id) {
-                toast(PinTabToast.text(folderTitle: store.item(id)?.title ?? ""))
-            }
+        case .moveToFolder(let id): moveOpenTab(toFolder: id)
         }
     }
 

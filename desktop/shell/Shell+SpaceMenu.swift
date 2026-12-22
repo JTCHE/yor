@@ -91,6 +91,11 @@ extension Shell {
         }
     }
 
+    func moveBlankWindow(asking id: UUID) -> Bool {
+        let tabs = store.space(store.focusedSpaceID).map { store.children(of: $0.todayContainerID).map(\.id) } ?? []
+        return moving(tabs, toSpace: id) { [weak self] in self?.moveBlankWindow(toSpace: id) ?? false }
+    }
+
     /// AppDelegate.moveBlankWindow: its tabs go to the top of the space's Today, the one it had open opens in a normal
     /// window with its page as it was, and this one closes.
     func moveBlankWindow(toSpace id: UUID) -> Bool {

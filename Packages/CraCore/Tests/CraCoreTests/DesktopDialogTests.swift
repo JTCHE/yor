@@ -39,6 +39,14 @@ struct DesktopDialogTests {
         #expect(DesktopDialog.renameTab("Mail").input == "Mail" && DesktopDialog.renameTab("Mail").takes(0, input: "", held: false))
     }
 
+    @Test(.bug("https://github.com/crabrowser/cra/issues/2320")) func aMoveToAnotherProfileAsksAsTheMacs() {
+        let one = DesktopDialog.profileMove(ProfileMove(space: "Work", several: false)).look(held: false)
+        #expect(one.title == "Move tab to Work?" && one.message.hasSuffix("your progress in this tab.\n\nThis can’t be undone!"))
+        #expect(one.strong == "Work" && one.suppression == "Don’t ask again" && one.buttons.map(\.title) == ["Cancel", "Move it"])
+        #expect(DesktopDialog.profileMove(ProfileMove(space: "Work", several: true)).look(held: false).buttons.last?.title == "Move them")
+        #expect(DesktopDialog.lastSpace.look(held: false).strong == nil)
+    }
+
     /// AppDialog's confirmShare and Edit Pinned URL.
     @Test func aSharedLinkAndAPinnedAddressAskAsTheMacs() {
         let share = DesktopDialog.shareLink(kind: "Folder").look(held: false)

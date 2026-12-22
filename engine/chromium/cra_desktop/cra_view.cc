@@ -72,6 +72,7 @@
 #include "cra_desktop/page_asks.h"
 #include "cra_desktop/page_icons.h"
 #include "cra_desktop/page_orders.h"
+#include "cra_desktop/page_state.h"
 #include "cra_desktop/page_tells.h"
 #include "cra_desktop/permission_prompt.h"
 #include "cra_desktop/share.h"
@@ -1570,6 +1571,8 @@ void CraView::RunOrder(const std::string& json) {
   } else if (*verb == "sharePage" && text) {
     SharePage(Shown(), run->FindString("title") ? *run->FindString("title") : "", GURL(*text));
   } else if (RunPageOrder(ContentsOf(id), id, *run)) {
+  } else if (*verb == "peekState" && text) {
+    peek_states_[id] = {*text, run->FindInt("n").value_or(0)};
   } else if (*verb == "peekSource" && text) {
     peek_tabs_[id] = *text;
     // Once the shell is done with what opened it.
@@ -2207,6 +2210,7 @@ void CraView::ShowTabs() {
     peek_bounds_.reset();
     peek_seen_ = false;
     std::erase_if(peek_tabs_, [&](const auto& pair) { return !tabs->urls.contains(pair.first); });
+    std::erase_if(peek_states_, [&](const auto& pair) { return !tabs->urls.contains(pair.first); });
   }
   const base::DictValue* peek = state->FindDict("peek");
   peek_bar_ = peek && peek->FindDict("bar") && !peek->FindBool("floats").value_or(false);
@@ -2360,13 +2364,16 @@ void CraView::CloseGone() {
   }
 }
 
-content::WebContents* CraView::AddPage(TabStripModel& model, const std::string& url, bool show, bool clicked) {
+content::WebContents* CraView::AddPage(TabStripModel& model, const std::string& url, bool show, bool clicked, const std::pair<std::string, int>* state) {
   content::WebContents::CreateParams params(model.profile());
   params.initially_hidden = !show;
   std::unique_ptr<content::WebContents> contents = content::WebContents::Create(params);
   content::WebContents* added = contents.get();
   // The strip's TabModel attaches Chrome's tab helpers, so extensions, passwords and downloads work in it.
   model.InsertWebContentsAt(model.count(), std::move(contents), show ? ADD_ACTIVE : ADD_NONE);
+  if (state && RestorePageState(added, state->first, state->second)) {
+    return added;
+  }
   content::NavigationController::LoadURLParams load{GURL(url)};
   if (clicked) {
     load.has_user_gesture = true;
@@ -2393,7 +2400,8 @@ content::WebContents* CraView::AddTab(const Tabs& tabs, const std::string& id) {
   if (id == tabs.peek) {
     peek_click_ = GURL();
   }
-  content::WebContents* contents = AddPage(strip, tabs.urls.at(id), /*show=*/false, clicked);
+  const auto state = peek_states_.extract(id);
+  content::WebContents* contents = AddPage(strip, tabs.urls.at(id), /*show=*/false, clicked, state.empty() ? nullptr : &state.mapped());
   PageFor(contents)->id = id;
   // Its load began before it had its id, which nobody was told: the loading bar would miss it. After this state is done with.
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce([](base::WeakPtr<CraView> self, const std::string& id) {

@@ -27,7 +27,7 @@ void DeveloperTools() {
   Expect(Pane(page, "capturePage") && Ordered("\"do\":\"capturePage\",\"id\":\"" + page + "\""), "Capture takes the page");
   Expect(!Pane(page, "nothing"), "nothing else");
   Expect(Send(R"({"do":"extensions","extensions":[{"id":"b","name":"zebra","options":false,"fromWebStore":true},{"id":"a","name":"Anchor","options":true,"fromWebStore":false}]})") && Pane(page, "extensions"), "its puzzle piece");
-  Expect(Has("\"developerExtensions\":{\"profile\":\"Default\"") && !Has("\"siteControls\":{") && state.find("\"Anchor\"") < state.find("\"zebra\""), "lists the profile's extensions, by name");
+  Expect(Has("\"developerExtensions\":{\"tiles\"") && Key(27, 0, kBefore) == 1 && !Has("\"developerExtensions\":{") && Pane(page, "extensions") && !Has("\"siteControls\":{") && state.find("\"Anchor\"") < state.find("\"zebra\""), "lists the profile's extensions, by name");
   Expect(Send(R"({"do":"extensionAct","title":"pin","url":"b"})") && Has("\"developerExtensions\":{") && Has("\"kind\":\"extension\""), "a pin puts one on the bar, and the list stays");
   orders.clear();
   Expect(Send(R"({"do":"extensionAct","title":"run","url":"a"})") && Ordered(R"("do":"runExtension","text":"a")") && !Has("\"developerExtensions\":{"), "a click runs one");

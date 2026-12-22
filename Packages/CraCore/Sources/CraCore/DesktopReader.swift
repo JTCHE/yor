@@ -12,6 +12,8 @@ public struct DesktopReader: Equatable, Sendable {
     private var scores: [UUID: Double] = [:]
     private var open: Set<UUID> = []
     private var loads: Set<UUID> = []
+    /// Loaded out of sight: looked at once their tab shows.
+    private var waiting: Set<UUID> = []
 
     public init() {}
 
@@ -22,11 +24,20 @@ public struct DesktopReader: Equatable, Sendable {
     /// Websites and files: no page of Cra's, Chromium's or an extension's.
     public static func reads(_ url: String) -> Bool { ["http", "https", "file"].contains(URL(string: url)?.scheme?.lowercased() ?? "") }
 
-    /// The page loads, or has loaded. Whether it is looked at.
-    public mutating func loading(_ page: UUID, _ on: Bool) -> Bool {
+    /// The page loads, or has loaded. Whether it is looked at: one out of sight waits until it shows.
+    public mutating func loading(_ page: UUID, _ on: Bool, shown: Bool = true) -> Bool {
         if on { loads.insert(page) }
-        return !on && loads.remove(page) != nil
+        return !on && loads.remove(page) != nil && looks(page, shown: shown)
     }
+
+    /// Whether to look at it now, else once it shows.
+    public mutating func looks(_ page: UUID, shown: Bool) -> Bool {
+        if shown { waiting.remove(page) } else { waiting.insert(page) }
+        return shown
+    }
+
+    /// Those of `shown` that loaded out of sight, to look at now, even while a frame of theirs loads again.
+    public func due(_ shown: Set<UUID>) -> Set<UUID> { waiting.intersection(shown) }
 
     public mutating func found(_ page: UUID, score: Double?) {
         if let score, score.isFinite, score > scores[page] ?? -1 { scores[page] = score }
@@ -38,6 +49,7 @@ public struct DesktopReader: Equatable, Sendable {
     public mutating func left(_ page: UUID) {
         scores[page] = nil
         open.remove(page)
+        waiting.remove(page)
     }
 
     // MARK: The page's side

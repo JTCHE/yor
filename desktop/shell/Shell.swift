@@ -74,6 +74,8 @@ struct ShellCommand: Decodable {
         /// tab of the Peek `id` is, the link it has there, where that is as it closes, and whether its page uses the camera
         /// or microphone. Then `title` done to it.
         case linkOpens, peekFrom, peekFound, peekGoes, pageCapturing, peek
+        /// From the engine: the back and forward list of the page `id`, its `text`, on the entry `n` at `url` (Shell+Peek.swift).
+        case pageState
         /// A Little Window (Shell+Little.swift): `title` done to it.
         case little
         /// From the engine: another program opened `url` with Cra.
@@ -101,6 +103,8 @@ struct ShellCommand: Decodable {
         case appIcon
         /// Shell+Member.swift.
         case memberCard, shareCra
+        /// A tooltip with the keys `text` shows, the modifiers `n` held; none: it went. And a key pressed in the interface meanwhile, or let go with `on` false.
+        case tip, tipKey
         /// The launch's shimmer has begun: once a window.
         case launched
         /// A sheet (Shell+Dialog.swift): its button `n` pressed, `title` in its field. From the engine: an extension install
@@ -428,6 +432,7 @@ struct ShellState: Encodable {
     var tabCards: Bool?
     /// The keys help shows, by command, as menus write them.
     var tipKeys: [String: String]?
+    var tip: DesktopTip?
     /// The language Cra is in, none for English; and once, when the interface asks (`texts`), its translations.
     var language: String? = L10n.language == "en" ? nil : L10n.language
     var texts: [String: String]?
@@ -540,6 +545,10 @@ final class Shell {
     @ObservationIgnored var dialogAddress = ""
     /// Its "Never show me this again.".
     @ObservationIgnored var dialogSuppressed = false
+    /// The tooltip with keys that shows.
+    var tip: DesktopTip?
+    /// Each space's last page colour (Shell+Previews.swift).
+    @ObservationIgnored var pageTints: [UUID: String] = [:]
     var home = HomeTurn()
     @ObservationIgnored var asked = 0
     /// The page whose picture tool asked for a file.
@@ -580,6 +589,8 @@ final class Shell {
     @ObservationIgnored var barPeek: UUID?
     @ObservationIgnored var barOver: BarOver?
     @ObservationIgnored var closedPeek: ReopenClosedTab.ClosedPeek?
+    /// The closing Peek whose back and forward list was asked for, and when it closed.
+    @ObservationIgnored var peekLeft: (id: UUID, at: Date)?
     var extensions = DesktopExtensions()
     var siteControls = false { didSet { if !siteControls { developerExtensions = false } } }
     /// It is the developer bar's list of extensions that is open.
@@ -724,7 +735,7 @@ final class Shell {
            panes: panesState, loosePins: loosePins, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url, profile: profileFolder(of: $0.source)) } + littleLeaving, importing: importFlow?.state(systemDark: systemDark), dialog: asking.map { $0.dialog.look(held: $0.held) }, profiles: profileRows, profileDialog: profileDialogState, pops: pops, home: homeState, easels: easelStates, easelShrink: store.activeWindowID == window ? shared.easelShrink : nil, slide: slide, boost: boostState, boosted: isBoosted ? true : nil, page: pageExtras, back: goesBack(shownPage, nav), forward: nav.forward, loading: nav.loading,
            hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, moveTo: moveTargets,
            newTabBelow: store.settings.newTabButtonAtTop ? nil : true, look: appearance, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
-            stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, swipeOff: store.settings.swipeBetweenSpaces ? nil : true, tabCards: store.settings.tabHoverCard ? true : nil, tipKeys: tipKeys, picks: picksState, groups: groupsState, player: playerState, fullScreen: store.window(window).fullScreen ? true : nil, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true, refreshMenu: top.refreshMenu ? true : nil,
+            stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, swipeOff: store.settings.swipeBetweenSpaces ? nil : true, tabCards: store.settings.tabHoverCard ? true : nil, tipKeys: tipKeys, tip: tip, picks: picksState, groups: groupsState, player: playerState, fullScreen: store.window(window).fullScreen ? true : nil, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true, refreshMenu: top.refreshMenu ? true : nil,
            appMenu: appMenu, reloadMenu: reloadMenu, editAddress: editAddress, update: updateWindow, updateCard: incognito ? nil : shared.updates.banner, essentials: essentials, capture: captureState, portrait: portraitState, shares: sharesState, shareCra: sharesCra ? .init() : nil, launches: launches ? true : nil, loadingSince: store.selectedTabID.flatMap { pageNavs[$0]?.since }, icons: shared.icons.turns)
     }
 
@@ -879,7 +890,7 @@ final class Shell {
             guard let url = command.url, !url.isEmpty else { return false }
             if DesktopBoosts.isLink(url) { offerBoost(url) } else if ContainerLink.isLink(url) { offer(containerLink: url) } else if DesktopEasels.isLink(url) { offerEasel(url) } else { shared.openOutside(url, from: self) }
         case .little, .pageEnded, .swipesBack, .pageAnswered, .lastCloses, .pagePopups, .linkHover, .findFound, .pageZoomed, .pageHistory, .appAsked, .page, .openLinkInLittle, .pageAsked, .pageAskGone, .passwordAsked, .passwordAskGone, .secureDNS, .pageTook, .fullscreenEscape: return false
-        case .linkOpens, .peekFrom, .peekFound, .peekGoes, .pageCapturing, .peek: return run(peek: command)
+        case .linkOpens, .peekFrom, .peekFound, .pageState, .peekGoes, .pageCapturing, .peek: return run(peek: command)
         case .openLinkInSplit:
             guard let url = command.url, !url.isEmpty else { return false }
             return openInSplit(url: url, from: command.id)
@@ -925,7 +936,9 @@ final class Shell {
         case .activateWindow:
             shared.activated = window
             shared.became(active: true)
-        case .deactivateWindow: shared.became(active: false)
+        case .deactivateWindow:
+            shared.became(active: false)
+            tip?.left()
         case .windowFrame where command.on == true:
             fillsScreen = false
             if !store.window(window).fullScreen { store.updateWindow(window) { $0.fullScreen = true } }
@@ -969,6 +982,8 @@ final class Shell {
         case .share: return run(share: command)
         case .linkHandlers: return run(linkHandlers: command)
         case .reader: return run(reader: command)
+        case .tip: tip = command.text.map { DesktopTip(keys: $0, held: command.n ?? 0) }
+        case .tipKey: tip?.key(command.n ?? 0, held: Int(command.x ?? 0), up: command.on == false)
         case .apps, .appLink: return run(apps: command)
         case .extensionList: return run(extensionList: command)
         case .containers: return run(containers: command)
@@ -1161,9 +1176,16 @@ public func craShellKey(_ window: UnsafePointer<CChar>?, _ code: Int32, _ modifi
         return Shared.enter(window, or: 0) { shell in
             let inField = modifiers & 16 != 0, modifiers = modifiers & 15
             shell.pageTurn.link.holds(Int(modifiers))
+            // Each key comes once before the page, in the interface or as it is let go.
+            if phase != .afterPage { shell.tip?.key(Int(code), held: Int(modifiers), up: phase == .released) }
             if phase == .released {
                 shell.released(modifiers: Int(modifiers))
                 return 0
+            }
+            // The developer bar's menu goes with Escape, wherever the keys are.
+            if code == 27, phase != .afterPage, shell.developerExtensions, shell.asking == nil {
+                shell.siteControls = false
+                return 1
             }
             // Its keys come before the page and before any other command.
             if shell.switcher != nil {

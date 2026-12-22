@@ -6,11 +6,29 @@ import Foundation
 extension Shared {
     /// After its load the page says how much article it has, and once more a moment later.
     func readerLoads(_ page: UUID, _ on: Bool) {
-        guard reader.loading(page, on), let url = pages[page]?.browser.currentURL, DesktopReader.reads(url) else { return }
+        guard on || DesktopReader.reads(pages[page]?.browser.currentURL ?? ""), reader.loading(page, on, shown: onScreen.contains(page)),
+              let url = pages[page]?.browser.currentURL else { return }
         probeReader(page, at: url, again: true)
     }
 
+    /// The tabs the browser windows show, panes and all.
+    private var onScreen: Set<UUID> {
+        browsers.values.reduce(into: []) { shown, shell in
+            guard let tab = store.selectedTabID(in: store.focusedSpaceID(window: shell.window), window: shell.window) else { return }
+            shown.formUnion([tab] + store.paneTabIDs(for: tab))
+        }
+    }
+
+    /// Pages that loaded in tabs out of sight are looked at as those come on screen.
+    func readerShows() {
+        for page in reader.due(onScreen) {
+            guard let url = pages[page]?.browser.currentURL else { continue }
+            probeReader(page, at: url, again: true)
+        }
+    }
+
     private func probeReader(_ page: UUID, at url: String, again: Bool) {
+        guard reader.looks(page, shown: onScreen.contains(page)) else { return }
         ask(page, ReaderArticle.probeScript) { [weak self] said in
             guard let self, pages[page]?.browser.currentURL == url else { return }
             reader.found(page, score: Double(said))

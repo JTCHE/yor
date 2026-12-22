@@ -2,7 +2,7 @@
 const typing = new Set(["a", "c", "v", "x", "y", "z", "backspace", "delete", "arrowleft", "arrowright", "home", "end"]);
 
 /** The modifiers down, as cra_shell_key takes them. */
-export const held = (e: KeyboardEvent): number => (e.ctrlKey ? 1 : 0) | (e.altKey ? 2 : 0) | (e.shiftKey ? 4 : 0);
+export const held = (e: { ctrlKey: boolean; altKey: boolean; shiftKey: boolean }): number => (e.ctrlKey ? 1 : 0) | (e.altKey ? 2 : 0) | (e.shiftKey ? 4 : 0);
 
 /** Windows says AltGr for Ctrl+Alt too, where the two make a character: only the right Alt is AltGr. */
 export function rightAlt(e: KeyboardEvent, was: boolean): boolean {

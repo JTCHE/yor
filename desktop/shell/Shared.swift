@@ -387,6 +387,7 @@ final class Shared {
             if let data = try? encoder.encode(whole) { tell(id, String(decoding: data, as: UTF8.self)) }
         }
         asks.forEach(run)
+        readerShows()
     }
 
     /// `telling`: false for a call that nearly always changes nothing; what it does change is told by the watch.

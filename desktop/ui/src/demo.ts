@@ -210,7 +210,7 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
       engines: { list: [{ id: "dict", name: "Dictionary", keyword: "dict", address: "https://dict.example/?q=%s" }], hint: "Put %s where the search words go", taken: 0 } } : {}),
     ...(page === "shortcuts" ? {
       shortcuts: [["closeTab", "Close Tab", "Ctrl+W"], ["newTab", "New Tab…", "Ctrl+T"], ["pinTab", "Pin Tab", "Ctrl+D"], ["reopenClosedTab", "Reopen Closed Tab", "Ctrl+Shift+T"]]
-        .map(([id, name, key]) => ({ id: id!, name: name!, keys: [key!], custom: false, priority: "preferCra", conflicts: [] })),
+        .map(([id, name, key]) => ({ id: id!, name: name!, keys: [key!], custom: false, priority: "preferCra" })),
       priorities: [{ id: "preferCra", title: "Prefer Cra", subtitle: "Cra always gets this shortcut." }, { id: "preferWebsites", title: "Prefer websites", subtitle: "Websites get this shortcut first." }],
     } : {}),
   });

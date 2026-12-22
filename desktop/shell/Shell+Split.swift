@@ -201,7 +201,11 @@ extension Shell {
         case .paneDrop:
             defer { paneDrop = nil }
             guard let id = command.id, let split, let target = paneDrop else { return false }
-            return SplitDropEdit.drop(.tab(id), at: target, panes: split.ids, splitOrientation: split.data.orientation, store: store, window: nil) != nil
+            // A tab of another space, on another profile, loads its page anew here.
+            return moving([id], toSpace: store.focusedSpaceID) { [weak self] in
+                guard let self else { return false }
+                return SplitDropEdit.drop(.tab(id), at: target, panes: split.ids, splitOrientation: split.data.orientation, store: store, window: window) != nil
+            }
         // The pane `id` dragged by its bar to (`x`, `y`).
         case .paneMove:
             guard let id = command.id, let split, split.ids.contains(id), let x = command.x, let y = command.y else { return false }

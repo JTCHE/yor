@@ -3,6 +3,7 @@
 import type { Attachment } from "svelte/attachments";
 import type { Row } from "./host";
 import measures from "./hangs.json";
+import { t } from "./l10n";
 
 export { measures };
 export interface Tip {
@@ -46,6 +47,14 @@ export function placed(at: Tip["at"], box: Box, pointer: { x: number; y: number 
 
 /** The caps of "Ctrl+Shift++": the last plus is a key. */
 export const caps = (keys?: string) => (keys ? keys.replace(/\+\+$/, "+plus").split("+").map((k) => (k === "plus" ? "+" : k)) : []);
+
+/** [TooltipKeys] how long a tip stays, every cap down, after its shortcut, and the fade that follows. */
+export const fired = { stay: 200, fade: 200 };
+/** Which caps are down: those of the modifiers held (1 Ctrl, 2 Alt, 4 Shift), or all once the shortcut is typed. */
+export function capsDown(keys: string, now?: { held: number; fired?: boolean }): boolean[] {
+  const names = [t("Ctrl"), t("Alt"), t("Shift")];
+  return caps(keys).map((cap, i, all) => !!now && (!!now.fired || (i < all.length - 1 && !!(now.held & [1, 2, 4][names.indexOf(cap)]!))));
+}
 
 /** [TabTooltip.renameHint] one tab a window says it can be renamed, the first with no name of its own whose bubble showed. */
 export function renameHint(id: string, renamed: boolean, hinted?: string): { shows: boolean; hinted?: string } {

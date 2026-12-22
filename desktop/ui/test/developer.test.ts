@@ -56,11 +56,14 @@ describe("The developer bar", () => {
   });
   it("lists the profile's extensions, each with its pin", () => {
     const tile = (id: string, name: string, pinned: boolean) => ({ id, name, pinned, ringed: false, menu: [] });
-    const tell = w.retell(shows({}, { developerExtensions: { profile: "Work", tiles: [tile("a", "Anchor", false), tile("b", "Buoy", true)] } }));
+    const tell = w.retell(shows({}, { developerExtensions: { tiles: [tile("a", "Anchor", false), tile("b", "Buoy", true)] } }));
     expect(w.last("overlay")).toEqual({ do: "overlay", on: true });
     const list = document.querySelector("[role=dialog][aria-label=Extensions]")!;
-    expect([...list.querySelectorAll(".run")].map((e) => e.textContent!.trim())).toEqual(["Anchor", "Buoy"]);
-    expect(list.querySelector(".profile")!.textContent).toBe("Work");
+    expect([...list.querySelectorAll(".run:not(.act)")].map((e) => e.textContent!.trim())).toEqual(["Anchor", "Buoy"]);
+    expect([...list.querySelectorAll(".act")].map((e) => e.textContent)).toEqual(["Add Extension…", "Manage Extensions…"]);
+    expect([list.querySelectorAll("hr").length, !!list.querySelector(".arrow")]).toEqual([1, true]);
+    w.fire(list.querySelectorAll(".act")[0]!, "click");
+    expect(w.last("siteAct")).toEqual({ do: "siteAct", title: "addExtension" });
     w.fire(list.querySelector("[aria-label='Pin, Anchor']")!, "click");
     expect(w.last("extensionAct")).toEqual({ do: "extensionAct", title: "pin", url: "a" });
     w.fire(list.querySelectorAll(".run")[1]!, "click");

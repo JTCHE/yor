@@ -20,6 +20,7 @@ void InstallPageTells();
 //   findStop     no more matches; with `n` 1 the one it is on is left selected
 //   allowPopups  its site's pop-ups, always (`n` 1) or as before
 //   tellHistory  answered with {"do":"pageHistory","id":…,"text":…}, `text` as DevTools' Page.getNavigationHistory
+//   tellState    answered with {"do":"pageState","id":…} and page_state.h's PageState
 //   goToEntry    the entry `n` of that
 //   showSelection  scrolls to what is selected
 bool RunPageOrder(content::WebContents* contents, const std::string& id, const base::DictValue& run);
