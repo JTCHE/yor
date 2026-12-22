@@ -83,7 +83,7 @@ void BarsRow() {
 void AppMenu() {
   Expect(Has(R"("title":"File","under":[[)") && Has(R"("title":"Troubleshooting","under":[[)") && Has(R"("action":"copyURLQuote")"), "the Mac's menus are in the ⋯ menu");
   Expect(Has(R"("title":"Websites will use:")") && Has(R"("action":"appearanceAutomatic","on":true)"), "with what is in force ticked");
-  Expect(!Has(R"("action":"newEasel")") && !Has(R"("action":"readerMode")"), "but nothing Cra doesn't have here");
+  Expect(Has(R"("action":"newEasel")") && !Has(R"("action":"readerMode")"), "but nothing Cra doesn't have here");
 }
 
 void Routes() {

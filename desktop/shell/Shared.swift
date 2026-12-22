@@ -38,6 +38,17 @@ final class Shared {
     @ObservationIgnored var asked = 0
     /// The folders of Library ▸ Media the engine was told.
     @ObservationIgnored var mediaTold: [String] = []
+    /// The easels some tab or Peek shows (Shell+Easels.swift), those deleted this session, whose closing tabs must not write one
+    /// back, and what Library ▸ Easels lists, read when it is first needed; the turn goes up as any changes.
+    var easels: [UUID: OpenEasel] = [:]
+    @ObservationIgnored var easelsDeleted: Set<UUID> = []
+    @ObservationIgnored var easelFiles: [UUID: (easel: Easel, edited: Date)]?
+    var easelTurn = 0
+    @ObservationIgnored var easelClip: EaselClip?
+    /// The captures shown live, by item, with their easel.
+    @ObservationIgnored var easelLives: [UUID: UUID] = [:]
+    var easelSharing: EaselSharing?
+    @ObservationIgnored var easelShares = 0
     var permissions = DesktopPermissions()
     var downloads = DesktopDownloads()
     /// The incognito windows' own, never saved.
@@ -115,6 +126,7 @@ final class Shared {
         connectHistory()
         connectProfiles()
         archivePasses()
+        startEasels()
         startSync()
     }
 
@@ -290,6 +302,7 @@ final class Shared {
         var asks: [DesktopPictureInPicture.Ask] = []
         let states = withObservationTracking {
             settle()
+            settleEasels()
             settleMedia()
             settlePlayer()
             asks = pictureAsks()
@@ -353,6 +366,7 @@ final class Shared {
             shell.within { shell.closeTheme() }
         }
         store.flushSaves()
+        flushEasels()
         bindings.flushSaves()
         sync.flushSaves()
         let install = updates.leaves()

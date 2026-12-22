@@ -88,6 +88,8 @@ struct ShellCommand: Decodable {
         /// A sheet (Shell+Dialog.swift): its button `n` pressed, `title` in its field. From the engine: an extension install
         /// asked about, and no more.
         case dialog, installAsked, installWithdrawn
+        /// Easels (Shell+Easels.swift): what the pointer or a key did on the one of the page `id`. From the engine: a live page's `title`.
+        case easel, easelLive
         /// The home page (Shell+Home.swift): `title` done on it. From the engine: the file at `path` chosen for its Open File….
         case home, filePicked
         /// From the engine (Shell+PictureInPicture.swift): what a page said of its video (`title`), and whether it is in the window.
@@ -152,6 +154,7 @@ struct ShellCommand: Decodable {
     var name: String?
     var keyword: String?
     var install: DesktopInstallAsk?
+    var easel: DesktopEaselEditor.Event?
 }
 
 /// What the interface draws. Whole each time: a sidebar is a few kilobytes.
@@ -178,6 +181,8 @@ struct ShellState: Encodable {
         var live: Live?
         var liveIcon: String?
         var subtitle: String?
+        /// Its page is an easel, which the interface draws: no address for the engine to open.
+        var easel: Bool?
         /// A New Tab: the Cra mark goes where a page's icon does.
         var mark: Bool?
         /// Its own icon, a PNG in base64; `inked`: a symbol, black, which a dark space turns light (TabCustomIcon.followsTheme).
@@ -305,6 +310,9 @@ struct ShellState: Encodable {
     /// Goes up with each Expand: the page's card swells and settles.
     var pops: Int
     var home: HomeState?
+    var easels: [EaselState]?
+    /// Pictures to draw smaller, for a link.
+    var easelShrink: EaselShrink?
     var slide: PaneSlide?
     var boost: BoostState?
     /// The page has a boost of the user's on.
@@ -411,6 +419,8 @@ final class Shell {
     @ObservationIgnored var dialogSuppressed = false
     var home = HomeTurn()
     @ObservationIgnored var asked = 0
+    /// The page whose picture tool asked for a file.
+    @ObservationIgnored var easelPicking: UUID?
     /// Why the last address in Your lists wasn't taken.
     var blockListProblem: String?
     var blockListsTaken = 0
@@ -551,7 +561,7 @@ final class Shell {
         let panes = store.selectedTabID.map(store.paneTabIDs) ?? []
         let top = DesktopSidebarTop(toolbarShown: store.settings.showToolbar, splitShown: panes.count > 1)
         return ShellState(window: window, incognito: incognito, standalone: store.isStandalone(window: window),
-                          elsewhere: panes.filter { shared.holders[$0].map { $0 != window } ?? false },
+                          elsewhere: panes.filter { shared.holders[$0].map { $0 != window } ?? false && !isEasel($0) },
                           focusedSpace: store.focusedSpaceID, spaces: store.pagedSpaces(window: window).map { space in
             ShellState.SpaceRow(id: space.id, title: space.title, emoji: space.emoji, symbol: space.symbol, image: Self.picture(space.iconImage), tinted: space.tintsIconImage ? true : nil, profile: space.profileID, palette: DesktopPalette(theme: space.theme, systemDark: systemDark, forcedDark: forcedDark, incognito: incognito),
                                 selectedTab: store.selectedTabID(in: space.id),
@@ -563,7 +573,7 @@ final class Shell {
            bar: barState, toast: toastText,
            renaming: renaming.flatMap { store.item($0) == nil && store.space($0) == nil ? nil : $0 }, makingSpace: makingSpace, switcher: switcherState, settings: settingsState,
            theme: themeEditor.map { DesktopThemeEditorLook($0.editor, systemDark: shownDark) }, forcedDark: forcedDark, permission: permissionState, downloads: downloadsState, siteControls: siteControlsState,
-           panes: panesState, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url, profile: profileFolder(of: $0.source)) } + littleLeaving, importing: importFlow?.state(systemDark: systemDark), dialog: asking.map { $0.dialog.look(held: $0.held) }, profiles: profileRows, profileDialog: profileDialogState, pops: pops, home: homeState, slide: slide, boost: boostState, boosted: isBoosted ? true : nil, page: pageExtras, back: goesBack(shownPage, nav), forward: nav.forward, loading: nav.loading,
+           panes: panesState, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url, profile: profileFolder(of: $0.source)) } + littleLeaving, importing: importFlow?.state(systemDark: systemDark), dialog: asking.map { $0.dialog.look(held: $0.held) }, profiles: profileRows, profileDialog: profileDialogState, pops: pops, home: homeState, easels: easelStates, easelShrink: store.activeWindowID == window ? shared.easelShrink : nil, slide: slide, boost: boostState, boosted: isBoosted ? true : nil, page: pageExtras, back: goesBack(shownPage, nav), forward: nav.forward, loading: nav.loading,
            hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, moveTo: moveTargets,
            newTabBelow: store.settings.newTabButtonAtTop ? nil : true, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
             stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, swipeOff: store.settings.swipeBetweenSpaces ? nil : true, tabCards: store.settings.tabHoverCard ? true : nil, tipKeys: tipKeys, picks: picksState, groups: groupsState, player: playerState, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true,
@@ -578,8 +588,10 @@ final class Shell {
                   selectedTab: littlePage?.id, favoritesList: space.favoritesContainerID, pinnedList: space.pinnedContainerID, todayList: space.todayContainerID,
                   favorites: [], pinned: [], today: []),
         ], sidebar: false, sidebarWidth: 0, tracks: false, reveals: 0, bar: barState, toast: toastText, makingSpace: false, forcedDark: forcedDark, permission: permissionState,
-           downloads: .init(), peeks: littlePages, little: little, dialog: asking.map { $0.dialog.look(held: $0.held) }, pops: 0, page: pageExtras, back: nav.back, forward: nav.forward, loading: nav.loading, icons: shared.icons.turns)
+           downloads: .init(), peeks: littlePages, little: little, dialog: asking.map { $0.dialog.look(held: $0.held) }, pops: 0, easels: easelStates, page: pageExtras, back: nav.back, forward: nav.forward, loading: nav.loading, icons: shared.icons.turns)
     }
+
+    func isEasel(_ tab: UUID) -> Bool { store.item(tab)?.tab.flatMap { Easel.id(fromURL: $0.url) } != nil }
 
     private func rows(_ parent: UUID) -> [ShellState.Row] { store.children(of: parent).map(row) }
 
@@ -593,6 +605,7 @@ final class Shell {
                 row.icon = picture
                 row.inked = TabCustomIcon.followsTheme(key: key) ? true : nil
             }
+            if isEasel($0.id) { (row.url, row.easel) = (nil, true) }
             if $0.isTab, $0.title != nil { row.renamed = true }
             if RenamedTabTitle.showsPage(enabled: store.settings.renamedPinnedTabsShowPage, renamed: $0.title != nil, pinned: store.isPinned($0.id), navigatedAway: row.away), let url = $0.tab?.url {
                 row.title = TidyTitleRules.arc.tidy($0.pageTitle, url: url)
@@ -683,7 +696,9 @@ final class Shell {
         case .openTheme, .closeTheme, .theme: return run(theme: command)
         case .dialog, .installAsked, .installWithdrawn: return run(dialog: command)
         case .home: return run(home: command)
-        case .filePicked: return picked(file: command.path)
+        case .easel: return run(easel: command)
+        case .easelLive: return shared.easelLive(command, from: self)
+        case .filePicked: return command.path.flatMap(pickedForEasel) ?? picked(file: command.path)
         case .pictureFound, .pictureInPicture: return shared.picture(command)
         case .evaluated: return shared.answered(command)
         case .liveFolder: return run(liveFolder: command)
@@ -695,7 +710,7 @@ final class Shell {
         case .paneArea, .pageNav, .divider, .paneAct, .paneDrag, .paneDrop, .paneMove, .combine: return run(split: command)
         case .outsideLink:
             guard let url = command.url, !url.isEmpty else { return false }
-            if DesktopBoosts.isLink(url) { offerBoost(url) } else { shared.openOutside(url, from: self) }
+            if DesktopBoosts.isLink(url) { offerBoost(url) } else if DesktopEasels.isLink(url) { offerEasel(url) } else { shared.openOutside(url, from: self) }
         case .little, .pageAnswered, .lastCloses, .pagePopups, .linkHover, .findFound, .pageZoomed, .pageHistory, .appAsked, .page, .openLinkInLittle, .pageAsked, .pageAskGone, .passwordAsked, .passwordAskGone, .secureDNS, .pageTook, .fullscreenEscape: return false
         case .linkOpens, .peekFrom, .peekFound, .peekGoes, .pageCapturing, .peek: return run(peek: command)
         case .openLinkInSplit:

@@ -18,7 +18,7 @@ extension Shell {
         "languageSettings", "clearBrowsingData", "manageExtensions", HistoryPage.action, "viewDownloads", "openPasswords",
         "appearanceAutomatic", "appearanceLight", "appearanceDark", "recentTab", "recentTabBackward", "recentTabAllSpaces", "recentTabAllSpacesBackward", "newTabInGroup",
         ReplacePinCommand.id, NewDocumentApp.commandID, "settings", "openExtensions", "clearCache", "clearCookies", "clearSiteData", "toggleToolbar",
-        "revealTab", "openLibrary", "showArchive", "viewMedia", "viewBoosts", "newBoost", "manageSpaces", "newWindow", "newIncognitoWindow", "newBlankWindow",
+        "revealTab", "openLibrary", "showArchive", "viewMedia", "viewBoosts", "viewEasels", "newBoost", "newEasel", "manageSpaces", "newWindow", "newIncognitoWindow", "newBlankWindow",
         "promoteLittleWindow", "littleWindowOpenInMenu", "newLittleWindow", "closeLittleWindows", OpenTabInLittleWindow.action,
         "importData", "pictureInPicture", "pauseAllMedia", "newProfile", "changeProfile", "checkForUpdates",
     ]
@@ -86,6 +86,7 @@ extension Shell {
     func perform(_ id: String, held: Int = 0) {
         guard offers(id), !isOnboarding && asking == nil || id == "closeWindow" else { return }
         store.recordCommandUse(id)
+        if perform(easel: id) { return }
         if little != nil, Self.findCommands.contains(id) { return perform(find: id) }
         if little != nil, perform(little: id) { return }
         let barOpen = commandBar.isOpen, tabBefore = store.selectedTabID, spaceBefore = store.focusedSpaceID, openings = commandBar.openings
@@ -204,7 +205,9 @@ extension Shell {
         case "showArchive": openLibrary(.archive, toggle: false)
         case "viewMedia": openLibrary(.media, toggle: false)
         case "viewBoosts": openLibrary(.boosts, toggle: false)
+        case "viewEasels": openLibrary(.easels, toggle: false)
         case "newBoost": openBoost()
+        case "newEasel": newEasel()
         case "manageSpaces": if !store.isStandalone(window: window) { openLibrary(.spaces, toggle: false) }
         case "openPasswords": store.createTab(url: "chrome://password-manager/passwords")
         case "appearanceAutomatic": store.settings.websiteAppearance = .automatic

@@ -60,3 +60,31 @@ Packages/CraCore/Sources/CraCore/DesktopTabSleep.swift	no reply	a log line
 Packages/CraCore/Sources/CraCore/DesktopUpdate.swift	Cra	the app's name
 Packages/CraCore/Sources/CraCore/DesktopUpdate.swift	Cra-Setup-%@.exe	a file's name
 Packages/CraCore/Sources/CraCore/DesktopUpdate.swift	Cra-%@-x86_64.AppImage	a file's name
+Packages/CraCore/Sources/CraCore/DesktopEasels.swift	Add Capture	an undo step’s name, which only the Mac’s menu shows
+Packages/CraCore/Sources/CraCore/DesktopEasels.swift	Add Image	an undo step’s name, which only the Mac’s menu shows
+Packages/CraCore/Sources/CraCore/DesktopEasels.swift	Add Link	an undo step’s name, which only the Mac’s menu shows
+Packages/CraCore/Sources/CraCore/DesktopEasels.swift	Add Text	an undo step’s name, which only the Mac’s menu shows
+Packages/CraCore/Sources/CraCore/DesktopEasels.swift	Bring to Front	an undo step’s name, which only the Mac’s menu shows
+Packages/CraCore/Sources/CraCore/DesktopEasels.swift	Change Color	an undo step’s name, which only the Mac’s menu shows
+Packages/CraCore/Sources/CraCore/DesktopEasels.swift	Change Font	an undo step’s name, which only the Mac’s menu shows
+Packages/CraCore/Sources/CraCore/DesktopEasels.swift	Change Palette	an undo step’s name, which only the Mac’s menu shows
+Packages/CraCore/Sources/CraCore/DesktopEasels.swift	Change Text Size	an undo step’s name, which only the Mac’s menu shows
+Packages/CraCore/Sources/CraCore/DesktopEasels.swift	Delete	an undo step’s name, which only the Mac’s menu shows
+Packages/CraCore/Sources/CraCore/DesktopEasels.swift	Draw	an undo step’s name, which only the Mac’s menu shows
+Packages/CraCore/Sources/CraCore/DesktopEasels.swift	Duplicate	an undo step’s name, which only the Mac’s menu shows
+Packages/CraCore/Sources/CraCore/DesktopEasels.swift	Edit Alt Text	an undo step’s name, which only the Mac’s menu shows
+Packages/CraCore/Sources/CraCore/DesktopEasels.swift	Move	an undo step’s name, which only the Mac’s menu shows
+Packages/CraCore/Sources/CraCore/DesktopEasels.swift	Paste	an undo step’s name, which only the Mac’s menu shows
+Packages/CraCore/Sources/CraCore/DesktopEasels.swift	Reset Thumbnail	an undo step’s name, which only the Mac’s menu shows
+Packages/CraCore/Sources/CraCore/DesktopEasels.swift	Resize	an undo step’s name, which only the Mac’s menu shows
+Packages/CraCore/Sources/CraCore/DesktopEasels.swift	Send to Back	an undo step’s name, which only the Mac’s menu shows
+Packages/CraCore/Sources/CraCore/DesktopEasels.swift	Set Thumbnail	an undo step’s name, which only the Mac’s menu shows
+Packages/CraCore/Sources/CraCore/DesktopEasels.swift	Show Live Website	an undo step’s name, which only the Mac’s menu shows
+Packages/CraCore/Sources/CraCore/DesktopEasels.swift	Show Screenshot	an undo step’s name, which only the Mac’s menu shows
+Packages/CraCore/Sources/CraCore/DesktopEasels.swift	Typing	an undo step’s name, which only the Mac’s menu shows
+desktop/shell/Shell+Easels.swift	Accept	a request’s header
+desktop/shell/Shell+Easels.swift	Easel	the kind of thing shared, which DesktopDialog.shareLink translates
+desktop/shell/Shell+Easels.swift	Mozilla/5.0 (%@) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36	a request’s header
+desktop/shell/Shell+Easels.swift	User-Agent	a request’s header
+desktop/shell/Shell+Easels.swift	Windows NT 10.0; Win64; x64	a request’s header
+desktop/shell/Shell+Easels.swift	X11; Linux x86_64	a request’s header

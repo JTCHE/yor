@@ -236,8 +236,8 @@ def keys():
     return found
 
 
-# Types the shared files name for what only the Mac has: iCloud, agents, easels and translated pages.
-DESKTOP_NEVER_SHOWS = {"CloudSync.swift", "SettingsSync.swift", "AgentMarks.swift", "EaselObjects.swift", "PageTranslation.swift"}
+# Types the shared files name for what only the Mac has: iCloud, agents and translated pages.
+DESKTOP_NEVER_SHOWS = {"CloudSync.swift", "SettingsSync.swift", "AgentMarks.swift", "PageTranslation.swift"}
 # Text of the Mac's files that only Windows and Linux ask a translation for (L10n.desktop, L10n.desktopKey).
 DESKTOP_CALL = re.compile(r"\bL10n\.(desktop|desktopKey)\(\s*")
 UI_CALL = re.compile(r'(?<![\w.$])(t|halves|plural|lookup)\(\s*"((?:[^"\\]|\\.)*)"')

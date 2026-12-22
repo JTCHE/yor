@@ -92,6 +92,9 @@ extension Shell {
         switch parts[0] {
         case "middleClick" where item.isTab: middleClose(id)
         case "close" where item.isTab: close(id, fromItsMenu: true)
+        case "shareEasel":
+            guard let easel = item.tab.flatMap({ Easel.id(fromURL: $0.url) }) else { return false }
+            share(easel: easel)
         case "newSpaceWith" where !item.isLiveFolder: newSpace(with: [id])
         case "editPinned": return editPinnedURL(id)
         case "separateFavorite": return separateFavorite(id)
@@ -192,6 +195,7 @@ extension Shell {
     func undoes(_ press: DesktopKeys.Press, phase: KeyPhase) -> Bool {
         guard phase == .afterPage || phase == .interface, press == DesktopKeys.Press(key: "z", ctrl: true),
               little == nil, !isOnboarding, asking == nil else { return false }
+        if undoesInEasel() { return true }
         if undoNewGroup() || store.undoTidy() || !incognito && store.undoRemoveFavorite(in: window, peek: closedPeek) { return true }
         store.recordCommandUse("reopenClosedTab")
         return reopenClosed(undo: true)

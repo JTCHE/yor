@@ -220,7 +220,7 @@ void CommandBar() {
   Expect(Send("{\"do\":\"barQuery\",\"title\":\"pin\"}") && Has("\"trailing\":\"Ctrl+D\""), "a command, with this keyboard's keys");
   Expect(Send("{\"do\":\"barQuery\",\"title\":\"import\"}") && Has("\"title\":\"Import from Another Browser…\""), "the import, by its name");
   Expect(state.find("\"action\":\"importData\"", state.find("\"appMenu\":")) != std::string::npos, "and in the menu of the ⋯ button");
-  Expect(Send("{\"do\":\"barQuery\",\"title\":\"easel\"}") && !Has("\"title\":\"New Easel\""), "but none that isn't here");
+  Expect(Send("{\"do\":\"barQuery\",\"title\":\"easel\"}") && Has("\"title\":\"New Easel\""), "and New Easel");
   Expect(Send("{\"do\":\"barQuery\",\"title\":\"example.org/typed\"}") && Send("{\"do\":\"barReturn\"}"), "an address, and Return");
   Expect(!Has("\"bar\":{") && Has("\"url\":\"https://example.org/typed\"") , "opens it and closes the bar");
   Expect(Send("{\"do\":\"perform\",\"title\":\"editURL\"}") && Has("\"text\":\"https://example.org/typed\""), "Ctrl+L has the address");
@@ -229,7 +229,7 @@ void CommandBar() {
              orders.find("\"do\":\"navigate\"") != std::string::npos && orders.find("example.org/other") != std::string::npos,
          "and goes there in the same tab");
   Expect(Key('W', kCtrl, kBefore) == 1 && !Has("example.org/other"), "Ctrl+W closes it");
-  Expect(!Send("{\"do\":\"barReturn\"}") && !Send("{\"do\":\"perform\",\"title\":\"newEasel\"}"), "nothing without a bar, nor a command that isn't here");
+  Expect(!Send("{\"do\":\"barReturn\"}") && !Send("{\"do\":\"perform\",\"title\":\"nonsense\"}"), "nothing without a bar, nor a command that isn't here");
   Expect(Key('S', kCtrl, kInterface) == 1 && Has("\"sidebar\":false"), "Ctrl+S hides the sidebar");
   Expect(Key('S', kCtrl, kAfter) == 1 && Has("\"sidebar\":true"), "and shows it");
   Expect(Key('2', kAlt, kAfter) == 1, "Alt+2 is the second space");
@@ -521,7 +521,7 @@ void Library() {
   Expect(Send("{\"do\":\"closeTab\",\"id\":\"" + tab + "\"}"), "and closed");
   Expect(Key('L', 5, 1) == 1 && Has("\"page\":\"downloads\""), "Ctrl+Shift+L opens the Library on its downloads");
   Expect(act("show", ",\"url\":\"archive\"") && Has("\"day\":\"Today\"") && Has("\"title\":\"Kept\""), "the archive has the closed tab");
-  Expect(!act("show", ",\"url\":\"easels\"") && !act("nonsense"), "nothing this app hasn't");
+  Expect(!act("show", ",\"url\":\"nonsense\"") && !act("nonsense"), "nothing this app hasn't");
   Expect(act("search", ",\"url\":\"nowhere\"") && Has("\"No matches\"") && !Has("\"title\":\"Kept\""), "a search narrows it");
   Expect(act("search", ",\"url\":\"ARCHIVED.ex\"") && Has("\"title\":\"Kept\""), "by address too");
   Expect(act("search", ",\"url\":\"\"") && act("filter", ",\"on\":true") && Has("\"Filter Archived Tabs\""), "the filter opens");
@@ -1380,6 +1380,7 @@ void Blocking() {
 
 #include "sidebar_checks.inc"
 #include "command_checks.inc"
+#include "easel_checks.inc"
 }  // namespace
 
 // New tab opens > Web Page.
@@ -1988,7 +1989,7 @@ int main(int argc, char** argv) {
   if (mode == "trust" && argc > 2) return Trust(argv[2]);
 #endif
   const bool syncs = mode.starts_with("sync-") && argc > 2;
-  Expect(syncs || mode == "update" || mode == "sidebar" || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || mode == "sleep" || (mode == "places" && argc > 2) || mode == "onboarding" || mode == "french" || mode == "other",
+  Expect(syncs || mode == "update" || mode == "sidebar" || mode == "easels" || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || mode == "sleep" || (mode == "places" && argc > 2) || mode == "onboarding" || mode == "french" || mode == "other",
          "usage: shell_test make|check|live|live-again|archive|import|kept|sleep|sidebar|places <ids>|onboarding|french|other");
   if (mode == "sidebar") std::ofstream(std::string(getenv("CRA_DATA_DIR")) + "/quick-action-scripts.json") << R"({"hop": "return 'https://example.org/hop/' + args[0];"})";
   Expect(!Send("{\"do\":\"reopenTab\"}"), "no command before the start");
@@ -2022,13 +2023,15 @@ int main(int argc, char** argv) {
     std::printf("shell_test archive: ok\n");
     return 0;
   }
-  if (syncs || mode == "sidebar" || mode == "import" || mode == "kept" || mode == "sleep" || mode == "places" || mode == "onboarding") {
+  if (syncs || mode == "sidebar" || mode == "easels" || mode == "import" || mode == "kept" || mode == "sleep" || mode == "places" || mode == "onboarding") {
     if (syncs) {
       Sync(mode, argv[2]);
     } else if (mode == "sidebar") {
       Sidebar();
       Addresses();
       Commands();
+    } else if (mode == "easels") {
+      Easels();
     } else if (mode == "import") {
       Import();
     } else if (mode == "kept") {

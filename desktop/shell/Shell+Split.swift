@@ -11,6 +11,8 @@ struct PanesState: Encodable {
         var focused: Bool
         /// No page yet: Add Split View's.
         var empty: Bool
+        /// The interface draws it: no page of the engine's.
+        var easel: Bool?
         /// Its whole address, when a click edits it in place.
         var edit: String?
         var bar: DesktopPaneBar?
@@ -94,7 +96,7 @@ extension Shell {
         }
         return PanesState(panes: split.ids.compactMap { id in
             guard let item = store.item(id), let frame = frames[id] else { return nil }
-            return .init(id: id, title: item.displayTitle, frame: frame, focused: id == selected, empty: item.isEmptyTab, edit: editAddress(of: item),
+            return .init(id: id, title: item.displayTitle, frame: frame, focused: id == selected, empty: item.isEmptyTab || isEasel(id), easel: isEasel(id) ? true : nil, edit: isEasel(id) ? nil : editAddress(of: item),
                          bar: several || store.settings.showToolbar ? bar(of: item, focused: id == selected, inSplit: several, pinned: pinned) : nil,
                          options: several ? options(of: id) : [])
         }, pins: pins, dividers: split.dividers, pill: SplitPaneLook.pillWhite(darkSpace: dark, hovered: false), pillHover: SplitPaneLook.pillWhite(darkSpace: dark, hovered: true),
@@ -105,11 +107,13 @@ extension Shell {
 
     private func bar(of item: SidebarItem, focused: Bool, inSplit: Bool, pinned: [String]) -> DesktopPaneBar {
         let nav = pageNavs[item.id] ?? PageNav(), url = item.tab?.url ?? ""
-        let host = AppSettings.siteKey(for: url).map(IDNDisplay.host) ?? SuggestionEngine.humanURL(url)
+        // An easel's bar shows its name, and the colour EaselBrowser reports.
+        let easel = isEasel(item.id)
+        let host = easel ? item.displayTitle : AppSettings.siteKey(for: url).map(IDNDisplay.host) ?? SuggestionEngine.humanURL(url)
         return DesktopPaneBar(empty: item.isEmptyTab, inSplit: inSplit, sidebarVisible: sidebarVisible, focused: focused, back: nav.back, forward: nav.forward,
                               loading: nav.loading, pinned: pinned,
-                              address: ToolbarAddressText.make(url: url, host: host, showsFullURL: store.settings.toolbarShowsFullURL),
-                              colour: ToolbarColor.hex(reported: nav.colour, remembered: item.tab?.themeColor))
+                              address: easel ? .init(host: host) : ToolbarAddressText.make(url: url, host: host, showsFullURL: store.settings.toolbarShowsFullURL),
+                              colour: easel ? EaselTones(dark: shownDark).barColor : ToolbarColor.hex(reported: nav.colour, remembered: item.tab?.themeColor))
     }
 
     /// PaneToolbarView.splitMenu.
