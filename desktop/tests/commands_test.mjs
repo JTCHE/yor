@@ -27,7 +27,7 @@ test("commands_test", async () => {
   await real("move 700 60");
   await ui.eval(`document.querySelector("[aria-label='Cra menu']").click()`);
   await until("the menus are under it", () => ui.eval(`["File", "Edit", "View", "Spaces", "Tabs", "Archive", "Window", "Help"].every((t) => !!${row("File")} && [...document.querySelectorAll("[role=menuitem]")].some((e) => e.textContent.trim() === t))`));
-  await ui.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...(await ui.eval(`(() => { const r = ${row("Help")}.getBoundingClientRect(); return { x: r.x + 30, y: r.y + r.height / 2 }; })()`)) });
+  await real(`move ${await ui.eval(`(() => { const r = ${row("Help")}.getBoundingClientRect(); return [screenX + (outerWidth - innerWidth) / 2 + r.x + 30, screenY + (outerHeight - innerHeight) / 2 + r.y + r.height / 2].map(Math.round).join(" "); })()`)}`);
   await until("one opens beside", () => ui.eval(`!!${row("Essential Keyboard Shortcuts")}`));
   picture("menu");
   await ui.eval(`${row("Essential Keyboard Shortcuts")}.click()`);
