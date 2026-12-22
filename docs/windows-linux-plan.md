@@ -50,8 +50,8 @@ Netflix ou Disney+, ni la synchro avec un vrai Mac.
 ### Ce qui n'est qu'approché
 
 - Réglages : une page au-dessus de la fenêtre, pas une fenêtre à part. Les onglets sont ceux du Mac, avec les pages à gauche ; la recherche (Ctrl+F) ne trouve
-  que les lignes qui existent ici. Il manque les onglets IA et Extensions, la page Previews, et les lignes sans effet hors du Mac ou qui demandent le moteur (taille des
-  onglets, couleurs, coins, sites sombres, DNS, traduction, économie d'énergie, sons…). « Click beside the Library closes it » retient aussi le clic droit. L'éditeur de thème est opaque.
+  que les lignes qui existent ici. Il manque les onglets IA et Extensions, la page Previews, et les lignes sans effet hors du Mac ou qui demandent le moteur (sites
+  sombres, DNS, traduction, économie d'énergie, sons…). « Click beside the Library closes it » retient aussi le clic droit. L'éditeur de thème est opaque.
 - Page d'accueil : sans la lumière qui court autour de la recherche à l'arrivée, ni la dictée, ni le fond d'écran du bureau.
   « Try It for a Week » manque : il faudrait connaître le navigateur par défaut d'avant.
 - Fond : sans la transparence du bureau. Sans compositeur, la fenêtre a un bord de 4 px.
@@ -82,8 +82,8 @@ Netflix ou Disney+, ni la synchro avec un vrai Mac.
   toute seule, pas de pastille de profil. Ctrl+Alt+N ne marche que dans Cra, pas depuis les autres applications. Beaucoup de
   bureaux Linux gardent Alt-clic pour déplacer les fenêtres : il n'atteint alors pas la page.
 - Barre flottante : fond opaque, comme sur Mac avec « Réduire la transparence », et non la page floutée. Elle ne sort pas
-  au-dessus d'une page en plein écran, ni à droite. Sous Wayland, le pointeur hors de la fenêtre n'est pas connu. Le clic
-  qui ferme le parcours au clavier n'atteint pas la page. Le réglage de la marge des pages n'est pas pris en compte.
+  au-dessus d'une page qui a pris l'écran. Sous Wayland, le pointeur hors de la fenêtre n'est pas connu. Le clic
+  qui ferme le parcours au clavier n'atteint pas la page.
 - Blocage des pubs : pas de « Choose File… » pour une liste, pas de réglage du DNS sécurisé ni d'anti-empreinte dans Privacy.
   Au tout premier lancement, une page ouverte dans la première seconde peut passer avant que les listes soient lues.
   `NETWORK=1 scripts/test-desktop-browser.sh <dossier> strict_test` essaie Strict avec les vraies listes.

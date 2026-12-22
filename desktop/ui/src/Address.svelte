@@ -34,7 +34,7 @@
 </button>{/if}
 
 <style>
-  .address { display: flex; align-items: center; gap: 9px; flex: none; height: var(--addressHeight); margin: 2px 8px 8px; padding: 0 4px 0 13px; border-radius: 12px; background: var(--pill); color: var(--address);
+  .address { display: flex; align-items: center; gap: 9px; flex: none; height: var(--addressHeight); margin: 2px 8px 8px; padding: 0 4px 0 13px; border-radius: var(--fieldCorner); background: var(--pill); color: var(--address);
              font-size: 13px; transition: background 0.15s; overflow: hidden; }
   .address.editing { padding-right: 13px; background: var(--pillHover); }
   .address:hover { background: var(--pillHover); }

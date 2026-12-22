@@ -29,8 +29,8 @@
 {/if}
 
 <style>
-  img, span, svg { width: 16px; height: 16px; flex: none; }
+  img, span, svg { width: var(--iconSide, 16px); height: var(--iconSide, 16px); flex: none; }
   b { flex: none; color: var(--mark, currentColor); }
   .inked { filter: var(--inked, none); }
-  span::before { content: ""; display: block; width: 14px; height: 14px; margin: 1px; border-radius: 3px; background: currentColor; opacity: var(--blank, 0.18); }
+  span::before { content: ""; display: block; width: 87.5%; height: 87.5%; margin: 6.25%; border-radius: 3px; background: currentColor; opacity: var(--blank, 0.18); }
 </style>

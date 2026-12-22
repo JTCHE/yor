@@ -23,6 +23,7 @@
   }
   function choose(item: Exclude<MenuItem, "line">) { if (item.off || !(item.run || item.icon || item.pick)) return; close(true); item.pick?.(); if (item.run) send(item.run); if (item.icon) pick(item.icon); }
   const paint = (id: string, name: string) => { close(true); send({ do: "act", id, title: `colour:${name}` }); };
+  const tinted = (c: { id: string; act: string }, value: string) => { close(true); send({ do: "act", id: c.id, title: `${c.act}:${value.toUpperCase()}` }); };
   const step = (event: KeyboardEvent) => {
     if (event.key === "Escape") { event.stopPropagation(); close(); return; }
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
@@ -52,7 +53,8 @@
       </div>
     {:else if item.note}<p>{item.title}</p>
     {:else if item.colours}{@render swatches(item.colours)}
-    {:else}<button style:padding-left={item.depth ? `${9 + item.depth * 16}px` : undefined} class={{ indent: item.indent }} role="menuitem" disabled={item.off} title={item.tip} onclick={() => choose(item)}>{#if item.page}<i class="space"><Favicon url={item.page} /></i>{:else if item.glyph}<i class="space"><Icon name={item.glyph} size={14} /></i>{/if}{@render mark(item.space)}{item.title}{#if item.on}<span class="on">✓</span>{/if}{#if item.keys}<span class="keys">{item.keys}</span>{/if}</button>{/if}
+    {:else if item.colour}<label class="row"><span>{item.title}</span><input type="color" value={item.colour.value ?? "#FFFFFF"} aria-label={item.title} onchange={(e) => tinted(item.colour!, e.currentTarget.value)} /></label>
+    {:else}<button style:padding-left={item.depth ? `${9 + item.depth * 16}px` : undefined} class={{ indent: item.indent }} role="menuitem" disabled={item.off} title={item.tip} onclick={() => choose(item)}>{#if item.dot !== undefined}<i class="dot" style:background={item.dot || undefined}></i>{/if}{#if item.page}<i class="space"><Favicon url={item.page} /></i>{:else if item.glyph}<i class="space"><Icon name={item.glyph} size={14} /></i>{/if}{@render mark(item.space)}{item.title}{#if item.on}<span class="on">✓</span>{/if}{#if item.keys}<span class="keys">{item.keys}</span>{/if}</button>{/if}
   {/each}
 {/snippet}
 
@@ -75,6 +77,10 @@
   button > :global(.plugin) { margin-right: 6px; }
   /* [SpaceMenuIcon] a 16 pt square. */
   .space { display: grid; place-items: center; flex: none; width: 16px; height: 16px; margin-right: 6px; font-style: normal; }
+  i.dot { flex: none; box-sizing: border-box; width: 12px; height: 12px; margin-right: 8px; border: 1px solid light-dark(rgb(0 0 0 / 0.5), rgb(255 255 255 / 0.55)); border-radius: 50%; }
+  label.row { position: relative; display: flex; align-items: center; height: 24px; padding: 0 9px 0 29px; border-radius: 5px; white-space: nowrap; }
+  label.row input { position: absolute; inset: 0; opacity: 0; }
+  label.row:hover, label.row:focus-within { background: light-dark(#2f7cf6, #2f6fe0); color: #fff; }
   .indent { padding-left: 25px; }
   .on { margin-left: auto; padding-left: 18px; }
   .keys { margin-left: auto; padding-left: 28px; opacity: 0.55; }

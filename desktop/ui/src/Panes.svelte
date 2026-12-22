@@ -70,7 +70,7 @@
   {#if panes.glow}{#each panes.panes as p (p.id)}{#if p.focused}<div class="glow" style={at(p.frame)}></div>{/if}{/each}{/if}
   {#each panes.panes as p (p.id)}
     <section class={["pane", { empty: p.empty }]} data-pane={p.id} aria-current={p.focused || undefined} aria-label={p.title} style={at(p.frame)}>
-      {#if p.bar}<div role="presentation" data-drag={(drags && !several) || undefined} onpointerdown={(e) => carry(e, p)}><PaneBar pane={p} {shell} room={p.id !== corner ? 0 : several && !shell.sidebar ? 206 : 174} past={p.id === corner ? past : 0} width={p.frame.width} {several} {icons} {send} {open} /></div>{/if}
+      {#if p.bar}<div role="presentation" data-drag={(drags && !several) || undefined} onpointerdown={(e) => carry(e, p)}><PaneBar pane={p} {shell} room={p.id !== corner ? 0 : several && !shell.sidebar ? 206 : 174} past={p.id === corner ? past : 0} lead={p.id !== corner && shell.look?.right && p.frame.x < 1 ? past : 0} width={p.frame.width} {several} {icons} {send} {open} /></div>{/if}
       {#if away(p.id)}<div class="away" style:top="{p.bar ? 32 : 0}px"><Elsewhere {window} id={p.id} {send} /></div>{/if}
       {#if besideLibrary && !p.empty && !away(p.id)}<div class="away" data-beside style:top="{p.bar ? 32 : 0}px" {@attach cover(settled, p.frame.x, p.frame.width, p.frame.height)} role="presentation" onpointerdown={besideLibrary}></div>{/if}
       {#if p.id === panes.ringed && panes.ring}<i class="ring" style:border-color={panes.ring}></i>{/if}

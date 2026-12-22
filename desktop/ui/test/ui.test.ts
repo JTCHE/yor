@@ -566,7 +566,7 @@ describe("the window", () => {
         expect(document.querySelector("main")!.style.transform).toBe("");
         const bounds = sent.filter((c) => c.do === "pageBounds");
         expect(bounds.length).toBeGreaterThan(0);
-        for (const b of bounds) expect(b).toEqual({ do: "pageBounds", x: 338, y: 10, width: 860, height: 740 });
+        for (const b of bounds) expect(b).toEqual({ do: "pageBounds", x: 338, y: 10, width: 860, height: 740, corner: 6 });
       } finally { Element.prototype.getBoundingClientRect = real; }
     });
     it("closes, expands and joins a split by its buttons, and closes on the page behind", () => {

@@ -10,8 +10,8 @@
   import Popups from "./Popups.svelte";
   import { layBar } from "./toolbar";
 
-  let { pane, shell, room = 0, past = 0, width, several, icons, send, open }: {
-    pane: PaneState; shell?: ShellState; /** What Windows' buttons and the app's menu take of its end; what they leave moves the window. */ room?: number; /** How much of its end is out of the window. */ past?: number; width: number; several: boolean; icons: Record<string, { name: string; icon?: string }>; send: (c: Command) => void;
+  let { pane, shell, room = 0, past = 0, lead = 0, width, several, icons, send, open }: {
+    pane: PaneState; shell?: ShellState; /** What Windows' buttons and the app's menu take of its end; what they leave moves the window. */ room?: number; /** How much of its end is out of the window. */ past?: number; /** And how much of its start, beside a Library on the right. */ lead?: number; width: number; several: boolean; icons: Record<string, { name: string; icon?: string }>; send: (c: Command) => void;
     open: (items: MenuItem[], x: number, y: number, end?: boolean) => void;
   } = $props();
   const bar = $derived(pane.bar!);
@@ -21,7 +21,7 @@
   const ruler = document.createElement("canvas").getContext("2d");
   const measure = (text: string) => { if (!ruler) return text.length * 7; ruler.font = `500 13px ${getComputedStyle(document.body).fontFamily}`; return Math.ceil(ruler.measureText(text).width); };
   const shows = (items: BarItem[]) => items.filter((i) => i.kind !== "none" && (hovered || !i.onHover));
-  const laid = $derived(layBar(shows(bar.left), shows(bar.right), measure(bar.lead + bar.host + bar.path), width - room - past, several));
+  const laid = $derived(layBar(shows(bar.left), shows(bar.right), measure(bar.lead + bar.host + bar.path), width - room - past - lead, several));
   const left = $derived(pane.empty ? shows(bar.left) : laid.left);
   const right = $derived(pane.empty ? shows(bar.right) : laid.right);
 
@@ -65,7 +65,7 @@
 
 <header data-bar={pane.focused || undefined} class={{ empty: pane.empty }} role="toolbar" tabindex="-1" aria-label={pane.title} onpointerenter={() => (hovered = true)} onpointerleave={() => (hovered = false)}
   style:background-color={bar.fill} style:--barInk={bar.ink} style:--barDim={bar.dim} style:--barHover={bar.hover} style:--rule={bar.rule}>
-  <div class="group left">
+  <div class="group left" style:left={lead ? `${lead + 2.5}px` : undefined}>
     {#each left as item (item.kind)}
       <button class="nav" data-control {@attach item.kind === "back" || item.kind === "forward" ? histories(item.kind === "forward", pane.id) : undefined} disabled={!item.enabled} aria-label={name(item)} title={name(item)} onclick={(e) => press(item, e)} oncontextmenu={(e) => more(item, e)}>
         {#if item.kind === "reload"}
@@ -75,11 +75,11 @@
     {/each}
   </div>
   {#if pane.empty}
-    <button class="placeholder" data-control style:left="calc(50% - {(room + past) / 2}px)" onclick={() => act("editURL")}>{t("Search or Enter URL…")}</button>
+    <button class="placeholder" data-control style:left="calc(50% - {(room + past - lead) / 2}px)" onclick={() => act("editURL")}>{t("Search or Enter URL…")}</button>
   {:else if editing}
-    <div class="address editing" data-control style:left="{left.length * 37 + 4}px" style:right="{room + past + right.length * 36 + 8}px"><AddressEdit id={pane.id} url={pane.edit!} ends={() => (edits = false)} {send} /></div>
+    <div class="address editing" data-control style:left="{lead + left.length * 37 + 4}px" style:right="{room + past + right.length * 36 + 8}px"><AddressEdit id={pane.id} url={pane.edit!} ends={() => (edits = false)} {send} /></div>
   {:else}
-    <div class="address" data-control style:left="{laid.x}px" style:width="{laid.width}px">
+    <div class="address" data-control style:left="{lead + laid.x}px" style:width="{laid.width}px">
       {#if laid.copy}<button class="copy" aria-label={t("Copy URL")} title={t("Copy URL")} onclick={() => act("copyURL")}><Icon name="link" size={12} line={1.3} /></button>{/if}
       <button class={["url", { copy: laid.copy }]} aria-label={t("Address")} onclick={edit}><span>{bar.lead}<b>{bar.host}</b>{bar.path}</span></button>
     </div>

@@ -203,6 +203,10 @@ struct ShellState: Encodable {
         var off: [String]?
         var kind: String?
         var awake: Bool?
+        /// A favorite's own colour (Tile Color).
+        var tile: String?
+        /// Not loaded, and Settings ▸ Fade tabs that aren’t loaded says so.
+        var faded: Bool?
         /// Tabs inside a closed folder.
         var count: Int?
         var look: Folder?
@@ -323,6 +327,8 @@ struct ShellState: Encodable {
     var moveTo: [SpaceMenuState.Target]?
     /// The + New Tab row is under the tabs.
     var newTabBelow: Bool?
+    /// Settings ▸ Design, where it isn't Arc's.
+    var look: DesktopAppearance?
     /// Settings ▸ Favorites per row, past Arc's four, and Stretch the last row of favorites.
     var favoritesPerRow: Int?
     var stretchesFavorites: Bool?
@@ -339,6 +345,8 @@ struct ShellState: Encodable {
     var player: PlayerState?
     /// The window's buttons are Windows' (DesktopWindowButtons), not the Mac's circles.
     var caption: Bool? = Self.windowButtons == .windows ? true : nil
+    /// The window has the screen, and none of its buttons.
+    var fullScreen: Bool?
     /// The bar above the page has the address, or ← → ↻: the sidebar doesn't (DesktopSidebarTop).
     var addressInBar: Bool?
     var navigationInBar: Bool?
@@ -565,8 +573,8 @@ final class Shell {
            theme: themeEditor.map { DesktopThemeEditorLook($0.editor, systemDark: shownDark) }, forcedDark: forcedDark, permission: permissionState, downloads: downloadsState, siteControls: siteControlsState,
            panes: panesState, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url, profile: profileFolder(of: $0.source)) } + littleLeaving, importing: importFlow?.state(systemDark: systemDark), dialog: asking.map { $0.dialog.look(held: $0.held) }, profiles: profileRows, profileDialog: profileDialogState, pops: pops, home: homeState, slide: slide, boost: boostState, boosted: isBoosted ? true : nil, page: pageExtras, back: goesBack(shownPage, nav), forward: nav.forward, loading: nav.loading,
            hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, moveTo: moveTargets,
-           newTabBelow: store.settings.newTabButtonAtTop ? nil : true, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
-            stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, swipeOff: store.settings.swipeBetweenSpaces ? nil : true, tabCards: store.settings.tabHoverCard ? true : nil, tipKeys: tipKeys, picks: picksState, groups: groupsState, player: playerState, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true,
+           newTabBelow: store.settings.newTabButtonAtTop ? nil : true, look: appearance, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
+            stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, swipeOff: store.settings.swipeBetweenSpaces ? nil : true, tabCards: store.settings.tabHoverCard ? true : nil, tipKeys: tipKeys, picks: picksState, groups: groupsState, player: playerState, fullScreen: store.window(window).fullScreen ? true : nil, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true,
            appMenu: appMenu, reloadMenu: reloadMenu, editAddress: editAddress, update: updateWindow, updateCard: incognito ? nil : shared.updates.banner, essentials: essentials, loadingSince: store.selectedTabID.flatMap { pageNavs[$0]?.since }, icons: shared.icons.turns)
     }
 
@@ -579,6 +587,17 @@ final class Shell {
                   favorites: [], pinned: [], today: []),
         ], sidebar: false, sidebarWidth: 0, tracks: false, reveals: 0, bar: barState, toast: toastText, makingSpace: false, forcedDark: forcedDark, permission: permissionState,
            downloads: .init(), peeks: littlePages, little: little, dialog: asking.map { $0.dialog.look(held: $0.held) }, pops: 0, page: pageExtras, back: nav.back, forward: nav.forward, loading: nav.loading, icons: shared.icons.turns)
+    }
+
+    /// Settings ▸ Design, in this window as it is.
+    var appearance: DesktopAppearance? { .of(store.settings, fullScreen: store.window(window).fullScreen, sidebarShown: sidebarVisible || library.page != nil) }
+
+    private func fades(_ item: SidebarItem) -> Bool {
+        guard DesktopFade.isOn(store.settings), item.isTab || item.isFolder else { return false }
+        _ = shared.loadedTurns
+        let open = Set(store.spaces.keys.compactMap { store.selectedTabID(in: $0) }), pinned = store.isPinned(item.id)
+        if item.isFolder { return DesktopFade.folder(store.settings, pinned: pinned, tabs: store.tabs(under: item.id).map { (store.hasPage($0.id), open.contains($0.id)) }) }
+        return DesktopFade.tab(store.settings, favorite: store.isFavorite(item.id), pinned: pinned, awake: store.hasPage(item.id), open: open.contains(item.id))
     }
 
     private func rows(_ parent: UUID) -> [ShellState.Row] { store.children(of: parent).map(row) }
@@ -605,6 +624,8 @@ final class Shell {
             row.off = dimmed($0)
             row.kind = $0.isTabGroup ? "tabs" : $0.isLinkGroup ? "links" : nil
             if $0.isTab, store.hasPage($0.id) { row.awake = true }
+            if let hex = $0.tab?.tileColor, HexColor.components(hex) != nil, store.isFavorite($0.id) { row.tile = hex }
+            if fades($0) { row.faded = true }
             if $0.isFolder, !row.expanded { row.count = store.tabs(under: $0.id).count }
             row.liveIcon = liveIcon($0)
             row.subtitle = $0.tab?.sidebarSubtitle(developerMode: false)

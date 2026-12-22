@@ -51,22 +51,25 @@ export function springAt([k, c, v]: number[], t: number): number {
 
 const drawnAt = (node: Element) => { const m = getComputedStyle(node).transform; return m && m !== "none" ? new DOMMatrixReadOnly(m).m41 : undefined; };
 
+/** As far as it goes to be out of the window, past the side it is on. */
+const outside = (node: HTMLElement, right?: boolean) => (right ? node.offsetWidth + parseFloat(getComputedStyle(node).right || "0") : -(node.offsetLeft + node.offsetWidth));
+
 /** The hidden sidebar coming out over the page [FloatingSidebarSpring], from the window's edge or where it was on its way back. */
-export function reveal(node: HTMLElement, { spring }: { spring?: number[] }): TransitionConfig {
-  const from = drawnAt(node) ?? -(node.offsetLeft + node.offsetWidth), ms = 350;
+export function reveal(node: HTMLElement, { spring, right }: { spring?: number[]; right?: boolean }): TransitionConfig {
+  const from = drawnAt(node) ?? outside(node, right), ms = 350;
   return { duration: moves() && spring ? ms : 0, easing: (t) => t, css: (t) => `transform: translateX(${(1 - (t >= 1 ? 1 : springAt(spring!, (t * ms) / 1000))) * from}px)` };
 }
 
 /** And going back: [FloatingSidebarController.Metrics] 0.102 s. */
 export const tuckMs = 102, tuckEase = bezier(0.14, 0, 0.53, 1);
-export function tuck(node: HTMLElement): TransitionConfig {
-  const from = drawnAt(node) ?? 0, to = -(node.offsetLeft + node.offsetWidth);
+export function tuck(node: HTMLElement, right?: boolean): TransitionConfig {
+  const from = drawnAt(node) ?? 0, to = outside(node, right);
   // Svelte runs a way out from 1 to 0.
   return { duration: moves() ? tuckMs : 0, easing: (t) => 1 - tuckEase(1 - t), css: (t) => `transform: translateX(${to + (from - to) * t}px)` };
 }
 
-/** The sidebar taking or giving back its width. */
-export function sidebar(node: Element): TransitionConfig {
+/** The sidebar taking or giving back its width, at its side of the window. */
+export function sidebar(node: Element, right?: boolean): TransitionConfig {
   const width = node.getBoundingClientRect().width;
-  return { duration: moves() ? sidebarMs : 0, easing: sidebarEase, css: (_, u) => `margin-left: ${-u * width}px` };
+  return { duration: moves() ? sidebarMs : 0, easing: sidebarEase, css: (_, u) => `margin-${right ? "right" : "left"}: ${-u * width}px` };
 }

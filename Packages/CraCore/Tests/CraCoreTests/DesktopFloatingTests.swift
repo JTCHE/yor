@@ -129,6 +129,32 @@ import Testing
     }
 
     @Test func itRestsFivePointsIn() {
-        #expect(DesktopFloating.frame(width: 264, window: window) == CGRect(x: 5, y: 5, width: 264, height: 790))
+        #expect(DesktopFloating.Place().frame(width: 264, window: window) == CGRect(x: 5, y: 5, width: 264, height: 790))
+        let right = DesktopFloating.Place(side: .right)
+        #expect(right.frame(width: 264, window: window) == CGRect(x: 1200 - 5 - 264, y: 5, width: 264, height: 790))
+        // A page closer to the edge has it closer too; one that fills the window leaves it Arc's five points.
+        #expect(DesktopFloating.Place(pageMargin: 2).margin == 2 && DesktopFloating.Place(pageMargin: 0, fills: true).margin == 5)
+        #expect(DesktopFloating.Place().corner(card: 6) == Double(FloatingSidebarGeometry.cornerRadius(rest: 5, cardInset: CGFloat(PageMargin.arc), cardRadius: 6)))
+    }
+
+    @Test func onTheRightThePointerReachesForTheOtherEdge() {
+        let right = DesktopFloating.Place(side: .right)
+        var f = hidden()
+        f.look(look(3), sidebarWidth: 264, place: right, now: 1)
+        #expect(!f.out)
+        f.look(look(1197), sidebarWidth: 264, place: right, now: 2)
+        #expect(f.out)
+        f.look(look(1200 - 345), sidebarWidth: 264, place: right, now: 3)
+        #expect(f.out)
+        f.look(look(1200 - 346), sidebarWidth: 264, place: right, now: 4)
+        #expect(!f.out)
+    }
+
+    @Test func aPageThatFillsTheWindowLeavesItAThinnerEdge() {
+        for (fills, out) in [(false, true), (true, false)] {
+            var f = hidden()
+            f.look(look(8), sidebarWidth: 264, place: .init(fills: fills), now: 1)
+            #expect(f.out == out)
+        }
     }
 }

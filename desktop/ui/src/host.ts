@@ -18,7 +18,7 @@ export interface Row {
   /** Its colour as drawn, or its group's; `own` when it is on it. */
   tint?: { id: string; own?: boolean; box: string; title?: string };
   /** What its menu can't do; a Tidy Tabs group or one of links; a page is loaded for it; a closed folder's tabs. */
-  off?: string[]; kind?: "tabs" | "links"; awake?: boolean; count?: number;
+  off?: string[]; kind?: "tabs" | "links"; awake?: boolean; count?: number; /** Not loaded, and those are faded. */ faded?: boolean; /** A favorite's Tile Color. */ tile?: string;
   /** A folder's glyph: "folder:star" (Arc's own), an SF Symbol's name or "emoji:🌱". */
   look?: { icon?: string; alone?: boolean; style?: "white" | "black" };
   /** What a closed folder keeps in sight, and where each one is. */
@@ -42,6 +42,12 @@ export interface Space extends IconOf {
   /** Where Move to Folder ▸ goes. */
   places?: { id: string; title: string; depth: number }[];
 }
+/** Settings ▸ Design where it isn't Arc's (CraCore's DesktopAppearance): `css` goes over look.css, in points. */
+export interface Look {
+  css?: Record<string, number>; margin: number; corner: number; /** The page fills the window. */ fills?: boolean; narrow?: boolean;
+  glow?: Record<"light" | "dark", GlowLook>; /** The open favorite's rim has its logo's colours. */ logoOutline?: boolean; right?: boolean;
+}
+export interface GlowLook { fill: string; top: string; bottom: string; glow: string; blur: number; drop: number }
 export interface Swatch { id: string; css: string }
 /** Rows picked with Ctrl and Shift, and their menu from a row of Today or of Pinned. */
 export interface PicksState { ids: string[]; today: PickedRow[][]; pinned: PickedRow[][] }
@@ -65,8 +71,10 @@ export interface Bar {
 export interface SettingRow { id: string; title: string; detail: string; value: string; options?: { value: string; title: string; rule?: boolean; detail?: string; label?: string }[]; button?: string;
   /** Its options are pictures; or it is a field, with what it shows empty. */
   pictures?: boolean; placeholder?: string;
-  /** A slider's ends. */
-  range?: number[];
+  /** A slider's ends, its step and what follows its number; several under each other. */
+  range?: number[]; step?: number; unit?: string; lines?: SettingRow[];
+  /** Its options are ticked, several at once: `value` has them with commas between, or the first one alone. */
+  ticks?: boolean;
   buttons?: { value: string; title: string }[]; busy?: boolean;
   /** A row that only tells something, and in red. */
   note?: string; failed?: boolean }
@@ -221,6 +229,7 @@ export interface ShellState {
   moveTo?: MoveTarget[];
   /** The + New Tab row is under the tabs. */
   newTabBelow?: boolean;
+  look?: Look;
   /** Past Arc's four; and a short last row fills the width. */
   favoritesPerRow?: number; stretchesFavorites?: boolean;
   /** Settings ▸ Swipe between spaces is off. */
@@ -234,6 +243,8 @@ export interface ShellState {
   groups?: { swatches: Swatch[]; recents: Swatch[]; tabs?: boolean };
   /** The window's buttons are Windows' own, at its top right, not the Mac's circles (CraCore's DesktopWindowButtons). */
   caption?: boolean;
+  /** The window has the screen, and none of its buttons. */
+  fullScreen?: boolean;
   /** The bar above the page has the address, or ← → ↻, in the sidebar's place. */
   addressInBar?: boolean; navigationInBar?: boolean;
   /** The "⋯" button's (CraCore's DesktopAppMenu). */
@@ -429,7 +440,7 @@ export type Command =
   /** To the engine: a key pressed in the interface, or a modifier let go, as cra_shell_key takes it. */
   | { do: "key"; code: number; modifiers: number; up?: true }
   /** To the engine: where the page goes in the window, in CSS pixels. */
-  | { do: "pageBounds"; x: number; y: number; width: number; height: number }
+  | { do: "pageBounds"; x: number; y: number; width: number; height: number; /** The round of its corners. */ corner: number }
   /** To the engine: the interface comes in front of the page (the command bar, a menu), or goes back behind it. */
   | { do: "overlay"; on: boolean }
   /** To the engine: the interface is in front, but the page keeps the keyboard, and the pointer but over `at`. */

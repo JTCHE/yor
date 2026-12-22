@@ -10,6 +10,7 @@
   import Library from "./Library.svelte";
   import Little from "./Little.svelte";
   import { libraryWidth, pageWidth } from "./library";
+  import { variables } from "./look";
   import Lights from "./Lights.svelte";
   import Home from "./Home.svelte";
   import IconPicker from "./IconPicker.svelte";
@@ -66,6 +67,8 @@
     return split ? { icon: { emoji: split.emoji ?? "", symbol: split.symbol }, kind: "split" } : undefined;
   });
   const width = $derived(shell?.sidebarWidth ?? 328);
+  /** The sidebar is on the right [SidebarSide]: the window is the left one's mirror, but for its buttons. */
+  const right = $derived(!!shell?.look?.right);
   /** The sidebar over the page, or on its way to the page's side: it is in front until it is there. */
   let out = $state(false);
   let going: "docks" | "tucks" | undefined;
@@ -82,10 +85,15 @@
   /** The tabs are under it, or beside the page. */
   const tabbed = $derived(shell?.library ? !shell.library.fromHidden : !!shell?.sidebar);
   const base = $derived(tabbed ? width : 0);
-  const inset = 10;
+  /** contentInset and contentCornerRadius, or as far in and as round as Settings ▸ Page edges says. */
+  const inset = $derived(shell?.look?.margin ?? 10), round = $derived(shell?.look?.corner ?? 6);
+  /** Windows' buttons are there: not while the window has the screen. */
+  const buttoned = $derived(!!shell?.caption && !shell.fullScreen);
+  /** Windows' buttons are over the sidebar, or the Library, and the page has its whole height. */
+  const capped = $derived(right && buttoned && (!!shell?.sidebar || !!shell?.library || reveal > 0));
   /** The bar in the window's top right corner: Windows' buttons are at its end. */
   const corner = $derived.by(() => {
-    if (!shell?.caption || shell.little) return undefined;
+    if (!shell || !buttoned || shell.little || capped) return undefined;
     const tops = shell.panes?.panes.filter((p) => p.frame.y < 1) ?? [];
     const last = tops.reduce<(typeof tops)[number] | undefined>((a, p) => (!a || p.frame.x > a.frame.x ? p : a), undefined);
     // Too narrow for its own buttons and these: they have their strip.
@@ -94,9 +102,9 @@
   /** How far the page goes past the window beside the Library: its bar's end stays in sight. */
   const past = $derived(reveal ? Math.round(Math.max(0, wide + pageWidth(around, wide, tabbed ? width : undefined, inset) - around + inset) * Math.min(1, reveal)) : 0);
   /** What is above the page: contentInset, or the strip with Windows' buttons. */
-  const pageTop = $derived(shell?.caption && !corner ? 32 : inset);
+  const pageTop = $derived(buttoned && !corner && !capped ? 32 : inset);
   /** Where Windows' buttons end; without them, the window's top. */
-  const buttonsEnd = $derived(corner ? inset + 32 : shell?.caption ? 32 : 0);
+  const buttonsEnd = $derived(corner ? inset + 32 : buttoned && !capped ? 32 : 0);
   let told = $state.raw<WindowTold>({ active: true, maximized: false, hovered: "", pressed: "" });
   /** What the sidebar's place takes of the window. */
   const column = $derived(reveal ? Math.round(reveal > 1 ? wide * reveal : base + (wide - base) * Math.max(0, reveal)) : width);
@@ -251,16 +259,16 @@
     if (!row || !hole) return undefined;
     const { x: left, y: top } = hole, mid = { x: left + hole.width / 2, y: top + hole.height / 2 };
     // A page under its bar is square at the top.
-    const pages = panes ? panes.panes.filter((p) => !p.empty && !away(p.id)).map((p) => ({ x: left + p.frame.x, y: top + p.frame.y + (p.bar ? 32 : 0), w: p.frame.width, h: p.frame.height - (p.bar ? 32 : 0), t: p.bar ? 0 : 6 }))
-      : tab && !away(tab.id) ? [{ x: left, y: top, w: hole.width, h: hole.height, t: 6 }] : [];
+    const pages = panes ? panes.panes.filter((p) => !p.empty && !away(p.id)).map((p) => ({ x: left + p.frame.x, y: top + p.frame.y + (p.bar ? 32 : 0), w: p.frame.width, h: p.frame.height - (p.bar ? 32 : 0), t: p.bar ? 0 : round }))
+      : tab && !away(tab.id) ? [{ x: left, y: top, w: hole.width, h: hole.height, t: round }] : [];
     if (!pages.length) return undefined;
-    return allBut(pages.map(({ x, y, w, h, t }) => cut({ x: mid.x + (x - mid.x) * back.x, y: mid.y + (y - mid.y) * back.y, w: w * back.x, h: h * back.y }, t, 6)));
+    return allBut(pages.map(({ x, y, w, h, t }) => cut({ x: mid.x + (x - mid.x) * back.x, y: mid.y + (y - mid.y) * back.y, w: w * back.x, h: h * back.y }, t, round)));
   });
 
   // A Peek over the page [PeekInWindow]: the page stands back and fades into the ground, and its card's page shows through a
   // hole of its own.
   const peek = $derived(shell?.peek);
-  const peekArea = $derived({ x: beside && shell?.sidebar ? column : 0, y: Math.max(0, buttonsEnd - inset), w: around - (beside && shell?.sidebar ? column : 0), h: tall - Math.max(0, buttonsEnd - inset) });
+  const peekArea = $derived({ x: beside && shell?.sidebar && !right ? column : 0, y: Math.max(0, buttonsEnd - inset), w: around - (beside && shell?.sidebar ? column : 0), h: tall - Math.max(0, buttonsEnd - inset) });
   const peekCard = $derived(cardIn(peekArea));
   let peekLanded = $state(false);
   /** How far back the page is: 0 its place, 1 behind the Peek. */
@@ -312,7 +320,7 @@
   const veiled = $derived.by(() => {
     if (!hole) return undefined;
     const dx = (hole.width * (1 - back.x)) / 2, dy = (hole.height * (1 - back.y)) / 2;
-    return `inset(${hole.y + dy}px ${around - hole.x - hole.width + dx}px ${tall - hole.y - hole.height + dy}px ${hole.x + dx}px round 6px)`;
+    return `inset(${hole.y + dy}px ${around - hole.x - hole.width + dx}px ${tall - hole.y - hole.height + dy}px ${hole.x + dx}px round ${round}px)`;
   });
   /** The site controls of the focused pane's bar, which come before the sidebar's (siteControlsAnchor): x, y, width, height. */
   let barSites = $state.raw<number[]>();
@@ -348,15 +356,15 @@
   $effect(() => {
     const box = page, within = frame;
     if (!box || !within) return;
-    void shell?.sidebar, void shell?.floating, void moved, void column, void library, void panes, void over, void stripFree, void corner;
+    void shell?.sidebar, void shell?.floating, void moved, void column, void library, void panes, void over, void stripFree, void corner, void round;
     const rects = (which: string) => [...within.querySelectorAll(which)].filter((e) => !e.closest("[inert]")).map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
     const tell = () => {
       const r = unscaled(box), inBar = rects("[data-bar-sites]")[0];
       const places: Command[] = [
         { do: "paneArea", x: r.width, y: r.height },
-        { do: "pageBounds", x: r.x, y: r.y, width: r.width, height: r.height },
+        { do: "pageBounds", x: r.x, y: r.y, width: r.width, height: r.height, corner: round },
         // The button's place in the address field, drawn or not.
-        { do: "sites", at: shell?.little ? rects("[data-sites]") : inBar ? [inBar] : beside && !reveal ? [[off + width - 40, off + 50, 28, 28]] : [] },
+        { do: "sites", at: shell?.little ? rects("[data-sites]") : inBar ? [inBar] : beside && !reveal ? [[right ? around - off - 40 : off + width - 40, off + 50 + (buttoned && right && !shell?.navigationInBar && width < 290 ? 32 : 0), 28, 28]] : [] },
         { do: "drag", at: rects(over && stripFree ? ".strip, main [data-drag]" : "[data-drag]"), but: rects("[data-control]"), over: stripFree },
         { do: "windowButtons", at: rects("[data-caption]") },
       ];
@@ -458,7 +466,7 @@
 
 <!-- What comes under a drag that rests (a room opening) takes it at once: a drop before the next move was refused. -->
 <!-- The wheel's button on a list that scrolls starts Windows' scrolling by the pointer, which took the click that closes a tab. A field keeps it: Linux pastes with it. -->
-<svelte:window onmousedown={(e) => { if (e.button === 1 && !(e.target as Element).closest?.("input, textarea")) e.preventDefault(); }} bind:innerWidth={around} bind:innerHeight={tall} ondragenter={(e) => { if (drag.id) e.preventDefault(); }} onpointerdowncapture={(e) => { if (shell?.ring) send({ do: "ringEnd" }); if (!shell?.theme) { click = e.clientY; const card = (e.target as Element).closest?.(".card")?.getBoundingClientRect(); cardEdge = card && Math.min(card.right, around - 380); } }} onkeydown={key} onkeyup={released} oncontextmenu={(e) => { if (!(e.target instanceof HTMLInputElement)) e.preventDefault(); }} />
+<svelte:window onmousedown={(e) => { if (e.button === 1 && !(e.target as Element).closest?.("input, textarea")) e.preventDefault(); }} bind:innerWidth={around} bind:innerHeight={tall} ondragenter={(e) => { if (drag.id) e.preventDefault(); }} onpointerdowncapture={(e) => { if (shell?.ring) send({ do: "ringEnd" }); if (!shell?.theme) { click = e.clientY; const card = (e.target as Element).closest?.(".card")?.getBoundingClientRect(); cardEdge = card && (right ? Math.max(0, card.left - 382) : Math.min(card.right, around - 380)); } }} onkeydown={key} onkeyup={released} oncontextmenu={(e) => { if (!(e.target instanceof HTMLInputElement)) e.preventDefault(); }} />
 
 {#if shell?.little && space}
   <div class={["window", { caption: shell.caption, full }]} style={colours} style:color-scheme="light dark" bind:this={frame}>
@@ -472,7 +480,7 @@
   </div>
 {:else if shell && space}
   <!-- What closes at the right closes its panels there too. -->
-  <div class={["window", { full, rightClose: shell.caption }]} style={colours} style:--pageTop="{pageTop}px" style:--hangTop="{Math.max(inset, buttonsEnd) + 12}px" style:--off="{off}px" style:color-scheme="light dark" bind:this={frame} onwheel={wheel} onmousedown={side} onmouseup={side} role="presentation">
+  <div class={["window", { full, rightClose: shell.caption, right }]} style={[colours, variables(shell.look)].filter(Boolean).join("; ")} style:--pageTop="{pageTop}px" style:--hangTop="{Math.max(inset, buttonsEnd) + 12}px" style:--off="{off}px" style:--sideRight={right && (shell.sidebar || reveal) ? `${column - inset}px` : undefined} style:color-scheme="light dark" bind:this={frame} onwheel={wheel} onmousedown={side} onmouseup={side} role="presentation">
     <div class="grounds" style:clip-path={peekCut}><div class="grounds" style:clip-path={holes}>
       {#key ground}<div class="ground" style:background={space.palette.ground} in:fade={{ duration: groundMs() }} out:fade={{ delay: groundMs(), duration: 0 }}>
         {#if space.palette.grain}<i style:background-image="url(./grain/{space.palette.grain.texture}.png)" style:opacity={space.palette.grain.opacity} style:mix-blend-mode={space.palette.grain.blend}></i>{/if}
@@ -482,27 +490,27 @@
       </div>{/if}
     </div></div>
     <div class={["side", { receding: reveal }]} style:width={reveal ? `${column}px` : undefined} style:--shrink={1 - 0.1 * Math.min(1, reveal)} style:--fade={swiped ? underAlpha(reveal) : Math.max(0, 1 - 2 * reveal)}
-      style:--about="{wide}px 50%" inert={reveal > 0.5}>
+      style:--about={right ? `calc(100% - ${wide}px) 50%` : `${wide}px 50%`} inert={reveal > 0.5}>
     {#if shell.library ? tabbed : beside}
       <Sidebar {shell} appMenuHere={!corner} {space} tab={addressed} {width} {pager} {send} still={reveal > 0} open={(items, x, y, up) => (menu = { items, x, y, up })}
         settled={(docked) => { if (docked) { out = false; going = undefined; } moved++; }} gone={() => { if (!shell?.floating) { out = false; going = undefined; } }} />
     {/if}
     </div>
     {#if reveal && library}
-      <Library {library} {shell} dark={space.palette.dark} lines={space.palette.railLines} inside={space.palette.railInside} width={wide} x={(reveal - 1) * wide} {send} open={(items, x, y, up) => (menu = { items, x, y, up })} show={(path, from) => (media = { path, from })} />
+      <Library {library} {shell} dark={space.palette.dark} lines={space.palette.railLines} inside={space.palette.railInside} width={wide} x={(reveal - 1) * wide} {right} capped={capped} {send} open={(items, x, y, up) => (menu = { items, x, y, up })} show={(path, from) => (media = { path, from })} />
       {#if !shell.caption}<div class="lights"><Lights {send} /></div>{/if}
     {/if}
-    {#if !full && !reveal}<LoadingBar since={shell.loadingSince} tab={tab?.id} dark={space.palette.dark} left={shell.sidebar ? column : inset} right={inset} />{/if}
-    {#if shell.caption}<div class="strip" data-drag style:height="{pageTop}px" style:left="{(shell.sidebar || reveal) && !shell.importing?.onboarding ? column : 0}px"></div>{/if}
+    {#if !full && !reveal}<LoadingBar since={shell.loadingSince} tab={tab?.id} dark={space.palette.dark} left={shell.sidebar && !right ? column : inset} right={shell.sidebar && right ? column : inset} />{/if}
+    {#if buttoned}<div class="strip" data-drag style:height="{pageTop}px" style:left="{(shell.sidebar || reveal) && !right && !shell.importing?.onboarding ? column : 0}px" style:right="{capped && !shell.importing?.onboarding ? column : 0}px"></div>{/if}
     {#if out}<div class="out" style:width="{width + 5}px" {@attach cover(width)}></div>{/if}
-    {#if beside && !reveal}<div class={["handle", { floating: off }]} style:left={off ? `${off + width - 6}px` : undefined} role="separator" aria-orientation="vertical" onpointerdown={resize}
+    {#if beside && !reveal}<div class={["handle", { floating: off }]} style:left={off && !right ? `${off + width - 6}px` : undefined} style:right={off && right ? `${off + width - 6}px` : undefined} role="separator" aria-orientation="vertical" onpointerdown={resize}
       ondblclick={() => send({ do: "sidebarResize", title: "reset" })}></div>{/if}
     <main style:background={shell.home?.look.card} style:flex={reveal || passes ? "none" : undefined} style:width={reveal ? `${pageWidth(around, wide, tabbed ? width : undefined, inset)}px` : passes ? `${pageWidth(around, 0, undefined, inset)}px` : undefined}
       style:transform={back.x === 1 && back.y === 1 ? undefined : `scale(${back.x}, ${back.y})`} style:clip-path={mainCut}
       style:margin-bottom={shell.boost?.shelf ? `calc(var(--contentInset) + ${boostLook.shelf}px)` : undefined}
-      style:margin-left={reveal ? `${tabbed ? 0 : Math.max(0, inset - column)}px` : undefined} class={{ alone: !shell.sidebar, blank: !row, bare: panes || !row || away(row.id) }} bind:this={page} role="presentation" ondragover={overPanes} ondragleave={leavePanes} ondrop={dropOnPanes}>
+      style:margin-left={reveal && !right ? `${tabbed ? 0 : Math.max(0, inset - column)}px` : undefined} style:margin-right={reveal && right ? `${tabbed ? 0 : Math.max(0, inset - column)}px` : undefined} class={{ alone: !shell.sidebar, blank: !row, fills: shell.look?.fills, bare: panes || !row || away(row.id) }} bind:this={page} role="presentation" ondragover={overPanes} ondragleave={leavePanes} ondrop={dropOnPanes}>
       {#if shell.home}<Home page={shell.home} bar={shell.home.searching ? shell.bar : undefined} covered={busy} {send} open={(items, x, y, up, end) => (menu = { items, x, y, up, end })} />{/if}
-      {#if panes}<Panes {panes} corner={corner?.id} {past} drags={!!shell.caption && !shell.peek} besideLibrary={library?.besideLeaves ? leaveBeside : undefined} settled={reveal === 1 ? wide : 0} window={shell.window} {away} slide={shell.slide} {cover} {send} open={(items, x, y, end) => (menu = { items, x, y, end })} {shell} />
+      {#if panes}<Panes {panes} corner={corner?.id} {past} drags={buttoned && !shell.peek} besideLibrary={library?.besideLeaves ? leaveBeside : undefined} settled={reveal === 1 ? wide : 0} window={shell.window} {away} slide={shell.slide} {cover} {send} open={(items, x, y, end) => (menu = { items, x, y, end })} {shell} />
       {:else if tab && away(tab.id)}{#key tab.id}<Elsewhere window={shell.window} id={tab.id} {send} />{/key}
       {:else if drag.tab}<div class="over" {@attach cover()}></div>
       {:else if tab && !shell.home && library?.besideLeaves}<div class="over" data-beside {@attach cover(wide, reveal === 1, around)} role="presentation" onpointerdown={leaveBeside}></div>{/if}
@@ -514,7 +522,7 @@
       </div></div></div>
     {/if}
     {#if peek}
-      <div class="dismiss" style:left="{Math.max(peekLook.dismissInset, peekArea.x)}px" style:inset-block="{peekArea.y + peekLook.dismissInset}px {peekLook.dismissInset}px" style:right="{peekLook.dismissInset}px" role="presentation" onclick={() => send({ do: "peek", id: peek.id, title: "background" })}></div>
+      <div class="dismiss" style:left="{Math.max(peekLook.dismissInset, peekArea.x)}px" style:inset-block="{peekArea.y + peekLook.dismissInset}px {peekLook.dismissInset}px" style:right="{Math.max(peekLook.dismissInset, right && beside && shell.sidebar ? column : 0)}px" role="presentation" onclick={() => send({ do: "peek", id: peek.id, title: "background" })}></div>
       {#key peek.id}<Peek {peek} area={peekArea} card={peekCard} lands={(there) => (peekLanded = there)} {veil} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}
     {/if}
     {#if shell.boost}{#key shell.boost.editor.id}<BoostEditor above={shell.caption ? buttonsEnd + 6 : 0} editor={shell.boost.editor} width={around} height={tall} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}{/if}
@@ -523,10 +531,10 @@
     {#if shell.makingSpace}<NewSpace {send} />{/if}
     {#if shell.settings}<Settings settings={shell.settings} spaces={shell.spaces} {send} />{/if}
     {#if shell.importing}<Import state={shell.importing} {send} />{/if}
-    {#if shell.theme}<ThemeEditor above={shell.caption ? buttonsEnd + 6 : 0} theme={shell.theme} palette={space.palette} left={cardEdge ?? (beside ? column + off : 0)} {click} {send} />{/if}
+    {#if shell.theme}<ThemeEditor above={shell.caption ? buttonsEnd + 6 : 0} theme={shell.theme} palette={space.palette} left={cardEdge ?? (right ? around - (beside ? column + off : 0) - 382 : beside ? column + off : 0)} {click} {send} />{/if}
     {#if shell.switcher}<Switcher switcher={shell.switcher} {send} />{/if}
-    {#if shell.permission}{#key shell.permission.n}<Permission permission={shell.permission} sidebar={shell.sidebar && !shell.addressInBar} width={column} at={barSites} {cover} {send} />{/key}{/if}
-    {#if shell.siteControls}<SiteControls controls={shell.siteControls} sidebar={beside && !shell.addressInBar} width={column + off} at={barSites} {send} open={(items, x, y) => (menu = { items, x, y })} />{/if}
+    {#if shell.permission}{#key shell.permission.n}<Permission permission={shell.permission} sidebar={shell.sidebar && !shell.addressInBar} width={right ? around : column} at={barSites} {cover} {send} />{/key}{/if}
+    {#if shell.siteControls}<SiteControls controls={shell.siteControls} sidebar={beside && !shell.addressInBar} width={right ? around - off : column + off} at={barSites} {send} open={(items, x, y) => (menu = { items, x, y })} />{/if}
     {#if media}<MediaPreview library={shell.library} {...media} width={around} height={tall} still={!!menu} {send} open={(items, x, y) => (menu = { items, x, y })} close={() => (media = undefined)} />{/if}
     {#if menu}<Menu {...menu} {send} pick={pickIcon} close={closeMenu} />{/if}
     {#if picking && picked}<IconPicker {...picking} {...picked} {send} close={() => (picking = undefined)} />{/if}
@@ -534,15 +542,16 @@
     {#if shell.essentials}<Essentials rows={shell.essentials} {send} />{/if}
     {#if shell.profileDialog}<ProfileDialog asked={shell.profileDialog} spaces={shell.spaces} profiles={shell.profiles ?? []} {send} />{/if}
     {#if shell.dialog}{#key shell.dialog.title}<Dialog dialog={shell.dialog} {send} />{/key}{/if}
-    <Tips off={over || !!drag.id} cards={!!shell.tabCards} edge={reveal ? column : beside ? width + off : 0} width={around} height={tall} {cover} />
-    {#if shell.tabCards && beside && !reveal}<TabCard off={over || !!drag.id} rows={anyRow} picks={shell.picks?.ids ?? []} renaming={shell.renaming} open={space.selectedTab} splits={!!row} blank={!!shell.standalone} x={off + width} height={tall} {cover} {send} />{/if}
+    <Tips off={over || !!drag.id} cards={!!shell.tabCards} edge={reveal ? column : beside ? width + off : 0} {right} width={around} height={tall} {cover} />
+    {#if shell.tabCards && beside && !reveal}<TabCard off={over || !!drag.id} rows={anyRow} picks={shell.picks?.ids ?? []} renaming={shell.renaming} open={space.selectedTab} splits={!!row} blank={!!shell.standalone} x={right ? around - off - width : off + width} {right} height={tall} {cover} {send} />{/if}
     {#if shell.toast}{#key shell.toast.n}<output {@attach cover()} in:fade={{ duration: 120 }} out:fade={{ duration: 180 }}>{#if shell.toast.tab}<button onclick={() => send({ do: "library", title: "view", id: shell!.toast!.tab })}>{shell.toast.text}</button>{:else if shell.toast.updates}<button onclick={() => send({ do: "update", title: "banner" })}>{shell.toast.text}</button>{:else}{shell.toast.text}{/if}</output>{/key}{/if}
-    {#if shell.caption}<WindowButtons dark={space.palette.dark} bar={corner?.bar} {told} {send} />{/if}
+    {#if buttoned}<WindowButtons dark={space.palette.dark} bar={right && beside ? undefined : corner?.bar} {told} {send} />{/if}
   </div>
 {/if}
 
 <style>
   .window { position: relative; isolation: isolate; display: flex; height: 100vh; overflow: hidden; color: var(--ink); }
+  .window.right { flex-direction: row-reverse; }
   .side { display: flex; flex: none; }
   .receding > :global(aside) { scale: var(--shrink); opacity: var(--fade); transform-origin: var(--about); }
   .receding :global(.lights) { visibility: hidden; }
@@ -558,10 +567,13 @@
   /* [FloatingSidebarController] 6 px inside the edge: the page has the rest. */
   .handle.floating { position: absolute; z-index: 3; top: 5px; bottom: 5px; width: 6px; margin: 0; }
   .out { position: absolute; left: 0; top: 0; bottom: 0; pointer-events: none; }
+  .right .out { left: auto; right: 0; }
   /* The card is the page alone (Settings ▸ toolbar off, Arc's default), contentInset from the window's edges. */
   main { position: relative; flex: 1; min-width: 0; margin: var(--pageTop) var(--contentInset) var(--contentInset) 0; border-radius: var(--contentCornerRadius); box-shadow: 0 2px 6px rgb(0 0 0 / 0.25); }
   main.alone { margin-left: var(--contentInset); }
-  main.bare { box-shadow: none; }
+  .right main { margin-inline: var(--contentInset) 0; }
+  .right main.alone { margin-right: var(--contentInset); }
+  main.bare, main.fills { box-shadow: none; }
   main.blank { background: var(--emptyCard); }
   .over { position: absolute; inset: 0; }
   .strip { position: absolute; top: 0; right: 0; }
@@ -572,5 +584,5 @@
   .window.full > :global(:not(output)) { opacity: 0; }
   output.little { right: 8px; top: 8px; background: linear-gradient(rgb(41 18 77), rgb(33 16 61)); box-shadow: inset 0 0 0 1px rgb(33 14 66), 0 6px 22px rgb(0 0 0 / 0.3); }
   .caption output.little { right: calc(8px + 3 * var(--captionWidth)); }
-  output { position: absolute; z-index: 6; right: 22px; top: var(--hangTop); padding: 9px 14px; border-radius: 10px; font-size: 13px; font-weight: 500; color: #fff; background: rgb(26 26 26 / 0.92); box-shadow: 0 6px 22px rgb(0 0 0 / 0.3); }
+  output { position: absolute; z-index: 6; right: calc(22px + var(--sideRight, 0px)); top: var(--hangTop); padding: 9px 14px; border-radius: 10px; font-size: 13px; font-weight: 500; color: #fff; background: rgb(26 26 26 / 0.92); box-shadow: 0 6px 22px rgb(0 0 0 / 0.3); }
 </style>

@@ -942,6 +942,14 @@ bool CraView::FillsScreen() const {
   return browser_ && ExclusiveAccessManager::From(browser_)->fullscreen_controller()->IsFullscreenForBrowser();
 }
 
+bool CraView::WindowFillsScreen() const {
+  return FillsScreen() && !ExclusiveAccessManager::From(browser_)->fullscreen_controller()->IsTabFullscreen();
+}
+
+bool CraView::PageFillsScreen() const {
+  return GetWidget() && GetWidget()->IsFullscreen() && !WindowFillsScreen();
+}
+
 void CraView::RemovedFromWidget() {
   DropFindBars();
   widget_.Reset();
@@ -1046,6 +1054,7 @@ void CraView::OnInterfaceMessage(const std::string& json) {
   if (*verb == "pageBounds") {
     const auto number = [&](std::string_view key) { return command->FindDouble(key).value_or(0); };
     page_bounds_ = gfx::ToEnclosedRect(gfx::RectF(number("x"), number("y"), number("width"), number("height")));
+    panes_.set_corner(static_cast<float>(command->FindDouble("corner").value_or(Panes::kCorner)));
     Relayout();
   } else if (*verb == "peekPlace") {
     const std::string* id = command->FindString("id");
@@ -1785,11 +1794,11 @@ void CraView::TellPointer(bool pressed) {
                              .Set("n", (pressed ? 1 : 0) | (over ? 2 : 0) | (widget->IsActive() ? 4 : 0)));
   if (now != pointer_) {
     pointer_ = now;
-    const int ms = cra_desktop::PointerMs(at.x(), /*resting=*/false);
+    const int ms = cra_desktop::PointerMs(at.x(), width(), /*resting=*/false);
     looks_ = cra_desktop::PointerLooks(ms);
     LookAtPointerEvery(ms);
   } else if (looks_-- <= 0) {
-    LookAtPointerEvery(cra_desktop::PointerMs(at.x(), /*resting=*/true));
+    LookAtPointerEvery(cra_desktop::PointerMs(at.x(), width(), /*resting=*/true));
     // Then once in a while: what held the sidebar out may be over.
     if (looks_ > -8) {
       return;
@@ -2252,7 +2261,7 @@ void CraView::Stack() {
   if (!parent()) {
     return;
   }
-  const bool peeks = !peek_.empty() && ActiveTab() == peek_ && !GetWidget()->IsFullscreen();
+  const bool peeks = !peek_.empty() && ActiveTab() == peek_ && !PageFillsScreen();
   const bool front = overlay_ || !notice_.empty() || peeks;
   const size_t last = parent()->children().size() - 1;
   parent()->ReorderChildView(this, front ? last : 0);
@@ -2275,7 +2284,7 @@ void CraView::Stack() {
   }
   if (!overlay_ && front && page_bounds_) {
     NoticePlaces places{.parts = notice_};
-    if (GetWidget()->IsFullscreen()) {
+    if (PageFillsScreen()) {
       places.pages.push_back(GetLocalBounds());
     } else if (peeks) {
       if (peek_seen_ && peek_bounds_) {

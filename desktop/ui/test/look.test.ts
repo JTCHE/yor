@@ -1,0 +1,144 @@
+// Settings ▸ Design in the window. The numbers are CraCore's (DesktopAppearanceTests).
+import { flushSync } from "svelte";
+import { describe, expect, it } from "vitest";
+import { iconSize, squeezed, widths } from "../src/dock";
+import { favoriteColumns, favoriteGrid } from "../src/favorites";
+import type { Look, SettingRow, ShellState } from "../src/host";
+import { fill, mainColour, outline, rim, sample } from "../src/tints";
+import fits from "./fit-samples.json";
+import samples from "./tint-samples.json";
+import { inSpace, theWindow } from "./window";
+
+describe("what CraCore says", () => {
+  it.each(samples)("the colours of $name", (s) => {
+    expect(sample(s.rgba, s.side)).toEqual(s.sample);
+    expect(mainColour(s.rgba) ?? null).toBe(s.main);
+    for (const dark of [false, true]) {
+      const it = dark ? s.dark : s.light;
+      expect(rim(s.main ?? undefined, dark)).toEqual({ colour: it.rim, alpha: it.rimAlpha });
+      expect(fill(s.main ?? undefined, dark)).toEqual({ colour: it.fill, alpha: it.fillAlpha });
+      expect(outline(s.sample, dark)).toEqual(it.logo);
+    }
+  });
+  it("the dock's cells", () => {
+    for (const d of fits.dock) {
+      expect(widths(d.count, 1, d.room, d.narrow)).toEqual(d.widths);
+      expect(squeezed(d.count, d.room, d.narrow)).toBe(d.squeezed);
+      expect(iconSize(d.widths.at(-1)!)).toBe(d.icon);
+    }
+  });
+  it("the favorites in a narrow sidebar", () => {
+    for (const [count, width, most, narrow, tall, columns, gap, height] of fits.tiles as number[][]) {
+      expect(favoriteColumns(count!, width!, most, !!narrow)).toBe(columns);
+      const grid = favoriteGrid(count!, width!, most, false, !!narrow, tall);
+      expect([grid.gap, grid.height ?? tall]).toEqual([gap, height]);
+    }
+  });
+});
+
+describe("Settings ▸ Design", () => {
+  const w = theWindow();
+  const look = (l: Partial<Look>) => w.retell((s) => ({ ...s, look: { margin: 10, corner: 6, ...l } }));
+  const win = () => document.querySelector<HTMLElement>(".window")!;
+  it("changes the look's variables, and only those", () => {
+    expect(win().style.getPropertyValue("--rowHeight")).toBe("");
+    look({ css: { rowHeight: 32, contentInset: 0, contentCornerRadius: 0 }, margin: 0, corner: 0, fills: true });
+    expect(win().style.getPropertyValue("--rowHeight")).toBe("32px");
+    expect(document.querySelector("main")!.classList.contains("fills")).toBe(true);
+  });
+  it("lights the open tab, in the space's own light", () => {
+    const lit = (fill: string) => ({ fill, top: "#fff", bottom: "#000", glow: "#0003", blur: 30, drop: 0.5 });
+    look({ glow: { light: lit("#ffffffb3"), dark: lit("#12121280") } });
+    const section = document.querySelector<HTMLElement>("section.glows")!, dark = w.now.spaces.find((s) => s.id === w.now.focusedSpace)!.palette.dark;
+    expect(section.style.getPropertyValue("--openTab")).toBe(dark ? "#12121280" : "#ffffffb3");
+    expect(section.style.getPropertyValue("--lit")).toBe("0 0.5px 30px #0003");
+    expect(section.querySelectorAll(".row.selected > .lit").length).toBe(1);
+  });
+  it("fades what isn't loaded", () => {
+    w.retell((s) => inSpace(s, { favorites: s.spaces[0]!.favorites.map((f, i) => ({ ...f, faded: !i })), today: s.spaces[0]!.today.map((r, i) => ({ ...r, faded: i === 1 })) }));
+    expect(document.querySelectorAll(".favorites button.faded").length).toBe(1);
+    expect(document.querySelectorAll("nav .row.faded").length).toBe(1);
+  });
+  it("gives the open favorite its site's rim, or all its logo's colours", () => {
+    const open = (s: ShellState) => inSpace(s, { selectedTab: s.spaces[0]!.favorites[0]!.id });
+    const tile = () => document.querySelector<HTMLElement>(".favorites button.selected")!.style;
+    w.retell(open);
+    const dark = w.now.spaces.find((s) => s.id === w.now.focusedSpace)!.palette.dark;
+    expect(tile().getPropertyValue("--rim")).toBe(dark ? "#FFFFFF" : "#000000");
+    expect(tile().getPropertyValue("--rimAlpha")).toBe(dark ? "0.14" : "0.17");
+    look({ logoOutline: true });
+    expect(tile().getPropertyValue("--rim")).toContain("conic-gradient(");
+    expect(tile().getPropertyValue("--rimAlpha")).toBe("0.72");
+  });
+  it("paints a favorite's tile from its menu", () => {
+    const id = w.now.spaces[0]!.favorites[0]!.id;
+    w.menu(document.querySelector(".favorites button")!);
+    w.choose("Tile Color", "Red");
+    expect(w.last("act")).toEqual({ do: "act", id, title: "tile:#FF453A" });
+    w.retell((s) => inSpace(s, { favorites: s.spaces[0]!.favorites.map((f, i) => (i ? f : { ...f, tile: "#123456" })) }));
+    const tile = document.querySelector<HTMLElement>(".favorites button.painted")!;
+    expect(tile.style.getPropertyValue("--tile")).toBe("#123456");
+    // White over a dark one.
+    expect(tile.style.getPropertyValue("--shade")).toBe("rgb(255 255 255 / 0.12)");
+    w.menu(tile);
+    w.choose("Tile Color");
+    expect(w.items(document.querySelector(".menu.under")!)).toContain("Custom✓");
+    const other = document.querySelector<HTMLInputElement>(".menu.under input[type=color]")!;
+    other.value = "#abcdef";
+    other.dispatchEvent(new Event("change", { bubbles: true }));
+    flushSync();
+    expect(w.last("act")).toEqual({ do: "act", id, title: "tile:#ABCDEF" });
+    expect(document.querySelector(".menu")).toBeNull();
+  });
+  it("has three sliders in a row, and a menu that takes several ticks", () => {
+    const rows: SettingRow[] = [
+      { id: "tabSize", title: "Tab size", detail: "", value: "", lines: [{ id: "tabHeight", title: "Height", detail: "", value: "40", range: [28, 44] }, { id: "cornerRoundness", title: "Corners", detail: "", value: "100", range: [0, 200], step: 10, unit: "%" }] },
+      { id: "fadeUnloadedTabs", title: "Fade", detail: "", value: "pinned", ticks: true, options: [{ value: "off", title: "Off" }, { value: "favorites", title: "Favorites", rule: true }, { value: "pinned", title: "Pinned tabs" }] },
+    ];
+    w.retell((s) => ({ ...s, settings: { page: "sidebar", tab: "design", tabs: [{ id: "design", title: "Design", first: "sidebar", pages: [] }], sections: [{ rows }] } }));
+    const [height, corners] = [...document.querySelectorAll<HTMLInputElement>("[data-row=tabSize] input")];
+    expect(corners!.step).toBe("10");
+    expect(corners!.nextElementSibling!.textContent).toBe("100%");
+    height!.value = "32";
+    height!.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(w.last("setSetting")).toEqual({ do: "setSetting", title: "tabHeight", url: "32" });
+    const tick = (n: number) => { document.querySelectorAll<HTMLElement>("[role=menuitemcheckbox]")[n]!.click(); return (w.last("setSetting") as { url?: string }).url; };
+    expect(document.querySelector(".ticks summary")!.textContent).toBe("Pinned tabs");
+    expect(tick(1)).toBe("favorites,pinned");
+    expect(tick(2)).toBe("off");
+    expect(tick(0)).toBe("off");
+  });
+  it("puts the sidebar on the right, under Windows' buttons", () => {
+    const floating = { placed: false, edge: 0.3, spring: [1134, 54, 9.1], margin: 5, corner: 12 };
+    const tell = w.retell((s) => ({ ...s, caption: true, sidebar: true, sidebarWidth: 264, addressInBar: false, navigationInBar: false, look: { margin: 10, corner: 6, right: true } }));
+    const main = () => document.querySelector("main")!, strip = () => document.querySelector<HTMLElement>(".strip")!, header = () => document.querySelector("aside header")!;
+    expect(win().classList.contains("right")).toBe(true);
+    // The page has the window's whole height, and the strip over it ends where the sidebar starts.
+    expect(win().style.getPropertyValue("--pageTop")).toBe("10px");
+    expect([strip().style.left, strip().style.right]).toEqual(["0px", "264px"]);
+    // Its own row is lower where the buttons leave it no room.
+    expect([...header().classList]).toEqual(expect.arrayContaining(["topped", "lowered"]));
+    tell({ ...w.now, sidebarWidth: 320 });
+    expect(header().classList.contains("lowered")).toBe(false);
+    // Hidden, the buttons are over the page again.
+    tell({ ...w.now, sidebar: false });
+    expect(win().style.getPropertyValue("--pageTop")).toBe("32px");
+    expect(strip().style.right).toBe("0px");
+    tell({ ...w.now, floating });
+    expect(document.querySelector("aside.floating")!.classList.contains("right")).toBe(true);
+    const handle = document.querySelector<HTMLElement>(".handle.floating")!;
+    expect([handle.style.left, handle.style.right]).toEqual(["", "319px"]);
+    expect(main().classList.contains("alone")).toBe(true);
+  });
+  it("leaves the screen to the page of a full screen window", () => {
+    const tell = w.retell((s) => ({ ...s, caption: true, sidebar: true }));
+    expect(document.querySelectorAll("[data-caption]").length).toBe(3);
+    tell({ ...w.now, fullScreen: true });
+    expect(document.querySelector("[data-caption]")).toBeNull();
+    expect(document.querySelector(".strip")).toBeNull();
+    expect(win().style.getPropertyValue("--pageTop")).toBe("10px");
+    tell({ ...w.now, sidebar: false, look: { margin: 0, corner: 0, fills: true, css: { contentInset: 0, contentCornerRadius: 0 } } });
+    expect(win().style.getPropertyValue("--pageTop")).toBe("0px");
+    expect(w.last("pageBounds")).toMatchObject({ corner: 0 });
+  });
+});

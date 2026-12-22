@@ -3,7 +3,11 @@ import Testing
 @testable import CraCore
 
 @Suite struct DesktopSettingsTests {
-    private static let ids = DesktopSettings.Page.allCases.flatMap { DesktopSettings.sections($0, AppSettings()).flatMap(\.rows).filter { $0.button == nil && $0.buttons == nil }.map(\.id) }
+    private static func rows(_ settings: AppSettings) -> [DesktopSettings.Row] {
+        let all: [DesktopSettings.Row] = DesktopSettings.Page.allCases.flatMap { DesktopSettings.sections($0, settings).flatMap(\.rows) }
+        return all.flatMap { $0.lines ?? [$0] }
+    }
+    private static let ids: [String] = rows(AppSettings()).filter { $0.button == nil && $0.buttons == nil }.map(\.id)
 
     @Test func everyPageOfSwitchesHasRows() {
         for page in DesktopSettings.Page.allCases where page != .shortcuts && page != .profiles {
@@ -16,10 +20,10 @@ import Testing
     /// Each value a row offers is what it shows once set, and what a saved file brings back.
     @Test(arguments: ids) func setsEveryValue(id: String) throws {
         func row(_ settings: AppSettings) throws -> DesktopSettings.Row {
-            try #require(DesktopSettings.Page.allCases.flatMap { DesktopSettings.sections($0, settings).flatMap(\.rows) }.first { $0.id == id })
+            try #require(Self.rows(settings).first { $0.id == id })
         }
         let start = try row(AppSettings())
-        let values = start.options?.map(\.value) ?? start.range.map { $0.map(String.init) } ?? ["on", "off"]
+        let values = start.options?.map(\.value) ?? start.range.map { $0.map(String.init) + [start.value] } ?? ["on", "off"]
         #expect(values.contains(start.value))
         for value in values {
             let changed = try #require(DesktopSettings.setting(id, to: value, in: AppSettings()))
@@ -135,10 +139,11 @@ import Testing
     /// DesignPages.swift and TabsLinksPages.swift: the rows, and the one that hangs on another.
     @Test func designAndTabsHaveTheMacsRows() throws {
         func ids(_ page: DesktopSettings.Page, _ settings: AppSettings = AppSettings()) -> [String] { DesktopSettings.sections(page, settings).flatMap(\.rows).map(\.id) }
-        #expect(ids(.sidebar) == ["spaceHeader", "floatingSidebarOutline", "libraryClickBesideCloses", "sidebarPlayer", "nowPlayingTint", "favoritesPerRow", "stretchLastFavoritesRow", "folderCards", "showLoadedTabsInClosedFolders", "tabColors", "tabHoverCard", "swipeBetweenSpaces"])
+        #expect(ids(.sidebar) == ["spaceHeader", "sidebarSide", "floatingSidebarOutline", "libraryClickBesideCloses", "sidebarPlayer", "nowPlayingTint", "tabSize", "tabColors", "selectedTabGlow", "tabHoverCard", "swipeBetweenSpaces", "favoriteLogoOutline", "favoritesPerRow", "stretchLastFavoritesRow", "narrowSidebar",
+                                  "folderCards", "showLoadedTabsInClosedFolders"])
         let never = try #require(DesktopSettings.setting("spaceHeader", to: "never", in: AppSettings()))
         #expect(!never.showSpaceHeader && SpaceHeaderChoice(never) == .never && DesktopSettings.setting("spaceHeader", to: "sometimes", in: never) == nil)
-        let row = try #require(DesktopSettings.sections(.sidebar, AppSettings())[1].rows.first)
+        let row = try #require(DesktopSettings.sections(.sidebar, AppSettings())[2].rows.first { $0.id == "favoritesPerRow" })
         #expect(row.range == [4, 8] && row.value == "4")
         #expect(DesktopSettings.setting("favoritesPerRow", to: "99", in: AppSettings())?.favoritesPerRow == 8 && DesktopSettings.setting("favoritesPerRow", to: "x", in: AppSettings()) == nil)
         var settings = AppSettings()
@@ -149,6 +154,25 @@ import Testing
         settings.showToolbar = true
         #expect(ids(.behavior, settings).contains("sidebarCloseDirection") && ids(.addressBar, settings) == ["editAddressInPlace", "suggestionsUnderToolbarAddress", "toolbarShowsFullURL"])
         #expect(DesktopSettings.setting("sidebarCloseDirection", to: "above", in: settings)?.sidebarCloseDirection == .above)
+    }
+
+    /// DesignPages.swift's Tab size, Page edges, and the menu that takes several ticks.
+    @Test func sizesEdgesAndFadesAreSetAsOnTheMac() throws {
+        let size = try #require(DesktopSettings.sections(.sidebar, AppSettings()).flatMap(\.rows).first { $0.id == "tabSize" })
+        #expect(size.lines?.map(\.title) == ["Height", "Text", "Corners"] && size.lines?.map(\.range) == [[28, 44], [11, 16], [0, 200]])
+        #expect(size.lines?.map(\.value) == ["40", "14", "100"] && size.lines?.last?.step == 10 && size.lines?.last?.unit == "%")
+        #expect(DesktopSettings.setting("tabHeight", to: "99", in: AppSettings())?.tabHeight == 44)
+        func pages(_ settings: AppSettings) -> [String] { DesktopSettings.sections(.pages, settings).flatMap(\.rows).map(\.id) }
+        #expect(!pages(AppSettings()).contains("edgeToEdgeRoundedCorners"))
+        let edge = try #require(DesktopSettings.setting("pageEdges", to: "0", in: AppSettings()))
+        #expect(edge.edgeToEdgeContent && pages(edge).starts(with: ["pageEdges", "edgeToEdgeRoundedCorners"]))
+        let back = try #require(DesktopSettings.setting("pageEdges", to: "4", in: edge))
+        #expect(!back.edgeToEdgeContent && back.pageMargin == 4)
+        let two = try #require(DesktopSettings.setting("fadeUnloadedTabs", to: "favorites,today", in: AppSettings()))
+        #expect(two.fadeUnloadedFavorites && two.fadeUnloadedTodayTabs && !two.fadeUnloadedPinnedTabs)
+        let row = try #require(DesktopSettings.sections(.behavior, two).flatMap(\.rows).first { $0.id == "fadeUnloadedTabs" })
+        #expect(row.value == "favorites,today" && row.ticks == true && row.options?.map(\.title) == ["Off", "Favorites", "Pinned tabs", "Today tabs"])
+        #expect(DesktopSettings.setting("fadeUnloadedTabs", to: "favorites,nonsense", in: two) == nil)
     }
 
     /// #1089's search over these rows; a hidden one lights the one it hangs on.

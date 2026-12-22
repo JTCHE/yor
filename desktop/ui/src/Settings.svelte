@@ -54,6 +54,11 @@
     menu.value = row.value;
     send({ do: "setSetting", title: row.id, url });
   }
+  /** One more or one less; the first of them is none. */
+  function tick(r: SettingRow, value: string, none: boolean) {
+    const first = r.options![0]!.value, on = r.value.split(",").filter((v) => v !== first), next = none ? [] : on.includes(value) ? on.filter((v) => v !== value) : [...on, value];
+    send({ do: "setSetting", title: r.id, url: r.options!.map((o) => o.value).filter((v) => next.includes(v)).join(",") || first });
+  }
   const focus = (node: HTMLElement): void => { node.focus(); };
 
   // The search [SettingsSearchField]: its field takes the tabs' place, and what it finds the page's.
@@ -87,6 +92,10 @@
   });
 </script>
 
+{#snippet slider(r: SettingRow)}
+  <!-- [SettingsPointsSlider] -->
+  <input type="range" min={r.range![0]} max={r.range![1]} step={r.step ?? 1} value={r.value} aria-label={r.title} oninput={(e) => send({ do: "setSetting", title: r.id, url: e.currentTarget.value })} /><output class={{ unit: r.unit }}>{r.value}{r.unit}</output>
+{/snippet}
 {#snippet cards()}
     {#each settings.sections as section}
       {#if section.title}<h3 class="over">{section.title}</h3>{/if}
@@ -97,7 +106,7 @@
               <button role="radio" aria-checked={o.value === r.value} aria-label={o.label} onclick={() => send({ do: "setSetting", title: r.id, url: o.value })}><i><SettingsArt name={o.value} /></i><b>{o.title}</b><small>{o.detail}</small></button>
             {/each}</div>
           {:else}
-          <svelte:element this={r.button || r.buttons || r.note !== undefined ? "div" : "label"} class={["setting", { lit: lit === r.id }]} data-row={r.id}>
+          <svelte:element this={r.button || r.buttons || r.lines || r.ticks || r.note !== undefined ? "div" : "label"} class={["setting", { lit: lit === r.id }]} data-row={r.id}>
             <span><b class={{ dim: r.note !== undefined, failed: r.failed }}>{r.title}</b>{#if r.detail}<small>{r.detail}</small>{/if}</span>
             {#if r.button}<button class="plain" aria-label="{r.title}: {r.button}" disabled={r.busy} onclick={() => send({ do: "setSetting", title: r.id, url: "" })}>{r.button}</button>
             {:else if r.buttons}{#each r.buttons as b (b.value)}<button class="plain" aria-label="{r.title}: {b.title}" disabled={r.busy} onclick={() => send({ do: "setSetting", title: b.value, url: "" })}>{b.title}</button>{/each}
@@ -106,8 +115,15 @@
               <!-- A segmented picker, as on the Mac. -->
               <span class="segments" role="radiogroup" aria-label={r.title}>{#each r.options as o (o.value)}<button role="radio" aria-checked={o.value === r.value} onclick={() => send({ do: "setSetting", title: r.id, url: o.value })}>{o.title}</button>{/each}</span>
             {:else if r.placeholder !== undefined}<input class="field" value={r.value} placeholder={r.placeholder} aria-label={r.title} spellcheck="false" autocomplete="off" onchange={(e) => send({ do: "setSetting", title: r.id, url: e.currentTarget.value })} />
-            {:else if r.range}<!-- [SettingsPointsSlider] -->
-              <input type="range" min={r.range[0]} max={r.range[1]} value={r.value} aria-label={r.title} oninput={(e) => send({ do: "setSetting", title: r.id, url: e.currentTarget.value })} /><output>{r.value}</output>
+            {:else if r.range}{@render slider(r)}
+            {:else if r.lines}<span class="lines">{#each r.lines as l (l.id)}<label><small>{l.title}</small>{@render slider(l)}</label>{/each}</span>
+            {:else if r.ticks}
+              <!-- A menu whose items are ticked, several at once. -->
+              <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+              <details class="ticks" onfocusout={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) e.currentTarget.open = false; }} onkeydown={(e) => { if (e.key === "Escape" && e.currentTarget.open) { e.preventDefault(); e.currentTarget.open = false; e.currentTarget.querySelector("summary")?.focus(); } }}>
+                <summary aria-label={r.title}>{(r.options ?? []).filter((o) => r.value.split(",").includes(o.value)).map((o) => o.title).join(", ")}</summary>
+                <div role="menu">{#each r.options ?? [] as o, i (o.value)}{#if o.rule}<hr />{/if}<button role="menuitemcheckbox" aria-checked={r.value.split(",").includes(o.value)} onclick={() => tick(r, o.value, !i)}>{o.title}</button>{/each}</div>
+              </details>
             {:else if r.options}
               <select value={r.value} aria-label={r.title} disabled={r.busy} onchange={(e) => choose(e.currentTarget, r)}>{#each r.options as o (o.value)}{#if o.rule}<hr />{/if}<option value={o.value}>{o.title}</option>{/each}</select>
             {:else}<input type="checkbox" role="switch" checked={r.value === "on"} disabled={r.busy} onchange={(e) => send({ do: "setSetting", title: r.id, url: e.currentTarget.checked ? "on" : "off" })} />{/if}
@@ -238,6 +254,16 @@
   .lit::before { opacity: 0.18; transition-duration: 0.15s; }
   input[type=range] { width: 120px; accent-color: var(--accent); }
   output { width: 24px; font-size: 11px; font-variant-numeric: tabular-nums; text-align: right; color: var(--dim); }
+  output.unit { width: 32px; white-space: pre; }
+  .setting .lines { flex: none; display: grid; gap: 4px; }
+  .lines label { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+  .ticks { position: relative; flex: none; }
+  .ticks summary { max-width: 240px; padding: 3px 8px; border-radius: 6px; background: light-dark(#fff, rgb(255 255 255 / 0.1)); box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; list-style: none; }
+  .ticks summary::after { content: "⌄"; margin-left: 8px; color: var(--dim); }
+  .ticks [role=menu] { position: absolute; z-index: 2; right: 0; top: calc(100% + 4px); min-width: 180px; padding: 5px; border-radius: 10px; background: light-dark(#f6f6f6, #28282a); box-shadow: 0 8px 28px rgb(0 0 0 / 0.28), 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.2), rgb(255 255 255 / 0.2)); }
+  .ticks button { display: block; width: 100%; padding: 4px 9px 4px 25px; border-radius: 5px; text-align: left; }
+  .ticks [aria-checked=true]::before { content: "✓"; display: inline-block; width: 16px; margin-left: -16px; }
+  .ticks button:hover, .ticks button:focus-visible { background: light-dark(#2f7cf6, #2f6fe0); color: #fff; outline: 0; }
   .halves { flex: 1; min-height: 0; display: flex; }
   nav { flex: none; display: flex; flex-direction: column; gap: 2px; width: 179px; padding: 16px 10px 0; border-right: 1px solid light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.08)); }
   nav button { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 7px; color: var(--dim); }

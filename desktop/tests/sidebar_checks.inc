@@ -176,6 +176,21 @@ void Hung() {
   Expect(!Has("\"swipeOff\":") && Send("{\"do\":\"setSetting\",\"title\":\"swipeBetweenSpaces\",\"url\":\"off\"}") && Has("\"swipeOff\":true"), "no swipe between spaces");
 }
 
+// Settings > Design: what isn't Arc's is told once, and nothing when all is.
+void Look() {
+  const auto set = [](const char* what, const char* to) { return Send(std::string("{\"do\":\"setSetting\",\"title\":\"") + what + "\",\"url\":\"" + to + "\"}"); };
+  Expect(!Has("\"look\":{\"corner\""), "Arc's look needs no word");
+  Expect(set("pageEdges", "0") && Has("\"look\":{\"corner\"") && Has("\"margin\":0") && set("pageEdges", "10") && !Has("\"look\":{\"corner\""), "the page's margin");
+  Expect(set("sidebarSide", "on") && Has("\"right\":true") && set("sidebarSide", "off") && !Has("\"look\":{\"corner\""), "the sidebar on the right");
+  // The window has the screen: with the sidebar hidden the page fills it, and it reaches out from the edge.
+  Expect(Send("{\"do\":\"windowFrame\",\"on\":true}") && Has("\"fullScreen\":true") && !Has("\"fills\":true"), "a full screen window keeps its sidebar");
+  Expect(Send("{\"do\":\"perform\",\"title\":\"toggleSidebar\"}") && Has("\"fills\":true") && Has("\"margin\":0") && Has("\"tracks\":true"), "without it the page has it all");
+  Expect(Send("{\"do\":\"perform\",\"title\":\"toggleSidebar\"}") && Send("{\"do\":\"windowFrame\",\"x\":40,\"y\":50,\"width\":900,\"height\":600,\"screen\":[0,0,1920,1080]}") && !Has("\"fullScreen\":true") && !Has("\"look\":{\"corner\""), "and back");
+  const std::string emu = IdOf("Emu");
+  Expect(Act(emu, "tile:#FF453A") && Has("\"tile\":\"#FF453A\"") && Act(emu, "tile:") && !Has("\"tile\":\"#FF453A\""), "a favorite's own colour, and back");
+  Expect(!Act(emu, "tile:red"), "only a colour");
+}
+
 void Sidebar() {
   PickedTabs();
   RowMenus();
@@ -185,4 +200,5 @@ void Sidebar() {
   ClearedToday();
   TornOff();
   Hung();
+  Look();
 }

@@ -1,0 +1,56 @@
+// Settings ▸ Design on real pages: the page's margin and corners, the sidebar on the right, a full screen window, faded tabs.
+import { go, page, pages, picture, real, sleep, start, test, until } from "./browser.mjs";
+
+pages["/one"] = `<title>One</title><body style="margin:0;background:#ffe9c4"><h1>One</h1>`;
+pages["/two"] = "<title>Two</title><h1>Two</h1>";
+
+test("look_test", async () => {
+  const ui = await start("--window-size=1000,700", "--window-position=100,50");
+  for (const path of ["/one", "/two"]) { await ui.key("t", 84, { ctrl: true }); await go(ui, path); }
+  const two = await page("/two");
+  const [x, y] = await ui.eval("[screenX + (outerWidth - innerWidth) / 2, screenY + (outerHeight - innerHeight) / 2]");
+  const to = (px, py = 300) => real(`move ${x + px} ${y + py}`);
+  const set = (title, url) => ui.eval(`craEngine.send(${JSON.stringify(JSON.stringify({ do: "setSetting", title, url }))})`);
+  const perform = (title) => ui.eval(`craEngine.send(${JSON.stringify(JSON.stringify({ do: "perform", title }))})`);
+  const box = (what) => ui.eval(`(() => { const r = document.querySelector(${JSON.stringify(what)})?.getBoundingClientRect(); return r && [r.x, r.y, r.width, r.height]; })()`);
+  const wide = () => two.eval("innerWidth"), around = await ui.eval("innerWidth");
+
+  const beside = await wide();
+  await set("pageEdges", "0");
+  await until("the page reaches the window's edges", async () => (await wide()) === beside + 10);
+  await set("pageEdges", "20");
+  await until("or is further in", async () => (await wide()) === beside - 10);
+  await set("pageEdges", "10");
+  await until("Arc's again", async () => (await wide()) === beside);
+
+  await set("sidebarSide", "on");
+  await until("the sidebar goes to the right", async () => (await box("aside"))[0] === around - (await box("aside"))[2]);
+  await until("the page keeps its width", async () => (await box("main"))[0] === 10 && (await wide()) === beside);
+  await sleep(300);
+  picture("right");
+  await perform("toggleSidebar");
+  await until("hidden", async () => !(await box("aside")));
+  await to(3);
+  await sleep(500);
+  if (await box("aside")) throw new Error("the left edge has nothing");
+  await to(around - 3);
+  await until("it comes out at the right", async () => !!(await box("aside.floating")));
+  await sleep(500);
+  const at = await box("aside.floating");
+  if (at[0] + at[2] !== around - 5) throw new Error(`5 px in: ${at}`);
+  await to(300);
+  await until("and goes back", async () => !(await box("aside")));
+  await set("sidebarSide", "off");
+
+  await ui.eval(`craEngine.send(JSON.stringify({ do: "fullScreenWindow" }))`);
+  await until("the page has the whole screen", () => two.eval("innerWidth === screen.width && innerHeight === screen.height"));
+  await real("move 1 300");
+  await until("the hidden sidebar comes out over it", async () => !!(await box("aside.floating")));
+  await sleep(400);
+  picture("full");
+  await perform("toggleSidebar");
+  await until("docked, the page makes room", async () => (await two.eval("innerWidth")) < (await ui.eval("innerWidth")) - 200);
+  if (await ui.eval(`!!document.querySelector("[data-caption]")`)) throw new Error("a full screen window has no buttons");
+  await ui.eval(`craEngine.send(JSON.stringify({ do: "fullScreenWindow" }))`);
+  await until("and back", async () => (await ui.eval("innerWidth")) === around);
+});

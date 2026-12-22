@@ -126,7 +126,7 @@
 </script>
 
 {#snippet folder()}
-  <div transition:place class={["row", "folder", mark, { ringed: ring === row.id, picked, cards: hand.cards, coloured: hand.cards && !row.expanded && row.tint && row.tint.id !== "neutral" }]} style:--box={row.tint?.box} role="presentation" draggable="true" ondragstart={start} ondragend={endDrag}
+  <div transition:place class={["row", "folder", mark, { faded: row.faded, ringed: ring === row.id, picked, cards: hand.cards, coloured: hand.cards && !row.expanded && row.tint && row.tint.id !== "neutral" }]} style:--box={row.tint?.box} role="presentation" draggable="true" ondragstart={start} ondragend={endDrag}
     ondragover={over} oncontextmenu={(e) => menu(e, row, pinned)}>
     <button class="open" style:padding-left={lead} style:color={row.tint?.title} aria-expanded={row.expanded === true} onclick={(e) => clickFolder(e, row, send)}>
       {#if row.kind !== "tabs" || hand.cards}<FolderGlyph {row} />{/if}
@@ -153,7 +153,7 @@
 
 {#if row.folder}
   <!-- [SidebarFolderCards] -->
-  {#if boxed}<div class="card" style:--box={row.tint?.box} style:--level={level} style:--depth={depth}>{@render folder()}</div>{:else}{@render folder()}{/if}
+  {#if boxed}<div class="card" style:--box={row.tint?.box} style:--boxCorner={level > 1 ? "var(--cardDeepCorner)" : level ? "var(--cardInnerCorner)" : "var(--cardCorner)"} style:--level={level} style:--depth={depth}>{@render folder()}</div>{:else}{@render folder()}{/if}
 {:else if drag.combine?.row === row.id && drag.tab}
   <!-- CombineDropPreview: the two side by side, the dragged one in a dashed box. -->
   <div class={["row", "combine", { leading: drag.combine.leading }]} role="presentation" ondragover={over}>
@@ -165,8 +165,9 @@
     <SplitRow {row} {selected} {pinned} {depth} {renaming} {send} />
   </div>
 {:else}
-  <div transition:place class={["row", look, { ringed: ring === row.id }, mark]} style:--tint={row.folder ? undefined : row.tint?.box} role="presentation" draggable="true" ondragstart={start}
+  <div transition:place class={["row", look, { ringed: ring === row.id, faded: row.faded }, mark]} style:--tint={row.folder ? undefined : row.tint?.box} role="presentation" draggable="true" ondragstart={start}
     ondragend={ended} ondragover={over} oncontextmenu={(e) => menu(e, row, pinned)} {@attach tip(() => ({ text: renaming === row.id ? "" : row.title, at: "pointer", tab: row, pinned }))}>
+    {#if look.selected}<i class="lit"></i>{/if}
     <!-- [RecordingDot] 7 px where the icon starts, which goes 14 px on. -->
     {#if row.recording}<i class="recording" style:left={lead} {@attach tip(() => ({ text: t("This tab is using your camera or microphone") }))}></i>{/if}
     <button class="open" style:padding-left={row.recording ? `calc(${lead} + 14px)` : lead} aria-current={row.id === selected ? "page" : undefined}
@@ -190,14 +191,19 @@
   /* [SidebarRowPress] */
   .row:active { scale: 0.992; }
   .row:hover { background-color: var(--hover); }
-  .selected, .selected:hover { background-color: var(--selected); }
+  .selected, .selected:hover { background-color: var(--openTab, var(--selected)); }
+  /* [SelectedTabLook] a hairline that fades from top to bottom, and a glow round it. */
+  .lit { position: absolute; inset: 0; border-radius: var(--tabFillCorner); box-shadow: var(--lit); pointer-events: none; }
+  .lit::before { content: ""; position: absolute; inset: 0; padding: 0.5px; border-radius: inherit; background: linear-gradient(var(--litTop, transparent), var(--litBottom, transparent)); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+  /* [UnloadedTabFade.opacity] */
+  .faded > .open > :global(*) { opacity: 0.5; }
   /* Its own colour, at Dia's strengths [TabRowView.baseFill]. */
   .tinted { background-color: color-mix(in srgb, var(--tint) 20%, transparent); }
   .tinted:hover { background-color: color-mix(in srgb, var(--tint) 32%, transparent); }
   .tinted.selected, .tinted.selected:hover { background-color: color-mix(in srgb, var(--tint) 30%, var(--selected)); }
   .picked, .picked:hover { background-color: var(--picked); }
   .card { --pad: 4px; position: relative; margin: 0 0 6px; padding: var(--pad) var(--pad) 3px; }
-  .card::before { content: ""; position: absolute; inset: 0 0 0 calc(min(var(--level), 1) * var(--indent)); border-radius: max(4px, calc(10px - 4px * var(--level))); background: var(--box); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--boxEdge) 10%, transparent); pointer-events: none; }
+  .card::before { content: ""; position: absolute; inset: 0 0 0 calc(min(var(--level), 1) * var(--indent)); border-radius: var(--boxCorner); background: var(--box); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--boxEdge) 10%, transparent); pointer-events: none; }
   .cards .title { flex: 0 1 auto; padding-right: 16px; font-weight: 600; }
   .cards:hover, .coloured { background-color: var(--box); }
   .card > .cards:hover { background-color: transparent; }

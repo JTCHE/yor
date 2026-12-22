@@ -32,6 +32,7 @@ extension DesktopSettings {
         all.blocksAdsAndTrackers = true
         all.followSidebarOrderOnClose = true
         all.sidebarPlayer = true
+        all.edgeToEdgeContent = true
         all.tabSleepTimerEnabled = true
         if !all.tabSleepForMemory { all.tabSleepForMemory = true }
         return all

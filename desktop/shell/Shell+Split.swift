@@ -74,7 +74,7 @@ extension Shell {
         var data = split?.split ?? SplitData()
         if let drag = dividerDrag, drag.split == split?.id { data = drag.now }
         return DesktopSplit(ids: store.paneTabIDs(for: selected), data: data, area: area,
-                            gap: PageMargin.splitGap(margin: PageMargin.arc, fillsWindow: false), grid: store.settings.splitGrid,
+                            gap: PageMargin.splitGap(margin: store.settings.pageMargin, fillsWindow: appearance?.fills == true), grid: store.settings.splitGrid,
                             stacking: store.settings.splitStacks, limit: store.splitPaneLimit, drop: paneDrop)
     }
 
@@ -171,7 +171,7 @@ extension Shell {
 
     private func proposal(for id: UUID, x: Double, y: Double) -> SplitDropProposal.Target? {
         guard let split, store.item(id)?.isTab == true, !split.ids.contains(id) else { return nil }
-        return split.proposal(x: x, y: y, sidebarSide: sidebarVisible)
+        return split.proposal(x: x, y: y, sidebarSide: sidebarVisible, sidebarOn: store.settings.sidebarSide)
     }
 
     private func divide(_ command: ShellCommand) -> Bool {

@@ -8,6 +8,10 @@
   import Favicon from "./Favicon.svelte";
   import { markRow } from "./drop";
   import { favoriteGrid } from "./favorites";
+  import { iconSource } from "./icons.svelte";
+  import { glow } from "./look";
+  import { isDark, tileStyle } from "./tints";
+  import { tintOf } from "./tints.svelte";
   import type { Command, Download, Row, ShellState, Space } from "./host";
   import { clickFavorite, clickHeader, hand } from "./hand.svelte";
   import { tip } from "./hangs";
@@ -82,17 +86,21 @@
   $effect.pre(() => {
     const now = floats;
     if (was && !now && shell.sidebar && node) {
-      const m = 5, over = { duration: moves() ? sidebarMs : 0, easing: "cubic-bezier(0.3, 0.7, 0.5, 1)" };
+      const m = shell.floating?.margin ?? 5, out = right ? "marginLeft" : "marginRight", over = { duration: moves() ? sidebarMs : 0, easing: "cubic-bezier(0.3, 0.7, 0.5, 1)" };
       docking = true;
-      node.animate([{ marginRight: `${-width}px`, transform: `translate(${m}px, ${m}px)` }, { marginRight: "0px", transform: "none" }], over).onfinish = () => { docking = false; settled(true); };
+      node.animate([{ [out]: `${-width}px`, transform: `translate(${right ? -m : m}px, ${m}px)` }, { [out]: "0px", transform: "none" }], over).onfinish = () => { docking = false; settled(true); };
     }
     was = now;
   });
   // What came last decides how it goes: Svelte asks once it is on its way out.
   /** Over a page whose bar has the address, the arrows and the button that shows the sidebar: its own row would be a hole. */
   const headless = $derived(floats && !!shell.caption && !!shell.addressInBar && !!shell.navigationInBar && !shell.floating?.placed && !shell.home);
-  const enter = (n: HTMLElement) => still ? { duration: 0 } : floats ? reveal(n, { spring: shell.floating?.placed ? undefined : shell.floating?.spring }) : sidebarSlide(n);
-  const leave = (n: HTMLElement) => n.classList.contains("floating") ? tuck(n) : sidebarSlide(n);
+  /** On the right [SidebarSide]: a mirror of the left, but for what is in it. */
+  const right = $derived(!!shell.look?.right);
+  /** The window's buttons are over its top there, and its own row beside them while it has the room. */
+  const topped = $derived(right && !!shell.caption && !shell.fullScreen), lowered = $derived(topped && !shell.navigationInBar && width < 290);
+  const enter = (n: HTMLElement) => still ? { duration: 0 } : floats ? reveal(n, { spring: shell.floating?.placed ? undefined : shell.floating?.spring, right }) : sidebarSlide(n, right);
+  const leave = (n: HTMLElement) => n.classList.contains("floating") ? tuck(n, right) : sidebarSlide(n, right);
 
   $effect(() => {
     void shell.reveals;
@@ -101,9 +109,15 @@
   });
   const lists = $state<Record<string, HTMLElement>>({});
   const findRow = (id: string) => { const all = (rows: Row[]): Row[] => rows.flatMap((r) => [r, ...all(r.children)]); return all(shell.spaces.flatMap((s) => [...s.favorites, ...s.pinned, ...s.today])).find((r) => r.id === id); };
-  const gridOf = (s: Space) => favoriteGrid(s.favorites.length, width - 16, shell.favoritesPerRow, shell.stretchesFavorites);
+  const gridOf = (s: Space) => favoriteGrid(s.favorites.length, width - 16, shell.favoritesPerRow, shell.stretchesFavorites, shell.look?.narrow, shell.look?.css?.tileHeight);
   const tiles = (s: Space) => { const g = gridOf(s); return `grid-template-columns: repeat(${g.tracks}, 1fr)${g.gap === 8 ? "" : `; gap: ${g.gap}px`}${g.height ? `; --tileHeight: ${g.height}px` : ""}`; };
   const spans = (s: Space, i: number) => { const g = gridOf(s); return g.span > 1 || g.wide > 1 ? `span ${i < g.short ? g.span : g.wide}` : undefined; };
+  /** The open favorite in its site's colours, or one in a colour of its own. */
+  function tile(f: Row, s: Space): string | undefined {
+    const own = f.tile, dark = own ? isDark(own) : s.palette.dark, open = f.id === s.selectedTab;
+    return [own ? `--tile: ${own}; --shade: ${dark ? "rgb(255 255 255 / 0.12)" : "rgb(0 0 0 / 0.07)"}` : "",
+      open ? tileStyle(tintOf(f.icon ? `data:image/png;base64,${f.icon}` : iconSource(f.url, f)), dark, shell.look?.logoOutline) : ""].filter(Boolean).join("; ") || undefined;
+  }
   // The spaces a swipe or a change of space goes over, each `by` from the open one.
   const here = $derived(shell.spaces.findIndex((s) => s.id === space.id));
   const strip = $derived(shell.spaces.map((s, i) => ({ s, by: i - here })).filter(({ by }) => by >= pager.from && by <= pager.to || !by));
@@ -116,12 +130,12 @@
 
 {#snippet newTab()}<button class={["new", { active: shell.bar && !shell.bar.push.text && (!space.selectedTab || tab), ringed: shell.ring === "newTab" }]} onclick={() => perform("newTab")}><Icon name="plus" line={1.5} />{t("New Tab")}</button>{/snippet}
 
-<aside data-pages class={{ floating: floats, docking }} style:width="{width}px" bind:this={node} in:enter|global out:leave|global onintroend={() => settled(false)} onoutroend={gone}
+<aside data-pages class={{ floating: floats, docking, right }} style:width="{width}px" bind:this={node} in:enter|global out:leave|global onintroend={() => settled(false)} onoutroend={gone}
   style:--edge={space.palette.floatingDark ? (shell.floating?.edge ?? 0) : 0} style:--rest="{shell.floating?.margin ?? 5}px" style:--corner="{shell.floating?.corner ?? 12}px" onpointermove={near} onpointerleave={() => hovers(false)}>
   {#if floats || docking}<div class="ground" style:background={space.palette.ground}>
     {#if space.palette.grain}<i style:background-image="url(./grain/{space.palette.grain.texture}.png)" style:opacity={space.palette.grain.opacity} style:mix-blend-mode={space.palette.grain.blend}></i>{/if}
   </div>{/if}
-  <header data-drag class={{ caption: shell.caption, headless }}>
+  <header data-drag class={{ caption: shell.caption, headless, topped, lowered }}>
     {#if !shell.caption}<Lights {send} />{/if}
     {#if !narrow && !headless}<button class="toggle" data-control aria-label={t("Hide Sidebar")} onclick={() => perform("toggleSidebar")}><Icon name="sidebar" /></button>{/if}
     <span class="fill"></span>
@@ -136,12 +150,12 @@
   <div class={["column", { listing: listOpen }]} bind:this={list} bind:clientHeight={room}>
   <div class={["spaces", { under: listOpen, moving: pager.moving }]} style:--list="{listed.length * 56 - 16}px" style:margin-bottom={shell.player ? `${restHeight(shell.player.cards.length)}px` : undefined} role="presentation" ondrop={(e) => land(e, send)} ondragovercapture={(e) => arrives(e, findRow)} ondragover={(e) => { if (drag.id) e.preventDefault(); }} ondragleave={departs}>
     {#each strip as { s: space, by } (space.id)}
-      <section style={colours(space)} style:translate={by - pager.at ? `${(by - pager.at) * width}px` : undefined} inert={!!by}>
+      <section class={{ glows: shell.look?.glow }} style={[colours(space), glow(shell.look, space.palette.dark)].filter(Boolean).join("; ")} style:translate={by - pager.at ? `${(by - pager.at) * width}px` : undefined} inert={!!by}>
         {#if space.favorites.length || drag.id}
           <div class={["favorites", { blank: !space.favorites.length, gone: holds && by }]} style:translate={holds ? `${pager.at * width}px` : undefined} role="presentation" ondragover={(e) => overEnd(e, space.favoritesList, "favorites", space.favorites.length)}
             style={tiles(space)}>
             {#each space.favorites as f, i (f.id)}
-              <button class={{ selected: f.id === space.selectedTab, target: drag.over?.row === f.id, ringed: shell.ring === f.id }} {@attach tip(() => ({ text: f.title, at: "pointer" }))} aria-label={f.title} draggable="true" style:grid-column={spans(space, i)}
+              <button style={tile(f, space)} class={{ selected: f.id === space.selectedTab, painted: f.tile, faded: f.faded, target: drag.over?.row === f.id, ringed: shell.ring === f.id }} {@attach tip(() => ({ text: f.title, at: "pointer" }))} aria-label={f.title} draggable="true" style:grid-column={spans(space, i)}
                 ondragstart={(e) => { if (e.dataTransfer) { markRow(e.dataTransfer, f.id); e.dataTransfer.effectAllowed = "copyMove"; } drag.id = f.id; drag.from = space.favoritesList; drag.tab = f; }} ondragend={endDrag}
                 ondragover={(e) => { if (!drag.id) return; e.preventDefault(); e.stopPropagation(); drag.over = { list: space.favoritesList, index: i, row: f.id, after: false }; }}
                 oncontextmenu={(e) => menu(e, f, true)} onclick={(e) => clickFavorite(e, f, send)}
@@ -181,16 +195,17 @@
 
   <footer>
     <LibraryButton keys={shell.tipKeys?.openLibrary} bind:node={library} dark={space.palette.dark} press={() => shell.downloads.progress === undefined ? send({ do: "library", title: "open" }) : send({ do: "library", title: "show", url: "downloads" })}>{#if shell.downloads.progress !== undefined}<span class="bin" transition:fade={{ duration: 200 }}><DownloadBadge progress={shell.downloads.progress} /></span>{/if}</LibraryButton>
-    <Dock spaces={shell.standalone || shell.hidesDock ? [] : shell.spaces} {space} find={findRow} keys={shell.tipKeys} profile={(s) => (shell.profiles?.length ? shell.profiles.find((p) => p.id === s.profile)?.name : undefined)} menu={(s, x, y) => open(spaceMenu(s, shell, "dock"), x, y, true)} {send} />
+    <Dock spaces={shell.standalone || shell.hidesDock ? [] : shell.spaces} {space} narrow={shell.look?.narrow} find={findRow} keys={shell.tipKeys} profile={(s) => (shell.profiles?.length ? shell.profiles.find((p) => p.id === s.profile)?.name : undefined)} menu={(s, x, y) => open(spaceMenu(s, shell, "dock"), x, y, true)} {send} />
     {#if appMenuHere}<button class="side" aria-label={t("Cra menu")} title={t("Cra menu")} onclick={(e) => { const b = e.currentTarget.getBoundingClientRect(); open(appMenu(shell), b.x, b.y - 6, true); }}><Icon name="more" /></button>{/if}
     {#if shell.incognito}<span class="side"></span>{:else}<button class="side add" aria-label={t("Create")} onclick={(e) => { const b = e.currentTarget.getBoundingClientRect(); open(createMenu(space, shell.standalone), b.x + b.width / 2 - 194, b.y - 10, true); }}><Icon name="plus" /></button>{/if}
   </footer>
 </aside>
 
 <style>
-  aside { position: relative; display: flex; flex-direction: column; flex: none; min-width: 0; }
+  aside { font-size: var(--titleSize); position: relative; display: flex; flex-direction: column; flex: none; min-width: 0; }
   /* [FloatingSidebarController] 7 % black round it, 5 px out with a 1.5 px Gaussian edge. */
   .floating { position: absolute; z-index: 2; left: var(--rest); top: var(--rest); bottom: var(--rest); border-radius: var(--corner); box-shadow: 0 0 3px 5px rgb(0 0 0 / 0.07); }
+  .floating.right { left: auto; right: var(--rest); }
   .docking { z-index: 2; }
   .ground { position: absolute; inset: 0; z-index: -1; isolation: isolate; border-radius: inherit; overflow: hidden; }
   .ground i { position: absolute; inset: 0; background-size: 96px; }
@@ -202,6 +217,11 @@
   header { display: flex; align-items: center; flex: none; height: 44px; padding: 4px 6px 0 0; position: relative; }
   .fill { flex: 1; }
   header.headless { height: 8px; padding: 0; }
+  /* Under Windows' buttons, or beside them. */
+  header.topped { padding-right: calc(3 * var(--captionWidth)); }
+  header.lowered { height: calc(var(--captionHeight) + 44px); padding: calc(var(--captionHeight) + 4px) 6px 0; }
+  header.headless.topped { height: calc(var(--captionHeight) + 4px); padding: 0; }
+  .right .toggle :global(svg) { scale: -1 1; }
   header .toggle, .nav button { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: var(--secondary); transition: background 0.15s; }
   .nav button:disabled { opacity: 0.35; background: none; }
   .toggle { position: absolute; left: 77px; }
@@ -222,10 +242,16 @@
   section { position: relative; grid-area: 1 / 1; color: var(--ink); display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0 var(--rowInset); }
   .favorites { display: grid; gap: var(--tileGap); margin-bottom: 8px; }
   .favorites.blank { height: var(--tileHeight); border-radius: var(--tileCorner); background: var(--pill); }
-  .favorites button { display: grid; place-items: center; height: var(--tileHeight); border-radius: var(--tileCorner); background: var(--pill);
+  .favorites button { position: relative; --iconSide: var(--tileFavicon); display: grid; place-items: center; height: var(--tileHeight); border-radius: var(--tileCorner); background: var(--pill);
     transition: background 0.15s, scale 0.2s cubic-bezier(0.34, 1.7, 0.64, 1); }
-  .favorites button:hover, .favorites button.selected { background: var(--pillHover); }
-  .favorites button.selected { box-shadow: inset 0 0 0 2px var(--separator); }
+  .favorites button:hover { background: var(--pillHover); }
+  /* [FavoriteFill, FavoriteRim, FavoriteTileShadow] */
+  .favorites button.selected { background: var(--openFill); box-shadow: 0 1px 4px rgb(0 0 0 / 0.1); }
+  .favorites button.selected::before { content: ""; position: absolute; inset: 0; padding: 2px; border-radius: inherit; background: var(--rim); opacity: var(--rimAlpha); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
+  .favorites button.painted { background: var(--tile); }
+  .favorites button.painted:hover, .favorites button.painted.selected { background: linear-gradient(var(--shade), var(--shade)) var(--tile); }
+  /* [UnloadedTabFade.opacity] */
+  .favorites button.faded > :global(*) { opacity: 0.5; }
   .favorites button.target { box-shadow: inset 0 0 0 2px var(--ink); }
   .favorites button:active { scale: 0.99; }
   /* [SpaceHeaderView] the icon's centre at 18.25, the name at 36, 13 pt semibold. */
@@ -247,6 +273,8 @@
   .more:hover { background: var(--hover); }
   nav { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; }
   nav > :global(*) { flex-shrink: 0; }
+  /* The glow falls past the rows' sides. */
+  .glows nav { margin-inline: calc(-1 * var(--rowInset)); padding-inline: var(--rowInset); }
   /* [DividerRowView] 18 pt in at both ends; ↓ Clear while the pointer is over the sidebar. */
   .line { display: flex; align-items: center; gap: 10px; height: var(--rowHeight); padding: 0 18px; }
   hr { flex: 1; height: 1px; margin: 0; border: 0; background: var(--separator); }

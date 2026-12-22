@@ -8,9 +8,9 @@
   import Icon, { type IconName } from "./Icon.svelte";
   import { moves } from "./motion";
 
-  let { off, rows, picks, renaming, open, splits, blank, x, height, cover, send }: {
+  let { off, rows, picks, renaming, open, splits, blank, x, right, height, cover, send }: {
     off: boolean; /** The tabs there are, by id. */ rows: (id: string) => Row | undefined; picks: string[]; renaming?: string; /** The open tab. */ open?: string;
-    /** There is a page to put one beside. */ splits: boolean; blank: boolean; x: number; height: number; cover: (...moves: unknown[]) => Attachment<HTMLElement>; send: (c: Command) => void;
+    /** There is a page to put one beside. */ splits: boolean; blank: boolean; /** The sidebar's edge over the page. */ x: number; /** It is on the right: the card ends there. */ right?: boolean; height: number; cover: (...moves: unknown[]) => Attachment<HTMLElement>; send: (c: Command) => void;
   } = $props();
   const { card, cardMs, cardTones } = measures;
   let on = $state.raw<{ id: string; pinned: boolean; mid: number }>();
@@ -76,7 +76,7 @@
 
 {#if on && row}{#key on.id}
   <!-- The room its shadow takes over the page. -->
-  <div class="room" style:left="{x + 4 - 16}px" style:top="{top - 16}px" {@attach cover(top, x, tall)}>
+  <div class={["room", { right }]} style:left={right ? undefined : `${x + 4 - 16}px`} style:right={right ? `calc(100% - ${x - 4 + 16}px)` : undefined} style:top="{top - 16}px" {@attach cover(top, x, tall)}>
     <div class="tabCard" role="toolbar" tabindex="-1" aria-label={row.title} bind:offsetHeight={tall} in:grow|global out:shrink|global
       onpointerenter={() => clearTimeout(closing)} onpointerleave={() => { hovered = undefined; leave(); }}
       style:min-width="{card.minWidth}px" style:max-width="{card.maxWidth}px" style:min-height="{card.height}px" style:border-radius="{card.corner}px" style:padding="{card.top}px {card.inset}px {card.height - card.top - 33}px"
@@ -96,6 +96,7 @@
 <style>
   .room { position: absolute; z-index: 19; padding: 16px; pointer-events: none; }
   .tabCard { position: relative; box-sizing: border-box; width: max-content; border: 1px solid; box-shadow: 0 4px 20px var(--drop); transform-origin: 0 50%; pointer-events: auto; outline: 0; margin: 0; }
+  .right .tabCard { transform-origin: 100% 50%; }
   .about { display: flex; align-items: center; margin: -1px; line-height: 16px; }
   .icon { flex: none; }
   .words { display: flex; flex-direction: column; gap: 1px; min-width: 0; }

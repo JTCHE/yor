@@ -103,8 +103,14 @@ public enum DesktopSettings {
         public var pictures: Bool?
         /// A field to type in, and what it shows empty.
         public var placeholder: String?
-        /// A slider's ends.
+        /// A slider's ends, its step and what follows its number.
         public var range: [Int]?
+        public var step: Int?
+        public var unit: String?
+        /// Its options are ticked, several at once: `value` is theirs with commas between, or the first one's, which is none.
+        public var ticks: Bool?
+        /// Several sliders under each other, each a row of its own.
+        public var lines: [Row]?
     }
 
     public struct Section: Codable, Equatable, Sendable {
@@ -182,6 +188,11 @@ public enum DesktopSettings {
                     return Row(id: id, title: L10n.tr("Always keep these sites active"), detail: L10n.tr("These sites never go to sleep.") + (n == 0 ? "" : n == 1 ? L10n.tr(" 1 site listed.") : L10n.tr(" \(n) sites listed.")),
                                value: "", button: L10n.tr("Sites…"))
                 }
+                if id == "tabSize" {
+                    return Row(id: id, title: L10n.tr("Tab size"), detail: L10n.tr("Tab height, text size and corner roundness."), value: "",
+                               lines: ["tabHeight", "tabTextSize", "cornerRoundness"].compactMap { control($0)?.row($0, settings) })
+                }
+                if id == "edgeToEdgeRoundedCorners", !SettingsGate.roundedCorners.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 if id == "sidebarCloseDirection", !settings.followSidebarOrderOnClose { return nil }
                 if id == "toolbarShowsFullURL", !SettingsGate.toolbarFullURL.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 if id == "suggestionsUnderToolbarAddress", !SettingsGate.toolbarSuggestions.isOpen(SettingsGate.State(settings: settings)) { return nil }
@@ -219,13 +230,14 @@ public enum DesktopSettings {
         case .about: [(L10n.tr("Updates"), ["updates", "checkForUpdates"]), (L10n.tr("Opening and quitting"), ["warnBeforeQuitting"])]
         // Without what has no effect here: the sounds, the trackpad's, the engine's and the window's shadow (Power).
         case .environment: [(L10n.tr("Memory"), ["tabSleepTimerEnabled", "tabSleepAfter", "tabSleepForMemory", "tabSleepMemoryLevel", "keepActiveSites"])]
-        case .pages: [(nil, ["boostsEnabled"])]
+        case .pages: [(nil, ["pageEdges", "edgeToEdgeRoundedCorners"]), (nil, ["boostsEnabled"])]
         case .addressBar: [(nil, ["editAddressInPlace", "suggestionsUnderToolbarAddress", "toolbarShowsFullURL"])]
-        case .sidebar: [(nil, ["spaceHeader", "floatingSidebarOutline", "libraryClickBesideCloses", "sidebarPlayer", "nowPlayingTint"]), (L10n.tr("Favorites"), ["favoritesPerRow", "stretchLastFavoritesRow"]),
-                        (L10n.tr("Folders"), ["folderCards", "showLoadedTabsInClosedFolders"]), (L10n.tr("Tabs"), ["tabColors", "tabHoverCard", "swipeBetweenSpaces"])]
+        case .sidebar: [(nil, ["spaceHeader", "sidebarSide", "floatingSidebarOutline", "libraryClickBesideCloses", "sidebarPlayer", "nowPlayingTint"]), (L10n.tr("Tabs"), ["tabSize", "tabColors", "selectedTabGlow", "tabHoverCard", "swipeBetweenSpaces"]),
+                        (L10n.tr("Favorites"), ["favoriteLogoOutline", "favoritesPerRow", "stretchLastFavoritesRow", "narrowSidebar"]),
+                        (L10n.tr("Folders"), ["folderCards", "showLoadedTabsInClosedFolders"])]
         case .commandBar: [(nil, ["commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"]), (nil, ["quickActions"])]
         case .behavior: [(nil, ["reuseExistingTabs", "sharedFavorites", "autoArchiveToast", "followSidebarOrderOnClose", "sidebarCloseDirection", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection",
-                                "recentTabsInCurrentSpace", "resetPinnedTabsOnLaunch", "loadPinnedTabsOnLaunch", "renamedPinnedTabsShowPage"]),
+                                "recentTabsInCurrentSpace", "fadeUnloadedTabs", "resetPinnedTabsOnLaunch", "loadPinnedTabsOnLaunch", "renamedPinnedTabsShowPage"]),
                          (L10n.tr("Links"), ["routes", "linkHandlers"]),
                          (L10n.tr("Videos"), ["autoPictureInPicture", "autoPictureInPictureOnSpaceSwitch"])]
         case .newTabs: [(nil, ["newTabsAtTop", "newFoldersAtTop", "newTabButtonAtTop", "backgroundTabsBelowCurrent", "groupCommandClickedLinks", "optionShiftClickOpensTabInGroup", "linksStayInPinnedFolders"])]
@@ -249,10 +261,23 @@ public enum DesktopSettings {
         var write: (inout AppSettings, String) -> Bool
         var placeholder: String?
         var range: [Int]?
+        var step: Int?
+        var unit: String?
+        var ticks: Bool?
 
         func row(_ id: String, _ settings: AppSettings) -> Row {
             Row(id: id, title: title, detail: explain?(settings) ?? detail, value: read(settings), options: options,
-                pictures: options?.contains { $0.detail != nil } == true ? true : nil, placeholder: placeholder, range: range)
+                pictures: options?.contains { $0.detail != nil } == true ? true : nil, placeholder: placeholder, range: range, step: step, unit: unit, ticks: ticks)
+        }
+
+        /// SettingsPointsSlider: whole numbers from one end to the other.
+        static func slider(_ title: String, _ detail: String, _ range: ClosedRange<Double>, step: Double = 1, unit: String? = nil,
+                           _ read: @escaping (AppSettings) -> Double, _ write: @escaping (inout AppSettings, Double) -> Void) -> Control {
+            Control(title: title, detail: detail, read: { String(Int(read($0))) }, write: { settings, value in
+                guard let n = Int(value) else { return false }
+                write(&settings, min(range.upperBound, max(range.lowerBound, Double(n))))
+                return true
+            }, range: [Int(range.lowerBound), Int(range.upperBound)], step: step == 1 ? nil : Int(step), unit: unit)
         }
 
         static func toggle(_ title: String, _ detail: String, _ path: WritableKeyPath<AppSettings, Bool>) -> Control {
@@ -292,6 +317,12 @@ public enum DesktopSettings {
         case "spaceHeader":
             .menu(L10n.tr("Space header"), L10n.tr("When the space’s name shows above your tabs."), SpaceHeaderChoice.allCases.map { .init(value: $0.rawValue, title: $0.title) },
                   { SpaceHeaderChoice($0).rawValue }) { settings, value in SpaceHeaderChoice(rawValue: value).map { settings = $0.applied(to: settings) } }
+        case "sidebarSide":
+            Control(title: L10n.tr("Sidebar on the right"), detail: L10n.desktop("The sidebar sits on the right, under the window’s buttons."), read: { $0.sidebarSide == .right ? "on" : "off" }) { settings, value in
+                guard value == "on" || value == "off" else { return false }
+                settings.sidebarSide = value == "on" ? .right : .left
+                return true
+            }
         case "floatingSidebarOutline": .toggle(L10n.tr("Floating sidebar outline"), L10n.tr("A thin white edge on the floating sidebar in dark mode."), \.floatingSidebarOutline)
         case "libraryClickBesideCloses": .toggle(L10n.tr("Click beside the Library closes it"), L10n.tr("Clicking the page beside the open Library closes it."), \.libraryClickBesideCloses)
         case "sidebarPlayer": .toggle(L10n.tr("Sidebar player"), L10n.tr("Shows what other tabs are playing at the bottom of the sidebar."), \.sidebarPlayer)
@@ -315,11 +346,28 @@ public enum DesktopSettings {
                 TabSleepMemoryLevel(rawValue: value).map { settings.tabSleepMemoryLevel = $0 }
             }
         case "favoritesPerRow":
-            Control(title: L10n.tr("Favorites per row"), detail: L10n.tr("How many favorites sit side by side."), read: { String(FavoritesLayout.clampedPerRow($0.favoritesPerRow)) }, write: { settings, value in
-                guard let n = Int(value) else { return false }
-                settings.favoritesPerRow = FavoritesLayout.clampedPerRow(n)
+            .slider(L10n.tr("Favorites per row"), L10n.tr("How many favorites sit side by side."), Double(FavoritesLayout.perRowRange.lowerBound)...Double(FavoritesLayout.perRowRange.upperBound),
+                    { Double(FavoritesLayout.clampedPerRow($0.favoritesPerRow)) }) { $0.favoritesPerRow = FavoritesLayout.clampedPerRow(Int($1)) }
+        // DesignPages.swift.
+        case "tabHeight": .slider(L10n.tr("Height"), "", TabSize.heightRange, { TabSize.clampedHeight($0.tabHeight) }) { $0.tabHeight = $1 }
+        case "tabTextSize": .slider(L10n.tr("Text"), "", TabSize.textRange, { TabSize.clampedText($0.tabTextSize) }) { $0.tabTextSize = $1 }
+        case "cornerRoundness":
+            .slider(L10n.tr("Corners"), "", CornerRoundness.percentRange, step: CornerRoundness.percentStep, unit: "%", { CornerRoundness.clampedPercent($0.cornerRoundness) }) { $0.cornerRoundness = CornerRoundness.clampedPercent($1) }
+        case "selectedTabGlow":
+            .menu(L10n.tr("Selected tab glow"), L10n.tr("A bright edge and soft glow on the open tab."), SelectedTabGlow.allCases.map { .init(value: $0.rawValue, title: $0.title) },
+                  { $0.selectedTabGlow.rawValue }) { settings, value in SelectedTabGlow(rawValue: value).map { settings.selectedTabGlow = $0 } }
+        case "favoriteLogoOutline": .toggle(L10n.tr("Colorful favorite outline"), L10n.tr("The open favorite’s rim takes every color in its logo."), \.favoriteLogoOutline)
+        case "narrowSidebar": .toggle(L10n.tr("Fit more in a narrow sidebar"), L10n.tr("Smaller favorites and icons for a sidebar under 200 pt."), \.narrowSidebar)
+        case "pageEdges":
+            .slider(L10n.tr("Page edges"), L10n.tr("The margin around pages, down to edge to edge."), PageEdges.range, unit: " px", PageEdges.value) { $0 = PageEdges.applied($1, to: $0) }
+        case "edgeToEdgeRoundedCorners": .toggle(L10n.tr("Rounded corners"), L10n.tr("Edge-to-edge pages keep their rounded corners."), \.edgeToEdgeRoundedCorners)
+        case "fadeUnloadedTabs":
+            Control(title: L10n.tr("Fade tabs that aren’t loaded"), detail: L10n.tr("Tabs that aren’t loaded show faded, and so do folders of them."), options: UnloadedTabFadeChoice.desktopOptions,
+                    read: { UnloadedTabFadeChoice($0).desktopValue }, write: { settings, value in
+                guard let choice = UnloadedTabFadeChoice(desktopValue: value) else { return false }
+                settings = choice.applied(to: settings)
                 return true
-            }, range: [FavoritesLayout.perRowRange.lowerBound, FavoritesLayout.perRowRange.upperBound])
+            }, ticks: true)
         case "stretchLastFavoritesRow": .toggle(L10n.tr("Stretch the last row of favorites"), L10n.tr("A short last row of favorites fills the width."), \.stretchLastFavoritesRow)
         case "tabHoverCard": .toggle(L10n.tr("Tab card on hover"), L10n.tr("Hover a tab for a card with its name and quick actions."), \.tabHoverCard)
         case "tabColors": .toggle(L10n.tr("Tab colors"), L10n.tr("Right-click a tab ▸ Tab Color tints its row."), \.tabColors)

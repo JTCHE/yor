@@ -107,8 +107,8 @@ int main() {
   }
   Expect(IsModifier(0x11) && IsModifier(0x12) && !IsModifier('T'), "the modifiers themselves");
   // The pointer by the window's left edge, or thrown past it, is looked at each frame; elsewhere, or once it rests, 30 times a second.
-  Expect(PointerMs(3, false) == 8 && PointerMs(-300, false) == 8, "fast by the edge");
-  Expect(PointerMs(700, false) == 33 && PointerMs(-900, false) == 33 && PointerMs(3, true) == 33, "slow elsewhere and at rest");
+  Expect(PointerMs(3, 1400, false) == 8 && PointerMs(-300, 1400, false) == 8 && PointerMs(1397, 1400, false) == 8, "fast by either edge");
+  Expect(PointerMs(700, 1400, false) == 33 && PointerMs(-900, 1400, false) == 33 && PointerMs(3, 1400, true) == 33, "slow elsewhere and at rest");
   Expect(PointerLooks(8) * 8 > 300 && PointerLooks(33) * 33 > 300, "a pointer at rest is watched for longer than the edge's wait");
   // Picture in Picture's window, as CraCore lays it out.
   const auto near = [](const Box& a, const Box& b) {
