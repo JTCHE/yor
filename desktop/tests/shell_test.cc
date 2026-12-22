@@ -974,6 +974,14 @@ void Pages() {
   Expect(!Has("\"asks\"") && Has("\"insecure\":true") && Send(R"({"do":"selectTab","id":")" + source + "\"}") && Has("\"asks\"") && presses(0, ""), "which stays with its tab");
   Expect(Send(R"({"do":"closeTab","id":")" + beside + "\"}") && answers(beside, true), "closed");
 
+  // A page whose process ended by itself has Arc's card until it has one again.
+  const auto ended = [&](const std::string& how) { return Send(R"({"do":"pageEnded","id":")" + source + R"(","n":11,"text":")" + how + "\"}"); };
+  Expect(ended("normal exit") && !Has("\"crashes\""), "one Chromium ended itself has none");
+  Expect(ended("crashed") && Has("\"crashes\":[{") && Has("Error code: 11"), "a crash has the card");
+  orders.clear();
+  Expect(Send(R"({"do":"page","title":"crashReload","id":")" + source + "\"}") && orders.find(R"("do":"reload")") != std::string::npos, "its link loads the page");
+  Expect(ended("") && !Has("\"crashes\"") && !Send(R"({"do":"page","title":"crashReload","id":")" + source + "\"}"), "and it goes");
+
   // A pinned tab's sign-in window: the page it made is the Peek's, and answers it.
   Expect(Send(R"({"do":"pinTab","id":")" + source + "\"}"), "pinned");
   const auto signs = [&](const std::string& how) { return Send(R"({"do":"linkOpens","id":")" + source + R"(","url":"https://sign.test/","title":"newTab","n":0,"y":0.1,"on":)" + how + "}"); };

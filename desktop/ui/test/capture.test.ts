@@ -118,6 +118,16 @@ describe("over the page", () => {
     expect(w.last("capture")).toEqual({ do: "capture", title: "keep", n: 12 });
   });
 
+  it("a page that crashed has the Mac's card, whose link loads it again", () => {
+    w.retell((s) => ({ ...s, page: { crashes: [{ page: mode(s).page, before: "Tab crashed. Maybe ", link: "reload", after: " the page?", code: "Error code: 11" }] } }));
+    const card = document.querySelector<HTMLElement>(".crash")!;
+    expect(card.querySelector("span")!.textContent).toBe("Tab crashed. Maybe reload the page?");
+    expect(card.querySelector("svg")!.style.marginBottom).toBe("59.5px");
+    expect(card.querySelector("small")!.textContent).toBe("Error code: 11");
+    card.querySelector("button")!.click();
+    expect(w.last("page")).toMatchObject({ do: "page", title: "crashReload" });
+  });
+
   it("Portrait's popover sends its choices, and closes on the page", () => {
     const portrait = (s: ShellState): PortraitState => ({ page: mode(s).page, n: 3, shot: 3, size: [2000, 1400], look: { website: true, position: 0.5, mark: true, leading: "rgb(1 2 3)", trailing: "rgb(4 5 6)", site: "rgb(7 8 9)", light: false } });
     w.retell((s) => ({ ...s, portrait: portrait(s) }));

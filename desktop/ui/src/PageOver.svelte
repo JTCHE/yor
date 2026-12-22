@@ -44,6 +44,8 @@
 
   const asks = $derived((extras?.asks ?? []).flatMap((ask) => { const there = spot(ask.page); return there ? [{ ask, there }] : []; }));
 
+  const crashes = $derived((extras?.crashes ?? []).flatMap((crash) => { const there = spot(crash.page); return there ? [{ crash, there }] : []; })), c = look.crash;
+
   const find = $derived(extras?.find), at = $derived(find && spot(find.page));
   let field = $state<HTMLInputElement>();
   const focus = $derived(find?.focus);
@@ -87,6 +89,16 @@
   }
 </script>
 
+{#each crashes as { crash, there } (crash.page)}
+  <!-- CrashedPageView: without room for both, the line stays and the face goes. -->
+  <div class="crash" role="group" aria-label={crash.before + crash.link + crash.after} style:left="{there.x}px" style:top="{there.y}px" style:width="{there.w}px" style:height="{there.h}px" style:font-size="{c.font}px" style:color={c.ink} style:background={c.ground}
+    {@attach cover(there.x, there.y, there.w, there.h)}>
+    <div style:height={there.h >= c.block + 2 * (c.code[1]! + 16) ? `${c.block}px` : "auto"}>
+      {#if there.h >= c.block + 2 * (c.code[1]! + 16)}<svg width={c.face[0]} height={c.face[1]} style:margin-bottom="{c.gap}px" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 8.750l26 26M36 8.750l-26 26M60.500 8.750l26 26M86.500 8.750l-26 26" /><path d="M14.700 91.300C35 78.200 64 78.200 84.300 91.300" stroke-width="13" /></svg>{/if}
+      <span>{crash.before}<button onclick={() => send({ do: "page", title: "crashReload", id: crash.page })}>{crash.link}</button>{crash.after}</span></div>
+    <small style:right="{c.code[0]}px" style:bottom="{c.code[1]}px">{crash.code}</small></div>
+{/each}
+
 {#if shown && under}
   <!-- In front of the page, and nothing of it takes the pointer. -->
   <div class={["link", { clear }]} role="status" style:left="{under.x + look.link.inset}px" style:top="{under.y + under.h - look.link.inset - look.link.height}px" style:height="{look.link.height}px"
@@ -126,6 +138,11 @@
 {/if}
 
 <style>
+  .crash { position: absolute; z-index: 1; display: grid; place-items: center; }
+  .crash > div { display: flex; flex-direction: column; align-items: center; white-space: pre; line-height: 16px; }
+  .crash svg { flex: none; }
+  .crash button { display: inline; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
+  .crash small { position: absolute; font-size: inherit; line-height: 16px; }
   .link { position: absolute; z-index: 3; box-sizing: border-box; display: flex; align-items: center; border: 1px solid rgb(255 255 255 / 0.2); border-radius: 12px; color: rgb(175 175 175); font-size: 12px; font-weight: 500;
           opacity: 0; transition: opacity linear; pointer-events: none; }
   .link.clear { opacity: 1; }

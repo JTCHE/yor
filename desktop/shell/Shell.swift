@@ -108,7 +108,7 @@ struct ShellCommand: Decodable {
         /// From the page's menu: Open Link in Little Window.
         case openLinkInLittle
         /// From the engine (Shell+Asks.swift): a page's own dialog and "Save password?", asked and taken back; the secure DNS it has.
-        case pageAsked, pageAskGone, passwordAsked, passwordAskGone, secureDNS
+        case pageEnded, pageAsked, pageAskGone, passwordAsked, passwordAskGone, secureDNS
         /// And what a page took, Esc over its full screen, and the sites that open links (Shell+LinkHandlers.swift).
         case pageTook, fullscreenEscape, linkHandlers
         /// The sites' icons (Shell+SiteIcons.swift). From the engine: a page's own, those Chromium was given, and what a site it was
@@ -717,7 +717,7 @@ final class Shell {
         case .outsideLink:
             guard let url = command.url, !url.isEmpty else { return false }
             if DesktopBoosts.isLink(url) { offerBoost(url) } else { shared.openOutside(url, from: self) }
-        case .little, .pageAnswered, .lastCloses, .pagePopups, .linkHover, .findFound, .pageZoomed, .pageHistory, .appAsked, .page, .openLinkInLittle, .pageAsked, .pageAskGone, .passwordAsked, .passwordAskGone, .secureDNS, .pageTook, .fullscreenEscape: return false
+        case .little, .pageEnded, .pageAnswered, .lastCloses, .pagePopups, .linkHover, .findFound, .pageZoomed, .pageHistory, .appAsked, .page, .openLinkInLittle, .pageAsked, .pageAskGone, .passwordAsked, .passwordAskGone, .secureDNS, .pageTook, .fullscreenEscape: return false
         case .linkOpens, .peekFrom, .peekFound, .peekGoes, .pageCapturing, .peek: return run(peek: command)
         case .openLinkInSplit:
             guard let url = command.url, !url.isEmpty else { return false }

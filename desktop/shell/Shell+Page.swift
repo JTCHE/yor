@@ -51,6 +51,9 @@ struct PageExtras: Encodable {
     /// The sheet over each page that asks something.
     struct Ask: Encodable { var page: UUID; var n: Int; var dialog: DesktopDialog.Look }
     var asks: [Ask]?
+    /// CrashedPageView: a page whose process ended by itself, and its words around the link that loads it again.
+    struct Crash: Encodable { var page: UUID; var before, link, after, code: String }
+    var crashes: [Crash]?
     /// The address shown is of a page anyone on the way can read (DeveloperBarAddress).
     var insecure: Bool?
     /// It has the whole screen: only what Cra says shows over it.
@@ -70,9 +73,9 @@ extension Shell {
             return .init(page: f.page, query: f.query, matches: matches, none: f.trailing == .notFound ? true : nil, focus: f.focus)
         }
         let extras = PageExtras(link: linkState(shown), find: find, popups: popups.isEmpty ? nil : popups, history: pageTurn.history.flatMap { shown.contains($0.page) ? $0 : nil },
-                                asks: asksState(shown), insecure: DeveloperBarAddress.glyph(url: shownURL) == .insecure ? true : nil,
+                                asks: asksState(shown), crashes: crashesState(shown), insecure: DeveloperBarAddress.glyph(url: shownURL) == .insecure ? true : nil,
                                 full: shownPage.flatMap { shared.taken[$0]?.hasScreen } == true ? true : nil)
-        return extras.link == nil && extras.find == nil && extras.popups == nil && extras.history == nil && extras.asks == nil && extras.insecure == nil && extras.full == nil ? nil : extras
+        return extras.link == nil && extras.find == nil && extras.popups == nil && extras.history == nil && extras.asks == nil && extras.crashes == nil && extras.insecure == nil && extras.full == nil ? nil : extras
     }
 
     private func linkState(_ shown: [UUID]) -> PageExtras.Link? {
@@ -85,6 +88,12 @@ extension Shell {
         let fill = LinkPreview.fill(themeColor: theme.resolved(systemDark: shownDark).paletteSource)
         return .init(page: page, address: link.address, lead: text.lead, emphasis: text.emphasis, trail: text.trail,
                      fill: Self.css(fill))
+    }
+
+    private func crashesState(_ shown: [UUID]) -> [PageExtras.Crash]? {
+        let line = CrashedPage.line
+        let crashes = shown.compactMap { page in shared.crashed[page].map { PageExtras.Crash(page: page, before: line.before, link: line.link, after: line.after, code: CrashedPage.codeText($0)) } }
+        return crashes.isEmpty ? nil : crashes
     }
 
     private static func css(_ c: RGB) -> String { "rgb(\([c.r, c.g, c.b].map { String(Int(($0 * 255).rounded())) }.joined(separator: " ")))" }
@@ -127,6 +136,10 @@ extension Shell {
             case .stays(let what, let window): (shared.windows[window] ?? self).stay(what)
             }
         case .lastCloses: quit()
+        // `text`: how its process ended, nothing once it has one again; `n`: the error code.
+        case .pageEnded:
+            guard let id = command.id else { return false }
+            shared.crashed[id] = CrashedPage.shows(ended: command.text ?? "") ? command.n ?? 0 : nil
         case .pagePopups:
             guard let id = command.id, let told = command.text.flatMap({ try? JSONDecoder().decode(PopupList.self, from: Data($0.utf8)) }) else { return false }
             var list = shared.popups[id] ?? BlockedPopups()
@@ -208,6 +221,9 @@ extension Shell {
         // `n`: that one, else all.
         case "popup": openPopups(command.n, of: page)
         case "answer": return answer(page: page, command)
+        case "crashReload":
+            guard shared.crashed[page] != nil else { return false }
+            order("reload", id: page)
         case "allowPopups": order("allowPopups", id: page, n: command.on == true ? 1 : 0)
         default: return false
         }
@@ -340,6 +356,7 @@ extension Shared {
         popups[id] = nil
         popupsAllowed.remove(id)
         pageAsks[id] = nil
+        crashed[id] = nil
         taken[id] = nil
         icons.gone(id)
         for shell in windows.values {

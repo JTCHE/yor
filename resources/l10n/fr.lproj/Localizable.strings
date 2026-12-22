@@ -24,6 +24,11 @@
 "Boosts Work on Websites" = "Les Boosts s’appliquent aux sites web";
 "Boost Added" = "Boost ajouté";
 
+/* CrashedPage.swift */
+"Tab crashed. Maybe %@ the page?" = "L’onglet a planté. Essayez de %@ la page.";
+"reload" = "recharger";
+"Error code: %@" = "Code d’erreur : %@";
+
 /* Shell+Capture.swift, Capture.svelte, Portrait.svelte */
 "Share" = "Partager";
 "Capture a portion of this page" = "Capturer une partie de cette page";

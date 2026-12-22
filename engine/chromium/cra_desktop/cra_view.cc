@@ -12,6 +12,7 @@
 #include "base/json/json_writer.h"
 #include "base/logging.h"
 #include "base/no_destructor.h"
+#include "base/process/kill.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/bind_post_task.h"
 #include "base/values.h"
@@ -353,6 +354,30 @@ class CraView::Presses : public ui::EventObserver {
   const std::unique_ptr<views::EventMonitor> monitor_;
 };
 
+namespace {
+
+// CrashedPage.shows(ended:)'s words, as the Mac's bridge says them.
+std::string_view EndedAs(base::TerminationStatus status) {
+  switch (status) {
+    case base::TERMINATION_STATUS_NORMAL_TERMINATION:
+      return "normal exit";
+    case base::TERMINATION_STATUS_ABNORMAL_TERMINATION:
+      return "abnormal termination";
+    case base::TERMINATION_STATUS_PROCESS_WAS_KILLED:
+      return "killed";
+    case base::TERMINATION_STATUS_PROCESS_CRASHED:
+      return "crashed";
+    case base::TERMINATION_STATUS_OOM:
+      return "out of memory";
+    case base::TERMINATION_STATUS_LAUNCH_FAILED:
+      return "launch failed";
+    default:
+      return "other";
+  }
+}
+
+}  // namespace
+
 // A loaded page and the tab it is.
 class CraView::Page : public content::WebContentsObserver {
  public:
@@ -413,6 +438,13 @@ class CraView::Page : public content::WebContentsObserver {
     }
     TellNav();
   }
+  // CrashedPage: the shell's card is over Chrome's own until the page has a process again.
+  void PrimaryMainFrameRenderProcessGone(base::TerminationStatus status) override {
+    if (!browser_shutdown::HasShutdownStarted()) {
+      TellEnded(EndedAs(status), web_contents()->GetCrashedErrorCode());
+    }
+  }
+  void RenderViewReady() override { TellEnded("", 0); }
   void WebContentsDestroyed() override { Gone(); }
   // For a load that began before it had its id.
   void TellLoad() { TellNav(); }
@@ -476,6 +508,13 @@ class CraView::Page : public content::WebContentsObserver {
   }
 
  private:
+  void TellEnded(std::string_view how, int code) {
+    if (!id.empty() && !view_->closing_ && (!how.empty() || ended_)) {
+      ended_ = !how.empty();
+      view_->Send(Json(base::DictValue().Set("do", "pageEnded").Set("id", id).Set("text", how).Set("n", code)));
+    }
+  }
+
   void Look() {
     if (id.empty() || view_->closing_ || view_->Shown() != web_contents() || web_contents()->IsLoading() || !view_->GetWidget() ||
         view_->GetWidget()->IsMinimized()) {
@@ -592,6 +631,8 @@ class CraView::Page : public content::WebContentsObserver {
   const raw_ref<CraView> view_;
   // Its document hasn't been told, or this page is another window's until now.
   bool new_document_ = true;
+  // Its process ended, and it has none yet.
+  bool ended_ = false;
   std::string told_;
   std::string told_nav_;
   std::string colour_;

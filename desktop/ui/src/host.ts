@@ -326,6 +326,8 @@ export interface PageExtras {
   history?: { n: number; page: string; forward: boolean; rows: { n: number; title: string; url: string }[]; fill: string; hover: string; ink: string };
   /** A page's own dialog, over it. */
   asks?: { page: string; n: number; dialog: DialogState }[];
+  /** The pages whose process ended by itself. */
+  crashes?: { page: string; before: string; link: string; after: string; code: string }[];
   /** The address shown is http, off this computer. */
   insecure?: boolean;
   /** The page has the whole screen: only a toast shows over it. */
