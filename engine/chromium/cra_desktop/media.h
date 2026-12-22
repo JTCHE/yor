@@ -1,4 +1,4 @@
-// Library ▸ Media's pictures and videos, for the interface alone: small ones at chrome://cra/media/thumb.png?…, and the files
+// Library ▸ Media's pictures and videos, for the interface alone: small ones at chrome://yor/media/thumb.png?…, and the files
 // themselves at cra-media:file?… (both as ReadMedia has them, decisions.h). Only what is in the folders the person ticked.
 #ifndef CRA_DESKTOP_MEDIA_H_
 #define CRA_DESKTOP_MEDIA_H_

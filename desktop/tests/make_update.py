@@ -25,10 +25,10 @@ def program(path, version):
 
 
 def package(folder, version):
-    (folder / "cra").mkdir(parents=True)
-    (folder / ".cra-package").touch()
-    (folder / "cra/version").write_text(version + "\n")
-    program(folder / "cra-browser", version)
+    (folder / "yor").mkdir(parents=True)
+    (folder / ".yor-package").touch()
+    (folder / "yor/version").write_text(version + "\n")
+    program(folder / "yor-browser", version)
 
 
 SCRIPT = pathlib.Path(__file__).resolve().parents[2] / "scripts/update-key.sh"
@@ -49,15 +49,15 @@ def sign(folder, name):
 (at / "key.pub").write_text(key("key"))
 key("other")
 package(at / "installed", OLD)
-program(at / "Cra of mine.AppImage", OLD)
+program(at / "Yor of mine.AppImage", OLD)
 
 good = at / "updates-good"
 good.mkdir()
-package(at / "new/cra", NEW)
-run("tar", "-C", at / "new", "--zstd", "-cf", good / "cra-linux-x64.tar.zst", "cra")
-program(good / f"Cra-{NEW}-x86_64.AppImage", NEW)
+package(at / "new/yor", NEW)
+run("tar", "-C", at / "new", "--zstd", "-cf", good / "yor-linux-x64.tar.zst", "yor")
+program(good / f"Yor-{NEW}-x86_64.AppImage", NEW)
 if len(sys.argv) > 2:
-    shutil.copy(sys.argv[2], good / f"Cra-Setup-{NEW}.exe")
+    shutil.copy(sys.argv[2], good / f"Yor-Setup-{NEW}.exe")
 listed = [{"tag_name": f"desktop-v{NEW}", "draft": False, "prerelease": True, "body": "An alpha.\n\n- **What** is new\n"}]
 (good / "releases").write_text(json.dumps(listed))
 

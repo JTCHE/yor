@@ -1,5 +1,5 @@
 #!/bin/bash
-# build-desktop-windows.sh [folder]: Cra's `cra` folder for Windows, made on Linux: the shell (CraShell.dll) with the Swift
+# build-desktop-windows.sh [folder]: Yor's `yor` folder for Windows, made on Linux: the shell (YorShell.dll) with the Swift
 # libraries it needs, the interface and the block lists. Default: beside the browser of build-chromium-windows.sh.
 # scripts/build-desktop-windows.ps1 does the same on a Windows PC.
 #
@@ -8,7 +8,7 @@
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 ROOT="${CHROMIUM_WIN_ROOT:-$HOME/chromium-cra-win}"
-TO="${1:-$ROOT/src/out/Cra_win_x64}/cra"
+TO="${1:-$ROOT/src/out/Cra_win_x64}/yor"
 SWIFT=6.4.4
 KIT="$ROOT/swift/$SWIFT"
 BASE=docker.io/library/swift:$SWIFT-jammy
@@ -59,7 +59,7 @@ fi
 
 mkdir -p "$TO" "$REPO/.build/desktop-windows"
 podman run --rm --init --network none --userns=keep-id --security-opt label=disable --device /dev/fuse --cap-add SYS_ADMIN -e HOME=/tmp \
-  -e CONFIG="${SHELL_CONFIG:-release}" -v "$REPO":/src -v "$KIT":/kit:ro -v "$TOOLS":/tools -v "$ROOT/src/build/ciopfs":/ciopfs:ro -v "$TO":/cra -w /src "$IMAGE" bash -euo pipefail -c '
+  -e CONFIG="${SHELL_CONFIG:-release}" -v "$REPO":/src -v "$KIT":/kit:ro -v "$TOOLS":/tools -v "$ROOT/src/build/ciopfs":/ciopfs:ro -v "$TO":/yor -w /src "$IMAGE" bash -euo pipefail -c '
   mkdir /tmp/ms; /ciopfs -o use_ino /tools /tmp/ms
   root=("/tmp/ms/"??????????); root="${root[0]}"
   vc="$(echo "$root"/vc/tools/msvc/14.*)"; kits="$root/windows kits/10"; version="$(ls "$kits/include")"
@@ -92,21 +92,21 @@ podman run --rm --init --network none --userns=keep-id --security-opt label=disa
   # Package.swift has the list of the shared files; BundleDirectory is WindowsBundleDirectory.swift here.
   mapfile -t shared < <(python3 -I -c "import re; print(*re.findall(r\"\\\"([^\\\"]+)\\\"\", open(\"Package.swift\").read().split(\"let shared = [\")[1].split(\"]\")[0]), sep=chr(10))" | grep -v "Services/BundleDirectory" | sed "s|.*|Sources/Cra/&.swift|")
   echo CraShell
-  "${swift[@]}" -parse-as-library -module-name CraShell -emit-library -use-ld=lld "${shared[@]}" desktop/shell/*.swift $out/*.obj $out/*/*.o -o $out/CraShell.dll \
+  "${swift[@]}" -parse-as-library -module-name CraShell -emit-library -use-ld=lld "${shared[@]}" desktop/shell/*.swift $out/*.obj $out/*/*.o -o $out/YorShell.dll \
     -L "$vc/lib/x64" -L "$kits/lib/$version/um/x64" -L "$kits/lib/$version/ucrt/x64"
   # Every entry point of the C API, and only names Windows has or that come along.
-  exported="$(llvm-objdump -p $out/CraShell.dll)"
+  exported="$(llvm-objdump -p $out/YorShell.dll)"
   for name in $(grep -oE "cra_shell_[a-z_]+\(" desktop/include/cra_shell.h | tr -d "(" | sort -u); do
-    grep -qE " $name\$" <<< "$exported" || { echo "CraShell.dll has no $name" >&2; exit 1; }
+    grep -qE " $name\$" <<< "$exported" || { echo "YorShell.dll has no $name" >&2; exit 1; }
   done
-  rm -f /cra/*.dll; cp $out/CraShell.dll /cra/
-  queue=(/cra/CraShell.dll)
+  rm -f /yor/*.dll; cp $out/YorShell.dll /yor/
+  queue=(/yor/YorShell.dll)
   while [ ${#queue[@]} -gt 0 ]; do
     file="${queue[0]}"; queue=("${queue[@]:1}")
     for dll in $(llvm-objdump -p "$file" | sed -n "s/.*DLL Name: //p"); do
-      [ ! -e "/cra/$dll" ] || continue
+      [ ! -e "/yor/$dll" ] || continue
       from="$(find /kit/bin -iname "$dll")"
-      if [ -n "$from" ]; then cp "$from" /cra/; queue+=("/cra/$(basename "$from")"); else echo "$dll"; fi
+      if [ -n "$from" ]; then cp "$from" /yor/; queue+=("/yor/$(basename "$from")"); else echo "$dll"; fi
     done
   done | sort -fu | tr "\n" " " | sed "s/^/of Windows: /"; echo'
 rm -rf "$TO/ui" "$TO/blocklist" "$TO/live-folder-plugins" "$TO/l10n"

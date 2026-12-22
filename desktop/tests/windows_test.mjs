@@ -8,7 +8,7 @@ Object.assign(pages, {
   "/linked": "<title>Linked</title><h1>Linked</h1>",
   "/secret": "<title>Secret</title><script>document.cookie='a=1'</script><h1>Secret</h1>",
 });
-const interfaces = async () => (await list()).filter((t) => t.url.startsWith("chrome://cra"));
+const interfaces = async () => (await list()).filter((t) => t.url.startsWith("chrome://yor"));
 /** The interface that wasn't among `known`. */
 const another = (known) => until("a new window's interface", async () => {
   const found = (await interfaces()).find((t) => !known.includes(t.id));

@@ -20,4 +20,4 @@ podman run --rm --init --network none --userns=keep-id --security-opt label=disa
   -e WINEDEBUG="${WINEDEBUG:--all}" -e WINEPREFIX=/tmp/home/wine -e WINEDLLOVERRIDES="mscoree,mshtml=" "$IMAGE" timeout 900 bash -euo pipefail -c '
   mkdir -p /tmp/home; Xvfb :7 -screen 0 1240x800x24 >/dev/null 2>&1 & export DISPLAY=:7; sleep 1; openbox >/dev/null 2>&1 &
   wineboot -i >/dev/null 2>&1; wineserver -w
-  python3 /src/desktop/tests/installer_test.py /work/out1/cra-setup-x64.exe /work/out2/cra-setup-x64.exe /work/press.exe'
+  python3 /src/desktop/tests/installer_test.py /work/out1/yor-setup-x64.exe /work/out2/yor-setup-x64.exe /work/press.exe'

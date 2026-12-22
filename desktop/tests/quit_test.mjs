@@ -2,7 +2,7 @@
 import { ended, go, list, page, pages, picture, real, sleep, start, Target, test, until } from "./browser.mjs";
 
 pages["/one"] = `<title>Page One</title><h1>One</h1>`;
-const windows = async () => (await list()).filter((t) => t.url.startsWith("chrome://cra"));
+const windows = async () => (await list()).filter((t) => t.url.startsWith("chrome://yor"));
 test("quit_test", async () => {
   let ui = await start();
   await ui.key("t", 84, { ctrl: true });

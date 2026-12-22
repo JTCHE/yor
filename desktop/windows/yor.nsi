@@ -27,7 +27,7 @@ InstallDir "$LOCALAPPDATA\Programs\${CRA_NAME}"
 ; An update goes where Cra is.
 InstallDirRegKey HKCU "${UNINSTALL}" "InstallLocation"
 ; Only a folder with it is ever replaced or removed.
-!define MARK ".cra-package"
+!define MARK ".yor-package"
 ; Seconds a folder in use is waited for before asking.
 !ifndef PATIENCE
   !define PATIENCE 45
@@ -119,7 +119,7 @@ Function ${un}AskToClose
     StrCpy $0 0
     !insertmacro InUse "$INSTDIR\chrome.exe"
     !insertmacro InUse "$INSTDIR\chrome.dll"
-    !insertmacro InUse "$INSTDIR\cra\CraShell.dll"
+    !insertmacro InUse "$INSTDIR\yor\YorShell.dll"
     ${If} $0 == 0
       ${Break}
     ${EndIf}

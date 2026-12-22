@@ -10,7 +10,7 @@ Object.assign(pages, {
     <a id=blank target=_blank href=/here style="${place}170px">its own tab</a><a id=file download=file.txt href=/little style="${place}220px">a file</a>`,
   "/here": `<title>Here</title><h1>Here</h1>`, "/card": `<title>Card</title><h1>Card</h1>`, "/outside": `<title>Outside</title><h1>Outside</h1>`,
 });
-const interfaces = async () => (await list()).filter((t) => t.url.startsWith("chrome://cra"));
+const interfaces = async () => (await list()).filter((t) => t.url.startsWith("chrome://yor"));
 const open = async (path) => (await list()).filter((t) => t.type === "page" && t.url === site + path).length;
 
 test("little_test", async () => {

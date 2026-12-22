@@ -65,11 +65,11 @@ import Testing
     private func expected(_ sums: Data, _ signature: Data?, _ install: DesktopUpdate.Install = .folder, good: Bool = true) -> Result<String, DesktopUpdate.Refusal> {
         DesktopUpdate.expected(sums: sums, signature: signature, key: key, version: v("0.1.0-alpha.3"), install: install) { s, m, k in good && s == self.signature && m == sums && k == self.key }
     }
-    private let whole = ["Cra-0.1.0-alpha.3-x86_64.AppImage", "Cra-Setup-0.1.0-alpha.3.exe", "cra-linux-x64.tar.zst"]
+    private let whole = ["Yor-0.1.0-alpha.3-x86_64.AppImage", "Yor-Setup-0.1.0-alpha.3.exe", "yor-linux-x64.tar.zst"]
 
     @Test func aSignedFileIsTaken() {
         for install in [DesktopUpdate.Install.setup, .appImage, .folder] { #expect(expected(sums(whole), signature, install) == .success(sum)) }
-        #expect(expected(Data("\(sum) *Cra-Setup-0.1.0-alpha.3.exe\n".utf8), signature, .setup) == .success(sum))
+        #expect(expected(Data("\(sum) *Yor-Setup-0.1.0-alpha.3.exe\n".utf8), signature, .setup) == .success(sum))
     }
 
     @Test func anUnsignedOrWronglySignedOneIsRefused() {
@@ -80,9 +80,9 @@ import Testing
     }
 
     @Test func anOldSignedListDoesNotPassForANewOne() {
-        #expect(expected(sums(["Cra-0.1.0-alpha.2-x86_64.AppImage", "Cra-Setup-0.1.0-alpha.2.exe", "cra-linux-x64.tar.zst"]), signature) == .failure(.otherVersion))
-        #expect(expected(sums(["Cra-Setup-0.1.0-alpha.3.exe"]), signature) == .failure(.noFile))
-        #expect(expected(sums(whole + ["cra-linux-x64.tar.zst"]), signature) == .failure(.damaged)) // twice
+        #expect(expected(sums(["Yor-0.1.0-alpha.2-x86_64.AppImage", "Yor-Setup-0.1.0-alpha.2.exe", "yor-linux-x64.tar.zst"]), signature) == .failure(.otherVersion))
+        #expect(expected(sums(["Yor-Setup-0.1.0-alpha.3.exe"]), signature) == .failure(.noFile))
+        #expect(expected(sums(whole + ["yor-linux-x64.tar.zst"]), signature) == .failure(.damaged)) // twice
         #expect(expected(sums(whole), signature, .package) == .failure(.noFile))
     }
 

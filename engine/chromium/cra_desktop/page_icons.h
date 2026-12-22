@@ -24,7 +24,7 @@ void WatchIcon(content::WebContents* contents);
 // Tells it again: the page is another tab's now.
 void TellIcon(content::WebContents* contents);
 
-// chrome://cra/icon.png?tab=…&profile=…&page=…&size=…: what the tab's own page shows, else what Chromium keeps for the
+// chrome://yor/icon.png?tab=…&profile=…&page=…&size=…: what the tab's own page shows, else what Chromium keeps for the
 // address in the profile's folder, else in `profile`. Null when there is none: the interface has its own drawing for that.
 void IconPicture(Profile* profile, const std::string& path, base::OnceCallback<void(scoped_refptr<base::RefCountedMemory>)> done);
 

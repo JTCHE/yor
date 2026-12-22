@@ -7,7 +7,7 @@ import { icons } from "../src/icons.svelte";
 let got: Command[], shown: Record<string, unknown>[];
 const show = (props: { url?: string; row?: { id: string; profile?: string }; asks?: boolean }) => { shown.push(mount(Favicon, { target: document.body, props })); flushSync(); };
 const sources = () => [...document.querySelectorAll("img")].map((i) => i.getAttribute("src")!);
-const query = (src: string) => Object.fromEntries(new URL(src, "chrome://cra/").searchParams);
+const query = (src: string) => Object.fromEntries(new URL(src, "chrome://yor/").searchParams);
 
 beforeEach(() => { window.craEngine = { send: () => {} }; got = []; shown = []; icons.turns = {}; icons.send = (c) => got.push(c); });
 afterEach(() => { for (const one of shown) unmount(one); delete window.craEngine; });

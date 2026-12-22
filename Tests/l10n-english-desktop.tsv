@@ -1,7 +1,7 @@
 # Text of Windows' and Linux's own Swift that stays English on purpose: file, text (* for a whole file), why, with tabs between.
 # scripts/l10n.py check fails on any other text there that skips L10n, and on a line here nothing needs.
-desktop/shell/Blocking.swift	CraShell.dll	this library's file
-desktop/shell/Blocking.swift	/libCraShell.so	this library's file
+desktop/shell/Blocking.swift	YorShell.dll	this library's file
+desktop/shell/Blocking.swift	/libYorShell.so	this library's file
 desktop/shell/Credentials.swift	*	names of other browsers' files and keyring entries, and a log line
 desktop/shell/ImportSources.swift	*	paths and keyring entries
 desktop/shell/SearchEngines.swift	Default	Chromium's folder for the default profile

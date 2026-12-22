@@ -12,7 +12,7 @@ OUT="${1:-$(mktemp -d)}"; mkdir -p "$OUT"; OUT="$(cd "$OUT" && pwd)"
 [ -z "$(ls -A "$OUT")" ] || { echo "$OUT is not empty: the test starts from nothing" >&2; exit 2; }
 echo "$OUT"
 PROGRAM=/chromium/out/Cra_linux_x64/chrome; MORE=()
-[ -z "${BROWSER:-}" ] || { PROGRAM=/browser/cra-browser; MORE=(-v "$(cd "$BROWSER" && pwd)":/browser:ro); }
+[ -z "${BROWSER:-}" ] || { PROGRAM=/browser/yor-browser; MORE=(-v "$(cd "$BROWSER" && pwd)":/browser:ro); }
 NET=(--network none); [ -z "${NETWORK:-}" ] || NET=()
 # What the browser asks for by itself is only asked with a network there: one that leads nowhere.
 if [ "$TEST" = network_test ]; then

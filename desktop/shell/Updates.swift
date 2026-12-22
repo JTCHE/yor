@@ -67,7 +67,7 @@ final class Updates {
             #else
             let windows = false, writable = files.isWritableFile(atPath: (target as NSString).deletingLastPathComponent)
             #endif
-            install = .found(windows: windows, appImage: image != nil, marked: files.fileExists(atPath: "\(folder)/.cra-package"), uninstaller: files.fileExists(atPath: "\(folder)/uninstall.exe"),
+            install = .found(windows: windows, appImage: image != nil, marked: files.fileExists(atPath: "\(folder)/.yor-package"), uninstaller: files.fileExists(atPath: "\(folder)/uninstall.exe"),
                              script: files.fileExists(atPath: "\(folder)/install.sh"), writable: writable, keyed: key != nil)
         }
         guard let version else {
@@ -338,8 +338,8 @@ enum UpdateFiles {
             tar.waitUntilExit()
             guard tar.terminationStatus == 0 else { throw Problem(text: L10n.tr("The update couldn’t be unpacked. It needs the programs tar and zstd, and room on the disk.")) }
             try? FileManager.default.removeItem(atPath: path)
-            let new = "\(folder)/cra", read = (try? String(contentsOfFile: "\(new)/cra/version", encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard read == version.description, FileManager.default.isExecutableFile(atPath: "\(new)/cra-browser") else { throw DesktopUpdate.Refusal.damaged }
+            let new = "\(folder)/yor", read = (try? String(contentsOfFile: "\(new)/yor/version", encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard read == version.description, FileManager.default.isExecutableFile(atPath: "\(new)/yor-browser") else { throw DesktopUpdate.Refusal.damaged }
             return new
         }
     }
