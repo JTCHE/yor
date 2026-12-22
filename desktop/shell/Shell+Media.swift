@@ -10,17 +10,15 @@ final class MediaScanner {
     static let shared = MediaScanner()
 
     nonisolated static func url(_ folder: MediaLibrary.Folder) -> URL? {
-        let files = FileManager.default
-        func system(_ which: FileManager.SearchPathDirectory) -> URL? { files.urls(for: which, in: .userDomainMask).first }
         switch folder {
-        case .documents: return system(.documentDirectory)
-        case .desktop: return system(.desktopDirectory)
+        case .documents: return DesktopFolders.url(.documents)
+        case .desktop: return DesktopFolders.url(.desktop)
         case .downloads: return DownloadsFolder.current
         case .screenshots:
             let named = ScreenshotFeed.folder(environment: ProcessInfo.processInfo.environment, system: nil)
-            return named.map { URL(fileURLWithPath: $0, isDirectory: true) } ?? DesktopMedia.screenshots(pictures: system(.picturesDirectory), desktop: system(.desktopDirectory)) { path in
+            return named.map { URL(fileURLWithPath: $0, isDirectory: true) } ?? DesktopMedia.screenshots(pictures: DesktopFolders.url(.pictures), desktop: DesktopFolders.url(.desktop)) { path in
                 var folder: ObjCBool = false
-                return files.fileExists(atPath: path, isDirectory: &folder) && folder.boolValue
+                return FileManager.default.fileExists(atPath: path, isDirectory: &folder) && folder.boolValue
             }
         }
     }
