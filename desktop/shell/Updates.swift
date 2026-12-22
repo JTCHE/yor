@@ -377,6 +377,10 @@ final class UpdateTransfer: NSObject, URLSessionDownloadDelegate, @unchecked Sen
     static func request(_ url: URL) -> URLRequest {
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 60)
         request.setValue(DesktopUpdate.agent, forHTTPHeaderField: "User-Agent")
+        #if os(Windows)
+        // Under Wine, and maybe on Windows, Foundation waits for ever for a second answer on the same connection.
+        request.setValue("close", forHTTPHeaderField: "Connection")
+        #endif
         return request
     }
 
