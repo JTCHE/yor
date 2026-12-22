@@ -50,14 +50,14 @@ VIAddVersionKey ProductVersion "${VERSION}"
 !define MUI_UNWELCOMEFINISHPAGE_BITMAP "${WORK}/side.bmp"
 !define MUI_ABORTWARNING
 !define MUI_COMPONENTSPAGE_NODESC
-!define MUI_PAGE_HEADER_TEXT "Install Cra"
-!define MUI_PAGE_HEADER_SUBTEXT "Version ${VERSION}, for you alone on this computer."
-!define MUI_COMPONENTSPAGE_TEXT_TOP "Cra goes into your own folder, so Windows won't ask for an administrator. If Cra is already installed, it is updated and your data is kept."
-!define MUI_COMPONENTSPAGE_TEXT_COMPLIST "Install:"
-!define MUI_FINISHPAGE_TITLE "Cra is installed"
-!define MUI_FINISHPAGE_TEXT "Cra is in the Start menu. To open links in it, choose it in Settings > Apps > Default apps."
+!define MUI_PAGE_HEADER_TEXT "$(HeaderTitle)"
+!define MUI_PAGE_HEADER_SUBTEXT "$(HeaderText)"
+!define MUI_COMPONENTSPAGE_TEXT_TOP "$(PartsTop)"
+!define MUI_COMPONENTSPAGE_TEXT_COMPLIST "$(PartsList)"
+!define MUI_FINISHPAGE_TITLE "$(DoneTitle)"
+!define MUI_FINISHPAGE_TEXT "$(DoneText)"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\chrome.exe"
-!define MUI_FINISHPAGE_RUN_TEXT "Open Cra"
+!define MUI_FINISHPAGE_RUN_TEXT "$(OpenCra)"
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
@@ -65,15 +65,17 @@ VIAddVersionKey ProductVersion "${VERSION}"
 Var DataBox
 Var DeletesData
 Var DataSaid
-!define MUI_UNCONFIRMPAGE_TEXT_TOP "Cra will be removed from this computer. Your data stays in $LOCALAPPDATA\Cra, and is there again if you install Cra later, unless you tick the box below."
+!define MUI_UNCONFIRMPAGE_TEXT_TOP "$(RemoveTop)"
 !define MUI_PAGE_CUSTOMFUNCTION_SHOW un.ShowDataBox
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE un.ReadDataBox
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
-!define MUI_FINISHPAGE_TITLE "Cra is removed"
+!define MUI_FINISHPAGE_TITLE "$(RemovedTitle)"
 !define MUI_FINISHPAGE_TEXT "$DataSaid"
 !insertmacro MUI_UNPAGE_FINISH
 !insertmacro MUI_LANGUAGE English
+!insertmacro MUI_LANGUAGE French
+!include /CHARSET=UTF8 "${REPO}/desktop/windows/texts.nsh"
 
 Var Suffix
 Var OnDesktop
@@ -126,7 +128,7 @@ Function ${un}AskToClose
       Sleep 500
       ${Continue}
     ${EndIf}
-    MessageBox MB_RETRYCANCEL|MB_ICONINFORMATION "Cra is open. Close it to continue: your tabs will be there when you open it again.$\r$\n$\r$\nThen choose Retry." /SD IDCANCEL IDRETRY again
+    MessageBox MB_RETRYCANCEL|MB_ICONINFORMATION "$(CloseCra)" /SD IDCANCEL IDRETRY again
     !if "${un}" == ""
       !insertmacro Leave 3
     !else
@@ -234,7 +236,7 @@ FunctionEnd
 Function .onInit
   ${IfNot} ${RunningX64}
   ${OrIfNot} ${AtLeastWin10}
-    MessageBox MB_OK|MB_ICONSTOP "Cra needs 64-bit Windows 10 or later." /SD IDOK
+    MessageBox MB_OK|MB_ICONSTOP "$(NeedsWindows)" /SD IDOK
     SetErrorLevel 2
     Quit
   ${EndIf}
@@ -265,7 +267,7 @@ Function .onInit
   ${AndIfNot} ${FileExists} "$INSTDIR\${MARK}"
     ${DirState} "$INSTDIR" $0
     ${If} $0 == 1
-      MessageBox MB_OK|MB_ICONSTOP "$INSTDIR has something other than Cra in it. Move it first." /SD IDOK
+      MessageBox MB_OK|MB_ICONSTOP "$(NotCras)" /SD IDOK
       SetErrorLevel 2
       Quit
     ${EndIf}
@@ -290,8 +292,7 @@ Section "Cra" Main
   SetOutPath "$TEMP"
   ${If} ${Errors}
     RMDir /r "$INSTDIR.cra-new"
-    DetailPrint "Cra could not be written to $INSTDIR."
-    MessageBox MB_OK|MB_ICONSTOP "Cra could not be written to $INSTDIR. Is the disk full? Nothing was changed." /SD IDOK
+    MessageBox MB_OK|MB_ICONSTOP "$(NotWritten)" /SD IDOK
     !insertmacro Leave 2
   ${EndIf}
   ; Opened again meanwhile?
@@ -329,7 +330,7 @@ Section "Cra" Main
         ${Break}
       ${EndIf}
     ${EndIf}
-    MessageBox MB_RETRYCANCEL|MB_ICONINFORMATION "Another program is using Cra's folder, $INSTDIR. Close it, then choose Retry." /SD IDCANCEL IDRETRY again
+    MessageBox MB_RETRYCANCEL|MB_ICONINFORMATION "$(FolderInUse)" /SD IDCANCEL IDRETRY again
     RMDir /r "$INSTDIR.cra-new"
     !insertmacro Leave 2
     again:
@@ -359,7 +360,7 @@ Section "Cra" Main
   WriteRegDWORD HKCU "${UNINSTALL}" "DesktopShortcut" 0
 SectionEnd
 
-Section /o "Shortcut on the desktop" DesktopShortcut
+Section /o "$(OnDesktop)" DesktopShortcut
   Push "$DESKTOP\${CRA_NAME}.lnk"
   Call Shortcut
   WriteRegDWORD HKCU "${UNINSTALL}" "DesktopShortcut" 1
@@ -420,7 +421,7 @@ Function un.ShowDataBox
   System::Free $1
   IntOp $4 $4 - $2
   IntOp $5 $5 - $3
-  StrCpy $0 "Also delete my Cra data (spaces, tabs, history, passwords, settings).$\r$\nThis can't be undone."
+  StrCpy $0 "$(DataBox)"
   ; A child, shown, reached with Tab, that ticks itself, on several lines, its box by the first.
   System::Call 'user32::CreateWindowExW(i0, w"BUTTON", wr0, i0x50012403, ir2, ir3, ir4, ir5, p$mui.UnConfirmPage, i1300, p0, p0)p.r6'
   StrCpy $DataBox $6
@@ -471,7 +472,7 @@ FunctionEnd
 
 ; The person's data, $LOCALAPPDATA\Cra and nothing else, once they ticked the box.
 Function un.DeleteData
-  StrCpy $DataSaid "Your data is still in $LOCALAPPDATA\Cra. Delete that folder if you don't want to keep it."
+  StrCpy $DataSaid "$(DataStays)"
   ${If} ${Silent}
   ${OrIf} $DeletesData != 1
   ${OrIf} $LOCALAPPDATA == ""
@@ -481,7 +482,7 @@ Function un.DeleteData
   System::Call 'kernel32::GetFileAttributesW(w"$LOCALAPPDATA\Cra")i.r0'
   IntOp $0 $0 & 0x400
   ${If} $0 <> 0
-    StrCpy $DataSaid "Your data was not deleted: $LOCALAPPDATA\Cra is a link to another folder. Delete that one yourself if you don't want to keep it."
+    StrCpy $DataSaid "$(DataIsLink)"
     Return
   ${EndIf}
   ; Another Cra, from another folder, may use it. Under another name first: Windows refuses that while a file in it is open,
@@ -497,7 +498,7 @@ Function un.DeleteData
     ${EndIf}
     IntOp $1 $1 + 1
     ${If} $1 >= 10
-      StrCpy $DataSaid "Your data was not deleted: a program is using $LOCALAPPDATA\Cra. Close it, then delete that folder yourself."
+      StrCpy $DataSaid "$(DataInUse)"
       Return
     ${EndIf}
     Sleep 500
@@ -506,15 +507,15 @@ Function un.DeleteData
   StrCpy $0 "\\?\$2"
   Call un.DeleteTree
   ${If} ${FileExists} "$2\*.*"
-    StrCpy $DataSaid "Some of your data could not be deleted. What is left is in $2."
+    StrCpy $DataSaid "$(DataLeft)"
   ${Else}
-    StrCpy $DataSaid "Your data is deleted too."
+    StrCpy $DataSaid "$(DataGone)"
   ${EndIf}
 FunctionEnd
 
 Section Uninstall
   ${IfNot} ${FileExists} "$INSTDIR\${MARK}"
-    MessageBox MB_OK|MB_ICONSTOP "$INSTDIR isn't Cra's folder." /SD IDOK
+    MessageBox MB_OK|MB_ICONSTOP "$(NotCrasFolder)" /SD IDOK
     SetErrorLevel 2
     Quit
   ${EndIf}
