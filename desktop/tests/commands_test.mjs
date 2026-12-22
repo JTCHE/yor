@@ -2,9 +2,10 @@
 // address's panel, edited in place, and suggestions under the toolbar's; Refresh's menu; the loading bar; Stay On Top and the window's full screen.
 import { createServer } from "node:http";
 import { execFileSync } from "node:child_process";
-import { go, page, pages, picture, quit, real, sleep, start, test, until } from "./browser.mjs";
+import { go, page, pages, picture, quit, real, site, sleep, start, test, until } from "./browser.mjs";
 
 for (const name of ["One", "Two", "Three", "Four"]) pages[`/${name}`] = `<title>${name}</title><p id=words>${name} has words to quote</p>`;
+pages["/app"] = `<title>App</title><script>const draw = () => { document.body.innerHTML = "<h1>Here</h1>"; };</script>`;
 // It answers only when told.
 let answer = () => {};
 const slow = createServer((q, r) => { answer = () => { r.writeHead(200, { "content-type": "text/html" }); r.end("<title>Slow</title>slow"); }; }).listen(0, "127.0.0.1");
@@ -95,6 +96,16 @@ test("commands_test", async () => {
   picture("loading");
   answer();
   await until("and goes with the load", async () => (await phase()) === "hidden");
+
+  // An app that draws itself a while after its load ended: the bar stays over the white page.
+  await ui.eval(`craEngine.send(JSON.stringify({ do: "openTab", url: ${JSON.stringify(site + "/app")} }))`);
+  const app = await page("/app");
+  await until("an app's load ends", () => app.eval(`document.readyState === "complete"`));
+  await sleep(700);
+  if ((await phase()) === "hidden") throw new Error("the bar left a page that is still white");
+  picture("white");
+  await app.eval(`draw()`);
+  await until("and goes once it draws", async () => (await phase()) === "hidden");
 
   await perform("stayOnTop");
   await until("Stay On Top", () => state().includes("_NET_WM_STATE_ABOVE"));

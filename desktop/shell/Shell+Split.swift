@@ -67,6 +67,32 @@ struct PageNav: Equatable {
 }
 
 extension Shell {
+    /// The loading bar stays over a page whose load ended while it is still empty ([DesktopEmptyPage]). `ended`: when it did; nil when
+    /// that is being asked already.
+    func waitForDrawing(_ id: UUID, since: Double, ended: Date?) {
+        guard id == store.selectedTabID, DesktopEmptyPage.waits(url: store.item(id)?.tab?.url ?? "") else { return }
+        pageNavs[id]?.since = since
+        guard let ended else { return }
+        Task { @MainActor [weak self] in
+            // This load's, not one that began since.
+            func mine() -> Bool { self?.pageNavs[id].map { !$0.loading && $0.since == since } == true }
+            var answer: String? = "false"
+            while mine(), DesktopEmptyPage.stillEmpty(answer: answer, waited: Date().timeIntervalSince(ended)) {
+                self?.ask(id, DesktopEmptyPage.drawn) { [weak self] said in
+                    answer = said
+                    if said != "false", self?.pageNavs[id].map({ !$0.loading && $0.since == since }) == true {
+                        self?.pageNavs[id]?.since = nil
+                        self?.shared.publish()
+                    }
+                }
+                try? await Task.sleep(for: .seconds(DesktopEmptyPage.every))
+            }
+            guard mine() else { return }
+            self?.pageNavs[id]?.since = nil
+            self?.shared.publish()
+        }
+    }
+
     /// The split on screen as laid out: a page alone is a split of one.
     var split: DesktopSplit? {
         guard let selected = store.selectedTabID, let area = paneArea else { return nil }
@@ -139,7 +165,9 @@ extension Shell {
             paneArea = CGSize(width: x, height: y)
         case .pageNav:
             guard let id = command.id, store.item(id)?.isTab == true else { return false }
-            pageNavs[id] = PageNav(back: command.back == true, forward: command.forward == true, loading: command.on == true, colour: command.colour).after(pageNavs[id])
+            let before = pageNavs[id]
+            pageNavs[id] = PageNav(back: command.back == true, forward: command.forward == true, loading: command.on == true, colour: command.colour).after(before)
+            if let since = before?.since, command.on != true { waitForDrawing(id, since: since, ended: before?.loading == true ? Date() : nil) }
             if let colour = command.colour { store.setThemeColor(id, colour) }
         // `n`: the divider, `x`: how far from where the drag began; `title`: "drag", "end" or "even".
         case .divider: return divide(command)

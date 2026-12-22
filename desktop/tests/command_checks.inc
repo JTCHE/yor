@@ -131,7 +131,19 @@ void Commands() {
   Expect(nav("true") && Has("\"loadingSince\":"), "it loads");
   const std::string since = state.substr(state.find("\"loadingSince\":"), 28);
   Expect(nav("true") && Has(since), "since the same moment");
-  Expect(nav("false") && !Has("\"loadingSince\":"), "loaded");
+  // Loaded, and still white: the bar stays until the page says it drew.
+  orders.clear();
+  Expect(nav("false") && Has(since) && !Has("\"loading\":true"), "loaded, with nothing drawn yet");
+  const auto drew = [&](const char* said) {
+    Until([] { return orders.find("first-contentful-paint") != std::string::npos; }, "the page is asked whether it drew");
+    const size_t at = orders.find("\"title\":\"", orders.rfind("return String(document.contentType"));
+    const std::string n = orders.substr(at + 9, orders.find('"', at + 9) - at - 9);
+    orders.clear();
+    return Send("{\"do\":\"evaluated\",\"id\":\"" + slow + "\",\"title\":\"" + n + "\",\"text\":\"" + said + "\"}");
+  };
+  Expect(drew("false") && Has(since), "not yet");
+  Expect(drew("true"), "it drew");
+  Until([] { return !Has("\"loadingSince\":"); }, "and the bar goes");
   Expect(Send(R"({"do":"closeTab","id":")" + slow + "\"}"), "closed");
 
   // The address edited in place, and the bar hanging from it.
