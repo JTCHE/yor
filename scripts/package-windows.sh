@@ -30,5 +30,5 @@ echo "$VERSION" > "$WORK/mark"
 rm -f "$OUT/cra-setup-x64.exe"
 podman run --rm --init --network none --userns=keep-id --security-opt label=disable -e HOME=/tmp -v "$REPO":/repo:ro -v "$FROM":/cra:ro \
   -v "$WORK":/work:ro -v "$OUT":/out "$IMAGE" makensis -V2 -WX ${FAST:+-X"SetCompress off"} -DREPO=/repo -DCRA=/cra -DWORK=/work \
-  -DOUT=/out/cra-setup-x64.exe -DVERSION="$VERSION" -DSIZE="$(du -sk --apparent-size "$FROM" | cut -f1)" /repo/desktop/windows/cra.nsi
+  -DOUT=/out/cra-setup-x64.exe -DVERSION="$VERSION" ${PATIENCE:+-DPATIENCE="$PATIENCE"} -DSIZE="$(du -sk --apparent-size "$FROM" | cut -f1)" /repo/desktop/windows/cra.nsi
 ls -lh "$OUT/cra-setup-x64.exe"

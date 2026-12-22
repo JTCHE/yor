@@ -51,6 +51,8 @@ source_set("cra_desktop") {
     "shell_library.h",
     "site_data.cc",
     "site_data.h",
+    "window_buttons.cc",
+    "window_buttons.h",
   ]
   deps = [
     "//base",
@@ -105,6 +107,7 @@ source_set("cra_desktop") {
     "//services/network/public/mojom",
     "//skia",
     "//sql",
+    "//ui/accessibility",
     "//ui/aura",
     "//ui/base",
     "//ui/base/clipboard",

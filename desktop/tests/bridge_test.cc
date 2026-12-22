@@ -14,6 +14,11 @@ void Expect(bool ok, const char* what) {
     std::exit(1);
   }
 }
+struct At { int x, y; };
+struct Frame {
+  int x, y, width, height;
+  bool Contains(const At& at) const { return at.x >= x && at.x < x + width && at.y >= y && at.y < y + height; }
+};
 }  // namespace
 
 int main() {
@@ -54,6 +59,18 @@ int main() {
   Expect(IsNowhere("") && IsNowhere("about:blank") && IsNowhere("chrome://newtab/") && IsNowhere("chrome://new-tab-page/"),
          "nowhere yet");
   Expect(!IsNowhere("https://example.com/") && !IsNowhere("chrome://settings/"), "somewhere");
+  Expect(!IsNowhere("about:blank#blocked"), "an address a page may not open is a tab all the same, as on the Mac");
+
+  using Frames = std::vector<Frame>;
+  const Frames title{{328, 0, 872, 32}, {0, 0, 328, 44}}, controls{{6, 6, 32, 32}}, buttons{{1062, 0, 46, 32}, {1108, 0, 46, 32}, {1154, 0, 46, 32}};
+  const auto at = [&](int x, int y, bool covered = false, bool fullscreen = false) { return FrameAt(At{x, y}, title, controls, buttons, covered, fullscreen); };
+  Expect(at(1070, 5) == FramePart::kMinimize && at(1108, 31) == FramePart::kMaximize && at(1199, 0) == FramePart::kClose, "Windows' three buttons");
+  Expect(at(700, 10) == FramePart::kTitle && at(200, 40) == FramePart::kTitle && at(1199, 32) == FramePart::kNone, "the strip drags, the page doesn't");
+  Expect(at(10, 10) == FramePart::kNone, "a control of the sidebar's row is its own");
+  Expect(at(700, 10, true) == FramePart::kNone && at(1160, 10, true) == FramePart::kClose, "under a menu nothing drags, but the window still closes");
+  Expect(at(1160, 10, false, true) == FramePart::kNone && at(700, 10, false, true) == FramePart::kNone, "in full screen the page has it all");
+  Expect(FrameAt(At{1160, 10}, title, controls, Frames{}, false, false) == FramePart::kTitle, "with the Mac's circles there are none");
+  Expect(TopEdge(false) == 4 && TopEdge(true) == 1, "the top moves the window but for its outermost pixels");
 
   Expect(ShellModifiers({.code = 'T', .ctrl = true}) == 1 && ShellModifiers({.code = 'T', .ctrl = true, .shift = true}) == 5, "Ctrl, Shift");
   Expect(ShellModifiers({.code = '2', .alt = true, .repeat = true}) == 10 && ShellModifiers({.code = 'T'}) == 0, "Alt held, and none");

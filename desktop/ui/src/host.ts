@@ -82,7 +82,7 @@ export type LibraryAct = "open" | "show" | "leave" | "search" | "more" | "filter
   | "mediaOn" | "mediaFolder" | "mediaOpen" | "mediaCopy" | "mediaShow" | "mediaHide";
 export interface LibraryRow { id: string; title: string; detail: string; url?: string; download?: Download; tip?: string }
 /** Library ▸ Media (Shell+Media.swift): its folders on every page, its files on its own. */
-export interface MediaFile { path: string; name: string; video: boolean; age: string; stamp: number }
+export interface MediaFile { path: string; name: string; video: boolean; age: string; stamp: number; cloud?: boolean }
 export interface MediaMenuRow { action: LibraryAct; title: string }
 export interface MediaState { enabled: boolean; folders: { id: string; title: string; on: boolean }[]; files: MediaFile[]; pictureMenu: MediaMenuRow[][]; videoMenu: MediaMenuRow[][] }
 /** A Boost in the Library and in the Site Control Center (CraCore's DesktopBoosts.Row). */
@@ -195,7 +195,13 @@ export interface ShellState {
   picks?: PicksState;
   /** The colours a group can take, or a tab too with `tabs`. */
   groups?: { swatches: Swatch[]; recents: Swatch[]; tabs?: boolean };
+  /** The window's buttons are Windows' own, at its top right, not the Mac's circles (CraCore's DesktopWindowButtons). */
+  caption?: boolean;
+  /** The bar above the page has the address, or ← → ↻, in the sidebar's place. */
+  addressInBar?: boolean; navigationInBar?: boolean;
 }
+/** The engine's word on the window, and which of its buttons the pointer is on and holds: "minimize", "maximize", "close" or "". */
+export interface WindowTold { active: boolean; maximized: boolean; hovered: string; pressed: string }
 /** The home page (Shell+Home.swift): places are x, y, width, height in the card. */
 export interface HomeRow { action?: string; title: string; on?: boolean; off?: boolean; indent?: boolean; under?: HomeRow[][] }
 export interface HomeSite { host: string; url: string; title: string; /** None: it doesn't fit. */ at?: number[] }
@@ -236,7 +242,7 @@ export interface PeekState {
 /** `icon` is a PNG in base64, 28 px with its badge; `menu` rows without an action only say something. */
 export interface Tile { id: string; name: string; icon?: string; pinned: boolean; ringed: boolean; menu: { action: string; title: string }[][] }
 export interface SiteControlsState { tiles: Tile[]; more: { action: string; title: string }[][]; settings: { id: string; title: string; detail: string; on: boolean }[]; canBoost: boolean; boosts: BoostRow[]; secure: boolean; accent?: string }
-export interface Download { id: string; name: string; line: string; picture: "file" | "badge" | "none"; progress?: number; path?: string; menu: { action: string; title: string }[][] }
+export interface Download { id: string; name: string; line: string; picture: "file" | "badge" | "none"; progress?: number; path?: string; cloud?: boolean; menu: { action: string; title: string }[][] }
 /** A sheet over the window (CraCore's DesktopDialog.Look); `spacing`: over the content, the message or box, the field, the buttons; `outset`: how far the buttons reach past the text. */
 export interface DialogState {
   title: string; message: string; heading?: string; lines: { line: string; details: string[] }[]; icon: "mark" | "application" | "extensionInstall" | "envelope" | "none"; picture?: string;
@@ -341,7 +347,9 @@ export type Command =
   /** To the engine: the interface is in front, but the page keeps the keyboard, and the pointer but over `at`. */
   | { do: "notice"; at: number[][] }
   /** To the engine: where the window can be dragged, but for the controls there. */
-  | { do: "drag"; at: number[][]; but: number[][] }
+  | { do: "drag"; at: number[][]; but: number[][]; /** Under what is over the page as well. */ over: boolean }
+  /** To the engine: where minimise, maximise and close are; nothing without Windows' own. */
+  | { do: "windowButtons"; at: number[][] }
   /** This window is the one in use: it gets its pages back. */
   | { do: "activateWindow" }
   /** A menu hangs from the sidebar. */
@@ -359,12 +367,14 @@ export type Command =
 export interface Host {
   send(command: Command): void;
   listen(told: (state: ShellState) => void): void;
+  /** Heard before `listen`. */
+  window?(told: (state: WindowTold) => void): void;
 }
 
 declare global {
   interface Window {
     /** The engine (engine/chromium/cra_desktop), at chrome://cra; it calls onState. */
-    craEngine?: { send(json: string): void; onState?: (json: string) => void };
+    craEngine?: { send(json: string): void; onState?: (json: string) => void; onWindow?: (json: string) => void };
     chrome?: { send?: (message: string, args: string[]) => void };
   }
 }
@@ -379,5 +389,6 @@ export function engineHost(): Host | undefined {
   return {
     send: (command) => engine.send(JSON.stringify(command)),
     listen: (told) => { engine.onState = (json) => told(JSON.parse(json) as ShellState); engine.send('{"do":"ready"}'); },
+    window: (told) => { engine.onWindow = (json) => told(JSON.parse(json) as WindowTold); },
   };
 }

@@ -2,7 +2,8 @@
 # test-desktop-browser-windows.sh <Cra's folder> [test] [new output folder]: the whole browser for Windows under Wine on a virtual
 # screen with no network, through the tests of the Linux one (desktop/tests/*_test.mjs; default browser_test). The output folder keeps
 # the data, the log and pictures. A first look before a Windows PC, not in its place: Wine has no sandbox for Chromium, draws
-# without a graphics card and has windows of X11's. Run scripts/test-desktop-shell-windows.sh first: it makes userenv.dll.
+# without a graphics card and has windows of X11's. LOCALE=fr-FR and TIMEZONE=Europe/Paris make it a PC of elsewhere, DOWNLOADS=<a
+# Windows path> puts that folder there. Run scripts/test-desktop-shell-windows.sh first: it makes userenv.dll.
 set -euo pipefail
 FROM="$(cd "${1:?usage: $0 <folder with chrome.exe> [test] [output folder]}" && pwd)"; TEST="${2:-browser_test}"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
@@ -18,9 +19,12 @@ RUN pacman -Syu --noconfirm wine nodejs python python-xlib xorg-server-xvfb xorg
 END
 podman run --rm --init --network none --userns=keep-id --security-opt label=disable --shm-size=2g -v "$FROM":/cra:ro -v "$OUT":/result -v "$REPO":/src:ro \
   -e HOME=/tmp/home -e WINEPREFIX=/tmp/home/wine -e WINEDEBUG="${WINEDEBUG:--all}" -e WINEDLLOVERRIDES="userenv=n,b;mscoree,mshtml=" -e TEST="$TEST" \
-  -e CHROME_FLAGS="${CHROME_FLAGS:---no-sandbox}" "$IMAGE" bash -euo pipefail -c '
+  -e LOCALE="${LOCALE:-}" -e TZ="${TIMEZONE:-UTC}" -e DOWNLOADS="${DOWNLOADS:-}" -e GPU="${GPU:-}" -e BARE="${BARE:-}" -e CHROME_FLAGS="${CHROME_FLAGS:---no-sandbox}" "$IMAGE" bash -euo pipefail -c '
   mkdir -p /tmp/home; Xvfb :7 -screen 0 1240x800x24 >/dev/null 2>&1 & export DISPLAY=:7; sleep 1; openbox >/dev/null 2>&1 &
   wineboot -i >/dev/null 2>&1; wineserver -w
+  [ -z "$LOCALE" ] || for each in LocaleName:$LOCALE sShortDate:dd/MM/yyyy sDecimal:, sTimeFormat:HH:mm:ss; do wine reg add "HKCU\\Control Panel\\International" /v "${each%%:*}" /d "${each#*:}" /f >/dev/null; done
+  [ -z "$DOWNLOADS" ] || wine reg add "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders" /v "{374DE290-123F-4565-9164-39C4925E467B}" /t REG_EXPAND_SZ /d "$DOWNLOADS" /f >/dev/null
+  wineserver -w
   cp -r /cra /tmp/Cra; cp /src/.build/desktop-windows/wine/userenv.dll /tmp/Cra/
   # The tests start it as they start the Linux one.
   printf "#!/bin/bash\nCRA_DATA_DIR=\"Z:\${CRA_DATA_DIR//\\//\\\\\\\\}\" exec wine /tmp/Cra/chrome.exe \"\$@\"\n" > /tmp/cra-in-wine; chmod 755 /tmp/cra-in-wine

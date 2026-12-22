@@ -59,6 +59,6 @@ test("home_test", async () => {
   await ui.eval(`document.querySelector(".home .chip").click()`);
   await until("its row", () => ui.eval(`[...document.querySelectorAll("[role=menuitem]")].at(-1)?.textContent === "Open File…"`));
   await real("tap Escape");
-  await send({ do: "filePicked", path: `${out}/a page#1.html` });
+  await send({ do: "filePicked", path: process.env.WINEPREFIX ? `Z:${`${out}/a page#1.html`.replaceAll("/", "\\")}` : `${out}/a page#1.html` });
   await until("the file opens in the New Tab", async () => (await shown(ui)) === "From a file" && !(await has(".home")));
 });

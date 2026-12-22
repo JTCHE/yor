@@ -54,6 +54,13 @@ struct DownloadLocationTests {
         #expect(DownloadsFolder.current == DownloadsFolder.url(environment: ProcessInfo.processInfo.environment, system: system))
     }
 
+    /// Windows gives no Downloads folder at all while the one it was moved to is out of reach; Cra ended there.
+    @Test func noDownloadsFolderIsTheHomes() {
+        let home = URL(fileURLWithPath: "/home/ada", isDirectory: true)
+        #expect(DownloadsFolder.system(found: [], home: home).path == "/home/ada/Downloads")
+        #expect(DownloadsFolder.system(found: [downloads, home], home: home) == downloads)
+    }
+
     @Test(.bug("https://github.com/crabrowser/cra/issues/190")) func aMissingFolderFallsBackToDownloads() {
         let l = DownloadLocation(folder: "/Volumes/Unplugged")
         #expect(l.folderURL(downloads: downloads) { _ in false } == downloads)

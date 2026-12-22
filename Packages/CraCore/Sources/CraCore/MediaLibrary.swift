@@ -23,9 +23,12 @@ public enum MediaLibrary {
     public struct File: Equatable, Sendable {
         public var path: String
         public var date: Date
-        public init(path: String, date: Date) {
+        /// In a cloud's care on Windows (FolderFiles.OnDisk): never read for its picture.
+        public var isAway: Bool
+        public init(path: String, date: Date, isAway: Bool = false) {
             self.path = path
             self.date = date
+            self.isAway = isAway
         }
         public var name: String { (path as NSString).lastPathComponent }
     }

@@ -23,7 +23,8 @@ const menuRows = (card = false) => [["changeIcon", "rename", "editTheme", "setPr
 const spaceMenu = () => ({ header: menuRows(), dock: menuRows(), library: menuRows(true), usual: "Default (Google)", engines: [{ keyword: "google.com", name: "Google" }, { keyword: "duckduckgo.com", name: "DuckDuckGo" }] });
 const lists = (id: string) => ({ favoritesList: `${id}-favorites`, pinnedList: `${id}-pinned`, todayList: `${id}-today`, menu: spaceMenu() });
 
-export function demoHost(): Host {
+/** `look`: Windows' own buttons; the toolbar above the page. */
+export function demoHost(look: { caption?: boolean; toolbar?: boolean } = {}): Host {
   const first: Space = {
     id: "studio", ...lists("studio"), title: "Studio", emoji: "🎨", palette: palette(["rgb(214 214 250)", "rgb(249 232 236)"]),
     favorites: ["GitHub", "Figma", "Linear", "Notion"].map((t) => row(t, `https://${t.toLowerCase()}.com`)),
@@ -205,20 +206,26 @@ export function demoHost(): Host {
   // Two panes or more side by side, evenly; a divider moves nothing here.
   const splitOf = (id?: string) => { const s = here(); return all([...s.pinned, ...s.today]).find((r) => r.split && r.children.some((c) => c.id === id)); };
   function panes(): PanesState | undefined {
-    const shown = here().selectedTab, split = splitOf(shown);
-    if (!split) return undefined;
-    const n = split.children.length, width = (area.x - 10 * (n - 1)) / n;
+    const shown = here().selectedTab, split = splitOf(shown), alone = look.toolbar && tabs().find((r) => r.id === shown), children = split?.children ?? (alone ? [alone] : []);
+    if (!children.length) return undefined;
+    const n = children.length, width = (area.x - 10 * (n - 1)) / n;
     const item = (kind: BarItem["kind"], onHover = false): BarItem => ({ kind, enabled: kind !== "forward", onHover });
     return {
-      panes: split.children.map((c, i): PaneState => ({
+      panes: children.map((c, i): PaneState => ({
         id: c.id, title: c.title, frame: { x: i * (width + 10), y: 0, width, height: area.y }, focused: c.id === shown, empty: !c.url,
-        bar: { left: [item("back"), item("forward"), ...(c.url ? [item("reload", c.id !== shown)] : [])], right: [...(c.url ? [item("sites", c.id !== shown), item("options", c.id !== shown)] : []), item("close")],
+        bar: { left: [item("back"), item("forward"), ...(c.url ? [item("reload", c.id !== shown)] : [])], right: [...(c.url ? [item("sites", c.id !== shown), item(split ? "options" : "addSplit", c.id !== shown)] : []), ...(split ? [item("close")] : [])],
           lead: "", host: c.url ? new URL(c.url).hostname : "", path: "", loading: false, ...(c.url ? { fill: "#FFFFFF", ink: "rgb(0 0 0 / 0.6)", dim: "rgb(0 0 0 / 0.55)", hover: "rgb(0 0 0 / 0.06)", rule: "rgb(0 0 0 / 0.05)" } : {}) },
         options: [[{ action: "separate", title: "Separate Tab from Split" }, { action: "flip", title: "Flip Split View Orientation" }], [{ action: "close", title: "Close this Split Pane" }]],
       })),
-      pins: [], pill: 0.18, pillHover: 0.4, ring: "#4A3AA0", glow: here().palette.dark, ...(shown ? { ringed: shown } : {}),
-      dividers: split.children.slice(1).map((_, i) => ({ frame: { x: (i + 1) * width + i * 10, y: 0, width: 10, height: area.y }, sideways: true })),
+      pins: [], pill: 0.18, pillHover: 0.4, ...(split ? { ring: "#4A3AA0" } : {}), glow: here().palette.dark, ...(split && shown ? { ringed: shown } : {}),
+      dividers: children.slice(1).map((_, i) => ({ frame: { x: (i + 1) * width + i * 10, y: 0, width: 10, height: area.y }, sideways: true })),
     };
+  }
+  function dress() {
+    state.panes = state.home ? undefined : panes();
+    state.caption = look.caption;
+    state.addressInBar = look.toolbar;
+    state.navigationInBar = look.toolbar || (state.panes?.panes.length ?? 0) > 1;
   }
   function join(id: string, onto: string, leading: boolean) {
     const rows = here().today, target = rows.find((r) => r.id === onto), dragged = target && take(id);
@@ -315,7 +322,7 @@ export function demoHost(): Host {
   const keys: Record<string, string> = { "84-1": "newTab", "84-5": "reopenClosedTab", "87-1": "closeTab", "76-1": "editURL", "67-5": "copyURL", "188-1": "settings", "83-1": "toggleSidebar", "49-2": "space1", "50-2": "space2" };
 
   return {
-    listen(listener) { told = listener; told(structuredClone(state)); },
+    listen(listener) { told = listener; dress(); told(structuredClone(state)); },
     send(command: Command) {
       const space = here();
       switch (command.do) {
@@ -510,7 +517,7 @@ export function demoHost(): Host {
       }
       state.home = homePage();
       if (!state.home) delete state.home;
-      state.panes = state.home ? undefined : panes();
+      dress();
       told(structuredClone(state));
     },
   };
