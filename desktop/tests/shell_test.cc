@@ -1936,6 +1936,7 @@ int main(int argc, char** argv) {
   if (mode == "sidebar") std::ofstream(std::string(getenv("CRA_DATA_DIR")) + "/quick-action-scripts.json") << R"({"hop": "return 'https://example.org/hop/' + args[0];"})";
   Expect(!Send("{\"do\":\"reopenTab\"}"), "no command before the start");
   Expect(cra_shell_start(&Listen, nullptr) == 1 && calls == 0, "starts, with no window yet");
+  Expect(orders.find("\"do\":\"quietScript\"") != std::string::npos, "the engine has what Cra sees in pages (the text typed in them) from the start");
   Expect(cra_shell_start(&Listen, nullptr) == 0, "starts once");
   Expect(Send("{\"do\":\"fetches\",\"on\":true}") && Send("{\"do\":\"fetches\",\"on\":false}"), "the engine says before any window that it makes the requests");
   double frame[4] = {};

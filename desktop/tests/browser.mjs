@@ -94,7 +94,10 @@ export class Target {
 
 export const list = async () => (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
 export const target = async (match) => { const found = (await list()).find((t) => match(t.url)); return found && Target.open(found.webSocketDebuggerUrl); };
-export const page = (path) => until(`${path} is loaded`, async () => { const found = await target((url) => url === site + path); return found && (await found.eval(`document.readyState !== "loading" && location.href !== "about:blank"`)) && found; });
+export const page = (path) => until(`${path} is loaded`, async () => { const found = await target((url) => url === site + path); if (found && (await found.eval(`document.readyState !== "loading" && location.href !== "about:blank"`).catch(() => false))) return found;
+  // The next try has its own: tools left on a page keep it awake.
+  found?.socket.close();
+});
 
 // Keys and clicks as a person's: the DevTools protocol's own skip the browser's shortcuts.
 const hands = spawn("python3", [new URL("real_keys.py", import.meta.url).pathname], { stdio: ["pipe", "pipe", "inherit"] });

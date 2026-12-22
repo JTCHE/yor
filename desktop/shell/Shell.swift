@@ -791,7 +791,7 @@ final class Shell {
         case .clipboard: paste(command)
         case .essentials:
             showsEssentials = false
-            if command.title == "all" { open(settings: .shortcuts) }
+            if command.title == "all" { open(settings: .shortcuts) } else { order("focusPage") }
         case .historyTaken:
             guard let n = command.n else { return false }
             shared.historyTaken(n)
@@ -847,8 +847,9 @@ public func craShellStart(_ listener: @escaping ShellListener, _ context: Unsafe
         // Deleted profiles' folders, before Chromium opens them.
         ProfileCleanup.run()
         Shared.running = Shared { window, json in (window?.uuidString ?? "").withCString { window in json.withCString { listener(context, window, $0) } } }
-        Shared.running?.startSleep()
+        // First: the others order the engine by what it sets.
         Shared.running?.startBlocking()
+        Shared.running?.startSleep()
         Shared.running?.watchPageAsks()
         Shared.running?.startImports()
         Shared.running?.startLiveFolders()

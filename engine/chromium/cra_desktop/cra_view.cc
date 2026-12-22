@@ -2062,6 +2062,12 @@ content::WebContents* CraView::AddTab(const Tabs& tabs, const std::string& id) {
   }
   content::WebContents* contents = AddPage(strip, tabs.urls.at(id), /*show=*/false, clicked);
   PageFor(contents)->id = id;
+  // Its load began before it had its id, which nobody was told: the loading bar would miss it. After this state is done with.
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce([](base::WeakPtr<CraView> self, const std::string& id) {
+    if (Page* page = self ? self->PageFor(id) : nullptr) {
+      page->TellNav();
+    }
+  }, weak_factory_.GetWeakPtr(), id));
   contents->SetAudioMuted(tabs.muted.contains(id));
   return contents;
 }

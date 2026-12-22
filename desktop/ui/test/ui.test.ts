@@ -1169,6 +1169,13 @@ describe("the window", () => {
     press("Escape", 27, {}, box());
     expect(sent.at(-1)).toEqual({ do: "importing", title: "close" });
   });
+  it("Essential Keyboard Shortcuts come over the page", async () => {
+    sent.length = 0;
+    retell((s) => ({ ...s, essentials: [{ title: "Open a New Tab", detail: "Open the Command Bar", keys: ["Ctrl", "T"] }] }));
+    await vi.waitFor(() => { flushSync(); expect(sent).toContainEqual({ do: "overlay", on: true }); });
+    retell((s) => ({ ...s, essentials: undefined }));
+    await vi.waitFor(() => { flushSync(); expect(sent).toContainEqual({ do: "overlay", on: false }); });
+  });
   it("a sheet takes Return, Esc and nothing from under it", () => {
     const box = () => document.querySelector<HTMLElement>("[role=alertdialog]"), buttons = () => [...box()!.querySelectorAll<HTMLButtonElement>("footer button")];
     const show = (id: string) => { shell.send({ do: "perform", title: id }); flushSync(); };

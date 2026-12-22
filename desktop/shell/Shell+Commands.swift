@@ -28,7 +28,9 @@ extension Shell {
             open(settings: .commandBar)
             showsQuickActions = true
         case "setDefaultBrowser": shared.tellEngine("defaultBrowser", n: 1)
-        case "essentialShortcuts": showsEssentials = true
+        case "essentialShortcuts":
+            showsEssentials = true
+            order("focusInterface")
         default:
             openBar(.newTab)
             if commandBar.isOpen, ChatGPTCommandBar.newMessage(enabled: store.settings.chatGPTInCommandBar) == .scopedToChatGPT { commandBar.openScoped(to: ChatGPTCommandBar.site) }

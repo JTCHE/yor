@@ -88,7 +88,7 @@ test("taken_test", async () => {
   await real("tap Control_L+comma");
   await until("Settings", () => ui.eval(`!!document.querySelector("[role=dialog][aria-label='Settings']")`));
   const press = (what) => ui.eval(`(() => { const b = [...document.querySelectorAll("[role=dialog][aria-label='Settings'] button")].find((e) => ${what}); b?.click(); return !!b; })()`);
-  await until("its tabs", () => press(`e.role === "tab" && e.textContent === "Tabs"`));
+  await until("its tabs", () => press(`e.role === "tab" && e.textContent.trim().startsWith("Tabs")`));
   await until("the page of links", () => press(`e.closest("nav") && e.textContent.trim() === "Behavior"`));
   await until("Websites… is there", () => press(`e.textContent.trim() === "Websites…"`));
   await until("the site is listed", () => ui.eval(`!!document.querySelector("[aria-label^='Remove 127.0.0.1']")`));
