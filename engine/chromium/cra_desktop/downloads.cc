@@ -118,6 +118,10 @@ bool Downloads::RunIn(Downloads& own, const std::string& verb, int n, const std:
 void Downloads::OnDownloadCreated(content::DownloadManager* manager, DownloadItem* item) {
   if (item->GetState() == DownloadItem::IN_PROGRESS && DownloadItemModel(item).ShouldShowInUi()) {
     running_.insert(item->GetId());
+    // Thrown at the Library button of the window it was asked in, from the pointer. One Chrome brings back from before isn't.
+    if (content::WebContents* contents = content::DownloadItemUtils::GetWebContents(item)) {
+      CraView::TellDownloadStarted(contents);
+    }
     OnDownloadUpdated(manager, item);
   }
 }

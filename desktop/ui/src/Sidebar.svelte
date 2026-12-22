@@ -4,6 +4,7 @@
   import { shownAddress } from "./address";
   import DownloadBadge from "./DownloadBadge.svelte";
   import UpdateCard from "./UpdateCard.svelte";
+  import DownloadRenameCard from "./DownloadRenameCard.svelte";
   import Downloads from "./Downloads.svelte";
   import Favicon from "./Favicon.svelte";
   import { markRow } from "./drop";
@@ -174,6 +175,7 @@
   </div>
   {#if shell.player}<Player player={shell.player} {room} covered={listOpen} {send} />{/if}
   <Downloads rows={listed} shown={listOpen} {send} {open} />
+  {#if shell.downloads.renamed}{#key shell.downloads.renamed.n}<DownloadRenameCard card={shell.downloads.renamed} dark={space.palette.dark} {library} {send} />{/key}{/if}
   </div>
 
   {#if shell.updateCard}<UpdateCard card={shell.updateCard} dark={space.palette.dark} {send} />{/if}

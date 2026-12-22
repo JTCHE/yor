@@ -46,6 +46,8 @@ struct ShellCommand: Decodable {
         case permissionAsked, permissionWithdrawn, permission
         /// Downloads (Shell+Downloads.swift): the engine's report on `n`, the list opened or closed, and `title` done to row `url`.
         case download, downloadRemoved, downloadsOpen, downloadAct
+        /// And: one started from this window's page, with the pointer at (`x`, `y`); `title` pressed on a renamed file's card `n`.
+        case downloadStarted, downloadRenamed
         /// The Site Control Center (Shell+SiteControls.swift): the engine's extensions, then the interface's.
         case extensions, siteControls, extensionAct, siteAct
         /// Split View (Shell+Split.swift): the room there is, a page's own state from the engine, then what the interface does.
@@ -421,6 +423,8 @@ final class Shell {
     /// What the open list counts its ages from; nil while it is closed.
     var downloadsNow: Date?
     @ObservationIgnored var readsDownloads = false
+    @ObservationIgnored var readsDownloadsAgain = false
+    var downloadsMoment = DownloadsMoment()
     var library = DesktopLibrary()
     var peeks = DesktopPeeks()
     var profileDialog: ProfileDialogAsk?
@@ -648,7 +652,7 @@ final class Shell {
         }
         if let ran = run(little: command) { return ran }
         if let id = command.id, peeks[id] != nil, let ran = run(peekPage: command, id) { return ran }
-        if ![.pointer, .fetches, .fetched, .rulesTaken, .pageCommitted, .pageGone, .popupOpens, .pageChanged, .pageAudible, .evaluated, .pictureFound, .pictureInPicture, .pageNav, .pageCapturing, .paneArea, .download, .downloadRemoved, .extensions, .activateWindow, .deactivateWindow, .windowFrame].contains(command.do) { tellArchived() }
+        if ![.pointer, .fetches, .fetched, .rulesTaken, .pageCommitted, .pageGone, .popupOpens, .pageChanged, .pageAudible, .evaluated, .pictureFound, .pictureInPicture, .pageNav, .pageCapturing, .paneArea, .download, .downloadRemoved, .downloadStarted, .extensions, .activateWindow, .deactivateWindow, .windowFrame].contains(command.do) { tellArchived() }
         switch command.do {
         case .openTab:
             guard let url = command.url, !url.isEmpty else { return false }
@@ -690,7 +694,7 @@ final class Shell {
         case .update: return run(update: command)
         case .fetches, .fetched: return shared.fetched(command)
         case .permissionAsked, .permissionWithdrawn, .permission: return run(permission: command)
-        case .download, .downloadRemoved, .downloadsOpen, .downloadAct: return run(downloads: command)
+        case .download, .downloadRemoved, .downloadsOpen, .downloadAct, .downloadStarted, .downloadRenamed: return run(downloads: command)
         case .extensions, .siteControls, .extensionAct, .siteAct: return run(siteControls: command)
         case .paneArea, .pageNav, .divider, .paneAct, .paneDrag, .paneDrop, .paneMove, .combine: return run(split: command)
         case .outsideLink:

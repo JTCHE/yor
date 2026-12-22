@@ -13,12 +13,54 @@ struct DownloadsState: Encodable, Equatable {
         var path: String?
         /// Not to be opened for its icon (FilesOnDisk).
         var cloud: Bool?
+        /// Its picture is its file's: a number that changes with the file.
+        var stamp: Int?
         var menu: [[DesktopDownloads.MenuItem]]
     }
     /// The running downloads' progress together; nil when none runs.
     var progress: Double?
     /// The list, oldest first, while it is open.
     var rows: [Row]?
+    /// One that just started, thrown from (`x`, `y`) in the window at the Library button (DownloadFlight); `n` is new each time.
+    var flight: Flight?
+    /// The card of a file just renamed (DownloadRenameCard).
+    var renamed: Card?
+
+    struct Flight: Encodable, Equatable {
+        var n: Int
+        var x: Double
+        var y: Double
+    }
+    struct Card: Encodable, Equatable {
+        var n: Int
+        var old: String
+        var new: String
+    }
+}
+
+/// What a window shows of the downloads for a moment.
+struct DownloadsMoment {
+    var flight: DownloadsState.Flight?
+    var renamed: (n: Int, files: DesktopDownloads.Renamed)?
+    var turn = 0
+    mutating func next() -> Int {
+        turn += 1
+        return turn
+    }
+}
+
+extension Shared {
+    /// Before each telling: the files the engine may draw small for the lists that are open.
+    func settleDownloadPictures() {
+        var files: [String] = []
+        for shell in windows.values where shell.downloadsNow != nil {
+            files += DesktopDownloads.pictures(shell.downloads.listed(fileExists: Shell.onDisk)).filter { FilesOnDisk.shared.state($0) == .here && !files.contains($0) }
+        }
+        files.sort()
+        guard files != downloadPicturesTold, let list = try? encoder.encode(files) else { return }
+        downloadPicturesTold = files
+        tellEngine("mediaFiles", text: String(decoding: list, as: UTF8.self))
+    }
 }
 
 extension Shell {
@@ -33,7 +75,7 @@ extension Shell {
         let now = downloadsNow
         return .init(progress: downloads.progress, rows: now.map { now in
             downloads.listed(fileExists: Self.onDisk).map { downloadRow($0, now: now) }
-        })
+        }, flight: downloadsMoment.flight, renamed: downloadsMoment.renamed.map { .init(n: $0.n, old: Self.name(of: $0.files.from), new: Self.name(of: $0.files.to)) })
     }
 
     func downloadRow(_ row: DownloadList.Listed, now: Date) -> DownloadsState.Row {
@@ -42,7 +84,7 @@ extension Shell {
         switch row {
         case .finished(let e):
             it.path = e.path
-            if FilesOnDisk.shared.state(e.path) == .away { it.cloud = true }
+            if FilesOnDisk.shared.state(e.path) == .away { it.cloud = true } else if DownloadMenu.Kind.named(e.name) == .image { it.stamp = Int(e.date.timeIntervalSince1970) }
         case .live(let l):
             it.picture = "\(DownloadsTrayRow.picture(finished: false, running: l.running))"
             if l.running { it.progress = DownloadList.progress([l]) }
@@ -66,6 +108,24 @@ extension Shell {
         case .downloadRemoved:
             guard let n = command.n else { return false }
             downloads.removed(UInt32(truncatingIfNeeded: n))
+        case .downloadStarted:
+            guard let x = command.x, let y = command.y, little == nil else { return false }
+            let n = downloadsMoment.next()
+            downloadsMoment.flight = .init(n: n, x: x, y: y)
+            // Long landed: a sidebar shown later throws nothing.
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(2))
+                if self?.downloadsMoment.flight?.n == n { self?.downloadsMoment.flight = nil }
+            }
+        case .downloadRenamed:
+            guard let shown = downloadsMoment.renamed, command.n == shown.n else { return false }
+            downloadsMoment.renamed = nil
+            switch command.title {
+            case "undo": rename(.init(from: shown.files.to, to: shown.files.from), tells: false)
+            case "open": open(file: shown.files.to)
+            case "close": break
+            default: return false
+            }
         case .downloadsOpen:
             guard let on = command.on else { return false }
             guard on != (downloadsNow != nil) else { return true }
@@ -97,11 +157,14 @@ extension Shell {
     /// Read as the list opens, not at the start (DownloadsFolderWatcher), and off the main thread as there: thousands of
     /// files, or a cloud's, take their time. The list has Cra's own downloads meanwhile.
     private func readDownloadsFolder() {
-        guard !readsDownloads else { return }
+        guard !readsDownloads else {
+            readsDownloadsAgain = true
+            return
+        }
         readsDownloads = true
-        let hidden = Set(store.settings.mediaHidden)
+        let hidden = Set(store.settings.mediaHidden), shows = ScreenshotFeed.enabled(store.settings)
         Task { @MainActor [weak self] in
-            let (files, states) = await Task.detached(priority: .userInitiated) {
+            let (files, shots, states) = await Task.detached(priority: .userInitiated) {
                 let folder = DownloadsFolder.current.path
                 var newest = DownloadsFolderFeed.Newest(hidden: hidden), states: [String: FolderFiles.OnDisk] = [:]
                 FolderFiles.each(in: folder) { file in
@@ -109,14 +172,48 @@ extension Shell {
                     newest.add(.init(path: folder + "/" + file.name, date: file.date))
                     if file.onDisk == .away { states[folder + "/" + file.name] = .away }
                 }
-                return (newest.files, Dictionary(uniqueKeysWithValues: newest.files.map { ($0.path, states[$0.path] ?? .here) }))
+                var shots: [ScreenshotFeed.Shot] = []
+                if shows, let folder = MediaScanner.url(.screenshots)?.path {
+                    let since = Date() - ScreenshotFeed.window
+                    FolderFiles.each(in: folder) { file in
+                        guard file.kind == .file, file.date >= since else { return }
+                        shots.append(.init(path: folder + "/" + file.name, date: file.date))
+                        if file.onDisk == .away { states[folder + "/" + file.name] = .away }
+                    }
+                    shots = Array(shots.sorted { $0.date > $1.date }.prefix(ScreenshotFeed.readLimit))
+                }
+                return (newest.files, shots, Dictionary((newest.files.map(\.path) + shots.map(\.path)).map { ($0, states[$0] ?? .here) }) { a, _ in a })
             }.value
             guard let self else { return }
             self.readsDownloads = false
             FilesOnDisk.shared.learn(states)
             // Hidden from Cra while the folder was read.
-            self.downloads.folder = DownloadsFolderFeed.entries(files.filter { !self.store.settings.mediaHidden.contains($0.path) })
+            let hidden = Set(self.store.settings.mediaHidden)
+            self.downloads.folder = DownloadsFolderFeed.entries(files.filter { !hidden.contains($0.path) })
+            self.downloads.screenshots = ScreenshotFeed.entries(shots, enabled: ScreenshotFeed.enabled(self.store.settings), hidden: hidden,
+                                                                downloads: self.downloads.entries, now: Date())
+            // Opened again meanwhile: what came since, or Media turned on.
+            if self.readsDownloadsAgain {
+                self.readsDownloadsAgain = false
+                self.readDownloadsFolder()
+            }
         }
+    }
+
+    private static func name(of path: String) -> String { (path as NSString).lastPathComponent }
+
+    /// Renames the file, its rows with it; `tells`: and shows the card.
+    private func rename(_ files: DesktopDownloads.Renamed, tells: Bool = true) {
+        let fm = FileManager.default, new = Self.name(of: files.to)
+        // Another file there stays; the same one may only change its letters' case.
+        if fm.fileExists(atPath: files.to), files.from.lowercased() != files.to.lowercased() || !Self.windows {
+            return toast(L10n.tr("“\(new)” already exists"))
+        }
+        do { try fm.moveItem(atPath: files.from, toPath: files.to) } catch { return toast(L10n.tr("Couldn’t Rename “\(Self.name(of: files.from))”")) }
+        FilesOnDisk.shared.learn([files.from: .gone, files.to: .here])
+        downloads.renamed(files)
+        saveDownloads()
+        if tells { downloadsMoment.renamed = (downloadsMoment.next(), files) }
     }
 
     private func act(_ action: String, on row: DownloadList.Listed) -> Bool {
@@ -128,6 +225,13 @@ extension Shell {
         case (.live(let l), "pause"), (.live(let l), "resume"), (.live(let l), "cancel"), (.live(let l), "keep"):
             order(action + "Download", n: Int(l.id))
         case (_, "hide"): hide(row)
+        case (.finished(let e), "drag"): order("dragFile", text: e.path)
+        case (.finished(let e), "rename"):
+            ask(.renameFile(e.name)) { [weak self] n, typed in
+                guard n == 0, let name = DesktopDownloads.newName(typed, for: e.name) else { return }
+                let folder = (e.path as NSString).deletingLastPathComponent
+                self?.rename(.init(from: e.path, to: folder + (folder.hasSuffix("/") ? "" : "/") + name))
+            }
         case (.finished(let e), "moveToTrash"):
             #if os(Windows)
             order("recycleFile", text: e.path)

@@ -191,7 +191,7 @@ export interface ShellState {
   /** Goes up as the open tab's row is to be brought into sight. */
   reveals: number;
   home?: HomeState;
-  bar?: Bar; toast?: { n: number; text: string; tab?: string; updates?: boolean }; renaming?: string; makingSpace: boolean; settings?: SettingsState; importing?: ImportState; dialog?: DialogState; switcher?: SwitcherState; theme?: ThemeEditorState; permission?: PermissionState; downloads: { progress?: number; rows?: Download[] }; player?: PlayerState;
+  bar?: Bar; toast?: { n: number; text: string; tab?: string; updates?: boolean }; renaming?: string; makingSpace: boolean; settings?: SettingsState; importing?: ImportState; dialog?: DialogState; switcher?: SwitcherState; theme?: ThemeEditorState; permission?: PermissionState; downloads: { progress?: number; rows?: Download[]; flight?: DownloadFlight; renamed?: DownloadRenamed }; player?: PlayerState;
   /** SVG, by live folder plugin. */
   pluginIcons?: Record<string, string>;
   profiles?: Profile[]; profileDialog?: ProfileDialogState;
@@ -297,7 +297,11 @@ export interface PeekState {
 /** `icon` is a PNG in base64, 28 px with its badge; `menu` rows without an action only say something. */
 export interface Tile { id: string; name: string; icon?: string; pinned: boolean; ringed: boolean; menu: { action: string; title: string }[][] }
 export interface SiteControlsState { tiles: Tile[]; more: { action: string; title: string }[][]; settings: { id: string; title: string; detail: string; on: boolean }[]; canBoost: boolean; boosts: BoostRow[]; secure: boolean; certificate?: boolean; accent?: string }
-export interface Download { id: string; name: string; line: string; picture: "file" | "badge" | "none"; progress?: number; path?: string; cloud?: boolean; menu: { action: string; title: string }[][] }
+/** Thrown from (`x`, `y`) at the Library button. */
+export interface DownloadFlight { n: number; x: number; y: number }
+export interface DownloadRenamed { n: number; old: string; new: string }
+/** `stamp`: its picture is its file's. */
+export interface Download { id: string; name: string; line: string; picture: "file" | "badge" | "none"; progress?: number; path?: string; cloud?: boolean; stamp?: number; menu: { action: string; title: string }[][] }
 /** A sheet over the window (CraCore's DesktopDialog.Look); `spacing`: over the content, the message or box, the field, the buttons; `outset`: how far the buttons reach past the text. */
 export interface DialogState {
   title: string; message: string; heading?: string; lines: { line: string; details: string[] }[]; icon: "mark" | "application" | "extensionInstall" | "envelope" | "passwordKey" | "none"; picture?: string;
@@ -394,6 +398,8 @@ export type Command =
   /** To the engine: where the site controls button is, which an extension's popup hangs from; nothing while there is none. */
   | { do: "sites"; at: number[][] }
   | { do: "downloadAct"; title: string; url: string }
+  /** The card of a file just renamed: "undo", "open" or "close". */
+  | { do: "downloadRenamed"; title: "undo" | "open" | "close"; n: number }
   | { do: "switcherHover" | "switcherPick"; n: number }
   | { do: "switcherCancel" | "closeTheme" }
   | { do: "openTheme"; id: string }

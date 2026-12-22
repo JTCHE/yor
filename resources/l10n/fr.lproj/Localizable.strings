@@ -25,6 +25,10 @@
 "Boost Added" = "Boost ajouté";
 
 /* Shell+Downloads.swift */
+"Download renamed to:" = "Téléchargement renommé en :";
+"Revert to original name" = "Rétablir le nom d’origine";
+"“%@” already exists" = "« %@ » existe déjà";
+"Couldn’t Rename “%@”" = "Impossible de renommer « %@ »";
 "Couldn’t Move “%@” to Trash" = "Impossible de placer « %@ » dans la corbeille";
 
 /* Shell+Floating.swift */

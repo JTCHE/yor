@@ -35,6 +35,8 @@ public struct DesktopDownloads: Sendable {
     public private(set) var held: Set<UInt32> = []
     /// What else is in the Downloads folder (DownloadsFolderFeed).
     public var folder: [DownloadList.Entry] = []
+    /// The last day's screenshots (ScreenshotFeed), from their folder: neither system marks the files.
+    public var screenshots: [DownloadList.Entry] = []
 
     /// Where this session's came from, by path (the Mac reads it off the file).
     public private(set) var origins: [String: String] = [:]
@@ -81,7 +83,7 @@ public struct DesktopDownloads: Sendable {
     public var progress: Double? { DownloadList.progress(live) }
 
     public func listed(fileExists: (String) -> Bool) -> [DownloadList.Listed] {
-        DownloadList.tray(entries: entries, live: live, folder: folder, limit: DownloadsTrayPlacement.rows, fileExists: fileExists)
+        DownloadList.tray(entries: entries, live: live, screenshots: screenshots, folder: folder, limit: DownloadsTrayPlacement.rows, fileExists: fileExists)
     }
 
     /// Takes a row off the list; a file's path when it must stay off the folder's rows too.
@@ -93,7 +95,47 @@ public struct DesktopDownloads: Sendable {
         case .finished(let e):
             entries.removeAll { $0.id == e.id }
             folder.removeAll { $0.path == e.path }
-            return DownloadsFolderFeed.isTopLevel(e.path, of: downloadsFolder) ? e.path : nil
+            let shot = screenshots.contains { $0.path == e.path }
+            screenshots.removeAll { $0.path == e.path }
+            return shot || DownloadsFolderFeed.isTopLevel(e.path, of: downloadsFolder) ? e.path : nil
+        }
+    }
+
+    /// The name a file takes from what was typed in place of `name`'s, which keeps its ending; nil when nothing changes.
+    /// What no name may hold becomes a dash, as in Finder.
+    public static func newName(_ typed: String, for name: String, windows: Bool = HostPath.isWindows) -> String? {
+        let ending = (name as NSString).pathExtension
+        var stem = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Typed again at its end, it isn't doubled.
+        if !ending.isEmpty, stem.lowercased().hasSuffix("." + ending.lowercased()) { stem = String(stem.dropLast(ending.count + 1)) }
+        stem = String(stem.unicodeScalars.map { $0.value < 32 || (windows ? "<>:\"/\\|?*" : "/").unicodeScalars.contains($0) ? "-" : Character($0) })
+        while windows, ending.isEmpty, stem.hasSuffix(".") || stem.hasSuffix(" ") { stem.removeLast() }
+        guard !stem.isEmpty, stem != ".", stem != ".." else { return nil }
+        let new = ending.isEmpty ? stem : stem + "." + ending
+        return new == name ? nil : new
+    }
+
+    /// A file renamed from its row: the card that says so, with the way back (DownloadRenameCard).
+    public struct Renamed: Equatable, Sendable {
+        public var from: String
+        public var to: String
+        public init(from: String, to: String) { (self.from, self.to) = (from, to) }
+    }
+
+    /// The file at `r.from` is at `r.to` now: its rows and where it came from go along.
+    public mutating func renamed(_ r: Renamed) {
+        func moved(_ list: inout [DownloadList.Entry]) { for i in list.indices where list[i].path == r.from { list[i].path = r.to } }
+        moved(&entries)
+        moved(&folder)
+        moved(&screenshots)
+        origins[r.to] = origins.removeValue(forKey: r.from)
+    }
+
+    /// The files whose picture their row shows, as the Mac's 40 px thumbnails.
+    public static func pictures(_ rows: [DownloadList.Listed]) -> [String] {
+        rows.compactMap { row in
+            guard case .finished(let e) = row, DownloadMenu.Kind.named(e.name) == .image else { return nil }
+            return e.path
         }
     }
 
@@ -103,13 +145,16 @@ public struct DesktopDownloads: Sendable {
             return [[.init(action: "keep", title: L10n.tr("Keep File")), .init(action: "cancel", title: L10n.tr("Cancel Download"))]]
         }
         return DownloadMenu.sections(for: row, fileExists: fileExists).map { group in
-            group.map { action in
+            group.flatMap { action -> [MenuItem] in
                 let title = switch action {
                 case .showInFinder: windows ? L10n.tr("Show in Explorer") : L10n.tr("Show in Folder")
                 case .moveToTrash where windows: L10n.tr("Move to Recycle Bin")
                 default: DownloadMenu.title(action, kind: DownloadMenu.Kind.named(row.name), fileName: row.name)
                 }
-                return .init(action: "\(action)", title: title)
+                let item = MenuItem(action: "\(action)", title: title)
+                // Windows and Linux alone: the Mac's file is renamed in Finder.
+                if case .finished = row, action == .showInFinder { return [item, .init(action: "rename", title: L10n.tr("Rename…"))] }
+                return [item]
             }
         }
     }

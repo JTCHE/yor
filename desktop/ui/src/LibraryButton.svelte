@@ -87,7 +87,7 @@
 </script>
 
 <svelte:window onpointerup={() => (held = false)} />
-<button bind:this={node} aria-label={t("Library")} {@attach tip(() => ({ text: t("View Library"), keys, at: "trailing" }))} onclick={press} onpointerenter={() => hover(true)} onpointerleave={() => hover(false)} onpointerdown={() => (held = true)}>
+<button bind:this={node} data-library aria-label={t("Library")} {@attach tip(() => ({ text: t("View Library"), keys, at: "trailing" }))} onclick={press} onpointerenter={() => hover(true)} onpointerleave={() => hover(false)} onpointerdown={() => (held = true)}>
   <canvas bind:this={canvas}></canvas>{@render children?.()}
 </button>
 

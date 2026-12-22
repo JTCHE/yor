@@ -83,6 +83,8 @@ class CraView : public views::WebView,
   static bool PageWindow(aura::Window* page, gfx::Rect* bounds);
   // The window that has `contents`'s page, or "".
   static std::string WindowOf(content::WebContents* contents);
+  // Tells its window where the pointer is as `contents`' page starts a download.
+  static void TellDownloadStarted(content::WebContents* contents);
 
   // From the shell: something to do in `window`, then every window's new state.
   static void OnShellOrder(const std::string& window, const std::string& json);

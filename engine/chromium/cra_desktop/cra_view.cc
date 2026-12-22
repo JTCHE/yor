@@ -49,6 +49,7 @@
 #include "content/public/common/drop_data.h"
 #include "cra_desktop/blocking.h"
 #include "cra_desktop/default_browser.h"
+#include "cra_desktop/drag_file.h"
 #include "cra_desktop/fetch.h"
 #include "cra_desktop/history.h"
 #include "cra_desktop/import.h"
@@ -857,6 +858,20 @@ std::string CraView::WindowOf(content::WebContents* contents) {
   }
   return "";
 }
+
+// static
+void CraView::TellDownloadStarted(content::WebContents* contents) {
+  for (CraView* view : CraWindows()) {
+    if (view->TabOf(contents).empty() || !view->GetWidget() || view->GetWidget()->IsMinimized()) {
+      continue;
+    }
+    gfx::Point at = display::Screen::Get()->GetCursorScreenPoint();
+    views::View::ConvertPointFromScreen(view, &at);
+    view->Send(Json(base::DictValue().Set("do", "downloadStarted").Set("x", at.x()).Set("y", at.y())));
+    return;
+  }
+}
+
 CraView* CraView::Holding(const std::string& id) {
   const auto found = std::ranges::find_if(CraWindows(), [&](CraView* view) { return view->PageFor(id) != nullptr; });
   return found == CraWindows().end() ? nullptr : *found;
@@ -1295,6 +1310,18 @@ void CraView::RunOrder(const std::string& json) {
     GetWidget()->SetZOrderLevel(run->FindInt("n").value_or(0) == 1 ? ui::ZOrderLevel::kFloatingWindow : ui::ZOrderLevel::kNormal);
   } else if (const std::string* name = run->FindString("title"); *verb == "saveFile" && text && name) {
     SaveFile(model_->profile(), GetWidget()->GetNativeWindow(), *name, *text, run->FindInt("n").value_or(0) == 1);
+  } else if (*verb == "dragFile" && text) {
+    if (content::WebContents* interface = web_contents()) {
+      // Not inside the shell's answer: the drag runs until the file is let go.
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE, base::BindOnce(
+                         [](base::WeakPtr<content::WebContents> interface, const base::FilePath& file) {
+                           if (interface) {
+                             DragFile(interface->GetNativeView(), file);
+                           }
+                         },
+                         interface->GetWeakPtr(), PathFromShell(*text)));
+    }
   } else if (*verb == "pickFile") {
     PickFile(model_->profile(), GetWidget()->GetNativeWindow(),
              base::BindOnce(

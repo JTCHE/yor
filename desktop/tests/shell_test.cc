@@ -509,9 +509,45 @@ void Downloads() {
   Expect(open("Site.url"), "a link's file");
   Until([] { return Has("https://from-a-link.example/"); }, "goes where it points, here as well");
   Expect(orders.find("openFile") == std::string::npos, "and nowhere else");
+  // Renamed from its row, its card, and back.
+  const auto row = [](const std::string& name) {
+    const size_t at = state.rfind("\"id\":\"", state.find("\"name\":\"" + name + "\"")) + 6;
+    return state.substr(at, state.find('"', at) - at);
+  };
+  const auto rename = [&](const std::string& name, const std::string& to) {
+    return Send("{\"do\":\"downloadAct\",\"title\":\"rename\",\"url\":\"" + row(name) + "\"}") && Has("\"dialog\":{") && Send("{\"do\":\"dialog\",\"n\":0,\"title\":\"" + to + "\"}");
+  };
+  Expect(rename("cra.zip", "renamed") && std::filesystem::exists(folder + "/renamed.zip") && !std::filesystem::exists(folder + "/cra.zip"), "a file is renamed, its ending kept");
+  Expect(Has("\"name\":\"renamed.zip\"") && Has("\"new\":\"renamed.zip\"") && Has("\"old\":\"cra.zip\""), "its row and its card say so");
+  const auto card = [&](const std::string& what) {
+    const size_t at = state.find("\"n\":", state.find("\"renamed\":{")) + 4;
+    return Send("{\"do\":\"downloadRenamed\",\"title\":\"" + what + "\",\"n\":" + state.substr(at, state.find_first_of(",}", at) - at) + "}");
+  };
+  Expect(card("undo") && std::filesystem::exists(folder + "/cra.zip") && !Has("\"renamed\":{\"") && Has("\"name\":\"cra.zip\""), "and takes it back");
+  std::ofstream(folder + "/taken.zip") << "mine";
+  Expect(rename("cra.zip", "taken") && Has("already exists") && std::filesystem::file_size(folder + "/taken.zip") == 4 && std::filesystem::exists(folder + "/cra.zip"), "never over another file");
+  std::filesystem::remove(folder + "/taken.zip");
+  orders.clear();
+  Expect(Send("{\"do\":\"downloadAct\",\"title\":\"drag\",\"url\":\"" + row("cra.zip") + "\"}") && orders == R"({"run":{"do":"dragFile","text":")" + folder + R"(/cra.zip"}})", "it goes out with the pointer");
+  Expect(Send(R"({"do":"downloadStarted","x":40,"y":50})") && Has(R"("flight":{)") && Has(R"("x":40)"), "a new one is thrown from the pointer");
+  // A screenshot of the day is in the list with Media on, with its picture.
+  const std::string shots = folder + "/../shots";
+  std::filesystem::create_directory(shots);
+  setenv("CRA_TEST_SCREENSHOT_DIR", shots.c_str(), 1);
+  std::ofstream(shots + "/Shot.png") << "p";
+  const auto reopen = [] { return Send(R"({"do":"downloadsOpen","on":false})") && Send(R"({"do":"downloadsOpen","on":true})"); };
+  Expect(reopen() && !Has("Shot.png"), "no screenshot while Media is off");
+  Expect(Send(R"({"do":"library","title":"mediaOn","on":true})") && reopen(), "Media on");
+  Until([] { return Has("\"name\":\"Shot.png\"") && Has("\"stamp\":"); }, "a fresh screenshot comes");
+  Expect(orders.find("\"do\":\"mediaFiles\"") != std::string::npos && orders.rfind("/Shot.png") != std::string::npos, "the engine may draw it");
+  Expect(Send("{\"do\":\"downloadAct\",\"title\":\"hide\",\"url\":\"" + row("Shot.png") + "\"}") && !Has("\"name\":\"Shot.png\""), "hidden, it goes");
+  Expect(Send(R"({"do":"library","title":"mediaOn","on":false})"), "Media off");
+  unsetenv("CRA_TEST_SCREENSHOT_DIR");
+  std::filesystem::remove_all(shots);
   std::remove((folder + "/Site.url").c_str());
   std::remove((folder + "/page.html").c_str());
-  Expect(Send(R"({"do":"downloadsOpen","on":false})") && Has("\"downloads\":{}"), "closes");
+  Expect(Send(R"({"do":"downloadsOpen","on":false})"), "closes");
+  Until([] { return Has("\"downloads\":{}"); }, "with nothing left in flight");
 }
 
 void Library() {

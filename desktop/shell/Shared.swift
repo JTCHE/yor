@@ -38,6 +38,7 @@ final class Shared {
     @ObservationIgnored var asked = 0
     /// The folders of Library ▸ Media the engine was told.
     @ObservationIgnored var mediaTold: [String] = []
+    @ObservationIgnored var downloadPicturesTold: [String] = []
     var permissions = DesktopPermissions()
     var downloads = DesktopDownloads()
     /// The incognito windows' own, never saved.
@@ -291,6 +292,7 @@ final class Shared {
         let states = withObservationTracking {
             settle()
             settleMedia()
+            settleDownloadPictures()
             settlePlayer()
             asks = pictureAsks()
             let active = store.activeWindowID
