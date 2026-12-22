@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""installer_test.py <setup of version 1> <setup of version 2>: Cra's installer on a new Wine prefix (scripts/test-desktop-installer-windows.sh)."""
+import base64
+import hashlib
+import importlib.util
+import os
+import pathlib
+import re
+import subprocess
+import sys
+import time
+
+spec = importlib.util.spec_from_file_location("registration", pathlib.Path(__file__).resolve().parents[1] / "windows/registration.py")
+registration = importlib.util.module_from_spec(spec)
+sys.dont_write_bytecode = True
+spec.loader.exec_module(registration)
+
+PREFIX = pathlib.Path(os.environ["WINEPREFIX"])
+ONE, TWO = sys.argv[1:]
+UNINSTALL = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Cra"
+RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
+failed = 0
+
+
+def check(what, fine):
+    global failed
+    print(("ok: " if fine else "FAILED: ") + what)
+    failed += not fine
+
+
+def wine(*args):
+    out = subprocess.run(["wine", *args], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+    subprocess.run(["wineserver", "-w"])
+    return out
+
+
+def registry():
+    """HKCU, as {key: {value name: text or number}}, in lower case keys."""
+    out, key = {}, None
+    text = re.sub(r"\\\n\s*", "", (PREFIX / "user.reg").read_text(errors="replace"))
+    for line in text.splitlines():
+        if m := re.match(r"\[(.+?)\](?: \d+)?$", line):
+            key = out.setdefault(m[1].replace("\\\\", "\\").lower(), {})
+        elif key is not None and (m := re.match(r'(@|"(?:[^"\\]|\\.)*")=(.*)$', line)):
+            name = "" if m[1] == "@" else m[1][1:-1].replace('\\"', '"').replace("\\\\", "\\")
+            data = m[2]
+            if data.startswith("dword:"):
+                key[name] = int(data[6:], 16)
+            elif t := re.match(r'(?:str\(\d\):)?"(.*)"$', data):
+                key[name] = t[1].replace('\\"', '"').replace("\\\\", "\\")
+            else:
+                key[name] = data
+    return out
+
+
+def reg(key, value, data):
+    args = ["/ve"] if value == "" else ["/v", value]
+    wine("reg", "add", "HKCU\\" + key, *args, "/d", data, "/f")
+
+
+user = next(p for p in (PREFIX / "drive_c/users").iterdir() if p.name != "Public")
+local = user / "AppData/Local"
+home = local / "Programs/Cra"
+start = user / "AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Cra.lnk"
+desktop = user / "Desktop/Cra.lnk"
+folder = rf"C:\users\{user.name}\AppData\Local\Programs\Cra"
+exe = folder + r"\chrome.exe"
+sid = re.search(r"\[Software\\\\Microsoft\\\\Windows NT\\\\CurrentVersion\\\\ProfileList\\\\(S-1-5-21-[\d-]+)\]", (PREFIX / "system.reg").read_text(errors="replace"))[1]
+suffix = "." + base64.b32encode(hashlib.md5(sid.encode()).digest()).decode().rstrip("=")
+names = registration.names()
+
+
+def expected():
+    return [(k.lower(), v, d.replace("$INSTDIR", folder).replace("$Suffix", suffix) if isinstance(d, str) else d) for k, v, d in registration.entries(names)]
+
+
+def missing():
+    now = registry()
+    return [(k, v, d, now.get(k, {}).get(v)) for k, v, d in expected() if str(now.get(k, {}).get(v)).lower() != str(d).lower()]
+
+
+before = registry()
+data = local / "Cra/Chromium/Default/History"
+data.parent.mkdir(parents=True)
+data.write_text("the person's")
+for ext in (".htm",):
+    reg(rf"Software\Classes\{ext}\OpenWithProgids", "OtherHTM", "")
+reg(r"Software\RegisteredApplications", "Other", r"Software\Other")
+
+# A new install.
+check("installs", wine(ONE, "/S") == 0)
+check("the program, its mark, its uninstaller and the licences", all((home / f).is_file() for f in
+      ("chrome.exe", "chrome.dll", "cra/CraShell.dll", "cra/ui/index.html", "locales/old one.pak", ".cra-package", "uninstall.exe", "LICENSE.txt")) and any((home / "licenses").iterdir()))
+check("nothing left beside it", sorted(p.name for p in home.parent.iterdir() if p.name.startswith("Cra")) == ["Cra"])
+wrong = missing()
+check("every name Chromium looks up", not wrong)
+for each in wrong[:5]:
+    print("  ", each)
+entry = registry().get(UNINSTALL.lower(), {})
+check("in Settings > Apps", entry.get("DisplayName") == "Cra" and entry.get("DisplayVersion") == "1.0.0" and entry.get("Publisher") == "The Cra Authors"
+      and entry.get("UninstallString") == f'"{folder}\\uninstall.exe"' and entry.get("EstimatedSize", 0) > 0)
+link = start.read_bytes() if start.is_file() else b""
+# Its AppUserModelID isn't there: Wine's shortcuts have no properties (propertystore_SetValue is a stub).
+check("in the Start menu", folder.encode("utf-16le") in link and "chrome.exe".encode("utf-16le") in link)
+check("not on the desktop unasked", not desktop.exists())
+
+# While Cra is open.
+running = subprocess.Popen(["wine", str(home / "chrome.exe"), "/k"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+time.sleep(3)
+refused = subprocess.run(["wine", TWO, "/S"], stderr=subprocess.DEVNULL).returncode
+check("an open Cra isn't updated under the person", refused == 3 and (home / "locales/old one.pak").exists() and not (home / "locales/new.pak").exists())
+refused = subprocess.run(["wine", str(home / "uninstall.exe"), "/S", f"_?={folder}"], stderr=subprocess.DEVNULL).returncode
+check("nor removed", refused == 3 and (home / "chrome.exe").exists() and not missing())
+check("nor closed", running.poll() is None)
+running.communicate(b"exit\r\n", timeout=20)
+subprocess.run(["wineserver", "-w"])
+
+# An update.
+check("updates", wine(TWO, "/S", "/DESKTOP=1") == 0)
+check("the new version alone", (home / "locales/new.pak").exists() and not (home / "locales/old one.pak").exists()
+      and sorted(p.name for p in home.parent.iterdir() if p.name.startswith("Cra")) == ["Cra"])
+check("its number", registry()[UNINSTALL.lower()].get("DisplayVersion") == "1.0.1" and not missing())
+check("on the desktop when asked", desktop.is_file())
+wine(TWO, "/S")
+check("and still at the next update", desktop.is_file())
+wine(TWO, "/S", "/DESKTOP=0")
+check("gone when no longer wanted", not desktop.exists())
+wine(TWO, "/S", "/DESKTOP=1")
+check("the person's data is as it was", data.read_text() == "the person's")
+
+# Never over something else.
+other = PREFIX / "drive_c/other"
+other.mkdir()
+(other / "mine.txt").write_text("mine")
+check("not over another folder", wine(TWO, "/S", r"/D=C:\other") == 2 and [p.name for p in other.iterdir()] == ["mine.txt"])
+
+# Removed, after it was the default browser and opened at login.
+command = f'"{exe}" --single-argument %1'
+reg(r"Software\Classes\http\shell\open\command", "", command)
+reg(r"Software\Classes\https\shell\open\command", "", r'"C:\other\browser.exe" %1')
+reg(r"Software\Classes\.html", "", "CraHTM")
+reg(r"Software\Classes\.xht", "", "OtherHTM")
+reg(r"Software\Clients\StartMenuInternet", "", "Cra")
+reg(rf"Software\Classes\CraHTM{suffix}\shell\open\command", "", command)
+reg(rf"Software\Clients\StartMenuInternet\Cra{suffix}\shell\open\command", "", r'"C:\other\chrome.exe"')
+reg(RUN, "Cra", f'"{exe}"')
+reg(RUN, "Other", r'"C:\other\browser.exe"')
+check("removes", wine(str(home / "uninstall.exe"), "/S") == 0)
+for _ in range(20):
+    if not home.exists():
+        break
+    time.sleep(0.5)
+subprocess.run(["wineserver", "-w"])
+check("the program and its shortcuts", not home.exists() and not start.exists() and not desktop.exists())
+check("and leaves the person's data", data.read_text() == "the person's")
+now = registry()
+left = sorted({k for k, v, _ in expected() if v in now.get(k, {})} | {k for k in now if "crahtm" in k or "crapdf" in k})
+check("nothing of it in the registry", not left and UNINSTALL.lower() not in now and r"software\classes\.webp" not in now)
+for each in left:
+    print("  ", each)
+check("another Cra's names stay", rf"software\clients\startmenuinternet\cra{suffix}\shell\open\command".lower() in now)
+check("no longer the default", r"software\classes\http\shell\open\command" not in now and now.get(r"software\classes\.html", {}).get("") is None
+      and now.get(r"software\clients\startmenuinternet", {}).get("") is None)
+check("nor at login", now[RUN.lower()] == {"Other": r'"C:\other\browser.exe"'})
+check("others' names stay", r"software\classes\https\shell\open\command" in now and now[r"software\classes\.xht"][""] == "OtherHTM"
+      and "OtherHTM" in now[r"software\classes\.htm\openwithprogids"] and now[r"software\registeredapplications"] == {"Other": r"Software\Other"})
+sys.exit(1 if failed else 0)
