@@ -9,9 +9,10 @@ const { grid: G, preview: P } = look;
 export interface Size { w: number; h: number }
 export interface Box extends Size { x: number; y: number }
 
-/** Drawn by the engine from the file itself: `size` pixels at most, the first frame of a video. */
-export const thumbnail = (file: MediaFile) => `./media/thumb?size=${2 * G.tile}&t=${file.stamp}&path=${encodeURIComponent(file.path)}`;
-export const whole = (file: MediaFile) => `./media/file?t=${file.stamp}&path=${encodeURIComponent(file.path)}`;
+/** A picture, drawn small by the engine from the file itself: `size` pixels at most. */
+export const thumbnail = (file: MediaFile) => `./media/thumb.png?size=${2 * G.tile}&t=${file.stamp}&path=${encodeURIComponent(file.path)}`;
+/** The file as it is; the engine's own scheme, which reads only the folders ticked. */
+export const whole = (file: MediaFile) => `cra-media:file?t=${file.stamp}&path=${encodeURIComponent(file.path)}`;
 /** The system's icon for it, while there is no picture. */
 export const icon = (file: MediaFile) => `chrome://fileicon/?path=${encodeURIComponent(file.path)}&scale=2x&iconsize=normal`;
 

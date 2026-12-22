@@ -51,6 +51,8 @@
 #include "cra_desktop/import.h"
 #include "cra_desktop/install_prompt.h"
 #include "cra_desktop/interface_ui.h"
+#include "cra_desktop/media.h"
+#include "cra_desktop/page_orders.h"
 #include "cra_desktop/permission_prompt.h"
 #include "cra_desktop/shell_library.h"
 #include "cra_desktop/save_file.h"
@@ -754,7 +756,8 @@ void CraView::OnShellOrder(const std::string& window, const std::string& json) {
   if (window.empty()) {
     const std::optional<base::DictValue> told = base::JSONReader::ReadDict(json, base::JSON_PARSE_RFC);
     const base::DictValue* run = told ? told->FindDict("run") : nullptr;
-    if (!run || !run->FindString("do") || RunBlocking(*run) || RunDefaultBrowser(*run) || RunInstallAnswer(*run) || RunImport(EngineProfile(), *run)) {
+    if (!run || !run->FindString("do") || RunBlocking(*run) || RunDefaultBrowser(*run) || RunInstallAnswer(*run) || RunImport(EngineProfile(), *run) ||
+        RunMedia(*run)) {
       return;
     }
     if (*run->FindString("do") == "quit") {
@@ -767,15 +770,11 @@ void CraView::OnShellOrder(const std::string& window, const std::string& json) {
       return;
     }
     const std::string* id = run->FindString("id");
-    const std::string* text = run->FindString("text");
-    CraView* view = id ? Holding(*id) : nullptr;
-    if (view && RunPicture(view->PageFor(*id)->web_contents(), *id, *run)) {
-      return;
-    }
-    if (*run->FindString("do") == "evaluate" && view && text) {
-      // Cra's own world: the page sees what it does, not how.
-      view->PageFor(*id)->web_contents()->GetPrimaryMainFrame()->ExecuteJavaScriptInIsolatedWorld(
-          base::UTF8ToUTF16(*text), base::NullCallback(), ISOLATED_WORLD_ID_CHROME_INTERNAL);
+    if (CraView* view = id ? Holding(*id) : nullptr) {
+      content::WebContents* contents = view->PageFor(*id)->web_contents();
+      if (!RunPicture(contents, *id, *run)) {
+        RunOnPage(contents, *id, *run);
+      }
     }
     return;
   }

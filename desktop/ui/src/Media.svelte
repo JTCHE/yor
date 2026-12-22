@@ -1,7 +1,8 @@
 <!-- Library ▸ Media: the grid, and the card until Show Media is pressed (LibraryMedia.swift; its measures). -->
 <script lang="ts">
   import type { Command, LibraryState, MediaFile, MediaState } from "./host";
-  import { fileMenu, icon, inTile, look, overhang, thumbnail, tileSide, type Size } from "./media";
+  import { fileMenu, icon, inTile, look, overhang, tileSide, type Size } from "./media";
+  import MediaPicture from "./MediaPicture.svelte";
   import type { MenuItem } from "./menus";
 
   let { library, media, dark, send, open, show, scrolled }: {
@@ -38,9 +39,11 @@
         <button class="tile" title={file.name} aria-label={file.name} style:height="{side}px" onclick={(e) => picked(e, file)} oncontextmenu={(e) => menu(e, file)}>
           <span class="rim" style:left="{box.x - G.frame}px" style:top="{box.y - G.frame}px" style:width="{box.w + 2 * G.frame}px" style:height="{box.h + 2 * G.frame}px" style:border-radius="{G.rimRadius}px"></span>
           <span class="picture" data-media={file.path} style:left="{box.x}px" style:top="{box.y}px" style:width="{box.w}px" style:height="{box.h}px">
-            {#if (bare[key(file)] ?? 0) < 2}<img src={bare[key(file)] ? icon(file) : thumbnail(file)} alt="" draggable="false" loading="lazy"
-              onload={(e) => { const { naturalWidth: w, naturalHeight: h } = e.currentTarget as HTMLImageElement; if (w && h) sizes[key(file)] = { w, h }; }}
-              onerror={() => (bare[key(file)] = (bare[key(file)] ?? 0) + 1)} />{/if}
+            {#key key(file)}
+              {#if !bare[key(file)]}<MediaPicture {file} sized={(w, h) => (sizes[key(file)] = { w, h })} failed={() => (bare[key(file)] = 1)} />
+              {:else if bare[key(file)] === 1}<img src={icon(file)} alt="" draggable="false" loading="lazy"
+                onload={(e) => { const { naturalWidth: w, naturalHeight: h } = e.currentTarget as HTMLImageElement; if (w && h) sizes[key(file)] = { w, h }; }} onerror={() => (bare[key(file)] = 2)} />{/if}
+            {/key}
           </span>
           {#if file.video}<svg class="play" width="24" height="24" viewBox="0 0 24 24" fill="#fff" role="img" aria-label="Video"><path d="M4.2 3.300c0-1.1 1.2-1.8 2.2-1.300l14 8.600c.9.6.9 1.9 0 2.500l-14 8.800c-1 .6-2.2-.1-2.2-1.200Z" /></svg>{/if}
         </button>

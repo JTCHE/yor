@@ -3,7 +3,10 @@
 #ifndef CHROME_BROWSER_CRA_DESKTOP_HOOKS_H_
 #define CHROME_BROWSER_CRA_DESKTOP_HOOKS_H_
 
+#include <map>
 #include <memory>
+#include <optional>
+#include <string>
 
 #include "ui/base/window_open_disposition.h"
 
@@ -24,6 +27,13 @@ class Rect;
 }
 namespace input {
 struct NativeWebKeyboardEvent;
+}
+namespace mojo {
+template <typename Interface>
+class PendingRemote;
+}
+namespace network::mojom {
+class URLLoaderFactory;
 }
 namespace url {
 class Origin;
@@ -73,6 +83,17 @@ inline bool (*g_download_opens)(content::WebContents* source, const GURL& url) =
 
 // Another program opened `url` with the browser, which runs. True: Cra opened it.
 inline bool (*g_outside_link)(const GURL& url) = nullptr;
+
+// An address no page can show, on its way to the system's programs: `from_page` for a page's own, `user_gesture` when it was
+// clicked. True: it was Cra's.
+inline bool (*g_external_link)(const GURL& url, bool from_page, bool user_gesture) = nullptr;
+
+// The ways a document of the origin `document` has to addresses of its own: Library ▸ Media's files, for the interface.
+inline void (*g_document_factories)(const std::optional<url::Origin>& document,
+                                    std::map<std::string, mojo::PendingRemote<network::mojom::URLLoaderFactory>>* factories) = nullptr;
+
+// A Boost's colours on the page (blink::web_pref::WebPreferences::cra_boost_tint), "" for none.
+inline std::string (*g_boost_tint)(content::WebContents* contents) = nullptr;
 
 // A window kept out of sight for the pages of another profile (CraView::Side): the browser of the window they show in, whose
 // find bar, dialogs and full screen are theirs. Null for any other window.

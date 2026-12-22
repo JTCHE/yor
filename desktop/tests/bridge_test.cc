@@ -67,6 +67,20 @@ int main() {
   }
   Expect(PictureTab("page/ABC.jpg?3") == "ABC" && PictureTab("page/.jpg").empty() && PictureTab("assets/a.jpg").empty(), "a tab's picture");
   Expect(PictureTab("away/W/ABC.jpg?3", "away/") == "W/ABC" && PictureTab("away/W/ABC.jpg").empty(), "what a window showed of a page another has");
+  // Library > Media's files.
+  for (const char* each : {"png", "jpg", "jpeg", "gif", "heic", "heif", "webp", "tiff", "tif", "bmp", "avif", "mov", "mp4", "m4v"}) {
+    Expect(!MediaType(std::string("/home/me/a.") + each).empty(), each);
+  }
+  Expect(MediaType("C:/Users/me/A B.PNG") == "image/png" && MediaType("/a/film.mov") == "video/mp4", "a picture and a film");
+  Expect(MediaType("/a/notes.txt").empty() && MediaType("/a.png/passwd").empty() && MediaType("/a/png").empty() && MediaType("").empty(), "nothing else");
+  const auto media = ReadMedia("media/thumb.png?size=276&t=1000&path=%2Fhome%2Fme%2Fd%C3%A9j%C3%A0%20vu%26%2B.png", "media/thumb.png");
+  Expect(media && media->path == "/home/me/d\xC3\xA9j\xC3\xA0 vu&+.png" && media->size == 276, "which small picture");
+  const auto film = ReadMedia("cra-media:file?t=9&path=C%3A%2Ffilm.mp4#t=0.001", "cra-media:file");
+  Expect(film && film->path == "C:/film.mp4" && ReadMedia("cra-media:file?path=%2Fa&size=99", "cra-media:file")->size == 99, "which file");
+  for (const char* bad : {"", "cra-media:file", "cra-media:file?t=1", "cra-media:file?path=", "cra-media:files?path=%2Fa", "cra-media:file?path=%2", "cra-media:file?path=%zz",
+                          "cra-media:file?path=%2Fa%00.png", "cra-media:file?size=-1&path=%2Fa", "cra-media:file?size=99999999999&path=%2Fa"}) {
+    Expect(!ReadMedia(bad, "cra-media:file"), bad);
+  }
   Expect(ReadPlace("10 -20 490 329") == std::array<int, 4>{10, -20, 490, 329}, "a window's place");
   for (const char* bad : {"", "1 2 3", "1 2 0 4", "1 2 3 4 5", "a b c d"}) {
     Expect(!ReadPlace(bad), bad);

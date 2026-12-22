@@ -522,6 +522,7 @@ void Media() {
   Expect(act("search", ",\"url\":\"SUN\"") && Has("Sunset.PNG") && !Has("film.mp4"), "a search narrows them at once");
   Expect(act("search", ",\"url\":\"nothing\"") && Has("\"No matches\"") && act("search", ",\"url\":\"\""), "to none");
   Until([] { return Has("film.mp4"); }, "and back");
+  Expect(orders.rfind(R"({"run":{"do":"mediaFolders","text":"[\")" + folder + R"(\"]"}})") != std::string::npos, "the engine may give that folder's alone");
   orders.clear();
   Expect(act("mediaOpen", of(picture)) && orders == "{\"run\":{\"do\":\"openFile\",\"text\":\"" + picture + "\"}}", "opens one in its app");
   orders.clear();
@@ -532,12 +533,12 @@ void Media() {
   Expect(act("mediaFolder", ",\"url\":\"downloads\""), "with no folder");
   Until([] { return Has("you show appear here."); }, "there is nothing here yet");
   for (const char* each : {"documents", "desktop", "screenshots", "downloads"}) Expect(act("mediaFolder", ",\"url\":\"" + std::string(each) + "\""), "all ticked again");
-  Expect(act("mediaOn", ",\"on\":false") && Has("\"enabled\":false") && !Has("\"empty\":{") && act("leave") && !Has("\"library\":{"), "Hide Media");
+  Expect(act("mediaOn", ",\"on\":false") && Has("\"enabled\":false") && orders.find(R"({"do":"mediaFolders","text":"[]"})") != std::string::npos && !Has("\"empty\":{") && act("leave") && !Has("\"library\":{"), "Hide Media");
   std::filesystem::remove(picture);
   std::filesystem::remove(film);
 }
 
-// Boosts: the Mac's store and editor, on a page the engine shows. An answer to a script comes as Picture in Picture's look.
+// Boosts: the Mac's store and editor, on a page the engine shows. What a script gives comes back with its number.
 void Boosts() {
   const auto act = [](const std::string& title, const std::string& more = "") { return Send("{\"do\":\"boost\",\"title\":\"" + title + "\"" + more + "}"); };
   const auto text = [](const std::string& t) { return ",\"url\":\"" + t + "\""; };
@@ -545,11 +546,12 @@ void Boosts() {
   const auto of = [](const std::string& id) { return ",\"id\":\"" + id + "\""; };
   // By the number the last look at `what` was asked with.
   const auto answer = [&](const std::string& page, const std::string& what, const std::string& said) {
-    const size_t look = orders.rfind("try{a=" + what);
+    const size_t look = orders.rfind("return String(" + what);
     if (look == std::string::npos) return false;
-    const size_t at = orders.find("cra-answer ", look);
-    const std::string n = orders.substr(at + 11, orders.find(' ', at + 11) - at - 11);
-    return Send("{\"do\":\"pictureFound\",\"id\":\"" + page + "\",\"title\":\"cra-answer " + n + " " + said + "\"}");
+    const size_t at = orders.find("\"title\":\"", look);
+    const std::string n = orders.substr(at + 9, orders.find('"', at + 9) - at - 9);
+    const std::string found = "{\"do\":\"evaluated\",\"id\":\"" + page + "\",\"title\":\"" + n + "\"";
+    return Send(found + ",\"text\":\"" + said + "\"}") && !Send(found + "}");
   };
   Expect(Send("{\"do\":\"openTab\",\"url\":\"chrome://version\",\"title\":\"Version\"}") && Send("{\"do\":\"perform\",\"title\":\"newBoost\"}") && Has("Boosts Work on Websites") && !Has("\"boost\":{"), "only a website takes one");
   Expect(Send("{\"do\":\"siteControls\",\"on\":true}") && Has("\"canBoost\":false") && Has(R"({"action":"","title":"New Boost…"})") && Send("{\"do\":\"siteControls\",\"on\":false}"), "the site's menu says so");
@@ -565,11 +567,13 @@ void Boosts() {
   orders.clear();
   Expect(act("size", ",\"n\":5") && ordered("html { zoom: 1.5 !important; }") && ordered("__craBoost") && ordered(page), "an edit shows on the page at once");
   Expect(Has("\"canUndo\":true") && Has("\"boosted\":true"), "and lights the address's button");
-  Expect(act("contrast", ",\"x\":80") && ordered("contrast(1.6)") && act("undo") && Has("\"contrast\":50") && !act("contrast", ",\"x\":300") && !act("nonsense"), "steps back");
-  Expect(act("press", ",\"x\":0,\"y\":28") && act("release") && Has("\"tinted\":true") && ordered("sepia(0.5)"), "the wheel tints");
-  Until([&] { return ordered("try{a=window.__craAnswer"); }, "a filter looks at the page's background");
+  Expect(act("contrast", ",\"x\":80") && ordered("contrast(1.6)"), "a filter");
+  Until([&] { return ordered("return String(window.__craAnswer"); }, "looks at the page's background");
   Expect(answer(page, "window.__craAnswer", "yes"), "which has none");
   Until([&] { return ordered("background-color: Canvas"); }, "and gets one");
+  Expect(act("undo") && Has("\"contrast\":50") && !act("contrast", ",\"x\":300") && !act("nonsense"), "steps back");
+  Expect(!ordered("\"do\":\"boostTint\",\"id\":\"" + page + "\",\"text\":\"0") && act("press", ",\"x\":0,\"y\":28") && act("release") && Has("\"tinted\":true") &&
+         ordered("\"do\":\"boostTint\",\"id\":\"" + page + "\",\"text\":\"0") && !ordered("sepia("), "the wheel tints, in the engine");
   orders.clear();
   Expect(act("code", ",\"on\":true") && act("css", text("h1 { color: teal }")) && ordered("h1 { color: teal }") && act("script", ",\"on\":true") && act("js", text("document.title")), "its own CSS and JavaScript");
   Expect(ordered("\"do\":\"evaluateInPage\"") && ordered("this page's boost is for"), "the script runs in the page's world, on its own site");
@@ -578,16 +582,16 @@ void Boosts() {
   // Zap: the page is asked again and again for what it took.
   orders.clear();
   Expect(act("zap") && Has("\"zapping\":true") && Has("\"shelf\":{") && ordered("__craZap"), "Zap");
-  Until([&] { return ordered("try{a=window.__craZap"); }, "asks the page");
+  Until([&] { return ordered("return String(window.__craZap"); }, "asks the page");
   Expect(answer(page, "window.__craZap", R"([\"#ad\",\".promo\",\"a{}\"])") && Has(R"("zapped":["#ad",".promo"])") && ordered("#ad, .promo { display: none !important; }"), "and hides what it took");
   Expect(act("unzap", ",\"n\":0") && Has(R"("zapped":[".promo"])") && act("dim", ",\"on\":true") && ordered(".dim(true)"), "until put back");
   orders.clear();
   Expect(act("pick") && Has("\"picking\":true") && Has("\"zapping\":false") && !Has("\"shelf\":{") && ordered("__craZap.stop()") && ordered("__craPick"), "the picker ends it");
-  Until([&] { return ordered("try{a=window.__craPick"); }, "and asks");
+  Until([&] { return ordered("return String(window.__craPick"); }, "and asks");
   Expect(answer(page, "window.__craPick", R"({\"this\":\"#one\",\"related\":\".row\",\"relatedCount\":4,\"x\":10,\"y\":20,\"viewportWidth\":0})") && Has("\"pick\":{") && Has("Copy selector for related"), "a click has its menu");
   orders.clear();
   Expect(act("picked", text("copyThis")) && ordered("\"text\":\"#one\"") && ordered("resume()") && !Has("\"pick\":{") && !act("picked", text("copyThis")), "which copies a selector");
-  Until([&] { return ordered("try{a=window.__craPick"); }, "it asks on");
+  Until([&] { return ordered("return String(window.__craPick"); }, "it asks on");
   Expect(answer(page, "window.__craPick", R"({\"this\":\"#one\",\"related\":\".row\",\"relatedCount\":4,\"x\":10,\"y\":20,\"viewportWidth\":0})") && act("picked", text("zapRelated")) && Has(R"("zapped":[".promo",".row"])"), "or zaps them all");
   Expect(Send("{\"do\":\"openTab\",\"url\":\"https://plain.example/\",\"title\":\"Plain\"}"), "another tab");
   Until([] { return Has("\"picking\":false"); }, "ends it");

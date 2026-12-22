@@ -11,6 +11,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace cra_desktop {
@@ -171,6 +172,73 @@ inline std::string InterfaceFile(std::string_view path) {
     from = end + 1;
   }
   return path.find_first_of("\\:%") == std::string_view::npos ? std::string(path) : "";
+}
+
+// What Library ▸ Media shows (CraCore's MediaLibrary.extensions), as the web names it; "" for any other file.
+inline std::string MediaType(std::string_view path) {
+  const size_t name = path.find_last_of("/\\"), dot = path.rfind('.');
+  if (dot == std::string_view::npos || (name != std::string_view::npos && dot < name)) {
+    return "";
+  }
+  std::string end(path.substr(dot + 1));
+  for (char& c : end) {
+    c = c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+  }
+  constexpr std::array<std::pair<std::string_view, const char*>, 14> kTypes = {{
+      {"png", "image/png"}, {"jpg", "image/jpeg"}, {"jpeg", "image/jpeg"}, {"gif", "image/gif"}, {"heic", "image/heic"}, {"heif", "image/heif"},
+      {"webp", "image/webp"}, {"tiff", "image/tiff"}, {"tif", "image/tiff"}, {"bmp", "image/bmp"}, {"avif", "image/avif"},
+      {"mov", "video/mp4"}, {"mp4", "video/mp4"}, {"m4v", "video/mp4"}}};
+  for (const auto& [name_end, type] : kTypes) {
+    if (end == name_end) {
+      return type;
+    }
+  }
+  return "";
+}
+
+struct MediaAddress {
+  std::string path;  // the shell's
+  int size = 0;      // the least a small picture's sides are, about
+};
+
+// What an address of the interface asks of Media: `what`?size=276&t=1000&path=%2Fhome%2F…, any order; nothing when it isn't one.
+inline std::optional<MediaAddress> ReadMedia(std::string_view address, std::string_view what) {
+  address = address.substr(0, address.find('#'));
+  if (!address.starts_with(what) || address.size() <= what.size() || address[what.size()] != '?') {
+    return std::nullopt;
+  }
+  address.remove_prefix(what.size() + 1);
+  const auto digit = [](char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1; };
+  MediaAddress asked;
+  while (!address.empty()) {
+    const std::string_view part = address.substr(0, address.find('&'));
+    address.remove_prefix(part.size() < address.size() ? part.size() + 1 : part.size());
+    if (part.starts_with("size=")) {
+      for (const char c : part.substr(5)) {
+        if (c < '0' || c > '9' || asked.size > 1000) {
+          return std::nullopt;
+        }
+        asked.size = 10 * asked.size + (c - '0');
+      }
+    } else if (part.starts_with("path=")) {
+      asked.path.clear();
+      const std::string_view text = part.substr(5);
+      for (size_t i = 0; i < text.size(); ++i) {
+        if (text[i] != '%') {
+          asked.path += text[i];
+          continue;
+        }
+        const int high = i + 2 < text.size() ? digit(text[i + 1]) : -1, low = high < 0 ? -1 : digit(text[i + 2]);
+        if (low < 0 || (high == 0 && low == 0)) {
+          return std::nullopt;
+        }
+        asked.path += static_cast<char>(16 * high + low);
+        i += 2;
+      }
+    }
+  }
+  asked.size = asked.size < 16 ? 16 : asked.size > 2048 ? 2048 : asked.size;
+  return asked.path.empty() ? std::nullopt : std::optional(asked);
 }
 
 }  // namespace cra_desktop

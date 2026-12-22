@@ -25,6 +25,8 @@ final class Shared {
     /// What pages were asked, by number (Shell+Boosts.swift).
     @ObservationIgnored var asks: [Int: (String) -> Void] = [:]
     @ObservationIgnored var asked = 0
+    /// The folders of Library ▸ Media the engine was told.
+    @ObservationIgnored var mediaTold: [String] = []
     var permissions = DesktopPermissions()
     var downloads = DesktopDownloads()
     /// The incognito windows' own, never saved.
@@ -251,6 +253,7 @@ final class Shared {
         let mine = watch
         let states = withObservationTracking {
             settle()
+            settleMedia()
             let active = store.activeWindowID
             return windows.map { id, shell in
                 (id, shell.within {

@@ -20,6 +20,7 @@
 #include "content/public/browser/web_ui_message_handler.h"
 #include "cra_desktop/cra_view.h"
 #include "cra_desktop/decisions.h"
+#include "cra_desktop/media.h"
 #include "cra_desktop/shell_library.h"
 #include "services/network/public/mojom/content_security_policy.mojom.h"
 
@@ -91,11 +92,17 @@ InterfaceUI::InterfaceUI(content::WebUI* web_ui) : WebUIController(web_ui) {
                                std::move(done).Run(CraView::PeekPicture(id));
                                return;
                              }
+                             // Its name ends as a picture's: from that Chrome says what it is.
+                             if (path.starts_with("media/thumb.png?")) {
+                               MediaThumbnail(path, std::move(done));
+                               return;
+                             }
                              base::ThreadPool::PostTaskAndReplyWithResult(
                                  FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_BLOCKING},
                                  base::BindOnce(&ReadInterfaceFile, InterfaceFile(path)), std::move(done));
                            }));
-  source->OverrideContentSecurityPolicy(network::mojom::CSPDirectiveName::ImgSrc, "img-src 'self' chrome://favicon2 chrome://fileicon data:;");
+  source->OverrideContentSecurityPolicy(network::mojom::CSPDirectiveName::ImgSrc, "img-src 'self' chrome://favicon2 chrome://fileicon cra-media: data:;");
+  source->OverrideContentSecurityPolicy(network::mojom::CSPDirectiveName::MediaSrc, "media-src 'self' cra-media:;");
   // Svelte sets its own templates' markup through a policy Chrome's list doesn't have.
   source->DisableTrustedTypesCSP();
   content::URLDataSource::Add(profile, std::make_unique<FaviconSource>(profile, chrome::FaviconUrlFormat::kFavicon2));

@@ -33,6 +33,8 @@
 #include "cra_desktop/install_hook.h"
 #include "cra_desktop/install_prompt.h"
 #include "cra_desktop/interface_ui.h"
+#include "cra_desktop/media.h"
+#include "cra_desktop/page_orders.h"
 #include "cra_desktop/permission_hook.h"
 #include "cra_desktop/permission_prompt.h"
 #include "cra_desktop/picture_controls.h"
@@ -137,6 +139,9 @@ base::FilePath ProfileFolder() {
 
 namespace {
 
+// SharedBoost.installScheme.
+constexpr char kBoostScheme[] = "cra-boost";
+
 // A clicked link of a page's own tab, before its request goes out (CraNavigationThrottle on the Mac).
 class LinkThrottle : public content::NavigationThrottle {
  public:
@@ -202,6 +207,18 @@ void Install() {
   g_block_request = &BlocksRequest;
   g_download_opens = [](content::WebContents* source, const GURL& url) { return CraView::OpensPeek(source, url, "download"); };
   g_outside_link = &CraView::OpensOutside;
+  g_external_link = [](const GURL& url, bool from_page, bool user_gesture) {
+    if (!url.SchemeIs(kBoostScheme)) {
+      return false;
+    }
+    // A page can't ask by itself.
+    if (!from_page || user_gesture) {
+      CraView::OpensOutside(url);
+    }
+    return true;
+  };
+  g_document_factories = &AddMediaFactory;
+  g_boost_tint = &BoostTint;
   g_split = [](BrowserWindowInterface* browser, content::WebContents* from, const GURL& url) {
     CraView* view = CraView::ShowingFor(browser);
     if (view) {

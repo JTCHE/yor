@@ -3,7 +3,8 @@
   import { untrack } from "svelte";
   import type { Command, LibraryState, MediaFile } from "./host";
   import Icon from "./Icon.svelte";
-  import { closeEase, fileMenu, inPanel, look, onto, openEase, panelIn, thumbnail, whole, type Box, type Size } from "./media";
+  import { closeEase, fileMenu, inPanel, look, onto, openEase, panelIn, whole, type Box, type Size } from "./media";
+  import MediaPicture from "./MediaPicture.svelte";
   import type { MenuItem } from "./menus";
   import { moves } from "./motion";
 
@@ -24,6 +25,8 @@
   let size = $state<Size>({ w: from.width, h: from.height });
   const panel = $derived(panelIn(width, height)), media = $derived(inPanel(size, panel));
   let sheet = $state<HTMLElement>(), dim = $state<HTMLElement>();
+  /** Nothing to blur of it. */
+  let unseen = $state("");
   let closing = false, entrance: Animation | undefined;
 
   $effect.pre(() => {
@@ -84,7 +87,7 @@
   <div class="dim" role="presentation" bind:this={dim} onpointerdown={leave}></div>
   {#if file}
     <div class="panel" bind:this={sheet} style:left="{panel.x}px" style:top="{panel.y}px" style:width="{panel.w}px" style:height="{panel.h}px" style:border-radius="{P.corner}px">
-      <img class="back" src={thumbnail(file)} alt="" style:filter="blur({blur}px)" onerror={(e) => ((e.currentTarget as HTMLElement).style.visibility = "hidden")} onload={(e) => ((e.currentTarget as HTMLElement).style.visibility = "")} />
+      {#key `${file.stamp} ${file.path}`}{#if unseen !== file.path}<div class="back" style:filter="blur({blur}px)"><MediaPicture {file} failed={() => (unseen = file!.path)} /></div>{/if}{/key}
       <div class="wash"></div>
       <header style:height="{P.header}px">
         <button style:left="9px" style:width="30px" aria-label="Close" onclick={leave}><Icon name="close" size={17} line={2} /></button>
@@ -110,7 +113,7 @@
   .over { position: absolute; inset: 0; z-index: 4; }
   .dim { position: absolute; inset: 0; background: rgb(0 0 0 / 0.45); }
   .panel { position: absolute; overflow: hidden; background: rgb(209 209 209); }
-  .back { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .back { position: absolute; inset: 0; --fit: cover; }
   .wash { position: absolute; inset: 0; background: rgb(255 255 255 / 0.28); }
   header { position: absolute; inset: 0 0 auto; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 7px 0 112px; font-size: 13px; line-height: 17px; color: rgb(255 255 255 / 0.55); background: rgb(46 56 66 / 0.42); }
   header strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: rgb(255 255 255 / 0.92); }

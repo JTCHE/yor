@@ -1368,7 +1368,14 @@ describe("the window", () => {
     expect(tiles().map((t) => !!t.querySelector(".play"))).toEqual([false, true, false]);
     // The engine draws the file; a picture it can't draw has the system's icon, then nothing.
     const picture = () => tiles()[0]!.querySelector("img");
-    expect(picture()!.getAttribute("src")).toBe("./media/thumb?size=276&t=1000&path=%2Fhome%2Fme%2FPictures%2FSunset.png");
+    expect(picture()!.getAttribute("src")).toBe("./media/thumb.png?size=276&t=1000&path=%2Fhome%2Fme%2FPictures%2FSunset.png");
+    // A video's is its own first frame.
+    const video = tiles()[1]!.querySelector("video")!;
+    expect([video.getAttribute("src"), video.muted, video.autoplay, video.controls]).toEqual(["cra-media:file?t=999&path=%2Fhome%2Fme%2FPictures%2FHoliday.mp4", true, false, false]);
+    Object.defineProperties(video, { videoWidth: { value: 200 }, videoHeight: { value: 100 } });
+    video.dispatchEvent(new Event("loadedmetadata")); flushSync();
+    const shape = tiles()[1]!.querySelector<HTMLElement>(".picture")!.style;
+    expect(parseFloat(shape.width) / parseFloat(shape.height)).toBeCloseTo(2, 0);
     picture()!.dispatchEvent(new Event("error")); flushSync();
     expect(picture()!.getAttribute("src")).toContain("chrome://fileicon/?path=%2Fhome");
     picture()!.dispatchEvent(new Event("error")); flushSync();
@@ -1386,7 +1393,7 @@ describe("the window", () => {
     expect(over()!.querySelector<HTMLButtonElement>("[aria-label=Previous]")!.disabled).toBe(true);
     press("ArrowLeft", 37); expect(name()).toBe("Sunset.png");
     press("ArrowRight", 39); expect(name()).toBe("Holiday.mp4");
-    expect(over()!.querySelector("video")!.getAttribute("src")).toContain("./media/file?t=999&path=%2Fhome%2Fme%2FPictures%2FHoliday.mp4");
+    expect(over()!.querySelector("video[controls]")!.getAttribute("src")).toBe("cra-media:file?t=999&path=%2Fhome%2Fme%2FPictures%2FHoliday.mp4");
     press(" ", 32); expect(name()).toBe("Holiday.mp4"); // the video's
     over()!.querySelector<HTMLElement>("[aria-label=More]")!.click(); flushSync();
     choose("Hide from Cra");

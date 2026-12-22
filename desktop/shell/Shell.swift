@@ -82,6 +82,8 @@ struct ShellCommand: Decodable {
         case home
         /// From the engine (Shell+PictureInPicture.swift): what a page said of its video (`title`), and whether it is in the window.
         case pictureFound, pictureInPicture
+        /// From the engine: what the script `title` gave on the page `id`, its `text` (Shell+Boosts.swift).
+        case evaluated
         /// Boosts (Shell+Boosts.swift): `title` done to the boost `id`, or to the open editor.
         case boost
         /// Live folders (Shell+LiveFolders.swift): `title` done to the folder `id`. From the engine: it makes the plugins' requests
@@ -96,6 +98,7 @@ struct ShellCommand: Decodable {
     var languages: String?
     var url: String?
     var title: String?
+    var text: String?
     var emoji: String?
     var on: Bool?
     var n: Int?
@@ -531,7 +534,7 @@ final class Shell {
         }
         if let ran = run(little: command) { return ran }
         if let id = command.id, peeks[id] != nil, let ran = run(peekPage: command, id) { return ran }
-        if ![.pointer, .fetches, .fetched, .rulesTaken, .pageCommitted, .pageGone, .popupOpens, .pageChanged, .pageAudible, .pictureFound, .pictureInPicture, .pageNav, .pageCapturing, .paneArea, .download, .downloadRemoved, .extensions, .activateWindow, .deactivateWindow, .windowFrame].contains(command.do) { tellArchived() }
+        if ![.pointer, .fetches, .fetched, .rulesTaken, .pageCommitted, .pageGone, .popupOpens, .pageChanged, .pageAudible, .evaluated, .pictureFound, .pictureInPicture, .pageNav, .pageCapturing, .paneArea, .download, .downloadRemoved, .extensions, .activateWindow, .deactivateWindow, .windowFrame].contains(command.do) { tellArchived() }
         switch command.do {
         case .openTab:
             guard let url = command.url, !url.isEmpty else { return false }
@@ -560,6 +563,7 @@ final class Shell {
         case .dialog, .installAsked, .installWithdrawn: return run(dialog: command)
         case .home: return run(home: command)
         case .pictureFound, .pictureInPicture: return shared.picture(command)
+        case .evaluated: return shared.answered(command)
         case .liveFolder: return run(liveFolder: command)
         case .fetches, .fetched: return shared.fetched(command)
         case .permissionAsked, .permissionWithdrawn, .permission: return run(permission: command)

@@ -21,15 +21,12 @@ struct BoostState: Encodable {
 }
 
 extension Shared {
-    /// The engine doesn't draw a Boost's tint yet: the stylesheet has it, pictures included, as on the Mac's WebKit pages.
-    private static let engineTints = false
-
     /// AppDelegate's: each page on a boosted site gets its boosts; an edit shows at once.
     func startBoosts() {
         CraEngineRuntime.asks = { [weak self] id, script, done in MainActor.assumeIsolated { self?.await(script, on: id, done) } }
         BrowserManager.boostFor = { [weak self] url, _ in
             guard let self, store.settings.boostsEnabled else { return nil }
-            return DesktopBoosts.page(url, BoostStore.shared.boosts, engineTints: Self.engineTints)
+            return DesktopBoosts.page(url, BoostStore.shared.boosts, engineTints: true)
         }
         BoostStore.changed = { [weak self] host in
             for page in self.map({ Array($0.pages.values) }) ?? [] { page.style.reapplyBoost(to: page.browser, host: host) }
@@ -41,23 +38,19 @@ extension Shared {
 
     // MARK: A page's answers
 
-    private static let answer = "cra-answer "
-
-    /// What `expression` gives on the page, in Cra's world. The engine answers one script only, Picture in Picture's look:
-    /// this goes through it, by a number.
+    /// What `expression` gives on the page, in Cra's world.
     func ask(_ page: UUID, _ expression: String, _ then: @escaping (String) -> Void) {
         asked += 1
         asks[asked] = then
         // A page that went answers nothing.
         if asks.count > 32, let oldest = asks.keys.min() { asks[oldest] = nil }
-        tellEngine("pictureLook", id: page, text: "(()=>{let a='';try{a=\(expression)}catch{}return '\(Self.answer)\(asked) '+a})()")
+        tellEngine("evaluate", id: page, text: "(()=>{try{return String(\(expression))}catch{return ''}})()", title: "\(asked)")
     }
 
-    /// From the engine: false when it is Picture in Picture's.
-    func answered(_ said: String?) -> Bool {
-        guard let said, said.hasPrefix(Self.answer) else { return false }
-        let parts = said.dropFirst(Self.answer.count).split(separator: " ", maxSplits: 1, omittingEmptySubsequences: false)
-        if parts.count == 2, let n = Int(parts[0]) { asks.removeValue(forKey: n)?(String(parts[1])) }
+    /// From the engine.
+    func answered(_ command: ShellCommand) -> Bool {
+        guard let n = command.title.flatMap({ Int($0) }), let then = asks.removeValue(forKey: n) else { return false }
+        if let text = command.text { then(text) }
         return true
     }
 

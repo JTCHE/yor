@@ -84,6 +84,16 @@ struct MediaState: Encodable {
     var videoMenu: [[DesktopMedia.MenuItem]]
 }
 
+extension Shared {
+    /// Before each telling: the folders whose files the engine may give the interface, none with Media off.
+    func settleMedia() {
+        let folders = store.settings.mediaLibraryEnabled ? store.settings.mediaFolders.compactMap(MediaScanner.url).map(\.path) : []
+        guard folders != mediaTold, let list = try? encoder.encode(folders) else { return }
+        mediaTold = folders
+        tellEngine("mediaFolders", text: String(decoding: list, as: UTF8.self))
+    }
+}
+
 extension Shell {
     #if os(Windows)
     private static let onWindows = true

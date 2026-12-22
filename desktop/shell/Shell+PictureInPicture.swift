@@ -22,7 +22,6 @@ extension Shared {
     /// From the engine.
     func picture(_ command: ShellCommand) -> Bool {
         guard let id = command.id else { return false }
-        if command.do == .pictureFound, answered(command.title) { return true }
         if command.do == .pictureFound {
             if let next = pictures.answered(id, command.title, audible: audible.contains(id)) { run(next) }
         } else if command.on == true {

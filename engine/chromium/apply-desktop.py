@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """apply-desktop.py SRC [--check]: put Cra's Windows and Linux bridge into a Chromium checkout: cra_desktop/, its hooks
-header, and the few lines of Chrome that call the hooks. Again on the same checkout changes only what changed, so ninja
-rebuilds only that. --check writes nothing and fails when something is missing or doesn't fit."""
+header, and the few lines of Chrome that call the hooks, on Chrome's own copy of each file (the checkout's HEAD). Again on
+the same checkout changes only what changed, so ninja rebuilds only that. --check writes nothing and fails when something is missing or doesn't fit."""
 import argparse
 import pathlib
+import subprocess
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))  # python3 -I leaves the script's folder out
+import boost_tint  # noqa: E402
 import windows_icon  # noqa: E402
 
 FRAME = "chrome/browser/ui/views/frame/"
@@ -16,6 +18,7 @@ INSTALL = "chrome/browser/ui/views/extensions/extension_install_dialog_view.cc"
 PERMISSIONS = "chrome/browser/ui/views/permissions/"
 DOWNLOADS = "chrome/browser/download/chrome_download_manager_delegate.cc"
 PICTURE = "chrome/browser/ui/views/overlay/video_overlay_window_views"
+CLIENT = "chrome/browser/chrome_content_browser_client.cc"
 STARTUP = "chrome/browser/ui/startup/startup_browser_creator_impl.cc"
 REQUESTS = "extensions/browser/api/web_request/web_request_proxying_url_loader_factory.cc"
 RENDERER = "chrome/renderer/chrome_content_renderer_client.cc"
@@ -262,11 +265,30 @@ EDITS = [
     (STARTUP, "  // Launchers that only need to hand a URL to an already-running browser can\n",
      "  // Links other programs open, and nothing else.\n"
      "  if (cra_desktop::g_outside_link && process_startup == chrome::startup::IsProcessStartup::kNo &&\n"
-     "      std::ranges::all_of(tabs, [](const StartupTab& tab) { return tab.url.SchemeIsHTTPOrHTTPS() || tab.url.SchemeIsFile(); }) &&\n"
+     "      std::ranges::all_of(tabs, [](const StartupTab& tab) { return tab.url.SchemeIsHTTPOrHTTPS() || tab.url.SchemeIsFile() || tab.url.SchemeIs(\"cra-boost\"); }) &&\n"
      "      cra_desktop::g_outside_link(tabs.front().url)) {\n"
      "    for (size_t i = 1; i < tabs.size(); ++i) {\n      cra_desktop::g_outside_link(tabs[i].url);\n    }\n"
      "    return browser ? browser : GetLastActiveBrowserWindowInterfaceWithAnyProfile();\n  }\n\n"
      "  // Launchers that only need to hand a URL to an already-running browser can\n"),
+    # A shared Boost's link: from a program, and typed or clicked.
+    ("chrome/browser/ui/startup/url_util.cc", '#include "chrome/browser/ui/startup/url_util.h"\n',
+     '#include "chrome/browser/ui/startup/url_util.h"\n' + INCLUDE),
+    ("chrome/browser/ui/startup/url_util.cc", "      url.spec() == url::kAboutBlankURL) {\n",
+     "      url.spec() == url::kAboutBlankURL ||\n      (cra_desktop::g_external_link && url.SchemeIs(\"cra-boost\"))) {\n"),
+    (CLIENT, "  CHECK(content::BrowserThread::CurrentlyOn(content::BrowserThread::UI));\n\n  // Direct launch schemes (google-chrome:, chromium:) are not supported on\n",
+     "  CHECK(content::BrowserThread::CurrentlyOn(content::BrowserThread::UI));\n\n"
+     "  if (cra_desktop::g_external_link &&\n      cra_desktop::g_external_link(url, initiating_origin.has_value(), has_user_gesture)) {\n    return true;\n  }\n\n"
+     "  // Direct launch schemes (google-chrome:, chromium:) are not supported on\n"),
+    # A Boost's colours, which boost_tint.py has Blink draw.
+    (CLIENT, "  web_prefs->data_saver_enabled = IsDataSaverEnabled(profile);\n",
+     "  if (cra_desktop::g_boost_tint && web_contents) {\n    web_prefs->cra_boost_tint = cra_desktop::g_boost_tint(web_contents);\n  }\n"
+     "  web_prefs->data_saver_enabled = IsDataSaverEnabled(profile);\n"),
+    # The interface's own way to Library ▸ Media's files.
+    (CLIENT, "  WebContents* web_contents = WebContents::FromRenderFrameHost(frame_host);\n#endif  // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(ENABLE_EXTENSIONS_CORE) || \\\n"
+     "        // !BUILDFLAG(IS_ANDROID)\n",
+     "  WebContents* web_contents = WebContents::FromRenderFrameHost(frame_host);\n#endif  // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(ENABLE_EXTENSIONS_CORE) || \\\n"
+     "        // !BUILDFLAG(IS_ANDROID)\n"
+     "  if (cra_desktop::g_document_factories) {\n    cra_desktop::g_document_factories(request_initiator_origin, factories);\n  }\n"),
     # As patches/cra-content-blocking.patch: a blocked frame collapses.
     (REQUESTS, '#include "extensions/browser/api/web_request/web_request_proxying_url_loader_factory.h"\n',
      '#include "extensions/browser/api/web_request/web_request_proxying_url_loader_factory.h"\n'
@@ -370,7 +392,15 @@ EDITS = [
      '        "//chrome/browser:chrome_process_singleton",\n        "//chrome/browser:process_singleton",\n        "//cra_desktop",\n'),
     ("chrome/BUILD.gn", '      "//chrome/browser/win/isolated_browser:isolated_browser_support",\n      "//chrome/chrome_elf",\n',
      '      "//chrome/browser/win/isolated_browser:isolated_browser_support",\n      "//chrome/chrome_elf",\n      "//cra_desktop",\n'),
-]
+] + boost_tint.edits()
+
+
+def chromes(src: pathlib.Path, name: str) -> str:
+    """Chrome's own file, whatever an older one of these edits made of it."""
+    kept = subprocess.run(["git", "-C", str(src), "show", f"HEAD:{name}"], capture_output=True)
+    if kept.returncode:
+        sys.exit(f"apply-desktop.py: {name}: {kept.stderr.decode().strip()}")
+    return kept.stdout.decode()
 
 
 def plan(src: pathlib.Path) -> dict[pathlib.Path, bytes]:
@@ -379,10 +409,8 @@ def plan(src: pathlib.Path) -> dict[pathlib.Path, bytes]:
     wrong = []
     for name, old, new in EDITS:
         path = src / name
-        text = out[path] if path in out else path.read_text()
-        if text.count(new) == 1:
-            out[path] = text
-        elif new not in text and text.count(old) == 1:
+        text = out[path] if path in out else chromes(src, name)
+        if text.count(old) == 1:
             out[path] = text.replace(old, new)
         else:
             wrong.append(f"{name}: expected once: {old.strip().splitlines()[0]}")

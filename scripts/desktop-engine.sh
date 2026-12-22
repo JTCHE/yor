@@ -9,7 +9,7 @@ CHROMIUM_TAG="${CHROMIUM_TAG:-159.0.8154.113}"
 cd "$REPO"
 id() {
   local sum
-  sum="$(git ls-files -z engine/chromium/cra_desktop engine/chromium/apply-desktop.py engine/chromium/windows_icon.py Sources/CraEngine/CraContentBlocker.h engine/chromium/branding desktop/include | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum)"
+  sum="$(git ls-files -z engine/chromium/cra_desktop engine/chromium/apply-desktop.py engine/chromium/boost_tint.py engine/chromium/patches/cra-boost-tint.patch engine/chromium/windows_icon.py Sources/CraEngine/CraContentBlocker.h engine/chromium/branding desktop/include | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum)"
   echo "$CHROMIUM_TAG-${sum:0:12}"
 }
 platform() { case "${1:-}" in linux|windows) ;; *) echo "linux or windows?" >&2; exit 2 ;; esac; }
