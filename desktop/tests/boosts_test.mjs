@@ -100,6 +100,10 @@ test("boosts_test", async () => {
   await until("lists it", () => ui.eval(`document.querySelector("aside[aria-label=Library] .row .title")?.textContent === "My Boost"`));
   await until("a site with no icon has the brush", () => ui.eval(`!!document.querySelector("aside[aria-label=Library] .row .icon svg")`));
   picture("library");
+  await ui.click("aside[aria-label=Library] .row", "right");
+  await until("its menu shares it", () => ui.eval(`[...document.querySelectorAll(".menu button")].some((b) => b.textContent.includes("Share Boost…") && !b.disabled)`));
+  await ui.eval(`[...document.querySelectorAll(".menu button")].find((b) => b.textContent.includes("Share Boost…")).click()`);
+  await until("its link is copied", () => ui.eval(`document.querySelector("output")?.textContent.includes("Copied Boost URL")`));
   await ui.eval(`document.querySelector("aside[aria-label=Library] .row [role=switch]").click()`);
   await until("turned off, the page is as it was", async () => Number(await zoom()) === 1);
   await shop.click("#gift");
