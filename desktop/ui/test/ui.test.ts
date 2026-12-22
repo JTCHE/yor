@@ -616,6 +616,24 @@ describe("the window", () => {
     return vi.waitFor(() => expect(document.querySelector("aside, .out")).toBeNull());
   });
 
+  it("keeps the hidden sidebar in front of the page until it has slid back", async () => {
+    const still = window.matchMedia;
+    window.matchMedia = (() => ({ matches: false, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+    const floating = { placed: false, edge: 0.3, spring: [1134, 54, 9.1], margin: 5, corner: 12 };
+    const tell = retell((s) => ({ ...s, sidebar: false, sidebarWidth: 264, floating }));
+    let state: ShellState;
+    shell.listen((s) => { state = s; });
+    // The shell may tell more while it slides.
+    for (const _ of [1, 2]) {
+      tell({ ...state!, sidebar: false });
+      flushSync();
+      expect(document.querySelector("aside.floating .ground")).toBeTruthy();
+      expect(document.querySelector(".out")).toBeTruthy();
+    }
+    await vi.waitFor(() => expect(document.querySelector("aside, .out")).toBeNull(), 2000);
+    window.matchMedia = still;
+  });
+
   it("drags the sidebar's edge, and two clicks give it its own width", () => {
     const handle = document.querySelector<HTMLElement>(".handle")!;
     handle.setPointerCapture = () => {};

@@ -1615,8 +1615,14 @@ void CraView::FollowPointer(bool on) {
     presses_.reset();
     pointer_.clear();
   } else if (!pointer_timer_.IsRunning()) {
-    pointer_timer_.Start(FROM_HERE, base::Hertz(30), base::BindRepeating(&CraView::TellPointer, base::Unretained(this), false));
+    LookAtPointerEvery(cra_desktop::kPointerMs);
     presses_ = std::make_unique<Presses>(this);
+  }
+}
+
+void CraView::LookAtPointerEvery(int ms) {
+  if (!pointer_timer_.IsRunning() || pointer_timer_.GetCurrentDelay() != base::Milliseconds(ms)) {
+    pointer_timer_.Start(FROM_HERE, base::Milliseconds(ms), base::BindRepeating(&CraView::TellPointer, base::Unretained(this), false));
   }
 }
 
@@ -1640,8 +1646,11 @@ void CraView::TellPointer(bool pressed) {
                              .Set("n", (pressed ? 1 : 0) | (over ? 2 : 0) | (widget->IsActive() ? 4 : 0)));
   if (now != pointer_) {
     pointer_ = now;
-    looks_ = 10;
+    const int ms = cra_desktop::PointerMs(at.x(), /*resting=*/false);
+    looks_ = cra_desktop::PointerLooks(ms);
+    LookAtPointerEvery(ms);
   } else if (looks_-- <= 0) {
+    LookAtPointerEvery(cra_desktop::PointerMs(at.x(), /*resting=*/true));
     // Then once in a while: what held the sidebar out may be over.
     if (looks_ > -8) {
       return;

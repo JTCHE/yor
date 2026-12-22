@@ -67,7 +67,11 @@ public struct DesktopFloating: Equatable {
             let inside = bounds.contains(look.point)
             let strip = FloatingSidebarGeometry.shouldReveal(at: look.point, in: bounds) && (inside ? look.over : look.active)
             var thrown = false
-            if look.active { thrown = offEdge.sample(look.point, in: bounds, sidebarWidth: width, at: now) == .reveal } else { offEdge.reset() }
+            if look.active {
+                // "Without waiting" holds for a pointer that flew past the edge too, onto the screen beside.
+                let step = offEdge.sample(look.point, in: bounds, sidebarWidth: width, at: now)
+                thrown = step == .reveal || (wait <= 0 && step == .waiting)
+            } else { offEdge.reset() }
             dwell.wait = wait
             if dwell.sample(inStrip: strip, at: now) || thrown { show() }
             return

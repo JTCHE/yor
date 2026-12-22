@@ -212,6 +212,7 @@ class CraView : public views::WebView,
   void TellFrame();
   // Looks at the pointer 30 times a second while the shell follows it.
   void FollowPointer(bool on);
+  void LookAtPointerEvery(int ms);
   void TellPointer(bool pressed);
   void RunOrder(const std::string& json);
   // Goes out over `time`, from what it is at, and then closes.

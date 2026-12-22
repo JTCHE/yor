@@ -59,6 +59,7 @@
   const width = $derived(shell?.sidebarWidth ?? 328);
   /** The sidebar over the page, or on its way to the page's side: it is in front until it is there. */
   let out = $state(false);
+  let going: "docks" | "tucks" | undefined;
   let moved = $state(0);
   const beside = $derived(!!shell?.sidebar || !!shell?.floating);
   // The Library [LibrarySwipe]: it slides in over the tabs, which stay put and recede; the sidebar goes to its width, and
@@ -131,8 +132,11 @@
     const at = (id?: string) => state.spaces.findIndex((s) => s.id === id);
     if (shell && shell.focusedSpace !== state.focusedSpace) way = at(state.focusedSpace) < at(shell.focusedSpace) ? -1 : 1;
     follow(state);
-    if (state.floating && !state.sidebar) out = true;
-    else if (!state.sidebar || !shell?.floating || state.library || !moves()) out = false;
+    // On its way back it stays in front of the page to its end (Sidebar's `gone`): the page would hide it at once.
+    const goes = state.sidebar ? "docks" : "tucks";
+    if (state.floating && !state.sidebar) { out = true; going = undefined; }
+    else if (shell?.floating && !shell.sidebar && !state.library && moves()) going = goes;
+    else if (going !== goes || state.library || !moves()) { out = false; going = undefined; }
     if (shell && !shell.sidebar !== !state.sidebar && !shell.floating && !state.floating && !shell.library && !state.library && !reveal && moves()) pass();
     shell = state;
   });
@@ -378,7 +382,7 @@
       style:--about="{wide}px 50%" inert={reveal > 0.5}>
     {#if shell.library ? tabbed : beside}
       <Sidebar {shell} {space} tab={addressed} {colours} {width} {way} {send} still={reveal > 0} open={(items, x, y, up) => (menu = { items, x, y, up })}
-        settled={(docked) => { if (docked) out = false; moved++; }} />
+        settled={(docked) => { if (docked) { out = false; going = undefined; } moved++; }} gone={() => { if (!shell?.floating) { out = false; going = undefined; } }} />
     {/if}
     </div>
     {#if reveal && library}
