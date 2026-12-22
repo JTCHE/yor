@@ -21,6 +21,7 @@
 #include "chrome/browser/download/download_core_service.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
+#include "chrome/browser/platform_util.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
@@ -48,6 +49,7 @@
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/drop_data.h"
 #include "cra_desktop/blocking.h"
+#include "cra_desktop/capture.h"
 #include "cra_desktop/default_browser.h"
 #include "cra_desktop/drag_file.h"
 #include "cra_desktop/fetch.h"
@@ -63,6 +65,7 @@
 #include "cra_desktop/page_orders.h"
 #include "cra_desktop/page_tells.h"
 #include "cra_desktop/permission_prompt.h"
+#include "cra_desktop/share.h"
 #include "cra_desktop/shell_library.h"
 #include "cra_desktop/privacy.h"
 #include "cra_desktop/save_file.h"
@@ -100,6 +103,7 @@
 #include "ui/views/event_monitor.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
+#include "url/url_constants.h"
 
 #if BUILDFLAG(IS_WIN)
 #include "ui/events/win/system_event_state_lookup.h"
@@ -1095,6 +1099,13 @@ void CraView::OnInterfaceMessage(const std::string& json) {
         break;
       }
     }
+  } else if (*verb == "captureDrawn") {
+    // The interface put a picture together: the engine keeps it, and the shell says what for.
+    const std::string* png = command->FindString("text");
+    const std::string* what = command->FindString("title");
+    const int n = command->FindInt("n").value_or(0);
+    const bool drawn = png && ReplaceCapture(n, *png);
+    Send(Json(base::DictValue().Set("do", "captureDrawn").Set("n", n).Set("title", what ? *what : "").Set("on", drawn)));
   } else if (*verb == "sites") {
     const std::vector<gfx::Rect> at = ReadRects(*command, "at");
     sites_ = at.empty() ? gfx::Rect() : at.front();
@@ -1344,6 +1355,14 @@ void CraView::RunOrder(const std::string& json) {
     Unload(id);
   } else if (*verb == "leavePage") {
     AskToLeave(id);
+  } else if (RunCapture(id.empty() ? nullptr : ContentsOf(id), window_, model_->profile(), GetWidget()->GetNativeWindow(), *run)) {
+  } else if (*verb == "mail" && text) {
+    // Share…'s new message, in the program for it.
+    if (const GURL mail(*text); mail.SchemeIs(url::kMailToScheme)) {
+      platform_util::OpenExternal(mail);
+    }
+  } else if (*verb == "sharePage" && text) {
+    SharePage(Shown(), run->FindString("title") ? *run->FindString("title") : "", GURL(*text));
   } else if (RunPageOrder(ContentsOf(id), id, *run)) {
   } else if (*verb == "peekSource" && text) {
     peek_tabs_[id] = *text;

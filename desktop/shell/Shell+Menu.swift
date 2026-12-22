@@ -30,6 +30,9 @@ extension Shell {
         case "folderWhite" where item.isFolder: store.setFolderIcon(.white, for: id)
         case "folderBlack" where item.isFolder: store.setFolderIcon(.black, for: id)
         case "deleteFolder" where item.isFolder: store.deleteFolder(id)
+        case "shareLink":
+            guard let tab, let item = store.item(id) else { return false }
+            share(page: tab.url, title: item.displayTitle)
         case "copyLink":
             guard let tab else { return false }
             order("copy", text: CleanURL.withoutTrackers(tab.url))

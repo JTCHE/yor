@@ -9,6 +9,7 @@ void Answered(const std::string& text) {
 }
 
 
+void Captures();
 void PageCommands() {
   Tab("Quoted");
   orders.clear();
@@ -114,6 +115,7 @@ void AliasList() {
 
 void Commands() {
   PageCommands();
+  Captures();
   PinnedAway();
   SomeWindows();
   BarsRow();

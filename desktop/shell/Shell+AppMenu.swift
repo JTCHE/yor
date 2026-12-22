@@ -54,7 +54,7 @@ extension Shell {
     private static let ofPage: Set<String> = [
         "copyURL", "copyURLMarkdown", "copyURLQuote", "find", "findNext", "findPrevious", "useSelectionForFind", "jumpToSelection", "stop", "reload", "hardReload",
         "clearCookies", "clearCache", "clearSiteData", "resetZoom", "zoomIn", "zoomOut", "pictureInPicture", "cast", "viewSource", "devTools", "inspectElement",
-        "jsConsole", "savePageAs", "print",
+        "jsConsole", "savePageAs", "print", "share", "capturePage", "captureFullPage", "capturePortrait",
     ]
 
     /// MainWindowController.tabsMenuFacts.

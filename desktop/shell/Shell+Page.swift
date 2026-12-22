@@ -346,6 +346,8 @@ extension Shared {
             shell.pageTurn.link.gone(id)
             if shell.pageTurn.find?.page == id { shell.pageTurn.find = nil }
             if shell.pageTurn.history?.page == id { shell.pageTurn.history = nil }
+            if shell.capture?.page == id { shell.endCapture() }
+            if shell.portrait?.page == id { shell.endPortrait() }
         }
     }
 }

@@ -60,3 +60,5 @@ Packages/CraCore/Sources/CraCore/DesktopTabSleep.swift	no reply	a log line
 Packages/CraCore/Sources/CraCore/DesktopUpdate.swift	Cra	the app's name
 Packages/CraCore/Sources/CraCore/DesktopUpdate.swift	Cra-Setup-%@.exe	a file's name
 Packages/CraCore/Sources/CraCore/DesktopUpdate.swift	Cra-%@-x86_64.AppImage	a file's name
+Packages/CraCore/Sources/CraCore/DesktopCapture.swift	Cra Capture %@.png	a file's name, the Mac's own
+Packages/CraCore/Sources/CraCore/DesktopCapture.swift	ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~	the letters an address keeps

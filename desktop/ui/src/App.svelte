@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "./l10n";
   import { untrack } from "svelte";
   import { fade } from "svelte/transition";
   import BoostEditor from "./BoostEditor.svelte";
@@ -16,7 +17,7 @@
   import { icons } from "./icons.svelte";
   import Menu from "./Menu.svelte";
   import MediaPreview from "./MediaPreview.svelte";
-  import type { MenuItem } from "./menus";
+  import { shareMenu, type MenuItem } from "./menus";
   import { moves, sidebarEase, sidebarMs, spaceMs } from "./motion";
   import { Pager } from "./pager.svelte";
   import { colours as coloursOf } from "./palette";
@@ -25,7 +26,9 @@
   import { allBut, around as cut, cardIn, look as peekLook, popAt, standing, standingMs, stands } from "./peek";
   import { settling, settlingSpeed, underAlpha } from "./swipe";
   import Switcher from "./Switcher.svelte";
+  import Capture from "./Capture.svelte";
   import PageOver from "./PageOver.svelte";
+  import Portrait from "./Portrait.svelte";
   import { over as pageOver } from "./pages.svelte";
   import Panes from "./Panes.svelte";
   import { drag, endDrag } from "./TabRow.svelte";
@@ -241,7 +244,7 @@
   const panes = $derived(shell?.panes);
   const away = (id: string) => shell?.elsewhere.includes(id) ?? false;
   const colours = $derived(space && coloursOf(space));
-  const busy = $derived(!!menu || !!shell?.page?.history || !!picking || !!media || !!shell?.makingSpace || !!shell?.settings || !!shell?.importing || !!shell?.update || !!shell?.dialog || !!shell?.essentials || !!shell?.profileDialog || !!shell?.switcher || !!shell?.theme || !!shell?.siteControls || !!shell?.ring || !!shell?.little?.menu || !!shell?.little?.extensionsOpen);
+  const busy = $derived(!!menu || !!shell?.page?.history || !!picking || !!media || !!shell?.makingSpace || !!shell?.settings || !!shell?.importing || !!shell?.update || !!shell?.dialog || !!shell?.essentials || !!shell?.profileDialog || !!shell?.switcher || !!shell?.theme || !!shell?.siteControls || !!shell?.ring || !!shell?.little?.menu || !!shell?.little?.extensionsOpen || !!shell?.portrait);
   const over = $derived(!!shell?.bar || busy);
   /** The page has the whole screen: the interface comes over it for a toast, and shows nothing else. */
   const full = $derived(!!shell?.page?.full && !over);
@@ -424,7 +427,14 @@
     menu = { items, x: box.x + at.x, y: box.y + at.y };
     return () => { if (menu?.items === items) menu = undefined; };
   });
-  const closeMenu = (chosen = false) => { menu = undefined; if (!chosen && shell?.boost?.pick) send(boost("picked")); };
+  // Share…'s list hangs from the page's top centre, as the Mac's.
+  $effect(() => {
+    if (!shell?.shares) return;
+    const box = untrack(() => hole), items = shareMenu();
+    menu = { items, x: box ? box.x + box.width / 2 : around / 2, y: box?.y ?? 0 };
+    return () => { if (menu?.items === items) menu = undefined; };
+  });
+  const closeMenu = (chosen = false) => { menu = undefined; if (!chosen && shell?.boost?.pick) send(boost("picked")); if (!chosen && shell?.shares) send({ do: "share", title: "close" }); };
   $effect(() => { if (menu || picking) { send({ do: "sidebarHold", on: true }); return () => send({ do: "sidebarHold", on: false }); } });
   function key(event: KeyboardEvent) {
     altRight = rightAlt(event, altRight);
@@ -461,15 +471,22 @@
 <!-- The wheel's button on a list that scrolls starts Windows' scrolling by the pointer, which took the click that closes a tab. A field keeps it: Linux pastes with it. -->
 <svelte:window onmousedown={(e) => { if (e.button === 1 && !(e.target as Element).closest?.("input, textarea")) e.preventDefault(); }} bind:innerWidth={around} bind:innerHeight={tall} ondragenter={(e) => { if (drag.id) e.preventDefault(); }} onpointerdowncapture={(e) => { if (shell?.ring) send({ do: "ringEnd" }); if (!shell?.theme) { click = e.clientY; const card = (e.target as Element).closest?.(".card")?.getBoundingClientRect(); cardEdge = card && Math.min(card.right, around - 380); } }} onkeydown={key} onkeyup={released} oncontextmenu={(e) => { if (!(e.target instanceof HTMLInputElement)) e.preventDefault(); }} />
 
+{#snippet keeps(n?: number)}{#if n !== undefined}<button class="keeps" onclick={() => send({ do: "capture", title: "keep", n })}>{t("Save")}</button>{/if}{/snippet}
+{#snippet captures()}
+  {#if shell?.capture}{const at = $derived(spot(shell.capture.page))}{#if at}{#key shell.capture.n}<Capture capture={shell.capture} {at} {cover} {send} />{/key}{/if}{/if}
+  {#if shell?.portrait}{const at = $derived(spot(shell.portrait.page))}{#if at}{#key shell.portrait.n}<Portrait portrait={shell.portrait} {at} width={around} height={tall} {send} />{/key}{/if}{/if}
+{/snippet}
 {#if shell?.little && space}
   <div class={["window", { caption: shell.caption, full }]} style={colours} style:color-scheme="light dark" bind:this={frame}>
     <Little little={shell.little} caption={!!shell.caption} back={shell.back} bar={!!shell.bar} bind:page {cover} {send} />
     <PageOver extras={shell.page} {spot} {cover} {send} />
+    {@render captures()}
+    {#if menu}<Menu {...menu} {send} pick={pickIcon} close={closeMenu} />{/if}
     {#if shell.bar}<CommandBar bar={shell.bar} dark={shell.little.card} little={shell.little.card ? "card" : "window"} {send} />{/if}
     {#if shell.dialog}{#key shell.dialog.title}<Dialog dialog={shell.dialog} {send} />{/key}{/if}
     {#if shell.permission}<div class="under">{#key shell.permission.n}<Permission permission={shell.permission} sidebar={false} width={0} {cover} {send} />{/key}</div>{/if}
     {#if shell.caption && !shell.little.card}<WindowButtons dark={!shell.little.tones.light} {told} {send} />{/if}
-    {#if shell.toast}{#key shell.toast.n}<output class="little" {@attach cover()} in:fade={{ duration: 120 }} out:fade={{ duration: 180 }}>{shell.toast.text}</output>{/key}{/if}
+    {#if shell.toast}{#key shell.toast.n}<output class="little" {@attach cover()} in:fade={{ duration: 120 }} out:fade={{ duration: 180 }}>{shell.toast.text}{@render keeps(shell.toast.saves)}</output>{/key}{/if}
   </div>
 {:else if shell && space}
   <!-- What closes at the right closes its panels there too. -->
@@ -520,6 +537,7 @@
     {/if}
     {#if shell.boost}{#key shell.boost.editor.id}<BoostEditor above={shell.caption ? buttonsEnd + 6 : 0} editor={shell.boost.editor} width={around} height={tall} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}{/if}
     <PageOver extras={shell.page} {spot} {cover} {send} />
+    {@render captures()}
     {#if shell.bar && !shell.home?.searching}<CommandBar bar={shell.bar} dark={shell.incognito} {send} />{/if}
     {#if shell.makingSpace}<NewSpace {send} />{/if}
     {#if shell.settings}<Settings settings={shell.settings} spaces={shell.spaces} {send} />{/if}
@@ -538,7 +556,7 @@
     {#if shell.downloads.flight && beside && !reveal}{#key shell.downloads.flight.n}<DownloadFlight flight={shell.downloads.flight} {cover} />{/key}{/if}
     <Tips off={over || !!drag.id} cards={!!shell.tabCards} edge={reveal ? column : beside ? width + off : 0} width={around} height={tall} {cover} />
     {#if shell.tabCards && beside && !reveal}<TabCard off={over || !!drag.id} rows={anyRow} picks={shell.picks?.ids ?? []} renaming={shell.renaming} open={space.selectedTab} splits={!!row} blank={!!shell.standalone} x={off + width} height={tall} {cover} {send} />{/if}
-    {#if shell.toast}{#key shell.toast.n}<output {@attach cover()} in:fade={{ duration: 120 }} out:fade={{ duration: 180 }}>{#if shell.toast.tab}<button onclick={() => send({ do: "library", title: "view", id: shell!.toast!.tab })}>{shell.toast.text}</button>{:else if shell.toast.updates}<button onclick={() => send({ do: "update", title: "banner" })}>{shell.toast.text}</button>{:else}{shell.toast.text}{/if}</output>{/key}{/if}
+    {#if shell.toast}{#key shell.toast.n}<output {@attach cover()} in:fade={{ duration: 120 }} out:fade={{ duration: 180 }}>{#if shell.toast.tab}<button onclick={() => send({ do: "library", title: "view", id: shell!.toast!.tab })}>{shell.toast.text}</button>{:else if shell.toast.updates}<button onclick={() => send({ do: "update", title: "banner" })}>{shell.toast.text}</button>{:else}{shell.toast.text}{@render keeps(shell.toast.saves)}{/if}</output>{/key}{/if}
     {#if shell.caption}<WindowButtons dark={space.palette.dark} bar={corner?.bar} {told} {send} />{/if}
   </div>
 {/if}
@@ -573,6 +591,9 @@
   .window.full { background: none; }
   .window.full > :global(:not(output)) { opacity: 0; }
   output.little { right: 8px; top: 8px; background: linear-gradient(rgb(41 18 77), rgb(33 16 61)); box-shadow: inset 0 0 0 1px rgb(33 14 66), 0 6px 22px rgb(0 0 0 / 0.3); }
+  /* ShinyToast's button: a wash of its text. */
+  .keeps { height: 26px; margin: -5px -4px -5px 10px; padding: 0 10px; border-radius: 8px; font-size: 13px; font-weight: 600; background: rgb(255 255 255 / 0.15); }
+  .keeps:hover { background: rgb(255 255 255 / 0.25); }
   .caption output.little { right: calc(8px + 3 * var(--captionWidth)); }
   output { position: absolute; z-index: 6; right: 22px; top: var(--hangTop); padding: 9px 14px; border-radius: 10px; font-size: 13px; font-weight: 500; color: #fff; background: rgb(26 26 26 / 0.92); box-shadow: 0 6px 22px rgb(0 0 0 / 0.3); }
 </style>

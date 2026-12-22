@@ -101,6 +101,7 @@ final class Shared {
     /// The watch in force: a change seen by an older one was told already.
     @ObservationIgnored private var watch = 0
     @ObservationIgnored private var told: [UUID: Data] = [:]
+    @ObservationIgnored private var captures = 0
 
     init(tell: @escaping (UUID?, String) -> Void) {
         self.tell = tell
@@ -123,6 +124,12 @@ final class Shared {
     var current: Shell? { windows[store.activeWindowID] ?? browsers.values.first ?? windows.values.first }
     /// The windows with a session of the store's: all but the Little Windows.
     var browsers: [UUID: Shell] { windows.filter { $0.value.little == nil } }
+
+    /// A picture's number (Shell+Capture.swift).
+    func nextCapture() -> Int {
+        captures += 1
+        return captures
+    }
 
     func order(_ verb: String, id: UUID? = nil, text: String? = nil, title: String? = nil, n: Int? = nil, in window: UUID) {
         guard let data = try? encoder.encode(EngineOrder(run: .init(do: verb, id: id, text: text, title: title, n: n))) else { return }

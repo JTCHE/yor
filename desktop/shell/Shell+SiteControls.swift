@@ -15,6 +15,8 @@ struct SiteControlsState: Encodable, Equatable {
     var certificate: Bool?
     /// The pinned badge and the picker's ring on a light popover (SiteControlCenterTones); nil without a theme colour.
     var accent: String?
+    /// Capture's.
+    var captureKeys: String?
 
     struct Setting: Encodable, Equatable {
         var id: String
@@ -41,7 +43,8 @@ extension Shell {
                      settings: siteSettings, canBoost: canBoost, boosts: canBoost ? DesktopBoosts.onSite(shownURL, BoostStore.shared.boosts) : [],
                      secure: ConnectionSecurity.isSecure(url: shownURL, status: shownPage.flatMap { connections[$0] }),
                      certificate: shownPage.flatMap { connections[$0] }?.secureConnection == true ? true : nil,
-                     accent: SiteControlCenterTones.lightAccent(themeColor: theme.flatMap { $0.accent ?? $0.colors.first }).map(DesktopPalette.css))
+                     accent: SiteControlCenterTones.lightAccent(themeColor: theme.flatMap { $0.accent ?? $0.colors.first }).map(DesktopPalette.css),
+                     captureKeys: shortcut("capturePage")?.display)
     }
 
     /// The shortcut: `held`, its Ctrl.
@@ -117,6 +120,7 @@ extension Shell {
 
     private func act(site action: String) -> Bool {
         switch action {
+        case "share", "capturePage", "captureFullPage": perform(action)
         case "copyURL": perform("copyURL")
         case "certificate": order("showCertificate", id: shownPage)
         case "clearCache": clear(.cache)

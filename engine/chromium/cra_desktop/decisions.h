@@ -194,13 +194,13 @@ inline std::optional<int> ShellModifiers(const Key& key) {
 
 // The tab whose picture an address of the interface names: page/<id>.jpg; "" for any other.
 // `folder` "away/": what a window showed of a page another has now, as <window>/<id>.
-inline std::string PictureTab(std::string_view path, std::string_view folder = "page/") {
+// "capture/", ".png": the number of a page's picture (capture.h).
+inline std::string PictureTab(std::string_view path, std::string_view folder = "page/", std::string_view end = ".jpg") {
   path = path.substr(0, path.find_first_of("?#"));
-  constexpr std::string_view kEnd = ".jpg";
-  if (!path.starts_with(folder) || !path.ends_with(kEnd) || path.size() <= folder.size() + kEnd.size()) {
+  if (!path.starts_with(folder) || !path.ends_with(end) || path.size() <= folder.size() + end.size()) {
     return "";
   }
-  return std::string(path.substr(folder.size(), path.size() - folder.size() - kEnd.size()));
+  return std::string(path.substr(folder.size(), path.size() - folder.size() - end.size()));
 }
 
 // A PNG's width and height, which its first chunk says; zeros for anything else.

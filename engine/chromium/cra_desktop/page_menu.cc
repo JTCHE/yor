@@ -16,6 +16,7 @@
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_service.h"
 #include "content/public/browser/context_menu_params.h"
+#include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
 #include "cra_desktop/cra_view.h"
 #include "cra_desktop/shell_library.h"
@@ -114,6 +115,10 @@ void BuildPageMenu(content::WebContents* contents, const content::ContextMenuPar
       model->InsertItemAt(*lens, IDC_CONTENT_CONTEXT_SEARCHWEBFORIMAGE, words);
     }
   }
+  if (std::optional<size_t> save_image = model->GetIndexOfCommandId(IDC_CONTENT_CONTEXT_SAVEIMAGEAS);
+      save_image && params.media_type == blink::mojom::ContextMenuDataMediaType::kImage) {
+    model->InsertItemAt(*save_image + 1, kMenuCaptureImage, Text("Capture Image…"));
+  }
   TidySeparators(model);
   // For desktop/tests/page_menu_test.mjs: --vmodule=page_menu=1.
   if (VLOG_IS_ON(1)) {
@@ -127,6 +132,19 @@ void BuildPageMenu(content::WebContents* contents, const content::ContextMenuPar
 }
 
 bool RunPageMenu(content::WebContents* contents, const content::ContextMenuParams& params, int command) {
+  if (command == kMenuCaptureImage) {
+    // In the page's pixels, as its picture is.
+    if (content::RenderWidgetHostView* view = contents ? contents->GetRenderWidgetHostView() : nullptr) {
+      const float scale = view->GetDeviceScaleFactor();
+      base::DictValue told;
+      told.Set("do", "captureImage");
+      told.Set("id", CraView::TabAnywhere(contents));
+      told.Set("x", params.x * scale);
+      told.Set("y", params.y * scale);
+      ShellLibrary::Get().Send(CraView::WindowOf(contents), base::WriteJson(told).value_or("{}"));
+    }
+    return true;
+  }
   if (command != kMenuOpenLinkSplitView && command != kMenuOpenLinkLittleWindow) {
     return false;
   }

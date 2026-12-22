@@ -1416,6 +1416,7 @@ void Blocking() {
 
 #include "sidebar_checks.inc"
 #include "command_checks.inc"
+#include "capture_checks.inc"
 }  // namespace
 
 // New tab opens > Web Page.

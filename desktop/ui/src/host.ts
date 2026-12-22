@@ -191,7 +191,7 @@ export interface ShellState {
   /** Goes up as the open tab's row is to be brought into sight. */
   reveals: number;
   home?: HomeState;
-  bar?: Bar; toast?: { n: number; text: string; tab?: string; updates?: boolean }; renaming?: string; makingSpace: boolean; settings?: SettingsState; importing?: ImportState; dialog?: DialogState; switcher?: SwitcherState; theme?: ThemeEditorState; permission?: PermissionState; downloads: { progress?: number; rows?: Download[]; flight?: DownloadFlight; renamed?: DownloadRenamed }; player?: PlayerState;
+  bar?: Bar; toast?: { n: number; text: string; tab?: string; updates?: boolean; /** Its Save button is for this picture. */ saves?: number }; capture?: CaptureState; portrait?: PortraitState; /** Share… lists what to do with a link. */ shares?: string; renaming?: string; makingSpace: boolean; settings?: SettingsState; importing?: ImportState; dialog?: DialogState; switcher?: SwitcherState; theme?: ThemeEditorState; permission?: PermissionState; downloads: { progress?: number; rows?: Download[]; flight?: DownloadFlight; renamed?: DownloadRenamed }; player?: PlayerState;
   /** SVG, by live folder plugin. */
   pluginIcons?: Record<string, string>;
   profiles?: Profile[]; profileDialog?: ProfileDialogState;
@@ -296,7 +296,10 @@ export interface PeekState {
 }
 /** `icon` is a PNG in base64, 28 px with its badge; `menu` rows without an action only say something. */
 export interface Tile { id: string; name: string; icon?: string; pinned: boolean; ringed: boolean; menu: { action: string; title: string }[][] }
-export interface SiteControlsState { tiles: Tile[]; more: { action: string; title: string }[][]; settings: { id: string; title: string; detail: string; on: boolean }[]; canBoost: boolean; boosts: BoostRow[]; secure: boolean; certificate?: boolean; accent?: string }
+export interface SiteControlsState { tiles: Tile[]; more: { action: string; title: string }[][]; settings: { id: string; title: string; detail: string; on: boolean }[]; canBoost: boolean; boosts: BoostRow[]; secure: boolean; certificate?: boolean; accent?: string; captureKeys?: string }
+/** Shell+Capture.swift. Places are [x, y, width, height] in the picture's pixels. */
+export interface CaptureState { page: string; n: number; shot: number; size: [number, number]; element?: number[]; lift?: number[]; rows: { action: string; title: string }[][]; dark: boolean }
+export interface PortraitState { page: string; n: number; shot: number; size: [number, number]; look: { website: boolean; position: number; mark: boolean; leading: string; trailing: string; site: string; light: boolean } }
 /** Thrown from (`x`, `y`) at the Library button. */
 export interface DownloadFlight { n: number; x: number; y: number }
 export interface DownloadRenamed { n: number; old: string; new: string }
@@ -395,6 +398,12 @@ export type Command =
   /** `title` done to the extension `url`, or to the shown page (Shell+SiteControls.swift). */
   | { do: "extensionAct"; title: string; url: string }
   | { do: "siteAct"; title: string }
+  /** `title` done in the capture mode `n`: point (at `x`, `y`; `on`: Alt), out, wheel (by `width`, `height`), retake, close; keep: the picture `n` in a file. */
+  | { do: "capture"; title: string; n: number; x?: number; y?: number; on?: boolean; width?: number; height?: number }
+  | { do: "portrait"; title: "website" | "color" | "watermark" | "close"; n: number; x?: number }
+  /** The engine's: a picture drawn here, a PNG in base64, to copy, save, or copy as Portrait's. */
+  | { do: "captureDrawn"; title: "copy" | "save" | "portrait"; n: number; text: string }
+  | { do: "share"; title: "copy" | "mail" | "close" }
   /** To the engine: where the site controls button is, which an extension's popup hangs from; nothing while there is none. */
   | { do: "sites"; at: number[][] }
   | { do: "downloadAct"; title: string; url: string }

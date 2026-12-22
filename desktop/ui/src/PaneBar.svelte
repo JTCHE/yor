@@ -4,7 +4,7 @@
   import type { BarItem, Command, PaneState, ShellState } from "./host";
   import Icon, { type IconName } from "./Icon.svelte";
   import type { MenuItem } from "./menus";
-  import { appMenu, paneMenu, reloadMenu } from "./menus";
+  import { appMenu, barMenu, paneMenu, reloadMenu } from "./menus";
   import { swap } from "./motion";
   import { histories } from "./pages.svelte";
   import Popups from "./Popups.svelte";
@@ -79,7 +79,7 @@
   {:else if editing}
     <div class="address editing" data-control style:left="{left.length * 37 + 4}px" style:right="{room + past + right.length * 36 + 8}px"><AddressEdit id={pane.id} url={pane.edit!} ends={() => (edits = false)} {send} /></div>
   {:else}
-    <div class="address" data-control style:left="{laid.x}px" style:width="{laid.width}px">
+    <div class="address" role="presentation" data-control style:left="{laid.x}px" style:width="{laid.width}px" oncontextmenu={(e) => { e.preventDefault(); open(barMenu(pane), e.clientX, e.clientY); }}>
       {#if laid.copy}<button class="copy" aria-label={t("Copy URL")} title={t("Copy URL")} onclick={() => act("copyURL")}><Icon name="link" size={12} line={1.3} /></button>{/if}
       <button class={["url", { copy: laid.copy }]} aria-label={t("Address")} onclick={edit}><span>{bar.lead}<b>{bar.host}</b>{bar.path}</span></button>
     </div>

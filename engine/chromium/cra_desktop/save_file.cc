@@ -21,8 +21,10 @@ namespace {
 // Lives until the dialog has its answer.
 class Saving : public ui::SelectFileDialog::Listener {
  public:
-  Saving(Profile* profile, gfx::NativeWindow over, const std::string& name, std::string text, bool reveal)
-      : profile_(profile->GetWeakPtr()), text_(std::move(text)), reveal_(reveal), dialog_(ui::SelectFileDialog::Create(this, nullptr)) {
+  // `folder`: where to start, and nothing remembers it; none: where the last one went.
+  Saving(Profile* profile, gfx::NativeWindow over, const std::string& name, std::string text, bool reveal, const std::string& title = "",
+         const base::FilePath& folder = base::FilePath(), base::OnceCallback<void(bool)> done = {})
+      : profile_(profile->GetWeakPtr()), text_(std::move(text)), reveal_(reveal), remembers_(folder.empty()), done_(std::move(done)), dialog_(ui::SelectFileDialog::Create(this, nullptr)) {
     if (!dialog_) {
       LOG(WARNING) << "Cra: no dialog to save a file with";
       delete this;
@@ -30,34 +32,37 @@ class Saving : public ui::SelectFileDialog::Listener {
     }
     // Where the last one went, as macOS's panel does; the home folder at first.
     const base::FilePath last = profile->last_selected_directory();
-    const base::FilePath file = (last.empty() ? base::GetHomeDir() : last).Append(base::FilePath::FromUTF8Unsafe(name));
+    const base::FilePath file = (!folder.empty() ? folder : last.empty() ? base::GetHomeDir() : last).Append(base::FilePath::FromUTF8Unsafe(name));
     base::FilePath::StringType extension = file.Extension();
     if (!extension.empty()) {
       extension.erase(0, 1);
     }
     ui::SelectFileDialog::FileTypeInfo types({extension});
-    dialog_->SelectFile(ui::SelectFileDialog::SELECT_SAVEAS_FILE, std::u16string(), file, &types, 1, extension, over);
+    dialog_->SelectFile(ui::SelectFileDialog::SELECT_SAVEAS_FILE, base::UTF8ToUTF16(title), file, &types, 1, extension, over);
   }
   Saving(const Saving&) = delete;
   Saving& operator=(const Saving&) = delete;
 
   void FileSelected(const ui::SelectedFileInfo& file, int index) override {
     const base::FilePath path = file.path();
-    if (profile_) {
+    if (profile_ && remembers_) {
       profile_->set_last_selected_directory(path.DirName());
     }
     base::ThreadPool::PostTaskAndReplyWithResult(
         FROM_HERE, {base::MayBlock(), base::TaskShutdownBehavior::BLOCK_SHUTDOWN},
         base::BindOnce([](const base::FilePath& path, const std::string& text) { return base::ImportantFileWriter::WriteFileAtomically(path, text); }, path, std::move(text_)),
         base::BindOnce(
-            [](base::WeakPtr<Profile> profile, const base::FilePath& path, bool reveal, bool written) {
+            [](base::WeakPtr<Profile> profile, const base::FilePath& path, bool reveal, base::OnceCallback<void(bool)> done, bool written) {
+              if (done) {
+                std::move(done).Run(written);
+              }
               if (!written) {
                 LOG(WARNING) << "Cra: the file could not be saved";
               } else if (reveal && profile) {
                 platform_util::ShowItemInFolder(profile.get(), path);
               }
             },
-            profile_, path, reveal_));
+            profile_, path, reveal_, std::move(done_)));
     delete this;
   }
   void FileSelectionCanceled() override { delete this; }
@@ -72,6 +77,8 @@ class Saving : public ui::SelectFileDialog::Listener {
   base::WeakPtr<Profile> profile_;
   std::string text_;
   const bool reveal_;
+  const bool remembers_;
+  base::OnceCallback<void(bool)> done_;
   scoped_refptr<ui::SelectFileDialog> dialog_;
 };
 
@@ -125,6 +132,11 @@ void PickFile(Profile* profile, gfx::NativeWindow over, base::OnceCallback<void(
 
 void SaveFile(Profile* profile, gfx::NativeWindow over, const std::string& name, std::string text, bool reveal) {
   new Saving(profile, over, name, std::move(text), reveal);
+}
+
+void SaveBytes(Profile* profile, gfx::NativeWindow over, const std::string& title, const base::FilePath& folder, const std::string& name, std::string bytes,
+               base::OnceCallback<void(bool)> done) {
+  new Saving(profile, over, name, std::move(bytes), /*reveal=*/false, title, folder, std::move(done));
 }
 
 }  // namespace cra_desktop

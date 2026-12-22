@@ -24,6 +24,30 @@
 "Boosts Work on Websites" = "Les Boosts s’appliquent aux sites web";
 "Boost Added" = "Boost ajouté";
 
+/* Shell+Capture.swift, Capture.svelte, Portrait.svelte */
+"Share" = "Partager";
+"Capture a portion of this page" = "Capturer une partie de cette page";
+"Captured with Cra" = "Capturé avec Cra";
+"Show Watermark" = "Afficher le filigrane";
+"Hide Watermark" = "Masquer le filigrane";
+"Capture the full page" = "Capturer la page entière";
+"Show as Toolbar" = "Afficher en barre d’outils";
+"Click or drag to capture a portion of this page" = "Cliquez ou glissez pour capturer une partie de la page";
+"Drag to capture a portion of this page" = "Glissez pour capturer une partie de la page";
+"Send To…" = "Envoyer vers…";
+"Send To" = "Envoyer vers";
+"Capture Failed" = "Échec de la capture";
+"Screenshot Copied to Clipboard" = "Capture copiée dans le presse-papiers";
+"Capture in Progress" = "Capture en cours";
+"Save Capture Image" = "Enregistrer la capture";
+"Failed to Save Capture" = "Impossible d’enregistrer la capture";
+"Save..." = "Enregistrer…";
+"Send via iMessage..." = "Envoyer par iMessage…";
+"Retake" = "Reprendre";
+"Use Website Color" = "Utiliser la couleur du site";
+"Email Link…" = "Envoyer le lien par e-mail…";
+"Capture Image…" = "Capturer l’image…";
+
 /* Shell+Downloads.swift */
 "Download renamed to:" = "Téléchargement renommé en :";
 "Revert to original name" = "Rétablir le nom d’origine";

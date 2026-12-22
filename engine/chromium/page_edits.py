@@ -86,7 +86,8 @@ EDITS = [
      "  if (cra_desktop::g_page_menu_built) {\n    cra_desktop::g_page_menu_built(source_web_contents_, params_, &menu_model_);\n  }\n}\n"),
     (MENU, "bool RenderViewContextMenu::IsCommandIdEnabled(int id) const {\n",
      "bool RenderViewContextMenu::IsCommandIdEnabled(int id) const {\n"
-     "  if (id == cra_desktop::kMenuOpenLinkSplitView || id == cra_desktop::kMenuOpenLinkLittleWindow) {\n    return true;\n  }\n"),
+     "  if (id == cra_desktop::kMenuOpenLinkSplitView || id == cra_desktop::kMenuOpenLinkLittleWindow ||\n"
+     "      id == cra_desktop::kMenuCaptureImage) {\n    return true;\n  }\n"),
     (MENU, "void RenderViewContextMenu::ExecuteCommand(int id, int event_flags) {\n",
      "void RenderViewContextMenu::ExecuteCommand(int id, int event_flags) {\n"
      "  if (cra_desktop::g_page_menu_command && cra_desktop::g_page_menu_command(source_web_contents_, params_, id)) {\n"

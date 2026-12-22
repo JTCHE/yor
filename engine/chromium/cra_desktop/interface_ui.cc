@@ -16,6 +16,7 @@
 #include "content/public/browser/web_ui.h"
 #include "content/public/browser/web_ui_data_source.h"
 #include "content/public/browser/web_ui_message_handler.h"
+#include "cra_desktop/capture.h"
 #include "cra_desktop/cra_view.h"
 #include "cra_desktop/decisions.h"
 #include "cra_desktop/media.h"
@@ -89,6 +90,10 @@ InterfaceUI::InterfaceUI(content::WebUI* web_ui) : WebUIController(web_ui) {
                              }
                              if (const std::string id = PictureTab(path, "peek/"); !id.empty()) {
                                std::move(done).Run(CraView::PeekPicture(id));
+                               return;
+                             }
+                             if (const std::string n = PictureTab(path, "capture/", ".png"); !n.empty()) {
+                               std::move(done).Run(CapturePicture(n));
                                return;
                              }
                              if (path.starts_with("icon.png?")) {

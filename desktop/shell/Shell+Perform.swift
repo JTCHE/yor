@@ -26,7 +26,7 @@ extension Shell {
     /// Whether this app has the command yet: one that would do nothing isn't listed and leaves its keys to the page.
     static func has(_ id: String) -> Bool {
         if id == "checkForUpdates" { return Shared.running?.updates.version != nil }
-        return engineCommands.contains(id) || own.contains(id) || moreCommands.contains(id) || splitCommands.contains(id) || findCommands.contains(id) || LiveFolderPluginStore.shared.entry(forCommand: id) != nil
+        return engineCommands.contains(id) || own.contains(id) || moreCommands.contains(id) || splitCommands.contains(id) || findCommands.contains(id) || captureCommands.contains(id) || LiveFolderPluginStore.shared.entry(forCommand: id) != nil
             || ["item", "space", "moveTabToSpace", "splitPane"].contains { id.hasPrefix($0) && Int(id.dropFirst($0.count)) != nil }
     }
 
@@ -86,6 +86,13 @@ extension Shell {
     func perform(_ id: String, held: Int = 0) {
         guard offers(id), !isOnboarding && asking == nil || id == "closeWindow" else { return }
         store.recordCommandUse(id)
+        // Any other command ends the mode before it runs.
+        if id != "capturePage" { endCapture() }
+        if id != "capturePortrait" { endPortrait() }
+        if Self.captureCommands.contains(id) {
+            commandBar.close()
+            return perform(capture: id)
+        }
         if little != nil, Self.findCommands.contains(id) { return perform(find: id) }
         if little != nil, perform(little: id) { return }
         let barOpen = commandBar.isOpen, tabBefore = store.selectedTabID, spaceBefore = store.focusedSpaceID, openings = commandBar.openings
