@@ -85,6 +85,27 @@ export class Pager {
     }
     if (!this.phased && now - this.last > quiet / 1000) this.begins();
     this.last = now;
+    const mine = this.moved(dx, dy, now, leaves);
+    if (this.axis === "horizontal") {
+      clearTimeout(this.lifts);
+      if (!this.phased) this.lifts = setTimeout(() => this.lift(), quiet);
+    }
+    return mine;
+  }
+
+  /** A finger on the screen: down, then as far as it went since, then up. True: it is the pager's. */
+  finger(step: "down" | "up" | { dx: number; dy: number }, time = 0, leaves = true): boolean {
+    if (step === "down") { if (!this.deps.off()) this.begins(); return false; }
+    if (step === "up") {
+      const mine = this.axis === "horizontal";
+      this.lift();
+      this.axis = "vertical";
+      return mine;
+    }
+    return !this.deps.off() && this.moved(step.dx, step.dy, time / 1000, leaves);
+  }
+
+  private moved(dx: number, dy: number, now: number, leaves: boolean): boolean {
     if (this.axis === "tail") return true;
     if (this.axis === "vertical") return false;
     if (this.axis === "undecided") {
@@ -96,8 +117,6 @@ export class Pager {
       this.start();
       this.track(this.x, now);
     } else this.track(dx, now);
-    clearTimeout(this.lifts);
-    if (!this.phased) this.lifts = setTimeout(() => this.lift(), quiet);
     return true;
   }
 

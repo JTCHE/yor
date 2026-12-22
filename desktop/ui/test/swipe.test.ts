@@ -60,6 +60,28 @@ describe("over the sidebar", () => {
     expect([...document.querySelectorAll("section")].map((s) => s.inert)).toEqual([false, true]);
     expect(Number([...document.querySelectorAll<HTMLElement>(".grounds .ground")].at(-1)!.style.opacity)).toBeCloseTo(half / width, 2);
   });
+  it("follows a finger on the screen the same way, not a mouse", () => {
+    const at = (type: string, dx: number, pointerType = "touch", target: Element = document.querySelector("section:not([inert]) nav")!) => {
+      const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: 300 + dx, clientY: 200 });
+      for (const [k, v] of Object.entries({ pointerType, pointerId: 7, isPrimary: true, timeStamp: (clock += 8) })) Object.defineProperty(event, k, { value: v });
+      target.dispatchEvent(event);
+      flushSync();
+    };
+    const drag = (pointerType: string, by: number) => { at("pointerdown", 0, pointerType); for (let i = 1; i <= 12; i++) at("pointermove", by * i, pointerType); at("pointerup", by * 12, pointerType); };
+    Object.assign(HTMLElement.prototype, { setPointerCapture() {}, hasPointerCapture: () => true });
+    drag("mouse", -20);
+    expect(open()).toBe(0);
+    drag("touch", -20);
+    expect(open()).toBe(1);
+    drag("touch", 20);
+    expect(open()).toBe(0);
+  });
+  it("goes on from a new tab's page, whose field is ready", () => {
+    for (const c of [{ do: "openSettings", title: "general" }, { do: "setSetting", title: "newTabOpens", url: "homePage" }, { do: "closeSettings" }, { do: "perform", title: "newTab" }] as const) w.tell(c);
+    expect(w.now.home?.searching).toBe(true);
+    swipe(-20, 12);
+    expect(open()).toBe(1);
+  });
   it("leaves up and down to the list", () => {
     expect(swipe(-4, 12, -20)).toBe(false);
     expect(open()).toBe(0);

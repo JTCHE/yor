@@ -71,7 +71,7 @@
   <div class="window" role="dialog" aria-label={t("Import")} tabindex="-1" style:zoom={fit} {@attach focus}>
     {#if s.step !== "outro"}<ImportArt state={s} />{/if}
     {#key s.step}
-      <section class={{ outro: s.step === "outro" }} in:fly={{ x: 16 * way, duration: 280 }} out:fly={{ x: -16 * way, duration: 280 }}>
+      <section class={{ outro: s.step === "outro" }} in:fly={{ x: 16 * way, duration: moves() ? 280 : 0 }} out:fly={{ x: -16 * way, duration: moves() ? 280 : 0 }}>
         {#if ["unlock", "file", "spaces"].includes(s.step)}<button class="back" onclick={() => act("back")}><Glyph name="back" size={11} />{t("Back")}</button>{/if}
         {#if !["result", "cover", "defaultBrowser", "privacy", "outro"].includes(s.step)}<h1>{title}</h1>{/if}
         {#if !["progress", "result", "cover", "defaultBrowser", "privacy", "outro"].includes(s.step)}<p class="subtitle">{subtitle}</p>{/if}

@@ -19,6 +19,7 @@
   import Menu from "./Menu.svelte";
   import MediaPreview from "./MediaPreview.svelte";
   import type { MenuItem } from "./menus";
+  import { fingers, lifted } from "./touch";
   import { moves, sidebarEase, sidebarMs, spaceMs } from "./motion";
   import { Pager } from "./pager.svelte";
   import { colours as coloursOf } from "./palette";
@@ -157,7 +158,7 @@
   }
   const pager = new Pager({
     spaces: () => shell?.spaces ?? [], focused: () => shell?.spaces.findIndex((s) => s.id === shell?.focusedSpace) ?? 0, width: () => width,
-    off: () => !shell || !!shell.swipeOff || !!shell.standalone || !!shell.little || over, offersNew: () => !shell?.incognito,
+    off: () => !shell || !!shell.swipeOff || !!shell.standalone || !!shell.little || busy || (!!shell.bar && !shell.home?.searching), offersNew: () => !shell?.incognito,
     focus: (id) => send({ do: "focusSpace", id }), newSpace: () => send({ do: "perform", title: "newSpace" }),
     library: {
       reveal: () => reveal, toward: () => toward, open: () => !!shell?.library, allowed: () => beside, width: () => wide || wanted || 1, fromHidden: () => !!shell?.library?.fromHidden,
@@ -185,6 +186,24 @@
     return event.deltaX && !event.shiftKey ? (cards ? end && right : false) : !cards || (right ? end : cards.scrollLeft <= 1);
   }
   const wheel = (event: WheelEvent) => { if ((event.target as Element).closest("[data-pages]") && pager.wheeled(event, spent(event))) event.preventDefault(); };
+  /** A finger across the sidebar goes from space to space, as two do on a touch pad. */
+  let touch: { id: number; x: number; y: number } | undefined;
+  function finger(event: PointerEvent) {
+    if (event.pointerType !== "touch") return;
+    const on = event.target as Element;
+    if (event.type === "pointerdown") {
+      if (touch || !event.isPrimary || !on.closest("[data-pages]") || on.closest("input, [role=slider], .strip")) return;
+      touch = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      pager.finger("down");
+    } else if (touch && event.pointerId === touch.id) {
+      if (event.type === "pointermove" && !drag.id && !lifted()) {
+        const mine = pager.finger({ dx: event.clientX - touch.x, dy: event.clientY - touch.y }, event.timeStamp);
+        [touch.x, touch.y] = [event.clientX, event.clientY];
+        // Kept past the sidebar's edge.
+        if (mine && !frame?.hasPointerCapture(event.pointerId)) frame?.setPointerCapture(event.pointerId);
+      } else if (event.type !== "pointermove") { touch = undefined; pager.finger("up"); }
+    }
+  }
   $effect(() => { if (!widening && reveal && library) wide = wanted; });
   $effect(() => () => { cancelAnimationFrame(sliding); cancelAnimationFrame(widening); cancelAnimationFrame(passing); });
   /** How far in from the window's edges what hangs from the sidebar is. */
@@ -339,6 +358,16 @@
     if (event.type === "mouseup") pager.step(event.button === 3 ? -1 : 1);
   }
 
+  /** The last toast, for a screen reader; emptied first, so that the same words are said again. */
+  let said = $state("");
+  const news = $derived(shell?.toast ? `${shell.toast.n} ${shell.toast.text}` : "");
+  $effect(() => {
+    const text = news.slice(news.indexOf(" ") + 1);
+    said = "";
+    if (!text) return;
+    const soon = setTimeout(() => (said = text), 50);
+    return () => clearTimeout(soon);
+  });
   /** [LaunchShimmer] The band that rises up the window as Cra starts, over the page too. */
   let rising = $state(false);
   $effect(() => { if (shell?.launches) { rising = moves(); send({ do: "launched" }); } });
@@ -484,11 +513,13 @@
 </script>
 
 <!-- What comes under a drag that rests (a room opening) takes it at once: a drop before the next move was refused. -->
+<!-- What a screen reader says as it comes: its place is there before the words are. -->
+<div class="said" role="status">{said}</div>
 <!-- The wheel's button on a list that scrolls starts Windows' scrolling by the pointer, which took the click that closes a tab. A field keeps it: Linux pastes with it. -->
 <svelte:window onmousedown={(e) => { if (e.button === 1 && !(e.target as Element).closest?.("input, textarea")) e.preventDefault(); }} bind:innerWidth={around} bind:innerHeight={tall} ondragenter={(e) => { if (drag.id) e.preventDefault(); }} onpointerdowncapture={(e) => { if (shell?.ring) send({ do: "ringEnd" }); if (!shell?.theme) { click = e.clientY; const card = (e.target as Element).closest?.(".card")?.getBoundingClientRect(); cardEdge = card && Math.min(card.right, around - 380); } }} onkeydown={key} onkeyup={released} oncontextmenu={(e) => { if (!(e.target instanceof HTMLInputElement)) e.preventDefault(); }} />
 
 {#if shell?.little && space}
-  <div class={["window", { caption: shell.caption, full }]} style={colours} style:color-scheme="light dark" bind:this={frame}>
+  <div class={["window", { caption: shell.caption, full }]} style={colours} style:color-scheme="light dark" bind:this={frame} {@attach fingers}>
     <Little little={shell.little} easel={shell.easels?.[0]} open={(items, x, y) => (menu = { items, x, y })} caption={!!shell.caption} back={shell.back} bar={!!shell.bar} bind:page {cover} {send} />
     <PageOver extras={shell.page} {spot} {cover} {send} />
     {#if shell.bar}<CommandBar bar={shell.bar} dark={shell.little.card} little={shell.little.card ? "card" : "window"} {send} />{/if}
@@ -496,11 +527,11 @@
     {#if menu}<Menu {...menu} {send} pick={pickIcon} close={closeMenu} />{/if}
     {#if shell.permission}<div class="under">{#key shell.permission.n}<Permission permission={shell.permission} sidebar={false} width={0} {cover} {send} />{/key}</div>{/if}
     {#if shell.caption && !shell.little.card}<WindowButtons dark={!shell.little.tones.light} {told} {send} />{/if}
-    {#if shell.toast}{#key shell.toast.n}<output class="little" {@attach cover()} in:fade={{ duration: 120 }} out:fade={{ duration: 180 }}>{shell.toast.text}</output>{/key}{/if}
+    {#if shell.toast}{#key shell.toast.n}<output class="little" aria-live="off" {@attach cover()} in:fade={{ duration: 120 }} out:fade={{ duration: 180 }}>{shell.toast.text}</output>{/key}{/if}
   </div>
 {:else if shell && space}
   <!-- What closes at the right closes its panels there too. -->
-  <div class={["window", { full, rightClose: shell.caption }]} style={colours} style:--pageTop="{pageTop}px" style:--hangTop="{Math.max(inset, buttonsEnd) + 12}px" style:--off="{off}px" style:color-scheme="light dark" bind:this={frame} onwheel={wheel} onmousedown={side} onmouseup={side} role="presentation">
+  <div class={["window", { full, rightClose: shell.caption }]} style={colours} style:--pageTop="{pageTop}px" style:--hangTop="{Math.max(inset, buttonsEnd) + 12}px" style:--off="{off}px" style:color-scheme="light dark" bind:this={frame} {@attach fingers} onpointerdown={finger} onpointermove={finger} onpointerup={finger} onpointercancel={finger} onwheel={wheel} onmousedown={side} onmouseup={side} role="presentation">
     <div class="grounds" style:clip-path={peekCut}><div class="grounds" style:clip-path={holes}>
       {#key ground}<div class="ground" style:background={space.palette.ground} in:fade={{ duration: groundMs() }} out:fade={{ delay: groundMs(), duration: 0 }}>
         {#if space.palette.grain}<i style:background-image="url(./grain/{space.palette.grain.texture}.png)" style:opacity={space.palette.grain.opacity} style:mix-blend-mode={space.palette.grain.blend}></i>{/if}
@@ -567,7 +598,7 @@
     {#if shell.dialog}{#key shell.dialog.title}<Dialog dialog={shell.dialog} {send} />{/key}{/if}
     <Tips off={over || !!drag.id} cards={!!shell.tabCards} edge={reveal ? column : beside ? width + off : 0} width={around} height={tall} {cover} />
     {#if shell.tabCards && beside && !reveal}<TabCard off={over || !!drag.id} rows={anyRow} picks={shell.picks?.ids ?? []} renaming={shell.renaming} open={space.selectedTab} splits={!!row} blank={!!shell.standalone} x={off + width} height={tall} {cover} {send} />{/if}
-    {#if shell.toast}{#key shell.toast.n}<output {@attach cover()} in:fade={{ duration: 120 }} out:fade={{ duration: 180 }}>{#if shell.toast.tab}<button onclick={() => send({ do: "library", title: "view", id: shell!.toast!.tab })}>{shell.toast.text}</button>{:else if shell.toast.updates}<button onclick={() => send({ do: "update", title: "banner" })}>{shell.toast.text}</button>{:else}{shell.toast.text}{/if}</output>{/key}{/if}
+    {#if shell.toast}{#key shell.toast.n}<output aria-live="off" {@attach cover()} in:fade={{ duration: 120 }} out:fade={{ duration: 180 }}>{#if shell.toast.tab}<button onclick={() => send({ do: "library", title: "view", id: shell!.toast!.tab })}>{shell.toast.text}</button>{:else if shell.toast.updates}<button onclick={() => send({ do: "update", title: "banner" })}>{shell.toast.text}</button>{:else}{shell.toast.text}{/if}</output>{/key}{/if}
     {#if rising}<div class="shimmer" onanimationend={() => (rising = false)}></div>{/if}
     {#if shell.caption}<WindowButtons dark={space.palette.dark} bar={corner?.bar} {told} {send} />{/if}
   </div>
@@ -599,6 +630,7 @@
   /* [LaunchShimmer]: as tall as the window, 42 % white in its middle, 0.4 s easing out. */
   .shimmer { position: absolute; z-index: 20; inset: 0; pointer-events: none; background: linear-gradient(rgb(255 255 255 / 0), rgb(255 255 255 / 0.42), rgb(255 255 255 / 0)); animation: rise 0.4s cubic-bezier(0.333, 0.667, 0.667, 1) both; }
   @keyframes rise { from { transform: translateY(100%); } to { transform: translateY(-100%); } }
+  .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .strip { position: absolute; top: 0; right: 0; }
   .under { position: absolute; inset: 46px 0 0; --contentInset: 0px; --pageTop: 0px; --hangTop: 12px; pointer-events: none; }
   .under > :global(*) { pointer-events: auto; }

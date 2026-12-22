@@ -4,7 +4,7 @@
   import { look, sparkFrames, squircle, star } from "./boosts";
   import { moves } from "./motion";
   let { button = false, spread = 1 }: { button?: boolean; spread?: number } = $props();
-  const twinkle = (i: number) => (node: SVGElement) => { const a = node.animate(sparkFrames(i), { duration: look.sparkPeriod * 1000, iterations: Infinity }); return () => a.cancel(); };
+  const twinkle = (i: number) => (node: SVGElement) => { if (!moves()) return; const a = node.animate(sparkFrames(i), { duration: look.sparkPeriod * 1000, iterations: Infinity }); return () => a.cancel(); };
   const mask = $props.id();
 </script>
 

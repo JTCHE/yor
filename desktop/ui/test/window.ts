@@ -51,6 +51,8 @@ export function theWindow() {
       }
     },
     close: () => { w.fire(document.querySelector(".veil[role=presentation]")!, "pointerdown"); },
+    /** Straight to the stand-in. */
+    tell: (c: Command) => { shell.send(c); flushSync(); },
     last: (verb: string) => w.sent.findLast((c) => c.do === verb),
   };
   beforeEach(() => {

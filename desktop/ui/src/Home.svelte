@@ -165,9 +165,9 @@
       {:else}<span class="rest">{t("Search or enter address")}</span>{/if}
     </div>
     {#if bar && rows}
-      <div class="rows" role="listbox" aria-label={t("Suggestions")} bind:this={list} style:height="{rows}px" onscroll={() => send({ do: "barScrolled" })}>
+      <div class="rows" id="suggestions" role="listbox" aria-label={t("Suggestions")} bind:this={list} style:height="{rows}px" onscroll={() => send({ do: "barScrolled" })}>
         {#each bar.rows as row, i (row.id)}
-          <div class={["row", { selected: i === bar.selected }]} role="option" tabindex="-1" aria-selected={i === bar.selected}
+          <div class={["row", { selected: i === bar.selected }]} id="suggestion-{i}" role="option" tabindex="-1" aria-selected={i === bar.selected}
             onpointermove={(e) => { if (i !== bar.selected) send({ do: "barHover", n: i, x: e.screenX, y: e.screenY }); }}
             onpointerdown={(e) => e.preventDefault()} onclick={() => send({ do: "barPick", n: i })} onkeydown={() => {}}>
             <span class="glyph">{#if row.url && row.kind !== "search"}<Favicon url={row.url} asks />{:else}<Icon name={row.pill ? "arrow" : row.kind === "search" ? "search" : icon(row)} />{/if}</span>

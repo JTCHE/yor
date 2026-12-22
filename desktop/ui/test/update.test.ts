@@ -1,5 +1,5 @@
 import { flushSync } from "svelte";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { UpdateState } from "../src/host";
 import { onCard, tilted } from "../src/memberCard";
 import { theWindow } from "./window";
@@ -48,7 +48,7 @@ describe("App Icon", () => {
     const drop = (file: File) => w.fire(card, "drop", {}, { dataTransfer: { files: [file] } });
     HTMLImageElement.prototype.decode = () => Promise.reject(new Error("no picture"));
     drop(new File(["x"], "notes.txt"));
-    await vi.waitFor(() => expect(document.querySelector("[role=status]")!.textContent).toBe("“notes.txt” isn’t an image Cra can read."));
+    await vi.waitFor(() => expect(document.querySelector("p[role=status]")!.textContent).toBe("“notes.txt” isn’t an image Cra can read."));
     HTMLImageElement.prototype.decode = () => Promise.resolve();
     drop(new File(["x"], "me.png", { type: "image/png" }));
     await vi.waitFor(() => expect(w.last("appIcon")).toEqual({ do: "appIcon", title: "custom", paths: ["16", "256"] }));
@@ -114,6 +114,56 @@ describe("the member card and Share Cra", () => {
     flushSync();
     expect(document.querySelector(".shimmer")).toBeNull();
     expect(w.last("overlay")).toEqual({ do: "overlay", on: false });
+  });
+});
+
+describe("what a screen reader is told", () => {
+  const w = theWindow();
+  it("says each toast in a place of its own, the same words again too", async () => {
+    const tell = w.retell((s) => s), said = () => document.querySelector(".said[role=status]")!.textContent;
+    expect(said()).toBe("");
+    tell({ ...w.now, toast: { n: 1, text: "Copied" } });
+    await vi.waitFor(() => expect(said()).toBe("Copied"));
+    tell({ ...w.now, toast: { n: 2, text: "Copied" } });
+    expect(said()).toBe("");
+    await vi.waitFor(() => expect(said()).toBe("Copied"));
+  });
+  it("names the command bar's suggestion the arrows are on", () => {
+    const rows = ["One", "Two"].map((title) => ({ id: title, kind: "page", title, detail: "", arrow: false, deletable: false }));
+    w.retell((s) => ({ ...s, bar: { placeholder: "", query: "", push: { version: 1, text: "", selected: false }, previewVersion: 0, selected: 1, rows, places: 2 } as never }));
+    const field = document.querySelector<HTMLElement>("[role=combobox]");
+    if (!field) throw new Error("no command bar");
+    const on = document.getElementById(field.getAttribute("aria-activedescendant")!)!;
+    expect([field.getAttribute("aria-expanded"), on.getAttribute("role"), on.getAttribute("aria-selected")]).toEqual(["true", "option", "true"]);
+  });
+});
+
+describe("a finger held", () => {
+  const w = theWindow();
+  const at = (type: string, y = 100, on: Element = w.face("OKLCH Color Picker & Converter")) => w.fire(on, type, { clientX: 60, clientY: y }, { pointerType: "touch", pointerId: 3, isPrimary: true });
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal("DataTransfer", class { types = []; setData() {} getData() { return ""; } });
+    vi.stubGlobal("DragEvent", class extends MouseEvent { constructor(type: string, public more: { dataTransfer: DataTransfer }) { super(type, more as never); } get dataTransfer() { return this.more.dataTransfer; } });
+  });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+  const menu = () => !!document.querySelector(".menu");
+  it("opens the row's menu as it is let go, and none for a tap or a scroll", () => {
+    at("pointerdown"); vi.advanceTimersByTime(200); at("pointerup");
+    expect(menu()).toBe(false);
+    at("pointerdown"); at("pointermove", 140); vi.advanceTimersByTime(900); at("pointerup", 140);
+    expect(menu()).toBe(false);
+    at("pointerdown"); vi.advanceTimersByTime(600); at("pointermove", 104); at("pointerup", 104);
+    flushSync();
+    expect(menu()).toBe(true);
+  });
+  it("takes the row along once it moves", () => {
+    const over = w.row("Cra — A calmer way to browse");
+    over.getBoundingClientRect = () => ({ x: 0, y: 130, width: 300, height: 32 }) as DOMRect;
+    document.elementFromPoint = () => over;
+    at("pointerdown"); vi.advanceTimersByTime(600); at("pointermove", 160); at("pointerup", 160);
+    expect(w.last("moveItem")).toMatchObject({ do: "moveItem" });
+    expect(menu()).toBe(false);
   });
 });
 
