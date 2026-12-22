@@ -49,6 +49,64 @@ describe("the sidebar", () => {
   const card = () => document.querySelector(".tabCard");
   const cards = () => w.retell((s: ShellState) => ({ ...s, tabCards: true }));
 
+  it("lists a closed folder's tabs beside it, and takes the keys", () => {
+    const at = (s: ShellState) => s.spaces[0]!.pinned.find((r) => r.folder && r.children.some((c) => !c.folder))!;
+    const folder = at(w.now), tabs = folder.children.filter((c) => !c.folder && !c.split);
+    const closed = (s: ShellState): ShellState => ({ ...s, folderPreviews: true, spaces: s.spaces.map((sp) => ({ ...sp, pinned: sp.pinned.map((r) => (r.id === folder.id ? { ...r, expanded: false, count: tabs.length } : r)) })) });
+    const tell = w.retell(closed), face = () => w.row(folder.title).querySelector(".open")!;
+    over(face());
+    wait(370);
+    expect(w.last("folderPreview")).toBeUndefined();
+    wait(20);
+    expect(w.last("folderPreview")).toEqual({ do: "folderPreview", title: "open", id: folder.id, on: false });
+    const preview = { id: folder.id, title: folder.title, tabs: tabs.map((c, i) => ({ id: c.id, age: `${i + 1} hours ago` })), adds: true, height: 200 };
+    tell({ ...w.now, folderPreview: preview });
+    const box = document.querySelector<HTMLElement>(".folderPreview")!, field = box.querySelector("input")!, names = () => [...box.querySelectorAll("b")].map((b) => b.textContent);
+    expect([document.activeElement === field, box.style.width, box.style.height, field.placeholder]).toEqual([true, "240px", "200px", `Search ${folder.title}…`]);
+    expect(names()).toEqual([...tabs.map((c) => c.title), "New Tab"]);
+    expect(box.querySelector("small")!.textContent).toBe("1 hours ago");
+    // Round from the first to the last, which is New Tab.
+    w.key("ArrowUp", 38, {}, field);
+    expect(box.querySelector(".lit b")!.textContent).toBe("New Tab");
+    w.key("Enter", 13, {}, field);
+    expect(w.last("act")).toEqual({ do: "act", id: folder.id, title: "newTabInGroup" });
+    field.value = "nothing at all"; field.dispatchEvent(new Event("input", { bubbles: true })); flushSync();
+    expect([names(), box.querySelector("p")?.textContent]).toEqual([["New Tab"], "No tabs matching that search 🤔"]);
+    field.value = tabs[0]!.title.slice(0, 4); field.dispatchEvent(new Event("input", { bubbles: true })); flushSync();
+    // Typed in, it stays without the pointer.
+    w.fire(document.body, "pointermove");
+    w.sent.length = 0;
+    wait(500);
+    expect(w.last("folderPreview")).toBeUndefined();
+    expect(w.menu(box.querySelector(".tab")!)).toEqual(["Copy Link", "Open in Split View", "Duplicate", "—", "Archive"]);
+    w.choose("Duplicate");
+    expect(w.last("folderPreview")).toEqual({ do: "folderPreview", title: "duplicate", id: tabs[0]!.id });
+    w.key("Escape", 27, {}, field);
+    expect(w.last("folderPreview")).toEqual({ do: "folderPreview", title: "close" });
+    tell({ ...w.now, folderPreview: undefined, folderPreviews: undefined });
+    w.sent.length = 0;
+    over(w.face(color)); over(face());
+    wait(500);
+    expect(w.last("folderPreview")).toBeUndefined();
+  });
+  it("goes when the pointer leaves the folder and the list", () => {
+    const folder = w.now.spaces[0]!.pinned.find((r) => r.folder)!;
+    w.retell((s) => ({ ...s, folderPreviews: true, folderPreview: { id: folder.id, title: "", tabs: [], adds: false, height: 98 } }));
+    over(w.row(folder.title).querySelector(".open")!);
+    over(w.face(color));
+    wait(90);
+    expect(w.last("folderPreview")).toBeUndefined();
+    wait(20);
+    expect(w.last("folderPreview")).toEqual({ do: "folderPreview", title: "close" });
+  });
+  it("has a dot on a favorite with something unread, and its menu's row", () => {
+    const tile = () => document.querySelector<HTMLElement>(".favorites button")!;
+    w.retell((s) => ({ ...s, spaces: s.spaces.map((sp) => ({ ...sp, favorites: sp.favorites.map((f, i) => (i ? f : { ...f, badge: ["#EA4335", "#EA4335"], badges: true })) })) }));
+    expect(document.querySelectorAll(".favorites .dot").length).toBe(1);
+    expect(w.menu(tile())[0]).toBe("Show Unread Badge✓");
+    w.choose("Show Unread Badge");
+    expect((w.last("act") as { title: string }).title).toBe("unreadBadge");
+  });
   it("has a tab's name after 1.5 s, and says once that it can be renamed", () => {
     over(w.face(color));
     wait(1490);

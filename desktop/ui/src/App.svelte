@@ -38,6 +38,7 @@
   import SiteControls from "./SiteControls.svelte";
   import Import from "./Import.svelte";
   import Settings from "./Settings.svelte";
+  import FolderPreview from "./FolderPreview.svelte";
   import TabCard from "./TabCard.svelte";
   import ThemeEditor from "./ThemeEditor.svelte";
   import Update from "./Update.svelte";
@@ -546,6 +547,8 @@
     {#if shell.profileDialog}<ProfileDialog asked={shell.profileDialog} spaces={shell.spaces} profiles={shell.profiles ?? []} {send} />{/if}
     {#if shell.dialog}{#key shell.dialog.title}<Dialog dialog={shell.dialog} {send} />{/key}{/if}
     <Tips off={over || !!drag.id} cards={!!shell.tabCards} edge={reveal ? column : beside ? width + off : 0} {right} width={around} height={tall} {cover} />
+    <!-- Its row's menu, and its own, are not in its way. -->
+    <FolderPreview preview={shell.folderPreview} enabled={!!shell.folderPreviews} off={!!drag.id || !!reveal || (over && !menu)} rows={anyRow} x={right ? around - off - width : off + width} {right} height={tall} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />
     {#if shell.tabCards && beside && !reveal}<TabCard off={over || !!drag.id} rows={anyRow} picks={shell.picks?.ids ?? []} renaming={shell.renaming} open={space.selectedTab} splits={!!row} blank={!!shell.standalone} x={right ? around - off - width : off + width} {right} height={tall} {cover} {send} />{/if}
     {#if shell.toast}{#key shell.toast.n}<output {@attach cover()} in:fade={{ duration: 120 }} out:fade={{ duration: 180 }}>{#if shell.toast.tab}<button onclick={() => send({ do: "library", title: "view", id: shell!.toast!.tab })}>{shell.toast.text}</button>{:else if shell.toast.updates}<button onclick={() => send({ do: "update", title: "banner" })}>{shell.toast.text}</button>{:else}{shell.toast.text}{/if}</output>{/key}{/if}
     {#if buttoned}<WindowButtons dark={space.palette.dark} bar={right && beside ? undefined : corner?.bar} {told} {send} />{/if}

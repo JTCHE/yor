@@ -4,7 +4,7 @@ export interface Row {
   /** The Chromium folder its page loads in; none: Default's. */
   profile?: string;
   id: string; title: string; url?: string; folder: boolean; children: Row[];
-  expanded?: boolean; unread?: boolean; audible?: boolean; muted?: boolean; /** Its page uses the camera or microphone. */ recording?: boolean; away?: boolean; renamed?: boolean;
+  expanded?: boolean; unread?: boolean; /** A favorite's dot, in light and in dark; and whether its site's is on. */ badge?: [string, string]; badges?: boolean; audible?: boolean; muted?: boolean; /** Its page uses the camera or microphone. */ recording?: boolean; away?: boolean; renamed?: boolean;
   /** A live folder. `icon`: its plugin's, in pluginIcons; `status`: the line in it while it is open with no tabs. */
   live?: { icon?: string; busy?: boolean; warning?: { symbol: string; help: string }; help: string; status?: { text: string; url?: string }; menuTitle: string; menu: LiveMenuRow[][] };
   /** A live folder's tab: its plugin, whose icon it shows; and the line under a title. */
@@ -196,6 +196,9 @@ export interface ShellState {
   floating?: { placed: boolean; edge: number; spring: number[]; margin: number; corner: number };
   /** The row the keyboard is on, or "newTab". */
   ring?: string;
+  /** A closed folder's tabs, beside its row [DesktopFolderPreview]; and whether Settings has them. */
+  folderPreview?: { id: string; title: string; tabs: { id: string; age: string }[]; adds: boolean; height: number };
+  folderPreviews?: boolean;
   /** The tab the switcher brought from another space [TabSwitcherRing]. */
   switcherRing?: string;
   /** Goes up as the open tab's row is to be brought into sight. */
@@ -467,6 +470,8 @@ export type Command =
   /** `title` done to the Boost `id`, or to the open editor. */
   | { do: "boost"; title: string; id?: string; url?: string; n?: number; x?: number; y?: number; on?: boolean }
   | { do: "ring"; title: string } | { do: "ringEnd" }
+  /** `on`: the page had the keys on opening; false on closing: something else takes them. */
+  | { do: "folderPreview"; title: "open" | "duplicate" | "close"; id?: string; on?: boolean }
   | { do: "closeWindow" | "minimizeWindow" | "zoomWindow" | "fullScreenWindow" };
 
 export interface Host {

@@ -128,7 +128,8 @@
 {#snippet folder()}
   <div transition:place class={["row", "folder", mark, { faded: row.faded, ringed: ring === row.id, picked, cards: hand.cards, coloured: hand.cards && !row.expanded && row.tint && row.tint.id !== "neutral" }]} style:--box={row.tint?.box} role="presentation" draggable="true" ondragstart={start} ondragend={endDrag}
     ondragover={over} oncontextmenu={(e) => menu(e, row, pinned)}>
-    <button class="open" style:padding-left={lead} style:color={row.tint?.title} aria-expanded={row.expanded === true} onclick={(e) => clickFolder(e, row, send)}>
+    <button class="open" style:padding-left={lead} style:color={row.tint?.title} aria-expanded={row.expanded === true} onclick={(e) => clickFolder(e, row, send)}
+      {@attach tip(() => ({ text: "", folder: !row.expanded && renaming !== row.id && row.count ? row.id : undefined }))}>
       {#if row.look?.logo?.empty}<svg class="slot" data-icon="sidebar {row.id}" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.200" stroke-dasharray="2.600 2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="2.800" /></svg>
       {:else if row.look?.logo}<Favicon url={row.look.logo.url} row={{ ...row.look.logo, id: row.look.logo.id ?? row.id }} of={row.id} />
       {:else if row.kind !== "tabs" || hand.cards}<FolderGlyph {row} />{/if}

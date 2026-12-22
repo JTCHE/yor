@@ -114,6 +114,10 @@ extension Shell {
             let hex = parts.count == 2 ? parts[1] : nil
             guard hex.map({ HexColor.components($0) != nil }) ?? true else { return false }
             store.setTileColor(hex, for: [id])
+        // A favorite's Show Unread Badge, for its site.
+        case "unreadBadge":
+            guard badges(item) != nil, let host = item.tab.flatMap({ FavoriteBadge.host(of: $0.url) }) else { return false }
+            store.settings.toggleFavoriteBadge(host: host)
         case "tileForAll" where store.isFavorite(id):
             guard let space = store.space(store.focusedSpaceID) else { return false }
             store.setTileColor(item.tab?.tileColor, for: store.favoriteTabs(in: space).map(\.id))

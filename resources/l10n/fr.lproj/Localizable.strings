@@ -380,6 +380,10 @@
 "“example.com” with its subdomains also covers app.example.com, never notexample.com." = "« example.com » avec ses sous-domaines comprend aussi app.example.com, jamais notexample.com.";
 "Allow websites to get your theme data" = "Donner les couleurs du thème aux sites web";
 "Dark Website" = "Site sombre";
+"Search %@…" = "Rechercher dans %@…";
+"No tabs matching that search 🤔" = "Aucun onglet ne correspond à cette recherche 🤔";
+"Show Unread Badge" = "Afficher la pastille de non lus";
+"Hover a closed folder to list its tabs." = "Survolez un dossier fermé pour voir ses onglets.";
 "Fill the command bar with the site’s color" = "Remplir la barre de commande avec la couleur du site";
 "Site searches, like YouTube’s, take the site’s color." = "Les recherches sur un site, comme YouTube, prennent sa couleur.";
 "Ring tabs the tab switcher brings from another Space" = "Entourer les onglets amenés d’un autre espace";

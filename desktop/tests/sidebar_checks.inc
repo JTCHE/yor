@@ -153,6 +153,27 @@ void Groups() {
   Send("{\"do\":\"barClose\"}");
   Expect(Act(made, "separateTabs") && In("today", "Owl") && !Has(made), "and its tabs without it");
   Expect(set("folderCards", "off") && !Has("\"cards\":true"), "flat again");
+
+  // A closed folder's tabs beside it.
+  Expect(Act(newt, "newFolderWith"), "a folder");
+  const size_t named = state.find("\"renaming\":\"");
+  const std::string pond = state.substr(named + 12, 36);
+  Expect(Do("renameItem", pond, Quoted("title", "Reeds")) && Has("\"folderPreviews\":true"), "with a tab");
+  const auto preview = [&](const char* what, const std::string& id, const char* more = "") { return Do("folderPreview", id, Quoted("title", what) + more); };
+  if (!preview("open", pond)) Do("toggleFolder", pond); else preview("close", "");
+  orders.clear();
+  Expect(preview("open", pond, ",\"on\":true") && Has("\"folderPreview\":{\"adds\":false,\"height\":98,\"id\":\"" + pond) && Has("\"tabs\":[{\"age\":\"Just now\",\"id\":\"" + newt) && Ordered("focusInterface"), "lists them, and has the keys");
+  orders.clear();
+  Expect(preview("close", "") && !Has("\"folderPreview\":{") && Ordered("focusPage"), "which go back to the page");
+  Expect(preview("open", pond) && preview("duplicate", newt) && !Has("\"folderPreview\":{") && Selected() != newt, "a tab of it is duplicated, and shown");
+  Expect(set("folderPreviews", "off") && !preview("open", pond) && !Has("\"folderPreviews\":") && set("folderPreviews", "on"), "or Settings has them off");
+
+  // A favorite with something unread.
+  Expect(Send(R"({"do":"openTab","url":"https://mail.google.com/mail/u/0/","title":"Inbox (3) - me - Gmail"})"), "a mailbox");
+  const std::string mail = Selected();
+  Expect(Do("favoriteTab", mail) && Has("\"badge\":[\"#EA4335\",\"#EA4335\"],\"badges\":true"), "has its dot");
+  Expect(Act(mail, "unreadBadge") && !Has("\"badge\":[") && Has("\"badges\":false") && Act(mail, "unreadBadge") && Has("\"badge\":["), "or not");
+  Expect(Act(mail, "removeFavorite") && !Has("\"badges\":"), "a favorite's alone");
 }
 
 // Clear, then Ctrl+Z: every tab it took is back at once.

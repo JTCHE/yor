@@ -4,7 +4,7 @@ import Foundation
 /// the desktop app does is listed: a switch with no effect would be a lie.
 public enum DesktopSettings {
     public enum Page: String, CaseIterable, Codable, Sendable {
-        case sync, general, profiles, addressBar, sidebar, pages, commandBar, behavior, newTabs, views, shortcuts, about, environment, privacy
+        case sync, general, profiles, addressBar, sidebar, pages, commandBar, previews, behavior, newTabs, views, shortcuts, about, environment, privacy
 
         /// The tab it is, or is listed in.
         public var tab: SettingsTab {
@@ -13,7 +13,7 @@ public enum DesktopSettings {
             case .general: .general
             case .profiles: .profiles
             case .addressBar, .sidebar, .pages, .commandBar: .design
-            case .behavior, .newTabs, .views: .tabs
+            case .previews, .behavior, .newTabs, .views: .tabs
             case .shortcuts: .shortcuts
             case .about, .environment: .system
             case .privacy: .privacy
@@ -23,7 +23,7 @@ public enum DesktopSettings {
         public var title: String {
             switch self {
             case .sync, .general, .profiles: tab.title
-            case .addressBar, .sidebar, .pages, .about, .environment, .commandBar, .behavior, .newTabs, .views: listed?.title ?? tab.title
+            case .addressBar, .sidebar, .pages, .about, .environment, .commandBar, .previews, .behavior, .newTabs, .views: listed?.title ?? tab.title
             case .privacy, .shortcuts: tab.title
             }
         }
@@ -245,6 +245,7 @@ public enum DesktopSettings {
                         (L10n.tr("Favorites"), ["favoriteLogoOutline", "favoritesPerRow", "stretchLastFavoritesRow", "narrowSidebar"]),
                         (L10n.tr("Folders"), ["folderCards", "siteIconsOnFolders", "showLoadedTabsInClosedFolders"])]
         case .commandBar: [(nil, ["commandBarSiteColor", "commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"]), (nil, ["quickActions"])]
+        case .previews: [(nil, ["folderPreviews"])]
         case .behavior: [(nil, ["reuseExistingTabs", "sharedFavorites", "autoArchiveToast", "followSidebarOrderOnClose", "sidebarCloseDirection", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection",
                                 "recentTabsInCurrentSpace", "tabSwitcherRingsAcrossSpaces", "fadeUnloadedTabs", "resetPinnedTabsOnLaunch", "loadPinnedTabsOnLaunch", "renamedPinnedTabsShowPage"]),
                          (L10n.tr("Links"), ["routes", "linkHandlers"]),
@@ -457,6 +458,7 @@ public enum DesktopSettings {
             .toggle(L10n.tr("Reopen tabs from this Space only"), L10n.tr("Ctrl+Shift+T reopens tabs from the Space you’re in."), \.reopenClosedTabCurrentSpaceOnly)
         case "reopenClosedTabKeepsSelection":
             .toggle(L10n.tr("Reopen tabs without switching to them"), L10n.tr("Ctrl+Shift+T reopens a tab without switching to it."), \.reopenClosedTabKeepsSelection)
+        case "folderPreviews": .toggle(L10n.tr("Folders"), L10n.desktop("Hover a closed folder to list its tabs."), \.folderPreviews)
         case "tabSwitcherRingsAcrossSpaces":
             .toggle(L10n.tr("Ring tabs the tab switcher brings from another Space"), L10n.tr("A tab Ctrl+Tab brings from another Space gets a ring."), \.tabSwitcherRingsAcrossSpaces)
         case "recentTabsInCurrentSpace":

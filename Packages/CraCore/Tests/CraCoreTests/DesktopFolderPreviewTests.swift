@@ -1,0 +1,29 @@
+import Foundation
+import Testing
+@testable import CraCore
+
+struct DesktopFolderPreviewTests {
+    private let now = Date(timeIntervalSince1970: 1_790_000_000)
+    private func tab(_ title: String, _ ago: TimeInterval) -> SidebarItem {
+        var data = TabData(url: "https://\(title).test/", title: title)
+        data.timeLastActiveAt = now.addingTimeInterval(-ago)
+        return SidebarItem(id: UUID(), parentID: nil, title: nil, children: [], isUnread: false, createdAt: now, data: .tab(data))
+    }
+
+    /// FolderPreviewController.items and FolderPreviewMetrics.height.
+    @Test func theLastUsedFirst() throws {
+        let folder = SidebarItem.folder("Pond", parent: nil), old = tab("old", 7200), new = tab("new", 60)
+        let shown = try #require(DesktopFolderPreview(folder: folder, expanded: false, items: [old, new], cards: false, now: now))
+        #expect(shown.title == "Pond" && shown.tabs == [.init(id: new.id, age: "1 minute ago"), .init(id: old.id, age: "2 hours ago")])
+        #expect(!shown.adds && shown.height == 143)
+        #expect(DesktopFolderPreview(folder: folder, expanded: false, items: (0..<9).map { tab("\($0)", 0) }, cards: false, now: now)?.height == 320)
+        #expect(DesktopFolderPreview(folder: folder, expanded: true, items: [old], cards: false) == nil)
+        #expect(DesktopFolderPreview(folder: folder, expanded: false, items: [], cards: false) == nil)
+        #expect(DesktopFolderPreview(folder: old, expanded: false, items: [new], cards: false) == nil)
+    }
+
+    @Test(arguments: [(59, "Just now"), (3599, "59 minutes ago"), (54_000, "15 hours ago"), (86_400, "1 day ago"), (86_400 * 8, "1 week ago"), (86_400 * 70, "2 months ago"), (86_400 * 800, "2 years ago")])
+    func ages(seconds: Int, words: String) {
+        #expect(DesktopFolderPreview.age(of: now.addingTimeInterval(-Double(seconds)), now: now) == words)
+    }
+}

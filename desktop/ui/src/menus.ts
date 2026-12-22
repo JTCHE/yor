@@ -102,6 +102,7 @@ export function tabMenu(row: Row, pinned: boolean, space: Space, shell: Shown): 
     ...(own ? [{ title: t("Custom"), dot: row.tile, on: true, run: act(row.id, `tile:${row.tile}`) }] : []), { title: t("Other Color…"), colour: { id: row.id, act: "tile", value: row.tile } }, "line",
     { title: t("Use This Color for All Favorites"), run: act(row.id, "tileForAll") }] };
   return [
+    ...(favorite && row.badges !== undefined ? [{ title: t("Show Unread Badge"), on: row.badges, run: act(row.id, "unreadBadge") }, "line"] as MenuItem[] : []),
     { title: t("Copy Link"), run: act(row.id, "copyLink") }, "line",
     { title: t("Change Icon…"), icon: { id: row.id, at: "sidebar" } }, ...(row.icon ? [{ title: t("Use Site Icon"), run: { do: "setIcon", id: row.id } as Command }] : []),
     ...(shell.groups?.tabs && !favorite ? [{ title: t("Tab Color"), under: [colours(row, shell), { title: t("Remove Color"), off: !row.tint, run: act(row.id, "noColour") }] }] : []),

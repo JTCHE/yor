@@ -11,6 +11,7 @@ export interface Tip {
   /** A space's profile. */ badge?: string;
   /** By the pointer, off the control's corner, over its middle, or on its right [ArcTooltipPlacement]. */ at?: "pointer" | "corner" | "above" | "trailing";
   /** How long the pointer rests, when it isn't `idle`. */ ms?: number;
+  /** A closed folder that has a preview. */ folder?: string;
   /** A tab's row. */ tab?: Row; pinned?: boolean;
 }
 const tips = new WeakMap<Element, () => Tip>();

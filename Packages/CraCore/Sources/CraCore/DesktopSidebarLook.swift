@@ -22,6 +22,16 @@ public enum DesktopSidebarLook {
         let tones = [("fill", pair(\.fill)), ("ring", pair(\.ring)), ("title", pair(\.title)), ("site", pair(\.site)), ("glyph", pair(\.glyph)), ("glyphOff", pair(\.glyphOff)),
                      ("buttonHover", pair(\.buttonHover)), ("shadow", "light-dark(rgb(0 0 0 / \(light.shadow)), rgb(0 0 0 / \(dark.shadow)))")]
         func hex(_ v: UInt32) -> String { String(format: "\"#%06X\"", v) }
+        // FolderPreviewColors; the panel's blur is not there: the fill is the dark card's own.
+        typealias F = DesktopFolderPreview.Look
+        let day = FavoritePreviewTones(dark: false), night = FavoritePreviewTones(dark: true)
+        func white(_ alpha: Double) -> String { "rgb(255 255 255 / \(alpha))" }
+        let folder: [(String, Double)] = [("width", F.width), ("corner", F.corner), ("search", F.searchHeight), ("inset", Double(FolderPreviewRows.listInset)), ("pitch", Double(FolderPreviewRows.rowPitch)),
+                                          ("row", F.rowFill), ("rowCorner", F.rowCorner), ("side", F.sideInset), ("icon", F.iconCentre), ("text", F.textX), ("gap", F.gap), ("window", F.windowInset), ("scale", F.hiddenScale)]
+        let folderMs = [("show", F.openDelay), ("motion", F.motion), ("grace", F.closeGrace)]
+        let folderTones = [("fill", "light-dark(\(css(day.fill)), \(css(night.fill)))"), ("edge", "light-dark(\(css(day.edge)), rgb(41 41 41))"), ("highlight", "light-dark(\(white(0.2)), \(white(0.1)))"),
+                           ("title", "light-dark(\(css(day.text)), \(white(0.83)))"), ("secondary", "light-dark(\(css(day.secondary)), \(white(0.55)))"),
+                           ("row", "light-dark(\(css(day.hover)), \(white(0.078)))"), ("line", "light-dark(\(css(day.line)), \(white(0.08)))")]
         let object = { (rows: [String]) in "{ " + rows.joined(separator: ", ") + " }" }
         return """
         {
@@ -29,6 +39,11 @@ public enum DesktopSidebarLook {
           "cardMs": \(object(times.map { "\"\($0.0)\": \(ms($0.1))" })),
           "cardTones": {
         \(tones.map { "    \"\($0.0)\": \"\($0.1)\"" }.joined(separator: ",\n"))
+          },
+          "folder": \(object(folder.map { "\"\($0.0)\": \($0.1)" })),
+          "folderMs": \(object(folderMs.map { "\"\($0.0)\": \(ms($0.1))" })),
+          "folderTones": {
+        \(folderTones.map { "    \"\($0.0)\": \"\($0.1)\"" }.joined(separator: ",\n"))
           },
           "jump": { "side": \(J.diameter), "inset": \(J.inset), "fill": \(hex(J.fill)), "arrow": \(hex(J.arrow)), "arrowSize": \(J.arrowSize), "hover": \(J.hoverScale), "press": \(J.pressScale), "hoverMs": \(ms(J.hoverDuration)), "pressMs": \(ms(J.pressDuration)), "scrollMs": \(ms(J.scrollDuration)) },
           "tip": { "tabMs": \(ms(TabTooltip.delay)), "rename": "\(TabTooltip.renameHintText)" }

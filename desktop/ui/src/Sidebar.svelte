@@ -29,6 +29,7 @@
   import NewSpacePlus from "./NewSpacePlus.svelte";
   import type { Pager } from "./pager.svelte";
   import { colours } from "./palette";
+  import { quadOut } from "svelte/easing";
   import { fade } from "svelte/transition";
   import { marks } from "./PluginMark.svelte";
   import Rename from "./Rename.svelte";
@@ -159,7 +160,7 @@
                 ondragstart={(e) => { if (e.dataTransfer) { markRow(e.dataTransfer, f.id); e.dataTransfer.effectAllowed = "copyMove"; } drag.id = f.id; drag.from = space.favoritesList; drag.tab = f; }} ondragend={endDrag}
                 ondragover={(e) => { if (!drag.id) return; e.preventDefault(); e.stopPropagation(); drag.over = { list: space.favoritesList, index: i, row: f.id, after: false }; }}
                 oncontextmenu={(e) => menu(e, f, true)} onclick={(e) => clickFavorite(e, f, send)}
-                onauxclick={(e) => { if (e.button === 1) send({ do: "act", id: f.id, title: "middleClick" }); }}><Favicon url={f.url} row={f} /></button>
+                onauxclick={(e) => { if (e.button === 1) send({ do: "act", id: f.id, title: "middleClick" }); }}><Favicon url={f.url} row={f} />{#if f.badge}<i class="dot" transition:fade={{ duration: moves() ? 300 : 0, easing: quadOut }} style:--day={f.badge[0]} style:--night={f.badge[1]}></i>{/if}</button>
             {/each}
           </div>
         {/if}
@@ -248,6 +249,8 @@
   /* [FavoriteFill, FavoriteRim, FavoriteTileShadow] */
   .favorites button.selected { background: var(--openFill); box-shadow: 0 1px 4px rgb(0 0 0 / 0.1); }
   .favorites button.selected::before { content: ""; position: absolute; inset: 0; padding: 2px; border-radius: inherit; background: var(--rim); opacity: var(--rimAlpha); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
+  /* [FavoriteBadge] 5 px, its middle 10.5 from the corner. */
+  .dot { position: absolute; right: 8px; bottom: 8px; width: 5px; height: 5px; border-radius: 50%; background: light-dark(var(--day), var(--night)); }
   .favorites button.painted { background: var(--tile); }
   .favorites button.painted:hover, .favorites button.painted.selected { background: linear-gradient(var(--shade), var(--shade)) var(--tile); }
   /* [UnloadedTabFade.opacity] */
