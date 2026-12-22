@@ -175,6 +175,7 @@ export interface ShellState {
   library?: LibraryState;
   slide?: { n: number; curve: number[] };
   peek?: PeekState;
+  page?: PageExtras;
   /** The Boost editor (Shell+Boosts.swift), and whether the page has one on. */
   boost?: BoostState; boosted?: boolean;
   /** This is a Little Window, and has no sidebar. */
@@ -201,8 +202,8 @@ export interface ShellState {
   caption?: boolean;
   /** The bar above the page has the address, or ← → ↻, in the sidebar's place. */
   addressInBar?: boolean; navigationInBar?: boolean;
-  /** The toolbar is a row over the whole window, that ends with Windows' buttons; and the extensions pinned in it. */
-  row?: boolean; rowPins?: Tile[];
+  /** The "⋯" button's (CraCore's DesktopAppMenu). */
+  appMenu?: { action: string; title: string; keys?: string }[][];
 }
 /** The engine's word on the window, and which of its buttons the pointer is on and holds: "minimize", "maximize", "close" or "". */
 export interface WheelTold { phase: "began" | "ended"; /** A touch pad, not a mouse's wheel. */ touch: boolean }
@@ -260,7 +261,17 @@ export interface DialogState {
 /** A page's request: `question` in the popover, `message` in the card; `symbol` is PermissionPrompt.symbol's. */
 export interface PermissionState { n: number; question: string; message: string; symbol: string }
 
+/** Over the pages (Shell+Page.swift). `page`: the tab's or the Peek's id. */
+export interface PageExtras {
+  link?: { page: string; address: string; lead: string; emphasis: string; trail: string; fill: string };
+  /** `matches`: "2/7"; `none`: nothing found. `focus` goes up as the field takes the keys. */
+  find?: { page: string; query: string; matches?: string; none?: boolean; focus: number };
+  popups?: { page: string; title: string; heading: string; rows: { n: number; title: string; url: string }[]; all?: string; allow?: string; allowed?: boolean }[];
+  history?: { n: number; page: string; forward: boolean; rows: { n: number; title: string; url: string }[]; fill: string; hover: string; ink: string };
+}
 export type Command =
+  /** `title` done over the page `id`, or the one shown. */
+  | { do: "page"; title: string; id?: string; n?: number; on?: boolean; text?: string }
   | { do: "openTab"; url: string }
   /** Settings ▸ Profiles: choose, rename, delete or page, of the profile `id` (none: Default). */
   | { do: "profile"; title: string; id?: string; url?: string }
@@ -359,6 +370,7 @@ export type Command =
   | { do: "drag"; at: number[][]; but: number[][]; /** Under what is over the page as well. */ over: boolean }
   /** To the engine: where minimise, maximise and close are; nothing without Windows' own. */
   | { do: "windowButtons"; at: number[][] }
+  | { do: "quit" }
   /** This window is the one in use: it gets its pages back. */
   | { do: "activateWindow" }
   /** A menu hangs from the sidebar. */

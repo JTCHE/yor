@@ -43,6 +43,20 @@ import Testing
         }
     }
 
+    @Test func withoutWaitingItComesOutAtOnceForAPointerThrownPastTheEdge() {
+        for (wait, out) in [(0, true), (FloatingSidebarGeometry.revealDwell, false)] {
+            var f = hidden()
+            f.look(look(300), sidebarWidth: 264, wait: wait, now: 1)
+            f.look(look(-60), sidebarWidth: 264, wait: wait, now: 1.03)
+            #expect(f.out == out)
+        }
+        // From beside the window it is no throw.
+        var f = hidden()
+        f.look(look(-200), sidebarWidth: 264, wait: 0, now: 1)
+        f.look(look(-60), sidebarWidth: 264, wait: 0, now: 1.03)
+        #expect(!f.out)
+    }
+
     @Test func notUnderADialogNorUnderAnotherWindow() {
         var f = hidden()
         for t in [1.0, 2] { f.look(look(3), sidebarWidth: 264, sheet: true, now: t) }

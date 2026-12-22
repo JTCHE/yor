@@ -1,6 +1,6 @@
 <script lang="ts">
-  import Address from "./Address.svelte";
   import Dock from "./Dock.svelte";
+  import { shownAddress } from "./address";
   import DownloadBadge from "./DownloadBadge.svelte";
   import Downloads from "./Downloads.svelte";
   import Favicon from "./Favicon.svelte";
@@ -9,10 +9,12 @@
   import type { Command, Download, Row, ShellState, Space } from "./host";
   import { clickFavorite, clickHeader, hand } from "./hand.svelte";
   import Icon from "./Icon.svelte";
+  import { histories } from "./pages.svelte";
   import LibraryButton from "./LibraryButton.svelte";
   import Lights from "./Lights.svelte";
   import BoostSparks from "./BoostSparks.svelte";
-  import { createMenu, folderMenu, pickedMenu, spaceMenu, splitMenu, tabMenu, type MenuItem } from "./menus";
+  import Address from "./Address.svelte";
+  import { appMenu, createMenu, folderMenu, pickedMenu, spaceMenu, splitMenu, tabMenu, type MenuItem } from "./menus";
   import { moves, reveal, sidebar as sidebarSlide, sidebarMs, tuck } from "./motion";
   import NewSpacePlus from "./NewSpacePlus.svelte";
   import type { Pager } from "./pager.svelte";
@@ -23,11 +25,13 @@
   import SpaceIcon from "./SpaceIcon.svelte";
   import TabRow, { arrives, departs, drag, endDrag, land, overEnd } from "./TabRow.svelte";
 
-  let { shell, space, tab, width, pager, still, send, open, settled }: {
-    shell: ShellState; space: Space; tab?: Row; width: number; pager: Pager; /** The Library uncovers it: it is there at once. */ still: boolean; send: (c: Command) => void;
+  let { shell, appMenuHere, space, tab, width, pager, still, send, open, settled, gone }: {
+    shell: ShellState; /** Not at the end of a page's bar. */ appMenuHere: boolean; space: Space; tab?: Row; width: number; pager: Pager; /** The Library uncovers it: it is there at once. */ still: boolean; send: (c: Command) => void;
     open: (items: MenuItem[], x: number, y: number, up?: boolean) => void;
     /** It stopped moving; `docked` when it came from over the page. */
     settled: (docked: boolean) => void;
+    /** It is out of sight. */
+    gone: () => void;
   } = $props();
   $effect.pre(() => { marks.all = shell.pluginIcons ?? {}; });
   // With tabs picked, the open one shows as the others do unless it is one of them.
@@ -102,22 +106,22 @@
 
 {#snippet newTab()}<button class={["new", { active: shell.bar && !shell.bar.push.text && (!space.selectedTab || tab), ringed: shell.ring === "newTab" }]} onclick={() => perform("newTab")}><Icon name="plus" line={1.5} />New Tab</button>{/snippet}
 
-<aside data-pages class={{ floating: floats, docking }} style:width="{width}px" bind:this={node} in:enter|global out:leave|global onintroend={() => settled(false)}
+<aside data-pages class={{ floating: floats, docking }} style:width="{width}px" bind:this={node} in:enter|global out:leave|global onintroend={() => settled(false)} onoutroend={gone}
   style:--edge={space.palette.floatingDark ? (shell.floating?.edge ?? 0) : 0} style:--rest="{shell.floating?.margin ?? 5}px" style:--corner="{shell.floating?.corner ?? 12}px" onpointermove={near} onpointerleave={() => hovers(false)}>
   {#if floats || docking}<div class="ground" style:background={space.palette.ground}>
     {#if space.palette.grain}<i style:background-image="url(./grain/{space.palette.grain.texture}.png)" style:opacity={space.palette.grain.opacity} style:mix-blend-mode={space.palette.grain.blend}></i>{/if}
   </div>{/if}
-  {#if !shell.row}<header data-drag class={{ caption: shell.caption }}>
+  <header data-drag class={{ caption: shell.caption }}>
     {#if !shell.caption}<Lights {send} />{/if}
     {#if !narrow}<button class="toggle" data-control aria-label="Hide Sidebar" onclick={() => perform("toggleSidebar")}><Icon name="sidebar" /></button>{/if}
     <span class="fill"></span>
     {#if !shell.navigationInBar}<div class="nav" data-control>
-      <button aria-label="Back" disabled={!shell.back} onclick={() => perform("goBack")}><Icon name="back" /></button>
-      <button aria-label="Forward" disabled={!shell.forward} onclick={() => perform("goForward")}><Icon name="forward" /></button>
+      <button aria-label="Back" disabled={!shell.back} {@attach histories(false)} onclick={() => perform("goBack")}><Icon name="back" /></button>
+      <button aria-label="Forward" disabled={!shell.forward} {@attach histories(true)} onclick={() => perform("goForward")}><Icon name="forward" /></button>
       <button aria-label="Reload" onclick={() => perform("reload")}><Icon name="reload" /></button>
     </div>{/if}
-  </header>{/if}
-  {#if !shell.addressInBar}<Address {shell} {tab} {send} />{/if}
+  </header>
+  {#if !shell.addressInBar}<Address {shell} {tab} {send} {open} />{/if}
 
   <div class="column" bind:this={list}>
   <div class={["spaces", { under: listOpen, moving: pager.moving }]} style:--list="{listed.length * 56 - 16}px" role="presentation" ondrop={(e) => land(e, send)} ondragovercapture={(e) => arrives(e, findRow)} ondragover={(e) => { if (drag.id) e.preventDefault(); }} ondragleave={departs}>
@@ -165,6 +169,7 @@
   <footer>
     <LibraryButton bind:node={library} dark={space.palette.dark} press={() => shell.downloads.progress === undefined ? send({ do: "library", title: "open" }) : send({ do: "library", title: "show", url: "downloads" })}>{#if shell.downloads.progress !== undefined}<span class="bin" transition:fade={{ duration: 200 }}><DownloadBadge progress={shell.downloads.progress} /></span>{/if}</LibraryButton>
     <Dock spaces={shell.standalone || shell.hidesDock ? [] : shell.spaces} {space} find={findRow} menu={(s, x, y) => open(spaceMenu(s, shell, "dock"), x, y, true)} {send} />
+    {#if appMenuHere}<button class="side" aria-label="Cra menu" title="Cra menu" onclick={(e) => { const b = e.currentTarget.getBoundingClientRect(); open(appMenu(shell), b.x, b.y - 6, true); }}><Icon name="more" /></button>{/if}
     {#if shell.incognito}<span class="side"></span>{:else}<button class="side add" aria-label="Create" onclick={(e) => { const b = e.currentTarget.getBoundingClientRect(); open(createMenu(space, shell.standalone), b.x + b.width / 2 - 194, b.y - 10, true); }}><Icon name="plus" /></button>{/if}
   </footer>
 </aside>
@@ -172,7 +177,7 @@
 <style>
   aside { position: relative; display: flex; flex-direction: column; flex: none; min-width: 0; }
   /* [FloatingSidebarController] 7 % black round it, 5 px out with a 1.5 px Gaussian edge. */
-  .floating { position: absolute; z-index: 2; left: var(--rest); top: calc(var(--rowTop, 0px) + var(--rest)); bottom: var(--rest); border-radius: var(--corner); box-shadow: 0 0 3px 5px rgb(0 0 0 / 0.07); }
+  .floating { position: absolute; z-index: 2; left: var(--rest); top: var(--rest); bottom: var(--rest); border-radius: var(--corner); box-shadow: 0 0 3px 5px rgb(0 0 0 / 0.07); }
   .docking { z-index: 2; }
   .ground { position: absolute; inset: 0; z-index: -1; isolation: isolate; border-radius: inherit; overflow: hidden; }
   .ground i { position: absolute; inset: 0; background-size: 96px; }

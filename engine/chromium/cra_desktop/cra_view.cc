@@ -375,11 +375,15 @@ class CraView::Page : public content::WebContentsObserver {
       return;
     }
     const std::string asked = id;
+    goes = proceed;
     if (proceed) {
       view_->LeavePage(web_contents());
-      Goes();
     }
+    // The tab goes before its page: one without a page would load again.
     view_->Send(Json(base::DictValue().Set("do", "pageAnswered").Set("id", asked).Set("on", proceed)));
+    if (proceed) {
+      Gone();
+    }
   }
 
   void DidFinishNavigation(content::NavigationHandle* navigation) override {
@@ -400,6 +404,7 @@ class CraView::Page : public content::WebContentsObserver {
   void DidStartLoading() override { TellNav(); }
   void DidStopLoading() override {
     TellNav();
+    LookSoon();
     ReadColour();
   }
   void NavigationListPruned(const content::PrunedDetails&) override { TellNav(); }
@@ -440,7 +445,34 @@ class CraView::Page : public content::WebContentsObserver {
     }
   }
 
+  // A person saw a loaded page stay empty until they loaded it again. Once it has had the time to draw, what is wrong with a
+  // page in front goes to the log, with nothing of what it is, and its place is worked out again.
+  void LookSoon() {
+    look_.Start(FROM_HERE, base::Seconds(2), base::BindOnce(&Page::Look, base::Unretained(this)));
+  }
+
  private:
+  void Look() {
+    if (id.empty() || view_->closing_ || view_->Shown() != web_contents() || web_contents()->IsLoading() || !view_->GetWidget() ||
+        view_->GetWidget()->IsMinimized()) {
+      return;
+    }
+    content::RenderWidgetHostView* page = web_contents()->GetRenderWidgetHostView();
+    const aura::Window* window = web_contents()->GetNativeView();
+    const bool hidden = web_contents()->GetVisibility() == content::Visibility::HIDDEN;
+    const bool drawn = web_contents()->CompletedFirstVisuallyNonEmptyPaint();
+    const bool surface = page && page->IsSurfaceAvailableForCopy();
+    const gfx::Size size = page ? page->GetViewBounds().size() : gfx::Size();
+    if (!hidden && drawn && surface && window->IsVisible() && size == window->bounds().size() && size.width() > 1 && size.height() > 1) {
+      return;
+    }
+    LOG(ERROR) << "Cra: the page in front may be empty: hidden " << hidden << ", drawn " << drawn << ", surface " << surface << ", window "
+               << window->IsVisible() << " " << window->bounds().ToString() << ", page " << size.ToString() << ", overlay " << view_->overlay_
+               << ", pane " << view_->panes_.Hosts(web_contents());
+    view_->Relayout();
+    view_->PutPagesSoon();
+  }
+
   void TellPage() {
     const std::string url = web_contents()->GetLastCommittedURL().spec();
     // A new tab page is a tab's own only when the shell asked for it (New tab opens > Web Page).
@@ -539,6 +571,7 @@ class CraView::Page : public content::WebContentsObserver {
   std::string told_;
   std::string told_nav_;
   std::string colour_;
+  base::OneShotTimer look_;
   base::WeakPtrFactory<Page> weak_factory_{this};
 };
 
@@ -1636,8 +1669,14 @@ void CraView::FollowPointer(bool on) {
     presses_.reset();
     pointer_.clear();
   } else if (!pointer_timer_.IsRunning()) {
-    pointer_timer_.Start(FROM_HERE, base::Hertz(30), base::BindRepeating(&CraView::TellPointer, base::Unretained(this), false));
+    LookAtPointerEvery(cra_desktop::kPointerMs);
     presses_ = std::make_unique<Presses>(this);
+  }
+}
+
+void CraView::LookAtPointerEvery(int ms) {
+  if (!pointer_timer_.IsRunning() || pointer_timer_.GetCurrentDelay() != base::Milliseconds(ms)) {
+    pointer_timer_.Start(FROM_HERE, base::Milliseconds(ms), base::BindRepeating(&CraView::TellPointer, base::Unretained(this), false));
   }
 }
 
@@ -1661,8 +1700,11 @@ void CraView::TellPointer(bool pressed) {
                              .Set("n", (pressed ? 1 : 0) | (over ? 2 : 0) | (widget->IsActive() ? 4 : 0)));
   if (now != pointer_) {
     pointer_ = now;
-    looks_ = 10;
+    const int ms = cra_desktop::PointerMs(at.x(), /*resting=*/false);
+    looks_ = cra_desktop::PointerLooks(ms);
+    LookAtPointerEvery(ms);
   } else if (looks_-- <= 0) {
+    LookAtPointerEvery(cra_desktop::PointerMs(at.x(), /*resting=*/true));
     // Then once in a while: what held the sidebar out may be over.
     if (looks_ > -8) {
       return;

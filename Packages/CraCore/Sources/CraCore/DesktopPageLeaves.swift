@@ -5,11 +5,13 @@ import Foundation
 /// that doesn't answer, so there is no clock here.
 public struct DesktopPageLeaves: Equatable, Sendable {
     public enum What: Equatable, Sendable {
-        /// `commandW`: by Ctrl+W; else its row's ✕ or its menu.
-        case tab(UUID, commandW: Bool)
+        /// `commandW`: by Ctrl+W; else its row's ✕ or, `fromItsMenu`, its menu.
+        case tab(UUID, commandW: Bool, fromItsMenu: Bool = false)
         /// Archive Tab in its menu, or Remove Pin.
         case archive(UUID)
         case peek(UUID)
+        /// Back on a tab a link opened, whose first page it is: it closes to `to` (BackToReferrer).
+        case back(UUID, to: UUID)
     }
 
     public enum Answer: Equatable, Sendable {

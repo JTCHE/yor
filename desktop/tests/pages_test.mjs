@@ -1,0 +1,73 @@
+// Over a page: the link under the pointer, find in page, the zoom, Back's menu, pop-ups held back, and Arc's right-click menu (in the log: Chrome draws it).
+import { readFileSync } from "node:fs";
+import { go, list, out, page, pages, picture, real, site, sleep, start, test, until } from "./browser.mjs";
+
+Object.assign(pages, {
+  "/one": "<title>One</title><p>One</p>",
+  "/two": `<title>Two</title><a id=l href=/link/ style="position:fixed;left:0;top:0;width:200px;height:200px">A link</a><p style="margin-top:300px">crab, crab and crab</p>
+    <button id=b style="position:fixed;left:300px;top:0;width:200px;height:200px" onclick="open('/pop?1'); open('/pop?2'); open('/pop?3')">Pop</button>`,
+  "/pop?1": "<title>Pop 1</title>", "/pop?2": "<title>Pop 2</title>", "/pop?3": "<title>Pop 3</title>",
+});
+
+let seen = [];
+test("pages_test", async () => {
+  const log = `${out}/page.log`;
+  const ui = await start("--window-size=1200,820", "--enable-logging", `--log-file=${log}`, "--vmodule=page_menu=1");
+  const at = async (x, y) => (await ui.eval(`(({ x, y }) => [screenX + x + ${x}, screenY + y + ${y}].map(Math.round).join(" "))(document.querySelector("main").getBoundingClientRect())`));
+  await go(ui, "/one");
+  const first = await page("/one");
+  await first.eval(`location.href = "/two"`);
+  const two = await page("/two");
+  await sleep(500);
+
+  // Beside the sidebar, the page takes its own column for the window.
+  await until("the window is as wide as the page", () => two.eval("Math.abs(outerWidth - innerWidth) < 40"));
+
+  await real(`move ${await at(100, 100)}`);
+  const words = () => ui.eval(`document.querySelector("[role=status].link")?.textContent ?? ""`);
+  await until("the link under the pointer is named", async () => (await words()) === `${site.slice(7)}/link`);
+  picture("link");
+  await real("down Shift_L");
+  await until("Shift says Peek", async () => (await words()).endsWith(" in Peek"));
+  await real("up Shift_L");
+  await real(`move ${await at(100, 500)}`);
+  await until("and it goes", async () => (await words()) === "");
+
+  await real(`click ${await at(400, 500)}`);
+  await real("tap Control_L+f");
+  await until("the find bar has the keys", () => ui.eval(`document.activeElement === document.querySelector("[role=search] input")`));
+  await sleep(300);
+  for (const c of "crab") await real(`tap ${c}`);
+  await until("three matches", () => ui.eval(`document.querySelector("[role=search] .count")?.textContent === "1/3"`));
+  await real("tap Return");
+  await until("the next", () => ui.eval(`document.querySelector("[role=search] .count")?.textContent === "2/3"`));
+  picture("find");
+  await real("tap Escape");
+  await until("Escape closes it", () => ui.eval(`!document.querySelector("[role=search]")`));
+
+  await real("tap Control_L+plus");
+  await until("the zoom is named", () => ui.eval(`document.querySelector("output")?.textContent === "110%"`));
+  await real("tap Control_L+0");
+  await sleep(500);
+
+  await ui.eval(`document.querySelector(".nav [aria-label=Back]").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))`);
+  await until("Back lists the page before", () => ui.eval(`document.querySelector(".history [role=menuitem]")?.textContent === "One"`));
+  picture("history");
+  await ui.eval(`document.querySelector(".history").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
+  await until("Escape closes it", () => ui.eval(`!document.querySelector(".history")`));
+
+  // The menu on the link.
+  await real(`menu ${await at(100, 100)}`);
+  await until("Arc's menu on a link", () => { const said = readFileSync(log, "utf8"); return ["Open Link in Split View", "Open Link in Little Window", "page menu shown"].every((s) => said.includes(s)); });
+  picture("menu");
+  await real("tap Escape");
+  await sleep(300);
+
+  await real(`click ${await at(400, 100)}`);
+  await until("the pop-ups held back are offered", () => ui.eval(`!!document.querySelector(".popups")`));
+  await ui.eval(`document.querySelector(".popups").click()`);
+  await until("in a menu", () => ui.eval(`[...document.querySelectorAll("[role=menuitem]")].some((e) => e.textContent.includes("Open All"))`));
+  picture("popups");
+  await ui.eval(`[...document.querySelectorAll("[role=menuitem]")].find((e) => e.textContent.includes("Open All")).click()`);
+  await until("which opens them", async () => ["/pop?1", "/pop?2", "/pop?3"].every((path) => seen.includes(site + path)) || ((seen = (await list()).map((t) => t.url)), false));
+});

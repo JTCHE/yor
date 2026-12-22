@@ -12,6 +12,7 @@ struct ShellCommand: Decodable {
         case createSpace, focusSpace, cancelSpace
         /// A space's or a split's icon (Shell+Icon.swift).
         case setIcon, tintIcon
+        case quit
         /// Space `id` searches with the engine whose keyword is `title`; none: the usual one (Shell+SpaceMenu.swift).
         case spaceEngine
         /// Profiles (Shell+Profiles.swift): space `id` takes `title`, a new one named `title` for the spaces `ids`, its dialog.
@@ -89,6 +90,12 @@ struct ShellCommand: Decodable {
         /// Live folders (Shell+LiveFolders.swift): `title` done to the folder `id`. From the engine: it makes the plugins' requests
         /// (`on`), and the answer to one: `n` its status, `url` where it ended, `title` the text.
         case liveFolder, fetches, fetched
+        /// Pages (Shell+Page.swift). From the engine: whether the page lets go, the last window closing while files download, the
+        /// pop-ups held back, the link under the pointer, a search's matches, a new zoom, the history asked for, another program
+        /// asked for. Then `title` done over the page.
+        case pageAnswered, lastCloses, pagePopups, linkHover, findFound, pageZoomed, pageHistory, appAsked, page
+        /// From the page's menu: Open Link in Little Window.
+        case openLinkInLittle
         /// Rows picked with Ctrl and Shift (Shell+Picks.swift): `title` done to the picks from the row `id`.
         case picks
         /// Shell+Rows.swift: a link, text or file let go in the list `id`; the row `id` on the space `url`'s icon.
@@ -275,6 +282,8 @@ struct ShellState: Encodable {
     var boost: BoostState?
     /// The page has a boost of the user's on.
     var boosted: Bool?
+    /// Over the pages: the link, find in page, pop-ups held back, Back's menu.
+    var page: PageExtras?
     /// The shown page's.
     var back: Bool
     var forward: Bool
@@ -298,9 +307,9 @@ struct ShellState: Encodable {
     /// The bar above the page has the address, or ← → ↻: the sidebar doesn't (DesktopSidebarTop).
     var addressInBar: Bool?
     var navigationInBar: Bool?
-    /// The toolbar is a row over the whole window (DesktopSidebarTop), with these extensions.
-    var row: Bool?
-    var rowPins: [DesktopExtensions.Tile]?
+    /// The "⋯" button's (DesktopAppMenu), with each command's keys.
+    var appMenu: [[AppMenuRow]]?
+    struct AppMenuRow: Encodable { var action, title: String; var keys: String? }
 
     static let windowButtons: DesktopWindowButtons = {
         #if os(Windows)
@@ -370,6 +379,7 @@ final class Shell {
     var boostPick: (pick: BoostPicker.Pick, menu: BoostState.Pick)?
     @ObservationIgnored var boostTurn = 0
     var pops = 0
+    var pageTurn = PageTurn()
     /// The Peek's button a shortcut pressed last.
     var peekPress: PeekState.Press?
     /// The Peek the bar edits the address of.
@@ -483,14 +493,11 @@ final class Shell {
     var forcedDark: Bool? { store.settings.websiteAppearance.forcesDark }
     var shownDark: Bool { forcedDark ?? systemDark }
 
-    /// The toolbar is a bar on the page's card, as on the Mac.
-    var toolbarOverPage: Bool { store.settings.showToolbar && !DesktopSidebarTop.row(toolbarShown: true, buttons: ShellState.windowButtons) }
-
     var state: ShellState {
         if let little = littleState { return state(of: little) }
         let nav = shownPage.flatMap { pageNavs[$0] } ?? PageNav()
         let panes = store.selectedTabID.map(store.paneTabIDs) ?? []
-        let top = DesktopSidebarTop(toolbarShown: store.settings.showToolbar, splitShown: panes.count > 1, buttons: ShellState.windowButtons)
+        let top = DesktopSidebarTop(toolbarShown: store.settings.showToolbar, splitShown: panes.count > 1)
         return ShellState(window: window, incognito: incognito, standalone: store.isStandalone(window: window),
                           elsewhere: panes.filter { shared.holders[$0].map { $0 != window } ?? false },
                           focusedSpace: store.focusedSpaceID, spaces: store.pagedSpaces(window: window).map { space in
@@ -504,11 +511,11 @@ final class Shell {
            bar: barState, toast: toastText,
            renaming: renaming.flatMap { store.item($0) == nil && store.space($0) == nil ? nil : $0 }, makingSpace: makingSpace, switcher: switcherState, settings: settingsState,
            theme: themeEditor.map { DesktopThemeEditorLook($0.editor, systemDark: shownDark) }, forcedDark: forcedDark, permission: permissionState, downloads: downloadsState, siteControls: siteControlsState,
-           panes: panesState, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url, profile: profileFolder(of: $0.source)) } + littleLeaving, importing: importFlow?.state(systemDark: systemDark), dialog: asking.map { $0.dialog.look(held: $0.held) }, profiles: profileRows, profileDialog: profileDialogState, pops: pops, home: homeState, slide: slide, boost: boostState, boosted: isBoosted ? true : nil, back: nav.back, forward: nav.forward, loading: nav.loading,
+           panes: panesState, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url, profile: profileFolder(of: $0.source)) } + littleLeaving, importing: importFlow?.state(systemDark: systemDark), dialog: asking.map { $0.dialog.look(held: $0.held) }, profiles: profileRows, profileDialog: profileDialogState, pops: pops, home: homeState, slide: slide, boost: boostState, boosted: isBoosted ? true : nil, page: pageExtras, back: goesBack(shownPage, nav), forward: nav.forward, loading: nav.loading,
            hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, moveTo: moveTargets,
            newTabBelow: store.settings.newTabButtonAtTop ? nil : true, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
             stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, swipeOff: store.settings.swipeBetweenSpaces ? nil : true, picks: picksState, groups: groupsState, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true,
-            row: top.row ? true : nil, rowPins: top.row ? extensions.tiles.filter(\.pinned) : nil)
+           appMenu: DesktopAppMenu.groups.map { $0.map { item in .init(action: item.action, title: item.title, keys: (item.action == DesktopAppMenu.quit ? quitKeys : shortcut(item.action))?.display) } })
     }
 
     /// A Little Window's: no tabs, and the space "Open in" names for its colours.
@@ -519,7 +526,7 @@ final class Shell {
                   selectedTab: littlePage?.id, favoritesList: space.favoritesContainerID, pinnedList: space.pinnedContainerID, todayList: space.todayContainerID,
                   favorites: [], pinned: [], today: []),
         ], sidebar: false, sidebarWidth: 0, tracks: false, reveals: 0, bar: barState, toast: toastText, makingSpace: false, forcedDark: forcedDark, permission: permissionState,
-           downloads: .init(), peeks: littlePages, little: little, dialog: asking.map { $0.dialog.look(held: $0.held) }, pops: 0, back: nav.back, forward: nav.forward, loading: nav.loading)
+           downloads: .init(), peeks: littlePages, little: little, dialog: asking.map { $0.dialog.look(held: $0.held) }, pops: 0, page: pageExtras, back: nav.back, forward: nav.forward, loading: nav.loading)
     }
 
     private func rows(_ parent: UUID) -> [ShellState.Row] { store.children(of: parent).map(row) }
@@ -574,6 +581,7 @@ final class Shell {
     }
 
     func run(_ command: ShellCommand) -> Bool {
+        if let ran = run(page: command) { return ran }
         if command.do == .pageCapturing, let id = command.id { if command.on == true { shared.capturing.insert(id) } else { shared.capturing.remove(id) } }
         // Any window's page, a tab's or not.
         if command.do == .pageChanged, let id = command.id, let url = command.url {
@@ -608,6 +616,9 @@ final class Shell {
         case .openSettings, .closeSettings, .setSetting, .settingsSearch, .folderPicked, .setShortcut, .setShortcutPriority, .resetShortcut, .resetShortcuts:
             return run(settings: command)
         case .setIcon, .tintIcon: return run(icon: command)
+        case .quit:
+            guard !isOnboarding else { return false }
+            quit()
         case .spaceEngine: return command.id.map { setEngine(command.title, ofSpace: $0) } ?? false
         case .setProfile, .newProfile, .profileDialog, .profile, .profileSettings: return run(profiles: command)
         case .openTheme, .closeTheme, .theme: return run(theme: command)
@@ -625,7 +636,7 @@ final class Shell {
         case .outsideLink:
             guard let url = command.url, !url.isEmpty else { return false }
             if DesktopBoosts.isLink(url) { offerBoost(url) } else { shared.openOutside(url, from: self) }
-        case .little: return false
+        case .little, .pageAnswered, .lastCloses, .pagePopups, .linkHover, .findFound, .pageZoomed, .pageHistory, .appAsked, .page, .openLinkInLittle: return false
         case .linkOpens, .peekFrom, .peekFound, .peekGoes, .pageCapturing, .peek: return run(peek: command)
         case .openLinkInSplit:
             guard let url = command.url, !url.isEmpty else { return false }
@@ -692,6 +703,7 @@ final class Shell {
             shared.loadedTurns += 1
             shared.capturing.remove(id)
             shared.pictures.gone(id)
+            shared.pageWent(id)
         case .popupOpens:
             guard let url = command.url, let opener = command.path else { return false }
             return BlockLists.shared.blocksPopup(url: url, opener: opener)
@@ -797,7 +809,7 @@ public func craShellSend(_ window: UnsafePointer<CChar>?, _ json: UnsafePointer<
         guard let command = try? JSONDecoder().decode(ShellCommand.self, from: data) else { return 0 }
         // Before the first window too: a folder may be read as Cra starts.
         if [.fetches, .fetched].contains(command.do), let shared = Shared.running, shared.current == nil { return shared.fetched(command) ? 1 : 0 }
-        return Shared.enter(window, or: 0, telling: command.do != .pointer) { $0.run(command) ? 1 : 0 }
+        return Shared.enter(window, or: 0, telling: command.do != .pointer && command.do != .linkHover) { $0.run(command) ? 1 : 0 }
     }
 }
 
@@ -820,6 +832,7 @@ public func craShellKey(_ window: UnsafePointer<CChar>?, _ code: Int32, _ modifi
     return MainActor.assumeIsolated {
         guard let phase = Shell.KeyPhase(rawValue: phase) else { return 0 }
         return Shared.enter(window, or: 0) { shell in
+            shell.pageTurn.link.holds(Int(modifiers))
             if phase == .released {
                 shell.released(modifiers: Int(modifiers))
                 return 0

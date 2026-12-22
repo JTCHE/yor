@@ -22,13 +22,6 @@ import Testing
         #expect(top.navigation == navigation)
     }
 
-    @Test func besideWindowsButtonsTheToolbarIsARowOverTheWindow() {
-        #expect(DesktopSidebarTop(toolbarShown: true, splitShown: false, buttons: .windows).row)
-        #expect(!DesktopSidebarTop(toolbarShown: true, splitShown: false, buttons: .windows).address)
-        #expect(!DesktopSidebarTop(toolbarShown: false, splitShown: true, buttons: .windows).row)
-        #expect(!DesktopSidebarTop(toolbarShown: true, splitShown: false, buttons: .circles).row)
-    }
-
     /// A page may open a window on an address it isn't let to: Chromium's about:blank#blocked. The Mac keeps it as a tab,
     /// named by its address, and never takes it for a New Tab.
     @Test func aBlockedAddressIsATabOfItsOwn() {

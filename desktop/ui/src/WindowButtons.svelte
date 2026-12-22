@@ -2,8 +2,8 @@
      fills and glyphs. On Windows the engine has a button of its own over each (window_buttons.cc), so that the system knows
      them (its snap layouts open from the middle one): it says which one the pointer is on, and presses them itself. -->
 <script lang="ts">
-  import type { Command, WindowTold } from "./host";
-  let { dark, told, send }: { dark: boolean; told: WindowTold; send: (c: Command) => void } = $props();
+  import type { Command, PaneBarState, WindowTold } from "./host";
+  let { dark, bar, told, send }: { dark: boolean; /** The page's bar they are at the end of, in its ink: they fill that bar, and take the pointer up to the window's edges. */ bar?: PaneBarState; told: WindowTold; send: (c: Command) => void } = $props();
   const buttons = $derived([
     { name: "minimize", label: "Minimize", does: "minimizeWindow", path: "M0 5.5H10" },
     { name: "maximize", label: told.maximized ? "Restore" : "Maximize", does: "zoomWindow",
@@ -13,22 +13,33 @@
   ] as const);
 </script>
 
-<div class={["caption", { dark, away: !told.active }]} data-control>
+<div class={["caption", { dark, bar, inked: bar?.fill, away: !told.active }]} style:--on={bar?.ink} data-control>
   {#each buttons as b (b.name)}
     <button class={[b.name, { hovered: told.hovered === b.name, pressed: told.pressed === b.name }]} data-caption={b.name} tabindex="-1" aria-label={b.label} onclick={() => send({ do: b.does })}>
-      <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" aria-hidden="true"><path d={b.path} /></svg></button>
+      <i></i><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" aria-hidden="true"><path d={b.path} /></svg></button>
   {/each}
 </div>
 
 <style>
-  .caption { --glyph: 0 0 0; --ink: rgb(var(--glyph) / 0.9); position: absolute; z-index: 20; top: 0; right: 0; display: flex; }
-  .dark { --glyph: 255 255 255; --ink: rgb(var(--glyph)); }
-  .away { --ink: rgb(var(--glyph) / 0.36); }
-  button { display: grid; place-items: center; width: var(--captionWidth); height: var(--captionHeight); border-radius: 0; color: var(--ink); }
-  button:hover, .hovered { color: rgb(var(--glyph) / 0.9); background: rgb(var(--glyph) / 0.037); }
-  .dark button:hover, .dark .hovered { color: #fff; background: rgb(var(--glyph) / 0.06); }
-  button:active, .pressed { color: rgb(var(--glyph) / 0.61); background: rgb(var(--glyph) / 0.024); }
-  .dark button:active, .dark .pressed { color: rgb(var(--glyph) / 0.79); background: rgb(var(--glyph) / 0.04); }
-  .caption .close:hover, .caption .close.hovered { color: #fff; background: #c42b1c; }
-  .caption .close:active, .caption .close.pressed { color: rgb(255 255 255 / 0.7); background: rgb(196 43 28 / 0.9); }
+  .caption { --glyph: 0 0 0; --ink: rgb(var(--glyph) / 0.9); --over: rgb(var(--glyph) / 0.037); --held: rgb(var(--glyph) / 0.024); --heldInk: rgb(var(--glyph) / 0.61);
+             position: absolute; z-index: 20; top: 0; right: 0; display: flex; }
+  .dark { --glyph: 255 255 255; --ink: #fff; --over: rgb(var(--glyph) / 0.06); --held: rgb(var(--glyph) / 0.04); --heldInk: rgb(var(--glyph) / 0.79); }
+  .inked { --ink: var(--on); --over: color-mix(in srgb, var(--on) 7%, transparent); --held: color-mix(in srgb, var(--on) 5%, transparent); --heldInk: color-mix(in srgb, var(--on) 70%, transparent); }
+  button { position: relative; display: grid; place-items: center; box-sizing: border-box; width: var(--captionWidth); height: var(--captionHeight); padding: 0; border-radius: 0; color: var(--ink); }
+  i { position: absolute; inset: 0; }
+  svg { position: relative; }
+  /* The bar is contentInset from the window's edges: the fill is the bar's, the button reaches them. */
+  .bar button { height: calc(var(--contentInset) + var(--toolbarHeight)); padding-top: var(--contentInset); }
+  .bar i { top: var(--contentInset); }
+  .bar .close { width: calc(var(--captionWidth) + var(--contentInset)); padding-right: var(--contentInset); }
+  .bar .close i { right: var(--contentInset); border-top-right-radius: var(--contentCornerRadius); }
+  .away button { color: color-mix(in srgb, var(--ink) 40%, transparent); }
+  .caption button:hover, .caption .hovered { color: var(--ink); }
+  button:hover i, .hovered i { background: var(--over); }
+  .caption button:active, .caption .pressed { color: var(--heldInk); }
+  button:active i, .pressed i { background: var(--held); }
+  .caption .close:hover, .caption .close.hovered { color: #fff; }
+  .close:hover i, .close.hovered i { background: #c42b1c; }
+  .caption .close:active, .caption .close.pressed { color: rgb(255 255 255 / 0.7); }
+  .close:active i, .close.pressed i { background: rgb(196 43 28 / 0.9); }
 </style>
