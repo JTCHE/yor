@@ -76,8 +76,11 @@ extension Shell {
 
     /// Ctrl+Q, unless another command has it.
     func quits(_ press: DesktopKeys.Press) -> Bool {
-        press == DesktopKeys.press(for: KeyChord(key: "q", modifiers: KeyChord.Modifiers.command.rawValue))
-            && !bindings.actions.contains { a in offers(a.id) && a.shortcuts.contains { DesktopKeys.press(for: $0) == press } }
+        press == quitKeys
+    }
+    var quitKeys: DesktopKeys.Press? {
+        let press = DesktopKeys.press(for: KeyChord(key: "q", modifiers: KeyChord.Modifiers.command.rawValue))
+        return bindings.actions.contains { a in offers(a.id) && a.shortcuts.contains { DesktopKeys.press(for: $0) == press } } ? nil : press
     }
 
     func quit() {

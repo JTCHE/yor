@@ -2,7 +2,7 @@
 import type { IconName } from "./Icon.svelte";
 import type { Command, Download, IconOf, LiveMenuRow, PaneMenuRow, PaneState, Row, ShellState, Space } from "./host";
 
-export type MenuItem = { title: string; run?: Command; off?: boolean; on?: boolean; note?: true; /** Under the row before it. */ indent?: boolean; /** The interface's own. */ pick?: () => void; /** A page, its icon before the title. */ page?: string; /** One of Cra's. */ glyph?: IconName; /** Opens the icon picker at what shows this one's icon: in the dock, a card or the sidebar. */ icon?: { id: string; at: "sidebar" | "dock" | "card" }; /** A space's own, before its name. */ space?: IconOf; /** All of a name cut short. */ tip?: string; under?: MenuItem[]; /** A live folder plugin, whose icon it has. */ mark?: string } | "line";
+export type MenuItem = { title: string; /** Its shortcut. */ keys?: string; run?: Command; off?: boolean; on?: boolean; note?: true; /** Under the row before it. */ indent?: boolean; /** The interface's own. */ pick?: () => void; /** A page, its icon before the title. */ page?: string; /** One of Cra's. */ glyph?: IconName; /** Opens the icon picker at what shows this one's icon: in the dock, a card or the sidebar. */ icon?: { id: string; at: "sidebar" | "dock" | "card" }; /** A space's own, before its name. */ space?: IconOf; /** All of a name cut short. */ tip?: string; under?: MenuItem[]; /** A live folder plugin, whose icon it has. */ mark?: string } | "line";
 
 const act = (id: string, title: string, url?: string): Command => ({ do: "act", id, title, ...(url ? { url } : {}) });
 /** SpaceMenuTitle: a space's name keeps 24 characters in a menu, whatever is around it. */
@@ -19,6 +19,10 @@ export function paneMenu(pane: PaneState): MenuItem[] {
   const item = (r: PaneMenuRow): MenuItem => ({ title: r.title, ...(r.on ? { on: true } : {}), ...(r.under ? { under: r.under.map(item) } : { run: { do: "paneAct", id: pane.id, title: r.action } }) });
   return pane.options.flatMap((group, i) => [...(i ? ["line" as const] : []), ...group.map(item)]);
 }
+
+/** The "⋯" button's, told by the shell. */
+export const appMenu = (shell: ShellState): MenuItem[] => (shell.appMenu ?? []).flatMap((group, i) => [...(i ? ["line" as const] : []),
+  ...group.map((m): MenuItem => ({ title: m.title, ...(m.keys ? { keys: m.keys } : {}), run: m.action === "quit" ? { do: "quit" } : { do: "perform", title: m.action } }))]);
 
 /** A download's row (DownloadRowMenu), told by the shell. */
 export const downloadMenu = (row: Download): MenuItem[] => row.menu.flatMap((group, i) => [...(i ? ["line" as const] : []),

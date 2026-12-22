@@ -22,14 +22,9 @@ public struct DesktopSidebarTop: Equatable, Sendable {
     public let address: Bool
     /// ← → ↻.
     public let navigation: Bool
-    /// The toolbar is a row over the whole window, which ends with Windows' buttons. A page alone then has no bar of its own.
-    public let row: Bool
 
-    public init(toolbarShown: Bool, splitShown: Bool, buttons: DesktopWindowButtons = .circles) {
-        row = Self.row(toolbarShown: toolbarShown, buttons: buttons)
+    public init(toolbarShown: Bool, splitShown: Bool) {
         address = !toolbarShown
         navigation = SidebarHeaderLayout.titleRowButtons(toolbarShown: toolbarShown, splitShown: splitShown, developerMode: false) == .navigation
     }
-
-    public static func row(toolbarShown: Bool, buttons: DesktopWindowButtons) -> Bool { toolbarShown && buttons == .windows }
 }

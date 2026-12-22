@@ -186,8 +186,8 @@ export interface ShellState {
   caption?: boolean;
   /** The bar above the page has the address, or ← → ↻, in the sidebar's place. */
   addressInBar?: boolean; navigationInBar?: boolean;
-  /** The toolbar is a row over the whole window, that ends with Windows' buttons; and the extensions pinned in it. */
-  row?: boolean; rowPins?: Tile[];
+  /** The "⋯" button's (CraCore's DesktopAppMenu). */
+  appMenu?: { action: string; title: string; keys?: string }[][];
 }
 /** The engine's word on the window, and which of its buttons the pointer is on and holds: "minimize", "maximize", "close" or "". */
 export interface WindowTold { active: boolean; maximized: boolean; hovered: string; pressed: string }
@@ -333,6 +333,7 @@ export type Command =
   | { do: "drag"; at: number[][]; but: number[][]; /** Under what is over the page as well. */ over: boolean }
   /** To the engine: where minimise, maximise and close are; nothing without Windows' own. */
   | { do: "windowButtons"; at: number[][] }
+  | { do: "quit" }
   /** This window is the one in use: it gets its pages back. */
   | { do: "activateWindow" }
   /** A menu hangs from the sidebar. */

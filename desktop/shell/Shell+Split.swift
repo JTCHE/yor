@@ -65,7 +65,7 @@ extension Shell {
     var panesState: PanesState? {
         guard let split, let selected = store.selectedTabID, !homeShown || split.drop != nil else { return nil }
         let several = split.ids.count > 1
-        guard several || toolbarOverPage || split.drop != nil else { return nil }
+        guard several || store.settings.showToolbar || split.drop != nil else { return nil }
         let frames = split.frames, theme = store.focusedSpace.theme.resolved(systemDark: shownDark)
         let dark = SplitPaneLook.glowSpaceIsDark(shown: theme)
         let pins = extensions.tiles.filter(\.pinned), pinned = pins.map(\.id)
@@ -79,7 +79,7 @@ extension Shell {
         return PanesState(panes: split.ids.compactMap { id in
             guard let item = store.item(id), let frame = frames[id] else { return nil }
             return .init(id: id, title: item.displayTitle, frame: frame, focused: id == selected, empty: item.isEmptyTab,
-                         bar: several || toolbarOverPage ? bar(of: item, focused: id == selected, inSplit: several, pinned: pinned) : nil,
+                         bar: several || store.settings.showToolbar ? bar(of: item, focused: id == selected, inSplit: several, pinned: pinned) : nil,
                          options: several ? options(of: id) : [])
         }, pins: pins, dividers: split.dividers, pill: SplitPaneLook.pillWhite(darkSpace: dark, hovered: false), pillHover: SplitPaneLook.pillWhite(darkSpace: dark, hovered: true),
            ring: several || replaces != nil ? DesktopPalette.hex(store.focusedSpace.theme.shadedDark) : nil,

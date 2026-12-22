@@ -1976,7 +1976,7 @@ describe("Windows' own buttons, and one address", () => {
     alter({});
     demoSend({ do: "combine", id: b!.id, url: a!.id, on: false });
     alter({ caption: true });
-    expect([has("main [role=toolbar]"), has("main [data-drag]")]).toEqual([2, 0]);
+    expect([has("main [role=toolbar]"), has("main [data-drag] [role=toolbar]")]).toEqual([2, 0]);
   });
   it("the strip moves the window with Settings open, not with a menu or the command bar", () => {
     open({ caption: true });
@@ -2004,35 +2004,49 @@ describe("Windows' own buttons, and one address", () => {
     expect([has("aside .address"), has("aside .nav"), has("main [role=toolbar]")]).toEqual([0, 0, 1]);
     expect(has("aside [aria-label='Hide Sidebar']")).toBe(1);
   });
-  it("beside Windows' buttons the toolbar is one row over the window, with all the sidebar's own had", () => {
-    open({ toolbar: true, caption: true });
-    expect([has("aside header"), has("aside .address"), has("main [role=toolbar]"), has(".strip"), has(".toolbar[data-drag]")]).toEqual([0, 0, 0, 0, 1]);
-    expect(labels(".toolbar .group button")).toEqual(["Hide Sidebar", "Back", "Forward", "Reload", "Blocker", "Site Control Center"]);
-    expect([...document.querySelectorAll(".toolbar button")].every((b) => b.closest("[data-control]"))).toBe(true);
-    expect(document.querySelectorAll(".address")).toHaveLength(1);
-    expect(document.querySelector(".toolbar .address")!.textContent).toContain("crabrowser.app");
-    const look = document.querySelector<HTMLElement>(".window")!.style;
-    expect([look.getPropertyValue("--pageTop"), look.getPropertyValue("--captionHeight")]).toEqual(["44px", "44px"]);
-    const press = (label: string) => document.querySelector<HTMLElement>(`.toolbar [aria-label="${label}"]`)!.click();
-    sent.length = 0;
-    for (const l of ["Reload", "Blocker", "Site Control Center"]) press(l);
-    document.querySelector<HTMLElement>(".toolbar .address")!.click();
-    expect(sent.filter((c) => ["perform", "paneAct", "siteControls"].includes(c.do))).toMatchObject([{ do: "perform", title: "reload" }, { do: "paneAct", title: "extension:ext-a" }, { do: "siteControls", on: true }, { do: "perform", title: "editURL" }]);
+  it("Windows' buttons end the page's bar, in its ink, after the app's menu", () => {
+    open({ toolbar: true, caption: true, darkPages: true });
+    const look = document.querySelector<HTMLElement>(".window")!.style, bar = () => document.querySelector("main [role=toolbar]")!;
+    expect([look.getPropertyValue("--pageTop"), document.querySelector<HTMLElement>(".strip")!.style.height]).toEqual(["10px", "10px"]);
+    expect([has("aside header"), has("aside .address"), has("aside .nav"), has(".address")]).toEqual([1, 0, 0, 1]);
+    expect(labels("main [role=toolbar] .group button")).toEqual(["Go Back", "Go Forward", "Reload", "Site Control Center", "Add Split View"]);
+    expect([...bar().querySelectorAll("button")].every((b) => b.closest("[data-control]"))).toBe(true);
+    expect(bar().querySelector<HTMLElement>(".right")!.style.right).toBe("174px");
+    const buttons = document.querySelector<HTMLElement>(".caption.bar.inked")!;
+    expect(buttons.style.getPropertyValue("--on")).toBe("rgb(255 255 255 / 0.85)");
+    demoSend({ do: "perform", title: "toggleSidebar" });
+    expect(labels("main [role=toolbar] .group button")[0]).toBe("Show Sidebar");
+  });
+  it("in a split they end the bar in the window's top right corner alone", () => {
+    open({ caption: true });
+    const [a, b] = shown().spaces[0]!.today;
+    demoSend({ do: "combine", id: b!.id, url: a!.id, on: false });
+    expect([...document.querySelectorAll<HTMLElement>("main [role=toolbar] .right")].map((e) => e.style.right)).toEqual(["", "174px"]);
+    expect([has("main .room"), has("aside .address"), has("[aria-label='Cra menu']")]).toEqual([1, 1, 1]);
+    const now = shown().panes!;
+    alter({ panes: { ...now, panes: now.panes.map((p) => ({ ...p, frame: { ...p.frame, width: 216 } })) } });
+    expect([has("main .room"), document.querySelector<HTMLElement>(".strip")!.style.height, has("[aria-label='Cra menu']")]).toEqual([0, "32px", 1]);
+  });
+  it.each([[{}], [{ caption: true }], [{ caption: true, toolbar: true }]])("one Cra menu has the app's own commands and their keys: %j", (look) => {
+    open(look);
+    expect(labels("[aria-label='Cra menu']")).toHaveLength(1);
+    const choose = (title: string) => {
+      document.querySelector<HTMLElement>("[aria-label='Cra menu']")!.click(); flushSync();
+      [...document.querySelectorAll<HTMLElement>("[role=menuitem]")].find((e) => e.textContent!.startsWith(title))!.click(); flushSync();
+    };
+    document.querySelector<HTMLElement>("[aria-label='Cra menu']")!.click(); flushSync();
+    expect([...document.querySelectorAll("[role=menuitem]")].map((e) => e.textContent)).toEqual(["New TabCtrl+T", "New WindowCtrl+N", "New Incognito WindowCtrl+Shift+N", "LibraryCtrl+Shift+L", "Extensions", "Settings…Ctrl+,", "Quit CraCtrl+Q"]);
+    expect(has("[role=menu] hr")).toBe(2);
+    document.querySelector<HTMLElement>("[role=menu]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); flushSync();
+    choose("Quit Cra");
+    expect(sent).toContainEqual({ do: "quit" });
+    choose("Settings…");
+    expect(has("[role=dialog][aria-label=Settings]") || sent.some((c) => c.do === "perform" && c.title === "settings")).toBeTruthy();
   });
   it("the theme editor stays clear of the window's buttons", () => {
     open({ toolbar: true, caption: true });
     demoSend({ do: "openTheme", id: "studio" });
-    expect(document.querySelector<HTMLElement>("[aria-label='Edit Theme Color']")!.style.top).toBe("50px");
-  });
-  it("that row stays with the sidebar hidden, and gives its site controls their popover", () => {
-    open({ toolbar: true, caption: true });
-    alter({ sidebar: false });
-    expect(labels(".toolbar .group button")[0]).toBe("Show Sidebar");
-    document.querySelector<HTMLElement>("[data-bar-sites]")!.getBoundingClientRect = () => new DOMRect(590, 6, 32, 32);
-    window.innerWidth = 780; window.dispatchEvent(new Event("resize"));
-    alter({ permission: { n: 1, question: "q?", message: "m", symbol: "camera" } });
-    const popover = document.querySelector<HTMLElement>("[role=dialog]")!;
-    expect([popover.className.includes("popover"), popover.style.left, popover.style.top]).toEqual([true, "488px", "47px"]);
+    expect(document.querySelector<HTMLElement>("[aria-label='Edit Theme Color']")!.style.top).toBe("48px");
   });
   it("a split keeps the address in the sidebar", () => {
     open({});

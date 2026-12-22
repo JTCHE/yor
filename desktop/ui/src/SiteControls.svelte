@@ -88,7 +88,7 @@
 <style>
   .veil { position: absolute; inset: 0; z-index: 4; }
   .popover { --surface: light-dark(#f4f4f5, #272728); --accent: light-dark(var(--theme, #232325), #f0f1fe); --quiet: light-dark(#6e6e73, #979798);
-    position: absolute; top: calc(var(--pageTop) + 12px); box-sizing: border-box; width: 236px; padding: 9px 10px 10px; border-radius: 12px; color: light-dark(#232325, #dcdcdc); background: var(--surface);
+    position: absolute; top: var(--hangTop); box-sizing: border-box; width: 236px; padding: 9px 10px 10px; border-radius: 12px; color: light-dark(#232325, #dcdcdc); background: var(--surface);
     box-shadow: 0 8px 28px rgb(0 0 0 / 0.28), 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.2), rgb(255 255 255 / 0.2)); }
   /* SiteControlCenterColors' inactive, glyphOnAccent and glyphOnInactive. */
   .popover { --inactive: light-dark(#c7c7cc, #6a6a6f); --glyphOn: light-dark(#fff, #232325); --glyphOff: light-dark(#3a3a3c, #232325); }

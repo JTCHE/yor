@@ -862,13 +862,9 @@ void Split() {
   Expect(Send(R"({"do":"selectTab","id":")" + page + R"("})") && Send(R"({"do":"openLinkInSplit","url":"https://split.test/four","id":")" + page + R"("})") &&
              Has("split.test/four") && Has("\"panes\":{"), "a link's Open Link in Split View");
   Expect(Send(R"({"do":"perform","title":"closeSplitPane"})") && !Has("\"panes\":{") && Selected() == page, "Close this Split Pane");
-  if (Has("\"caption\":true")) {
-    Expect(Send(R"({"do":"perform","title":"toggleToolbar"})") && Has("\"row\":true") && Has("\"rowPins\":[") && !Has("\"panes\":{"), "beside Windows' buttons the toolbar is a row over the window, and the page has no bar");
-  } else {
-    Expect(Send(R"({"do":"perform","title":"toggleToolbar"})") && Count("\"focused\":") == 1 && Has("\"kind\":\"addSplit\""), "a page alone has its bar when asked");
-  }
+  Expect(Send(R"({"do":"perform","title":"toggleToolbar"})") && Count("\"focused\":") == 1 && Has("\"kind\":\"addSplit\""), "a page alone has its bar when asked");
   Expect(Has("\"navigationInBar\":true") && Has("\"addressInBar\":true"), "which has the address and the arrows in the sidebar's place");
-  Expect(Send(R"({"do":"perform","title":"toggleToolbar"})") && !Has("\"panes\":{") && !Has("\"navigationInBar\"") && !Has("\"addressInBar\"") && !Has("\"row\""), "and none by default");
+  Expect(Send(R"({"do":"perform","title":"toggleToolbar"})") && !Has("\"panes\":{") && !Has("\"navigationInBar\"") && !Has("\"addressInBar\""), "and none by default");
   {
     char blocked[37] = "";
     const std::string opener = Selected();
@@ -1487,6 +1483,8 @@ void Dialogs() {
   Expect(press(0, ",\"title\":\" Post \"") && In("favorites", "Post"), "with its new name");
   Expect(Send("{\"do\":\"perform\",\"title\":\"favoriteTab\"}") && Act(mail, "archive"), "and put away");
 
+  Expect(Has(R"({"action":"settings","keys":"Ctrl+,","title":"Settings…"})") && Has(R"({"action":"quit","keys":"Ctrl+Q","title":"Quit Cra"})") && Has(R"("title":"Extensions")"), "the app's menu, with its keys");
+  Expect(Send("{\"do\":\"quit\"}") && Has("\"Quit Cra?\"") && press(1), "Quit Cra asks too");
   orders.clear();
   Expect(Key('Q', kCtrl, kBefore) == 1 && Has("\"Quit Cra?\"") && press(1) && orders.find("\"do\":\"quit\"") == std::string::npos, "Ctrl+Q asks");
   Expect(Key('Q', kCtrl, kBefore) == 1 && Key('Q', kCtrl | kRepeat, kInterface) == 1 && Has("\"dialog\":{"), "held down it goes on asking");

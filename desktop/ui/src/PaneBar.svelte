@@ -1,14 +1,14 @@
 <script lang="ts">
-  import type { BarItem, Command, PaneState } from "./host";
+  import type { BarItem, Command, PaneState, ShellState } from "./host";
   import Icon, { type IconName } from "./Icon.svelte";
   import type { MenuItem } from "./menus";
-  import { paneMenu } from "./menus";
+  import { appMenu, paneMenu } from "./menus";
   import { swap } from "./motion";
   import { layBar } from "./toolbar";
 
-  let { pane, width, several, icons, send, open }: {
-    pane: PaneState; width: number; several: boolean; icons: Record<string, { name: string; icon?: string }>; send: (c: Command) => void;
-    open: (items: MenuItem[], x: number, y: number) => void;
+  let { pane, shell, room = 0, past = 0, width, several, icons, send, open }: {
+    pane: PaneState; shell?: ShellState; /** What Windows' buttons and the app's menu take of its end; what they leave moves the window. */ room?: number; /** How much of its end is out of the window. */ past?: number; width: number; several: boolean; icons: Record<string, { name: string; icon?: string }>; send: (c: Command) => void;
+    open: (items: MenuItem[], x: number, y: number, end?: boolean) => void;
   } = $props();
   const bar = $derived(pane.bar!);
   let hovered = $state(false);
@@ -17,7 +17,7 @@
   const ruler = document.createElement("canvas").getContext("2d");
   const measure = (text: string) => { if (!ruler) return text.length * 7; ruler.font = `500 13px ${getComputedStyle(document.body).fontFamily}`; return Math.ceil(ruler.measureText(text).width); };
   const shows = (items: BarItem[]) => items.filter((i) => i.kind !== "none" && (hovered || !i.onHover));
-  const laid = $derived(layBar(shows(bar.left), shows(bar.right), measure(bar.lead + bar.host + bar.path), width, several));
+  const laid = $derived(layBar(shows(bar.left), shows(bar.right), measure(bar.lead + bar.host + bar.path), width - room - past, several));
   const left = $derived(pane.empty ? shows(bar.left) : laid.left);
   const right = $derived(pane.empty ? shows(bar.right) : laid.right);
 
@@ -55,14 +55,17 @@
     {/each}
   </div>
   {#if pane.empty}
-    <button class="placeholder" data-control onclick={() => act("editURL")}>Search or Enter URL…</button>
+    <button class="placeholder" data-control style:left="calc(50% - {(room + past) / 2}px)" onclick={() => act("editURL")}>Search or Enter URL…</button>
   {:else}
     <div class="address" data-control style:left="{laid.x}px" style:width="{laid.width}px">
       {#if laid.copy}<button class="copy" aria-label="Copy URL" title="Copy URL" onclick={() => act("copyURL")}><Icon name="link" size={12} line={1.3} /></button>{/if}
       <button class={["url", { copy: laid.copy }]} aria-label="Address" onclick={() => act("editURL")}><span>{bar.lead}<b>{bar.host}</b>{bar.path}</span></button>
     </div>
   {/if}
-  <div class="group right">
+  {#if room}<div class="room" data-drag style:width="{room}px" style:right="{past}px">
+    <button data-control aria-label="Cra menu" title="Cra menu" onclick={(e) => { const b = e.currentTarget.getBoundingClientRect(); open(appMenu(shell!), b.right, b.bottom + 4, true); }}><Icon name="more" size={15} line={1.3} /></button>
+  </div>{/if}
+  <div class="group right" style:right={room ? `${room + past}px` : undefined}>
     {#each right as item (item.kind + (item.id ?? ""))}
       <button class={[item.kind]} data-control data-bar-sites={(item.kind === "sites" && pane.focused) || undefined} aria-label={name(item)} title={name(item)} onclick={(e) => press(item, e)}>
         {#if item.kind === "extension" && icons[item.id!]?.icon}<img src="data:image/png;base64,{icons[item.id!]!.icon}" alt="" width="16" height="16" />
@@ -79,9 +82,11 @@
   .left { left: 2.5px; }
   .empty .left { left: 1px; }
   .right { right: 5px; }
+  .room { position: absolute; top: 0; right: 0; height: 100%; }
+  .room button { position: absolute; top: 3px; right: 140px; display: grid; place-items: center; width: 32px; height: 26px; border-radius: 7px; transition: background 0.15s; }
   .group button { position: relative; display: grid; place-items: center; flex: none; width: 32px; height: 26px; border-radius: 7px; transition: background 0.15s; }
   .group .nav { width: 37px; }
-  .group button:not(:disabled):hover, .copy:hover, .url:hover { background: var(--barHover); }
+  .group button:not(:disabled):hover, .room button:hover, .copy:hover, .url:hover { background: var(--barHover); }
   .nav:disabled { opacity: 0.35; }
   .glyph { position: absolute; display: grid; }
   /* Boxes stand 4 px apart; options and close edge to edge. */
@@ -92,5 +97,5 @@
   .url.copy { position: static; display: block; width: auto; margin-left: 20px; }
   .url span { display: block; overflow: hidden; text-overflow: ellipsis; }
   b { font-weight: inherit; color: var(--barInk); }
-  .placeholder { position: absolute; left: 50%; top: 2px; translate: -50% 0; height: 28px; font-size: 13px; font-weight: 500; color: var(--placeholder); white-space: nowrap; }
+  .placeholder { position: absolute; top: 2px; translate: -50% 0; height: 28px; font-size: 13px; font-weight: 500; color: var(--placeholder); white-space: nowrap; }
 </style>
