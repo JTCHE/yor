@@ -95,7 +95,7 @@
   .popover > * { position: absolute; }
   .tail { left: -13px; rotate: 180deg; color: light-dark(#f4f4f5, #272728); }
   .tail.outside { left: 100%; rotate: none; }
-  .take { border-radius: 7px; font-size: 13px; font-weight: 600; background: linear-gradient(light-dark(#fdfdfd, #363636), light-dark(#ededed, #212121)); box-shadow: inset 0 1px 0 light-dark(#fff, #69696a), 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.31), #141115); }
+  .take { border-radius: 7px; text-align: center; font-size: 13px; font-weight: 600; background: linear-gradient(light-dark(#fdfdfd, #363636), light-dark(#ededed, #212121)); box-shadow: inset 0 1px 0 light-dark(#fff, #69696a), 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.31), #141115); }
   .take:hover { background: linear-gradient(light-dark(#fff, #3c3c3c), light-dark(#f2f2f2, #272727)); }
   .preview { overflow: hidden; }
   .preview img { position: absolute; border: 0 solid rgb(255 255 255 / 0.5); border-radius: 3.5px; background-clip: padding-box; }

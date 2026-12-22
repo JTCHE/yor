@@ -247,6 +247,10 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
     if (location.hash === "#essentials") state.essentials = [{ title: "Open a New Tab", detail: "Open the Command Bar", keys: ["Ctrl", "T"] }, { title: "Switch Between Recent Tabs", detail: "Hold Ctrl and press Tab", keys: ["Ctrl", "Tab"] }, { title: "Copy the Current URL", detail: "Copy a link in one stroke", keys: ["Ctrl", "Shift", "C"] }];
     if (location.hash === "#routes" && state.settings) state.settings.routes = { routes: [{ id: "r1", match: "contains", text: "mail.example", to: { opens: "s1" } }, { id: "r2", match: "equals", text: "news.example/today", to: { opens: "recent" } }], usual: { opens: "little", little: "recent" } };
     if (location.hash === "#quick" && state.settings) state.settings.quickActions = { rows: [{ alias: "team", url: "https://team.example/board" }, { alias: "hop", script: "return 'https://a.example/' + input" }], template: "return null", taken: 0 };
+    // With a picture of the page at capture/1.png.
+    const mode = { page: here().selectedTab!, n: 1, shot: 1, size: [area.x * 2, area.y * 2] as [number, number] };
+    if (location.hash === "#capture") state.capture = { ...mode, element: [240, 240, 640, 260], dark: true, rows: [[{ action: "copy", title: "Copy" }, { action: "save", title: "Save..." }], [{ action: "retake", title: "Retake" }]] };
+    if (location.hash === "#portrait") state.portrait = { ...mode, look: { website: true, position: 0.3, mark: true, leading: "rgb(120 70 200)", trailing: "rgb(60 30 130)", site: "rgb(120 70 200)", light: false } };
     if (location.hash === "#place") state.editAddress = "https://site.example/a/long/address?with=more";
     state.addressInBar = look.toolbar;
     state.navigationInBar = look.toolbar || (state.panes?.panes.length ?? 0) > 1;

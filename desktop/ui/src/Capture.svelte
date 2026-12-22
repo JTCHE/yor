@@ -215,11 +215,10 @@
   /* CaptureStyle.ring; its shadow falls outside it only. */
   .ring { position: absolute; box-sizing: border-box; border: 0 solid rgb(22 28 47); box-shadow: 0 3px 20px rgb(0 0 0 / 0.32); pointer-events: none; }
   /* [CaptureBubble] */
-  .bubble { position: absolute; left: 50%; bottom: 36.5px; display: grid; place-items: center; width: 354px; height: 65px; margin-left: -177px; border-radius: 17px; font-size: 14px; font-weight: 600; color: rgb(52 5 148 / 0.78); background: #fff; pointer-events: none; }
+  .bubble { position: absolute; left: 50%; bottom: 36.5px; width: 354px; height: 65px; margin-left: -177px; border-radius: 17px; font-size: 14px; font-weight: 600; color: rgb(52 5 148 / 0.78); isolation: isolate; pointer-events: none; }
   .bubble::before { content: ""; position: absolute; inset: 0; padding: 1px; border-radius: 17px; background: linear-gradient(to right, rgb(255 153 153 / 0.35), rgb(0 71 255 / 0.35)); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
   .bubble::after { content: ""; position: absolute; z-index: -1; inset: -80px -130px; background: radial-gradient(165px 102px at 165px 112px, rgb(95 45 50 / 0.3), transparent), radial-gradient(165px 112px at calc(100% - 165px) 112px, rgb(20 35 120 / 0.34), transparent); }
-  .bubble { isolation: auto; }
-  .bubble span { position: relative; }
+  .bubble span { display: grid; place-items: center; height: 100%; border-radius: 17px; background: #fff; }
   .actions { position: absolute; box-sizing: border-box; border-radius: 10px; box-shadow: 0 4px 24px rgb(0 0 0 / 0.3); cursor: default; overflow: hidden; }
   input { display: block; box-sizing: border-box; padding: 0 8px; border: 0; border-radius: 7px; outline: 0; color: inherit; font: 500 14px var(--font); }
   input::placeholder { color: var(--prompt); opacity: 1; }
