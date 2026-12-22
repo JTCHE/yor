@@ -69,6 +69,10 @@ class CraView : public views::WebView,
   static std::string AnyOf(Profile* profile);
   // The shell's tab whose page this is, in any window; "" for none.
   static std::string TabAnywhere(content::WebContents* contents);
+  // Whether the shell closes the page, or has asked it.
+  static bool ClosesUnasked(content::WebContents* contents);
+  // A page's own column of a window of Cra's, from the window's top (patches/cra-page-window-bounds.patch).
+  static bool PageWindow(aura::Window* page, gfx::Rect* bounds);
   // The window that has `contents`'s page, or "".
   static std::string WindowOf(content::WebContents* contents);
 
@@ -211,6 +215,10 @@ class CraView : public views::WebView,
   void Fade(base::TimeTicks began, base::TimeDelta time);
   void CloseWindow();
   void Unload(const std::string& id);
+  // Asks the page whether it lets go ("Leave site?"). The answer: {"do":"pageAnswered","id":…,"on":…}.
+  void AskToLeave(const std::string& id);
+  // Off the page, which is about to close: Chrome would show a neighbour.
+  void LeavePage(content::WebContents* contents);
   // Matches the strip to the shell: what is on screen, then what is gone.
   void ShowShellTabs();
   void ShowTabs();
@@ -314,6 +322,8 @@ class CraView : public views::WebView,
   std::vector<gfx::Rect> notice_;
   // The strip is being changed to match the shell.
   bool showing_ = false;
+  // A page goes to another window as it is.
+  bool giving_ = false;
   // The window is closing: its tabs stay in the shell.
   bool closing_ = false;
   base::WeakPtrFactory<CraView> weak_factory_{this};
