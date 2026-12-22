@@ -29,7 +29,7 @@
   const compact = $derived(s.tiles.length > 6);
   let skipped = $state<string>(), over = $state(false), chooser = $state<HTMLInputElement>();
   const read = async (file?: File) => { if (file) act("file", { name: file.name, url: await file.text() }); };
-  const tileGlyph: Record<string, GlyphName> = { spaces: "spaces", tabs: "pin", favorites: "star", archive: "archive", passwords: "key", cookies: "person", settings: "gear" };
+  const tileGlyph: Record<string, GlyphName> = { spaces: "spaces", tabs: "pin", favorites: "star", archive: "archive", passwords: "key", cookies: "person", extensions: "puzzle", settings: "gear" };
   const focus = (node: HTMLElement): void => { node.focus(); };
   const key = (e: KeyboardEvent) => {
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (skipped) skipped = undefined; else if (closes) act("close"); }
@@ -165,7 +165,7 @@
           <div class="list">
             {#each s.spaces as x (x.id)}{@render row(x.on, () => act("space", { n: x.id, on: !x.on }), x.title, plural(x.tabs, "tab"), undefined, x.emoji, () => act("preview", { n: x.id }))}{/each}
             {#if s.extras.length}<h2>Also bring over</h2>{/if}
-            {#each s.extras as x (x.id)}{@render row(x.on, () => act(x.id, { on: !x.on }), x.title, x.detail, x.id === "favorites" ? "star" : x.id === "archive" ? "archive" : "gear")}{/each}
+            {#each s.extras as x (x.id)}{@render row(x.on, () => act(x.id, { on: !x.on }), x.title, x.detail, x.id === "favorites" ? "star" : x.id === "archive" ? "archive" : x.id === "extensions" ? "puzzle" : "gear")}{/each}
           </div>
           {@render next("Continue")}
         {:else if s.step === "progress"}
