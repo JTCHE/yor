@@ -33,9 +33,9 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
   const first: Space = {
     id: "studio", ...lists("studio"), title: "Studio", emoji: "🎨", palette: palette(["rgb(214 214 250)", "rgb(249 232 236)"]),
     favorites: ["GitHub", "Figma", "Linear", "Notion"].map((t) => row(t, `https://${t.toLowerCase()}.com`)),
-    pinned: [row("Launch", undefined, [row("Roadmap", "https://crabrowser.app/roadmap"), row("Release checklist", "https://notion.so")]),
+    pinned: [row("Launch", undefined, [row("Roadmap", "https://yorbrowser.com/roadmap"), row("Release checklist", "https://notion.so")]),
              row("Hacker News", "https://news.ycombinator.com")],
-    today: [row("Cra — A calmer way to browse", "https://crabrowser.app"), row("OKLCH Color Picker & Converter", "https://oklch.com")],
+    today: [row("Yor — A calmer way to browse", "https://yorbrowser.com"), row("OKLCH Color Picker & Converter", "https://oklch.com")],
   };
   first.selectedTab = first.today[0]!.id;
   const second: Space = { id: "nuit", ...lists("nuit"), title: "Nuit", emoji: "🌙", palette: palette(["rgb(28 30 58)", "rgb(52 34 66)"], true),
@@ -56,7 +56,7 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
   }
   let area = { x: 900, y: 800 };
   const files = (): Download[] => [
-    { id: "a", name: "Papers.zip", line: "6 minutes ago", picture: "file", path: "/d/Papers.zip", menu: [[{ action: "open", title: "Open Zip Archive" }], [{ action: "hide", title: "Hide from Cra" }]] },
+    { id: "a", name: "Papers.zip", line: "6 minutes ago", picture: "file", path: "/d/Papers.zip", menu: [[{ action: "open", title: "Open Zip Archive" }], [{ action: "hide", title: "Hide from Yor" }]] },
     { id: "live-1", name: "Film.mp4", line: "4.7/24.0 MB · 12s", picture: "badge", progress: 0.2, menu: [[{ action: "pause", title: "Pause Download" }, { action: "cancel", title: "Cancel Download" }]] },
   ];
   let last: LibraryPage = "downloads";
@@ -65,8 +65,8 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
   const pages: LibraryState["pages"] = [{ id: "media", title: "Media" }, { id: "downloads", title: "Downloads" }, { id: "spaces", title: "Spaces" }, { id: "boosts", title: "Boosts" }, { id: "archive", title: "Archived Tabs" }];
   const media: MediaState = {
     enabled: false, folders: ["Documents", "Desktop", "Screenshots", "Downloads"].map((title) => ({ id: title.toLowerCase(), title, on: true })), files: [],
-    pictureMenu: [[{ action: "mediaCopy", title: "Copy Image" }], [{ action: "mediaShow", title: "Show in Folder" }], [{ action: "mediaHide", title: "Hide from Cra" }]],
-    videoMenu: [[{ action: "mediaCopy", title: "Copy Video" }], [{ action: "mediaShow", title: "Show in Folder" }], [{ action: "mediaHide", title: "Hide from Cra" }]],
+    pictureMenu: [[{ action: "mediaCopy", title: "Copy Image" }], [{ action: "mediaShow", title: "Show in Folder" }], [{ action: "mediaHide", title: "Hide from Yor" }]],
+    videoMenu: [[{ action: "mediaCopy", title: "Copy Video" }], [{ action: "mediaShow", title: "Show in Folder" }], [{ action: "mediaHide", title: "Hide from Yor" }]],
   };
   let pictures: MediaFile[] = [["Sunset.png", "2 minutes ago"], ["Holiday.mp4", "1 day ago"], ["Chart.webp", "3 days ago"]].map(([name, age], i) => ({ path: `/home/me/Pictures/${name}`, name: name!, video: name!.endsWith("mp4"), age: age!, stamp: 1000 - i }));
   function library(page: LibraryPage, query = "", filtering = false): LibraryState {
@@ -182,7 +182,7 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
       ({ id: id!, title: title!, detail: detail!, state: "waiting", skipped: id === "tabs" ? [{ title: "Old", url: "data:text/html,x", reason: "This kind of address can't be opened" }] : [], text: "Old" })),
   });
   const settings = (page: string): SettingsState => ({
-    page, tab: page === "newTabs" ? "tabs" : page, tabs: [["sync", "Cra"], ["general", "General"], ["profiles", "Profiles"], ["tabs", "Tabs & Links"], ["shortcuts", "Shortcuts"], ["privacy", "Privacy"]]
+    page, tab: page === "newTabs" ? "tabs" : page, tabs: [["sync", "Yor"], ["general", "General"], ["profiles", "Profiles"], ["tabs", "Tabs & Links"], ["shortcuts", "Shortcuts"], ["privacy", "Privacy"]]
       .map(([id, title]) => ({ id: id!, title: title!, first: id === "tabs" ? "newTabs" : id!, pages: id === "tabs" ? [{ id: "newTabs", title: "New tabs" }, { id: "views", title: "Views" }] : [] })),
     sections: page === "sync" ? [
       { title: "Sync", footnote: "Spaces, tabs, settings and shortcuts sync. Logins and history stay on each computer.", rows: [
@@ -211,7 +211,7 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
     ...(page === "shortcuts" ? {
       shortcuts: [["closeTab", "Close Tab", "Ctrl+W"], ["newTab", "New Tab…", "Ctrl+T"], ["pinTab", "Pin Tab", "Ctrl+D"], ["reopenClosedTab", "Reopen Closed Tab", "Ctrl+Shift+T"]]
         .map(([id, name, key]) => ({ id: id!, name: name!, keys: [key!], custom: false, priority: "preferCra", conflicts: [] })),
-      priorities: [{ id: "preferCra", title: "Prefer Cra", subtitle: "Cra always gets this shortcut." }, { id: "preferWebsites", title: "Prefer websites", subtitle: "Websites get this shortcut first." }],
+      priorities: [{ id: "preferCra", title: "Prefer Yor", subtitle: "Yor always gets this shortcut." }, { id: "preferWebsites", title: "Prefer websites", subtitle: "Websites get this shortcut first." }],
     } : {}),
   });
 
@@ -240,7 +240,7 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
       [{ action: "openLibrary", title: "Library", keys: "Ctrl+Shift+L" }, { action: "manageExtensions", title: "Extensions" }, { action: "settings", title: "Settings…", keys: "Ctrl+," }], [
         { title: "File", under: [[{ action: "newTab", title: "New Tab", keys: "Ctrl+T" }, { action: "newLittleWindow", title: "New Little Window", keys: "Ctrl+Alt+N" }], [{ action: "closeTab", title: "Close Tab", keys: "Ctrl+W" }]] },
         { title: "View", under: [[{ title: "Appearance", under: [[{ title: "Websites will use:" }, { action: "appearanceAuto", title: "Automatic", on: true }, { action: "appearanceDark", title: "Dark" }]] }], [{ action: "reload", title: "Refresh the Page", keys: "Ctrl+R" }, { action: "goForward", title: "Forward", off: true }]] },
-        { title: "Help", under: [[{ action: "essentialShortcuts", title: "Essential Keyboard Shortcuts" }, { title: "Cra Help", url: "https://crabrowser.app" }]] }], [{ action: "quit", title: "Quit Cra", keys: "Ctrl+Q" }]];
+        { title: "Help", under: [[{ action: "essentialShortcuts", title: "Essential Keyboard Shortcuts" }, { title: "Yor Help", url: "https://yorbrowser.com" }]] }], [{ action: "quit", title: "Quit Yor", keys: "Ctrl+Q" }]];
     state.reloadMenu = [[{ action: "reload", title: "Reload", keys: "Ctrl+R", on: true }, { action: "hardReload", title: "Refresh (Ignore Cache)", keys: "Ctrl+Shift+R" }], [{ action: "clearCookies", title: "Clear Cookies and Refresh" }], [{ action: "viewSource", title: "View Source" }, { action: "devTools", title: "Developer Tools", keys: "F12" }]];
     if (location.hash === "#loading") state.loadingSince = Date.now() - 4000;
     if (location.hash === "#waiting") state.loadingSince = Date.now() + 60000;
@@ -306,7 +306,7 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
     settings: [{ id: "blocking", title: "Ad Blocking", detail: blocking ? "On" : "Off · Reload page", on: blocking }],
     canBoost: true, boosts: boosts.filter((b) => b.host !== "news.example"),
     secure: true, accent: "rgb(45 74 252)", more: [[{ action: "clearCache", title: "Clear Cache" }], [{ action: "addExtension", title: "Add Extension…" }]],
-    tiles: ["Buoy", "Anchor"].map((name, i) => ({ id: name.toLowerCase(), name, pinned: !i, ringed: false, menu: [[{ action: "", title: name }], [{ action: "remove", title: "Remove from Cra" }]] })),
+    tiles: ["Buoy", "Anchor"].map((name, i) => ({ id: name.toLowerCase(), name, pinned: !i, ringed: false, menu: [[{ action: "", title: name }], [{ action: "remove", title: "Remove from Yor" }]] })),
   });
   let plays = 0, backdrop: string | undefined;
   const search = (query: string): Bar => { const bar = ask(query); return query ? bar : { ...bar, rows: [], places: 0 }; };
@@ -317,7 +317,7 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
     return { look: { light: true, card: "rgb(255 255 255 / 0.8)", mark: ["rgb(86 86 240)", "rgb(110 110 240)", "rgb(140 140 245)", "rgb(170 170 250)"], power: "rgb(86 86 240)", accent: "rgb(70 70 200)", ...(backdrop ? { veil: "rgb(255 255 255 / 0.1)" } : {}) },
       bar, sites: sites.map((host, i) => ({ host, url: `https://${host}/`, title: host.split(".")[0]!.replace(/^./, (c) => c.toUpperCase()), at: [bar[0]! + 192 + i * 92, bar[1]! + 151, 84, 86] })), plays,
       searching: !!state.bar, go: { title: state.bar?.query ? "Google" : "Go", on: !!state.bar?.query }, tabs: tabs().filter((r) => !r.mark).map((r) => ({ id: r.id, title: r.title, url: r.url! })), greeting: "Good morning", space: `${here().emoji} ${here().title}`,
-      whatsNew: { text: "Cra updated to 0.1.70.", link: "See What’s New" }, tip: { keys: ["Ctrl", "Shift", "T"], text: "Reopen the last closed tab" }, ...(backdrop ? { background: { kind: backdrop, colors: ["#d6d6fa", "#f9e8ec"] } } : {}),
+      whatsNew: { text: "Yor updated to 0.1.70.", link: "See What’s New" }, tip: { keys: ["Ctrl", "Shift", "T"], text: "Reopen the last closed tab" }, ...(backdrop ? { background: { kind: backdrop, colors: ["#d6d6fa", "#f9e8ec"] } } : {}),
       menu: [{ action: "toggle.greeting", title: "Greeting", on: true }, { action: "toggle.sites", title: "Sites", on: true }, { action: "addWebsite", title: "Add Website…", indent: true }, { action: "ownSites", title: "Sites for This Space Only", indent: true }],
       corner: [{ action: "editTheme", title: "Edit Theme…" }, { title: "Background", under: [[picture("none", "None")], [picture("sand", "Sand"), picture("ribbons", "Ribbons"), picture("dusk", "Dusk"), picture("spaceColors", "Space Colors")], [{ action: "choosePicture", title: "Choose a Picture…" }]] }] };
   }
@@ -335,9 +335,9 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
       state.updateCard = { title: "An update is ready!", subtitle: "Click to restart" };
       state.update = { version: "0.1.0-alpha.2", status: "You have v0.1.0-alpha.2. Would you like to install v0.1.0-alpha.3 now?", button: { title: "Install and Relaunch", action: "restart" }, plain: { title: "Remind me Later", action: "later" },
         notes: ["Updates come by themselves, checked with a signature.", "The window has Windows’ own buttons, at the top right."] };
-    } else if (id === "quit") state.dialog = { title: "Quit Cra?", message: "", lines: [], icon: "application", requiresInput: false, held: false, spacing: [38.5, 16, 18, 45.5], width: 450, outset: 10.5, buttons: [
+    } else if (id === "quit") state.dialog = { title: "Quit Yor?", message: "", lines: [], icon: "application", requiresInput: false, held: false, spacing: [38.5, 16, 18, 45.5], width: 450, outset: 10.5, buttons: [
       { n: 2, title: "Quit, and don’t ask again", key: "", style: "secondary", leading: true }, { n: 1, title: "Cancel", key: "ESC", style: "secondary", leading: false }, { n: 0, title: "Quit", key: "↩", style: "accent", leading: false }] };
-    else if (id === "install") state.dialog = { title: "Add the “Buoy” extension to Cra?", message: "", heading: "It can:", lines: [{ line: "Read and change your data on a number of websites", details: ["example.com"] }, { line: "Display notifications", details: [] }],
+    else if (id === "install") state.dialog = { title: "Add the “Buoy” extension to Yor?", message: "", heading: "It can:", lines: [{ line: "Read and change your data on a number of websites", details: ["example.com"] }, { line: "Display notifications", details: [] }],
       icon: "extensionInstall", requiresInput: false, held: true, spacing: [38.5, 8.5, 18, 23.5], width: 450, outset: 10.5, buttons: [{ n: 1, title: "Cancel", key: "ESC", style: "secondary", leading: false }, { n: 0, title: "Add Extension", key: "↩", style: "accent", leading: false }] };
     else if (id === "installReady") state.dialog!.held = false;
     else if (id === "renameFavorite") state.dialog = { title: "Rename Tab…", message: "", lines: [], icon: "none", input: "Mail", requiresInput: false, held: false, spacing: [54.5, 16, 24, 21.5], width: 450, outset: 10.5, buttons: [

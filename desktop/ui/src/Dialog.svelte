@@ -1,8 +1,8 @@
 <!-- Arc's confirmation sheet (AppDialog.swift, DialogComponents.swift): sizes are the Mac's, colours DialogPalette's (dialog.json). -->
 <script lang="ts">
   import type { Attachment } from "svelte/attachments";
-  import icon from "../../../resources/app-icons/original.png?url";
-  import mark from "../../../resources/brand/cra-mark@2x.png?url";
+  import icon from "../../brand/icons/original.png?url";
+  import mark from "../../brand/yor-mark.svg?url";
   import type { Command, DialogState } from "./host";
   import colours from "./dialog.json";
   import Icon from "./Icon.svelte";

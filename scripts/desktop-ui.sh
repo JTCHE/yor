@@ -4,7 +4,7 @@
 set -euo pipefail
 UI="$(cd "$(dirname "$0")/../desktop/ui" && pwd)"
 run() {
-  podman run --rm --init --userns=keep-id -e HOME=/tmp -e npm_config_update_notifier=false "${PORTS[@]}" -v "$UI":/ui:z -v "$UI/../../resources":/resources:ro -v "$UI/../../engine/chromium/branding/desktop":/engine/chromium/branding/desktop:ro -v "$UI/../../Packages":/Packages:ro -v "$UI/../../Sources":/Sources:ro -w /ui \
+  podman run --rm --init --userns=keep-id -e HOME=/tmp -e npm_config_update_notifier=false "${PORTS[@]}" -v "$UI":/ui:z -v "$UI/../../resources":/resources:ro -v "$UI/../brand":/brand:ro -v "$UI/../../Packages":/Packages:ro -v "$UI/../../Sources":/Sources:ro -w /ui \
     docker.io/library/node:24-slim bash -euo pipefail -c "$1"
 }
 PORTS=()

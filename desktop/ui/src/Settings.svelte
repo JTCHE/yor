@@ -17,7 +17,7 @@
   import Profiles from "./Profiles.svelte";
   import SearchEngines from "./SearchEngines.svelte";
   import SettingsArt from "./SettingsArt.svelte";
-  import mark from "../../../resources/brand/cra-mark@2x.png?url";
+  import mark from "../../brand/yor-mark.svg?url";
 
   let { settings, spaces = [], send }: { settings: SettingsState; spaces?: { id: string; title: string }[]; send: (c: Command) => void } = $props();
   const close = () => send({ do: "closeSettings" });

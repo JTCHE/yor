@@ -1,6 +1,6 @@
 <!-- "Share Cra with a friend" (ShareCraSheet): the mark, a big title and a ticket with the link. -->
 <script lang="ts">
-  import mark from "../../../resources/brand/cra-mark@2x.png?url";
+  import mark from "../../brand/yor-mark.svg?url";
   import { t } from "./l10n";
   import type { Command, ShellState } from "./host";
   import Icon from "./Icon.svelte";

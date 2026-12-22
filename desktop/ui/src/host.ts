@@ -66,7 +66,7 @@ export interface PickedRow { action: string; title: string; off?: boolean }
 export interface MemberCardState { name: string; nickname: string; since: string; theme: number; stamps: { over?: string; number: string; under?: string }[]; chosen: string; account: string }
 /** Shell+AppIcon.swift. */
 export interface AppIconChoice { id: string; name: string; label: string }
-export interface AppIconState { current: string; name: string; marks: AppIconChoice[]; readyMade: AppIconChoice[]; sizes: number[]; /** A PNG in base64. */ own?: string }
+export interface AppIconState { current: string; name: string; marks: AppIconChoice[]; sizes: number[]; /** A PNG in base64. */ own?: string }
 export interface SpaceMenuState { header: string[][]; dock: string[][]; library: string[][]; usual: string; engine?: string; engines: { keyword: string; name: string }[] }
 export interface MoveTarget extends IconOf { id: string; title: string }
 export interface Profile { id?: string; name: string }
@@ -605,7 +605,7 @@ export interface Host {
 
 declare global {
   interface Window {
-    /** The engine (engine/chromium/cra_desktop), at chrome://cra; it calls onState. */
+    /** The engine (engine/chromium/cra_desktop), at chrome://yor; it calls onState. */
     craEngine?: { send(json: string): void; onState?: (json: string) => void; onWindow?: (json: string) => void; onWheel?: (json: string) => void };
     chrome?: { send?: (message: string, args: string[]) => void };
   }

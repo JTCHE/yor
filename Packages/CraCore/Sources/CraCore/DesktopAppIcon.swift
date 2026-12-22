@@ -1,7 +1,7 @@
 import Foundation
 
-/// Settings ▸ Design ▸ App Icon on Windows and Linux (IconPane, AppIconManager). No system draws Icon Composer's layers here,
-/// so what is offered is the icons that ship as pictures, and the person's own. The interface sends the one picked at each of
+/// Settings ▸ Design ▸ App Icon on Windows and Linux (IconPane, AppIconManager). What is offered is Yor's six
+/// (desktop/brand/icons) and the person's own. The interface sends the one picked at each of
 /// `sizes`; the launcher (Linux) and the shortcuts and windows (Windows) take them from files.
 public enum DesktopAppIcon {
     public struct Choice: Encodable, Equatable, Sendable {
@@ -12,25 +12,23 @@ public enum DesktopAppIcon {
         init(_ id: String, _ name: String) { (self.id, self.name, label) = (id, name, L10n.tr("\(name) app icon")) }
     }
 
-    /// Cra's own here: Original without its ground, the one in the program.
-    public static let standard = "plain"
+    /// The one in the program.
+    public static let standard = "original"
     /// AppIconManager.customID.
     public static let own = "custom"
-    /// AppIconManager's key.
-    public static let key = "appIcon"
+    public static let key = "yorIcon"
+    /// Before the app was Yor, for Cra's icons. Their pictures are on the disk still, so of those picks only one's own picture stays.
+    public static let oldKey = "appIcon"
 
-    public static let marks: [Choice] = [.init(standard, L10n.tr("No Background"))]
-        + ["original", "segments", "midnight", "mono", "violet"].map { .init($0, AppIconComposition.name(of: $0) ?? $0) }
-    /// AppIconManager.readyMade.
-    public static let readyMade: [Choice] = [.init("candy", "Candy"), .init("hologram", "Hologram"), .init("neon", "Neon"), .init("fluted-glass", "Fluted Glass"), .init("schoolbook", "Schoolbook"),
-                                             .init("colorful", "Colorful"), .init("canary", "Canary"), .init("early-birds", "Early Birds")]
+    /// The Mac doesn't translate its icons' names either.
+    public static let marks: [Choice] = ["Original", "Midnight", "Mono", "Paper", "Neon", "Forest"].map { .init($0.lowercased(), $0) }
 
     /// The pick as it is stored, `own` only while there is a picture for it.
-    public static func current(_ stored: String?, hasOwn: Bool) -> String {
-        guard let stored else { return standard }
-        return (marks + readyMade).contains { $0.id == stored } || stored == own && hasOwn ? stored : standard
+    public static func current(_ stored: String?, old: String? = nil, hasOwn: Bool) -> String {
+        guard let stored = stored ?? (old == own ? old : nil) else { return standard }
+        return marks.contains { $0.id == stored } || stored == own && hasOwn ? stored : standard
     }
-    public static func name(of id: String) -> String { id == own ? L10n.tr("Your own icon") : (marks + readyMade).first { $0.id == id }?.name ?? "" }
+    public static func name(of id: String) -> String { id == own ? L10n.tr("Your own icon") : marks.first { $0.id == id }?.name ?? "" }
 
     /// The sides asked of the interface: the desktops' and Windows' own.
     public static let sizes = [16, 24, 32, 48, 64, 128, 256]
@@ -68,6 +66,6 @@ public enum DesktopAppIcon {
         return head + body
     }
 
-    /// Where a Linux desktop looks for cra.desktop's icon, in the person's own folder, which goes before the system's.
-    public static func launcherFile(_ size: Int, data: String) -> String { "\(data)/icons/hicolor/\(size)x\(size)/apps/cra.png" }
+    /// Where a Linux desktop looks for yor.desktop's icon, in the person's own folder, which goes before the system's.
+    public static func launcherFile(_ size: Int, data: String) -> String { "\(data)/icons/hicolor/\(size)x\(size)/apps/yor.png" }
 }

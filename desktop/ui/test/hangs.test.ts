@@ -40,7 +40,7 @@ it("a row is past an edge only wholly", () => {
 
 describe("the sidebar", () => {
   const w = theWindow();
-  const crab = "Cra — A calmer way to browse", color = "OKLCH Color Picker & Converter";
+  const crab = "Yor — A calmer way to browse", color = "OKLCH Color Picker & Converter";
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
   const over = (on: Element) => w.fire(on, "pointermove", { clientX: 40, clientY: 40 });

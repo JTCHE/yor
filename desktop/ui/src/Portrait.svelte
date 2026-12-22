@@ -1,7 +1,7 @@
 <!-- Capture in Portrait Mode's popover (PortraitCapturePopover.swift), hung off the page's left edge, and the image it makes. -->
 <script lang="ts">
   import { fade } from "svelte/transition";
-  import mono from "../../../resources/brand/cra-mark-mono.png?url";
+  import mono from "../../brand/yor-mark-mono.svg?url";
   import { framed, knobAt, png, previewed, slid } from "./capture";
   import look from "./capture.json";
   import type { Command, PortraitState } from "./host";

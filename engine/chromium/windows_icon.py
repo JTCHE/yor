@@ -1,4 +1,4 @@
-"""Cra's icon for Windows, made from its pictures (branding/desktop): apply-desktop.py puts it in chrome.exe, and
+"""Yor's icon for Windows, made from its pictures (branding/desktop): apply-desktop.py puts it in yor.exe, and
 scripts/package-windows.sh in the installer.
 
     windows_icon.py OUT.ico [SIDE.bmp]
@@ -10,7 +10,7 @@ import struct
 import sys
 import zlib
 
-# Cra's Original icon (resources/AppIcon-Original.icon) without its grey ground, as large as fits.
+# The identity's Original icon. 16, 24 and 32 are desktop/brand/icon-small.svg, whose white outline is wide enough to see there.
 PICTURES = pathlib.Path(__file__).resolve().parent / "branding/desktop"
 # Windows' own sizes: title bar and task bar at 100, 150 and 200 %, the desktop, and the large views.
 LOGOS = [PICTURES / f"{size}.png" for size in (16, 24, 32, 48, 64, 256)]
@@ -80,7 +80,7 @@ def ico(pngs: list[bytes]) -> bytes:
     return out + b"".join(data for _, _, data in images)
 
 
-def cra() -> bytes:
+def yor() -> bytes:
     return ico([logo.read_bytes() for logo in LOGOS])
 
 
@@ -91,19 +91,13 @@ def product_logos() -> dict[str, bytes]:
     return {name: (PICTURES / f"{size}.png").read_bytes() for name, size in named.items()}
 
 
-def side(width: int = 328, height: int = 628, ground: tuple[int, int, int] = (250, 245, 236)) -> bytes:
-    """The largest logo in the middle of a plain ground: a 24-bit bitmap file, twice NSIS's size for sharp screens."""
-    size, _, rgba = pixels(LOGOS[-1].read_bytes())
-    left, top = (width - size) // 2, (height - size) // 2
+def side() -> bytes:
+    """The identity's picture (branding/desktop/installer-side.png, opaque): a 24-bit bitmap file, twice NSIS's size for sharp screens."""
+    width, height, rgba = pixels((PICTURES / "installer-side.png").read_bytes())
     rows = []
     for y in reversed(range(height)):
-        row = bytearray(bytes(reversed(ground)) * width)
-        if top <= y < top + size:
-            for x in range(size):
-                *colour, alpha = rgba[((y - top) * size + x) * 4:][:4]
-                for n in range(3):
-                    row[(left + x) * 3 + 2 - n] = (colour[n] * alpha + ground[n] * (255 - alpha) + 127) // 255
-        rows.append(bytes(row).ljust((width * 3 + 3) // 4 * 4, b"\0"))
+        row = b"".join(bytes((rgba[i + 2], rgba[i + 1], rgba[i])) for i in range(y * width * 4, (y + 1) * width * 4, 4))
+        rows.append(row.ljust((width * 3 + 3) // 4 * 4, b"\0"))
     data = b"".join(rows)
     return struct.pack("<2sIHHIIiiHHIIiiII", b"BM", 54 + len(data), 0, 0, 54, 40, width, height, 1, 24, 0, len(data), 0, 0, 0, 0) + data
 
@@ -111,6 +105,6 @@ def side(width: int = 328, height: int = 628, ground: tuple[int, int, int] = (25
 if __name__ == "__main__":
     if len(sys.argv) not in (2, 3):
         sys.exit(__doc__)
-    pathlib.Path(sys.argv[1]).write_bytes(cra())
+    pathlib.Path(sys.argv[1]).write_bytes(yor())
     if len(sys.argv) == 3:
         pathlib.Path(sys.argv[2]).write_bytes(side())

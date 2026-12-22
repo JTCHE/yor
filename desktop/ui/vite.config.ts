@@ -6,8 +6,8 @@ import { icons } from "./icons";
 export default defineConfig({
   base: "./",
   plugins: [svelte(), icons()],
-  // The logos and the mark are the Mac app's own (resources/).
-  server: { fs: { allow: [".", "../../resources"] } },
+  // The browsers' logos and the fonts are the Mac app's own (resources/), the mark and the icons are Yor's (desktop/brand).
+  server: { fs: { allow: [".", "../../resources", "../brand"] } },
   build: { target: "esnext", modulePreload: false },
   resolve: process.env.VITEST ? { conditions: ["browser"] } : {},
   test: { environment: "jsdom" },

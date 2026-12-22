@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<title>Yor · Symbole</title>
+<defs>
+<linearGradient id="blue" x1="0.25" y1="0" x2="0.6" y2="1"><stop offset="0" stop-color="#325FFF"/><stop offset="0.11" stop-color="#325FFF"/><stop offset="0.4" stop-color="#103DDF"/><stop offset="0.86" stop-color="#0C32C3"/><stop offset="1" stop-color="#103DDF"/></linearGradient>
+<linearGradient id="pink" x1=".72" y1="0" x2=".27" y2="1"><stop offset="0" stop-color="#FE8CDF"/><stop offset="0.17" stop-color="#FE8CDF"/><stop offset="0.66" stop-color="#F660C8"/><stop offset="1" stop-color="#EA50BD"/></linearGradient>
+<radialGradient id="violet" gradientUnits="userSpaceOnUse" cx="32" cy="8" r="58"><stop offset="0" stop-color="#A05AD9"/><stop offset="0.305" stop-color="#A05AD9"/><stop offset="0.4925" stop-color="#7948CF"/><stop offset="0.5" stop-color="#7948CF"/><stop offset="0.5" stop-color="#351990"/><stop offset="0.52" stop-color="#351990"/><stop offset="0.75" stop-color="#351990"/><stop offset="0.94" stop-color="#5129B4"/><stop offset="1" stop-color="#5129B4"/></radialGradient>
+</defs>
+<path id="keyline" d="M22 37.5C11.3 33.9 3.9 24.7 3.05 12A10 10 0 0 1 22.95 10C23.5 15.3 26.8 19 32 19S40.5 15.3 41.05 10A10 10 0 0 1 60.95 12C60.1 24.7 52.7 33.9 42 37.5V53A10 10 0 0 1 22 53Z" fill="#FFFFFF" stroke="#7269A1" stroke-width=".55" stroke-linejoin="round"/>
+<path id="left" d="M32 37C17 37 6.4 26.3 5.04 11.8A8 8 0 0 1 20.96 10.2C21.7 16.8 25.7 21 32 21Z" fill="url(#blue)" />
+<path id="right" d="M32 37C47 37 57.6 26.3 58.96 11.8A8 8 0 0 0 43.04 10.2C42.3 16.8 38.3 21 32 21Z" fill="url(#pink)" />
+<path id="stem" d="M32 21C37 23.2 40 27.1 40 32.5V53A8 8 0 0 1 24 53V32.5C24 27.1 27 23.2 32 21Z" fill="url(#violet)" />
+
+</svg>

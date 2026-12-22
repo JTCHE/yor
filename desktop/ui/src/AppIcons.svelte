@@ -1,28 +1,26 @@
 <script lang="ts">
-  // AppIconPicker.swift: the icon in use beside those to pick, the ready-made ones, then one's own.
+  // AppIconPicker.swift: the icon in use beside those to pick, then one's own.
   import { t } from "./l10n";
   import type { AppIconChoice, AppIconState, Command } from "./host";
   import Icon from "./Icon.svelte";
   import { iconSizes } from "./picture";
-  import plain from "../../../engine/chromium/branding/desktop/256.png?url";
 
   let { icons, send }: { icons: AppIconState; send: (c: Command) => void } = $props();
-  const files = Object.fromEntries(Object.entries(import.meta.glob<string>("../../../resources/app-icons/*.png", { eager: true, import: "default", query: "?url" })).map(([path, url]) => [path.split("/").at(-1)!.replace(".png", ""), url]));
-  /** The Mac's pictures have the Dock's margin around their tile: here a tile is as large as its place. */
-  const TILE = 824 / 1024;
-  const source = (id: string) => (id === "plain" ? plain : id === "custom" ? (icons.own ? `data:image/png;base64,${icons.own}` : "") : files[id] ?? "");
+  const files = Object.fromEntries(Object.entries(import.meta.glob<string>("../../brand/icons/*.png", { eager: true, import: "default", query: "?url" })).map(([path, url]) => [path.split("/").at(-1)!.replace(".png", ""), url]));
+  const source = (id: string) => (id === "custom" ? (icons.own ? `data:image/png;base64,${icons.own}` : "") : files[id] ?? "");
   let failed = $state(""), over = $state(false);
 
   async function pick(id: string) {
     failed = "";
-    if (id === "plain") return send({ do: "appIcon", title: id });
-    const paths = await iconSizes(source(id), icons.sizes, id === "custom" ? 1 : TILE);
+    // Original is the program's own, whose small sizes are drawn apart.
+    if (id === "original") return send({ do: "appIcon", title: id });
+    const paths = await iconSizes(source(id), icons.sizes);
     if (paths) send({ do: "appIcon", title: id, paths });
   }
   async function take(file?: File) {
     if (!file) return;
     const url = await new Promise<string>((done) => { const r = new FileReader(); r.onload = () => done(r.result as string); r.onerror = () => done(""); r.readAsDataURL(file); });
-    const paths = url ? await iconSizes(url, icons.sizes, 1) : undefined;
+    const paths = url ? await iconSizes(url, icons.sizes) : undefined;
     failed = paths ? "" : t("“%@” isn’t an image Cra can read.", file.name);
     if (paths) send({ do: "appIcon", title: "custom", paths });
   }
@@ -30,10 +28,9 @@
     const field = Object.assign(document.createElement("input"), { type: "file", accept: "image/*", onchange: () => take(field.files?.[0]) });
     field.click();
   }
-  const zoom = (id: string) => (id === "plain" || id === "custom" ? 1 : 1 / TILE);
 </script>
 
-{#snippet art(id: string, side: number)}<i class="art" style:width="{side}px" style:height="{side}px">{#if source(id)}<img src={source(id)} alt="" draggable="false" style:scale={zoom(id)} />{:else}<Icon name="plus" size={side * 0.28} />{/if}</i>{/snippet}
+{#snippet art(id: string, side: number)}<i class="art" style:width="{side}px" style:height="{side}px">{#if source(id)}<img src={source(id)} alt="" draggable="false" />{:else}<Icon name="plus" size={side * 0.28} />{/if}</i>{/snippet}
 {#snippet row(choices: AppIconChoice[], name: string)}
   <div class="tiles" role="radiogroup" aria-label={name}>{#each choices as c (c.id)}
     <button role="radio" aria-checked={c.id === icons.current} aria-label={c.label} title={c.name} onclick={() => pick(c.id)}>{@render art(c.id, 45)}<span>{c.name}</span></button>
@@ -44,8 +41,6 @@
   <div class="now" role="img" aria-label={t("Current icon: %@", icons.name)}>{@render art(icons.current, 90)}<b>{t("CURRENT ICON")}</b><strong>{icons.name}</strong></div>
   {@render row(icons.marks, t("Icon"))}
 </div>
-<h3>{t("Ready-made")}</h3>
-<div class="card">{@render row(icons.readyMade, t("Ready-made"))}</div>
 <h3>{t("Your own")}</h3>
 <div class={["card own", { over }]} role="group" aria-label={t("Your own icon")} ondragover={(e) => { e.preventDefault(); over = true; }} ondragleave={() => (over = false)} ondrop={(e) => { e.preventDefault(); over = false; void take(e.dataTransfer?.files[0]); }}>
   <button class="mine" aria-pressed={icons.current === "custom"} onclick={() => (icons.own ? pick("custom") : choose())}>{@render art("custom", 45)}<span>{t("Your own icon")}{#if icons.current === "custom"}<b>{t("CURRENT ICON")}</b>{/if}</span></button>
