@@ -373,11 +373,15 @@ class CraView::Page : public content::WebContentsObserver {
       return;
     }
     const std::string asked = id;
+    goes = proceed;
     if (proceed) {
       view_->LeavePage(web_contents());
-      Goes();
     }
+    // The tab goes before its page: one without a page would load again.
     view_->Send(Json(base::DictValue().Set("do", "pageAnswered").Set("id", asked).Set("on", proceed)));
+    if (proceed) {
+      Gone();
+    }
   }
 
   void DidFinishNavigation(content::NavigationHandle* navigation) override {
