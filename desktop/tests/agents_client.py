@@ -97,10 +97,15 @@ class Agent:
         return self.process.wait(20)
 
 
+for _ in range(3000):
+    if os.path.exists(control + ".ready"):
+        break
+    time.sleep(0.02)
+
 # Off until the person turns it on.
 off = Agent()
 hello = off.begin()
-check("nobody gets in while it is off", not hello and off.process.wait(20) == 1, hello)
+check("nobody gets in while it is off", not hello and off.process.wait(20) == 1, (hello, off.process.poll(), off.process.stderr.read(2000) if off.process.poll() not in (None, 1) else ""))
 said = off.process.stderr.read().decode()
 check("and the agent is told where it is turned on", "Yor ▸ Settings ▸ AI ▸ Agents" in said and "Cra" not in said.replace("/Cra/", ""), said)
 check("nothing listens", not os.path.exists(place))

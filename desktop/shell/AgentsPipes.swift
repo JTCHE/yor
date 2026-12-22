@@ -43,7 +43,8 @@ final class AgentPipe: @unchecked Sendable {
     private let stop = CreateEventW(nil, true, false, nil)
     private var readable: (@Sendable () -> Void)?
     var limit: TimeInterval?
-    var waits = true
+    /// The server reads on the main thread, as from its sockets with O_NONBLOCK; the helper waits for each answer.
+    private var waits: Bool { !server }
 
     init(_ handle: HANDLE, server: Bool) {
         (self.handle, self.server) = (handle, server)
@@ -308,16 +309,9 @@ extension MCPConnection {
 
     fileprivate static func probe(_ path: String) -> MCPCommandLine.Doctor.Probe {
         guard let name = AgentPipes.name(path) else { return .permissionDenied("Windows didn't say who is signed in.") }
-        // Looking for it among the others connects to none.
-        var found = WIN32_FIND_DATAW()
-        guard let all = #"\\.\pipe\*"#.withCString(encodedAs: UTF16.self, { FindFirstFileW($0, &found) }), all != INVALID_HANDLE_VALUE else { return .missing }
-        defer { FindClose(all) }
-        let wanted = name.dropFirst(#"\\.\pipe\"#.count)
-        repeat {
-            let one = withUnsafeBytes(of: &found.cFileName) { String(decoding: $0.bindMemory(to: UInt16.self).prefix { $0 != 0 }, as: UTF16.self) }
-            if one == wanted { return .socketPresent }
-        } while FindNextFileW(all, &found)
-        return .missing
+        // Asking whether one waits connects to none.
+        if name.withCString(encodedAs: UTF16.self, { WaitNamedPipeW($0, 1) }) { return .socketPresent }
+        return GetLastError() == DWORD(ERROR_FILE_NOT_FOUND) ? .missing : .socketPresent
     }
     static func passiveProbe(path: String) -> MCPCommandLine.Doctor.Probe { probe(path) }
 }

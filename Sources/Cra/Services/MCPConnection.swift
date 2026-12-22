@@ -171,7 +171,7 @@ enum MCPConnection {
         case .doctorMCP:
             let report = doctor(path: readOnlyPath?() ?? path(), environment: environment)
             let output = MCPCommandLine.doctorOutput(for: report, json: json)
-            finish(output.printed, report.exit, json: json, structuredContent: output.structuredContent)
+            finish(output.printed.map { if case .text(let text) = $0 { .text(MCPBrand.words(text)) } else { $0 } }, report.exit, json: json, structuredContent: output.structuredContent)
         case .tools, .call, .sessions, .close, .keepalive: break
         }
         let socketPath = path()

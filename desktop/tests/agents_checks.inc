@@ -64,6 +64,8 @@ void Agents(const std::string& control) {
   Turn(own);
   AgentSettingsPage();
   orders.clear();
+  // The client waits for it: agents were let in for a moment.
+  std::ofstream(control + ".ready") << 1;
   bool ends = false;
   for (int idle = 0; !ends; ++idle) {
     Expect(idle < 6000, "the client says something");
