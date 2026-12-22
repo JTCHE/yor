@@ -84,13 +84,13 @@ test("adblock_test", async () => {
 
   // The site's own switch.
   await press("Site Control Center");
-  await until("the panel has it", () => ui.eval(`!!document.querySelector(".switch[aria-checked=true]")`));
+  await until("the panel has it", () => ui.eval(`!!document.querySelector(".switch[aria-checked=true][aria-label^='Ad Blocking']")`));
   await until("under the address", () => ui.eval(`document.querySelector(".popover").getBoundingClientRect().top > document.querySelector("[aria-label='Site Control Center']").getBoundingClientRect().bottom`));
   await sleep(300);
   picture("switch");
   await press("Ad Blocking, On");
   const off = Date.now();
-  await until("which is off now", () => ui.eval(`document.querySelector(".switch").textContent.includes("Off · Reload page")`));
+  await until("which is off now", () => ui.eval(`document.querySelector(".switch[aria-label^='Ad Blocking']").textContent.includes("Off · Reload page")`));
   picture("switch-off");
   await is("the page has its elements back", p, { built: true, mine: true, said: true });
   await ui.key("Escape", 27);

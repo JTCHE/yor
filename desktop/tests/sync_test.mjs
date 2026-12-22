@@ -17,7 +17,7 @@ test("sync_test", async () => {
   const press = (ui, name) => until(`presses ${name}`, () => ui.eval(`(() => { const b = [...document.querySelectorAll("button")].find((e) => (e.getAttribute("aria-label") ?? e.textContent.trim()) === ${JSON.stringify(name)} && !e.disabled); b?.click(); return !!b; })()`));
   const openSync = async (ui) => {
     await ui.key(",", 188, { ctrl: true });
-    await until("the first tab", () => ui.eval(`(() => { const tab = document.querySelector("[role=tab][aria-label=Cra]"); tab?.click(); return !!tab; })()`));
+    await until("the first tab", () => ui.eval(`(() => { const tab = document.querySelector("[role=tab]"); tab?.click(); return !!tab; })()`));
   };
   const useFolder = async (ui) => {
     await press(ui, "Sync through a folder in Dropbox, OneDrive or a similar service: Use a Folder…");

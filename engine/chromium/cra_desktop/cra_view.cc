@@ -1031,7 +1031,8 @@ bool CraView::FillsScreen() const {
 }
 
 bool CraView::WindowFillsScreen() const {
-  return FillsScreen() && !ExclusiveAccessManager::From(browser_)->fullscreen_controller()->IsTabFullscreen();
+  // Another profile's page took it through its own browser, not this one.
+  return FillsScreen() && !ExclusiveAccessManager::From(browser_)->fullscreen_controller()->IsTabFullscreen() && !(side_page_ && side_page_->IsFullscreen());
 }
 
 bool CraView::PageFillsScreen() const {

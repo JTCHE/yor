@@ -1,6 +1,8 @@
 // The shell through its C API, as the engine uses it. Run twice on one data folder (scripts/test-desktop-shell.sh):
 // `shell_test make` opens tabs and spaces, `shell_test check` finds them again in a new process.
 #ifdef _WIN32
+#define setenv(name, value, over) _putenv_s(name, value)
+#define unsetenv(name) _putenv_s(name, "")
 #include <windows.h>
 #include <dpapi.h>
 static void usleep(double us) { Sleep(static_cast<DWORD>(us / 1000)); }
