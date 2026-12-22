@@ -1244,6 +1244,17 @@ describe("the window", () => {
     expect(picked().at(-1)).toEqual({ do: "boost", title: "picked" });
     expect(document.querySelector("[role=menu]")).toBeNull();
   });
+  it("New Boost is in the + menu and the open tab's, for a website", () => {
+    const boost = () => [...document.querySelectorAll<HTMLButtonElement>("[role=menuitem]")].find((b) => b.textContent!.trim() === "New Boost")!;
+    click("Create");
+    expect(boost().disabled).toBe(false);
+    choose("New Boost");
+    expect(sent).toContainEqual({ do: "perform", title: "newBoost" });
+    const row = document.querySelector("nav [aria-current=page]")!;
+    expect(boostMenuOn(row)).toContain("Customize Page…");
+    choose("Customize Page…");
+    expect(sent.filter((c) => c.do === "perform" && c.title === "newBoost")).toHaveLength(2);
+  });
   it("draws the Boosts' arc and sparks as the Mac does", () => {
     expect(arc([10, 0], Math.PI / 2)).toMatch(/^M10 0A10 10 0 0 1 [\d.e-]+ 10$/);
     expect(arc([10, 0], 5)).toContain("A10 10 0 1 1");

@@ -87,7 +87,14 @@ export const spaceMenu = (space: Space, spaces: Space[], alone = false, at: "sid
   { title: "Delete Space…", off: spaces.length < 2, run: act(space.id, "delete") },
 ];
 
+/** The space's open tab, in whatever holds it. */
+function openRow(space: Space, rows: Row[] = [...space.favorites, ...space.pinned, ...space.today]): Row | undefined {
+  for (const r of rows) { const found = r.id === space.selectedTab ? r : openRow(space, r.children); if (found) return found; }
+  return undefined;
+}
+
 export const createMenu = (space: Space, alone = false): MenuItem[] => [
   ...(alone ? [] : [{ title: "New Space…", run: { do: "perform", title: "newSpace" } } as MenuItem]), { title: "New Folder", run: act(space.id, "newFolder") },
+  { title: "New Boost", off: !/^https?:/.test(openRow(space)?.url ?? ""), run: { do: "perform", title: "newBoost" } },
   { title: "New Tab…", run: { do: "perform", title: "newTab" } },
 ];
