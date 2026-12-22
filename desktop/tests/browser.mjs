@@ -23,10 +23,16 @@ function film(q, r, data) {
   r.writeHead(from ? 206 : 200, { "content-type": "video/mp4", "accept-ranges": "bytes", "content-length": end - start + 1, ...(from ? { "content-range": `bytes ${start}-${end}/${data.length}` } : {}) });
   r.end(data.subarray(start, end + 1));
 }
+/** Those a page made by opening, and their cookies: a site without an icon is also asked for one, without cookies. */
+export const opened = [], visits = {};
 const server = createServer((q, r) => {
   const page = pages[q.url];
   asked.push(`${q.headers.host.split(":")[0]}${q.url}`);
   cookies[asked.at(-1)] = q.headers.cookie ?? "";
+  if (q.headers["sec-fetch-mode"] === "navigate") {
+    opened.push(asked.at(-1));
+    visits[asked.at(-1)] = q.headers.cookie ?? "";
+  }
   if (Buffer.isBuffer(page)) return film(q, r, page);
   if (page?.to) { r.writeHead(302, { location: page.to }); return r.end(); }
   if (page?.type) { r.writeHead(200, { "content-type": page.type }); return r.end(page.body); }

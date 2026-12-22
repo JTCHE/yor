@@ -1,13 +1,13 @@
 // One profile per space in the real browser: a site's cookies, find bar, dialogs and full screen in a space's own profile, a
 // split of two profiles, a page that loads again in another, and all of it after a restart.
-import { cookies, existsProfile, go, inPlace, page, pages, picture, quit, real, site, sleep, start, test, until } from "./browser.mjs";
+import { existsProfile, go, inPlace, page, pages, picture, quit, real, site, sleep, start, test, until, visits } from "./browser.mjs";
 
 pages["/in"] = `<title>In</title><h1>signed in</h1><script>document.cookie = "who=" + (new URLSearchParams(location.search).get("as") ?? "personal") + "; max-age=9999"</script>`;
 pages["/first"] = pages["/in"].replace('new URLSearchParams(location.search).get("as") ?? "personal"', '"personal"');
 pages["/second"] = pages["/in"].replace('new URLSearchParams(location.search).get("as") ?? "personal"', '"work"');
 pages["/me"] = `<title>Me</title><p>needle</p>`;
 pages["/you"] = `<title>You</title><p>needle needle</p>`;
-const came = (path) => cookies[`127.0.0.1${path}`];
+const came = (path) => visits[`127.0.0.1${path}`];
 const send = (ui, command) => ui.eval(`craEngine.send(${JSON.stringify(JSON.stringify(command))})`);
 
 test("profiles_test", async () => {
@@ -81,7 +81,7 @@ test("profiles_test", async () => {
   await send(ui, { do: "focusSpace", id: spaces[1] });
   await until("the second profile's page is back", async () => came("/me") === "who=work" && !!(await page("/me")));
   await inPlace(ui, await page("/me"));
-  delete cookies["127.0.0.1/me"];
+  delete visits["127.0.0.1/me"];
   await send(ui, { do: "setProfile", id: spaces[1] });
   await until("on Default it loads again, with the first's cookies", () => came("/me") === "who=personal");
   await inPlace(ui, await page("/me"));

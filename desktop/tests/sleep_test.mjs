@@ -1,7 +1,7 @@
 // Tabs put to sleep in the real browser, ten minutes going by in a second (CRA_SLEEP_SPEED): a page out of sight for long is let
 // go and comes back when shown, one with text typed in it stays, and so does a site kept active.
 import { writeFileSync } from "node:fs";
-import { asked, go, out, page, pages, picture, quit, real, shown, sleep, start, test, until } from "./browser.mjs";
+import { opened, go, out, page, pages, picture, quit, real, shown, sleep, start, test, until } from "./browser.mjs";
 
 process.env.CRA_SLEEP_SPEED = "600";
 writeFileSync(`${out}/data/settings.json`, `{"hasSeenImportPrompt": true, "tabSleepAfter": "fifteenMinutes"}`);
@@ -12,7 +12,7 @@ test("sleep_test", async () => {
   // A page the tools look into stays awake: each is let go of before it is left.
   const open = async (path, then = async () => {}) => { await ui.key("t", 84, { ctrl: true }); await go(ui, path); const p = await page(path); await then(p); p.socket.close(); };
   const row = (title) => ui.eval(`[...document.querySelectorAll("nav .row")].find((e) => e.querySelector(".title")?.textContent === ${JSON.stringify(title)}).querySelector(".open").click()`);
-  const times = (path) => asked.filter((a) => a.endsWith(path)).length;
+  const times = (path) => opened.filter((a) => a.endsWith(path)).length;
 
   await open("/idle", (p) => p.eval("window.kept = 1"));
   await open("/form", async (p) => { await p.click("textarea"); await p.send("Input.insertText", { text: "a letter" }); });
