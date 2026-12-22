@@ -40,6 +40,9 @@ Packages/CraCore/Sources/CraCore/DesktopDownloads.swift	[Trash Info]\nPath=%@\nD
 Packages/CraCore/Sources/CraCore/DesktopExtensions.swift	Default	Chromium's folder for the default profile
 Packages/CraCore/Sources/CraCore/DesktopFolders.swift	*	the system's names of folders
 Packages/CraCore/Sources/CraCore/DesktopIcon.swift	IHDR	a PNG's own
+Packages/CraCore/Sources/CraCore/DesktopSiteIcons.swift	RIFF	a WebP's own
+Packages/CraCore/Sources/CraCore/DesktopSiteIcons.swift	WEBP	a WebP's own
+Packages/CraCore/Sources/CraCore/DesktopSiteIcons.swift	BM	a bitmap's own
 Packages/CraCore/Sources/CraCore/DesktopLanguage.swift	*	names of the environment's
 Packages/CraCore/Sources/CraCore/DesktopLibrary.swift	Default	Chromium's folder for the default profile
 Packages/CraCore/Sources/CraCore/DesktopLoginItem.swift	*	a file the desktop reads
