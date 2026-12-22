@@ -112,6 +112,13 @@ final class Shared {
     /// The engine has said so; and the home page's button asked for it.
     var knowsDefaultBrowser = false
     @ObservationIgnored var homeSetsDefault = false
+    /// Try It for a Week was pressed, and what had the links then.
+    @ObservationIgnored var triesDefault = false
+    @ObservationIgnored var browserBefore: String?
+    /// Its name, by what the system calls it: a file to read.
+    @ObservationIgnored var browserNames: [String: String] = [:]
+    /// The desktop's own picture (Wallpaper.swift).
+    var wallpaper: Wallpaper.File?
     /// Goes up as Cra is put among the login items or taken off.
     var loginTurns = 0
     var appIconTurns = 0
@@ -137,6 +144,10 @@ final class Shared {
     @ObservationIgnored private var littlePlaces: [UUID: CGRect] = [:]
     /// Of those, the ones that open with the command bar up.
     @ObservationIgnored private var barComing: Set<UUID> = []
+    /// Settings and the import have windows of their own (Shell+Panel.swift): the engine says it makes them.
+    @ObservationIgnored let makesPanels = ProcessInfo.processInfo.environment["CRA_PANELS"] == "1"
+    @ObservationIgnored var panelsComing: [UUID: PanelWindow] = [:]
+    @ObservationIgnored var panelsLeaving: Set<UUID> = []
     /// Which window has a tab's page (PageElsewhere).
     @ObservationIgnored var holders: [UUID: UUID] = [:]
     /// Just come to the front: the one in use once its call is over.
@@ -171,8 +182,8 @@ final class Shared {
 
     /// The window in use, else any: for what belongs to none.
     var current: Shell? { windows[store.activeWindowID] ?? browsers.values.first ?? windows.values.first }
-    /// The windows with a session of the store's: all but the Little Windows.
-    var browsers: [UUID: Shell] { windows.filter { $0.value.little == nil } }
+    /// The windows with a session of the store's: all but the Little Windows and the panels.
+    var browsers: [UUID: Shell] { windows.filter { $0.value.little == nil && $0.value.panel == nil } }
 
     /// A picture's number (Shell+Capture.swift).
     func nextCapture() -> Int {
@@ -197,14 +208,19 @@ final class Shared {
     /// engine's own idea, with nothing to show yet.
     func open(incognito: Bool) -> (shell: Shell, fresh: Bool) {
         // Asked for in this order.
-        if !incognito, let next = coming.first(where: { id in littlesComing[id] != nil || store.prefs.windows.contains { $0.id == id && !$0.isIncognito } }),
-           let start = littlesComing.removeValue(forKey: next) {
+        if !incognito, let next = coming.first(where: { id in littlesComing[id] != nil || panelsComing[id] != nil || store.prefs.windows.contains { $0.id == id && !$0.isIncognito } }),
+           panelsComing[next] == nil, let start = littlesComing.removeValue(forKey: next) {
             coming.removeAll { $0 == next }
             let shell = Shell(self, window: next, little: start)
             windows[next] = shell
             littlePlaces[next] = start.place
             if start.page == nil { shell.within { shell.openLittleBar() } }
             return (shell, false)
+        }
+        if !incognito, let next = coming.first(where: { id in panelsComing[id] != nil || store.prefs.windows.contains { $0.id == id && !$0.isIncognito } }),
+           let panel = panelsComing.removeValue(forKey: next) {
+            coming.removeAll { $0 == next }
+            return (open(panel: panel, as: next), false)
         }
         let first = windows.isEmpty
         let waiting = { (w: WindowSession) in w.isIncognito == incognito && self.windows[w.id] == nil }
@@ -221,8 +237,13 @@ final class Shared {
         let shell = Shell(self, window: session.id)
         windows[session.id] = shell
         store.activeWindowID = session.id
+        arrived(session.id)
         // A fresh install (AppDelegate.needsOnboarding).
         if first, !incognito, !store.settings.hasSeenImportPrompt, store.allTabs().count <= 2 { shell.importFlow = ImportFlow(self, firstRun: true) }
+        if makesPanels, shell.importFlow != nil {
+            windows[session.id] = nil
+            return (openFirstLaunch(shell), false)
+        }
         let launch = LaunchStart.launch(firstRun: shell.importFlow != nil, automaticUpdate: false, withLinks: false)
         if first, !incognito, LaunchStart.startsOnNewTab(enabled: store.settings.startOnNewTab, launch: launch) {
             store.selectTab(nil, window: session.id)
@@ -257,7 +278,8 @@ final class Shared {
 
     /// Where a new window goes; nothing: anywhere.
     func place(of shell: Shell) -> CGRect {
-        shell.little != nil ? littlePlaces.removeValue(forKey: shell.window) ?? .zero : store.window(shell.window).frame.map(NSRectFromString) ?? .zero
+        if let panel = shell.panel { return CGRect(origin: .zero, size: panel.kind.size) }
+        return shell.little != nil ? littlePlaces.removeValue(forKey: shell.window) ?? .zero : store.window(shell.window).frame.map(NSRectFromString) ?? .zero
     }
 
     /// The engine is asked for a window, `id`'s.
@@ -310,6 +332,11 @@ final class Shared {
     func closed(_ window: UUID) {
         guard let shell = windows[window] else { return }
         shell.answer(nil)
+        closed(panelsOf: window, shell)
+        if shell.panel != nil {
+            told[window] = nil
+            return
+        }
         if shell.little != nil {
             shell.archiveLittle()
             windows[window] = nil
@@ -358,6 +385,7 @@ final class Shared {
             let active = store.activeWindowID
             return windows.map { id, shell in
                 (id, shell.within {
+                    if shell.panel != nil { return shell.state }
                     if shell.little == nil {
                         shell.settlePeeks()
                         shell.settlePicks()
@@ -393,6 +421,7 @@ final class Shared {
         }
         asks.forEach(run)
         readerShows()
+        settlePanels()
     }
 
     /// `telling`: false for a call that nearly always changes nothing; what it does change is told by the watch.

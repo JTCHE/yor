@@ -40,6 +40,9 @@
 #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/views/chrome_layout_provider.h"
+#include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/views/frame/browser_widget.h"
 #include "chrome/browser/ui/views/frame/contents_web_view.h"
 #include "chrome/browser/ui/views/frame/multi_contents_view.h"
 #include "chrome/common/chrome_isolated_world_ids.h"
@@ -780,10 +783,21 @@ CraView::CraView(BrowserWindowInterface* browser)
   const std::optional<base::DictValue> state = ShellState();
   const base::DictValue* little = state ? state->FindDict("little") : nullptr;
   little_ = little != nullptr;
-  minimum_ = !little ? kMinimum : little->FindBool("card").value_or(false) ? first_frame_.size() : kLittleMinimum;
+  if (const base::ListValue* grows = little ? little->FindList("grows") : nullptr) {
+    for (const base::Value& scale : *grows) {
+      grows_.push_back(static_cast<float>(scale.GetIfDouble().value_or(1)));
+    }
+  }
+  // A window that is only Settings, or the import: its size is its own.
+  fixed_ = state && state->FindString("panel");
+  if (fixed_) {
+    const gfx::Rect room = display::Screen::Get()->GetDisplayForNewWindows().work_area();
+    first_frame_.set_origin(gfx::Point(room.x() + std::max(0, (room.width() - first_frame_.width()) / 2), room.y() + std::max(0, (room.height() - first_frame_.height()) / 2)));
+  }
+  minimum_ = fixed_ ? first_frame_.size() : !little ? kMinimum : little->FindBool("card").value_or(false) ? first_frame_.size() : kLittleMinimum;
 #if BUILDFLAG(IS_WIN)
   // Windows adds its frame to the smallest size, which would then be more than the card's own.
-  if (little && minimum_ == first_frame_.size()) {
+  if ((little || fixed_) && minimum_ == first_frame_.size()) {
     minimum_ = gfx::Size(1, 1);
   }
 #endif
@@ -1132,6 +1146,14 @@ std::optional<base::DictValue> CraView::ShellState() const {
 void CraView::AddedToWidget() {
   WebView::AddedToWidget();
   widget_.Observe(GetWidget());
+  if (fixed_) {
+    GetWidget()->widget_delegate()->SetCanResize(false);
+    GetWidget()->widget_delegate()->SetCanMaximize(false);
+  }
+  if (!grows_.empty()) {
+    growth_ = Growth::Of(GetWidget(), std::exchange(grows_, {}));
+  }
+  glass_ = std::make_unique<Glass>(GetWidget(), base::BindRepeating(&CraView::TellWindow, base::Unretained(this)));
   active_ = GetWidget()->IsActive();
   keyboard_ = std::make_unique<Keyboard>(this);
   if (web_contents()) {
@@ -1168,6 +1190,8 @@ bool CraView::PageFillsScreen() const {
 void CraView::RemovedFromWidget() {
   DropFindBars();
   covered_.reset();
+  glass_.reset();
+  growth_.reset();
   widget_.Reset();
   keyboard_.reset();
   frame_timer_.Stop();
@@ -1243,6 +1267,9 @@ void CraView::SetInterface(Interface interface) {
     interface_.Run("onState", ShellLibrary::Get().state(window_));
     told_window_.clear();
     TellWindow();
+    if (growth_) {
+      growth_->Start();
+    }
   }
 }
 
@@ -1254,6 +1281,8 @@ void CraView::TellWindow() {
   std::string json = Json(base::DictValue()
                               .Set("active", active_)
                               .Set("maximized", GetWidget()->IsMaximized())
+                              .Set("behind", glass_ ? glass_->Behind() : "opaque")
+                              .Set("blurs", PageBlurs::Can())
                               .Set("hovered", buttons_->Hovered())
                               .Set("pressed", buttons_->Pressed()));
   if (json != told_window_) {
@@ -1288,6 +1317,13 @@ void CraView::OnInterfaceMessage(const std::string& json) {
         Relayout();
       }
     }
+  } else if (*verb == "peekTug") {
+    if (const std::vector<gfx::Rect> at = ReadRects(*command, "at"); at.size() == 1) {
+      peek_card_ = at.front();
+      peek_tug_ = static_cast<float>(command->FindDouble("x").value_or(0));
+      peek_size_ = static_cast<float>(command->FindDouble("y").value_or(1));
+      PutPages();
+    }
   } else if (*verb == "pageScale") {
     page_scale_ = gfx::Vector2dF(command->FindDouble("x").value_or(1), command->FindDouble("y").value_or(1));
     PutPages();
@@ -1299,6 +1335,21 @@ void CraView::OnInterfaceMessage(const std::string& json) {
     drags_ = ReadRects(*command, "at");
     controls_ = ReadRects(*command, "but");
     drags_over_ = command->FindBool("over").value_or(false);
+  } else if (*verb == "glass") {
+    if (glass_) {
+      ShapeGlass();
+      glass_->Show(command->FindBool("on").value_or(false), command->FindBool("dark").value_or(false));
+    }
+  } else if (*verb == "glassPanels") {
+    std::vector<float> corners;
+    if (const base::ListValue* list = command->FindList("corners")) {
+      for (const base::Value& corner : *list) {
+        corners.push_back(static_cast<float>(corner.GetIfDouble().value_or(0)));
+      }
+    }
+    page_blurs_.Show(this, ReadRects(*command, "at"), corners);
+    Stack();
+    Relayout();
   } else if (*verb == "windowButtons") {
     buttons_->Place(ReadRects(*command, "at"));
   } else if (*verb == "dropFiles") {
@@ -1719,7 +1770,25 @@ gfx::RoundedCornersF CraView::peek_corners() const {
   return peek_bar_ ? gfx::RoundedCornersF(0, 0, kCorner, kCorner) : gfx::RoundedCornersF(kCorner);
 }
 
+void CraView::ShapeGlass() {
+  if (!glass_ || !parent()) {
+    return;
+  }
+  const gfx::Rect window = ConvertRectToWidget(GetLocalBounds());
+  gfx::Rect page = page_bounds_.value_or(gfx::Rect());
+  page.Offset(window.OffsetFromOrigin());
+  float corner = 0;
+#if BUILDFLAG(IS_LINUX)
+  // BrowserFrameViewLinux::GetRestoredCornerRadiusDip: the frame's own, where the window stands by itself.
+  if (BrowserView* view = BrowserView::GetBrowserViewForBrowser(browser_); view && !GetWidget()->IsMaximized() && !view->browser_widget()->tiled()) {
+    corner = ChromeLayoutProvider::Get()->GetCornerRadiusMetric(views::Emphasis::kHigh);
+  }
+#endif
+  glass_->Shape(window, corner, page);
+}
+
 void CraView::PutPagesSoon() {
+  ShapeGlass();
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce(&CraView::PutPages, weak_factory_.GetWeakPtr()));
 }
 
@@ -1738,7 +1807,11 @@ void CraView::PutPages() {
     view->SetBackgroundVisible(peek || page_scale_ == kWhole);
     if (view->web_contents()) {
       aura::Window* window = view->web_contents()->GetNativeView();
-      const gfx::Transform standing = Standing(peek ? kWhole : page_scale_, centre, window->bounds().origin());
+      gfx::Transform standing = Standing(peek ? gfx::Vector2dF(peek_size_, peek_size_) : page_scale_,
+                                         peek ? gfx::RectF(ConvertRectToWidget(peek_card_)).CenterPoint() : centre, window->bounds().origin());
+      if (peek) {
+        standing.PostTranslate(peek_tug_, 0);
+      }
       if (window->transform() != standing) {
         window->SetTransform(standing);
       }
@@ -2218,6 +2291,8 @@ void CraView::ShowTabs() {
     peek_ = tabs->peek;
     peek_bounds_.reset();
     peek_seen_ = false;
+    peek_tug_ = 0;
+    peek_size_ = 1;
     std::erase_if(peek_tabs_, [&](const auto& pair) { return !tabs->urls.contains(pair.first); });
     std::erase_if(peek_states_, [&](const auto& pair) { return !tabs->urls.contains(pair.first); });
   }
@@ -2608,6 +2683,7 @@ void CraView::Stack() {
       }
     }
   }
+  page_blurs_.Stack(this);
   // The window Views clips it with has the same bounds and is in front of the page as well.
   aura::Window* window = web_contents()->GetNativeView();
   if (window->parent() && window->parent() != GetWidget()->GetNativeWindow()) {

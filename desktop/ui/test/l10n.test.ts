@@ -132,7 +132,7 @@ function plain(file: string): string[] {
 }
 
 it("draws nothing that skips the translations", () => {
-  // demo.ts is the stand-in shell.
-  const files = readdirSync("src").filter((f) => /\.(svelte|ts)$/.test(f) && !/^(demo|virtual\.d|l10n)\.ts$/.test(f));
+  // demo.ts is the stand-in shell, homeLight.ts shaders.
+  const files = readdirSync("src").filter((f) => /\.(svelte|ts)$/.test(f) && !/^(demo|homeLight|virtual\.d|l10n)\.ts$/.test(f));
   expect(files.flatMap(plain)).toEqual([]);
 });

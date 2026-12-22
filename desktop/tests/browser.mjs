@@ -12,7 +12,7 @@ mkdirSync(`${out}/data`, { recursive: true });
 /** Past the first launch, but for the test that is about it. */
 /** Without the developer bar a page of this computer has by itself. */
 export const settled = { hasSeenImportPrompt: true, disabledDefaultDeveloperHosts: ["127.0.0.1", "localhost"] };
-if (process.env.TEST !== "onboarding_test" && !existsSync(`${out}/data/settings.json`)) writeFileSync(`${out}/data/settings.json`, JSON.stringify(process.env.TEST === "developer_test" ? { hasSeenImportPrompt: true } : settled));
+if (!["onboarding_test", "panels_test"].includes(process.env.TEST) && !existsSync(`${out}/data/settings.json`)) writeFileSync(`${out}/data/settings.json`, JSON.stringify(process.env.TEST === "developer_test" ? { hasSeenImportPrompt: true } : settled));
 
 /** What the test's own server answers, by path (a page, a film, `{ type, body }` or a redirect `{ to }`); what it was asked for, as "host/path"; and the cookies each came with. */
 export const pages = {};
@@ -143,10 +143,11 @@ export async function another(name, env = {}) {
 }
 
 let browser;
+/** Settings, the import and the first launch are over the page here; panels_test, with CRA_PANELS=1, has the windows a person gets. */
 export async function start(...more) {
   browser = spawn(process.argv[2], [`--remote-debugging-port=${PORT}`, "--remote-allow-origins=*", ...(process.env.BARE ? [] : ["--no-first-run", "--no-default-browser-check"]), ...(process.env.GPU ? [] : ["--disable-gpu"]), "--password-store=basic",
     "--window-size=1200,760", "--window-position=20,20", ...more, ...(process.env.CHROME_FLAGS ?? "").split(" ").filter(Boolean)],
-    { env: { ...process.env, CRA_DATA_DIR: `${out}/data` }, stdio: ["ignore", "inherit", "inherit"] });
+    { env: { CRA_PANELS: "0", ...process.env, CRA_DATA_DIR: `${out}/data` }, stdio: ["ignore", "inherit", "inherit"] });
   const mine = browser;
   mine.gone = new Promise((done) => mine.once("exit", (code, signal) => { mine.ended = `${code ?? signal}`; done(); }));
   const ui = await until("Cra's interface opens", async () => { if (browser.ended) throw new Error(`the browser ended: ${browser.ended}`); return target((url) => url.startsWith("chrome://yor")); });

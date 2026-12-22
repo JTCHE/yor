@@ -42,7 +42,7 @@ extension Shell {
                          playing: entry.playing, previous: entry.hasPrevious, next: entry.hasNext, video: entry.hasVideo, volume: entry.volume,
                          call: entry.call.map { call in PlayerCall.Button.allCases.map { .init(action: $0.rawValue, symbol: call.symbol($0), help: call.enabled($0) ? call.help($0) : nil) } },
                          island: island ? .init(entry, tabTitle: title, artwork: shared.artworks[entry.media?.artworkURL(forPixels: DesktopIsland.pixels)]) : nil)
-        }, island: island ? true : nil, look: DesktopPlayerLook(theme: store.focusedSpace.theme, systemDark: systemDark, forcedDark: forcedDark, tint: store.settings.nowPlayingTint))
+        }, island: island ? true : nil, look: DesktopPlayerLook(theme: store.focusedSpace.theme, systemDark: systemDark, forcedDark: forcedDark, tint: store.settings.nowPlayingTint, translucent: store.settings.translucentSidebar))
     }
 
     /// `title` pressed on the card of the tab `id`; "volume": `x`.

@@ -21,7 +21,7 @@
   import SettingsArt from "./SettingsArt.svelte";
   import mark from "../../brand/yor-mark.svg?url";
 
-  let { settings, spaces = [], send }: { settings: SettingsState; spaces?: { id: string; title: string }[]; send: (c: Command) => void } = $props();
+  let { settings, spaces = [], windowed = false, send }: { /** It has a window of its own, which it fills. */ windowed?: boolean; settings: SettingsState; spaces?: { id: string; title: string }[]; send: (c: Command) => void } = $props();
   const close = () => send({ do: "closeSettings" });
   const go = (title: string) => { stop(); send({ do: "openSettings", title }); };
   const tab = $derived(settings.tabs.find((t) => t.id === settings.tab) ?? settings.tabs[0]!);
@@ -175,9 +175,9 @@
 
 <!-- On the window: a field that goes leaves the keyboard to nothing. -->
 <svelte:window onkeydowncapture={(e) => { if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "f") { e.preventDefault(); e.stopPropagation(); searching = true; } }} onkeydown={(e) => { if (e.key === "Escape" && !e.defaultPrevented) close(); }} />
-<div class="veil" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) close(); }}>
+<div class={["veil", { windowed }]} role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) close(); }}>
   <div class="window" role="dialog" aria-label={t("Settings")} tabindex="-1" {@attach focus}>
-    <button class="shut" aria-label={t("Close Settings")} onclick={close}><Icon name="close" size={13} line={1.7} /></button>
+    {#if !windowed}<button class="shut" aria-label={t("Close Settings")} onclick={close}><Icon name="close" size={13} line={1.7} /></button>{/if}
     <button class={["find", { on: searching }]} title={t("Search Settings (Ctrl+F)")} aria-label={t("Search Settings")} onclick={() => (searching ? endSearch() : (searching = true))}><Icon name="search" size={14} line={1.5} /></button>
     {#if searching}
       <div class="tabs"><label class="seek"><Icon name="search" size={13} /><input value={sought} {@attach focus} oninput={(e) => seek(e.currentTarget.value)} onkeydown={searchKey} placeholder={t("Search every setting")} aria-label={t("Search every setting")} spellcheck="false" autocomplete="off" />
@@ -275,6 +275,7 @@
   .window { --line: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.1)); --dim: light-dark(rgb(0 0 0 / 0.5), rgb(255 255 255 / 0.55)); --accent: light-dark(#007aff, #0a84ff);
     position: relative; display: flex; flex-direction: column; width: min(864px, 100vw - 40px); height: min(650px, 100vh - 40px); border-radius: 12px; overflow: hidden; outline: 0; font-size: 13px;
     color: light-dark(rgb(0 0 0 / 0.85), rgb(255 255 255 / 0.85)); background: light-dark(#ececec, #282828); box-shadow: 0 24px 88px rgb(0 0 0 / 0.41), 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.2), rgb(255 255 255 / 0.2)); }
+  .windowed .window { width: 100%; height: 100%; border-radius: 0; box-shadow: none; }
   .shut { position: absolute; left: 12px; top: 10px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color: var(--dim); }
   .shut:hover { background: var(--line); }
   :global(.rightClose) .shut { left: auto; right: 12px; }
@@ -285,6 +286,7 @@
   strong { position: absolute; top: 0; left: 0; right: 0; font-weight: 700; line-height: 28px; text-align: center; color: var(--dim); pointer-events: none; }
   .find { position: absolute; right: 8px; top: 0; z-index: 1; display: grid; place-items: center; width: 28px; height: 28px; color: var(--dim); }
   :global(.rightClose) .find { right: auto; left: 8px; top: 7px; }
+  .windowed .find { z-index: 5; }
   .find.on { color: var(--accent); }
   .seek { display: flex; align-items: center; gap: 6px; box-sizing: border-box; width: 360px; height: 30px; margin-top: 8px; padding: 0 10px; border-radius: 7px; color: var(--dim); background: light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.05)); box-shadow: inset 0 0 0 1px var(--line); }
   .seek input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: light-dark(#000, #fff); font: 13px var(--font); user-select: text; }

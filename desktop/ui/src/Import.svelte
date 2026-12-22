@@ -9,7 +9,7 @@
   import { moves } from "./motion";
   import Glyph, { type GlyphName } from "./ImportGlyph.svelte";
 
-  let { state: s, send }: { state: ImportState; send: (c: Command) => void } = $props();
+  let { state: s, windowed = false, send }: { /** It has a window of its own, which it fills. */ windowed?: boolean; state: ImportState; send: (c: Command) => void } = $props();
   const act = (title: string, more: { url?: string; name?: string; n?: number; on?: boolean } = {}) => send({ do: "importing", title, ...more });
   const logos = import.meta.glob<string>("../../../resources/browsers/*.png", { eager: true, import: "default", query: "?url" });
   const logo = (id: string) => Object.entries(logos).find(([path]) => path.endsWith(`/${id}.png`))?.[1];
@@ -21,7 +21,7 @@
   const reveal = (v: number) => (intro ? `opacity: ${v}; transform: translateY(${8 * (1 - v)}px)` : "");
   const order = ["cover", "defaultBrowser", "privacy", "source", "unlock", "file", "spaces", "progress", "result", "pins", "personalize", "outro"];
   let wide = $state(1240), high = $state(800);
-  const fit = $derived(Math.min(1, (wide - 16) / 928, (high - 16) / 544));
+  const fit = $derived(windowed ? Math.min(wide / 928, high / 544) : Math.min(1, (wide - 16) / 928, (high - 16) / 544));
   /** Where the steps slide: on to the left, back to the right. */
   let last = 0, way = $state(1);
   $effect.pre(() => { const now = order.indexOf(s.step); if (now !== last) way = now > last ? 1 : -1; last = now; });
@@ -67,7 +67,7 @@
   </button>
 {/snippet}
 
-<div class={["veil", { first }]} role="presentation" style:background={first?.palette.ground}>
+<div class={["veil", { first, windowed }]} role="presentation" style:background={windowed ? undefined : first?.palette.ground}>
   <div class="window" role="dialog" aria-label={t("Import")} tabindex="-1" style:zoom={fit} {@attach focus}>
     {#if s.step !== "outro"}<ImportArt state={s} />{/if}
     {#key s.step}
@@ -202,7 +202,7 @@
       </div>
     {/if}
     {#if intro}<Intro bind:cover over={() => act("introOver")} />{/if}
-    {#if closes}<button class="close" aria-label={t("Close")} onclick={() => act("close")}><svg width="13" height="13" viewBox="0 0 13 13" stroke="currentColor" stroke-width="1.200" stroke-linecap="round" aria-hidden="true"><path d="m1.500 1.500 10 10M11.500 1.500l-10 10" /></svg></button>{/if}
+    {#if closes && !windowed}<button class="close" aria-label={t("Close")} onclick={() => act("close")}><svg width="13" height="13" viewBox="0 0 13 13" stroke="currentColor" stroke-width="1.200" stroke-linecap="round" aria-hidden="true"><path d="m1.500 1.500 10 10M11.500 1.500l-10 10" /></svg></button>{/if}
   </div>
 </div>
 
@@ -214,6 +214,7 @@
     --rowHover: light-dark(rgb(0 0 0 / 0.04), rgb(255 255 255 / 0.11)); --rowLine: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.16)); --hover: rgb(from var(--ink) r g b / 0.04); --serif: "New York", ui-serif, Georgia, "Noto Serif", "Source Serif 4", serif;
     position: relative; box-sizing: border-box; width: 928px; height: 544px; border-radius: 12px; overflow: hidden; outline: 0; color: var(--title); background: var(--back);
     box-shadow: 0 24px 80px rgb(0 0 0 / 0.45), 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.2), rgb(255 255 255 / 0.2)); }
+  .windowed .window { border-radius: 0; box-shadow: none; }
   section { position: absolute; left: 32px; top: 0; width: 442px; height: 544px; }
   h1 { position: absolute; top: 56px; margin: 0; width: 440px; height: 36px; font: 400 29px/36px var(--serif); letter-spacing: -0.6px; white-space: nowrap; }
   .subtitle { position: absolute; top: 104px; margin: 0; width: 431px; font-size: 15px; line-height: 20.500px; color: var(--body); }

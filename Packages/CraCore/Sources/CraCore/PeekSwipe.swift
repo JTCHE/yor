@@ -59,6 +59,7 @@ public struct PeekSwipe: Sendable {
     public static let settleCurve = PeekLayout.Curve(1.0 / 3, 2.0 / 3, 2.0 / 3, 1)
     /// Travel before the swipe decides whether it is sideways (LittleBarSwipe's, the space swipe's 6 pt and 1.2×).
     static let slop: CGFloat = 6
+    static let sideways: CGFloat = 1.2
 
     public enum State: Equatable, Sendable {
         /// No fingers down.
@@ -121,7 +122,7 @@ public struct PeekSwipe: Sendable {
         if state == .tracking, before < Self.closeTravel, travelX >= Self.closeTravel, direction > 0 { crossedClose = true }
         if state == .undecided {
             guard max(abs(travelX), abs(travelY)) > Self.slop else { return false }
-            state = abs(travelX) > abs(travelY) * 1.2 && travelX > 0 ? .tracking : .ignored
+            state = abs(travelX) > abs(travelY) * Self.sideways && travelX > 0 ? .tracking : .ignored
         }
         return state == .tracking
     }

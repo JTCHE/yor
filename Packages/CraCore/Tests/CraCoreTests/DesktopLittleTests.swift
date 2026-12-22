@@ -119,6 +119,13 @@ import CoreGraphics
         #expect(rows.allSatisfy { $0.fill.hasPrefix("#") && !$0.ink.isEmpty })
     }
 
+    /// Arc's: 24 % of its size on the first frame, all of it within 0.14 s.
+    @Test func itGrowsOutOfThePointer() {
+        let growth = DesktopLittle.growth
+        #expect(abs(growth[0] - 0.24) < 0.015)
+        #expect(growth.last == 1 && (12...17).contains(growth.count) && zip(growth, growth.dropFirst()).allSatisfy { $0 < $1 })
+    }
+
     @Test func itsColours() {
         let dark = DesktopLittle(card: false, dark: true, now: now).tones(space: SpaceTheme.presets[0]), light = DesktopLittle(card: false, dark: false, now: now).tones(space: SpaceTheme.presets[0])
         #expect(!dark.light && dark != light)

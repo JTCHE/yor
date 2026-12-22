@@ -44,6 +44,8 @@ public enum DesktopHome {
         public var power: String
         /// The space's colour as text: See What's New.
         public var accent: String
+        /// The space's colours, vivid, for the light the page comes in with: a dark or muted one would dim it (RiseHomeView.vivid).
+        public var lights: [String]
     }
 
     /// - Parameters:
@@ -67,7 +69,11 @@ public enum DesktopHome {
             veil: over.map { "rgb(\($0.veilWhite ? "255 255 255" : "0 0 0") / \($0.veilAlpha))" },
             mark: HomeMark.tones(hue: power.hue, saturation: power.saturation, brightness: power.brightness)
                 .map { DesktopPalette.css(rgb(hue: $0.hue, saturation: $0.saturation, brightness: $0.brightness)) },
-            power: DesktopPalette.css(vivid), accent: DesktopPalette.css(RGB(accent.r, accent.g, accent.b)))
+            power: DesktopPalette.css(vivid), accent: DesktopPalette.css(RGB(accent.r, accent.g, accent.b)),
+            lights: colors.compactMap(HexColor.components).map {
+                let c = HomeMark.vivid(red: $0.r, green: $0.g, blue: $0.b)
+                return DesktopPalette.css(rgb(hue: c.hue, saturation: c.saturation, brightness: c.brightness))
+            })
     }
 
     /// NSColor(hue:saturation:brightness:), each 0...1.
@@ -127,8 +133,8 @@ public enum DesktopHome {
         }
     }
 
-    /// Backgrounds this system can show: the desktop's own picture can't be read here.
-    public static let backgrounds = HomeBackground.menuKinds.filter { $0 != .wallpaper }
+    /// Backgrounds this desktop can show: its own picture only where that can be read (DesktopWallpaper).
+    static func backgrounds(wallpaper: Bool) -> [HomeBackground.Kind] { HomeBackground.menuKinds.filter { $0 != .wallpaper || wallpaper } }
 
     /// RiseHomeView.pageMenu: a right-click on the page. `isPrivate`: an incognito or Blank Window.
     public static func menu(_ choices: HomePageChoices, row: HomeSpaceSites, ownSites: Bool, isPrivate: Bool) -> [Row] {
@@ -141,11 +147,11 @@ public enum DesktopHome {
     }
 
     /// RiseHomeView.cornerMenu's first rows, over the page's own: none in an incognito or Blank Window.
-    public static func corner(_ background: HomeBackground?, isPrivate: Bool) -> [Row] {
+    public static func corner(_ background: HomeBackground?, isPrivate: Bool, wallpaper: Bool = false) -> [Row] {
         guard !isPrivate else { return [] }
         let ticked = background?.ticked ?? .none
         func row(_ kind: HomeBackground.Kind) -> Row { Row("background.\(kind.rawValue)", kind.title, on: kind == ticked) }
-        let drawn = backgrounds.filter { $0 != .none } + (background?.hasPicture == true ? [.picture] : [])
+        let drawn = backgrounds(wallpaper: wallpaper).filter { $0 != .none } + (background?.hasPicture == true ? [.picture] : [])
         return [Row("editTheme", L10n.tr("Edit Theme…")),
                 Row(nil, L10n.tr("Background"), under: [[row(.none)], drawn.map(row), [Row("choosePicture", L10n.tr("Choose a Picture…"))]])]
     }
@@ -162,7 +168,7 @@ public enum DesktopHome {
                 guard let extra = HomeExtra(rawValue: parts[1]) else { return nil }
                 self = .toggle(extra)
             case ("background", 2):
-                guard let kind = HomeBackground.Kind(rawValue: parts[1]), kind == .picture || DesktopHome.backgrounds.contains(kind) else { return nil }
+                guard let kind = HomeBackground.Kind(rawValue: parts[1]) else { return nil }
                 self = .background(kind)
             case ("addWebsite", 1): self = .addWebsite
             case ("ownSites", 1): self = .ownSites

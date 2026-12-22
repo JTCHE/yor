@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { blursPage } from "./glass";
   import { t } from "./l10n";
   import Dock from "./Dock.svelte";
   import { shownAddress } from "./address";
@@ -38,11 +39,13 @@
   import SpaceIcon from "./SpaceIcon.svelte";
   import TabRow, { arrives, departs, drag, endDrag, land, overEnd } from "./TabRow.svelte";
 
-  let { shell, appMenuHere, space, tab, width, pager, still, send, open, settled, gone }: {
+  let { shell, appMenuHere, space, tab, width, pager, still, send, open, settled, gone, glassy = false }: {
     shell: ShellState; /** Not at the end of a page's bar. */ appMenuHere: boolean; space: Space; tab?: Row; width: number; pager: Pager; /** The Library uncovers it: it is there at once. */ still: boolean; send: (c: Command) => void;
     open: (items: MenuItem[], x: number, y: number, up?: boolean) => void;
     /** It stopped moving; `docked` when it came from over the page. */
     settled: (docked: boolean) => void;
+    /** Held out, it is a glass over the page [SidebarGlass]. */
+    glassy?: boolean;
     /** It is out of sight. */
     gone: () => void;
   } = $props();
@@ -86,6 +89,9 @@
   const floats = $derived(!!shell.floating && !shell.sidebar);
   let node = $state<HTMLElement>();
   let docking = $state(false), was = false;
+  // Opaque while it slides: the page's blur stays where it is.
+  let landed = $state(false);
+  const clear = $derived(glassy && floats && landed && !docking);
   $effect.pre(() => {
     const now = floats;
     if (was && !now && shell.sidebar && node) {
@@ -135,16 +141,17 @@
 
 {#snippet newTab()}<button class={["new", { active: shell.bar && !shell.bar.push.text && (!space.selectedTab || tab), ringed: shell.ring === "newTab" }]} onclick={() => perform("newTab")}><Icon name="plus" line={1.5} />{t("New Tab")}</button>{/snippet}
 
-<aside data-pages class={{ floating: floats, docking, right }} style:width="{width}px" bind:this={node} in:enter|global out:leave|global onintroend={() => settled(false)} onoutroend={gone}
+<aside data-pages class={{ floating: floats, docking, right }} style:width="{width}px" bind:this={node} in:enter|global out:leave|global onintrostart={() => (landed = false)} onintroend={() => { landed = true; settled(false); }} onoutrostart={() => (landed = false)} {@attach blursPage(() => clear, () => shell.floating?.corner ?? 12, send)} onoutroend={gone}
   style:--edge={space.palette.floatingDark ? (shell.floating?.edge ?? 0) : 0} style:--rest="{shell.floating?.margin ?? 5}px" style:--corner="{shell.floating?.corner ?? 12}px" onpointermove={near} onpointerleave={() => hovers(false)}>
-  {#if floats || docking}<div class="ground" style:background={space.palette.ground}>
+  {#if glassy && floats}<div class="ground glass" style:background={space.palette.glass!.blurred}></div>{/if}
+  {#if floats || docking}<div class={["ground", { clear }]} style:background={space.palette.ground}>
     {#if space.palette.grain}<i style:background-image="url(./grain/{space.palette.grain.texture}.png)" style:opacity={space.palette.grain.opacity} style:mix-blend-mode={space.palette.grain.blend}></i>{/if}
   </div>{/if}
   <header data-drag class={{ caption: shell.caption, headless, topped, lowered }}>
     {#if !shell.caption}<Lights {send} />{/if}
-    {#if !narrow && !headless}<button class="toggle" data-control aria-label={t("Hide Sidebar")} onclick={() => perform("toggleSidebar")}><Icon name="sidebar" /></button>{/if}
+    {#if !narrow && !headless}<button class="toggle" data-control aria-label={t("Hide Sidebar")} title={t("Hide Sidebar") + (shell.tipKeys?.toggleSidebar ? ` (${shell.tipKeys.toggleSidebar})` : "")} onclick={() => perform("toggleSidebar")}><Icon name="sidebar" /></button>{/if}
     <span class="fill"></span>
-    {#if !shell.navigationInBar}<Navigation back={shell.back} forward={shell.forward} {send} />
+    {#if !shell.navigationInBar}<Navigation keys={shell.tipKeys} back={shell.back} forward={shell.forward} {send} />
       {#if shell.refreshMenu}<button class="refreshes" data-control aria-label={t("Refresh Options")} title={t("Refresh Options")} onclick={(e) => { const at = e.currentTarget.getBoundingClientRect(); open(refreshMenu(shell), e.detail ? e.clientX : at.x, e.detail ? e.clientY : at.bottom + 4); }}><Icon name="chevron" size={9} line={2.2} /></button>{/if}{/if}
   </header>
   {#if !shell.addressInBar}<Address {shell} {tab} {send} {open} />{/if}
@@ -212,6 +219,9 @@
   .floating.right { left: auto; right: var(--rest); }
   .docking { z-index: 2; }
   .ground { position: absolute; inset: 0; z-index: -1; isolation: isolate; border-radius: inherit; overflow: hidden; }
+  /* [FloatingSidebar] its cover holds 0.04 s, then goes in 0.08. */
+  .ground.clear { opacity: 0; transition: opacity 0.08s 0.04s; }
+  .ground.glass { backdrop-filter: blur(30px); }
   .ground i { position: absolute; inset: 0; background-size: 96px; }
   .floating::after { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 1px solid rgb(255 255 255 / var(--edge)); pointer-events: none; }
   /* [FocusRingLayer] */

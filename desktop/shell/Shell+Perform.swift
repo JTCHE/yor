@@ -35,9 +35,9 @@ extension Shell {
     func offers(_ id: String) -> Bool { Self.offers(id, store: store) && (id != "stayOnTop" || shared.windowsFloat) && (id != "setDefaultBrowser" || !shared.isDefaultBrowser) }
 
     /// The command's keys on this keyboard.
-    /// What the sidebar's help shows keys for: a space of the dock, the Library, and Close on the open tab.
+    /// What the sidebar's help shows keys for: a space of the dock, the Library, Close on the open tab, and the buttons at its top.
     var tipKeys: [String: String] {
-        let ids = store.spaceOrder.indices.prefix(9).map { "space\($0 + 1)" } + ["openLibrary", "closeTab", "clearToday"]
+        let ids = store.spaceOrder.indices.prefix(9).map { "space\($0 + 1)" } + ["openLibrary", "closeTab", "clearToday", "toggleSidebar", "goBack", "goForward", "reload"]
         return Dictionary(uniqueKeysWithValues: ids.compactMap { id in shortcut(id).map { (id, $0.display) } })
     }
 
@@ -86,6 +86,7 @@ extension Shell {
 
     /// `held`: the press's Ctrl and Alt, as cra_shell_key has them.
     func perform(_ id: String, held: Int = 0) {
+        if let panel { return perform(panel: panel, id, held: held) }
         guard offers(id), !isOnboarding && asking == nil || id == "closeWindow" else { return }
         store.recordCommandUse(id)
         // Any other command ends the mode before it runs.
@@ -194,7 +195,7 @@ extension Shell {
             guard let current else { break }
             unload(current)
         case "clearToday": store.clearToday(space, playing: audible)
-        case "settings": if settingsPage == nil { open(settings: .general) } else { settingsPage = nil }
+        case "settings": if settingsPage == nil { open(settings: .general) } else if showsSheets { settingsPage = nil } else { shared.showPanel(.settings) }
         case "importData": if importFlow == nil { (settingsPage, importFlow) = (nil, ImportFlow(shared)) }
         case "checkForUpdates":
             settingsPage = nil

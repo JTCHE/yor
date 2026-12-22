@@ -4,7 +4,7 @@
 <script lang="ts">
   import { t } from "./l10n";
   import type { Command, PaneBarState, WindowTold } from "./host";
-  let { dark, bar, told, send }: { dark: boolean; /** The page's bar they are at the end of, in its ink: they fill that bar, and take the pointer up to the window's edges. */ bar?: PaneBarState; told: WindowTold; send: (c: Command) => void } = $props();
+  let { dark, only, bar, told, send }: { /** A window that is only closed. */ only?: "close"; dark: boolean; /** The page's bar they are at the end of, in its ink: they fill that bar, and take the pointer up to the window's edges. */ bar?: PaneBarState; told: WindowTold; send: (c: Command) => void } = $props();
   const buttons = $derived([
     { name: "minimize", label: t("Minimize"), does: "minimizeWindow", path: "M0 5.5H10" },
     { name: "maximize", label: told.maximized ? t("Restore") : t("Maximize"), does: "zoomWindow",
@@ -15,7 +15,7 @@
 </script>
 
 <div class={["caption", { dark, bar, inked: bar?.fill, tall: bar?.developer, away: !told.active }]} style:--on={bar?.ink} data-control>
-  {#each buttons as b (b.name)}
+  {#each buttons.filter((b) => !only || b.name === only) as b (b.name)}
     <button class={[b.name, { hovered: told.hovered === b.name, pressed: told.pressed === b.name }]} data-caption={b.name} tabindex="-1" aria-label={b.label} onclick={() => send({ do: b.does })}>
       <i></i><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" aria-hidden="true"><path d={b.path} /></svg></button>
   {/each}

@@ -248,6 +248,10 @@ void Install() {
   g_install_prompt = &TakeInstallPrompt;
   g_hit_test = &HitTest;
   g_top_edge = &TopEdge;
+  g_clear_frame = [](const views::View* frame) {
+    const CraView* window = CraView::ShowingFor(frame);
+    return window && window->SeesThrough();
+  };
   g_navigation_throttles = [](content::NavigationThrottleRegistry& registry) {
     if (!CraView::TabAnywhere(registry.GetNavigationHandle().GetWebContents()).empty()) {
       registry.AddThrottle(std::make_unique<LinkThrottle>(registry));

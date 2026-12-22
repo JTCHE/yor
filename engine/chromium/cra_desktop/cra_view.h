@@ -26,6 +26,8 @@
 #include "cra_desktop/decisions.h"
 #include "cra_desktop/downloads.h"
 #include "cra_desktop/extensions.h"
+#include "cra_desktop/glass.h"
+#include "cra_desktop/growth.h"
 #include "cra_desktop/panes.h"
 #include "cra_desktop/search_engines.h"
 #include "cra_desktop/wheels.h"
@@ -135,6 +137,10 @@ class CraView : public views::WebView,
   const std::optional<gfx::Rect>& page_bounds() const { return page_bounds_; }
 
   Panes& panes() { return panes_; }
+  // The parts of the interface that are glass over the page.
+  const PageBlurs& page_blurs() const { return page_blurs_; }
+  // The interface lets the desktop through: nothing else of the window's frame is drawn.
+  bool SeesThrough() const { return glass_ && glass_->on(); }
   // Chrome's own view of the active page.
   void PagesGoIn(views::WebView* view);
   // The tab whose page is the window's active one, and whether that is no page at all.
@@ -294,6 +300,8 @@ class CraView : public views::WebView,
   void TakePicture(Page& page);
   void Relayout();
   void PutPages();
+  // Tells the desktop which part of the window shows it.
+  void ShapeGlass();
   // Where the page of the Peek `id`'s tab is, in this view.
   gfx::Rect UnderPeek(const std::string& id);
   // Tells the shell what is under the Peek `id`, so that it finds the link.
@@ -332,6 +340,8 @@ class CraView : public views::WebView,
   gfx::Rect first_frame_;
   gfx::Size minimum_;
   bool little_ = false;
+  // Settings or the import in a window of its own (Shell+Panel.swift).
+  bool fixed_ = false;
   // A Little Window whose page is on its way to a tab: it closes with it gone.
   bool closes_once_given_ = false;
   // Nobody asked the shell for the window, and nothing was looked for in it yet.
@@ -358,12 +368,21 @@ class CraView : public views::WebView,
   std::unique_ptr<WindowButtons> buttons_;
   std::unique_ptr<Covered> covered_;
   std::string told_window_;
+  // A Little Window's way in: its sizes, until it is made.
+  std::vector<float> grows_;
+  std::unique_ptr<Growth> growth_;
+  std::unique_ptr<Glass> glass_;
+  PageBlurs page_blurs_;
   bool active_ = false;
   bool overlay_ = false;
   // The Peek on screen: its page's place and whether that is seen, and its card has a bar.
   std::string peek_;
   std::optional<gfx::Rect> peek_bounds_;
   bool peek_seen_ = false;
+  // Two fingers have its card, `peek_card_` at rest: so far to the side, and so much of its size.
+  float peek_tug_ = 0;
+  float peek_size_ = 1;
+  gfx::Rect peek_card_;
   bool peek_bar_ = false;
   // The tab each Peek is over.
   std::map<std::string, std::string> peek_tabs_;

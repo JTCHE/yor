@@ -3,20 +3,22 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach } from "vitest";
 import App from "../src/App.svelte";
 import { demoHost } from "../src/demo";
-import type { Command, Host, Row, ShellState } from "../src/host";
+import type { Command, Host, Row, ShellState, WindowTold } from "../src/host";
 
 export function theWindow() {
   let app: Record<string, unknown>, shell: Host, now: ShellState;
   const w = {
     /** What the engine says of the fingers on the pad. */
     fingers: (_: { phase: "began" | "ended"; touch: boolean }) => {},
+    /** What the engine says of the window itself. */
+    place: (_: WindowTold) => {},
     sent: [] as Command[],
     get now() { return now; },
     /** The window as the shell would tell it, changed; nothing reaches the stand-in from then on. */
     retell(change: (s: ShellState) => ShellState) {
       unmount(app);
       let told: ((s: ShellState) => void) | undefined;
-      app = mount(App, { target: document.body, props: { host: { listen: (t) => { told = t; t(now = change(now)); }, send: (c) => w.sent.push(c), wheel: (t) => { w.fingers = t; } } } });
+      app = mount(App, { target: document.body, props: { host: { listen: (t) => { told = t; t(now = change(now)); }, send: (c) => w.sent.push(c), wheel: (t) => { w.fingers = t; }, window: (t) => { w.place = (s) => { t(s); flushSync(); }; } } } });
       flushSync();
       return (s: ShellState) => { told!(now = s); flushSync(); };
     },

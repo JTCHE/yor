@@ -16,7 +16,7 @@ import type { BarItem } from "../src/host";
 import { icon as mediaIcon, inPanel, inTile, look as mediaLook, onto, overhang, panelIn, tileSide } from "../src/media";
 import { cardSlot, cardsWidth, column, GlyphMotion, libraryWidth, pageWidth, rail } from "../src/library";
 import { bezier, sidebarEase, springAt } from "../src/motion";
-import { buttonsBeside, cardIn, closing, look, opening, popAt, springEase, standing, stands, still, type Box, type Moment } from "../src/peek";
+import { type Box, buttonsBeside, cardIn, closing, look, type Moment, opening, popAt, pulled, settling, springEase, standing, stands, still, swipedAway, Tug } from "../src/peek";
 import { under } from "../src/hangs";
 import { frame as introAt } from "../src/intro";
 import introSamples from "./intro-samples.json";
@@ -2089,6 +2089,14 @@ describe("a Peek's motion is CraCore's", () => {
   it("fades where it is with Reduce Motion on, out of no link and into none", () => {
     for (const [t, ...at] of samples.stillOpening) near(list(still(card, t! * 1000, false)), at);
     for (const [t, ...at] of samples.stillClosing) near(list(still(card, t! * 1000, true)), at);
+  });
+  it("follows two fingers to the right, goes home, and closes from where they left it", () => {
+    for (const [tug, x, y, w, h, bx, by] of samples.swiped) { const m = pulled(card, tug!), b = buttonsBeside(card)[0]!; near([m.x, m.y, m.w, m.h, b.x + m.aside!.x, b.y + m.aside!.y], [x!, y!, w!, h!, bx!, by!]); }
+    for (const [t, ...at] of samples.swipedClosing) near(list(swipedAway(pulled(card, 9.6), link, t! * 1000)), at);
+    for (const [t, tug] of samples.settling) near([settling(36, t! * 1000)], [tug!]);
+    const right = new Tug(), down = new Tug(), left = new Tug();
+    expect([right.move(4, 0), right.move(96, 5), right.move(-200, 0)]).toEqual([undefined, 6, -6]);
+    expect([down.move(3, 20), down.move(300, 0), left.move(-10, 0), left.move(300, 0)]).toEqual([undefined, undefined, undefined, undefined]);
   });
   it("stands the page 9 px in on every side, on a spring", () => {
     const s = stands(1, 900, 600);
