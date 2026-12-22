@@ -20,6 +20,7 @@
   import { moves, sidebarEase, sidebarMs, spaceMs } from "./motion";
   import { Pager } from "./pager.svelte";
   import { colours as coloursOf } from "./palette";
+  import Navigation from "./Navigation.svelte";
   import NewSpace from "./NewSpace.svelte";
   import Peek from "./Peek.svelte";
   import { allBut, around as cut, cardIn, look as peekLook, popAt, standing, standingMs, stands } from "./peek";
@@ -246,6 +247,8 @@
   const full = $derived(!!shell?.page?.full && !over);
   /** What is over the page is a panel in its middle, away from the strip: that still moves the window. */
   const stripFree = $derived(!!shell?.caption && (!shell.bar || !!shell.home?.searching) && !menu && !picking && !media && !shell.theme && !shell.ring && !shell.switcher && !shell.little);
+  /** The sidebar's own buttons stay at the window's top while it is hidden and no page's bar has them. */
+  const hiddenTops = $derived(!!shell?.caption && !shell.sidebar && !corner && !full && !reveal && !shell.little && !shell.importing);
   /** Everything but the page's place: the page shows through when the interface is in front, and never blinks as it comes or goes. */
   const holes = $derived.by(() => {
     if (!row || !hole) return undefined;
@@ -348,7 +351,7 @@
   $effect(() => {
     const box = page, within = frame;
     if (!box || !within) return;
-    void shell?.sidebar, void shell?.floating, void moved, void column, void library, void panes, void over, void stripFree, void corner;
+    void shell?.sidebar, void shell?.floating, void moved, void column, void library, void panes, void over, void stripFree, void corner, void busy, void shell?.home;
     const rects = (which: string) => [...within.querySelectorAll(which)].filter((e) => !e.closest("[inert]")).map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
     const tell = () => {
       const r = unscaled(box), inBar = rects("[data-bar-sites]")[0];
@@ -357,7 +360,7 @@
         { do: "pageBounds", x: r.x, y: r.y, width: r.width, height: r.height },
         // The button's place in the address field, drawn or not.
         { do: "sites", at: shell?.little ? rects("[data-sites]") : inBar ? [inBar] : beside && !reveal ? [[off + width - 40, off + 50, 28, 28]] : [] },
-        { do: "drag", at: rects(over && stripFree ? ".strip, main [data-drag]" : "[data-drag]"), but: rects("[data-control]"), over: stripFree },
+        { do: "drag", at: rects(over && stripFree && (busy || !shell?.home?.searching) ? ".strip, main [data-drag]" : "[data-drag]"), but: rects("[data-control]"), over: stripFree },
         { do: "windowButtons", at: rects("[data-caption]") },
       ];
       // Every state from the shell comes through here, most with nothing moved.
@@ -494,6 +497,7 @@
     {/if}
     {#if !full && !reveal}<LoadingBar since={shell.loadingSince} tab={tab?.id} dark={space.palette.dark} left={shell.sidebar ? column : inset} right={inset} />{/if}
     {#if shell.caption}<div class="strip" data-drag style:height="{pageTop}px" style:left="{(shell.sidebar || reveal) && !shell.importing?.onboarding ? column : 0}px"></div>{/if}
+    {#if hiddenTops}<Navigation toggle back={shell.back} forward={shell.forward} {send} />{/if}
     {#if out}<div class="out" style:width="{width + 5}px" {@attach cover(width)}></div>{/if}
     {#if beside && !reveal}<div class={["handle", { floating: off }]} style:left={off ? `${off + width - 6}px` : undefined} role="separator" aria-orientation="vertical" onpointerdown={resize}
       ondblclick={() => send({ do: "sidebarResize", title: "reset" })}></div>{/if}

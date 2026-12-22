@@ -16,6 +16,7 @@ import windows_icon  # noqa: E402
 
 FRAME = "chrome/browser/ui/views/frame/"
 EXTENSIONS = "chrome/browser/ui/views/extensions/"
+THEMES = "ui/native_theme/"
 INSTALL = "chrome/browser/ui/views/extensions/extension_install_dialog_view.cc"
 PERMISSIONS = "chrome/browser/ui/views/permissions/"
 DOWNLOADS = "chrome/browser/download/chrome_download_manager_delegate.cc"
@@ -281,6 +282,18 @@ EDITS = mac_patches.edits() + [
      "  if (cra_desktop::g_split && cra_desktop::g_split(browser, source_web_contents_, params_.link_url)) {\n    return;\n  }\n\n"
      "  TabStripModel* const tab_strip_model = browser->GetTabStripModel();\n"
      "  tabs::TabInterface* const source_tab =\n"),
+    # Scrollbars are the Mac's: over the page while it scrolls, a round thumb alone, wider under the pointer, then gone.
+    (THEMES + "features/native_theme_features.cc",
+     "constexpr base::FeatureState kOverlayScrollbarFeatureState =\n    base::FEATURE_DISABLED_BY_DEFAULT;\n",
+     "constexpr base::FeatureState kOverlayScrollbarFeatureState =\n    base::FEATURE_ENABLED_BY_DEFAULT;\n"),
+    (THEMES + "features/native_theme_features.cc", '&kOverlayScrollbar, "mode", ScrollbarMode::kDevice,', '&kOverlayScrollbar, "mode", ScrollbarMode::kOverlay,'),
+    (THEMES + "overlay_scrollbar_constants.h", "kOverlayScrollbarIdleThicknessScale = 0.4f;", "kOverlayScrollbarIdleThicknessScale = 0.75f;"),
+    (THEMES + "overlay_scrollbar_constants.cc", "  return IsFluentOverlayScrollbarEnabled() ? base::Milliseconds(100)\n", "  return IsFluentOverlayScrollbarEnabled() ? base::Milliseconds(250)\n"),
+    (THEMES + "native_theme_fluent.cc", "  return gfx::Size(kScrollbarThickness, kScrollbarButtonSideLength);\n",
+     "  return gfx::Size(kScrollbarThickness, use_overlay_scrollbar() ? 0 : kScrollbarButtonSideLength);\n"),
+    (THEMES + "native_theme_fluent.cc", "  return (extra_params.is_thumb_minimal_mode && state != kHovered &&\n          state != kPressed)\n",
+     "  return (use_overlay_scrollbar() || extra_params.is_thumb_minimal_mode)\n"),
+    (THEMES + "native_theme_fluent.cc", "  gfx::Rect track_fill_rect = rect;\n", "  if (use_overlay_scrollbar()) {\n    return;\n  }\n  gfx::Rect track_fill_rect = rect;\n"),
     # Its corners are round, as the Mac's popover's and the interface's panels'.
     (EXTENSIONS + "extension_popup.cc", "  set_use_round_corners(false);\n", "  set_use_round_corners(true);\n  set_corner_radius(12);\n"),
     # The engine's own menus (a page's right click, an extension's) look like the interface's (desktop/ui/src/Menu.svelte).

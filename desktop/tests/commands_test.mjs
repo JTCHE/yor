@@ -57,7 +57,7 @@ test("commands_test", async () => {
   await sleep(300);
   picture("panel");
   await real("tap Escape");
-  await until("Escape closes that", async () => !(await has(".bar[role=dialog]")));
+  await until("Escape closes that", async () => !(await has(".bar")));
 
   await set("editAddressInPlace", "on");
   await sleep(300);
@@ -81,7 +81,7 @@ test("commands_test", async () => {
   await sleep(300);
   picture("toolbar");
   await real("tap Escape");
-  await until("Escape closes that too", async () => !(await has(".bar[role=dialog]")));
+  await until("Escape closes that too", async () => !(await has(".bar.toolbar")));
 
   await ui.click("header[data-bar] [aria-label=Reload]", "right");
   await until("Refresh has its menu", () => ui.eval(`!!${row("Refresh (Ignore Cache)")} && !!${row("Clear Cookies and Refresh")}`));

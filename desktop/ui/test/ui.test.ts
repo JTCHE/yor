@@ -2289,6 +2289,21 @@ describe("Windows' own buttons, and one address", () => {
     alter({ caption: true, sidebar: false, floating: { ...floating!, placed: true } });
     expect(has("aside header.headless")).toBe(0);
   });
+  it("the sidebar hidden with the address in it, its buttons stay at the window's top", () => {
+    open({ caption: true });
+    expect(has(".nav.top")).toBe(0);
+    alter({ caption: true, sidebar: false, back: true, forward: undefined });
+    expect([...document.querySelectorAll<HTMLButtonElement>(".nav.top button")].map((b) => [b.ariaLabel, b.disabled])).toEqual([["Show Sidebar", false], ["Back", false], ["Forward", true], ["Reload", false]]);
+    tap(".nav.top [aria-label='Back']");
+    expect(sent.at(-1)).toEqual({ do: "perform", title: "goBack" });
+    tap(".nav.top [aria-label='Show Sidebar']");
+    expect(sent.at(-1)).toEqual({ do: "perform", title: "toggleSidebar" });
+  });
+  it("a page's bar at the window's top has those buttons itself", () => {
+    open({ toolbar: true, caption: true });
+    alter({ caption: true, sidebar: false });
+    expect(has(".nav.top")).toBe(0);
+  });
   it("a page's bar moves the window beside its buttons and address, but in a split, where it moves its pane", () => {
     open({ toolbar: true });
     expect(has("main [data-drag]")).toBe(0);
@@ -2319,6 +2334,9 @@ describe("Windows' own buttons, and one address", () => {
     demoSend({ do: "perform", title: "newTab" });
     expect(shown().home?.searching).toBe(true);
     expect(last()).toMatchObject({ over: true });
+    // And the sidebar's own row does too: nothing is over it.
+    expect((last() as { at: unknown[] }).at).toHaveLength(document.querySelectorAll("[data-drag]").length);
+    expect(has("aside header[data-drag]")).toBe(1);
     unmount(app);
     open({});
     expect(last()).toMatchObject({ over: false });

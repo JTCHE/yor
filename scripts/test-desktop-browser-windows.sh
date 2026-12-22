@@ -17,7 +17,14 @@ podman image exists "$IMAGE" || podman build -t "$IMAGE" - <<'END'
 FROM docker.io/library/archlinux:latest
 RUN pacman -Syu --noconfirm wine nodejs python python-xlib xorg-server-xvfb xorg-xprop xdotool openbox scrot ttf-liberation ttf-dejavu && pacman -Scc --noconfirm
 END
-podman run --rm --init --network none --userns=keep-id --security-opt label=disable --shm-size=2g -v "$FROM":/cra:ro -v "$OUT":/result -v "$REPO":/src:ro \
+# french_test: Wine speaks what the computer does, and the image has English alone.
+SPEAKS=()
+if [ "$TEST" = french_test ]; then
+  WORDS="$(mktemp -d)"; trap 'rm -rf "$WORDS"' EXIT
+  localedef -i fr_FR -f UTF-8 "$WORDS/fr_FR.UTF-8"
+  SPEAKS=(-v "$WORDS":/words:ro -e LOCPATH=/words -e LANG=fr_FR.UTF-8 -e LC_ALL=fr_FR.UTF-8)
+fi
+podman run --rm --init --network none --userns=keep-id --security-opt label=disable --shm-size=2g -v "$FROM":/cra:ro -v "$OUT":/result -v "$REPO":/src:ro "${SPEAKS[@]}" \
   -e HOME=/tmp/home -e WINEPREFIX=/tmp/home/wine -e WINEDEBUG="${WINEDEBUG:--all}" -e WINEDLLOVERRIDES="userenv=n,b;mscoree,mshtml=" -e TEST="$TEST" \
   -e LOCALE="${LOCALE:-}" -e TZ="${TIMEZONE:-UTC}" -e DOWNLOADS="${DOWNLOADS:-}" -e GPU="${GPU:-}" -e BARE="${BARE:-}" -e CHROME_FLAGS="${CHROME_FLAGS:---no-sandbox}" "$IMAGE" bash -euo pipefail -c '
   mkdir -p /tmp/home; Xvfb :7 -screen 0 1240x800x24 >/dev/null 2>&1 & export DISPLAY=:7; sleep 1; openbox >/dev/null 2>&1 &

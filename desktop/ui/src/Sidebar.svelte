@@ -12,7 +12,7 @@
   import { clickFavorite, clickHeader, hand } from "./hand.svelte";
   import { tip } from "./hangs";
   import Icon from "./Icon.svelte";
-  import { histories } from "./pages.svelte";
+  import Navigation from "./Navigation.svelte";
   import Player from "./Player.svelte";
   import { restHeight } from "./player";
   import JumpButton from "./JumpButton.svelte";
@@ -125,11 +125,7 @@
     {#if !shell.caption}<Lights {send} />{/if}
     {#if !narrow && !headless}<button class="toggle" data-control aria-label={t("Hide Sidebar")} onclick={() => perform("toggleSidebar")}><Icon name="sidebar" /></button>{/if}
     <span class="fill"></span>
-    {#if !shell.navigationInBar}<div class="nav" data-control>
-      <button aria-label={t("Back")} disabled={!shell.back} {@attach histories(false)} onclick={() => perform("goBack")}><Icon name="back" /></button>
-      <button aria-label={t("Forward")} disabled={!shell.forward} {@attach histories(true)} onclick={() => perform("goForward")}><Icon name="forward" /></button>
-      <button aria-label={t("Reload")} onclick={() => perform("reload")}><Icon name="reload" /></button>
-    </div>{/if}
+    {#if !shell.navigationInBar}<Navigation back={shell.back} forward={shell.forward} {send} />{/if}
   </header>
   {#if !shell.addressInBar}<Address {shell} {tab} {send} {open} />{/if}
 
@@ -202,15 +198,13 @@
   header { display: flex; align-items: center; flex: none; height: 44px; padding: 4px 6px 0 0; position: relative; }
   .fill { flex: 1; }
   header.headless { height: 8px; padding: 0; }
-  header .toggle, .nav button { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: var(--secondary); transition: background 0.15s; }
-  .nav button:disabled { opacity: 0.35; background: none; }
+  header .toggle { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: var(--secondary); transition: background 0.15s; }
   .toggle { position: absolute; left: 77px; }
-  .nav { display: flex; gap: 2px; }
   /* Without the circles the row starts where they did. */
   .caption { padding: 4px 0 0 6px; }
   .caption .toggle { position: static; margin-right: 2px; }
   .caption .fill { order: 1; }
-  header .toggle:hover, .nav button:hover, .side:hover { background: var(--hover); }
+  header .toggle:hover, .side:hover { background: var(--hover); }
   .column { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
   .spaces { display: grid; flex: 1; min-height: 0; overflow: hidden; }
   /* The tabs go from 3 px above the first download, and come back over the 170 px above that. */
