@@ -33,7 +33,10 @@ rm -f "$OUT"/yor-browser[_-]* "$OUT"/Yor-*.AppImage
 podman run --rm --init --network none --userns=keep-id --security-opt label=disable -v "$STAGE":/stage -v "$REPO/desktop/linux":/linux:ro -v "$REPO/desktop/linux/packages":/packages:ro \
   -v "$OUT":/out -e VERSION="$VERSION" -e MAINTAINER="Yor for Linux and Windows <noreply@github.com>" "$IMAGE" bash -euo pipefail -c '
   desktop-file-validate /stage/usr/share/applications/*.desktop
-  for kind in deb rpm archlinux; do nfpm package --config /packages/nfpm.yaml --packager $kind --target /out/ & done; wait
+  for kind in deb rpm; do nfpm package --config /packages/nfpm.yaml --packager $kind --target /out/ & done
+  # nfpm leaves "beta.1" out of the version pacman is told, and each would be the same one: written as pacman orders them, before 0.1.0.
+  sed "s/^version_schema: semver/version_schema: none/" /packages/nfpm.yaml > /tmp/arch.yaml
+  VERSION="${VERSION/-/}" nfpm package --config /tmp/arch.yaml --packager archlinux --target /out/ & wait
   # The AppImage: the folder, a launcher and an icon, behind the runtime that mounts it.
   dir=/tmp/Yor.AppDir; mkdir $dir; cp -r /stage/opt/yor $dir/yor; cp /stage/usr/share/icons/hicolor/256x256/apps/yor.png $dir/yor.png; ln -s yor.png $dir/.DirIcon
   sed "s|@PROGRAM@|AppRun|" /linux/yor.desktop > $dir/yor.desktop

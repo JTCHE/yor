@@ -110,6 +110,8 @@ jobs:
           path: files
           pattern: "{linux,windows}"
           merge-multiple: true
+      - name: For the alphas that were called Cra
+        run: scripts/for-installed-cra.sh files "${VERSION#desktop-v}"
       - name: Sign and publish as a prerelease
         env:
           DESKTOP_UPDATE_KEY: ${{ secrets.DESKTOP_UPDATE_KEY }}

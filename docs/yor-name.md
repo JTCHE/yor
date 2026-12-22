@@ -80,6 +80,8 @@ small script that has Yor's `install.sh` take over, then opens Yor. The signing 
 |---|---|
 | `DesktopDataFoldersTests`, `scripts/test-desktop-shell.sh` (`moved`) | the folders, on made-up ones: Cra open, cut halfway, both there |
 | `scripts/test-update-from-alpha4.sh` | alpha 4's own code, from its commit, updates itself to a made-up release |
+| `scripts/test-packages-from-cra.sh` | the `.deb`, `.rpm` and Arch packages over alpha 4's; pacman asks before it takes `cra-browser` away |
 | `scripts/test-desktop-installer-windows.sh` | alpha 4's own installer, then Yor's over it, under Wine |
 | `DesktopAddressTests`, `address_checks.inc`, `desktop/tests/address_test.mjs` | `yor://` |
+| `desktop/tests/moved_test.mjs` | the folders and a cookie, in the real browser |
 | `DesktopBrandTests`, `desktop/ui/test/l10n.test.ts`, `Tests/test_desktop_says_cra.py`, `Tests/test_rebrand_strings.py` | the words |

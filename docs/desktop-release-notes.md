@@ -5,7 +5,7 @@ A beta of Yor for Linux and Windows, for testing. Yor was called Cra until alpha
 | Windows 10 and 11 | `Yor-Setup-….exe` | open it; Windows warns about an unknown publisher, as it isn't signed: More info ▸ Run anyway |
 | Debian, Ubuntu, Mint | `.deb` | `sudo apt install ./yor-browser_*.deb` |
 | Fedora, openSUSE | `.rpm` | `sudo dnf install ./yor-browser-*.rpm` |
-| Arch, Manjaro | `.pkg.tar.zst` | `sudo pacman -U yor-browser-*.pkg.tar.zst` |
+| Arch, Manjaro | `.pkg.tar.zst` | `sudo pacman -U yor-browser-*.pkg.tar.zst`; it asks to take `cra-browser` away: yes |
 | Others | `.AppImage` | make it executable, then open it |
 | Without installing for everyone | `yor-linux-x64.tar.zst` | unpack it and run `yor/install.sh` |
 
