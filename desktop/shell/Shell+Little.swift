@@ -176,7 +176,7 @@ extension Shell {
         }
         guard let s else {
             if typed.isEmpty { return }
-            let address = SuggestionEngine.looksLikeURL(typed)
+            let address = store.isAddress(typed, profile: store.profileID(space: littleTarget))
             return open(address ? SuggestionEngine.urlFromInput(typed) : search(typed), address: address)
         }
         switch s.kind {
@@ -188,7 +188,8 @@ extension Shell {
             store.restoreArchived(id)
             shared.bring(store.activeWindowID, from: self)
         case .navigate:
-            let address = TypedURL.navigation(typed: typed, rowURL: s.url, rowIsForTyped: typed == query)
+            let address = TypedURL.navigation(typed: typed, rowURL: s.url, rowIsForTyped: typed == query,
+                                              typedHosts: store.typedHosts(profile: store.profileID(space: littleTarget)))
             open(address ?? search(typed), address: address != nil)
         case .search: open(s.url ?? search(typed))
         case .history, .topDomain: open(s.url ?? "", address: true)

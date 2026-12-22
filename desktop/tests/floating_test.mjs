@@ -8,7 +8,7 @@ test("floating_test", async () => {
   const ui = await start("--window-size=1000,700", "--window-position=100,50");
   for (const path of ["/one", "/two"]) { await ui.key("t", 84, { ctrl: true }); await go(ui, path); }
   const two = await page("/two");
-  const [x, y] = await ui.eval("[screenX, screenY]");
+  const [x, y] = await ui.eval("[screenX + (outerWidth - innerWidth) / 2, screenY + (outerHeight - innerHeight) / 2]");
   const to = (px, py = 300) => real(`move ${x + px} ${y + py}`);
   const press = (px, py) => real(`click ${Math.round(x + px)} ${Math.round(y + py)}`);
   const out = () => ui.eval(`!!document.querySelector("aside.floating")`);
@@ -67,11 +67,11 @@ test("floating_test", async () => {
   picture("docked");
   if (await ui.eval(`!!document.querySelector(".out")`)) throw new Error("the page is in front again");
 
-  await real(`drag ${x + 328} ${y + 300} ${x + 278} ${y + 300}`);
-  await real(`release ${x + 278} ${y + 300}`);
+  await real(`drag ${x + 326} ${y + 300} ${x + 276} ${y + 300}`);
+  await real(`release ${x + 276} ${y + 300}`);
   await until("its edge is dragged", async () => (await box("aside"))[2] === 278);
-  await real(`click ${x + 278} ${y + 300}`);
-  await real(`click ${x + 278} ${y + 300}`);
+  await real(`click ${x + 276} ${y + 300}`);
+  await real(`click ${x + 276} ${y + 300}`);
   await until("two clicks give it 228", async () => (await box("aside"))[2] === 228);
 
   await real("tap Control_L+space");

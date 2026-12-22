@@ -14,8 +14,8 @@ import Testing
         }
     }
 
-    @Test func aGreyStaysGrey() {
-        let fill = SwitcherHighlight(accent: "#808080", dark: false).color
-        #expect(abs(fill.r - fill.g) < 0.01 && abs(fill.g - fill.b) < 0.01)
+    @Test func aNeutralSpaceIsATranslucentWhiteOrBlack() {
+        #expect(SwitcherHighlight(accent: "#808080", dark: true).css == "rgb(255 255 255 / 0.1)")
+        #expect(SwitcherHighlight(accent: "#808080", dark: false).css == "rgb(0 0 0 / 0.24)")
     }
 }

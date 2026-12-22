@@ -2,7 +2,7 @@
   "star.fill": "ion:star", "bookmark.fill": "ion:bookmark", "heart.fill": "ion:heart", "flag.fill": "ion:flag",
   "bolt.fill": "ion:flash", "triangle.fill": "ion:triangle", "asterisk": "ion:medical", "bell.fill": "ion:notifications",
   "lightbulb.fill": "ion:bulb", "triangle.circle.fill": "ion:shapes", "square.grid.2x2.fill": "ion:grid", "circle.grid.3x3.fill": "ion:apps",
-  "square.stack.3d.up.fill": "ion:layers", "cylinder.split.1x2.fill": "ion:server", "archivebox.fill": "ion:albums", "square.on.square.fill": "ion:copy",
+  "square.stack.3d.up.fill": "ion:layers", "cylinder.split.1x2.fill": "ion:server", "rectangle.stack.fill": "ion:albums", "square.on.square.fill": "ion:copy",
   "folder.fill": "ion:folder", "tray.full.fill": "ion:file-tray-full", "calendar": "ion:calendar", "envelope.fill": "ion:mail",
   "checkmark.square.fill": "ion:checkbox", "doc.fill": "ion:document", "book.fill": "ion:book", "ellipsis.bubble.fill": "ion:chatbubble-ellipses",
   "person.2.fill": "ion:people", "apple.terminal.fill": "ion:terminal", "wrench.and.screwdriver.fill": "ion:construct", "square.fill": "ion:square",

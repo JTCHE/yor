@@ -2,7 +2,8 @@
 // doesn't hold its tab.
 import { go, list, page, pages, picture, real, site, sleep, start, test, until } from "./browser.mjs";
 
-const form = `<style>textarea{position:fixed;inset:0;width:100%;height:100%}</style><textarea id=t></textarea><script>onbeforeunload = (e) => { if (t.value) e.preventDefault(); }</script>`;
+// With words: a page that has drawn nothing yet takes no clicks nor keys for 4 s (patches/cra-paint-holding.patch).
+const form = `<p>Form</p><style>textarea{position:fixed;inset:0;width:100%;height:100%}</style><textarea id=t></textarea><script>onbeforeunload = (e) => { if (t.value) e.preventDefault(); }</script>`;
 Object.assign(pages, {
   "/form": `<title>Form</title>${form}`, "/peeked": `<title>Peeked</title>${form}`,
   "/plain": "<title>Plain</title><a id=l href=/peeked style='position:fixed;inset:0;font-size:40px'>A link</a>",
@@ -18,6 +19,7 @@ test("leave_test", async () => {
   // Chrome asks only a page the person has done something on.
   const type = async (on, box) => { await real(`click ${await middle(box)}`); await real("tap x"); await until("something is typed", () => on.eval("!!t.value")); };
 
+  await real("tap Control_L+t");
   await go(ui, "/plain");
   const plain = await page("/plain");
   let asks = await load("/form");
@@ -61,7 +63,9 @@ test("leave_test", async () => {
   await until("Leave lets it go", async () => !(await open("/peeked")));
   if (!(await has("Plain")) || !(await plain.eval("true"))) throw new Error("the tab under the Peek went with it");
 
-  await load("/hangs");
+  // Chrome waits for ever on a page a debugger is on, as the test is.
+  (await load("/hangs")).socket.close();
+  await sleep(300);
   await real(`click ${await middle("main")}`);
   await real("tap Control_L+w");
   await until("a page that hangs goes too", async () => !(await has("Hangs")), 30000);

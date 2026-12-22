@@ -154,4 +154,9 @@ EDITS = [
     (TAB_DIALOGS, "void TabDialogsViews::HideManagePasswordsBubble() {\n",
      "void TabDialogsViews::HideManagePasswordsBubble() {\n"
      "  if (cra_desktop::g_password_prompt_closes) {\n    cra_desktop::g_password_prompt_closes(web_contents_);\n  }\n"),
+    # On Linux it is told this one.
+    (VIEW, "gfx::Rect RenderWidgetHostViewAura::GetBoundsInScreenWithoutTransform() {\n",
+     "gfx::Rect RenderWidgetHostViewAura::GetBoundsInScreenWithoutTransform() {\n"
+     "  if (gfx::Rect column; widget_type_ == WidgetType::kFrame && cra_desktop::g_page_window &&\n"
+     "                        cra_desktop::g_page_window(window_, &column)) {\n    return column;\n  }\n"),
 ]

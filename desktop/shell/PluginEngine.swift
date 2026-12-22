@@ -53,4 +53,14 @@ enum LiveFolderPluginProcess {
         }
     }
 }
+
+extension QuickActionInvocation {
+    /// CraCore's, on this engine.
+    func resolve(executable: URL, timeout: TimeInterval = 0.25) -> String? {
+        resolve { script, input in
+            try LiveFolderPluginProcess.invoke(executable: executable, script: script, method: "run", input: input, origins: [], timeout: timeout,
+                                               fetch: { _ in throw LiveFolderPluginError.executionFailed("Quick Actions cannot fetch") })
+        }
+    }
+}
 #endif

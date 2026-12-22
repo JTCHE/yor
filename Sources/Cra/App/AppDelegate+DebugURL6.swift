@@ -8,6 +8,48 @@ import SwiftUI
 extension AppDelegate {
     /// True when one of its commands took the URL, false to go on to the next part.
     func debugURL6(_ u: URL, _ dict: [String: String]) -> Bool {
+        // l10nMenus=<label>: the menu bar's titles, two levels down, that aren't in the pseudo-language
+        // (CRA_PSEUDO_L10N=1, scenario l10n-pseudo, #240), and how many items do nothing (dead: an item made for an
+        // action id Cra doesn't have). AppKit's own (Services, the window list) are left out.
+        if let label = dict["l10nMenus"] {
+            // AppKit's own rows, in the Mac's language whatever Cra's is, and the engine's name and number.
+            let notOurs: Set<String> = ["Services", "Writing Tools", "AutoFill", "Start Dictation…", "Emoji & Symbols",
+                                        EngineVersion.label(chromium: CraEngineRuntime.chromiumVersion())]
+            var titles: [String] = [], dead: [String] = []
+            func walk(_ menu: NSMenu, depth: Int) {
+                guard menu !== NSApp.servicesMenu else { return }
+                menu.delegate?.menuNeedsUpdate?(menu)
+                for item in menu.items where !item.isSeparatorItem && !item.isHidden && !notOurs.contains(item.title) {
+                    if menu === NSApp.windowsMenu, item.target is NSWindow { continue }
+                    titles.append(item.title)
+                    if item.action == nil, item.submenu == nil, item.title != L10n.tr("Websites will use:") { dead.append(item.title) }
+                    if depth < 2, let sub = item.submenu { walk(sub, depth: depth + 1) }
+                }
+            }
+            for (i, top) in (NSApp.mainMenu?.items ?? []).enumerated() {
+                if i > 0 { titles.append(top.title) }
+                if let sub = top.submenu { walk(sub, depth: 1) }
+            }
+            let left = L10nPseudo.untranslated(titles)
+            CraLog.note("l10n menus \(label): language=\(L10n.language) titles=\(titles.count) dead=\(dead.count)\(dead.isEmpty ? "" : " " + dead.joined(separator: " | ")) untranslated=\(left.count)"
+                        + (left.isEmpty ? "" : " " + left.prefix(60).joined(separator: " | ")))
+            return true
+        }
+        // designGallery=<label>: whether cra://design's window is up and what it draws: "design gallery <label>: visible=1
+        // sections=Corners,… radii=12 …" (docs/design-system.md).
+        // designGalleryPNG=<path>: the whole gallery drawn at 2x into a PNG, a relative path inside the data folder:
+        // "design gallery png: 1120x4200 filled=1 <path>" (filled=0: bare strips above and below it) or "design gallery png: failed".
+        if let path = dict["designGalleryPNG"] {
+            let url = path.hasPrefix("/") ? URL(fileURLWithPath: path) : AppPaths.supportDir.appendingPathComponent(path)
+            DesignGalleryWindow.renderPNG(to: url) { size, filled in
+                CraLog.note("design gallery png: " + (size.map { "\(Int($0.width))x\(Int($0.height)) filled=\(filled ? 1 : 0) \(path)" } ?? "failed"))
+            }
+            return true
+        }
+        if let label = dict["designGallery"] {
+            CraLog.note("design gallery \(label): \(DesignGalleryWindow.shared.readout)")
+            return true
+        }
         // hiddenLibraryReveal=<0…1>: the Library held that far in from a hidden sidebar, and where
         // it, the page and the floating sidebar are; hiddenLibraryReveal=lift lets go.
         if let r = dict["hiddenLibraryReveal"] {
@@ -84,6 +126,11 @@ extension AppDelegate {
         if dict["sidePanel"] == "close" { main.sidePanel.hide(); return true }
         // A click in the side panel's page: it takes the focus (sidePanel=focus).
         if dict["sidePanel"] == "focus" { main.sidePanel.debugFocus(); return true }
+        // sidePanelFocus=<label>: whether the side panel, the web page, or neither currently holds keyboard focus (#2350).
+        if let label = dict["sidePanelFocus"] {
+            CraLog.note("side panel focus \(label): \(main.debugSidePanelFocusHolder)")
+            return true
+        }
         // An expression's value in the side panel's page, to cra.log (a relaunched Cra's stdout isn't kept).
         if let js = dict["sidePanelJS"] { main.sidePanel.debugEvaluate(js); return true }
         // sidePanelHeaderAboveOn=1|0: Settings ▸ Extensions ▸ Side panels ▸ "Show the side panel's name above its page"
@@ -145,6 +192,16 @@ extension AppDelegate {
         if dict["floatingSidebar"] == "restPointer" {
             main.floatingSidebar?.debugRestingPointer = NSEvent.mouseLocation
             CraLog.note("floating sidebar rest pointer: \(main.floatingSidebar == nil ? "no controller" : "resting")")
+            return true
+        }
+        // A background scenario rests its pointer on the floating sidebar, without moving the real mouse.
+        if dict["floatingSidebar"] == "restPointerSidebar" {
+            let host = main.shell.sidebarHost
+            if let sidebar = main.floatingSidebar, let window = host.window {
+                let center = CGPoint(x: host.bounds.midX, y: host.bounds.midY)
+                sidebar.debugRestingPointer = window.convertPoint(toScreen: host.convert(center, to: nil))
+                CraLog.note("floating sidebar rest pointer: over the sidebar")
+            }
             return true
         }
         // restPointerPage (#1094): the pointer rests over the page's right side, far from the sidebar, whatever the
@@ -334,12 +391,15 @@ extension AppDelegate {
         }
         // pageColours=<label>&seconds=<s>[&target=little]: the colours on screen at the centre of the current page,
         // or of the next Little Window or Peek to open, every frame for that long, as runs: a page opening on a
-        // dark site shows Arc's canvas until it draws, never Chromium's white (X, 22 Nov).
+        // dark site shows Arc's canvas until it draws, never Chromium's white (X, 22 Nov). &at=<x>,<y>: that point,
+        // in points from the page's top left, instead of its centre (#2332: the dark menu down a light page).
         if let label = dict["pageColours"] {
             let seconds = dict["seconds"].flatMap(Double.init) ?? 3
+            let at = dict["at"].map { $0.split(separator: ",").compactMap { Double($0) } }
+                .flatMap { $0.count == 2 ? NSPoint(x: $0[0], y: $0[1]) : nil }
             let before = littleWindows.count
             let little = dict["target"] == "little"
-            WindowColourProbe.record(seconds: seconds, view: { [weak self] in
+            WindowColourProbe.record(seconds: seconds, at: at, view: { [weak self] in
                 guard let self else { return nil }
                 if little { return self.littleWindows.count > before ? self.littleWindows.last?.browser?.containerView : nil }
                 return self.main.currentBrowser?.containerView
@@ -416,7 +476,8 @@ extension AppDelegate {
         }
         // clickInApp=<css selector>: a mouse click (with the user gesture a link needs) on that element of the open
         // app window's page, over the browser's DevTools pipe; "app click: ..." says where it went (#470).
-        if let selector = dict["clickInApp"] { Self.clickInApp(selector: selector); return true }
+        // With inFloating=1 (pip= is the picture in picture readout), in the floating window the app's page opened (#1914).
+        if let selector = dict["clickInApp"] { Self.clickInApp(selector: selector, inPictureInPicture: dict["inFloating"] != nil); return true }
         // installedApps=1 logs the list; openApp=<name> opens one; removeApp=<name> removes it (#470).
         if dict["installedApps"] != nil { InstalledApps.shared.reload(); return true }
         if let name = dict["openApp"] {
@@ -650,6 +711,21 @@ extension AppDelegate {
             CraLog.note("little windows \(label): listed=\(littleWindows.count) closed=\(closed.count) closedOnScreen=\(closed.filter(\.isVisible).count)")
             return true
         }
+        // boostEditorWindow=<label>: what the Boost editor sits beside, whose page its Zap and picker work on and, beside
+        // a Peek, the gap to the card and the card's buttons.
+        if let label = dict["boostEditorWindow"] {
+            let editor = BoostEditorController.shared
+            let peek = littleWindows.first { $0.window != nil && $0.window === editor.ownerWindow }
+            let at = !editor.isOpen ? "none" : peek.map { $0.isPeek ? "peek" : "little" } ?? (editor.parentWindow === main.window ? "browser" : "other")
+            let tools = editor.tools.map { t in t === main.boostTools ? "browser" : peek.map { $0.isPeek ? "peek" : "little" } ?? "other" } ?? "none"
+            var line = "boost editor window \(label): \(at) tools=\(tools) open=\(editor.isOpen ? 1 : 0)"
+            if let peek, let parent = peek.peekParent, let f = editor.panelFrame {
+                line += " gap=\(Int((f.minX - parent.peekFrame().maxX).rounded()))"
+                line += " buttons=\(peek.controls?.debugControls.map(\.rawValue).joined(separator: ",") ?? "-")"
+            }
+            CraLog.note(line)
+            return true
+        }
         // customSearchEngine=add&address=<address with %s>, =edit&keyword=<k>&name=<n>&newKeyword=<k2>, =remove&keyword=<k>:
         // Settings ▸ Profiles' engines, through the calls its rows make, on profile=<id>'s card, else Default's. SearchEngines
         // logs "search engines: added|changed|removed|not added|not changed …".
@@ -757,7 +833,7 @@ extension AppDelegate {
         // again (hold=1 leaves it up). #990: Arc's light sheet in Light mode, its dark one in Dark.
         if let label = dict["dialogLook"] {
             guard let window = main.window else { CraLog.note("dialog look \(label): no window"); return true }
-            let dialog = AppDialog(title: "Quit Cra?", actions: [DialogAction("Quit"), .cancel, DialogAction("Quit, and don’t ask again", role: .secondary)],
+            let dialog = AppDialog(title: L10n.tr("Quit Cra?"), actions: [DialogAction(L10n.tr("Quit")), .cancel, DialogAction(L10n.tr("Quit, and don’t ask again"), role: .secondary)],
                                    icon: .application, buttonSpacing: 45.5)
             dialog.present(over: window) { _ in }
             CraLog.note("dialog look \(label): \(dialog.debugLook)")
@@ -853,9 +929,10 @@ extension AppDelegate {
             return true
         }
         // permissionCard[=<button>]: the permission card up, where it sits on its page and
-        // whether it took the window's key, then presses that button (#371).
+        // whether it took the window's key, then presses that button (#371). label=<label>: then how many cards are on screen.
         if let button = dict["permissionCard"] {
             CraLog.note(PermissionPopover.debug(press: button.isEmpty || button == "1" ? nil : button))
+            if let label = dict["label"] { CraLog.note("permission card panels \(label): \(PermissionPopover.panelsShown)") }
             return true
         }
         // pickedMenu=<n>[&label=][&run=<row>]: the menu on n picked tabs, see testPickedMenu (#356).
@@ -1149,6 +1226,17 @@ extension AppDelegate {
                 .compactMap { $0[kCGWindowNumber as String] as? Int })
             let shown = mainWindows.filter { $0.window.map { onScreen.contains($0.windowNumber) } ?? false }.count
             CraLog.note("web app launch \(label): browser windows shown=\(shown) of \(mainWindows.count) heldBack=\(windowsHeldBack ? 1 : 0) hidden=\(NSApp.isHidden ? 1 : 0)")
+            return true
+        }
+        // webAppInFront=<app's name>: whether that app's window is in front of every browser window (#1914). Its windows
+        // belong to its launcher's process; a floating window (picture in picture) has a layer of its own.
+        if let name = dict["webAppInFront"] {
+            let listed = (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? [])
+                .filter { ($0[kCGWindowLayer as String] as? Int) == 0 }
+            let browsers = Set(mainWindows.compactMap { $0.window?.windowNumber })
+            let app = listed.firstIndex { ($0[kCGWindowOwnerName as String] as? String) == name }
+            let browser = listed.firstIndex { ($0[kCGWindowNumber as String] as? Int).map(browsers.contains) ?? false }
+            CraLog.note("web app \(name): window=\(app == nil ? 0 : 1) inFront=\(app.map { a in browser.map { a < $0 } ?? true } == true ? 1 : 0)")
             return true
         }
         if dict["windows"] != nil {

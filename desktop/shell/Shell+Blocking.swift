@@ -52,7 +52,7 @@ extension Shared {
             if Thread.isMainThread { return MainActor.assumeIsolated { Shared.running?.tellEngine(verb, id: id, text: text, n: n) } }
             DispatchQueue.main.async { MainActor.assumeIsolated { Shared.running?.tellEngine(verb, id: id, text: text, n: n) } }
         }
-        FilterPageScripts.install(table: nil)
+        FilterPageScripts.install(table: nil, inChromium: true)
         watch({ $0.store.settings.pausedFilterHosts ?? [] }) { BlockLists.shared.setPausedHosts($0) }
         watch({ $0.store.settings.hasActiveBlockFilters }) { CraEngineRuntime.setContentBlockingEnabled($0) }
         watch({ ($0.store.settings.adAwayEnabled ? ["adaway"] : []) + ($0.store.settings.anudeepEnabled ? ["anudeep"] : []) }) { BlockLists.shared.setBundledSources($0) }

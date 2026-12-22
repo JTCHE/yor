@@ -49,7 +49,7 @@
   .popover .allow { background: light-dark(rgb(0 0 0 / 0.14), rgb(255 255 255 / 0.14)); box-shadow: inset 0 0 0 1px light-dark(rgb(0 0 0 / 0.18), rgb(255 255 255 / 0.18)); }
   .popover .allow:active { background: light-dark(rgb(0 0 0 / 0.22), rgb(255 255 255 / 0.22)); }
 
-  .card { position: absolute; z-index: 4; left: calc(var(--contentInset) + 12px); top: calc(var(--pageTop) + 12px); box-sizing: border-box; width: 232px; padding: 16px; border-radius: 10px; color: #fff; background: #050627; box-shadow: 0 3px 16px rgb(0 0 0 / 0.25); }
+  .card { position: absolute; z-index: 4; left: calc(var(--contentInset) + 12px); top: var(--hangTop); box-sizing: border-box; width: 232px; padding: 16px; border-radius: 10px; color: #fff; background: #050627; box-shadow: 0 3px 16px rgb(0 0 0 / 0.25); }
   .info { position: absolute; left: 16px; top: 20px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 4px; background: #090d4f; color: #ecedff; font: 700 11px/1 var(--font); }
   .card p { display: flex; align-items: center; min-height: 32px; margin-left: 32px; font-size: 13px; line-height: 16px; font-weight: 600; overflow-wrap: anywhere; }
   small { display: block; height: 22px; margin-top: 8px; font-size: 11px; line-height: 14px; font-weight: 500; white-space: nowrap; }

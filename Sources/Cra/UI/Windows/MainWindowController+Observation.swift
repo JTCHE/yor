@@ -135,6 +135,8 @@ extension MainWindowController {
         if shell.focusRingColor != ring { shell.focusRingColor = ring }
         browsers.pruneMissingTabs()
         let selected = selectedTabID
+        // A tab or another space ends ⌘S's hide in an empty window: becoming empty again holds the sidebar open (#2297).
+        if sidebarHiddenInEmptySpace != nil, selected != nil || sidebarHiddenInEmptySpace != focusedSpaceID { sidebarHiddenInEmptySpace = nil }
         // The switcher's ring goes once another tab is selected (#1526).
         if let ringed = sidebarUI.keyboardFocusID,
            !TabSwitcherRing.stays(on: ringed, isTab: store.item(ringed)?.isTab == true, selected: selected) {
@@ -185,7 +187,6 @@ extension MainWindowController {
             requestElsewhereViewport(for: c)
         }
         syncVideoSpaceStandIns()
-        syncElsewhereStandIns()
         askAboutContainerTabsSoon()
         sidebarUI.splitPaneIDs = panes.count > 1 ? panes : []
         // Arc keeps the find bar with the tab it was opened on: it goes when you switch away (before
@@ -789,19 +790,7 @@ extension MainWindowController {
         return "live=\(live.isEmpty ? "-" : live) blurred=\(blurred.isEmpty ? "-" : blurred)"
     }
 
-    /// Each card blurred because another window has its page says so, with Show Here; a full-screen video's card wins.
-    private func syncElsewhereStandIns() {
-        for c in shell.paneCards {
-            let wants = c.showsElsewhere && c.videoAway == nil
-            if wants, c.elsewhereCard == nil {
-                c.elsewhereCard = NSHostingView(rootView: ElsewhereStandIn(showHere: { [weak self] in self?.showPageHere() }))
-            } else if !wants, c.elsewhereCard != nil {
-                c.elsewhereCard = nil
-            }
-        }
-    }
-
-    /// Show Here: this becomes the window in use, as a click on it does, so its blurred pages come back to it.
+    /// Scenarios: this becomes the window in use, as a click on it does, so its dimmed pages come back to it.
     func showPageHere() {
         store.activeWindowID = windowID
         showWindow(nil)
@@ -809,10 +798,10 @@ extension MainWindowController {
         refresh()
     }
 
-    /// `cra://debug?elsewhereCard=` (Discord, Abid): the pages whose card says another window has them, "-" for none.
+    /// `cra://debug?elsewhereCard=` (#2290): the pages another window has with a card over them, "-" for none, as in Arc.
     var debugElsewhereCards: String {
         let name = { (id: UUID) in URL(string: self.store.item(id)?.tab?.url ?? "")?.query ?? id.uuidString.prefix(8).description }
-        let cards = shell.paneCards.filter { $0.elsewhereCard != nil }.map { name($0.tabID) }.joined(separator: ",")
+        let cards = shell.paneCards.filter(\.debugCardOverElsewhere).map { name($0.tabID) }.joined(separator: ",")
         return "cards=\(cards.isEmpty ? "-" : cards)"
     }
 
@@ -881,6 +870,10 @@ extension MainWindowController {
         // A colour read while the page is up (its load ended, a reload) reaches the sidebar too.
         if syncPageTint() { refreshSpaceAppearance(for: focusedSpace) }
         for (id, rt) in browsers.runtimes where sidebarUI.progress[id] != rt.progress { sidebarUI.progress[id] = rt.progress }
+        // A closed page's progress goes with it.
+        if sidebarUI.progress.count > browsers.runtimes.count {
+            sidebarUI.progress = sidebarUI.progress.filter { browsers.runtimes[$0.key] != nil }
+        }
         syncNavStates(browsers.visibleTabIDs)
     }
 

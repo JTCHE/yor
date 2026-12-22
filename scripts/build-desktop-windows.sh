@@ -17,6 +17,7 @@ TOOLS="$ROOT/src/third_party/depot_tools/win_toolchain/vs_files.ciopfs"
 "$REPO/scripts/fetch-sqlite.sh"
 "$REPO/scripts/fetch-quickjs.sh"
 [ -f "$REPO/desktop/ui/dist/index.html" ] || { echo "run scripts/desktop-ui.sh build first" >&2; exit 2; }
+[ -z "$(find "$REPO"/desktop/ui/{src,index.html,vite.config.ts} -newer "$REPO/desktop/ui/dist/index.html" -print -quit)" ] || { echo "the interface changed since: run scripts/desktop-ui.sh build again" >&2; exit 2; }
 [ -d "$TOOLS" ] || { echo "run scripts/build-chromium-windows.sh toolchain first" >&2; exit 2; }
 podman image exists "$IMAGE" || podman build -t "$IMAGE" - <<END
 FROM $BASE
