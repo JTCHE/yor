@@ -10,8 +10,8 @@ struct SettingsState: Encodable {
         var keys: [String]
         var custom: Bool
         var priority: ShortcutPriority
-        /// Other commands on the same keys.
-        var conflicts: [String]
+        /// Whose its keys are too, in words.
+        var conflict: String?
     }
     struct Priority: Encodable { var id: ShortcutPriority; var title: String; var subtitle: String }
 
@@ -75,10 +75,18 @@ extension Shell {
     private var shortcutRows: [SettingsState.ShortcutRow] {
         let actions = bindings.actions.filter { $0.section != .help && offers($0.id) }
         let presses = actions.map { action in (action, action.shortcuts.map(DesktopKeys.press)) }
+        // Whose its keys are too: the first of them another command has (ShortcutConflicts).
+        let conflict = { (id: String, keys: [DesktopKeys.Press]) -> String? in
+            for key in keys {
+                guard let other = presses.first(where: { $0.0.id != id && $0.1.contains(key) }) else { continue }
+                return L10n.tr("\(key.display) is already in use by “\(L10n.lookup(other.0.name))”")
+            }
+            return nil
+        }
         return presses.map { action, keys in
             .init(id: action.id, name: L10n.lookup(action.name), keys: keys.map(\.display), custom: bindings.isOverridden(action.id),
                   priority: bindings.priority(of: action.id),
-                  conflicts: keys.first.map { key in presses.filter { $0.0.id != action.id && $0.1.contains(key) }.map { L10n.lookup($0.0.name) } } ?? [])
+                  conflict: conflict(action.id, keys))
         }.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
