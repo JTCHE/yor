@@ -82,7 +82,7 @@ extension Shell {
             if let url = command.url, !url.isEmpty { peeks[id]?.url = url }
             if let title = command.title { peeks[id]?.title = title }
         case .pageNav:
-            pageNavs[id] = PageNav(back: command.back == true, forward: command.forward == true, loading: command.on == true, colour: command.colour ?? pageNavs[id]?.colour)
+            pageNavs[id] = PageNav(back: command.back == true, forward: command.forward == true, loading: command.on == true, colour: command.colour).after(pageNavs[id])
         // It closed itself.
         case .closeTab: forget(id)
         case .pageAudible, .selectTab: break
