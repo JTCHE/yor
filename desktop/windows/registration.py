@@ -200,8 +200,8 @@ def differences(src):
         found = re.search(rf"{name} = (\d+)", icons)
         same(name, int(found[1]) if found else None, ours)
     modes = (src / "chrome/install_static/chromium_install_modes.h").read_text()
-    for file, theirs, ours in edits().EDITS:
-        if file == edits().MODES:
+    for file, theirs, ours in yor_name().EDITS:
+        if file == yor_name().MODES:
             modes = modes.replace(theirs, ours)
     found = re.search(r"toast_activator_clsid = \{(.*?)\}\}", modes, re.S)
     parts = re.findall(r"0x([0-9A-Fa-f]+)", found[1]) if found else []
