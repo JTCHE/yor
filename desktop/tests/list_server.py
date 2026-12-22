@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """list_server.py <certificate and key>: block lists as real servers send them: over TLS, late, in pieces, on a connection left open.
 
-On port 8099 of localhost; says what it was asked.
+And feeds for the live folders: /feed.xml, which gets one more story each time it is asked, /moved that leads to it, /private and
+/nothing. On port 8099 of localhost; says what it was asked.
 """
 import ssl
 import sys
@@ -9,10 +10,33 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
+def feed(stories):
+    items = "".join(f"<item><title>Story {n} &amp; more</title><link>https://news.example/{n}</link><pubDate>Mon, 0{n} Jun 2026 10:00:00 GMT</pubDate></item>"
+                    for n in range(1, stories + 1))
+    return f'<?xml version="1.0"?><rss version="2.0"><channel><title>The News</title>{items}</channel></rss>'
+
+
 class Lists(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    asked = 0
+
+    def answer(self, status, text="", **headers):
+        body = text.encode()
+        self.send_response(status)
+        for name, value in headers.items():
+            self.send_header(name, value)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def do_GET(self):
+        if self.path == "/feed.xml":
+            Lists.asked += 1
+            return self.answer(200, feed(min(Lists.asked, 9)))
+        if self.path == "/moved":
+            return self.answer(302, Location="/feed.xml")
+        if self.path in ("/private", "/nothing"):
+            return self.answer(401 if self.path == "/private" else 200, "<html></html>")
         body = f"||fetched{self.path.strip('/')}.example^\n".encode() * 4000
         self.send_response(200)
         self.send_header("Content-Length", str(len(body)))

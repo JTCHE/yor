@@ -15,6 +15,7 @@ BASE=docker.io/library/swift:$SWIFT-jammy
 IMAGE=cra-swift-win:$SWIFT
 TOOLS="$ROOT/src/third_party/depot_tools/win_toolchain/vs_files.ciopfs"
 "$REPO/scripts/fetch-sqlite.sh"
+"$REPO/scripts/fetch-quickjs.sh"
 [ -f "$REPO/desktop/ui/dist/index.html" ] || { echo "run scripts/desktop-ui.sh build first" >&2; exit 2; }
 [ -d "$TOOLS" ] || { echo "run scripts/build-chromium-windows.sh toolchain first" >&2; exit 2; }
 podman image exists "$IMAGE" || podman build -t "$IMAGE" - <<END
@@ -65,7 +66,8 @@ podman run --rm --init --network none --userns=keep-id --security-opt label=disa
   optimise=(-O); [ "$CONFIG" = release ] || optimise=(-Onone -DDEBUG)
   swift=(swiftc -target x86_64-unknown-windows-msvc -sdk "$sdk" -resource-dir "$sdk/usr/lib/swift" -visualc-tools-root "$vc" -windows-sdk-root "$kits"
          -windows-sdk-version "$version" -libc MD -swift-version 5 -wmo -num-threads 8 -module-cache-path $out/cache "${optimise[@]}" -DCRA_DESKTOP
-         -I $out -Xcc -fmodule-map-file=/src/vendor/sqlite/include/module.modulemap -Xcc -I/src/vendor/sqlite/include)
+         -I $out -Xcc -fmodule-map-file=/src/vendor/sqlite/include/module.modulemap -Xcc -I/src/vendor/sqlite/include
+         -Xcc -fmodule-map-file=/src/desktop/plugin-engine/include/module.modulemap -Xcc -I/src/desktop/plugin-engine/include)
   # As SwiftPM: a module of the library itself, not another DLL.
   # Its objects land in the folder it runs in.
   module() {
@@ -76,9 +78,11 @@ podman run --rm --init --network none --userns=keep-id --security-opt label=disa
     echo "$CONFIG" > $out/$name.made
   }
   mkdir -p $out; rm -f $out/*.obj $out/*.dll
-  clang -target x86_64-unknown-windows-msvc -c -O2 -w -fms-runtime-lib=dll -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_THREADSAFE=1 -Ivendor/sqlite/include \
-    -isystem "$vc/include" -isystem "$kits/include/$version/ucrt" -isystem "$kits/include/$version/um" -isystem "$kits/include/$version/shared" \
-    vendor/sqlite/sqlite3.c -o $out/SQLite3.obj
+  c=(clang -target x86_64-unknown-windows-msvc -c -O2 -w -fms-runtime-lib=dll
+     -isystem "$vc/include" -isystem "$kits/include/$version/ucrt" -isystem "$kits/include/$version/um" -isystem "$kits/include/$version/shared")
+  "${c[@]}" -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_THREADSAFE=1 -Ivendor/sqlite/include vendor/sqlite/sqlite3.c -o $out/SQLite3.obj
+  "${c[@]}" -Ivendor/quickjs/include vendor/quickjs/quickjs-amalgam.c -o $out/QuickJS.obj
+  "${c[@]}" -Ivendor/quickjs/include -Idesktop/plugin-engine/include desktop/plugin-engine/cra_plugin_engine.c -o $out/PluginEngine.obj
   for each in SwiftUI AppKit CraEngine Compression CryptoKit IOKit; do module $each desktop/stand-ins/$each/*.swift; done
   mapfile -t core < <(find Packages/CraCore/Sources/CraCore -name "*.swift" | sort)
   module CraCore "${core[@]}"
@@ -102,9 +106,10 @@ podman run --rm --init --network none --userns=keep-id --security-opt label=disa
       if [ -n "$from" ]; then cp "$from" /cra/; queue+=("/cra/$(basename "$from")"); else echo "$dll"; fi
     done
   done | sort -fu | tr "\n" " " | sed "s/^/of Windows: /"; echo'
-rm -rf "$TO/ui" "$TO/blocklist"
+rm -rf "$TO/ui" "$TO/blocklist" "$TO/live-folder-plugins"
 cp -r "$REPO/desktop/ui/dist" "$TO/ui"
 mkdir -p "$TO/blocklist/chromium"
 cp "$REPO"/resources/blocklist/{adaway.txt,anudeep.txt,NOTICE.txt,page-recovery.js,procedural.js,scriptlet-host-gate.js,scriptlets.js} "$TO/blocklist/"
 cp "$REPO/resources/blocklist/chromium/adshield.js" "$TO/blocklist/chromium/"
+mkdir -p "$TO/live-folder-plugins"; cp -r "$REPO"/resources/live-folder-plugins/{azure-devops,documents,github,gitlab,jira,rss} "$TO/live-folder-plugins/"
 du -sh "$TO"

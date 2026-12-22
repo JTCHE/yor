@@ -1,0 +1,4 @@
+module PluginEngine {
+  header "cra_plugin_engine.h"
+  export *
+}

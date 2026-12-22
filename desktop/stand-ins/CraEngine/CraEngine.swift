@@ -15,6 +15,16 @@ public enum CraEngineRuntime {
     /// Something for the engine itself, not for one of its windows: `do`, with a text, a name or a number. Any thread.
     nonisolated(unsafe) public static var orders: ((_ verb: String, _ text: String?, _ id: UUID?, _ n: Int?) -> Void)?
 
+    /// A live folder plugin's GET, its redirects not followed. Set by the shell (Shell+LiveFolders.swift). Called on the main thread.
+    nonisolated(unsafe) public static var fetches: ((_ url: String, _ headers: [String: String]?, _ profilePath: String?,
+                                                     _ done: @escaping @Sendable (Int, String, String) -> Void) -> Void)?
+    /// `completion` gets the status (0: it failed), where it ended or is sent on to, the MIME type, left empty, and the text.
+    public static func fetchPluginURL(_ url: String, headers: [String: String]?, profilePath: String?,
+                                      completion: @escaping @Sendable (Int, String, String, String) -> Void) {
+        guard let fetches else { return completion(0, url, "", "") }
+        fetches(url, headers, profilePath) { completion($0, $1, "", $2) }
+    }
+
     // The parts of the bridge the shared files look for before they use them.
     public static func responds(to name: String) -> Bool { ["setContentBlockingPausedHosts:", "synchronizeBundledNetworkFilter"].contains(name) }
     public static func setContentBlockingEnabled(_ on: Bool) { orders?("blocking", nil, nil, on ? 1 : 0) }

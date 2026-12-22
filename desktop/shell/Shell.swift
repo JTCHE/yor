@@ -78,6 +78,9 @@ struct ShellCommand: Decodable {
         case dialog, installAsked, installWithdrawn
         /// From the engine (Shell+PictureInPicture.swift): what a page said of its video (`title`), and whether it is in the window.
         case pictureFound, pictureInPicture
+        /// Live folders (Shell+LiveFolders.swift): `title` done to the folder `id`. From the engine: it makes the plugins' requests
+        /// (`on`), and the answer to one: `n` its status, `url` where it ended, `title` the text.
+        case liveFolder, fetches, fetched
     }
     var `do`: Verb
     var id: UUID?
@@ -122,10 +125,14 @@ struct ShellState: Encodable {
         var muted = false
         /// The Chromium folder its page loads in; none: Default's.
         var profile: String?
-        /// A pinned tab away from its pinned page.
+        /// A pinned tab away from its pinned page; not a live folder's, whose page is its item's.
         var away = false
         /// Its own name, not its page's.
         var renamed: Bool?
+        /// A live folder; or on a tab of one, its plugin, whose icon it shows, and the line under its title.
+        var live: Live?
+        var liveIcon: String?
+        var subtitle: String?
         /// Its own icon, a PNG in base64; `inked`: a symbol, black, which a dark space turns light (TabCustomIcon.followsTheme).
         var icon: String?
         var inked: Bool?
@@ -186,6 +193,8 @@ struct ShellState: Encodable {
         var favorites: [Row]
         var pinned: [Row]
         var today: [Row]
+        /// Live Folders ▸ in its menu.
+        var liveFolders: [DesktopLiveFolder.Item]?
     }
     var window: UUID
     var incognito: Bool
@@ -195,6 +204,8 @@ struct ShellState: Encodable {
     var elsewhere: [UUID]
     var focusedSpace: UUID
     var spaces: [SpaceRow]
+    /// SVG, by live folder plugin.
+    var pluginIcons: [String: String]?
     var sidebar: Bool
     var sidebarWidth: Double
     /// The hidden sidebar, out over the page.
@@ -240,7 +251,7 @@ struct ShellState: Encodable {
 
 /// Something for the engine to do now, told as {"run": …}: never part of the state, which can be told twice.
 struct EngineOrder: Encodable {
-    struct Run: Encodable { var `do`: String; var id: UUID?; var text: String?; var title: String?; var n: Int? }
+    struct Run: Encodable { var `do`: String; var id: UUID?; var text: String?; var title: String?; var n: Int?; var profile: String? }
     var run: Run
 }
 
@@ -407,8 +418,8 @@ final class Shell {
                                 favoritesList: space.favoritesContainerID, pinnedList: space.pinnedContainerID,
                                 todayList: space.todayContainerID,
                                 favorites: rows(space.favoritesContainerID), pinned: rows(space.pinnedContainerID),
-                                today: rows(space.todayContainerID))
-        }, sidebar: sidebarVisible || library.page != nil, sidebarWidth: sidebarWidth, floating: floatingState, tracks: floating.tracks, ring: ringState, reveals: reveals,
+                                today: rows(space.todayContainerID), liveFolders: liveFolderKinds(in: space.id))
+        }, pluginIcons: pluginIcons, sidebar: sidebarVisible || library.page != nil, sidebarWidth: sidebarWidth, floating: floatingState, tracks: floating.tracks, ring: ringState, reveals: reveals,
            bar: barState, toast: toastText,
            renaming: renaming.flatMap { store.item($0) == nil && store.space($0) == nil ? nil : $0 }, makingSpace: makingSpace, switcher: switcherState, settings: settingsState,
            theme: themeEditor.map { DesktopThemeEditorLook($0.editor, systemDark: shownDark) }, forcedDark: forcedDark, permission: permissionState, downloads: downloadsState, siteControls: siteControlsState,
@@ -433,13 +444,16 @@ final class Shell {
             var row = ShellState.Row(id: $0.id, title: $0.displayTitle, url: $0.tab?.url, folder: $0.isFolder,
                                      children: $0.isFolder || $0.isSplit ? rows($0.id) : [], expanded: $0.isFolder && store.isExpanded($0.id),
                                      unread: $0.isUnread, audible: audible.contains($0.id), muted: $0.tab?.muted == true,
-                                     away: store.isPinned($0.id) && $0.tab.map { !$0.savedURL.isEmpty && $0.url != $0.savedURL } == true)
+                                     away: store.isPinned($0.id) && $0.tab.map { $0.liveItemURL == nil && !$0.savedURL.isEmpty && $0.url != $0.savedURL } == true)
             if let key = $0.tab?.customIconKey, let picture = Self.picture(TabIcons.picture(key)) {
                 row.icon = picture
                 row.inked = TabCustomIcon.followsTheme(key: key) ? true : nil
             }
             if $0.isTab, $0.title != nil { row.renamed = true }
             if $0.isTab { row.profile = profileFolder(of: $0.id) }
+            row.live = live($0)
+            row.liveIcon = liveIcon($0)
+            row.subtitle = $0.tab?.sidebarSubtitle(developerMode: false)
             if let split = $0.split {
                 let named = $0.title != nil || split.icon != SpaceIcon.none
                 if $0.title == nil { row.title = "\($0.children.count) Tabs" }
@@ -463,10 +477,13 @@ final class Shell {
     func run(_ command: ShellCommand) -> Bool {
         if command.do == .pageCapturing, let id = command.id { if command.on == true { shared.capturing.insert(id) } else { shared.capturing.remove(id) } }
         // Any window's page, a tab's or not.
-        if command.do == .pageChanged, let id = command.id, let url = command.url { shared.moved(id, to: url) }
+        if command.do == .pageChanged, let id = command.id, let url = command.url {
+            shared.moved(id, to: url)
+            shared.liveFoldersSaw(id, at: url)
+        }
         if let ran = run(little: command) { return ran }
         if let id = command.id, peeks[id] != nil, let ran = run(peekPage: command, id) { return ran }
-        if ![.pointer, .rulesTaken, .pageCommitted, .pageGone, .popupOpens, .pageChanged, .pageAudible, .pictureFound, .pictureInPicture, .pageNav, .pageCapturing, .paneArea, .download, .downloadRemoved, .extensions, .activateWindow, .deactivateWindow, .windowFrame].contains(command.do) { tellArchived() }
+        if ![.pointer, .fetches, .fetched, .rulesTaken, .pageCommitted, .pageGone, .popupOpens, .pageChanged, .pageAudible, .pictureFound, .pictureInPicture, .pageNav, .pageCapturing, .paneArea, .download, .downloadRemoved, .extensions, .activateWindow, .deactivateWindow, .windowFrame].contains(command.do) { tellArchived() }
         switch command.do {
         case .openTab:
             guard let url = command.url, !url.isEmpty else { return false }
@@ -493,6 +510,8 @@ final class Shell {
         case .openTheme, .closeTheme, .theme: return run(theme: command)
         case .dialog, .installAsked, .installWithdrawn: return run(dialog: command)
         case .pictureFound, .pictureInPicture: return shared.picture(command)
+        case .liveFolder: return run(liveFolder: command)
+        case .fetches, .fetched: return shared.fetched(command)
         case .permissionAsked, .permissionWithdrawn, .permission: return run(permission: command)
         case .download, .downloadRemoved, .downloadsOpen, .downloadAct: return run(downloads: command)
         case .extensions, .siteControls, .extensionAct, .siteAct: return run(siteControls: command)
@@ -618,6 +637,7 @@ public func craShellStart(_ listener: @escaping ShellListener, _ context: Unsafe
         Shared.running = Shared { window, json in (window?.uuidString ?? "").withCString { window in json.withCString { listener(context, window, $0) } } }
         Shared.running?.startBlocking()
         Shared.running?.startImports()
+        Shared.running?.startLiveFolders()
         return 1
     }
 }

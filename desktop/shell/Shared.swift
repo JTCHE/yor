@@ -38,6 +38,11 @@ final class Shared {
     var loginTurns = 0
     /// What the engine told of the profiles it has loaded, by folder.
     var kept: [String: ProfileKept] = [:]
+    /// The plugins' requests the engine makes, and whether it does.
+    @ObservationIgnored var fetching: [UUID: @Sendable (Int, String, String) -> Void] = [:]
+    @ObservationIgnored var engineFetches = false
+    /// Goes up as what live folders say of their age is out of date.
+    var liveTurn = 0
     /// Sessions the engine was asked a window for.
     @ObservationIgnored private var coming: [UUID] = []
     @ObservationIgnored var littlesComing: [UUID: LittleStart] = [:]
@@ -81,8 +86,8 @@ final class Shared {
     }
 
     /// For the engine itself, whatever windows it has.
-    func tellEngine(_ verb: String, id: UUID? = nil, text: String? = nil, n: Int? = nil) {
-        guard let data = try? encoder.encode(EngineOrder(run: .init(do: verb, id: id, text: text, n: n))) else { return }
+    func tellEngine(_ verb: String, id: UUID? = nil, text: String? = nil, title: String? = nil, n: Int? = nil, profile: String? = nil) {
+        guard let data = try? encoder.encode(EngineOrder(run: .init(do: verb, id: id, text: text, title: title, n: n, profile: profile))) else { return }
         tell(nil, String(decoding: data, as: UTF8.self))
     }
 
@@ -261,6 +266,7 @@ final class Shared {
     }
 
     func stop() {
+        LiveFolderManager.shared.stop()
         for shell in windows.values {
             shell.archiveLittle()
             shell.within { shell.closeTheme() }

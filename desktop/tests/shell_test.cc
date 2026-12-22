@@ -102,6 +102,100 @@ bool In(const std::string& section, const std::string& title) {
 }
 bool Send(const std::string& json) { return cra_shell_send(window.c_str(), json.c_str()) == 1; }
 
+void Answer(int n, const std::string& typed = "") {
+  Expect(Send("{\"do\":\"dialog\",\"n\":" + std::to_string(n) + (typed.empty() ? "" : ",\"title\":\"" + typed + "\"") + "}"), "the sheet takes the button");
+}
+
+std::string Space() { return state.substr(state.find("\"focusedSpace\":\"") + 16, 36); }
+
+std::string Live(const std::string& id, const std::string& action, const std::string& more = "") {
+  return "{\"do\":\"liveFolder\",\"id\":\"" + id + "\",\"title\":\"" + action + "\"" + more + "}";
+}
+
+// Asks for a feed's folder, with the address typed.
+void AddFeed(const std::string& address) {
+  Expect(Send(Live(Space(), "add", ",\"name\":\"cra.rss\"")) && Has("\"title\":\"Add an RSS Live Folder\""), "the sheet asks for the feed");
+  Expect(Has("\"placeholder\":\"https://example.com/feed.xml\"") && Has("\"title\":\"Add Folder\""), "in the Mac's words");
+  Answer(0, address);
+}
+
+// The last `fetch` order's id, once there is one after `from`.
+std::string Asked(size_t from) {
+  size_t at = 0;
+  Until([&] { return (at = orders.find("\"do\":\"fetch\"", from)) != std::string::npos; }, "the engine is asked for the page");
+  return orders.substr(orders.find("\"id\":\"", at) + 6, 36);
+}
+
+// The Mac's live folders, their plugins run here, on feeds of list_server.py's.
+void LiveFolders() {
+  Until([] { return Has("\"liveFolders\":["); }, "the plugins are read");
+  size_t last = 0;
+  for (const char* kind : {"Azure DevOps…", "Documents", "GitHub", "GitLab…", "Jira…", "RSS Feed…"}) {
+    const size_t at = state.find("\"title\":\"" + std::string(kind) + "\"", state.find("\"liveFolders\":["));
+    Expect(at != std::string::npos && at > last, "every kind is in the space's menu, by name");
+    last = at;
+  }
+  Expect(Has("\"pluginIcons\":{\"cra.azure-devops\":\"<svg"), "with its icon");
+  Expect(Send("{\"do\":\"activateWindow\"}"), "the window is in front");
+  AddFeed("not an address");
+  Expect(Has("\"title\":\"That isn’t a valid web address\""), "an address that is none is said to be");
+  Answer(0);
+  Expect(Send("{\"do\":\"perform\",\"title\":\"liveFolderPlugin:cra.rss\"}") && Has("\"title\":\"Add an RSS Live Folder\""), "the bar's command asks too");
+  Answer(1);
+  Expect(!Has("\"dialog\":{") && !Has("\"live\":{"), "and nothing comes of Cancel");
+
+  AddFeed("https://localhost:8099/moved");
+  Until([] { return Has("\"title\":\"Story 1 & more\""); }, "the feed's story is a tab of the folder");
+  Until([] { return Has("\"title\":\"The News\""); }, "which is named after the feed");
+  const std::string folder = IdOf("The News"), story = IdOf("Story 1 & more");
+  Expect(In("pinned", "The News") && Has("\"liveIcon\":\"cra.rss\"") && Has("\"url\":\"https://news.example/1\""), "it is pinned, its tabs with its icon");
+  Expect(Has("Updated just now") && Has("\"help\":\"Refresh · Updated just now\"") && Has("\"menuTitle\":\"RSS Feed\""), "it says when it was read");
+  Expect(Has("\"on\":true,\"title\":\"15 minutes\"") && Has("\"on\":true,\"title\":\"25 items\""), "its menu has the plugin's defaults");
+
+  Expect(Send(Live(folder, "option", ",\"name\":\"limit\",\"url\":\"5\"")) && Has("\"on\":true,\"title\":\"5 items\"") && Has("\"busy\":true") && Has("Updating…"), "an option is taken, and read again with it");
+  Until([] { return Has("Story 2 & more") && !Has("\"busy\":true"); }, "the new story comes");
+  Expect(IdOf("Story 1 & more") == story, "beside the tab that was there");
+  Expect(!Send(Live(folder, "option", ",\"name\":\"limit\",\"url\":\"6\"")) && !Send(Live(folder, "interval", ",\"url\":\"1\"")), "one the plugin hasn't isn't");
+  Expect(Send(Live(folder, "interval", ",\"url\":\"3600.0\"")) && Has("\"on\":true,\"title\":\"1 hour\""), "nor is an interval, but its own are");
+  orders.clear();
+  Expect(Send(Live(folder, "copyLinks")) && orders.find("- [Story 1 & more](https://news.example/1)") != std::string::npos, "its links are copied");
+
+  Expect(Send("{\"do\":\"openTab\",\"url\":\"https://example.com/mine\",\"title\":\"Mine\"}"), "a tab of one's own");
+  Send("{\"do\":\"moveItem\",\"id\":\"" + IdOf("Mine") + "\",\"url\":\"" + folder + "\"}");
+  Expect(In("today", "Mine") && !In("pinned", "Mine"), "doesn't go into a live folder");
+
+  AddFeed("https://localhost:8099/nothing");
+  Until([] { return Has("\"symbol\":\"exclamationmark.triangle\""); }, "a page without a feed is a warning");
+  Expect(Has("Could not find or parse an RSS or Atom feed at that address. Click to try again.") && Has("\"status\":{\"text\":"), "that says so, as the open folder does");
+  const std::string empty = IdOf("RSS Feed");
+  Expect(Send(Live(empty, "delete")) && Has("\"title\":\"Delete your RSS Feed Live Folder?\""), "deleting asks");
+  Answer(1);
+  Expect(Has(empty) && Send(Live(empty, "delete")), "and can be cancelled");
+  Answer(0);
+  Expect(!Has(empty), "or not");
+
+  // The engine's own requests, with the person's cookies.
+  Expect(Send("{\"do\":\"fetches\",\"on\":true}"), "the engine makes the requests");
+  orders.clear();
+  Expect(Send(Live(Space(), "add", ",\"name\":\"cra.github\"")), "GitHub's folder needs no address");
+  const std::string asked = Asked(0);
+  Expect(orders.find("\"text\":\"https://github.com/") != std::string::npos && orders.find("\"profile\"") == std::string::npos, "its page, as the space's profile sees it: Default, not named");
+  Expect(Send("{\"do\":\"fetched\",\"id\":\"" + asked + "\",\"n\":302,\"url\":\"https://github.com/login\",\"title\":\"\"}"), "GitHub sends to its login");
+  Expect(!Send("{\"do\":\"fetched\",\"id\":\"" + asked + "\",\"n\":200,\"url\":\"https://github.com/\",\"title\":\"\"}"), "an answer counts once");
+  size_t answered = orders.find(asked);
+  Expect(Asked(answered) != asked && orders.find("\"text\":\"https://github.com/login\"") != std::string::npos, "and is asked for that");
+  Until([&] {
+    for (size_t at; (at = orders.find("\"do\":\"fetch\",\"id\":\"", answered)) != std::string::npos; answered = at + 20)
+      Send("{\"do\":\"fetched\",\"id\":\"" + orders.substr(at + 19, 36) + "\",\"n\":401,\"url\":\"https://github.com/login\",\"title\":\"\"}");
+    return Has("Sign back in to GitHub");
+  }, "where nobody is signed in: the folder says so");
+  Expect(Has("\"name\":\"cra.github\"") == false, "a second GitHub folder isn't offered");
+  const std::string hub = IdOf("Pull Requests"), login = "\"url\":\"https://github.com/login?return_to=%2Fpulls\"";
+  Expect(!Send(Live(hub, "open", ",\"url\":\"https://elsewhere.example/\"")), "the menu opens the plugin's own pages, no other");
+  Expect(Send(Live(hub, "warning")) && In("today", "https://github.com/login?return_to=%2Fpulls"), "a click on the warning opens the login");
+  Expect(Send(Live(hub, "status")) && Send(Live(hub, "open", "," + login)), "and so do the line in the folder and the menu");
+}
+
 constexpr int kCtrl = 1, kAlt = 2, kShift = 4, kRepeat = 8, kBefore = 0, kAfter = 1, kInterface = 2;
 
 // The Mac's bar and shortcuts, with nothing asked of the network.
@@ -1027,7 +1121,7 @@ void Sync(const std::string& step, const std::string& folder) {
 int main(int argc, char** argv) {
   const std::string mode = argc > 1 ? argv[1] : "";
   const bool syncs = mode.starts_with("sync-") && argc > 2;
-  Expect(syncs || mode == "make" || mode == "check" || mode == "archive" || mode == "import" || mode == "onboarding", "usage: shell_test make|check|archive|import|onboarding");
+  Expect(syncs || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "onboarding", "usage: shell_test make|check|live|live-again|archive|import|onboarding");
   Expect(!Send("{\"do\":\"reopenTab\"}"), "no command before the start");
   Expect(cra_shell_start(&Listen, nullptr) == 1 && calls == 0, "starts, with no window yet");
   Expect(cra_shell_start(&Listen, nullptr) == 0, "starts once");
@@ -1055,15 +1149,29 @@ int main(int argc, char** argv) {
     std::printf("shell_test %s: ok\n", mode.c_str());
     return 0;
   }
+  if (mode == "live" || mode == "live-again") {
+    if (mode == "live") {
+      LiveFolders();
+    } else {
+      Until([] { return Has("\"icon\":\"cra.rss\""); }, "the folder is known in the next run");
+      Expect(In("pinned", "The News") && Has("Story 1 & more") && Has("\"on\":true,\"title\":\"5 items\""), "with its tabs and what was chosen");
+    }
+    cra_shell_stop();
+    std::printf("shell_test %s: ok\n", mode.c_str());
+    return 0;
+  }
   if (mode == "make") {
+    // The live folders' plugins are read once the window is there, and told then.
+    Until([] { return Has("\"liveFolders\":["); }, "the plugins are read");
+    const int before = calls;
     Expect(!Send("not json") && !Send("{\"do\":\"openTab\"}"), "refuses what it can't run");
     Expect(Send("{\"do\":\"openTab\",\"url\":\"https://example.com/a\",\"title\":\"First\"}"), "opens a tab");
     Expect(Send("{\"do\":\"openTab\",\"url\":\"https://example.com/b\",\"title\":\"Second\"}"), "opens another");
     Expect(Send("{\"do\":\"openTab\",\"url\":\"https://example.com/c\",\"title\":\"Third\"}"), "and a third");
     // Told before the call returned, with nothing pumped, and once.
-    Expect(calls == 4 && In("today", "First") && In("today", "Third"), "tells each change at once");
+    Expect(calls == before + 3 && In("today", "First") && In("today", "Third"), "tells each change at once");
     Settle();
-    Expect(calls == 4, "and doesn't tell the same state again");
+    Expect(calls == before + 3, "and doesn't tell the same state again");
     char adopted[37] = "";
     const std::string opener = IdOf("Second"), third = IdOf("Third");
     Expect(Open("https://example.com/new", opener.c_str(), 0, adopted) == 1 && std::string(adopted).size() == 36,
