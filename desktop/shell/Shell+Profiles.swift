@@ -16,8 +16,9 @@ extension Shell {
     /// NewProfileDialog, or ChangeProfileDialog for a space; none once that space is gone.
     var profileDialogState: ProfileDialogState? {
         guard let asked = profileDialog, asked.space.map({ store.space($0) != nil }) ?? true else { return nil }
-        let note = ProfileSyncNote.runs(syncOn: shared.sync.location != nil)
-        return .init(change: asked.change, space: asked.space, note: [note.lead, note.bold, note.tail])
+        // What is before the bold words, they, and what is after.
+        let note = ProfileSyncNote.text(syncOn: shared.sync.location != nil), around = note.sentence.components(separatedBy: L10nSlots.at(0))
+        return .init(change: asked.change, space: asked.space, note: [around[0], note.bold, around.dropFirst().joined()])
     }
 
     func run(profiles command: ShellCommand) -> Bool {

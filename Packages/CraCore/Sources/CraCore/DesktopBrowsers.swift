@@ -95,7 +95,7 @@ extension DesktopBrowsers.Browser {
 /// The interface's words for this computer, where the shared files say "Mac".
 public enum DesktopWords {
     public static func onThisComputer(_ text: String, _ system: DesktopBrowsers.System = .linux, in catalog: L10nCatalog = L10n.catalog) -> String {
-        let own = catalog.lookup
+        let own = { (words: String) in catalog.lookup(words) }
         let text = catalog.language == "en" ? text : text.replacingOccurrences(of: own(L10n.key("this Mac")), with: own(L10n.key("this computer")))
             .replacingOccurrences(of: own(L10n.key("macOS did not unlock")), with: own(system == .windows ? L10n.key("Windows did not unlock") : L10n.key("Your keyring did not unlock")))
         // What isn't translated yet is still English.

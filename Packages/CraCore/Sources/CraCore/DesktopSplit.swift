@@ -145,7 +145,8 @@ public struct DesktopSplit: Equatable {
 
     /// The other pane at (`x`, `y`), which a pane dragged there by its bar trades places with.
     public func swapTarget(of pane: UUID, x: Double, y: Double) -> UUID? {
-        SplitPaneSwap.dropTarget(at: CGPoint(x: x, y: Double(area.height) - y), dragged: pane, frames: result().frames)
+        let point = CGPoint(x: x, y: Double(area.height) - y)
+        return result().frames.first { $0.key != pane && $0.value.contains(point) }?.key
     }
 }
 

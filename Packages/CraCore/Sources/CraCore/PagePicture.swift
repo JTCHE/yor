@@ -1,4 +1,7 @@
+#if canImport(CoreGraphics)
 import CoreGraphics
+#endif
+import Foundation
 
 /// Which part of a page's picture on screen Cra copies, and how large (GitHub #2230): the few points its toolbar takes
 /// its colour from, and the switcher's thumbnail at its own size. Reading these used to take two full-size screenshots

@@ -1,4 +1,6 @@
+#if canImport(CoreGraphics)
 import CoreGraphics
+#endif
 import Foundation
 
 /// Decisions for translating selected text on the Mac via Apple's on-device `TranslationSession`

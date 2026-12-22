@@ -23,7 +23,7 @@ public enum DesktopKeys {
 
         /// As menus write it: "Ctrl+Shift+T".
         public var display: String {
-            ((ctrl ? [L10n.tr("Ctrl")] : []) + (alt ? [L10n.tr("Alt")] : []) + (shift ? [L10n.tr("Shift")] : []) + [DesktopKeys.names[key].map(L10n.lookup) ?? key.uppercased()]).joined(separator: "+")
+            ((ctrl ? [L10n.tr("Ctrl")] : []) + (alt ? [L10n.tr("Alt")] : []) + (shift ? [L10n.tr("Shift")] : []) + [DesktopKeys.names[key].map({ L10n.lookup($0) }) ?? key.uppercased()]).joined(separator: "+")
         }
     }
 

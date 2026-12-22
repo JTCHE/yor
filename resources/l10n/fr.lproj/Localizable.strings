@@ -774,7 +774,6 @@
 
 /* CustomBlocklists.swift */
 "%@ domains" = "%@ domaines";
-" Cra can’t use" = " que Cra ne peut pas utiliser";
 
 /* CustomSearchEngine.swift */
 "“%@” has this address already." = "« %@ » a déjà cette adresse.";
@@ -965,8 +964,6 @@
 "See What's New" = "Voir les nouveautés";
 
 /* ImportReport.swift */
-"No %@s" = "Aucun %@";
-"%@ of %@ %@%@" = "%@ sur %@ %@%@";
 "Not a web page" = "Pas une page web";
 "Older than the newest %@ archived tabs" = "Plus ancien que les %@ derniers onglets archivés";
 "Not one of the live folder's items" = "Ne fait pas partie des éléments du dossier dynamique";
@@ -1048,7 +1045,6 @@
 "Open in Split View" = "Ouvrir en écran partagé";
 "Duplicate" = "Dupliquer";
 "Move to" = "Déplacer vers";
-"New Group with %@ %@" = "Nouveau groupe avec %@ %@";
 "New Folder with %@ Items" = "Nouveau dossier avec %@ éléments";
 "Archive Items" = "Archiver les éléments";
 "Archive Tabs" = "Archiver les onglets";
@@ -1064,8 +1060,6 @@
 "Auto archived %@ tabs" = "%@ onglets archivés automatiquement";
 
 /* ProfileSyncNote.swift */
-"Profiles " = "Les profils ";
-"Profiles are " = "Les profils ne sont ";
 
 /* QuickActions.swift */
 "Use up to 32 letters, numbers, dashes or underscores. Start with a letter or number." = "32 lettres, chiffres, tirets ou traits de soulignement au maximum. Commencez par une lettre ou un chiffre.";
@@ -1128,9 +1122,7 @@
 /* SharedExtensions.swift */
 "In every profile" = "Dans tous les profils";
 "In no profile" = "Dans aucun profil";
-"In " = "Dans ";
 "Shared with every profile" = "Partagée avec tous les profils";
-"Shared with " = "Partagée avec ";
 "It is shared, so it will be removed from every profile, each with its data." = "Elle est partagée : elle sera retirée de tous les profils, avec ses données dans chacun.";
 "It will be removed from every profile that has it." = "Elle sera retirée de tous les profils qui l’utilisent.";
 "It will be removed from this profile, with its data." = "Elle sera retirée de ce profil, avec ses données.";
@@ -1175,7 +1167,6 @@
 /* SpaceContainerRule.swift */
 "%@ tabs in “%@” are in containers of %@" = "%@ onglets de « %@ » sont dans des conteneurs de %@";
 "Containers Belong to a Profile" = "Les conteneurs appartiennent à un profil";
-"%@, but “%@” uses the %@ profile. Move %@ %@ to keep " = "%@, mais « %@ » utilise le profil %@. Déplacez %@ %@ pour conserver ";
 "Move to a space on %@" = "Déplacer vers un espace de %@";
 "Keep in %@" = "Garder dans %@";
 
@@ -1881,8 +1872,6 @@
 
 /* CustomBlocklists.swift */
 "1 domain" = "1 domaine";
-"rule" = "règle";
-"rules" = "règles";
 
 /* CustomSearchEngine.swift */
 "Put %%s where the search words go, as in https://example.com/search?q=%%s" = "Placez %%s à l’endroit des mots recherchés, comme dans https://example.com/search?q=%%s";
@@ -1892,8 +1881,6 @@
 "Pin to " = "Épingler dans ";
 
 /* ImportReport.swift */
-"favorite" = "favori";
-"tab" = "onglet";
 
 /* LinkPreview.swift */
 " in Peek" = " dans un Peek";
@@ -1946,20 +1933,15 @@
 " and " = " et ";
 
 /* PickedTabsMenu.swift */
-"Items" = "éléments";
 
 /* ProfileSyncNote.swift */
 "sync" = "se synchronisent";
-" to your other Macs, not their logins or history." = " avec vos autres ordinateurs, sans leurs identifiants ni leur historique.";
 "not synced" = "pas synchronisés";
-" between computers." = " entre les ordinateurs.";
 
 /* SettingsTab.swift */
 "AI" = "IA";
 
 /* SharedExtensions.swift */
-" gets it when one of its spaces opens" = " la recevra quand l’un de ses espaces s’ouvrira";
-" get it when one of their spaces opens" = " la recevront quand l’un de leurs espaces s’ouvrira";
 
 /* ShortcutPriority.swift */
 "again to " = "encore une fois pour : ";
@@ -2326,3 +2308,28 @@
 
 /* SettingsGate.swift */
 "With two or more spaces" = "À partir de deux espaces";
+
+/* Sentences the Mac app made whole on 22 December 2026 */
+", " = ", ";
+"1 rule Cra can’t use" = "1 règle que Cra ne peut pas utiliser";
+"%@ rules Cra can’t use" = "%@ règles que Cra ne peut pas utiliser";
+"No favorites" = "Aucun favori";
+"No tabs" = "Aucun onglet";
+"%@ of 1 favorite" = "%@ favori sur 1";
+"%@ of %@ favorites" = "%@ favoris sur %@";
+"%@ of 1 tab" = "%@ onglet sur 1";
+"%@ of %@ tabs" = "%@ onglets sur %@";
+"%@ and %@" = "%@ et %@";
+"New Group with %@ Items" = "Nouveau groupe avec %@ éléments";
+"New Group with %@ Tabs" = "Nouveau groupe avec %@ onglets";
+"Profiles %@ to your other Macs, not their logins or history." = "Les profils %@ avec vos autres ordinateurs, sans leurs identifiants ni leur historique.";
+"Profiles are %@ between computers." = "Les profils ne sont %@ entre les ordinateurs.";
+"In %@" = "Dans %@";
+"Shared with %@" = "Partagée avec %@";
+"%@ gets it when one of its spaces opens" = "%@ la recevra quand l’un de ses espaces s’ouvrira";
+"%@ get it when one of their spaces opens" = "%@ la recevront quand l’un de leurs espaces s’ouvrira";
+"1 tab in “%@” is in a container of %@" = "1 onglet de « %@ » est dans un conteneur de %@";
+"to “%@”, a space on %@," = "vers « %@ », un espace de %@,";
+"to a new space on %@" = "vers un nouvel espace de %@";
+"%@, but “%@” uses the %@ profile. Move it %@ to keep its container and sign-ins, or keep it here: it leaves its container and loads again with %@’s sign-ins." = "%@, mais « %@ » utilise le profil %@. Déplacez-le %@ pour conserver son conteneur et ses connexions, ou gardez-le ici : il quitte son conteneur et se recharge avec les connexions de %@.";
+"%@, but “%@” uses the %@ profile. Move them %@ to keep their containers and sign-ins, or keep them here: they leave their containers and load again with %@’s sign-ins." = "%@, mais « %@ » utilise le profil %@. Déplacez-les %@ pour conserver leurs conteneurs et leurs connexions, ou gardez-les ici : ils quittent leurs conteneurs et se rechargent avec les connexions de %@.";

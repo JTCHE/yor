@@ -77,7 +77,7 @@ public struct DesktopSync: Equatable, Sendable {
 
     /// The sync service's lines, which it says of Macs.
     public static func words(_ line: String, in catalog: L10nCatalog = L10n.catalog) -> String {
-        let own = catalog.lookup
+        let own = { (words: String) in catalog.lookup(words) }
         // In another language "computer" may take other words around it: the translators give the pairs the lines have.
         let pairs = catalog.language == "en" ? [] : [(own(L10n.key("your other Mac")), own(L10n.key("your other computer"))), (own(L10n.key("this Mac")), own(L10n.key("this computer")))]
         let line = pairs.reduce(line) { line, pair in

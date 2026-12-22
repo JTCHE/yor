@@ -1,4 +1,6 @@
+#if canImport(CoreGraphics)
 import CoreGraphics
+#endif
 import Foundation
 
 /// A split's pane dragged by its bar: where it would land, and the split it would make there. While the drag runs the

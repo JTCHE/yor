@@ -1,4 +1,7 @@
+#if canImport(CoreGraphics)
 import CoreGraphics
+#endif
+import Foundation
 
 /// The Library's first visit to Media: rows of placeholders and the card that asks before Cra reads any folder.
 /// Matched to Arc's side by side (#2418).

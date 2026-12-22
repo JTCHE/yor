@@ -127,7 +127,7 @@ extension Shell {
         return .init(icon: entry?.package.manifest.id, busy: busy ? true : nil,
                      warning: LiveFolderText.warning(live).map { .init(symbol: $0.symbol, help: $0.help) }, help: LiveFolderText.refreshHelp(live),
                      status: store.isExpanded(item.id) ? DesktopLiveFolder.status(live, hasTabs: store.hasTabs(under: item.id)) : nil,
-                     menuTitle: (entry?.presentation.menuTitle).map(L10n.lookup) ?? item.title ?? L10n.tr("Live Folder"),
+                     menuTitle: (entry?.presentation.menuTitle).map({ L10n.lookup($0) }) ?? item.title ?? L10n.tr("Live Folder"),
                      menu: DesktopLiveFolder.menu(live, presentation: entry?.presentation, refreshing: busy, updated: LiveFolderText.lastUpdate(live),
                                                   repositories: store.liveRepositories(item.id, fetched: manager.repositories[item.id]),
                                                   defaultInterval: LiveFolderManager.refreshInterval))
