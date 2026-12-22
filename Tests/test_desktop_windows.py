@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cra's names and icon on Windows, without a Chromium checkout: engine/chromium/windows_icon.py and
+"""Yor's names and icon on Windows, without a Chromium checkout: engine/chromium/windows_icon.py and
 desktop/windows/registration.py. Run by scripts/test-desktop-installer-windows.sh."""
 import importlib.util
 import pathlib
@@ -69,61 +69,79 @@ class Icon(unittest.TestCase):
         self.assertEqual(data[40:56], bytes((9, 8, 7, 128, 12, 11, 10, 255, 3, 2, 1, 255, 0, 0, 0, 0)))
         self.assertEqual(data[56:], bytes((0, 0, 0, 0, 0x40, 0, 0, 0)))
 
-    def test_cras_has_windows_sizes_from_the_logos(self):
-        found = list(images(icon.cra()))
+    def test_yors_has_windows_sizes_from_the_logos(self):
+        found = list(images(icon.yor()))
         self.assertEqual([(w, h) for w, h, _ in found], [(n, n) for n in (16, 24, 32, 48, 64, 256)])
         self.assertEqual(found[-1][2], (icon.PICTURES / "256.png").read_bytes())
         for width, _, data in found[:-1]:
             self.assertEqual(len(data), 40 + width * width * 4 + (width + 31) // 32 * 4 * width)
 
-    def test_they_have_no_ground_and_fill_their_height(self):
+    def test_they_are_one_tile_whose_white_outline_shows(self):
         for logo in icon.LOGOS:
             size, _, rgba = icon.pixels(logo.read_bytes())
-            solid = [n // size for n in range(size * size) if rgba[n * 4 + 3] > 100]
-            self.assertLessEqual(size - (max(solid) - min(solid) + 1), max(1, size // 16), logo.name)
-            self.assertEqual([rgba[corner * 4 + 3] for corner in (0, size - 1, size * size - 1)], [0, 0, 0], logo.name)
+            at = [tuple(rgba[n * 4:][:4]) for n in range(size * size)]
+            self.assertLess(at[0][3], 128, logo.name)   # round corners
+            solid = [n // size for n in range(size * size) if at[n][3] > 200]
+            self.assertGreaterEqual(max(solid) - min(solid) + 1, size - max(2, size // 32), logo.name)
+            if size <= 32:   # where the tile was as white as the outline, and the outline gone
+                edge = [at[n] for n in (size * (size // 2) + 1, size * (size - 2) + size // 2 - size // 4)]
+                white = sum(1 for p in at if p[3] > 200 and min(p[:3]) > 225)
+                self.assertTrue(all(max(p[0], p[1]) < 215 for p in edge) and white >= size, (logo.name, edge, white))
 
-    def test_chromes_own_logos_are_cras(self):
+    def test_chromes_own_logos_are_yors(self):
         for name, data in icon.product_logos().items():
             width = icon.pixels(data)[0]
             self.assertEqual(width, int(name.split("_")[-1][:-4]) * (2 if "200" in name else 1), name)
 
-    def test_the_installers_picture_has_the_logo_in_its_middle(self):
-        data, (_, _, rgba) = icon.side(), icon.pixels(icon.LOGOS[-1].read_bytes())
+    def test_the_installers_picture_is_the_identitys(self):
+        data, (width, height, rgba) = icon.side(), icon.pixels((icon.PICTURES / "installer-side.png").read_bytes())
         self.assertEqual(struct.unpack_from("<2sI", data), (b"BM", len(data)))
-        width, height, _, bits = struct.unpack_from("<iiHH", data, 18)
-        self.assertEqual((width, height, bits, len(data)), (328, 628, 24, 54 + 328 * 3 * 628))
-
-        def at(x, y):
+        self.assertEqual(struct.unpack_from("<iiHH", data, 18), (328, 628, 1, 24))
+        self.assertEqual((width, height, len(data)), (328, 628, 54 + 328 * 3 * 628))
+        for x, y in ((0, 0), (164, 300), (327, 627)):
             start = 54 + ((height - 1 - y) * width + x) * 3
-            return tuple(reversed(data[start:start + 3]))
-        self.assertEqual(at(0, 0), (250, 245, 236))
-        x, y = next((n % 256, n // 256) for n in range(256 * 100, 65536) if rgba[n * 4 + 3] == 255)
-        self.assertEqual(at(36 + x, 186 + y), tuple(rgba[(y * 256 + x) * 4:][:3]))
+            self.assertEqual(tuple(reversed(data[start:start + 3])), tuple(rgba[(y * width + x) * 4:][:3]))
 
 
 class Registration(unittest.TestCase):
     names = registration.names()
 
-    def test_the_names_are_chrome_exes(self):
-        self.assertEqual(self.names, {"name": "Cra", "id": "Cra", "html": "CraHTM", "html_about": "Cra HTML Document", "pdf": "CraPDF",
-                                      "pdf_about": "Cra PDF Document", "alias": "cra.exe"})
+    def test_the_names_are_yor_exes(self):
+        self.assertEqual(self.names, {"name": "Yor", "id": "Yor", "html": "YorHTM", "html_about": "Yor HTML Document", "pdf": "YorPDF",
+                                      "pdf_about": "Yor PDF Document", "alias": "yor.exe"})
 
     def test_the_two_links_windows_follows(self):
         found = {(key, value): data for key, value, data in registration.entries(self.names)}
-        capabilities = found[(r"Software\RegisteredApplications", "Cra")]
-        self.assertEqual(found[(capabilities + r"\URLAssociations", "https")], "CraHTM")
-        self.assertEqual(found[(capabilities + r"\FileAssociations", ".pdf")], "CraPDF")
-        for each in ("CraHTM", "CraPDF"):
-            self.assertEqual(found[(rf"Software\Classes\{each}\shell\open\command", "")], r'"$INSTDIR\chrome.exe" --single-argument %1')
+        capabilities = found[(r"Software\RegisteredApplications", "Yor")]
+        self.assertEqual(found[(capabilities + r"\URLAssociations", "https")], "YorHTM")
+        self.assertEqual(found[(capabilities + r"\FileAssociations", ".pdf")], "YorPDF")
+        for each in ("YorHTM", "YorPDF"):
+            self.assertEqual(found[(rf"Software\Classes\{each}\shell\open\command", "")], r'"$INSTDIR\yor.exe" --single-argument %1')
 
     def test_the_links_of_its_own(self):
         found = {(key, value): data for key, value, data in registration.entries(self.names)}
-        for scheme in ("cra-boost", "ext+container"):
+        for scheme in ("yor", "cra-boost", "cra-easel", "ext+container"):
             self.assertEqual(found[(rf"Software\Classes\{scheme}", "URL Protocol")], "")
-            self.assertEqual(found[(rf"Software\Classes\{scheme}\shell\open\command", "")], r'"$INSTDIR\chrome.exe" --single-argument %1')
+            self.assertEqual(found[(rf"Software\Classes\{scheme}\shell\open\command", "")], r'"$INSTDIR\yor.exe" --single-argument %1')
             self.assertIn(f"DeleteRegKey HKCU 'Software\\Classes\\{scheme}'", registration.nsis(self.names))
-            self.assertIn(f"x-scheme-handler/{scheme};", (ROOT / "desktop/linux/cra.desktop").read_text())
+            self.assertIn(f"x-scheme-handler/{scheme};", (ROOT / "desktop/linux/yor.desktop").read_text())
+
+    def test_one_whose_default_browser_was_cra_opens_yor(self):
+        found = {(key, value): data for key, value, data in registration.cras()}
+        for each in ("CraHTM", "CraPDF"):
+            self.assertEqual(found[(rf"Software\Classes\{each}\shell\open\command", "")], r'"$INSTDIR\yor.exe" --single-argument %1')
+            self.assertEqual(found[(rf"Software\Classes\{each}\Application", "ApplicationName")], "Yor")
+            self.assertIn(f"DeleteRegKey HKCU 'Software\\Classes\\{each}'", registration.nsis(self.names))
+            self.assertNotIn(each, str(registration.entries(self.names)))
+
+    def test_the_programs_have_one_name_everywhere(self):
+        programs = registration.yor_name().PROGRAMS
+        packs = (ROOT / "scripts/build-chromium-windows.sh").read_text()
+        for old, new in programs.items():
+            self.assertIn(f'"{old}": "{new}"', packs)
+        edits = registration.yor_name().EDITS
+        for new in programs.values():
+            self.assertTrue(any(new in text for _, _, text in edits), new)
 
     def test_nothing_of_another_browsers(self):
         for key, _, _ in registration.entries(self.names):
@@ -163,11 +181,12 @@ class MacPatches(unittest.TestCase):
         self.assertIn("third_party/blink/renderer/modules/xr/xr_camera_update_helper.cc", files)
 
     def test_the_browser_looks_for_its_profiles_where_it_puts_them(self):
-        """Else the usual one is a stranger, and its windows aren't the pinned Cra's on the task bar."""
-        text = (ROOT / "engine/chromium/apply-desktop.py").read_text()
-        puts = re.search(r"""result->append\(L"User Data"\);\\n', '  result->append\(L"(\w+)"\);""", text)
-        looks = re.search(r'chrome_paths_win\.cc.*?result->Append\(L\\"(\w+)\\"\)', text, re.S)
-        self.assertEqual(puts[1], looks[1])
+        """Else the usual one is a stranger, and its windows aren't the pinned Yor's on the task bar."""
+        edits = registration.yor_name().EDITS
+        for file in ("chrome/install_static/user_data_dir.cc", "chrome/common/chrome_paths_win.cc"):
+            text = "".join(new for name, _, new in edits if name == file)
+            self.assertIn("YorDataFolder(", text)
+            self.assertRegex(text, r'L"(\\\\)?Chromium"')
 
     def test_the_engines_menus_measure_what_the_interfaces_do(self):
         """A page's right click is Chrome's own menu: it has Menu.svelte's sizes and colours."""

@@ -1623,9 +1623,9 @@ void CraView::PutPages() {
 }
 
 // static
-bool CraView::OpensOutside(const GURL& url) {
+bool CraView::OpensOutside(const GURL& url, bool from_page) {
   const auto found = std::ranges::find_if(CraWindows(), [](CraView* view) { return !view->closing_ && !view->browser_->GetProfile()->IsOffTheRecord(); });
-  return found != CraWindows().end() && (*found)->Send(Json(base::DictValue().Set("do", "outsideLink").Set("url", url.spec())));
+  return found != CraWindows().end() && (*found)->Send(Json(base::DictValue().Set("do", "outsideLink").Set("url", url.spec()).Set("on", from_page)));
 }
 
 // static

@@ -24,6 +24,7 @@ from typing import Callable
 GRDS = ("chrome/app/chromium_strings.grd", "components/components_chromium_strings.grd")
 
 NAME = re.compile(r"Chromium(?!\s?OS)")
+YORS_NAME = re.compile(r"Chromium(?!\s?OS|\sAuthors)")
 # The license line's link to the Chromium project: <ph name="BEGIN_LINK_CHROMIUM">…</ph>Chromium<ph
 # name="END_LINK_CHROMIUM"> in a grd, <ph name="BEGIN_LINK_CHROMIUM" />Chromium<ph name="END_LINK_CHROMIUM" /> in an xtb.
 LINK = re.compile(r'(<ph name="BEGIN_LINK_CHROMIUM".*?<ph name="END_LINK_CHROMIUM")', re.S)
@@ -35,19 +36,31 @@ XTB = re.compile(r'<file path="([^"]+\.xtb)"')
 Ids = Callable[[pathlib.Path], list[tuple[str, str]]]
 
 
+Rule = Callable[[str], str]
+
+
 def rebrand(text: str) -> str:
     """A message's text, Chromium → Cra, outside the license line's link."""
+    return _named(text, NAME, "Cra")
+
+
+def rebrand_yor(text: str) -> str:
+    """The same for Windows and Linux (yor_name.py), where the copyright line stays The Chromium Authors'."""
+    return _named(text, YORS_NAME, "Yor")
+
+
+def _named(text: str, name: re.Pattern[str], new: str) -> str:
     pieces = LINK.split(text)
-    return "".join(p if i % 2 else NAME.sub("Cra", p) for i, p in enumerate(pieces))
+    return "".join(p if i % 2 else name.sub(new, p) for i, p in enumerate(pieces))
 
 
-def rebrand_grd(text: str) -> str:
-    return MESSAGE.sub(lambda m: m[1] + rebrand(m[2]) + m[3], text)
+def rebrand_grd(text: str, rule: Rule = rebrand) -> str:
+    return MESSAGE.sub(lambda m: m[1] + rule(m[2]) + m[3], text)
 
 
-def rebrand_xtb(text: str, ids: dict[str, str]) -> str:
+def rebrand_xtb(text: str, ids: dict[str, str], rule: Rule = rebrand) -> str:
     """Every translation's text by the rule, and the id of each whose English changed (`ids`: old → new)."""
-    return TRANSLATION.sub(lambda m: m[1] + ids.get(m[2], m[2]) + m[3] + rebrand(m[4]) + m[5], text)
+    return TRANSLATION.sub(lambda m: m[1] + ids.get(m[2], m[2]) + m[3] + rule(m[4]) + m[5], text)
 
 
 def files(read: Callable[[str], str]) -> list[str]:
@@ -76,7 +89,7 @@ def id_map(before: list[tuple[str, str]], after: list[tuple[str, str]]) -> dict[
     return ids
 
 
-def apply(work: pathlib.Path, message_ids: Ids) -> None:
+def apply(work: pathlib.Path, message_ids: Ids, rule: Rule = rebrand) -> None:
     """Rebrands the grd files under `work` and their translations; `message_ids` gives a grd's (name, id) in order."""
     for grd in GRDS:
         path = work / grd
@@ -84,14 +97,14 @@ def apply(work: pathlib.Path, message_ids: Ids) -> None:
         before = message_ids(path)
         for f in [grd] + parts:
             p = work / f
-            _write(p, rebrand_grd(_read(p)))
+            _write(p, rebrand_grd(_read(p), rule))
         ids = id_map(before, message_ids(path))
         kept = {old for _, old in before} - set(ids)
         if clash := kept & set(ids.values()):
             sys.exit(f"apply.sh: a rebranded message has the id of another ({sorted(clash)[0]}); check rebrand_strings.py")
         for f in xtbs:
             p = work / f
-            _write(p, rebrand_xtb(_read(p), ids))
+            _write(p, rebrand_xtb(_read(p), ids, rule))
 
 
 def _read(p: pathlib.Path) -> str:
