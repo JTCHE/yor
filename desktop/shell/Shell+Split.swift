@@ -11,6 +11,8 @@ struct PanesState: Encodable {
         var focused: Bool
         /// No page yet: Add Split View's.
         var empty: Bool
+        /// Its whole address, when a click edits it in place.
+        var edit: String?
         var bar: DesktopPaneBar?
         /// Its Split View Options.
         var options: [[MenuRow]]
@@ -92,7 +94,7 @@ extension Shell {
         }
         return PanesState(panes: split.ids.compactMap { id in
             guard let item = store.item(id), let frame = frames[id] else { return nil }
-            return .init(id: id, title: item.displayTitle, frame: frame, focused: id == selected, empty: item.isEmptyTab,
+            return .init(id: id, title: item.displayTitle, frame: frame, focused: id == selected, empty: item.isEmptyTab, edit: editAddress(of: item),
                          bar: several || store.settings.showToolbar ? bar(of: item, focused: id == selected, inSplit: several, pinned: pinned) : nil,
                          options: several ? options(of: id) : [])
         }, pins: pins, dividers: split.dividers, pill: SplitPaneLook.pillWhite(darkSpace: dark, hovered: false), pillHover: SplitPaneLook.pillWhite(darkSpace: dark, hovered: true),

@@ -3,18 +3,33 @@
   export const icon = (row: BarRow): IconName => symbols[row.symbol ?? "globe"] ?? (row.kind === "command" ? "command" : "globe");
 </script>
 <script lang="ts">
+  import look from "./address.json";
   import BarField from "./BarField.svelte";
   import Favicon from "./Favicon.svelte";
   import type { Bar, BarRow, Command } from "./host";
   import Icon, { type IconName } from "./Icon.svelte";
 
   let { bar, dark = false, little, send }: { bar: Bar; /** IncognitoLook.commandBarDark. */ dark?: boolean; /** A Little Window's, or its card. */ little?: "card" | "window"; send: (c: Command) => void } = $props();
+  /** Where an address's own panel goes: over the field pressed, as wide as its text; or over the toolbar, and as wide. */
+  let at = $state<{ left: number; top: number; width: number; field: number; text?: number }>();
+  const hang = (node: HTMLElement): void => {
+    const from = bar.over && document.querySelector(bar.over === "toolbar" ? "[data-bar]" : "[data-address]"), anchor = from?.getBoundingClientRect();
+    if (!from || !anchor) return;
+    // It is typed after the toolbar's buttons, where the address starts.
+    if (bar.over === "toolbar") return void (at = { left: anchor.x, top: anchor.y, width: anchor.width, field: anchor.height, text: (from.querySelector(".left")?.getBoundingClientRect().right ?? anchor.x) - anchor.x });
+    const s = look.sidebar, ruler = document.createElement("canvas").getContext("2d");
+    if (ruler) ruler.font = `500 ${s.size}px ${getComputedStyle(node).fontFamily}`;
+    const text = Math.ceil(ruler?.measureText(bar.push.text).width ?? bar.push.text.length * 7);
+    at = { left: anchor.x, top: anchor.y, width: Math.max(0, Math.min(Math.min(Math.max(text, s.fieldMin), s.fieldMax) + s.chrome, innerWidth - anchor.x - s.margin)), field: s.input };
+  };
+  const panel = $derived(look[bar.over ?? "sidebar"]);
   let list = $state<HTMLElement>();
   $effect(() => { list?.children[bar.selected]?.scrollIntoView?.({ block: "nearest" }); });
 </script>
 
 <div class="veil" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) send({ do: "barClose" }); }}>
-  <div class={["bar", little]} role="dialog" aria-label="Command Bar" style:color-scheme={dark ? "dark" : undefined} style:--selection={bar.selection} style:--fieldSelection={bar.fieldSelection} style:--places={bar.places}>
+  <div class={["bar", little, at && `at ${bar.over}`]} {@attach hang} role="dialog" aria-label="Command Bar" style:color-scheme={dark ? "dark" : undefined} style:--selection={bar.selection} style:--fieldSelection={bar.fieldSelection} style:--places={bar.places}
+    style:left={at && `${at.left}px`} style:top={at && `${at.top}px`} style:width={at && `${at.width}px`} style:--field={at && `${at.field}px`} style:--text={at?.text !== undefined ? `${at.text}px` : undefined} style:--rowsTop="{panel.top}px" style:--rowsEnd="{panel.bottom}px" style:--round="{panel.corner}px">
     <div class="field">
       <span class="lead"><Icon name="search" size={18} line={1.8} /></span>
       {#if bar.scope}<span class="scope">{bar.scope}</span>{/if}
@@ -52,15 +67,26 @@
   .bar { position: absolute; left: 50%; top: max(20px, calc(50% - 168.5px)); width: min(var(--commandBarWidth), 100vw - 80px); translate: -50% 0; border-radius: 12px; overflow: hidden;
          color: light-dark(rgb(0 0 0 / 0.85), #d6d6d6); --dim: light-dark(rgb(0 0 0 / 0.4), #757575); --faint: light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.05));
          background: light-dark(rgb(255 255 255 / 0.94), rgb(26 26 26 / 0.85)); backdrop-filter: blur(30px); box-shadow: 0 24px 88px rgb(0 0 0 / 0.41), 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.15), rgb(255 255 255 / 0.18)); }
+  /* An address's: [SidebarAddressPanel], and across the page under its bar [DeveloperBarPanel]. */
+  .bar.at { translate: none; border-radius: var(--round); }
+  .bar.toolbar { border-radius: var(--contentCornerRadius) var(--contentCornerRadius) var(--round) var(--round); }
   .field { display: flex; align-items: center; gap: 10px; height: var(--barFieldHeight); padding: 0 22px 0 52px; }
   .lead { position: absolute; left: 21px; display: grid; place-items: center; width: 22px; color: var(--dim); }
   .field > :global(input) { color: light-dark(#000, #fff); font: 500 var(--commandFieldSize)/1.4 var(--font); }
   .field > :global(input::placeholder) { color: var(--dim); opacity: 1; }
   .field > :global(input::selection) { background: var(--fieldSelection); }
+  .at .field { height: var(--field); }
+  .at .field > :global(input) { font-size: 13px; }
+  .at .lead > :global(svg) { width: 14px; height: 14px; }
+  .bar.toolbar .lead { left: calc(var(--text) + 4px); }
+  .bar.toolbar .field { padding: 0 14px 0 calc(var(--text) + 32px); }
   .scope, .pill { padding: 0 9px; border-radius: 4px; height: 24px; line-height: 24px; background: light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.13)); white-space: nowrap; }
   .hint { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 13px; }
   kbd { padding: 2px 6px; border-radius: 4px; background: var(--faint); font: 500 11px var(--font); }
   .rows { height: calc(var(--places) * var(--barRowHeight) + (var(--places) - 1) * var(--barRowGap) + 18px); overflow-y: auto; scrollbar-width: none; padding: 8px 10px; position: relative; }
+  .at .rows { height: calc(var(--places) * var(--barRowHeight) + (var(--places) - 1) * var(--barRowGap) + var(--rowsTop) + var(--rowsEnd)); padding: var(--rowsTop) 10px var(--rowsEnd); }
+  .bar.sidebar .row { font-size: 13px; font-weight: 600; }
+  .bar.sidebar .title i { display: none; }
   .rows::before { content: ""; position: absolute; left: 16px; right: 16px; top: 0; height: 1px; background: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.1)); }
   .row { display: flex; align-items: center; height: var(--barRowHeight); margin-bottom: var(--barRowGap); padding: 0 12px 0 10px; gap: 8px; border-radius: 6px; font-size: var(--barTitleSize); font-weight: 500; outline: 0; }
   .tile { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 4px; }

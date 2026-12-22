@@ -50,6 +50,8 @@ function appRow(m: AppMenuRow): MenuItem {
   return { ...(/^space\d/.test(m.action) ? named(m.title) : { title: m.title }), ...(m.keys ? { keys: m.keys } : {}), ...(m.on ? { on: true } : {}), ...(m.off ? { off: true } : {}),
     run: m.action === "quit" ? { do: "quit" } : ofWindow(m.action) ? { do: m.action } : { do: "perform", title: m.action } };
 }
+/** Refresh's own menu, told by the shell. */
+export const reloadMenu = (shell: ShellState): MenuItem[] => appRows(shell.reloadMenu ?? []);
 export const appMenu = (shell: ShellState): MenuItem[] => appRows(shell.appMenu ?? []);
 
 /** A download's row (DownloadRowMenu), told by the shell. */

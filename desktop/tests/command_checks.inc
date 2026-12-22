@@ -131,4 +131,18 @@ void Commands() {
   Expect(nav("true") && Has(since), "since the same moment");
   Expect(nav("false") && !Has("\"loadingSince\":"), "loaded");
   Expect(Send(R"({"do":"closeTab","id":")" + slow + "\"}"), "closed");
+
+  // The address edited in place, and the bar hanging from it.
+  Expect(Send(R"({"do":"openTab","url":"https://typed.test/a"})"), "a page");
+  const std::string typed = Selected();
+  Expect(!Has("\"editAddress\":") && Send(R"({"do":"address"})") && Has("\"over\":\"sidebar\"") && Has("https://typed.test/a") && Send(R"({"do":"barClose"})"), "Arc's panel over the sidebar");
+  const auto set = [](const std::string& id, const char* to) { return Send(R"({"do":"openSettings","title":"addressBar"})") && Send(R"({"do":"setSetting","title":")" + id + R"(","url":")" + to + "\"}") && Send(R"({"do":"closeSettings"})"); };
+  Expect(set("editAddressInPlace", "on") && Has("\"editAddress\":\"https://typed.test/a\""), "in place");
+  orders.clear();
+  Expect(Send(R"({"do":"address","id":")" + typed + R"(","title":"typed.test/b"})") && orders.find("https://typed.test/b") != std::string::npos && orders.find("focusPage") != std::string::npos && Selected() == typed, "Return goes there");
+  orders.clear();
+  Expect(Send(R"({"do":"address","id":")" + typed + R"(","title":""})") && orders.find("navigate") == std::string::npos && orders.find("focusPage") != std::string::npos, "Escape only gives the keys back");
+  Expect(Perform("editURL") && !Has("\"over\":") && Send(R"({"do":"barClose"})"), "Ctrl+L's is still in the middle");
+  Expect(set("editAddressInPlace", "off") && Has("\"reloadMenu\":[[{\"action\":\"reload\"") && Has("Clear Cookies and Refresh"), "Refresh's menu");
+  Expect(Send(R"({"do":"closeTab","id":")" + typed + "\"}"), "closed");
 }

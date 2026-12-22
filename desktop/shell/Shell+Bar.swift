@@ -38,6 +38,7 @@ struct BarState: Encodable {
     /// "Search YouTube", with Tab.
     var hint: String?
     /// The selected row's fill, and the field's selected text's.
+    var over: Shell.BarOver?
     var selection: String
     var fieldSelection: String
 }
@@ -51,7 +52,7 @@ extension Shell {
                         push: .init(version: bar.fieldTextVersion, text: bar.fieldText, selected: bar.fieldTextSelected),
                         preview: bar.previewText, previewVersion: bar.previewVersion, completion: bar.result.inlineCompletion,
                         selected: bar.selectedIndex, rows: bar.result.items.enumerated().map { row($1, deletable: bar.canDelete(row: $0)) },
-                        places: bar.rowPlaces, scope: bar.scope?.name, hint: bar.offeredScopeHint?.text,
+                        places: bar.rowPlaces, scope: bar.scope?.name, hint: bar.offeredScopeHint?.text, over: barOver,
                         selection: tones.selection.css, fieldSelection: ArcThemeData.Color(tones.fieldSelection).css)
     }
 
@@ -85,8 +86,9 @@ extension Shell {
     }
 
     /// MainWindowController.openCommandBar, for the bar centred in the window.
+    /// `fromSidebar`: a click on its address, whose panel hangs there.
     /// `fromHome`: the home page's own box and keys ask for it.
-    func openBar(_ mode: CommandBarMode, group: UUID? = nil, fromHome: Bool = false) {
+    func openBar(_ mode: CommandBarMode, group: UUID? = nil, fromHome: Bool = false, fromSidebar: Bool = false) {
         // Settings ▸ General ▸ New tab opens ▸ Web Page (MainWindowController.openWebPageTab).
         if mode == .newTab, HomePage.newTab(opens: store.settings.newTabOpens, homeShown: false, forGroup: group != nil, standalone: store.isStandalone(window: window)) == .pageTab {
             commandBar.close()
@@ -94,11 +96,13 @@ extension Shell {
             store.createTab(url: NewTabPage.address(typed: store.settings.newTabPageAddress), window: window)
             return
         }
-        let onHome = homeTakes(mode, group: group, fromHome: fromHome)
+        let onHome = !fromSidebar && homeTakes(mode, group: group, fromHome: fromHome)
         let tab = store.selectedTab, empty = tab?.isEmptyTab == true, peek = mode == .editURL ? shownPeek : nil
         let prefill = peek.map { ChromePageAddress.display($0.url) } ?? (mode == .editURL && !empty ? tab?.tab.map { ChromePageAddress.display($0.url) } : nil)
         commandBar.theme = store.focusedSpace.theme.resolved(systemDark: shownDark)
         commandBar.focusedSpaceID = store.focusedSpaceID
+        let bars = peek == nil && !empty && tab != nil && !homeShown && store.settings.showToolbar
+        barOver = fromSidebar ? .sidebar : ToolbarAddressPanel.opens(editingURL: mode == .editURL, barShown: bars, developer: false, enabled: store.settings.suggestionsUnderToolbarAddress) ? .toolbar : nil
         barPeek = peek?.id
         barEmptyPane = empty ? store.selectedTabID : nil
         home.searches = onHome
@@ -208,7 +212,7 @@ extension Shell {
     }
 
     /// The profile of the space in use, whose history says which one-word hosts are addresses (MainWindowController.typingProfile).
-    private var typingProfile: UUID? { store.profileID(space: store.focusedSpaceID) }
+    var typingProfile: UUID? { store.profileID(space: store.focusedSpaceID) }
 
     /// The page a row opens anew, nil for a row that opens none.
     private func pageURL(_ s: Suggestion?, typed: String) -> String? {

@@ -1,8 +1,11 @@
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, describe, expect, it } from "vitest";
+import Address from "../src/Address.svelte";
+import CommandBar from "../src/CommandBar.svelte";
 import Essentials from "../src/Essentials.svelte";
-import type { Command, RoutesState, ShellState } from "../src/host";
+import type { Bar, Command, PaneState, RoutesState, Row, ShellState } from "../src/host";
 import { appMenu, type MenuItem } from "../src/menus";
+import PaneBar from "../src/PaneBar.svelte";
 import QuickActions from "../src/QuickActions.svelte";
 import Routes from "../src/Routes.svelte";
 
@@ -97,5 +100,54 @@ describe("Quick Actions", () => {
     by("Remove hop").click(); flushSync();
     expect(sent.at(-1)).toEqual({ do: "quickActions", title: "remove", name: "hop" });
     expect(by<HTMLInputElement>("Alias").value).toBe("");
+  });
+});
+
+describe("the address edited in place", () => {
+  const tab = { id: "t1", title: "Page", url: "https://site.test/a?b" } as Row;
+  const shell = (more: Partial<ShellState> = {}) => ({ spaces: [], ...more }) as unknown as ShellState;
+  const field = () => document.querySelector<HTMLInputElement>("input[aria-label='Edit address']");
+  it("in the sidebar: all selected, Return goes there, Escape puts it back", () => {
+    show(Address, { shell: shell({ editAddress: tab.url }), tab, open: () => {} });
+    document.querySelector<HTMLElement>("[data-address]")!.click(); flushSync();
+    expect([field()!.value, field()!.selectionStart, field()!.selectionEnd, document.activeElement === field()]).toEqual([tab.url, 0, tab.url!.length, true]);
+    type(field()!, "other.test");
+    field()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); flushSync();
+    expect(sent).toEqual([{ do: "address", id: "t1", title: "other.test" }]);
+    expect(field()).toBeNull();
+    document.querySelector<HTMLElement>("[data-address]")!.click(); flushSync();
+    field()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); flushSync();
+    expect([sent.at(-1), field()]).toEqual([{ do: "address", id: "t1", title: "" }, null]);
+  });
+  it("without the setting, and without a page, it opens its panel", () => {
+    show(Address, { shell: shell(), tab, open: () => {} });
+    document.querySelector<HTMLElement>("[data-address]")!.click(); flushSync();
+    expect([sent, field()]).toEqual([[{ do: "address" }], null]);
+  });
+  const pane = (more: Partial<PaneState> = {}): PaneState => ({ id: "p1", title: "Page", frame: { x: 0, y: 0, width: 900, height: 600 }, focused: false, empty: false, options: [],
+    bar: { left: [{ kind: "reload", enabled: true, onHover: false }], right: [], lead: "", host: "site.test", path: "", fill: "#fff", ink: "#000", dim: "#555", hover: "#eee", loading: false } as unknown as PaneState["bar"], ...more });
+  it("in a pane's bar, which takes the focus", () => {
+    show(PaneBar, { pane: pane({ edit: tab.url }), shell: shell(), width: 900, several: false, icons: {}, open: () => {} });
+    by("Address").click(); flushSync();
+    expect(sent).toEqual([{ do: "paneAct", id: "p1", title: "focus" }]);
+    expect(field()!.value).toBe(tab.url);
+    field()!.blur(); flushSync();
+    expect(field()).toBeNull();
+  });
+  it("Refresh's right click has its menu", () => {
+    let items: MenuItem[] = [];
+    show(PaneBar, { pane: pane({ focused: true }), shell: shell({ reloadMenu: [[{ action: "reload", title: "Reload", keys: "Ctrl+R", on: true }], [{ action: "clearCookies", title: "Clear Cookies and Refresh" }]] }), width: 900, several: false, icons: {}, open: (i: MenuItem[]) => (items = i) });
+    by("Reload").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    expect(items).toMatchObject([{ title: "Reload", on: true, run: { do: "perform", title: "reload" } }, "line", { title: "Clear Cookies and Refresh" }]);
+  });
+  it("the command bar hangs from the address it was opened on", () => {
+    const at = document.createElement("div");
+    at.dataset.address = "";
+    at.getBoundingClientRect = () => new DOMRect(8, 40, 224, 36);
+    document.body.append(at);
+    const bar = { placeholder: "", query: "", push: { version: 1, text: "https://site.test/", selected: true }, previewVersion: 0, selected: 0, rows: [], places: 0, selection: "#000", fieldSelection: "#000", over: "sidebar" } as Bar;
+    show(CommandBar, { bar });
+    const panel = by("Command Bar");
+    expect([panel.style.left, panel.style.top, panel.style.width]).toEqual(["8px", "40px", "352px"]);
   });
 });

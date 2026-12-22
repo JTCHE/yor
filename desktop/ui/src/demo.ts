@@ -228,7 +228,17 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
     state.panes = state.home ? undefined : panes();
     state.caption = look.caption;
     state.appMenu = [[{ action: "newTab", title: "New Tab", keys: "Ctrl+T" }, { action: "newWindow", title: "New Window", keys: "Ctrl+N" }, { action: "newIncognitoWindow", title: "New Incognito Window", keys: "Ctrl+Shift+N" }],
-      [{ action: "openLibrary", title: "Library", keys: "Ctrl+Shift+L" }, { action: "manageExtensions", title: "Extensions" }, { action: "settings", title: "Settings…", keys: "Ctrl+," }], [{ action: "quit", title: "Quit Cra", keys: "Ctrl+Q" }]];
+      [{ action: "openLibrary", title: "Library", keys: "Ctrl+Shift+L" }, { action: "manageExtensions", title: "Extensions" }, { action: "settings", title: "Settings…", keys: "Ctrl+," }], [
+        { title: "File", under: [[{ action: "newTab", title: "New Tab", keys: "Ctrl+T" }, { action: "newLittleWindow", title: "New Little Window", keys: "Ctrl+Alt+N" }], [{ action: "closeTab", title: "Close Tab", keys: "Ctrl+W" }]] },
+        { title: "View", under: [[{ title: "Appearance", under: [[{ title: "Websites will use:" }, { action: "appearanceAuto", title: "Automatic", on: true }, { action: "appearanceDark", title: "Dark" }]] }], [{ action: "reload", title: "Refresh the Page", keys: "Ctrl+R" }, { action: "goForward", title: "Forward", off: true }]] },
+        { title: "Help", under: [[{ action: "essentialShortcuts", title: "Essential Keyboard Shortcuts" }, { title: "Cra Help", url: "https://crabrowser.app" }]] }], [{ action: "quit", title: "Quit Cra", keys: "Ctrl+Q" }]];
+    state.reloadMenu = [[{ action: "reload", title: "Reload", keys: "Ctrl+R", on: true }, { action: "hardReload", title: "Refresh (Ignore Cache)", keys: "Ctrl+Shift+R" }], [{ action: "clearCookies", title: "Clear Cookies and Refresh" }], [{ action: "viewSource", title: "View Source" }, { action: "devTools", title: "Developer Tools", keys: "F12" }]];
+    if (location.hash === "#loading") state.loadingSince = Date.now() - 4000;
+    if (location.hash === "#waiting") state.loadingSince = Date.now() + 60000;
+    if (location.hash === "#essentials") state.essentials = [{ title: "Open a New Tab", detail: "Open the Command Bar", keys: ["Ctrl", "T"] }, { title: "Switch Between Recent Tabs", detail: "Hold Ctrl and press Tab", keys: ["Ctrl", "Tab"] }, { title: "Copy the Current URL", detail: "Copy a link in one stroke", keys: ["Ctrl", "Shift", "C"] }];
+    if (location.hash === "#routes") state.routes = { routes: [{ id: "r1", match: "contains", text: "mail.example", to: { opens: "s1" } }, { id: "r2", match: "equals", text: "news.example/today", to: { opens: "recent" } }], usual: { opens: "little", little: "recent" } };
+    if (location.hash === "#quick") state.quickActions = { rows: [{ alias: "team", url: "https://team.example/board" }, { alias: "hop", script: "return 'https://a.example/' + input" }], template: "return null", taken: 0 };
+    if (location.hash === "#place") state.editAddress = "https://site.example/a/long/address?with=more";
     state.addressInBar = look.toolbar;
     state.navigationInBar = look.toolbar || (state.panes?.panes.length ?? 0) > 1;
   }

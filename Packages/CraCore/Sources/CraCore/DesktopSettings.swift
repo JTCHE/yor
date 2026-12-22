@@ -162,6 +162,7 @@ public enum DesktopSettings {
                 if id == "adBlockingLevel", !settings.blocksAdsAndTrackers { return nil }
                 if id == "sidebarCloseDirection", !settings.followSidebarOrderOnClose { return nil }
                 if id == "toolbarShowsFullURL", !SettingsGate.toolbarFullURL.isOpen(SettingsGate.State(settings: settings)) { return nil }
+                if id == "suggestionsUnderToolbarAddress", !SettingsGate.toolbarSuggestions.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 if id == "peekInEveryTab", !SettingsGate.peekInEveryTab.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 return control(id)?.row(id, settings)
             }, footnote: ids == ["addressBarPlacement"] ? toolbarKeys.map { "\($0) switches it too." }
@@ -184,7 +185,7 @@ public enum DesktopSettings {
                          ("Browsing", ["defaultBrowser", "searchEngine"]), ("When Cra opens", ["openAtLogin", "restoreWindows", "startOnNewTab"])]
         case .about: [("Opening and quitting", ["warnBeforeQuitting"])]
         case .pages: [(nil, ["boostsEnabled"])]
-        case .addressBar: [(nil, ["toolbarShowsFullURL"])]
+        case .addressBar: [(nil, ["editAddressInPlace", "suggestionsUnderToolbarAddress", "toolbarShowsFullURL"])]
         case .sidebar: [(nil, ["spaceHeader", "floatingSidebarOutline", "revealHiddenSidebarAtOnce", "libraryClickBesideCloses"]), ("Favorites", ["favoritesPerRow", "stretchLastFavoritesRow"]),
                         ("Folders", ["folderCards", "showLoadedTabsInClosedFolders"]), ("Tabs", ["tabColors", "tabHoverCard", "swipeBetweenSpaces"])]
         case .commandBar: [(nil, ["commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"]), (nil, ["quickActions"])]
@@ -249,6 +250,9 @@ public enum DesktopSettings {
                   { String($0.commandBarRows) }) { $0.commandBarRows = Int($1) ?? $0.commandBarRows }
         case "commandBarCurrentSpaceOnly": .toggle("Only this space’s tabs", "Find open tabs in this space only.", \.commandBarCurrentSpaceOnly)
         case "boostsEnabled": .toggle("Enable Boosts on websites you visit", "", \.boostsEnabled)
+        case "editAddressInPlace": .toggle("Edit the address in place", "Click the address to edit it in place. Ctrl+L still opens the command bar.", \.editAddressInPlace)
+        case "suggestionsUnderToolbarAddress":
+            .toggle("Show suggestions under the toolbar’s address", "Click the toolbar’s address or press Ctrl+L to edit it in place, with suggestions below.", \.suggestionsUnderToolbarAddress)
         case "toolbarShowsFullURL": .toggle("Show full URL", "The toolbar shows the whole address, not only the site.", \.toolbarShowsFullURL)
         case "spaceHeader":
             .menu("Space header", "When the space’s name shows above your tabs.", SpaceHeaderChoice.allCases.map { .init(value: $0.rawValue, title: $0.title) },
