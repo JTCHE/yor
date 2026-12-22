@@ -108,8 +108,13 @@ describe("the member card and Share Cra", () => {
     expect(w.last("launched")).toEqual({ do: "launched" });
     expect(document.querySelector(".shimmer")).toBeNull();
     window.matchMedia = (() => ({ matches: false, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
-    w.retell((s) => ({ ...s, launches: true }));
+    const tell = w.retell((s) => ({ ...s, launches: true }));
     expect(w.last("overlay")).toEqual({ do: "overlay", on: true });
+    // A panel that opens meanwhile asks for the keys itself.
+    const asks = () => w.sent.filter((c) => c.do === "overlay" && c.on).length, before = asks();
+    tell({ ...w.now, launches: undefined, essentials: [] });
+    expect(asks()).toBe(before + 1);
+    tell({ ...w.now, essentials: undefined });
     document.querySelector(".shimmer")!.dispatchEvent(new Event("animationend"));
     flushSync();
     expect(document.querySelector(".shimmer")).toBeNull();
