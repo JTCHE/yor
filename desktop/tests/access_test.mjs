@@ -66,7 +66,13 @@ test("access_test", async () => {
   const before = await titles();
   await touch("touchStart", row);
   await sleep(700);
-  for (let i = 1; i <= 12; i++) { await touch("touchMove", { x: row.x, y: row.y + 8 * i }); await sleep(20); }
+  for (let i = 1; i <= 4; i++) { await touch("touchMove", { x: row.x, y: row.y + 8 * i }); await sleep(20); }
+  await sleep(500);
+  // The favorites' place has opened over the list: under the second row, as it is now.
+  const under = await ui.eval(`(() => { const r = document.querySelectorAll("section:not([inert]) nav .row")[1].getBoundingClientRect(); return Math.round(r.y + r.height * 0.9); })()`);
+  await touch("touchMove", { x: row.x, y: under - 2 });
+  await touch("touchMove", { x: row.x, y: under });
+  await sleep(200);
   picture("dragged");
   await touch("touchEnd");
   await until("a finger takes a tab along", async () => { const now = await titles(); return now.length === before.length && now[0] === before[1] && now.includes(before[0]); });
