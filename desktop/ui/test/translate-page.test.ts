@@ -115,6 +115,8 @@ describe("What translation does in a page", () => {
   });
 
   it("hears nothing of another translation, nor of what comes late", async () => {
+    await begin(`<p id="p">  Deux  </p>`);
+    expect(html("p")).toBe("  DEUX  ");
     await begin(`<p id="p">Un</p>`, () => null);
     expect(html("p")).toBe("Un");
     expect([own().take(2), own().put(2, [[1, "x"]])]).toEqual(["", 0]);

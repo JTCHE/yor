@@ -46,35 +46,31 @@ await new Promise((ready) => server.on("listening", ready));
 const site = `http://127.0.0.1:${server.address().port}`;
 
 const data = mkdtempSync(join(tmpdir(), "translator-"));
-const browser = spawn(chrome, ["--headless=new", "--no-sandbox", "--disable-gpu", "--no-first-run", "--window-size=1000,800", "--remote-debugging-port=9333", "--remote-allow-origins=*", `--user-data-dir=${data}`, "about:blank"],
+const browser = spawn(chrome, ["--headless=new", "--no-sandbox", "--disable-gpu", "--no-first-run", "--window-size=1000,800", "--remote-debugging-port=9333", "--remote-allow-origins=*", `--user-data-dir=${data}`, `${site}/`],
   { stdio: "ignore", env: { ...process.env, CRA_DATA_DIR: join(data, "cra") } });
 process.on("exit", () => { browser.kill("SIGKILL"); try { rmSync(data, { recursive: true, force: true }); } catch { /* it is a container's */ } });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let address;
 for (let i = 0; i < 150 && !address; i++) {
   await wait(100);
-  try { address = (await (await fetch("http://127.0.0.1:9333/json/version")).json()).webSocketDebuggerUrl; } catch { /* not yet */ }
+  try { address = (await (await fetch("http://127.0.0.1:9333/json/list")).json()).find((t) => t.url === `${site}/`)?.webSocketDebuggerUrl; } catch { /* not yet */ }
 }
 if (!address) throw new Error("the browser doesn't start");
 const socket = new WebSocket(address);
 await new Promise((open) => (socket.onopen = open));
 let calls = 0;
-const waiting = new Map(), contexts = [];
+const waiting = new Map();
 socket.onmessage = ({ data: text }) => {
   const m = JSON.parse(text);
   if (m.id) { waiting.get(m.id)?.(m); waiting.delete(m.id); }
-  if (m.method === "Runtime.executionContextCreated") contexts.push(m.params.context);
 };
-const call = (method, params = {}, sessionId) => new Promise((done, fail) => {
+const on = (method, params = {}) => new Promise((done, fail) => {
   const id = ++calls;
   waiting.set(id, (m) => (m.error ? fail(new Error(`${method}: ${m.error.message}`)) : done(m.result)));
-  socket.send(JSON.stringify({ id, method, params, sessionId }));
+  socket.send(JSON.stringify({ id, method, params }));
 });
 
 async function page(url) {
-  const { targetId } = await call("Target.createTarget", { url: "about:blank" });
-  const { sessionId } = await call("Target.attachToTarget", { targetId, flatten: true });
-  const on = (method, params) => call(method, params, sessionId);
   await on("Runtime.enable");
   await on("Page.enable");
   await on("Page.navigate", { url: site + url });
@@ -135,7 +131,7 @@ function is(what, got, wanted) {
   is("frames", await run(`document.getElementById("frame").contentDocument?.getElementById("f").textContent`), "DANS LE CADRE");
   is("the page's language", await run(`document.documentElement.lang`), "en");
   is("not what is far away", await text("far"), "Tout en bas");
-  await run(`scrollTo(0, 5200)`);
+  await run(`scrollTo(0, 1e6)`);
   await wait(150);
   await settle(1);
   is("once it comes near", await text("far"), "TOUT EN BAS");

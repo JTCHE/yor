@@ -187,7 +187,7 @@
     turnRound(unit);
   }
   const firstText = (unit) => (unit.nodes[0].nodeType === 3 ? unit.nodes[0].data : "");
-  const lastText = (unit) => (unit.nodes.length > 1 && unit.nodes.at(-1).nodeType === 3 ? unit.nodes.at(-1).data : "");
+  const lastText = (unit) => (unit.nodes.at(-1).nodeType === 3 ? unit.nodes.at(-1).data : "");
 
   /** A language read the other way: the block turns, but not one that lays others out. */
   function turnRound(unit) {
