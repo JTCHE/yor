@@ -243,5 +243,21 @@
 			<string>il y a %lld ans</string>
 		</dict>
 	</dict>
+	<key>It opens as a new Easel in this space, with %lld items. Changes you make stay on this computer.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Il s’ouvre comme nouvel easel dans cet espace, avec %lld élément. Vos modifications restent sur cet ordinateur.</string>
+			<key>other</key>
+			<string>Il s’ouvre comme nouvel easel dans cet espace, avec %lld éléments. Vos modifications restent sur cet ordinateur.</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

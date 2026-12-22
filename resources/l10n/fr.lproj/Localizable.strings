@@ -2295,3 +2295,56 @@
 
 /* SettingsGate.swift */
 "With two or more spaces" = "À partir de deux espaces";
+
+/* EaselCanvasView.swift, EaselObjects.swift */
+"Cut" = "Couper";
+"Paste" = "Coller";
+"Bring to Front" = "Mettre au premier plan";
+"Send to Back" = "Mettre à l’arrière-plan";
+"Show Screenshot" = "Afficher la capture";
+"Show Live Website" = "Afficher le site en direct";
+"Copy Capture URL" = "Copier l’URL de la capture";
+"Add Alt Text…" = "Ajouter un texte alternatif…";
+"Edit Alt Text…" = "Modifier le texte alternatif…";
+"Alt Text" = "Texte alternatif";
+"Describe this image for people who can't see it." = "Décrivez cette image pour les personnes qui ne peuvent pas la voir.";
+"Reset to Default Thumbnail" = "Rétablir la vignette par défaut";
+"Set as Easel Thumbnail" = "Utiliser comme vignette de l’easel";
+"Color Palette" = "Palette de couleurs";
+"Use Alignment Guides" = "Utiliser les repères d’alignement";
+"Gray" = "Gris";
+"Pink" = "Rose";
+"Red" = "Rouge";
+"Yellow" = "Jaune";
+"Light Green" = "Vert clair";
+"Dark Green" = "Vert foncé";
+"Light Blue" = "Bleu clair";
+"Dark Blue" = "Bleu foncé";
+"Purple" = "Violet";
+"Text" = "Texte";
+"Select" = "Sélectionner";
+"Ellipse" = "Ellipse";
+"Rectangle" = "Rectangle";
+"Arrow" = "Flèche";
+"Draw" = "Dessiner";
+"Chill" = "Douce";
+"Vibrant" = "Vive";
+"Theme" = "Thème";
+
+/* EaselShare.swift, DesktopEasels.swift */
+"This Easel Is Empty" = "Cet easel est vide";
+"This Easel Is Too Big to Share" = "Cet easel est trop lourd pour être partagé";
+"Copied Easel URL" = "URL de l’easel copiée";
+"Copied Easel URL, Without Its Pictures" = "URL de l’easel copiée, sans ses images";
+"This Easel Link Doesn’t Work" = "Ce lien d’easel ne fonctionne pas";
+"Add the “%@” Easel?" = "Ajouter l’easel « %@ » ?";
+"Add Easel" = "Ajouter l’easel";
+"Cra Couldn’t Add This Easel" = "Cra n’a pas pu ajouter cet easel";
+"The Easel couldn’t be read or saved on this computer." = "L’easel n’a pas pu être lu ou enregistré sur cet ordinateur.";
+"Easel Added" = "Easel ajouté";
+"Out of ideas!" = "En panne d’idées !";
+"Choose File ▸ New Easel to create a new Easel." = "Choisissez Fichier ▸ Nouvel easel pour en créer un.";
+"Are you sure you want to delete this Easel?" = "Voulez-vous vraiment supprimer cet easel ?";
+"Doing so will delete the Easel permanently." = "L’easel sera supprimé définitivement.";
+"Replace this screenshot with the live website?" = "Remplacer cette capture par le site en direct ?";
+"See an up-to-date, interactive view of whatever you've captured. This does not work on all sites. You can always flip back to the screenshot from this menu." = "Affichez une vue à jour et interactive de ce que vous avez capturé. Cela ne fonctionne pas sur tous les sites. Vous pouvez revenir à la capture à tout moment depuis ce menu.";

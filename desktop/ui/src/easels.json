@@ -1,0 +1,244 @@
+{
+  "barHeight" : 44,
+  "barInset" : 16,
+  "barWidth" : 313,
+  "button" : 36,
+  "buttons" : [
+    {
+      "name" : "Select",
+      "symbol" : "cursorarrow",
+      "tool" : "pointer",
+      "x" : 4
+    },
+    {
+      "key" : "i",
+      "name" : "Image",
+      "symbol" : "photo",
+      "tool" : "image",
+      "x" : 42
+    },
+    {
+      "key" : "t",
+      "name" : "Text",
+      "symbol" : "character",
+      "tool" : "text",
+      "x" : 80
+    },
+    {
+      "key" : "o",
+      "name" : "Ellipse",
+      "symbol" : "circle",
+      "tool" : "ellipse",
+      "x" : 118
+    },
+    {
+      "key" : "r",
+      "name" : "Rectangle",
+      "symbol" : "square",
+      "tool" : "rectangle",
+      "x" : 156
+    },
+    {
+      "key" : "a",
+      "name" : "Arrow",
+      "symbol" : "arrow.up.right",
+      "tool" : "arrow",
+      "x" : 194
+    },
+    {
+      "key" : "p",
+      "name" : "Draw",
+      "symbol" : "scribble",
+      "tool" : "freehand",
+      "x" : 232
+    },
+    {
+      "name" : "Duplicate",
+      "symbol" : "square.on.square",
+      "tool" : "duplicate",
+      "x" : 273
+    }
+  ],
+  "canvasHeight" : 2436,
+  "captureBar" : 36,
+  "captureInset" : 6,
+  "divider" : 270,
+  "dot" : 20,
+  "dotRows" : [
+    21,
+    47
+  ],
+  "extents" : [
+    {
+      "gives" : {
+        "height" : 3036,
+        "width" : 1800,
+        "x" : 0,
+        "y" : 0
+      },
+      "items" : [
+
+      ],
+      "visible" : {
+        "height" : 600,
+        "width" : 900,
+        "x" : 0,
+        "y" : 0
+      },
+      "width" : 900
+    },
+    {
+      "gives" : {
+        "height" : 3681,
+        "width" : 1850,
+        "x" : 0,
+        "y" : 0
+      },
+      "items" : [
+        {
+          "height" : 80.5,
+          "width" : 200,
+          "x" : 1200,
+          "y" : 3000
+        }
+      ],
+      "visible" : {
+        "height" : 600,
+        "width" : 900,
+        "x" : 0,
+        "y" : 0
+      },
+      "width" : 900
+    },
+    {
+      "gives" : {
+        "height" : 3050,
+        "width" : 1650,
+        "x" : -300,
+        "y" : -50
+      },
+      "items" : [
+        {
+          "height" : 20,
+          "width" : 20,
+          "x" : -300,
+          "y" : -50
+        }
+      ],
+      "visible" : {
+        "height" : 300,
+        "width" : 450,
+        "x" : 100,
+        "y" : 2400
+      },
+      "width" : 900
+    },
+    {
+      "gives" : {
+        "height" : 3636,
+        "width" : 1800,
+        "x" : -450,
+        "y" : 0
+      },
+      "items" : [
+        {
+          "height" : 10,
+          "width" : 10,
+          "x" : 2000000,
+          "y" : 0
+        }
+      ],
+      "visible" : {
+        "height" : 1200,
+        "width" : 1800,
+        "x" : 0,
+        "y" : 0
+      },
+      "width" : 900
+    },
+    {
+      "gives" : {
+        "height" : 9000,
+        "width" : 3000,
+        "x" : -100,
+        "y" : 0
+      },
+      "items" : [
+
+      ],
+      "keeping" : {
+        "height" : 9000,
+        "width" : 3000,
+        "x" : -100,
+        "y" : 0
+      },
+      "visible" : {
+        "height" : 600,
+        "width" : 900,
+        "x" : 0,
+        "y" : 0
+      },
+      "width" : 900
+    }
+  ],
+  "fillOpacity" : 0.75,
+  "grab" : 8,
+  "linkBar" : 59,
+  "pickerArrow" : 6,
+  "pickerGap" : 7,
+  "pickerHeight" : 69,
+  "pickerWidth" : 180,
+  "pillGap" : 14,
+  "pillHeight" : 80,
+  "pillInset" : 4,
+  "pillPoint" : 6,
+  "pillRow" : 24,
+  "pillWidth" : 36,
+  "pitch" : 26,
+  "reach" : 1000000,
+  "spaceCorner" : 4,
+  "spaceInset" : 11.5,
+  "spaceReach" : 28,
+  "spaceRing" : 2.5,
+  "spaceSize" : 13,
+  "stroke" : 2.5,
+  "textMax" : 560,
+  "textMin" : 240,
+  "textPadding" : 8,
+  "textPlaceholder" : "Start typing to enter text",
+  "tileHover" : 0.08,
+  "tileRest" : 0.04,
+  "tileScale" : 1.06,
+  "tileSeconds" : 0.1,
+  "titleHeight" : 48,
+  "titleTop" : 76,
+  "titleWidth" : 894,
+  "zoomLeast" : 0.1,
+  "zoomMost" : 4,
+  "zooms" : [
+    [
+      -20,
+      0.1
+    ],
+    [
+      -1,
+      0.8333333333333334
+    ],
+    [
+      0,
+      1
+    ],
+    [
+      0.5,
+      1.0954451150103321
+    ],
+    [
+      3,
+      1.7279999999999998
+    ],
+    [
+      20,
+      4
+    ]
+  ]
+}
