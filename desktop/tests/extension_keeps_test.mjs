@@ -14,7 +14,7 @@ async function inPopup(ui, code) {
   await sleep(400);
   const at = await ui.eval(`(() => { const r = ${tile}.getBoundingClientRect(); return [r.x + r.width / 2 + screenX + (outerWidth - innerWidth) / 2, r.y + r.height / 2 + screenY + (outerHeight - innerHeight) / 2].map(Math.round); })()`);
   await real(`click ${at[0]} ${at[1]}`);
-  const popup = await until("its popup opens", () => target((url) => url.endsWith("/popup.html")));
+  const popup = await until("its popup opens", async () => { const it = await target((url) => url.endsWith("/popup.html")); return (await it?.eval("document.readyState === 'complete' && !!chrome.storage")) && it; });
   const got = await popup.eval(code);
   popup.eval("window.close()").catch(() => {});
   await until("and closes", async () => !(await target((url) => url.endsWith("/popup.html"))));
