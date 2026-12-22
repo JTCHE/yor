@@ -10,7 +10,7 @@ import { rightAlt, shellKey } from "../src/keys";
 import { spot } from "../src/drop";
 import { layBar } from "../src/toolbar";
 import type { BarItem } from "../src/host";
-import { inPanel, inTile, look as mediaLook, onto, overhang, panelIn, tileSide } from "../src/media";
+import { icon as mediaIcon, inPanel, inTile, look as mediaLook, onto, overhang, panelIn, tileSide } from "../src/media";
 import { cardSlot, cardsWidth, column, GlyphMotion, libraryWidth, pageWidth, rail } from "../src/library";
 import { bezier, settle, sidebarEase, springAt } from "../src/motion";
 import { buttonsBeside, cardIn, closing, look, opening, popAt, springEase, standing, stands, type Box, type Moment } from "../src/peek";
@@ -1367,6 +1367,12 @@ describe("the window", () => {
     press("Escape", 27);
     expect(shelf()).toBeNull();
     expect(document.querySelector("main")!.style.width).toBe("");
+  });
+  it("never has a cloud's file read for its icon", () => {
+    const asked = (file: { path: string; cloud?: boolean }) => new URL(mediaIcon(file)).searchParams.get("path");
+    expect(asked({ path: "C:/Users/ada/Downloads/setup.exe" })).toBe("C:/Users/ada/Downloads/setup.exe");
+    expect(asked({ path: "C:/Users/ada/OneDrive/Down.loads/setup.EXE", cloud: true })).toBe("cloud.EXE");
+    expect(asked({ path: "C:/Users/ada/OneDrive/Down.loads/folder", cloud: true })).toBe("cloud");
   });
   it("shows the computer's media once asked, previews them and steps through them", async () => {
     const shelf = () => document.querySelector<HTMLElement>("aside[aria-label=Library]")!, tiles = () => [...shelf().querySelectorAll<HTMLElement>(".tile[title]:not([role])")];

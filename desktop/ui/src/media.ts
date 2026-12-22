@@ -13,8 +13,11 @@ export interface Box extends Size { x: number; y: number }
 export const thumbnail = (file: MediaFile) => `./media/thumb.png?size=${2 * G.tile}&t=${file.stamp}&path=${encodeURIComponent(file.path)}`;
 /** The file as it is; the engine's own scheme, which reads only the folders ticked. */
 export const whole = (file: MediaFile) => `cra-media:file?t=${file.stamp}&path=${encodeURIComponent(file.path)}`;
-/** The system's icon for it, while there is no picture. */
-export const icon = (file: MediaFile) => `chrome://fileicon/?path=${encodeURIComponent(file.path)}&scale=2x&iconsize=normal`;
+/** The system's icon for a file. The engine reads a program for its own; one in a cloud's care (`cloud`) would be brought down for that, and has its kind's: that of a name which is nowhere. */
+export const icon = (file: { path?: string; cloud?: boolean }) => {
+  const path = file.path ?? "", name = path.slice(path.lastIndexOf("/") + 1), dot = name.lastIndexOf(".");
+  return `chrome://fileicon/?path=${encodeURIComponent(file.cloud ? "cloud" + (dot > 0 ? name.slice(dot) : "") : path)}&scale=2x&iconsize=normal`;
+};
 
 /** `size` as large as it goes in `box`, centred, on whole points. [MediaTile.layout, MediaPreview.media] */
 export function fitted(size: Size, box: Box): Box {

@@ -20,8 +20,8 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
   clang++ -std=c++20 -Wall -Werror desktop/tests/shell_test.cc -L"$lib" -lCraShell -Wl,-rpath,"$lib" -o "$test_dir/shell_test"
   clang++ -std=c++20 -Wall -Wextra -Werror desktop/tests/bridge_test.cc -o "$test_dir/bridge_test"
   "$test_dir/bridge_test"
-  export CRA_DATA_DIR="$test_dir/data" CRA_TEST_DOWNLOADS_DIR="$test_dir/downloads"
-  mkdir "$CRA_TEST_DOWNLOADS_DIR"; echo other > "$CRA_TEST_DOWNLOADS_DIR/other.txt"
+  export CRA_DATA_DIR="$test_dir/data" CRA_TEST_CLOUD_FILES="in the cloud" CRA_TEST_DOWNLOADS_DIR="$test_dir/downloads"
+  mkdir "$CRA_TEST_DOWNLOADS_DIR"; echo other > "$CRA_TEST_DOWNLOADS_DIR/other.txt"; echo other > "$CRA_TEST_DOWNLOADS_DIR/in the cloud.exe"
   if [ -z "$NETWORK" ]; then
   # Lists that do arrive, from a server of its own.
   openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=localhost -addext subjectAltName=DNS:localhost -keyout "$test_dir/key" -out "$test_dir/cert" 2>/dev/null

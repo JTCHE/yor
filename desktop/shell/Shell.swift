@@ -337,6 +337,7 @@ final class Shell {
     @ObservationIgnored var switcherOpenings = 0
     /// What the open list counts its ages from; nil while it is closed.
     var downloadsNow: Date?
+    @ObservationIgnored var readsDownloads = false
     var library = DesktopLibrary()
     var peeks = DesktopPeeks()
     var profileDialog: ProfileDialogAsk?

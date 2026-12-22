@@ -471,7 +471,8 @@ void Downloads() {
   };
   Expect(report("running", "500") && Has("\"downloads\":{\"progress\":0.25}"), "a download runs, its list closed");
   Expect(Send(R"({"do":"downloadsOpen","on":true})") && Has("\"line\":\"0.5/2.0 KB\"") && Has("\"picture\":\"badge\""), "the list opens");
-  Expect(Has("\"name\":\"other.txt\""), "with the folder's other files");
+  Until([] { return Has("\"name\":\"other.txt\""); }, "with the folder's other files");
+  Until([] { return Has("\"cloud\":true") && Has("\"name\":\"in the cloud.exe\""); }, "one of a cloud's is not to be opened");
   orders.clear();
   Expect(Send(R"({"do":"downloadAct","title":"cancel","url":"live-3"})") && orders == R"({"run":{"do":"cancelDownload","n":3}})", "cancels");
   Expect(!Send(R"({"do":"downloadAct","title":"open","url":"live-3"})"), "nothing to open yet");

@@ -130,6 +130,10 @@ EDITS = [
      "    *result = data + L\"\\\\Chromium\";\n    return true;\n  }\n\n"
      "  // This environment variable should be set on Windows Vista and later\n"),
     ("chrome/install_static/user_data_dir.cc", '  result->append(L"User Data");\n', '  result->append(L"Chromium");\n'),
+    # Crashpad starts before anything has made that folder, makes only the last one itself, and without it ends a process that
+    # crashes with no word and no report.
+    ("chrome/install_static/install_util.cc", '  return user_data_dir.append(L"\\\\Crashpad");\n',
+     '  user_data_dir.append(L"\\\\Crashpad");\n  RecursiveDirectoryCreate(user_data_dir);\n  return user_data_dir;\n'),
     # Its own name in Windows' registry, the task bar and the default browser's list, so an installed Chromium keeps its own.
     (MODES, 'kProductPathName[] = L"Chromium";', 'kProductPathName[] = L"Cra";'),
     (MODES, '.base_app_name = L"Chromium", ', '.base_app_name = L"Cra", '),

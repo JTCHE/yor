@@ -111,7 +111,7 @@ export async function another(name, env = {}) {
   const port = PORT + 1, data = `${out}/${name}`;
   mkdirSync(data, { recursive: true });
   writeFileSync(`${data}/settings.json`, `{"hasSeenImportPrompt": true}`);
-  const other = spawn(process.argv[2], [`--remote-debugging-port=${port}`, "--remote-allow-origins=*", "--no-first-run", "--no-default-browser-check", "--disable-gpu", "--password-store=basic",
+  const other = spawn(process.argv[2], [`--remote-debugging-port=${port}`, "--remote-allow-origins=*", ...(process.env.BARE ? [] : ["--no-first-run", "--no-default-browser-check"]), ...(process.env.GPU ? [] : ["--disable-gpu"]), "--password-store=basic",
     "--window-size=900,600", "--window-position=300,120", ...(process.env.CHROME_FLAGS ?? "").split(" ").filter(Boolean)], { env: { ...process.env, CRA_DATA_DIR: data, ...env }, stdio: ["ignore", "inherit", "inherit"] });
   const gone = new Promise((done) => other.once("exit", (code, signal) => done(`${code ?? signal}`)));
   process.once("exit", () => other.kill("SIGKILL"));
@@ -131,7 +131,7 @@ export async function another(name, env = {}) {
 
 let browser;
 export async function start(...more) {
-  browser = spawn(process.argv[2], [`--remote-debugging-port=${PORT}`, "--remote-allow-origins=*", "--no-first-run", "--no-default-browser-check", "--disable-gpu", "--password-store=basic",
+  browser = spawn(process.argv[2], [`--remote-debugging-port=${PORT}`, "--remote-allow-origins=*", ...(process.env.BARE ? [] : ["--no-first-run", "--no-default-browser-check"]), ...(process.env.GPU ? [] : ["--disable-gpu"]), "--password-store=basic",
     "--window-size=1200,760", "--window-position=20,20", ...more, ...(process.env.CHROME_FLAGS ?? "").split(" ").filter(Boolean)],
     { env: { ...process.env, CRA_DATA_DIR: `${out}/data` }, stdio: ["ignore", "inherit", "inherit"] });
   const mine = browser;

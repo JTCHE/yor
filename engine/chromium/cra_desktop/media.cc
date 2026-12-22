@@ -14,6 +14,7 @@
 #include "base/memory/self_deleting.h"
 #include "base/no_destructor.h"
 #include "base/task/thread_pool.h"
+#include "build/build_config.h"
 #include "content/public/browser/file_url_loader.h"
 #include "cra_desktop/decisions.h"
 #include "cra_desktop/interface_ui.h"
@@ -37,6 +38,10 @@
 #include "ui/gfx/geometry/size.h"
 #include "url/gurl.h"
 #include "url/origin.h"
+
+#if BUILDFLAG(IS_WIN)
+#include <windows.h>
+#endif
 
 namespace cra_desktop {
 namespace {
@@ -62,7 +67,22 @@ base::FilePath Allowed(const std::vector<base::FilePath>& folders, const std::st
   return shown ? file : base::FilePath();
 }
 
+// Kept by OneDrive or another cloud: reading it brings it down, which is not worth a small picture nobody asked for.
+bool IsAway(const base::FilePath& file) {
+#if BUILDFLAG(IS_WIN)
+  const DWORD attributes = ::GetFileAttributesW(file.value().c_str());
+  return attributes != INVALID_FILE_ATTRIBUTES &&
+         (attributes & (FILE_ATTRIBUTE_OFFLINE | FILE_ATTRIBUTE_RECALL_ON_OPEN | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS)) != 0;
+#else
+  return false;
+#endif
+}
+
 std::optional<std::vector<uint8_t>> ReadPicture(const std::vector<base::FilePath>& folders, const std::string& path) {
+  // Before `Allowed`, which opens it.
+  if (IsAway(PathFromShell(path))) {
+    return std::nullopt;
+  }
   const base::FilePath file = Allowed(folders, path);
   constexpr size_t kMost = 100 * 1024 * 1024;
   return file.empty() ? std::nullopt : base::ReadFileToBytesWithMaxSize(file, kMost);
