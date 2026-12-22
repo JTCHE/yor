@@ -29,6 +29,8 @@ public enum DesktopAppMenu {
          .init(action: "newIncognitoWindow", title: "New Incognito Window")],
         [.init(action: "openLibrary", title: "Library"), .init(action: "manageExtensions", title: "Extensions"),
          .init(action: "settings", title: "Settings…")],
+        // The Mac has them in its app menu (AppMenu).
+        [.init(action: "importData"), .init(action: "checkForUpdates")],
         [.init(title: "File", under: rows(FileMenu.sections)), .init(title: "Edit", under: edit), .init(title: "View", under: view),
          .init(title: "Spaces", under: rows([["newSpace", "editTheme", "renameSpace", "changeProfile", "deleteSpace"], ["nextSpace", "previousSpace"], ["manageSpaces"]])),
          .init(title: "Tabs", under: rows(TabsMenu.sections)),

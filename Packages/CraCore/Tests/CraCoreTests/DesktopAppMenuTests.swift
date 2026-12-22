@@ -7,7 +7,7 @@ import Testing
     }
 
     @Test func theAppsOwnCommandsAreInItsMenu() {
-        #expect(DesktopAppMenu.groups.map { $0.compactMap(\.title) } == [["New Tab", "New Window", "New Incognito Window"], ["Library", "Extensions", "Settings…"],
+        #expect(DesktopAppMenu.groups.map { $0.map { $0.title ?? $0.action } } == [["New Tab", "New Window", "New Incognito Window"], ["Library", "Extensions", "Settings…"], ["importData", "checkForUpdates"],
                                                                          ["File", "Edit", "View", "Spaces", "Tabs", "Archive", "Window", "Help"], ["Quit Cra"]])
     }
 

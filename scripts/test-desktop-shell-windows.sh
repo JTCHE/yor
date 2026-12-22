@@ -1,6 +1,7 @@
 #!/bin/bash
 # test-desktop-shell-windows.sh: desktop/tests/shell_test.cc for Windows, on the CraShell.dll of build-desktop-windows.sh, under
-# Wine: a first look before a Windows PC, not a replacement for one. Tests that need a keyring or their own servers are Linux's.
+# Wine: a first look before a Windows PC, not a replacement for one. Its last part is an update of Cra's own, downloaded from a
+# server here, that an installer of a made-up Cra puts in place. Tests that need a keyring or live folders are Linux's.
 # CRA_FOLDER: another folder given to build-desktop-windows.sh.
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
@@ -20,8 +21,10 @@ podman run --rm --init --network none --userns=keep-id --security-opt label=disa
     -L"$vc/lib/x64" -L"$kits/lib/$version/um/x64" -L"$kits/lib/$version/ucrt/x64")
   "${build[@]}" desktop/tests/shell_test.cc .build/desktop-windows/CraShell.lib -ladvapi32 -lcrypt32 -o .build/desktop-windows/shell_test.exe
   mkdir -p .build/desktop-windows/wine; "${build[@]}" -shared desktop/tests/wine_userenv.cc -lkernel32 -o .build/desktop-windows/wine/userenv.dll'
-podman run --rm --init --network none --userns=keep-id --security-opt label=disable -v "$CRA":/cra:ro -v "$OUT/shell_test.exe":/shell_test.exe:ro -v "$OUT/wine/userenv.dll":/userenv.dll:ro -v "$REPO/resources":/resources:ro \
-  -v "$REPO/desktop/tests":/tests:ro -v "$REPO/desktop/tests":/src/desktop/tests:ro -v "$REPO/Tests/Fixtures":/src/Tests/Fixtures:ro -e HOME=/tmp/home -e WINEDEBUG="${WINEDEBUG:--all}" -e WINEPREFIX=/tmp/home/wine -e WINEDLLOVERRIDES="userenv=n;mscoree,mshtml=" cra-wine timeout 400 bash -euo pipefail -c '
+SETUPS="$(mktemp -d)"; trap 'rm -rf "$SETUPS"' EXIT
+SAYS=1 "$REPO/scripts/made-up-setups-windows.sh" "$SETUPS" 0.1.0-alpha.2 0.1.0-alpha.3
+podman run --rm --init --network none --userns=keep-id --security-opt label=disable -v "$SETUPS":/setups:ro -v "$REPO/scripts":/src/scripts:ro -v "$CRA":/cra:ro -v "$OUT/shell_test.exe":/shell_test.exe:ro -v "$OUT/wine/userenv.dll":/userenv.dll:ro -v "$REPO/resources":/resources:ro \
+  -v "$REPO/desktop/tests":/tests:ro -v "$REPO/desktop/tests":/src/desktop/tests:ro -v "$REPO/Tests/Fixtures":/src/Tests/Fixtures:ro -e HOME=/tmp/home -e WINEDEBUG="${WINEDEBUG:--all}" -e WINEPREFIX=/tmp/home/wine -e WINEDLLOVERRIDES="userenv=n,b;mscoree,mshtml=" cra-wine timeout 600 bash -euo pipefail -c '
   mkdir -p /tmp/home /tmp/run; cp /cra/*.dll /shell_test.exe /userenv.dll /tmp/run/; cp -r /cra/ui /cra/blocklist /cra/live-folder-plugins /tmp/run/
   wineboot -i >/dev/null 2>&1; wineserver -w
   run() { local data="$1"; shift; mkdir -p "/tmp/$data"; [ -f "/tmp/$data/settings.json" ] || echo "{\"hasSeenImportPrompt\": true}" > "/tmp/$data/settings.json"
@@ -49,4 +52,24 @@ podman run --rm --init --network none --userns=keep-id --security-opt label=disa
   mv /tmp/linux-home/.mozilla/firefox /tmp/first-home/AppData/Roaming/Mozilla/Firefox
   mkdir /tmp/first; echo "{}" > /tmp/first/settings.json
   HOME_OF=first-home run first onboarding
+  # Updates: refused, then put in place by the new version'"'"'s installer once the shell has ended, which opens it.
+  openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=localhost -addext subjectAltName=DNS:localhost -keyout /tmp/key -out /tmp/cert 2>/dev/null
+  cat /tmp/key /tmp/cert > /tmp/both; openssl x509 -in /tmp/cert -outform DER -out /tmp/cert.der; wine /tmp/run/shell_test.exe trust Z:/tmp/cert.der
+  python3 /src/desktop/tests/make_update.py /tmp/releases /setups/out2/cra-setup-x64.exe
+  python3 /src/desktop/tests/list_server.py /tmp/both /tmp/releases 2> /tmp/asked & server=$!
+  wine /setups/out1/cra-setup-x64.exe /S; wineserver -w
+  cra="$(echo /tmp/home/wine/drive_c/users/*/AppData/Local/Programs/Cra)"; [ "$(cat "$cra/cra/version")" = 0.1.0-alpha.2 ]
+  update() {  # <what> <releases> <version>
+    CRA_UPDATE_TEST="{\"feed\":\"https://localhost:8099/updates-$2\",\"key\":\"$(cat /tmp/releases/key.pub)\",\"version\":\"$3\",\"install\":\"setup\",\"target\":\"C:/${cra#*drive_c/}\"}" run update update "$1"
+  }
+  for each in unsigned forged old damaged; do rm -f /tmp/update/update.json; update $each $each 0.1.0-alpha.2; done
+  wineserver -w; [ "$(cat "$cra/cra/version")" = 0.1.0-alpha.2 ] || { echo "FAILED: a refused update was installed"; exit 1; }
+  rm /tmp/update/update.json; update good good 0.1.0-alpha.2
+  for n in $(seq 60); do [ ! -e "$cra/opened" ] || break; sleep 1; done
+  [ -e "$cra/opened" ] || { echo "FAILED: the new Cra did not open"; exit 1; }
+  [ "$(cat "$cra/cra/version")" = 0.1.0-alpha.3 ] && [ -f "$cra/locales/new.pak" ] && [ ! -e "$cra/locales/old one.pak" ] || { echo "FAILED: the update is not in place"; exit 1; }
+  [ -z "$(ls -d "$cra".cra-* 2>/dev/null)" ] || { echo "FAILED: something is left beside it"; exit 1; }
+  update after good 0.1.0-alpha.3
+  update off good 0.1.0-alpha.2
+  kill $server; echo "an update put in place by its installer: ok"
   ls /tmp/data'
