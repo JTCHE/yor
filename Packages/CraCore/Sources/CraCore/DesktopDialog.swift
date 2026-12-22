@@ -3,7 +3,7 @@ import Foundation
 /// Arc's confirmation sheet (UI/Windows/AppDialog.swift) on Windows and Linux: what one says, and the Mac's measures for it.
 /// The interface draws it over the window in DialogPalette's colours.
 public struct DesktopDialog: Equatable, Sendable {
-    public enum Icon: String, Codable, Sendable { case mark, application, extensionInstall, envelope, none }
+    public enum Icon: String, Codable, Sendable { case mark, application, extensionInstall, envelope, passwordKey, none }
 
     public var title: String
     public var message: String
