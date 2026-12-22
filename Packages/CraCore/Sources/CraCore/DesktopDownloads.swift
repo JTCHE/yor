@@ -114,6 +114,33 @@ public struct DesktopDownloads: Sendable {
         }
     }
 
+    /// What opening a file does. The system hands a page to the default browser, which may be another one.
+    public enum Opening: Equatable, Sendable {
+        case tab(String)
+        /// A link kept in a file: the address in it, in a tab (`address(inLink:)`).
+        case link
+        case system
+    }
+    public static func opening(_ path: String, windows: Bool = HostPath.isWindows) -> Opening {
+        switch (path as NSString).pathExtension.lowercased() {
+        case "html", "htm", "xhtml", "xht", "shtml", "mht", "mhtml": .tab(HostPath.fileURL(path, windows: windows))
+        case "url", "website": .link
+        default: .system
+        }
+    }
+
+    /// The web address in Windows' own link file; nil for anything else, which stays the system's.
+    public static func address(inLink data: Data) -> String? {
+        // The address is plain ASCII, whatever the page the rest is written in.
+        for line in String(decoding: data.prefix(65_536), as: UTF8.self).split(whereSeparator: \.isNewline) {
+            let line = line.trimmingCharacters(in: .whitespaces)
+            guard line.lowercased().hasPrefix("url=") else { continue }
+            let address = String(line.dropFirst(4)), low = address.lowercased()
+            return low.hasPrefix("https://") || low.hasPrefix("http://") ? address : nil
+        }
+        return nil
+    }
+
     public struct MenuItem: Codable, Equatable, Sendable {
         public var action: String
         public var title: String

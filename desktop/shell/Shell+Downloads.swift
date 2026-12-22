@@ -121,7 +121,7 @@ extension Shell {
 
     private func act(_ action: String, on row: DownloadList.Listed) -> Bool {
         switch (row, action) {
-        case (.finished(let e), "open"): order("openFile", text: e.path)
+        case (.finished(let e), "open"): open(file: e.path)
         case (.finished(let e), "copy"): order("copyFile", text: e.path)
         case (.finished(let e), "showInFinder"): order("showFile", text: e.path)
         case (.live(let l), "showInFinder"): order("showFile", text: l.path)
@@ -143,6 +143,23 @@ extension Shell {
         default: return false
         }
         return true
+    }
+
+    private func open(file path: String) {
+        switch DesktopDownloads.opening(path) {
+        case .system: order("openFile", text: path)
+        case .tab(let address):
+            leaveLibrary()
+            store.createTab(url: address)
+        case .link:
+            Task { @MainActor [weak self] in
+                let address = await Task.detached { (try? Data(contentsOf: URL(fileURLWithPath: path))).flatMap(DesktopDownloads.address(inLink:)) }.value
+                guard let self else { return }
+                guard let address else { return self.order("openFile", text: path) }
+                self.leaveLibrary()
+                self.store.createTab(url: address)
+            }
+        }
     }
 
     private func saveDownloads() {
