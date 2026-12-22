@@ -745,7 +745,7 @@ extension MCPServer {
     private func handleSessionControl(method: String, params: [String: Any], clientName: String, peer: MCPPeer, completion: ([String: Any]) -> Void) {
         expireDueSessions()
         func jsonContent(_ object: [String: Any]) -> [String: Any] {
-            let data = (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes])) ?? Data("{}".utf8)
+            let data = (try? MCPJSON.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes])) ?? Data("{}".utf8)
             return MCPProtocol.content(String(decoding: data, as: UTF8.self), failed: false)
         }
         let now = self.now

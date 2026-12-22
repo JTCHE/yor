@@ -36,7 +36,7 @@ final class MCPCDP {
         if !passesDialog, let dialog = MCPPage.dialog(of: browser) {
             throw Failure(message: MCPPage.dialogMessage(dialog), dialog: dialog, code: .tabBusy)
         }
-        let data = try JSONSerialization.data(withJSONObject: params)
+        let data = try MCPJSON.data(withJSONObject: params)
         let result: [String: Any] = try await withCheckedThrowingContinuation { continuation in
             let reply = Reply(continuation)
             if !passesDialog {
@@ -85,7 +85,7 @@ final class MCPCDP {
     /// Release that orphan even though no caller remains to consume the response.
     private func discardResource(_ method: String, result: [String: Any]) {
         guard method == "Page.printToPDF", let stream = result["stream"] as? String,
-              let data = try? JSONSerialization.data(withJSONObject: ["handle": stream]) else { return }
+              let data = try? MCPJSON.data(withJSONObject: ["handle": stream]) else { return }
         browser.sendDevToolsMethod("IO.close", params: String(decoding: data, as: UTF8.self)) { _, _ in }
     }
     private var localWorldCache = MCPIsolatedWorldCache()
@@ -162,7 +162,7 @@ final class MCPCDP {
         }
     }
     static func content(_ value: Any) throws -> [String: Any] {
-        MCPProtocol.content(String(decoding: try JSONSerialization.data(withJSONObject: value, options: [.withoutEscapingSlashes]), as: UTF8.self))
+        MCPProtocol.content(String(decoding: try MCPJSON.data(withJSONObject: value, options: [.withoutEscapingSlashes]), as: UTF8.self))
     }
     @MainActor
     private final class Reply {
@@ -253,7 +253,7 @@ final class MCPPage {
             }
             return
         }
-        let data = try JSONSerialization.data(withJSONObject: params)
+        let data = try MCPJSON.data(withJSONObject: params)
         let error: String? = await withCheckedContinuation { continuation in
             browser.sendDevToolsMethod(method, params: String(decoding: data, as: UTF8.self)) { _, error in
                 continuation.resume(returning: error)
@@ -475,7 +475,7 @@ final class MCPPage {
     private func releaseObjects(_ ids: [String]) {
         guard !ids.isEmpty, !browser.isClosed else { return }
         for objectID in ids {
-            guard let data = try? JSONSerialization.data(withJSONObject: ["objectId": objectID]) else { continue }
+            guard let data = try? MCPJSON.data(withJSONObject: ["objectId": objectID]) else { continue }
             browser.sendDevToolsMethod("Runtime.releaseObject", params: String(decoding: data, as: UTF8.self)) { _, _ in }
         }
     }
@@ -643,7 +643,7 @@ final class MCPPage {
             let selector = arguments["selector"] as? String
             let selectorLiteral: String
             if let selector {
-                let encoded = try JSONSerialization.data(withJSONObject: [selector])
+                let encoded = try MCPJSON.data(withJSONObject: [selector])
                 selectorLiteral = String(decoding: encoded, as: UTF8.self)
                     .replacingOccurrences(of: "\u{2028}", with: "\\u2028")
                     .replacingOccurrences(of: "\u{2029}", with: "\\u2029")
@@ -926,7 +926,7 @@ final class MCPPage {
 
     private func sendFetchEnable(_ params: [String: Any]) {
         guard !browser.isClosed,
-              let data = try? JSONSerialization.data(withJSONObject: params) else {
+              let data = try? MCPJSON.data(withJSONObject: params) else {
             clearMocks()
             return
         }
@@ -1107,7 +1107,7 @@ final class MCPPage {
 
     private func sendFetchResolution(_ method: String, params: [String: Any], requestId: String) {
         guard !browser.isClosed else { return }
-        guard let data = try? JSONSerialization.data(withJSONObject: params) else {
+        guard let data = try? MCPJSON.data(withJSONObject: params) else {
             sendFetchContinue(requestId)
             return
         }
@@ -1122,7 +1122,7 @@ final class MCPPage {
 
     private func sendFetchContinue(_ requestId: String) {
         guard !browser.isClosed,
-              let data = try? JSONSerialization.data(withJSONObject: ["requestId": requestId]) else { return }
+              let data = try? MCPJSON.data(withJSONObject: ["requestId": requestId]) else { return }
         browser.sendDevToolsMethod("Fetch.continueRequest", params: String(decoding: data, as: UTF8.self)) { _, _ in }
     }
 
@@ -1564,7 +1564,7 @@ final class MCPPage {
                     if resolvedPlan.updatesScreenshotScale { screenshotScale = resolvedPlan.imageScale }
                     let info = MCPScreenshot.inlineInfo(plan: resolvedPlan, options: options, actualSize: actualSize)
                     return ["content": [["type": "image", "mimeType": options.format.mimeType, "data": data],
-                                        ["type": "text", "text": String(decoding: try JSONSerialization.data(withJSONObject: info, options: [.sortedKeys, .withoutEscapingSlashes]), as: UTF8.self)]],
+                                        ["type": "text", "text": String(decoding: try MCPJSON.data(withJSONObject: info, options: [.sortedKeys, .withoutEscapingSlashes]), as: UTF8.self)]],
                             "isError": false]
                 }
             )
@@ -1577,7 +1577,7 @@ final class MCPPage {
         let context = try await cdp.context()
         let group = "cra-shot-" + UUID().uuidString
         do {
-            let literal = String(decoding: try JSONSerialization.data(withJSONObject: [selector]), as: UTF8.self)
+            let literal = String(decoding: try MCPJSON.data(withJSONObject: [selector]), as: UTF8.self)
             let response = try await cdp.call("Runtime.evaluate", [
                 "expression": """
                 (() => {
@@ -1717,7 +1717,7 @@ final class MCPPage {
         let group = "cra-snap-" + UUID().uuidString
         let described: [String: Any]
         do {
-            let literal = String(decoding: try JSONSerialization.data(withJSONObject: [selector]), as: UTF8.self)
+            let literal = String(decoding: try MCPJSON.data(withJSONObject: [selector]), as: UTF8.self)
             let response: [String: Any]
             do {
                 response = try await cdp.call("Runtime.evaluate", [
@@ -2340,7 +2340,7 @@ final class MCPPage {
         }
         // A failed/cancelled wait must not permanently fence subsequent inspection of this tab.
         defer { pendingNavigation = nil }
-        let literal = String(decoding: try JSONSerialization.data(withJSONObject: arguments), as: UTF8.self)
+        let literal = String(decoding: try MCPJSON.data(withJSONObject: arguments), as: UTF8.self)
         let expression = """
         (() => {
           const a = \(literal);

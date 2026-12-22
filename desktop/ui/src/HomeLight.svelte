@@ -1,10 +1,11 @@
 <!-- The light of the home page's first time on a tab, under its mark and its bar (HomePowerUp.swift). -->
 <script lang="ts">
+  import { untrack } from "svelte";
   import { haloInset, light } from "./homeLight";
   let { colours, dark, bar }: { colours: string[]; dark: boolean; /** The bar at rest: x, y, width, height. */ bar: number[] } = $props();
   let page = $state<HTMLCanvasElement>(), round = $state<HTMLCanvasElement>(), over = $state(false);
-  // Once, as it was when it came.
-  $effect(() => { if (page && round) return light(page, round, [...colours], dark, () => (over = true)); });
+  // Once, as it was when it came: whatever the shell says meanwhile, a canvas that gave its light back has no other.
+  $effect(() => { if (page && round) return untrack(() => light(page!, round!, [...colours], dark, () => (over = true))); });
 </script>
 
 {#if !over}

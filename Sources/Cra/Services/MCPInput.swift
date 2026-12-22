@@ -539,7 +539,7 @@ final class MCPInput {
         let world = try await call("Page.createIsolatedWorld", ["frameId": child ?? frameID, "worldName": child.map { "cra-mcp-input-" + $0 } ?? "cra-mcp-input"])
         guard let context = world["executionContextId"] as? Int else { throw Failure(message: "No isolated inspection world.") }
         isolatedContext = context
-        let literal = String(decoding: try JSONSerialization.data(withJSONObject: [selector ?? ""]), as: UTF8.self)
+        let literal = String(decoding: try MCPJSON.data(withJSONObject: [selector ?? ""]), as: UTF8.self)
         var retained: String?
         if let reference, selector != "html" {
             do {
@@ -1497,10 +1497,10 @@ final class MCPInput {
         // subsequent tool call while avoiding two extra round-trip waits per input.
         if !browser.isClosed {
             if let object,
-               let stopParams = try? JSONSerialization.data(withJSONObject: ["objectId": object, "functionDeclaration": "function(){this.stop()}"]) {
+               let stopParams = try? MCPJSON.data(withJSONObject: ["objectId": object, "functionDeclaration": "function(){this.stop()}"]) {
                 browser.sendDevToolsMethod("Runtime.callFunctionOn", params: String(decoding: stopParams, as: UTF8.self)) { _, _ in }
             }
-            if let releaseParams = try? JSONSerialization.data(withJSONObject: ["objectGroup": group]) {
+            if let releaseParams = try? MCPJSON.data(withJSONObject: ["objectGroup": group]) {
                 browser.sendDevToolsMethod("Runtime.releaseObjectGroup", params: String(decoding: releaseParams, as: UTF8.self)) { _, _ in }
             }
         }
@@ -1517,7 +1517,7 @@ final class MCPInput {
 
     private func content(_ value: [String: Any]) -> [String: Any] {
         observed = (value["status"] as? String).flatMap(MCPInputOutcome.init(rawValue:))
-        let data = try! JSONSerialization.data(withJSONObject: value, options: [.withoutEscapingSlashes])
+        let data = try! MCPJSON.data(withJSONObject: value, options: [.withoutEscapingSlashes])
         return MCPProtocol.content(String(decoding: data, as: UTF8.self))
     }
 }
