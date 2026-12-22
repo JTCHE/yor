@@ -26,6 +26,10 @@ InstallDir "$LOCALAPPDATA\Programs\${CRA_NAME}"
 InstallDirRegKey HKCU "${UNINSTALL}" "InstallLocation"
 ; Only a folder with it is ever replaced or removed.
 !define MARK ".cra-package"
+; Seconds a folder in use is waited for before asking.
+!ifndef PATIENCE
+  !define PATIENCE 45
+!endif
 SetCompressor /SOLID lzma
 BrandingText " "
 ShowInstDetails nevershow
@@ -245,6 +249,8 @@ Section "Cra" Main
   ${EndIf}
   ; Opened again meanwhile?
   Call AskToClose
+  ; Windows' antivirus reads the new files for a while, and a folder with an open file in it can't be renamed.
+  StrCpy $R0 0
   ${Do}
     ClearErrors
     ${If} ${FileExists} "$INSTDIR\${MARK}"
@@ -259,6 +265,22 @@ Section "Cra" Main
         ${Break}
       ${EndIf}
       Rename "$INSTDIR.cra-old" "$INSTDIR"
+    ${EndIf}
+    IntOp $R0 $R0 + 1
+    ${If} $R0 < ${PATIENCE}
+      Sleep 1000
+      ${Continue}
+    ${EndIf}
+    ; Still held. With no Cra there yet, a copy does as well: files being read can be copied.
+    ${IfNot} ${FileExists} "$INSTDIR\${MARK}"
+      ClearErrors
+      CopyFiles /SILENT "$INSTDIR.cra-new\*.*" "$INSTDIR"
+      ${IfNot} ${Errors}
+      ${AndIf} ${FileExists} "$INSTDIR\chrome.dll"
+      ${AndIf} ${FileExists} "$INSTDIR\${MARK}"
+        RMDir /r "$INSTDIR.cra-new"
+        ${Break}
+      ${EndIf}
     ${EndIf}
     MessageBox MB_RETRYCANCEL|MB_ICONINFORMATION "Another program is using Cra's folder, $INSTDIR. Close it, then choose Retry." /SD IDCANCEL IDRETRY again
     RMDir /r "$INSTDIR.cra-new"
