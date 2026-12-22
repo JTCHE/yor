@@ -6,6 +6,8 @@
   import { favoriteGrid } from "./favorites";
   import type { Command, Download, Row, ShellState, Space } from "./host";
   import Icon from "./Icon.svelte";
+  import { histories } from "./pages.svelte";
+  import Popups from "./Popups.svelte";
   import LibraryButton from "./LibraryButton.svelte";
   import Lights from "./Lights.svelte";
   import BoostSparks from "./BoostSparks.svelte";
@@ -91,14 +93,15 @@
     {#if !narrow}<button class="toggle" data-control aria-label="Hide Sidebar" onclick={() => perform("toggleSidebar")}><Icon name="sidebar" /></button>{/if}
     <span class="fill"></span>
     <div class="nav" data-control>
-      <button aria-label="Back" disabled={!shell.back} onclick={() => perform("goBack")}><Icon name="back" /></button>
-      <button aria-label="Forward" disabled={!shell.forward} onclick={() => perform("goForward")}><Icon name="forward" /></button>
+      <button aria-label="Back" disabled={!shell.back} {@attach histories(false)} onclick={() => perform("goBack")}><Icon name="back" /></button>
+      <button aria-label="Forward" disabled={!shell.forward} {@attach histories(true)} onclick={() => perform("goForward")}><Icon name="forward" /></button>
       <button aria-label="Reload" onclick={() => perform("reload")}><Icon name="reload" /></button>
     </div>
   </header>
   <button class={["address", { empty: !tab?.url || shell.ring, asking: shell.permission || shell.siteControls }]} onclick={() => perform(tab?.url ? "editURL" : "newTab")}>
     {#if !tab?.url || shell.ring}<Icon name="search" size={14} line={1.4} />{/if}<span>{tab?.url && !shell.ring ? shownAddress(tab.url) : "Search..."}</span>
     {#if tab?.url && !shell.ring}
+      <Popups id={shell.peek?.id ?? tab.id} {open} />
       <span class="link" role="button" tabindex="-1" aria-label="Copy Link" title="Copy Link" onkeydown={() => {}}
         onclick={(e) => { e.stopPropagation(); perform("copyURL"); }}><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M6.800 9.200a2.600 2.600 0 0 0 3.700 0l2-2a2.600 2.600 0 0 0-3.700-3.700l-.7.7M9.200 6.800a2.600 2.600 0 0 0-3.700 0l-2 2a2.600 2.600 0 0 0 3.700 3.700l.7-.7" /></svg></span>
       <span class="sites" data-sites role="button" tabindex="-1" aria-label="Site Control Center" title="Site Control Center" onkeydown={() => {}}

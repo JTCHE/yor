@@ -4,6 +4,8 @@
   import type { MenuItem } from "./menus";
   import { paneMenu } from "./menus";
   import { swap } from "./motion";
+  import { histories } from "./pages.svelte";
+  import Popups from "./Popups.svelte";
   import { layBar } from "./toolbar";
 
   let { pane, width, several, icons, send, open }: {
@@ -47,7 +49,7 @@
   style:background-color={bar.fill} style:--barInk={bar.ink} style:--barDim={bar.dim} style:--barHover={bar.hover} style:--rule={bar.rule}>
   <div class="group left">
     {#each left as item (item.kind)}
-      <button class="nav" disabled={!item.enabled} aria-label={name(item)} title={name(item)} onclick={(e) => press(item, e)}>
+      <button class="nav" {@attach item.kind === "back" || item.kind === "forward" ? histories(item.kind === "forward", pane.id) : undefined} disabled={!item.enabled} aria-label={name(item)} title={name(item)} onclick={(e) => press(item, e)}>
         {#if item.kind === "reload"}
           {#key stops}<span class="glyph" in:swap out:swap><Icon name={stops ? "close" : "reload"} size={14} line={1.4} /></span>{/key}
         {:else}<Icon name={glyphs[item.kind]} size={pane.empty ? 15.5 : 14} line={1.4} />{/if}
@@ -63,6 +65,7 @@
     </div>
   {/if}
   <div class="group right">
+    <Popups id={pane.id} {open} />
     {#each right as item (item.kind + (item.id ?? ""))}
       <button class={[item.kind]} aria-label={name(item)} title={name(item)} onclick={(e) => press(item, e)}>
         {#if item.kind === "extension" && icons[item.id!]?.icon}<img src="data:image/png;base64,{icons[item.id!]!.icon}" alt="" width="16" height="16" />

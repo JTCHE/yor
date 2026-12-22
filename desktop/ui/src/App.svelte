@@ -22,6 +22,8 @@
   import Peek from "./Peek.svelte";
   import { allBut, around as cut, cardIn, look as peekLook, popAt, standing, standingMs, stands } from "./peek";
   import Switcher from "./Switcher.svelte";
+  import PageOver from "./PageOver.svelte";
+  import { over as pageOver } from "./pages.svelte";
   import Panes from "./Panes.svelte";
   import { drag, endDrag } from "./TabRow.svelte";
   import Dialog from "./Dialog.svelte";
@@ -118,7 +120,9 @@
     if (state.floating && !state.sidebar) out = true;
     else if (!state.sidebar || !shell?.floating || state.library || !moves()) out = false;
     shell = state;
+    pageOver.popups = state.page?.popups ?? [];
   });
+  pageOver.send = send;
 
   const space = $derived(shell?.spaces.find((s) => s.id === shell?.focusedSpace));
   const ground = $derived(JSON.stringify([space?.palette.ground, space?.palette.grain]));
@@ -138,7 +142,7 @@
   const panes = $derived(shell?.panes);
   const away = (id: string) => shell?.elsewhere.includes(id) ?? false;
   const colours = $derived(space && coloursOf(space));
-  const busy = $derived(!!menu || !!picking || !!media || !!shell?.makingSpace || !!shell?.settings || !!shell?.importing || !!shell?.dialog || !!shell?.profileDialog || !!shell?.switcher || !!shell?.theme || !!shell?.siteControls || !!shell?.ring || !!shell?.little?.menu || !!shell?.little?.extensionsOpen);
+  const busy = $derived(!!menu || !!shell?.page?.history || !!picking || !!media || !!shell?.makingSpace || !!shell?.settings || !!shell?.importing || !!shell?.dialog || !!shell?.profileDialog || !!shell?.switcher || !!shell?.theme || !!shell?.siteControls || !!shell?.ring || !!shell?.little?.menu || !!shell?.little?.extensionsOpen);
   const over = $derived(!!shell?.bar || busy);
   /** Everything but the page's place: the page shows through when the interface is in front, and never blinks as it comes or goes. */
   const holes = $derived.by(() => {
@@ -187,6 +191,13 @@
   $effect(() => () => cancelAnimationFrame(stepping));
   let toldScale = "1 1";
   $effect(() => { const s = `${back.x} ${back.y}`; if (s !== toldScale) { toldScale = s; send({ do: "pageScale", x: back.x, y: back.y }); } });
+  /** Where a page is in the window, as it stands. */
+  const spot = (id: string) => {
+    if (id === peek?.id) return peekHole;
+    const pane = panes?.panes.find((p) => p.id === id), bar = pane?.bar ? 32 : 0;
+    if (!hole || (panes && !pane)) return undefined;
+    return pane ? { x: hole.x + pane.frame.x, y: hole.y + pane.frame.y + bar, w: pane.frame.width, h: pane.frame.height - bar } : { x: hole.x, y: hole.y, w: hole.width, h: hole.height };
+  };
   const corners = $derived(peek?.bar ? 0 : peekLook.corner), under = $derived(peek?.bar ? peekLook.bar : 0);
   const peekHole = $derived(peek && peekLanded ? { x: peekCard.x, y: peekCard.y + under, w: peekCard.w, h: peekCard.h - under } : undefined);
   const peekCut = $derived(peekHole && allBut([cut(peekHole, corners, peekLook.corner)]));
@@ -337,6 +348,7 @@
 {#if shell?.little && space}
   <div class="window" style={colours} style:color-scheme="light dark" bind:this={frame}>
     <Little little={shell.little} back={shell.back} bar={!!shell.bar} bind:page {cover} {send} />
+    <PageOver extras={shell.page} {spot} {cover} {send} />
     {#if shell.bar}<CommandBar bar={shell.bar} dark={shell.little.card} little={shell.little.card ? "card" : "window"} {send} />{/if}
     {#if shell.dialog}{#key shell.dialog.title}<Dialog dialog={shell.dialog} {send} />{/key}{/if}
     {#if shell.permission}<div class="under">{#key shell.permission.n}<Permission permission={shell.permission} sidebar={false} width={0} {cover} {send} />{/key}</div>{/if}
@@ -384,6 +396,7 @@
       {#key peek.id}<Peek {peek} area={peekArea} card={peekCard} lands={(there) => (peekLanded = there)} {veil} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}
     {/if}
     {#if shell.boost}{#key shell.boost.editor.id}<BoostEditor editor={shell.boost.editor} width={around} height={tall} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}{/if}
+    <PageOver extras={shell.page} {spot} {cover} {send} />
     {#if shell.bar && !shell.home?.searching}<CommandBar bar={shell.bar} dark={shell.incognito} {send} />{/if}
     {#if shell.makingSpace}<NewSpace {send} />{/if}
     {#if shell.settings}<Settings settings={shell.settings} {send} />{/if}
