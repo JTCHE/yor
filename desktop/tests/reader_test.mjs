@@ -4,7 +4,7 @@ import { go, page, pages, picture, real, sleep, start, test, until } from "./bro
 const text = "The lamp turned all night over the rocks, and the keeper wrote down each ship that passed. ".repeat(4);
 Object.assign(pages, {
   "/article": `<title>Lighthouses</title><style>* { color: lime !important; font-size: 40px !important } </style><nav>Menu Home About</nav>
-    <article><h1>The last keepers</h1><p><a id=l href="/next">${text.slice(0, 180)}</a></p>${`<p onclick="window.hits=1">${text}</p>`.repeat(7)}</article>
+    <article><h1>The last keepers</h1><p><a id=l href="/next">${text.slice(0, 40)}</a></p>${`<p onclick="window.hits=1">${text}</p>`.repeat(7)}</article>
     <script>onkeydown = (e) => { window.last = e.key; };</script>`,
   "/next": "<title>Next</title><p>Next</p>", "/empty": "<title>Empty</title>",
 });

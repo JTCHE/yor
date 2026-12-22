@@ -64,11 +64,11 @@
   .row { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
   .row > span, output { color: light-dark(rgb(0 0 0 / 0.5), rgb(255 255 255 / 0.55)); font-size: 12px; font-weight: 500; }
   .segments { display: flex; padding: 1px; border-radius: 6px; background: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.09)); }
-  .segments button { display: flex; align-items: center; justify-content: center; gap: 4px; height: 22px; padding: 0 7px; border-radius: 5px; white-space: nowrap; }
+  .segments button { display: flex; flex: none; align-items: center; justify-content: center; gap: 4px; height: 22px; padding: 0 7px; border-radius: 5px; white-space: nowrap; }
   .segments button[aria-checked="true"] { background: light-dark(#fff, rgb(255 255 255 / 0.22)); box-shadow: 0 0.5px 1.5px rgb(0 0 0 / 0.25); }
   i { flex: none; box-sizing: border-box; width: 12px; height: 12px; border: 1px solid rgb(128 128 128 / 0.5); border-radius: 50%; }
   .size { display: flex; align-items: center; gap: 8px; }
-  .size button { width: 32px; text-align: center; height: 22px; border-radius: 5px; background: light-dark(#fff, rgb(255 255 255 / 0.16)); box-shadow: 0 0.5px 1.5px rgb(0 0 0 / 0.25); }
+  .size button { display: flex; align-items: center; justify-content: center; width: 32px; height: 22px; border-radius: 5px; background: light-dark(#fff, rgb(255 255 255 / 0.16)); box-shadow: 0 0.5px 1.5px rgb(0 0 0 / 0.25); }
   .size button:disabled { opacity: 0.4; }
   output { width: 44px; text-align: center; font-weight: 400; font-variant-numeric: tabular-nums; }
 </style>

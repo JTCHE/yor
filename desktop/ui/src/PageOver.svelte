@@ -100,7 +100,7 @@
 {/each}
 
 {#each extras?.readers ?? [] as reader (reader.page)}
-  {@const there = spot(reader.page)}
+  {const there = $derived(spot(reader.page))}
   {#if there}<Reader {reader} at={there} {cover} {send} />{/if}
 {/each}
 
