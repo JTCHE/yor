@@ -1,6 +1,7 @@
 <script lang="ts">
   import Address from "./Address.svelte";
   import DownloadBadge from "./DownloadBadge.svelte";
+  import UpdateCard from "./UpdateCard.svelte";
   import Downloads from "./Downloads.svelte";
   import Favicon from "./Favicon.svelte";
   import { favoriteGrid } from "./favorites";
@@ -147,6 +148,7 @@
   <Downloads rows={listed} shown={listOpen} {send} {open} />
   </div>
 
+  {#if shell.updateCard}<UpdateCard card={shell.updateCard} dark={space.palette.dark} {send} />{/if}
   <footer>
     <LibraryButton bind:node={library} dark={space.palette.dark} press={() => shell.downloads.progress === undefined ? send({ do: "library", title: "open" }) : send({ do: "library", title: "show", url: "downloads" })}>{#if shell.downloads.progress !== undefined}<span class="bin" transition:fade={{ duration: 200 }}><DownloadBadge progress={shell.downloads.progress} /></span>{/if}</LibraryButton>
     <div class="dock">

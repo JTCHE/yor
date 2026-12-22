@@ -33,6 +33,7 @@
   import Import from "./Import.svelte";
   import Settings from "./Settings.svelte";
   import ThemeEditor from "./ThemeEditor.svelte";
+  import Update from "./Update.svelte";
   import ZapShelf from "./ZapShelf.svelte";
   import Sidebar from "./Sidebar.svelte";
   import WindowButtons from "./WindowButtons.svelte";
@@ -163,7 +164,7 @@
   const panes = $derived(shell?.panes);
   const away = (id: string) => shell?.elsewhere.includes(id) ?? false;
   const colours = $derived(space && coloursOf(space));
-  const busy = $derived(!!menu || !!shell?.page?.history || !!picking || !!media || !!shell?.makingSpace || !!shell?.settings || !!shell?.importing || !!shell?.dialog || !!shell?.profileDialog || !!shell?.switcher || !!shell?.theme || !!shell?.siteControls || !!shell?.ring || !!shell?.little?.menu || !!shell?.little?.extensionsOpen);
+  const busy = $derived(!!menu || !!shell?.page?.history || !!picking || !!media || !!shell?.makingSpace || !!shell?.settings || !!shell?.importing || !!shell?.update || !!shell?.dialog || !!shell?.profileDialog || !!shell?.switcher || !!shell?.theme || !!shell?.siteControls || !!shell?.ring || !!shell?.little?.menu || !!shell?.little?.extensionsOpen);
   const over = $derived(!!shell?.bar || busy);
   /** What is over the page is a panel in its middle, away from the strip: that still moves the window. */
   const stripFree = $derived(!!shell?.caption && !shell.bar && !menu && !picking && !media && !shell.theme && !shell.ring && !shell.switcher && !shell.little);
@@ -438,9 +439,10 @@
     {#if media}<MediaPreview library={shell.library} {...media} width={around} height={tall} still={!!menu} {send} open={(items, x, y) => (menu = { items, x, y })} close={() => (media = undefined)} />{/if}
     {#if menu}<Menu {...menu} {send} pick={pickIcon} close={closeMenu} />{/if}
     {#if picking && picked}<IconPicker {...picking} {...picked} {send} close={() => (picking = undefined)} />{/if}
+    {#if shell.update}<Update update={shell.update} {send} />{/if}
     {#if shell.profileDialog}<ProfileDialog asked={shell.profileDialog} spaces={shell.spaces} profiles={shell.profiles ?? []} {send} />{/if}
     {#if shell.dialog}{#key shell.dialog.title}<Dialog dialog={shell.dialog} {send} />{/key}{/if}
-    {#if shell.toast}{#key shell.toast.n}<output {@attach cover()} in:fade={{ duration: 120 }} out:fade={{ duration: 180 }}>{#if shell.toast.tab}<button onclick={() => send({ do: "library", title: "view", id: shell!.toast!.tab })}>{shell.toast.text}</button>{:else}{shell.toast.text}{/if}</output>{/key}{/if}
+    {#if shell.toast}{#key shell.toast.n}<output {@attach cover()} in:fade={{ duration: 120 }} out:fade={{ duration: 180 }}>{#if shell.toast.tab}<button onclick={() => send({ do: "library", title: "view", id: shell!.toast!.tab })}>{shell.toast.text}</button>{:else if shell.toast.updates}<button onclick={() => send({ do: "update", title: "banner" })}>{shell.toast.text}</button>{:else}{shell.toast.text}{/if}</output>{/key}{/if}
     {#if shell.caption}<WindowButtons dark={space.palette.dark} {told} {send} />{/if}
   </div>
 {/if}

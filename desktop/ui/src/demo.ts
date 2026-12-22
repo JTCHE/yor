@@ -305,7 +305,11 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean } = {}): H
     } else if (id === "newTab") { if (state.bar) delete state.bar; else state.bar = ask(""); }
     else if (id === "editURL") { delete state.bar; state.bar = { ...ask(url ?? "", false), rows: [], places: 0 }; }
     else if (id === "askPermission") state.permission = { n: 1, question: "Allow meet.example.com to access your camera, microphone?", message: "https://meet.example.com/ wants to use your camera and microphone", symbol: "camera.fill" };
-    else if (id === "quit") state.dialog = { title: "Quit Cra?", message: "", lines: [], icon: "application", requiresInput: false, held: false, spacing: [38.5, 16, 18, 45.5], width: 450, outset: 10.5, buttons: [
+    else if (id === "checkForUpdates") {
+      state.updateCard = { title: "An update is ready!", subtitle: "Click to restart" };
+      state.update = { version: "0.1.0-alpha.2", status: "You have v0.1.0-alpha.2. Would you like to install v0.1.0-alpha.3 now?", button: { title: "Install and Relaunch", action: "restart" }, plain: { title: "Remind me Later", action: "later" },
+        notes: ["Updates come by themselves, checked with a signature.", "The window has Windows’ own buttons, at the top right."] };
+    } else if (id === "quit") state.dialog = { title: "Quit Cra?", message: "", lines: [], icon: "application", requiresInput: false, held: false, spacing: [38.5, 16, 18, 45.5], width: 450, outset: 10.5, buttons: [
       { n: 2, title: "Quit, and don’t ask again", key: "", style: "secondary", leading: true }, { n: 1, title: "Cancel", key: "ESC", style: "secondary", leading: false }, { n: 0, title: "Quit", key: "↩", style: "accent", leading: false }] };
     else if (id === "install") state.dialog = { title: "Add the “Buoy” extension to Cra?", message: "", heading: "It can:", lines: [{ line: "Read and change your data on a number of websites", details: ["example.com"] }, { line: "Display notifications", details: [] }],
       icon: "extensionInstall", requiresInput: false, held: true, spacing: [38.5, 8.5, 18, 23.5], width: 450, outset: 10.5, buttons: [{ n: 1, title: "Cancel", key: "ESC", style: "secondary", leading: false }, { n: 0, title: "Add Extension", key: "↩", style: "accent", leading: false }] };
@@ -473,6 +477,7 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean } = {}): H
         }
         case "permission": delete state.permission; break;
         case "dialog": delete state.dialog; break;
+        case "update": if (command.title === "dismiss") delete state.updateCard; else if (command.title === "banner") perform("checkForUpdates"); else delete state.update; break;
         case "openTheme": state.theme = theme(); break;
         case "closeTheme": delete state.theme; break;
         case "theme": {

@@ -150,6 +150,11 @@ export interface ThemeEditorState {
   controls: boolean; intensity: number; wave: number; thumb: number[]; noise: number; lit: boolean[]; grain?: { texture: string; opacity: number; size: number };
 }
 export interface SwitcherState { cards: { id: string; title: string; url?: string; space?: string }[]; selected: number; dark: boolean; highlight: string }
+/** The updater's window (CraCore's DesktopUpdate.Window); `progress`: -1 while how much there is isn't known. */
+export interface UpdateState {
+  version: string; status: string; button?: { title: string; action: string }; plain?: { title: string; action: string };
+  progress?: number; label?: string; notes?: string[];
+}
 export interface ShellState {
   window: string; incognito: boolean;
   /** Its one space is its own: an incognito or Blank Window. */
@@ -164,7 +169,7 @@ export interface ShellState {
   /** Goes up as the open tab's row is to be brought into sight. */
   reveals: number;
   home?: HomeState;
-  bar?: Bar; toast?: { n: number; text: string; tab?: string }; renaming?: string; makingSpace: boolean; settings?: SettingsState; importing?: ImportState; dialog?: DialogState; switcher?: SwitcherState; theme?: ThemeEditorState; permission?: PermissionState; downloads: { progress?: number; rows?: Download[] };
+  bar?: Bar; toast?: { n: number; text: string; tab?: string; updates?: boolean }; renaming?: string; makingSpace: boolean; settings?: SettingsState; importing?: ImportState; dialog?: DialogState; switcher?: SwitcherState; theme?: ThemeEditorState; permission?: PermissionState; downloads: { progress?: number; rows?: Download[] };
   /** SVG, by live folder plugin. */
   pluginIcons?: Record<string, string>;
   profiles?: Profile[]; profileDialog?: ProfileDialogState;
@@ -175,6 +180,7 @@ export interface ShellState {
   library?: LibraryState;
   slide?: { n: number; curve: number[] };
   peek?: PeekState;
+  update?: UpdateState; updateCard?: { title: string; subtitle: string };
   page?: PageExtras;
   /** The Boost editor (Shell+Boosts.swift), and whether the page has one on. */
   boost?: BoostState; boosted?: boolean;
@@ -270,6 +276,7 @@ export type Command =
   /** `title` done over the page `id`, or the one shown. */
   | { do: "page"; title: string; id?: string; n?: number; on?: boolean; text?: string }
   | { do: "openTab"; url: string }
+  | { do: "update"; title: string }
   /** Settings ▸ Profiles: choose, rename, delete or page, of the profile `id` (none: Default). */
   | { do: "profile"; title: string; id?: string; url?: string }
   | { do: "selectTab" | "closeTab" | "pinTab" | "unpinTab" | "favoriteTab" | "focusSpace" | "toggleFolder"; id: string }
