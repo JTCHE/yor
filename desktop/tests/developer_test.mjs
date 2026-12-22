@@ -16,7 +16,8 @@ test("developer_test", async () => {
 
   const at = (what) => ui.eval(`(({ x, y, width, height }) => [screenX + x + width / 2, screenY + y + height / 2].map(Math.round).join(" "))(document.querySelector('${what}').getBoundingClientRect())`);
   await real(`click ${await at('[aria-label="Extensions"]')}`);
-  await until("the puzzle piece lists the extensions", () => ui.eval(`!!document.querySelector("[role=dialog][aria-label=Extensions] .profile")`));
+  await until("the puzzle piece lists the extensions", () => ui.eval(`!!document.querySelector("[role=dialog][aria-label=Extensions] .act")`));
+  await until("its arrow under the puzzle piece", () => ui.eval(`(() => { const mid = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return r.x + r.width / 2; }; return Math.abs(mid("[role=dialog][aria-label=Extensions] .arrow") - mid("[data-bar-extensions]")) < 1; })()`));
   await sleep(200);
   picture("extensions");
   await real("tap Escape");

@@ -4,7 +4,6 @@ import Foundation
 /// Developer Mode (Arc's, GitHub #42), by site: its bar over the page, its address edited where it is, its extensions'
 /// list, and how the site refreshes.
 struct DeveloperExtensionsState: Encodable {
-    var profile: String
     var tiles: [DesktopExtensions.Tile]
 }
 
@@ -68,8 +67,7 @@ extension Shell {
 
     var developerExtensionsState: DeveloperExtensionsState? {
         guard siteControls, developerExtensions else { return nil }
-        return .init(profile: store.profileName(store.profileID(space: store.focusedSpaceID)),
-                     tiles: DeveloperExtensionsList.order(extensions.tiles, name: \.name))
+        return .init(tiles: DeveloperExtensionsList.order(extensions.tiles, name: \.name))
     }
 
     // MARK: How the site refreshes (#942)
