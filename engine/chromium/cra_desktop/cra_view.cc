@@ -51,6 +51,7 @@
 #include "content/public/common/drop_data.h"
 #include "cra_desktop/blocking.h"
 #include "cra_desktop/default_browser.h"
+#include "cra_desktop/devtools.h"
 #include "cra_desktop/fetch.h"
 #include "cra_desktop/history.h"
 #include "cra_desktop/import.h"
@@ -1377,6 +1378,8 @@ void CraView::RunOrder(const std::string& json) {
                             window, Json(base::DictValue().Set("do", "historyFound").Set("id", id).Set("rows", std::move(rows))));
                       },
                       window_, id));
+  } else if (*verb == "networkPanel") {
+    ToggleNetworkPanel(ContentsOf(id));
   } else if (*verb == "deleteHistory" && text) {
     DeleteHistoryURL(ShownBrowser()->GetProfile(), *text);
   } else if (*verb == "load") {

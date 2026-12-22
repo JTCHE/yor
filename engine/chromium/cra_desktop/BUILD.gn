@@ -27,6 +27,8 @@ source_set("cra_desktop") {
     "decisions.h",
     "default_browser.cc",
     "default_browser.h",
+    "devtools.cc",
+    "devtools.h",
     "downloads.cc",
     "downloads.h",
     "extensions.cc",
