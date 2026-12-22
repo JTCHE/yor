@@ -10,7 +10,7 @@ Object.assign(pages, {
   "/confirm": ask("said.textContent = confirm('Sure?')", "Confirm"),
   "/prompt": ask("said.textContent = prompt('Name?', 'Crab')", "Prompt"),
   "/late": "<title>Late</title><script>setTimeout(() => alert('Late'), 500)</script>",
-  "/login": "<title>Login</title><form action=/in><input id=u name=u autocomplete=username><input id=p name=p type=password autocomplete=current-password><button id=go>Go</button></form>",
+  "/login": "<title>Login</title><p>Sign in</p><form action=/in><input id=u name=u autocomplete=username><input id=p name=p type=password autocomplete=current-password><button id=go>Go</button></form>",
   "/in?u=crab&p=shell-of-a-crab": "<title>In</title><p>Welcome</p>",
 });
 const guarded = createServer((q, r) => {
@@ -24,11 +24,11 @@ test("asks_test", async () => {
   const ui = await start("--window-size=1200,820");
   const sheet = (more = "") => ui.eval(`(() => { const e = document.querySelector("[role=alertdialog]"); return e ? ${more || "e.getAttribute('aria-label')"} : ""; })()`);
   const at = async (x, y) => ui.eval(`(({ x, y }) => [screenX + x + ${x}, screenY + y + ${y}].map(Math.round).join(" "))(document.querySelector("main").getBoundingClientRect())`);
-  const open = async (path, first) => { if (!first) await real("tap Control_L+t"); await go(ui, path); const p = await page(path); await sleep(500); return p; };
+  const open = async (path) => { await real("tap Control_L+t"); await go(ui, path); const p = await page(path); await sleep(500); return p; };
   const gone = () => until("the sheet goes", async () => (await sheet()) === "");
   const says = `127.0.0.1:${new URL(site).port} says`;
 
-  await open("/alert", true);
+  await open("/alert");
   await real(`click ${await at(60, 60)}`);
   await until("alert() is Cra's sheet, named by its site", async () => (await sheet()) === says);
   picture("alert");
