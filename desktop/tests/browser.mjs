@@ -10,7 +10,9 @@ export const out = process.argv[3];
 const PORT = 9333, TIMEOUT = 15000;
 mkdirSync(`${out}/data`, { recursive: true });
 /** Past the first launch, but for the test that is about it. */
-if (process.env.TEST !== "onboarding_test" && !existsSync(`${out}/data/settings.json`)) writeFileSync(`${out}/data/settings.json`, `{"hasSeenImportPrompt": true}`);
+/** Without the developer bar a page of this computer has by itself. */
+export const settled = { hasSeenImportPrompt: true, disabledDefaultDeveloperHosts: ["127.0.0.1", "localhost"] };
+if (process.env.TEST !== "onboarding_test" && !existsSync(`${out}/data/settings.json`)) writeFileSync(`${out}/data/settings.json`, JSON.stringify(process.env.TEST === "developer_test" ? { hasSeenImportPrompt: true } : settled));
 
 /** What the test's own server answers, by path (a page, a film, `{ type, body }` or a redirect `{ to }`); what it was asked for, as "host/path"; and the cookies each came with. */
 export const pages = {};
@@ -121,7 +123,7 @@ export const real = (line) => new Promise((done, fail) => {
 export async function another(name, env = {}) {
   const port = PORT + 1, data = `${out}/${name}`;
   mkdirSync(data, { recursive: true });
-  writeFileSync(`${data}/settings.json`, `{"hasSeenImportPrompt": true}`);
+  writeFileSync(`${data}/settings.json`, JSON.stringify(settled));
   const other = spawn(process.argv[2], [`--remote-debugging-port=${port}`, "--remote-allow-origins=*", ...(process.env.BARE ? [] : ["--no-first-run", "--no-default-browser-check"]), ...(process.env.GPU ? [] : ["--disable-gpu"]), "--password-store=basic",
     "--window-size=900,600", "--window-position=300,120", ...(process.env.CHROME_FLAGS ?? "").split(" ").filter(Boolean)], { env: { ...process.env, CRA_DATA_DIR: data, ...env }, stdio: ["ignore", "inherit", "inherit"] });
   const gone = new Promise((done) => other.once("exit", (code, signal) => done(`${code ?? signal}`)));
