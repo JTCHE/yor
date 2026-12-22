@@ -1,9 +1,10 @@
 <script lang="ts">
+  import { blursPage } from "./glass";
   import { t } from "./l10n";
   import type { Command, Palette, ThemeEditorState } from "./host";
   import Icon from "./Icon.svelte";
   import { moves } from "./motion";
-  let { above, theme, palette, left, click, send }: { /** What is over the page at the window's top, with Windows' buttons. */ above: number; theme: ThemeEditorState; palette: Palette; left: number; click?: number; send: (c: Command) => void } = $props();
+  let { blurs = false, above, theme, palette, left, click, send }: { /** The page can be blurred behind it [ThemeEditorCard]. */ blurs?: boolean; /** What is over the page at the window's top, with Windows' buttons. */ above: number; theme: ThemeEditorState; palette: Palette; left: number; click?: number; send: (c: Command) => void } = $props();
 
   const run = (title: string, more: { n?: number; x?: number; y?: number; url?: string } = {}) => send({ do: "theme", title, ...more });
   const WIDTH = 355, HEIGHT = 503, MARGIN = 12;
@@ -18,6 +19,7 @@
   const tall = $derived(Math.min(HEIGHT, Math.max(120, windowHeight - top - MARGIN)));
 
   // ThemeEditorReveal's spring in, ThemeEditorDismissal's ease out, from the card's edge at the height of the click.
+  let landed = $state(false);
   function reveal(_: Element, o: { out?: boolean }) {
     if (!moves()) return { duration: 0 };
     if (o.out) return { duration: 200, css: (t: number) => { const s = t * t * (3 - 2 * t); return `opacity: ${s}; transform: scale(${0.56 + 0.44 * s})`; } };
@@ -92,8 +94,9 @@
   onkeydown={(e) => { if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); send({ do: "closeTheme" }); } }} />
 <div class="veil" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) send({ do: "closeTheme" }); }}>
   <div class={["card", { light: theme.light }]} role="dialog" aria-label={t("Edit Theme Color")} style:left="{beside}px" style:top="{top}px" style:height="{tall}px" style:transform-origin="0 {click === undefined ? tall / 2 : Math.min(tall, Math.max(0, click - top))}px"
-    in:reveal|global={{}} out:reveal|global={{ out: true }}>
-    <div class="tint" style:background={palette.ground}>
+    onintroend={() => (landed = true)} onoutrostart={() => (landed = false)} {@attach blursPage(() => blurs && landed, () => 22, send)} in:reveal|global={{}} out:reveal|global={{ out: true }}>
+    {#if blurs}<div class="tint hud"></div>{/if}
+    <div class={["tint", { thin: blurs && landed }]} style:background={palette.ground}>
       {#if palette.grain}<i style:background-image="url(./grain/{palette.grain.texture}.png)" style:opacity={palette.grain.opacity} style:mix-blend-mode={palette.grain.blend}></i>{/if}
       <b></b>
     </div>
@@ -156,6 +159,10 @@
   .all { position: relative; height: 503px; }
   .card.light { --i: 0 0 0; color-scheme: light; }
   .tint { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; isolation: isolate; }
+  /* [ThemeEditorCard] The HUD material passes 0.52 of the page's blur, and the theme over it is 0.423. */
+  .hud { background: rgb(56 56 56 / 0.48); backdrop-filter: blur(30px); }
+  .light .hud { background: rgb(250 250 250 / 0.48); }
+  .thin { opacity: 0.423; transition: opacity 0.08s; }
   .tint i, .tint b { position: absolute; inset: 0; }
   .tint i { background-size: 96px; }
   .tint b { background: rgb(0 0 0 / 0.58); }

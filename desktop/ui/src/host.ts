@@ -36,7 +36,7 @@ export interface Row {
 /** A row of a live folder's menu, or of a space's Live Folders (CraCore's DesktopLiveFolder.Item). `note`: text alone. */
 export interface LiveMenuRow { title: string; action?: string; name?: string; value?: string; id?: string; on?: boolean; off?: boolean; note?: boolean; under?: LiveMenuRow[][] }
 export interface Palette {
-  dark: boolean; ground: string; grain?: { texture: string; opacity: number; blend: "multiply" | "screen" | "hard-light" }; ink: string; secondaryInk: string; hover: string; selected: string; separator: string; pill: string;
+  dark: boolean; ground: string; grain?: { texture: string; opacity: number; blend: "multiply" | "screen" | "hard-light" }; /** Where the desktop shows through [DesktopGlass]. */ glass?: { blurred: string; sharp?: string; resting: string }; ink: string; secondaryInk: string; hover: string; selected: string; separator: string; pill: string;
   pillHover: string; address: string; placeholder: string; sectionTitle: string; clear: string; rowGlyph: string; rowClose: string; badge: string; emptyCard: string; tipFill: string; tipEdge: string; tipTitle: string; tipCap: string; tipGlyph: string; tipCapEdge: string; addFill: string; addInk: string; railLines: string; railInside: string; folderTint: string; folderFill: string; folderBack: string; floatingDark: boolean;
 }
 /** SpaceIcon: `symbol` is an SF Symbol's name, `image` a PNG in base64, `tinted` in the theme's ink. */
@@ -351,7 +351,8 @@ export interface RoutesState { routes: { id: string; match: "equals" | "contains
 export interface QuickActionsState { rows: { alias: string; url?: string; script?: string }[]; template: string; problem?: string; /** Goes up with each one saved. */ taken: number }
 /** The engine's word on the window, and which of its buttons the pointer is on and holds: "minimize", "maximize", "close" or "". */
 export interface WheelTold { phase: "began" | "ended"; /** A touch pad, not a mouse's wheel. */ touch: boolean }
-export interface WindowTold { active: boolean; maximized: boolean; hovered: string; pressed: string }
+/** `behind`: what there is behind the window [DesktopBehind]; `blurs`: the page can be blurred under a panel. */
+export interface WindowTold { active: boolean; maximized: boolean; hovered: string; pressed: string; behind?: "opaque" | "sharp" | "blurred"; blurs?: boolean }
 /** The home page (Shell+Home.swift): places are x, y, width, height in the card. */
 export interface HomeRow { action?: string; title: string; on?: boolean; off?: boolean; indent?: boolean; under?: HomeRow[][] }
 export interface HomeSite { host: string; url: string; title: string; /** None: it doesn't fit. */ at?: number[] }
@@ -439,6 +440,8 @@ export interface ReaderChoice { id: string; title: string; on: boolean; dot?: st
 export interface ReaderLook { ink: string; dark: boolean; menu?: { fonts: ReaderChoice[]; widths: ReaderChoice[]; themes: ReaderChoice[]; size: string; shrinks: boolean; grows: boolean } }
 export type Command =
   | { do: "texts" }
+  /** The interface draws see-through over a dark glass or a pale one; its parts that are glass over the page (glass.cc). */
+  | { do: "glass"; on: boolean; dark: boolean } | { do: "glassPanels"; at: number[][]; corners: number[] }
   /** `title` done over the page `id`, or the one shown. */
   | { do: "page"; title: string; id?: string; n?: number; on?: boolean; text?: string }
   /** "close", "menu", "menuClosed" or a pick of the Aa menu's, on the Reader over the page `id`. */

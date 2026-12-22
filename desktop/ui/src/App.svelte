@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { groundOf, overPage } from "./glass";
   import { t } from "./l10n";
   import { untrack } from "svelte";
   import { fade } from "svelte/transition";
@@ -264,11 +265,16 @@
   icons.send = send;
 
   const space = $derived(shell?.spaces.find((s) => s.id === shell?.focusedSpace));
-  const ground = $derived(JSON.stringify([space?.palette.ground, space?.palette.grain]));
+  const ground = $derived(JSON.stringify([space?.palette.ground, space?.palette.grain, space?.palette.glass]));
+  const drawn = $derived(space && groundOf(space.palette, told));
+  // The engine keeps the window clear, and the desktop blurred, only while something shows of it.
+  let clear = "";
+  $effect(() => { const s = drawn?.clear && !shell?.little ? `1${space!.palette.dark}` : ""; if (s !== clear) { clear = s; send({ do: "glass", on: !!s, dark: s === "1true" }); } });
   /** A space's ground fades in as it comes; one being edited follows the pad. */
   const groundMs = () => (moves() && !shell?.theme && !pager.moving ? spaceMs : 0);
   /** The ground of the space a swipe or a change of space is part of the way from, or to. */
   const passed = $derived(pager.ground && shell?.spaces.find((s) => s.id === pager.ground!.id)?.palette);
+  const part = $derived(passed ? Math.min(1, Math.abs(pager.at) / pager.ground!.span) : 0);
   /** Where the last press was: the theme editor opens there. */
   let click = $state<number>();
   /** Beside the card its brush is on, where there is room [editSpaceThemeBeside]. */
@@ -576,17 +582,17 @@
   <!-- What closes at the right closes its panels there too. -->
   <div class={["window", { full, rightClose: shell.caption, right }]} style={[colours, variables(shell.look)].filter(Boolean).join("; ")} style:--pageTop="{pageTop}px" style:--hangTop="{Math.max(inset, buttonsEnd) + 12}px" style:--off="{off}px" style:--sideRight={right && (shell.sidebar || reveal) ? `${column - inset}px` : undefined} style:color-scheme="light dark" bind:this={frame} {@attach fingers} onpointerdown={finger} onpointermove={finger} onpointerup={finger} onpointercancel={finger} onwheel={wheel} onmousedown={side} onmouseup={side} role="presentation">
     <div class="grounds" style:clip-path={peekCut}><div class="grounds" style:clip-path={holes}>
-      {#key ground}<div class="ground" style:background={space.palette.ground} in:fade={{ duration: groundMs() }} out:fade={{ delay: groundMs(), duration: 0 }}>
+      {#key ground}<div class="ground" style:background={drawn!.css} style:opacity={passed && drawn!.clear ? 1 - part : undefined} in:fade={{ duration: groundMs() }} out:fade={drawn!.clear ? { duration: groundMs() } : { delay: groundMs(), duration: 0 }}>
         {#if space.palette.grain}<i style:background-image="url(./grain/{space.palette.grain.texture}.png)" style:opacity={space.palette.grain.opacity} style:mix-blend-mode={space.palette.grain.blend}></i>{/if}
       </div>{/key}
-      {#if passed}<div class="ground" style:background={passed.ground} style:opacity={Math.min(1, Math.abs(pager.at) / pager.ground!.span)}>
+      {#if passed}<div class="ground" style:background={groundOf(passed, told).css} style:opacity={part}>
         {#if passed.grain}<i style:background-image="url(./grain/{passed.grain.texture}.png)" style:opacity={passed.grain.opacity} style:mix-blend-mode={passed.grain.blend}></i>{/if}
       </div>{/if}
     </div></div>
     <div class={["side", { receding: reveal }]} style:width={reveal ? `${column}px` : undefined} style:--shrink={1 - 0.1 * Math.min(1, reveal)} style:--fade={swiped ? underAlpha(reveal) : Math.max(0, 1 - 2 * reveal)}
       style:--about={right ? `calc(100% - ${wide}px) 50%` : `${wide}px 50%`} inert={reveal > 0.5}>
     {#if shell.library ? tabbed : beside}
-      <Sidebar {shell} appMenuHere={!corner} {space} tab={addressed} {width} {pager} {send} still={reveal > 0} open={(items, x, y, up) => (menu = { items, x, y, up })}
+      <Sidebar {shell} glassy={overPage(space.palette, told)} appMenuHere={!corner} {space} tab={addressed} {width} {pager} {send} still={reveal > 0} open={(items, x, y, up) => (menu = { items, x, y, up })}
         settled={(docked) => { if (docked) { out = false; going = undefined; } moved++; }} gone={() => { if (!shell?.floating) { out = false; going = undefined; } }} />
     {/if}
     </div>
@@ -633,7 +639,7 @@
     {#if shell.makingSpace}<NewSpace {send} />{/if}
     {#if shell.settings}<Settings settings={shell.settings} spaces={shell.spaces} {send} />{/if}
     {#if shell.importing}<Import state={shell.importing} {send} />{/if}
-    {#if shell.theme}<ThemeEditor above={shell.caption ? buttonsEnd + 6 : 0} theme={shell.theme} palette={space.palette} left={cardEdge ?? (right ? around - (beside ? column + off : 0) - 382 : beside ? column + off : 0)} {click} {send} />{/if}
+    {#if shell.theme}<ThemeEditor blurs={!!told.blurs} above={shell.caption ? buttonsEnd + 6 : 0} theme={shell.theme} palette={space.palette} left={cardEdge ?? (right ? around - (beside ? column + off : 0) - 382 : beside ? column + off : 0)} {click} {send} />{/if}
     {#if shell.switcher}<Switcher switcher={shell.switcher} {send} />{/if}
     {#if shell.permission}{#key shell.permission.n}<Permission permission={shell.permission} sidebar={shell.sidebar && !shell.addressInBar} width={right ? around : column} at={barSites} {cover} {send} />{/key}{/if}
     {#if shell.notifyMe}<NotifyMe ask={shell.notifyMe} sidebar={beside && !shell.addressInBar} width={right ? around - off : column + off} at={barSites} {send} />{/if}
