@@ -149,6 +149,16 @@ inline bool (*g_page_window)(aura::Window* page, gfx::Rect* bounds) = nullptr;
 // Whether a page is on screen in a window of Cra's: its confirm() and prompt() are asked, also beside the pane with the keys.
 inline bool (*g_page_in_sight)(content::WebContents* contents) = nullptr;
 
+// Whether a page is one of Cra's: what it asks as it loads is asked in Cra's card, not behind an icon of Chrome's address bar.
+inline bool (*g_is_page)(content::WebContents* contents) = nullptr;
+
+// Cra on a data folder of its own (a test's): it never makes itself the computer's program for a kind of link.
+inline bool g_test_copy = false;
+
+// Chrome's notice for the page that took the screen, the pointer or the keyboard (`type`: its ExclusiveAccessBubbleType; null
+// and 0: none has them now). `full`: the window was full screen before. True: Cra says it, and Chrome's bubble stays away.
+inline bool (*g_exclusive_access)(content::WebContents* contents, int type, bool force, bool full) = nullptr;
+
 // Chrome is about to show its password bubble for a page. True: Cra asks "Save password?" in its own sheet. And the bubble
 // goes, of one page or (null) whichever has it.
 inline bool (*g_password_prompt)(content::WebContents* contents, bool user_action) = nullptr;

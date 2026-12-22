@@ -244,6 +244,7 @@ void Install() {
   g_page_window = &CraView::PageWindow;
   g_page_menu_built = &BuildPageMenu;
   g_page_menu_command = &RunPageMenu;
+  g_test_copy = base::Environment::Create()->HasVar("CRA_DATA_DIR");
   InstallPageAsks();
   InstallPageTells();
   g_document_factories = &AddMediaFactory;
