@@ -29,6 +29,7 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/extensions/component_loader.h"
 #include "chrome/browser/platform_util.h"
+#include "chrome/browser/printing/printing_init.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_destroyer.h"
 #include "chrome/browser/profiles/profile_manager.h"
@@ -404,7 +405,10 @@ void Open(const std::string& id, const GURL& url, const std::string& clean, Prof
     params.context = window;
   }
   std::unique_ptr<AgentPage>& page = Pages()[id];
-  page = std::make_unique<AgentPage>(id, content::WebContents::Create(params));
+  std::unique_ptr<content::WebContents> made = content::WebContents::Create(params);
+  // For page_pdf, with chrome_devtools_session.cc's edit.
+  printing::InitializePrintingForWebContents(made.get());
+  page = std::make_unique<AgentPage>(id, std::move(made));
   Tell(id, "created");
   page->contents()->GetController().LoadURLWithParams(content::NavigationController::LoadURLParams(url));
   for (const base::DictValue& each : asked) {

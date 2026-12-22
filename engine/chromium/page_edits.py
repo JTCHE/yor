@@ -77,6 +77,13 @@ EDITS = [
      "#if BUILDFLAG(IS_LINUX)\n  if (Window* const under = display::Screen::Get()->GetWindowAtScreenPoint(mouse_location);\n"
      "      !under || under->GetRootWindow() != window()) {\n    return details;\n  }\n#endif\n"
      "  ConvertPointFromScreen(&mouse_location);\n"),
+    # An agent's page is no tab, and only a tab's had Page.printToPDF: page_pdf found nothing.
+    ("chrome/browser/devtools/chrome_devtools_session.cc",
+     "  if (agent_host->GetWebContents() &&\n      (agent_host->GetType() == content::DevToolsAgentHost::kTypePage ||\n       agent_host->GetType() == content::DevToolsAgentHost::kTypeFrame)) {\n",
+     "  if (agent_host->GetWebContents() && !page_handler_ && channel->GetClient()->IsTrusted() &&\n"
+     "      agent_host->GetType() == content::DevToolsAgentHost::kTypeOther) {\n"
+     "    page_handler_ = std::make_unique<PageHandler>(agent_host, agent_host->GetWebContents(), dispatcher(), /*is_trusted=*/true);\n  }\n"
+     "  if (agent_host->GetWebContents() &&\n      (agent_host->GetType() == content::DevToolsAgentHost::kTypePage ||\n       agent_host->GetType() == content::DevToolsAgentHost::kTypeFrame)) {\n"),
     # A page holds its first picture until it has content, 4 s at most (the Mac's patch), and a frame's isn't its own: one of a frame and
     # a script alone (a game, a sign-in, "are you human?") stayed white, and took no wheel, for all of it. Its script is no content.
     ("third_party/blink/renderer/core/frame/local_frame_view.cc",

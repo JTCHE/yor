@@ -24,7 +24,7 @@ Object.assign(pages, {
 });
 
 test("translate_test", async () => {
-  const ui = await start("--vmodule=page_menu=1");
+  const ui = await start("--enable-logging=stderr", "--vmodule=page_menu=1");
   const line = () => ui.eval(`document.querySelector("[data-address] .line")?.textContent`);
   const press = (text) => ui.eval(`[...document.querySelectorAll("[role=dialog] button")].find((b) => b.textContent === ${JSON.stringify(text)}).click()`);
   await real("tap Control_L+t");
