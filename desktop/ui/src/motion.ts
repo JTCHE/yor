@@ -1,0 +1,81 @@
+// Cra's motion, measured on Arc and kept in CraCore. The names in brackets are its types.
+import type { TransitionConfig } from "svelte/transition";
+
+/** A cubic Bézier through (0,0) and (1,1), as an easing function. */
+export function bezier(x1: number, y1: number, x2: number, y2: number): (t: number) => number {
+  const at = (s: number, a: number, b: number) => 3 * (1 - s) ** 2 * s * a + 3 * (1 - s) * s * s * b + s ** 3;
+  return (x) => {
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 30; i++) { const s = (lo + hi) / 2; if (at(s, x1, x2) < x) lo = s; else hi = s; }
+    return at((lo + hi) / 2, y1, y2);
+  };
+}
+
+/** Core Animation's critically damped spring of this response, run for four thirds of it. */
+export const settle = (t: number) => { const w = 2 * Math.PI * (4 / 3) * t; return t >= 1 ? 1 : 1 - (1 + w) * Math.exp(-w); };
+
+export const sidebarMs = 85; // [SidebarMotion.duration]
+export const sidebarEase = bezier(0.3, 0.7, 0.5, 1); // [SidebarMotion.curve]
+export const spaceMs = 275; // [LibrarySwipe.response] 0.205 s, to its end
+
+/** SpaceListView.motion: rows, a folder opening (Arc 1.177) and one closing. */
+export const rowMotion = {
+  row: { ms: 220, ease: bezier(0.2, 0.9, 0.25, 1) },
+  open: { ms: 200, ease: bezier(0, 0, 0.58, 1) },
+  close: { ms: 250, ease: bezier(0.25, 0.1, 0.25, 1) },
+};
+
+/** Nothing moves when the system asks for less motion. */
+export const moves = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** A row opening or closing its place in the list. */
+export function place(node: Element, { as = "row" }: { as?: keyof typeof rowMotion } = {}): TransitionConfig {
+  const height = node.getBoundingClientRect().height;
+  const gap = parseFloat(getComputedStyle(node).marginBottom) || 0;
+  return {
+    duration: moves() ? rowMotion[as].ms : 0,
+    easing: rowMotion[as].ease,
+    css: (t) => `height: ${t * height}px; min-height: 0; margin-bottom: ${t * gap}px; opacity: ${t}; overflow: hidden`,
+  };
+}
+
+/** A space's rows coming in from, or leaving to, the side it is on. */
+export function slide(node: Element, { by }: { by: number }): TransitionConfig {
+  const width = node.getBoundingClientRect().width;
+  return { duration: moves() ? spaceMs : 0, easing: settle, css: (_, u) => `transform: translateX(${by * u * width}px)` };
+}
+
+/** One glyph taking another's place (refresh and stop). */
+export function swap(_: Element): TransitionConfig {
+  return { duration: moves() ? 150 : 0, easing: bezier(0, 0, 0.58, 1), css: (t) => `opacity: ${t}; scale: ${0.7 + 0.3 * t}` };
+}
+
+/** How far a spring of mass 1 is on its way after `t` seconds (Core Animation's, underdamped or critical). */
+export function springAt([k, c, v]: number[], t: number): number {
+  const a = c! / 2, w = Math.sqrt(Math.max(1e-6, k! - a * a)), b = (a - v!) / w;
+  return 1 - Math.exp(-a * t) * (Math.cos(w * t) + b * Math.sin(w * t));
+}
+
+const drawnAt = (node: Element) => { const m = getComputedStyle(node).transform; return m && m !== "none" ? new DOMMatrixReadOnly(m).m41 : undefined; };
+
+/** The hidden sidebar coming out over the page [FloatingSidebarSpring], from the window's edge or where it was on its way back. */
+export function reveal(node: HTMLElement, { spring }: { spring?: number[] }): TransitionConfig {
+  const from = drawnAt(node) ?? -(node.offsetLeft + node.offsetWidth), ms = 350;
+  return { duration: moves() && spring ? ms : 0, easing: (t) => t, css: (t) => `transform: translateX(${(1 - (t >= 1 ? 1 : springAt(spring!, (t * ms) / 1000))) * from}px)` };
+}
+
+/** And going back: [FloatingSidebarController.Metrics] 0.102 s. */
+export const tuckMs = 102, tuckEase = bezier(0.14, 0, 0.53, 1);
+export function tuck(node: HTMLElement): TransitionConfig {
+  const from = drawnAt(node) ?? 0, to = -(node.offsetLeft + node.offsetWidth);
+  // Svelte runs a way out from 1 to 0.
+  return { duration: moves() ? tuckMs : 0, easing: (t) => 1 - tuckEase(1 - t), css: (t) => `transform: translateX(${to + (from - to) * t}px)` };
+}
+
+/** The sidebar taking or giving back its width. */
+export function sidebar(node: Element): TransitionConfig {
+  const width = node.getBoundingClientRect().width;
+  return { duration: moves() ? sidebarMs : 0, easing: sidebarEase, css: (_, u) => `margin-left: ${-u * width}px` };
+}

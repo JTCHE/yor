@@ -1,0 +1,379 @@
+// A stand-in shell for working on the interface in a plain browser (npm run dev). Its rules are only rough copies:
+// the real ones are the store's, in Swift.
+import { addressFor } from "./address";
+import type { BarItem, BlockListRow, BlockListsState, ImportState, LibraryPage, OnboardingState, LibraryState, Download, Bar, BarRow, Command, Host, Palette, PanesState, PaneState, Row, SettingsState, ShellState, Space, ThemeEditorState } from "./host";
+
+const palette = (stops: string[], dark = false): Palette => {
+  const tone = (light: number, night: number) => (dark ? `rgb(255 255 255 / ${night})` : `rgb(0 0 0 / ${light})`);
+  const ink = dark ? tone(0, 0.92) : "rgb(32 26 50)";
+  return { dark, ground: `linear-gradient(135deg, ${stops[0]} 0%, ${stops[1]} 76%)`, grain: { texture: "grain", opacity: 0.02, blend: dark ? "hard-light" : "multiply" }, ink, secondaryInk: tone(0.5, 0.6), hover: tone(0.045, 0.07), selected: dark ? tone(0, 0.13) : "rgb(255 255 255 / 0.74)",
+    separator: tone(0.09, 0.12), pill: tone(0.045, 0.095), pillHover: tone(0.09, 0.145), address: dark ? tone(0, 0.65) : ink, placeholder: tone(0.38, 0.3),
+    sectionTitle: tone(0.46, 0.45), clear: tone(0.38, 0.3), rowGlyph: tone(0.59, 0.55), rowClose: tone(0.59, 0.6), badge: dark ? "rgb(140 120 220 / 0.6)" : "rgb(203 206 255)", addFill: dark ? "rgb(0 0 0)" : "rgb(203 206 255)", addInk: dark ? tone(0, 0.94) : ink, railLines: dark ? "rgb(235 230 255)" : ink, railInside: dark ? "rgb(40 36 66)" : "rgb(220 222 255)", folderTint: dark ? "rgb(222 220 230)" : ink, folderFill: dark ? "rgb(66 62 82)" : "rgb(220 222 255)", folderBack: dark ? "rgb(66 62 82)" : "rgb(126 122 180)", emptyCard: `rgb(255 255 255 / ${dark ? 0.1 : 0.65})`, floatingDark: dark };
+};
+const theme = (): ThemeEditorState => ({
+  light: true, knobs: [{ colour: "#F25E6B", x: 249, y: 172 }], hex: "#F25E6B", canAdd: true, canRemove: true, appearance: "auto", page: 0, controls: true, intensity: 0.5, wave: 7.125,
+  thumb: [18.5, 46.85], noise: 0.25, lit: Array.from({ length: 20 }, (_, i) => i <= 5), grain: { texture: "sand", opacity: 0.3, size: 96 },
+  pages: [["#F2EAE4", "#F29BBB", "#A6729D", "#F25E6B", "#FF8558", "#F8D558", "#34E895", "#6CBAD9", "#666789"].map((c) => [c]),
+    ["#FFFFFF", "#E6E6E6", "#CCCCCC", "#B2B2B2", "#808080", "#666666", "#333333", "#1A1A1A", "#000000"].map((c) => [c])],
+});
+let made = 0;
+const row = (title: string, url?: string, children?: Row[]): Row =>
+  ({ id: `row-${++made}`, title, url, folder: children !== undefined, children: children ?? [], expanded: children !== undefined });
+const lists = (id: string) => ({ favoritesList: `${id}-favorites`, pinnedList: `${id}-pinned`, todayList: `${id}-today` });
+
+export function demoHost(): Host {
+  const first: Space = {
+    id: "studio", ...lists("studio"), title: "Studio", emoji: "🎨", palette: palette(["rgb(214 214 250)", "rgb(249 232 236)"]),
+    favorites: ["GitHub", "Figma", "Linear", "Notion"].map((t) => row(t, `https://${t.toLowerCase()}.com`)),
+    pinned: [row("Launch", undefined, [row("Roadmap", "https://crabrowser.app/roadmap"), row("Release checklist", "https://notion.so")]),
+             row("Hacker News", "https://news.ycombinator.com")],
+    today: [row("Cra — A calmer way to browse", "https://crabrowser.app"), row("OKLCH Color Picker & Converter", "https://oklch.com")],
+  };
+  first.selectedTab = first.today[0]!.id;
+  const second: Space = { id: "nuit", ...lists("nuit"), title: "Nuit", emoji: "🌙", palette: palette(["rgb(28 30 58)", "rgb(52 34 66)"], true),
+                          favorites: [], pinned: [], today: [row("Arch Linux", "https://archlinux.org")] };
+  const state: ShellState = { window: "W", incognito: false, standalone: false, elsewhere: [], focusedSpace: first.id, spaces: [first, second], sidebar: true, sidebarWidth: 328, reveals: 0, makingSpace: false, downloads: {}, pops: 0, back: false, forward: false, loading: false };
+  let area = { x: 900, y: 800 };
+  const files = (): Download[] => [
+    { id: "a", name: "Papers.zip", line: "6 minutes ago", picture: "file", path: "/d/Papers.zip", menu: [[{ action: "open", title: "Open Zip Archive" }], [{ action: "hide", title: "Hide from Cra" }]] },
+    { id: "live-1", name: "Film.mp4", line: "4.7/24.0 MB · 12s", picture: "badge", progress: 0.2, menu: [[{ action: "pause", title: "Pause Download" }, { action: "cancel", title: "Cancel Download" }]] },
+  ];
+  let last: LibraryPage = "downloads";
+  const archived = [{ id: "old-1", title: "Weather in Paris", detail: "meteo.example", url: "https://meteo.example/paris" }, { id: "old-2", title: "Arch Wiki", detail: "wiki.archlinux.org", url: "https://wiki.archlinux.org" }];
+  const chips = new Set<string>();
+  function library(page: LibraryPage, query = "", filtering = false): LibraryState {
+    last = page;
+    const rows = page === "archive" ? archived : page === "downloads" ? files().map((f) => ({ id: f.id, title: f.name, detail: f.picture === "badge" ? f.line : "ZIP Archive · example.com", download: f })) : [];
+    const shown = rows.filter((r) => r.title.toLowerCase().includes(query.toLowerCase()));
+    return {
+      page, pages: [{ id: "downloads", title: "Downloads" }, { id: "spaces", title: "Spaces" }, { id: "archive", title: "Archived Tabs" }], fromHidden: !shownSidebar, prompt: page === "archive" ? "Search Archive…" : "Search Downloads…", query,
+      hasFilter: page !== "spaces", filterActive: chips.size > 0, more: false, canClear: archived.length > 0, days: shown.length ? [{ day: "Today", rows: shown }] : [],
+      ...(shown.length || page === "spaces" ? {} : { empty: { title: rows.length ? "No matches" : "Nothing here yet!", ...(rows.length ? {} : { detail: "Tabs you close end up here." }) } }),
+      ...(filtering ? { filter: { title: "Filter Archived Tabs", questions: [{ title: "How was the tab closed?", chips: [["auto", "Auto-Closed"], ["manual", "Manually Closed"]].map(([id, label]) => ({ id: id!, label: label!, on: chips.has(id!) })) }] } } : {}),
+    };
+  }
+  let shownSidebar = true;
+  let told: (state: ShellState) => void = () => {};
+  const closed: Row[] = [];
+
+  function take(id: string): Row | undefined {
+    for (const space of state.spaces) for (const list of [space.favorites, space.pinned, space.today]) {
+      const at = list.findIndex((r) => r.id === id);
+      if (at >= 0) return list.splice(at, 1)[0];
+      for (const folder of list) {
+        const inside = folder.children.findIndex((r) => r.id === id);
+        if (inside >= 0) return folder.children.splice(inside, 1)[0];
+      }
+    }
+    return undefined;
+  }
+
+  const here = () => state.spaces.find((s) => s.id === state.focusedSpace)!;
+  const all = (rows: Row[]): Row[] => rows.flatMap((r) => [r, ...all(r.children)]);
+  const tabs = () => { const s = here(); return all([...s.favorites, ...s.pinned, ...s.today]).filter((r) => !r.folder); };
+  const listOf = (id: string): Row[] | undefined => {
+    for (const s of state.spaces) {
+      if (id === s.favoritesList) return s.favorites;
+      if (id === s.pinnedList) return s.pinned;
+      if (id === s.todayList) return s.today;
+      const folder = all([...s.pinned, ...s.today]).find((r) => r.id === id);
+      if (folder) return folder.children;
+    }
+    return undefined;
+  };
+
+  const values: Record<string, string> = { searchEngine: "google", newTabsAtTop: "off", blocksAdsAndTrackers: "on", adBlockingLevel: "standard" };
+  let blockLists: BlockListsState | undefined;
+  const onboarding = (): OnboardingState => ({
+    intro: true, neighbours: ["firefox", "chrome"], isDefault: false, setDefault: true, atLogin: false, adAway: true, anudeep: true,
+    pins: ["Gmail", "Calendar", "Slack", "Notion"].map((name, i) => ({ host: `${name.toLowerCase()}.example`, name, on: i < 2 })), swatches: [["#dce6f0", "#c4d3e2"], ["#f29bbb", "#a6729d"]],
+    layouts: [{ id: "sidebar", title: "Sidebar", detail: "At the top of the sidebar" }, { id: "toolbar", title: "Toolbar", detail: "In a toolbar above the page" }], layout: "sidebar", palette: state.spaces[0]!.palette,
+  });
+  const importing = (first = false): ImportState => ({
+    ...(first ? { onboarding: onboarding() } : {}), step: first ? "cover" : "source", name: "", ready: first, busy: false, finished: false, succeeded: true, takes: "csv", profiles: [{ id: "Default", name: "Ada", on: true }],
+    browsers: ["Zen", "Chrome", "Firefox", "Brave", "Vivaldi", "Opera"].map((name, i) => ({ id: name.toLowerCase(), name, here: i < 3 })).concat({ id: "bookmarks-file", name: "Bookmarks File", here: true }),
+    spaces: [{ id: 0, title: "Personal", emoji: "🌱", tabs: 12, on: true }, { id: 1, title: "Work", emoji: "💼", tabs: 1, on: true }],
+    extras: [{ id: "archive", title: "Archived tabs", detail: "34 tabs", on: true }, { id: "settings", title: "Settings", detail: "Search engine", on: true }],
+    preview: { title: "Personal", emoji: "🌱", on: true, palette: state.spaces[0]!.palette, favorites: [{ title: "Mail" }, { title: "Music" }], pinned: [{ title: "Reading", folder: 3 }, { title: "Docs" }], today: [{ title: "News" }] },
+    tiles: [["spaces", "Spaces", "2 spaces"], ["tabs", "Tabs & Folders", "13 tabs"], ["archive", "Archive", "34 tabs"], ["passwords", "Passwords", "8 passwords"], ["cookies", "Cookies", "120 cookies"]].map(([id, title, detail]) =>
+      ({ id: id!, title: title!, detail: detail!, state: "waiting", skipped: id === "tabs" ? [{ title: "Old", url: "data:text/html,x", reason: "This kind of address can't be opened" }] : [], text: "Old" })),
+  });
+  const settings = (page: string): SettingsState => ({
+    page, pages: [{ id: "general", title: "General" }, { id: "newTabs", title: "New tabs" }, { id: "privacy", title: "Privacy" }, { id: "shortcuts", title: "Shortcuts" }],
+    sections: page === "general" ? [{ title: "Browsing", rows: [{ id: "searchEngine", title: "Search engine", detail: "What the command bar searches with.", value: values["searchEngine"]!,
+      options: [{ value: "google", title: "Google" }, { value: "duckduckgo", title: "DuckDuckGo" }] }] },
+      { title: "Sync", footnote: "Spaces, tabs, settings and shortcuts sync. Logins and history stay on each computer.", rows: [
+        { id: "syncStop", title: "Sync folder", detail: "~/Sync", value: "", button: "Stop Syncing" }, { id: "syncStatus", title: "Synced 2 minutes ago", detail: "", value: "", note: "Also on Studio", failed: false },
+        { id: "settingsFile", title: "Settings file", detail: "", value: "", buttons: [{ value: "syncExport", title: "Export…" }, { value: "syncImport", title: "Import…" }], busy: false }] }]
+      : page === "newTabs" ? [{ rows: [{ id: "newTabsAtTop", title: "New tabs at the top", detail: "A new tab goes above your other tabs instead of below them.", value: values["newTabsAtTop"]! }] }]
+      : page === "privacy" ? [{ title: "Content blocking", rows: [
+          { id: "blocksAdsAndTrackers", title: "Block ads and trackers", detail: "Blocks known ad and tracker domains. Turn it off per site.", value: values["blocksAdsAndTrackers"]! },
+          { id: "adBlockingLevel", title: "Blocking", detail: "Well-known ad servers and YouTube ads. Rarely breaks a page.", value: values["adBlockingLevel"]!, options: [{ value: "standard", title: "Standard" }, { value: "strict", title: "Strict" }] },
+          { id: "blockLists", title: "Block lists", detail: "Pick lists one by one, add a list by its address or write your own filters. In use: 48,210 rules from 2 lists.", value: "", button: "Advanced…" }] }] : [],
+    ...(page === "privacy" && blockLists ? { blockLists } : {}),
+    ...(page === "general" ? { engines: { list: [{ id: "dict", name: "Dictionary", keyword: "dict", address: "https://dict.example/?q=%s" }], hint: "Put %s where the search words go", taken: 0 } } : {}),
+    ...(page === "shortcuts" ? {
+      shortcuts: [["closeTab", "Close Tab", "Ctrl+W"], ["newTab", "New Tab…", "Ctrl+T"], ["pinTab", "Pin Tab", "Ctrl+D"], ["reopenClosedTab", "Reopen Closed Tab", "Ctrl+Shift+T"]]
+        .map(([id, name, key]) => ({ id: id!, name: name!, keys: [key!], custom: false, priority: "preferCra", conflicts: [] })),
+      priorities: [{ id: "preferCra", title: "Prefer Cra", subtitle: "Cra always gets this shortcut." }, { id: "preferWebsites", title: "Prefer websites", subtitle: "Websites get this shortcut first." }],
+    } : {}),
+  });
+
+  // Two panes or more side by side, evenly; a divider moves nothing here.
+  const splitOf = (id?: string) => { const s = here(); return all([...s.pinned, ...s.today]).find((r) => r.split && r.children.some((c) => c.id === id)); };
+  function panes(): PanesState | undefined {
+    const shown = here().selectedTab, split = splitOf(shown);
+    if (!split) return undefined;
+    const n = split.children.length, width = (area.x - 10 * (n - 1)) / n;
+    const item = (kind: BarItem["kind"], onHover = false): BarItem => ({ kind, enabled: kind !== "forward", onHover });
+    return {
+      panes: split.children.map((c, i): PaneState => ({
+        id: c.id, title: c.title, frame: { x: i * (width + 10), y: 0, width, height: area.y }, focused: c.id === shown, empty: !c.url,
+        bar: { left: [item("back"), item("forward"), ...(c.url ? [item("reload", c.id !== shown)] : [])], right: [...(c.url ? [item("sites", c.id !== shown), item("options", c.id !== shown)] : []), item("close")],
+          lead: "", host: c.url ? new URL(c.url).hostname : "", path: "", loading: false, ...(c.url ? { fill: "#FFFFFF", ink: "rgb(0 0 0 / 0.6)", dim: "rgb(0 0 0 / 0.55)", hover: "rgb(0 0 0 / 0.06)", rule: "rgb(0 0 0 / 0.05)" } : {}) },
+        options: [[{ action: "separate", title: "Separate Tab from Split" }, { action: "flip", title: "Flip Split View Orientation" }], [{ action: "close", title: "Close this Split Pane" }]],
+      })),
+      pins: [], pill: 0.18, pillHover: 0.4, ring: "#4A3AA0", glow: here().palette.dark, ...(shown ? { ringed: shown } : {}),
+      dividers: split.children.slice(1).map((_, i) => ({ frame: { x: (i + 1) * width + i * 10, y: 0, width: 10, height: area.y }, sideways: true })),
+    };
+  }
+  function join(id: string, onto: string, leading: boolean) {
+    const rows = here().today, target = rows.find((r) => r.id === onto), dragged = target && take(id);
+    if (!target || !dragged) return;
+    if (target.split) target.children.push(dragged);
+    else rows.splice(rows.indexOf(target), 1, { ...row("2 Tabs"), children: leading ? [dragged, target] : [target, dragged], split: { vertical: false, named: false, full: false } });
+    for (const r of rows) if (r.split && !r.split.named) r.title = `${r.children.length} Tabs`;
+    here().selectedTab = id;
+  }
+  function unsplit(id: string, keep: boolean) {
+    const rows = here().today, split = splitOf(id), pane = split?.children.find((c) => c.id === id);
+    if (!split || !pane) return;
+    split.children = split.children.filter((c) => c.id !== id);
+    if (split.children.length < 2) rows.splice(rows.indexOf(split), 1, ...split.children);
+    if (keep) rows.push(pane);
+    here().selectedTab = keep ? id : split.children[0]?.id;
+  }
+
+  let pushes = 0;
+  function ask(query: string, on = true): Bar {
+    const found = tabs().filter((r) => query && `${r.title} ${r.url}`.toLowerCase().includes(query.toLowerCase())).slice(0, 4);
+    const site = on && query ? ["github.com", "example.com"].find((s) => s.startsWith(query.toLowerCase()) && s !== query) : undefined;
+    const typed: BarRow = { id: "typed", kind: "search", title: query, detail: "", symbol: "magnifyingglass", arrow: false, deletable: false };
+    const rows: BarRow[] = [...(query ? [typed] : []), ...(query ? found : tabs().slice(0, 5)).map((r): BarRow =>
+      ({ id: `tab:${r.id}`, kind: "tab", title: r.title, detail: "", url: r.url, trailing: "Switch to Tab", arrow: true, deletable: false }))];
+    return { placeholder: "Search or Enter URL…", query, push: state.bar?.push ?? { version: ++pushes, text: query, selected: true }, previewVersion: 0,
+             completion: site, selected: 0, rows, places: Math.min(rows.length, 5), selection: "rgb(74 78 200 / 0.86)", fieldSelection: "#8a8fe0" };
+  }
+  function pick(n: number) {
+    const bar = state.bar!, target = bar.rows[n], text = bar.completion ?? bar.query;
+    delete state.bar;
+    if (target?.kind === "tab") here().selectedTab = target.id.slice(4);
+    else if (text) open(addressFor(text)!);
+  }
+  function open(url: string) { const r = row(url, url); here().today.unshift(r); here().selectedTab = r.id; }
+  function close(id?: string) {
+    const r = id && take(id);
+    if (r) closed.push(r);
+    if (here().selectedTab === id) here().selectedTab = here().today[0]?.id;
+  }
+  const list = (id: string, name: string, detail: string, more: Partial<BlockListRow> = {}): BlockListRow => ({ id, name, detail, on: false, fetching: false, removable: false, ...more });
+  const listsSheet = (): BlockListsState => ({
+    builtIn: [list("adaway", "AdAway", "Built in. Ad and tracker domains, in-app ads included.", { on: true, count: "6,540 rules" }), list("anudeep", "Anudeep’s Blacklist", "Built in. Known advertising and tracking servers.", { on: true, count: "41,670 rules" })],
+    groups: [{ title: "Ad blocking", selected: 0, open: true, rows: [list("https://lists.example/easylist.txt", "EasyList", "The primary list for blocking ads.")] },
+      { title: "Cookie notices", selected: 0, open: false, rows: [list("https://lists.example/cookies.txt", "EasyList Cookie", "Hides cookie notices.")] }],
+    custom: [], canUpdate: false, taken: 0, personalOn: true, personal: "", personalCount: "",
+  });
+  let blocking = true;
+  const controls = (): ShellState["siteControls"] => ({
+    settings: [{ id: "blocking", title: "Ad Blocking", detail: blocking ? "On" : "Off · Reload page", on: blocking }],
+    secure: true, accent: "rgb(45 74 252)", more: [[{ action: "clearCache", title: "Clear Cache" }], [{ action: "addExtension", title: "Add Extension…" }]],
+    tiles: ["Buoy", "Anchor"].map((name, i) => ({ id: name.toLowerCase(), name, pinned: !i, ringed: false, menu: [[{ action: "", title: name }], [{ action: "remove", title: "Remove from Cra" }]] })),
+  });
+  function perform(id: string) {
+    const url = tabs().find((r) => r.id === here().selectedTab)?.url;
+    if (id === "newTab") { if (state.bar) delete state.bar; else state.bar = ask(""); }
+    else if (id === "editURL") { delete state.bar; state.bar = { ...ask(url ?? "", false), rows: [], places: 0 }; }
+    else if (id === "askPermission") state.permission = { n: 1, question: "Allow meet.example.com to access your camera, microphone?", message: "https://meet.example.com/ wants to use your camera and microphone", symbol: "camera.fill" };
+    else if (id === "quit") state.dialog = { title: "Quit Cra?", message: "", lines: [], icon: "application", requiresInput: false, held: false, spacing: [38.5, 16, 18, 45.5], buttons: [
+      { n: 2, title: "Quit, and don’t ask again", key: "", style: "secondary", leading: true }, { n: 1, title: "Cancel", key: "ESC", style: "secondary", leading: false }, { n: 0, title: "Quit", key: "↩", style: "accent", leading: false }] };
+    else if (id === "install") state.dialog = { title: "Add the “Buoy” extension to Cra?", message: "", heading: "It can:", lines: [{ line: "Read and change your data on a number of websites", details: ["example.com"] }, { line: "Display notifications", details: [] }],
+      icon: "extensionInstall", requiresInput: false, held: true, spacing: [38.5, 8.5, 18, 23.5], buttons: [{ n: 1, title: "Cancel", key: "ESC", style: "secondary", leading: false }, { n: 0, title: "Add Extension", key: "↩", style: "accent", leading: false }] };
+    else if (id === "installReady") state.dialog!.held = false;
+    else if (id === "renameFavorite") state.dialog = { title: "Rename Tab…", message: "", lines: [], icon: "none", input: "Mail", requiresInput: false, held: false, spacing: [54.5, 16, 24, 21.5], buttons: [
+      { n: 1, title: "Cancel", key: "ESC", style: "secondary", leading: false }, { n: 0, title: "Rename", key: "↩", style: "accent", leading: false }] };
+    else if (id === "copyURL") state.toast = { n: (state.toast?.n ?? 0) + 1, text: "Copied Current URL" };
+    else if (id === "toggleSidebar") state.sidebar = !state.sidebar;
+    else if (id === "settings") { if (state.settings) delete state.settings; else state.settings = settings("general"); }
+    else if (id === "addSplitView" && here().selectedTab) { const r = row("New Tab", ""); here().today.push(r); join(r.id, here().selectedTab!, false); state.bar = ask(""); }
+    else if (id === "newSpace") state.makingSpace = true;
+    else if (id === "closeTab") close(here().selectedTab);
+    else if (id === "reopenClosedTab") { const r = closed.pop(); if (r) here().today.unshift(r); }
+    else if (id.startsWith("space")) state.focusedSpace = state.spaces[Number(id.slice(5)) - 1]?.id ?? state.focusedSpace;
+  }
+  const keys: Record<string, string> = { "84-1": "newTab", "84-5": "reopenClosedTab", "87-1": "closeTab", "76-1": "editURL", "67-5": "copyURL", "188-1": "settings", "83-1": "toggleSidebar", "49-2": "space1", "50-2": "space2" };
+
+  return {
+    listen(listener) { told = listener; told(structuredClone(state)); },
+    send(command: Command) {
+      const space = here();
+      switch (command.do) {
+        case "openTab": open(command.url); break;
+        case "selectTab": space.selectedTab = command.id; break;
+        case "closeTab": close(command.id); break;
+        case "pinTab": { const r = take(command.id); if (r) space.pinned.push(r); break; }
+        case "unpinTab": { const r = take(command.id); if (r) space.today.unshift(r); break; }
+        case "favoriteTab": { const r = take(command.id); if (r) space.favorites.push(r); break; }
+        case "toggleFolder": { const r = all(space.pinned).find((f) => f.id === command.id); if (r) r.expanded = !r.expanded; break; }
+        case "focusSpace": state.focusedSpace = command.id; break;
+        case "moveItem": { const to = listOf(command.url), r = to && take(command.id); if (r) to.splice(command.n ?? to.length, 0, r); break; }
+        case "act":
+          if (command.title === "rename") state.renaming = command.id;
+          else if (command.title === "addSplitView" || command.title === "openInSplit") { if (command.title === "openInSplit") join(command.id, space.selectedTab!, false); else perform("addSplitView"); }
+          else if (command.title === "separate") unsplit(command.id, true);
+          else if (command.title === "separateAll") for (const c of all(space.today).find((r) => r.id === command.id)?.children.slice(1) ?? []) unsplit(c.id, true);
+          else if (command.title === "archive") close(command.id);
+          else if (command.title === "clearToday") space.today = space.today.filter((r) => r.id === space.selectedTab);
+          break;
+        case "renameItem": {
+          delete state.renaming;
+          const r = all(state.spaces.flatMap((s) => [...s.favorites, ...s.pinned, ...s.today])).find((i) => i.id === command.id) ?? state.spaces.find((s) => s.id === command.id);
+          if (r && command.title) r.title = command.title;
+          break;
+        }
+        case "switcherHover": if (state.switcher) state.switcher.selected = command.n; break;
+        case "switcherPick": here().selectedTab = state.switcher?.cards[command.n]?.id ?? here().selectedTab; delete state.switcher; break;
+        case "switcherCancel": delete state.switcher; break;
+        case "paneArea": if (command.x) area = { x: command.x, y: command.y }; break;
+        case "combine": join(command.id, command.url, command.on); break;
+        case "paneAct": if (command.title === "close") unsplit(command.id, false); else if (command.title === "separate") unsplit(command.id, true); else space.selectedTab = command.id; break;
+        case "key": {
+          const switcher = state.switcher;
+          if (command.up) {
+            if (!switcher || command.modifiers & 1) return;
+            here().selectedTab = switcher.cards[switcher.selected]!.id;
+            delete state.switcher;
+            break;
+          }
+          if (command.code === 9) {
+            if (switcher) switcher.selected = (switcher.selected + 1) % switcher.cards.length;
+            else state.switcher = { cards: tabs().slice(0, 5).map(({ id, title, url }) => ({ id, title, url })), selected: 1, dark: here().palette.dark, highlight: "rgb(203 206 255)" };
+            break;
+          }
+ const id = keys[`${command.code}-${command.modifiers}`]; if (!id) return; perform(id); break; }
+        case "perform": if (command.title === "importData" || command.title === "firstLaunch") state.importing = importing(command.title === "firstLaunch"); else perform(command.title); break;
+        case "importing": {
+          const now = state.importing;
+          if (!now) return;
+          const step = (to: ImportState["step"], ready = true) => { now.step = to; now.ready = ready; };
+          const first = now.onboarding;
+          if (first && command.title === "introOver") first.intro = false;
+          else if (first && (["setDefault", "atLogin", "adAway", "anudeep"] as const).some((t) => t === command.title)) Object.assign(first, { [command.title]: command.on });
+          else if (first && command.title === "pin") first.pins.find((p) => p.host === command.url)!.on = command.on!;
+          else if (first && command.title === "swatch") first.swatch = command.n;
+          else if (first && command.title === "layout") first.layout = command.url!;
+          else if (first && command.title === "skip" && now.step === "source") step("pins");
+          else if (first && command.title === "next" && !["source", "unlock", "file", "spaces", "progress"].includes(now.step)) {
+            const after = { cover: "defaultBrowser", defaultBrowser: "privacy", privacy: "source", result: "pins", pins: "personalize", personalize: "outro" } as Record<string, ImportState["step"]>;
+            if (now.step === "outro") delete state.importing; else step(after[now.step]!, now.step !== "privacy");
+          }
+          else if (command.title === "close") delete state.importing;
+          else if (command.title === "pick") { now.browser = command.url; now.name = now.browsers.find((b) => b.id === command.url)!.name; now.ready = true; }
+          else if (command.title === "space") { now.spaces[command.n!]!.on = command.on!; now.ready = now.spaces.some((x) => x.on); }
+          else if (command.title === "preview") now.preview!.title = now.spaces[command.n!]!.title;
+          else if (command.title === "archive" || command.title === "settings") now.extras.find((x) => x.id === command.title)!.on = command.on!;
+          else if (command.title === "file") { now.file = command.name!.endsWith(".csv") ? command.name : undefined; now.problem = now.file ? undefined : "The selected file is invalid. Please select a passwords .csv file."; now.ready = !!now.file; }
+          else if (command.title === "forgetFile") { delete now.file; now.ready = false; }
+          else if (command.title === "back") step(now.step === "spaces" ? "unlock" : "source");
+          else if (command.title === "skip") step("spaces");
+          else if (command.title === "next") {
+            if (now.step === "source") { if (now.browser === "zen") step("file", false); else step("unlock"); }
+            else if (now.step === "unlock" || now.step === "file") step("spaces");
+            else if (now.step === "spaces") { step("progress", false); now.tiles.forEach((t, i) => { t.state = i ? "working" : "done"; }); }
+            else if (now.step === "progress") step("result");
+            else delete state.importing;
+          }
+          break;
+        }
+        case "barQuery": if (state.bar) state.bar = ask(command.title, command.on); break;
+        case "barMove": if (state.bar) state.bar.selected = (state.bar.selected + command.n + state.bar.rows.length) % state.bar.rows.length; break;
+        case "barHover": if (state.bar) state.bar.selected = command.n; break;
+        case "barReturn": if (state.bar) pick(state.bar.selected); break;
+        case "barPick": pick(command.n); break;
+        case "barEscape": case "barClose": delete state.bar; break;
+        case "downloadsOpen": state.downloads = command.on ? { progress: 0.2, rows: files() } : { progress: 0.2 }; break;
+        case "siteControls": if (command.on) state.siteControls = controls(); else delete state.siteControls; break;
+        case "extensionAct": { const t = state.siteControls?.tiles.find((x) => x.id === command.url); if (command.title === "pin" && t) t.pinned = !t.pinned; else delete state.siteControls; break; }
+        case "library": {
+          const now = state.library, open = (page: LibraryPage) => { if (!now) shownSidebar = state.sidebar; state.library = library(page); state.sidebar = true; };
+          const leave = () => { delete state.library; state.sidebar = shownSidebar; };
+          if (command.title === "open") { if (now) leave(); else open(last); }
+          else if (command.title === "show") open(command.url as LibraryPage);
+          else if (command.title === "leave") leave();
+          else if (command.title === "moveSpace") { const at = state.spaces.findIndex((s) => s.id === command.id); state.spaces.splice(command.n!, 0, ...state.spaces.splice(at, 1)); }
+          else if (now) {
+            if (command.title === "chip") { if (!chips.delete(command.url!)) chips.add(command.url!); }
+            if (command.title === "restore" || command.title === "remove") {
+              const [row] = archived.splice(archived.findIndex((r) => r.id === command.id), 1);
+              if (command.title === "restore") { const back = { id: row!.id, title: row!.title, url: row!.url, folder: false, children: [] }; space.today.unshift(back); state.toast = { n: ++made, text: `Tab restored to ${space.title}. Click to view.`, tab: back.id }; }
+            }
+            if (command.title === "view") { delete state.toast; leave(); space.selectedTab = command.id; break; }
+            state.library = library(now.page, command.title === "search" ? command.url : now.query, command.title === "filter" ? command.on : !!now.filter);
+          }
+          break;
+        }
+        case "siteAct": if (command.title === "blocking") { blocking = !blocking; state.siteControls = controls(); } else delete state.siteControls; break;
+        case "blockLists": {
+          const all = blockLists && [...blockLists.builtIn, ...blockLists.groups.flatMap((g) => g.rows), ...blockLists.custom];
+          if (!blockLists || command.title === "close") blockLists = undefined;
+          else if (command.title === "turn") { const r = all!.find((x) => x.id === command.url); if (r) r.on = command.on!; else blockLists.personalOn = command.on!; }
+          else if (command.title === "add") {
+            if (command.url!.startsWith("https://")) { blockLists.custom.push(list(command.url!, command.url!, "", { on: true, removable: true })); blockLists.taken++; delete blockLists.problem; }
+            else blockLists.problem = "Enter the list’s web address, like https://example.com/list.txt.";
+          }
+          else if (command.title === "remove") blockLists.custom = blockLists.custom.filter((r) => r.id !== command.url);
+          else if (command.title === "personal") { blockLists.personal = command.url!; blockLists.personalCount = "1 rule"; }
+          state.settings = settings("privacy");
+          break;
+        }
+        case "permission": delete state.permission; break;
+        case "dialog": delete state.dialog; break;
+        case "openTheme": state.theme = theme(); break;
+        case "closeTheme": delete state.theme; break;
+        case "theme": {
+          const t = state.theme;
+          if (!t) return;
+          if (command.title === "swatch") t.knobs = [{ ...t.knobs[0]!, colour: t.hex = t.pages[t.page]![command.n!]![0]! }];
+          else if (command.title === "page") t.page = command.n!;
+          else if (command.title === "remove") { t.knobs = []; t.hex = ""; t.controls = t.canAdd = t.canRemove = false; delete t.grain; t.lit = t.lit.map(() => false); }
+          else if (command.title === "press" || command.title === "drag") Object.assign(t.knobs[0] ??= { colour: "#6CBAD9", x: 0, y: 0 }, { x: command.x, y: command.y });
+          else if (command.title === "appearance") t.light = (t.appearance = command.url!) !== "dark";
+          else if (command.title === "intensity") { t.intensity = command.x!; t.wave = 14.25 * t.intensity; t.thumb = [11.5 + 14 * t.intensity, 40.5 + 12.7 * t.intensity]; }
+          break;
+        }
+        case "openSettings": state.settings = settings(command.title); break;
+        case "closeSettings": delete state.settings; break;
+        case "setSetting": if (command.title === "blockLists") blockLists = listsSheet(); else values[command.title] = command.url; state.settings = settings(state.settings!.page); break;
+        case "setShortcut": { const s = state.settings!.shortcuts!.find((r) => r.id === command.title)!; s.custom = true; s.keys = command.n ? [`Ctrl+${String.fromCharCode(command.n)}`] : []; break; }
+        case "cancelSpace": state.makingSpace = false; break;
+        case "setIcon": case "tintIcon": {
+          const folder = state.spaces.flatMap((s) => s.pinned).find((r) => r.id === command.id && r.folder);
+          if (folder && command.do === "setIcon") { folder.look = { icon: command.title }; break; }
+          const of = state.spaces.find((s) => s.id === command.id) ?? state.spaces.flatMap((s) => [...s.pinned, ...s.today]).find((r) => r.id === command.id)?.split;
+          if (of && command.do === "setIcon") Object.assign(of, { emoji: command.emoji ?? "", symbol: command.title, image: command.path, tinted: command.path ? command.on : undefined });
+          else if (of) Object.assign(of, { tinted: command.on });
+          break;
+        }
+        case "createSpace": {
+          const id = `space-${++made}`;
+          state.makingSpace = false;
+          state.spaces.push({ id, ...lists(id), title: command.title, emoji: command.emoji, palette: first.palette, favorites: [], pinned: [], today: [] });
+          state.focusedSpace = id;
+          break;
+        }
+        default: return;
+      }
+      state.panes = panes();
+      told(structuredClone(state));
+    },
+  };
+}

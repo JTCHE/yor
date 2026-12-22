@@ -1,0 +1,96 @@
+<script lang="ts">
+  import type { BarItem, Command, PaneState } from "./host";
+  import Icon, { type IconName } from "./Icon.svelte";
+  import type { MenuItem } from "./menus";
+  import { paneMenu } from "./menus";
+  import { swap } from "./motion";
+  import { layBar } from "./toolbar";
+
+  let { pane, width, several, icons, send, open }: {
+    pane: PaneState; width: number; several: boolean; icons: Record<string, { name: string; icon?: string }>; send: (c: Command) => void;
+    open: (items: MenuItem[], x: number, y: number) => void;
+  } = $props();
+  const bar = $derived(pane.bar!);
+  let hovered = $state(false);
+  const act = (title: string) => send({ do: "paneAct", id: pane.id, title });
+
+  const ruler = document.createElement("canvas").getContext("2d");
+  const measure = (text: string) => { if (!ruler) return text.length * 7; ruler.font = `500 13px ${getComputedStyle(document.body).fontFamily}`; return Math.ceil(ruler.measureText(text).width); };
+  const shows = (items: BarItem[]) => items.filter((i) => i.kind !== "none" && (hovered || !i.onHover));
+  const laid = $derived(layBar(shows(bar.left), shows(bar.right), measure(bar.lead + bar.host + bar.path), width, several));
+  const left = $derived(pane.empty ? shows(bar.left) : laid.left);
+  const right = $derived(pane.empty ? shows(bar.right) : laid.right);
+
+  // Refresh turns to stop half a second into a load.
+  let stops = $state(false);
+  $effect(() => {
+    if (!bar.loading) { stops = false; return; }
+    const wait = setTimeout(() => (stops = true), 500);
+    return () => clearTimeout(wait);
+  });
+  const names = { back: "Go Back", forward: "Go Forward", extension: "", toggleSidebar: "Show Sidebar", sites: "Site Control Center", addSplit: "Add Split View", options: "Split View Options", close: "Close this Split Pane", none: "", reload: "" };
+  const glyphs: Record<BarItem["kind"], IconName> = { back: "back", forward: "forward", reload: "reload", extension: "sites", toggleSidebar: "sidebar", sites: "sites", addSplit: "addSplit", options: "options", close: "close", none: "more" };
+  const name = (i: BarItem) => (i.kind === "reload" ? (stops ? "Stop" : "Reload") : i.kind === "extension" ? icons[i.id!]?.name ?? "Extension" : names[i.kind]);
+  function press(i: BarItem, event: MouseEvent) {
+    const at = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    if (i.kind === "options") open(paneMenu(pane), at.x, at.bottom + 4);
+    else if (i.kind === "back") act("goBack");
+    else if (i.kind === "forward") act("goForward");
+    else if (i.kind === "reload") act(stops ? "stop" : "reload");
+    else if (i.kind === "extension") act(`extension:${i.id}`);
+    else if (i.kind === "addSplit") act("addSplitView");
+    else act(i.kind);
+  }
+</script>
+
+<header class={{ empty: pane.empty }} role="toolbar" tabindex="-1" aria-label={pane.title} onpointerenter={() => (hovered = true)} onpointerleave={() => (hovered = false)}
+  style:background-color={bar.fill} style:--barInk={bar.ink} style:--barDim={bar.dim} style:--barHover={bar.hover} style:--rule={bar.rule}>
+  <div class="group left">
+    {#each left as item (item.kind)}
+      <button class="nav" disabled={!item.enabled} aria-label={name(item)} title={name(item)} onclick={(e) => press(item, e)}>
+        {#if item.kind === "reload"}
+          {#key stops}<span class="glyph" in:swap out:swap><Icon name={stops ? "close" : "reload"} size={14} line={1.4} /></span>{/key}
+        {:else}<Icon name={glyphs[item.kind]} size={pane.empty ? 15.5 : 14} line={1.4} />{/if}
+      </button>
+    {/each}
+  </div>
+  {#if pane.empty}
+    <button class="placeholder" onclick={() => act("editURL")}>Search or Enter URL…</button>
+  {:else}
+    <div class="address" style:left="{laid.x}px" style:width="{laid.width}px">
+      {#if laid.copy}<button class="copy" aria-label="Copy URL" title="Copy URL" onclick={() => act("copyURL")}><Icon name="link" size={12} line={1.3} /></button>{/if}
+      <button class={["url", { copy: laid.copy }]} aria-label="Address" onclick={() => act("editURL")}><span>{bar.lead}<b>{bar.host}</b>{bar.path}</span></button>
+    </div>
+  {/if}
+  <div class="group right">
+    {#each right as item (item.kind + (item.id ?? ""))}
+      <button class={[item.kind]} aria-label={name(item)} title={name(item)} onclick={(e) => press(item, e)}>
+        {#if item.kind === "extension" && icons[item.id!]?.icon}<img src="data:image/png;base64,{icons[item.id!]!.icon}" alt="" width="16" height="16" />
+        {:else}<Icon name={glyphs[item.kind]} size={item.kind === "close" ? 14 : 15} line={1.3} />{/if}
+      </button>
+    {/each}
+  </div>
+</header>
+
+<style>
+  header { position: relative; flex: none; height: var(--toolbarHeight); border-radius: var(--contentCornerRadius) var(--contentCornerRadius) 0 0; color: var(--barDim); transition: background-color 0.18s ease-in-out; box-shadow: inset 0 -1px var(--rule, transparent); user-select: none; }
+  header.empty { color: var(--secondary); --barHover: var(--hover); }
+  .group { position: absolute; top: 3px; display: flex; }
+  .left { left: 2.5px; }
+  .empty .left { left: 1px; }
+  .right { right: 5px; }
+  .group button { position: relative; display: grid; place-items: center; flex: none; width: 32px; height: 26px; border-radius: 7px; transition: background 0.15s; }
+  .group .nav { width: 37px; }
+  .group button:not(:disabled):hover, .copy:hover, .url:hover { background: var(--barHover); }
+  .nav:disabled { opacity: 0.35; }
+  .glyph { position: absolute; display: grid; }
+  /* Boxes stand 4 px apart; options and close edge to edge. */
+  .right button:not(.close, .options):not(:last-child) { margin-right: 4px; }
+  .address { position: absolute; top: 2px; height: 28px; display: flex; color: var(--barDim); font-size: 13px; font-weight: 500; }
+  .copy { position: absolute; left: -4px; top: 2px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; }
+  .url { flex: 1; min-width: 0; height: 28px; padding: 0 7px; border-radius: 7px; overflow: hidden; white-space: nowrap; text-align: left; }
+  .url.copy { position: static; display: block; width: auto; margin-left: 20px; }
+  .url span { display: block; overflow: hidden; text-overflow: ellipsis; }
+  b { font-weight: inherit; color: var(--barInk); }
+  .placeholder { position: absolute; left: 50%; top: 2px; translate: -50% 0; height: 28px; font-size: 13px; font-weight: 500; color: var(--placeholder); white-space: nowrap; }
+</style>

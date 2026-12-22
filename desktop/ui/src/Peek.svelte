@@ -1,0 +1,110 @@
+<script lang="ts">
+  import { untrack } from "svelte";
+  import type { Command, PaneState, PeekState } from "./host";
+  import Icon from "./Icon.svelte";
+  import type { MenuItem } from "./menus";
+  import { moves } from "./motion";
+  import PaneBar from "./PaneBar.svelte";
+  import { buttonsBeside, closeMs, closing, look, openMs, opening, type Box, type Moment } from "./peek";
+  import PeekButton from "./PeekButton.svelte";
+
+  /** Arc's Peek (LittleWindowController+Peek): a card over the page, whose own page is the engine's, under a hole in the interface.
+      While the card moves the interface draws it: `lands` says when the hole is there, `veil` when the page behind stands back. */
+  let { peek, area, card, lands, veil, send, open }: {
+    peek: PeekState; area: Box; card: Box; lands: (there: boolean) => void; veil: (on: boolean, moving: boolean) => void;
+    send: (c: Command) => void; open: (items: MenuItem[], x: number, y: number) => void;
+  } = $props();
+  const id = untrack(() => peek.id);
+  let moment = $state.raw<Moment>();
+  let landed = $state(false), seen = $state(false), picture = $state(false);
+  const bar = $derived(peek.bar ? look.bar : 0);
+  const at = $derived<Moment>(moment ?? { ...card, opacity: 1, buttons: 1 });
+  const s = $derived(card.w ? at.w / card.w : 1);
+  const first = $derived(buttonsBeside(card)[0]!);
+  const box = (r?: number[]): Box => (r ? { x: r[0]!, y: r[1]!, w: r[2]!, h: r[3]! } : area);
+  const pane = $derived<PaneState>({ id, title: peek.title, frame: { x: 0, y: 0, width: card.w, height: card.h }, focused: true, empty: false, bar: peek.bar, options: [] });
+  const act = (title: string, on?: boolean) => send({ do: "peek", id, title, on });
+
+  // Its page is where the card's is, drawn once the card has landed.
+  $effect(() => send({ do: "peekPlace", id, at: [[card.x, card.y + bar, card.w, card.h - bar]], on: seen }));
+
+  let turn = 0;
+  $effect(() => () => cancelAnimationFrame(turn));
+  /** What was just told is on the screen. */
+  const drawn = (then: () => void) => { turn = requestAnimationFrame(() => (turn = requestAnimationFrame(then))); };
+  function run(ms: number, frame: (t: number) => Moment, done: () => void) {
+    const from = performance.now();
+    const step = () => {
+      const t = performance.now() - from;
+      moment = frame(Math.min(t, ms));
+      if (t < ms) turn = requestAnimationFrame(step); else done();
+    };
+    step();
+  }
+  function land() {
+    seen = true;
+    // The engine's page is under the card before the card's own goes.
+    drawn(() => { landed = true; moment = undefined; lands(true); act("landed"); });
+  }
+  const phase = $derived(peek.phase);
+  $effect(() => {
+    const to = phase;
+    untrack(() => {
+      if (to === "opening") {
+        const from = box(peek.origin);
+        cancelAnimationFrame(turn);
+        if (!moves()) { veil(true, false); return land(); }
+        moment = opening(from, card, 0);
+        const wait = performance.now() + look.lead, hold = () => { if (performance.now() < wait) turn = requestAnimationFrame(hold); else { veil(true, true); run(openMs, (t) => opening(from, card, t), land); } };
+        hold();
+      } else if (to === "shown" && !seen) {
+        // Back with its tab.
+        veil(true, false);
+        [seen, landed] = [true, true];
+        lands(true);
+      } else if (to === "leaving") {
+        cancelAnimationFrame(turn);
+        const image = new Image(), whole = !peek.target, target = box(peek.target);
+        image.src = `./peek/${id}.jpg`;
+        const go = (there: boolean) => {
+          [picture, landed] = [there, false];
+          lands(false);
+          drawn(() => {
+            seen = false;
+            veil(false, moves());
+            if (moves()) run(closeMs(whole), (t) => closing(card, target, whole, t), () => act("gone")); else act("gone");
+          });
+        };
+        image.decode().then(() => go(true), () => go(false));
+      }
+    });
+  });
+</script>
+
+{#if phase !== "finding" && (moment || seen || landed)}
+  <div class="card" data-peek={phase} style:left="{at.x}px" style:top="{at.y}px" style:width="{at.w}px" style:height="{at.h}px" style:opacity={at.opacity}
+    style:box-shadow="0 0 {2 * look.shadowRadius}px rgb(0 0 0 / {look.shadowOpacity})" role="dialog" aria-label={peek.title || "Peek"}>
+    <div class="cut"><div class="content" style:width="{card.w}px" style:height="{card.h}px" style:transform={s === 1 ? undefined : `scale(${s})`}>
+      {#if peek.bar}<PaneBar {pane} width={card.w} several={false} icons={{}} {open} send={(c) => { if (c.do === "paneAct") act(c.title); }} />{/if}
+      {#if !landed}<div class="page" style:background={peek.bar?.fill ?? "#fff"}>{#if picture}<img src="./peek/{id}.jpg" alt="" />{/if}</div>{/if}
+    </div></div>
+  </div>
+  <div class="buttons" style:left="{at.x + at.w + look.buttonGap * s}px" style:top="{at.y + look.buttonTop}px" style:transform={s === 1 ? undefined : `scale(${s})`} style:opacity={at.buttons}
+    style:gap="{look.buttonPitch - first.h}px" style:--peekFill={peek.fill} style:--peekInk={peek.ink} inert={phase === "leaving"}>
+    <PeekButton label="Close" tip="Close (Ctrl+W)" pressed={peek.press?.control === "close" ? peek.press.n : 0} hold={peek.hold} act={() => act("close")}>
+      <Icon name="close" size={16} line={1.9} />
+      {#snippet held()}<Icon name={peek.hold?.call ? "hangUp" : "close"} size={16} line={1.9} />{/snippet}
+    </PeekButton>
+    <PeekButton label="Expand" tip="Expand (Ctrl+O)" pressed={peek.press?.control === "expand" ? peek.press.n : 0} act={(e) => act("expand", e.ctrlKey)}><Icon name="expand" size={16} line={1.8} /></PeekButton>
+    <PeekButton label="Add To Split" tip="Add To Split" pressed={0} act={() => act("split")}><Icon name="addSplit" size={16} line={1.7} /></PeekButton>
+  </div>
+{/if}
+
+<style>
+  .card { position: absolute; z-index: 1; border-radius: 8px; --contentCornerRadius: 0px; }
+  .content { display: flex; flex-direction: column; transform-origin: 0 0; }
+  .cut { position: absolute; inset: 0; overflow: hidden; border-radius: 8px; }
+  .page { flex: 1; min-height: 0; overflow: hidden; }
+  .page img { display: block; width: 100%; }
+  .buttons { position: absolute; z-index: 1; display: flex; flex-direction: column; transform-origin: 0 0; }
+</style>

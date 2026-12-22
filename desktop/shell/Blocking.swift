@@ -1,0 +1,117 @@
+#if !canImport(Darwin)
+import CraCore
+import CraEngine
+import Foundation
+
+// What the Mac's ad blocking (BlockLists, FilterPageScripts and PageStyle, unchanged) uses of the rest of the app.
+
+/// The files that come with Cra, beside this library (scripts/assemble-desktop-linux.sh). The process is Chromium, so
+/// Foundation's own Bundle.main is its folder. CRA_RESOURCES: the tests' place.
+struct Bundle: Sendable {
+    static let main = Bundle()
+    var infoDictionary: [String: Any]? { nil }
+    var bundleIdentifier: String? { nil }
+
+    private static let folder: String = {
+        if let set = ProcessInfo.processInfo.environment["CRA_RESOURCES"], !set.isEmpty { return set }
+        #if os(Windows)
+        return URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent().appendingPathComponent("cra").path
+        #else
+        // Glibc's module leaves dladdr out.
+        let maps = (try? String(contentsOfFile: "/proc/self/maps", encoding: .utf8)) ?? ""
+        let name = maps.split(separator: "\n").first { $0.hasSuffix("/libCraShell.so") }.flatMap { line in line.firstIndex(of: "/").map { String(line[$0...]) } }
+        return name.map { URL(fileURLWithPath: $0).deletingLastPathComponent().path } ?? "."
+        #endif
+    }()
+
+    func path(forResource name: String, ofType type: String, inDirectory directory: String) -> String? {
+        let path = "\(Self.folder)/\(directory)/\(name).\(type)"
+        return FileManager.default.fileExists(atPath: path) ? path : nil
+    }
+    func url(forResource name: String, withExtension type: String, subdirectory: String) -> URL? {
+        path(forResource: name, ofType: type, inDirectory: subdirectory).map(URL.init(fileURLWithPath:))
+    }
+}
+
+/// The network rules in Chromium's own request pipeline. The Mac's helper extension reads them from a program that watches
+/// their file; here the bridge (blocking.cc) gives them to the engine itself, and says when they are in.
+enum ChromiumFilterLists {
+    static var directory: URL {
+        let folder = AppPaths.supportDir.appendingPathComponent("NetworkFilters", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
+    }
+    static let available = true
+    @MainActor static var onDeferredBrowserWake: (() -> Void)?
+
+    private struct Snapshot: Encodable {
+        let rules: [DesktopNetworkRules.Rule]
+        let siteExceptions: [DesktopNetworkRules.Rule]
+    }
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var last = ""
+
+    static func publish(_ rules: [DesktopNetworkRules.Rule], siteExceptions: [DesktopNetworkRules.Rule] = []) throws -> String {
+        let revision = UUID(), file = directory.appendingPathComponent("rules.json")
+        lock.lock()
+        defer { lock.unlock() }
+        try JSONEncoder().encode(Snapshot(rules: rules, siteExceptions: siteExceptions)).write(to: file, options: .atomic)
+        last = revision.uuidString
+        CraEngineRuntime.orders?("networkRules", file.path, revision, nil)
+        let paused = Set(siteExceptions.flatMap { $0.condition.requestDomains ?? [] }).sorted()
+        let handler = Bundle.main.path(forResource: "adshield", ofType: "js", inDirectory: "blocklist/chromium").flatMap { try? String(contentsOfFile: $0, encoding: .utf8) }
+        let shield = LoaderShield(rules: rules, paused: paused).flatMap { shield in handler.map(shield.script) }
+        CraEngineRuntime.orders?("quietScript", shield ?? "", nil, nil)
+        return last
+    }
+
+    static func isCurrent(_ revision: String) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return last == revision
+    }
+
+    /// From the engine. BlockLists looks for the file.
+    static func answered(_ revision: UUID, applied: Bool) {
+        try? Data(revision.uuidString.utf8).write(to: directory.appendingPathComponent(applied ? "applied" : "failed"), options: .atomic)
+    }
+
+    // The bridge needs no waking.
+    @MainActor static func wakeForRevision(_ revision: String) -> Bool { true }
+    @MainActor static func noteDefaultProfileSynced(_ revision: String) {}
+    @MainActor static func clearSyncedRevisions() {}
+    static func expectNetworkRules(_ expected: Bool) {}
+}
+
+/// Safari's engine, which only the Mac has.
+@MainActor
+final class WebKitContentBlocking {
+    static let shared = WebKitContentBlocking()
+    func scriptsChanged() {}
+    func set(networkRules: [DesktopNetworkRules.Rule]) {}
+}
+final class WebKitBrowser: CraBrowser {}
+final class NativePage: CraBrowser {}
+enum PageEngines {
+    enum Engine { case chromium }
+    @MainActor static func engine(of browser: CraBrowser) -> Engine { .chromium }
+}
+
+/// Cra's own page scripts (videos, protected media) aren't here yet.
+enum PageScript {
+    static let world = "cra"
+    static let mainWorld = "", isolatedWorld = ""
+}
+
+@MainActor
+enum BrowserManager {
+    static var boostFor: ((_ url: String, _ engineTints: Bool) -> (css: String, js: String, tint: String?)?)?
+    static func jsonObjectString(_ object: [String: Any]) -> String {
+        String(decoding: (try? JSONSerialization.data(withJSONObject: object)) ?? Data("{}".utf8), as: UTF8.self)
+    }
+    static func jsonString(_ s: String) -> String {
+        String(decoding: (try? JSONSerialization.data(withJSONObject: [s])) ?? Data("[\"\"]".utf8), as: UTF8.self).dropFirst().dropLast().description
+    }
+    static func stringResult(_ result: String?) -> String? { nil }
+}
+#endif

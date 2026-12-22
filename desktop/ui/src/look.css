@@ -1,0 +1,34 @@
+/* Written from CraCore's DesktopLook. Don't edit. */
+:root {
+  --addressHeight: 36px;
+  --barFieldHeight: 64px;
+  --barRowGap: 4px;
+  --barRowHeight: 46px;
+  --barTitleSize: 13px;
+  --blankFaviconCorner: 3px;
+  --blankFaviconSide: 14px;
+  --commandBarWidth: 766px;
+  --commandFieldSize: 18px;
+  --contentCornerRadius: 6px;
+  --contentInset: 10px;
+  --dockCellWidth: 34px;
+  --dockIconSize: 13px;
+  --favicon: 16px;
+  --indent: 16px;
+  --lightsLeading: 13px;
+  --lightsPitch: 23px;
+  --rowFillInset: 2px;
+  --rowHeight: 40px;
+  --rowInset: 8px;
+  --rowLeading: 10px;
+  --rowSpacing: 1px;
+  --sidebarDefaultWidth: 328px;
+  --spaceNameSize: 13px;
+  --tabFillCorner: 12px;
+  --tabTitleGap: 10px;
+  --tileCorner: 12px;
+  --tileGap: 8px;
+  --tileHeight: 47px;
+  --titleSize: 14px;
+  --toolbarHeight: 32px;
+}

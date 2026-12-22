@@ -1,0 +1,245 @@
+import AppKit
+import CraCore
+import Foundation
+
+/// The Mac's commands (KeyBindingRegistry) on Windows and Linux, as AppDelegate.perform runs them.
+extension Shell {
+    /// Commands the engine runs on the shown page or its window, by Cra's own ids (cra_view.cc's kEngineCommands).
+    static let engineCommands: Set<String> = [
+        "goForward", "reload", "hardReload", "stop", "print", "savePageAs", "find", "findNext", "findPrevious", "zoomIn", "zoomOut",
+        "resetZoom", "viewSource", "devTools", "jsConsole", "inspectElement", "taskManager", "cast",
+        "closeWindow",
+    ]
+    private static let own: Set<String> = [
+        "newTab", "editURL", "newFolder", "closeTab", "reopenClosedTab", "copyURL", "copyURLMarkdown", "goBack", "toggleSidebar",
+        "collapsePinned", "collapseAllFolders", "expandAllFolders", "clearArchive", "pinTab", "favoriteTab", "duplicateTab", "resetTab",
+        "unloadTab", "clearToday", "nextTab", "previousTab", "nextSpace", "previousSpace", "newSpace", "renameTab", "releaseNotes",
+        "languageSettings", "clearBrowsingData", "manageExtensions", HistoryPage.action, "viewDownloads", "openPasswords",
+        "appearanceAutomatic", "appearanceLight", "appearanceDark", "recentTab", "recentTabBackward", "recentTabAllSpaces", "recentTabAllSpacesBackward", "newTabInGroup",
+        ReplacePinCommand.id, NewDocumentApp.commandID, "settings", "openExtensions", "clearCache", "clearCookies", "clearSiteData", "toggleToolbar",
+        "revealTab", "openLibrary", "showArchive", "manageSpaces", "newWindow", "newIncognitoWindow", "newBlankWindow",
+        "promoteLittleWindow", "littleWindowOpenInMenu", "newLittleWindow", "closeLittleWindows", OpenTabInLittleWindow.action,
+        "importData", "pictureInPicture",
+    ]
+
+    /// Whether this app has the command yet: one that would do nothing isn't listed and leaves its keys to the page.
+    static func has(_ id: String) -> Bool {
+        engineCommands.contains(id) || own.contains(id) || splitCommands.contains(id)
+            || ["item", "space", "moveTabToSpace", "splitPane"].contains { id.hasPrefix($0) && Int(id.dropFirst($0.count)) != nil }
+    }
+
+    static func offers(_ id: String, store: SidebarStore) -> Bool { has(id) && TabGroupEdits.offers(action: id, cards: store.settings.folderCards) }
+    func offers(_ id: String) -> Bool { Self.offers(id, store: store) }
+
+    /// The command's keys on this keyboard.
+    func shortcut(_ id: String) -> DesktopKeys.Press? { bindings.action(id)?.primary.map(DesktopKeys.press) }
+
+    /// Where a key press comes from (cra_shell.h).
+    enum KeyPhase: Int32 { case beforePage = 0, afterPage = 1, interface = 2, released = 3 }
+
+    /// Runs the command a press is for, when it is Cra's at this point (AppDelegate.handleReservedKey).
+    func key(_ press: DesktopKeys.Press, phase: KeyPhase, isRepeat: Bool) -> Bool {
+        if quits(press) {
+            if !isRepeat { quit() }
+            return true
+        }
+        guard let action = bindings.actions.first(where: { a in
+            offers(a.id) && (a.id != "promoteLittleWindow" || shownPeek != nil || little != nil) && (a.id != "littleWindowOpenInMenu" || little != nil) && ExitShortcut.isLookedUpByKey(a.id) && a.shortcuts.contains { DesktopKeys.press(for: $0) == press }
+        }) else { return false }
+        if phase == .beforePage {
+            let priority = bindings.priority(of: action.id)
+            if priority == .useBoth {
+                let at = ProcessInfo.processInfo.systemUptime
+                guard useBoth.beforePage(action.id, at: at, isRepeat: isRepeat) else {
+                    if !isRepeat { offerAgain(action, press, pressedAt: at) }
+                    return false
+                }
+            } else if !priority.takesBeforePage() { return false }
+        } else if useBoth.pageLeft(action.id) { toastText = nil }
+        perform(action.id, held: (press.ctrl ? 1 : 0) | (press.alt ? 2 : 0))
+        return true
+    }
+
+    /// The page kept the first press of a Use Both shortcut: a toast says the next one is Cra's.
+    private func offerAgain(_ action: KeyAction, _ press: DesktopKeys.Press, pressedAt: TimeInterval) {
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(UseBothPresses.offerAfter))
+            guard let self, self.useBoth.pageKept(action.id, pressedAt: pressedAt, now: ProcessInfo.processInfo.systemUptime,
+                                                 offerTime: Self.toastTime) else { return }
+            self.toast("\(press.display) \(UseBothPresses.againText(action.name))")
+        }
+    }
+
+    /// `held`: the press's Ctrl and Alt, as cra_shell_key has them.
+    func perform(_ id: String, held: Int = 0) {
+        guard offers(id), !isOnboarding && asking == nil || id == "closeWindow" else { return }
+        store.recordCommandUse(id)
+        if little != nil, perform(little: id) { return }
+        let barOpen = commandBar.isOpen, tabBefore = store.selectedTabID, spaceBefore = store.focusedSpaceID, openings = commandBar.openings
+        defer {
+            if store.focusedSpaceID != spaceBefore { commandBar.follow(space: store.focusedSpaceID) }
+            if CommandBarShortcut.closesBar(openBefore: barOpen, openAfter: commandBar.isOpen, tabBefore: tabBefore, tabAfter: store.selectedTabID,
+                                            spaceChanged: store.focusedSpaceID != spaceBefore, openedBar: commandBar.openings != openings) {
+                commandBar.close()
+            }
+        }
+        if let peek = shownPeek, perform(peek: id, on: peek, held: held) { return }
+        if Self.engineCommands.contains(id) { return order(id, id: tabBefore) }
+        let current = tabBefore, space = store.focusedSpaceID
+        switch id {
+        case "newTab":
+            if CommandBarShortcut.newTabClosesBar(openMode: commandBar.isOpen ? commandBar.mode : nil, overPage: true) { commandBar.close() } else { openBar(.newTab) }
+        case "editURL": openBar(.editURL)
+        case "pictureInPicture": if let current { shared.togglePicture(current) }
+        case "newTabInGroup": if let group = current.flatMap({ store.groupForNewTab(of: $0) }) { openBar(.newTab, group: group) }
+        case "newSpace":
+            leaveLibrary()
+            makingSpace = true
+        case "newFolder":
+            renaming = store.settings.folderCards ? store.newGroup(inSpace: space) : store.newFolder(inSpace: space)?.id
+        case "closeTab":
+            switch FileMenu.closeTab(commandBarOpen: commandBar.isOpen, tabSelected: current != nil, barInPage: false) {
+            case .commandBar: commandBar.close()
+            case .tab: if let current { close(current, commandW: true) }
+            case .window: order("closeWindow")
+            }
+        case "reopenClosedTab": _ = reopenClosed()
+        case "copyURL":
+            guard let url = current.flatMap({ store.item($0)?.tab?.url }).map(CleanURL.withoutTrackers) else { break }
+            order("copy", text: url)
+            toast("Copied Current URL")
+        case "copyURLMarkdown":
+            guard let item = current.flatMap(store.item), let url = item.tab?.url else { break }
+            order("copy", text: CleanURL.markdown(title: item.displayTitle, url: url))
+            toast("Copied URL as Markdown")
+        case "goBack": order("goBack", id: current)
+        case "toggleSidebar":
+            // From the Library over a hidden sidebar, the tab list stays (pinSidebarFromLibrary).
+            leaveLibrary()
+            store.chooseSidebar(visible: !sidebarVisible, window: window)
+        case "revealTab": revealTab()
+        case "newWindow": shared.newWindow(from: self)
+        case "newIncognitoWindow": shared.newWindow(incognito: true, from: self)
+        case "newLittleWindow": shared.openLittle(nil, from: self)
+        case "closeLittleWindows": for shell in shared.littles { shell.closeLittle() }
+        case OpenTabInLittleWindow.action:
+            if let item = current.flatMap(store.item), OpenTabInLittleWindow.opens(tabHasPage: item.isTab && !item.isEmptyTab, littleWindowInFront: false), let url = item.tab?.url {
+                shared.openLittle(url, space: space, from: self)
+            }
+        case "newBlankWindow": shared.newWindow(blank: true, from: self)
+        case "collapsePinned": store.togglePinnedCollapsed(space)
+        case "collapseAllFolders": store.setAllFoldersExpanded(false, inSpace: space)
+        case "expandAllFolders": store.setAllFoldersExpanded(true, inSpace: space)
+        case "clearArchive": store.clearArchive()
+        case "pinTab":
+            guard let current else { break }
+            let was = store.isPinned(current)
+            store.togglePinned(current)
+            if store.isPinned(current) != was {
+                toast(PinTabToast.text(pinned: !was, spaceTitle: store.spaceID(ofItem: current).flatMap(store.space)?.title ?? ""))
+            }
+        case "favoriteTab": if let current { store.isFavorite(current) ? store.removeFromFavorites(current) : store.addToFavorites(current) }
+        case "renameTab": if let current { rename(tab: current) }
+        case "duplicateTab": if let current { store.duplicateTab(current) }
+        case "resetTab": if let current { reset(current) }
+        case ReplacePinCommand.id: if let current { store.setPinnedHomeToCurrent(current) }
+        case NewDocumentApp.commandID:
+            if let doc = store.settings.newDocumentApp(profileID: store.profileID(space: space)) { store.createTab(url: doc.url) }
+        case "unloadTab":
+            guard let current else { break }
+            unload(current)
+        case "clearToday": store.clearToday(space, playing: audible)
+        case "settings": settingsPage = settingsPage == nil ? .general : nil
+        case "importData": if importFlow == nil { (settingsPage, importFlow) = (nil, ImportFlow(shared)) }
+        case "openExtensions": openExtensions(held: held & 1 != 0)
+        case "toggleToolbar": store.settings.showToolbar.toggle()
+        case "clearCache": clear(.cache)
+        case "clearCookies": clear(.cookies)
+        case "clearSiteData": clear(.siteData)
+        case "nextTab": step(1)
+        case "previousTab": step(-1)
+        case "recentTab", "recentTabBackward", "recentTabAllSpaces", "recentTabAllSpacesBackward": cycleTabs(id, held: held)
+        case "nextSpace": stepSpace(1)
+        case "previousSpace": stepSpace(-1)
+        case "releaseNotes": store.createTab(url: "https://crabrowser.app/release-notes")
+        case "languageSettings": store.createTab(url: BrowserLanguages.settingsPage)
+        case "clearBrowsingData": store.createTab(url: BrowsingDataClear.pageURL)
+        case "manageExtensions": store.createTab(url: "chrome://extensions")
+        case HistoryPage.action: store.createTab(url: HistoryPage.url)
+        case "openLibrary": openLibrary(nil, toggle: true)
+        case "viewDownloads": openLibrary(.downloads, toggle: true)
+        case "showArchive": openLibrary(.archive, toggle: false)
+        case "manageSpaces": if !store.isStandalone(window: window) { openLibrary(.spaces, toggle: false) }
+        case "openPasswords": store.createTab(url: "chrome://password-manager/passwords")
+        case "appearanceAutomatic": store.settings.websiteAppearance = .automatic
+        case "appearanceLight": store.settings.websiteAppearance = .light
+        case "appearanceDark": store.settings.websiteAppearance = .dark
+        default:
+            if perform(split: id, current: current) { break }
+            if id.hasPrefix("item"), let n = Int(id.dropFirst(4)) {
+                let tabs = store.numberedTabs(in: space)
+                // The last one for 9 (Arc's "Go to last Sidebar Item").
+                if n == 9, let last = tabs.last { store.selectTab(last) } else if n - 1 < tabs.count { store.selectTab(tabs[n - 1]) }
+            } else if id.hasPrefix("space"), let n = Int(id.dropFirst(5)) {
+                if n - 1 < store.spaceOrder.count { store.focusSpace(store.spaceOrder[n - 1]) }
+            } else if id.hasPrefix("moveTabToSpace"), let n = Int(id.dropFirst(14)), let current, n - 1 < store.spaceOrder.count {
+                store.moveTabAndFollow(current, toSpace: store.spaceOrder[n - 1])
+            }
+        }
+    }
+
+    /// MainWindowController.closeTab: a Today tab is archived; a pinned one keeps its row and unloads; a favorite is
+    /// only deselected.
+    func close(_ id: UUID, commandW: Bool = false) {
+        guard store.item(id)?.isTab == true else { return }
+        guard store.isPinned(id) else {
+            if commandW { store.archiveTabClosedWithCommandW(id) } else { store.archiveTab(id, reason: .manual) }
+            return
+        }
+        let window = store.activeWindowID, wasSelected = store.selectedTabID == id
+        let away = store.item(id)?.tab.map { !$0.savedURL.isEmpty && $0.url != $0.savedURL } ?? false
+        switch CloseSuccessor.pinnedClose(isFavorite: store.isFavorite(id), fromItsMenu: false, audible: audible.contains(id), awayFromPinnedPage: away) {
+        case .deselectKeepingPage, .deselectGoingHome:
+            store.favoritesClosedWithCmdW.insert(id)
+            if wasSelected { store.selectTab(store.closeSuccessor(ofDeselectedFavorite: id, window: window)) }
+            if away { reset(id) }
+        case .unloadToPinnedPage:
+            for page in store.closePinnedTab(id, wasOpen: wasSelected) { unloadPage(page) }
+            if wasSelected { store.selectTab(store.closeSuccessor(ofPinned: id, window: window)) }
+        }
+    }
+
+    /// Every pane of a split goes to sleep with it.
+    func unload(_ id: UUID) {
+        let panes = store.paneTabIDs(for: id)
+        if let shown = store.selectedTabID, panes.contains(shown) { store.selectTab(store.unloadSuccessor(of: id, window: store.activeWindowID)) }
+        for pane in panes { unloadPage(pane) }
+    }
+
+    /// Its Peek goes with it.
+    private func unloadPage(_ id: UUID) {
+        peeks.drop(from: id)
+        order("unload", id: id)
+    }
+
+    func reset(_ id: UUID) {
+        if let home = store.resetPinnedTab(id) { order("navigate", id: id, text: home) }
+    }
+
+    func load(_ url: String, in id: UUID) {
+        store.updateTab(id, url: url)
+        order("navigate", id: id, text: url)
+    }
+
+    private func step(_ delta: Int) {
+        let tabs = store.shortcutTabs(in: store.focusedSpaceID)
+        guard !tabs.isEmpty else { return }
+        let index = store.selectedTabID.flatMap(tabs.firstIndex(of:)) ?? (delta > 0 ? -1 : 0)
+        store.selectTab(tabs[(index + delta + tabs.count) % tabs.count])
+    }
+
+    private func stepSpace(_ delta: Int) {
+        guard let index = store.spaceOrder.firstIndex(of: store.focusedSpaceID), store.spaceOrder.indices.contains(index + delta) else { return }
+        store.focusSpace(store.spaceOrder[index + delta])
+    }
+}

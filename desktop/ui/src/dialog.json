@@ -1,0 +1,23 @@
+{
+  "card": "light-dark(#fafbff, #161c2f)",
+  "title": "light-dark(#191b1f, #ffffff)",
+  "body": "light-dark(#4b4b4d, #b8b9c4)",
+  "label": "light-dark(#171717, #ebebef)",
+  "secondaryFill": "light-dark(#ffffff, #302f60)",
+  "secondaryEdge": "light-dark(#dbdbdb, #6362a9)",
+  "secondaryLip": "light-dark(#e2e2e2, transparent)",
+  "secondaryBadge": "light-dark(#e5e5e5, #4e4c77)",
+  "secondaryKey": "light-dark(#727272, #b7b7dd)",
+  "secondaryHover": "light-dark(#000000, #ffffff)",
+  "accentFill": "#3239fb",
+  "accentEdge": "#5b61fd",
+  "accentBadge": "#464dfb",
+  "accentLip": "light-dark(#3438b2, #2c3475)",
+  "destructiveFill": "#f53516",
+  "destructiveLip": "light-dark(#ae2610, #41232a)",
+  "fieldFill": "light-dark(#ffffff, #383e4f)",
+  "fieldEdge": "light-dark(#dbdbdb, #737884)",
+  "fieldText": "light-dark(#171717, #ffffff)",
+  "arrow": "light-dark(#bbbcc0, #575b6b)",
+  "listFill": "light-dark(#eff0f4, #222739)"
+}

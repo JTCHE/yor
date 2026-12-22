@@ -1,0 +1,236 @@
+import AppKit
+import CraCore
+import Foundation
+
+/// The command bar as the interface draws it: the Mac's CommandBarController, told as JSON.
+struct BarState: Encodable {
+    struct Row: Encodable {
+        var id: String
+        /// command, search, page, tab, space
+        var kind: String
+        var title: String
+        /// After the title, dimmer: "github.com".
+        var detail: String
+        var url: String?
+        var symbol: String?
+        /// The words at the row's end: "Switch to Tab", a shortcut.
+        var trailing: String?
+        /// The space "Focus on" goes to, in a pill.
+        var pill: String?
+        var emoji: String?
+        var arrow: Bool
+        var deletable: Bool
+    }
+    /// Text to put in the field when `version` changes.
+    struct Push: Encodable { var version: Int; var text: String; var selected: Bool }
+    var placeholder: String
+    var query: String
+    var push: Push
+    var preview: String?
+    var previewVersion: Int
+    var completion: String?
+    var selected: Int
+    var rows: [Row]
+    /// Places the panel is sized for.
+    var places: Int
+    /// The scope's name, in the pill before the field.
+    var scope: String?
+    /// "Search YouTube", with Tab.
+    var hint: String?
+    /// The selected row's fill, and the field's selected text's.
+    var selection: String
+    var fieldSelection: String
+}
+
+extension Shell {
+    var barState: BarState? {
+        let bar = commandBar
+        guard bar.isOpen else { return nil }
+        let tones = CommandBarTones(theme: bar.theme ?? store.focusedSpace.theme.resolved(systemDark: shownDark), dark: little?.isCard == true || IncognitoLook.commandBarDark(incognito: incognito) ?? shownDark)
+        return BarState(placeholder: bar.placeholder, query: bar.query,
+                        push: .init(version: bar.fieldTextVersion, text: bar.fieldText, selected: bar.fieldTextSelected),
+                        preview: bar.previewText, previewVersion: bar.previewVersion, completion: bar.result.inlineCompletion,
+                        selected: bar.selectedIndex, rows: bar.result.items.enumerated().map { row($1, deletable: bar.canDelete(row: $0)) },
+                        places: bar.rowPlaces, scope: bar.scope?.name, hint: bar.offeredScopeHint?.text,
+                        selection: tones.selection.css, fieldSelection: ArcThemeData.Color(tones.fieldSelection).css)
+    }
+
+    /// CommandBarRowView.show's words.
+    private func row(_ s: Suggestion, deletable: Bool) -> BarState.Row {
+        let space = s.spaceID.flatMap(store.space)
+        var kind = "page", detail = ""
+        switch s.kind {
+        case .switchToTab: kind = "tab"
+        case .search: kind = "search"
+        case .command: kind = "command"
+        case .switchSpace, .moveToSpace, .moveToFolder, .revealFolder: kind = "space"
+        case .archived: detail = s.subtitle
+        case .history, .navigate, .topDomain:
+            let human = s.url.map(SuggestionEngine.humanURL) ?? ""
+            if human.lowercased() != s.title.lowercased() { detail = human }
+        }
+        var trailing = s.tabID == nil ? s.pillName == nil ? s.trailing : nil : space?.title ?? "Switch to Tab"
+        if case .command(let id) = s.kind { trailing = shortcut(id)?.display }
+        return BarState.Row(id: s.id, kind: kind, title: s.pillName == nil ? s.title : CommandBarSpaceRow.lead, detail: detail, url: s.url,
+                            symbol: s.symbol, trailing: trailing, pill: s.pillName, emoji: s.pillName == nil ? nil : space?.emoji,
+                            arrow: s.tabID != nil || s.id == "askChatGPT", deletable: deletable && s.tabID == nil)
+    }
+
+    func makeBar() {
+        commandBar.onCommit = { [weak self] in self?.commit($0, typed: $1, mode: $2) }
+        commandBar.onClose = { [weak self] in self?.barClosed() }
+        commandBar.onOpenInSplit = { [weak self] in self?.openInSplit($0, typed: $1) ?? false }
+        commandBar.onOpenInBackground = { [weak self] in self?.openInBackground($0, typed: $1) ?? false }
+    }
+
+    /// MainWindowController.openCommandBar, for the bar centred in the window.
+    func openBar(_ mode: CommandBarMode, group: UUID? = nil) {
+        let tab = store.selectedTab, empty = tab?.isEmptyTab == true, peek = mode == .editURL ? shownPeek : nil
+        let prefill = peek.map { ChromePageAddress.display($0.url) } ?? (mode == .editURL && !empty ? tab?.tab.map { ChromePageAddress.display($0.url) } : nil)
+        commandBar.theme = store.focusedSpace.theme.resolved(systemDark: shownDark)
+        commandBar.focusedSpaceID = store.focusedSpaceID
+        barPeek = peek?.id
+        barEmptyPane = empty ? store.selectedTabID : nil
+        commandBar.open(mode: mode == .editURL && peek == nil && (tab == nil || empty) ? .newTab : mode, prefill: prefill, group: group)
+    }
+
+    func run(bar command: ShellCommand) -> Bool {
+        let bar = commandBar
+        guard bar.isOpen else { return false }
+        switch command.do {
+        case .barQuery:
+            guard let text = command.title else { return false }
+            let before = bar.query
+            if !bar.enterScopeBySpace(before: before, after: text, typed: true) { bar.update(query: text, allowCompletion: command.on ?? true) }
+        case .barMove: bar.moveSelection(by: command.n ?? 1)
+        case .barHover:
+            NSEvent.mouseLocation = CGPoint(x: command.x ?? 0, y: command.y ?? 0)
+            bar.hover(row: command.n ?? 0)
+        case .barScrolled: bar.listScrolled()
+        case .barPick:
+            guard let n = command.n, bar.result.items.indices.contains(n) else { return false }
+            bar.commit(bar.result.items[n])
+        // `title`: "split" for Alt+Return.
+        case .barReturn: if command.title == "split" { bar.commitInSplit() } else if command.on == true { bar.commitInBackground() } else { bar.commit() }
+        // Tab: the scope it offers. False when there is none, and Tab keeps the completion.
+        case .barTab: return bar.enterScope()
+        case .barLeaveScope: bar.leaveScope()
+        case .barEscape: if bar.scope != nil { bar.cancelScope() } else { bar.escape() }
+        case .barDelete: return bar.delete(row: command.n)
+        case .barClose: bar.close()
+        default: return false
+        }
+        return true
+    }
+
+    /// MainWindowController.handleCommit, for one window.
+    private func commit(_ s: Suggestion?, typed: String, mode: CommandBarMode) {
+        if little != nil { return commit(little: s, typed: typed) }
+        let query = commandBar.query
+        func open(_ url: String, address: Bool = false) {
+            store.recordQuerySelection(query: query, url: url)
+            if let peek = barPeek, peeks[peek] != nil { return loadPeek(url, in: peek) }
+            let selected = store.selectedTab, fillsEmpty = selected?.isEmptyTab == true
+            // A pinned tab keeps to its host: another host's address opens a Today tab (Arc).
+            let leavesPinned = !fillsEmpty && store.selectedTabID.map(store.isPinned) == true
+                && PinnedNavigation.typedURLOpensNewTab(url, from: selected?.tab?.url ?? "")
+            let route = store.settings.space(forTypedURL: url).flatMap { store.space($0) == nil ? nil : $0 }
+            let group = commandBar.group.flatMap { store.item($0)?.isFolder == true ? $0 : nil }
+            let focused = store.focusedSpaceID
+            let destination = TypedDestination.of(loadsInSelectedTab: (mode == .editURL || fillsEmpty) && selected != nil && !leavesPinned,
+                                                  route: route, focused: focused, group: group)
+            if address { store.recordTyped(url: url, profile: store.profileID(space: destination.space(focused: focused))) }
+            if mode == .newTab, destination != .selectedTab,
+               let existing = store.reusableTab(for: url, in: destination.space(focused: focused), fresh: true) {
+                store.selectTab(existing, in: destination.space(focused: focused))
+                return
+            }
+            switch destination {
+            case .selectedTab: if let id = store.selectedTabID { load(url, in: id) }
+            case .routed(let space):
+                store.focusSpace(space)
+                store.createTab(url: url, in: space, fresh: true)
+            case .newTab: store.createTab(url: url, fresh: true)
+            case .group(let id):
+                store.createTab(url: url, in: store.spaceID(ofItem: id), parent: id, index: store.item(id)?.children.count, fresh: true)
+            }
+        }
+        let search = commandBar.engine.searchURL
+        guard let s else {
+            if typed.isEmpty { return }
+            let address = SuggestionEngine.looksLikeURL(typed)
+            return open(address ? SuggestionEngine.urlFromInput(typed) : search(typed), address: address)
+        }
+        switch s.kind {
+        case .switchToTab(let id):
+            store.recordQuerySelection(query: query, url: s.url ?? "")
+            showPicked(id)
+        case .archived(let id):
+            if store.selectedTab?.isEmptyTab == true, store.selectedTabID.flatMap(store.splitContaining) != nil {
+                if store.restoreArchived(id, select: false) != nil { showPicked(id) }
+            } else { store.restoreArchived(id) }
+        case .navigate:
+            let address = TypedURL.navigation(typed: typed, rowURL: s.url, rowIsForTyped: typed == commandBar.query)
+            open(address ?? search(typed), address: address != nil)
+        case .search: open(s.url ?? search(typed))
+        case .history, .topDomain: open(s.url ?? "", address: true)
+        case .command(let id): perform(id)
+        case .switchSpace(let id): store.focusSpace(id)
+        case .moveToSpace(let id): if let t = store.selectedTabID { store.moveTabAndFollow(t, toSpace: id) }
+        case .revealFolder(let id):
+            store.revealInSidebar(id)
+            store.setExpanded(id, true)
+            store.updateWindow(window) { $0.sidebarVisible = true }
+        case .moveToFolder(let id):
+            if let t = store.selectedTabID, store.moveTabToFolder(t, folder: id) {
+                toast(PinTabToast.text(folderTitle: store.item(id)?.title ?? ""))
+            }
+        }
+    }
+
+    /// The page a row opens anew, nil for a row that opens none.
+    private func pageURL(_ s: Suggestion?, typed: String) -> String? {
+        let url: String?
+        switch s?.kind {
+        case .command, .switchSpace, .moveToSpace, .moveToFolder, .revealFolder: return nil
+        case .search: url = s?.url ?? commandBar.engine.searchURL(typed)
+        case .navigate, nil:
+            if typed.isEmpty { return nil }
+            url = SuggestionEngine.looksLikeURL(typed) ? SuggestionEngine.urlFromInput(typed) : commandBar.engine.searchURL(typed)
+        default: url = s?.url
+        }
+        return url?.isEmpty == false ? url : nil
+    }
+
+    /// MainWindowController.openInSplit: Alt+Return.
+    private func openInSplit(_ s: Suggestion?, typed: String) -> Bool {
+        if little != nil { return false }
+        guard let current = store.selectedTabID, store.item(current)?.isEmptyTab == false else { return false }
+        if case .switchToTab(let id)? = s?.kind {
+            guard id != current, store.spaceID(ofItem: id) == store.spaceID(ofItem: current) else { return false }
+            store.recordQuerySelection(query: commandBar.query, url: s?.url ?? "")
+            return openInSplit(tab: id)
+        }
+        guard store.paneTabIDs(for: current).count < store.splitPaneLimit else {
+            toast("Cannot Add New Pane")
+            return true
+        }
+        guard let url = pageURL(s, typed: typed) else { return false }
+        store.recordQuerySelection(query: commandBar.query, url: url)
+        return store.addEmptyPane(nextTo: current, placement: .end, url: url) != nil
+    }
+
+    /// MainWindowController.openInBackground: ⌘Return's new tab behind the page, the bar still open.
+    private func openInBackground(_ s: Suggestion?, typed: String) -> Bool {
+        guard let url = pageURL(s, typed: typed) else { return false }
+        store.recordQuerySelection(query: commandBar.query, url: url)
+        if let existing = store.reusableTab(for: url, in: store.focusedSpaceID, fresh: true) {
+            store.selectTab(existing)
+            return true
+        }
+        let tab = store.createTab(url: url, select: false, fresh: true)
+        store.markUnread(tab.id, false)
+        order("load", id: tab.id)
+        return true
+    }
+}

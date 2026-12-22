@@ -1,0 +1,262 @@
+import CraCore
+import Foundation
+import Observation
+
+/// What the windows share: the Mac app's own store and what the engine reports. Each window is a `Shell`.
+@MainActor
+@Observable
+final class Shared {
+    static var running: Shared?
+
+    @ObservationIgnored let store = SidebarStore()
+    @ObservationIgnored let sync: SettingsSyncService
+    @ObservationIgnored var leaving: Task<Void, Never>?
+    @ObservationIgnored let bindings = KeyBindingRegistry.shared
+    @ObservationIgnored let suggestions: SuggestionEngine
+    @ObservationIgnored var archived = AutoArchiveNotice()
+    @ObservationIgnored let downloadsFile = JSONStore<[DownloadList.Entry]>("downloads.json")
+    @ObservationIgnored let pinsFile = JSONStore<PinnedExtensions>("pinned-extensions.json")
+    @ObservationIgnored var historySearch: (id: UUID, done: ([[String: Any]]) -> Void)?
+    var systemDark = false
+    var audible: Set<UUID> = []
+    /// The pages that use the camera or microphone.
+    @ObservationIgnored var capturing: Set<UUID> = []
+    @ObservationIgnored var pictures = DesktopPictureInPicture()
+    var permissions = DesktopPermissions()
+    var downloads = DesktopDownloads()
+    /// The incognito windows' own, never saved.
+    var incognitoDownloads = DesktopDownloads()
+    /// Each loaded page's connection, for the Secure pill.
+    var connections: [UUID: ConnectionSecurity.Status] = [:]
+    var pageNavs: [UUID: PageNav] = [:]
+    /// The pages the engine has, by their tab.
+    @ObservationIgnored var pages: [UUID: StyledPage] = [:]
+    /// The windows the engine has, by their session's id.
+    var windows: [UUID: Shell] = [:]
+    /// Sessions the engine was asked a window for.
+    @ObservationIgnored private var coming: [UUID] = []
+    @ObservationIgnored var littlesComing: [UUID: LittleStart] = [:]
+    @ObservationIgnored var littlesWatched = false
+    @ObservationIgnored private var littlePlaces: [UUID: CGRect] = [:]
+    /// Of those, the ones that open with the command bar up.
+    @ObservationIgnored private var barComing: Set<UUID> = []
+    /// Which window has a tab's page (PageElsewhere).
+    @ObservationIgnored var holders: [UUID: UUID] = [:]
+    /// Just come to the front: the one in use once its call is over.
+    @ObservationIgnored var activated: UUID?
+    @ObservationIgnored private let tell: (UUID?, String) -> Void
+    @ObservationIgnored let encoder = JSONEncoder()
+    /// The watch in force: a change seen by an older one was told already.
+    @ObservationIgnored private var watch = 0
+    @ObservationIgnored private var told: [UUID: Data] = [:]
+
+    init(tell: @escaping (UUID?, String) -> Void) {
+        self.tell = tell
+        sync = SettingsSyncService(store: store, clock: LiveScheduler.shared)
+        suggestions = SuggestionEngine(store: store, bindings: bindings)
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        encoder.dateEncodingStrategy = .iso8601
+        bindings.offers = { [weak self] id in self.map { Shell.offers(id, store: $0.store) } ?? false }
+        downloads = DesktopDownloads(entries: downloadsFile.load(or: { [] }))
+        if !store.settings.restoreWindows { store.keepOnlyActiveWindow() }
+        connectHistory()
+        archivePasses()
+        startSync()
+    }
+
+    /// The window in use, else any: for what belongs to none.
+    var current: Shell? { windows[store.activeWindowID] ?? browsers.values.first ?? windows.values.first }
+    /// The windows with a session of the store's: all but the Little Windows.
+    var browsers: [UUID: Shell] { windows.filter { $0.value.little == nil } }
+
+    func order(_ verb: String, id: UUID? = nil, text: String? = nil, title: String? = nil, n: Int? = nil, in window: UUID) {
+        guard let data = try? encoder.encode(EngineOrder(run: .init(do: verb, id: id, text: text, title: title, n: n))) else { return }
+        tell(window, String(decoding: data, as: UTF8.self))
+    }
+
+    /// For the engine itself, whatever windows it has.
+    func tellEngine(_ verb: String, id: UUID? = nil, text: String? = nil, n: Int? = nil) {
+        guard let data = try? encoder.encode(EngineOrder(run: .init(do: verb, id: id, text: text, n: n))) else { return }
+        tell(nil, String(decoding: data, as: UTF8.self))
+    }
+
+    // MARK: Windows
+
+    /// The engine made a window: the session it was asked for, else one of the last run's or a new one. `fresh`: the
+    /// engine's own idea, with nothing to show yet.
+    func open(incognito: Bool) -> (shell: Shell, fresh: Bool) {
+        // Asked for in this order.
+        if !incognito, let next = coming.first(where: { id in littlesComing[id] != nil || store.prefs.windows.contains { $0.id == id && !$0.isIncognito } }),
+           let start = littlesComing.removeValue(forKey: next) {
+            coming.removeAll { $0 == next }
+            let shell = Shell(self, window: next, little: start)
+            windows[next] = shell
+            littlePlaces[next] = start.place
+            if start.page == nil { shell.within { shell.openLittleBar() } }
+            return (shell, false)
+        }
+        let first = windows.isEmpty
+        let waiting = { (w: WindowSession) in w.isIncognito == incognito && self.windows[w.id] == nil }
+        var session: WindowSession, fresh = false
+        if let asked = coming.compactMap({ id in store.prefs.windows.first { $0.id == id } }).first(where: waiting) {
+            session = asked
+            coming.removeAll { $0 == asked.id }
+        } else if let left = store.prefs.windows.first(where: waiting) {
+            session = left
+        } else {
+            session = add(incognito: incognito, blank: false, from: current)
+            fresh = true
+        }
+        let shell = Shell(self, window: session.id)
+        windows[session.id] = shell
+        store.activeWindowID = session.id
+        // A fresh install (AppDelegate.needsOnboarding).
+        if first, !incognito, !store.settings.hasSeenImportPrompt, store.allTabs().count <= 2 { shell.importFlow = ImportFlow(self, firstRun: true) }
+        if barComing.remove(session.id) != nil { shell.within { shell.openBar(.newTab) } }
+        // The last run's others.
+        if first, !incognito {
+            for w in store.prefs.windows where w.id != session.id && !coming.contains(w.id) && !w.isIncognito {
+                coming.append(w.id)
+                order("newWindow", in: session.id)
+            }
+        }
+        return (shell, fresh)
+    }
+
+    /// Where a new window goes; nothing: anywhere.
+    func place(of shell: Shell) -> CGRect {
+        shell.little != nil ? littlePlaces.removeValue(forKey: shell.window) ?? .zero : store.window(shell.window).frame.map(NSRectFromString) ?? .zero
+    }
+
+    /// The engine is asked for a window, `id`'s.
+    func ask(for id: UUID, in window: UUID) {
+        coming.append(id)
+        order("newWindow", in: window)
+    }
+
+    /// AppDelegate.openNewWindow: New Window, New Incognito Window and Blank Window; `url`: with that page, not the bar.
+    func newWindow(incognito: Bool = false, blank: Bool = false, from source: Shell, url: String? = nil) {
+        if !incognito, !blank, let hidden = hiddenWindow {
+            if let url { store.createTab(url: url, select: true, window: hidden, fresh: true) }
+            return bring(hidden, from: source)
+        }
+        let session = add(incognito: incognito, blank: blank, from: source)
+        coming.append(session.id)
+        if let url { store.createTab(url: url, in: store.focusedSpaceID(window: session.id), select: true, window: session.id, fresh: true) } else { barComing.insert(session.id) }
+        order(incognito ? "newIncognitoWindow" : "newWindow", in: source.window)
+    }
+
+    /// The last normal window, closed but kept, when no other is open.
+    private var hiddenWindow: UUID? {
+        guard !browsers.keys.contains(where: { !store.isStandalone(window: $0) }) else { return nil }
+        return store.prefs.windows.first { !store.isStandalone(window: $0.id) }?.id
+    }
+
+    private func add(incognito: Bool, blank: Bool, from source: Shell?) -> WindowSession {
+        let space = source.flatMap { $0.little == nil ? store.focusedSpaceID(window: $0.window) : nil } ?? store.focusedSpaceID(window: store.lastNormalWindowID)
+        let frame = source?.cascaded.map(NSStringFromRect), profile = store.profileID(space: space)
+        return incognito ? store.addIncognitoWindow(frame: frame, profileID: profile)
+            : blank ? store.addBlankWindow(frame: frame, profileID: profile)
+            : store.addWindow(spaceID: store.focusedSpaceID(window: store.lastNormalWindowID), frame: frame)
+    }
+
+    /// In front, opened again when it was closed.
+    func bring(_ window: UUID, from source: Shell) {
+        if windows[window] != nil { return order("activateWindow", in: window) }
+        guard !coming.contains(window) else { return }
+        coming.append(window)
+        order("newWindow", in: source.window)
+    }
+
+    /// AppDelegate.mainWindowWillClose: the last normal window is only hidden.
+    func closed(_ window: UUID) {
+        guard let shell = windows[window] else { return }
+        shell.answer(nil)
+        if shell.little != nil {
+            shell.archiveLittle()
+            windows[window] = nil
+            told[window] = nil
+            return
+        }
+        shell.within { shell.closeTheme() }
+        windows[window] = nil
+        told[window] = nil
+        holders = holders.filter { $0.value != window }
+        if store.isStandalone(window: window) || browsers.keys.contains(where: { !store.isStandalone(window: $0) }) { store.removeWindow(window) }
+        if !browsers.keys.contains(where: { store.window($0).isIncognito }) { incognitoDownloads = DesktopDownloads() }
+        if windows[store.activeWindowID] == nil, let next = browsers.keys.first { store.activeWindowID = next }
+    }
+
+    /// Gives each tab on screen's page to one window (PageElsewhere); the others show its picture.
+    private func settle() {
+        let shown = store.prefs.windows.compactMap { w in
+            windows[w.id].map { _ in (w.id, Set(store.selectedTabID(in: store.focusedSpaceID(window: w.id), window: w.id).map(store.paneTabIDs) ?? [])) }
+        }
+        for tab in shown.reduce(into: Set<UUID>(), { $0.formUnion($1.1) }) {
+            let all = shown.map { PageElsewhere.Window(id: $0.0, shows: $0.1.contains(tab), holdsPage: holders[tab] == $0.0) }
+            let active = store.activeWindowID, showing = all.filter(\.shows)
+            let next = showing.first { $0.id == active } ?? showing.first { !PageElsewhere.blurs(in: $0.id, windows: all, activeWindow: active) }
+            if let next { holders[tab] = next.id }
+        }
+    }
+
+    // MARK: Telling
+
+    /// Tells each window's state when it differs from its last, and watches what they read: the next change to any of it
+    /// tells again, once per turn of the loop.
+    func publish() {
+        watch += 1
+        let mine = watch
+        let states = withObservationTracking {
+            settle()
+            return windows.map { id, shell in
+                (id, shell.within {
+                    if shell.little == nil {
+                        shell.settlePeeks()
+                        shell.settleFloating()
+                        shell.settleSync()
+                    }
+                    return shell.state
+                })
+            }
+        } onChange: {
+            Task { @MainActor [weak self] in
+                if let self, self.watch == mine { self.publish() }
+            }
+        }
+        for (id, state) in states {
+            guard let data = try? encoder.encode(state), data != told[id] else { continue }
+            told[id] = data
+            tell(id, String(decoding: data, as: UTF8.self))
+        }
+        settlePictures()
+    }
+
+    /// `telling`: false for a call that nearly always changes nothing; what it does change is told by the watch.
+    /// Runs one of the engine's calls in its window (null: the one in use), then tells what changed.
+    static func enter<T>(_ window: UnsafePointer<CChar>?, or none: T, telling: Bool = true, _ body: @MainActor (Shell) -> T) -> T {
+        guard let shared = running else { return none }
+        let named = window.map { UUID(uuidString: String(cString: $0)) }
+        guard let shell = named.map({ $0.flatMap { shared.windows[$0] } }) ?? shared.current else { return none }
+        let before = shared.store.activeWindowID
+        let result = shell.within { body(shell) }
+        // A page incognito can't show went to a normal window (createTab).
+        let active = shared.store.activeWindowID
+        if active != before, active != shell.window { shared.bring(active, from: shell) }
+        if let activated = shared.activated { shared.store.activeWindowID = activated }
+        shared.activated = nil
+        if telling { shared.publish() }
+        return result
+    }
+
+    func stop() {
+        for shell in windows.values {
+            shell.archiveLittle()
+            shell.within { shell.closeTheme() }
+        }
+        store.flushSaves()
+        bindings.flushSaves()
+        sync.flushSaves()
+        waitForPersistenceWrites()
+    }
+}

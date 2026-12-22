@@ -1,0 +1,74 @@
+import CraCore
+import Foundation
+
+/// Settings ▸ Sync (UI/Settings/SyncSection.swift): the Mac's own sync service, on a folder Dropbox, Syncthing or the like
+/// keeps the same on every computer.
+extension Shared {
+    /// AppDelegate's, once the store is loaded.
+    func startSync() {
+        sync.keybindingsChanged = { [weak self] in self?.bindings.reloadOverrides() }
+        sync.start()
+    }
+
+    /// From the windows: the service looks in its folder as Cra comes forward, and seldom behind other apps. Going from one of
+    /// Cra's windows to another isn't leaving.
+    func became(active: Bool) {
+        leaving?.cancel()
+        leaving = nil
+        guard !active else { return sync.appBecame(active: true) }
+        leaving = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(500))
+            if !Task.isCancelled { self?.sync.appBecame(active: false) }
+        }
+    }
+}
+
+extension Shell {
+    var syncState: DesktopSync {
+        let sync = shared.sync
+        var state = DesktopSync(error: sync.error, asks: sync.pendingChoice != nil, arriving: sync.awaitingDownload, lastSync: sync.lastSync,
+                                otherDevices: sync.otherDevices, transferring: sync.transferring, notice: syncNotice)
+        if case .folder(let path)? = sync.location { state.folder = path }
+        return state
+    }
+
+    /// The Mac's alert stands over Sync until it is answered, a relaunch later too.
+    func settleSync() {
+        guard settingsPage == .general, asking == nil, let found = shared.sync.pendingChoice else { return }
+        ask(.useOtherSidebar(found)) { [weak self] n, _ in
+            guard let sync = self?.shared.sync, sync.pendingChoice != nil else { return }
+            switch n {
+            case 0: sync.useRemote()
+            case 1: sync.useLocal()
+            default: sync.disable()
+            }
+        }
+    }
+
+    func pick(_ what: DesktopSync.Pick) { shared.order("pickFolder", text: what.title, title: what.rawValue, in: window) }
+
+    /// From the engine: the folder picked for `title`.
+    func picked(_ command: ShellCommand) -> Bool {
+        guard let what = command.title.flatMap(DesktopSync.Pick.init), let path = command.path, path.hasPrefix("/") || path.dropFirst().hasPrefix(":") else { return false }
+        let url = URL(fileURLWithPath: path, isDirectory: true), sync = shared.sync
+        syncNotice = nil
+        switch what {
+        case .sync: if case .failed(let reason) = sync.enable(folder: url) { syncNotice = reason }
+        case .export:
+            sync.export(to: url) { [weak self] failed in
+                let shown = DesktopSync.shown(path)
+                self?.syncNotice = failed.map { "Not exported: \($0)" } ?? "Exported to \(shown)/Cra."
+            }
+        case .import:
+            sync.summary(ofBundleIn: url) { [weak self] found in
+                guard let self else { return }
+                guard let found else { return self.syncNotice = "The folder holds no Cra settings." }
+                self.ask(.importSettings(found)) { [weak self] n, _ in
+                    guard n == 0 else { return }
+                    sync.importBundle(from: url) { [weak self] failed in self?.syncNotice = failed ?? "Settings imported." }
+                }
+            }
+        }
+        return true
+    }
+}

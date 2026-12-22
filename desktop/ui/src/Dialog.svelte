@@ -1,0 +1,101 @@
+<!-- Arc's confirmation sheet (AppDialog.swift, DialogComponents.swift): sizes are the Mac's, colours DialogPalette's (dialog.json). -->
+<script lang="ts">
+  import icon from "../../../resources/app-icons/original.png?url";
+  import mark from "../../../resources/brand/cra-mark@2x.png?url";
+  import type { Command, DialogState } from "./host";
+  import colours from "./dialog.json";
+  import Icon from "./Icon.svelte";
+
+  let { dialog, send }: { dialog: DialogState; send: (c: Command) => void } = $props();
+  // svelte-ignore state_referenced_locally
+  let text = $state(dialog.input ?? "");
+  const named = $derived(dialog.input !== undefined);
+  const enabled = (b: DialogState["buttons"][number]) => b.key !== "↩" || (!dialog.held && (!dialog.requiresInput || !!text.trim()));
+  const press = (n: number) => send(named ? { do: "dialog", n, title: text } : { do: "dialog", n });
+  const vars = Object.entries(colours).map(([name, value]) => `--${name}: ${value}`).join("; ");
+  const focus = (node: HTMLElement): void => { node.focus(); if (node instanceof HTMLInputElement) node.select(); };
+  function key(event: KeyboardEvent) {
+    // An input method's Return commits its word, and its Esc cancels it.
+    if (event.isComposing || event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return;
+    const button = event.key === "Enter" ? dialog.buttons.find((b) => b.key === "↩") : event.key === "Escape" ? dialog.buttons.find((b) => b.key === "ESC") ?? (dialog.buttons.length === 1 ? dialog.buttons[0] : undefined) : undefined;
+    if (event.key !== "Enter" && event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (button && enabled(button)) press(button.n);
+  }
+  const [top, message, input, buttons] = $derived(dialog.spacing);
+</script>
+
+{#snippet row(leading: boolean)}{#each dialog.buttons.filter((b) => b.leading === leading) as b (b.n)}
+  <button class={[b.style, { leading, off: !enabled(b) }]} disabled={!enabled(b)} aria-label={b.title} onclick={() => press(b.n)}>{b.title}{#if b.key}<kbd>
+    {#if b.key === "↩"}<svg width="15" height="11" viewBox="0 0 15 11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.500 1v3.500a2 2 0 0 1-2 2H2M4.700 3.700 1.800 6.500l2.900 2.800" /></svg>{:else}{b.key}{/if}</kbd>{/if}</button>
+{/each}{/snippet}
+
+<svelte:window onkeydowncapture={key} />
+<div class="veil" role="presentation" style={vars}>
+  <div class="card" role="alertdialog" aria-modal="true" aria-label={dialog.title} tabindex="-1" style:padding-top="{top}px" {@attach named ? () => {} : focus}>
+    <div class="details">
+      {#if dialog.icon === "mark"}<img class="mark" src={mark} alt="" />
+      {:else if dialog.icon === "application"}<img class="application" src={icon} alt="" />
+      {:else if dialog.icon === "extensionInstall"}
+        <div class="icons" aria-hidden="true"><img class="cra" src={icon} alt="" />
+          <svg width="25.5" height="20.5" viewBox="0 0 25.5 20.5" fill="none" stroke="var(--arrow)" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M24.375 10.25H1.125M11.250 1.125 1.125 10.250l10.125 9.125" /></svg>
+          {#if dialog.picture}<img class="extension" src="data:image/png;base64,{dialog.picture}" alt="" />{:else}<span class="extension none"><Icon name="puzzle" size={26} /></span>{/if}</div>
+      {/if}
+      <h2 class={dialog.icon}>{dialog.title}</h2>
+      {#if dialog.message}<p style:margin-top="{message}px">{dialog.message}</p>{/if}
+      {#if dialog.heading}
+        <div class="box" style:margin-top="{message}px">{dialog.heading}
+          <ul>{#each dialog.lines as l, i (i)}<li>{l.line}{#each l.details as d, n (n)}<small>{d}</small>{/each}</li>{/each}</ul>
+        </div>
+      {/if}
+    </div>
+    {#if named}<input bind:value={text} aria-label={dialog.title} style:margin-top="{input}px" spellcheck="false" autocomplete="off" {@attach focus} />{/if}
+    <footer style:margin-top="{buttons}px">{@render row(true)}<i></i>{@render row(false)}</footer>
+  </div>
+</div>
+
+<style>
+  .veil { position: absolute; inset: 0; z-index: 12; display: grid; place-items: center; background: light-dark(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.4)); animation: veil 0.2s ease-out; }
+  .card { box-sizing: border-box; width: 450px; max-width: 100vw; padding: 0 38.5px 28px; border-radius: 16px; outline: 0; background: var(--card); box-shadow: 0 16px 60px rgb(0 0 0 / 0.4), inset 0 0 0 1px light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.2)), 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.15), transparent); animation: drop 0.2s ease-out; }
+  @keyframes veil { from { opacity: 0; } }
+  @keyframes drop { from { opacity: 0; transform: translateY(-8px); } }
+  .details { max-height: max(140px, 100vh - 250px); overflow: hidden auto; }
+  .details > img { display: block; }
+  img.mark { width: 56px; height: 56px; margin: 2.5px; }
+  img.application { width: 62px; height: 62px; margin: 0; }
+  .icons { display: flex; align-items: center; height: 62px; }
+  .icons .cra { width: 77px; height: 77px; margin: -7.500px; }
+  .icons svg { flex: none; margin: 0 17.750px 0 18.500px; }
+  .extension { width: 62px; height: 62px; }
+  .none.extension { box-sizing: border-box; display: grid; place-items: center; border: 7.750px solid var(--card); border-radius: 17px; background: var(--listFill); color: var(--arrow); }
+  h2 { margin: 17.500px 0 0; font-size: 17.500px; line-height: 21px; font-weight: 600; color: var(--title); overflow-wrap: anywhere; }
+  h2.application { margin-top: 18px; }
+  h2.extensionInstall { margin-top: 16.500px; }
+  h2.none { margin-top: 0; }
+  p { margin: 0; font-size: 14px; line-height: 17.700px; color: var(--body); }
+  .box { padding: 9px 10px 7px; border-radius: 8px; font-size: 13px; line-height: 16px; color: var(--body); background: var(--listFill); }
+  ul { margin: 0; padding: 0; list-style: none; }
+  li { position: relative; margin-top: 4px; padding-left: 17px; overflow-wrap: anywhere; }
+  li::before { content: "•"; position: absolute; left: 7px; }
+  small { display: block; margin-top: 2px; font-size: 12px; line-height: 15px; }
+  input { box-sizing: border-box; width: 100%; height: 37px; padding: 0 12px; border: 1px solid var(--fieldEdge); border-radius: 6px; outline: 0; font: 14px var(--font); color: var(--fieldText); background: var(--fieldFill); user-select: text; }
+  footer { display: flex; gap: 7px; margin-inline: -10.500px; }
+  footer i { flex: 1; margin-right: -7px; }
+  button { --hover: transparent; flex: none; display: flex; align-items: center; gap: 9px; box-sizing: border-box; height: 37px; padding: 0 11px 0 11.500px; border: 1px solid var(--secondaryEdge); border-radius: 8px; font-size: 13px; letter-spacing: -0.1px; font-weight: 500; white-space: nowrap; color: var(--label);
+    background: linear-gradient(var(--hover), var(--hover)) border-box var(--secondaryFill); box-shadow: 0 1.500px 0 var(--secondaryLip); transition: --hover 0.1s ease-out; }
+  .secondary:hover { --hover: light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.1)); }
+  .leading { flex: 0 1 auto; display: block; overflow: hidden; text-overflow: ellipsis; }
+  .accent { color: #fff; border-color: var(--accentEdge); background-color: var(--accentFill); box-shadow: 0 1.500px 0 var(--accentLip); }
+  .destructive { color: #fff; border-color: var(--destructiveFill); background-color: var(--destructiveFill); box-shadow: 0 1.500px 0 var(--destructiveLip); }
+  :is(.accent, .destructive):hover:not(.off) { --hover: rgb(0 0 0 / 0.1); }
+  kbd { display: grid; place-items: center; box-sizing: border-box; min-width: 35px; height: 20px; border: 1px solid transparent; border-radius: 5px; font: 700 11px/1 var(--font); color: var(--secondaryKey); background: var(--secondaryBadge); }
+  :is(.accent, .destructive) kbd { min-width: 28px; }
+  .accent kbd { color: #ededff; border-color: #6b71fe; background: var(--accentBadge); }
+  .destructive kbd { color: #fff; border-color: #fa624c; background: #f74c31; }
+  /* Navy on the dark card; on the light one its own colours, faded. */
+  .off.accent { color: light-dark(#fff, #5b5c7f); border-color: light-dark(#5b61fd, transparent); background-color: light-dark(#3239fb, #1c1d4c); box-shadow: 0 1.500px 0 light-dark(#3438b2, #1d2259); }
+  .off kbd, .off.accent kbd { color: light-dark(#ededff, #5f6193); border-color: light-dark(#6b71fe, transparent); background: light-dark(#464dfb, #222469); }
+  @media (prefers-color-scheme: light) { .off { opacity: 0.4; } }
+  @media (prefers-reduced-motion: reduce) { .veil, .card { animation: none; } }
+</style>

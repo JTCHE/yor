@@ -1,0 +1,264 @@
+// The shell behind the interface: desktop/shell/Shell.swift through the engine. `ShellState` and `Command` are its
+// ShellState and ShellCommand.
+export interface Row {
+  id: string; title: string; url?: string; folder: boolean; children: Row[];
+  expanded?: boolean; unread?: boolean; audible?: boolean; muted?: boolean; away?: boolean; renamed?: boolean;
+  /** Its own icon, a PNG in base64; `inked`: black, light in a dark space. */
+  icon?: string; inked?: boolean;
+  /** A split, its panes the children; `named`: it shows its own name or icon in their place. */
+  split?: { vertical: boolean; named: boolean; name?: string; emoji?: string; symbol?: string; full: boolean };
+  /** A folder's glyph: "folder:star" (Arc's own), an SF Symbol's name or "emoji:🌱". */
+  look?: { icon?: string; alone?: boolean; style?: "white" | "black" };
+  /** What a closed folder keeps in sight, and where each one is. */
+  peeked?: { row: Row; list: string; index: number }[];
+}
+export interface Palette {
+  dark: boolean; ground: string; grain?: { texture: string; opacity: number; blend: "multiply" | "screen" | "hard-light" }; ink: string; secondaryInk: string; hover: string; selected: string; separator: string; pill: string;
+  pillHover: string; address: string; placeholder: string; sectionTitle: string; clear: string; rowGlyph: string; rowClose: string; badge: string; emptyCard: string; addFill: string; addInk: string; railLines: string; railInside: string; folderTint: string; folderFill: string; folderBack: string; floatingDark: boolean;
+}
+/** SpaceIcon: `symbol` is an SF Symbol's name, `image` a PNG in base64, `tinted` in the theme's ink. */
+export interface IconOf { emoji: string; symbol?: string; image?: string; tinted?: boolean }
+export interface Space extends IconOf {
+  id: string; title: string; palette: Palette; selectedTab?: string;
+  favoritesList: string; pinnedList: string; todayList: string; favorites: Row[]; pinned: Row[]; today: Row[];
+}
+export interface BarRow {
+  id: string; kind: "command" | "search" | "page" | "tab" | "space"; title: string; detail: string; url?: string; symbol?: string;
+  trailing?: string; pill?: string; emoji?: string; arrow: boolean; deletable: boolean;
+}
+export interface Bar {
+  placeholder: string; query: string; push: { version: number; text: string; selected: boolean };
+  preview?: string; previewVersion: number; completion?: string; selected: number; rows: BarRow[]; places: number;
+  scope?: string; hint?: string; selection: string; fieldSelection: string;
+}
+export interface SettingRow { id: string; title: string; detail: string; value: string; options?: { value: string; title: string }[]; button?: string;
+  buttons?: { value: string; title: string }[]; busy?: boolean;
+  /** A row that only tells something, and in red. */
+  note?: string; failed?: boolean }
+/** "adaway", "anudeep" or a list's address. */
+export interface BlockListRow { id: string; name: string; detail: string; on: boolean; count?: string; fetching: boolean; failure?: string; removable: boolean }
+export interface BlockListsState {
+  builtIn: BlockListRow[]; groups: { title: string; selected: number; open: boolean; rows: BlockListRow[] }[]; custom: BlockListRow[]; canUpdate: boolean;
+  problem?: string;
+  /** Goes up with each list added. */
+  taken: number;
+  failure?: string; personalOn: boolean; personal: string; personalCount?: string;
+}
+export interface ShortcutRow { id: string; name: string; keys: string[]; custom: boolean; priority: string; conflicts: string[] }
+export type LibraryPage = "media" | "downloads" | "easels" | "spaces" | "boosts" | "archive";
+export type LibraryAct = "open" | "show" | "leave" | "search" | "more" | "filter" | "chip" | "restore" | "view" | "remove" | "copyLink" | "openFolder" | "moveSpace";
+export interface LibraryRow { id: string; title: string; detail: string; url?: string; download?: Download; tip?: string }
+/** The Library in the sidebar's place (Shell+Library.swift). */
+export interface LibraryState {
+  page: LibraryPage; pages: { id: LibraryPage; title: string }[]; fromHidden: boolean; prompt: string; query: string; hasFilter: boolean; filterActive: boolean;
+  filter?: { title: string; questions: { title: string; chips: { id: string; label: string; on: boolean }[] }[] };
+  days: { day: string; rows: LibraryRow[] }[]; more: boolean; empty?: { title: string; detail?: string }; canClear: boolean;
+}
+export interface EnginesState {
+  list: { id: string; name: string; keyword: string; address: string }[];
+  problem?: string;
+  /** For an address with no %s. */
+  hint: string;
+  /** Goes up with each one added or changed. */
+  taken: number;
+  /** The extension that sets the engine, and what was picked. */
+  blocked?: { name: string; engine: string };
+}
+export interface ImportItem { title: string; icon?: string; folder?: number }
+/** The first launch's steps around the import (Shell+Onboarding.swift). */
+export interface OnboardingState {
+  intro: boolean; neighbours: string[]; isDefault: boolean; setDefault: boolean; atLogin: boolean; adAway: boolean; anudeep: boolean;
+  pins: { host: string; name: string; icon?: string; on: boolean }[]; swatches: [string, string][]; swatch?: number;
+  layouts: { id: string; title: string; detail: string }[]; layout: string; palette: Palette;
+}
+/** The import window (Shell+Import.swift). */
+export interface ImportState {
+  step: "cover" | "defaultBrowser" | "privacy" | "source" | "unlock" | "file" | "spaces" | "progress" | "result" | "pins" | "personalize" | "outro"; browsers: { id: string; name: string; here: boolean }[]; browser?: string; name: string;
+  spaces: { id: number; title: string; emoji: string; tabs: number; on: boolean }[]; extras: { id: string; title: string; detail: string; on: boolean }[]; profiles: { id: string; name: string; on: boolean }[];
+  preview?: { title: string; emoji: string; on: boolean; palette: Palette; favorites: ImportItem[]; pinned: ImportItem[]; today: ImportItem[] }; colours?: string[]; accent?: string;
+  tiles: { id: string; title: string; detail: string; state: "waiting" | "working" | "done" | "failed"; skipped: { title: string; url: string; reason: string }[]; text: string }[];
+  onboarding?: OnboardingState;
+  ready: boolean; busy: boolean; finished: boolean; succeeded: boolean; problem?: string; takes: string; file?: string;
+}
+export interface SettingsState {
+  /** Block lists ▸ Advanced…, while it is open. */
+  blockLists?: BlockListsState;
+  engines?: EnginesState;
+  page: string; pages: { id: string; title: string }[]; sections: { title?: string; rows: SettingRow[]; footnote?: string }[];
+  shortcuts?: ShortcutRow[]; priorities?: { id: string; title: string; subtitle: string }[];
+}
+export interface ThemeEditorState {
+  light: boolean; knobs: { colour: string; x: number; y: number }[]; hex: string; canAdd: boolean; canRemove: boolean; appearance: string; page: number; pages: string[][][];
+  controls: boolean; intensity: number; wave: number; thumb: number[]; noise: number; lit: boolean[]; grain?: { texture: string; opacity: number; size: number };
+}
+export interface SwitcherState { cards: { id: string; title: string; url?: string; space?: string }[]; selected: number; dark: boolean; highlight: string }
+export interface ShellState {
+  window: string; incognito: boolean;
+  /** Its one space is its own: an incognito or Blank Window. */
+  standalone: boolean;
+  /** Tabs on screen here whose page another window has. */
+  elsewhere: string[];
+  focusedSpace: string; spaces: Space[]; sidebar: boolean; sidebarWidth: number;
+  /** The hidden sidebar, out over the page: at once when `placed`, else on `spring` (stiffness, damping, velocity). */
+  floating?: { placed: boolean; edge: number; spring: number[]; margin: number; corner: number };
+  /** The row the keyboard is on, or "newTab". */
+  ring?: string;
+  /** Goes up as the open tab's row is to be brought into sight. */
+  reveals: number;
+  bar?: Bar; toast?: { n: number; text: string; tab?: string }; renaming?: string; makingSpace: boolean; settings?: SettingsState; importing?: ImportState; dialog?: DialogState; switcher?: SwitcherState; theme?: ThemeEditorState; permission?: PermissionState; downloads: { progress?: number; rows?: Download[] };
+  siteControls?: SiteControlsState;
+  /** The panes on screen, in the panes' area; none for a page alone with no bar. */
+  panes?: PanesState;
+  /** The panes just told go to their places over 0.2 s: `n` is new each time. */
+  library?: LibraryState;
+  slide?: { n: number; curve: number[] };
+  peek?: PeekState;
+  /** This is a Little Window, and has no sidebar. */
+  little?: LittleState;
+  /** Goes up with each Expand: the page swells and settles. */
+  pops: number;
+  back: boolean; forward: boolean; loading: boolean;
+}
+export interface Place { x: number; y: number; width: number; height: number }
+export interface BarItem { kind: "back" | "forward" | "reload" | "extension" | "toggleSidebar" | "sites" | "addSplit" | "options" | "close" | "none"; enabled: boolean; id?: string; onHover: boolean }
+export interface PaneBarState { left: BarItem[]; right: BarItem[]; lead: string; host: string; path: string; loading: boolean; fill?: string; ink?: string; dim?: string; hover?: string; rule?: string }
+export interface PaneMenuRow { action: string; title: string; on?: boolean; under?: PaneMenuRow[] }
+export interface PaneState { id: string; title: string; frame: Place; focused: boolean; empty: boolean; bar?: PaneBarState; options: PaneMenuRow[][] }
+export interface PanesState {
+  panes: PaneState[]; pins: Tile[]; dividers: { frame: Place; sideways: boolean }[]; pill: number; pillHover: number; ring?: string; ringed?: string; glow: boolean;
+  region?: { frame: Place; label?: string }; replaces?: string;
+}
+/** The Peek over the page (Shell+Peek.swift); `origin` and `target` (x, y, width, height) are where it grows from and goes to, the whole area when there is none. */
+/** A Little Window (Shell+Little.swift): `card` is only its command bar. */
+export interface LittleState {
+  id?: string; url: string; card: boolean; host?: string; insecure: boolean; space: string; keys?: string; chevron: boolean; tones: { light: boolean } & Record<string, string | boolean>;
+  menu?: { id: string; title: string; emoji: string; fill: string; ink: string }[]; extensions: { id: string; name: string; icon?: string }[]; extensionsOpen: boolean;
+  download?: Download; backKeys?: string; copyKeys?: string;
+}
+export interface PeekState {
+  id: string; url: string; title: string; phase: "finding" | "opening" | "shown" | "asking" | "leaving"; origin?: number[]; target?: number[];
+  hold?: { call: boolean; help: string }; press?: { control: string; n: number }; bar?: PaneBarState; fill: string; ink: string;
+}
+/** `icon` is a PNG in base64, 28 px with its badge; `menu` rows without an action only say something. */
+export interface Tile { id: string; name: string; icon?: string; pinned: boolean; ringed: boolean; menu: { action: string; title: string }[][] }
+export interface SiteControlsState { tiles: Tile[]; more: { action: string; title: string }[][]; settings: { id: string; title: string; detail: string; on: boolean }[]; secure: boolean; accent?: string }
+export interface Download { id: string; name: string; line: string; picture: "file" | "badge" | "none"; progress?: number; path?: string; menu: { action: string; title: string }[][] }
+/** A sheet over the window (CraCore's DesktopDialog.Look); `spacing`: over the content, the message or box, the field, the buttons. */
+export interface DialogState {
+  title: string; message: string; heading?: string; lines: { line: string; details: string[] }[]; icon: "mark" | "application" | "extensionInstall" | "none"; picture?: string;
+  input?: string; requiresInput: boolean; held: boolean; spacing: [number, number, number, number];
+  buttons: { n: number; title: string; key: string; style: "accent" | "destructive" | "secondary"; leading: boolean }[];
+}
+/** A page's request: `question` in the popover, `message` in the card; `symbol` is PermissionPrompt.symbol's. */
+export interface PermissionState { n: number; question: string; message: string; symbol: string }
+
+export type Command =
+  | { do: "openTab"; url: string }
+  | { do: "selectTab" | "closeTab" | "pinTab" | "unpinTab" | "favoriteTab" | "focusSpace" | "toggleFolder"; id: string }
+  | { do: "createSpace"; title: string; emoji: string }
+  /** One of `emoji`, `title` (a symbol) and `path` (a picture, tinted when `on`), or none of them. */
+  | { do: "setIcon"; id: string; emoji?: string; title?: string; path?: string; on?: boolean } | { do: "tintIcon"; id: string; on: boolean }
+  | { do: "cancelSpace" }
+  /** `title`: open, close, update, turn, add, remove or personal; `url`: the list, the address or the filters. */
+  | { do: "blockLists"; title: string; url?: string; on?: boolean }
+  | { do: "importing"; title: string; url?: string; name?: string; n?: number; on?: boolean }
+  /** A command of the Mac's KeyBindingRegistry, by its id. */
+  | { do: "perform"; title: string }
+  /** A row's menu (Shell+Menu.swift); `url` is the space it goes to. */
+  | { do: "act"; id: string; title: string; url?: string }
+  | { do: "renameItem"; id: string; title?: string }
+  /** `url` is the list's or the folder's id. */
+  | { do: "moveItem"; id: string; url: string; n?: number }
+  | { do: "barQuery"; title: string; on: boolean }
+  | { do: "barMove" | "barPick" | "barDelete"; n: number }
+  | { do: "barHover"; n: number; x: number; y: number }
+  | { do: "barReturn"; on: boolean; title?: "split" }
+  | { do: "barTab" | "barLeaveScope" | "barEscape" | "barClose" | "barScrolled" }
+  | { do: "systemDark"; on: boolean }
+  | { do: "permission"; n: number; on: boolean }
+  /** The sheet's button `n`, with its field's text. */
+  | { do: "dialog"; n: number; title?: string }
+  | { do: "downloadsOpen" | "siteControls"; on: boolean }
+  /** `title` done to the extension `url`, or to the shown page (Shell+SiteControls.swift). */
+  | { do: "extensionAct"; title: string; url: string }
+  | { do: "siteAct"; title: string }
+  /** To the engine: where the site controls button is, which an extension's popup hangs from; nothing while there is none. */
+  | { do: "sites"; at: number[][] }
+  | { do: "downloadAct"; title: string; url: string }
+  | { do: "switcherHover" | "switcherPick"; n: number }
+  | { do: "switcherCancel" | "closeTheme" }
+  | { do: "openTheme"; id: string }
+  /** Does `title` to the open theme editor (Shell+Theme.swift). */
+  | { do: "theme"; title: string; n?: number; x?: number; y?: number; url?: string }
+  | { do: "openSettings" | "resetShortcut"; title: string }
+  | { do: "closeSettings" | "resetShortcuts" }
+  | { do: "setSetting" | "setShortcutPriority"; title: string; url: string }
+  /** `n`: the key's code, `x`: its modifiers; neither leaves the command without keys. */
+  | { do: "setShortcut"; title: string; n?: number; x?: number }
+  /** The room there is for the panes (Shell+Split.swift). */
+  | { do: "paneArea"; x: number; y: number }
+  /** The divider `n`, `x` from where it was pressed. */
+  | { do: "divider"; title: "drag" | "even" | "end"; n?: number; x?: number }
+  /** Does `title` to a pane: its bar's buttons and its menu. */
+  | { do: "paneAct"; id: string; title: string }
+  /** The tab `id` over the panes at (`x`, `y`), or no more; then let go there. */
+  | { do: "paneDrag"; id: string; x?: number; y?: number }
+  | { do: "paneDrop"; id: string }
+  /** What happens to the Peek `id`, and its bar's buttons (`on`: Expand with Ctrl held). */
+  | { do: "peek"; id: string; title: string; on?: boolean }
+  /** `title` done to this Little Window; `url` is the space it opens in. */
+  | { do: "little"; title: string; url?: string }
+  /** To the engine: where the Peek's page goes, and whether it is seen; how the other pages stand. */
+  | { do: "peekPlace"; id: string; at: number[][]; on: boolean }
+  | { do: "pageScale"; x: number; y: number }
+  /** The pane `id` let go at (`x`, `y`) by its bar. */
+  | { do: "paneMove"; id: string; x: number; y: number }
+  /** The tab `id` on the middle of the row `url`, on its left half when `on`. */
+  | { do: "combine"; id: string; url: string; on: boolean }
+  /** To the engine: a key pressed in the interface, or a modifier let go, as cra_shell_key takes it. */
+  | { do: "key"; code: number; modifiers: number; up?: true }
+  /** To the engine: where the page goes in the window, in CSS pixels. */
+  | { do: "pageBounds"; x: number; y: number; width: number; height: number }
+  /** To the engine: the interface comes in front of the page (the command bar, a menu), or goes back behind it. */
+  | { do: "overlay"; on: boolean }
+  /** To the engine: the interface is in front, but the page keeps the keyboard, and the pointer but over `at`. */
+  | { do: "notice"; at: number[][] }
+  /** To the engine: where the window can be dragged, but for the controls there. */
+  | { do: "drag"; at: number[][]; but: number[][] }
+  /** This window is the one in use: it gets its pages back. */
+  | { do: "activateWindow" }
+  /** A menu hangs from the sidebar. */
+  | { do: "sidebarHold"; on: boolean }
+  /** Its edge: "begin", "drag" `x` from there at `y` px/s, "end", or "reset" to its default. */
+  | { do: "sidebarResize"; title: string; x?: number; y?: number }
+  /** A key with the ring on a row, and what ends it. */
+  | { do: "engine"; title: "add" | "edit" | "remove" | "clear" | "turnOff" | "cancel"; id?: string; url?: string; name?: string; keyword?: string }
+  | { do: "library"; title: LibraryAct; id?: string; url?: string; on?: boolean; n?: number }
+  | { do: "ring"; title: string } | { do: "ringEnd" }
+  | { do: "closeWindow" | "minimizeWindow" | "zoomWindow" };
+
+export interface Host {
+  send(command: Command): void;
+  listen(told: (state: ShellState) => void): void;
+}
+
+declare global {
+  interface Window {
+    /** The engine (engine/chromium/cra_desktop), at chrome://cra; it calls onState. */
+    craEngine?: { send(json: string): void; onState?: (json: string) => void };
+    chrome?: { send?: (message: string, args: string[]) => void };
+  }
+}
+
+/** The engine's host, or nothing in a plain browser. */
+export function engineHost(): Host | undefined {
+  if (location.protocol === "chrome:" && !window.craEngine) {
+    window.craEngine = { send: (json) => window.chrome?.send?.("cra", [json]) };
+  }
+  const engine = window.craEngine;
+  if (!engine) return undefined;
+  return {
+    send: (command) => engine.send(JSON.stringify(command)),
+    listen: (told) => { engine.onState = (json) => told(JSON.parse(json) as ShellState); engine.send('{"do":"ready"}'); },
+  };
+}

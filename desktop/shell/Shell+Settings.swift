@@ -1,0 +1,103 @@
+import CraCore
+import Foundation
+
+/// Settings as the interface draws them: the page in view, and on Shortcuts the commands with their keys.
+struct SettingsState: Encodable {
+    struct PageRow: Encodable { var id: DesktopSettings.Page; var title: String }
+    struct ShortcutRow: Encodable {
+        var id: String
+        var name: String
+        /// As this keyboard writes them: "Ctrl+Shift+T".
+        var keys: [String]
+        var custom: Bool
+        var priority: ShortcutPriority
+        /// Other commands on the same keys.
+        var conflicts: [String]
+    }
+    struct Priority: Encodable { var id: ShortcutPriority; var title: String; var subtitle: String }
+
+    var page: DesktopSettings.Page
+    var pages: [PageRow]
+    var sections: [DesktopSettings.Section]
+    var shortcuts: [ShortcutRow]?
+    var priorities: [Priority]?
+    var engines: EnginesState?
+    var blockLists: BlockListsState?
+}
+
+extension Shell {
+    var settingsState: SettingsState? {
+        guard let page = settingsPage else { return nil }
+        return SettingsState(page: page, pages: DesktopSettings.Page.allCases.map { .init(id: $0, title: $0.title) },
+                             sections: DesktopSettings.sections(page, store.settings, engine: page == .general ? engineChoice : nil, listsInUse: page == .privacy ? BlockLists.shared.inUse : nil,
+                                                                browsers: page == .general ? ImportSource.allCases.filter { !$0.kind.takesExportedFile && $0.isAvailable }.map(\.name) : [],
+                                                                sync: page == .general ? syncState : nil), shortcuts: page == .shortcuts ? shortcutRows : nil,
+                             priorities: page == .shortcuts ? ShortcutPriority.allCases.map { .init(id: $0, title: $0.title, subtitle: $0.subtitle) } : nil,
+                             engines: page == .general ? enginesState : nil, blockLists: blockListsState)
+    }
+
+    /// ShortcutsPane's list: every command this app has, by name.
+    private var shortcutRows: [SettingsState.ShortcutRow] {
+        let actions = bindings.actions.filter { $0.section != .help && offers($0.id) }
+        let presses = actions.map { action in (action, action.shortcuts.map(DesktopKeys.press)) }
+        return presses.map { action, keys in
+            .init(id: action.id, name: action.name, keys: keys.map(\.display), custom: bindings.isOverridden(action.id),
+                  priority: bindings.priority(of: action.id),
+                  conflicts: keys.first.map { key in presses.filter { $0.0.id != action.id && $0.1.contains(key) }.map(\.0.name) } ?? [])
+        }.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    /// The engine asks where, over this window. `reveal`: and shows the file in its folder.
+    private func save(_ text: String, as name: String, reveal: Bool) {
+        // A test's, in place of the dialog, as on the Mac.
+        if ProcessInfo.processInfo.environment["CRA_TEST_EXPORT_DATA"] == "1" {
+            try? text.write(to: AppPaths.file("data-export.\((name as NSString).pathExtension)"), atomically: true, encoding: .utf8)
+            return
+        }
+        shared.order("saveFile", text: text, title: name, n: reveal ? 1 : 0, in: window)
+    }
+
+    func run(settings command: ShellCommand) -> Bool {
+        switch command.do {
+        case .openSettings:
+            guard let page = DesktopSettings.Page(rawValue: command.title ?? DesktopSettings.Page.general.rawValue) else { return false }
+            settingsPage = page
+            showsBlockLists = false
+        case .closeSettings: (settingsPage, engineProblem, engineWaiting, syncNotice) = (nil, nil, nil, nil)
+        case .setSetting where command.title == "blockLists": showsBlockLists = true
+        case .setSetting where command.title == "importData": perform("importData")
+        case .setSetting where command.title == "exportSpaces": save(SidebarExport.bookmarksHTML(store), as: SidebarExport.fileName(), reveal: true)
+        case .setSetting where command.title == "exportData": save(ArcDataExport.markdown(store.document), as: ArcDataExport.fileName, reveal: false)
+        case .setSetting where command.title == "clearData":
+            settingsPage = nil
+            store.createTab(url: BrowsingDataClear.pageURL)
+        case .setSetting where command.title == DesktopSync.stop: shared.sync.disable()
+        case .setSetting where command.title.flatMap(DesktopSync.Pick.init) != nil: if let what = command.title.flatMap(DesktopSync.Pick.init) { pick(what) }
+        case .folderPicked: return picked(command)
+        case .setSetting where command.title == "searchEngine": return pickEngine(command.url ?? "")
+        case .setSetting:
+            guard let id = command.title, let value = command.url, let changed = DesktopSettings.setting(id, to: value, in: store.settings) else { return false }
+            store.settings = changed
+        // `n`: the key's code, `x`: its modifiers, as cra_shell_key takes them; no key leaves the command without one.
+        case .setShortcut:
+            guard let id = command.title, offers(id) else { return false }
+            guard let code = command.n else {
+                bindings.setShortcuts([], for: id)
+                break
+            }
+            let held = Int(command.x ?? 0)
+            guard let chord = DesktopKeys.Press(code: code, ctrl: held & 1 != 0, alt: held & 2 != 0, shift: held & 4 != 0).flatMap(DesktopKeys.chord)
+            else { return false }
+            bindings.setShortcuts([chord], for: id)
+        case .setShortcutPriority:
+            guard let id = command.title, let priority = command.url.flatMap(ShortcutPriority.init(rawValue:)) else { return false }
+            bindings.setPriority(priority, for: id)
+        case .resetShortcut:
+            guard let id = command.title else { return false }
+            bindings.resetShortcuts(for: id)
+        case .resetShortcuts: bindings.resetOverrides()
+        default: return false
+        }
+        return true
+    }
+}

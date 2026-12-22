@@ -1,0 +1,110 @@
+<!-- The Site Control Center (SiteControlCenter.swift, its sizes and colours): a popover under the address field's site
+     controls. Its Share, captures and other settings aren't here yet. -->
+<script lang="ts">
+  import { fade } from "svelte/transition";
+  import type { Command, SiteControlsState, Tile } from "./host";
+  import type { MenuItem } from "./menus";
+
+  let { controls, sidebar, width, send, open }: {
+    controls: SiteControlsState; sidebar: boolean; width: number; send: (c: Command) => void; open: (items: MenuItem[], x: number, y: number) => void;
+  } = $props();
+  const middle = $derived(sidebar ? width - 26 : 144);
+  const left = $derived(Math.max(8, middle - 118));
+  const act = (tile: Tile, title: string) => send({ do: "extensionAct", title, url: tile.id });
+  const site = (title: string) => send({ do: "siteAct", title });
+  const close = () => send({ do: "siteControls", on: false });
+  const rows = (groups: { action: string; title: string }[][], run: (action: string) => Command): MenuItem[] =>
+    groups.flatMap((group, i) => [...(i ? ["line" as const] : []), ...group.map((m) => ({ title: m.title, off: !m.action, run: run(m.action) }))]);
+  function menu(event: MouseEvent, tile: Tile) {
+    event.preventDefault();
+    open(rows(tile.menu, (title) => ({ do: "extensionAct", title, url: tile.id })), event.clientX, event.clientY);
+  }
+</script>
+
+<svelte:window onkeydown={(e) => { if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); close(); } }} />
+
+<div class="veil" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) close(); }}>
+  <div class={["popover", { sidebar, themed: controls.accent }]} role="dialog" aria-label="Site Control Center" style:left="{left}px" style:--theme={controls.accent} transition:fade={{ duration: 120 }}>
+    {#if sidebar}<svg class="arrow" width="26" height="13" viewBox="0 0 26 13" style:left="{middle - left - 13}px" aria-hidden="true"><path d="M0 13C6 13 9.500 0 13 0s7 13 13 13Z" fill="currentColor" /></svg>{/if}
+    <div class="actions">
+      <button aria-label="Copy URL" title="Copy URL" onclick={() => site("copyURL")}><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6.800 9.200a2.600 2.600 0 0 0 3.700 0l2-2a2.600 2.600 0 0 0-3.700-3.700l-.7.7M9.200 6.800a2.600 2.600 0 0 0-3.700 0l-2 2a2.600 2.600 0 0 0 3.700 3.700l.7-.7" /></svg></button>
+    </div>
+    <section>
+      <h2>Extensions<button onclick={() => site("manageExtensions")}>Manage</button></h2>
+      <div class="grid">
+        {#each controls.tiles as tile (tile.id)}
+          <span class={["cell", { pinned: tile.pinned, ringed: tile.ringed }]}>
+            <button class="tile" aria-label={tile.name} title={tile.name} aria-current={tile.ringed || undefined} onclick={() => act(tile, "run")} oncontextmenu={(e) => menu(e, tile)}>
+              {#if tile.icon}<img src="data:image/png;base64,{tile.icon}" width="28" height="28" alt="" />
+              {:else}<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M6.200 3.300a1.600 1.600 0 0 1 3.200 0V4H12a1 1 0 0 1 1 1v2.300h-.6a1.700 1.700 0 0 0 0 3.400h.6V13a1 1 0 0 1-1 1H9.600v-.6a1.700 1.700 0 0 0-3.400 0v.6H4a1 1 0 0 1-1-1v-2.600h-.4a1.600 1.600 0 0 1 0-3.200H3V5a1 1 0 0 1 1-1h2.200Z" /></svg>{/if}
+            </button>
+            <button class="pin" aria-label={tile.pinned ? "Unpin" : "Pin"} title={tile.pinned ? "Unpin" : "Pin"} onclick={() => act(tile, "pin")}><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path transform="rotate(45 7 7)" fill="currentColor" d="M5 3h4v.9l-.6.5v2l1.200 1.200v.8H7.500v2.400L7 11.500l-.5-.7V8.400H4.400v-.8l1.200-1.200v-2L5 3.900Z" /></svg></button>
+          </span>
+        {/each}
+        <span class="cell"><button class="tile" aria-label="Add Extension" title="Add Extension" onclick={() => site("addExtension")}><svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M7 1.500v11M1.500 7h11" /></svg></button></span>
+      </div>
+    </section>
+    {#if controls.settings.length}
+      <section class="settings">
+        <h2>Settings<button onclick={() => site("allSiteSettings")}>More</button></h2>
+        {#each controls.settings as s (s.id)}
+          <button class={["switch", { on: s.on }]} role="switch" aria-checked={s.on} aria-label="{s.title}, {s.detail}" onclick={() => site(s.id)}>
+            <i>{#if s.id === "autoPictureInPicture"}<svg width="15" height="15" viewBox="0 0 15 15" aria-hidden="true"><circle cx="7.500" cy="7.500" r="3.900" fill="none" stroke="currentColor" stroke-width="2.800" /><circle cx="7.500" cy="7.500" r="6.200" fill="none" stroke="currentColor" stroke-width="2.200" stroke-dasharray="2.600 2.270" /></svg>{:else}<svg width="13" height="15" viewBox="0 0 13 15" fill="currentColor" aria-hidden="true"><path d="M6.500 0 13 2.300v4.900c0 3.600-2.600 6.500-6.500 7.800C2.600 13.700 0 10.800 0 7.200V2.300Z" /></svg>{/if}</i>
+            <span>{s.title}<small>{s.detail}</small></span>
+          </button>
+        {/each}
+      </section>
+    {/if}
+    <hr />
+    <footer>
+      <span class="secure" title="Your connection to this site is {controls.secure ? "secure" : "not secure"}">
+        <svg width="10" height="13" viewBox="0 0 10 13" aria-hidden="true"><rect y="5.500" width="10" height="7.500" rx="1.600" fill="currentColor" /><path d={controls.secure ? "M2.200 6V3.800a2.800 2.800 0 0 1 5.600 0V6" : "M2.200 6V3.300a2.500 2.500 0 0 1 4.900-.7"} fill="none" stroke="currentColor" stroke-width="1.500" /></svg>{controls.secure ? "Secure" : "Not Secure"}</span>
+      <button class="more" aria-label="More" title="More" onclick={(e) => open(rows(controls.more, (title) => ({ do: "siteAct", title })), e.clientX, e.clientY)}><svg width="14" height="4" viewBox="0 0 14 4" fill="currentColor" aria-hidden="true"><circle cx="2" cy="2" r="1.500" /><circle cx="7" cy="2" r="1.500" /><circle cx="12" cy="2" r="1.500" /></svg></button>
+    </footer>
+  </div>
+</div>
+
+<style>
+  .veil { position: absolute; inset: 0; z-index: 4; }
+  .popover { --surface: light-dark(#f4f4f5, #272728); --accent: light-dark(var(--theme, #232325), #f0f1fe); --quiet: light-dark(#6e6e73, #979798);
+    position: absolute; top: 22px; box-sizing: border-box; width: 236px; padding: 9px 10px 10px; border-radius: 12px; color: light-dark(#232325, #dcdcdc); background: var(--surface);
+    box-shadow: 0 8px 28px rgb(0 0 0 / 0.28), 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.2), rgb(255 255 255 / 0.2)); }
+  /* SiteControlCenterColors' inactive, glyphOnAccent and glyphOnInactive. */
+  .popover { --inactive: light-dark(#c7c7cc, #6a6a6f); --glyphOn: light-dark(#fff, #232325); --glyphOff: light-dark(#3a3a3c, #232325); }
+  .popover.themed { --inactive: light-dark(color-mix(in srgb, var(--theme) 30%, transparent), #6a6a6f); --glyphOn: light-dark(#f4f4f5, #232325); --glyphOff: var(--glyphOn); }
+  .popover.sidebar { top: calc(var(--off, 0px) + 46px + var(--addressHeight) - 4px + 13px); }
+  .arrow { position: absolute; top: -13px; color: var(--surface); }
+  .actions, .grid { display: grid; grid-template-columns: repeat(4, 48px); gap: 8px; }
+  .actions button { position: relative; display: grid; place-items: center; height: 32px; border-radius: 7px; background: linear-gradient(light-dark(#fdfdfd, #363636), light-dark(#ededed, #212121));
+    box-shadow: inset 0 1px 0 light-dark(#fff, #69696a), 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.31), #141115); transition: scale 0.1s ease-out; }
+  .actions button:hover { scale: 1.02; background: linear-gradient(light-dark(#fff, #3c3c3c), light-dark(#f2f2f2, #272727)); }
+  section { margin-top: 11px; }
+  h2 { display: flex; justify-content: space-between; height: 17px; margin: 0 0 10px; font-size: 14px; line-height: 17px; font-weight: 700; color: light-dark(#2a2a2c, #d4d4d5); }
+  h2 button { font-size: 12px; line-height: 17px; font-weight: 600; color: var(--quiet); opacity: 0; transition: opacity 0.1s; }
+  section:hover h2 button, h2 button:focus-visible { opacity: 1; }
+  .cell { position: relative; height: 32px; }
+  .tile { display: grid; place-items: center; width: 48px; height: 32px; border-radius: 7px; background: light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.07)); }
+  .tile:hover { background: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.09)); }
+  .tile svg { color: var(--quiet); }
+  .cell:last-child svg { color: inherit; }
+  .ringed::after { content: ""; position: absolute; inset: -1px; border: 2px solid var(--accent); border-radius: 8px; pointer-events: none; }
+  /* 14 px off the tile's corner, ringed in the panel's colour. */
+  .pin { position: absolute; left: 37px; top: 21px; z-index: 1; display: none; width: 14px; height: 14px; border-radius: 50%; background: light-dark(#8e8e93, #7f7e85); box-shadow: inset 0 0 0 1px var(--surface); color: var(--surface); }
+  .pinned .pin { display: block; background: var(--accent); }
+  .cell:hover .pin, .pin:focus-visible { display: block; }
+  .pin svg { display: block; }
+  /* SiteSettingRow: a 32 px circle, then 17 + 16 px of text 8 px after it; rows 43 px apart. */
+  .settings { margin-top: 15px; }
+  .switch { display: flex; align-items: center; gap: 8px; width: 208px; height: 33px; text-align: left; }
+  .switch + .switch { margin-top: 10px; }
+  .switch:hover { opacity: 0.85; }
+  .switch i { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; color: var(--glyphOff); background: var(--inactive); }
+  .switch.on i { color: var(--glyphOn); background: var(--accent); }
+  .switch span { font-size: 14px; line-height: 17px; font-weight: 600; }
+  .switch small { display: block; font-size: 13px; line-height: 16px; font-weight: 400; color: var(--quiet); }
+  hr { height: 1px; margin: 13px 0 12px; border: 0; background: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.1)); }
+  footer { display: flex; justify-content: space-between; }
+  .secure { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: 8px; font-size: 14px; font-weight: 600; background: light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.04)); }
+  .more { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.04)); }
+  .more:hover { background: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.08)); }
+</style>

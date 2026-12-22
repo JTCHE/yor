@@ -1,0 +1,116 @@
+{
+  "back" : [
+    779.821,
+    49.986
+  ],
+  "bar" : 32,
+  "button" : [
+    34,
+    33
+  ],
+  "buttonGap" : 13,
+  "buttonPitch" : 43.5,
+  "buttonTop" : 7,
+  "buttons" : [
+    75,
+    60
+  ],
+  "close" : [
+    0.25,
+    0.25,
+    0.5,
+    1
+  ],
+  "closeButtons" : 50,
+  "closeFade" : [
+    70,
+    90
+  ],
+  "closeScale" : 160,
+  "closeToArea" : 120,
+  "comeBack" : [
+    657.7,
+    44.367
+  ],
+  "corner" : 8,
+  "dismissInset" : 3,
+  "easeOut" : [
+    0,
+    0,
+    0.58,
+    1
+  ],
+  "easeOutCubic" : [
+    0.215,
+    0.61,
+    0.355,
+    1
+  ],
+  "fade" : [
+    0,
+    75
+  ],
+  "height" : [
+    28,
+    210
+  ],
+  "holdFill" : "rgb(245 55 20)",
+  "holdPadding" : 8,
+  "holdSize" : 13,
+  "holdSpacing" : 4,
+  "holdText" : "Confirm",
+  "hover" : [
+    1754.596,
+    79.587
+  ],
+  "hovered" : {
+    "lift" : 1,
+    "radius" : 6,
+    "scale" : 1,
+    "shadow" : 0.3
+  },
+  "hoveredPressed" : {
+    "lift" : 1,
+    "radius" : 4,
+    "scale" : 0.95,
+    "shadow" : 0.3
+  },
+  "keyPress" : 150,
+  "lead" : 30,
+  "pageAlpha" : 0.3,
+  "pageInset" : 9,
+  "pill" : [
+    631.655,
+    40.212
+  ],
+  "pop" : [
+    1.014,
+    240,
+    110
+  ],
+  "press" : [
+    503.551,
+    28.274
+  ],
+  "pressed" : {
+    "lift" : 0,
+    "radius" : 4,
+    "scale" : 0.95,
+    "shadow" : 0.2
+  },
+  "rest" : {
+    "lift" : 0,
+    "radius" : 4,
+    "scale" : 1,
+    "shadow" : 0.2
+  },
+  "scale" : [
+    16,
+    205
+  ],
+  "shadowDrop" : 1,
+  "shadowOpacity" : 0.33,
+  "shadowRadius" : 4,
+  "verticalInset" : 12,
+  "widthFraction" : 0.8
+}

@@ -1,0 +1,65 @@
+#!/usr/bin/env python3
+"""real_keys.py: presses real keys and moves the real pointer of an X display (XTEST), which pass through the whole
+browser as a person's do; the DevTools protocol's skip the browser's own shortcuts. One command a line on stdin, "ok" back:
+    tap Control_L+Shift_L+t     down Control_L     up Control_L     click 300 200     move 300 200
+    press 300 200     release 300 200     menu 300 200 (the right button)     drag 300 200 500 400 (pressed, moved, held)"""
+import ctypes
+import ctypes.util
+import sys
+import time
+
+x11, xtst = ctypes.CDLL("libX11.so.6"), ctypes.CDLL("libXtst.so.6")
+x11.XOpenDisplay.restype = ctypes.c_void_p
+x11.XStringToKeysym.restype = ctypes.c_ulong
+x11.XKeysymToKeycode.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+x11.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
+xtst.XTestFakeKeyEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_ulong]
+xtst.XTestFakeButtonEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_ulong]
+xtst.XTestFakeMotionEvent.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_ulong]
+display = x11.XOpenDisplay(None)
+if not display:
+    sys.exit("no display")
+
+
+def key(name: str, down: bool) -> None:
+    code = x11.XKeysymToKeycode(display, x11.XStringToKeysym(name.encode()))
+    if not code:
+        sys.exit(f"no key {name}")
+    xtst.XTestFakeKeyEvent(display, code, down, 0)
+    x11.XSync(display, 0)
+    time.sleep(0.02)
+
+
+def move(x: int, y: int) -> None:
+    xtst.XTestFakeMotionEvent(display, -1, x, y, 0)
+    x11.XSync(display, 0)
+    time.sleep(0.03)
+
+
+def button(number: int, down: bool) -> None:
+    xtst.XTestFakeButtonEvent(display, number, down, 0)
+    x11.XSync(display, 0)
+    time.sleep(0.03)
+
+
+for line in sys.stdin:
+    verb, *rest = line.split()
+    if verb == "tap":
+        names = rest[0].split("+")
+        for name in names:
+            key(name, True)
+        for name in reversed(names):
+            key(name, False)
+    elif verb in ("down", "up"):
+        key(rest[0], verb == "down")
+    else:
+        at = [int(n) for n in rest]
+        move(*at[:2])
+        if verb in ("click", "press", "drag", "menu"):
+            button(3 if verb == "menu" else 1, True)
+        if verb == "drag":
+            for i in range(1, 13):
+                move(*(round(a + (b - a) * i / 12) for a, b in zip(at[:2], at[2:])))
+        if verb in ("click", "release", "menu"):
+            button(3 if verb == "menu" else 1, False)
+    print("ok", flush=True)

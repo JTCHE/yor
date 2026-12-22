@@ -1,0 +1,400 @@
+<script lang="ts">
+  import { untrack } from "svelte";
+  import { fade } from "svelte/transition";
+  import CommandBar from "./CommandBar.svelte";
+  import Elsewhere from "./Elsewhere.svelte";
+  import type { Command, Host, LibraryState, Row, ShellState, IconOf } from "./host";
+  import { held, shellKey } from "./keys";
+  import Library from "./Library.svelte";
+  import Little from "./Little.svelte";
+  import { libraryWidth, pageWidth } from "./library";
+  import Lights from "./Lights.svelte";
+  import IconPicker from "./IconPicker.svelte";
+  import Menu from "./Menu.svelte";
+  import type { MenuItem } from "./menus";
+  import { moves, settle, sidebarEase, spaceMs } from "./motion";
+  import { colours as coloursOf } from "./palette";
+  import NewSpace from "./NewSpace.svelte";
+  import Peek from "./Peek.svelte";
+  import { allBut, around as cut, cardIn, look as peekLook, popAt, standing, standingMs, stands } from "./peek";
+  import Switcher from "./Switcher.svelte";
+  import Panes from "./Panes.svelte";
+  import { drag, endDrag } from "./TabRow.svelte";
+  import Dialog from "./Dialog.svelte";
+  import Permission from "./Permission.svelte";
+  import SiteControls from "./SiteControls.svelte";
+  import Import from "./Import.svelte";
+  import Settings from "./Settings.svelte";
+  import ThemeEditor from "./ThemeEditor.svelte";
+  import Sidebar from "./Sidebar.svelte";
+
+  let { host }: { host: Host } = $props();
+  let shell = $state.raw<ShellState>();
+  let menu = $state.raw<{ items: MenuItem[]; x: number; y: number; up?: boolean }>();
+  /** Change Space Icon… and a split's: the picker points at that icon. */
+  let picking = $state.raw<{ id: string; x: number; y: number; up: boolean }>();
+  function pickIcon({ id, at }: { id: string; at: string }) {
+    const box = document.querySelector(`[data-icon="${at} ${id}"]`)?.getBoundingClientRect();
+    if (box) picking = { id, x: box.x + box.width / 2, y: at === "dock" ? box.y : box.bottom, up: at === "dock" };
+  }
+  const picked = $derived.by((): { icon: IconOf; kind: "space" | "split" | "folder" | "tab" } | undefined => {
+    const space = picking && shell?.spaces.find((s) => s.id === picking!.id);
+    if (space) return { icon: space, kind: "space" };
+    const all = (rows: Row[]): Row[] => rows.flatMap((r) => [r, ...all(r.children)]);
+    const row = picking && shell && all(shell.spaces.flatMap((s) => [...s.favorites, ...s.pinned, ...s.today])).find((r) => r.id === picking!.id), split = row?.split;
+    if (row?.folder) return { icon: row.look?.icon?.startsWith("emoji:") ? { emoji: row.look.icon.slice(6) } : { emoji: "", symbol: row.look?.icon }, kind: "folder" };
+    if (row && !split) return { icon: { emoji: "" }, kind: "tab" };
+    return split ? { icon: { emoji: split.emoji ?? "", symbol: split.symbol }, kind: "split" } : undefined;
+  });
+  const width = $derived(shell?.sidebarWidth ?? 328);
+  /** The sidebar over the page, or on its way to the page's side: it is in front until it is there. */
+  let out = $state(false);
+  let moved = $state(0);
+  const beside = $derived(!!shell?.sidebar || !!shell?.floating);
+  // The Library [LibrarySwipe]: it slides in over the tabs, which stay put and recede; the sidebar goes to its width, and
+  // the page follows its edge without being laid out again [LibraryWidth.page].
+  let library = $state.raw<LibraryState>();
+  let reveal = $state(0);
+  let around = $state(1280);
+  let tall = $state(800);
+  const wanted = $derived(library ? libraryWidth(library.page, shell?.spaces.length ?? 1, around) : 0);
+  let wide = $state(0);
+  /** The tabs are under it, or beside the page. */
+  const tabbed = $derived(shell?.library ? !shell.library.fromHidden : !!shell?.sidebar);
+  const base = $derived(tabbed ? width : 0);
+  const inset = 10;
+  /** What the sidebar's place takes of the window. */
+  const column = $derived(reveal ? Math.round(base + (wide - base) * reveal) : width);
+  let sliding = 0, widening = 0;
+  function run(ms: number, ease: (t: number) => number, at: (t: number) => void, frame: (id: number) => void, done?: () => void) {
+    const from = performance.now();
+    const step = () => {
+      const t = moves() ? Math.min(1, (performance.now() - from) / ms) : 1;
+      at(ease(t));
+      if (t < 1) frame(requestAnimationFrame(step)); else { frame(0); done?.(); }
+    };
+    step();
+  }
+  function follow(next: ShellState) {
+    const was = library, opening = !shell?.library && !!next.library, closing = !!shell?.library && !next.library;
+    if (next.library) library = next.library;
+    if (next.library) {
+      const to = libraryWidth(next.library.page, next.spaces.length, innerWidth), from = wide;
+      if (!was || opening) wide = to;
+      // showLibrary: another page of another width, over 0.1 s.
+      else if (was.page !== next.library.page && to !== from) { cancelAnimationFrame(widening); run(100, sidebarEase, (t) => (wide = from + (to - from) * t), (id) => (widening = id)); }
+    }
+    if (!opening && !closing) return;
+    const from = reveal, to = opening ? 1 : 0;
+    cancelAnimationFrame(sliding);
+    run(spaceMs, settle, (t) => (reveal = from + (to - from) * t), (id) => (sliding = id), () => { if (!to) { library = undefined; wide = 0; } });
+  }
+  $effect(() => { if (!widening && reveal && library) wide = wanted; });
+  $effect(() => () => { cancelAnimationFrame(sliding); cancelAnimationFrame(widening); });
+  /** How far in from the window's edges what hangs from the sidebar is. */
+  const off = $derived(shell?.floating && !shell.sidebar ? shell.floating.margin : 0);
+  let frame = $state<HTMLElement>();
+  let page = $state<HTMLElement>();
+  let hole = $state<DOMRect>();
+  /** Which side the space last gone to is on: 1 right, -1 left. */
+  let way = $state(1);
+
+  // The host is given once, at the start.
+  // svelte-ignore state_referenced_locally
+  const send = host.send;
+  // svelte-ignore state_referenced_locally
+  host.listen((state) => {
+    const at = (id?: string) => state.spaces.findIndex((s) => s.id === id);
+    if (shell && shell.focusedSpace !== state.focusedSpace) way = at(state.focusedSpace) < at(shell.focusedSpace) ? -1 : 1;
+    follow(state);
+    if (state.floating && !state.sidebar) out = true;
+    else if (!state.sidebar || !shell?.floating || state.library || !moves()) out = false;
+    shell = state;
+  });
+
+  const space = $derived(shell?.spaces.find((s) => s.id === shell?.focusedSpace));
+  const ground = $derived(JSON.stringify([space?.palette.ground, space?.palette.grain]));
+  /** A space's ground fades in as it comes; one being edited follows the pad. */
+  const groundMs = () => (moves() && !shell?.theme ? spaceMs : 0);
+  /** Where the last press was: the theme editor opens there. */
+  let click = $state<number>();
+  /** Beside the card its brush is on, where there is room [editSpaceThemeBeside]. */
+  let cardEdge = $state<number>();
+  const find = (rows: Row[], id?: string): Row | undefined => {
+    for (const r of rows) { const hit = r.id === id ? r : find(r.children, id); if (hit) return hit; }
+    return undefined;
+  };
+  const row = $derived(space && find([...space.favorites, ...space.pinned, ...space.today], space.selectedTab));
+  /** Add Split View's pane has no page yet. */
+  const tab = $derived(row?.url ? row : undefined);
+  const panes = $derived(shell?.panes);
+  const away = (id: string) => shell?.elsewhere.includes(id) ?? false;
+  const colours = $derived(space && coloursOf(space));
+  const over = $derived(!!shell?.bar || !!menu || !!picking || !!shell?.makingSpace || !!shell?.settings || !!shell?.importing || !!shell?.dialog || !!shell?.switcher || !!shell?.theme || !!shell?.siteControls || !!shell?.ring || !!shell?.little?.menu || !!shell?.little?.extensionsOpen);
+  /** Everything but the page's place: the page shows through when the interface is in front, and never blinks as it comes or goes. */
+  const holes = $derived.by(() => {
+    if (!row || !hole) return undefined;
+    const { x: left, y: top } = hole, mid = { x: left + hole.width / 2, y: top + hole.height / 2 };
+    // A page under its bar is square at the top.
+    const pages = panes ? panes.panes.filter((p) => !p.empty && !away(p.id)).map((p) => ({ x: left + p.frame.x, y: top + p.frame.y + (p.bar ? 32 : 0), w: p.frame.width, h: p.frame.height - (p.bar ? 32 : 0), t: p.bar ? 0 : 6 }))
+      : tab && !away(tab.id) ? [{ x: left, y: top, w: hole.width, h: hole.height, t: 6 }] : [];
+    if (!pages.length) return undefined;
+    return allBut(pages.map(({ x, y, w, h, t }) => cut({ x: mid.x + (x - mid.x) * back.x, y: mid.y + (y - mid.y) * back.y, w: w * back.x, h: h * back.y }, t, 6)));
+  });
+
+  // A Peek over the page [PeekInWindow]: the page stands back and fades into the ground, and its card's page shows through a
+  // hole of its own.
+  const peek = $derived(shell?.peek);
+  const peekArea = $derived({ x: beside && shell?.sidebar ? column : 0, y: 0, w: around - (beside && shell?.sidebar ? column : 0), h: tall });
+  const peekCard = $derived(cardIn(peekArea));
+  let peekLanded = $state(false);
+  /** How far back the page is: 0 its place, 1 behind the Peek. */
+  let backness = $state(0);
+  let pop = $state(1);
+  const back = $derived.by(() => { const s = stands(backness, hole?.width ?? 0, hole?.height ?? 0); return { x: s.x * pop, y: s.y * pop }; });
+  let stepping = 0, returning = false;
+  function each(ms: number, at: (t: number) => void, done?: () => void) {
+    cancelAnimationFrame(stepping);
+    const from = performance.now(), step = () => { const t = performance.now() - from; if (t < ms) { at(t); stepping = requestAnimationFrame(step); } else { stepping = 0; done?.(); } };
+    step();
+  }
+  function veil(on: boolean, moving: boolean) {
+    cancelAnimationFrame(stepping);
+    const from = backness, to = on ? 1 : 0;
+    returning = !on && moving;
+    pop = 1;
+    if (!moving) { backness = to; return; }
+    each(standingMs, (t) => (backness = from + (to - from) * standing(t, on)), () => { backness = to; returning = false; });
+  }
+  let peeked: string | undefined, popped: number | undefined;
+  $effect.pre(() => {
+    const id = peek?.id, pops = shell?.pops;
+    untrack(() => {
+      if (id !== peeked) { peeked = id; peekLanded = false; if (!returning) veil(false, false); }
+      if (pops !== popped && popped !== undefined && moves()) each(peekLook.pop[1]!, (t) => (pop = popAt(t)), () => (pop = 1));
+      popped = pops;
+    });
+  });
+  $effect(() => () => cancelAnimationFrame(stepping));
+  let toldScale = "1 1";
+  $effect(() => { const s = `${back.x} ${back.y}`; if (s !== toldScale) { toldScale = s; send({ do: "pageScale", x: back.x, y: back.y }); } });
+  const corners = $derived(peek?.bar ? 0 : peekLook.corner), under = $derived(peek?.bar ? peekLook.bar : 0);
+  const peekHole = $derived(peek && peekLanded ? { x: peekCard.x, y: peekCard.y + under, w: peekCard.w, h: peekCard.h - under } : undefined);
+  const peekCut = $derived(peekHole && allBut([cut(peekHole, corners, peekLook.corner)]));
+  /** The same hole in the page's card, which is drawn scaled about its middle. */
+  const mainCut = $derived.by(() => {
+    if (!peekHole || !hole) return undefined;
+    const x = (v: number) => (v - hole!.x - hole!.width / 2) / back.x + hole!.width / 2, y = (v: number) => (v - hole!.y - hole!.height / 2) / back.y + hole!.height / 2;
+    return allBut([cut({ x: x(peekHole.x), y: y(peekHole.y), w: peekHole.w / back.x, h: peekHole.h / back.y }, corners, peekLook.corner)]);
+  });
+  const veiled = $derived.by(() => {
+    if (!hole) return undefined;
+    const dx = (hole.width * (1 - back.x)) / 2, dy = (hole.height * (1 - back.y)) / 2;
+    return `inset(${hole.y + dy}px ${around - hole.x - hole.width + dx}px ${tall - hole.y - hole.height + dy}px ${hole.x + dx}px round 6px)`;
+  });
+  /** What the sidebar's address shows. */
+  const addressed = $derived(tab && peek ? { ...tab, url: peek.url } : tab);
+
+  $effect(() => {
+    const dark = matchMedia("(prefers-color-scheme: dark)");
+    const tell = () => send({ do: "systemDark", on: dark.matches });
+    tell();
+    dark.addEventListener("change", tell);
+    return () => dark.removeEventListener("change", tell);
+  });
+
+  // The page is over the interface but while something of the interface's opens over it.
+  $effect(() => { if (over) { send({ do: "overlay", on: true }); return () => send({ do: "overlay", on: false }); } });
+
+  // The engine lays the real page over this box, and drags the window by the title bar.
+  let told = "";
+  /** Its place at rest: behind a Peek it is drawn smaller. */
+  const unscaled = (node: HTMLElement) => {
+    // As it is drawn, which the state may be ahead of.
+    const r = node.getBoundingClientRect(), [x = 1, y = 1] = (node.style.transform.match(/[\d.]+/g) ?? []).map(Number), w = r.width / x, h = r.height / y, near = (v: number) => Math.round(v * 100) / 100;
+    return x === 1 && y === 1 ? r : new DOMRect(near(r.x + (r.width - w) / 2), near(r.y + (r.height - h) / 2), near(w), near(h));
+  };
+  $effect(() => {
+    const box = page, within = frame;
+    if (!box || !within) return;
+    void shell?.sidebar, void shell?.floating, void moved, void column, void library;
+    const rects = (which: string) => [...within.querySelectorAll(which)].filter((e) => !e.closest("[inert]")).map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
+    const tell = () => {
+      const r = unscaled(box);
+      const places: Command[] = [
+        { do: "paneArea", x: r.width, y: r.height },
+        { do: "pageBounds", x: r.x, y: r.y, width: r.width, height: r.height },
+        // The button's place in the address field, drawn or not.
+        { do: "sites", at: shell?.little ? rects("[data-sites]") : beside && !reveal ? [[off + width - 40, off + 50, 28, 28]] : [] },
+        { do: "drag", at: rects("[data-drag]"), but: rects("[data-control]") },
+      ];
+      // Every state from the shell comes through here, most with nothing moved.
+      if (told === (told = JSON.stringify(places))) return;
+      hole = r;
+      places.forEach(send);
+    };
+    const watch = new ResizeObserver(tell);
+    tell(); // a window that is covered draws nothing, and observes nothing
+    watch.observe(box);
+    return () => watch.disconnect();
+  });
+
+  const covers = new Map<symbol, number[]>();
+  /** Something over the page that leaves it its keys, and its clicks around it: a toast, a permission request. What moves
+      it goes in `moves`. */
+  const cover = (..._moves: unknown[]) => (node: HTMLElement) => {
+    const mine = Symbol(), { x, y, width: w, height: h } = node.getBoundingClientRect();
+    covers.set(mine, [x, y, w, h]);
+    send({ do: "notice", at: [...covers.values()] });
+    // The next one's place is told with this one's going.
+    return () => { covers.delete(mine); queueMicrotask(() => send({ do: "notice", at: [...covers.values()] })); };
+  };
+  // A tab over the panes: a room opens where it would go.
+  let last = "";
+  function overPanes(event: DragEvent) {
+    if (!drag.tab || !page) return;
+    event.preventDefault();
+    drag.over = drag.combine = undefined;
+    const box = page.getBoundingClientRect(), x = Math.round(event.clientX - box.x), y = Math.round(event.clientY - box.y);
+    if (last !== (last = `${x} ${y}`)) send({ do: "paneDrag", id: drag.tab.id, x, y });
+  }
+  function leavePanes(event: DragEvent) {
+    if (!drag.tab || page?.contains(event.relatedTarget as Node)) return;
+    last = "";
+    send({ do: "paneDrag", id: drag.tab.id });
+  }
+  function dropOnPanes(event: DragEvent) {
+    event.preventDefault();
+    const id = drag.tab?.id;
+    last = "";
+    endDrag();
+    if (id) send({ do: "paneDrop", id });
+  }
+  // Esc ends a drag with no drop.
+  let dragged: string | undefined;
+  $effect(() => { if (drag.tab) dragged = drag.tab.id; else if (dragged && last) { last = ""; send({ do: "paneDrag", id: dragged }); } });
+  function released(event: KeyboardEvent) {
+    if (["Control", "Shift", "Alt"].includes(event.key)) send({ do: "key", code: event.keyCode, modifiers: held(event), up: true });
+  }
+  $effect(() => { if (menu || picking) { send({ do: "sidebarHold", on: true }); return () => send({ do: "sidebarHold", on: false }); } });
+  function key(event: KeyboardEvent) {
+    if (event.defaultPrevented) return;
+    // [LibraryEscape]; with the page holding the keys, the page keeps it. The filter's Done has it first.
+    if (event.key === "Escape" && !held(event) && !event.repeat && shell?.library && !over) {
+      event.preventDefault();
+      return send(shell.library.filter ? { do: "library", title: "filter", on: false } : { do: "library", title: "leave" });
+    }
+    if (event.key === "Escape" && !held(event) && peek && !over) { event.preventDefault(); return send({ do: "key", code: 27, modifiers: event.repeat ? 8 : 0 }); }
+    if (shell?.ring && !held(event) && !["Control", "Shift", "Alt", "Meta"].includes(event.key)) { event.preventDefault(); return send({ do: "ring", title: event.key }); }
+    const press = shellKey(event, event.target instanceof HTMLInputElement);
+    if (!press) return;
+    event.preventDefault();
+    send({ do: "key", ...press });
+  }
+  function resize(event: PointerEvent) {
+    const handle = event.currentTarget as HTMLElement;
+    handle.setPointerCapture(event.pointerId);
+    const from = event.clientX;
+    let x = from, at = event.timeStamp;
+    send({ do: "sidebarResize", title: "begin" });
+    handle.onpointermove = (e) => {
+      const speed = Math.abs(e.clientX - x) / Math.max(1, e.timeStamp - at) * 1000;
+      [x, at] = [e.clientX, e.timeStamp];
+      send({ do: "sidebarResize", title: "drag", x: x - from, y: speed });
+    };
+    handle.onpointerup = handle.onpointercancel = () => { handle.onpointermove = handle.onpointerup = handle.onpointercancel = null; send({ do: "sidebarResize", title: "end" }); };
+  }
+</script>
+
+<!-- What comes under a drag that rests (a room opening) takes it at once: a drop before the next move was refused. -->
+<svelte:window bind:innerWidth={around} bind:innerHeight={tall} ondragenter={(e) => { if (drag.id) e.preventDefault(); }} onpointerdowncapture={(e) => { if (shell?.ring) send({ do: "ringEnd" }); if (!shell?.theme) { click = e.clientY; const card = (e.target as Element).closest?.(".card")?.getBoundingClientRect(); cardEdge = card && Math.min(card.right, around - 380); } }} onkeydown={key} onkeyup={released} oncontextmenu={(e) => { if (!(e.target instanceof HTMLInputElement)) e.preventDefault(); }} />
+
+{#if shell?.little && space}
+  <div class="window" style={colours} style:color-scheme="light dark" bind:this={frame}>
+    <Little little={shell.little} back={shell.back} bar={!!shell.bar} bind:page {cover} {send} />
+    {#if shell.bar}<CommandBar bar={shell.bar} dark={shell.little.card} little={shell.little.card ? "card" : "window"} {send} />{/if}
+    {#if shell.dialog}{#key shell.dialog.title}<Dialog dialog={shell.dialog} {send} />{/key}{/if}
+    {#if shell.permission}<div class="under">{#key shell.permission.n}<Permission permission={shell.permission} sidebar={false} width={0} {cover} {send} />{/key}</div>{/if}
+    {#if shell.toast}{#key shell.toast.n}<output class="little" {@attach cover()} in:fade={{ duration: 120 }} out:fade={{ duration: 180 }}>{shell.toast.text}</output>{/key}{/if}
+  </div>
+{:else if shell && space}
+  <div class="window" style={colours} style:--off="{off}px" style:color-scheme="light dark" bind:this={frame}>
+    <div class="grounds" style:clip-path={peekCut}><div class="grounds" style:clip-path={holes}>
+      {#key ground}<div class="ground" style:background={space.palette.ground} in:fade={{ duration: groundMs() }} out:fade={{ delay: groundMs(), duration: 0 }}>
+        {#if space.palette.grain}<i style:background-image="url(./grain/{space.palette.grain.texture}.png)" style:opacity={space.palette.grain.opacity} style:mix-blend-mode={space.palette.grain.blend}></i>{/if}
+      </div>{/key}
+    </div></div>
+    <div class={["side", { receding: reveal }]} style:width={reveal ? `${column}px` : undefined} style:--shrink={1 - 0.1 * Math.min(1, reveal)} style:--fade={Math.max(0, 1 - 2 * reveal)}
+      style:--about="{wide}px 50%" inert={reveal > 0.5}>
+    {#if shell.library ? tabbed : beside}
+      <Sidebar {shell} {space} tab={addressed} {colours} {width} {way} {send} still={reveal > 0} open={(items, x, y, up) => (menu = { items, x, y, up })}
+        settled={(docked) => { if (docked) out = false; moved++; }} />
+    {/if}
+    </div>
+    {#if reveal && library}
+      <Library {library} {shell} dark={space.palette.dark} lines={space.palette.railLines} inside={space.palette.railInside} width={wide} x={(reveal - 1) * wide} {send} open={(items, x, y, up) => (menu = { items, x, y, up })} />
+      <div class="lights"><Lights {send} /></div>
+    {/if}
+    {#if out}<div class="out" style:width="{width + 5}px" {@attach cover(width)}></div>{/if}
+    {#if beside && !reveal}<div class={["handle", { floating: off }]} style:left={off ? `${off + width - 6}px` : undefined} role="separator" aria-orientation="vertical" onpointerdown={resize}
+      ondblclick={() => send({ do: "sidebarResize", title: "reset" })}></div>{/if}
+    <main style:flex={reveal ? "none" : undefined} style:width={reveal ? `${pageWidth(around, wide, tabbed ? width : undefined, inset)}px` : undefined}
+      style:transform={back.x === 1 && back.y === 1 ? undefined : `scale(${back.x}, ${back.y})`} style:clip-path={mainCut}
+      style:margin-left={reveal ? `${tabbed ? 0 : Math.max(0, inset - column)}px` : undefined} class={{ alone: !shell.sidebar, blank: !row, bare: panes || !row || away(row.id) }} bind:this={page} role="presentation" ondragover={overPanes} ondragleave={leavePanes} ondrop={dropOnPanes}>
+      {#if panes}<Panes {panes} window={shell.window} {away} slide={shell.slide} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />
+      {:else if tab && away(tab.id)}{#key tab.id}<Elsewhere window={shell.window} id={tab.id} {send} />{/key}
+      {:else if drag.tab}<div class="over" {@attach cover()}></div>{/if}
+    </main>
+    {#if backness}
+      <div class="veil" style:clip-path={peekCut}><div class="veil" style:clip-path={veiled}><div class="ground" style:background={space.palette.ground} style:opacity={Math.min(1, Math.max(0, (1 - peekLook.pageAlpha) * backness))}>
+        {#if space.palette.grain}<i style:background-image="url(./grain/{space.palette.grain.texture}.png)" style:opacity={space.palette.grain.opacity} style:mix-blend-mode={space.palette.grain.blend}></i>{/if}
+      </div></div></div>
+    {/if}
+    {#if peek}
+      <div class="dismiss" style:left="{Math.max(peekLook.dismissInset, peekArea.x)}px" style:inset-block="{peekLook.dismissInset}px" style:right="{peekLook.dismissInset}px" role="presentation" onclick={() => send({ do: "peek", id: peek.id, title: "background" })}></div>
+      {#key peek.id}<Peek {peek} area={peekArea} card={peekCard} lands={(there) => (peekLanded = there)} {veil} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}
+    {/if}
+    {#if shell.bar}<CommandBar bar={shell.bar} dark={shell.incognito} {send} />{/if}
+    {#if shell.makingSpace}<NewSpace {send} />{/if}
+    {#if shell.settings}<Settings settings={shell.settings} {send} />{/if}
+    {#if shell.importing}<Import state={shell.importing} {send} />{/if}
+    {#if shell.theme}<ThemeEditor theme={shell.theme} palette={space.palette} left={cardEdge ?? (beside ? column + off : 0)} {click} {send} />{/if}
+    {#if shell.switcher}<Switcher switcher={shell.switcher} {send} />{/if}
+    {#if shell.permission}{#key shell.permission.n}<Permission permission={shell.permission} sidebar={shell.sidebar} width={column} {cover} {send} />{/key}{/if}
+    {#if shell.siteControls}<SiteControls controls={shell.siteControls} sidebar={beside} width={column + off} {send} open={(items, x, y) => (menu = { items, x, y })} />{/if}
+    {#if menu}<Menu {...menu} {send} pick={pickIcon} close={() => (menu = undefined)} />{/if}
+    {#if picking && picked}<IconPicker {...picking} {...picked} {send} close={() => (picking = undefined)} />{/if}
+    {#if shell.dialog}{#key shell.dialog.title}<Dialog dialog={shell.dialog} {send} />{/key}{/if}
+    {#if shell.toast}{#key shell.toast.n}<output {@attach cover()} in:fade={{ duration: 120 }} out:fade={{ duration: 180 }}>{#if shell.toast.tab}<button onclick={() => send({ do: "library", title: "view", id: shell!.toast!.tab })}>{shell.toast.text}</button>{:else}{shell.toast.text}{/if}</output>{/key}{/if}
+  </div>
+{/if}
+
+<style>
+  .window { position: relative; isolation: isolate; display: flex; height: 100vh; overflow: hidden; color: var(--ink); }
+  .side { display: flex; flex: none; }
+  .receding > :global(aside) { scale: var(--shrink); opacity: var(--fade); transform-origin: var(--about); }
+  .receding :global(.lights) { visibility: hidden; }
+  .lights { position: absolute; z-index: 2; left: 0; top: 0; height: 44px; padding-top: 4px; display: flex; align-items: center; }
+  .grounds, .ground { position: absolute; inset: 0; }
+  .ground { isolation: isolate; }
+  .ground i { position: absolute; inset: 0; background-size: 96px; }
+  .grounds { z-index: -1; }
+  .grounds .grounds { z-index: auto; }
+  .veil { position: absolute; inset: 0; pointer-events: none; }
+  .dismiss { position: absolute; }
+  .handle { width: 8px; margin: 0 -4px; z-index: 1; flex: none; cursor: col-resize; touch-action: none; }
+  /* [FloatingSidebarController] 6 px inside the edge: the page has the rest. */
+  .handle.floating { position: absolute; z-index: 3; top: 5px; bottom: 5px; width: 6px; margin: 0; }
+  .out { position: absolute; left: 0; top: 0; bottom: 0; pointer-events: none; }
+  /* The card is the page alone (Settings ▸ toolbar off, Arc's default), contentInset from the window's edges. */
+  main { position: relative; flex: 1; min-width: 0; margin: var(--contentInset) var(--contentInset) var(--contentInset) 0; border-radius: var(--contentCornerRadius); box-shadow: 0 2px 6px rgb(0 0 0 / 0.25); }
+  main.alone { margin-left: var(--contentInset); }
+  main.bare { box-shadow: none; }
+  main.blank { background: var(--emptyCard); }
+  .over { position: absolute; inset: 0; }
+  .under { position: absolute; inset: 46px 0 0; --contentInset: 0px; pointer-events: none; }
+  .under > :global(*) { pointer-events: auto; }
+  /* [LittlePalette.toast] */
+  output.little { right: 8px; top: 8px; background: linear-gradient(rgb(41 18 77), rgb(33 16 61)); box-shadow: inset 0 0 0 1px rgb(33 14 66), 0 6px 22px rgb(0 0 0 / 0.3); }
+  output { position: absolute; z-index: 6; right: 22px; top: 22px; padding: 9px 14px; border-radius: 10px; font-size: 13px; font-weight: 500; color: #fff; background: rgb(26 26 26 / 0.92); box-shadow: 0 6px 22px rgb(0 0 0 / 0.3); }
+</style>

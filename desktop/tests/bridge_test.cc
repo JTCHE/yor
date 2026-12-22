@@ -1,0 +1,86 @@
+// The bridge's decisions (engine/chromium/cra_desktop/decisions.h), without Chromium.
+#include "../../engine/chromium/cra_desktop/decisions.h"
+#include "../../engine/chromium/cra_desktop/picture_layout.h"
+
+#include <cstdio>
+#include <cstdlib>
+
+using namespace cra_desktop;
+
+namespace {
+void Expect(bool ok, const char* what) {
+  if (!ok) {
+    std::fprintf(stderr, "FAILED: %s\n", what);
+    std::exit(1);
+  }
+}
+}  // namespace
+
+int main() {
+  const Tabs tabs{.urls = {{"a", "https://a.test"}, {"b", "https://b.test"}}, .shown = "a"};
+  using Ids = std::vector<std::string>;
+  Plan plan = PlanPages(tabs, {});
+  Expect(plan.load == Ids{"a"} && plan.close.empty(), "the shown tab loads, the others wait");
+  plan = PlanPages(tabs, {"a", "b"});
+  Expect(plan.load.empty() && plan.close.empty(), "a loaded tab isn't loaded again and one in the background stays");
+  plan = PlanPages(tabs, {"a", "gone"});
+  Expect(plan.load.empty() && plan.close == Ids{"gone"}, "a closed tab's page closes");
+  plan = PlanPages({.urls = tabs.urls, .shown = ""}, {"a"});
+  Expect(plan.load.empty() && plan.close.empty(), "a space with no tab shown loads and closes nothing");
+  Expect(PlanPages({.urls = tabs.urls, .shown = "missing"}, {}).load.empty(), "a tab that isn't there doesn't load");
+  const Tabs split{.urls = {{"a", "https://a.test"}, {"b", "https://b.test"}, {"empty", ""}}, .shown = "a", .panes = {"a", "empty", "b"}};
+  Expect(PlanPages(split, {"a"}).load == Ids{"b"}, "every pane of a split loads, but the empty one");
+
+  Tabs peeking = tabs;
+  peeking.peek = "p";
+  peeking.urls["p"] = "https://p.test";
+  peeking.urls["waiting"] = "https://waiting.test";
+  Expect(PlanPages(peeking, {"a"}).load == Ids{"p"} && PlanPages(peeking, {"a", "p", "waiting"}).close.empty(), "a Peek loads over its tab, and one of another tab waits");
+
+  Tabs away = split;
+  LeaveElsewhere(away, {"b", "other"});
+  Expect(away.shown == "a" && away.panes == Ids{"a", "empty"}, "a pane whose page another window has isn't loaded");
+  LeaveElsewhere(away, {"a"});
+  Expect(away.shown.empty() && PlanPages(away, {}).load.empty() && away.urls.contains("a"), "nor the tab shown, which stays a tab");
+
+  Expect(MeanColour({0xFF0000, 0x0000FF}) == "#800080" && MeanColour({0x102030}) == "#102030" && MeanColour({}).empty(), "a bar's colour");
+
+  Expect(IsNowhere("") && IsNowhere("about:blank") && IsNowhere("chrome://newtab/") && IsNowhere("chrome://new-tab-page/"),
+         "nowhere yet");
+  Expect(!IsNowhere("https://example.com/") && !IsNowhere("chrome://settings/"), "somewhere");
+
+  Expect(ShellModifiers({.code = 'T', .ctrl = true}) == 1 && ShellModifiers({.code = 'T', .ctrl = true, .shift = true}) == 5, "Ctrl, Shift");
+  Expect(ShellModifiers({.code = '2', .alt = true, .repeat = true}) == 10 && ShellModifiers({.code = 'T'}) == 0, "Alt held, and none");
+  Expect(!ShellModifiers({.code = '2', .alt = true, .alt_graph = true}), "AltGr types");
+  Expect(!ShellModifiers({.code = 'L', .ctrl = true, .meta = true}), "the desktop's own shortcuts");
+
+  Expect(InterfaceFile("") == "index.html" && InterfaceFile("/?x=1") == "index.html", "the interface's first file");
+  Expect(InterfaceFile("assets/index-a1.js?v=2") == "assets/index-a1.js", "one of its files");
+  for (const char* bad : {"../secret", "assets/../../secret", "assets//x", "C:/x", "a\\..\\b", "%2e%2e/x", "assets/", "."}) {
+    Expect(InterfaceFile(bad).empty(), bad);
+  }
+  Expect(PictureTab("page/ABC.jpg?3") == "ABC" && PictureTab("page/.jpg").empty() && PictureTab("assets/a.jpg").empty(), "a tab's picture");
+  Expect(PictureTab("away/W/ABC.jpg?3", "away/") == "W/ABC" && PictureTab("away/W/ABC.jpg").empty(), "what a window showed of a page another has");
+  Expect(ReadPlace("10 -20 490 329") == std::array<int, 4>{10, -20, 490, 329}, "a window's place");
+  for (const char* bad : {"", "1 2 3", "1 2 0 4", "1 2 3 4 5", "a b c d"}) {
+    Expect(!ReadPlace(bad), bad);
+  }
+  Expect(IsModifier(0x11) && IsModifier(0x12) && !IsModifier('T'), "the modifiers themselves");
+  // Picture in Picture's window, as CraCore lays it out.
+  const auto near = [](const Box& a, const Box& b) {
+    return std::abs(a.x - b.x) < 1e-6 && std::abs(a.y - b.y) < 1e-6 && std::abs(a.width - b.width) < 1e-6 && std::abs(a.height - b.height) < 1e-6;
+  };
+#define LAYOUT(w, h, back_width, centre, back_, minimize_, close_, address_, track, area)                                   \
+  {                                                                                                                        \
+    const PictureCentre c = CentreOf(w, h), is = centre;                                                                   \
+    Expect(c.play_size == is.play_size && c.play == is.play && c.skip_size == is.skip_size && c.skip == is.skip && c.gap == is.gap && c.skips == is.skips, "the centre at " #w); \
+    const PictureTopBar bar = TopBarOf(w, back_width, 90);                                                                 \
+    Expect(near(bar.back, back_) && near(bar.minimize, minimize_) && near(bar.close, close_) && near(bar.address.value_or(Box{}), address_), "the top bar at " #w); \
+    Expect(near(ScrubberTrack(w, h), track) && (area.height == 0 ? ScrubberArea(w, h).height == 0 : near(ScrubberArea(w, h), area)), "the scrubber at " #w); \
+    Expect(LabelsBackToTab(w) == (back_width > 26), "Back to Tab's words at " #w);                                          \
+  }
+#define RATE(up, rate) Expect(ScrubberRate(up) == rate, "the seek rate at " #up);
+#define FRAME(aspect, free, left, frame) Expect(near(PictureFrame(aspect, free, left), frame), "where it opens: " #aspect " " #left);
+#include "picture_samples.inc"
+  std::printf("bridge_test: ok\n");
+}

@@ -1,0 +1,685 @@
+import AppKit
+import CraCore
+import Foundation
+import Observation
+
+public typealias ShellListener = @convention(c) (UnsafeMutableRawPointer?, UnsafePointer<CChar>, UnsafePointer<CChar>) -> Void
+
+/// What the interface asks for, one JSON object each.
+struct ShellCommand: Decodable {
+    enum Verb: String, Decodable {
+        case openTab, selectTab, closeTab, pinTab, unpinTab, reopenTab
+        case createSpace, focusSpace, cancelSpace
+        /// A space's or a split's icon (Shell+Icon.swift).
+        case setIcon, tintIcon
+        /// A command of KeyBindingRegistry's, by `title`.
+        case perform
+        case favoriteTab, renameItem, toggleFolder, moveItem
+        /// The tab switcher (Shell+Switcher.swift): the pointer on card `n`, a click there, and away from it.
+        case switcherHover, switcherPick, switcherCancel
+        /// Settings (Shell+Settings.swift).
+        case openSettings, closeSettings, setSetting, folderPicked, setShortcut, setShortcutPriority, resetShortcut, resetShortcuts
+        /// A row's menu, by `title` (Shell+Menu.swift).
+        case act
+        /// The command bar (Shell+Bar.swift).
+        case barQuery, barMove, barHover, barScrolled, barPick, barReturn, barTab, barLeaveScope, barEscape, barDelete, barClose
+        /// Edit Theme Color… (Shell+Theme.swift): `theme` does `title` to the open editor.
+        case openTheme, closeTheme, theme
+        /// From the engine: what it found for searchHistory (Shell+History.swift).
+        case historyFound
+        /// From the page: its address or title changed.
+        case pageChanged
+        /// From the page: it plays sound, or stopped.
+        case pageAudible
+        /// From the system: light or dark.
+        case systemDark
+        /// A page's permission request (Shell+Permissions.swift): from the engine, then from the interface.
+        case permissionAsked, permissionWithdrawn, permission
+        /// Downloads (Shell+Downloads.swift): the engine's report on `n`, the list opened or closed, and `title` done to row `url`.
+        case download, downloadRemoved, downloadsOpen, downloadAct
+        /// The Site Control Center (Shell+SiteControls.swift): the engine's extensions, then the interface's.
+        case extensions, siteControls, extensionAct, siteAct
+        /// Split View (Shell+Split.swift): the room there is, a page's own state from the engine, then what the interface does.
+        case paneArea, pageNav, divider, paneAct, paneDrag, paneDrop, paneMove, combine, openLinkInSplit
+        /// From the engine: the window came to the front, went behind another, or stands at (`x`, `y`), `width` × `height`, on `screen`.
+        case activateWindow, deactivateWindow, windowFrame
+        /// The sidebar's edge and the hidden sidebar over the page (Shell+Floating.swift): the pointer, from the engine; then the interface's.
+        case pointer, pointerAway, sidebarHold, sidebarResize
+        /// From the engine: Chrome's search engines (Shell+SearchEngines.swift), then what Settings does with Cra's own.
+        case searchEngines, engine
+        /// The Library (Shell+Library.swift): `title` done to it, or to its row `id`.
+        case library
+        /// Peek (Shell+Peek.swift). From the engine: a page's link opens (`title`: "link", "newTab" or "window"), where the
+        /// tab of the Peek `id` is, the link it has there, where that is as it closes, and whether its page uses the camera
+        /// or microphone. Then `title` done to it.
+        case linkOpens, peekFrom, peekFound, peekGoes, pageCapturing, peek
+        /// A Little Window (Shell+Little.swift): `title` done to it.
+        case little
+        /// From the engine: another program opened `url` with Cra.
+        case outsideLink
+        /// A key (`title`) while the ring is on a row (Shell+KeyRing.swift), or a click, which ends it.
+        case ring, ringEnd
+        /// From the engine: its window has nothing to show.
+        case openBar
+        /// Ad blocking (Shell+Blocking.swift). From the engine: whether it took the network rules `id`, a page's new document, its
+        /// end, and whether the page at `path` may not open `url`. Then `title` done to the block lists.
+        case rulesTaken, pageCommitted, pageGone, popupOpens, blockLists
+        /// The import window (Shell+Import.swift): `title` done in it. From the engine: how many rows of a history it took, whether
+        /// it has the passwords and cookies.
+        case importing, historyTaken, credentialsTaken
+        /// From the engine: whether Cra opens the links of other programs.
+        case defaultBrowser
+        /// A sheet (Shell+Dialog.swift): its button `n` pressed, `title` in its field. From the engine: an extension install
+        /// asked about, and no more.
+        case dialog, installAsked, installWithdrawn
+        /// From the engine (Shell+PictureInPicture.swift): what a page said of its video (`title`), and whether it is in the window.
+        case pictureFound, pictureInPicture
+    }
+    var `do`: Verb
+    var id: UUID?
+    var url: String?
+    var title: String?
+    var emoji: String?
+    var on: Bool?
+    var n: Int?
+    var x: Double?
+    var y: Double?
+    var rows: [Shell.FoundPage]?
+    var path: String?
+    var state: String?
+    var extensions: [DesktopExtensions.Report]?
+    var back: Bool?
+    var forward: Bool?
+    var colour: String?
+    var width: Double?
+    var height: Double?
+    var screen: [Double]?
+    var engines: [SearchEngines.Report]?
+    var name: String?
+    var keyword: String?
+    var install: DesktopInstallAsk?
+}
+
+/// What the interface draws. Whole each time: a sidebar is a few kilobytes.
+struct ShellState: Encodable {
+    struct Row: Encodable {
+        var id: UUID
+        var title: String
+        var url: String?
+        var folder: Bool
+        var children: [Row]
+        var expanded = false
+        var unread = false
+        var audible = false
+        var muted = false
+        /// A pinned tab away from its pinned page.
+        var away = false
+        /// Its own name, not its page's.
+        var renamed: Bool?
+        /// Its own icon, a PNG in base64; `inked`: a symbol, black, which a dark space turns light (TabCustomIcon.followsTheme).
+        var icon: String?
+        var inked: Bool?
+        /// A split, its panes the children.
+        var split: Split?
+        struct Split: Encodable {
+            var vertical: Bool
+            /// It has a name or an icon of its own, and shows it in place of its panes.
+            var named: Bool
+            /// Its own name.
+            var name: String?
+            var emoji: String?
+            var symbol: String?
+            /// Takes no more panes.
+            var full: Bool
+        }
+        var look: Folder?
+        /// A folder's glyph (FolderIconLook, FolderIconStyle).
+        struct Folder: Encodable {
+            /// FolderIconPick.pickerID.
+            var icon: String?
+            /// The icon alone, no folder drawn.
+            var alone: Bool?
+            var style: FolderIconStyle?
+        }
+        /// The tabs a closed folder keeps in sight (FolderPeek), and the list and place each is really in.
+        var peeked: [Peeked]?
+        struct Peeked: Encodable {
+            var row: Row
+            var list: UUID
+            var index: Int
+        }
+    }
+    struct Toast: Encodable, Equatable {
+        var n: Int
+        var text: String
+        /// A click shows this tab.
+        var tab: UUID?
+    }
+    struct SpaceRow: Encodable {
+        var id: UUID
+        var title: String
+        var emoji: String
+        /// An SF Symbol's name.
+        var symbol: String?
+        /// A PNG, in base64; `tinted`: drawn in the theme's ink.
+        var image: String?
+        var tinted: Bool?
+        var palette: DesktopPalette
+        var selectedTab: UUID?
+        /// Where moveItem puts a row: the lists' own ids.
+        var favoritesList: UUID
+        var pinnedList: UUID
+        var todayList: UUID
+        var favorites: [Row]
+        var pinned: [Row]
+        var today: [Row]
+    }
+    var window: UUID
+    var incognito: Bool
+    /// Its only space is its own: an incognito or Blank Window.
+    var standalone: Bool
+    /// Tabs on screen here whose page another window has.
+    var elsewhere: [UUID]
+    var focusedSpace: UUID
+    var spaces: [SpaceRow]
+    var sidebar: Bool
+    var sidebarWidth: Double
+    /// The hidden sidebar, out over the page.
+    var floating: Shell.FloatingState?
+    /// The engine follows the pointer.
+    var tracks: Bool
+    /// The row the keyboard is on: its id, or "newTab".
+    var ring: String?
+    /// Goes up as the open tab's row is to be brought into sight.
+    var reveals: Int
+    var bar: BarState?
+    var toast: Toast?
+    /// The row whose name is being typed.
+    var renaming: UUID?
+    var makingSpace: Bool
+    var switcher: SwitcherState?
+    var settings: SettingsState?
+    var theme: DesktopThemeEditorLook?
+    /// View ▸ Appearance's Light or Dark, for the pages too; nil on Automatic.
+    var forcedDark: Bool?
+    var permission: PermissionState?
+    var downloads: DownloadsState
+    var siteControls: SiteControlsState?
+    var panes: PanesState?
+    var library: LibraryState?
+    /// The Peek on screen, and every one the window keeps the page of.
+    var peek: PeekState?
+    var peeks: [PeekPage]
+    /// This is a Little Window, and has no sidebar.
+    var little: LittleState?
+    var importing: ImportState?
+    var dialog: DesktopDialog.Look?
+    /// Goes up with each Expand: the page's card swells and settles.
+    var pops: Int
+    var slide: PaneSlide?
+    /// The shown page's.
+    var back: Bool
+    var forward: Bool
+    var loading: Bool
+}
+
+/// Something for the engine to do now, told as {"run": …}: never part of the state, which can be told twice.
+struct EngineOrder: Encodable {
+    struct Run: Encodable { var `do`: String; var id: UUID?; var text: String?; var title: String?; var n: Int? }
+    var run: Run
+}
+
+/// One window, driven by commands. Its calls into the store are for this window (`within`).
+@MainActor
+@Observable
+final class Shell {
+    /// How long a toast stays.
+    static let toastTime: TimeInterval = 2.5
+
+    @ObservationIgnored let shared: Shared
+    @ObservationIgnored let window: UUID
+    @ObservationIgnored let commandBar: CommandBarController
+    @ObservationIgnored var useBoth = UseBothPresses()
+    /// Where it is, from the screen's top left, and the room on its screen.
+    @ObservationIgnored var frame: CGRect?
+    @ObservationIgnored var screen: CGRect?
+    var renaming: UUID?
+    var makingSpace = false
+    var settingsPage: DesktopSettings.Page?
+    var syncNotice: String?
+    var showsBlockLists = false
+    /// The import window, while it is open.
+    var importFlow: ImportFlow?
+    var asking: Asking?
+    @ObservationIgnored var asked = 0
+    /// Why the last address in Your lists wasn't taken.
+    var blockListProblem: String?
+    var blockListsTaken = 0
+    var switcher: Switcher?
+    /// The space whose theme is being edited: previewed, and written as the editor closes.
+    var themeEditor: (space: UUID, editor: DesktopThemeEditor)?
+    @ObservationIgnored var switcherOpenings = 0
+    /// What the open list counts its ages from; nil while it is closed.
+    var downloadsNow: Date?
+    var library = DesktopLibrary()
+    var peeks = DesktopPeeks()
+    var pops = 0
+    /// The Peek's button a shortcut pressed last.
+    var peekPress: PeekState.Press?
+    /// The Peek the bar edits the address of.
+    @ObservationIgnored var barPeek: UUID?
+    @ObservationIgnored var closedPeek: ReopenClosedTab.ClosedPeek?
+    var extensions = DesktopExtensions()
+    var siteControls = false
+    var paneArea: CGSize?
+    /// A divider being dragged: written to the store once it is let go.
+    var dividerDrag: (split: UUID, start: SplitData, now: SplitData)?
+    var paneDrop: SplitDropProposal.Target?
+    var slide: PaneSlide?
+    /// The empty pane the bar is open to fill.
+    @ObservationIgnored var barEmptyPane: UUID?
+    /// Changed 30 times a second while the pointer moves, so told by `floatingTurn` when something comes of it.
+    @ObservationIgnored var floating = DesktopFloating()
+    var floatingTurn = 0
+    @ObservationIgnored var sheetWasUp = false
+    /// A menu hangs from the sidebar.
+    @ObservationIgnored var sidebarHeld = false
+    var sidebarWidth: Double
+    @ObservationIgnored var resizing: SidebarResize?
+    @ObservationIgnored var hiddenByResize = false
+    var keyRing: SidebarKeyRing.Stop?
+    /// Why the last engine added or changed in Settings wasn't taken.
+    var engineProblem: String?
+    /// A pick that waits for the extension that sets the engine to be turned off.
+    var engineWaiting: ChromiumSearchEngine?
+    var enginesTaken = 0
+    var reveals = 0
+    var toastText: ShellState.Toast?
+    @ObservationIgnored private var toasts = 0
+    /// This is a Little Window; its page, and those of its pages other windows are about to take.
+    var little: DesktopLittle?
+    var littlePage: PeekPage?
+    var littleLeaving: [PeekPage] = []
+    var littleTitle = ""
+    /// The size it was last given, not by hand.
+    @ObservationIgnored var littleMade: CGSize?
+    /// It has been the window in use.
+    @ObservationIgnored var littleSeen = false
+
+    init(_ shared: Shared, window: UUID, little start: Shared.LittleStart? = nil) {
+        (little, littlePage, littleMade) = (start?.little, start?.page, start?.place.size)
+        self.shared = shared
+        self.window = window
+        sidebarWidth = SidebarWidth.clamped(shared.store.prefs.sidebarWidth)
+        commandBar = CommandBarController(engine: shared.suggestions, store: shared.store)
+        extensions = DesktopExtensions(pins: shared.pinsFile.load(or: { .init() }))
+        makeBar()
+    }
+
+    var store: SidebarStore { shared.store }
+    var bindings: KeyBindingRegistry { shared.bindings }
+    var systemDark: Bool { shared.systemDark }
+    var audible: Set<UUID> { get { shared.audible } set { shared.audible = newValue } }
+    var permissions: DesktopPermissions { get { shared.permissions } set { shared.permissions = newValue } }
+    var connections: [UUID: ConnectionSecurity.Status] { get { shared.connections } set { shared.connections = newValue } }
+    var pageNavs: [UUID: PageNav] { get { shared.pageNavs } set { shared.pageNavs = newValue } }
+    var incognito: Bool { little == nil && store.window(window).isIncognito }
+    var downloads: DesktopDownloads {
+        get { incognito ? shared.incognitoDownloads : shared.downloads }
+        set { if incognito { shared.incognitoDownloads = newValue } else { shared.downloads = newValue } }
+    }
+    var sidebarVisible: Bool { store.window(window).sidebarVisible }
+
+    /// Runs `body` with this window as the store's, then gives the one in use its place back, unless `body` went to another.
+    func within<T>(_ body: () -> T) -> T {
+        let before = store.activeWindowID, normal = store.lastNormalWindowID
+        // The store has no Little Window: its commands are for the browser window used last (useNormalWindow).
+        if little != nil {
+            guard store.isStandalone(window: before) else { return body() }
+            store.activeWindowID = normal
+            defer { if store.activeWindowID == normal { store.activeWindowID = before } }
+            return body()
+        }
+        guard before != window else { return body() }
+        store.activeWindowID = window
+        defer {
+            if store.activeWindowID == window {
+                // The store takes a normal window made active for the last one used.
+                store.activeWindowID = normal
+                store.activeWindowID = before
+            }
+        }
+        return body()
+    }
+
+    /// Tells the engine to do something, before the state that follows from it.
+    func order(_ verb: String, id: UUID? = nil, text: String? = nil, n: Int? = nil) {
+        shared.order(verb, id: id, text: text, n: n, in: window)
+    }
+
+    /// Where a window opened from this one goes (NewWindowPlacement, whose y goes up).
+    var cascaded: CGRect? {
+        func up(_ r: CGRect) -> CGRect { CGRect(x: r.minX, y: -r.maxY, width: r.width, height: r.height) }
+        return NewWindowPlacement.of(source: frame.map(up), sourceFullScreen: false, screen: screen.map(up), defaultSize: .zero).frame.map(up)
+    }
+
+    func toast(_ text: String, shows tab: UUID? = nil) {
+        toasts += 1
+        let n = toasts
+        toastText = .init(n: n, text: text, tab: tab)
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(Self.toastTime))
+            if self?.toastText?.n == n { self?.toastText = nil }
+        }
+    }
+
+    /// View ▸ Appearance's Light or Dark, nil on Automatic; and what the window shows.
+    var forcedDark: Bool? { store.settings.websiteAppearance.forcesDark }
+    var shownDark: Bool { forcedDark ?? systemDark }
+
+    var state: ShellState {
+        if let little = littleState { return state(of: little) }
+        let nav = shownPage.flatMap { pageNavs[$0] } ?? PageNav()
+        let panes = store.selectedTabID.map(store.paneTabIDs) ?? []
+        return ShellState(window: window, incognito: incognito, standalone: store.isStandalone(window: window),
+                          elsewhere: panes.filter { shared.holders[$0].map { $0 != window } ?? false },
+                          focusedSpace: store.focusedSpaceID, spaces: store.pagedSpaces(window: window).map { space in
+            ShellState.SpaceRow(id: space.id, title: space.title, emoji: space.emoji, symbol: space.symbol, image: Self.picture(space.iconImage), tinted: space.tintsIconImage ? true : nil, palette: DesktopPalette(theme: space.theme, systemDark: systemDark, forcedDark: forcedDark, incognito: incognito),
+                                selectedTab: store.selectedTabID(in: space.id),
+                                favoritesList: space.favoritesContainerID, pinnedList: space.pinnedContainerID,
+                                todayList: space.todayContainerID,
+                                favorites: rows(space.favoritesContainerID), pinned: rows(space.pinnedContainerID),
+                                today: rows(space.todayContainerID))
+        }, sidebar: sidebarVisible || library.page != nil, sidebarWidth: sidebarWidth, floating: floatingState, tracks: floating.tracks, ring: ringState, reveals: reveals,
+           bar: barState, toast: toastText,
+           renaming: renaming.flatMap { store.item($0) == nil && store.space($0) == nil ? nil : $0 }, makingSpace: makingSpace, switcher: switcherState, settings: settingsState,
+           theme: themeEditor.map { DesktopThemeEditorLook($0.editor, systemDark: shownDark) }, forcedDark: forcedDark, permission: permissionState, downloads: downloadsState, siteControls: siteControlsState,
+           panes: panesState, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url) }, importing: importFlow?.state(systemDark: systemDark), dialog: asking.map { $0.dialog.look(held: $0.held) }, pops: pops, slide: slide, back: nav.back, forward: nav.forward, loading: nav.loading)
+    }
+
+    /// A Little Window's: no tabs, and the space "Open in" names for its colours.
+    private func state(of little: LittleState) -> ShellState {
+        let nav = littlePage.flatMap { pageNavs[$0.id] } ?? PageNav(), space = store.space(littleTarget) ?? store.focusedSpace
+        return ShellState(window: window, incognito: false, standalone: true, elsewhere: [], focusedSpace: space.id, spaces: [
+            .init(id: space.id, title: space.title, emoji: space.emoji, symbol: space.symbol, image: Self.picture(space.iconImage), tinted: space.tintsIconImage ? true : nil, palette: DesktopPalette(theme: space.theme, systemDark: systemDark, forcedDark: forcedDark, incognito: false),
+                  selectedTab: littlePage?.id, favoritesList: space.favoritesContainerID, pinnedList: space.pinnedContainerID, todayList: space.todayContainerID,
+                  favorites: [], pinned: [], today: []),
+        ], sidebar: false, sidebarWidth: 0, tracks: false, reveals: 0, bar: barState, toast: toastText, makingSpace: false, forcedDark: forcedDark, permission: permissionState,
+           downloads: .init(), peeks: littlePages, little: little, dialog: asking.map { $0.dialog.look(held: $0.held) }, pops: 0, back: nav.back, forward: nav.forward, loading: nav.loading)
+    }
+
+    private func rows(_ parent: UUID) -> [ShellState.Row] { store.children(of: parent).map(row) }
+
+    private func row(_ item: SidebarItem) -> ShellState.Row {
+        [item].map {
+            var row = ShellState.Row(id: $0.id, title: $0.displayTitle, url: $0.tab?.url, folder: $0.isFolder,
+                                     children: $0.isFolder || $0.isSplit ? rows($0.id) : [], expanded: $0.isFolder && store.isExpanded($0.id),
+                                     unread: $0.isUnread, audible: audible.contains($0.id), muted: $0.tab?.muted == true,
+                                     away: store.isPinned($0.id) && $0.tab.map { !$0.savedURL.isEmpty && $0.url != $0.savedURL } == true)
+            if let key = $0.tab?.customIconKey, let picture = Self.picture(TabIcons.picture(key)) {
+                row.icon = picture
+                row.inked = TabCustomIcon.followsTheme(key: key) ? true : nil
+            }
+            if $0.isTab, $0.title != nil { row.renamed = true }
+            if let split = $0.split {
+                let named = $0.title != nil || split.icon != SpaceIcon.none
+                if $0.title == nil { row.title = "\($0.children.count) Tabs" }
+                row.split = .init(vertical: split.orientation == .vertical, named: named, name: $0.title, emoji: split.emoji, symbol: split.symbol,
+                                  full: $0.children.count >= store.splitPaneLimit)
+            }
+            if $0.isFolder {
+                let look = FolderIconLook.drawn($0, enabled: store.settings.moreFolderIcons)
+                row.look = .init(icon: look.pick?.pickerID, alone: look.replacesFolder ? true : nil, style: $0.folderIcon)
+                if !row.expanded {
+                    let peeked = store.peekedTabs(in: $0.id, window: window).compactMap { tab in
+                        tab.parentID.map { list in ShellState.Row.Peeked(row: self.row(tab), list: list, index: store.children(of: list).firstIndex { $0.id == tab.id } ?? 0) }
+                    }
+                    row.peeked = peeked.isEmpty ? nil : peeked
+                }
+            }
+            return row
+        }[0]
+    }
+
+    func run(_ command: ShellCommand) -> Bool {
+        if command.do == .pageCapturing, let id = command.id { if command.on == true { shared.capturing.insert(id) } else { shared.capturing.remove(id) } }
+        // Any window's page, a tab's or not.
+        if command.do == .pageChanged, let id = command.id, let url = command.url { shared.moved(id, to: url) }
+        if let ran = run(little: command) { return ran }
+        if let id = command.id, peeks[id] != nil, let ran = run(peekPage: command, id) { return ran }
+        if ![.pointer, .rulesTaken, .pageCommitted, .pageGone, .popupOpens, .pageChanged, .pageAudible, .pictureFound, .pictureInPicture, .pageNav, .pageCapturing, .paneArea, .download, .downloadRemoved, .extensions, .activateWindow, .deactivateWindow, .windowFrame].contains(command.do) { tellArchived() }
+        switch command.do {
+        case .openTab:
+            guard let url = command.url, !url.isEmpty else { return false }
+            store.createTab(url: url, title: command.title ?? "")
+        case .createSpace:
+            guard let title = command.title, !title.isEmpty else { return false }
+            makingSpace = false
+            store.createSpace(title: title, emoji: command.emoji ?? "")
+        case .cancelSpace: makingSpace = false
+        case .perform:
+            guard let id = command.title, offers(id) else { return false }
+            perform(id)
+        case .barQuery, .barMove, .barHover, .barScrolled, .barPick, .barReturn, .barTab, .barLeaveScope, .barEscape, .barDelete, .barClose:
+            return run(bar: command)
+        case .switcherHover:
+            guard let n = command.n, switcher?.tabs.indices.contains(n) == true else { return false }
+            switcher?.selected = n
+        case .switcherPick: commitSwitcher(at: command.n)
+        case .switcherCancel: switcher = nil
+        case .openSettings, .closeSettings, .setSetting, .folderPicked, .setShortcut, .setShortcutPriority, .resetShortcut, .resetShortcuts:
+            return run(settings: command)
+        case .setIcon, .tintIcon: return run(icon: command)
+        case .openTheme, .closeTheme, .theme: return run(theme: command)
+        case .dialog, .installAsked, .installWithdrawn: return run(dialog: command)
+        case .pictureFound, .pictureInPicture: return shared.picture(command)
+        case .permissionAsked, .permissionWithdrawn, .permission: return run(permission: command)
+        case .download, .downloadRemoved, .downloadsOpen, .downloadAct: return run(downloads: command)
+        case .extensions, .siteControls, .extensionAct, .siteAct: return run(siteControls: command)
+        case .paneArea, .pageNav, .divider, .paneAct, .paneDrag, .paneDrop, .paneMove, .combine: return run(split: command)
+        case .outsideLink:
+            guard let url = command.url, !url.isEmpty else { return false }
+            shared.openOutside(url, from: self)
+        case .little: return false
+        case .linkOpens, .peekFrom, .peekFound, .peekGoes, .pageCapturing, .peek: return run(peek: command)
+        case .openLinkInSplit:
+            guard let url = command.url, !url.isEmpty else { return false }
+            return openInSplit(url: url, from: command.id)
+        case .historyFound:
+            guard let id = command.id else { return false }
+            return historyFound(id, command.rows ?? [])
+        case .act:
+            guard let id = command.id, let name = command.title else { return false }
+            return act(name, on: id, to: command.url.flatMap(UUID.init))
+        case .renameItem:
+            renaming = nil
+            guard let id = command.id else { return false }
+            let title = command.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if var space = store.space(id) {
+                if !title.isEmpty {
+                    space.title = title
+                    store.updateSpace(space)
+                }
+            } else if store.item(id) == nil { return false } else if command.title != nil { store.rename(id, to: title.isEmpty ? nil : title) }
+        case .toggleFolder:
+            guard let id = command.id, store.item(id)?.isFolder == true else { return false }
+            store.setExpanded(id, !store.isExpanded(id))
+        // `url`: the list's or the folder's id. `n`: the place in it, the end when there is none.
+        case .moveItem:
+            guard let id = command.id, store.item(id) != nil, let into = command.url.flatMap(UUID.init), store.item(into) != nil else { return false }
+            store.moveItem(id, to: into, index: command.n)
+        case .focusSpace:
+            guard let id = command.id, store.space(id) != nil else { return false }
+            store.focusSpace(id)
+        case .systemDark:
+            guard let on = command.on else { return false }
+            // Chrome draws its own pages dark in incognito, whatever the system is.
+            if !incognito { shared.systemDark = on }
+        case .activateWindow:
+            shared.activated = window
+            shared.became(active: true)
+        case .deactivateWindow: shared.became(active: false)
+        case .windowFrame:
+            guard let x = command.x, let y = command.y, let width = command.width, let height = command.height else { return false }
+            let now = CGRect(x: x, y: y, width: width, height: height)
+            frame = now
+            if let s = command.screen, s.count == 4 { screen = CGRect(x: s[0], y: s[1], width: s[2], height: s[3]) }
+            let text = NSStringFromRect(now)
+            if store.window(window).frame != text { store.updateWindow(window) { $0.frame = text } }
+        case .openBar: openBar(.newTab)
+        case .rulesTaken:
+            guard let id = command.id, let on = command.on else { return false }
+            ChromiumFilterLists.answered(id, applied: on)
+        case .pageCommitted:
+            guard let id = command.id, let url = command.url else { return false }
+            shared.committed(id, url: url)
+        case .pageGone:
+            guard let id = command.id else { return false }
+            shared.pages[id] = nil
+            shared.capturing.remove(id)
+            shared.pictures.gone(id)
+        case .popupOpens:
+            guard let url = command.url, let opener = command.path else { return false }
+            return BlockLists.shared.blocksPopup(url: url, opener: opener)
+        case .blockLists: return run(blockLists: command)
+        case .importing: return run(importing: command)
+        case .defaultBrowser: importFlow?.onboarding?.isDefault = command.on == true
+        case .historyTaken:
+            guard let n = command.n else { return false }
+            shared.historyTaken(n)
+        case .credentialsTaken:
+            guard let id = command.id, let on = command.on else { return false }
+            return shared.credentialsTaken(id, on)
+        case .pointer, .pointerAway, .sidebarHold, .sidebarResize: return run(floating: command)
+        case .ring:
+            guard let key = command.title else { return false }
+            ringKey(key)
+        case .library: return run(library: command)
+        case .searchEngines, .engine: return run(engines: command)
+        case .ringEnd: keyRing = nil
+        case .reopenTab:
+            return reopenClosed()
+        case .selectTab, .closeTab, .pinTab, .unpinTab, .favoriteTab, .pageChanged, .pageAudible:
+            guard let id = command.id, store.item(id)?.isTab == true else { return false }
+            return run(command, tab: id)
+        }
+        return true
+    }
+
+    private func run(_ command: ShellCommand, tab id: UUID) -> Bool {
+        switch command.do {
+        // `on`: Chromium went there itself, as "back to tab" does.
+        case .selectTab: store.selectTab(id, in: command.on == true ? shared.pictures.home(of: id) : nil)
+        case .closeTab: close(id)
+        case .pageChanged:
+            if let secure = command.on, let cert = command.x, let content = command.y {
+                connections[id] = .init(secureConnection: secure, certStatus: UInt(cert), contentStatus: UInt(content))
+            }
+            store.updateTab(id, url: command.url, title: command.title)
+        case .pageAudible: if command.on == true { audible.insert(id) } else { audible.remove(id) }
+        case .favoriteTab: store.isFavorite(id) ? store.removeFromFavorites(id) : store.addToFavorites(id)
+        case .pinTab: store.pinTab(id)
+        case .unpinTab: store.unpinTab(id)
+        default: return false
+        }
+        return true
+    }
+}
+
+@_cdecl("cra_shell_start")
+public func craShellStart(_ listener: @escaping ShellListener, _ context: UnsafeMutableRawPointer?) -> Int32 {
+    nonisolated(unsafe) let context = context
+    return MainActor.assumeIsolated {
+        guard Shared.running == nil else { return 0 }
+        Shared.running = Shared { window, json in (window?.uuidString ?? "").withCString { window in json.withCString { listener(context, window, $0) } } }
+        Shared.running?.startBlocking()
+        Shared.running?.startImports()
+        return 1
+    }
+}
+
+@_cdecl("cra_shell_window")
+public func craShellWindow(_ incognito: Int32, _ id: UnsafeMutablePointer<CChar>, _ frame: UnsafeMutablePointer<Double>) -> Int32 {
+    let made: (String, CGRect, Bool)? = MainActor.assumeIsolated {
+        guard let shared = Shared.running else { return nil }
+        let (shell, fresh) = shared.open(incognito: incognito != 0)
+        shared.publish()
+        return (shell.window.uuidString, shared.place(of: shell), fresh)
+    }
+    guard let made else { return 0 }
+    made.0.withCString { _ = strcpy(id, $0) }
+    for (n, value) in [made.1.minX, made.1.minY, made.1.width, made.1.height].enumerated() { frame[n] = Double(value) }
+    return made.2 ? 2 : 1
+}
+
+@_cdecl("cra_shell_window_closed")
+public func craShellWindowClosed(_ window: UnsafePointer<CChar>) {
+    let id = UUID(uuidString: String(cString: window))
+    MainActor.assumeIsolated {
+        guard let shared = Shared.running, let id else { return }
+        shared.closed(id)
+        shared.publish()
+    }
+}
+
+@_cdecl("cra_shell_send")
+public func craShellSend(_ window: UnsafePointer<CChar>?, _ json: UnsafePointer<CChar>) -> Int32 {
+    let data = Data(String(cString: json).utf8)
+    nonisolated(unsafe) let window = window
+    return MainActor.assumeIsolated {
+        guard let command = try? JSONDecoder().decode(ShellCommand.self, from: data) else { return 0 }
+        return Shared.enter(window, or: 0, telling: command.do != .pointer) { $0.run(command) ? 1 : 0 }
+    }
+}
+
+@_cdecl("cra_shell_open")
+public func craShellOpen(_ window: UnsafePointer<CChar>?, _ url: UnsafePointer<CChar>, _ opener: UnsafePointer<CChar>?, _ select: Int32,
+                         _ id: UnsafeMutablePointer<CChar>) -> Int32 {
+    let url = String(cString: url), opener = opener.flatMap { UUID(uuidString: String(cString: $0)) }
+    nonisolated(unsafe) let window = window
+    let made: String? = MainActor.assumeIsolated {
+        url.isEmpty ? nil : Shared.enter(window, or: nil) { $0.adoptPage(url: url, opener: opener, select: select != 0).uuidString }
+    }
+    guard let made else { return 0 }
+    made.withCString { _ = strcpy(id, $0) }
+    return 1
+}
+
+@_cdecl("cra_shell_key")
+public func craShellKey(_ window: UnsafePointer<CChar>?, _ code: Int32, _ modifiers: Int32, _ phase: Int32) -> Int32 {
+    nonisolated(unsafe) let window = window
+    return MainActor.assumeIsolated {
+        guard let phase = Shell.KeyPhase(rawValue: phase) else { return 0 }
+        return Shared.enter(window, or: 0) { shell in
+            if phase == .released {
+                shell.released(modifiers: Int(modifiers))
+                return 0
+            }
+            // Its keys come before the page and before any other command.
+            if shell.switcher != nil {
+                if phase != .afterPage { shell.switcherKey(code: Int(code), modifiers: Int(modifiers)) }
+                return 1
+            }
+            if code == 27, modifiers == 0, shell.escapeFloating() { return 1 }
+            if code == 27, modifiers & 7 == 0, let taken = shell.escapePeek(phase, isRepeat: modifiers & 8 != 0) { return taken ? 1 : 0 }
+            guard let press = DesktopKeys.Press(code: Int(code), ctrl: modifiers & 1 != 0, alt: modifiers & 2 != 0, shift: modifiers & 4 != 0)
+            else { return 0 }
+            return shell.key(press, phase: phase, isRepeat: modifiers & 8 != 0) ? 1 : 0
+        }
+    }
+}
+
+@_cdecl("cra_shell_pump")
+public func craShellPump() -> Double {
+    let next = RunLoop.main.limitDate(forMode: .default)
+    // Work queued from another thread has no timer to wait for: look again within 50 ms.
+    return min(max(next?.timeIntervalSinceNow ?? 0.05, 0), 0.05)
+}
+
+@_cdecl("cra_shell_stop")
+public func craShellStop() {
+    MainActor.assumeIsolated {
+        Shared.running?.stop()
+        Shared.running = nil
+    }
+}

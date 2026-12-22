@@ -1,0 +1,67 @@
+// A Peek's places and motion: CraCore's PeekLayout, on its own numbers (peek.json, written by DesktopPeeks.json). `y` goes down.
+import { bezier, springAt } from "./motion";
+import look from "./peek.json";
+
+export { look };
+export interface Box { x: number; y: number; w: number; h: number }
+/** The card on its way: its frame, its opacity and its buttons'. */
+export interface Moment extends Box { opacity: number; buttons: number }
+
+const curve = (c: number[]) => bezier(c[0]!, c[1]!, c[2]!, c[3]!);
+const easeOut = curve(look.easeOut), easeOutCubic = curve(look.easeOutCubic), closes = curve(look.close);
+/** `ease` over `span` (from, for: milliseconds), `t` milliseconds in. */
+const along = (t: number, span: number[], ease: (u: number) => number) => ease((t - span[0]!) / span[1]!);
+
+/** In the area right of the sidebar, the window's full height. */
+export function cardIn(area: Box): Box {
+  const w = Math.round(area.w * look.widthFraction);
+  return { x: Math.round(area.x + area.w / 2 - w / 2), y: area.y + look.verticalInset, w, h: Math.max(0, area.h - 2 * look.verticalInset) };
+}
+
+/** Its buttons, top first. */
+export const buttonsBeside = (card: Box): Box[] =>
+  [0, 1, 2].map((i) => ({ x: card.x + card.w + look.buttonGap, y: card.y + Math.round((look.buttonTop + i * look.buttonPitch) * 2) / 2, w: look.button[0]!, h: look.button[1]! }));
+
+/** Between the two: the centre and width `p` of the way, the height `q`. */
+function between(from: Box, to: Box, p: number, q: number): Box {
+  const cx = from.x + from.w / 2 + (to.x + to.w / 2 - from.x - from.w / 2) * p, cy = from.y + from.h / 2 + (to.y + to.h / 2 - from.y - from.h / 2) * p;
+  const w = from.w + (to.w - from.w) * p, h = from.h + (to.h - from.h) * q;
+  return { x: cx - w / 2, y: cy - h / 2, w, h };
+}
+
+export const openMs = Math.max(...[look.scale, look.height, look.buttons].map((s) => s[0]! + s[1]!));
+export const opening = (from: Box, card: Box, t: number): Moment => ({
+  ...between(from, card, along(t, look.scale, easeOutCubic), along(t, look.height, easeOutCubic)), opacity: along(t, look.fade, easeOut), buttons: along(t, look.buttons, easeOut),
+});
+
+/** `whole`: to the whole area, its link is gone. */
+export const closeMs = (whole: boolean) => Math.max(whole ? look.closeToArea : look.closeScale, look.closeFade[0]! + look.closeFade[1]!);
+export function closing(card: Box, to: Box, whole: boolean, t: number): Moment {
+  const p = along(t, [0, whole ? look.closeToArea : look.closeScale], closes);
+  return { ...between(card, to, p, p), opacity: 1 - along(t, look.closeFade, easeOut), buttons: 1 - along(t, [0, look.closeButtons], easeOut) };
+}
+
+/** The scale of a page that has just been expanded, its card swelling and settling. */
+export function popAt(t: number): number {
+  const [scale, ms, peak] = look.pop as [number, number, number];
+  if (t <= 0 || t >= ms) return 1;
+  const x = t <= peak ? t / peak : (t - peak) / (ms - peak);
+  return 1 + (scale - 1) * (t <= peak ? 1 - (1 - x) ** 2 : 1 - x * x * (3 - 2 * x));
+}
+
+/** How far the page behind is on its way back (or home again) after `t` milliseconds, and when it is there. */
+export const standing = (t: number, back: boolean) => springAt([...(back ? look.back : look.comeBack), 0], t / 1000);
+export const standingMs = 450;
+/** A page `w` × `h` stands `pageInset` in on every side when `p` is 1. */
+export const stands = (p: number, w: number, h: number) => ({ x: w ? 1 - (2 * look.pageInset * p) / w : 1, y: h ? 1 - (2 * look.pageInset * p) / h : 1 });
+
+/** A spring as a CSS easing, for a change of its buttons. */
+export function springEase(spring: number[]): string {
+  const ms = Math.min(1000, Math.ceil((9 / (spring[1]! / 2)) * 1000 / 10) * 10);
+  return `${ms}ms linear(${Array.from({ length: 31 }, (_, i) => (i === 30 ? 1 : Math.round(springAt([...spring, 0], (i / 30) * ms / 1000) * 1e4) / 1e4)).join(", ")})`;
+}
+
+/** Everything but `box`, for a clip path with the even-odd rule; `t` and `r` round its top and bottom corners. */
+export const around = ({ x, y, w, h }: Box, t: number, r: number) =>
+  `M${x + t} ${y}h${w - 2 * t}a${t} ${t} 0 0 1 ${t} ${t}v${h - t - r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - w}a${r} ${r} 0 0 1 ${-r} ${-r}v${t + r - h}a${t} ${t} 0 0 1 ${t} ${-t}Z`;
+export const allBut = (cuts: string[]) => `path(evenodd, "M-99 -99H9999V9999H-99Z${cuts.join("")}")`;

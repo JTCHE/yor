@@ -1,0 +1,160 @@
+<!-- The Library in the sidebar's place (LibraryView.swift, LibraryFilterPanel.swift; their measures). -->
+<script lang="ts">
+  import DownloadBadge from "./DownloadBadge.svelte";
+  import Favicon from "./Favicon.svelte";
+  import type { Command, LibraryAct, LibraryPage, LibraryRow, LibraryState, ShellState } from "./host";
+  import Icon from "./Icon.svelte";
+  import { column, rail } from "./library";
+  import { downloadMenu, type MenuItem } from "./menus";
+  import RailIcon from "./RailIcon.svelte";
+  import SpaceCards from "./SpaceCards.svelte";
+
+  let { library, shell, dark, lines, inside, width, x, send, open }: {
+    library: LibraryState; shell: ShellState; dark: boolean; lines: string; inside: string; width: number; x: number; send: (c: Command) => void;
+    open: (items: MenuItem[], x: number, y: number, up?: boolean) => void;
+  } = $props();
+  const act = (title: LibraryAct, more: { id?: string; url?: string; on?: boolean } = {}) => send({ do: "library", title, ...more });
+  let height = $state(800);
+  const col = $derived(column(library.pages.length, height));
+  /** Files the system has no icon for. */
+  const bare = $state<Record<string, boolean>>({});
+
+  function railMenu(event: MouseEvent, page: LibraryPage) {
+    event.preventDefault();
+    const items: MenuItem[] = page === "downloads" ? [{ title: "Open Downloads Folder", run: { do: "library", title: "openFolder" } }]
+      : page === "archive" ? [{ title: "Clear Archive", off: !library.canClear, run: { do: "perform", title: "clearArchive" } }] : [];
+    if (items.length) open(items, event.clientX, event.clientY);
+  }
+  function rowMenu(event: MouseEvent, row: LibraryRow) {
+    event.preventDefault();
+    open(row.download ? downloadMenu(row.download) : [
+      { title: "Restore", run: { do: "library", title: "restore", id: row.id } }, { title: "Copy Link", run: { do: "library", title: "copyLink", id: row.id } }, "line",
+      { title: "Remove from Archive", run: { do: "library", title: "remove", id: row.id } },
+    ], event.clientX, event.clientY);
+  }
+  const pick = (row: LibraryRow) => { if (!row.download) act("restore", { id: row.id }); else if (row.download.path) send({ do: "downloadAct", title: "open", url: row.id }); };
+  /** The last days asked past, so that a scroll asks once. */
+  let asked: unknown;
+  function scrolled(event: Event) {
+    const list = event.currentTarget as HTMLElement;
+    if (!library.more || asked === library.days || list.scrollTop + list.clientHeight < list.scrollHeight - 600) return;
+    asked = library.days;
+    act("more");
+  }
+</script>
+
+<aside class={{ dark }} aria-label="Library" style:width="{width}px" style:left="{x}px" bind:clientHeight={height}>
+  <div class="rail" data-drag role="tablist" aria-label="Library pages">
+    {#each library.pages as page, i (page.id)}
+      <button class="tile" role="tab" data-control aria-label={page.title} aria-selected={library.page === page.id} title={col.labels ? undefined : page.title} style:top="{col.top + i * col.slot}px" style:height="{col.tile}px"
+        onclick={() => act("show", { url: page.id })} oncontextmenu={(e) => railMenu(e, page.id)}>
+        <span class="icon" style:top="{col.icon}px"><RailIcon name={page.id} selected={library.page === page.id} {lines} {inside} /></span>
+        {#if col.labels}<b style:top="{col.label - 0.5}px">{page.title}</b>{/if}
+      </button>
+    {/each}
+    <button class="back" data-control aria-label="Exit the Library" title="Exit the Library (Esc)" onclick={() => act("leave")}><Icon name="back" line={1.6} /></button>
+  </div>
+  <div class="page">
+    {#if library.page === "spaces"}<SpaceCards {shell} {send} {open} />
+    {:else}
+      {#if library.filter}
+        <div class="panel" data-control>
+          <h2>{library.filter.title}<button onclick={() => act("filter", { on: false })}>Done</button></h2>
+          {#each library.filter.questions as question (question.title)}
+            <h3>{question.title}</h3>
+            <div class="chips">{#each question.chips as chip (chip.id)}<button class={{ on: chip.on }} aria-pressed={chip.on} onclick={() => act("chip", { url: chip.id })}>{chip.label}</button>{/each}</div>
+          {/each}
+        </div>
+      {:else}
+        <div class="head" data-control>
+          {#key library.page}<label class="search"><Icon name="search" size={19} line={1.6} /><input placeholder={library.prompt} aria-label={library.prompt} value={library.query} spellcheck="false"
+            oninput={(e) => act("search", { url: e.currentTarget.value })} /></label>{/key}
+          {#if library.hasFilter}<button class={["filter", { on: library.filterActive }]} onclick={() => act("filter", { on: true })}><Icon name="filter" size={14} line={1.4} />Filter</button>{/if}
+        </div>
+      {/if}
+      <div class="list" onscroll={scrolled}>
+        {#each library.days as day (day.day)}
+          <h4>{day.day}</h4>
+          {#each day.rows as row (row.id)}
+            {const file = $derived(row.download)}
+            <div class="row" role="presentation" title={row.tip ?? row.url} oncontextmenu={(e) => rowMenu(e, row)}>
+              <button class="open" aria-label={row.title} onclick={() => pick(row)}>
+                <span class={["art", { none: file && file.picture !== "badge" && (!file.path || bare[file.path]) }]}>
+                  {#if !file}<Favicon url={row.url} />
+                  {:else if file.picture === "badge"}<DownloadBadge progress={file.progress ?? 0} />
+                  {:else if file.path && !bare[file.path]}<img src="chrome://fileicon/?path={encodeURIComponent(file.path)}&scale=2x&iconsize=normal" alt="" onerror={() => (bare[file.path!] = true)} />{/if}
+                </span>
+                <span class="title">{row.title}</span><span class="detail">{row.detail}</span>
+              </button>
+              {#if file}<button class="act" aria-label="More" onclick={(e) => rowMenu(e, row)}><Icon name="more" /></button>
+              {:else}
+                <button class="act bin" aria-label="Delete" onclick={() => act("remove", { id: row.id })}><Icon name="trash" /></button>
+                <button class="act" aria-label="Restore" onclick={() => act("restore", { id: row.id })}><Icon name="undo" /></button>
+              {/if}
+            </div>
+          {/each}
+        {/each}
+      </div>
+      {#if library.empty}{#key library.page}
+        <div class="empty"><Icon name={library.page === "archive" ? "archive" : "downCircle"} size={56} line={2.6} /><strong>{library.empty.title}</strong>{#if library.empty.detail}<p>{library.empty.detail}</p>{/if}</div>
+      {/key}{/if}
+    {/if}
+  </div>
+</aside>
+
+<style>
+  aside { --i: 0 0 0; --active: 0.68; --over: #fff; position: absolute; top: 0; bottom: 0; z-index: 1; display: flex; }
+  .dark { --i: 255 255 255; --active: 0.85; --over: #000; }
+  .rail { position: relative; flex: none; width: 113px; border-right: 1px solid rgb(var(--i) / 0.09); background: linear-gradient(to right, rgb(var(--i) / 0.02), rgb(var(--i) / 0.045)); }
+  .tile { position: absolute; left: 7.5px; width: 97px; }
+  /* [LibraryRailTile.look] shares of an ink at 85 %; the wash alone draws in while pressed. */
+  .tile::before { content: ""; position: absolute; inset: 0; border-radius: 12px; transition: inset 0.18s cubic-bezier(0.3, 1.3, 0.6, 1); }
+  .tile:active::before { inset: 2px; }
+  .tile:hover::before { background: rgb(var(--i) / 0.0425); }
+  .tile[aria-selected="true"]::before { background: rgb(var(--i) / 0.085); }
+  .icon { position: absolute; left: 30.5px; }
+  .tile b { position: absolute; left: 0; right: 0; font-size: 11px; line-height: 14px; font-weight: 700; text-align: center; color: rgb(var(--i) / 0.595); }
+  .tile[aria-selected="true"] b { color: rgb(var(--i) / 0.85); }
+  .back { position: absolute; left: 8px; bottom: 8px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: var(--secondary); transition: background 0.15s; }
+  .back:hover { background: var(--hover); }
+  .page { position: relative; display: flex; flex-direction: column; flex: 1; min-width: 0; }
+  .head { display: flex; gap: 3px; flex: none; height: 36px; margin: 10px 8px 0 7px; }
+  .search { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; padding: 0 12px 0 13px; border-radius: 12px; background: rgb(var(--i) / 0.08); color: rgb(var(--i) / 0.5); }
+  .search :global(svg) { flex: none; }
+  .search input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font: 500 14px/1.2 var(--font); user-select: text; }
+  .search input::placeholder { color: rgb(var(--i) / 0.5); opacity: 1; }
+  .filter { display: flex; align-items: center; gap: 4px; flex: none; width: 73px; padding-left: 9px; border-radius: 12px; font-size: 14px; font-weight: 500; background: rgb(var(--i) / 0.08); color: rgb(var(--i) / 0.7); }
+  .filter.on { background: rgb(var(--i) / var(--active)); color: var(--over); }
+  .panel { flex: none; padding: 10px 8px 8px 12px; }
+  h2 { display: flex; align-items: center; justify-content: space-between; height: 36px; margin: 0; font-size: 15px; font-weight: 600; color: rgb(var(--i) / 0.78); }
+  h2 button { width: 59px; height: 36px; border-radius: 12px; font-size: 14px; font-weight: 500; text-align: center; background: rgb(var(--i) / 0.06); }
+  h3 { margin: 16px 0 7px; font-size: 12.5px; font-weight: 600; color: rgb(var(--i) / 0.55); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button { height: 33px; padding: 0 12px; border-radius: 10px; font-size: 14px; background: rgb(var(--i) / 0.05); color: rgb(var(--i) / 0.7); }
+  .chips .on { font-weight: 600; background: rgb(var(--i) / var(--active)); color: var(--over); }
+  .list { flex: 1; min-height: 0; margin-top: 10px; padding-bottom: 12px; overflow-y: auto; scrollbar-width: none; }
+  h4 { height: 27px; margin: 0; padding: 8px 11px 0; font-size: 12px; line-height: 15px; font-weight: 600; color: rgb(var(--i) / 0.6); }
+  .row { position: relative; height: 56px; margin: 0 9px 0 7px; border-radius: 12px; }
+  .row:hover { background: var(--hover); }
+  .open { display: grid; grid-template: 17px 15px / 1fr; align-content: center; gap: 2px; width: 100%; height: 100%; padding: 0 18px 0 44px; }
+  .row:hover .open { padding-right: 82px; }
+  .row:not(:has(.bin)):hover .open { padding-right: 52px; }
+  .art { position: absolute; left: 10px; top: 16px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: var(--ink); }
+  .art.none { background: rgb(var(--i) / 0.04); }
+  .art img { width: 24px; height: 24px; object-fit: cover; border-radius: 6px; }
+  .title, .detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .title { font-size: 14px; line-height: 17px; color: rgb(var(--i) / 0.82); }
+  .detail { font-size: 12px; line-height: 15px; color: rgb(var(--i) / 0.55); }
+  .act { position: absolute; right: 12px; top: 12px; display: none; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: rgb(var(--i) / 0.6); transition: background 0.15s; }
+  .bin { right: 46px; }
+  .row:hover .act, .act:focus-visible { display: grid; }
+  .act:hover { background: rgb(var(--i) / 0.13); color: rgb(var(--i) / 0.92); }
+  /* Its glyph starts 39 px over the Library's middle. */
+  .empty { position: absolute; left: 16px; right: 16px; top: calc(50% - 39px); display: flex; flex-direction: column; align-items: center; pointer-events: none; color: rgb(var(--i) / 0.25);
+    animation: rise 0.36s linear(0, 0.109 8%, 0.339 16%, 0.587 24%, 0.796 32%, 0.943 40%, 1.044 50%, 1.076 60%, 1.068 70%, 1.046 80%, 1.023 90%, 1.007), show 0.14s cubic-bezier(0.33, 0, 0.3, 1); }
+  .empty strong { margin-top: 12px; font-size: 17px; line-height: 21px; font-weight: 600; color: rgb(var(--i) / 0.9); }
+  .empty p { max-width: 248px; margin: 7px 0 0; font-size: 14px; line-height: 17px; text-align: center; color: rgb(var(--i) / 0.7); }
+  @keyframes rise { from { transform: translateY(18px); } }
+  @keyframes show { from { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .empty { animation: none; } }
+</style>

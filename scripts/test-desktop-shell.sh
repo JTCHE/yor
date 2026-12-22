@@ -1,0 +1,48 @@
+#!/bin/bash
+# test-desktop-shell.sh: the desktop shell (desktop/shell) on Linux, driven from C++ through its C API: tabs and spaces
+# made in one process are there in the next.
+# SWIFT_FLAGS below must be those of assemble-desktop-linux.sh, which then only relinks: Ubuntu 22.04, so the shell runs
+# on any distribution since, and CRA_DESKTOP, which leaves out what would need libxml2 (UpdateChannel.swift).
+set -euo pipefail
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+"$REPO/scripts/fetch-sqlite.sh"
+IMAGE=docker.io/library/swift:6.4.4-jammy
+podman image exists "$IMAGE" || podman pull "$IMAGE"
+# NETWORK=1: the real block lists' servers.
+NET=(--network none --tmpfs /etc/ssl/certs:mode=1777,notmpcopyup); [ -z "${NETWORK:-}" ] || NET=()
+podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e HOME=/tmp -e CRA_RESOURCES=/src/resources -v "$REPO":/src:z -w /src "$IMAGE" bash -euo pipefail -c '
+  flags=(--scratch-path .build/desktop -Xswiftc -DCRA_DESKTOP -Xswiftc -no-toolchain-stdlib-rpath)
+  swift build "${flags[@]}" --product CraShell
+  lib="$(swift build "${flags[@]}" --show-bin-path)"
+  export LD_LIBRARY_PATH="$(dirname "$(dirname "$(readlink -f "$(command -v swift)")")")/lib/swift/linux"
+  test_dir="$(mktemp -d)"
+  clang++ -std=c++20 -Wall -Werror desktop/tests/shell_test.cc -L"$lib" -lCraShell -Wl,-rpath,"$lib" -o "$test_dir/shell_test"
+  clang++ -std=c++20 -Wall -Wextra -Werror desktop/tests/bridge_test.cc -o "$test_dir/bridge_test"
+  "$test_dir/bridge_test"
+  export CRA_DATA_DIR="$test_dir/data" CRA_TEST_DOWNLOADS_DIR="$test_dir/downloads"
+  mkdir "$CRA_TEST_DOWNLOADS_DIR"; echo other > "$CRA_TEST_DOWNLOADS_DIR/other.txt"
+  if [ -z "$NETWORK" ]; then
+  # Lists that do arrive, from a server of its own.
+  openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=localhost -addext subjectAltName=DNS:localhost -keyout "$test_dir/key" -out "$test_dir/cert" 2>/dev/null
+  cat "$test_dir/key" "$test_dir/cert" > "$test_dir/both"; cp "$test_dir/cert" /etc/ssl/certs/ca-certificates.crt
+  python3 desktop/tests/list_server.py "$test_dir/both" 2> "$test_dir/asked" & server=$!; trap "kill $server" EXIT
+  export CRA_STANDARD_YOUTUBE_LISTS="https://localhost:8099/1,https://localhost:8099/2" CRA_STANDARD_POPUP_LISTS="https://localhost:8099/3,https://localhost:8099/4"
+  fi
+  python3 desktop/tests/make_home.py "$test_dir/home"
+  CRA_DATA_DIR="$test_dir/first" XDG_CONFIG_HOME="$test_dir/config" CRA_IMPORT_HOME="$test_dir/home" CRA_IMPORT_KEYRING="a secret in the keyring" "$test_dir/shell_test" onboarding
+  for each in data import; do mkdir -p "$test_dir/$each"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/$each/settings.json"; done
+  "$test_dir/shell_test" make
+  "$test_dir/shell_test" check
+  # One folder, two computers.
+  mkdir "$test_dir/shared"
+  for each in desk laptop desk-again; do
+    data="$test_dir/sync-${each%-again}"; mkdir -p "$data"; echo "{\"hasSeenImportPrompt\": true}" > "$data/settings.json"
+    device="${each%-again}"; CRA_DATA_DIR="$data" CRA_SYNC_DEVICE="${device^}" "$test_dir/shell_test" "sync-$each" "$test_dir/shared"
+  done
+  # Every tab last used long ago.
+  sed -i -E "s/(\"timeLastActiveAt\" *: *\")20[0-9]{2}/\12020/g" "$CRA_DATA_DIR/sidebar.json"
+  "$test_dir/shell_test" archive
+  ls "$CRA_DATA_DIR"
+  CRA_DATA_DIR="$test_dir/import" CRA_IMPORT_HOME="$test_dir/home" CRA_IMPORT_KEYRING="a secret in the keyring" "$test_dir/shell_test" import
+  [ -n "$NETWORK" ] || [ "$(grep -c "GET /.*200" "$test_dir/asked")" -ge 4 ] || { echo "FAILED: the lists were not fetched"; cat "$test_dir/asked"; exit 1; }
+  echo "lists fetched: ok"'
