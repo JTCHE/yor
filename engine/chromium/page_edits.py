@@ -69,6 +69,14 @@ EDITS = [
      "                                                 const GURL& url) {\n"
      "  if (cra_desktop::g_target_url && cra_desktop::g_target_url(source, url)) {\n    return;\n  }\n"
      "  std::vector<StatusBubble*> status_bubbles =\n"),
+    # A window that changes under a pointer at rest has it moved there again, for what it is over now. Wayland tells no window where
+    # it is, so all are at the same place: one window's pointer lit up the same row in the others. Only in the window it is in.
+    ("ui/aura/window_event_dispatcher.cc",
+     "  gfx::Point mouse_location = display::Screen::Get()->GetCursorScreenPoint();\n  ConvertPointFromScreen(&mouse_location);\n",
+     "  gfx::Point mouse_location = display::Screen::Get()->GetCursorScreenPoint();\n"
+     "#if BUILDFLAG(IS_LINUX)\n  if (Window* const under = display::Screen::Get()->GetWindowAtScreenPoint(mouse_location);\n"
+     "      !under || under->GetRootWindow() != window()) {\n    return details;\n  }\n#endif\n"
+     "  ConvertPointFromScreen(&mouse_location);\n"),
     # Cra's toast says the zoom, whatever changed it: a shortcut, Chrome's own or Ctrl and the wheel.
     ("chrome/browser/ui/browser_commands.cc",
      "  zoom::PageZoom::Zoom(browser->GetTabStripModel()->GetActiveWebContents(),\n                       zoom);\n}\n",
