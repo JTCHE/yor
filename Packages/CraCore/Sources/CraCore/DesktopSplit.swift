@@ -160,7 +160,7 @@ public struct DesktopPaneBar: Codable, Equatable, Sendable {
         public var id: String?
         /// Only while the pointer is over the bar: another pane has the focus.
         public var onHover = false
-        /// Reader's, filled while it is open.
+        /// Reader's, filled while it is open; Translate's, on a translated page.
         public var on: Bool?
     }
 
@@ -176,14 +176,21 @@ public struct DesktopPaneBar: Codable, Equatable, Sendable {
     /// Over a Developer Mode site (DesktopDeveloperBar.swift).
     public var developer: Developer?
 
+    /// `translate`: the page offers it, and whether it is translated.
     public init(empty: Bool, inSplit: Bool, sidebarVisible: Bool, focused: Bool, back: Bool = false, forward: Bool = false, loading: Bool = false,
-                pinned: [String] = [], address: ToolbarAddressText? = nil, colour: String? = nil, reader: ToolbarComposition.ReaderButton = .none) {
+                pinned: [String] = [], address: ToolbarAddressText? = nil, colour: String? = nil, reader: ToolbarComposition.ReaderButton = .none, translate: Bool? = nil) {
         func composition(hovered: Bool) -> ToolbarComposition {
             ToolbarComposition(kind: empty ? .emptyPane : .normal, inSplit: inSplit, sidebarVisible: sidebarVisible, focusedPane: focused, hovered: hovered,
-                               canGoBack: back, canGoForward: forward, isLoading: loading, pinnedExtensions: pinned, reader: reader)
+                               canGoBack: back, canGoForward: forward, isLoading: loading, pinnedExtensions: pinned, translatable: translate != nil, reader: reader)
         }
         let rest = composition(hovered: false), all = composition(hovered: true)
-        let items = { (full: [ToolbarComposition.Item], shown: [ToolbarComposition.Item]) in full.map { Item($0, onHover: !shown.contains($0)) } }
+        let items = { (full: [ToolbarComposition.Item], shown: [ToolbarComposition.Item]) in
+            full.map { item in
+                var out = Item(item, onHover: !shown.contains(item))
+                if item == .translate, translate == true { out.on = true }
+                return out
+            }
+        }
         left = items(all.left, rest.left)
         right = items(all.right, rest.right)
         self.loading = loading
@@ -227,7 +234,8 @@ extension DesktopPaneBar.Item {
         case .splitOptions: kind = "options"
         case .closePane: kind = "close"
         case .reader(let open): (kind, on) = ("reader", open ? true : nil)
-        // Translate's isn't on this bar; the developer bar's are `init(developer:)`'s.
+        case .translate: kind = "translate"
+        // The developer bar's are `init(developer:)`'s.
         default: kind = "none"
         }
     }
