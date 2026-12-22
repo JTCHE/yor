@@ -1,28 +1,37 @@
 <script lang="ts">
+  import Dock from "./Dock.svelte";
   import { shownAddress } from "./address";
   import DownloadBadge from "./DownloadBadge.svelte";
   import UpdateCard from "./UpdateCard.svelte";
   import Downloads from "./Downloads.svelte";
   import Favicon from "./Favicon.svelte";
+  import { markRow } from "./drop";
   import { favoriteGrid } from "./favorites";
   import type { Command, Download, Row, ShellState, Space } from "./host";
   import { clickFavorite, clickHeader, hand } from "./hand.svelte";
+  import { tip } from "./hangs";
   import Icon from "./Icon.svelte";
   import { histories } from "./pages.svelte";
+  import Player from "./Player.svelte";
+  import { restHeight } from "./player";
+  import JumpButton from "./JumpButton.svelte";
   import LibraryButton from "./LibraryButton.svelte";
   import Lights from "./Lights.svelte";
   import BoostSparks from "./BoostSparks.svelte";
   import Address from "./Address.svelte";
   import { appMenu, createMenu, folderMenu, pickedMenu, spaceMenu, splitMenu, tabMenu, type MenuItem } from "./menus";
-  import { moves, reveal, sidebar as sidebarSlide, sidebarMs, slide, tuck } from "./motion";
+  import { moves, reveal, sidebar as sidebarSlide, sidebarMs, tuck } from "./motion";
+  import NewSpacePlus from "./NewSpacePlus.svelte";
+  import type { Pager } from "./pager.svelte";
+  import { colours } from "./palette";
   import { fade } from "svelte/transition";
   import { marks } from "./PluginMark.svelte";
   import Rename from "./Rename.svelte";
   import SpaceIcon from "./SpaceIcon.svelte";
-  import TabRow, { drag, endDrag, land, overEnd } from "./TabRow.svelte";
+  import TabRow, { arrives, departs, drag, endDrag, land, overEnd } from "./TabRow.svelte";
 
-  let { shell, appMenuHere, space, tab, colours, width, way, still, send, open, settled, gone }: {
-    shell: ShellState; /** Not at the end of a page's bar. */ appMenuHere: boolean; space: Space; tab?: Row; colours?: string; width: number; way: number; /** The Library uncovers it: it is there at once. */ still: boolean; send: (c: Command) => void;
+  let { shell, appMenuHere, space, tab, width, pager, still, send, open, settled, gone }: {
+    shell: ShellState; /** Not at the end of a page's bar. */ appMenuHere: boolean; space: Space; tab?: Row; width: number; pager: Pager; /** The Library uncovers it: it is there at once. */ still: boolean; send: (c: Command) => void;
     open: (items: MenuItem[], x: number, y: number, up?: boolean) => void;
     /** It stopped moving; `docked` when it came from over the page. */
     settled: (docked: boolean) => void;
@@ -31,7 +40,7 @@
   } = $props();
   $effect.pre(() => { marks.all = shell.pluginIcons ?? {}; });
   // With tabs picked, the open one shows as the others do unless it is one of them.
-  $effect.pre(() => { hand.picks = shell.picks?.ids ?? []; hand.canSplit = !!tab; hand.cards = !!shell.cards; });
+  $effect.pre(() => { hand.picks = shell.picks?.ids ?? []; hand.canSplit = !!tab; hand.cards = !!shell.cards; hand.closeKeys = shell.tipKeys?.closeTab; });
   const blank = () => { if (shell.picks) send({ do: "picks", title: "clear" }); };
   const perform = (title: string) => send({ do: "perform", title });
   // SidebarTopBar: under 212 pt there is no room for the toggle beside the circles.
@@ -47,6 +56,7 @@
   let listed = $state<Download[]>([]);
   let library = $state<HTMLElement>();
   let list = $state<HTMLElement>();
+  let room = $state(0);
   let hover: ReturnType<typeof setTimeout> | undefined;
   const listOpen = $derived(!!shell.downloads.rows?.length);
   $effect(() => { if (shell.downloads.rows?.length) listed = shell.downloads.rows; });
@@ -84,14 +94,26 @@
   $effect(() => {
     void shell.reveals;
     const on = shell.ring;
-    (node?.querySelector("nav .ringed, .favorites .ringed") ?? (on ? null : node?.querySelector("nav .row.selected")))?.scrollIntoView?.({ block: "nearest" });
+    (node?.querySelector("section:not([inert]) .ringed") ?? (on ? null : node?.querySelector("section:not([inert]) nav .row.selected")))?.scrollIntoView?.({ block: "nearest" });
   });
-  const grid = $derived(favoriteGrid(space.favorites.length, width - 16, shell.favoritesPerRow, shell.stretchesFavorites));
+  const lists = $state<Record<string, HTMLElement>>({});
+  const findRow = (id: string) => { const all = (rows: Row[]): Row[] => rows.flatMap((r) => [r, ...all(r.children)]); return all(shell.spaces.flatMap((s) => [...s.favorites, ...s.pinned, ...s.today])).find((r) => r.id === id); };
+  const gridOf = (s: Space) => favoriteGrid(s.favorites.length, width - 16, shell.favoritesPerRow, shell.stretchesFavorites);
+  const tiles = (s: Space) => { const g = gridOf(s); return `grid-template-columns: repeat(${g.tracks}, 1fr)${g.gap === 8 ? "" : `; gap: ${g.gap}px`}${g.height ? `; --tileHeight: ${g.height}px` : ""}`; };
+  const spans = (s: Space, i: number) => { const g = gridOf(s); return g.span > 1 || g.wide > 1 ? `span ${i < g.short ? g.span : g.wide}` : undefined; };
+  // The spaces a swipe or a change of space goes over, each `by` from the open one.
+  const here = $derived(shell.spaces.findIndex((s) => s.id === space.id));
+  const strip = $derived(shell.spaces.map((s, i) => ({ s, by: i - here })).filter(({ by }) => by >= pager.from && by <= pager.to || !by));
+  /** [SpaceSettleFavorites] favorites that every space on the way shows stay where they are. */
+  const holds = $derived.by(() => {
+    const lo = Math.floor(Math.min(0, pager.at)), hi = Math.ceil(Math.max(0, pager.at));
+    return lo < hi && !!shell.spaces[here + lo] && !!shell.spaces[here + hi] && shell.spaces.slice(here + lo, here + hi + 1).every((s) => s.favoritesList === space.favoritesList);
+  });
 </script>
 
 {#snippet newTab()}<button class={["new", { active: shell.bar && !shell.bar.push.text && (!space.selectedTab || tab), ringed: shell.ring === "newTab" }]} onclick={() => perform("newTab")}><Icon name="plus" line={1.5} />New Tab</button>{/snippet}
 
-<aside class={{ floating: floats, docking }} style:width="{width}px" bind:this={node} in:enter|global out:leave|global onintroend={() => settled(false)} onoutroend={gone}
+<aside data-pages class={{ floating: floats, docking }} style:width="{width}px" bind:this={node} in:enter|global out:leave|global onintroend={() => settled(false)} onoutroend={gone}
   style:--edge={space.palette.floatingDark ? (shell.floating?.edge ?? 0) : 0} style:--rest="{shell.floating?.margin ?? 5}px" style:--corner="{shell.floating?.corner ?? 12}px" onpointermove={near} onpointerleave={() => hovers(false)}>
   {#if floats || docking}<div class="ground" style:background={space.palette.ground}>
     {#if space.palette.grain}<i style:background-image="url(./grain/{space.palette.grain.texture}.png)" style:opacity={space.palette.grain.opacity} style:mix-blend-mode={space.palette.grain.blend}></i>{/if}
@@ -108,16 +130,16 @@
   </header>
   {#if !shell.addressInBar}<Address {shell} {tab} {send} {open} />{/if}
 
-  <div class="column" bind:this={list}>
-  <div class={["spaces", { under: listOpen }]} style:--list="{listed.length * 56 - 16}px" role="presentation" ondrop={(e) => land(e, send)} ondragover={(e) => { if (drag.id) e.preventDefault(); }}>
-    {#key space.id}
-      <section style={colours} in:slide={{ by: way }} out:slide={{ by: -way }}>
+  <div class={["column", { listing: listOpen }]} bind:this={list} bind:clientHeight={room}>
+  <div class={["spaces", { under: listOpen, moving: pager.moving }]} style:--list="{listed.length * 56 - 16}px" style:margin-bottom={shell.player ? `${restHeight(shell.player.cards.length)}px` : undefined} role="presentation" ondrop={(e) => land(e, send)} ondragovercapture={(e) => arrives(e, findRow)} ondragover={(e) => { if (drag.id) e.preventDefault(); }} ondragleave={departs}>
+    {#each strip as { s: space, by } (space.id)}
+      <section style={colours(space)} style:translate={by - pager.at ? `${(by - pager.at) * width}px` : undefined} inert={!!by}>
         {#if space.favorites.length || drag.id}
-          <div class={["favorites", { blank: !space.favorites.length }]} role="presentation" ondragover={(e) => overEnd(e, space.favoritesList, "favorites", space.favorites.length)}
-            style:grid-template-columns="repeat({grid.tracks}, 1fr)" style:gap={grid.gap === 8 ? undefined : `${grid.gap}px`} style:--tileHeight={grid.height ? `${grid.height}px` : undefined}>
+          <div class={["favorites", { blank: !space.favorites.length, gone: holds && by }]} style:translate={holds ? `${pager.at * width}px` : undefined} role="presentation" ondragover={(e) => overEnd(e, space.favoritesList, "favorites", space.favorites.length)}
+            style={tiles(space)}>
             {#each space.favorites as f, i (f.id)}
-              <button class={{ selected: f.id === space.selectedTab, target: drag.over?.row === f.id, ringed: shell.ring === f.id }} title={f.title} aria-label={f.title} draggable="true" style:grid-column={grid.span > 1 || grid.wide > 1 ? `span ${i < grid.short ? grid.span : grid.wide}` : undefined}
-                ondragstart={() => { drag.id = f.id; drag.from = space.favoritesList; drag.tab = f; }} ondragend={endDrag}
+              <button class={{ selected: f.id === space.selectedTab, target: drag.over?.row === f.id, ringed: shell.ring === f.id }} {@attach tip(() => ({ text: f.title, at: "pointer" }))} aria-label={f.title} draggable="true" style:grid-column={spans(space, i)}
+                ondragstart={(e) => { if (e.dataTransfer) { markRow(e.dataTransfer, f.id); e.dataTransfer.effectAllowed = "copyMove"; } drag.id = f.id; drag.from = space.favoritesList; drag.tab = f; }} ondragend={endDrag}
                 ondragover={(e) => { if (!drag.id) return; e.preventDefault(); e.stopPropagation(); drag.over = { list: space.favoritesList, index: i, row: f.id, after: false }; }}
                 oncontextmenu={(e) => menu(e, f, true)} onclick={(e) => clickFavorite(e, f, send)}
                 onauxclick={(e) => { if (e.button === 1) send({ do: "act", id: f.id, title: "middleClick" }); }}><Favicon url={f.url} row={f} /></button>
@@ -132,10 +154,10 @@
             <button class="name" onclick={() => clickHeader(space, send)}>{space.title}</button>{/if}
           <button class="more" aria-label="Space menu" onclick={(e) => open(spaceMenu(space, shell), e.clientX, e.clientY)}><Icon name="more" /></button>
         </h1>{/if}
-        <nav class={{ bare: space.headerHidden && !space.favorites.length }} aria-label={space.title}>
+        <nav bind:this={lists[space.id]} class={{ bare: space.headerHidden && !space.favorites.length }} aria-label={space.title}>
           {#each space.pinned as row, i (row.id)}<TabRow {row} selected={space.selectedTab} pinned list={space.pinnedList} index={i} renaming={shell.renaming} ring={shell.ring} {send} {menu} />{/each}
           <div class={["line", { target: drag.over?.row === "line" }]} role="presentation" ondragover={(e) => overEnd(e, space.pinnedList, "line", space.pinned.length)}>
-            <hr />{#if space.today.length}<button aria-label="Clear Today" onclick={() => send({ do: "act", id: space.id, title: "clearToday" })}><Icon name="down" size={12} line={1.5} />Clear</button>{/if}
+            <hr />{#if space.today.length}<button aria-label="Clear Today" {@attach tip(() => ({ text: "Clear Today tabs", keys: shell.tipKeys?.clearToday }))} onclick={() => send({ do: "act", id: space.id, title: "clearToday" })}><Icon name="down" size={12} line={1.5} />Clear</button>{/if}
           </div>
           {#if !shell.newTabBelow}{@render newTab()}{/if}
           {#each space.today as row, i (row.id)}<TabRow {row} selected={space.selectedTab} pinned={false} list={space.todayList} index={i} renaming={shell.renaming} ring={shell.ring} {send} {menu} />{/each}
@@ -143,29 +165,27 @@
           <div class="rest" role="presentation" onpointerdown={blank} ondblclick={() => perform("newTab")} ondragover={(e) => overEnd(e, space.todayList, "rest", space.today.length)}
             oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(space, shell, "list"), e.clientX, e.clientY); }}></div>
         </nav>
+        {#if !by}<JumpButton list={lists[space.id]} title={(space.selectedTab && findRow(space.selectedTab)?.title) || ""} told={shell} />{/if}
       </section>
-    {/key}
+    {/each}
   </div>
+  {#if shell.player}<Player player={shell.player} {room} covered={listOpen} {send} />{/if}
   <Downloads rows={listed} shown={listOpen} {send} {open} />
   </div>
 
   {#if shell.updateCard}<UpdateCard card={shell.updateCard} dark={space.palette.dark} {send} />{/if}
+  {#if pager.shown}<NewSpacePlus {pager} dark={space.palette.dark} />{/if}
+
   <footer>
-    <LibraryButton bind:node={library} dark={space.palette.dark} press={() => shell.downloads.progress === undefined ? send({ do: "library", title: "open" }) : send({ do: "library", title: "show", url: "downloads" })}>{#if shell.downloads.progress !== undefined}<span class="bin" transition:fade={{ duration: 200 }}><DownloadBadge progress={shell.downloads.progress} /></span>{/if}</LibraryButton>
-    <div class="dock">
-      {#each shell.standalone || shell.hidesDock ? [] : shell.spaces as s (s.id)}
-        <button class={["space", { current: s.id === space.id, dot: !s.emoji && !s.symbol && !s.image, dark: space.palette.dark }]} data-icon="dock {s.id}" title={s.title} aria-label={s.title}
-          oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(s, shell, "dock"), e.clientX, e.clientY, true); }}
-          onclick={() => send({ do: "focusSpace", id: s.id })}>{#if s.emoji || s.symbol || s.image}<SpaceIcon icon={s} size={11} picture={16} />{/if}</button>
-      {/each}
-    </div>
+    <LibraryButton keys={shell.tipKeys?.openLibrary} bind:node={library} dark={space.palette.dark} press={() => shell.downloads.progress === undefined ? send({ do: "library", title: "open" }) : send({ do: "library", title: "show", url: "downloads" })}>{#if shell.downloads.progress !== undefined}<span class="bin" transition:fade={{ duration: 200 }}><DownloadBadge progress={shell.downloads.progress} /></span>{/if}</LibraryButton>
+    <Dock spaces={shell.standalone || shell.hidesDock ? [] : shell.spaces} {space} find={findRow} keys={shell.tipKeys} profile={(s) => (shell.profiles?.length ? shell.profiles.find((p) => p.id === s.profile)?.name : undefined)} menu={(s, x, y) => open(spaceMenu(s, shell, "dock"), x, y, true)} {send} />
     {#if appMenuHere}<button class="side" aria-label="Cra menu" title="Cra menu" onclick={(e) => { const b = e.currentTarget.getBoundingClientRect(); open(appMenu(shell), b.x, b.y - 6, true); }}><Icon name="more" /></button>{/if}
     {#if shell.incognito}<span class="side"></span>{:else}<button class="side add" aria-label="Create" onclick={(e) => { const b = e.currentTarget.getBoundingClientRect(); open(createMenu(space, shell.standalone), b.x + b.width / 2 - 194, b.y - 10, true); }}><Icon name="plus" /></button>{/if}
   </footer>
 </aside>
 
 <style>
-  aside { display: flex; flex-direction: column; flex: none; min-width: 0; }
+  aside { position: relative; display: flex; flex-direction: column; flex: none; min-width: 0; }
   /* [FloatingSidebarController] 7 % black round it, 5 px out with a 1.5 px Gaussian edge. */
   .floating { position: absolute; z-index: 2; left: var(--rest); top: var(--rest); bottom: var(--rest); border-radius: var(--corner); box-shadow: 0 0 3px 5px rgb(0 0 0 / 0.07); }
   .docking { z-index: 2; }
@@ -191,9 +211,11 @@
   .spaces { display: grid; flex: 1; min-height: 0; overflow: hidden; }
   /* The tabs go from 3 px above the first download, and come back over the 170 px above that. */
   .spaces.under { pointer-events: none; mask-image: linear-gradient(to top, transparent calc(var(--list) + 1px), #000 calc(var(--list) + 171px)); }
+  .spaces.moving { pointer-events: none; }
+  .gone { visibility: hidden; }
   .bin { position: absolute; right: -4px; top: -4px; pointer-events: none; }
   /* Its own colours: the space left keeps them while it slides away. */
-  section { grid-area: 1 / 1; color: var(--ink); display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0 var(--rowInset); }
+  section { position: relative; grid-area: 1 / 1; color: var(--ink); display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0 var(--rowInset); }
   .favorites { display: grid; gap: var(--tileGap); margin-bottom: 8px; }
   .favorites.blank { height: var(--tileHeight); border-radius: var(--tileCorner); background: var(--pill); }
   .favorites button { display: grid; place-items: center; height: var(--tileHeight); border-radius: var(--tileCorner); background: var(--pill);
@@ -236,16 +258,4 @@
   /* [SpaceDockView] 36 pt, 6 pt from the bottom. */
   footer { display: flex; align-items: center; flex: none; height: 36px; margin: 8px 8px 6px; }
   .side { position: relative; display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px; color: var(--secondary); transition: background 0.25s; }
-  .dock { display: flex; justify-content: center; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-  .space { display: grid; place-items: center; flex: none; width: var(--dockCellWidth); height: 32px; font-size: var(--dockIconSize); border-radius: 8px; filter: grayscale(1); opacity: 0.55;
-    transition: background 0.25s, filter 0.25s, opacity 0.25s, scale 0.2s cubic-bezier(0.34, 1.7, 0.64, 1); }
-  .space:hover { background: var(--hover); opacity: 0.85; }
-  .space:active { scale: 0.92; }
-  .space.current { filter: none; opacity: 1; }
-  /* SpaceDock.dotAlpha. */
-  .space.dot { filter: none; opacity: 1; }
-  .dot::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: rgb(0 0 0 / 0.25); }
-  .dot.current::after { background: rgb(0 0 0 / 0.5); }
-  .dot.dark::after { background: rgb(255 255 255 / 0.18); }
-  .dot.dark.current::after { background: rgb(255 255 255 / 0.5); }
 </style>

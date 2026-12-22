@@ -82,7 +82,7 @@ extension Shell {
         return true
     }
 
-    private func rename(space: Space) {
+    func rename(space: Space) {
         ask(.renameSpace(space.title)) { [weak self] n, input in
             guard n == 0, var now = self?.store.space(space.id), let name = SpaceRenameDialog.newName(input, current: now.title) else { return }
             now.rename(to: name)

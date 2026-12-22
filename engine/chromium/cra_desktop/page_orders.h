@@ -20,6 +20,9 @@ namespace cra_desktop {
 //   boostTint     Boost.Colorize's six numbers, "" for none
 bool RunOnPage(content::WebContents* contents, const std::string& id, const base::DictValue& run);
 
+// {"do":"evaluated"} as above: `token` is the order's `title`.
+void Answer(const std::string& id, const std::string& token, base::Value value);
+
 // What Chrome gives the page's renderer (patches/cra-boost-tint.patch), "" for none.
 std::string BoostTint(content::WebContents* contents);
 

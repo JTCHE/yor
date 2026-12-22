@@ -13,9 +13,6 @@ export function bezier(x1: number, y1: number, x2: number, y2: number): (t: numb
   };
 }
 
-/** Core Animation's critically damped spring of this response, run for four thirds of it. */
-export const settle = (t: number) => { const w = 2 * Math.PI * (4 / 3) * t; return t >= 1 ? 1 : 1 - (1 + w) * Math.exp(-w); };
-
 export const sidebarMs = 85; // [SidebarMotion.duration]
 export const sidebarEase = bezier(0.3, 0.7, 0.5, 1); // [SidebarMotion.curve]
 export const spaceMs = 275; // [LibrarySwipe.response] 0.205 s, to its end
@@ -39,12 +36,6 @@ export function place(node: Element, { as = "row" }: { as?: keyof typeof rowMoti
     easing: rowMotion[as].ease,
     css: (t) => `height: ${t * height}px; min-height: 0; margin-bottom: ${t * gap}px; opacity: ${t}; overflow: hidden`,
   };
-}
-
-/** A space's rows coming in from, or leaving to, the side it is on. */
-export function slide(node: Element, { by }: { by: number }): TransitionConfig {
-  const width = node.getBoundingClientRect().width;
-  return { duration: moves() ? spaceMs : 0, easing: settle, css: (_, u) => `transform: translateX(${by * u * width}px)` };
 }
 
 /** One glyph taking another's place (refresh and stop). */

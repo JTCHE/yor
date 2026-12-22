@@ -45,6 +45,6 @@ struct DesktopPageTakenTests {
         let rows = { (page: DesktopSettings.Page) in DesktopSettings.sections(page, settings).flatMap(\.rows) }
         #expect(rows(.privacy).first { $0.id == "fingerprintingProtection" }?.value == "off")
         #expect(DesktopSettings.setting("fingerprintingProtection", to: "on", in: settings)?.fingerprintingProtection == true)
-        #expect(rows(.views).first { $0.id == "linkHandlers" }?.button == "Websites…")
+        #expect(rows(.behavior).first { $0.id == "linkHandlers" }?.button == "Websites…")
     }
 }

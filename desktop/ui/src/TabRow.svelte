@@ -1,30 +1,53 @@
 <script lang="ts" module>
   /** The row being dragged, and where it would land. */
-  export const drag = $state<{ id?: string; /** The list it comes from. */ from?: string; /** A tab, with a page of its own. */ tab?: Row; over?: Spot & { row: string; after: boolean }; combine?: { row: string; leading: boolean } }>({});
+  export const drag = $state<{ id?: string; /** The list it comes from. */ from?: string; /** A tab, with a page of its own. */ tab?: Row; /** From another program, or a page. */ outside?: boolean; /** From another window of Cra. */ far?: boolean; over?: Spot & { row: string; after: boolean }; combine?: { row: string; leading: boolean } }>({});
   let hold: ReturnType<typeof setTimeout> | undefined, resting: string | undefined;
-  export const endDrag = () => { clearTimeout(hold); resting = undefined; drag.id = drag.from = drag.tab = drag.over = drag.combine = undefined; };
+  export const endDrag = () => { clearTimeout(hold); resting = undefined; drag.id = drag.from = drag.tab = drag.over = drag.combine = drag.outside = drag.far = undefined; };
   /** The row let go over a list. */
   export function land(event: DragEvent, send: (c: Command) => void) {
     event.preventDefault();
-    const { id, over, combine } = drag;
+    const { id, over, combine, outside } = drag, data = event.dataTransfer;
     endDrag();
+    if (outside) {
+      const got = over && data ? dropped(data) : undefined;
+      if (over && got) send(got === "files" ? { do: "dropFiles", id: over.list, n: over.index } : { do: "dropLink", id: over.list, n: over.index, ...got });
+      return;
+    }
     if (id && combine) send({ do: "combine", id, url: combine.row, on: combine.leading });
-    else if (id && over && over.row !== id) send({ do: "moveItem", id, url: over.list, n: over.index });
+    else if (id && over && over.row !== id) send({ do: "moveItem", id, url: over.list, n: over.index, ...(copies(event) ? { on: true } : {}) });
+  }
+  /** Ctrl, as everywhere on Windows and Linux, or Alt as on the Mac: a copy of the tab goes there [SidebarOptionDrop]. */
+  const copies = (event: DragEvent) => event.ctrlKey || event.altKey;
+  /** A drag over the sidebar that did not begin in it: a row of another window, or something from outside. */
+  export function arrives(event: DragEvent, find: (id: string) => Row | undefined) {
+    const data = event.dataTransfer;
+    if (drag.id || drag.outside) { if (data) data.dropEffect = drag.outside || copies(event) ? "copy" : "move"; return; }
+    const id = rowFrom(data);
+    if (id) {
+      const row = find(id);
+      [drag.id, drag.far] = [id, true];
+      if (row && !row.folder && !row.split) drag.tab = row;
+    } else if (isOutside(data)) drag.outside = true;
+  }
+  /** It went on without being let go here. */
+  export function departs(event: DragEvent) {
+    if (!(event.currentTarget as Element).contains(event.relatedTarget as Node | null) && (drag.far || drag.outside)) endDrag();
   }
   /** Over what follows the last row, or the line: the end of that list. */
   export function overEnd(event: DragEvent, list: string, row: string, count: number) {
-    if (!drag.id) return;
+    if (!drag.id && (!drag.outside || row === "favorites")) return;
     event.preventDefault();
     event.stopPropagation();
     drag.over = { list, index: count, row, after: true };
   }
 </script>
 <script lang="ts">
-  import { onMiddle, splitHold, spot, type Spot } from "./drop";
+  import { dropped, isOutside, markRow, onMiddle, rowFrom, splitHold, spot, type Spot } from "./drop";
   import Favicon from "./Favicon.svelte";
   import { clickFolder, clickTab, hand } from "./hand.svelte";
   import FolderGlyph from "./FolderGlyph.svelte";
   import type { Command, Row } from "./host";
+  import { tip } from "./hangs";
   import Icon from "./Icon.svelte";
   import LiveAccessory from "./LiveAccessory.svelte";
   import { place } from "./motion";
@@ -52,12 +75,14 @@
   const look = $derived({ selected: open && (picked || !hand.picks.length), picked: picked && !open, tinted: !row.folder && row.tint });
 
   function over(event: DragEvent) {
-    if (!drag.id) return;
-    event.preventDefault();
+    if (!drag.id && !drag.outside) return;
     event.stopPropagation();
     if (live && drag.from !== list) return nowhere();
     const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
     const share = (event.clientY - box.y) / box.height, leading = event.clientX < box.x + box.width / 2;
+    // A link goes between tabs, or in a folder.
+    if (drag.outside && !row.folder && onMiddle(share)) return nowhere();
+    event.preventDefault();
     if (drag.tab && !live && !row.folder && !row.split?.full && drag.id !== row.id && onMiddle(share)) {
       drag.over = undefined;
       if (drag.combine?.row === row.id) drag.combine.leading = leading;
@@ -72,8 +97,8 @@
     clearTimeout(hold);
     resting = undefined;
     drag.combine = undefined;
-    const at = spot(list, index, share, row.folder ? row.id : undefined);
-    drag.over = at.into && row.live ? undefined : { ...at, row: row.id, after: share >= 0.5 };
+    const at = spot(list, index, share, row.folder ? row.id : undefined, row.expanded);
+    drag.over = at.list === row.id && row.live ? undefined : { ...at, row: row.id, after: share >= 0.5 };
   }
   function nowhere() {
     clearTimeout(hold);
@@ -84,8 +109,18 @@
     drag.id = row.id;
     drag.from = list;
     if (!row.folder && !row.split) drag.tab = row;
-    event.dataTransfer?.setData("text/uri-list", row.url ?? "");
-    if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
+    const data = event.dataTransfer;
+    if (!data) return;
+    markRow(data, row.id);
+    if (row.url) data.setData("text/uri-list", row.url);
+    data.effectAllowed = "copyMove";
+  }
+  /** [TabTearOff] a tab let go where nothing took it: the shell knows whether that is outside its windows. */
+  function ended(event: DragEvent) {
+    const tab = drag.tab?.id === row.id;
+    endDrag();
+    // Some Wayland desktops don't say where: it stays.
+    if (tab && event.dataTransfer?.dropEffect === "none" && (event.screenX || event.screenY)) send({ do: "tearOff", id: row.id, x: event.screenX, y: event.screenY });
   }
 </script>
 
@@ -97,8 +132,8 @@
       {#if renaming === row.id}<Rename id={row.id} title={row.title} {send} />{:else}<span class={["title", { header: row.kind === "tabs" && !hand.cards }]}>{row.title}</span>{#if hand.cards}<span class={["turn", { shut: !row.expanded }]}><Icon name="chevron" size={11} line={1.8} /></span>{/if}{/if}
     </button>
     {#if row.live && renaming !== row.id}<LiveAccessory {row} {send} />
-    {:else if ends}{#if row.kind === "tabs"}<button class="close" aria-label={hand.cards ? "Create Group" : "Create Folder"} onclick={() => send({ do: "act", id: row.id, title: "createFolder" })}><Icon name="folderPlus" /></button>{/if}<button class="close" aria-label="Close tab group" onclick={() => send({ do: "act", id: row.id, title: "closeTabs" })}><Icon name="close" size={14} line={1.6} /></button>
-    {:else if !row.expanded && !row.live && !hand.cards && row.peeked?.length}<button class="close" aria-label="Close This Folder" onclick={() => send({ do: "act", id: row.id, title: "closeInSight" })}><Icon name="minus" size={14} line={1.6} /></button>
+    {:else if ends}{#if row.kind === "tabs"}<button class="close" aria-label={hand.cards ? "Create Group" : "Create Folder"} onclick={() => send({ do: "act", id: row.id, title: "createFolder" })}><Icon name="folderPlus" /></button>{/if}<button class="close" aria-label="Close tab group" {@attach tip(() => ({ text: "Close tab group" }))} onclick={() => send({ do: "act", id: row.id, title: "closeTabs" })}><Icon name="close" size={14} line={1.6} /></button>
+    {:else if !row.expanded && !row.live && !hand.cards && row.peeked?.length}<button class="close" aria-label="Close This Folder" {@attach tip(() => ({ text: "Close This Folder" }))} onclick={() => send({ do: "act", id: row.id, title: "closeInSight" })}><Icon name="minus" size={14} line={1.6} /></button>
     {:else if !row.expanded && !row.live && !hand.cards && row.count}<span class="tabs">{row.count}</span>{/if}
   </div>
   {#if row.expanded}
@@ -130,17 +165,19 @@
   </div>
 {:else}
   <div transition:place class={["row", look, { ringed: ring === row.id }, mark]} style:--tint={row.folder ? undefined : row.tint?.box} role="presentation" draggable="true" ondragstart={start}
-    ondragend={endDrag} ondragover={over} oncontextmenu={(e) => menu(e, row, pinned)}>
-    <button class="open" style:padding-left={lead} title={row.title} aria-current={row.id === selected ? "page" : undefined}
+    ondragend={ended} ondragover={over} oncontextmenu={(e) => menu(e, row, pinned)} {@attach tip(() => ({ text: renaming === row.id ? "" : row.title, at: "pointer", tab: row, pinned }))}>
+    <!-- [RecordingDot] 7 px where the icon starts, which goes 14 px on. -->
+    {#if row.recording}<i class="recording" style:left={lead} {@attach tip(() => ({ text: "This tab is using your camera or microphone" }))}></i>{/if}
+    <button class="open" style:padding-left={row.recording ? `calc(${lead} + 14px)` : lead} aria-current={row.id === selected ? "page" : undefined}
       onclick={(e) => clickTab(e, row, open, send)}
       onauxclick={(e) => { if (e.button === 1) send({ do: "act", id: row.id, title: "middleClick" }); }}>
       <Favicon url={row.url} {row} />
       {#if renaming === row.id}<Rename id={row.id} title={row.title} {send} />{:else}<span class="lines"><span class={["title", { unread: row.unread }]}>{row.title}</span>{#if row.subtitle}<small>{row.subtitle}</small>{/if}</span>{/if}
     </button>
     {#if row.audible || row.muted}
-      <button class="glyph" aria-label={row.muted ? "Unmute" : "Mute"} onclick={() => send({ do: "act", id: row.id, title: "mute" })}><Icon name={row.muted ? "muted" : "speaker"} /></button>
+      <button class="glyph" aria-label={row.muted ? "Unmute" : "Mute"} {@attach tip(() => ({ text: row.muted ? "Unmute Tab" : "Mute Tab" }))} onclick={() => send({ do: "act", id: row.id, title: "mute" })}><Icon name={row.muted ? "muted" : "speaker"} /></button>
     {/if}
-    <button class="close" aria-label="{keeps ? "Close and Keep Pinned" : "Close"} {row.title}" onclick={() => send(pinned && !keeps ? { do: "act", id: row.id, title: "archive" } : { do: "closeTab", id: row.id })}><Icon name={keeps ? "minus" : "close"} size={14} line={1.6} /></button>
+    <button class="close" aria-label="{keeps ? "Close and Keep Pinned" : "Close"} {row.title}" {@attach tip(() => ({ text: keeps ? "Close and Keep Pinned" : "Archive this tab", keys: row.id === selected ? hand.closeKeys : undefined }))} onclick={() => send(pinned && !keeps ? { do: "act", id: row.id, title: "archive" } : { do: "closeTab", id: row.id })}><Icon name={keeps ? "minus" : "close"} size={14} line={1.6} /></button>
   </div>
 {/if}
 
@@ -187,6 +224,9 @@
   .before::before { top: -3px; }
   .after::after { bottom: -4px; }
   .combine, .combine:hover { gap: 1px; padding: 0; background-color: var(--selected); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 35%, transparent), 0 2px 6px rgb(0 0 0 / 0.1); border-width: 0; border-radius: 12px; animation: grow 0.34s cubic-bezier(0.34, 1.36, 0.64, 1); }
+  .recording { position: absolute; z-index: 1; top: calc(50% - 3.5px); width: 7px; height: 7px; border-radius: 50%; background: var(--red); --red: light-dark(#ff3b30, #ff453a); animation: record 0.75s ease-in-out infinite alternate; }
+  @keyframes record { to { background: color-mix(in srgb, #fff 35%, var(--red)); } }
+  @media (prefers-reduced-motion: reduce) { .recording { animation: none; } }
   .combine.leading { flex-direction: row-reverse; }
   .half { position: relative; display: flex; align-items: center; gap: 11px; flex: 1; min-width: 0; height: 100%; padding: 0 14px 0 10px; animation: open 0.34s cubic-bezier(0.34, 1.36, 0.64, 1); }
   .dashed::before { content: ""; position: absolute; inset: 4px; border: 1.25px dashed color-mix(in srgb, var(--ink) 45%, transparent); border-radius: 9px; background: var(--hover); z-index: -1; }

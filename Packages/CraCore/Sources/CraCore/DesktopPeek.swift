@@ -237,6 +237,8 @@ public struct DesktopPeeks: Equatable, Sendable {
         var open: [Double]
         var openFor, heightLag: Double
         var closeScale, closeToArea, closeButtons, lead: Double
+        /// The fade that stands in for both with Reduce Motion on (PeekLayout.stillMoment).
+        var still: Double
         var easeOut, close: [Double]
         /// Stiffness and damping.
         var back, comeBack, hover, press, pill: [Double]
@@ -264,7 +266,7 @@ public struct DesktopPeeks: Equatable, Sendable {
             pageAlpha: Double(P.pageAlpha), pageInset: Double(P.pageInset), dismissInset: Double(P.dismissInset),
             fade: [0, ms(P.openFadeDuration)], buttons: [ms(P.openButtonsDelay), ms(P.openButtonsDuration)], closeFade: [ms(P.closeFadeDelay), ms(P.closeFadeDuration)],
             open: spring(P.openSpring), openFor: ms(P.openMotionDuration), heightLag: ms(P.openHeightLag),
-            closeScale: ms(P.closeScaleDuration), closeToArea: ms(P.closeToAreaDuration), closeButtons: ms(P.closeButtonsDuration), lead: 30,
+            closeScale: ms(P.closeScaleDuration), closeToArea: ms(P.closeToAreaDuration), closeButtons: ms(P.closeButtonsDuration), lead: 30, still: ms(Design.Motion.fade),
             easeOut: curve(.easeOut), close: curve(.close),
             back: spring(P.backdropSpring), comeBack: spring(P.backdropReturnSpring), hover: spring(PeekControlLook.hoverSpring), press: spring(PeekControlLook.pressSpring),
             pill: spring(PeekCloseHold.spring),
@@ -279,7 +281,7 @@ public struct DesktopPeeks: Equatable, Sendable {
     /// Moments of an open and of both closes, which the interface's tests compare its own to: seconds, then the card's
     /// x, y, width and height, its opacity and its buttons'.
     public static var samples: String {
-        struct Samples: Encodable { var area, card, link: [Double]; var buttons: [[Double]]; var opening, closing, toArea: [[Double]]; var pop: [[Double]] }
+        struct Samples: Encodable { var area, card, link: [Double]; var buttons: [[Double]]; var opening, closing, toArea, stillOpening, stillClosing: [[Double]]; var pop: [[Double]] }
         let height = 776.0, area = CGRect(x: 338, y: 0, width: 942, height: height), card = PeekLayout.card(in: area), link = CGRect(x: 420, y: 500, width: 90, height: 24)
         func n(_ v: Double) -> Double { (v * 1000).rounded() / 1000 }
         func down(_ r: CGRect) -> [Double] { [r.minX, height - r.maxY, r.width, r.height].map { n(Double($0)) } }
@@ -289,6 +291,8 @@ public struct DesktopPeeks: Equatable, Sendable {
                                opening: times.map { at($0, PeekLayout.opening(from: link, to: card, at: $0)) },
                                closing: times.map { at($0, PeekLayout.closing(from: rest, to: .link(link), swiped: false, at: $0)) },
                                toArea: times.map { at($0, PeekLayout.closing(from: rest, to: .area(area), swiped: false, at: $0)) },
+                               stillOpening: times.map { at($0, PeekLayout.opening(from: link, to: card, at: $0, reduceMotion: true)) },
+                               stillClosing: times.map { at($0, PeekLayout.closing(from: rest, to: .link(link), swiped: false, at: $0, reduceMotion: true)) },
                                pop: times.map { [$0, n(PeekLayout.expandPop(at: $0))] }))
     }
 

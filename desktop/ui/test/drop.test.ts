@@ -1,0 +1,116 @@
+// What is dragged onto the sidebar, off it, and along its dock.
+import { flushSync } from "svelte";
+import { describe, expect, it, vi } from "vitest";
+import { theWindow } from "./window";
+
+/** What a drag carries, as each side of it reads it. */
+function carrying(data: Record<string, string>) {
+  return { types: Object.keys(data), getData: (type: string) => data[type] ?? "", setData(type: string, value: string) { data[type] = value; this.types = Object.keys(data); }, dropEffect: "none", effectAllowed: "all" };
+}
+
+describe("the sidebar", () => {
+  const w = theWindow();
+  const crab = "Cra — A calmer way to browse", color = "OKLCH Color Picker & Converter";
+  const box = (e: Element, y = 0) => { e.getBoundingClientRect = () => ({ x: 0, y, width: 300, height: 40, left: 0, right: 300, top: y, bottom: y + 40 }) as DOMRect; return e; };
+  const today = () => w.now.spaces[0]!.todayList;
+  /** Over a row, that share of its height down, and let go there. */
+  function letGo(title: string, share: number, data: ReturnType<typeof carrying>, at: MouseEventInit = {}) {
+    const row = box(w.row(title));
+    w.fire(row, "dragover", { clientY: 40 * share, clientX: 50, ...at }, { dataTransfer: data });
+    const kept = w.fire(row, "dragover", { clientY: 40 * share, clientX: 50, ...at }, { dataTransfer: data }).defaultPrevented;
+    w.fire(row, "drop", at, { dataTransfer: data });
+    return kept;
+  }
+
+  it("takes a link where it is let go, with the words it was under", () => {
+    expect(letGo(color, 0.1, carrying({ "text/uri-list": "# a note\r\nhttps://a.example/", "text/html": `<a href="https://a.example/">A <b>link</b></a>`, "text/plain": "https://a.example/" }))).toBe(true);
+    expect(w.last("dropLink")).toEqual({ do: "dropLink", id: today(), n: 1, url: "https://a.example/", name: "A link" });
+  });
+  it("takes a text, and leaves a file's place to the engine", () => {
+    letGo(crab, 0.9, carrying({ "text/plain": "two words" }));
+    expect(w.last("dropLink")).toEqual({ do: "dropLink", id: today(), n: 1, text: "two words" });
+    letGo(crab, 0.1, carrying({ Files: "" }));
+    expect(w.last("dropFiles")).toEqual({ do: "dropFiles", id: today(), n: 0 });
+  });
+  it("puts it in a folder, at its top under an open one's name, and nowhere on a tab's middle", () => {
+    const folder = w.now.spaces[0]!.pinned.find((r) => r.title === "Launch")!;
+    letGo("Launch", 0.5, carrying({ "text/plain": "a" }));
+    expect(w.last("dropLink")).toMatchObject({ id: folder.id, n: 0 });
+    w.sent = [];
+    letGo("Launch", 0.9, carrying({ "text/plain": "b" }));
+    expect(w.last("dropLink")).toMatchObject({ id: folder.id, n: 0 });
+    w.sent = [];
+    expect(letGo(color, 0.5, carrying({ "text/plain": "c" }))).toBe(false);
+    expect(w.sent).toEqual([]);
+  });
+  it("copies a tab dragged with Ctrl or Alt", () => {
+    for (const held of [{ ctrlKey: true }, { altKey: true }, {}]) {
+      const data = carrying({});
+      w.fire(w.row(color), "dragstart", {}, { dataTransfer: data });
+      letGo(crab, 0.1, data, held);
+      expect(w.last("moveItem")).toEqual({ do: "moveItem", id: expect.any(String), url: today(), n: expect.any(Number), ...("ctrlKey" in held || "altKey" in held ? { on: true } : {}) });
+    }
+  });
+  it("takes a tab of another window", () => {
+    const id = w.now.spaces[1]!.today[0]!.id, data = carrying({ [`application/x-cra-row.${id.toLowerCase()}`]: "", "text/uri-list": "https://a.example/" });
+    // The demo's ids are not all in capitals, as the shell's are.
+    letGo(crab, 0.1, data);
+    expect(w.last("moveItem")).toMatchObject({ id: id.toUpperCase(), url: today(), n: 0 });
+    expect(w.last("dropLink")).toBeUndefined();
+  });
+  it("lets a tab out where nothing takes it, but not one that was taken", () => {
+    const start = () => { const data = carrying({}); w.fire(w.row(color), "dragstart", {}, { dataTransfer: data }); return data; };
+    w.fire(w.row(color), "dragend", { screenX: 1500, screenY: 700 }, { dataTransfer: start() });
+    expect(w.last("tearOff")).toEqual({ do: "tearOff", id: expect.any(String), x: 1500, y: 700 });
+    w.sent = [];
+    w.fire(w.row(color), "dragend", { screenX: 1500, screenY: 700 }, { dataTransfer: { ...start(), dropEffect: "copy" } });
+    expect(w.last("tearOff")).toBeUndefined();
+    w.fire(w.row(color), "dragend", {}, { dataTransfer: start() });
+    expect(w.last("tearOff")).toBeUndefined();
+    w.fire(w.row("Launch"), "dragstart", {}, { dataTransfer: carrying({}) });
+    w.fire(w.row("Launch"), "dragend", {}, { dataTransfer: carrying({}) });
+    expect(w.last("tearOff")).toBeUndefined();
+  });
+});
+
+describe("the dock", () => {
+  const w = theWindow();
+  const cell = (n: number) => document.querySelectorAll<HTMLElement>(".dock .space")[n]!;
+  it("moves a tab to the space it is let go on, and opens one it is held over", () => {
+    const [here, there] = w.now.spaces, id = here!.today[0]!.id, data = carrying({});
+    w.fire(w.row(here!.today[0]!.title), "dragstart", {}, { dataTransfer: data });
+    vi.useFakeTimers();
+    w.fire(cell(1), "dragover", {}, { dataTransfer: data });
+    vi.advanceTimersByTime(490);
+    expect(w.last("focusSpace")).toBeUndefined();
+    vi.advanceTimersByTime(20);
+    vi.useRealTimers();
+    flushSync();
+    expect(w.last("focusSpace")).toEqual({ do: "focusSpace", id: there!.id });
+    w.fire(cell(1), "drop", {}, { dataTransfer: data });
+    expect(w.last("dropOnSpace")).toEqual({ do: "dropOnSpace", id, url: there!.id });
+  });
+  it("reorders its spaces by a drag, and takes a shaky click for one", () => {
+    const id = w.now.spaces[0]!.id;
+    cell(0).setPointerCapture = () => {};
+    cell(0).getBoundingClientRect = () => ({ width: 34 }) as DOMRect;
+    vi.useFakeTimers();
+    w.fire(cell(0), "pointerdown", { clientX: 10, clientY: 10 });
+    w.fire(cell(0), "pointermove", { clientX: 14, clientY: 10 });
+    expect(cell(0).style.translate).toBe("4px");
+    w.fire(cell(0), "pointerup");
+    w.fire(cell(0), "click");
+    expect(w.last("focusSpace")).toEqual({ do: "focusSpace", id });
+    w.sent = [];
+    w.fire(cell(0), "pointerdown", { clientX: 10, clientY: 10 });
+    w.fire(cell(0), "pointermove", { clientX: 40, clientY: 10 });
+    expect([cell(0), cell(1)].map((c) => c.style.translate)).toEqual(["30px", "-100%"]);
+    w.fire(cell(0), "pointerup");
+    w.fire(cell(0), "click");
+    vi.advanceTimersByTime(160);
+    vi.useRealTimers();
+    flushSync();
+    expect(w.last("library")).toEqual({ do: "library", title: "moveSpace", id, n: 1 });
+    expect(w.last("focusSpace")).toBeUndefined();
+  });
+});

@@ -19,6 +19,7 @@ extension DesktopSettings {
     private static let parents: [String: (row: String, page: Page?)] = [
         "toolbarShowsFullURL": ("addressBarPlacement", .general), "newTabPageAddress": ("newTabOpens", nil), "peekInEveryTab": ("peekLinksToOtherSites", nil),
         "autoPictureInPictureOnSpaceSwitch": ("autoPictureInPicture", nil), "adBlockingLevel": ("blocksAdsAndTrackers", nil), "sidebarCloseDirection": ("followSidebarOrderOnClose", nil),
+        "nowPlayingTint": ("sidebarPlayer", nil), "tabSleepAfter": ("tabSleepTimerEnabled", nil), "tabSleepMemoryLevel": ("tabSleepForMemory", nil),
     ]
 
     /// `settings` with every row that hangs on another in sight, for the search to look through.
@@ -30,6 +31,9 @@ extension DesktopSettings {
         all.autoPictureInPicture = true
         all.blocksAdsAndTrackers = true
         all.followSidebarOrderOnClose = true
+        all.sidebarPlayer = true
+        all.tabSleepTimerEnabled = true
+        if !all.tabSleepForMemory { all.tabSleepForMemory = true }
         return all
     }
 

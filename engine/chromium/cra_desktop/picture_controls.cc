@@ -8,16 +8,21 @@
 
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
+#include "base/json/json_writer.h"
 #include "base/no_destructor.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/thread_pool.h"
 #include "base/timer/timer.h"
+#include "base/values.h"
+#include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
 #include "content/public/browser/video_picture_in_picture_window_controller.h"
 #include "content/public/browser/web_contents.h"
+#include "cra_desktop/cra_view.h"
 #include "cra_desktop/decisions.h"
 #include "cra_desktop/picture_hook.h"
 #include "cra_desktop/picture_layout.h"
+#include "cra_desktop/shell_library.h"
 #include "third_party/skia/include/core/SkPath.h"
 #include "third_party/skia/include/core/SkPathBuilder.h"
 #include "ui/accessibility/ax_enums.mojom.h"
@@ -58,6 +63,16 @@ cc::PaintFlags Line(float width) {
   flags.setStrokeCap(cc::PaintFlags::kRound_Cap);
   flags.setStrokeJoin(cc::PaintFlags::kRound_Join);
   return flags;
+}
+
+// The video plays on in its tab, which has a card in the sidebar from here.
+void Minimize(const base::RepeatingClosure& leave) {
+  content::WebContents* contents = PictureInPictureWindowManager::GetInstance()->GetWebContents();
+  const std::string id = contents ? CraView::TabAnywhere(contents) : "";
+  leave.Run();
+  if (!id.empty()) {
+    ShellLibrary::Get().Send("", base::WriteJson(base::DictValue().Set("do", "pictureMinimized").Set("id", id)).value_or(""));
+  }
 }
 
 enum class Glyph { kClose, kMinimize, kBack, kPlay, kPause, kSkipBack, kSkipAhead };
@@ -267,7 +282,7 @@ class ArcControls : public PictureControls {
     layer()->SetOpacity(0);
     layer()->SetName("CraPictureControls");
     back_ = AddChildView(std::make_unique<PictureButton>(Glyph::kBack, 13, u"Back to Tab", actions_.back));
-    minimize_ = AddChildView(std::make_unique<PictureButton>(Glyph::kMinimize, 12, u"Minimize", actions_.minimize));
+    minimize_ = AddChildView(std::make_unique<PictureButton>(Glyph::kMinimize, 12, u"Minimize", base::BindRepeating(&Minimize, actions_.minimize)));
     close_ = AddChildView(std::make_unique<PictureButton>(Glyph::kClose, 12, u"Close", actions_.close));
     play_ = AddChildView(std::make_unique<PictureButton>(Glyph::kPlay, 28, u"Play", actions_.toggle));
     skip_back_ = AddChildView(std::make_unique<PictureButton>(Glyph::kSkipBack, 28, u"Skip back 15 seconds", base::BindRepeating(actions_.skip, base::Seconds(-kPictureSkip))));

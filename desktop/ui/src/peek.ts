@@ -43,6 +43,9 @@ export function closing(card: Box, to: Box, whole: boolean, t: number): Moment {
   return { ...between(card, to, p, p), opacity: 1 - along(t, look.closeFade, easeOut), buttons: 1 - along(t, [0, look.closeButtons], easeOut) };
 }
 
+/** With Reduce Motion on the card fades where it is, both ways [PeekLayout.stillMoment]. */
+export const still = (card: Box, t: number, leaving: boolean): Moment => { const p = along(t, [0, look.still], easeOut), shown = leaving ? 1 - p : p; return { ...card, opacity: shown, buttons: shown }; };
+
 /** The scale of a page that has just been expanded, its card swelling and settling. */
 export function popAt(t: number): number {
   const [scale, ms, peak] = look.pop as [number, number, number];

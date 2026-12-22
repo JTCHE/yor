@@ -18,6 +18,15 @@ import Testing
         #expect(!light.dark && light.ink.hasPrefix("rgb(") && !light.ink.contains("255 255 255"))
     }
 
+    /// ArcTooltip.swift: in the window's appearance, whatever the theme's is (GitHub #1100).
+    @Test func helpBubblesFollowTheWindowNotTheTheme() {
+        let day = DesktopPalette(theme: theme(["#F25E6B"]), systemDark: false), night = DesktopPalette(theme: theme(["#F25E6B"]), systemDark: true)
+        let tones = TooltipTones(theme: theme(["#F25E6B"]), darkAppearance: true)
+        #expect(night.tipFill == DesktopPalette.css(tones.fill) && night.tipTitle == DesktopPalette.css(tones.title) && night.tipGlyph == DesktopPalette.css(tones.ink))
+        #expect(day.tipFill != night.tipFill && day.tipCap == night.tipCap)
+        #expect(DesktopPalette(theme: theme(["#F25E6B"]), systemDark: false, forcedDark: true).tipFill == night.tipFill)
+    }
+
     @Test func anIncognitoWindowsEmptyCardIsNeverLight() {
         let light = theme(["#F8D558"])
         #expect(DesktopPalette(theme: light, systemDark: false, incognito: true).emptyCard
