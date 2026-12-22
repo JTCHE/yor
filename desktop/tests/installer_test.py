@@ -6,6 +6,7 @@ import importlib.util
 import os
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -86,6 +87,35 @@ data.write_text("the person's")
 for ext in (".htm",):
     reg(rf"Software\Classes\{ext}\OpenWithProgids", "OtherHTM", "")
 reg(r"Software\RegisteredApplications", "Other", r"Software\Other")
+
+# A new install while another program, as Windows' antivirus does, has the new files' folder: for a while, then for good.
+def held():
+    folder = home.parent / "Cra.cra-new"
+    folder.mkdir(parents=True, exist_ok=True)
+    holder = subprocess.Popen(["wine", "cmd", "/k"], cwd=folder, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(2)
+    return holder
+
+
+def again():
+    subprocess.run(["wineserver", "-w"])
+    wine(str(home / "uninstall.exe"), "/S", f"_?={folder}")
+    for each in ("Cra", "Cra.cra-new"):
+        shutil.rmtree(home.parent / each, ignore_errors=True)
+
+
+holder = held()
+setup = subprocess.Popen(["wine", ONE, "/S"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+time.sleep(3)
+check("waits while another program has its new folder", setup.poll() is None and not (home / "chrome.exe").exists())
+holder.communicate(b"exit\r\n", timeout=20)
+check("then installs by itself", setup.wait() == 0 and (home / "chrome.exe").is_file() and (home / ".cra-package").is_file())
+again()
+holder = held()
+check("installs all the same when it never lets go", subprocess.run(["wine", ONE, "/S"], stderr=subprocess.DEVNULL).returncode == 0
+      and all((home / f).is_file() for f in ("chrome.exe", "chrome.dll", "cra/CraShell.dll", "cra/ui/index.html", ".cra-package", "uninstall.exe")))
+holder.communicate(b"exit\r\n", timeout=20)
+again()
 
 # A new install.
 check("installs", wine(ONE, "/S") == 0)
