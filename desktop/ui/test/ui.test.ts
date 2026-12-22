@@ -77,6 +77,8 @@ describe("symbols", () => {
     // One of the Mac's own that no other set has is drawn by what comes close, and an unknown one by something.
     const all = await more();
     expect(found(all, "folder.fill.badge.gearshape")).not.toEqual(found(all, "nonsense"));
+    // An older space's icon, which the picker no longer has.
+    expect(all.near["archivebox.fill"]).toBe("archive|fill");
     expect(found(all, "nonsense")[1]).toContain("<");
   });
   it.each(symbolSamples.map((s) => [s.query, s.scope, s.found] as const))("finds “%s” in %s as the Mac does", async (query, scope, want) => {
@@ -695,7 +697,7 @@ describe("the window", () => {
     const picker = document.querySelector("[aria-label='Space icon']")!;
     expect(picker.querySelector("[role=radio]")).toBeNull();
     expect(picker.querySelector("[aria-label='Remove Icon']")).toBeNull();
-    expect(picker.querySelectorAll(".grid button")).toHaveLength(24 + 117);
+    expect(picker.querySelectorAll(".grid button")).toHaveLength(24 + 116);
     tap(picker.querySelector(".grid [aria-label=Lightning]"));
     const set = sent.findLast((c) => c.do === "setIcon")!;
     expect(set).toMatchObject({ do: "setIcon", title: "folder:bolt" });
@@ -1627,7 +1629,7 @@ describe("the window", () => {
     const fonts = panel()!.querySelectorAll<HTMLElement>(".fonts button");
     expect(fonts).toHaveLength(boostLook.fonts.length);
     fonts[2]!.click(); flushSync();
-    expect(sent.at(-1)).toEqual({ do: "boost", title: "font", n: 2 });
+    expect(sent.at(-1)).toEqual({ do: "boost", title: "font", n: boostLook.fonts[2]!.at });
     expect(panel()!.querySelectorAll(".picked")).toHaveLength(1);
     named("Size");
     expect(items()).toEqual(boostLook.sizes.map((s) => s.title));
@@ -1920,8 +1922,12 @@ describe("the Library", () => {
     expect([cardSlot(-40, 3), cardSlot(251, 3), cardSlot(253, 3), cardSlot(4000, 3)]).toEqual([0, 0, 1, 2]);
   });
   it("centres its rail, and drops the names in a short window", () => {
-    expect(column(3, 1000)).toMatchObject({ top: 340, slot: 100, tile: 80, labels: true, label: 49.5 });
-    expect(column(6, 400)).toMatchObject({ top: 44, labels: false });
+    // LibraryRailIconsTests' own.
+    expect(column(6, 760)).toMatchObject({ top: 85, slot: 100, tile: 80, labels: true, label: 49.5 });
+    expect(column(6, 560)).toMatchObject({ top: 57, slot: 76, tile: 74, labels: true });
+    expect(column(6, 507).labels).toBe(true);
+    expect(column(6, 506)).toMatchObject({ top: 57, slot: 67, tile: 65, labels: false });
+    expect(column(6, 100).tile).toBe(32);
   });
   it("moves the button's glyph as Arc's", () => {
     const { rest, hovered } = rail.glyph, motion = new GlyphMotion();

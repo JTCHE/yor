@@ -13,7 +13,7 @@ struct AgentTabEntry {
 final class MCPServer {
     private(set) var enabled = false
 
-    private(set) var status = "Off"
+    private(set) var listening = LocalAgentsListener.off
 
     private(set) var lastTool = ""
 
@@ -465,10 +465,10 @@ extension MCPServer {
             source.setCancelHandler { close(fd) }
             listener = source
             enabled = true
-            status = "On — local access to your tabs and signed-in sessions"
+            listening = .listening
             source.resume()
         } catch {
-            status = "Could not start: \(error.localizedDescription)"
+            listening = .failed(reason: error.localizedDescription)
             CraLog.note("mcp: could not start: \(error.localizedDescription)")
         }
     }
@@ -476,7 +476,7 @@ extension MCPServer {
     func stop() {
         generation = UUID()
         enabled = false
-        status = "Off"
+        listening = .off
         endpoint?.stop()
         endpoint = nil
         listener?.cancel()
@@ -1041,9 +1041,9 @@ extension MCPServer {
 
     private func ask(id: String, name: String, via: String, path: String?, signingID: String?) {
         guard asking[id] == nil else { return }
-        let dialog = AppDialog(title: "Let \u{201C}\(name)\u{201D} use Cra?",
+        let dialog = AppDialog(title: L10n.tr("Let \u{201C}\(name)\u{201D} use Cra?"),
                                message: MCPAgents.approvalMessage(via: via, path: path, signingID: signingID),
-                               actions: [DialogAction("Allow"), DialogAction("Don\u{2019}t Allow", role: .cancel)])
+                               actions: [DialogAction(L10n.tr("Allow")), DialogAction(L10n.tr("Don\u{2019}t Allow"), role: .cancel)])
         asking[id] = dialog
         let answer: (NSApplication.ModalResponse) -> Void = { [weak self] response in
             guard let self else { return }

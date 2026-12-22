@@ -78,6 +78,7 @@ extension Shell {
 
     func makeBar() {
         commandBar.onCommit = { [weak self] in self?.commit($0, typed: $1, mode: $2) }
+        commandBar.currentPageURL = { [weak self] in self.flatMap { $0.shownURL.isEmpty ? nil : $0.shownURL } }
         commandBar.onClose = { [weak self] in self?.barClosed() }
         commandBar.onOpenInSplit = { [weak self] in self?.openInSplit($0, typed: $1) ?? false }
         commandBar.onOpenInBackground = { [weak self] in self?.openInBackground($0, typed: $1) ?? false }
@@ -169,7 +170,7 @@ extension Shell {
         let search = commandBar.engine.searchURL
         guard let s else {
             if typed.isEmpty { return }
-            let address = SuggestionEngine.looksLikeURL(typed)
+            let address = store.isAddress(typed, profile: typingProfile)
             return open(address ? SuggestionEngine.urlFromInput(typed) : search(typed), address: address)
         }
         switch s.kind {
@@ -181,7 +182,8 @@ extension Shell {
                 if store.restoreArchived(id, select: false) != nil { showPicked(id) }
             } else { store.restoreArchived(id) }
         case .navigate:
-            let address = TypedURL.navigation(typed: typed, rowURL: s.url, rowIsForTyped: typed == commandBar.query)
+            let address = TypedURL.navigation(typed: typed, rowURL: s.url, rowIsForTyped: typed == commandBar.query,
+                                              typedHosts: store.typedHosts(profile: typingProfile))
             open(address ?? search(typed), address: address != nil)
         case .search: open(s.url ?? search(typed))
         case .history, .topDomain: open(s.url ?? "", address: true)
@@ -199,6 +201,9 @@ extension Shell {
         }
     }
 
+    /// The profile of the space in use, whose history says which one-word hosts are addresses (MainWindowController.typingProfile).
+    private var typingProfile: UUID? { store.profileID(space: store.focusedSpaceID) }
+
     /// The page a row opens anew, nil for a row that opens none.
     private func pageURL(_ s: Suggestion?, typed: String) -> String? {
         let url: String?
@@ -207,7 +212,7 @@ extension Shell {
         case .search: url = s?.url ?? commandBar.engine.searchURL(typed)
         case .navigate, nil:
             if typed.isEmpty { return nil }
-            url = SuggestionEngine.looksLikeURL(typed) ? SuggestionEngine.urlFromInput(typed) : commandBar.engine.searchURL(typed)
+            url = store.isAddress(typed, profile: typingProfile) ? SuggestionEngine.urlFromInput(typed) : commandBar.engine.searchURL(typed)
         default: url = s?.url
         }
         return url?.isEmpty == false ? url : nil

@@ -26,91 +26,111 @@
   "fontPicked" : "rgb(217 217 217)",
   "fonts" : [
     {
+      "at" : 0,
       "family" : "\"-apple-system\", system-ui",
       "name" : "System"
     },
     {
-      "family" : "\"ui-rounded\", system-ui",
-      "name" : "Rounded"
-    },
-    {
-      "family" : "\"ui-serif\", serif",
-      "name" : "Serif"
-    },
-    {
-      "family" : "\"ui-monospace\", monospace",
-      "name" : "Monospace"
-    },
-    {
+      "at" : 4,
       "family" : "\"Helvetica Neue\", sans-serif",
       "name" : "Helvetica Neue"
     },
     {
-      "family" : "\"Avenir Next\", sans-serif",
-      "name" : "Avenir Next"
+      "at" : 20,
+      "family" : "\"Avenir\", sans-serif",
+      "name" : "Avenir"
     },
     {
+      "at" : 6,
       "family" : "\"Futura\", sans-serif",
       "name" : "Futura"
     },
     {
-      "family" : "\"Gill Sans\", sans-serif",
-      "name" : "Gill Sans"
+      "at" : 21,
+      "family" : "\"DIN Alternate\", sans-serif",
+      "name" : "DIN Alternate"
     },
     {
-      "family" : "\"Optima\", sans-serif",
-      "name" : "Optima"
+      "at" : 1,
+      "family" : "\"ui-rounded\", system-ui",
+      "name" : "Rounded"
     },
     {
-      "family" : "\"Georgia\", serif",
-      "name" : "Georgia"
+      "at" : 22,
+      "family" : "\"PT Mono\", monospace",
+      "name" : "PT Mono"
     },
     {
-      "family" : "\"Palatino\", serif",
-      "name" : "Palatino"
+      "at" : 23,
+      "family" : "\"Courier\", monospace",
+      "name" : "Courier"
     },
     {
+      "at" : 24,
+      "family" : "\"Times New Roman\", serif",
+      "name" : "Times New Roman"
+    },
+    {
+      "at" : 25,
+      "family" : "\"Charter\", serif",
+      "name" : "Charter"
+    },
+    {
+      "at" : 11,
       "family" : "\"Baskerville\", serif",
       "name" : "Baskerville"
     },
     {
-      "family" : "\"Didot\", serif",
-      "name" : "Didot"
+      "at" : 26,
+      "family" : "\"Hoefler Text\", serif",
+      "name" : "Hoefler Text"
     },
     {
-      "family" : "\"American Typewriter\", serif",
-      "name" : "American Typewriter"
+      "at" : 10,
+      "family" : "\"Palatino\", serif",
+      "name" : "Palatino"
     },
     {
-      "family" : "\"Menlo\", monospace",
-      "name" : "Menlo"
+      "at" : 27,
+      "family" : "\"Chalkboard\", sans-serif",
+      "name" : "Chalkboard"
     },
     {
+      "at" : 28,
+      "family" : "\"SignPainter\", cursive",
+      "name" : "SignPainter"
+    },
+    {
+      "at" : 15,
       "family" : "\"Snell Roundhand\", cursive",
       "name" : "Snell Roundhand"
     },
     {
-      "family" : "\"Copperplate\", sans-serif",
-      "name" : "Copperplate"
+      "at" : 29,
+      "family" : "\"Papyrus\", sans-serif",
+      "name" : "Papyrus"
     },
     {
-      "family" : "\"Chalkboard SE\", sans-serif",
-      "name" : "Chalkboard SE"
+      "at" : 30,
+      "family" : "\"Apple Chancery\", cursive",
+      "name" : "Apple Chancery"
     },
     {
-      "family" : "\"Rockwell\", serif",
-      "name" : "Rockwell"
+      "at" : 31,
+      "family" : "\"Luminari\", serif",
+      "name" : "Luminari"
     },
     {
-      "family" : "\"Marker Felt\", sans-serif",
-      "name" : "Marker Felt"
+      "at" : 32,
+      "family" : "\"Wingdings\", sans-serif",
+      "name" : "Wingdings"
     }
   ],
   "glyph" : 13.5,
   "header" : "rgb(245 245 247)",
   "height" : 588,
   "inset" : 10,
-  "metal" : "conic-gradient(from 270deg, rgb(140 140 140), rgb(64 64 64), rgb(115 115 115), rgb(217 217 217), rgb(242 242 242), rgb(179 179 179), rgb(140 140 140))",
+  "metal" : "conic-gradient(from 270deg, rgb(217 217 217), rgb(56 56 56), rgb(94 94 94), rgb(94 94 94), rgb(94 94 94), rgb(163 163 163), rgb(222 222 222), rgb(217 217 217), rgb(217 217 217))",
   "narrow" : 0.13,
   "open" : 0.28,
   "openScale" : 0.85,

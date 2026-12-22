@@ -48,7 +48,9 @@ import Testing
     @Test(arguments: DesktopLook.theme.map(\.name)) func theMacAppHasTheSameSize(name: String) throws {
         let theme = try String(contentsOf: root.appending(path: "Sources/Cra/UI/Theme.swift"), encoding: .utf8)
         let value = try #require(DesktopLook.theme.first { $0.name == name }).value
-        #expect(theme.contains("static let \(name): CGFloat = \(Int(value))\n"))
+        // The page card's comes from the design tokens.
+        let written = name == "contentCornerRadius" && Double(Design.Radius.pageCard) == Double(value) ? "Design.Radius.pageCard" : "\(Int(value))"
+        #expect(theme.contains("static let \(name): CGFloat = \(written)\n"))
     }
 
     @Test(arguments: DesktopLook.measured.map(\.name)) func theMacAppMeasuresTheSame(name: String) throws {
