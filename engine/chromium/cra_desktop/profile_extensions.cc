@@ -21,6 +21,7 @@
 #include "chrome/browser/cra_engine_hooks.h"
 #include "extensions/browser/crx_installer.h"
 #include "chrome/browser/extensions/extension_install_prompt.h"
+#include "chrome/browser/extensions/extension_util.h"
 #include "extensions/browser/unpacked_installer.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
@@ -356,6 +357,8 @@ void InstallFolder(const std::string& token, base::WeakPtr<Profile> profile, con
   if (!profile) {
     return;
   }
+  // Chrome turns one off again without it: whoever adds a folder means it to run.
+  extensions::util::SetDeveloperModeForProfile(profile.get(), true);
   scoped_refptr<extensions::UnpackedInstaller> installer = extensions::UnpackedInstaller::Create(profile.get());
   installer->set_be_noisy_on_failure(false);
   installer->set_completion_callback(base::BindOnce(
@@ -373,6 +376,13 @@ bool RunProfileExtensions(const base::DictValue& run) {
     WithExtensions(folder, base::BindOnce(&List, token));
   } else if (verb == "addExtension" && text) {
     WithExtensions(folder, base::BindOnce(&Add, *text, token));
+  } else if (verb == "loadExtension" && text) {
+    // One a profile runs from a folder, for a container.
+    WithExtensions(folder, base::BindOnce(
+                               [](const std::string& token, const base::FilePath& from, Profile* profile) {
+                                 InstallFolder(token, profile ? profile->GetWeakPtr() : nullptr, from);
+                               },
+                               token, base::FilePath::FromUTF8Unsafe(*text)));
   } else if (verb == "dropExtension" && text) {
     WithExtensions(folder, base::BindOnce(&Drop, *text, token));
   } else if (verb == "switchExtension" && text) {

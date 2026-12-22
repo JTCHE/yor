@@ -37,8 +37,6 @@
 #include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_model.h"
-#include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
-#include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/frame/contents_web_view.h"
 #include "chrome/browser/ui/views/frame/multi_contents_view.h"
@@ -49,6 +47,7 @@
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host_view.h"
+#include "content/public/browser/cra_live_connection.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/drop_data.h"
@@ -77,9 +76,11 @@
 #include "cra_desktop/share.h"
 #include "cra_desktop/shell_library.h"
 #include "cra_desktop/privacy.h"
+#include "cra_desktop/popup_frame.h"
 #include "cra_desktop/profile_extensions.h"
 #include "cra_desktop/save_file.h"
 #include "cra_desktop/site_data.h"
+#include "cra_desktop/tab_sharing.h"
 #include "cra_desktop/tab_sleep.h"
 #include "cra_desktop/watched_pages.h"
 #include "cra_desktop/web_apps.h"
@@ -127,6 +128,13 @@
 
 namespace cra_desktop {
 namespace {
+
+// A page that is no tab of the person's: extensions neither list nor count it (patches/cra-hidden-pages-tabs-query.patch).
+void HideFromExtensions(content::WebContents* contents) {
+  if (contents) {
+    contents->SetUserData(content::CraSparePageKey(), std::make_unique<base::SupportsUserData::Data>());
+  }
+}
 
 // The windows, the oldest first.
 std::vector<CraView*>& CraWindows() {
@@ -308,6 +316,8 @@ bool RunOn(content::WebContents* page, std::string_view verb) {
     page->GetController().Reload(content::ReloadType::NORMAL, /*check_for_repost=*/true);
   } else if (page && verb == "stop") {
     page->Stop();
+  } else if (page && verb == "shareInstead") {
+    ShareTabInstead(page);
   } else {
     return false;
   }
@@ -397,6 +407,7 @@ class CraView::Page : public content::WebContentsObserver {
     AddPageScripts(contents);
     WatchMedia(contents);
     WatchIcon(contents);
+    WatchTabSharing(contents);
   }
 
   std::string id;      // "" until it goes somewhere
@@ -467,6 +478,7 @@ class CraView::Page : public content::WebContentsObserver {
     TellPage();
     TellMedia(web_contents());
     TellIcon(web_contents());
+    TellTabSharing(web_contents());
   }
   void DidStartLoading() override { TellNav(); }
   void DidStopLoading() override {
@@ -777,6 +789,7 @@ CraView::Side* CraView::SideFor(const std::string& folder) {
   Side* side = (sides_[folder] = std::make_unique<Side>(browser)).get();
   side->model->AddObserver(this);
   side->blank = AddPage(*side->model, "about:blank", /*show=*/true);
+  HideFromExtensions(side->blank);
   return side;
 }
 
@@ -809,11 +822,14 @@ void CraView::DropFindBars() {
 }
 
 void CraView::OnWidgetDestroying(views::Widget* widget) {
+  // Their views are this one's neighbours, and may go before it.
+  side_panels_.Clear();
   DropFindBars();
 }
 
 void CraView::CloseSides() {
   side_page_ = nullptr;
+  side_panels_.Clear();
   for (auto& [folder, side] : std::exchange(sides_, {})) {
     if (!side->model) {
       continue;
@@ -850,9 +866,31 @@ content::WebContents* CraView::Shown() const {
   return side_page_ ? side_page_.get() : model_ ? model_->GetActiveWebContents() : nullptr;
 }
 
-bool CraView::ShowsSidePanel() const {
-  SidePanelUI* side = SidePanelUI::From(browser_);
-  return side && peek_.empty() && side->GetCurrentEntryId() == SidePanelEntryId::kExtension;
+// static
+std::string CraView::ProfileFolder(Profile* profile) {
+  return FolderOf(profile);
+}
+
+BrowserWindowInterface* CraView::BrowserOf(const std::string& folder) {
+  if (IsOwn(folder)) {
+    return model_ ? browser_.get() : nullptr;
+  }
+  const auto found = sides_.find(folder);
+  return found != sides_.end() && found->second->model ? found->second->browser.get() : nullptr;
+}
+
+std::string CraView::ExtensionIcon(const std::string& id) {
+  return ShownExtensions().Icon(id);
+}
+
+bool CraView::GivesKeys() {
+  return !overlay_ && GetWidget() && GetWidget()->IsActive();
+}
+
+void CraView::FocusPage() {
+  if (content::WebContents* page = GivesKeys() ? Shown() : nullptr; page && page != blank_) {
+    page->Focus();
+  }
 }
 
 BrowserWindowInterface* CraView::ShownBrowser() {
@@ -898,6 +936,19 @@ std::string CraView::AnyOf(Profile* profile) {
            std::ranges::any_of(view->sides_, [&](const auto& side) { return side.second->model && side.second->model->profile() == profile; });
   });
   return found == CraWindows().end() ? "" : (*found)->window_;
+}
+
+// static
+CraView* CraView::Showing(content::WebContents* contents) {
+  const auto found = std::ranges::find_if(CraWindows(), [&](CraView* view) { return !view->TabOf(contents).empty(); });
+  return found == CraWindows().end() ? nullptr : *found;
+}
+
+void CraView::Reveal(content::WebContents* contents) {
+  // Chrome's own strip says nothing when the tab was its active one: another profile's, left for a page of this window's.
+  if (const std::string id = TabOf(contents); !id.empty() && !showing_ && !closing_ && Shown() != contents) {
+    Send(Json(base::DictValue().Set("do", "selectTab").Set("id", id).Set("on", true)));
+  }
 }
 
 // static
@@ -1188,6 +1239,16 @@ void CraView::OnInterfaceMessage(const std::string& json) {
   } else if (*verb == "sites") {
     const std::vector<gfx::Rect> at = ReadRects(*command, "at");
     sites_ = at.empty() ? gfx::Rect() : at.front();
+  } else if (*verb == "sidePanelPlace") {
+    const std::vector<gfx::Rect> at = ReadRects(*command, "at");
+    const base::ListValue* round = command->FindList("corners");
+    const auto corner = [&](size_t i) { return round && round->size() == 4 ? static_cast<float>((*round)[i].GetIfDouble().value_or(0)) : 0.f; };
+    side_panels_.Place(at.size() == 1 ? std::optional(at.front()) : std::nullopt, gfx::RoundedCornersF(corner(0), corner(1), corner(2), corner(3)));
+    Stack();
+    Relayout();
+  } else if (*verb == "popupAt") {
+    const std::vector<gfx::Rect> at = ReadRects(*command, "at");
+    pressed_ = at.empty() ? gfx::Rect() : at.front();
   } else if (*verb == "key") {
     ShellLibrary::Get().Key(window_, command->FindInt("code").value_or(0), command->FindInt("modifiers").value_or(0),
                             /*phase=*/command->FindBool("up").value_or(false) ? 3 : 2);
@@ -1278,6 +1339,7 @@ void CraView::TakePicture(Page& page) {
 }
 
 bool CraView::OnKey(const input::NativeWebKeyboardEvent& event, bool unhandled) {
+  key_waits_ = false;
   using blink::WebInputEvent;
   const bool released = event.GetType() == WebInputEvent::Type::kKeyUp && !unhandled && IsModifier(event.windows_key_code);
   if (event.GetType() != WebInputEvent::Type::kRawKeyDown && !released) {
@@ -1312,7 +1374,9 @@ bool CraView::OnKey(const input::NativeWebKeyboardEvent& event, bool unhandled) 
     TakePictures();
   }
   const int in_field = Shown() && Shown()->IsFocusedElementEditable() ? 16 : 0;
-  return pressed && ShellLibrary::Get().Key(window_, event.windows_key_code, *pressed | in_field, released ? 3 : unhandled ? 1 : 0);
+  const int taken = pressed ? ShellLibrary::Get().Key(window_, event.windows_key_code, *pressed | in_field, released ? 3 : unhandled ? 1 : 0) : 0;
+  key_waits_ = taken == 2;
+  return taken == 1;
 }
 
 content::WebContents* CraView::TypedIn() {
@@ -1374,6 +1438,8 @@ void CraView::RunOrder(const std::string& json) {
 #else
     Fade(base::TimeTicks::Now(), base::Milliseconds(run->FindInt("n").value_or(0)));
 #endif
+  } else if (*verb == "closePopup") {
+    ClosePopup();
   } else if (*verb == "closeWindowOnceGiven") {
     closes_once_given_ = true;
     // The other window may have gone in the meantime.
@@ -1555,9 +1621,13 @@ void CraView::CloseWindow() {
 }
 
 views::View* CraView::PopupAnchor(bool* from_right) {
-  // Under the site controls for a click there, else ExtensionPopupCorner.inset from the window's corner.
-  *from_right = ShownExtensions().TakeClicked() && !sites_.IsEmpty();
-  popup_anchor_->SetBoundsRect(*from_right ? sites_ : gfx::Rect(40, 9, 1, 1));
+  // Under the button that was pressed, or the site controls; else ExtensionPopupCorner.inset from the window's corner, but for a
+  // popover, whose arrow points at a button (ExtensionPopupCorner.hangsFromWindowCorner).
+  const bool clicked = ShownExtensions().TakeClicked();
+  const gfx::Rect pressed = std::exchange(pressed_, gfx::Rect());
+  const gfx::Rect button = clicked && !pressed.IsEmpty() ? pressed : sites_;
+  *from_right = (clicked || extension_look_.popover) && !button.IsEmpty();
+  popup_anchor_->SetBoundsRect(*from_right ? button : gfx::Rect(40, 9, 1, 1));
   return popup_anchor_;
 }
 
@@ -2054,6 +2124,12 @@ void CraView::ShowTabs() {
     }
   }
   const Plan plan = PlanPages(*tabs, open);
+  extension_look_ = ExtensionLook();
+  if (const base::DictValue* look = state->FindDict("extensionLook")) {
+    extension_look_ = {.popover = look->FindBool("popover").value_or(false),
+                       .header_above = look->FindBool("headerAbove").value_or(false),
+                       .offset = gfx::Vector2d(look->FindInt("x").value_or(0), look->FindInt("y").value_or(0))};
+  }
 
   // prefers-color-scheme in the pages is the browser's colour mode, as on the Mac.
   ThemeService* theme = ThemeServiceFactory::GetForProfile(browser_->GetProfile());
@@ -2072,6 +2148,7 @@ void CraView::ShowTabs() {
   base::AutoReset<bool> showing(&showing_, true);
   if (!blank_) {
     blank_ = AddPage(*model_, "about:blank", /*show=*/false);
+    HideFromExtensions(blank_);
   }
   for (const std::string& id : plan.load) {
     AddTab(*tabs, id);
@@ -2144,6 +2221,7 @@ void CraView::ShowTabs() {
     }
   }
   panes_.Host(others);
+  side_panels_.Read(*state);
   if (turned) {
     ShownExtensions().Show();
     if (aside && !overlay_ && !state->FindString("ring") && GetWidget()->IsActive()) {
@@ -2448,6 +2526,9 @@ void CraView::Stack() {
       if (std::optional<gfx::Rect> at = panes_.PageAt(pane.id, *page_bounds_)) {
         places.pages.push_back(*at);
       }
+    }
+    if (side_panels_.shown() && side_panels_.place()) {
+      places.pages.push_back(*side_panels_.place());
     }
     window->SetEventTargeter(std::make_unique<NoticeTargeter>(places));
     SetEventTargeter(std::make_unique<views::ViewTargeter>(std::make_unique<NoticeViewTargeter>(places)));

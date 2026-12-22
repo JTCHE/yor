@@ -54,7 +54,8 @@ class ShellLibrary {
   std::string Open(const std::string& window, const std::string& url, const std::string& opener, bool select);
 
   // Whether the key was Cra's (cra_shell.h's cra_shell_key).
-  bool Key(const std::string& window, int code, int modifiers, int phase);
+  // 1: it was Cra's, and ran; 2: it is once the page has left it (cra_shell_key).
+  int Key(const std::string& window, int code, int modifiers, int phase);
 
   // The window's whole state, as last told.
   const std::string& state(const std::string& window) { return states_[window]; }

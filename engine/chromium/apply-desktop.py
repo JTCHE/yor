@@ -12,6 +12,7 @@ sys.path.insert(0, str(HERE))  # python3 -I leaves the script's folder out
 import boost_tint  # noqa: E402
 import mac_patches  # noqa: E402
 import page_edits  # noqa: E402
+import webext_edits  # noqa: E402
 import windows_icon  # noqa: E402
 
 FRAME = "chrome/browser/ui/views/frame/"
@@ -508,7 +509,7 @@ EDITS = mac_patches.edits() + [
      '        "//chrome/browser:chrome_process_singleton",\n        "//chrome/browser:process_singleton",\n        "//cra_desktop",\n'),
     ("chrome/BUILD.gn", '      "//chrome/browser/win/isolated_browser:isolated_browser_support",\n      "//chrome/chrome_elf",\n',
      '      "//chrome/browser/win/isolated_browser:isolated_browser_support",\n      "//chrome/chrome_elf",\n      "//cra_desktop",\n'),
-] + boost_tint.edits() + page_edits.EDITS
+] + boost_tint.edits() + page_edits.EDITS + webext_edits.EDITS
 
 
 def chromes(src: pathlib.Path, name: str) -> str:

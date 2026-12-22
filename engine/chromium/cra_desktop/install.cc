@@ -40,16 +40,20 @@
 #include "cra_desktop/install_prompt.h"
 #include "cra_desktop/interface_ui.h"
 #include "cra_desktop/media.h"
+#include "cra_desktop/devtools.h"
 #include "cra_desktop/page_asks.h"
 #include "cra_desktop/page_menu.h"
 #include "cra_desktop/page_orders.h"
+#include "cra_desktop/page_place.h"
 #include "cra_desktop/page_tells.h"
+#include "cra_desktop/popup_frame.h"
 #include "cra_desktop/permission_hook.h"
 #include "cra_desktop/permission_prompt.h"
 #include "cra_desktop/picture_controls.h"
 #include "cra_desktop/profile_extensions.h"
 #include "cra_desktop/protected_video.h"
 #include "cra_desktop/shell_library.h"
+#include "cra_desktop/side_panel.h"
 #include "cra_desktop/tab_sleep.h"
 #include "cra_desktop/watched_pages.h"
 #include "cra_desktop/web_apps.h"
@@ -245,11 +249,16 @@ void Install() {
   g_make_layout = &MakeLayout;
   g_draws_buttons = [](BrowserWindowInterface* browser) { return CraView::ForBrowser(browser) || TakesWindow(browser); };
   g_key = &OnKey;
+  g_key_waits = [](BrowserWindowInterface* browser) {
+    CraView* view = CraView::ShowingFor(browser);
+    return view && view->key_waits();
+  };
   g_permission_prompt = &PermissionPromptFor;
   g_install_prompt = &TakeInstallPrompt;
   g_hit_test = &HitTest;
   g_top_edge = &TopEdge;
   g_navigation_throttles = [](content::NavigationThrottleRegistry& registry) {
+    AddListsThrottle(registry);
     if (!CraView::TabAnywhere(registry.GetNavigationHandle().GetWebContents()).empty()) {
       registry.AddThrottle(std::make_unique<LinkThrottle>(registry));
     } else {
@@ -296,6 +305,10 @@ void Install() {
   g_test_copy = base::Environment::Create()->HasVar("CRA_DATA_DIR");
   InstallPageAsks();
   InstallPageTells();
+  InstallPagePlaces();
+  InstallPopupFrames();
+  InstallSidePanels();
+  InstallDevToolsHandle();
   g_document_factories = &AddMediaFactory;
   g_boost_tint = &BoostTint;
   g_split = [](BrowserWindowInterface* browser, content::WebContents* from, const GURL& url) {

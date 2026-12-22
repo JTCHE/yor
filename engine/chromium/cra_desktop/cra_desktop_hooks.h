@@ -8,6 +8,8 @@
 #include <optional>
 #include <string>
 
+// The Mac's hooks, for its patches that are taken whole.
+#include "chrome/browser/cra_engine_hooks.h"
 #include "ui/base/window_open_disposition.h"
 
 class BrowserViewLayout;
@@ -49,6 +51,9 @@ class Origin;
 namespace views {
 class View;
 }
+namespace web_modal {
+class WebContentsModalDialogHost;
+}
 
 namespace cra_desktop {
 
@@ -66,6 +71,9 @@ inline bool (*g_draws_buttons)(BrowserWindowInterface* browser) = nullptr;
 
 // A key in a page, before the page sees it and (`unhandled`) after it left it. True: Cra ran it.
 inline bool (*g_key)(BrowserWindowInterface* browser, const input::NativeWebKeyboardEvent& event, bool unhandled) = nullptr;
+
+// The key g_key just left is one of Cra's own once the page has had it: no extension's shortcut takes it before.
+inline bool (*g_key_waits)(BrowserWindowInterface* browser) = nullptr;
 
 // What `point`, in `browser_view`, is of the window's frame (ui/base/hit_test.h): HTCAPTION in the interface's own title bar,
 // HTMINBUTTON, HTMAXBUTTON or HTCLOSE on its buttons, HTNOWHERE for the rest.
@@ -119,6 +127,15 @@ inline BrowserWindowInterface* (*g_front)(BrowserWindowInterface* browser) = nul
 
 // Whether `view` is in such a window: it takes no page, which would leave the one in sight for it.
 inline bool (*g_out_of_sight)(const views::View* view) = nullptr;
+
+// Where the tab-modal dialogs of a page of Cra's go: over the page itself, in the window it is seen in. Null: Chrome's place.
+inline web_modal::WebContentsModalDialogHost* (*g_dialog_host)(content::WebContents* contents) = nullptr;
+
+// The window `window` is seen as: the one that shows its pages, for one kept out of sight; else itself.
+inline aura::Window* (*g_window_in_sight)(aura::Window* window) = nullptr;
+
+// Developer tools have loaded, and can be docked beside their page.
+inline void (*g_devtools_shown)(content::WebContents* frontend) = nullptr;
 
 // Where a new window goes; false: where Chrome puts it.
 inline bool (*g_window_place)(const BrowserWindowInterface* browser, gfx::Rect* bounds) = nullptr;
@@ -179,10 +196,5 @@ inline void (*g_page_menu_built)(content::WebContents* contents, const content::
 inline bool (*g_page_menu_command)(content::WebContents* contents, const content::ContextMenuParams& params, int command) = nullptr;
 
 }  // namespace cra_desktop
-
-// Whether a page is drawn dark, under the name the Mac's patch calls it by (patches/cra-adaptive-dark-mode.patch).
-namespace cra {
-inline bool (*g_adaptive_dark_web_content)(content::WebContents* contents) = nullptr;
-}
 
 #endif  // CHROME_BROWSER_CRA_DESKTOP_HOOKS_H_

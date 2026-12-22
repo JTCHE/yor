@@ -216,6 +216,12 @@ bool Extensions::TakeClicked() {
   return std::exchange(clicked_, false);
 }
 
+std::string Extensions::Icon(const std::string& id) {
+  ToolbarActionViewModel* action = Action(id);
+  // The 16 px of the icon alone.
+  return action ? Picture(action->GetIcon(browser_->GetTabStripModel()->GetActiveWebContents(), gfx::Size(16, 16))) : "";
+}
+
 void Extensions::Changed() {
   if (!telling_) {
     telling_ = true;

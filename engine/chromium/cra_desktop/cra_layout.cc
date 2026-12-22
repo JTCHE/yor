@@ -8,7 +8,7 @@
 #include "chrome/browser/ui/views/frame/layout/browser_view_layout_delegate.h"
 #include "chrome/browser/ui/views/frame/tab_strip_region_view.h"
 #include "chrome/browser/ui/views/infobars/infobar_container_view.h"
-#include "chrome/browser/ui/views/side_panel/side_panel.h"
+#include "chrome/browser/ui/views/extensions/extension_view_views.h"
 #include "cra_desktop/cra_view.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/views/controls/native/native_view_host.h"
@@ -19,9 +19,6 @@ namespace {
 // which Chrome would then take for hidden and stop drawing, so it would never say.
 constexpr int kSidebarWidth = 328;
 constexpr int kContentInset = 10;
-// Between the page and a side panel, as between two panes; and what a panel leaves of the page.
-constexpr int kPanelGap = 8;
-constexpr int kPageBesidePanel = 320;
 
 // `page` within `window`, but past its right edge as it is: beside the Library
 // a page keeps its width, and the window cuts it off (LibraryWidth.page).
@@ -107,18 +104,11 @@ BrowserViewLayoutImpl::ProposedLayout CraLayout::CalculateProposedLayout(const B
     layout.AddChild(views().infobar_container, bar, visible);
     page.Inset(gfx::Insets::TLBR(bar.height(), 0, 0, 0));
   }
-  // An extension's side panel is beside the page, on its right, at the width the person gave it.
-  SidePanel* side = views().side_panel;
-  const bool opened = side && shown && !fullscreen && !cra_->little() && cra_->ShowsSidePanel() && side->state() != SidePanel::State::kClosed;
-  if (opened) {
-    gfx::Rect panel = page;
-    const int width = std::min(side->GetPreferredSize().width(), std::max(0, page.width() - kPageBesidePanel));
-    panel.set_width(width);
-    // It slides in as Chrome's does.
-    page.set_width(page.width() - static_cast<int>((width + kPanelGap) * side->GetAnimationValue()));
-    panel.set_x(page.right() + kPanelGap);
-    layout.AddChild(side, panel, true);
-    side->SetBackgroundRadii(corners);
+  // An extension's side panel, in the card the interface drew for it.
+  if (ExtensionViewViews* panel = cra_->side_panels().shown()) {
+    const std::optional<gfx::Rect>& at = cra_->side_panels().place();
+    const bool seen = at && !fullscreen && !cra_->little();
+    layout.AddChild(panel, seen ? Inside(*at + window.OffsetFromOrigin(), window) : gfx::Rect(), seen);
   }
   // Chrome never expects a page of no size.
   page.set_size(gfx::Size(std::max(page.width(), 1), std::max(page.height(), 1)));
