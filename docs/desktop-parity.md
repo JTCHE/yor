@@ -229,7 +229,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Bouton de la Bibliothèque | en cours | Un clic en bas fait planter Cra | oui | S |  | `LibraryButton.svelte` |
 | Téléchargements, archives, espaces | fait |  |  |  |  | `library_test` |
 | Médias | en cours | L'essai n'avait pas été lancé | non | S |  | `media_test` |
-| Boosts dans la Bibliothèque | partiel | Tout y est (interrupteur, Rename, Share Boost…, Delete) ; `boosts_test` partage maintenant un Boost, à relancer | non | S |  | `boosts_test` |
+| Boosts dans la Bibliothèque | fait | Interrupteur, Rename, Share Boost…, Delete ; `boosts_test` passe |  |  |  | `boosts_test` |
 | Easels | fait | La page de la Bibliothèque ; voir la partie 14 |  |  |  | `EaselGrid.svelte`, `easels_test` |
 | Téléchargement : animation, vignette, glisser le fichier dehors | fait |  |  |  |  | `DownloadFlight.svelte`, `drag_file.cc` |
 | Téléchargement : renommer, annuler le nom | fait |  |  |  |  | `DownloadRenameCard.svelte`, `Shell+Downloads.swift` |
