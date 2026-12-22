@@ -62,6 +62,15 @@ public enum DesktopSettings {
         }
     }
 
+    /// What About says of updates. No `version`: a build that has none.
+    public struct Updates: Sendable {
+        public var version: DesktopVersion?
+        public var mode: DesktopUpdate.Mode
+        /// DesktopUpdate.lastCheck.
+        public var checked: String
+        public init(version: DesktopVersion?, mode: DesktopUpdate.Mode, checked: String) { (self.version, self.mode, self.checked) = (version, mode, checked) }
+    }
+
     public struct Option: Codable, Equatable, Sendable {
         public var value: String
         public var title: String
@@ -109,9 +118,10 @@ public enum DesktopSettings {
 
     /// `listsInUse`: the block lists' rules and how many lists they come from. `browsers`: those on this computer to import from.
     public static func sections(_ page: Page, _ settings: AppSettings,
-                                listsInUse: (rules: Int, lists: Int)? = nil, toolbarKeys: String? = nil, system: System? = nil, browsers: [String] = [], sync: DesktopSync? = nil, home: String = NSHomeDirectory(), now: Date = Date()) -> [Section] {
+                                listsInUse: (rules: Int, lists: Int)? = nil, toolbarKeys: String? = nil, system: System? = nil, browsers: [String] = [], sync: DesktopSync? = nil, updates: Updates? = nil, home: String = NSHomeDirectory(), now: Date = Date()) -> [Section] {
         layout(page).compactMap { title, ids in
             if ids == ["sync"] { return (sync ?? DesktopSync()).section(home: home, now: now) }
+            if title == "Updates", updates == nil { return nil }
             if ids == ["newTabPageAddress"], settings.newTabOpens != .webPage { return nil }
             return Section(title: title, rows: ids.compactMap { id in
                 // General's, of this computer (GeneralPage.swift).
@@ -127,6 +137,10 @@ public enum DesktopSettings {
                                             value: $0.engine.value, options: $0.engine.choices) }
                 case "openAtLogin":
                     return system.map { Row(id: id, title: "Open Cra at login", detail: "Cra opens by itself when you log in to your computer.", value: $0.opensAtLogin ? "on" : "off") }
+                case "updates":
+                    return updates.map { Row(id: id, title: "Update Cra", detail: $0.mode.detail, value: $0.mode.rawValue, options: DesktopUpdate.Mode.allCases.map { .init(value: $0.rawValue, title: $0.title) }) }
+                case "checkForUpdates":
+                    return updates.map { Row(id: id, title: $0.version.map { "Cra \($0)" } ?? "Cra", detail: $0.checked, value: "", button: "Check for Updates…", busy: $0.version == nil ? true : nil) }
                 default: break
                 }
                 if id == "blockLists" {
@@ -172,7 +186,7 @@ public enum DesktopSettings {
         case .sync: [("Sync", ["sync"]), ("Your data", ["importData", "exportSpaces", "exportData"])]
         case .general: [("Address bar", ["addressBarPlacement"]), ("New tab opens", ["newTabOpens"]), (nil, ["newTabPageAddress"]),
                          ("Browsing", ["defaultBrowser", "searchEngine"]), ("When Cra opens", ["openAtLogin", "restoreWindows", "startOnNewTab"])]
-        case .about: [("Opening and quitting", ["warnBeforeQuitting"])]
+        case .about: [("Updates", ["updates", "checkForUpdates"]), ("Opening and quitting", ["warnBeforeQuitting"])]
         case .pages: [(nil, ["boostsEnabled"])]
         case .addressBar: [(nil, ["toolbarShowsFullURL"])]
         case .sidebar: [(nil, ["spaceHeader", "floatingSidebarOutline", "revealHiddenSidebarAtOnce", "libraryClickBesideCloses"]), ("Favorites", ["favoritesPerRow", "stretchLastFavoritesRow"]),
