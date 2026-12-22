@@ -25,7 +25,7 @@ podman run --rm --init --network none --userns=keep-id -e HOME=/tmp -e CONFIG="$
     grep -q " T $name\$" <<< "$exported" || { echo "libCraShell.so has no $name" >&2; exit 1; }
   done
   rm -f /cra/*.so
-  # What an added live folder plugin runs in; C alone, so none of Swift's libraries.
+  # What an added live folder plugin runs in: C alone, with none of the libraries of Swift.
   install -m 755 "$(dirname "$lib")/CraPluginHost" /cra/CraPluginHost
   ! ldd /cra/CraPluginHost | grep -i swift || { echo "CraPluginHost needs Swift" >&2; exit 1; }
   install -m 755 "$lib" /cra/libCraShell.so.new

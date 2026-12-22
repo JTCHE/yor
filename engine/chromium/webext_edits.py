@@ -60,6 +60,14 @@ EDITS = [each for name, files in PARTS.items() for each in mac_patches.hunks((ma
     (CHOOSER, "  if (origin.scheme() == extensions::kExtensionScheme) {\n",
      "  if (origin.scheme() == extensions::kExtensionScheme &&\n"
      "      !(contents && cra_desktop::g_is_page && cra_desktop::g_is_page(contents))) {\n"),
+    # And over the middle of its page's top, not from the site's button in an address bar nobody sees.
+    (CHOOSER, "  SetArrow(configuration.bubble_arrow);\n}\n",
+     "  SetArrow(configuration.bubble_arrow);\n\n  tabs::TabInterface* tab = browser->GetActiveTabInterface();\n"
+     "  content::WebContents* page = tab ? tab->GetContents() : nullptr;\n"
+     "  if (page && cra_desktop::g_is_page && cra_desktop::g_is_page(page)) {\n"
+     "    gfx::Rect top = page->GetContainerBounds();\n    top.set_height(0);\n"
+     "    SetAnchor(views::BubbleAnchor());\n    SetAnchorRect(top);\n"
+     "    set_parent_window(page->GetTopLevelNativeWindow());\n    SetArrow(views::BubbleBorder::TOP_CENTER);\n  }\n}\n"),
     # chrome.tabs.update({active: true}) of the tab its strip is on already, which another profile's page may hide
     # (patches/extension-tab-activate.patch).
     (TABS, '#include "chrome/browser/extensions/api/tabs/tabs_api.h"\n', '#include "chrome/browser/extensions/api/tabs/tabs_api.h"\n' + MACS),
@@ -112,6 +120,8 @@ EDITS = [each for name, files in PARTS.items() for each in mac_patches.hunks((ma
      "#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC) || \\\n    BUILDFLAG(IS_LINUX)\n  map->Add<blink::mojom::ShareService>(&ShareServiceImpl::Create);\n"),
     (SHARE + "BUILD.gn", 'if (is_win || is_chromeos || is_mac) {\n  source_set("webshare") {\n', 'if (is_win || is_chromeos || is_mac || is_linux) {\n  source_set("webshare") {\n'),
     (SHARE + "share_service_impl.cc", '#include "content/public/browser/visibility.h"\n', '#include "content/public/browser/visibility.h"\n#include "cra_desktop/share_hook.h"\n'),
+    (SHARE + "share_service_impl.cc", "#if !BUILDFLAG(IS_WIN) && !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_MAC)\n  NOTREACHED();\n",
+     "#if !BUILDFLAG(IS_WIN) && !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_MAC) && \\\n    !BUILDFLAG(IS_LINUX)\n  NOTREACHED();\n"),
     (SHARE + "share_service_impl.cc", "#else\n  NOTREACHED();\n#endif\n}\n",
      "#else\n  if (!files.empty() || !cra_desktop::g_page_share) {\n"
      "    std::move(callback).Run(blink::mojom::ShareError::PERMISSION_DENIED);\n    return;\n  }\n"
