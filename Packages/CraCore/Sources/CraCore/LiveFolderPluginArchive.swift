@@ -3,48 +3,20 @@ import Foundation
 import Darwin
 #endif
 
-// Unpacks with /usr/bin/unzip, so it exists on the Mac only; the iOS app has no plugins.
-#if os(macOS)
-public final class LiveFolderPluginArchive {
-    public let package: LiveFolderPluginPackage
-    private let temporaryDirectory: URL
-
-    public init(url: URL) throws {
-        let fm = FileManager.default
-        let temporary = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try fm.createDirectory(at: temporary, withIntermediateDirectories: true)
-        do {
-            let handle = try FileHandle(forReadingFrom: url)
-            defer { try? handle.close() }
-            let data = try handle.read(upToCount: 10 * 1024 * 1024 + 1) ?? Data()
-            guard data.count <= 10 * 1024 * 1024 else { throw Self.failure("Plugin ZIP exceeds 10 MiB") }
-            let entries = try Self.entries(data)
-            let archive = temporary.appendingPathComponent("package.zip")
-            try data.write(to: archive)
-            let contents = temporary.appendingPathComponent("contents", isDirectory: true)
-            try fm.createDirectory(at: contents, withIntermediateDirectories: true)
-            for entry in entries where !entry.name.hasSuffix("/") {
-                let output = try Self.extract(entry.name, size: entry.size, archive: archive)
-                let target = contents.appendingPathComponent(entry.name)
-                try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try output.write(to: target, options: .withoutOverwriting)
-            }
-            let manifests = entries.filter { $0.name == "manifest.json" ||
-                ($0.name.split(separator: "/").count == 2 && $0.name.hasSuffix("/manifest.json")) }
-            guard manifests.count == 1 else { throw Self.failure("ZIP must contain one plugin with manifest.json at its root or inside one folder") }
-            package = try LiveFolderPluginPackage(directory: contents.appendingPathComponent(manifests[0].name).deletingLastPathComponent())
-            temporaryDirectory = temporary
-        } catch {
-            try? fm.removeItem(at: temporary)
-            throw error
-        }
+/// A plugin's ZIP: what may be in it, read from its directory before anything of it is unpacked.
+enum LiveFolderPluginZip {
+    struct Entry {
+        var name: String
+        var size: Int
+        var deflated: Bool
+        /// Its bytes in the archive, and where its own header is.
+        var packed: Int
+        var header: Int
     }
-
-    deinit { try? FileManager.default.removeItem(at: temporaryDirectory) }
 
     private static func failure(_ message: String) -> LiveFolderPluginError { .invalidManifest(message) }
 
-    private static func entries(_ data: Data) throws -> [(name: String, size: Int)] {
+    static func entries(_ data: Data) throws -> [Entry] {
         let bytes = [UInt8](data)
         func number(_ offset: Int, _ count: Int) throws -> Int {
             guard offset >= 0, offset + count <= bytes.count else { throw failure("Truncated plugin ZIP") }
@@ -62,7 +34,7 @@ public final class LiveFolderPluginArchive {
         guard count > 0, count <= 100 else { throw failure("Plugin ZIP must contain between 1 and 100 entries") }
         var offset = try number(end + 16, 4)
         guard try offset + number(end + 12, 4) == end else { throw failure("Invalid ZIP directory") }
-        var result: [(name: String, size: Int)] = []
+        var result: [Entry] = []
         var names = Set<String>()
         var total = 0
         for _ in 0..<count {
@@ -90,12 +62,101 @@ public final class LiveFolderPluginArchive {
             let size = try number(offset + 24, 4)
             total += size
             guard size <= 4 * 1024 * 1024, total <= 20 * 1024 * 1024 else { throw failure("Expanded plugin ZIP is too large") }
-            result.append((name, size))
+            result.append(Entry(name: name, size: size, deflated: try number(offset + 10, 2) == 8, packed: try number(offset + 20, 4), header: try number(offset + 42, 4)))
             offset = next
         }
         guard offset == end else { throw failure("Invalid ZIP directory size") }
         return result
     }
+
+    /// One file of it, unpacked here: Windows and Linux have no unzip to count on.
+    static func contents(_ entry: Entry, in data: Data) throws -> Data {
+        let bytes = [UInt8](data), at = entry.header
+        guard at >= 0, at + 30 <= bytes.count, bytes[at..<(at + 4)].elementsEqual([0x50, 0x4b, 0x03, 0x04]) else { throw failure("Could not unpack ZIP entry: \(entry.name)") }
+        let start = at + 30 + Int(bytes[at + 26]) + Int(bytes[at + 27]) << 8 + Int(bytes[at + 28]) + Int(bytes[at + 29]) << 8
+        guard entry.packed >= 0, start + entry.packed <= bytes.count else { throw failure("Truncated plugin ZIP") }
+        let packed = bytes[start..<(start + entry.packed)]
+        let output = entry.deflated ? Inflate.inflated(packed, most: entry.size) : packed.count == entry.size ? Array(packed) : nil
+        guard let output, output.count == entry.size else { throw failure("Could not unpack ZIP entry: \(entry.name)") }
+        return Data(output)
+    }
+}
+
+#if !os(macOS) && !os(iOS)
+/// The Mac's, without its unzip.
+public final class LiveFolderPluginArchive {
+    public let package: LiveFolderPluginPackage
+    private let temporaryDirectory: URL
+
+    public init(url: URL) throws {
+        let fm = FileManager.default
+        let temporary = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try fm.createDirectory(at: temporary, withIntermediateDirectories: true)
+        do {
+            let handle = try FileHandle(forReadingFrom: url)
+            defer { try? handle.close() }
+            let data = try handle.read(upToCount: 10 * 1024 * 1024 + 1) ?? Data()
+            guard data.count <= 10 * 1024 * 1024 else { throw LiveFolderPluginError.invalidManifest("Plugin ZIP exceeds 10 MiB") }
+            let entries = try LiveFolderPluginZip.entries(data)
+            for entry in entries where !entry.name.hasSuffix("/") {
+                let target = temporary.appendingPathComponent(entry.name)
+                try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try LiveFolderPluginZip.contents(entry, in: data).write(to: target, options: .withoutOverwriting)
+            }
+            let manifests = entries.filter { $0.name == "manifest.json" || ($0.name.split(separator: "/").count == 2 && $0.name.hasSuffix("/manifest.json")) }
+            guard manifests.count == 1 else { throw LiveFolderPluginError.invalidManifest("ZIP must contain one plugin with manifest.json at its root or inside one folder") }
+            package = try LiveFolderPluginPackage(directory: temporary.appendingPathComponent(manifests[0].name).deletingLastPathComponent())
+            temporaryDirectory = temporary
+        } catch {
+            try? fm.removeItem(at: temporary)
+            throw error
+        }
+    }
+
+    deinit { try? FileManager.default.removeItem(at: temporaryDirectory) }
+}
+#endif
+
+// Unpacks with /usr/bin/unzip, so it exists on the Mac only; the iOS app has no plugins.
+#if os(macOS)
+public final class LiveFolderPluginArchive {
+    public let package: LiveFolderPluginPackage
+    private let temporaryDirectory: URL
+
+    public init(url: URL) throws {
+        let fm = FileManager.default
+        let temporary = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try fm.createDirectory(at: temporary, withIntermediateDirectories: true)
+        do {
+            let handle = try FileHandle(forReadingFrom: url)
+            defer { try? handle.close() }
+            let data = try handle.read(upToCount: 10 * 1024 * 1024 + 1) ?? Data()
+            guard data.count <= 10 * 1024 * 1024 else { throw Self.failure("Plugin ZIP exceeds 10 MiB") }
+            let entries = try LiveFolderPluginZip.entries(data)
+            let archive = temporary.appendingPathComponent("package.zip")
+            try data.write(to: archive)
+            let contents = temporary.appendingPathComponent("contents", isDirectory: true)
+            try fm.createDirectory(at: contents, withIntermediateDirectories: true)
+            for entry in entries where !entry.name.hasSuffix("/") {
+                let output = try Self.extract(entry.name, size: entry.size, archive: archive)
+                let target = contents.appendingPathComponent(entry.name)
+                try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try output.write(to: target, options: .withoutOverwriting)
+            }
+            let manifests = entries.filter { $0.name == "manifest.json" ||
+                ($0.name.split(separator: "/").count == 2 && $0.name.hasSuffix("/manifest.json")) }
+            guard manifests.count == 1 else { throw Self.failure("ZIP must contain one plugin with manifest.json at its root or inside one folder") }
+            package = try LiveFolderPluginPackage(directory: contents.appendingPathComponent(manifests[0].name).deletingLastPathComponent())
+            temporaryDirectory = temporary
+        } catch {
+            try? fm.removeItem(at: temporary)
+            throw error
+        }
+    }
+
+    deinit { try? FileManager.default.removeItem(at: temporaryDirectory) }
+
+    private static func failure(_ message: String) -> LiveFolderPluginError { .invalidManifest(message) }
 
     private static func extract(_ name: String, size: Int, archive: URL) throws -> Data {
         let process = Process()
