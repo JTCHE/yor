@@ -67,5 +67,21 @@ test("containers_test", async () => {
   await choose(ui, "No Container");
   await until("out of it, it has the space's sign-in", () => came("/three") === "who=personal");
   await until("and no colour", () => ui.eval(`!document.querySelector("nav .row > .container")`));
+  // A Little Window opened from a container's tab has its sign-in, and keeps it as a tab.
+  await ui.click("nav .row .open[aria-current=page]", "right");
+  await choose(ui, "Move to Container");
+  await choose(ui, "Work");
+  await until("back in the container", () => ui.eval(`!!document.querySelector("nav .row > .container")`));
+  await until("signed in there", async () => (await (await page("/three")).eval("document.cookie")) === "who=work");
+  delete visits["127.0.0.1/four"];
+  const from = await page("/three");
+  await from.eval(`document.body.insertAdjacentHTML("beforeend", "<a id=four href=/four style='position:fixed;left:40px;top:120px;font-size:30px'>four</a>")`);
+  const at = await from.eval(`(() => { const r = document.querySelector("#four").getBoundingClientRect(); return [r.x + 10, r.y + 10]; })()`).then(async ([x, y]) => (await ui.eval(`(() => { const r = document.querySelector("main").getBoundingClientRect(); return [screenX + r.x + ${x}, screenY + r.y + ${y}]; })()`)).map(Math.round).join(" "));
+  await real("down Control_L");
+  await real("down Alt_L");
+  await real(`click ${at}`);
+  await real("up Alt_L");
+  await real("up Control_L");
+  await until("Ctrl+Alt+click opens a Little Window, signed in as the container", () => came("/four") === "who=work");
   await quit();
 });
