@@ -1973,6 +1973,12 @@ describe("keys", () => {
     expect(key({ key: "c", keyCode: 67, ctrlKey: true }, true)).toBeUndefined();
     expect(key({ key: "Control", keyCode: 17, ctrlKey: true })).toBeUndefined();
   });
+  it("Ctrl+C copies words picked in the interface, whatever has the keys", () => {
+    const copy = { key: "c", keyCode: 67, ctrlKey: true };
+    expect(shellKey(new KeyboardEvent("keydown", copy), false, true, true)).toBeUndefined();
+    expect(shellKey(new KeyboardEvent("keydown", { ...copy, key: "C", shiftKey: true }), false, true, true)).toEqual({ code: 67, modifiers: 5 });
+    expect(key(copy)).toEqual({ code: 67, modifiers: 1 });
+  });
   it("Ctrl+Alt is a shortcut where Windows calls it AltGr, and the right Alt types", () => {
     const e = new KeyboardEvent("keydown", { key: "ń", keyCode: 78, modifierAltGraph: true });
     expect(shellKey(e, true, false)).toEqual({ code: 78, modifiers: 3 });

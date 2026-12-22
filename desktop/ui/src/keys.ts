@@ -9,11 +9,12 @@ export function rightAlt(e: KeyboardEvent, was: boolean): boolean {
   return e.code === "AltRight" ? e.type === "keydown" : was;
 }
 
-/** The press as the shell takes it, or nothing for one that types or edits. `altGr`: AltGraph is the right Alt's. */
-export function shellKey(e: KeyboardEvent, inField: boolean, altGr = true): { code: number; modifiers: number } | undefined {
+/** The press as the shell takes it, or nothing for one that types, edits or copies words picked in the interface. `altGr`: AltGraph is the right Alt's. */
+export function shellKey(e: KeyboardEvent, inField: boolean, altGr = true, picked = false): { code: number; modifiers: number } | undefined {
   const graph = e.getModifierState?.("AltGraph") === true, both = graph && !altGr;
   if (e.metaKey || (graph && altGr) || ["Control", "Shift", "Alt", "Meta"].includes(e.key)) return undefined;
   if (!both && !e.ctrlKey && !e.altKey && e.key !== "F12") return undefined;
   if (inField && e.ctrlKey && !e.altKey && typing.has(e.key.toLowerCase())) return undefined;
+  if (picked && e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "c") return undefined;
   return { code: e.keyCode, modifiers: held(e) | (both ? 3 : 0) | (e.repeat ? 8 : 0) };
 }

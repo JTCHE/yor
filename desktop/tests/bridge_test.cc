@@ -77,6 +77,18 @@ int main() {
   Expect(!ShellModifiers({.code = '2', .alt = true, .alt_graph = true}), "AltGr types");
   Expect(!ShellModifiers({.code = 'L', .ctrl = true, .meta = true}), "the desktop's own shortcuts");
 
+  Expect(LeftHeld({.code = 0x11, .ctrl = true}) == 0 && LeftHeld({.code = 0x11}) == 0, "Ctrl let go, said to be down still or not");
+  Expect(LeftHeld({.code = 0x10, .ctrl = true, .shift = true}) == 1 && LeftHeld({.code = 0x12, .ctrl = true, .alt = true}) == 1, "Shift or Alt let go with Ctrl down");
+  Expect(!LeftHeld({.code = 'T', .ctrl = true}), "another key's end is no one's");
+  constexpr Lent kClicked{.lent = true, .interface = true, .active = true};
+  Expect(GivesKeysBack(kClicked), "a click on the interface gives the page its keyboard back");
+  Expect(!GivesKeysBack({.interface = true, .active = true}), "not one the interface had already");
+  Expect(!GivesKeysBack({.lent = true, .active = true}), "nor one the page has kept");
+  Expect(!GivesKeysBack({.lent = true, .interface = true}), "nor in a window behind");
+  Expect(!GivesKeysBack({.lent = true, .interface = true, .active = true, .overlay = true}), "what opened over the page keeps it");
+  Expect(!GivesKeysBack({.lent = true, .interface = true, .active = true, .field = true}), "and so does a field");
+  Expect(!GivesKeysBack({.lent = true, .interface = true, .active = true, .blank = true}), "with no page it stays");
+
   Expect(InterfaceFile("") == "index.html" && InterfaceFile("/?x=1") == "index.html", "the interface's first file");
   Expect(InterfaceFile("assets/index-a1.js?v=2") == "assets/index-a1.js", "one of its files");
   for (const char* bad : {"../secret", "assets/../../secret", "assets//x", "C:/x", "a\\..\\b", "%2e%2e/x", "assets/", "."}) {
