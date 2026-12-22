@@ -922,6 +922,15 @@ void Pages() {
   Expect(!Has("\"asks\"") && Has("\"insecure\":true") && Send(R"({"do":"selectTab","id":")" + source + "\"}") && Has("\"asks\"") && presses(0, ""), "which stays with its tab");
   Expect(Send(R"({"do":"closeTab","id":")" + beside + "\"}") && answers(beside, true), "closed");
 
+  // A pinned tab's sign-in window: the page it made is the Peek's, and answers it.
+  Expect(Send(R"({"do":"pinTab","id":")" + source + "\"}"), "pinned");
+  const auto signs = [&](const std::string& how) { return Send(R"({"do":"linkOpens","id":")" + source + R"(","url":"https://sign.test/","title":"newTab","n":0,"y":0.1,"on":)" + how + "}"); };
+  char popped2[37] = "";
+  Expect(!signs("true") && PeekId().empty() && Open("https://sign.test/", source.c_str(), 1, popped2) == 1 && PeekId() == popped2 && Selected() == source, "the sign-in is in a Peek");
+  Expect(Send(R"({"do":"closeTab","id":")" + std::string(popped2) + "\"}") && PeekId().empty() && Has(source), "which goes as it closes itself");
+  Expect(Open("https://later.test/", source.c_str(), 1, popped2) == 1 && Selected() == popped2 && PeekId().empty() && Send(R"({"do":"closeTab","id":")" + std::string(popped2) + "\"}"), "the next page is a tab");
+  Expect(Send(R"({"do":"unpinTab","id":")" + source + "\"}") && Send(R"({"do":"selectTab","id":")" + source + "\"}"), "unpinned");
+
   // What the page takes.
   const auto took = [&](int n, const std::string& more = "") { return Send(R"({"do":"pageTook","id":")" + source + R"(","n":)" + std::to_string(n) + more + "}"); };
   Expect(Selected() == source && took(1) && Has("To exit full screen, press Esc.") && Has("\"full\":true"), "a page's full screen says the way out, over the page alone");

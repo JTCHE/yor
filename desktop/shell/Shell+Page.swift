@@ -9,6 +9,8 @@ struct PageTurn: Equatable {
     var searched = ""
     var history: PageExtras.History?
     /// Which side's menu the page's history was asked for.
+    /// The pinned tab whose pop-up, on its way, goes in a Peek.
+    var peeksPopup: UUID?
     var historyAsked: (page: UUID, forward: Bool, newTab: Bool)?
     var histories = 0
     /// Ctrl+F waits for the page's selection.
