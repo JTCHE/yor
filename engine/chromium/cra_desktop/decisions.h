@@ -159,6 +159,11 @@ inline std::string MeanColour(const std::vector<uint32_t>& pixels) {
   return hex;
 }
 
+// Whether a key (a Windows virtual key code) may move a page: Tab, Space, Page Up and Down, End, Home and the arrows.
+inline bool KeyScrolls(int code) {
+  return code == 9 || (code >= 32 && code <= 40);
+}
+
 struct Key {
   int code = 0;  // Windows virtual key code: the letter or digit of the layout in use
   bool ctrl = false;

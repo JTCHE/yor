@@ -43,7 +43,7 @@ test("little_test", async () => {
   await sleep(700);
 
   // Wine's frame has 4 px of it, and a page there hears late where its window went. On Linux the frame's 4 px are around it.
-  const wine = process.argv[2].endsWith("cra-in-wine"), rim = wine ? 4 : 0;
+  const wine = process.argv[2].endsWith("yor-in-wine"), rim = wine ? 4 : 0;
 
   // The card.
   await real("tap Control_L+Alt_L+n");

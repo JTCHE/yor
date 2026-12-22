@@ -203,7 +203,10 @@ class Language : public content::WebContentsUserData<Language>, public translate
   std::u16string row;  // of its menu
 
   // translate::TranslateDriver::LanguageDetectionObserver:
-  void OnTranslateDriverDestroyed(translate::TranslateDriver*) override { driver_ = nullptr; }
+  void OnTranslateDriverDestroyed(translate::TranslateDriver* driver) override {
+    driver->RemoveLanguageDetectionObserver(this);
+    driver_ = nullptr;
+  }
   void OnLanguageDetermined(const translate::LanguageDetectionDetails& details) override {
     const std::string id = CraView::TabAnywhere(&GetWebContents());
     if (id.empty() || !details.url.SchemeIsHTTPOrHTTPS()) {

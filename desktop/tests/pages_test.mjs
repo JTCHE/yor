@@ -12,7 +12,7 @@ Object.assign(pages, {
 let seen = [];
 test("pages_test", async () => {
   const log = `${out}/page.log`;
-  const ui = await start("--window-size=1200,820", "--enable-logging", `--log-file=${process.argv[2].endsWith("cra-in-wine") ? `Z:${log.replaceAll("/", "\\")}` : log}`, "--vmodule=page_menu=1");
+  const ui = await start("--window-size=1200,820", "--enable-logging", `--log-file=${process.argv[2].endsWith("yor-in-wine") ? `Z:${log.replaceAll("/", "\\")}` : log}`, "--vmodule=page_menu=1");
   const at = async (x, y) => (await ui.eval(`(({ x, y }) => [screenX + x + ${x}, screenY + y + ${y}].map(Math.round).join(" "))(document.querySelector("main").getBoundingClientRect())`));
   await real("tap Control_L+t");
   await go(ui, "/one");

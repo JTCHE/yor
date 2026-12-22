@@ -117,7 +117,7 @@ test("favicon_test", async () => {
   picture("restarted");
 
   // Zen's: the made-up one is a Linux home's.
-  if (process.argv[2].endsWith("cra-in-wine")) { await quit(); return; }
+  if (process.argv[2].endsWith("yor-in-wine")) { await quit(); return; }
   await send(ui, { do: "perform", title: "importData" });
   const act = (title, more = {}) => send(ui, { do: "importing", title, ...more });
   const says = (text) => until(`"${text}"`, () => ui.eval(`document.querySelector("[role=dialog][aria-label=Import]")?.textContent.includes(${JSON.stringify(text)})`));

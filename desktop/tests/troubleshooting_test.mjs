@@ -15,7 +15,7 @@ test("troubleshooting_test", async () => {
   picture("icons");
   await ui.click("[role=radio][aria-label='Neon app icon']");
   // Windows has it on the shortcuts instead, which nothing has made here.
-  const wine = process.argv[2].endsWith("cra-in-wine");
+  const wine = process.argv[2].endsWith("yor-in-wine");
   if (!wine) await until("the launcher has the one picked, at each size", () => [16, 24, 32, 48, 64, 128, 256].every((side) => existsSync(launcher(side))) && readFileSync(launcher(48)).readUInt32BE(16) === 48);
   await until("and its tile says so", () => ui.eval(`document.querySelector("[aria-label='Neon app icon']").getAttribute("aria-checked") === "true"`));
   picture("neon");

@@ -558,6 +558,8 @@ class CraView::Page : public content::WebContentsObserver {
       // A site's next view, without a load: YouTube, GitHub. A place in the same page isn't one.
       if (navigation->IsSameDocument() && !navigation->GetURL().EqualsIgnoringRef(navigation->GetPreviousPrimaryMainFrameURL())) {
         Repaints();
+      } else if (navigation->IsSameDocument()) {
+        pressed_corner_.Stop();
       }
     }
     TellNav();
@@ -606,7 +608,12 @@ class CraView::Page : public content::WebContentsObserver {
   // The keyboard may be the interface's, and a click then brings no focus event.
   void DidGetUserInteraction(const blink::WebInputEvent& event) override {
     const bool down = event.GetType() == blink::WebInputEvent::Type::kMouseDown;
-    if (down || event.GetType() == blink::WebInputEvent::Type::kRawKeyDown) {
+    if (event.GetType() == blink::WebInputEvent::Type::kGestureScrollBegin) {
+      // What passes in the corner now is no answer to the click before.
+      scrolled_ = base::TimeTicks::Now();
+      pressed_corner_.Stop();
+    } else if (down || (event.GetType() == blink::WebInputEvent::Type::kRawKeyDown &&
+                        !KeyScrolls(static_cast<const blink::WebKeyboardEvent&>(event).windows_key_code))) {
       MayRepaint();
     }
     if (down) {
@@ -776,7 +783,12 @@ class CraView::Page : public content::WebContentsObserver {
   // A click or a key may switch a site's header alone. Only a corner that it changed counts: scrolled, the corner is whatever
   // passes there.
   void MayRepaint() {
+    // It may still be moving.
+    if (base::TimeTicks::Now() - scrolled_ < base::Seconds(1)) {
+      return;
+    }
     if (!pressed_corner_.IsRunning()) {
+      corner_.clear();
       ReadCorner(base::BindOnce([](base::WeakPtr<Page> self, std::string corner) {
         if (self) {
           self->corner_ = std::move(corner);
@@ -802,6 +814,7 @@ class CraView::Page : public content::WebContentsObserver {
   std::string told_nav_;
   std::string colour_;
   std::string corner_;  // as a click or a key found it
+  base::TimeTicks scrolled_;
   base::OneShotTimer look_, repaint_, settled_, pressed_corner_;
   base::WeakPtrFactory<Page> weak_factory_{this};
 };

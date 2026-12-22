@@ -56,6 +56,7 @@ int main() {
   Expect(away.shown.empty() && PlanPages(away, {}).load.empty() && away.urls.contains("a"), "nor the tab shown, which stays a tab");
 
   Expect(MeanColour({0xFF0000, 0x0000FF}) == "#800080" && MeanColour({0x102030}) == "#102030" && MeanColour({}).empty(), "a bar's colour");
+  Expect(KeyScrolls(32) && KeyScrolls(40) && KeyScrolls(9) && !KeyScrolls('D') && !KeyScrolls(13), "keys that move a page");
 
   Expect(IsNowhere("") && IsNowhere("about:blank") && IsNowhere("chrome://newtab/") && IsNowhere("chrome://new-tab-page/"),
          "nowhere yet");
