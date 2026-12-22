@@ -8,14 +8,14 @@ Les approximations déjà connues sont dans [windows-linux-plan.md](windows-linu
 
 | État | Lignes | Sens |
 |---|---|---|
-| fait | 36 | le code est là, de l'interface au moteur |
-| partiel | 79 | marche, mais il manque ce que dit la ligne |
-| absent | 105 | rien à l'écran |
+| fait | 48 | le code est là, de l'interface au moteur |
+| partiel | 76 | marche, mais il manque ce que dit la ligne |
+| absent | 96 | rien à l'écran |
 | en cours | 9 | un autre agent y travaille en ce moment |
 | sans objet | 16 | n'a pas de sens hors du Mac |
 | **total** | **245** | |
 
-Il reste donc **184 lignes** à faire : 109 petites (S), 60 moyennes (M), 15 grandes (L). 93 demandent du C++, donc une
+Il reste donc **172 lignes** à faire : 99 petites (S), 58 moyennes (M), 15 grandes (L). 93 demandent du C++, donc une
 recompilation du moteur. Une ligne « fait » en regroupe souvent plusieurs du Mac : ces nombres comparent des sujets, pas un pourcentage.
 
 Le même relevé, compté dans les sources :
@@ -62,24 +62,24 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 |---|---|---|---|---|---|---|
 | Favoris, onglets épinglés, onglets du jour, dossiers | fait |  |  |  |  | `Sidebar.svelte`, `browser_test` |
 | Glisser pour ranger, ranger dans un dossier, faire un split | fait |  |  |  |  | `TabRow.svelte`, `drop.ts` |
-| Choisir plusieurs onglets (⌘-clic, ⇧-clic) | absent | Les clics avec Ctrl ou Maj ne choisissent rien ; ni glisser, ni archiver, ni ranger plusieurs onglets | non | M | B | `SidebarRowPicks`, `PickedTabsMenu` → `TabRow.svelte`, `Shell+Menu.swift` |
+| Choisir plusieurs onglets (⌘-clic, ⇧-clic) | fait |  |  |  |  | `Shell+Picks.swift`, `sidebar_test` |
 | Balayer à deux doigts pour changer d'espace | absent | Aucun geste ni molette n'est écouté dans la barre | non | M | B | `SidebarWheel.swift`, `SpacePagerView.swift` → `Sidebar.svelte` |
 | Boutons de souris pour changer d'espace | absent | Tout | non | S | B | `MouseButtonSpaceSwitch` |
 | Balayer jusqu'à la Bibliothèque ou au nouvel espace | absent | Tout | non | S | B | `LibrarySwipe`, `NewSpaceSwipe` |
 | Déposer un lien, un texte ou un fichier dans la barre | absent | Seuls les onglets de Cra sont acceptés | non | S | B | `SpaceListView+Drop.swift` → `Sidebar.svelte` |
 | Sortir un onglet dans sa propre fenêtre en le glissant | absent | Tout | oui | M | B | `TabTearOff` → `TabRow.svelte`, `cra_view.cc` |
 | Glisser un onglet vers une autre fenêtre | absent | Le glisser ne connaît que sa fenêtre | non | M | B | `SidebarListDrop.swift` |
-| ⌥-clic : ouvrir à côté ; ⌥-glisser : copier | absent | Tout | non | S | B | `SidebarOptionDrop` |
+| ⌥-clic : ouvrir à côté ; ⌥-glisser : copier | partiel | Alt-clic ouvre à côté ; Alt-glisser ne copie pas encore | non | S | B | `SidebarOptionDrop` |
 | Clic du milieu sur un onglet : le fermer | fait | Pas sur un favori |  |  |  | `TabRow.svelte` |
-| Favori : clic du milieu, double-clic, ⌘-clic | absent | Tout | non | S | B | `SidebarItemView.swift` |
-| Double-clic sur le vide : nouvel onglet ; sur un nom : renommer | absent | Le nom se change par le menu | non | S | B | `SpaceListView.swift` |
+| Favori : clic du milieu, double-clic, ⌘-clic | fait |  |  |  |  | `hand.svelte.ts`, `Shell+Rows.swift` |
+| Double-clic sur le vide : nouvel onglet ; sur un nom : renommer | fait |  |  |  |  | `hand.svelte.ts` |
 | Carte au survol d'un onglet (titre, adresse, mémoire) | absent | Seulement la bulle du système avec le titre | non | M | B | `TabHoverCardController.swift` |
 | Bulles d'aide d'Arc, avec le raccourci | partiel | Dans les Little Windows seulement ; ailleurs, celles du système | non | S | B | `ArcTooltip.swift` |
 | Pastille de messages non lus sur un favori | absent | Tout | non | S | I | `FavoriteBadge` |
 | Favoris aux couleurs du site | absent | Couleur et contour (Colorful favorite outline) | non | S | G | `TileColor.swift` |
 | Haut-parleur, muet, onglet non lu, point d'enregistrement | partiel | Son, muet et non lu sont là ; pas le point rouge de caméra ou micro sur l'onglet partagé | non | S | C | `RecordingDot` |
 | Bouton « aller à l'onglet ouvert » quand la liste défile | absent | Tout | non | S | B | `SidebarJumpPill.swift` |
-| Cartes de dossier (groupes façon Dia) | partiel | Le réglage et la création existent ; pas les couleurs, les menus de groupe, ni « Move to Group » | non | M | B | `TabGroupHeader`, `GroupColorPicker.swift` |
+| Cartes de dossier (groupes façon Dia) | fait |  |  |  |  | `Shell+Rows.swift`, `TabRow.svelte` |
 | Aperçu d'un dossier au survol | absent | Tout | non | M | I | `FolderPreview.swift` |
 | Dossiers dynamiques (GitHub, Jira, RSS…) | partiel | L'essai dans le navigateur n'a pas été lancé ; pas de carte de pull request ; pas de plugin à installer | non | M | I | `Shell+LiveFolders.swift`, `livefolders_test` |
 | Onglets non chargés estompés | absent | Tout | non | S | G | `UnloadedTabFade` |
@@ -88,7 +88,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Largeur, double-clic pour revenir, navigation au clavier | fait |  |  |  |  | `floating_test`, `Shell+KeyRing.swift` |
 | Taille des onglets, texte, barre étroite | absent | Tout | non | M | G | `TabSize`, `NarrowSidebar` |
 | Lecteur en bas de la barre | absent | Voir la partie 12 | oui | L | C | `NowPlayingTray.swift` |
-| Annuler « Clear Today » | partiel | Ctrl+Maj+T rend un onglet ; pas de bouton Annuler dans l'avis | non | S | B | `ShinyToast.swift` |
+| Annuler « Clear Today » | partiel | Ctrl+Z hors d'un champ rend tous les onglets ; pas de bouton Annuler dans l'avis | non | S | B | `ShinyToast.swift` |
 
 ## 3. Menus du clic droit
 
@@ -96,15 +96,15 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 |---|---|---|---|---|---|---|
 | Onglet : copier, renommer, icône, muet, split, dupliquer, favori, archiver | fait |  |  |  |  | `menus.ts` |
 | Onglet : Share… | absent | Tout | non | S | E | `SidebarMenus.swift` |
-| Onglet : New Folder with Tab, Move to Folder, New Space… | absent | « Move to » ne propose que les espaces qui existent | non | S | B | `SidebarMenus.swift` → `menus.ts` |
-| Onglet : Archive Tabs Above | absent | Le code du dessous sait le faire ; la ligne manque | non | S | B | `menus.ts` |
-| Onglet épinglé : Edit Pinned URL… | absent | Seuls remplacer et revenir sont là | non | S | B | `EditPinnedURLDialog.swift` |
-| Onglet : couleur, New Group with Tab, Move to Group | absent | Tout | non | S | B | `GroupColorSwatches.swift` |
+| Onglet : New Folder with Tab, Move to Folder, New Space… | fait |  |  |  |  | `menus.ts` |
+| Onglet : Archive Tabs Above | fait |  |  |  |  | `menus.ts` |
+| Onglet épinglé : Edit Pinned URL… | fait |  |  |  |  | `Shell+Rows.swift` |
+| Onglet : couleur, New Group with Tab, Move to Group | fait |  |  |  |  | `Shell+Rows.swift` |
 | Onglet : Cast…, Notify Me… | absent | Cast existe comme commande | non | S | J | `SidebarMenus.swift` |
 | Onglet : Move to Container | absent | Tout | oui | L | J | `ContainersPage.swift` |
-| Plusieurs onglets choisis | absent | Leur menu entier | non | S | B | `PickedTabsMenu` |
-| Dossier | partiel | Manquent Share Folder…, les couleurs et les lignes de groupe | non | S | B | `menus.ts` |
-| Split | partiel | Manquent Share Split View…, New Space…, Archive Tabs Above | non | S | B | `menus.ts` |
+| Plusieurs onglets choisis | fait |  |  |  |  | `Shell+Picks.swift` |
+| Dossier | fait |  |  |  |  | `menus.ts` |
+| Split | fait |  |  |  |  | `menus.ts` |
 | Espace | partiel | Manque Default Container | oui | S | J | `DesktopSpaceMenu.swift` |
 | Bouton + | partiel | Manque New Easel | non | S | K | `menus.ts` |
 | Lien dans une page : ouvrir en onglet, split, Little Window, fenêtre, privé | partiel | C'est le menu de Chrome ; seul « split » va à Cra. Pas de Little Window ; des lignes d'Arc et des lignes de Chrome en trop (code QR, profil, lecture) | oui | M | A | `bridge.mm` BuildArcMenu → nouveau `page_menu.cc` |
@@ -198,7 +198,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Split : ajouter, fermer, tourner, grille, piles, focus au clavier | fait |  |  |  |  | `Shell+Split.swift`, `split_test` |
 | Split : saisir un séparateur | partiel | 10 px au lieu de 18 | non | S | G | `Panes.svelte` |
 | Split : image d'un onglet glissé, animation d'ouverture | partiel | La ligne suit le pointeur, pas la carte | non | S | G | `SplitPaneTransition.swift` |
-| Split renommé : rouvrir le dernier volet utilisé | partiel | S'ouvre sur le premier | non | S | B | `Shell+Split.swift` |
+| Split renommé : rouvrir le dernier volet utilisé | fait |  |  |  |  | `Shell+Split.swift` |
 | Peek : Maj-clic, liens d'autres sites, agrandir, fermer | fait |  |  |  |  | `Shell+Peek.swift`, `peek_test` |
 | Peek : fermer en balayant | absent | Tout | oui | S | G | `PeekSwipe` |
 | Peek : barre qui se cache | absent | Tout | non | S | G | `PeekChrome.swift` |
@@ -367,11 +367,11 @@ Le clic droit d'Arc, les pop-ups bloqués, « Quitter le site ? », la recherche
 - **Fichiers touchés** : nouveaux `cra_desktop/page_menu.cc`, `page_questions.cc`, `Shell+Page.swift`, `LinkPreview.svelte` ; `apply-desktop.py`, `cra_view.cc`.
 - **Essais** : `chrome_ui_test` (menu, pop-up, fermeture, recherche) ; nouveau `page_menu_test` ; un essai réseau qui compte les appels vers Google au repos.
 
-#### Lot B : Barre latérale à la main (25 lignes)
+#### Lot B : Barre latérale à la main (13 lignes)
 
 Choisir plusieurs onglets, balayer entre les espaces, déposer un lien, sortir un onglet, menus complets, cartes de groupe, bulles.
 
-- **Lignes** : Choisir plusieurs onglets (⌘-clic, ⇧-clic) ; Balayer à deux doigts pour changer d'espace ; Boutons de souris pour changer d'espace ; Balayer jusqu'à la Bibliothèque ou au nouvel espace ; Déposer un lien, un texte ou un fichier dans la barre ; Sortir un onglet dans sa propre fenêtre en le glissant ; Glisser un onglet vers une autre fenêtre ; ⌥-clic : ouvrir à côté ; ⌥-glisser : copier ; Favori : clic du milieu, double-clic, ⌘-clic ; Double-clic sur le vide : nouvel onglet ; sur un nom : renommer ; Carte au survol d'un onglet (titre, adresse, mémoire) ; Bulles d'aide d'Arc, avec le raccourci ; Bouton « aller à l'onglet ouvert » quand la liste défile ; Cartes de dossier (groupes façon Dia) ; Annuler « Clear Today » ; Onglet : New Folder with Tab, Move to Folder, New Space… ; Onglet : Archive Tabs Above ; Onglet épinglé : Edit Pinned URL… ; Onglet : couleur, New Group with Tab, Move to Group ; Plusieurs onglets choisis ; Dossier ; Split ; Split renommé : rouvrir le dernier volet utilisé ; Glisser les espaces en bas de la barre ; Pavé tactile.
+- **Lignes** : Balayer à deux doigts pour changer d'espace ; Boutons de souris pour changer d'espace ; Balayer jusqu'à la Bibliothèque ou au nouvel espace ; Déposer un lien, un texte ou un fichier dans la barre ; Sortir un onglet dans sa propre fenêtre en le glissant ; Glisser un onglet vers une autre fenêtre ; ⌥-clic : ouvrir à côté ; ⌥-glisser : copier ; Carte au survol d'un onglet (titre, adresse, mémoire) ; Bulles d'aide d'Arc, avec le raccourci ; Bouton « aller à l'onglet ouvert » quand la liste défile ; Annuler « Clear Today » ; Glisser les espaces en bas de la barre ; Pavé tactile.
 - **Commandes** : `newGroupWithTab`.
 - **À suivre sur Mac** : `SidebarMenus.swift`, `SidebarWheel.swift`, `SpaceListView+Drop.swift`, `TabHoverCardController.swift`, `SidebarRowPicks`, `PickedTabsMenu`.
 - **Fichiers touchés** : `Sidebar.svelte`, `TabRow.svelte`, `SplitRow.svelte`, `menus.ts`, `drop.ts`, `Shell+Menu.swift` ; nouveau `Shell+Picks.swift` ; `cra_view.cc` pour sortir un onglet.
