@@ -1,236 +1,228 @@
 <p align="center">
-  <img src="brand/cra-segments-icon.svg" alt="Cra logo" width="128" height="128">
+  <img src="brand/cra-segments-icon.svg" alt="Cra logo" width="112" height="112">
 </p>
 
-<h1 align="center">Cra</h1>
+<h1 align="center">Cra for Windows and Linux</h1>
 
 <p align="center">
-  A native macOS browser with a sidebar instead of a tab strip.<br>
-  Free and open-source, built to replace Arc one to one.
-</p>
-
-<p align="center">
-  <a href="https://github.com/crabrowser/cra/releases/latest/download/Cra.dmg"><b>Download for macOS</b></a> ·
-  <a href="https://github.com/crabrowser/cra/releases/latest/download/Cra-Intel.dmg">Intel Mac</a> ·
-  <a href="https://apps.apple.com/app/id6834101298">iPhone (App Store)</a> ·
-  <a href="https://crabrowser.app">crabrowser.app</a> ·
-  <a href="https://crabrowser.app/release-notes">What's new</a> ·
-  <a href="https://crabrowser.app/help">Help</a> ·
-  <a href="https://discord.gg/nQMSBTgFRy">Discord</a>
+  An Arc-like browser with a sidebar instead of a tab strip.<br>
+  A community port of <a href="https://github.com/crabrowser/cra">Cra</a>, the open-source macOS browser by Victor Kildahl.
 </p>
 
 <p align="center">
-  <a href="https://github.com/crabrowser/cra/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/crabrowser/cra?label=release"></a>
-  <img alt="macOS 14+, Apple silicon and Intel" src="https://img.shields.io/badge/macOS-14%2B%20·%20Apple%20silicon%20%26%20Intel-lightgrey">
-  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/github/license/crabrowser/cra"></a>
+  <a href="https://github.com/dodolereporter/cra-windows-linux/releases"><b>Download the alpha</b></a> ·
+  <a href="#arc-cra-and-this-port">What works</a> ·
+  <a href="#what-is-left">What is left</a> ·
+  <a href="https://github.com/dodolereporter/cra-windows-linux/issues">Report a bug</a> ·
+  <a href="https://crabrowser.app">Cra for Mac</a>
 </p>
-
-> **This fork brings Cra to Linux and Windows.** It is not an official Cra release. See
-> [Linux and Windows](#linux-and-windows) for what works; everything else on this page is about Cra for Mac and iPhone, from
-> [crabrowser/cra](https://github.com/crabrowser/cra).
 
 <p align="center">
-  <a href="https://youtu.be/6S7i6Ilytaw"><img src="docs/screenshots/cra-1-0-video.jpg" alt="This is Cra 1.0, a one-minute video of Cra" width="760"></a><br>
-  <sub><a href="https://youtu.be/6S7i6Ilytaw">Watch the Cra 1.0 video</a></sub>
+  <img alt="State: alpha" src="https://img.shields.io/badge/state-alpha-orange">
+  <img alt="Windows 10 and 11" src="https://img.shields.io/badge/Windows-10%20%26%2011-blue">
+  <img alt="Linux x86-64" src="https://img.shields.io/badge/Linux-x86--64-blue">
+  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-lightgrey"></a>
 </p>
 
-Arc ends on 22 December 2026. Cra keeps the parts of it worth keeping: spaces, pinned tabs
-that remember where they started, favorites, a command bar that searches everything,
-Today tabs that archive themselves, split view, Little Windows and Arc's keyboard
-shortcuts. Import your Arc sidebar in one go and carry on where you left off.
+<p align="center">
+  <img src="docs/screenshots/cra-linux-windows.png" alt="Cra on Linux: pinned tabs, today's tabs and a page beside the sidebar" width="820">
+</p>
 
-The app is Swift (AppKit and SwiftUI) and the engine is Chrome's own framework, with Cra's
-layer built in, so sites and Chrome extensions work as they do in Chrome.
+Cra keeps what made Arc worth using: spaces, pinned tabs, favorites, a command bar that searches everything, tabs that archive
+themselves, Split View and Little Windows. Cra itself is for Mac and iPhone. This project brings it to Windows and Linux, as close
+to the Mac's as it can be.
+
+> [!WARNING]
+> **This is an alpha.** Expect bugs, and keep your other browser. It isn't an official Cra release: please report what breaks
+> [here](https://github.com/dodolereporter/cra-windows-linux/issues), not to Cra's author.
 
 ## Install
 
-<p align="center">
-  <a href="https://github.com/crabrowser/cra/releases/latest/download/Cra.dmg"><img alt="Download for Mac" src="docs/assets/download.png" width="272" height="60"></a>
-</p>
+Files are on the [releases page](https://github.com/dodolereporter/cra-windows-linux/releases), under the names `desktop-v…`. 64-bit
+Intel and AMD computers only.
 
-<p align="center">
-  Open the DMG and drag Cra to Applications.<br>
-  It's signed and notarized by Apple, and keeps itself up to date.<br>
-  On an Intel Mac, download <a href="https://github.com/crabrowser/cra/releases/latest/download/Cra-Intel.dmg">Cra-Intel.dmg</a> instead.
-</p>
+| System | File | How |
+|---|---|---|
+| Windows 10 and 11 | `Cra-Setup-….exe` | Open it. It isn't signed yet, so Windows warns: *More info ▸ Run anyway* |
+| Debian, Ubuntu, Mint | `.deb` | `sudo apt install ./cra-browser_*.deb` |
+| Fedora, openSUSE | `.rpm` | `sudo dnf install ./cra-browser-*.rpm` |
+| Arch, Manjaro | `.pkg.tar.zst` | `sudo pacman -U cra-browser-*.pkg.tar.zst` |
+| Any other Linux | `.AppImage` | Make it executable, then open it |
+| Linux, for you only | `cra-linux-x64.tar.zst` | Unpack it and run `cra/install.sh` |
 
-<p align="center">
-  Or with Homebrew, on either kind of Mac:<br>
-  <code>brew install --cask cra</code>
-</p>
+From alpha 3 on, the Windows installer's copy, the AppImage and the folder update themselves, and check each update's signature. With
+a `.deb`, `.rpm` or Arch package, Cra tells you when a version is out.
 
-## Coming from Arc
+## Arc, Cra and this port
 
-| Arc feature | Cra |
-|---|:---:|
-| Spaces | ✅ |
-| Pinned tabs | ✅ |
-| Today tabs and auto-archive | ✅ |
-| Favorites | ✅ |
-| Folders | ✅ |
-| Command bar | ✅ |
-| Little Arc | ✅ |
-| Split View | ✅ |
-| Picture in Picture | ✅ |
-| Developer Mode | ✅ |
-| Library | ✅ Media, Downloads, Easels, Spaces, Boosts and Archive; screenshots you take show up by themselves in the Library button's downloads list, ready to drag onto a page |
-| Air Traffic Control | ✅ |
-| Live folders | ✅ |
-| Profiles | ✅ |
-| iCloud Passwords and passkeys | ✅ The iCloud Passwords extension fills your saved passwords, and passkeys from iCloud Keychain, 1Password or another passkey app sign you in with Touch ID |
-| Private windows | ✅ |
-| Arc's keyboard shortcuts | ✅ |
-| Import from Arc | ✅ |
-| Easels | ✅ |
-| Boosts | ✅ |
-| Peek | ✅ |
-| Netflix, Disney+, Spotify and other DRM streaming | ✅ In Safari's engine with Apple's FairPlay; Disney+ and Prime Video [confirmed playing signed in](docs/protected-media.md#confirmed-playing). Not only a fixed list: [any site whose Widevine fails](docs/protected-media.md#widevine-that-fails) moves to Safari's engine by itself, signed in |
-| Notes | Left out: Arc itself no longer makes new Notes |
-| Arc Max | Ask on Page, Instant Links, Tidy Tabs, Tidy Tab Titles, Tidy Downloads, Notify Me and 5-Second Previews, on the Mac's Apple Intelligence; only Instant Links' search queries leave the Mac, to the search engine |
+✅ there · 🟡 there, with something missing · 🔨 being written for alpha 4 · ❌ not yet · ➖ doesn't apply, or not offered
 
-The [roadmap](https://crabrowser.app/roadmap) lists what's next.
+"Arc" and "Cra" are the Mac versions. Windows and Linux share a column because they share their code; the differences are noted.
+
+### Sidebar and tabs
+
+| | Arc | Cra | Cra for Windows and Linux |
+|---|:---:|:---:|---|
+| Spaces, each with its theme | ✅ | ✅ | ✅ |
+| Pinned tabs, favorites, folders | ✅ | ✅ | ✅ |
+| Today tabs and auto-archive | ✅ | ✅ | ✅ |
+| Profiles | ✅ | ✅ | ✅ |
+| Live folders (GitHub, GitLab, Jira, RSS…) | ✅ | ✅ | 🟡 no pull request card, no plugins of your own |
+| Hidden sidebar that slides out | ✅ | ✅ | 🟡 opaque |
+| Sidebar on the right, tab size, site colours | ✅ | ✅ | 🔨 |
+| Previews on favorites (calendar, mail) | ✅ | ✅ | 🔨 |
+| See-through window | ✅ | ✅ | ❌ |
+
+### Getting around
+
+| | Arc | Cra | Cra for Windows and Linux |
+|---|:---:|:---:|---|
+| Command bar | ✅ | ✅ | ✅ a few commands wait for their feature |
+| Arc's keyboard shortcuts | ✅ | ✅ | ✅ with Ctrl for ⌘, and yours to change |
+| Split View | ✅ | ✅ | ✅ |
+| Peek | ✅ | ✅ | ✅ |
+| Little Arc / Little Window | ✅ | ✅ | 🟡 its shortcut only works inside Cra |
+| Air Traffic Control | ✅ | ✅ | ✅ |
+| Address in the sidebar or above the page | ✅ | ✅ | ✅ |
+
+### Pages
+
+| | Arc | Cra | Cra for Windows and Linux |
+|---|:---:|:---:|---|
+| Chrome extensions | ✅ | ✅ | ✅ from the Chrome Web Store; their settings page and side panels: 🔨 |
+| Built-in ad and tracker blocker | ❌ | ✅ | ✅ |
+| Boosts | ✅ | ✅ | ✅ |
+| Picture in Picture | ✅ | ✅ | 🟡 on Wayland, the desktop decides where it goes |
+| Player for other tabs' sound | ✅ | ✅ | ✅ |
+| Private windows | ✅ | ✅ | ✅ |
+| Passwords saved and filled | ✅ | ✅ | ✅ |
+| Netflix, Disney+ and other DRM streaming | ✅ | ✅ | 🟡 Widevine is built in; no service tried yet |
+| Translate a page | ✅ | ✅ | 🔨 |
+| Developer Mode | ✅ | ✅ | 🔨 |
+| Reader, sites as apps, Notify Me | ➖ | ✅ | 🔨 |
+
+### Library and tools
+
+| | Arc | Cra | Cra for Windows and Linux |
+|---|:---:|:---:|---|
+| Library: media, downloads, spaces, Boosts, archive | ✅ | ✅ | ✅ |
+| Easels | ✅ | ✅ | 🔨 |
+| Captures: a part of a page, or all of it | ✅ | ✅ | 🔨 |
+| Drag a download out, rename it | ✅ | ✅ | 🔨 |
+| Agents (MCP) | ➖ | ✅ | ❌ |
+| Arc Max / AI on your device | ✅ | ✅ | ❌ not planned for now: Cra uses Apple Intelligence for it |
+
+### System
+
+| | Arc | Cra | Cra for Windows and Linux |
+|---|:---:|:---:|---|
+| Import from Arc | ➖ | ✅ | ✅ on Windows |
+| Import from other browsers | ✅ | ✅ | 🟡 see [Import](#import) |
+| Sync between computers | ✅ with an account | ✅ iCloud or a folder | 🟡 through a folder you share; not tried with a Mac, and an iPhone can't see it |
+| Automatic updates | ✅ | ✅ | ✅ not for `.deb`, `.rpm` and Arch packages |
+| French interface | ➖ | 🟡 | ✅ |
+| Signed installer | ✅ | ✅ | ❌ |
+
+## What is left
+
+**Alpha 4, being written now**
+
+- Easels, captures, sharing, and dragging a download out
+- Reader, translation, Developer Mode, sites as apps, containers
+- Extensions: their settings page, side panels, access to each site, one shared between profiles
+- Looks: sidebar on the right, tab size, site colours, dark websites, bars that hide
+- Previews on favorites and folders
+
+**After that**
+
+- A see-through window
+- Little Window from any application, with one shortcut for the whole computer
+- Agents (MCP)
+- Trying it for real: Netflix and Disney+, sync with a Mac, screen readers, touch screens, several monitors
+- A signed Windows installer
+
+The whole list, line by line against the Mac's, is in [docs/desktop-parity.md](docs/desktop-parity.md) (in French).
 
 ## Import
 
-On first launch, or later from Cra ▸ Import from Arc or Dia…, Cra brings over:
+On the first launch, or later from ⋯ ▸ *Import from Another Browser…*, Cra brings over tabs, folders, bookmarks and history, and
+passwords and sign-ins where the other browser allows it.
 
-- **Arc:** spaces, pinned tabs, folders, favorites and the archive, plus passwords and
-  sign-ins.
-- **Yab and Ardia:** spaces, pinned tabs, folders and favorites, plus sign-ins and
-  extensions, and Ardia's passwords. A space with sign-ins of its own lands on a Cra profile.
-- **Phi:** spaces, pinned tabs, folders and favorites, plus passwords, sign-ins and
-  extensions. A space on another Phi profile lands on a Cra profile.
-- **Crest:** spaces, favorites, pinned tabs, folders, open tabs and archived tabs, plus
-  passwords, sign-ins and extensions. Each space after the first lands on a Cra profile, as
-  each Crest space has sign-ins of its own.
-- **Dia, Chrome, Brave, Edge, Opera, Vivaldi, Chromium, Helium:** tabs, bookmarks, history,
-  passwords, sign-ins and extensions.
-- **Zen and Firefox:** open tabs, bookmarks and history, and Zen's spaces, Essentials and
-  pinned tabs.
-- **Safari:** whatever Safari exports itself (File ▸ Export Browsing Data): bookmarks,
-  history and passwords.
-
-Spaces with the same name merge, tabs that are already there are skipped, and every
-step can be skipped.
+- **Arc** (Windows) and **Zen**: with their spaces and pinned tabs. If some of Zen's spaces don't come, please open an issue.
+- **Chrome** on Windows locks its passwords to itself: export them to a CSV file, and Cra reads it.
+- **Dia** on Windows encrypts its spaces, so those don't come.
+- **Extensions** are listed for you to add again from the Chrome Web Store.
 
 ## Keyboard
 
-Cra uses Arc's defaults, and every one can be changed in Settings ▸ Shortcuts. The ones
-you'll use most:
+Arc's shortcuts, with <kbd>Ctrl</kbd> for ⌘ and <kbd>Ctrl</kbd> <kbd>Alt</kbd> for ⌥⌘. All of them can be changed in Settings ▸ Shortcuts.
 
 | Shortcut | Action |
 |---|---|
-| <kbd>⌘</kbd> <kbd>T</kbd> | New tab (command bar) |
-| <kbd>⌘</kbd> <kbd>L</kbd> | Edit the URL |
-| <kbd>⌘</kbd> <kbd>W</kbd> | Close tab |
-| <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>T</kbd> | Restore closed tab |
-| <kbd>⌘</kbd> <kbd>D</kbd> | Pin or unpin tab |
-| <kbd>⌘</kbd> <kbd>S</kbd> | Show or hide the sidebar |
-| <kbd>⌃</kbd> <kbd>1</kbd>…<kbd>9</kbd> | Go to space |
-| <kbd>⌘</kbd> <kbd>1</kbd>…<kbd>9</kbd> | Go to tab |
-| <kbd>⌃</kbd> <kbd>Tab</kbd> | Switch to recent tab |
-| <kbd>⌃</kbd> <kbd>⇧</kbd> <kbd>=</kbd> | Split view |
-| <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>N</kbd> | New Little Window |
-| <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>N</kbd> | New incognito window |
-| <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>C</kbd> | Copy URL |
-| <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>K</kbd> | Clear Today |
-| <kbd>⌘</kbd> <kbd>Y</kbd> | History and archive |
-| <kbd>⌃</kbd> <kbd>D</kbd> | Developer Mode |
-| <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>I</kbd> | DevTools |
+| <kbd>Ctrl</kbd> <kbd>T</kbd> | New tab (command bar) |
+| <kbd>Ctrl</kbd> <kbd>L</kbd> | Edit the address |
+| <kbd>Ctrl</kbd> <kbd>W</kbd> | Close the tab |
+| <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>T</kbd> | Reopen a closed tab |
+| <kbd>Ctrl</kbd> <kbd>D</kbd> | Pin or unpin the tab |
+| <kbd>Ctrl</kbd> <kbd>S</kbd> | Show or hide the sidebar |
+| <kbd>Alt</kbd> <kbd>1</kbd>…<kbd>9</kbd> | Go to a space |
+| <kbd>Ctrl</kbd> <kbd>1</kbd>…<kbd>9</kbd> | Go to a tab |
+| <kbd>Ctrl</kbd> <kbd>Tab</kbd> | Switch to a recent tab |
+| <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>=</kbd> | Split View |
+| <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>N</kbd> | Little Window |
+| <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>N</kbd> | Private window |
+| <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>C</kbd> | Copy the address |
 
-Pages get the first chance at shortcuts Cra doesn't reserve, like in Chrome, so ⌘F in
-Google Docs works. The [full list](https://crabrowser.app/shortcuts) is on the site.
+## Privacy
 
-## How Cra is built and tested
+- No account, and no usage statistics. Your spaces and tabs are files on your computer.
+- At rest, Cra asks the network only for Chromium's own components (Widevine, revoked certificates, lists of unsafe files), and
+  GitHub for its updates, which can be turned off in Settings ▸ System. [A test](desktop/tests/network_test.mjs) checks what the engine asks for.
+- Your spaces and settings stay on your computer when you uninstall, unless you ask the uninstaller to delete them.
 
-Cra is open source and built in the open, with contributors sending everything from small fixes to whole
-features. One rule keeps that pace from breaking things.
+## How it is made
 
-- **Every bug fix ships with a test that fails without it.** Once a fix is released, its test is locked in
-  [Tests/promises/](Tests/promises/), and no release goes out while one of them fails.
-- **Unit and UI tests and end-to-end scenarios**, each scenario driving the real app, run on every change.
-- **Before each release**, the release gate tries everything a page can ask the browser for, like uploads, print,
-  dialogs, permission prompts and choosers. See [docs/web-features.md](docs/web-features.md).
-- **Crash reports are opt-in** and go straight into the fix queue. Each fix is locked under a crash ID, like an issue.
+This is a fork of Cra, not a rewrite. What comes straight from it:
 
-The rules are in [docs/testing.md](docs/testing.md).
+- **CraCore**, its Swift package of models and decisions, whole;
+- **the Mac app's own files** for the sidebar and its spaces, the command bar's suggestions, Boosts, live folders, the ad blocker's
+  lists, shortcuts and import;
+- **many of its Chromium patches**, on the same Chromium version;
+- its icons, block lists and translations.
 
-## Privacy and security
+What is new is what macOS gives the Mac app:
 
-Cra has no account, and it shares nothing about how you use it unless you turn that on:
-anonymous daily usage stats and crash reports, never the sites you visit
-([what they hold](docs/sharing.md)). To count its users, it sends a random ID once a day with
-its version and chip; Settings ▸ Privacy ▸ Send anonymous data to Cra turns that and everything
-else Cra sends off. Spaces, tabs and the archive are plain JSON in
-`~/Library/Application Support/Cra`. A built-in blocker stops
-requests to more than 22,000 ad and tracker domains.
-
-Pages run in Chromium's sandbox with site isolation, passwords and cookies are encrypted
-with a key in your Keychain, and Chrome's security fixes are checked hourly and shipped
-as signed updates. [crabrowser.app/security](https://crabrowser.app/security) says what is
-and isn't covered. To report a vulnerability, see [SECURITY.md](SECURITY.md).
-
-## Support Cra
-
-Cra is free and open source and has no investors or ads. If it earns a place on your Mac,
-sponsoring it pays for the Chromium updates, the Apple signing and the time it takes to
-keep a browser going. It unlocks nothing in the app, and every feature stays free for
-everyone.
-
-<p align="center">
-  <a href="https://github.com/sponsors/VictorKildahl"><img alt="Sponsor on GitHub" src="docs/assets/sponsor.png" width="272" height="60"></a>
-</p>
-
-<p align="center"><a href="https://crabrowser.app/support">Where the money goes</a></p>
-
-### iPhone
-
-Cra for iPhone, the open-source take on Arc Search, is free on the
-[App Store](https://apps.apple.com/app/id6834101298) for iPhone and iPad
-([crabrowser.app/iphone](https://crabrowser.app/iphone)). New builds reach the
-[TestFlight beta](https://testflight.apple.com/join/e7SdnNEr) first. It needs iOS 17; Browse for Me
-and Summarize run on the iPhone's own Apple Intelligence. Its code is in [`iOS/`](iOS) and its
-status in [docs/ios-parity.md](docs/ios-parity.md).
-
-## Linux and Windows
-
-The same sidebar, spaces and command bar, on a Chromium with Cra's own bridge. The decisions come from the Mac's Swift code
-(`CraCore` and many of the app's own files); the interface is redrawn in Svelte from the Mac's measurements.
-
-| | Linux | Windows |
+| Part | Where | What |
 |---|---|---|
-| State | Third alpha out | Third alpha out |
-| Spaces, pinned tabs, folders, favorites, archive, command bar | ✅ | ✅ in the alpha |
-| Split View, Peek, Little Windows, Picture in Picture | ✅ approximate in places | ✅ in the alpha |
-| Extensions, ad blocking, downloads, incognito windows | ✅ | ✅ in the alpha |
-| Import from other browsers | ✅ | Arc, Dia, Chrome, Edge, Firefox and Zen; Zen's spaces may not all come |
-| Netflix, Disney+ and other DRM streaming | Not tried yet | Not tried yet |
-| Boosts, live folders, home page, Library's media | ✅ | ✅ in the alpha |
-| Interface in French | ✅ | ✅ in the alpha |
-| Easels, tab containers, captures, reader, translation | Not yet | Not yet |
-| Automatic updates | AppImage and folder. Packages are only told | The installer's |
+| Interface | [`desktop/ui`](desktop/ui) | Svelte, drawn from the Mac's measurements, in place of AppKit and SwiftUI |
+| Shell | [`desktop/shell`](desktop/shell) | Swift, holding Cra's own code and answering the interface |
+| Bridge | [`engine/chromium/cra_desktop`](engine/chromium/cra_desktop) | C++ in Chromium: windows, pages, extensions, downloads |
+| Packages | [`desktop/windows`](desktop/windows), [`desktop/linux`](desktop/linux) | The installers |
 
-Alphas are on this fork's [releases page](https://github.com/dodolereporter/cra-windows-linux/releases), named
-`desktop-v…`: `.deb`, `.rpm`, an Arch package and an AppImage for Linux, and an installer for Windows. They are for testing: expect bugs,
-and keep your other browser.
+Cra's new versions are merged in regularly.
 
-To build it, see [docs/windows-linux-plan.md](docs/windows-linux-plan.md) and [docs/windows-engine.md](docs/windows-engine.md)
-(both in French). What the Mac has and these don't yet: [docs/desktop-parity.md](docs/desktop-parity.md), in French too.
+### Build it
 
-## Build from source
+You need Podman, and room for Chromium's sources if you build the engine too.
 
-    scripts/build.sh          # fetches the engine on first run, builds build/Cra.app
-    scripts/run.sh            # build if needed, then open
-    scripts/dev.sh            # dev loop: debug CraDev.app, rebuilds + relaunches on save
+    scripts/desktop-ui.sh dev          # the interface alone, in a browser, with a made-up shell
+    scripts/desktop-ui.sh test         # its tests
+    scripts/test-desktop-shell.sh      # the shell's tests
+    scripts/test-core-linux.sh         # CraCore's tests
 
-Needs Xcode 16+. The engine is Chrome's own framework with Cra's layer built into it
-([docs/chromium-engine.md](docs/chromium-engine.md)); the build downloads a published copy, and
-`scripts/build-chromium.sh` builds it from Chrome's source. The iPhone app builds with
-`scripts/ios.sh build` (Xcode 26 with the iOS platform, no Chromium). [CONTRIBUTING.md](CONTRIBUTING.md)
-covers sending a change, and [docs/development.md](docs/development.md) covers the code
-layout, scripting hooks and test instances.
+The engine and the packages are explained in [docs/windows-linux-plan.md](docs/windows-linux-plan.md) and
+[docs/windows-engine.md](docs/windows-engine.md) (in French), updates in [docs/desktop-updates.md](docs/desktop-updates.md).
+To send a change, see [CONTRIBUTING.md](CONTRIBUTING.md): a fix comes with a test that fails without it.
+
+## Cra for Mac and iPhone
+
+This repository also holds the code of the original, unchanged in what it does. To use it, get it from its author:
+
+- [Cra for Mac](https://github.com/crabrowser/cra), with its [releases](https://github.com/crabrowser/cra/releases/latest) and [help](https://crabrowser.app/help)
+- [Cra for iPhone](https://apps.apple.com/app/id6834101298) on the App Store
+- [Sponsor Victor](https://github.com/sponsors/VictorKildahl), who makes Cra: without that work this port wouldn't exist
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). Arc is a trademark of The Browser Company. Cra is an
-independent project and is not affiliated with it.
+MIT, as Cra: see [LICENSE](LICENSE). Arc is a trademark of The Browser Company. This project isn't affiliated with it, and isn't an
+official version of Cra.
