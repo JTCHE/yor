@@ -17,4 +17,12 @@ typedef enum {
 CraPluginEnd cra_plugin_run(const char* script, const char* method, const char* input, double seconds, CraPluginFetch fetch, void* context,
                             char** text, char** state);
 
+// The same in a process of its own, the program `host`, that has no files, no network and no other service (Linux). Stopped where
+// there is no such process.
+CraPluginEnd cra_plugin_run_apart(const char* host, const char* script, const char* method, const char* input, double seconds,
+                                  CraPluginFetch fetch, void* context, char** text, char** state);
+
+// That program: reads one call from its standard input, answers there, and ends.
+int cra_plugin_host(void);
+
 #endif  // CRA_PLUGIN_ENGINE_H_
