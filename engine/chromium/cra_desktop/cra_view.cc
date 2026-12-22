@@ -81,6 +81,7 @@
 #include "cra_desktop/save_file.h"
 #include "cra_desktop/site_data.h"
 #include "cra_desktop/tab_sleep.h"
+#include "cra_desktop/translator.h"
 #include "cra_desktop/watched_pages.h"
 #include "cra_desktop/web_apps.h"
 #include "content/public/browser/navigation_entry.h"
@@ -395,6 +396,7 @@ class CraView::Page : public content::WebContentsObserver {
   Page(CraView& view, content::WebContents* contents, std::string id)
       : content::WebContentsObserver(contents), id(std::move(id)), view_(view) {
     AddPageScripts(contents);
+    WatchLanguage(contents);
     WatchMedia(contents);
     WatchIcon(contents);
   }
@@ -956,7 +958,7 @@ void CraView::OnShellOrder(const std::string& window, const std::string& json) {
     const std::optional<base::DictValue> told = base::JSONReader::ReadDict(json, base::JSON_PARSE_RFC);
     const base::DictValue* run = told ? told->FindDict("run") : nullptr;
     if (!run || !run->FindString("do") || RunBlocking(*run) || RunDefaultBrowser(*run) || RunInstallAnswer(*run) || RunImport(EngineProfile(), *run) ||
-        RunMedia(*run) || RunFetch(*run) || RunEaselLive(*run) || RunHiddenPage(*run) || RunIcons(*run) || RunAppIcon(*run) || RunAppAnswer(*run) || RunPageAnswer(*run) || RunSecureDNS(*run) || RunDarkWebsites(*run) || RunLinkHandlers(*run) || RunMemory(*run) || RunWebApps(*run) || RunWatchedPages(*run) || RunProfileExtensions(*run)) {
+        RunMedia(*run) || RunFetch(*run) || RunEaselLive(*run) || RunHiddenPage(*run) || RunIcons(*run) || RunAppIcon(*run) || RunAppAnswer(*run) || RunPageAnswer(*run) || RunSecureDNS(*run) || RunDarkWebsites(*run) || RunLinkHandlers(*run) || RunMemory(*run) || RunWebApps(*run) || RunWatchedPages(*run) || RunTranslator(*run) || RunProfileExtensions(*run)) {
       return;
     }
     if (*run->FindString("do") == "quit") {
@@ -972,7 +974,7 @@ void CraView::OnShellOrder(const std::string& window, const std::string& json) {
     if (CraView* view = id ? Holding(*id) : nullptr) {
       content::WebContents* contents = view->PageFor(*id)->web_contents();
       if (!RunPicture(contents, *id, *run) && !RunPageOrder(contents, *id, *run) && !RunPlayer(contents, *id, *run) &&
-          !RunSleep(contents, *id, *run) && !RunWebAppOrder(contents, *id, *run)) {
+          !RunSleep(contents, *id, *run) && !RunTranslation(contents, *id, *run) && !RunWebAppOrder(contents, *id, *run)) {
         RunOnPage(contents, *id, *run);
       }
     }

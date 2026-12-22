@@ -248,6 +248,28 @@ inline std::string InterfaceFile(std::string_view path) {
   return path.find_first_of("\\:%") == std::string_view::npos ? std::string(path) : "";
 }
 
+// The file of a language an address of the translator names: models/fr-en/model.bin.zst is "fr-en/model.bin.zst" in the languages'
+// folder; "" for any other.
+inline std::string TranslatorModel(std::string_view path) {
+  const std::string file = InterfaceFile(path);
+  constexpr std::string_view kFolder = "models/";
+  const auto plain = [](char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '_'; };
+  if (!file.starts_with(kFolder)) {
+    return "";
+  }
+  const std::string model = file.substr(kFolder.size());
+  const size_t slash = model.find('/');
+  if (slash == std::string::npos || model.find('/', slash + 1) != std::string::npos || model.starts_with('.') || model[slash + 1] == '.') {
+    return "";
+  }
+  for (const char c : model) {
+    if (c != '/' && !plain(c)) {
+      return "";
+    }
+  }
+  return model;
+}
+
 // What Library ▸ Media shows (CraCore's MediaLibrary.extensions), as the web names it; "" for any other file.
 inline std::string MediaType(std::string_view path) {
   const size_t name = path.find_last_of("/\\"), dot = path.rfind('.');

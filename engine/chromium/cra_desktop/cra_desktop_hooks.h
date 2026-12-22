@@ -175,6 +175,8 @@ inline void (*g_password_prompt_closes)(content::WebContents* contents) = nullpt
 inline constexpr int kMenuOpenLinkSplitView = 56701;
 inline constexpr int kMenuOpenLinkLittleWindow = 56702;
 inline constexpr int kMenuCaptureImage = 56703;
+inline constexpr int kMenuTranslatePage = 56704;
+inline constexpr int kMenuTranslateSelection = 56705;
 inline void (*g_page_menu_built)(content::WebContents* contents, const content::ContextMenuParams& params, ui::SimpleMenuModel* model) = nullptr;
 inline bool (*g_page_menu_command)(content::WebContents* contents, const content::ContextMenuParams& params, int command) = nullptr;
 
