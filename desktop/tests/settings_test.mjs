@@ -6,6 +6,7 @@ pages["/beside"] = "<title>Beside</title><body style='background:#cde'><h1>Besid
 
 test("settings_test", async () => {
   const ui = await start("--window-size=1200,820");
+  await real("tap Control_L+t");
   await go(ui, "/beside");
   const beside = await page("/beside");
   await beside.eval("window.presses = 0; addEventListener('mousedown', () => presses++, true)");
@@ -16,9 +17,11 @@ test("settings_test", async () => {
   await until("the field takes the tabs' place", () => ui.eval(`document.activeElement.matches(".seek input")`));
   await ui.send("Input.insertText", { text: "beside the library" });
   await until("the row is found", () => ui.eval(`document.querySelector("[role=option]")?.textContent.includes("Click beside the Library closes it")`));
+  await sleep(300); // drawn
   picture("search");
   await real("tap Return");
   await until("and lit", () => ui.eval(`document.querySelector(".lit")?.dataset.row === "libraryClickBesideCloses"`));
+  await sleep(300);
   picture("lit");
   await ui.eval(`document.querySelector("[data-row=libraryClickBesideCloses] input").click()`);
   await real("tap Escape");

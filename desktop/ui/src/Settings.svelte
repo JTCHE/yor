@@ -220,8 +220,11 @@
   .found small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
   .found button:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
   .found [aria-selected=true] { background: color-mix(in srgb, var(--accent) 16%, transparent); }
-  .setting, .pictures { border-radius: 5.5px; transition: background-color 0.6s ease-out; }
-  .lit { background-color: color-mix(in srgb, var(--accent) 18%, transparent); transition-duration: 0.15s; }
+  /* [SettingsSearchTarget]: the whole row, to the card's sides. */
+  .setting, .pictures { position: relative; isolation: isolate; }
+  .setting::before, .pictures::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: 5.5px; background: var(--accent); opacity: 0; transition: opacity 0.6s ease-out; pointer-events: none; }
+  .setting::before { inset-inline: -10px; }
+  .lit::before { opacity: 0.18; transition-duration: 0.15s; }
   input[type=range] { width: 120px; accent-color: var(--accent); }
   output { width: 24px; font-size: 11px; font-variant-numeric: tabular-nums; text-align: right; color: var(--dim); }
   .halves { flex: 1; min-height: 0; display: flex; }

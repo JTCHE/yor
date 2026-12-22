@@ -33,6 +33,7 @@ test("home_test", async () => {
   await sleep(700);
   await send({ do: "home", title: "act", url: "background.dusk" });
   await until("a background, and the page dark on it", async () => (await has("[data-background=dusk] canvas")) && !(await has(".home.light")));
+  await sleep(700); // and drawn
   picture("home-dusk");
   await real(`click ${await at(".home .site .card")}`);
   await page("/two");
@@ -49,6 +50,7 @@ test("home_test", async () => {
   await real("tap o");
   await until("a letter starts the search", () => ui.eval(`document.querySelector(".home .bar input")?.value.startsWith("o")`));
   await until("and lists", () => has(".home .row"));
+  await sleep(700);
   picture("home-search");
 
   // Open File…: what the system's panel gives.

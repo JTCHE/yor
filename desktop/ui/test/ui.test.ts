@@ -313,6 +313,12 @@ describe("the window", () => {
       expect(document.querySelector("nav .new.active")).toBeNull();
       expect(document.querySelector("main")!.style.background).toBe("rgba(255, 255, 255, 0.8)");
     });
+    it("sets what a row is of apart from its title", () => {
+      const rows = [{ id: "one", kind: "tab" as const, title: "One", trailing: "Personal", detail: "one.example" }, { id: "go", kind: "tab" as const, title: "Go to", emoji: "🌙", pill: "Nuit" }];
+      const titles = () => [...document.querySelectorAll(".bar .row .title")].map((e) => e.textContent);
+      retell((s) => ({ ...s, bar: { ...s.bar!, rows } as ShellState["bar"] }));
+      expect(titles()).toEqual(["One — Personal", "Go to 🌙 Nuit"]);
+    });
     it("lists what is found in the bar, and its cards step back", () => {
       type("arch");
       expect(sent).toContainEqual({ do: "barQuery", title: "arch", on: true });
@@ -590,6 +596,11 @@ describe("the window", () => {
     });
   });
 
+  it("the command bar sets a row's address apart from its title", () => {
+    press("t", 84, { ctrlKey: true });
+    retell((s) => ({ ...s, bar: { ...s.bar!, rows: [{ id: "one", kind: "page", title: "One", detail: "one.example", arrow: false, deletable: false }] } }));
+    expect(document.querySelector(".bar .row .title")!.textContent).toBe("One — one.example");
+  });
   it("brings the hidden sidebar over the page, which it covers only there", () => {
     const floating = { placed: false, edge: 0.3, spring: [1134, 54, 9.1], margin: 5, corner: 12 };
     const tell = retell((s) => ({ ...s, sidebar: false, sidebarWidth: 264, floating }));
