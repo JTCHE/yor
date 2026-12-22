@@ -26,6 +26,15 @@ func rename(_ from: String, _ to: String) -> Int32 {
     return -1
 }
 
+/// Starts a program by its whole command line, written as it is: Foundation's Process puts quotes of its own.
+func startProgram(_ line: String) {
+    var units = Array(line.utf16) + [0], start = STARTUPINFOW(), made = PROCESS_INFORMATION()
+    start.cb = DWORD(MemoryLayout<STARTUPINFOW>.size)
+    guard CreateProcessW(nil, &units, nil, nil, false, DWORD(CREATE_NEW_PROCESS_GROUP), nil, nil, &start, &made) else { return }
+    CloseHandle(made.hThread)
+    CloseHandle(made.hProcess)
+}
+
 /// A second name for the file, which NTFS has too; the caller copies where the disk has none.
 func link(_ from: String, _ to: String) -> Int32 {
     wide(from) { from in wide(to) { CreateHardLinkW($0, from, nil) } } ? 0 : -1

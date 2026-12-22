@@ -6,9 +6,6 @@ import Signature
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
-#if os(Windows)
-import WinSDK
-#endif
 
 /// Updates from GitHub's releases (docs/desktop-updates.md), one for every window: what SoftwareUpdater is on the Mac. What is
 /// decided is DesktopUpdate's.
@@ -352,12 +349,7 @@ enum UpdateFiles {
         #if os(Windows)
         guard install == .setup else { return }
         // /D= is the installer's last, with no quotes whatever is in it.
-        let line = "\"\(new.replacingOccurrences(of: "/", with: "\\"))\" /S /WAIT=\(GetCurrentProcessId()) /OPEN=\(opens ? 1 : 0) /D=\(target.replacingOccurrences(of: "/", with: "\\"))"
-        var units = Array(line.utf16) + [0], start = STARTUPINFOW(), made = PROCESS_INFORMATION()
-        start.cb = DWORD(MemoryLayout<STARTUPINFOW>.size)
-        guard CreateProcessW(nil, &units, nil, nil, false, DWORD(CREATE_NEW_PROCESS_GROUP), nil, nil, &start, &made) else { return }
-        CloseHandle(made.hThread)
-        CloseHandle(made.hProcess)
+        startProgram("\"\(new.replacingOccurrences(of: "/", with: "\\"))\" /S /WAIT=\(ProcessInfo.processInfo.processIdentifier) /OPEN=\(opens ? 1 : 0) /D=\(target.replacingOccurrences(of: "/", with: "\\"))")
         #else
         guard install == .appImage || install == .folder, let script = Bundle.main.path(forResource: "update", ofType: "sh", inDirectory: "."),
               let text = try? String(contentsOfFile: script, encoding: .utf8) else { return }
