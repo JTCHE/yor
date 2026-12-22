@@ -147,6 +147,9 @@ inline bool (*g_target_url)(content::WebContents* source, const GURL& url) = nul
 inline bool (*g_open_app)(content::WebContents* contents, const GURL& url, const std::optional<url::Origin>& origin,
                           content::WeakDocumentPtr document, const std::u16string& program) = nullptr;
 
+// A page was zoomed, by a shortcut or by Ctrl and the wheel.
+inline void (*g_zoomed)(content::WebContents* contents) = nullptr;
+
 // Whether the window is Cra's: Chrome's zoom bubble stays away.
 inline bool (*g_is_cra)(const BrowserWindowInterface* browser) = nullptr;
 

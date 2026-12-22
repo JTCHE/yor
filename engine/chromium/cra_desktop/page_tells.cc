@@ -168,6 +168,7 @@ void InstallPageTells() {
     return true;
   };
   g_open_app = &AskForApp;
+  g_zoomed = &TellZoom;
   g_swipes_back = [](content::WebContents* contents, bool goes) { return Tell(contents, "swipesBack", base::DictValue().Set("on", goes)); };
 }
 

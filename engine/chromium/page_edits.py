@@ -68,7 +68,11 @@ EDITS = [
      "                                                 const GURL& url) {\n"
      "  if (cra_desktop::g_target_url && cra_desktop::g_target_url(source, url)) {\n    return;\n  }\n"
      "  std::vector<StatusBubble*> status_bubbles =\n"),
-    # Cra's toast says the zoom.
+    # Cra's toast says the zoom, whatever changed it: a shortcut, Chrome's own or Ctrl and the wheel.
+    ("chrome/browser/ui/browser_commands.cc",
+     "  zoom::PageZoom::Zoom(browser->GetTabStripModel()->GetActiveWebContents(),\n                       zoom);\n}\n",
+     "  zoom::PageZoom::Zoom(browser->GetTabStripModel()->GetActiveWebContents(),\n                       zoom);\n"
+     "  if (cra_desktop::g_zoomed) {\n    cra_desktop::g_zoomed(browser->GetTabStripModel()->GetActiveWebContents());\n  }\n}\n"),
     ("chrome/browser/ui/views/frame/browser_view.cc",
      "  toolbar_button_provider()->ZoomChangedForActiveTab(can_show_bubble &&\n",
      "  can_show_bubble = can_show_bubble && !(cra_desktop::g_is_cra && cra_desktop::g_is_cra(browser_.get()));\n"

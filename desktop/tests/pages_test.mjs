@@ -49,6 +49,19 @@ test("pages_test", async () => {
   await real("tap Control_L+plus");
   await until("the zoom is named", () => ui.eval(`document.querySelector("output")?.textContent === "110%"`));
   await real("tap Control_L+0");
+  await until("back at its size, that is said", () => ui.eval(`document.querySelector("output")?.textContent === "100%"`));
+  await real("tap Control_L+0");
+  await sleep(300);
+  await until("asked again, too", () => ui.eval(`document.querySelector("output")?.textContent === "100%"`));
+
+  // Ctrl and the wheel.
+  await until("the toast is gone", () => ui.eval(`!document.querySelector("output")`));
+  await real("down Control_L");
+  await real(`scroll ${await at(400, 500)} 1`);
+  await until("the wheel's zoom is named", () => ui.eval(`/^\\d+%$/.test(document.querySelector("output")?.textContent ?? "") && document.querySelector("output").textContent !== "100%"`));
+  picture("zoom");
+  await real("up Control_L");
+  await real("tap Control_L+0");
   await sleep(500);
 
   await ui.eval(`document.querySelector(".nav [aria-label=Back]").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))`);
