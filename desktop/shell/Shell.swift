@@ -53,6 +53,8 @@ struct ShellCommand: Decodable {
         case pointer, pointerAway, sidebarHold, sidebarResize
         /// From the engine: Chrome's search engines (Shell+SearchEngines.swift), then what Settings does with Cra's own.
         case searchEngines, engine
+        /// Updates (Updates.swift): `title`, a DesktopUpdate.Action.
+        case update
         /// The Library (Shell+Library.swift): `title` done to it, or to its row `id`.
         case library
         /// Peek (Shell+Peek.swift). From the engine: a page's link opens (`title`: "link", "newTab" or "window"), where the
@@ -202,6 +204,8 @@ struct ShellState: Encodable {
         var text: String
         /// A click shows this tab.
         var tab: UUID?
+        /// A click does what the update's card does.
+        var updates: Bool?
     }
     struct SpaceRow: Encodable {
         var id: UUID
@@ -308,6 +312,9 @@ struct ShellState: Encodable {
     /// The toolbar is a row over the whole window (DesktopSidebarTop), with these extensions.
     var row: Bool?
     var rowPins: [DesktopExtensions.Tile]?
+    /// The updater's window, and its card in the sidebar (Updates.swift).
+    var update: DesktopUpdate.Window?
+    var updateCard: DesktopUpdate.Banner?
 
     static let windowButtons: DesktopWindowButtons = {
         #if os(Windows)
@@ -477,10 +484,10 @@ final class Shell {
         return NewWindowPlacement.of(source: frame.map(up), sourceFullScreen: false, screen: screen.map(up), defaultSize: .zero).frame.map(up)
     }
 
-    func toast(_ text: String, shows tab: UUID? = nil) {
+    func toast(_ text: String, shows tab: UUID? = nil, updates: Bool = false) {
         toasts += 1
         let n = toasts
-        toastText = .init(n: n, text: text, tab: tab)
+        toastText = .init(n: n, text: text, tab: tab, updates: updates ? true : nil)
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(Self.toastTime))
             if self?.toastText?.n == n { self?.toastText = nil }
@@ -516,7 +523,7 @@ final class Shell {
            hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, moveTo: moveTargets,
            newTabBelow: store.settings.newTabButtonAtTop ? nil : true, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
             stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, picks: picksState, groups: groupsState, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true,
-            row: top.row ? true : nil, rowPins: top.row ? extensions.tiles.filter(\.pinned) : nil)
+            row: top.row ? true : nil, rowPins: top.row ? extensions.tiles.filter(\.pinned) : nil, update: updateWindow, updateCard: incognito ? nil : shared.updates.banner)
     }
 
     /// A Little Window's: no tabs, and the space "Open in" names for its colours.
@@ -626,6 +633,7 @@ final class Shell {
         case .pictureFound, .pictureInPicture: return shared.picture(command)
         case .evaluated: return shared.answered(command)
         case .liveFolder: return run(liveFolder: command)
+        case .update: return run(update: command)
         case .fetches, .fetched: return shared.fetched(command)
         case .permissionAsked, .permissionWithdrawn, .permission: return run(permission: command)
         case .download, .downloadRemoved, .downloadsOpen, .downloadAct: return run(downloads: command)

@@ -1706,13 +1706,53 @@ void Sync(const std::string& step, const std::string& folder) {
   }
 }
 
+// Updates (docs/desktop-updates.md), on releases of the test's own server signed with keys made for the run (make_update.py).
+void Update(const std::string& what) {
+  if (what == "after") {
+    Expect(Has("\"title\":\"Cra updated!\""), "the new version says so");
+    Expect(Send("{\"do\":\"update\",\"title\":\"banner\"}") && Has("/tag/desktop-v0.1.0-alpha.3"), "and its card opens its page");
+    Expect(!Has("Cra updated!"), "once");
+    Expect(Send("{\"do\":\"perform\",\"title\":\"checkForUpdates\"}") && Has("Checking for updates"), "Check for Updates… shows its window at once");
+    Until([] { return Has("Your browser is up to date"); }, "nothing newer");
+    Expect(Send("{\"do\":\"update\",\"title\":\"later\"}") && !Has("Your browser is up to date"), "closed");
+    Expect(Send("{\"do\":\"openSettings\",\"title\":\"about\"}") && Has("Cra 0.1.0-alpha.3") && Has("Last checked today at"), "Settings says which version and when it looked");
+    Expect(Send("{\"do\":\"setSetting\",\"title\":\"updates\",\"url\":\"off\"}") && Has("Cra looks for a version only when"), "and turns it off");
+    Expect(!Send("{\"do\":\"setSetting\",\"title\":\"updates\",\"url\":\"never\"}"), "to what there is");
+    return;
+  }
+  if (what == "off") {
+    for (int i = 0; i < 5; ++i) Settle();
+    Expect(!Has("updateCard"), "turned off, nothing is looked for");
+    return;
+  }
+  if (what == "package") {
+    Until([] { return Has("New Cra Version Available"); }, "a package is told");
+    Expect(Send("{\"do\":\"update\",\"title\":\"banner\"}") && Has("update Cra the way you installed it"), "how to update");
+    Expect(!Send("{\"do\":\"update\",\"title\":\"download\"}"), "and downloads nothing");
+    Expect(Send("{\"do\":\"update\",\"title\":\"page\"}") && Has("/tag/desktop-v0.1.0-alpha.3") && !Has("update Cra the way"), "its page opens");
+    return;
+  }
+  if (what != "good") {
+    Until([] { return Has("The update wasn’t installed"); }, "a refused update is told");
+    Expect(Send("{\"do\":\"update\",\"title\":\"banner\"}"), "and why");
+    Expect(Has(what == "unsigned" ? "This update isn’t signed" : what == "forged" ? "signature isn’t Cra’s" : what == "old" ? "signature is another version’s" : "isn’t the file that was signed"), "the reason");
+    Expect(!Send("{\"do\":\"update\",\"title\":\"restart\"}"), "it can't be installed");
+    return;
+  }
+  Until([] { return Has("An update is ready!"); }, "downloaded and checked by itself");
+  Expect(Send("{\"do\":\"perform\",\"title\":\"checkForUpdates\"}") && Has("Would you like to install v0.1.0-alpha.3 now?") && Has("\"notes\":[\"What is new\"]"), "its window, with what is new");
+  Expect(Send("{\"do\":\"update\",\"title\":\"later\"}") && !Has("Would you like to install") && Has("An update is ready!"), "Remind me Later leaves the card");
+  orders.clear();
+  Expect(Send("{\"do\":\"update\",\"title\":\"banner\"}") && orders.find("\"do\":\"quit\"") != std::string::npos, "a click quits Cra");
+}
+
 int main(int argc, char** argv) {
   const std::string mode = argc > 1 ? argv[1] : "";
 #ifdef _WIN32
   if (mode == "protect" && argc > 2) return Protect(argv[2]);
 #endif
   const bool syncs = mode.starts_with("sync-") && argc > 2;
-  Expect(syncs || mode == "sidebar" || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || (mode == "places" && argc > 2) || mode == "onboarding",
+  Expect(syncs || mode == "update" || mode == "sidebar" || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || (mode == "places" && argc > 2) || mode == "onboarding",
          "usage: shell_test make|check|live|live-again|archive|import|kept|sidebar|places <ids>|onboarding");
   Expect(!Send("{\"do\":\"reopenTab\"}"), "no command before the start");
   Expect(cra_shell_start(&Listen, nullptr) == 1 && calls == 0, "starts, with no window yet");
@@ -1725,6 +1765,12 @@ int main(int argc, char** argv) {
 #else
   Expect(Has("\"caption\":true") == (getenv("CRA_WINDOW_BUTTONS") != nullptr), "the Mac's circles, or Windows' buttons when asked");
 #endif
+  if (mode == "update" && argc > 2) {
+    Update(argv[2]);
+    cra_shell_stop();
+    std::printf("shell_test update %s: ok\n", argv[2]);
+    return 0;
+  }
   if (mode == "archive") {
     Expect(!In("today", "Second") && In("pinned", "First"), "a tab unused for long is archived, a pinned one isn't");
     Expect(Send("{\"do\":\"systemDark\",\"on\":true}") && Has("Auto archived "), "and a toast says so");

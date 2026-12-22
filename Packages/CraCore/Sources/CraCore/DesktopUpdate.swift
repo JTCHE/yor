@@ -326,6 +326,8 @@ public enum DesktopUpdate {
     /// `updatedTo`: the first run of a version, until the card is closed or something newer is told.
     public static func banner(_ phase: Phase, dismissed: Bool, updatedTo: DesktopVersion?) -> Banner? {
         if let notice = UpdateNotice.current(ready: phase.readyVersion, found: phase.foundVersion, dismissed: dismissed) { return .init(title: notice.title, subtitle: notice.subtitle) }
+        // Refused, or not installed: never passed over in silence.
+        if case .failed(_, _?) = phase { return .init(title: "The update wasn’t installed", subtitle: "Click to see why") }
         return updatedTo.map { .init(title: "Cra updated!", subtitle: "See what’s new in \($0)") }
     }
 }

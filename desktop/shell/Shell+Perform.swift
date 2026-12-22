@@ -20,12 +20,13 @@ extension Shell {
         ReplacePinCommand.id, NewDocumentApp.commandID, "settings", "openExtensions", "clearCache", "clearCookies", "clearSiteData", "toggleToolbar",
         "revealTab", "openLibrary", "showArchive", "viewMedia", "viewBoosts", "newBoost", "manageSpaces", "newWindow", "newIncognitoWindow", "newBlankWindow",
         "promoteLittleWindow", "littleWindowOpenInMenu", "newLittleWindow", "closeLittleWindows", OpenTabInLittleWindow.action,
-        "importData", "pictureInPicture", "newProfile", "changeProfile",
+        "importData", "pictureInPicture", "newProfile", "changeProfile", "checkForUpdates",
     ]
 
     /// Whether this app has the command yet: one that would do nothing isn't listed and leaves its keys to the page.
     static func has(_ id: String) -> Bool {
-        engineCommands.contains(id) || own.contains(id) || splitCommands.contains(id) || findCommands.contains(id) || LiveFolderPluginStore.shared.entry(forCommand: id) != nil
+        if id == "checkForUpdates" { return Shared.running?.updates.version != nil }
+        return engineCommands.contains(id) || own.contains(id) || splitCommands.contains(id) || findCommands.contains(id) || LiveFolderPluginStore.shared.entry(forCommand: id) != nil
             || ["item", "space", "moveTabToSpace", "splitPane"].contains { id.hasPrefix($0) && Int(id.dropFirst($0.count)) != nil }
     }
 
@@ -164,6 +165,9 @@ extension Shell {
         case "clearToday": store.clearToday(space, playing: audible)
         case "settings": if settingsPage == nil { open(settings: .general) } else { settingsPage = nil }
         case "importData": if importFlow == nil { (settingsPage, importFlow) = (nil, ImportFlow(shared)) }
+        case "checkForUpdates":
+            settingsPage = nil
+            shared.updates.check(in: window)
         case "openExtensions": openExtensions(held: held & 1 != 0)
         case "toggleToolbar": store.settings.showToolbar.toggle()
         case "clearCache": clear(.cache)

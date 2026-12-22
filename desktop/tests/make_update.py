@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""make_update.py <folder>: releases to update to, as GitHub has them (list_server.py), signed with a key made here for this run:
+updates-good, and updates-unsigned, -forged, -old and -damaged that must be refused. Beside them, an installed folder and an AppImage."""
+import base64
+import hashlib
+import json
+import pathlib
+import shutil
+import subprocess
+import sys
+
+at = pathlib.Path(sys.argv[1])
+at.mkdir()
+OLD, NEW = "0.1.0-alpha.2", "0.1.0-alpha.3"
+
+
+def run(*command):
+    return subprocess.run(command, check=True, capture_output=True).stdout
+
+
+def program(path, version):
+    path.write_text(f"#!/bin/sh\necho {version} > '{at}/opened.new'; mv '{at}/opened.new' '{at}/opened'\n")
+    path.chmod(0o755)
+
+
+def package(folder, version):
+    (folder / "cra").mkdir(parents=True)
+    (folder / ".cra-package").touch()
+    (folder / "cra/version").write_text(version + "\n")
+    program(folder / "cra-browser", version)
+
+
+def key(name):
+    run("openssl", "genpkey", "-algorithm", "ed25519", "-out", at / name)
+    return run("openssl", "pkey", "-in", at / name, "-pubout", "-outform", "DER")[-32:]
+
+
+def sign(folder, name):
+    run("openssl", "pkeyutl", "-sign", "-inkey", at / name, "-rawin", "-in", folder / "SHA256SUMS", "-out", folder / "SHA256SUMS.sig")
+
+
+(at / "key.pub").write_text(base64.b64encode(key("key")).decode())
+key("other")
+package(at / "installed", OLD)
+program(at / "Cra of mine.AppImage", OLD)
+
+good = at / "updates-good"
+good.mkdir()
+package(at / "new/cra", NEW)
+run("tar", "-C", at / "new", "--zstd", "-cf", good / "cra-linux-x64.tar.zst", "cra")
+program(good / f"Cra-{NEW}-x86_64.AppImage", NEW)
+listed = [{"tag_name": f"desktop-v{NEW}", "draft": False, "prerelease": True, "body": "An alpha.\n\n- **What** is new\n"}]
+(good / "releases").write_text(json.dumps(listed))
+
+
+def sums(folder, named=NEW):
+    files = sorted(p for p in folder.iterdir() if p.name.endswith((".zst", ".AppImage")))
+    (folder / "SHA256SUMS").write_text("".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name.replace(NEW, named)}\n" for p in files))
+
+
+sums(good)
+sign(good, "key")
+for kind in ["unsigned", "forged", "old", "damaged"]:
+    shutil.copytree(good, at / f"updates-{kind}")
+(at / "updates-unsigned/SHA256SUMS.sig").unlink()
+sign(at / "updates-forged", "other")
+sums(at / "updates-old", OLD)
+sign(at / "updates-old", "key")
+with open(at / "updates-damaged/cra-linux-x64.tar.zst", "ab") as file:
+    file.write(b"x")

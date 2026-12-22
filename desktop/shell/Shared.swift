@@ -10,6 +10,7 @@ final class Shared {
 
     @ObservationIgnored let store = SidebarStore()
     @ObservationIgnored let sync: SettingsSyncService
+    @ObservationIgnored let updates = Updates()
     @ObservationIgnored var leaving: Task<Void, Never>?
     @ObservationIgnored let bindings = KeyBindingRegistry.shared
     @ObservationIgnored let suggestions: SuggestionEngine
@@ -82,9 +83,10 @@ final class Shared {
         suggestions = SuggestionEngine(store: store, bindings: bindings)
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         encoder.dateEncodingStrategy = .iso8601
+        if let version = updates.updatedTo { store.settings.homePage.noteUpdate(to: version.description) }
         bindings.offers = { [weak self] id in self.map { Shell.offers(id, store: $0.store) } ?? false }
         downloads = DesktopDownloads(entries: downloadsFile.load(or: { [] }))
-        if !store.settings.restoreWindows { store.keepOnlyActiveWindow() }
+        if !store.settings.restoreWindows, !updates.restarted { store.keepOnlyActiveWindow() }
         store.hasPage = { [weak self] id in self.map { $0.pages[id] != nil || $0.shown.contains(id) } ?? false }
         connectHistory()
         connectProfiles()
@@ -269,6 +271,7 @@ final class Shared {
                         shell.settleFloating()
                         shell.settleSync()
                         shell.settleMedia()
+                        shell.settleUpdate(active: id == active)
                     }
                     return shell.state
                 })
@@ -312,6 +315,8 @@ final class Shared {
         store.flushSaves()
         bindings.flushSaves()
         sync.flushSaves()
+        let install = updates.leaves()
         waitForPersistenceWrites()
+        install?()
     }
 }

@@ -176,6 +176,8 @@ import Testing
         #expect(DesktopUpdate.banner(.found(next), dismissed: false, updatedTo: nil) == .init(title: "New Cra Version Available", subtitle: "Cra 0.1.1"))
         #expect(DesktopUpdate.banner(.ready(next), dismissed: true, updatedTo: nil) == nil)
         #expect(DesktopUpdate.banner(.downloading(next, received: 0, expected: 0), dismissed: false, updatedTo: nil) == nil)
+        #expect(DesktopUpdate.banner(.failed("Unsigned.", next), dismissed: false, updatedTo: nil)?.title == "The update wasn’t installed")
+        #expect(DesktopUpdate.banner(.failed("No network.", nil), dismissed: false, updatedTo: nil) == nil)
         #expect(DesktopUpdate.banner(.idle, dismissed: false, updatedTo: v("0.1.0"))?.title == "Cra updated!")
     }
 
