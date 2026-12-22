@@ -20,6 +20,9 @@ void SaveFile(Profile* profile, gfx::NativeWindow over, const std::string& name,
 // Asks for a folder, under `title`; `picked` never runs when none is.
 void PickFolder(Profile* profile, gfx::NativeWindow over, const std::string& title, base::OnceCallback<void(const base::FilePath&)> picked);
 
+// The same for one file.
+void PickFile(Profile* profile, gfx::NativeWindow over, base::OnceCallback<void(const base::FilePath&)> picked);
+
 }  // namespace cra_desktop
 
 #endif  // CHROME_BROWSER_CRA_DESKTOP_SAVE_FILE_H_

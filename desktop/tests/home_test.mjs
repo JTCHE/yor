@@ -1,5 +1,6 @@
 // New tab opens > Home Page, with real keys and a real pointer.
-import { go, page, pages, picture, real, shown, site, sleep, start, test, titles, until } from "./browser.mjs";
+import { writeFileSync } from "node:fs";
+import { go, out, page, pages, picture, real, shown, site, sleep, start, test, titles, until } from "./browser.mjs";
 
 Object.assign(pages, { "/one": "<title>One</title><h1>One</h1>", "/two": "<title>Two</title><h1>Two</h1>" });
 
@@ -49,4 +50,12 @@ test("home_test", async () => {
   await until("a letter starts the search", () => ui.eval(`document.querySelector(".home .bar input")?.value.startsWith("o")`));
   await until("and lists", () => has(".home .row"));
   picture("home-search");
+
+  // Open File…: what the system's panel gives.
+  writeFileSync(`${out}/a page#1.html`, "<title>From a file</title>");
+  await ui.eval(`document.querySelector(".home .chip").click()`);
+  await until("its row", () => ui.eval(`[...document.querySelectorAll("[role=menuitem]")].at(-1)?.textContent === "Open File…"`));
+  await real("tap Escape");
+  await send({ do: "filePicked", path: `${out}/a page#1.html` });
+  await until("the file opens in the New Tab", async () => (await shown(ui)) === "From a file" && !(await has(".home")));
 });

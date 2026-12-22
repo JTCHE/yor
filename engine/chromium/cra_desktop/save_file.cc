@@ -77,15 +77,15 @@ class Saving : public ui::SelectFileDialog::Listener {
 
 class Picking : public ui::SelectFileDialog::Listener {
  public:
-  Picking(Profile* profile, gfx::NativeWindow over, const std::string& title, base::OnceCallback<void(const base::FilePath&)> picked)
-      : profile_(profile->GetWeakPtr()), picked_(std::move(picked)), dialog_(ui::SelectFileDialog::Create(this, nullptr)) {
+  Picking(ui::SelectFileDialog::Type type, Profile* profile, gfx::NativeWindow over, const std::string& title, base::OnceCallback<void(const base::FilePath&)> picked)
+      : type_(type), profile_(profile->GetWeakPtr()), picked_(std::move(picked)), dialog_(ui::SelectFileDialog::Create(this, nullptr)) {
     if (!dialog_) {
-      LOG(WARNING) << "Cra: no dialog to pick a folder with";
+      LOG(WARNING) << "Cra: no dialog to pick a file or folder with";
       delete this;
       return;
     }
     const base::FilePath last = profile->last_selected_directory();
-    dialog_->SelectFile(ui::SelectFileDialog::SELECT_FOLDER, base::UTF8ToUTF16(title), last.empty() ? base::GetHomeDir() : last, nullptr, 0,
+    dialog_->SelectFile(type_, base::UTF8ToUTF16(title), last.empty() ? base::GetHomeDir() : last, nullptr, 0,
                         base::FilePath::StringType(), over);
   }
   Picking(const Picking&) = delete;
@@ -93,7 +93,7 @@ class Picking : public ui::SelectFileDialog::Listener {
 
   void FileSelected(const ui::SelectedFileInfo& file, int index) override {
     if (profile_) {
-      profile_->set_last_selected_directory(file.path());
+      profile_->set_last_selected_directory(type_ == ui::SelectFileDialog::SELECT_FOLDER ? file.path() : file.path().DirName());
     }
     std::move(picked_).Run(file.path());
     delete this;
@@ -107,6 +107,7 @@ class Picking : public ui::SelectFileDialog::Listener {
     }
   }
 
+  const ui::SelectFileDialog::Type type_;
   base::WeakPtr<Profile> profile_;
   base::OnceCallback<void(const base::FilePath&)> picked_;
   scoped_refptr<ui::SelectFileDialog> dialog_;
@@ -115,7 +116,11 @@ class Picking : public ui::SelectFileDialog::Listener {
 }  // namespace
 
 void PickFolder(Profile* profile, gfx::NativeWindow over, const std::string& title, base::OnceCallback<void(const base::FilePath&)> picked) {
-  new Picking(profile, over, title, std::move(picked));
+  new Picking(ui::SelectFileDialog::SELECT_FOLDER, profile, over, title, std::move(picked));
+}
+
+void PickFile(Profile* profile, gfx::NativeWindow over, base::OnceCallback<void(const base::FilePath&)> picked) {
+  new Picking(ui::SelectFileDialog::SELECT_OPEN_FILE, profile, over, std::string(), std::move(picked));
 }
 
 void SaveFile(Profile* profile, gfx::NativeWindow over, const std::string& name, std::string text, bool reveal) {

@@ -19,6 +19,11 @@ export const homeMenu = (rows: HomeRow[], choosePicture: () => void): MenuItem[]
   ...(r.under ? { under: r.under.flatMap((g, i) => [...(i ? ["line" as const] : []), ...homeMenu(g, choosePicture)]) }
     : r.action === "choosePicture" ? { pick: choosePicture } : { run: home("act", { url: r.action }) }) }));
 
+/** The search's first button (RiseHomeView.chipMenu). */
+export const tabsOrFile = (page: HomeState): MenuItem[] => [
+  ...page.tabs.map((t): MenuItem => ({ title: t.title, page: t.url, run: home("tab", { id: t.id }) })), ...(page.tabs.length ? ["line" as const] : []),
+  { title: "Open File…", glyph: "doc", run: home("openFile") }];
+
 /** The corner button's: the space's rows over the page's. */
 export const cornerMenu = (page: HomeState, choosePicture: () => void): MenuItem[] =>
   [...homeMenu(page.corner, choosePicture), ...(page.corner.length ? ["line" as const] : []), ...homeMenu(page.menu, choosePicture)];

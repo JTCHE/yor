@@ -1148,6 +1148,18 @@ void HomePage() {
   Expect(home("site", ",\"url\":\"github.com\"") && !Has("\"home\":{") && Ordered("\"do\":\"navigate\"") && Ordered("https://github.com/") && !Has(mark), "a card opens in the tab");
   Expect(newTab() && Has(mark) && Send("{\"do\":\"barClose\"}"), "another New Tab");
   Expect(Send("{\"do\":\"selectTab\",\"id\":\"" + shown() + "\"}") && !Has(mark), "closes once left");
+  // Open File…
+  Expect(newTab(), "a New Tab");
+  orders.clear();
+  Expect(home("openFile") && Ordered("\"do\":\"pickFile\"") && Has("\"home\":{") && !Has("\"bar\":{"), "asks for a file");
+  const auto picked = [](const std::string& path) { return Send("{\"do\":\"filePicked\",\"path\":\"" + path + "\"}"); };
+  Expect(!picked("a page.html") && !Send("{\"do\":\"filePicked\"}") && picked("/home/me/a page#1.html") && !Has("\"home\":{") && Ordered("\"do\":\"navigate\"") && Ordered("file:///home/me/a%20page%231.html"),
+         "which opens in the tab");
+  Expect(picked("/home/me/other.html") && Has("file:///home/me/other.html") && Has("file:///home/me/a%20page%231.html"), "or in a new one, with no New Tab left");
+  for (const char* each : {"file:///home/me/other.html", "file:///home/me/a%20page%231.html"}) {
+    const size_t at = state.find("\"url\":\"" + std::string(each));
+    Expect(at != std::string::npos && Send("{\"do\":\"closeTab\",\"id\":\"" + state.substr(state.rfind("\"id\":\"", at) + 6, 36) + "\"}"), "closed");
+  }
   Expect(newTab() && home("site", ",\"url\":\"github.com\",\"on\":true") && Has("\"home\":{") && Send("{\"do\":\"barEscape\"}"), "or opens behind it");
   while (!shown().empty()) Expect(Send("{\"do\":\"closeTab\",\"id\":\"" + shown() + "\"}"), "closed");
   Expect(Send("{\"do\":\"openSettings\",\"title\":\"general\"}") && Send("{\"do\":\"setSetting\",\"title\":\"newTabOpens\",\"url\":\"commandBar\"}") && Send("{\"do\":\"closeSettings\"}") && !Has("\"home\":{"), "the bar again");

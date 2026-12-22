@@ -4,7 +4,7 @@ import { addressFor, shownAddress } from "../src/address";
 import App from "../src/App.svelte";
 import { demoHost } from "../src/demo";
 import { favoriteColumns, favoriteGrid } from "../src/favorites";
-import { engineHost, type Command, type Host, type LittleState, type PeekState, type Row, type ShellState } from "../src/host";
+import { engineHost, type Command, type HomeState, type Host, type LittleState, type PeekState, type Row, type ShellState } from "../src/host";
 import { arc, look as boostLook, sparkAt, star } from "../src/boosts";
 import { rightAlt, shellKey } from "../src/keys";
 import { spot } from "../src/drop";
@@ -18,7 +18,7 @@ import { frame as introAt } from "../src/intro";
 import introSamples from "./intro-samples.json";
 import samples from "./peek-samples.json";
 import { colours as oneColour } from "../src/picture";
-import { landed, mean, segments } from "../src/home";
+import { landed, mean, segments, tabsOrFile } from "../src/home";
 import { hole, shape, turned } from "../src/folder";
 import { found, known, more, search, suggestions } from "../src/symbols";
 import symbolSamples from "./symbol-samples.json";
@@ -322,6 +322,17 @@ describe("the window", () => {
       expect(home().querySelectorAll(".site.back")).toHaveLength(3);
       home().querySelector<HTMLElement>(".go")!.click();
       expect(sent).toContainEqual({ do: "barReturn", on: false });
+    });
+    it("opens another tab, or a file", () => {
+      const chip = home().querySelector<HTMLElement>(".chip")!;
+      chip.click(); flushSync();
+      const rows = () => [...document.querySelectorAll<HTMLElement>("[role=menu] > *")];
+      expect(rows().slice(-2).map((r) => r.textContent)).toEqual(["", "Open File…"]);
+      expect(rows().length).toBeGreaterThan(2);
+      expect(rows().at(-1)!.querySelector("svg")).not.toBeNull();
+      rows().at(-1)!.click(); flushSync();
+      expect(sent).toContainEqual({ do: "home", title: "openFile" });
+      expect(tabsOrFile({ tabs: [] } as unknown as HomeState).map((r) => r !== "line" && r.title)).toEqual(["Open File…"]);
     });
     it("closes its search by a click elsewhere, and a key starts it again", () => {
       home().dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));

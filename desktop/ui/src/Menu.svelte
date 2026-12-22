@@ -41,7 +41,7 @@
         {#if open[depth] === item}<div class={["menu", "under", { long: !item.under.some((i) => i !== "line" && i.under) }]} role="menu" {@attach beside}>{@render rows(item.under, depth + 1)}</div>{/if}
       </div>
     {:else if item.note}<p>{item.title}</p>
-    {:else}<button class={{ indent: item.indent }} role="menuitem" disabled={item.off} title={item.tip} onclick={() => choose(item)}>{#if item.page}<i class="space"><Favicon url={item.page} /></i>{/if}{@render mark(item.space)}{item.title}{#if item.on}<span class="on">✓</span>{/if}</button>{/if}
+    {:else}<button class={{ indent: item.indent }} role="menuitem" disabled={item.off} title={item.tip} onclick={() => choose(item)}>{#if item.page}<i class="space"><Favicon url={item.page} /></i>{:else if item.glyph}<i class="space"><Icon name={item.glyph} size={14} /></i>{/if}{@render mark(item.space)}{item.title}{#if item.on}<span class="on">✓</span>{/if}</button>{/if}
   {/each}
 {/snippet}
 

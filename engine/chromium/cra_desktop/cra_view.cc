@@ -1077,6 +1077,15 @@ void CraView::RunOrder(const std::string& json) {
     ui::ScopedClipboardWriter(ui::ClipboardBuffer::kCopyPaste).WriteText(base::UTF8ToUTF16(*text));
   } else if (const std::string* name = run->FindString("title"); *verb == "saveFile" && text && name) {
     SaveFile(model_->profile(), GetWidget()->GetNativeWindow(), *name, *text, run->FindInt("n").value_or(0) == 1);
+  } else if (*verb == "pickFile") {
+    PickFile(model_->profile(), GetWidget()->GetNativeWindow(),
+             base::BindOnce(
+                 [](base::WeakPtr<CraView> view, const base::FilePath& file) {
+                   if (view) {
+                     view->Send(base::WriteJson(base::DictValue().Set("do", "filePicked").Set("path", PathToShell(file))).value_or("{}"));
+                   }
+                 },
+                 weak_factory_.GetWeakPtr()));
   } else if (const std::string* what = run->FindString("title"); *verb == "pickFolder" && text && what) {
     PickFolder(model_->profile(), GetWidget()->GetNativeWindow(), *text,
                base::BindOnce(

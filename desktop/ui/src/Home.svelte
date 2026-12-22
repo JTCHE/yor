@@ -8,7 +8,7 @@
   import BarField from "./BarField.svelte";
   import { icon } from "./CommandBar.svelte";
   import Favicon from "./Favicon.svelte";
-  import { cornerMenu, home, homeMenu, landed, pictureOf, segments, siteMenu, springs } from "./home";
+  import { cornerMenu, home, homeMenu, landed, pictureOf, segments, siteMenu, springs, tabsOrFile } from "./home";
   import HomeBackground from "./HomeBackground.svelte";
   import type { Bar, BarRow, Command, HomeSite, HomeState } from "./host";
   import Icon from "./Icon.svelte";
@@ -177,8 +177,8 @@
       </div>
     {/if}
     <div class="buttons" role="presentation" onpointerdown={(e) => e.preventDefault()}>
-      {#if page.tabs.length}<button class="chip" title="Open a tab or file" onclick={(e) => hang(e, page.tabs.map((t): MenuItem => ({ title: t.title, page: t.url, run: home("tab", { id: t.id }) })))}>
-        <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 8.5l7-7M3 1.5h5.5V7" /></svg><span>Open a tab or file</span></button>{/if}
+      <button class="chip" title="Open a tab or file" onclick={(e) => hang(e, tabsOrFile(page))}>
+        <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 8.5l7-7M3 1.5h5.5V7" /></svg><span>Open a tab or file</span></button>
       <button class="go" disabled={!page.go.on} onclick={() => send({ do: "barReturn", on: false })}>{page.go.title}<svg width="15" height="11" viewBox="0 0 15 11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 1v3.5a2 2 0 0 1-2 2H2M4.7 3.7 1.8 6.5l2.9 2.8" /></svg></button>
     </div>
   </div>

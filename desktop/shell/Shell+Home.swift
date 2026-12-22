@@ -241,6 +241,9 @@ extension Shell {
             let hosts = command.url?.split(separator: ",").map(String.init) ?? []
             guard Set(hosts) == Set(homeSites.map(\.host)), hosts.count == homeSites.count else { return false }
             homeRow.order = hosts
+        case "openFile":
+            commandBar.close()
+            order("pickFile")
         case "whatsNew": perform("releaseNotes")
         case "dismissWhatsNew": store.settings.homePage.whatsNewDismissed = HomeWhatsNew.version(updatedTo: nil, choices: store.settings.homePage)
         case "setDefault":
@@ -309,11 +312,22 @@ extension Shell {
             return order("load", id: tab.id)
         }
         commandBar.close()
+        fill(with: site.url)
+    }
+
+    private func fill(with url: String) {
         if let id = store.selectedTabID, store.item(id)?.isEmptyTab == true {
             home.tab = nil
-            return load(site.url, in: id)
+            return load(url, in: id)
         }
-        store.createTab(url: site.url, window: window, fresh: true)
+        store.createTab(url: url, window: window, fresh: true)
+    }
+
+    /// onOpenFile's panel, answered: the page may have gone since.
+    func picked(file path: String?) -> Bool {
+        guard little == nil, let path, HostPath.isAbsolute(path) else { return false }
+        fill(with: URL(fileURLWithPath: path, isDirectory: false).absoluteString)
+        return true
     }
 }
 

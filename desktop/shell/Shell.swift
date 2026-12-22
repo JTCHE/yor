@@ -78,8 +78,8 @@ struct ShellCommand: Decodable {
         /// A sheet (Shell+Dialog.swift): its button `n` pressed, `title` in its field. From the engine: an extension install
         /// asked about, and no more.
         case dialog, installAsked, installWithdrawn
-        /// The home page (Shell+Home.swift): `title` done on it.
-        case home
+        /// The home page (Shell+Home.swift): `title` done on it. From the engine: the file at `path` chosen for its Open File….
+        case home, filePicked
         /// From the engine (Shell+PictureInPicture.swift): what a page said of its video (`title`), and whether it is in the window.
         case pictureFound, pictureInPicture
         /// From the engine: what the script `title` gave on the page `id`, its `text` (Shell+Boosts.swift).
@@ -562,6 +562,7 @@ final class Shell {
         case .openTheme, .closeTheme, .theme: return run(theme: command)
         case .dialog, .installAsked, .installWithdrawn: return run(dialog: command)
         case .home: return run(home: command)
+        case .filePicked: return picked(file: command.path)
         case .pictureFound, .pictureInPicture: return shared.picture(command)
         case .evaluated: return shared.answered(command)
         case .liveFolder: return run(liveFolder: command)
