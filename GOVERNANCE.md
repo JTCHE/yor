@@ -32,12 +32,6 @@ Anyone can contribute through issues, discussions and pull requests. Contributor
 credited by name in the release notes. Everyone in Cra's spaces follows the
 [Code of Conduct](CODE_OF_CONDUCT.md).
 
-## Funding
-
-Cra is free and paid for by [GitHub Sponsors](https://github.com/sponsors/VictorKildahl).
-Sponsors, including companies, get the perks listed on the Sponsors page and no say over
-Cra's roadmap. Nothing paid for goes inside the app.
-
 ## Continuity
 
 The code is MIT-licensed and everything needed to build Cra, including the engine, is in
