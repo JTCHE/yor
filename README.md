@@ -141,6 +141,10 @@ a `.deb`, `.rpm` or Arch package, Cra tells you when a version is out.
 - Trying it for real: Netflix and Disney+, sync with a Mac, screen readers, touch screens, several monitors
 - A signed Windows installer
 
+**For 1.0.0**
+
+- Windows and Linux on ARM computers, beside Intel and AMD
+
 The whole list, line by line against the Mac's, is in [docs/desktop-parity.md](docs/desktop-parity.md) (in French).
 
 ## Import
