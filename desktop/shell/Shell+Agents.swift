@@ -103,7 +103,8 @@ extension Shared {
     /// {"do":"agentPage"}: `title` of the page `id`, a tab's or an agent's own.
     func agentPage(_ command: ShellCommand) -> Bool {
         guard let id = command.id else { return command.title == "ready" }
-        let page = pages[id]?.browser ?? BrowserWire.agent(id)
+        // A page an agent handed over is in a window too, which knows it as one of its own: the agent's calls are the agent's.
+        let page = BrowserWire.agent(id) ?? pages[id]?.browser
         switch command.title {
         case "said": page?.wire.heard(command.text ?? "")
         case "created": page?.wire.isCreated = true
@@ -308,6 +309,7 @@ final class LittleWindowController {
         forget()
         if shell != nil { shared.tellEngine("agent", id: browser.id, title: "back") }
         leave()
+        shared.pages[browser.id] = nil
         told.onReturn(browser)
     }
     func cancelHandoffFromAgentOrRevoke() {
@@ -328,6 +330,7 @@ final class LittleWindowController {
         guard let told = handoff else { return }
         forget()
         shared.tellEngine("agent", id: browser.id, title: "user")
+        BrowserWire.drop(browser)
         told.onPromote()
     }
     func promote(to space: UUID?) { shell?.promote(to: space) }

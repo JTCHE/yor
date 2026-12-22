@@ -22,7 +22,8 @@ public final class BrowserWire {
     private static var agents: [UUID: CraBrowser] = [:]
     public static func agent(_ id: UUID) -> CraBrowser? { agents[id] }
     static func keep(_ page: CraBrowser) { agents[page.id] = page }
-    static func drop(_ page: CraBrowser) { if agents[page.id] === page { agents[page.id] = nil } }
+    /// It is the person's from now on, or closed.
+    public static func drop(_ page: CraBrowser) { if agents[page.id] === page { agents[page.id] = nil } }
 
     public var profilePath: String?
     public var isAgent = false, isIncognito = false, isCreated = true, isClosed = false, isLoading = false
