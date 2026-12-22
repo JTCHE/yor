@@ -129,6 +129,13 @@ class MacPatches(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.patches.hunks("--- /dev/null\n+++ b/x.cc\n@@ -0,0 +1 @@\n+one\n")
 
+    def test_a_file_a_patch_adds_is_written_whole_beside_its_edits(self):
+        new = "content/public/browser/cra_live_connection.h"
+        self.assertTrue(self.patches.made()[new].startswith("// Cra: a page's live connections"))
+        files = {file for file, _, _ in self.patches.edits()}
+        self.assertIn("components/performance_manager/freezing/freezer.cc", files)
+        self.assertNotIn(new, files)
+
     def test_the_security_fix_the_mac_has_is_in_both(self):
         files = {file for file, _, _ in self.patches.edits()}
         self.assertIn("third_party/blink/renderer/modules/xr/xr_camera_update_helper.cc", files)

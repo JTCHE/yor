@@ -23,13 +23,16 @@ WHOLE = [
     # Crashes found on the Mac in code all three share.
     "cra-service-worker-bfcache-evict", "cra-dialog-dismissal-detached-contents",
     "cra-accessibility-selection-no-node", "cra-feature-observer-after-performance-manager", "renderer-startup-reused-process",
-    "tab-group-sync-closed-window",
+    "tab-group-sync-closed-window", "cra-pip-session-gone",
+    # A page with a WebSocket open isn't frozen, which would close it.
+    "page-live-connections",
 ]
 IN_PARTS = ["cra-boost-tint"]   # boost_tint.py
 
 
 def hunks(patch: str) -> list[tuple[str, str, str]]:
-    """(file, the text before, the text after) of each hunk. Only changes to files that are there: no new or removed ones."""
+    """(file, the text before, the text after) of each hunk. Only changes to files that are there: no new or removed ones
+    (`made` has the new ones)."""
     out: list[tuple[str, str, str]] = []
     lines = patch.splitlines(keepends=True)
     file, at = "", 0
@@ -64,8 +67,27 @@ def hunks(patch: str) -> list[tuple[str, str, str]]:
     return out
 
 
+def files(patch: str) -> list[str]:
+    """The patch, a file at a time."""
+    return re.split(r"^(?=diff --git )", patch, flags=re.M)
+
+
+def is_new(part: str) -> bool:
+    return "\n--- /dev/null\n" in part
+
+
+def made() -> dict[str, str]:
+    """The files the patches add, whole."""
+    out: dict[str, str] = {}
+    for name in WHOLE:
+        for part in filter(is_new, files((HERE / f"{name}.patch").read_text())):
+            [(file, _, text)] = hunks(part.replace("--- /dev/null", "--- a/new", 1))
+            out[file] = text
+    return out
+
+
 def edits() -> list[tuple[str, str, str]]:
-    return [each for name in WHOLE for each in hunks((HERE / f"{name}.patch").read_text())]
+    return [each for name in WHOLE for part in files((HERE / f"{name}.patch").read_text()) if not is_new(part) for each in hunks(part)]
 
 
 if __name__ == "__main__":
