@@ -12,6 +12,7 @@
   import HomeBackground from "./HomeBackground.svelte";
   import type { Bar, BarRow, Command, HomeSite, HomeState } from "./host";
   import Icon from "./Icon.svelte";
+  import { icons, iconSource } from "./icons.svelte";
   import type { MenuItem } from "./menus";
   import { moves } from "./motion";
 
@@ -68,7 +69,7 @@
     } });
     field.click();
   }
-  const menu = (event: MouseEvent) => { event.preventDefault(); open(homeMenu(page.menu, choosePicture), event.clientX, event.clientY); };
+  const menu = (event: MouseEvent) => { event.preventDefault(); if (!page.alone) open(homeMenu(page.menu, choosePicture), event.clientX, event.clientY); };
   function hang(event: MouseEvent, items: MenuItem[], corner = false) {
     const r = (event.currentTarget as HTMLElement).getBoundingClientRect();
     if (corner) open(items, r.right, r.top - 6, true, true); else open(items, r.left, r.bottom + 4);
@@ -100,14 +101,14 @@
       if (order.join() !== cards.map((s) => s.host).join()) send(home("reorder", { url: [...order, ...page.sites.filter((s) => !s.at).map((s) => s.host)].join() })); else drag = undefined;
     };
   }
-  let missing = $state<Record<string, true>>({});
+  let missing = $state<Record<string, number>>({});
   const vars = Object.entries(springs).map(([name, value]) => `--${name}: ${value}`).join("; ");
 </script>
 
 <svelte:window onkeydown={key} onpointerdowncapture={pressed} />
 <div class={["home", { light: page.look.light, plays }]} style="{vars}; --after: {after}ms" style:--power={page.look.power} style:--accent={page.look.accent} role="presentation" bind:clientHeight={height} oncontextmenu={menu}>
   {#if page.background}<HomeBackground background={page.background} veil={page.look.veil} {send} />{/if}
-  {#if y >= 74}
+  {#if y >= 74 && !page.alone}
     {#key turn}
       <button class="mark" tabindex="-1" aria-label="Cra" style:left="{x + wide / 2 - 42}px" style:top="{y - 98}px" onclick={() => turn++}>
         <svg width="96" height="96" viewBox="0 0 64 64" fill="none" stroke-width="12" stroke-linecap="round" aria-hidden="true">
@@ -125,7 +126,7 @@
         onpointerdown={(e) => grab(e, site)} oncontextmenu={(e) => { e.preventDefault(); e.stopPropagation(); open(siteMenu(site, page), e.clientX, e.clientY); }}>
         <button class="card" title={site.host} aria-label={site.title} onclick={(e) => { if (!dragged) send(home("site", { url: site.host, on: e.ctrlKey })); }} onauxclick={(e) => { if (e.button === 1) send(home("site", { url: site.host, on: true })); }}>
           <span class="square">
-            {#if window.craEngine && !missing[site.host]}<img src="chrome://favicon2/?size=32&scaleFactor=2x&forceEmptyDefaultFavicon=1&pageUrl={encodeURIComponent(site.url)}" alt="" width="28" height="28" draggable="false" onerror={() => (missing[site.host] = true)} />
+            {#if window.craEngine && missing[site.host] !== (icons.turns[site.host] ?? 0)}<img src={iconSource(site.url, undefined, 64)} alt="" width="28" height="28" draggable="false" onerror={() => (missing[site.host] = icons.turns[site.host] ?? 0)} />
             {:else}<b>{[...site.title][0]?.toUpperCase() ?? "•"}</b>{/if}
           </span>
           <span class="name">{site.title}</span>
@@ -147,9 +148,9 @@
     {:else if page.tip}
       <div class="tip in" style:--n="2">{#each page.tip.keys as k, i (i)}<kbd>{k}</kbd>{/each}<span>{page.tip.text}</span></div>
     {/if}
-    <button class="corner in" style:--n="3" title="Customize New Tab" aria-label="Customize New Tab" onclick={(e) => hang(e, cornerMenu(page, choosePicture), true)}>
+    {#if !page.alone}<button class="corner in" style:--n="3" title="Customize New Tab" aria-label="Customize New Tab" onclick={(e) => hang(e, cornerMenu(page, choosePicture), true)}>
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><path d="M3.5 2v5M3.5 11v3M8 2v2M8 8v6M12.5 2v6M12.5 12v2" /><circle cx="3.5" cy="9" r="1.7" /><circle cx="8" cy="6" r="1.7" /><circle cx="12.5" cy="10" r="1.7" /></svg>
-    </button>
+    </button>{/if}
   {/key}
 
   <div class="bar" role="search" aria-label="Search or enter address" bind:this={box} style:left="{x}px" style:top="{y}px" style:width="{wide}px" style:height="{tall}px"
@@ -168,7 +169,7 @@
           <div class={["row", { selected: i === bar.selected }]} role="option" tabindex="-1" aria-selected={i === bar.selected}
             onpointermove={(e) => { if (i !== bar.selected) send({ do: "barHover", n: i, x: e.screenX, y: e.screenY }); }}
             onpointerdown={(e) => e.preventDefault()} onclick={() => send({ do: "barPick", n: i })} onkeydown={() => {}}>
-            <span class="glyph">{#if row.url && row.kind !== "search"}<Favicon url={row.url} />{:else}<Icon name={row.pill ? "arrow" : row.kind === "search" ? "search" : icon(row)} />{/if}</span>
+            <span class="glyph">{#if row.url && row.kind !== "search"}<Favicon url={row.url} asks />{:else}<Icon name={row.pill ? "arrow" : row.kind === "search" ? "search" : icon(row)} />{/if}</span>
             <span class="title">{row.title}{#if row.pill}{` ${row.emoji} ${row.pill}`}{/if}{#if accessory(row)}<i>{` — ${accessory(row)}`}</i>{/if}</span>
             {#if row.trailing && row.kind !== "tab"}<span class="end">{row.trailing}</span>{/if}
             {#if row.deletable}<button class="forget" title="Remove from History" aria-label="Remove from History" onclick={(e) => { e.stopPropagation(); send({ do: "barDelete", n: i }); }}><Icon name="close" size={10} line={1.3} /></button>{/if}

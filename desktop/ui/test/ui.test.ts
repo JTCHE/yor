@@ -328,6 +328,13 @@ describe("the window", () => {
       expect(document.querySelector("nav .new.active")).toBeNull();
       expect(document.querySelector("main")!.style.background).toBe("rgba(255, 255, 255, 0.8)");
     });
+    it("is its search alone in a window with no tab", () => {
+      retell((s) => ({ ...s, home: { ...s.home!, alone: true, sites: [], ask: undefined, tip: undefined } }));
+      expect(home().querySelector(".bar input")).not.toBeNull();
+      expect(home().querySelectorAll(".mark, .corner, .tip, .ask, .site")).toHaveLength(0);
+      home().dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); flushSync();
+      expect(document.querySelector("[role=menu]")).toBeNull();
+    });
     it("sets what a row is of apart from its title", () => {
       const rows = [{ id: "one", kind: "tab" as const, title: "One", trailing: "Personal", detail: "one.example" }, { id: "go", kind: "tab" as const, title: "Go to", emoji: "🌙", pill: "Nuit" }];
       const titles = () => [...document.querySelectorAll(".bar .row .title")].map((e) => e.textContent);

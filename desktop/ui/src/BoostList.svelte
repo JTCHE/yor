@@ -3,14 +3,16 @@
   import { boost, boostRowMenu } from "./boosts";
   import type { BoostRow, Command } from "./host";
   import Icon from "./Icon.svelte";
+  import { icons, iconSource } from "./icons.svelte";
   import type { MenuItem } from "./menus";
 
   let { boosts, dark, send, open }: { boosts: BoostRow[]; dark: boolean; send: (c: Command) => void; open: (items: MenuItem[], x: number, y: number) => void } = $props();
   let renaming = $state<string>();
   /** Sites with no icon: the engine answers nothing rather than its globe. */
-  const bare = $state<Record<string, boolean>>({});
+  const bare = $state<Record<string, number>>({});
   const engine = !!window.craEngine;
-  const icon = (host: string) => `chrome://favicon2/?size=32&scaleFactor=2x&allowGoogleServerFallback=0&forceEmptyDefaultFavicon=1&pageUrl=${encodeURIComponent(`https://${host}/`)}`;
+  const turn = (host: string) => icons.turns[host] ?? 0;
+  const none = (host: string) => { bare[host] = turn(host); send({ do: "iconWanted", url: `https://${host}/` }); };
   function rename(row: BoostRow, name: string) {
     if (renaming !== row.id) return;
     renaming = undefined;
@@ -24,7 +26,7 @@
     <div class={["row", { off: !row.on, naming: renaming === row.id }]} role="presentation" oncontextmenu={(e) => { e.preventDefault(); open(boostRowMenu(row, () => (renaming = row.id)), e.clientX, e.clientY); }}>
       <button class="open" aria-label="{row.name}, {row.host}{row.on ? "" : ", off"}" onclick={() => send(boost("visit", { id: row.id }))}>
         <span class="tile">
-          <span class="icon">{#if engine && !bare[row.host]}<img src={icon(row.host)} width="22" height="22" alt="" onerror={() => (bare[row.host] = true)} />{:else}<i><Icon name="brush" size={22} line={1.6} /></i>{/if}</span>
+          <span class="icon">{#if engine && bare[row.host] !== turn(row.host)}<img src={iconSource(`https://${row.host}/`, undefined, 64)} width="22" height="22" alt="" onerror={() => none(row.host)} />{:else}<i><Icon name="brush" size={22} line={1.6} /></i>{/if}</span>
           {#if !row.on}<svg width="44" height="44" fill="none" stroke-linecap="round" aria-hidden="true"><path d="M9 35 35 9" stroke="#fff" stroke-opacity="0.550" stroke-width="6.500" /><path d="M9 35 35 9" stroke="#000" stroke-opacity="0.500" stroke-width="3.500" /></svg>{/if}
         </span>
         <span class="title">{#if renaming !== row.id}{row.name}{/if}</span><span class="detail">{row.host}</span>

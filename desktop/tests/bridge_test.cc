@@ -82,6 +82,9 @@ int main() {
   for (const char* bad : {"../secret", "assets/../../secret", "assets//x", "C:/x", "a\\..\\b", "%2e%2e/x", "assets/", "."}) {
     Expect(InterfaceFile(bad).empty(), bad);
   }
+  Expect(PngSize(std::string("\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x20\0\0\1\0", 24)) == std::pair(32, 256), "a PNG says its size");
+  Expect(PngSize("<svg/>") == std::pair(0, 0) && PngSize(std::string("\x89PNG\r\n\x1a\n\0\0\0\rIHDR", 16)) == std::pair(0, 0), "another picture, or half of one, has none");
+  Expect(PictureType("\xEF\xBB\xBF \n<svg/>") == "image/svg+xml" && PictureType(std::string("\0\0\1\0", 4)) == "image/png" && PictureType("") == "image/png", "an SVG is drawn as one");
   Expect(PictureTab("page/ABC.jpg?3") == "ABC" && PictureTab("page/.jpg").empty() && PictureTab("assets/a.jpg").empty(), "a tab's picture");
   Expect(PictureTab("away/W/ABC.jpg?3", "away/") == "W/ABC" && PictureTab("away/W/ABC.jpg").empty(), "what a window showed of a page another has");
   // Library > Media's files.

@@ -1,12 +1,17 @@
 <script lang="ts">
   import { segments } from "./home";
   import type { Row } from "./host";
+  import { icons, iconSource } from "./icons.svelte";
   import PluginMark from "./PluginMark.svelte";
-  // Chrome's own favicon service; the rounded square (SidebarRowLook.BlankFavicon: 14 in 16, corner 3) without one.
-  /** `row`: a tab's, which may have an icon of its own. */
-  let { url, row }: { url?: string; row?: Pick<Row, "id"> & Partial<Row> } = $props();
+  // What the page shows or Chromium keeps; the rounded square (SidebarRowLook.BlankFavicon: 14 in 16, corner 3) without one.
+  /** `row`: a tab's, which may have an icon of its own. `asks`: one that has none is asked of its site (SiteIconLoader). */
+  let { url, row, asks = !!row }: { url?: string; row?: Pick<Row, "id"> & Partial<Row>; asks?: boolean } = $props();
   let failed = $state(false);
-  const source = $derived(url && window.craEngine ? `chrome://favicon2/?size=16&scaleFactor=2x&pageUrl=${encodeURIComponent(url)}` : undefined);
+  const source = $derived(iconSource(url, row));
+  function none() {
+    failed = true;
+    if (asks && url) icons.send({ do: "iconWanted", url, ...(row && { id: row.id }) });
+  }
   $effect(() => { void source; failed = false; });
 </script>
 
@@ -18,7 +23,7 @@
   <svg data-icon="sidebar {row.id}" width="16" height="16" viewBox="4.5 7.5 48 48" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round" aria-hidden="true">
     {#each [3, 2, 1, 0] as i (i)}<path d={segments[i]} stroke-opacity={[1, 0.8, 0.64, 0.5][i]} />{/each}</svg>
 {:else if source && !failed}
-  <img data-icon={row && `sidebar ${row.id}`} src={source} alt="" width="16" height="16" onerror={() => (failed = true)} />
+  <img data-icon={row && `sidebar ${row.id}`} src={source} alt="" width="16" height="16" onerror={none} />
 {:else}
   <span data-icon={row && `sidebar ${row.id}`}></span>
 {/if}

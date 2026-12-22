@@ -33,9 +33,10 @@ extension ImportSource {
     static var arcFolder: URL? { allCases.first { $0.kind == .arc }?.ownFolder }
 }
 
-/// FaviconCache's own part: an icon's bytes as the PNG they are; another format waits for the page itself.
+/// FaviconCache's own part: an icon's bytes as another browser had them, in a format the engine draws to a PNG as it takes them
+/// (page_icons.h). Firefox and Zen keep many a site's as SVG.
 enum FaviconCache {
-    static func png(_ data: Data, side: Int = 64) -> Data? { data.starts(with: [0x89, 0x50, 0x4E, 0x47]) ? data : nil }
+    static func png(_ data: Data, side: Int = 64) -> Data? { data.count <= 1 << 20 && SiteIcon.mediaType(of: data) != nil ? data : nil }
     static func png(_ image: NSImage, side: CGFloat = 64) -> Data? { image.data }
     /// The Mac's names in Favicons/.
     static func fileName(_ key: String) -> String { key.map { $0.isLetter || $0.isNumber || $0 == "." || $0 == "-" ? String($0) : "_" }.joined() + ".png" }

@@ -12,7 +12,7 @@ mkdirSync(`${out}/data`, { recursive: true });
 /** Past the first launch, but for the test that is about it. */
 if (process.env.TEST !== "onboarding_test" && !existsSync(`${out}/data/settings.json`)) writeFileSync(`${out}/data/settings.json`, `{"hasSeenImportPrompt": true}`);
 
-/** What the test's own server answers, by path; what it was asked for, as "host/path"; and the cookies each came with. */
+/** What the test's own server answers, by path (a page, a film, `{ type, body }` or a redirect `{ to }`); what it was asked for, as "host/path"; and the cookies each came with. */
 export const pages = {};
 export const asked = [];
 export const cookies = {};
@@ -28,6 +28,8 @@ const server = createServer((q, r) => {
   asked.push(`${q.headers.host.split(":")[0]}${q.url}`);
   cookies[asked.at(-1)] = q.headers.cookie ?? "";
   if (Buffer.isBuffer(page)) return film(q, r, page);
+  if (page?.to) { r.writeHead(302, { location: page.to }); return r.end(); }
+  if (page?.type) { r.writeHead(200, { "content-type": page.type }); return r.end(page.body); }
   r.writeHead(page ? 200 : 404, { "content-type": q.url.endsWith(".js") ? "text/javascript" : "text/html" });
   r.end(q.url.endsWith(".js") ? page ?? "" : page ? `<!doctype html><body style="background:#fff;font:20px sans-serif">${page}` : "");
 }).listen(0, "127.0.0.1");

@@ -58,6 +58,7 @@
 #include "cra_desktop/now_playing.h"
 #include "cra_desktop/link_handlers.h"
 #include "cra_desktop/page_asks.h"
+#include "cra_desktop/page_icons.h"
 #include "cra_desktop/page_orders.h"
 #include "cra_desktop/page_tells.h"
 #include "cra_desktop/permission_prompt.h"
@@ -354,6 +355,7 @@ class CraView::Page : public content::WebContentsObserver {
       : content::WebContentsObserver(contents), id(std::move(id)), view_(view) {
     AddPageScripts(contents);
     WatchMedia(contents);
+    WatchIcon(contents);
   }
 
   std::string id;      // "" until it goes somewhere
@@ -414,6 +416,7 @@ class CraView::Page : public content::WebContentsObserver {
     new_document_ = true;
     TellPage();
     TellMedia(web_contents());
+    TellIcon(web_contents());
   }
   void DidStartLoading() override { TellNav(); }
   void DidStopLoading() override {
@@ -814,6 +817,12 @@ CraView* CraView::FromInterface(content::WebContents* contents) {
 }
 
 // static
+content::WebContents* CraView::AnyInterface() {
+  const auto found = std::ranges::find_if(CraWindows(), [](CraView* view) { return view->web_contents() != nullptr; });
+  return found == CraWindows().end() ? nullptr : (*found)->web_contents();
+}
+
+// static
 bool CraView::TakesProfile(Profile* profile) {
   return CraWindows().empty() || CraWindows().front()->browser_->GetProfile()->GetOriginalProfile() == profile->GetOriginalProfile();
 }
@@ -858,7 +867,7 @@ void CraView::OnShellOrder(const std::string& window, const std::string& json) {
     const std::optional<base::DictValue> told = base::JSONReader::ReadDict(json, base::JSON_PARSE_RFC);
     const base::DictValue* run = told ? told->FindDict("run") : nullptr;
     if (!run || !run->FindString("do") || RunBlocking(*run) || RunDefaultBrowser(*run) || RunInstallAnswer(*run) || RunImport(EngineProfile(), *run) ||
-        RunMedia(*run) || RunFetch(*run) || RunAppAnswer(*run) || RunPageAnswer(*run) || RunSecureDNS(*run) || RunLinkHandlers(*run) || RunMemory(*run)) {
+        RunMedia(*run) || RunFetch(*run) || RunIcons(*run) || RunAppAnswer(*run) || RunPageAnswer(*run) || RunSecureDNS(*run) || RunLinkHandlers(*run) || RunMemory(*run)) {
       return;
     }
     if (*run->FindString("do") == "quit") {

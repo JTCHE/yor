@@ -106,7 +106,7 @@ final class Onboarding {
         let settings = shared.store.settings
         return OnboardingState(intro: intro, neighbours: neighbours, isDefault: isDefault, setDefault: setDefault, atLogin: atLogin, adAway: settings.adAwayEnabled,
                                anudeep: settings.anudeepEnabled,
-                               pins: pins.map { .init(host: $0.host, name: $0.name, icon: pinIcons[$0.host].map { "data:image/png;base64," + $0.base64EncodedString() }, on: pinned.contains($0.host)) },
+                               pins: pins.map { .init(host: $0.host, name: $0.name, icon: pinIcons[$0.host].flatMap(ImportFlow.shown), on: pinned.contains($0.host)) },
                                swatches: SpaceTheme.presets.map { [$0.colors.first ?? "#808080", $0.colors.count > 1 ? $0.colors[1] : $0.colors.first ?? "#808080"] }, swatch: swatch,
                                layouts: AddressBarPlacement.allCases.map { .init(id: $0.rawValue, title: $0.title, detail: $0.detail) }, layout: settings.addressBarPlacement.rawValue,
                                palette: DesktopPalette(theme: shared.store.focusedSpace.theme, systemDark: systemDark))

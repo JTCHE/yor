@@ -1,6 +1,8 @@
 // The shell behind the interface: desktop/shell/Shell.swift through the engine. `ShellState` and `Command` are its
 // ShellState and ShellCommand.
 export interface Row {
+  /** The Chromium folder its page loads in; none: Default's. */
+  profile?: string;
   id: string; title: string; url?: string; folder: boolean; children: Row[];
   expanded?: boolean; unread?: boolean; audible?: boolean; muted?: boolean; /** Its page uses the camera or microphone. */ recording?: boolean; away?: boolean; renamed?: boolean;
   /** A live folder. `icon`: its plugin's, in pluginIcons; `status`: the line in it while it is open with no tabs. */
@@ -196,6 +198,8 @@ export interface ShellState {
   panes?: PanesState;
   /** The panes just told go to their places over 0.2 s: `n` is new each time. */
   library?: LibraryState;
+  /** The icons that came since the start: a number that is new each time, by tab, host and profile. */
+  icons?: Record<string, number>;
   slide?: { n: number; curve: number[] };
   peek?: PeekState;
   update?: UpdateState; updateCard?: { title: string; subtitle: string };
@@ -265,6 +269,8 @@ export interface HomeState {
   tip?: { keys: string[]; text: string }; menu: HomeRow[]; corner: HomeRow[];
   /** `data`: a JPEG in base64, while asked for. */
   background?: { kind: string; colors: string[]; file?: string; data?: string };
+  /** The search and nothing else: a window with no tab. */
+  alone?: boolean;
 }
 export interface Place { x: number; y: number; width: number; height: number }
 export interface BarItem { kind: "back" | "forward" | "reload" | "extension" | "toggleSidebar" | "sites" | "addSplit" | "options" | "close" | "none"; enabled: boolean; id?: string; onHover: boolean }
@@ -333,6 +339,7 @@ export type Command =
   | { do: "routes"; title: string; id?: string; url?: string }
   /** `title`: close, remove the alias `name`, or save it, in place of `path`'s, for the address `url` or the script `text`. */
   | { do: "quickActions"; title: string; name?: string; path?: string; url?: string; text?: string }
+  | { do: "iconWanted"; url: string; id?: string }
   | { do: "address"; id?: string; title?: string } | { do: "essentials"; title?: "all" }
   | { do: "linkHandlers"; title: string; url?: string; n?: number }
   | { do: "blockLists"; title: string; url?: string; on?: boolean }

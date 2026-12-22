@@ -391,10 +391,13 @@ final class ImportFlow {
 
     // MARK: State
 
+    /// An icon as the other browser had it, for the interface.
+    static func shown(_ icon: Data) -> String? { SiteIcon.mediaType(of: icon).map { "data:\($0);base64," + icon.base64EncodedString() } }
+
     private func icon(_ path: String?) -> String? {
         guard let path else { return nil }
         if let known = icons[path] { return known }
-        let made = (try? Data(contentsOf: URL(fileURLWithPath: path))).flatMap { FaviconCache.png($0) }.map { "data:image/png;base64," + $0.base64EncodedString() }
+        let made = (try? Data(contentsOf: URL(fileURLWithPath: path))).flatMap(Self.shown)
         icons[path] = made
         return made
     }
