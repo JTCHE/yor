@@ -34,6 +34,7 @@
   import Dialog from "./Dialog.svelte";
   import Permission from "./Permission.svelte";
   import Essentials from "./Essentials.svelte";
+  import ShareCra from "./ShareCra.svelte";
   import LoadingBar from "./LoadingBar.svelte";
   import ProfileDialog from "./ProfileDialog.svelte";
   import SiteControls from "./SiteControls.svelte";
@@ -244,7 +245,7 @@
   const peekEasel = $derived(shell?.easels?.find((e) => e.page === shell?.peek?.id));
   const away = (id: string) => shell?.elsewhere.includes(id) ?? false;
   const colours = $derived(space && coloursOf(space));
-  const busy = $derived(!!menu || !!shell?.page?.history || !!picking || !!media || !!shell?.makingSpace || !!shell?.settings || !!shell?.importing || !!shell?.update || !!shell?.dialog || !!shell?.essentials || !!shell?.profileDialog || !!shell?.switcher || !!shell?.theme || !!shell?.siteControls || !!shell?.ring || !!shell?.little?.menu || !!shell?.little?.extensionsOpen);
+  const busy = $derived(!!menu || !!shell?.page?.history || !!picking || !!media || !!shell?.makingSpace || !!shell?.settings || !!shell?.importing || !!shell?.update || !!shell?.dialog || !!shell?.essentials || !!shell?.shareCra || !!shell?.profileDialog || !!shell?.switcher || !!shell?.theme || !!shell?.siteControls || !!shell?.ring || !!shell?.little?.menu || !!shell?.little?.extensionsOpen);
   const over = $derived(!!shell?.bar || busy);
   /** The page has the whole screen: the interface comes over it for a toast, and shows nothing else. */
   const full = $derived(!!shell?.page?.full && !over);
@@ -338,9 +339,13 @@
     if (event.type === "mouseup") pager.step(event.button === 3 ? -1 : 1);
   }
 
+  /** [LaunchShimmer] The band that rises up the window as Cra starts, over the page too. */
+  let rising = $state(false);
+  $effect(() => { if (shell?.launches) { rising = moves(); send({ do: "launched" }); } });
+
   // The page is over the interface but while something of the interface's opens over it.
   // An easel in a Peek is the interface's own, over the page as well.
-  const front = $derived(over || !!peek?.easel);
+  const front = $derived(over || !!peek?.easel || rising);
   $effect(() => { if (front) { send({ do: "overlay", on: true }); return () => send({ do: "overlay", on: false }); } });
 
   // The engine lays the real page over this box, and drags the window by the title bar.
@@ -556,12 +561,14 @@
     {#if menu}<Menu {...menu} {send} pick={pickIcon} close={closeMenu} />{/if}
     {#if picking && picked}<IconPicker {...picking} {...picked} {send} close={() => (picking = undefined)} />{/if}
     {#if shell.update}<Update update={shell.update} {send} />{/if}
+    {#if shell.shareCra}<ShareCra share={shell.shareCra} {send} />{/if}
     {#if shell.essentials}<Essentials rows={shell.essentials} {send} />{/if}
     {#if shell.profileDialog}<ProfileDialog asked={shell.profileDialog} spaces={shell.spaces} profiles={shell.profiles ?? []} {send} />{/if}
     {#if shell.dialog}{#key shell.dialog.title}<Dialog dialog={shell.dialog} {send} />{/key}{/if}
     <Tips off={over || !!drag.id} cards={!!shell.tabCards} edge={reveal ? column : beside ? width + off : 0} width={around} height={tall} {cover} />
     {#if shell.tabCards && beside && !reveal}<TabCard off={over || !!drag.id} rows={anyRow} picks={shell.picks?.ids ?? []} renaming={shell.renaming} open={space.selectedTab} splits={!!row} blank={!!shell.standalone} x={off + width} height={tall} {cover} {send} />{/if}
     {#if shell.toast}{#key shell.toast.n}<output {@attach cover()} in:fade={{ duration: 120 }} out:fade={{ duration: 180 }}>{#if shell.toast.tab}<button onclick={() => send({ do: "library", title: "view", id: shell!.toast!.tab })}>{shell.toast.text}</button>{:else if shell.toast.updates}<button onclick={() => send({ do: "update", title: "banner" })}>{shell.toast.text}</button>{:else}{shell.toast.text}{/if}</output>{/key}{/if}
+    {#if rising}<div class="shimmer" onanimationend={() => (rising = false)}></div>{/if}
     {#if shell.caption}<WindowButtons dark={space.palette.dark} bar={corner?.bar} {told} {send} />{/if}
   </div>
 {/if}
@@ -589,6 +596,9 @@
   main.bare { box-shadow: none; }
   main.blank { background: var(--emptyCard); }
   .over { position: absolute; inset: 0; }
+  /* [LaunchShimmer]: as tall as the window, 42 % white in its middle, 0.4 s easing out. */
+  .shimmer { position: absolute; z-index: 20; inset: 0; pointer-events: none; background: linear-gradient(rgb(255 255 255 / 0), rgb(255 255 255 / 0.42), rgb(255 255 255 / 0)); animation: rise 0.4s cubic-bezier(0.333, 0.667, 0.667, 1) both; }
+  @keyframes rise { from { transform: translateY(100%); } to { transform: translateY(-100%); } }
   .strip { position: absolute; top: 0; right: 0; }
   .under { position: absolute; inset: 46px 0 0; --contentInset: 0px; --pageTop: 0px; --hangTop: 12px; pointer-events: none; }
   .under > :global(*) { pointer-events: auto; }

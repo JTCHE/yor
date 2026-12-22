@@ -52,6 +52,20 @@ void AppIcons() {
   Expect(Send(R"({"do":"closeSettings"})"), "closed");
 }
 
+// Settings' first tab: the member card. Share Cra, and the shimmer as Cra starts.
+void MemberCard() {
+  Expect(Send(R"({"do":"openSettings","title":"sync"})") && Has("\"nickname\":\"") && Has("\"since\":\""), "the first tab has the member card");
+  const std::string since = state.substr(state.find("\"nickname\":"), 40);
+  Expect(Send(R"({"do":"memberCard","title":"name","text":"  Ada   Lovelace "})") && Has("\"name\":\"Ada Lovelace\"") && Has("\"chosen\":\"Ada Lovelace\"") && Has("\"title\":\"Ada\""), "a name of one's own, on the tab too");
+  Expect(Send(R"({"do":"memberCard","title":"name","text":" "})") && Has("\"chosen\":\"\"") && Has(since), "none: the same card as before");
+  orders.clear();
+  Expect(!Send(R"({"do":"memberCard","title":"save","text":"bm90IGEgcGljdHVyZQ=="})") && Send(R"({"do":"memberCard","title":"save","text":"iVBORw0KGgo="})") &&
+             orders.find("My Cra Card.png") != std::string::npos && orders.find("\"n\":2") != std::string::npos, "its picture is saved where one says");
+  Expect(Send(R"({"do":"closeSettings"})") && !Has("\"nickname\":\""), "closed");
+  Expect(Perform("shareCra") && Has("move-from-arc") && Send(R"({"do":"shareCra"})") && !Has("move-from-arc"), "Share Cra");
+  Expect(Has("\"launches\":true") && Send(R"({"do":"launched"})") && !Has("\"launches\":true"), "the shimmer rises once");
+}
+
 void PageCommands() {
   Tab("Quoted");
   orders.clear();
@@ -159,6 +173,7 @@ void Commands() {
   PageCommands();
   Troubleshooting();
   AppIcons();
+  MemberCard();
   PinnedAway();
   SomeWindows();
   BarsRow();

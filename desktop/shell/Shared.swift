@@ -92,6 +92,8 @@ final class Shared {
     /// Goes up as Cra is put among the login items or taken off.
     var loginTurns = 0
     var appIconTurns = 0
+    /// The last run's windows, on their way as Cra starts.
+    @ObservationIgnored var launching: Set<UUID> = []
     /// What the engine told of the profiles it has loaded, by folder.
     var kept: [String: ProfileKept] = [:]
     /// The plugins' requests the engine makes, and whether it does.
@@ -188,11 +190,14 @@ final class Shared {
             barComing.insert(session.id)
         }
         if barComing.remove(session.id) != nil { shell.within { shell.openBar(.newTab) } }
+        shell.launches = LaunchShimmer.plays(launching: first || launching.remove(session.id) != nil, onboarding: shell.importFlow != nil,
+                                             enteringFullScreen: store.window(session.id).fullScreen, reduceMotion: false)
         if first, !incognito { loadPinnedTabs(in: session.id) }
         // The last run's others.
         if first, !incognito {
             for w in store.prefs.windows where w.id != session.id && !coming.contains(w.id) && !w.isIncognito {
                 coming.append(w.id)
+                launching.insert(w.id)
                 order("newWindow", in: session.id)
             }
         }

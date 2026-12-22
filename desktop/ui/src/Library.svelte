@@ -70,6 +70,7 @@
       </button>
     {/each}
     <button class="back" data-control aria-label={t("Exit the Library")} {@attach tip(() => ({ text: t("Exit the Library"), keys: t("Esc") }))} onclick={() => act("leave")}><Icon name="back" line={1.6} /></button>
+    <button class="back gift" data-control aria-label={t("Share Cra with a friend")} {@attach tip(() => ({ text: t("Share Cra with a friend") }))} onclick={() => send({ do: "shareCra", title: "open" })}><Icon name="gift" line={1.5} /></button>
   </div>
   <div class="page">
     {#if library.page === "spaces"}<SpaceCards {shell} {send} {open} />
@@ -139,6 +140,7 @@
   .tile b.gone { opacity: 0; transition-duration: 0.1s; }
   .tile[aria-selected="true"] b { color: rgb(var(--i) / 0.85); }
   .back { position: absolute; left: 8px; bottom: 8px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: var(--secondary); transition: background 0.15s; }
+  .gift { left: auto; right: 8px; }
   .back:hover { background: var(--hover); }
   .page { position: relative; display: flex; flex-direction: column; flex: 1; min-width: 0; }
   .head { display: flex; gap: 3px; flex: none; height: 36px; margin: 10px 8px 0 7px; }

@@ -1,5 +1,7 @@
+import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { UpdateState } from "../src/host";
+import { onCard, tilted } from "../src/memberCard";
 import { theWindow } from "./window";
 
 const ready: UpdateState = {
@@ -53,6 +55,65 @@ describe("App Icon", () => {
     show({ current: "custom", name: "Your own icon", own: "AAAA" });
     [...document.querySelectorAll<HTMLElement>("[aria-label='Your own icon'] button")].find((b) => b.textContent === "Remove")!.click();
     expect(w.last("appIcon")).toEqual({ do: "appIcon", title: "remove" });
+  });
+});
+
+describe("the member card and Share Cra", () => {
+  const w = theWindow();
+  const card = { name: "Ada Lovelace", nickname: "Plucky Skipper", since: "1 Dec 2026", theme: 1, stamps: [{ over: "EARLY", number: "’26" }], chosen: "", account: "Ada Lovelace" };
+  const show = () => w.retell((s) => ({ ...s, settings: { page: "sync", tab: "sync", tabs: [{ id: "sync", title: "Ada", first: "sync", pages: [] }], sections: [], card, asksDefault: true } }));
+  const press = (label: string) => { (document.querySelector<HTMLElement>(`[aria-label="${label}"]`) ?? [...document.querySelectorAll("button")].find((b) => b.textContent === label))!.click(); flushSync(); };
+  const pens = () => {
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement) { return this.isConnected ? null : new Proxy({ measureText: () => ({ width: 40 }), createLinearGradient: () => ({ addColorStop() {} }) } as Record<string, unknown>, { get: (o, k: string) => o[k] ?? (() => {}), set: () => true }); } as never;
+    HTMLCanvasElement.prototype.toDataURL = () => "data:image/png;base64,iVBORcard";
+  };
+  it("saves the card's picture and names it", () => {
+    pens();
+    show();
+    expect(document.querySelector<HTMLImageElement>(".place img")!.alt).toBe("Ada Lovelace, Plucky Skipper, 1 Dec 2026");
+    press("Save your card as a picture");
+    expect(w.last("memberCard")).toEqual({ do: "memberCard", title: "save", text: "iVBORcard" });
+    press("Edit the name on your card");
+    const field = document.querySelector<HTMLInputElement>("[aria-label='Full name']")!;
+    expect(field.placeholder).toBe("Ada Lovelace");
+    field.value = "Ada";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    press("Done");
+    expect(w.last("memberCard")).toEqual({ do: "memberCard", title: "name", text: "Ada" });
+    expect(document.querySelector("[aria-label='Full name']")).toBeNull();
+    press("Make Cra your default");
+    expect(w.last("memberCard")).toEqual({ do: "memberCard", title: "default" });
+    press("Share Cra");
+    expect(w.last("shareCra")).toEqual({ do: "shareCra", title: "open" });
+  });
+  it("turns toward the pointer, and is flat for less motion", () => {
+    expect(tilted(240, 0, false)).toEqual({ yaw: 2, pitch: 2, scale: 1.05, x: 1, y: 0, on: true });
+    expect(tilted(240, 0, true)).toEqual({ yaw: 0, pitch: 0, scale: 1, x: 0.5, y: 0.5, on: true });
+    expect([onCard(-5, 100, false), onCard(-5, 100, true), onCard(-20, 100, true)]).toEqual([false, true, false]);
+  });
+  it("shares Cra's link", async () => {
+    const wrote: string[] = [];
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (s: string) => void wrote.push(s) } });
+    w.retell((s) => ({ ...s, shareCra: { message: "Here’s a link", link: "https://crabrowser.app/x" } }));
+    expect(w.last("overlay")).toEqual({ do: "overlay", on: true });
+    press("COPY LINK");
+    await vi.waitFor(() => expect(document.querySelector(".ticket .foot")!.textContent).toBe("COPIED!"));
+    expect(wrote).toEqual(["https://crabrowser.app/x"]);
+    w.key("Escape", 27, {}, document.querySelector(".sheet")!);
+    expect(w.last("shareCra")).toEqual({ do: "shareCra" });
+  });
+  it("raises the launch's shimmer once, over the page, and none for less motion", () => {
+    // The tests' window asks for less motion.
+    w.retell((s) => ({ ...s, launches: true }));
+    expect(w.last("launched")).toEqual({ do: "launched" });
+    expect(document.querySelector(".shimmer")).toBeNull();
+    window.matchMedia = (() => ({ matches: false, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+    w.retell((s) => ({ ...s, launches: true }));
+    expect(w.last("overlay")).toEqual({ do: "overlay", on: true });
+    document.querySelector(".shimmer")!.dispatchEvent(new Event("animationend"));
+    flushSync();
+    expect(document.querySelector(".shimmer")).toBeNull();
+    expect(w.last("overlay")).toEqual({ do: "overlay", on: false });
   });
 });
 

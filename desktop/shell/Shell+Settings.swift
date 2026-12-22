@@ -29,6 +29,9 @@ struct SettingsState: Encodable {
     var routes: RoutesState?
     var quickActions: QuickActionsState?
     var appIcon: AppIconState?
+    var card: DesktopMemberCard?
+    /// The banner over it: Cra isn't the default browser.
+    var asksDefault: Bool?
     /// What the search finds, once something is typed.
     var found: [DesktopSettings.Found]?
     /// The row a pick went to, lit for a moment: `n` is new each time.
@@ -39,11 +42,12 @@ struct SettingsState: Encodable {
 extension Shell {
     var settingsState: SettingsState? {
         guard let page = settingsPage else { return nil }
-        return SettingsState(page: page, tab: page.tab.rawValue, tabs: DesktopSettings.tabs(fullName: store.settings.memberName ?? "", toolbar: store.settings.addressBarPlacement == .toolbar),
+        return SettingsState(page: page, tab: page.tab.rawValue, tabs: DesktopSettings.tabs(fullName: memberName, toolbar: store.settings.addressBarPlacement == .toolbar),
                              sections: sections(page, store.settings), shortcuts: page == .shortcuts ? shortcutRows : nil,
                              priorities: page == .shortcuts ? ShortcutPriority.allCases.map { .init(id: $0, title: $0.title, subtitle: $0.subtitle) } : nil,
                              engines: page == .profiles ? enginesState : nil, profiles: page == .profiles ? profilesState : nil, blockLists: blockListsState, keepActive: keepActiveState, linkHandlers: linkHandlersState, routes: routesState, quickActions: quickActionsState,
                              appIcon: page == .appIcon && shared.appIconTurns >= 0 ? AppIcon.state : nil,
+                             card: page == .sync ? memberCard : nil, asksDefault: page == .sync && !shared.isDefaultBrowser ? true : nil,
                              found: settingsQuery.isEmpty ? nil : foundSettings, lit: settingsLit)
     }
 
@@ -56,7 +60,7 @@ extension Shell {
     }
 
     private var foundSettings: [DesktopSettings.Found] {
-        DesktopSettings.search(settingsQuery, fullName: store.settings.memberName ?? "", all: { self.sections($0, DesktopSettings.unfolded(self.store.settings)) }, shown: { self.sections($0, self.store.settings) })
+        DesktopSettings.search(settingsQuery, fullName: memberName, all: { self.sections($0, DesktopSettings.unfolded(self.store.settings)) }, shown: { self.sections($0, self.store.settings) })
     }
 
     private var system: DesktopSettings.System {

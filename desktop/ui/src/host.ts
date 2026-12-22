@@ -49,6 +49,8 @@ export interface Swatch { id: string; css: string }
 export interface PicksState { ids: string[]; today: PickedRow[][]; pinned: PickedRow[][] }
 export interface PickedRow { action: string; title: string; off?: boolean }
 /** The rows of the space's menu wherever it opens (Shell+SpaceMenu.swift), and its Search Engine: `engine`, or `usual`. */
+/** DesktopMemberCard.swift. */
+export interface MemberCardState { name: string; nickname: string; since: string; theme: number; stamps: { over?: string; number: string; under?: string }[]; chosen: string; account: string }
 /** Shell+AppIcon.swift. */
 export interface AppIconChoice { id: string; name: string; label: string }
 export interface AppIconState { current: string; name: string; marks: AppIconChoice[]; readyMade: AppIconChoice[]; sizes: number[]; /** A PNG in base64. */ own?: string }
@@ -192,6 +194,8 @@ export interface SettingsState {
   routes?: RoutesState;
   quickActions?: QuickActionsState;
   appIcon?: AppIconState;
+  card?: MemberCardState;
+  asksDefault?: boolean;
   engines?: EnginesState; profiles?: ProfilesState;
   page: string; tab: string; tabs: { id: string; title: string; first: string; pages: { id: string; title: string }[] }[];
   sections: { title?: string; rows: SettingRow[]; footnote?: string; buttons?: { value: string; title: string }[] }[];
@@ -280,6 +284,10 @@ export interface ShellState {
   /** A share link in the making: each picture is drawn at its size and given back. */
   easelShrink?: { n: number; pictures: { file: string; path: string; side: number }[] };
   essentials?: { title: string; detail: string; keys: string[] }[];
+  /** "Share Cra with a friend" is open. */
+  shareCra?: { message: string; link: string };
+  /** The window comes up as Cra starts: the shimmer rises, once. */
+  launches?: boolean;
 }
 /** A row of the "⋯" menu; without an action a menu, a page to open or a line that only says something. */
 export interface AppMenuRow { action?: string; title: string; url?: string; keys?: string; on?: boolean; off?: boolean; under?: AppMenuRow[][] }
@@ -378,6 +386,8 @@ export type Command =
   /** `title`: close, remove the alias `name`, or save it, in place of `path`'s, for the address `url` or the script `text`. */
   /** `title`: the icon, `paths`: its PNGs in base64, at `sizes`; "remove": the person's own. */
   | { do: "appIcon"; title: string; paths?: string[] }
+  | { do: "memberCard"; title: "name" | "save" | "default"; text?: string }
+  | { do: "shareCra"; title?: "open" } | { do: "launched" }
   | { do: "quickActions"; title: string; name?: string; path?: string; url?: string; text?: string }
   | { do: "iconWanted"; url: string; id?: string }
   | { do: "address"; id?: string; title?: string } | { do: "essentials"; title?: "all" }

@@ -2349,6 +2349,27 @@
 "Replace this screenshot with the live website?" = "Remplacer cette capture par le site en direct ?";
 "See an up-to-date, interactive view of whatever you've captured. This does not work on all sites. You can always flip back to the screenshot from this menu." = "Affichez une vue à jour et interactive de ce que vous avez capturé. Cela ne fonctionne pas sur tous les sites. Vous pouvez revenir à la capture à tout moment depuis ce menu.";
 
+/* MemberCardView.swift */
+"Cra isn’t your default browser." = "Cra n’est pas votre navigateur par défaut.";
+"Make Cra your default" = "Utiliser Cra par défaut";
+"Save your card as a picture" = "Enregistrer votre carte en image";
+"Copy your card" = "Copier votre carte";
+"Edit the name on your card" = "Modifier le nom sur votre carte";
+"Name on your card" = "Nom sur votre carte";
+"Full name" = "Nom complet";
+"Reset" = "Réinitialiser";
+"Use your account’s full name" = "Utiliser le nom complet de votre compte";
+"OPEN\nSOURCE" = "OPEN\nSOURCE";
+"EARLY" = "PIONNIER";
+"Share Cra with a Friend" = "Partager Cra avec un proche";
+"Share Cra with a friend" = "Partager Cra avec un proche";
+"Share Cra" = "Partager Cra";
+"Cra is free and open source, and it grows by word of mouth. Know someone who’d like it? Send them the link." = "Cra est gratuit et open source, et se fait connaître de bouche à oreille. Il plairait à quelqu’un ? Envoyez-lui le lien.";
+"Share Cra\nwith a friend" = "Partager Cra\navec un proche";
+"Thanks for sharing Cra!" = "Merci de partager Cra !";
+"COPY LINK" = "COPIER LE LIEN";
+"COPIED!" = "COPIÉ !";
+
 /* AppIconPicker.swift */
 "Your own icon" = "Votre propre icône";
 "%@ app icon" = "Icône %@";

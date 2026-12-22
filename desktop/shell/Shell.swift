@@ -89,6 +89,10 @@ struct ShellCommand: Decodable {
         case routes, quickActions
         /// Shell+AppIcon.swift.
         case appIcon
+        /// Shell+Member.swift.
+        case memberCard, shareCra
+        /// The launch's shimmer has begun: once a window.
+        case launched
         /// A sheet (Shell+Dialog.swift): its button `n` pressed, `title` in its field. From the engine: an extension install
         /// asked about, and no more.
         case dialog, installAsked, installWithdrawn
@@ -364,6 +368,9 @@ struct ShellState: Encodable {
     var update: DesktopUpdate.Window?
     var updateCard: DesktopUpdate.Banner?
     var essentials: [Shell.EssentialRow]?
+    var shareCra: ShareCraState?
+    /// It comes up as Cra starts (LaunchShimmer.plays).
+    var launches: Bool?
     /// The open tab's load, in milliseconds since 1970: the loading bar.
     var loadingSince: Double?
     /// DesktopIconTurns: the icons that came, by tab, host and profile.
@@ -410,6 +417,8 @@ final class Shell {
     var quickActionProblem: String?
     var quickActionsTaken = 0
     var showsEssentials = false
+    var sharesCra = false
+    var launches = false
     var staysOnTop = false
     /// It is about to fill the screen, as it did when Cra quit.
     @ObservationIgnored var fillsScreen = false
@@ -583,7 +592,7 @@ final class Shell {
            hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, moveTo: moveTargets,
            newTabBelow: store.settings.newTabButtonAtTop ? nil : true, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
             stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, swipeOff: store.settings.swipeBetweenSpaces ? nil : true, tabCards: store.settings.tabHoverCard ? true : nil, tipKeys: tipKeys, picks: picksState, groups: groupsState, player: playerState, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true,
-           appMenu: appMenu, reloadMenu: reloadMenu, editAddress: editAddress, update: updateWindow, updateCard: incognito ? nil : shared.updates.banner, essentials: essentials, loadingSince: store.selectedTabID.flatMap { pageNavs[$0]?.since }, icons: shared.icons.turns)
+           appMenu: appMenu, reloadMenu: reloadMenu, editAddress: editAddress, update: updateWindow, updateCard: incognito ? nil : shared.updates.banner, essentials: essentials, shareCra: sharesCra ? .init() : nil, launches: launches ? true : nil, loadingSince: store.selectedTabID.flatMap { pageNavs[$0]?.since }, icons: shared.icons.turns)
     }
 
     /// A Little Window's: no tabs, and the space "Open in" names for its colours.
@@ -804,6 +813,9 @@ final class Shell {
         case .routes: return run(routes: command)
         case .quickActions: return run(quickActions: command)
         case .appIcon: return run(appIcon: command)
+        case .memberCard: return run(memberCard: command)
+        case .shareCra: return run(shareCra: command)
+        case .launched: launches = false
         case .address: return run(address: command)
         case .importing: return run(importing: command)
         case .engineVersion:

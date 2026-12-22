@@ -7,6 +7,7 @@ Object.assign(process.env, { XDG_DATA_HOME: share, CRA_TEST_EXPORT_DATA: "1" });
 
 test("troubleshooting_test", async () => {
   const ui = await start();
+  await until("the launch's shimmer has gone by", () => ui.eval(`!document.querySelector(".shimmer")`));
   const tell = (command) => ui.eval(`window.chrome.send("cra", [${JSON.stringify(JSON.stringify(command))}])`);
   await tell({ do: "openSettings", title: "appIcon" });
   await until("Settings > App icon has its tiles", () => ui.eval(`document.querySelectorAll("[role=radio][aria-label$='app icon'] img").length === 14 && [...document.querySelectorAll("[role=radio] img")].every((i) => i.naturalWidth > 0)`));
@@ -25,7 +26,22 @@ test("troubleshooting_test", async () => {
   await ui.click("[data-row=about] button");
   await until("a click copies the version", () => ui.eval(`document.body.innerText.includes("Cra version copied to clipboard")`));
   picture("about");
+  await tell({ do: "openSettings", title: "sync" });
+  await until("the first tab has the member card", () => ui.eval(`document.querySelector(".place img")?.naturalWidth === 480`));
+  await sleep(300);
+  picture("card");
+  await ui.click("[aria-label='Copy your card']");
+  await until("the card's picture is copied", () => ui.eval(`navigator.clipboard.read().then((all) => all[0].types.includes("image/png"))`));
+  await ui.click("[aria-label='Save your card as a picture']");
+  await until("and saved, 480 by 720", () => { const png = readFileSync(`${out}/data/card.png`); return png.readUInt32BE(16) === 480 && png.readUInt32BE(20) === 720; });
   await tell({ do: "closeSettings" });
+  await tell({ do: "perform", title: "shareCra" });
+  await until("Share Cra has its ticket", () => ui.eval(`document.querySelector(".ticket a")?.textContent.includes("crabrowser.app")`));
+  await sleep(300);
+  picture("share");
+  await ui.click(".ticket .foot button");
+  await until("its link is copied", () => ui.eval(`navigator.clipboard.readText().then((s) => s.includes("move-from-arc"))`));
+  await tell({ do: "shareCra" });
   await tell({ do: "perform", title: "exportDiagnostics" });
   await until("the diagnostics are a zip", () => statSync(`${out}/data/diagnostics.zip`).size > 500 && readFileSync(`${out}/data/diagnostics.zip`).includes("/cra.log"));
   await quit();

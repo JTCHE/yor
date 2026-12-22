@@ -259,5 +259,37 @@
 			<string>Il s’ouvre comme nouvel easel dans cet espace, avec %lld éléments. Vos modifications restent sur cet ordinateur.</string>
 		</dict>
 	</dict>
+	<key>MONTHS</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>MOIS</string>
+			<key>other</key>
+			<string>MOIS</string>
+		</dict>
+	</dict>
+	<key>YEARS</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>AN</string>
+			<key>other</key>
+			<string>ANS</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

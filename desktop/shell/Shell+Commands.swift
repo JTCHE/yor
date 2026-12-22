@@ -5,7 +5,7 @@ import Foundation
 extension Shell {
     static let moreCommands: Set<String> = [
         "copyURLQuote", "pasteAndGo", "editTheme", "renameSpace", "deleteSpace", "muteTab", "resetSpaceTabs", "stayOnTop", "quickActions",
-        "setDefaultBrowser", "essentialShortcuts", ChatGPTCommandBar.actionID,
+        "setDefaultBrowser", "essentialShortcuts", "shareCra", ChatGPTCommandBar.actionID,
     ]
 
     func perform(more id: String, current: UUID?) -> Bool {
@@ -28,6 +28,14 @@ extension Shell {
             open(settings: .commandBar)
             showsQuickActions = true
         case "setDefaultBrowser": shared.tellEngine("defaultBrowser", n: 1)
+        // On a normal window, as the Mac's.
+        case "shareCra":
+            guard !standalone, little == nil else {
+                shared.perform(id, inBrowserFrom: self)
+                break
+            }
+            sharesCra = true
+            order("focusInterface")
         case "essentialShortcuts":
             showsEssentials = true
             order("focusInterface")
