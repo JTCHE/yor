@@ -2,11 +2,12 @@
      there, and held over one opens it. -->
 <script lang="ts">
   import { rowFrom } from "./drop";
+  import { spaceIdle, tip } from "./hangs";
   import type { Command, Row, ShellState, Space } from "./host";
   import SpaceIcon from "./SpaceIcon.svelte";
   import { drag, endDrag } from "./TabRow.svelte";
 
-  let { spaces, space, find, menu, send }: { spaces: ShellState["spaces"]; space: Space; find: (id: string) => Row | undefined; menu: (s: Space, x: number, y: number) => void; send: (c: Command) => void } = $props();
+  let { spaces, space, find, menu, keys, profile, send }: { keys?: Record<string, string>; /** Its profile's name. */ profile: (s: Space) => string | undefined; spaces: ShellState["spaces"]; space: Space; find: (id: string) => Row | undefined; menu: (s: Space, x: number, y: number) => void; send: (c: Command) => void } = $props();
 
   /** The space held: from which cell and over which one, and how far it follows the pointer. */
   let held = $state<{ id: string; from: number; to: number; x: number; moved: boolean; lands: boolean }>();
@@ -66,7 +67,7 @@
 <div class="dock">
   {#each spaces as s, i (s.id)}
     <button class={["space", { current: s.id === space.id, dot: !s.emoji && !s.symbol && !s.image, dark: space.palette.dark, target: target === s.id, held: held?.moved && held.id === s.id, slides: held?.moved && (held.id !== s.id || held.lands) }]}
-      data-icon="dock {s.id}" title={s.title} aria-label={s.title} style:translate={shift(s.id, i)}
+      data-icon="dock {s.id}" {@attach tip(() => ({ text: s.title, badge: profile(s), keys: keys?.[`space${i + 1}`], at: "above", ms: spaceIdle }))} aria-label={s.title} style:translate={shift(s.id, i)}
       onpointerdown={(e) => press(e, s.id, i)} oncontextmenu={(e) => { e.preventDefault(); menu(s, e.clientX, e.clientY); }}
       ondragover={(e) => over(e, s)} ondragleave={leave} ondrop={(e) => drop(e, s)}
       onclick={() => { if (just) just = false; else send({ do: "focusSpace", id: s.id }); }}>{#if s.emoji || s.symbol || s.image}<SpaceIcon icon={s} size={11} picture={16} />{/if}</button>

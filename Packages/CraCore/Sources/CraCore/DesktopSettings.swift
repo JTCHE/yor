@@ -176,7 +176,7 @@ public enum DesktopSettings {
         case .pages: [(nil, ["boostsEnabled"])]
         case .addressBar: [(nil, ["toolbarShowsFullURL"])]
         case .sidebar: [(nil, ["spaceHeader", "floatingSidebarOutline", "revealHiddenSidebarAtOnce", "libraryClickBesideCloses"]), ("Favorites", ["favoritesPerRow", "stretchLastFavoritesRow"]),
-                        ("Folders", ["folderCards", "showLoadedTabsInClosedFolders"]), ("Tabs", ["tabColors", "swipeBetweenSpaces"])]
+                        ("Folders", ["folderCards", "showLoadedTabsInClosedFolders"]), ("Tabs", ["tabColors", "tabHoverCard", "swipeBetweenSpaces"])]
         case .commandBar: [(nil, ["commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"])]
         case .behavior: [(nil, ["reuseExistingTabs", "sharedFavorites", "autoArchiveToast", "followSidebarOrderOnClose", "sidebarCloseDirection", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection",
                                 "recentTabsInCurrentSpace", "resetPinnedTabsOnLaunch", "loadPinnedTabsOnLaunch", "renamedPinnedTabsShowPage"]),
@@ -253,6 +253,7 @@ public enum DesktopSettings {
                 return true
             }, range: [FavoritesLayout.perRowRange.lowerBound, FavoritesLayout.perRowRange.upperBound])
         case "stretchLastFavoritesRow": .toggle("Stretch the last row of favorites", "A short last row of favorites fills the width.", \.stretchLastFavoritesRow)
+        case "tabHoverCard": .toggle("Tab card on hover", "Hover a tab for a card with its name and quick actions.", \.tabHoverCard)
         case "tabColors": .toggle("Tab colors", "Right-click a tab ▸ Tab Color tints its row.", \.tabColors)
         case "swipeBetweenSpaces": .toggle("Swipe between spaces in the sidebar", "Two fingers across the sidebar go from space to space.", \.swipeBetweenSpaces)
         case "folderCards": .toggle("Open folders on cards", "An open folder sits on a colored card, as in Dia.", \.folderCards)

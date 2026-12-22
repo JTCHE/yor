@@ -300,6 +300,10 @@ struct ShellState: Encodable {
     var favoritesPerRow: Int?
     var stretchesFavorites: Bool?
     var swipeOff: Bool?
+    /// Settings ▸ Tab card on hover.
+    var tabCards: Bool?
+    /// The keys help shows, by command, as menus write them.
+    var tipKeys: [String: String]?
     var picks: PicksState?
     var groups: GroupsState?
     /// The window's buttons are Windows' own (DesktopWindowButtons), not the Mac's circles.
@@ -514,7 +518,7 @@ final class Shell {
            panes: panesState, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url, profile: profileFolder(of: $0.source)) } + littleLeaving, importing: importFlow?.state(systemDark: systemDark), dialog: asking.map { $0.dialog.look(held: $0.held) }, profiles: profileRows, profileDialog: profileDialogState, pops: pops, home: homeState, slide: slide, boost: boostState, boosted: isBoosted ? true : nil, page: pageExtras, back: goesBack(shownPage, nav), forward: nav.forward, loading: nav.loading,
            hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, moveTo: moveTargets,
            newTabBelow: store.settings.newTabButtonAtTop ? nil : true, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
-            stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, swipeOff: store.settings.swipeBetweenSpaces ? nil : true, picks: picksState, groups: groupsState, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true,
+            stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, swipeOff: store.settings.swipeBetweenSpaces ? nil : true, tabCards: store.settings.tabHoverCard ? true : nil, tipKeys: tipKeys, picks: picksState, groups: groupsState, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true,
            appMenu: DesktopAppMenu.groups.map { $0.map { item in .init(action: item.action, title: item.title, keys: (item.action == DesktopAppMenu.quit ? quitKeys : shortcut(item.action))?.display) } })
     }
 

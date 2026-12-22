@@ -33,6 +33,12 @@ extension Shell {
     func offers(_ id: String) -> Bool { Self.offers(id, store: store) }
 
     /// The command's keys on this keyboard.
+    /// What the sidebar's help shows keys for: a space of the dock, the Library, and Close on the open tab.
+    var tipKeys: [String: String] {
+        let ids = store.spaceOrder.indices.prefix(9).map { "space\($0 + 1)" } + ["openLibrary", "closeTab", "clearToday"]
+        return Dictionary(uniqueKeysWithValues: ids.compactMap { id in shortcut(id).map { (id, $0.display) } })
+    }
+
     func shortcut(_ id: String) -> DesktopKeys.Press? { bindings.action(id)?.primary.map(DesktopKeys.press) }
 
     /// Where a key press comes from (cra_shell.h).

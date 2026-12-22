@@ -41,6 +41,9 @@ public struct DesktopPalette: Codable, Equatable, Sendable {
     public var addFill, addInk, railLines, railInside: String
     /// A folder's glyph: its outline, its front and its back.
     public var folderTint, folderFill, folderBack: String
+    /// A help bubble in the space's colours, light or dark with the window and not the theme (`TooltipTones`): its edge, and
+    /// its keys' caps with their glyphs and undersides.
+    public var tipFill, tipEdge, tipTitle, tipCap, tipGlyph, tipCapEdge: String
     /// The sidebar over the page is dark, and has a line inside its edge.
     public var floatingDark: Bool
 
@@ -52,6 +55,9 @@ public struct DesktopPalette: Codable, Equatable, Sendable {
         let dark = theme.isDark
         self.dark = dark
         floatingDark = SidebarBackdrop.floatingMaterialDark(paletteDark: dark, overMaterial: theme.solid, lightMaterial: lightMaterial)
+        let tip = TooltipTones(theme: theme, darkAppearance: shownDark)
+        (tipFill, tipEdge, tipTitle) = (Self.css(tip.fill), Self.css(tip.fill.mixed(with: .white, 0.1)), Self.css(tip.title))
+        (tipCap, tipGlyph, tipCapEdge) = (Self.css(tip.badge), Self.css(tip.ink), Self.css(tip.badge.mixed(with: tip.ink, 0.5)))
         let shown = Ground(theme: theme, dark: dark, lightMaterial: lightMaterial, systemDark: systemDark)
         ground = shown.css
         let texture = theme.texture, laid = theme.noise * ThemeGrain.strength(texture, isDark: dark)

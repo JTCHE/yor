@@ -34,7 +34,9 @@
   import SiteControls from "./SiteControls.svelte";
   import Import from "./Import.svelte";
   import Settings from "./Settings.svelte";
+  import TabCard from "./TabCard.svelte";
   import ThemeEditor from "./ThemeEditor.svelte";
+  import Tips from "./Tips.svelte";
   import ZapShelf from "./ZapShelf.svelte";
   import Sidebar from "./Sidebar.svelte";
   import WindowButtons from "./WindowButtons.svelte";
@@ -225,6 +227,7 @@
     for (const r of rows) { const hit = r.id === id ? r : find(r.children, id); if (hit) return hit; }
     return undefined;
   };
+  const anyRow = (id: string) => { for (const s of shell?.spaces ?? []) { const hit = find([...s.pinned, ...s.today], id); if (hit) return hit; } return undefined; };
   const row = $derived(space && find([...space.favorites, ...space.pinned, ...space.today], space.selectedTab));
   /** Add Split View's pane has no page yet. */
   const tab = $derived(row?.url ? row : undefined);
@@ -518,6 +521,8 @@
     {#if picking && picked}<IconPicker {...picking} {...picked} {send} close={() => (picking = undefined)} />{/if}
     {#if shell.profileDialog}<ProfileDialog asked={shell.profileDialog} spaces={shell.spaces} profiles={shell.profiles ?? []} {send} />{/if}
     {#if shell.dialog}{#key shell.dialog.title}<Dialog dialog={shell.dialog} {send} />{/key}{/if}
+    <Tips off={over || !!drag.id} cards={!!shell.tabCards} edge={reveal ? column : beside ? width + off : 0} width={around} height={tall} {cover} />
+    {#if shell.tabCards && beside && !reveal}<TabCard off={over || !!drag.id} rows={anyRow} picks={shell.picks?.ids ?? []} renaming={shell.renaming} open={space.selectedTab} splits={!!row} blank={!!shell.standalone} x={off + width} height={tall} {cover} {send} />{/if}
     {#if shell.toast}{#key shell.toast.n}<output {@attach cover()} in:fade={{ duration: 120 }} out:fade={{ duration: 180 }}>{#if shell.toast.tab}<button onclick={() => send({ do: "library", title: "view", id: shell!.toast!.tab })}>{shell.toast.text}</button>{:else}{shell.toast.text}{/if}</output>{/key}{/if}
     {#if shell.caption}<WindowButtons dark={space.palette.dark} bar={corner?.bar} {told} {send} />{/if}
   </div>

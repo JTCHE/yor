@@ -3,7 +3,7 @@ import type { Command, Row, Space } from "./host";
 
 type Send = (c: Command) => void;
 /** What every row needs to know of the window: the rows picked, whether a page is open to split with, folders as cards. */
-export const hand = $state<{ picks: string[]; canSplit: boolean; cards: boolean }>({ picks: [], canSplit: false, cards: false });
+export const hand = $state<{ picks: string[]; canSplit: boolean; cards: boolean; /** Close Tab's, for its button's help. */ closeKeys?: string }>({ picks: [], canSplit: false, cards: false });
 
 export function clickTab(e: MouseEvent, row: Row, open: boolean, send: Send): void {
   if (e.ctrlKey || e.shiftKey) return send({ do: "picks", id: row.id, title: "pick", on: e.shiftKey });

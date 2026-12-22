@@ -65,6 +65,8 @@ describe("the sidebar", () => {
     w.sent = [];
     w.fire(w.row(color), "dragend", { screenX: 1500, screenY: 700 }, { dataTransfer: { ...start(), dropEffect: "copy" } });
     expect(w.last("tearOff")).toBeUndefined();
+    w.fire(w.row(color), "dragend", {}, { dataTransfer: start() });
+    expect(w.last("tearOff")).toBeUndefined();
     w.fire(w.row("Launch"), "dragstart", {}, { dataTransfer: carrying({}) });
     w.fire(w.row("Launch"), "dragend", {}, { dataTransfer: carrying({}) });
     expect(w.last("tearOff")).toBeUndefined();
