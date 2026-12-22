@@ -108,15 +108,21 @@ public enum DesktopContainers {
         public var sure: Set<String>
         /// By profile folder, for whose data each uses.
         public var installedIn: [String: Set<String>]
+        /// Where those that are no store's run from.
+        public var folders: [String: String] = [:]
+        /// Every profile has said what it holds: a folder's extension is nowhere on the disk to be found by.
+        public var all = true
     }
 
     public static func wanted(listed: [String: [DesktopExtensionList.Installed]], onDisk: [String: Set<String>]) -> Wanted {
         let unlisted = onDisk.filter { listed[$0.key] == nil }
-        let has = listed.mapValues { Set($0.filter(\.store).map(\.id)) }.merging(unlisted) { a, _ in a }
+        let has = listed.mapValues { Set($0.filter { $0.store || $0.folder != nil }.map(\.id)) }.merging(unlisted) { a, _ in a }
+        let folders = Dictionary(listed.sorted { $0.key < $1.key }.flatMap(\.value).compactMap { one in one.store ? nil : one.folder.map { (one.id, $0) } }, uniquingKeysWith: { a, _ in a })
         let all = ContainerExtensions.wanted(profileHas: has, profileOff: listed.mapValues { Set($0.filter { !$0.on }.map(\.id)) })
         var installedIn: [String: Set<String>] = [:]
         for (folder, ids) in has { for id in ids { installedIn[id, default: []].insert(folder) } }
-        return .init(has: all.has, off: all.off, sure: all.has.subtracting(unlisted.values.reduce(into: []) { $0.formUnion($1) }), installedIn: installedIn)
+        return .init(has: all.has, off: all.off, sure: all.has.subtracting(unlisted.values.reduce(into: []) { $0.formUnion($1) }), installedIn: installedIn,
+                     folders: folders, all: unlisted.isEmpty)
     }
 
     /// ContainerExtensions.plan, without a switch nobody is sure of.
@@ -125,6 +131,10 @@ public enum DesktopContainers {
                                containerOff: Set(holds.filter { !$0.on }.map(\.id)), refused: refused)
         plan.turnOn.removeAll { !wanted.sure.contains($0) }
         plan.turnOff.removeAll { !wanted.sure.contains($0) }
+        if !wanted.all {
+            let ofFolders = Set(holds.filter { !$0.store }.map(\.id))
+            plan.uninstall.removeAll { ofFolders.contains($0) }
+        }
         return plan
     }
 
