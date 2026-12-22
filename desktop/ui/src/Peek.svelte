@@ -9,13 +9,13 @@
   import { moves } from "./motion";
   import Easel from "./Easel.svelte";
   import PaneBar from "./PaneBar.svelte";
-  import { buttonsBeside, closeMs, closing, look, openMs, opening, still, type Box, type Moment } from "./peek";
+  import { buttonsBeside, closeMs, closing, look, openMs, opening, pulled, settling, still, swipedAway, Tug, type Box, type Moment } from "./peek";
   import PeekButton from "./PeekButton.svelte";
 
   /** Arc's Peek (LittleWindowController+Peek): a card over the page, whose own page is the engine's, under a hole in the interface.
       While the card moves the interface draws it: `lands` says when the hole is there, `veil` when the page behind stands back. */
-  let { peek, easel, area, card, float, cover, lands, veil, send, open }: {
-    peek: PeekState; /** Drawn here: it has no page of the engine's. */ easel?: EaselState; area: Box; card: Box; float?: ShellState["floatBar"]; cover: (...moves: unknown[]) => Attachment<HTMLElement>; lands: (there: boolean) => void; veil: (on: boolean, moving: boolean) => void;
+  let { peek, easel, area, card, float, cover, lands, veil, moved, send, open }: {
+    peek: PeekState; /** Drawn here: it has no page of the engine's. */ easel?: EaselState; area: Box; card: Box; float?: ShellState["floatBar"]; cover: (...moves: unknown[]) => Attachment<HTMLElement>; lands: (there: boolean) => void; /** Where a swipe has the card; none: its place. */ moved: (at?: Box) => void; veil: (on: boolean, moving: boolean) => void;
     send: (c: Command) => void; open: (items: MenuItem[], x: number, y: number) => void;
   } = $props();
   const id = untrack(() => peek.id);
@@ -32,16 +32,31 @@
   const pane = $derived<PaneState>({ id, title: peek.title, frame: { x: 0, y: 0, width: card.w, height: card.h }, focused: true, empty: false, bar: peek.bar, options: [] });
   const act = (title: string, on?: boolean) => send({ do: "peek", id, title, on });
 
-  /** Two fingers over the page around the card [PeekSwipe]: to the right they close it. The shell has their travel, and the
-      card stays put meanwhile: its page is the engine's. */
-  let fingers = false;
+  /** Two fingers over the page around the card [PeekSwipe]: the card follows them, and to the right they close it, which
+      the shell says from their travel. Its page is the engine's, which moves it as well. */
+  let fingers = false, pull: Tug | undefined, tug = 0;
+  function tugged(to: number) {
+    tug = to;
+    moment = to ? pulled(card, to) : undefined;
+    moved(moment);
+    if (!peek.easel) send({ do: "peekTug", x: to, y: 1 - look.swipe.scale * to, at: [[card.x, card.y, card.w, card.h]] });
+  }
   export function wheeled(what: { phase: "began" | "ended"; touch: boolean }) {
     if (what.phase === "began" ? !what.touch || phase !== "shown" : !fingers) return;
     fingers = what.phase === "began";
     act(fingers ? "swipeBegan" : "swipeEnded");
+    if (fingers) { cancelAnimationFrame(turn); pull = new Tug(); return; }
+    pull = undefined;
+    if (!tug || phase !== "shown") return;
+    const from = tug, began = performance.now();
+    const back = () => { const t = performance.now() - began; tugged(moves() && t < look.swipe.settle ? settling(from, t) : 0); if (tug) turn = requestAnimationFrame(back); };
+    turn = requestAnimationFrame(back);
   }
   function wheel(event: WheelEvent) {
-    if (fingers && !(event.target as Element).closest?.("aside, .card, [data-pages]")) send({ do: "peek", id, title: "swipe", x: -event.deltaX, y: -event.deltaY });
+    if (!fingers || (event.target as Element).closest?.("aside, .card, [data-pages]")) return;
+    send({ do: "peek", id, title: "swipe", x: -event.deltaX, y: -event.deltaY });
+    const to = landed ? pull?.move(-event.deltaX, -event.deltaY) : undefined;
+    if (to !== undefined) tugged(to);
   }
 
   // Its page is where the card's is, drawn once the card has landed.
@@ -85,13 +100,17 @@
         cancelAnimationFrame(turn);
         const image = new Image(), whole = !peek.target, target = box(peek.target);
         if (!peek.easel) image.src = `./peek/${id}.jpg`;
+        const held = tug && !whole && moves() ? pulled(card, tug) : undefined;
         const go = (there: boolean) => {
           [picture, landed] = [there, false];
           lands(false);
           drawn(() => {
             seen = false;
+            tug = 0;
+            moved();
             veil(false, moves());
-            if (moves()) run(closeMs(whole), (t) => closing(card, target, whole, t), () => act("gone")); else run(look.still, (t) => still(card, t, true), () => act("gone"));
+            if (held) run(look.swipe.away, (t) => swipedAway(held, target, t), () => act("gone"));
+            else if (moves()) run(closeMs(whole), (t) => closing(card, target, whole, t), () => act("gone")); else run(look.still, (t) => still(card, t, true), () => act("gone"));
           });
         };
         if (peek.easel) go(false); else image.decode().then(() => go(true), () => go(false));
@@ -112,7 +131,7 @@
       {:else if !landed}<div class="page" style:background={peek.bar?.fill ?? "#fff"}>{#if picture}<img src="./peek/{id}.jpg" alt="" />{/if}</div>{/if}
     </div></div>
   </div>
-  <div class="buttons" style:left="{at.x + at.w + look.buttonGap * s}px" style:top="{at.y + look.buttonTop}px" style:transform={s === 1 ? undefined : `scale(${s})`} style:opacity={at.buttons}
+  <div class="buttons" style:left="{at.aside ? card.x + card.w + look.buttonGap + at.aside.x : at.x + at.w + look.buttonGap * s}px" style:top="{at.aside ? card.y + look.buttonTop + at.aside.y : at.y + look.buttonTop}px" style:transform={s === 1 || at.aside ? undefined : `scale(${s})`} style:opacity={at.buttons}
     style:gap="{look.buttonPitch - first.h}px" style:--peekFill={peek.fill} style:--peekInk={peek.ink} inert={phase === "leaving"}>
     <PeekButton label={t("Close")} tip={t("Close (Ctrl+W)")} pressed={peek.press?.control === "close" ? peek.press.n : 0} hold={peek.hold} act={() => act("close")}>
       <Icon name="close" size={16} line={1.9} />

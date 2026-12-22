@@ -49,6 +49,14 @@ public struct DesktopLittle: Equatable, Sendable {
     /// `size` as the Mac saves it.
     public static func saved(_ size: CGSize) -> String { "{\(Int(size.width.rounded())), \(Int(size.height.rounded()))}" }
 
+    static let growthFrames = 120.0
+    /// LittleWindowGrowth's scales for each 120th of a second, from its first frame to its whole size.
+    public static let growth: [Double] = {
+        var scales: [Double] = []
+        repeat { scales.append((Double(LittleWindowGrowth.scale(at: LittleWindowGrowth.firstFrame + Double(scales.count) / growthFrames)) * 1000).rounded() / 1000) } while scales.last! < 1
+        return scales
+    }()
+
     /// Where it opens on a screen with room for `screen`, `others` of them shown.
     public func place(size: CGSize, screen: CGRect, others: Int) -> CGRect {
         let up = Self.flipped(screen)

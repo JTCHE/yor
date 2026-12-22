@@ -24,6 +24,8 @@ struct LittleState: Encodable {
     /// The keys in the buttons' tips.
     var backKeys: String?
     var copyKeys: String?
+    /// Its size on its way in, for each 120th of a second [LittleWindowGrower]; the card is there at once.
+    var grows: [Double]?
     /// Its strip hides until it is needed.
     var floats: Bool?
     /// The page's profile, once there is one besides Default, and all of them for its menu (LittleWindowController.showsProfile).
@@ -54,7 +56,7 @@ extension Shell {
                            menu: little.menuOpen ? DesktopLittle.rows(store.orderedSpaces, target: space.id, dark: shownDark) : nil,
                            extensions: extensions.tiles, extensionsOpen: little.extensionsOpen,
                            download: live.map { downloadRow(.live($0), now: Date()) },
-                           backKeys: shortcut("goBack")?.display, copyKeys: shortcut("copyURL")?.display, floats: floatsKind == .little ? true : nil,
+                           backKeys: shortcut("goBack")?.display, copyKeys: shortcut("copyURL")?.display, grows: little.isCard ? nil : DesktopLittle.growth, floats: floatsKind == .little ? true : nil,
                            profile: store.profiles.isEmpty ? nil : store.profileName(littleProfile),
                            profiles: store.profiles.isEmpty ? nil : profileRows.map { .init(id: $0.id, name: $0.name, on: $0.id == littleProfile) })
     }

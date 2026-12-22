@@ -248,6 +248,15 @@ public struct DesktopPeeks: Equatable, Sendable {
         var holdFill: String
         var holdText: String
         var holdSize, holdSpacing, holdPadding: Double
+        var swipe: Swipe
+    }
+
+    /// The card under two fingers [PeekSwipe]: `slop` and `sideways` tell a swipe to the right, `tug` and `scale` how the card
+    /// follows it, `shrink` and `grow` its buttons; `settle` its way back, and `travel` and `away` that into its link.
+    struct Swipe: Encodable {
+        var slop, sideways, tug, scale, shrink, grow, settle: Double
+        var curve: [Double]
+        var travel, away: Double
     }
 
     public static var json: String {
@@ -274,26 +283,35 @@ public struct DesktopPeeks: Equatable, Sendable {
             shadowDrop: Double(PeekControlLook.shadowDrop), keyPress: ms(PeekControlLook.keyPressHold),
             pop: [P.expandPopScale, ms(P.expandPopDuration), ms(P.expandPopPeak)],
             holdFill: DesktopPalette.css(PeekCloseHold.fill), holdText: PeekCloseHold.text, holdSize: Double(PeekCloseHold.textSize),
-            holdSpacing: Double(PeekCloseHold.spacing), holdPadding: Double(PeekCloseHold.padding))
+            holdSpacing: Double(PeekCloseHold.spacing), holdPadding: Double(PeekCloseHold.padding),
+            swipe: .init(slop: Double(PeekSwipe.slop), sideways: Double(PeekSwipe.sideways), tug: Double(PeekSwipe.tugPerPoint), scale: Double(PeekSwipe.scalePerTug),
+                         shrink: Double(PeekSwipe.columnShrinkShift), grow: Double(PeekSwipe.columnGrowShift), settle: ms(PeekSwipe.settleDuration),
+                         curve: curve(PeekSwipe.settleCurve).map { ($0 * 10000).rounded() / 10000 }, travel: ms(P.originTravelDuration), away: ms(P.originCloseDuration)))
         return encoded(look)
     }
 
     /// Moments of an open and of both closes, which the interface's tests compare its own to: seconds, then the card's
-    /// x, y, width and height, its opacity and its buttons'.
+    /// x, y, width and height, its opacity and its buttons'. `swiped`: the tug, then the card and the top left of its buttons.
     public static var samples: String {
-        struct Samples: Encodable { var area, card, link: [Double]; var buttons: [[Double]]; var opening, closing, toArea, stillOpening, stillClosing: [[Double]]; var pop: [[Double]] }
+        struct Samples: Encodable { var area, card, link: [Double]; var buttons: [[Double]]; var opening, closing, toArea, stillOpening, stillClosing: [[Double]]; var pop: [[Double]]; var swiped, swipedClosing, settling: [[Double]] }
         let height = 776.0, area = CGRect(x: 338, y: 0, width: 942, height: height), card = PeekLayout.card(in: area), link = CGRect(x: 420, y: 500, width: 90, height: 24)
         func n(_ v: Double) -> Double { (v * 1000).rounded() / 1000 }
         func down(_ r: CGRect) -> [Double] { [r.minX, height - r.maxY, r.width, r.height].map { n(Double($0)) } }
         func at(_ t: Double, _ m: PeekLayout.Moment) -> [Double] { [t] + down(m.frame) + [n(m.cardOpacity), n(m.buttonsOpacity)] }
         let rest = PeekLayout.Moment(frame: card, sourceOpacity: 0, buttonsOpacity: 1), times = [0, 0.02, 0.05, 0.08, 0.12, 0.15, 0.2, 0.238, 0.3, 0.37]
+        let column = PeekLayout.buttons(beside: card).dropFirst().reduce(PeekLayout.buttons(beside: card)[0]) { $0.union($1) }
+        func pulled(_ tug: Double) -> PeekLayout.Moment { PeekSwipe.moment(card: card, column: column, tug: CGFloat(tug)) }
+        func corner(_ m: PeekLayout.Moment) -> [Double] { m.column.map { [n(Double($0.minX)), n(height - Double($0.maxY))] } ?? [] }
         return encoded(Samples(area: down(area), card: down(card), link: down(link), buttons: PeekLayout.buttons(beside: card).map(down),
                                opening: times.map { at($0, PeekLayout.opening(from: link, to: card, at: $0)) },
                                closing: times.map { at($0, PeekLayout.closing(from: rest, to: .link(link), swiped: false, at: $0)) },
                                toArea: times.map { at($0, PeekLayout.closing(from: rest, to: .area(area), swiped: false, at: $0)) },
                                stillOpening: times.map { at($0, PeekLayout.opening(from: link, to: card, at: $0, reduceMotion: true)) },
                                stillClosing: times.map { at($0, PeekLayout.closing(from: rest, to: .link(link), swiped: false, at: $0, reduceMotion: true)) },
-                               pop: times.map { [$0, n(PeekLayout.expandPop(at: $0))] }))
+                               pop: times.map { [$0, n(PeekLayout.expandPop(at: $0))] },
+                               swiped: [-40, -10, 0, 9.6, 36].map { [$0] + down(pulled($0).frame) + corner(pulled($0)) },
+                               swipedClosing: times.map { at($0, PeekLayout.closing(from: pulled(9.6), to: .link(link), swiped: true, at: $0)) },
+                               settling: times.map { [$0, n(Double(PeekSwipe.settling(from: 36, at: $0)))] }))
     }
 
     private static func encoded(_ value: some Encodable) -> String {
