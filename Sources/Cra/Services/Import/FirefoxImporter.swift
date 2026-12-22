@@ -7,6 +7,7 @@ import Compression
 // PasswordCSV like Safari's exported Passwords.csv.
 
 enum FirefoxImporter {
+    #if canImport(Darwin)
     /// The default profile from profiles.ini: the [Install…] section's Default,
     /// else the [Profile…] marked Default=1, else the first.
     static func defaultProfile(root: URL) -> URL? {
@@ -32,6 +33,19 @@ enum FirefoxImporter {
         }
         return nil
     }
+    #else
+    /// The profile in use (MozillaProfiles), wherever it is.
+    static func defaultProfile(root: URL) -> URL? {
+        func text(_ name: String) -> String { (try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? "" }
+        let files = FileManager.default
+        return MozillaProfiles.inUse(MozillaProfiles.folders(profiles: text("profiles.ini"), installs: text("installs.ini")).compactMap { path in
+            let folder = HostPath.isAbsolute(path) ? URL(fileURLWithPath: path, isDirectory: true) : root.appendingPathComponent(path, isDirectory: true)
+            guard files.fileExists(atPath: folder.appendingPathComponent("places.sqlite").path) else { return nil }
+            let dates = MozillaProfiles.written.compactMap { try? files.attributesOfItem(atPath: folder.appendingPathComponent($0).path)[.modificationDate] as? Date }
+            return (folder, dates.max() ?? .distantPast)
+        })
+    }
+    #endif
 
     static func plan(browser: String, root: URL) throws -> ImportPlan {
         guard let profile = defaultProfile(root: root) else { throw ImportError.notFound(browser) }

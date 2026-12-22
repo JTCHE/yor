@@ -78,6 +78,7 @@ enum StoreTests {
             { chromiumImportReport() },
             { firefoxImportReport() },
             { zenImportReport() },
+            { zenProfileInUse() },
             { zenWorkspacesComeAsTheirOwnSpaces() },
             { try safariImportReport() },
             { try yabImport() },
@@ -1617,6 +1618,32 @@ enum StoreTests {
 
     /// Zen's cra: tab is listed, its cra: Essential on the favorites tile; its empty and glance tabs
     /// were never tabs.
+    /// Windows and Linux: of several profiles the one in use, and a session file that can't be read is told of.
+    private static func zenProfileInUse() {
+        #if !canImport(Darwin)
+        func session(_ name: String) -> Data {
+            (try? mozLz4(["spaces": [["uuid": "s1", "name": name, "position": 0]], "folders": [], "tabs": [
+                ["zenWorkspace": "s1", "entries": [["url": "https://example.com/" + name, "title": name]], "index": 1]]])) ?? Data()
+        }
+        let (root, unused) = firefoxProfile(["zen-sessions.jsonlz4": session("Space")])
+        defer { try? FileManager.default.removeItem(at: root) }
+        let files = FileManager.default, used = root.appendingPathComponent("Profiles/used.release", isDirectory: true)
+        try? files.createDirectory(at: used, withIntermediateDirectories: true)
+        try? files.copyItem(at: unused.appendingPathComponent("places.sqlite"), to: used.appendingPathComponent("places.sqlite"))
+        try? session("Work").write(to: used.appendingPathComponent("zen-sessions.jsonlz4"))
+        for name in ["places.sqlite", "zen-sessions.jsonlz4"] {
+            try? files.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -86_400)], ofItemAtPath: unused.appendingPathComponent(name).path)
+        }
+        let ini = root.appendingPathComponent("profiles.ini")
+        let was = (try? String(contentsOf: ini, encoding: .utf8)) ?? ""
+        try? (was + "\n[InstallBBBB]\nDefault=Profiles/used.release\n").write(to: ini, atomically: true, encoding: .utf8)
+        expect((try? ZenImporter.plan(root: root))?.spaces.map(\.title) == ["Work"], "the profile written to last, not the first install's")
+        try? Data("mozLz40\0nonsense".utf8).write(to: used.appendingPathComponent("zen-sessions.jsonlz4"))
+        let plan = try? ZenImporter.plan(root: root)
+        expect(((plan?.spaces.flatMap(\.skipped) ?? []) + (plan?.skipped ?? [])).contains { $0.title == "Spaces" && $0.reason == .unreadable }, "one that can't be read is told of")
+        #endif
+    }
+
     private static func zenImportReport() {
         let sidebar = (try? mozLz4(["spaces": [["uuid": "s1", "name": "Home", "position": 0], ["uuid": "s2", "name": "Work", "position": 1]], "folders": [], "tabs": [
             ["zenWorkspace": "s2", "entries": [["url": "https://example.com/b", "title": "B"]], "index": 1],

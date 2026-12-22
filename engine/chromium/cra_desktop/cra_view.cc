@@ -54,6 +54,7 @@
 #include "cra_desktop/interface_ui.h"
 #include "cra_desktop/media.h"
 #include "cra_desktop/page_orders.h"
+#include "cra_desktop/page_tells.h"
 #include "cra_desktop/permission_prompt.h"
 #include "cra_desktop/shell_library.h"
 #include "cra_desktop/save_file.h"
@@ -352,6 +353,32 @@ class CraView::Page : public content::WebContentsObserver {
   // cra_shell_key has them, 8 for the middle button.
   base::TimeTicks clicked;
   int held = 0;
+  // The shell waits for it to say whether it lets go; and it closes, no tab's any more.
+  bool asks = false;
+  bool goes = false;
+
+  void Goes() {
+    goes = true;
+    asks = false;
+    Gone();
+  }
+  // The shell's tab has no page.
+  void Gone() {
+    if (!id.empty()) {
+      ShellLibrary::Get().Send("", Json(base::DictValue().Set("do", "pageGone").Set("id", std::exchange(id, ""))));
+    }
+  }
+  void BeforeUnloadFired(bool proceed) override {
+    if (!std::exchange(asks, false)) {
+      return;
+    }
+    const std::string asked = id;
+    if (proceed) {
+      view_->LeavePage(web_contents());
+      Goes();
+    }
+    view_->Send(Json(base::DictValue().Set("do", "pageAnswered").Set("id", asked).Set("on", proceed)));
+  }
 
   void DidFinishNavigation(content::NavigationHandle* navigation) override {
     if (navigation->IsInPrimaryMainFrame() && navigation->HasCommitted() && !navigation->IsErrorPage()) {
@@ -360,11 +387,7 @@ class CraView::Page : public content::WebContentsObserver {
     }
     TellNav();
   }
-  void WebContentsDestroyed() override {
-    if (!id.empty()) {
-      ShellLibrary::Get().Send("", Json(base::DictValue().Set("do", "pageGone").Set("id", id)));
-    }
-  }
+  void WebContentsDestroyed() override { Gone(); }
   // Goes by another id from now on.
   void Rename(const std::string& to) {
     ShellLibrary::Get().Send("", Json(base::DictValue().Set("do", "pageGone").Set("id", id)));
@@ -419,7 +442,7 @@ class CraView::Page : public content::WebContentsObserver {
   void TellPage() {
     const std::string url = web_contents()->GetLastCommittedURL().spec();
     // A new tab page is a tab's own only when the shell asked for it (New tab opens > Web Page).
-    if ((IsNowhere(url) && (id.empty() || !url.starts_with("chrome://"))) || view_->closing_) {
+    if ((IsNowhere(url) && (id.empty() || !url.starts_with("chrome://"))) || view_->closing_ || goes) {
       return;
     }
     if (id.empty()) {
@@ -786,7 +809,7 @@ void CraView::OnShellOrder(const std::string& window, const std::string& json) {
     const std::optional<base::DictValue> told = base::JSONReader::ReadDict(json, base::JSON_PARSE_RFC);
     const base::DictValue* run = told ? told->FindDict("run") : nullptr;
     if (!run || !run->FindString("do") || RunBlocking(*run) || RunDefaultBrowser(*run) || RunInstallAnswer(*run) || RunImport(EngineProfile(), *run) ||
-        RunMedia(*run) || RunFetch(*run)) {
+        RunMedia(*run) || RunFetch(*run) || RunAppAnswer(*run)) {
       return;
     }
     if (*run->FindString("do") == "quit") {
@@ -801,7 +824,7 @@ void CraView::OnShellOrder(const std::string& window, const std::string& json) {
     const std::string* id = run->FindString("id");
     if (CraView* view = id ? Holding(*id) : nullptr) {
       content::WebContents* contents = view->PageFor(*id)->web_contents();
-      if (!RunPicture(contents, *id, *run)) {
+      if (!RunPicture(contents, *id, *run) && !RunPageOrder(contents, *id, *run)) {
         RunOnPage(contents, *id, *run);
       }
     }
@@ -1153,6 +1176,9 @@ void CraView::RunOrder(const std::string& json) {
                    weak_factory_.GetWeakPtr(), *what));
   } else if (*verb == "unload") {
     Unload(id);
+  } else if (*verb == "leavePage") {
+    AskToLeave(id);
+  } else if (RunPageOrder(ContentsOf(id), id, *run)) {
   } else if (*verb == "peekSource" && text) {
     peek_tabs_[id] = *text;
     // Once the shell is done with what opened it.
@@ -1214,6 +1240,9 @@ void CraView::RunOrder(const std::string& json) {
   } else if (const auto command = kEngineCommands.find(*verb); command != kEngineCommands.end()) {
     // The page's own go to its browser; the window's are this one's.
     chrome::ExecuteCommand(verb->ends_with("Window") ? browser_.get() : ShownBrowser(), command->second);
+    if (verb->contains("oom")) {
+      TellZoom(Shown());
+    }
   } else if (*verb == "clearData" && text) {
     if (Page* page = PageFor(id)) {
       ClearSiteData(page->web_contents(), *text);
@@ -1526,10 +1555,50 @@ void CraView::Unload(const std::string& id) {
   if (!strip) {
     return;
   }
+  LeavePage(contents);
+  page->Goes();
+  strip->CloseWebContentsAt(strip->GetIndexOfWebContents(contents), TabCloseTypes::CLOSE_NONE);
+}
+
+void CraView::LeavePage(content::WebContents* contents) {
+  base::AutoReset<bool> showing(&showing_, true);
   if (contents == model_->GetActiveWebContents() && blank_) {
     model_->ActivateTabAt(model_->GetIndexOfWebContents(blank_));
   }
-  strip->CloseWebContentsAt(strip->GetIndexOfWebContents(contents), TabCloseTypes::CLOSE_NONE);
+}
+
+void CraView::AskToLeave(const std::string& id) {
+  Page* page = PageFor(id);
+  TabStripModel* strip = page ? StripOf(page->web_contents()) : nullptr;
+  if (!strip || !page->web_contents()->NeedToFireBeforeUnloadOrUnloadEvents()) {
+    Send(Json(base::DictValue().Set("do", "pageAnswered").Set("id", id).Set("on", true)));
+  } else if (!std::exchange(page->asks, true)) {
+    // As Chrome's own Ctrl+W: a page that doesn't answer is given up on after a while.
+    strip->CloseWebContentsAt(strip->GetIndexOfWebContents(page->web_contents()), TabCloseTypes::CLOSE_USER_GESTURE);
+  }
+}
+
+// static
+bool CraView::ClosesUnasked(content::WebContents* contents) {
+  return std::ranges::any_of(CraWindows(), [&](CraView* view) {
+    Page* page = view->PageFor(contents);
+    return page && page->goes;
+  });
+}
+
+// static
+bool CraView::PageWindow(aura::Window* page, gfx::Rect* bounds) {
+  aura::Window* top = page->GetToplevelWindow();
+  if (!top || std::ranges::none_of(CraWindows(), [&](CraView* view) { return view->GetWidget() && view->GetWidget()->GetNativeWindow() == top; })) {
+    return false;
+  }
+  const gfx::Rect column = page->GetBoundsInScreen();
+  const int y = top->GetBoundsInScreen().y();
+  if (column.IsEmpty() || column.bottom() <= y) {
+    return false;
+  }
+  *bounds = gfx::Rect(column.x(), y, column.width(), column.bottom() - y);
+  return true;
 }
 
 void CraView::TellInterface() {
@@ -1605,6 +1674,7 @@ std::unique_ptr<tabs::TabModel> CraView::Give(const std::string& id) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce(&CraView::CloseWindow, weak_factory_.GetWeakPtr()));
   }
   TabStripModel* strip = StripOf(contents);
+  base::AutoReset<bool> giving(&giving_, true);
   return strip ? strip->DetachTabAtForInsertion(strip->GetIndexOfWebContents(contents)) : nullptr;
 }
 
@@ -1800,6 +1870,9 @@ void CraView::CloseGone() {
   std::vector<content::WebContents*> going;
   bool real = false;
   for (const auto& [contents, page] : pages_) {
+    if (page->goes) {
+      continue;
+    }
     // The new tab page Chrome opened the window with goes too.
     if ((!page->id.empty() && !tabs->urls.contains(page->id)) || (PageIsNew(*page) && StripOf(contents) && contents != StripOf(contents)->GetActiveWebContents())) {
       going.push_back(contents);
@@ -1808,6 +1881,7 @@ void CraView::CloseGone() {
   }
   for (content::WebContents* gone : going) {
     if (TabStripModel* strip = StripOf(gone)) {
+      PageFor(gone)->Goes();
       strip->CloseWebContentsAt(strip->GetIndexOfWebContents(gone), TabCloseTypes::CLOSE_NONE);
     }
   }
@@ -1889,6 +1963,8 @@ void CraView::Adopt(Page& page) {
 void CraView::OnTabStripModelChanged(TabStripModel* model,
                                      const TabStripModelChange& change,
                                      const TabStripSelectionChange& selection) {
+  // Chrome then goes to a neighbour, which the shell didn't ask for.
+  bool closes_quietly = false;
   // Each getter is only for a change of its own type.
   if (change.type() == TabStripModelChange::kInserted) {
     const TabStripModelChange::Insert* insert = change.GetInsert();
@@ -1916,6 +1992,10 @@ void CraView::OnTabStripModelChanged(TabStripModel* model,
         continue;
       }
       const std::string id = found->second->id;
+      closes_quietly = closes_quietly || found->second->goes;
+      if (!giving_) {
+        found->second->Gone();
+      }
       panes_.Drop(removed.contents);
       if (side_page_ == removed.contents) {
         side_page_ = nullptr;
@@ -1949,8 +2029,12 @@ void CraView::OnTabStripModelChanged(TabStripModel* model,
     ShownExtensions().Changed();
   }
   // Chrome went to another tab (an extension, a notification's click).
-  if (selection.active_tab_changed() && !showing_ && !closing_ && selection.new_contents) {
+  if (selection.active_tab_changed() && !showing_ && !closing_ && !closes_quietly && selection.new_contents) {
     if (Page* page = PageFor(selection.new_contents.get()); page && !page->id.empty()) {
+      if (page->asks && peek_tabs_.contains(page->id)) {
+        // Its question is up, over the page behind the Peek.
+        base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce(&CraView::ShowShellTabs, weak_factory_.GetWeakPtr()));
+      }
       Send(Json(base::DictValue().Set("do", "selectTab").Set("id", page->id).Set("on", true)));
     }
   }
