@@ -71,7 +71,7 @@ test("agents_test", async () => {
   const agent = new Agent();
   is("the agent is answered", (await agent.begin()).serverInfo.name === "yor");
   await agent.call("tabs_list", {}, true);
-  await until("Yor asks about it", () => ui.eval(`document.querySelector("[role=dialog], .sheet")?.textContent.includes("Claude Code")`));
+  await until("Yor asks about it", () => ui.eval(`document.querySelector("[role=alertdialog]")?.textContent.includes("Claude Code")`));
   picture("question");
   await sleep(800);
   is("and is told yes", await press("Allow"));

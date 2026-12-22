@@ -131,7 +131,7 @@ export async function another(name, env = {}) {
   mkdirSync(data, { recursive: true });
   writeFileSync(`${data}/settings.json`, JSON.stringify(settled));
   const other = spawn(process.argv[2], [`--remote-debugging-port=${port}`, "--remote-allow-origins=*", ...(process.env.BARE ? [] : ["--no-first-run", "--no-default-browser-check"]), ...(process.env.GPU ? [] : ["--disable-gpu"]), "--password-store=basic",
-    "--window-size=900,600", "--window-position=300,120", ...(process.env.CHROME_FLAGS ?? "").split(" ").filter(Boolean)], { env: { ...process.env, CRA_DATA_DIR: data, ...env }, stdio: ["ignore", "inherit", "inherit"] });
+    "--window-size=900,600", "--window-position=300,120", ...(process.env.CHROME_FLAGS ?? "").split(" ").filter(Boolean)], { env: { CRA_PANELS: "0", ...process.env, CRA_DATA_DIR: data, ...env }, stdio: ["ignore", "inherit", "inherit"] });
   const gone = new Promise((done) => other.once("exit", (code, signal) => done(`${code ?? signal}`)));
   process.once("exit", () => other.kill("SIGKILL"));
   const ui = await until(`${name}'s interface opens`, async () => {
