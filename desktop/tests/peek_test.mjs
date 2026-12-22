@@ -81,6 +81,8 @@ test("peek_test", async () => {
   await until("a link in it stays in it", async () => (await open("/next")) === 1 && (await phase()) === "shown");
   await real("tap Alt_L+Left");
   const again = await page("/peeked");
+  const ways = () => ui.eval(`["Back", "Forward"].map((name) => !document.querySelector("nav [aria-label=" + name + "], [aria-label=" + name + "]").disabled).join()`);
+  await until("it can go forward, and not back", async () => (await ways()) === "false,true");
 
   await real(`click ${await inside(again, "#full", "[data-peek]")}`);
   await until("its page fills the screen", () => again.eval(`!!document.fullscreenElement && innerWidth === screen.width`));
@@ -115,6 +117,9 @@ test("peek_test", async () => {
   await real("tap Control_L+Shift_L+t");
   await landed();
   await until("Ctrl+Shift+T brings it back", async () => (await open("/peeked")) === 1);
+  await until("with its back and forward list", async () => (await ways()) === "false,true");
+  await real("tap Alt_L+Right");
+  await until("which goes where it went", async () => (await open("/next")) >= 1 && (await open("/peeked")) === 0);
 
   // Closed on the page behind, by its button and by Ctrl+W.
   const edge = await ui.eval(`(() => { const r = document.querySelector("[data-peek]").getBoundingClientRect(); return [screenX + r.x - 30, screenY + 300].map(Math.round).join(" "); })()`);

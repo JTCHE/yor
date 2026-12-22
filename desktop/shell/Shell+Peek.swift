@@ -68,7 +68,7 @@ extension Shell {
 
     /// AppDelegate.openPeek. The engine answers where it grows from with peekFrom.
     @discardableResult
-    func openPeek(_ url: String, from source: UUID, reopened: Bool = false) -> UUID {
+    func openPeek(_ url: String, from source: UUID, reopened: Bool = false, history: PageHistory? = nil) -> UUID {
         let peek = peeks.open(url, from: source, reopened: reopened)
         // It has no page for the engine to look under: it grows from the whole area, at once.
         guard Easel.id(fromURL: url) == nil else {
@@ -76,6 +76,8 @@ extension Shell {
             order("focusInterface")
             return peek.id
         }
+        // Before the engine makes its page.
+        if let history, history.restores(into: .chromium, at: url) { order("peekState", id: peek.id, text: history.state.base64EncodedString(), n: history.index) }
         order("peekSource", id: peek.id, text: source.uuidString, n: reopened ? 1 : 0)
         return peek.id
     }
@@ -85,10 +87,11 @@ extension Shell {
         let outcome = store.reopenLastClosed(in: window, peek: closedPeek, undo: undo)
         pickReopened()
         if case .peek(let url, let tab)? = outcome {
+            let history = closedPeek?.history
             closedPeek = nil
             guard let tab, store.item(tab) != nil else { return false }
             store.selectTab(tab)
-            openPeek(url, from: tab, reopened: true)
+            openPeek(url, from: tab, reopened: true, history: history)
         }
         return outcome != nil
     }
@@ -136,6 +139,7 @@ extension Shell {
             if let script = peeks.looks(id, in: place, pointer: CGPoint(x: at[0], y: at[1]), age: at[2]) { order("peekScript", id: id, text: script) }
         // `title`: what the script said, in JSON; none when it was late.
         case .peekFound: peeks.found(id, command.title)
+        case .pageState: return took(state: command)
         case .peekGoes: peeks.leaves(id, command.title, page: place ?? .zero)
         case .pageCapturing: peeks[id]?.capturing = command.on == true
         case .peek:
@@ -170,13 +174,31 @@ extension Shell {
         case .holds(let time):
             guard let n = peeks[id]?.holds else { return }
             after(time) { $0.peeks.holdEnds(id, n) }
-        case .drops: closedPeek = .init(url: peek.url, tabID: peek.source, closedAt: store.clock.now)
+        case .drops: closed(peek)
         case .asks:
-            closedPeek = .init(url: peek.url, tabID: peek.source, closedAt: store.clock.now)
+            closed(peek)
             if Easel.id(fromURL: peek.url) != nil { peeks.leaves(id, nil, page: .zero) } else { order("peekLeave", id: id, text: peeks.again(id)) }
             // Whatever the engine and the interface do, it goes.
             after(1) { $0.peekGone(id) }
         }
+    }
+
+    /// Ctrl+Shift+T brings it back, with its back and forward list, which its page tells a moment later. An Incognito page's is never kept.
+    private func closed(_ peek: DesktopPeeks.Peek) {
+        let now = store.clock.now
+        closedPeek = .init(url: peek.url, tabID: peek.source, closedAt: now)
+        guard !incognito, Easel.id(fromURL: peek.url) == nil else { return }
+        peekLeft = (peek.id, now)
+        order("tellState", id: peek.id)
+    }
+
+    /// The engine's answer.
+    func took(state command: ShellCommand) -> Bool {
+        guard let left = peekLeft, left.id == command.id else { return false }
+        peekLeft = nil
+        guard let state = command.text.flatMap({ Data(base64Encoded: $0) }), !state.isEmpty, let url = command.url else { return true }
+        closedPeek?.take(PageHistory(engine: .chromium, url: url, state: state, index: command.n ?? 0, savedAt: left.at), ofCloseAt: left.at)
+        return true
     }
 
     private func after(_ time: TimeInterval, _ then: @escaping @MainActor (Shell) -> Void) {

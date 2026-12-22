@@ -263,7 +263,7 @@ class CraView : public views::WebView,
   void Take(std::unique_ptr<tabs::TabModel> tab, const std::string& id);
   bool PageIsNew(const Page& page) const;
   // `clicked`: the click that opened it counts as one in it.
-  content::WebContents* AddPage(TabStripModel& model, const std::string& url, bool show, bool clicked = false);
+  content::WebContents* AddPage(TabStripModel& model, const std::string& url, bool show, bool clicked = false, const std::pair<std::string, int>* state = nullptr);
   // The page of the shell's tab `id`, muted if the tab is; null while its profile loads.
   content::WebContents* AddTab(const Tabs& tabs, const std::string& id);
   Page* PageFor(const std::string& id);
@@ -351,6 +351,8 @@ class CraView : public views::WebView,
   bool peek_bar_ = false;
   // The tab each Peek is over.
   std::map<std::string, std::string> peek_tabs_;
+  // The back and forward list a Peek brought back opens with, and its place in it (page_state.h), until its page is made.
+  std::map<std::string, std::pair<std::string, int>> peek_states_;
   // A click its page takes for its own (its videos may start).
   GURL peek_click_;
   // The one closing: what its picture and its script are waited for, and what they gave.
