@@ -34,7 +34,7 @@ WHOLE = [
     "extensions-manifest-v2", "webstore-installer-own-install", "extension-managed-by-cra", "extension-shared-remove-hint", "extension-shared-storage",
     # The blank page that holds a window's strip open is no tab to them (CraView marks it), and a page in sight isn't discarded.
     "cra-hidden-pages-tabs-query", "cra-tabs-shown-index", "cra-shown-pages-tabs-discard",
-    # Speech recognition in a page is this computer's (Chromium's own model, fetched when a page first asks): Google's service, which
+    # Speech recognition in a page is this computer's (Chromium's own model, which page_edits.py keeps from being fetched for now): Google's service, which
     # would hear it, wants a key only Chrome has.
     "speech-on-device",
     # Payments ask whether the page's window is the one in use; another profile's is Chrome's hidden one.

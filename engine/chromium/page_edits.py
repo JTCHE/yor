@@ -77,6 +77,13 @@ EDITS = [
      "#if BUILDFLAG(IS_LINUX)\n  if (Window* const under = display::Screen::Get()->GetWindowAtScreenPoint(mouse_location);\n"
      "      !under || under->GetRootWindow() != window()) {\n    return details;\n  }\n#endif\n"
      "  ConvertPointFromScreen(&mouse_location);\n"),
+    # Speech in a page is recognised here by a model Chromium fetches from Google as a page first asks. Nothing is fetched in this
+    # version: the page hears that its language isn't there.
+    ("components/soda/soda_installer.h", "  bool never_download_soda_for_testing_ = false;\n", "  bool never_download_soda_for_testing_ = true;\n"),
+    ("chrome/browser/accessibility/soda_installer_impl.cc",
+     "  if (never_download_soda_for_testing_) {\n    return;\n  }\n\n  speech::LanguageCode locale = speech::GetLanguageCode(language);\n",
+     "  speech::LanguageCode locale = speech::GetLanguageCode(language);\n"
+     "  if (never_download_soda_for_testing_) {\n    NotifyOnSodaInstallError(locale, ErrorCode::kUnspecifiedError);\n    return;\n  }\n"),
     # Chrome may have asked a call for its window as its tab was left: Cra's asking it again made its handler run twice.
     ("chrome/browser/picture_in_picture/auto_picture_in_picture_tab_helper.cc",
      "  cra_hidden_ = true;\n  MaybeEnterAutoPictureInPicture();\n",
