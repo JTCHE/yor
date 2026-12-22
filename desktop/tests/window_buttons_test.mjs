@@ -1,5 +1,5 @@
 // Windows' own buttons in the real browser (asked for by name on Linux), at 100 % and 150 %: at the top right, they act, and the
-// strip beside them moves the window. Then the bar above the page, with the only address, and an address a page may not open.
+// strip beside them moves the window. Then the toolbar, one row with them and the only address, and an address a page may not open.
 import { go, page, pages, picture, quit, real, start, target, test, titles, until } from "./browser.mjs";
 
 process.env.CRA_WINDOW_BUTTONS = "windows";
@@ -61,9 +61,11 @@ test("window_buttons_test", async () => {
   const toolbar = () => ui.eval(`craEngine.send(JSON.stringify({ do: "perform", title: "toggleToolbar" }))`);
   await until("the address is in the sidebar", async () => (await count("aside .address")) === 1 && (await count("main [role=toolbar]")) === 0);
   await toolbar();
-  await until("with the bar above the page, it is only there", async () => (await count("aside .address")) === 0 && (await count("aside .nav")) === 0 && (await count("main [role=toolbar]")) === 1);
+  await until("with the toolbar it is only in the row over the window", async () => (await count("aside .address")) === 0 && (await count("aside header")) === 0 && (await count("main [role=toolbar]")) === 0 && (await count(".toolbar .address")) === 1);
+  await until("which the buttons end, as high as it is, over the page", () => eval1(`box("[data-caption=close]").height === box(".toolbar").height && Math.round(box("main").top) === box(".toolbar").height && box("[data-bar-sites]").right <= box("[data-caption=minimize]").left`));
   picture("toolbar");
-  await drags("the page's bar", await place("main [role=toolbar]", 0.25));
+  const [fieldX, fieldY] = await place(".toolbar .field", 0);
+  await drags("the ground beside the address", [fieldX - 12, fieldY]);
   await toolbar();
   await until("and back in the sidebar", async () => (await count("aside .address")) === 1 && (await count("main [role=toolbar]")) === 0);
 

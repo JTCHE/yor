@@ -206,7 +206,7 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean } = {}): H
   // Two panes or more side by side, evenly; a divider moves nothing here.
   const splitOf = (id?: string) => { const s = here(); return all([...s.pinned, ...s.today]).find((r) => r.split && r.children.some((c) => c.id === id)); };
   function panes(): PanesState | undefined {
-    const shown = here().selectedTab, split = splitOf(shown), alone = look.toolbar && tabs().find((r) => r.id === shown), children = split?.children ?? (alone ? [alone] : []);
+    const shown = here().selectedTab, split = splitOf(shown), alone = look.toolbar && !look.caption && tabs().find((r) => r.id === shown), children = split?.children ?? (alone ? [alone] : []);
     if (!children.length) return undefined;
     const n = children.length, width = (area.x - 10 * (n - 1)) / n;
     const item = (kind: BarItem["kind"], onHover = false): BarItem => ({ kind, enabled: kind !== "forward", onHover });
@@ -224,6 +224,8 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean } = {}): H
   function dress() {
     state.panes = state.home ? undefined : panes();
     state.caption = look.caption;
+    state.row = look.caption && look.toolbar;
+    state.rowPins = state.row ? [{ id: "ext-a", name: "Blocker", pinned: true, ringed: false, menu: [] }] : undefined;
     state.addressInBar = look.toolbar;
     state.navigationInBar = look.toolbar || (state.panes?.panes.length ?? 0) > 1;
   }

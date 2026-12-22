@@ -9,7 +9,7 @@
   import type { MenuItem } from "./menus";
   import { moves } from "./motion";
 
-  let { editor, width, height, cover, send, open }: {
+  let { above, editor, width, height, cover, send, open }: { /** What is over the page at the window's top, with Windows' buttons. */ above: number;
     editor: BoostEditorState; width: number; height: number; cover: (...moves: unknown[]) => Attachment<HTMLElement>; send: (c: Command) => void; open: (items: MenuItem[], x: number, y: number) => void;
   } = $props();
   const act = (title: string, more: { url?: string; n?: number; x?: number; on?: boolean } = {}) => send(boost(title, more));
@@ -17,7 +17,7 @@
   /** How far it was dragged: not kept [BoostEditorLook.remembersPosition]. */
   let off = $state({ x: 0, y: 0 });
   // The Mac's panel is a window of its own and can hang below the browser's.
-  const top = $derived(Math.max(10, Math.min(look.top, height - look.height - 10)) + off.y);
+  const top = $derived(Math.max(10, above, Math.min(look.top, height - look.height - 10)) + off.y);
   const left = $derived(width - look.right - wide + off.x);
   let colours = $state(false);
   const popover = $derived({ x: Math.max(8, Math.min(left + look.width / 2 - 112, width - 232)), y: top + 41 + 18 + look.wheel + 14 + 38 + 12 });

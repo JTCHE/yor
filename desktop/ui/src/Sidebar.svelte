@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { shownAddress } from "./address";
+  import Address from "./Address.svelte";
   import DownloadBadge from "./DownloadBadge.svelte";
   import Downloads from "./Downloads.svelte";
   import Favicon from "./Favicon.svelte";
@@ -91,7 +91,7 @@
   {#if floats || docking}<div class="ground" style:background={space.palette.ground}>
     {#if space.palette.grain}<i style:background-image="url(./grain/{space.palette.grain.texture}.png)" style:opacity={space.palette.grain.opacity} style:mix-blend-mode={space.palette.grain.blend}></i>{/if}
   </div>{/if}
-  <header data-drag class={{ caption: shell.caption }}>
+  {#if !shell.row}<header data-drag class={{ caption: shell.caption }}>
     {#if !shell.caption}<Lights {send} />{/if}
     {#if !narrow}<button class="toggle" data-control aria-label="Hide Sidebar" onclick={() => perform("toggleSidebar")}><Icon name="sidebar" /></button>{/if}
     <span class="fill"></span>
@@ -100,16 +100,8 @@
       <button aria-label="Forward" disabled={!shell.forward} onclick={() => perform("goForward")}><Icon name="forward" /></button>
       <button aria-label="Reload" onclick={() => perform("reload")}><Icon name="reload" /></button>
     </div>{/if}
-  </header>
-  {#if !shell.addressInBar}<button class={["address", { empty: !tab?.url || shell.ring, asking: shell.permission || shell.siteControls }]} onclick={() => perform(tab?.url ? "editURL" : "newTab")}>
-    {#if !tab?.url || shell.ring}<Icon name="search" size={14} line={1.4} />{/if}<span>{tab?.url && !shell.ring ? shownAddress(tab.url) : "Search..."}</span>
-    {#if tab?.url && !shell.ring}
-      <span class="link" role="button" tabindex="-1" aria-label="Copy Link" title="Copy Link" onkeydown={() => {}}
-        onclick={(e) => { e.stopPropagation(); perform("copyURL"); }}><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M6.800 9.200a2.600 2.600 0 0 0 3.700 0l2-2a2.600 2.600 0 0 0-3.700-3.700l-.7.7M9.200 6.800a2.600 2.600 0 0 0-3.700 0l-2 2a2.600 2.600 0 0 0 3.700 3.700l.7-.7" /></svg></span>
-      <span class="sites" data-sites role="button" tabindex="-1" aria-label="Site Control Center" title="Site Control Center" onkeydown={() => {}}
-        onclick={(e) => { e.stopPropagation(); send({ do: "siteControls", on: true }); }}>{#if shell.boosted}<BoostSparks button />{:else}<Icon name="sites" />{/if}</span>
-    {/if}
-  </button>{/if}
+  </header>{/if}
+  {#if !shell.addressInBar}<Address {shell} {tab} {send} />{/if}
 
   <div class="column" bind:this={list}>
   <div class={["spaces", { under: listOpen }]} style:--list="{listed.length * 56 - 16}px" role="presentation" ondrop={(e) => land(e, send)} ondragover={(e) => { if (drag.id) e.preventDefault(); }}>
@@ -168,7 +160,7 @@
 <style>
   aside { display: flex; flex-direction: column; flex: none; min-width: 0; }
   /* [FloatingSidebarController] 7 % black round it, 5 px out with a 1.5 px Gaussian edge. */
-  .floating { position: absolute; z-index: 2; left: var(--rest); top: var(--rest); bottom: var(--rest); border-radius: var(--corner); box-shadow: 0 0 3px 5px rgb(0 0 0 / 0.07); }
+  .floating { position: absolute; z-index: 2; left: var(--rest); top: calc(var(--rowTop, 0px) + var(--rest)); bottom: var(--rest); border-radius: var(--corner); box-shadow: 0 0 3px 5px rgb(0 0 0 / 0.07); }
   .docking { z-index: 2; }
   .ground { position: absolute; inset: 0; z-index: -1; isolation: isolate; border-radius: inherit; overflow: hidden; }
   .ground i { position: absolute; inset: 0; background-size: 96px; }
@@ -188,14 +180,6 @@
   .caption .toggle { position: static; margin-right: 2px; }
   .caption .fill { order: 1; }
   header .toggle:hover, .nav button:hover, .side:hover { background: var(--hover); }
-  .address { display: flex; align-items: center; gap: 9px; flex: none; height: var(--addressHeight); margin: 2px 8px 8px; padding: 0 4px 0 13px; border-radius: 12px; background: var(--pill); color: var(--address);
-             font-size: 13px; transition: background 0.15s; overflow: hidden; }
-  .address:hover { background: var(--pillHover); }
-  .address.empty { padding-left: 11px; color: var(--placeholder); font-weight: 500; }
-  .address > span:first-of-type { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; mask-image: linear-gradient(to left, transparent, #000 16px); }
-  .link, .sites { display: none; place-items: center; width: 28px; height: 28px; border-radius: 8px; color: var(--secondary); }
-  aside:hover .link, aside:hover .sites, .asking .link, .asking .sites { display: grid; }
-  .link:hover, .sites:hover { background: var(--hover); }
   .column { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
   .spaces { display: grid; flex: 1; min-height: 0; overflow: hidden; }
   /* The tabs go from 3 px above the first download, and come back over the 170 px above that. */

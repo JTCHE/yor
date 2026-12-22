@@ -34,6 +34,7 @@
   import ZapShelf from "./ZapShelf.svelte";
   import Sidebar from "./Sidebar.svelte";
   import WindowButtons from "./WindowButtons.svelte";
+  import WindowRow from "./WindowRow.svelte";
 
   let { host }: { host: Host } = $props();
   let shell = $state.raw<ShellState>();
@@ -72,8 +73,8 @@
   const tabbed = $derived(shell?.library ? !shell.library.fromHidden : !!shell?.sidebar);
   const base = $derived(tabbed ? width : 0);
   const inset = 10;
-  /** What is above the page: contentInset, or the strip with Windows' buttons. */
-  const pageTop = $derived(shell?.caption ? 32 : inset);
+  /** What is above the page: contentInset, the strip with Windows' buttons, or the row with the address and them. */
+  const pageTop = $derived(shell?.row ? 44 : shell?.caption ? 32 : inset);
   let told = $state.raw<WindowTold>({ active: true, maximized: false, hovered: "", pressed: "" });
   /** What the sidebar's place takes of the window. */
   const column = $derived(reveal ? Math.round(base + (wide - base) * reveal) : width);
@@ -246,7 +247,7 @@
   $effect(() => {
     const box = page, within = frame;
     if (!box || !within) return;
-    void shell?.sidebar, void shell?.floating, void moved, void column, void library, void panes, void over, void stripFree;
+    void shell?.sidebar, void shell?.floating, void moved, void column, void library, void panes, void over, void stripFree, void pageTop;
     const rects = (which: string) => [...within.querySelectorAll(which)].filter((e) => !e.closest("[inert]")).map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
     const tell = () => {
       const r = unscaled(box), inBar = rects("[data-bar-sites]")[0];
@@ -255,7 +256,7 @@
         { do: "pageBounds", x: r.x, y: r.y, width: r.width, height: r.height },
         // The button's place in the address field, drawn or not.
         { do: "sites", at: shell?.little ? rects("[data-sites]") : inBar ? [inBar] : beside && !reveal ? [[off + width - 40, off + 50, 28, 28]] : [] },
-        { do: "drag", at: rects(over && stripFree ? ".strip" : "[data-drag]"), but: rects("[data-control]"), over: stripFree },
+        { do: "drag", at: rects(over && stripFree ? ".strip, .toolbar" : "[data-drag]"), but: rects("[data-control]"), over: stripFree },
         { do: "windowButtons", at: rects("[data-caption]") },
       ];
       // Every state from the shell comes through here, most with nothing moved.
@@ -367,7 +368,7 @@
     {#if shell.toast}{#key shell.toast.n}<output class="little" {@attach cover()} in:fade={{ duration: 120 }} out:fade={{ duration: 180 }}>{shell.toast.text}</output>{/key}{/if}
   </div>
 {:else if shell && space}
-  <div class="window" style={colours} style:--pageTop="{pageTop}px" style:--off="{off}px" style:color-scheme="light dark" bind:this={frame}>
+  <div class="window" style={colours} style:--pageTop="{pageTop}px" style:--rowTop={shell.row ? `${pageTop}px` : undefined} style:--captionHeight={shell.row ? `${pageTop}px` : undefined} style:--off="{off}px" style:color-scheme="light dark" bind:this={frame}>
     <div class="grounds" style:clip-path={peekCut}><div class="grounds" style:clip-path={holes}>
       {#key ground}<div class="ground" style:background={space.palette.ground} in:fade={{ duration: groundMs() }} out:fade={{ delay: groundMs(), duration: 0 }}>
         {#if space.palette.grain}<i style:background-image="url(./grain/{space.palette.grain.texture}.png)" style:opacity={space.palette.grain.opacity} style:mix-blend-mode={space.palette.grain.blend}></i>{/if}
@@ -381,10 +382,10 @@
     {/if}
     </div>
     {#if reveal && library}
-      <Library {library} {shell} dark={space.palette.dark} lines={space.palette.railLines} inside={space.palette.railInside} width={wide} x={(reveal - 1) * wide} {send} open={(items, x, y, up) => (menu = { items, x, y, up })} show={(path, from) => (media = { path, from })} />
+      <div class="shelf"><Library {library} {shell} dark={space.palette.dark} lines={space.palette.railLines} inside={space.palette.railInside} width={wide} x={(reveal - 1) * wide} {send} open={(items, x, y, up) => (menu = { items, x, y, up })} show={(path, from) => (media = { path, from })} /></div>
       {#if !shell.caption}<div class="lights"><Lights {send} /></div>{/if}
     {/if}
-    {#if shell.caption}<div class="strip" data-drag style:left="{(shell.sidebar || reveal) && !shell.importing?.onboarding ? column : 0}px"></div>{/if}
+    {#if shell.row && !shell.importing?.onboarding}<WindowRow {shell} tab={addressed} width={around} {send} />{:else if shell.caption}<div class="strip" data-drag style:left="{(shell.sidebar || reveal) && !shell.importing?.onboarding ? column : 0}px"></div>{/if}
     {#if out}<div class="out" style:width="{width + 5}px" {@attach cover(width)}></div>{/if}
     {#if beside && !reveal}<div class={["handle", { floating: off }]} style:left={off ? `${off + width - 6}px` : undefined} role="separator" aria-orientation="vertical" onpointerdown={resize}
       ondblclick={() => send({ do: "sidebarResize", title: "reset" })}></div>{/if}
@@ -408,12 +409,12 @@
       <div class="dismiss" style:left="{Math.max(peekLook.dismissInset, peekArea.x)}px" style:inset-block="{peekArea.y + peekLook.dismissInset}px {peekLook.dismissInset}px" style:right="{peekLook.dismissInset}px" role="presentation" onclick={() => send({ do: "peek", id: peek.id, title: "background" })}></div>
       {#key peek.id}<Peek {peek} area={peekArea} card={peekCard} lands={(there) => (peekLanded = there)} {veil} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}
     {/if}
-    {#if shell.boost}{#key shell.boost.editor.id}<BoostEditor editor={shell.boost.editor} width={around} height={tall} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}{/if}
+    {#if shell.boost}{#key shell.boost.editor.id}<BoostEditor above={shell.caption ? pageTop + 6 : 0} editor={shell.boost.editor} width={around} height={tall} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}{/if}
     {#if shell.bar && !shell.home?.searching}<CommandBar bar={shell.bar} dark={shell.incognito} {send} />{/if}
     {#if shell.makingSpace}<NewSpace {send} />{/if}
     {#if shell.settings}<Settings settings={shell.settings} {send} />{/if}
     {#if shell.importing}<Import state={shell.importing} {send} />{/if}
-    {#if shell.theme}<ThemeEditor theme={shell.theme} palette={space.palette} left={cardEdge ?? (beside ? column + off : 0)} {click} {send} />{/if}
+    {#if shell.theme}<ThemeEditor above={shell.caption ? pageTop + 6 : 0} theme={shell.theme} palette={space.palette} left={cardEdge ?? (beside ? column + off : 0)} {click} {send} />{/if}
     {#if shell.switcher}<Switcher switcher={shell.switcher} {send} />{/if}
     {#if shell.permission}{#key shell.permission.n}<Permission permission={shell.permission} sidebar={shell.sidebar && !shell.addressInBar} width={column} at={barSites} {cover} {send} />{/key}{/if}
     {#if shell.siteControls}<SiteControls controls={shell.siteControls} sidebar={beside && !shell.addressInBar} width={column + off} at={barSites} {send} open={(items, x, y) => (menu = { items, x, y })} />{/if}
@@ -429,7 +430,9 @@
 
 <style>
   .window { position: relative; isolation: isolate; display: flex; height: 100vh; overflow: hidden; color: var(--ink); }
-  .side { display: flex; flex: none; }
+  .side { display: flex; flex: none; box-sizing: border-box; padding-top: var(--rowTop, 0px); }
+  .shelf { position: absolute; inset: var(--rowTop, 0px) 0 0; z-index: 1; pointer-events: none; }
+  .shelf > :global(*) { pointer-events: auto; }
   .receding > :global(aside) { scale: var(--shrink); opacity: var(--fade); transform-origin: var(--about); }
   .receding :global(.lights) { visibility: hidden; }
   .lights { position: absolute; z-index: 2; left: 0; top: 0; height: 44px; padding-top: 4px; display: flex; align-items: center; }

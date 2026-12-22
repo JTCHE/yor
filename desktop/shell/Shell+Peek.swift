@@ -40,7 +40,7 @@ extension Shell {
         let place = { (r: CGRect) in [r.minX, r.minY, r.width, r.height].map(Double.init) }
         return PeekState(id: peek.id, url: peek.url, title: peek.title, phase: peek.phase, origin: peek.origin.map(place), target: peek.target.map(place),
                          hold: peek.hold.map { .init(call: $0 == .mediaInput, help: $0.help) }, press: peekPress,
-                         bar: PeekAddress.cardHasBar(showToolbar: store.settings.showToolbar, autoHidePeekToolbar: false, easel: false)
+                         bar: PeekAddress.cardHasBar(showToolbar: toolbarOverPage, autoHidePeekToolbar: false, easel: false)
                              ? DesktopPaneBar(peek: peek.url, human: SuggestionEngine.humanURL(peek.url), back: nav.back, forward: nav.forward, loading: nav.loading, colour: ToolbarColor.hex(reported: nav.colour, remembered: nil)) : nil,
                          fill: DesktopPalette.css(tones.fill), ink: DesktopPalette.css(tones.ink))
     }
