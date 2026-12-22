@@ -16,7 +16,12 @@ public struct DesktopExtensions: Sendable {
         public var icon: String?
         public var options: Bool
         public var fromWebStore: Bool
-        public init(id: String, name: String, icon: String? = nil, options: Bool = false, fromWebStore: Bool = false) {
+        /// Its own rows for the menu of its button, a line for one with no title; and its access to the page's site, none when it asks for none.
+        public var items: [OwnItem]?
+        public var access: Access?
+        public init(id: String, name: String, icon: String? = nil, options: Bool = false, fromWebStore: Bool = false, items: [OwnItem]? = nil, access: Access? = nil) {
+            self.items = items
+            self.access = access
             self.id = id
             self.name = name
             self.icon = icon
@@ -25,11 +30,42 @@ public struct DesktopExtensions: Sendable {
         }
     }
 
+    public struct OwnItem: Codable, Equatable, Sendable {
+        public var id: String?
+        public var title: String?
+        public var on: Bool?
+        public var off: Bool?
+        public var under: [OwnItem]?
+        public init(id: String? = nil, title: String? = nil, on: Bool? = nil, off: Bool? = nil, under: [OwnItem]? = nil) {
+            (self.id, self.title, self.on, self.off, self.under) = (id, title, on, off, under)
+        }
+    }
+
+    public struct Access: Codable, Equatable, Sendable {
+        public var cantAccess: Bool?
+        public var site: String?
+        public var current: String?
+        public var enabled: [String]?
+        public init(cantAccess: Bool? = nil, site: String? = nil, current: String? = nil, enabled: [String]? = nil) {
+            (self.cantAccess, self.site, self.current, self.enabled) = (cantAccess, site, current, enabled)
+        }
+        var line: ExtensionSiteAccess? {
+            if cantAccess == true { return .cantAccess }
+            return site.map { .choices(site: $0, current: current.flatMap(ExtensionSiteAccess.Choice.init), enabled: Set((enabled ?? []).compactMap(ExtensionSiteAccess.Choice.init))) }
+        }
+    }
+
     public struct MenuItem: Codable, Equatable, Sendable {
         /// What the row does, back to `act` with it; "" for a row that only says something.
         public var action: String
         public var title: String
+        public var on: Bool?
+        public var under: [[MenuItem]]?
+        public init(action: String, title: String, on: Bool? = nil, under: [[MenuItem]]? = nil) { (self.action, self.title, self.on, self.under) = (action, title, on, under) }
     }
+
+    /// What starts the action of one of the extension's own rows, and of a choice of its access.
+    public static let ownAction = "item:", accessAction = "access:"
 
     public struct Tile: Codable, Equatable, Sendable {
         public var id: String
@@ -64,8 +100,30 @@ public struct DesktopExtensions: Sendable {
 
     public mutating func togglePin(_ id: String) { pins.setPinned(id, !pins.isPinned(id, inProfile: Self.profile), inProfile: Self.profile) }
 
-    /// ExtensionActionMenu's rows, but for those the engine doesn't tell yet (the extension's own items, its site access)
-    /// and the Mac's icon choices.
+    /// The command bar's extensions: every one that is on, for the page shown.
+    public var commands: [ExtensionCommand.Item] { reports.map { .init(extensionID: $0.id, name: $0.name, enabled: true) } }
+
+    private static func own(_ items: [OwnItem]) -> [[MenuItem]] {
+        var groups: [[MenuItem]] = [[]]
+        for item in items {
+            guard let id = item.id, let title = item.title else {
+                groups.append([])
+                continue
+            }
+            groups[groups.count - 1].append(.init(action: item.off == true ? "" : ownAction + id, title: title, on: item.on, under: item.under.map(own)))
+        }
+        return groups.filter { !$0.isEmpty }
+    }
+
+    private static func line(_ access: ExtensionSiteAccess) -> MenuItem {
+        guard access != .cantAccess else { return .init(action: "", title: access.title) }
+        let choices = access.rows.split(whereSeparator: \.isSeparator).map { $0.map { row in
+            MenuItem(action: !row.enabled ? "" : row.choice.map { accessAction + $0.rawValue } ?? "learnMore", title: row.title, on: row.checked ? true : nil)
+        } }
+        return .init(action: "", title: access.title, under: choices)
+    }
+
+    /// ExtensionActionMenu's rows, but for the Mac's icon choices.
     static func menu(for it: Report, pinned: Bool) -> [[MenuItem]] {
         var groups: [[MenuItem]] = [[]]
         for row in ExtensionActionMenu.rows(name: it.name, hasOptions: it.options, fromWebStore: it.fromWebStore, pinned: pinned) {
@@ -74,7 +132,14 @@ public struct DesktopExtensions: Sendable {
             case .separator:
                 groups.append([])
                 continue
-            case .ownItems, .siteAccess, .icon: continue
+            // Each with a line under it.
+            case .ownItems:
+                groups.insert(contentsOf: own(it.items ?? []), at: groups.count - 1)
+                continue
+            case .siteAccess:
+                if let access = it.access?.line { groups.insert([line(access)], at: groups.count - 1) }
+                continue
+            case .icon: continue
             case .name(_, let opens): action = opens ? "store" : ""
             case .options: action = "options"
             case .remove: action = "remove"
@@ -93,6 +158,7 @@ public struct DesktopExtensions: Sendable {
         case "store": ExtensionActionMenu.webStorePage(id: id)
         case "manage": ExtensionActionMenu.managePage(id: id)
         case "permissions": ExtensionActionMenu.webPermissionsPage(id: id)
+        case "learnMore": ExtensionSiteAccess.learnMorePage
         default: nil
         }
     }

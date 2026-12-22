@@ -16,7 +16,7 @@ extension Shell {
     /// The same in a pane's bar.
     func editAddress(of item: SidebarItem) -> String? {
         guard !item.isEmptyTab, let url = item.tab?.url,
-              SidebarAddressEdit.toolbarClick(developer: false, editInPlace: store.settings.editAddressInPlace,
+              SidebarAddressEdit.toolbarClick(developer: isDeveloper(item), editInPlace: store.settings.editAddressInPlace,
                                               suggestionsUnder: store.settings.suggestionsUnderToolbarAddress, hasTab: true) == .editInPlace else { return nil }
         return ChromePageAddress.display(url)
     }
@@ -28,7 +28,10 @@ extension Shell {
             return true
         }
         guard let typed = command.title, let tab = store.item(id)?.tab else { return false }
-        switch SidebarAddressEdit.commit(typed: typed, currentURL: tab.url, pinned: store.isPinned(id), typedHosts: store.typedHosts(profile: typingProfile),
+        // The developer bar's loads in its own tab, a pinned one's too, and Escape takes back what was left there.
+        let developer = isDeveloper(store.item(id))
+        if developer { addressDraft = nil }
+        switch SidebarAddressEdit.commit(typed: typed, currentURL: tab.url, pinned: store.isPinned(id) && !developer, typedHosts: store.typedHosts(profile: typingProfile),
                                          searchURL: commandBar.engine.searchURL) {
         case .none: break
         case .load(let url):
@@ -48,9 +51,10 @@ extension Shell {
 
     /// Refresh's right click ([ReloadMenuRows]).
     var reloadMenu: [[AppMenuRow]] {
-        ReloadMenuRows.shown(developerMode: false).map { group in
+        let checked = isDeveloper(store.selectedTab) && refreshesWithoutCache(store.selectedTabID) ? "hardReload" : "reload"
+        return ReloadMenuRows.shown(developerMode: isDeveloper(store.selectedTab)).map { group in
             group.filter(offers).map { id in
-                AppMenuRow(action: id, title: L10n.lookup(ReloadMenuRows.title(id) ?? bindings.action(id)?.name ?? id), keys: shortcut(id)?.display, on: id == "reload" ? true : nil)
+                AppMenuRow(action: id, title: L10n.lookup(ReloadMenuRows.title(id) ?? bindings.action(id)?.name ?? id), keys: shortcut(id)?.display, on: id == checked ? true : nil)
             }
         }.filter { !$0.isEmpty }
     }

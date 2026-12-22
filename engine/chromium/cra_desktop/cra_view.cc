@@ -36,6 +36,8 @@
 #include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_model.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
+#include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/frame/contents_web_view.h"
 #include "chrome/browser/ui/views/frame/multi_contents_view.h"
@@ -52,6 +54,7 @@
 #include "cra_desktop/blocking.h"
 #include "cra_desktop/capture.h"
 #include "cra_desktop/default_browser.h"
+#include "cra_desktop/devtools.h"
 #include "cra_desktop/drag_file.h"
 #include "cra_desktop/fetch.h"
 #include "cra_desktop/history.h"
@@ -69,9 +72,12 @@
 #include "cra_desktop/share.h"
 #include "cra_desktop/shell_library.h"
 #include "cra_desktop/privacy.h"
+#include "cra_desktop/profile_extensions.h"
 #include "cra_desktop/save_file.h"
 #include "cra_desktop/site_data.h"
 #include "cra_desktop/tab_sleep.h"
+#include "cra_desktop/watched_pages.h"
+#include "cra_desktop/web_apps.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/ssl_status.h"
 #include "net/base/filename_util.h"
@@ -839,6 +845,11 @@ content::WebContents* CraView::Shown() const {
   return side_page_ ? side_page_.get() : model_ ? model_->GetActiveWebContents() : nullptr;
 }
 
+bool CraView::ShowsSidePanel() const {
+  SidePanelUI* side = SidePanelUI::From(browser_);
+  return side && peek_.empty() && side->GetCurrentEntryId() == SidePanelEntryId::kExtension;
+}
+
 BrowserWindowInterface* CraView::ShownBrowser() {
   for (const auto& [folder, side] : sides_) {
     if (side_page_ && side->model && side->model->GetIndexOfWebContents(side_page_) != TabStripModel::kNoTab) {
@@ -929,7 +940,7 @@ void CraView::OnShellOrder(const std::string& window, const std::string& json) {
     const std::optional<base::DictValue> told = base::JSONReader::ReadDict(json, base::JSON_PARSE_RFC);
     const base::DictValue* run = told ? told->FindDict("run") : nullptr;
     if (!run || !run->FindString("do") || RunBlocking(*run) || RunDefaultBrowser(*run) || RunInstallAnswer(*run) || RunImport(EngineProfile(), *run) ||
-        RunMedia(*run) || RunFetch(*run) || RunIcons(*run) || RunAppAnswer(*run) || RunPageAnswer(*run) || RunSecureDNS(*run) || RunLinkHandlers(*run) || RunMemory(*run)) {
+        RunMedia(*run) || RunFetch(*run) || RunIcons(*run) || RunAppAnswer(*run) || RunPageAnswer(*run) || RunSecureDNS(*run) || RunLinkHandlers(*run) || RunMemory(*run) || RunWebApps(*run) || RunWatchedPages(*run) || RunProfileExtensions(*run)) {
       return;
     }
     if (*run->FindString("do") == "quit") {
@@ -945,7 +956,7 @@ void CraView::OnShellOrder(const std::string& window, const std::string& json) {
     if (CraView* view = id ? Holding(*id) : nullptr) {
       content::WebContents* contents = view->PageFor(*id)->web_contents();
       if (!RunPicture(contents, *id, *run) && !RunPageOrder(contents, *id, *run) && !RunPlayer(contents, *id, *run) &&
-          !RunSleep(contents, *id, *run)) {
+          !RunSleep(contents, *id, *run) && !RunWebAppOrder(contents, *id, *run)) {
         RunOnPage(contents, *id, *run);
       }
     }
@@ -1392,6 +1403,7 @@ void CraView::RunOrder(const std::string& json) {
                      }
                    },
                    weak_factory_.GetWeakPtr(), *what));
+  } else if (RunExtensionPicks(*run, GetWidget()->GetNativeWindow())) {
   } else if (*verb == "unload") {
     Unload(id);
   } else if (*verb == "leavePage") {
@@ -1453,6 +1465,8 @@ void CraView::RunOrder(const std::string& json) {
                             window, Json(base::DictValue().Set("do", "historyFound").Set("id", id).Set("rows", std::move(rows))));
                       },
                       window_, id));
+  } else if (*verb == "networkPanel") {
+    ToggleNetworkPanel(ContentsOf(id));
   } else if (*verb == "deleteHistory" && text) {
     DeleteHistoryURL(ShownBrowser()->GetProfile(), *text);
   } else if (*verb == "load") {
@@ -1481,7 +1495,7 @@ void CraView::RunOrder(const std::string& json) {
     }
   } else if (const std::string* folder = run->FindString("title");
              text && SearchEngines::Run(*verb, folder ? *folder : "", *text, run->FindInt("n").value_or(0))) {
-  } else if (!ShownExtensions().Run(*verb, text) && !Downloads::RunIn(*downloads_, *verb, run->FindInt("n").value_or(0), text)) {
+  } else if (!ShownExtensions().Run(*verb, text, run->FindString("title")) && !Downloads::RunIn(*downloads_, *verb, run->FindInt("n").value_or(0), text)) {
     LOG(WARNING) << "Cra: the engine can't " << *verb;
   }
 }

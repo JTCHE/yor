@@ -36,7 +36,7 @@ class Panes : public gfx::AnimationDelegate, public ui::EventObserver {
   struct Pane {
     std::string id;
     gfx::RectF frame;  // in the panes' area, its bar included
-    bool bar = false;
+    int bar = 0;  // its height; none without
     bool empty = false;
   };
 

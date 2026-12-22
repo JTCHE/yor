@@ -32,12 +32,14 @@ extension Shell {
     private var siteSettings: [SiteControlsState.Setting] {
         guard let blocks = blocksHere else { return [] }
         let pictures = store.settings.allowsAutoPictureInPicture(url: shownURL)
-        return [.init(id: "blocking", title: L10n.tr("Ad Blocking"), detail: blocks ? L10n.tr("On") : L10n.tr("Off · Reload page"), on: blocks),
+        let developer = store.settings.isDeveloperMode(url: shownURL)
+        return [.init(id: "developerMode", title: L10n.tr("Developer Mode"), detail: developer ? L10n.tr("On") : L10n.tr("Off"), on: developer),
+                .init(id: "blocking", title: L10n.tr("Ad Blocking"), detail: blocks ? L10n.tr("On") : L10n.tr("Off · Reload page"), on: blocks),
                 .init(id: "autoPictureInPicture", title: L10n.tr("Automatic Picture-In-Picture"), detail: pictures ? L10n.tr("Allowed") : L10n.tr("Disabled"), on: pictures)]
     }
 
     var siteControlsState: SiteControlsState? {
-        guard siteControls else { return nil }
+        guard siteControls, !developerExtensions else { return nil }
         let theme = store.space(store.focusedSpaceID)?.theme.resolved(systemDark: shownDark)
         return .init(tiles: extensions.tiles, more: DesktopExtensions.more(boosts: canBoost),
                      settings: siteSettings, canBoost: canBoost, boosts: canBoost ? DesktopBoosts.onSite(shownURL, BoostStore.shared.boosts) : [],
@@ -64,6 +66,18 @@ extension Shell {
         extensions.picker = nil
     }
 
+    /// The command bar's "Extension: <name>" (ExtensionCommand): as a click on its button.
+    func run(extensionCommand id: String) -> Bool {
+        guard let id = ExtensionCommand.extensionID(commandID: id) else { return false }
+        order("runExtension", text: id)
+        return true
+    }
+
+    func icon(ofCommand kind: SuggestionKind) -> String? {
+        guard case .command(let id) = kind, let id = ExtensionCommand.extensionID(commandID: id) else { return nil }
+        return extensions.reports.first { $0.id == id }?.icon
+    }
+
     /// Ctrl let go: the ringed extension runs, as a click on its tile does.
     func finishPicking() {
         guard extensions.picker != nil else { return }
@@ -78,7 +92,9 @@ extension Shell {
         // From the engine: every extension that is on, for the page shown now.
         case .extensions:
             guard let found = command.extensions else { return false }
+            let had = Set(extensions.reports.map(\.id))
             extensions.reports = found
+            if had != Set(found.map(\.id)) { shared.extensionsChanged() }
         case .siteControls:
             guard let on = command.on else { return false }
             siteControls = on
@@ -99,6 +115,8 @@ extension Shell {
             case "remove":
                 guard let name = extensions.reports.first(where: { $0.id == id })?.name else { return false }
                 ask(.removeExtension(name)) { [weak self] n, _ in if n == 0 { self?.order("removeExtension", text: id) } }
+            case _ where action.hasPrefix(DesktopExtensions.ownAction): shared.order("extensionItem", text: id, title: String(action.dropFirst(DesktopExtensions.ownAction.count)), in: window)
+            case _ where action.hasPrefix(DesktopExtensions.accessAction): shared.order("extensionAccess", text: id, title: String(action.dropFirst(DesktopExtensions.accessAction.count)), in: window)
             default:
                 guard let page = DesktopExtensions.page(action, id: id) else { return false }
                 store.createTab(url: page)
@@ -111,7 +129,12 @@ extension Shell {
                 store.settings.toggleAutoPictureInPicture(url: shownURL)
                 return true
             }
+            if action == "developerMode" {
+                store.settings.toggleDeveloperMode(url: shownURL)
+                return true
+            }
             siteControls = false
+            if action.hasPrefix("refresh:") { return refresh(as: String(action.dropFirst(8))) }
             return act(site: action)
         default: return false
         }

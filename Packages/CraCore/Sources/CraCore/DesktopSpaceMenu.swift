@@ -19,13 +19,10 @@ public enum DesktopSpaceMenu {
         public var renamesInPlace: Bool { self == .header }
     }
 
-    /// Rows with nothing behind them here yet.
-    public static let missing: Set<SpaceMenuLayout.Item> = [.defaultContainer]
-
-    /// The menu's groups, `list`'s being the header's.
-    public static func sections(spaceCount: Int, incognito: Bool, headerHidden: Bool, at place: Place) -> [[String]] {
-        SpaceMenuLayout.sections(spaceCount: spaceCount, incognito: incognito, headerHidden: headerHidden, from: place.origin)
-            .map { $0.filter { !missing.contains($0) }.map { "\($0)" } }.filter { !$0.isEmpty }
+    /// The menu's groups, `list`'s being the header's. `containers`: the space offers some.
+    public static func sections(spaceCount: Int, incognito: Bool, headerHidden: Bool, containers: Bool = false, at place: Place) -> [[String]] {
+        SpaceMenuLayout.sections(spaceCount: spaceCount, incognito: incognito, headerHidden: headerHidden, from: place.origin, containers: containers)
+            .map { $0.map { "\($0)" } }
     }
 
     /// A pressed row, told as "dock.rename".
@@ -40,7 +37,7 @@ public enum DesktopSpaceMenu {
         }
 
         private static let items: [String: SpaceMenuLayout.Item] = Dictionary(uniqueKeysWithValues: [
-            SpaceMenuLayout.Item.changeIcon, .rename, .editTheme, .setProfile, .searchEngine, .newFolder, .export, .manageSpaces,
+            SpaceMenuLayout.Item.changeIcon, .rename, .editTheme, .setProfile, .defaultContainer, .searchEngine, .newFolder, .export, .manageSpaces,
             .hideSpaceHeader, .showSpaceHeader, .delete,
         ].map { ("\($0)", $0) })
 

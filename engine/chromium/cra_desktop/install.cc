@@ -43,8 +43,11 @@
 #include "cra_desktop/permission_hook.h"
 #include "cra_desktop/permission_prompt.h"
 #include "cra_desktop/picture_controls.h"
+#include "cra_desktop/profile_extensions.h"
 #include "cra_desktop/shell_library.h"
 #include "cra_desktop/tab_sleep.h"
+#include "cra_desktop/watched_pages.h"
+#include "cra_desktop/web_apps.h"
 #include "ui/base/hit_test.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/base/ui_base_switches.h"
@@ -78,6 +81,7 @@ class CraParts : public ChromeBrowserMainExtraParts {
         }
       }));
     }
+    WatchSharedExtensions(profile);
   }
   void PostMainMessageLoopRun() override { ShellLibrary::Get().Stop(); }
 
@@ -177,6 +181,8 @@ namespace {
 
 // SharedBoost.installScheme.
 constexpr char kBoostScheme[] = "cra-boost";
+// ContainerLink's: a page in a named tab container.
+constexpr char kContainerScheme[] = "ext+container";
 
 // A clicked link of a page's own tab, before its request goes out (CraNavigationThrottle on the Mac).
 class LinkThrottle : public content::NavigationThrottle {
@@ -237,6 +243,9 @@ void Install() {
   g_navigation_throttles = [](content::NavigationThrottleRegistry& registry) {
     if (!CraView::TabAnywhere(registry.GetNavigationHandle().GetWebContents()).empty()) {
       registry.AddThrottle(std::make_unique<LinkThrottle>(registry));
+    } else {
+      AddWebAppThrottle(registry);
+      AddWatchedThrottle(registry);
     }
   };
   g_link_open = [](content::WebContents* source, const GURL& url, WindowOpenDisposition disposition, bool user_gesture,
@@ -256,7 +265,7 @@ void Install() {
   g_download_opens = [](content::WebContents* source, const GURL& url) { return CraView::OpensPeek(source, url, "download"); };
   g_outside_link = &CraView::OpensOutside;
   g_external_link = [](const GURL& url, bool from_page, bool user_gesture) {
-    if (!url.SchemeIs(kBoostScheme)) {
+    if (!url.SchemeIs(kBoostScheme) && !url.SchemeIs(kContainerScheme)) {
       return false;
     }
     // A page can't ask by itself.

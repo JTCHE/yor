@@ -18,11 +18,13 @@ struct BarState: Encodable {
         /// The space "Focus on" goes to, in a pill.
         var pill: String?
         var emoji: String?
+        /// An extension's own, a PNG in base64.
+        var icon: String?
         var arrow: Bool
         var deletable: Bool
     }
     /// Text to put in the field when `version` changes.
-    struct Push: Encodable { var version: Int; var text: String; var selected: Bool }
+    struct Push: Encodable { var version: Int; var text: String; var selected: Bool; /** Not at its end. */ var caret: Int? }
     var placeholder: String
     var query: String
     var push: Push
@@ -49,7 +51,7 @@ extension Shell {
         guard bar.isOpen else { return nil }
         let tones = CommandBarTones(theme: bar.theme ?? store.focusedSpace.theme.resolved(systemDark: shownDark), dark: little?.isCard == true || IncognitoLook.commandBarDark(incognito: incognito) ?? shownDark)
         return BarState(placeholder: bar.placeholder, query: bar.query,
-                        push: .init(version: bar.fieldTextVersion, text: bar.fieldText, selected: bar.fieldTextSelected),
+                        push: .init(version: bar.fieldTextVersion, text: bar.fieldText, selected: bar.fieldTextSelected, caret: bar.fieldTextCaret),
                         preview: bar.previewText, previewVersion: bar.previewVersion, completion: bar.result.inlineCompletion,
                         selected: bar.selectedIndex, rows: bar.result.items.enumerated().map { row($1, deletable: bar.canDelete(row: $0)) },
                         places: bar.rowPlaces, scope: bar.scope?.name, hint: bar.offeredScopeHint?.text, over: barOver,
@@ -73,7 +75,7 @@ extension Shell {
         var trailing = s.tabID == nil ? s.pillName == nil ? s.trailing : nil : space?.title ?? L10n.tr("Switch to Tab")
         if case .command(let id) = s.kind { trailing = shortcut(id)?.display }
         return BarState.Row(id: s.id, kind: kind, title: s.pillName == nil ? s.title : CommandBarSpaceRow.lead, detail: detail, url: s.url,
-                            symbol: s.symbol, trailing: trailing, pill: s.pillName, emoji: s.pillName == nil ? nil : space?.emoji,
+                            symbol: s.symbol, trailing: trailing, pill: s.pillName, emoji: s.pillName == nil ? nil : space?.emoji, icon: icon(ofCommand: s.kind),
                             arrow: s.tabID != nil || s.id == "askChatGPT", deletable: deletable && s.tabID == nil)
     }
 
@@ -101,8 +103,10 @@ extension Shell {
         let prefill = peek.map { ChromePageAddress.display($0.url) } ?? (mode == .editURL && !empty ? tab?.tab.map { ChromePageAddress.display($0.url) } : nil)
         commandBar.theme = store.focusedSpace.theme.resolved(systemDark: shownDark)
         commandBar.focusedSpaceID = store.focusedSpaceID
-        let bars = peek == nil && !empty && tab != nil && !homeShown && store.settings.showToolbar
-        barOver = fromSidebar ? .sidebar : ToolbarAddressPanel.opens(editingURL: mode == .editURL, barShown: bars, developer: false, enabled: store.settings.suggestionsUnderToolbarAddress) ? .toolbar : nil
+        let bars = peek == nil && !empty && tab != nil && !homeShown && hasBar(tab)
+        let developer = bars && isDeveloper(tab)
+        barOver = fromSidebar ? .sidebar : ToolbarAddressPanel.opens(editingURL: mode == .editURL, barShown: bars, developer: developer, enabled: store.settings.suggestionsUnderToolbarAddress) ? .toolbar : nil
+        barDeveloper = developer && barOver == .toolbar ? tab?.id : nil
         barPeek = peek?.id
         barEmptyPane = empty ? store.selectedTabID : nil
         home.searches = onHome
@@ -197,7 +201,7 @@ extension Shell {
             open(address ?? search(typed), address: address != nil)
         case .search: open(s.url ?? search(typed))
         case .history, .topDomain: open(s.url ?? "", address: true)
-        case .command(let id): perform(id)
+        case .command(let id): if !run(extensionCommand: id) { perform(id) }
         case .switchSpace(let id): store.focusSpace(id)
         case .moveToSpace(let id): if let t = store.selectedTabID { store.moveTabAndFollow(t, toSpace: id) }
         case .revealFolder(let id):

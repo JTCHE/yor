@@ -14,7 +14,7 @@
   ] as const);
 </script>
 
-<div class={["caption", { dark, bar, inked: bar?.fill, away: !told.active }]} style:--on={bar?.ink} data-control>
+<div class={["caption", { dark, bar, inked: bar?.fill, tall: bar?.developer, away: !told.active }]} style:--on={bar?.ink} data-control>
   {#each buttons as b (b.name)}
     <button class={[b.name, { hovered: told.hovered === b.name, pressed: told.pressed === b.name }]} data-caption={b.name} tabindex="-1" aria-label={b.label} onclick={() => send({ do: b.does })}>
       <i></i><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" aria-hidden="true"><path d={b.path} /></svg></button>
@@ -31,6 +31,7 @@
   svg { position: relative; }
   /* The bar is contentInset from the window's edges: the fill is the bar's, the button reaches them. */
   .bar button { height: calc(var(--contentInset) + var(--toolbarHeight)); padding-top: var(--contentInset); }
+  .bar.tall { --toolbarHeight: 40px; }
   .bar i { top: var(--contentInset); }
   .bar .close { width: calc(var(--captionWidth) + var(--contentInset)); padding-right: var(--contentInset); }
   .bar .close i { right: var(--contentInset); border-top-right-radius: var(--contentCornerRadius); }

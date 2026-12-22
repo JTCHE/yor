@@ -63,3 +63,7 @@ Packages/CraCore/Sources/CraCore/DesktopUpdate.swift	Cra-%@-x86_64.AppImage	a fi
 desktop/shell/UpdateKey.swift	1u2lArcqSrifHbIjzXKW7BrDVBlPXXXTJUlc5LSX6Ag=	a public key
 Packages/CraCore/Sources/CraCore/DesktopCapture.swift	Cra Capture %@.png	a file's name, the Mac's own
 Packages/CraCore/Sources/CraCore/DesktopCapture.swift	ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~	the letters an address keeps
+Packages/CraCore/Sources/CraCore/DesktopReader.swift	window.__craReader?.close()	a script
+Packages/CraCore/Sources/CraCore/DesktopReader.swift	window.__craReader?.look.replaceSync(%@)	a script
+desktop/shell/Shell+WebApps.swift	Default	Chromium's folder for the default profile
+desktop/shell/Shell+Extensions.swift	Default	Chromium's folder for the default profile

@@ -8,6 +8,7 @@
   import Favicon from "./Favicon.svelte";
   import type { Command, PageExtras } from "./host";
   import look from "./page.json";
+  import Reader from "./Reader.svelte";
   import { over } from "./pages.svelte";
 
   let { extras, spot, cover, send }: {
@@ -108,6 +109,11 @@
 
 {#each asks as { ask, there } (ask.n)}
   <Dialog dialog={ask.dialog} at={there} cover={cover(there.x, there.y, there.w, there.h)} send={(c) => { if (c.do === "dialog") send({ do: "page", title: "answer", id: ask.page, n: c.n, text: c.title ?? "" }); }} />
+{/each}
+
+{#each extras?.readers ?? [] as reader (reader.page)}
+  {const there = $derived(spot(reader.page))}
+  {#if there}<Reader {reader} at={there} {cover} {send} />{/if}
 {/each}
 
 {#if find && at}

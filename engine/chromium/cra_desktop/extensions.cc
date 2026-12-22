@@ -8,20 +8,28 @@
 #include "base/functional/bind.h"
 #include "base/json/json_writer.h"
 #include "base/logging.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/values.h"
 #include "chrome/browser/extensions/extension_context_menu_model.h"
+#include "chrome/browser/extensions/menu_manager.h"
+#include "extensions/browser/permissions/site_permissions_helper.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/extensions/extensions_container.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toolbar/toolbar_action_view_model.h"
+#include "components/url_formatter/url_formatter.h"
+#include "content/public/browser/context_menu_params.h"
+#include "content/public/browser/web_contents.h"
 #include "cra_desktop/cra_view.h"
 #include "cra_desktop/shell_library.h"
 #include "extensions/browser/extension_registrar.h"
 #include "extensions/browser/extension_registry.h"
+#include "extensions/browser/permissions_manager.h"
 #include "extensions/browser/uninstall_reason.h"
+#include "extensions/common/api/extension_action/action_info.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/manifest_handlers/options_page_info.h"
 #include "ui/base/models/image_model.h"
@@ -29,15 +37,118 @@
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_skia_rep.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 namespace cra_desktop {
 namespace {
 
 // Chrome's own button: the 16 px icon in its middle and the badge over its foot. Drawn twice as fine.
+using extensions::MenuItem;
+
 constexpr gfx::Size kButton(28, 28);
 
 std::string Picture(const ui::ImageModel& icon) {
   return icon.IsEmpty() || !icon.IsImage() ? "" : PictureOf(icon.GetImage().AsImageSkia());
+}
+
+// The extension's own rows in its menu (chrome.contextMenus for its button), as Chrome's ContextMenuMatcher picks them.
+std::string ItemID(const MenuItem* item) {
+  return item->id().string_uid.empty() ? base::NumberToString(item->id().uid) : "s" + item->id().string_uid;
+}
+bool FitsAction(const extensions::Extension& extension, const MenuItem* item) {
+  const MenuItem::ContextList contexts = item->contexts();
+  if (contexts.Contains(MenuItem::ALL)) {
+    return true;
+  }
+  const extensions::ActionInfo* action = extensions::ActionInfo::GetExtensionActionInfo(&extension);
+  return action && contexts.Contains(action->type == extensions::ActionInfo::Type::kAction    ? MenuItem::ACTION
+                           : action->type == extensions::ActionInfo::Type::kBrowser ? MenuItem::BROWSER_ACTION
+                                                                                    : MenuItem::PAGE_ACTION);
+}
+base::ListValue Rows(const MenuItem::OwnedList& items, const extensions::Extension* top) {
+  base::ListValue rows;
+  for (const std::unique_ptr<MenuItem>& item : items) {
+    if (!item->visible() || (top && !FitsAction(*top, item.get()))) {
+      continue;
+    }
+    base::DictValue row;
+    if (item->type() != MenuItem::SEPARATOR) {
+      row.Set("id", ItemID(item.get()));
+      row.Set("title", item->title());
+      if (!item->enabled()) {
+        row.Set("off", true);
+      }
+      if (item->checked()) {
+        row.Set("on", true);
+      }
+      if (!item->children().empty()) {
+        row.Set("under", Rows(item->children(), nullptr));
+      }
+    }
+    rows.Append(std::move(row));
+  }
+  return rows;
+}
+MenuItem* Find(const MenuItem::OwnedList& items, const std::string& id) {
+  for (const std::unique_ptr<MenuItem>& item : items) {
+    if (ItemID(item.get()) == id) {
+      return item.get();
+    }
+    if (MenuItem* under = Find(item->children(), id)) {
+      return under;
+    }
+  }
+  return nullptr;
+}
+const MenuItem::OwnedList* ItemsOf(content::WebContents* page, const extensions::Extension& extension) {
+  return extensions::MenuManager::Get(page->GetBrowserContext())->MenuItems(MenuItem::ExtensionKey(extension.id()));
+}
+void RunItem(content::WebContents* page, const extensions::Extension& extension, const std::string& id) {
+  const MenuItem::OwnedList* items = ItemsOf(page, extension);
+  MenuItem* item = items ? Find(*items, id) : nullptr;
+  if (item && item->enabled()) {
+    extensions::MenuManager::Get(page->GetBrowserContext())->ExecuteCommand(page->GetBrowserContext(), page, nullptr, content::ContextMenuParams(), item->id());
+  }
+}
+
+// Its site access on the page, as Chrome's menu for it says (ExtensionContextMenuModel::CreatePageAccessItems).
+using Access = extensions::PermissionsManager::UserSiteAccess;
+constexpr std::pair<Access, const char*> kAccesses[] = {{Access::kOnClick, "onClick"}, {Access::kOnSite, "onSite"}, {Access::kOnAllSites, "onAllSites"}};
+
+std::optional<base::DictValue> AccessOf(content::WebContents* page, const extensions::Extension& extension) {
+  auto* permissions = extensions::PermissionsManager::Get(page->GetBrowserContext());
+  const GURL& url = page->GetLastCommittedURL();
+  if (!permissions->CanAffectExtension(extension) && !permissions->HasActiveTabAndCanAccess(extension, url)) {
+    return std::nullopt;
+  }
+  if (!permissions->CanUserSelectSiteAccess(extension, url, Access::kOnClick)) {
+    return base::DictValue().Set("cantAccess", true);
+  }
+  base::DictValue out;
+  base::ListValue enabled;
+  const Access current = permissions->GetUserSiteAccess(extension, url);
+  for (const auto& [access, name] : kAccesses) {
+    if (permissions->CanUserSelectSiteAccess(extension, url, access)) {
+      enabled.Append(name);
+    }
+    if (access == current) {
+      out.Set("current", name);
+    }
+  }
+  out.Set("site", base::UTF16ToUTF8(url_formatter::IDNToUnicode(url_formatter::StripWWW(url.GetHost()))));
+  out.Set("enabled", std::move(enabled));
+  return out;
+}
+void SetAccess(content::WebContents* page, const extensions::Extension& extension, const std::string& to) {
+  auto* permissions = extensions::PermissionsManager::Get(page->GetBrowserContext());
+  const GURL& url = page->GetLastCommittedURL();
+  for (const auto& [access, name] : kAccesses) {
+    // UpdateSiteAccess CHECKs both.
+    if (to == name && permissions->CanAffectExtension(extension) && permissions->CanUserSelectSiteAccess(extension, url, access)) {
+      extensions::SitePermissionsHelper(page->GetBrowserContext()).UpdateSiteAccess(extension, page, access, url::Origin::Create(url));
+    }
+  }
 }
 
 }  // namespace
@@ -65,8 +176,18 @@ ToolbarActionViewModel* Extensions::Action(const std::string& id) {
   return container && model_ && model_->HasAction(id) ? container->GetActionForId(id) : nullptr;
 }
 
-bool Extensions::Run(const std::string& verb, const std::string* id) {
+bool Extensions::Run(const std::string& verb, const std::string* id, const std::string* what) {
   using Menu = extensions::ExtensionContextMenuModel;
+  if (verb == "extensionItem" || verb == "extensionAccess") {
+    content::WebContents* page = browser_->GetTabStripModel()->GetActiveWebContents();
+    const extensions::Extension* extension = id ? extensions::ExtensionRegistry::Get(browser_->GetProfile())->enabled_extensions().GetByID(*id) : nullptr;
+    if (page && extension && what) {
+      verb == "extensionItem" ? RunItem(page, *extension, *what) : SetAccess(page, *extension, *what);
+      // A check mark, or the access, has changed.
+      Changed();
+    }
+    return true;
+  }
   if (verb != "runExtension" && verb != "extensionOptions" && verb != "removeExtension") {
     return false;
   }
@@ -135,6 +256,16 @@ void Extensions::Tell() {
     row.Set("fromWebStore", extension->from_webstore());
     if (std::string icon = Picture(action->GetIcon(page, kButton)); !icon.empty()) {
       row.Set("icon", std::move(icon));
+    }
+    if (page) {
+      if (const MenuItem::OwnedList* items = ItemsOf(page, *extension)) {
+        if (base::ListValue own = Rows(*items, extension); !own.empty()) {
+          row.Set("items", std::move(own));
+        }
+      }
+      if (std::optional<base::DictValue> access = AccessOf(page, *extension)) {
+        row.Set("access", std::move(*access));
+      }
     }
     rows.Append(std::move(row));
   }

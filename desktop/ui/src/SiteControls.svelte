@@ -6,9 +6,10 @@
   import { boost } from "./boosts";
   import BoostGlyph from "./BoostGlyph.svelte";
   import BoostSparks from "./BoostSparks.svelte";
+  import DevGlyph from "./DevGlyph.svelte";
   import Icon from "./Icon.svelte";
   import type { Command, SiteControlsState, Tile } from "./host";
-  import type { MenuItem } from "./menus";
+  import { extensionMenu, tileMenu, type MenuItem } from "./menus";
 
   let { controls, sidebar, width, at, send, open }: {
     controls: SiteControlsState; sidebar: boolean; width: number; /** The pane bar's site controls. */ at?: number[]; send: (c: Command) => void; open: (items: MenuItem[], x: number, y: number) => void;
@@ -19,11 +20,9 @@
   const act = (tile: Tile, title: string) => send({ do: "extensionAct", title, url: tile.id });
   const site = (title: string) => send({ do: "siteAct", title });
   const close = () => send({ do: "siteControls", on: false });
-  const rows = (groups: { action: string; title: string }[][], run: (action: string) => Command): MenuItem[] =>
-    groups.flatMap((group, i) => [...(i ? ["line" as const] : []), ...group.map((m) => ({ title: m.title, off: !m.action, run: run(m.action) }))]);
   function menu(event: MouseEvent, tile: Tile) {
     event.preventDefault();
-    open(rows(tile.menu, (title) => ({ do: "extensionAct", title, url: tile.id })), event.clientX, event.clientY);
+    open(extensionMenu(tile), event.clientX, event.clientY);
   }
 </script>
 
@@ -74,7 +73,7 @@
         <h2>{t("Settings")}<button onclick={() => site("allSiteSettings")}>{t("More")}</button></h2>
         {#each controls.settings as s (s.id)}
           <button class={["switch", { on: s.on }]} role="switch" aria-checked={s.on} aria-label="{s.title}, {s.detail}" onclick={() => site(s.id)}>
-            <i>{#if s.id === "autoPictureInPicture"}<svg width="15" height="15" viewBox="0 0 15 15" aria-hidden="true"><circle cx="7.500" cy="7.500" r="3.900" fill="none" stroke="currentColor" stroke-width="2.800" /><circle cx="7.500" cy="7.500" r="6.200" fill="none" stroke="currentColor" stroke-width="2.200" stroke-dasharray="2.600 2.270" /></svg>{:else}<svg width="13" height="15" viewBox="0 0 13 15" fill="currentColor" aria-hidden="true"><path d="M6.500 0 13 2.300v4.900c0 3.600-2.600 6.500-6.500 7.800C2.600 13.700 0 10.800 0 7.200V2.300Z" /></svg>{/if}</i>
+            <i>{#if s.id === "developerMode"}<DevGlyph name="hammer" size={17} />{:else if s.id === "autoPictureInPicture"}<svg width="15" height="15" viewBox="0 0 15 15" aria-hidden="true"><circle cx="7.500" cy="7.500" r="3.900" fill="none" stroke="currentColor" stroke-width="2.800" /><circle cx="7.500" cy="7.500" r="6.200" fill="none" stroke="currentColor" stroke-width="2.200" stroke-dasharray="2.600 2.270" /></svg>{:else}<svg width="13" height="15" viewBox="0 0 13 15" fill="currentColor" aria-hidden="true"><path d="M6.500 0 13 2.300v4.900c0 3.600-2.600 6.500-6.500 7.800C2.600 13.700 0 10.800 0 7.200V2.300Z" /></svg>{/if}</i>
             <span>{s.title}<small>{s.detail}</small></span>
           </button>
         {/each}
@@ -84,7 +83,7 @@
     <footer>
       <svelte:element this={controls.certificate ? "button" : "span"} class="secure" role={controls.certificate ? "button" : undefined} onclick={controls.certificate ? () => site("certificate") : undefined} title={controls.secure ? t("Your connection to this site is secure") : t("Your connection to this site is not secure")}>
         <svg width="10" height="13" viewBox="0 0 10 13" aria-hidden="true"><rect y="5.500" width="10" height="7.500" rx="1.600" fill="currentColor" /><path d={controls.secure ? "M2.200 6V3.800a2.800 2.800 0 0 1 5.600 0V6" : "M2.200 6V3.300a2.500 2.500 0 0 1 4.900-.7"} fill="none" stroke="currentColor" stroke-width="1.500" /></svg>{controls.secure ? t("Secure") : t("Not Secure")}</svelte:element>
-      <button class="more" aria-label={t("More")} title={t("More")} onclick={(e) => open(rows(controls.more, (title) => ({ do: "siteAct", title })), e.clientX, e.clientY)}><svg width="14" height="4" viewBox="0 0 14 4" fill="currentColor" aria-hidden="true"><circle cx="2" cy="2" r="1.500" /><circle cx="7" cy="2" r="1.500" /><circle cx="12" cy="2" r="1.500" /></svg></button>
+      <button class="more" aria-label={t("More")} title={t("More")} onclick={(e) => open(tileMenu(controls.more, (title) => ({ do: "siteAct", title })), e.clientX, e.clientY)}><svg width="14" height="4" viewBox="0 0 14 4" fill="currentColor" aria-hidden="true"><circle cx="2" cy="2" r="1.500" /><circle cx="7" cy="2" r="1.500" /><circle cx="12" cy="2" r="1.500" /></svg></button>
     </footer>
   </div>
 </div>

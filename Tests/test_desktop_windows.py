@@ -117,6 +117,14 @@ class Registration(unittest.TestCase):
         for each in ("CraHTM", "CraPDF"):
             self.assertEqual(found[(rf"Software\Classes\{each}\shell\open\command", "")], r'"$INSTDIR\chrome.exe" --single-argument %1')
 
+    def test_the_links_of_its_own(self):
+        found = {(key, value): data for key, value, data in registration.entries(self.names)}
+        for scheme in ("cra-boost", "ext+container"):
+            self.assertEqual(found[(rf"Software\Classes\{scheme}", "URL Protocol")], "")
+            self.assertEqual(found[(rf"Software\Classes\{scheme}\shell\open\command", "")], r'"$INSTDIR\chrome.exe" --single-argument %1')
+            self.assertIn(f"DeleteRegKey HKCU 'Software\\Classes\\{scheme}'", registration.nsis(self.names))
+            self.assertIn(f"x-scheme-handler/{scheme};", (ROOT / "desktop/linux/cra.desktop").read_text())
+
     def test_nothing_of_another_browsers(self):
         for key, _, _ in registration.entries(self.names):
             self.assertNotRegex(key.lower(), r"chrome|chromium|google")

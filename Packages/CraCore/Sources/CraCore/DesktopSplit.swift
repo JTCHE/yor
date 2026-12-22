@@ -160,6 +160,8 @@ public struct DesktopPaneBar: Codable, Equatable, Sendable {
         public var id: String?
         /// Only while the pointer is over the bar: another pane has the focus.
         public var onHover = false
+        /// Reader's, filled while it is open.
+        public var on: Bool?
     }
 
     public var left: [Item]
@@ -171,12 +173,14 @@ public struct DesktopPaneBar: Codable, Equatable, Sendable {
     public var fill: String?
     public var ink, dim, hover: String?
     public var rule: String?
+    /// Over a Developer Mode site (DesktopDeveloperBar.swift).
+    public var developer: Developer?
 
     public init(empty: Bool, inSplit: Bool, sidebarVisible: Bool, focused: Bool, back: Bool = false, forward: Bool = false, loading: Bool = false,
-                pinned: [String] = [], address: ToolbarAddressText? = nil, colour: String? = nil) {
+                pinned: [String] = [], address: ToolbarAddressText? = nil, colour: String? = nil, reader: ToolbarComposition.ReaderButton = .none) {
         func composition(hovered: Bool) -> ToolbarComposition {
             ToolbarComposition(kind: empty ? .emptyPane : .normal, inSplit: inSplit, sidebarVisible: sidebarVisible, focusedPane: focused, hovered: hovered,
-                               canGoBack: back, canGoForward: forward, isLoading: loading, pinnedExtensions: pinned)
+                               canGoBack: back, canGoForward: forward, isLoading: loading, pinnedExtensions: pinned, reader: reader)
         }
         let rest = composition(hovered: false), all = composition(hovered: true)
         let items = { (full: [ToolbarComposition.Item], shown: [ToolbarComposition.Item]) in full.map { Item($0, onHover: !shown.contains($0)) } }
@@ -222,7 +226,8 @@ extension DesktopPaneBar.Item {
         case .addSplit: kind = "addSplit"
         case .splitOptions: kind = "options"
         case .closePane: kind = "close"
-        // The developer bar's, Reader's and Translate's aren't on this bar.
+        case .reader(let open): (kind, on) = ("reader", open ? true : nil)
+        // Translate's isn't on this bar; the developer bar's are `init(developer:)`'s.
         default: kind = "none"
         }
     }

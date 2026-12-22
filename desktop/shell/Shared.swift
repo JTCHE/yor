@@ -17,6 +17,8 @@ final class Shared {
     @ObservationIgnored var archived = AutoArchiveNotice()
     @ObservationIgnored let downloadsFile = JSONStore<[DownloadList.Entry]>("downloads.json")
     @ObservationIgnored let pinsFile = JSONStore<PinnedExtensions>("pinned-extensions.json")
+    @ObservationIgnored let sharedFile = JSONStore<SharedExtensions>("shared-extensions.json")
+    @ObservationIgnored let containerFile = JSONStore<ContainerExtensions>("container-extensions.json")
     @ObservationIgnored var historySearch: (id: UUID, done: ([[String: Any]]) -> Void)?
     var systemDark = false
     var audible: Set<UUID> = []
@@ -64,6 +66,19 @@ final class Shared {
     /// The sites each profile lets open links, by its folder; what each page has taken (the screen, the pointer).
     var linkHandlers: [String: [LinkHandlerSites.Site]] = [:]
     var taken: [UUID: DesktopPageTaken] = [:]
+    var reader = DesktopReader()
+    /// Every profile's, as Settings lists them, and those shared (Shell+Extensions.swift).
+    var extensionList = DesktopExtensionList()
+    var sharedExtensions = SharedExtensions()
+    /// The containers' (Shell+Containers.swift), and what Cra put there.
+    @ObservationIgnored var containerExtensionList = DesktopExtensionList()
+    @ObservationIgnored var containerRecord = ContainerExtensions()
+    @ObservationIgnored var extensionRefusals = WebStoreRefusals()
+    @ObservationIgnored var extensionsAsked: Set<String> = []
+    /// The sites installed as apps, every profile's.
+    var apps: [InstalledWebApp] = []
+    /// What a click on each of the system's notifications opens.
+    var notified: [String: [String: String]] = [:]
     @ObservationIgnored var dnsAsked: SecureDNSPrefs?
     /// The icons that came, and the sites asked for theirs (Shell+SiteIcons.swift).
     var icons = DesktopIconTurns()
@@ -109,6 +124,7 @@ final class Shared {
         self.tell = tell
         sync = SettingsSyncService(store: store, clock: LiveScheduler.shared)
         suggestions = SuggestionEngine(store: store, bindings: bindings)
+        suggestions.extensionCommands = { [weak self] in self?.current?.extensions.commands ?? [] }
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         encoder.dateEncodingStrategy = .iso8601
         if let version = updates.updatedTo { store.settings.homePage.noteUpdate(to: version.description) }
@@ -116,6 +132,8 @@ final class Shared {
         downloads = DesktopDownloads(entries: downloadsFile.load(or: { [] }))
         if !store.settings.restoreWindows, !updates.restarted { store.keepOnlyActiveWindow() }
         store.hasPage = { [weak self] id in self.map { $0.pages[id] != nil || $0.shown.contains(id) } ?? false }
+        sharedExtensions = sharedFile.load(or: { .init() })
+        containerRecord = containerFile.load(or: { .init() })
         connectHistory()
         connectProfiles()
         archivePasses()
@@ -133,8 +151,8 @@ final class Shared {
         return captures
     }
 
-    func order(_ verb: String, id: UUID? = nil, text: String? = nil, title: String? = nil, n: Int? = nil, in window: UUID) {
-        guard let data = try? encoder.encode(EngineOrder(run: .init(do: verb, id: id, text: text, title: title, n: n))) else { return }
+    func order(_ verb: String, id: UUID? = nil, text: String? = nil, title: String? = nil, n: Int? = nil, in window: UUID, profile: String? = nil) {
+        guard let data = try? encoder.encode(EngineOrder(run: .init(do: verb, id: id, text: text, title: title, n: n, profile: profile))) else { return }
         tell(window, String(decoding: data, as: UTF8.self))
     }
 
@@ -314,6 +332,8 @@ final class Shared {
                         if let tab = store.selectedTabID(in: store.focusedSpaceID(window: id), window: id) { shown.formUnion([tab] + store.paneTabIDs(for: tab)) }
                         shell.settleFloating()
                         shell.settleSync()
+                        shell.settleDeveloper()
+                        shell.settleContainers(active: id == active)
                         shell.settleMedia()
                         shell.settleUpdate(active: id == active)
                     }
@@ -359,6 +379,7 @@ final class Shared {
 
     func stop() {
         LiveFolderManager.shared.stop()
+        PageWatchService.shared.stop()
         for shell in windows.values {
             shell.archiveLittle()
             shell.within { shell.closeTheme() }

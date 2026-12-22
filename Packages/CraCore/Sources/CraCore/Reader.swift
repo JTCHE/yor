@@ -126,20 +126,9 @@ public struct ReaderArticle: Equatable, Sendable {
     /// The id of the reader page's settings stylesheet, which `restyleScript` replaces in place.
     public static let settingsStyleID = "reader-settings"
 
-    /// The article as a page of its own: no scripts (its content security policy lets nothing run or
-    /// load but pictures), in `settings`' font, size, width and colours. `top` is the room above the
-    /// title (the Mac keeps its Aa and close buttons there).
-    public func page(settings: ReaderSettings = ReaderSettings(), top: Int = 28) -> String {
-        func escape(_ text: String) -> String {
-            text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;")
-        }
-        let meta = [byline, site].filter { !$0.isEmpty }.map(escape).joined(separator: " · ")
-        return """
-        <!doctype html><html><head><meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: http: data:; style-src 'unsafe-inline'">
-        <title>\(escape(title))</title>
-        <style>
+    /// The reader page's own rules, which read `ReaderSettings.css`'s variables. Windows' and Linux's reader has them too (DesktopReader).
+    static func rules(top: Int) -> String {
+        """
         :root { color-scheme: light dark; }
         body { margin: 0; padding: \(top)px 22px 120px; font-size: var(--size); line-height: 1.62; font-family: var(--font); color: var(--ink); background: var(--ground); -webkit-text-size-adjust: 100%; }
         main { max-width: var(--width); margin: 0 auto; }
@@ -154,6 +143,24 @@ public struct ReaderArticle: Equatable, Sendable {
         blockquote { margin: 1.2em 0; padding-left: 16px; border-left: 3px solid var(--rule); color: var(--quote); }
         pre { overflow-x: auto; font: 0.74em ui-monospace, Menlo, monospace; background: var(--code); padding: 12px; border-radius: 10px; }
         table { border-collapse: collapse; display: block; overflow-x: auto; } td, th { border: 1px solid var(--cell); padding: 6px 9px; font-size: 0.84em; }
+        """
+    }
+
+    /// The article as a page of its own: no scripts (its content security policy lets nothing run or
+    /// load but pictures), in `settings`' font, size, width and colours. `top` is the room above the
+    /// title (the Mac keeps its Aa and close buttons there).
+    public func page(settings: ReaderSettings = ReaderSettings(), top: Int = 28) -> String {
+        func escape(_ text: String) -> String {
+            text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;")
+        }
+        let meta = [byline, site].filter { !$0.isEmpty }.map(escape).joined(separator: " · ")
+        return """
+        <!doctype html><html><head><meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: http: data:; style-src 'unsafe-inline'">
+        <title>\(escape(title))</title>
+        <style>
+        \(Self.rules(top: top))
         </style>
         <style id="\(Self.settingsStyleID)">\(settings.css)</style>
         </head><body><main>

@@ -3,9 +3,11 @@
   import type { Command, PanesState, PaneState, Place, ShellState } from "./host";
   import type { MenuItem } from "./menus";
   import { moves } from "./motion";
+  import DeveloperBar from "./DeveloperBar.svelte";
   import PaneBar from "./PaneBar.svelte";
   import { drag } from "./TabRow.svelte";
   import Elsewhere from "./Elsewhere.svelte";
+  import { barHeight } from "./toolbar";
 
   let { panes, shell, corner, past, drags, window, away, slide, cover, send, open, besideLibrary, settled }: {
     panes: PanesState; shell: ShellState; /** The pane whose bar ends with Windows' buttons. */ corner?: string; /** And how far past the window it goes. */ past: number; /** The bar of a page alone moves the window; in a split it moves its pane. */ drags: boolean; window: string; away: (id: string) => boolean; slide?: ShellState["slide"]; cover: (...moves: unknown[]) => Attachment<HTMLElement>; send: (c: Command) => void;
@@ -70,9 +72,9 @@
   {#if panes.glow}{#each panes.panes as p (p.id)}{#if p.focused}<div class="glow" style={at(p.frame)}></div>{/if}{/each}{/if}
   {#each panes.panes as p (p.id)}
     <section class={["pane", { empty: p.empty }]} data-pane={p.id} aria-current={p.focused || undefined} aria-label={p.title} style={at(p.frame)}>
-      {#if p.bar}<div role="presentation" data-drag={(drags && !several) || undefined} onpointerdown={(e) => carry(e, p)}><PaneBar pane={p} {shell} room={p.id !== corner ? 0 : several && !shell.sidebar ? 206 : 174} past={p.id === corner ? past : 0} width={p.frame.width} {several} {icons} {send} {open} /></div>{/if}
-      {#if away(p.id)}<div class="away" style:top="{p.bar ? 32 : 0}px"><Elsewhere {window} id={p.id} {send} /></div>{/if}
-      {#if besideLibrary && !p.empty && !away(p.id)}<div class="away" data-beside style:top="{p.bar ? 32 : 0}px" {@attach cover(settled, p.frame.x, p.frame.width, p.frame.height)} role="presentation" onpointerdown={besideLibrary}></div>{/if}
+      {#if p.bar}<div role="presentation" data-drag={(drags && !several) || undefined} onpointerdown={(e) => carry(e, p)}>{#if p.bar.developer}<DeveloperBar pane={p} {shell} room={p.id !== corner ? 0 : several && !shell.sidebar ? 206 : 174} past={p.id === corner ? past : 0} width={p.frame.width} {several} {icons} {send} {open} />{:else}<PaneBar pane={p} {shell} room={p.id !== corner ? 0 : several && !shell.sidebar ? 206 : 174} past={p.id === corner ? past : 0} width={p.frame.width} {several} {icons} {send} {open} />{/if}</div>{/if}
+      {#if away(p.id)}<div class="away" style:top="{barHeight(p.bar)}px"><Elsewhere {window} id={p.id} {send} /></div>{/if}
+      {#if besideLibrary && !p.empty && !away(p.id)}<div class="away" data-beside style:top="{barHeight(p.bar)}px" {@attach cover(settled, p.frame.x, p.frame.width, p.frame.height)} role="presentation" onpointerdown={besideLibrary}></div>{/if}
       {#if p.id === panes.ringed && panes.ring}<i class="ring" style:border-color={panes.ring}></i>{/if}
     </section>
   {/each}

@@ -28,6 +28,8 @@ WHOLE = [
     "page-live-connections",
     # Settings ▸ Privacy ▸ Fingerprinting protection.
     "cra-prefs", "fingerprinting-protection",
+    # Extensions: Manifest V2, and those shared between profiles (cra_desktop/profile_extensions.cc has the hooks' part).
+    "extensions-manifest-v2", "webstore-installer-own-install", "extension-managed-by-cra", "extension-shared-remove-hint", "extension-shared-storage",
 ]
 IN_PARTS = ["cra-boost-tint"]   # boost_tint.py
 # Files of theirs left as Chrome's: the Mac's spelling is one switch, but here the page also has its languages and dictionary.

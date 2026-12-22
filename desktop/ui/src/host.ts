@@ -1,8 +1,15 @@
 // The shell behind the interface: desktop/shell/Shell.swift through the engine. `ShellState` and `Command` are its
 // ShellState and ShellCommand.
+/** A tab container, its colour "#RRGGBB"; and those a space lists, `usual` its default one, `off` while Settings has them off. */
+export interface Container { id: string; name: string; color: string }
+export interface Containers { list: Container[]; usual?: string; off?: boolean }
+/** Settings ▸ Containers: each profile's. */
+export interface ContainersPage { intro: string; cards: { profile?: string; title?: string; rows: Container[]; add: string }[]; colours: { id: string; title: string; color: string }[] }
 export interface Row {
   /** The Chromium folder its page loads in; none: Default's. */
   profile?: string;
+  /** The container its page is in. */
+  container?: Container;
   id: string; title: string; url?: string; folder: boolean; children: Row[];
   expanded?: boolean; unread?: boolean; audible?: boolean; muted?: boolean; /** Its page uses the camera or microphone. */ recording?: boolean; away?: boolean; renamed?: boolean;
   /** A live folder. `icon`: its plugin's, in pluginIcons; `status`: the line in it while it is open with no tabs. */
@@ -38,7 +45,7 @@ export interface Space extends IconOf {
   profile?: string;
   favoritesList: string; pinnedList: string; todayList: string; favorites: Row[]; pinned: Row[]; today: Row[];
   liveFolders?: LiveMenuRow[];
-  menu?: SpaceMenuState; headerHidden?: boolean;
+  menu?: SpaceMenuState; containers?: Containers; headerHidden?: boolean;
   /** Where Move to Folder ▸ goes. */
   places?: { id: string; title: string; depth: number }[];
 }
@@ -54,10 +61,10 @@ export interface Profile { id?: string; name: string }
 export interface ProfileDialogState { change: boolean; space?: string; note: string[] }
 export interface BarRow {
   id: string; kind: "command" | "search" | "page" | "tab" | "space"; title: string; detail: string; url?: string; symbol?: string;
-  trailing?: string; pill?: string; emoji?: string; arrow: boolean; deletable: boolean;
+  trailing?: string; pill?: string; emoji?: string; /** An extension's, a PNG in base64. */ icon?: string; arrow: boolean; deletable: boolean;
 }
 export interface Bar {
-  placeholder: string; query: string; push: { version: number; text: string; selected: boolean };
+  placeholder: string; query: string; push: { version: number; text: string; selected: boolean; /** Where the caret goes, when not at its end. */ caret?: number };
   preview?: string; previewVersion: number; completion?: string; selected: number; rows: BarRow[]; places: number;
   /** It hangs from an address: the sidebar's (SidebarAddressPanel) or the toolbar's (ToolbarAddressPanel). */
   over?: "sidebar" | "toolbar"; scope?: string; hint?: string; selection: string; fieldSelection: string;
@@ -149,6 +156,14 @@ export interface PlayerCard {
 export interface PlayerState { cards: PlayerCard[]; look: { dark: boolean; fill: string; ink: string; title: string; hover: string; placeholder: string; filled: string; empty: string; knob: string } }
 export interface FoundSetting { tab: string; title: string; trail: string; detail: string; page: string; row?: string }
 /** The sites each profile lets open links; `name` when there are several. */
+export interface AppsState { rows: { name: string; host: string }[] }
+/** Settings ▸ Extensions (Shell+Extensions.swift, DesktopExtensionList). */
+export interface ExtensionProfile { folder: string; title: string; on: boolean; off?: boolean }
+export interface ExtensionRow { id: string; name: string; version: string; description?: string; logo?: string; lines: string[]; /** Whose own it is; none: it is shared. */ profile?: string; on?: boolean; shares?: boolean; menu?: ExtensionProfile[]; stop?: string; canStop?: boolean }
+export interface ExtensionsState { sections: { title: string; rows: ExtensionRow[] }[]; sheet?: { id: string; home: string; title: string; message: string; profiles: ExtensionProfile[] }; problem?: string }
+/** Shell+Watch.swift. */
+export interface NotifyMeState { page: string; lookFor: string; interval: string; often: { id: string; title: string }[]; watched: boolean; problem?: string }
+export interface WatchesState { rows: { id: string; name: string; lookFor: string; interval: string; what: string; status: string; checking?: boolean }[]; often: { id: string; title: string }[] }
 export interface LinkHandlersState { groups: { id: string; name?: string; rows: { n: number; host: string; detail: string; scheme: string; tip: string }[] }[] }
 export interface SettingsState {
   /** What the search finds, once something is typed; and the row a pick went to, lit for a moment. */
@@ -158,6 +173,11 @@ export interface SettingsState {
   keepActive?: KeepActiveState;
   /** Websites that open links ▸ Websites…, while it is open. */
   linkHandlers?: LinkHandlersState;
+  /** The sites installed as apps. */
+  apps?: AppsState;
+  extensions?: ExtensionsState;
+  containers?: ContainersPage;
+  watches?: WatchesState;
   routes?: RoutesState;
   quickActions?: QuickActionsState;
   engines?: EnginesState; profiles?: ProfilesState;
@@ -198,6 +218,11 @@ export interface ShellState {
   pluginIcons?: Record<string, string>;
   profiles?: Profile[]; profileDialog?: ProfileDialogState;
   siteControls?: SiteControlsState;
+  /** The developer bar's list of the profile's extensions. */
+  developerExtensions?: { profile: string; tiles: Tile[] };
+  notifyMe?: NotifyMeState;
+  /** The tabs' menus offer to watch a page. */
+  watches?: boolean;
   /** The panes on screen, in the panes' area; none for a page alone with no bar. */
   panes?: PanesState;
   /** The panes just told go to their places over 0.2 s: `n` is new each time. */
@@ -237,7 +262,7 @@ export interface ShellState {
   /** The window's buttons are Windows' own, at its top right, not the Mac's circles (CraCore's DesktopWindowButtons). */
   caption?: boolean;
   /** The bar above the page has the address, or ← → ↻, in the sidebar's place. */
-  addressInBar?: boolean; navigationInBar?: boolean;
+  addressInBar?: boolean; navigationInBar?: boolean; /** The ⌄ after ↻: a Developer Mode site's. */ refreshMenu?: boolean;
   /** The "⋯" button's (CraCore's DesktopAppMenu). */
   appMenu?: AppMenuRow[][];
   reloadMenu?: AppMenuRow[][];
@@ -277,8 +302,8 @@ export interface HomeState {
   alone?: boolean;
 }
 export interface Place { x: number; y: number; width: number; height: number }
-export interface BarItem { kind: "back" | "forward" | "reload" | "extension" | "toggleSidebar" | "sites" | "addSplit" | "options" | "close" | "none"; enabled: boolean; id?: string; onHover: boolean }
-export interface PaneBarState { left: BarItem[]; right: BarItem[]; lead: string; host: string; path: string; loading: boolean; fill?: string; ink?: string; dim?: string; hover?: string; rule?: string }
+export interface BarItem { kind: "back" | "forward" | "reload" | "extension" | "toggleSidebar" | "sites" | "reader" | "addSplit" | "options" | "close" | "none" | "copyURL" | "divider" | "capturePortrait" | "capturePage" | "jsConsole" | "networkPanel" | "inspectElement" | "extensions"; enabled: boolean; id?: string; onHover: boolean; /** Reader is open. */ on?: boolean }
+export interface PaneBarState { left: BarItem[]; right: BarItem[]; lead: string; host: string; path: string; loading: boolean; fill?: string; ink?: string; dim?: string; hover?: string; rule?: string; /** Arc's, over a Developer Mode site; `typed`: what it reads was typed there and left. */ developer?: { address: string; typed?: boolean; glyph: "lock" | "info" | "insecure"; divider: string; selection: string } }
 export interface PaneMenuRow { action: string; title: string; on?: boolean; under?: PaneMenuRow[] }
 export interface PaneState { id: string; title: string; frame: Place; focused: boolean; empty: boolean; /** Its whole address, when a click edits it in place. */ edit?: string; bar?: PaneBarState; options: PaneMenuRow[][] }
 export interface PanesState {
@@ -297,7 +322,8 @@ export interface PeekState {
   hold?: { call: boolean; help: string }; press?: { control: string; n: number }; bar?: PaneBarState; fill: string; ink: string;
 }
 /** `icon` is a PNG in base64, 28 px with its badge; `menu` rows without an action only say something. */
-export interface Tile { id: string; name: string; icon?: string; pinned: boolean; ringed: boolean; menu: { action: string; title: string }[][] }
+export interface TileMenuRow { action: string; title: string; on?: boolean; under?: TileMenuRow[][] }
+export interface Tile { id: string; name: string; icon?: string; pinned: boolean; ringed: boolean; menu: TileMenuRow[][] }
 export interface SiteControlsState { tiles: Tile[]; more: { action: string; title: string }[][]; settings: { id: string; title: string; detail: string; on: boolean }[]; canBoost: boolean; boosts: BoostRow[]; secure: boolean; certificate?: boolean; accent?: string; captureKeys?: string }
 /** Shell+Capture.swift. Places are [x, y, width, height] in the picture's pixels. */
 export interface CaptureState { page: string; n: number; shot: number; size: [number, number]; element?: number[]; lift?: number[]; rows: { action: string; title: string }[][]; dark: boolean }
@@ -309,7 +335,7 @@ export interface DownloadRenamed { n: number; old: string; new: string }
 export interface Download { id: string; name: string; line: string; picture: "file" | "badge" | "none"; progress?: number; path?: string; cloud?: boolean; stamp?: number; menu: { action: string; title: string }[][] }
 /** A sheet over the window (CraCore's DesktopDialog.Look); `spacing`: over the content, the message or box, the field, the buttons; `outset`: how far the buttons reach past the text. */
 export interface DialogState {
-  title: string; message: string; heading?: string; lines: { line: string; details: string[] }[]; icon: "mark" | "application" | "extensionInstall" | "envelope" | "passwordKey" | "none"; picture?: string;
+  title: string; message: string; heading?: string; lines: { line: string; details: string[] }[]; icon: "mark" | "application" | "extensionInstall" | "envelope" | "passwordKey" | "site" | "none"; picture?: string;
   input?: string; placeholder?: string; requiresInput: boolean;
   /** A second field, for an address; the words shown in both while empty, and beside them. */
   address?: { value: string; hints: string[]; labels: string[] };
@@ -334,11 +360,17 @@ export interface PageExtras {
   insecure?: boolean;
   /** The page has the whole screen: only a toast shows over it. */
   full?: boolean;
+  /** The buttons over each page Reader is on, and its Aa menu; the address field's button, true while it is open. */
+  readers?: { page: string; close: string; look: ReaderLook }[]; reader?: boolean;
 }
+export interface ReaderChoice { id: string; title: string; on: boolean; dot?: string[] }
+export interface ReaderLook { ink: string; dark: boolean; menu?: { fonts: ReaderChoice[]; widths: ReaderChoice[]; themes: ReaderChoice[]; size: string; shrinks: boolean; grows: boolean } }
 export type Command =
   | { do: "texts" }
   /** `title` done over the page `id`, or the one shown. */
   | { do: "page"; title: string; id?: string; n?: number; on?: boolean; text?: string }
+  /** "close", "menu", "menuClosed" or a pick of the Aa menu's, on the Reader over the page `id`. */
+  | { do: "reader"; id: string; title: string }
   | { do: "openTab"; url: string }
   | { do: "update"; title: string }
   /** Settings ▸ Profiles: choose, rename, delete or page, of the profile `id` (none: Default). */
@@ -356,6 +388,11 @@ export type Command =
   | { do: "iconWanted"; url: string; id?: string }
   | { do: "address"; id?: string; title?: string } | { do: "essentials"; title?: "all" }
   | { do: "linkHandlers"; title: string; url?: string; n?: number }
+  /** "close", or "open" and "remove" the row `n`. */
+  | { do: "apps"; title: string; n?: number }
+  | { do: "containers"; title: string; id?: string; text?: string }
+  | { do: "extensionList"; title: string; url?: string; text?: string; on?: boolean }
+  | { do: "notifyMe"; title: string; id?: string; text?: string; url?: string }
   | { do: "blockLists"; title: string; url?: string; on?: boolean }
   /** `title` done to the site `id` kept active: add (`url`), host (`url`), subdomains (`on`), remove; or close. */
   | { do: "keepActive"; title: string; id?: string; url?: string; on?: boolean }

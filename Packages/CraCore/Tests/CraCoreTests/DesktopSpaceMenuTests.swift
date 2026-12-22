@@ -2,11 +2,11 @@ import CraCore
 import Testing
 
 struct DesktopSpaceMenuTests {
-    private func rows(_ place: DesktopSpaceMenu.Place, spaces: Int = 3, incognito: Bool = false, hidden: Bool = false) -> [[String]] {
-        DesktopSpaceMenu.sections(spaceCount: spaces, incognito: incognito, headerHidden: hidden, at: place)
+    private func rows(_ place: DesktopSpaceMenu.Place, spaces: Int = 3, incognito: Bool = false, hidden: Bool = false, containers: Bool = false) -> [[String]] {
+        DesktopSpaceMenu.sections(spaceCount: spaces, incognito: incognito, headerHidden: hidden, containers: containers, at: place)
     }
 
-    /// The Mac's rows in the Mac's order, but for those with nothing behind them here.
+    /// The Mac's rows in the Mac's order.
     @Test func theRowsAreTheMacs() {
         let look = ["changeIcon", "rename", "editTheme", "setProfile", "searchEngine"]
         #expect(rows(.header) == [look, ["newFolder", "liveFolders"], ["export"], ["manageSpaces"], ["delete"]])
@@ -14,12 +14,13 @@ struct DesktopSpaceMenuTests {
         #expect(rows(.library) == [look, ["newFolder", "liveFolders"], ["export"], ["delete"]])
         #expect(rows(.header, spaces: 1)[3] == ["manageSpaces", "hideSpaceHeader"])
         #expect(rows(.list, hidden: true)[0].first == "rename" && rows(.list, hidden: true)[3] == ["manageSpaces", "showSpaceHeader"])
+        #expect(rows(.dock, containers: true)[0] == ["changeIcon", "rename", "editTheme", "setProfile", "defaultContainer", "searchEngine"])
         #expect(rows(.header, incognito: true) == [["changeIcon", "rename", "editTheme", "searchEngine"], ["newFolder"]])
     }
 
     @Test func everyRowCanBePressed() {
         for place in DesktopSpaceMenu.Place.allCases {
-            for row in (rows(place, spaces: 1) + rows(place, hidden: true)).joined() {
+            for row in (rows(place, spaces: 1, containers: true) + rows(place, hidden: true)).joined() {
                 // Its rows are the live folders' own (DesktopLiveFolder.kinds).
                 if row == "liveFolders" { continue }
                 #expect(DesktopSpaceMenu.Press("\(place).\(row)").map { "\($0.item)" } == row, "\(place) \(row)")

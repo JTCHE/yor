@@ -45,6 +45,7 @@
     <div class="details">
       {#if dialog.icon === "mark"}<img class="mark" src={mark} alt="" />
       {:else if dialog.icon === "application"}<img class="application" src={icon} alt="" />
+      {:else if dialog.icon === "site"}<img class="application" src="data:image/png;base64,{dialog.picture}" alt="" />
       {:else if dialog.icon === "extensionInstall"}
         <div class="icons" aria-hidden="true"><img class="cra" src={icon} alt="" />
           <svg width="25.5" height="20.5" viewBox="0 0 25.5 20.5" fill="none" stroke="var(--arrow)" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M24.375 10.25H1.125M11.250 1.125 1.125 10.250l10.125 9.125" /></svg>

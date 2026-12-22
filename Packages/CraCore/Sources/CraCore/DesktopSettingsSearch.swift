@@ -51,6 +51,7 @@ extension DesktopSettings {
             for section in all(page) {
                 for row in section.rows { add(page, section: section.title ?? "", title: row.title, detail: row.detail, id: row.id) }
             }
+            if page == .extensions { for title in [L10n.tr("Add Unpacked Extension…"), L10n.tr("Install from .crx File…"), L10n.tr("Open Chrome’s Extension Manager")] { add(page, section: "", title: title, detail: "", id: nil) } }
             // Its commands have a search of their own.
             if page == .shortcuts { for title in [L10n.tr("Reset Shortcut to Default"), L10n.tr("Reset All Shortcuts"), L10n.tr("Priority")] { add(page, section: "", title: title, detail: "", id: nil) } }
         }

@@ -1,10 +1,10 @@
 // Tabs put to sleep in the real browser, ten minutes going by in a second (CRA_SLEEP_SPEED): a page out of sight for long is let
 // go and comes back when shown, one with text typed in it stays, and so does a site kept active.
 import { writeFileSync } from "node:fs";
-import { opened, go, out, page, pages, picture, quit, real, shown, sleep, start, test, until } from "./browser.mjs";
+import { opened, go, out, page, pages, picture, quit, real, shown, sleep, start, test, until, settled } from "./browser.mjs";
 
 process.env.CRA_SLEEP_SPEED = "600";
-writeFileSync(`${out}/data/settings.json`, `{"hasSeenImportPrompt": true, "tabSleepAfter": "fifteenMinutes"}`);
+writeFileSync(`${out}/data/settings.json`, JSON.stringify({ ...settled, tabSleepAfter: "fifteenMinutes" }));
 for (const name of ["Idle", "Form", "Notes"]) pages[`/${name.toLowerCase()}`] = `<title>${name}</title><h1>${name}</h1><textarea></textarea><script>window.kept = 0</script>`;
 
 test("sleep_test", async () => {

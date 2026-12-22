@@ -21,7 +21,7 @@
   import Lights from "./Lights.svelte";
   import BoostSparks from "./BoostSparks.svelte";
   import Address from "./Address.svelte";
-  import { appMenu, createMenu, folderMenu, pickedMenu, spaceMenu, splitMenu, tabMenu, type MenuItem } from "./menus";
+  import { appMenu, createMenu, folderMenu, pickedMenu, refreshMenu, spaceMenu, splitMenu, tabMenu, type MenuItem } from "./menus";
   import { moves, reveal, sidebar as sidebarSlide, sidebarMs, tuck } from "./motion";
   import NewSpacePlus from "./NewSpacePlus.svelte";
   import type { Pager } from "./pager.svelte";
@@ -128,7 +128,8 @@
     {#if !shell.caption}<Lights {send} />{/if}
     {#if !narrow && !headless}<button class="toggle" data-control aria-label={t("Hide Sidebar")} onclick={() => perform("toggleSidebar")}><Icon name="sidebar" /></button>{/if}
     <span class="fill"></span>
-    {#if !shell.navigationInBar}<Navigation back={shell.back} forward={shell.forward} {send} />{/if}
+    {#if !shell.navigationInBar}<Navigation back={shell.back} forward={shell.forward} {send} />
+      {#if shell.refreshMenu}<button class="refreshes" data-control aria-label={t("Refresh Options")} title={t("Refresh Options")} onclick={(e) => { const at = e.currentTarget.getBoundingClientRect(); open(refreshMenu(shell), e.detail ? e.clientX : at.x, e.detail ? e.clientY : at.bottom + 4); }}><Icon name="chevron" size={9} line={2.2} /></button>{/if}{/if}
   </header>
   {#if !shell.addressInBar}<Address {shell} {tab} {send} {open} />{/if}
 
@@ -203,13 +204,14 @@
   header { display: flex; align-items: center; flex: none; height: 44px; padding: 4px 6px 0 0; position: relative; }
   .fill { flex: 1; }
   header.headless { height: 8px; padding: 0; }
-  header .toggle { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: var(--secondary); transition: background 0.15s; }
+  header .toggle, .refreshes { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: var(--secondary); transition: background 0.15s; }
+  header .refreshes { width: 14px; margin-left: -4px; border-radius: 5px; }
   .toggle { position: absolute; left: 77px; }
   /* Without the circles the row starts where they did. */
   .caption { padding: 4px 0 0 6px; }
   .caption .toggle { position: static; margin-right: 2px; }
   .caption .fill { order: 1; }
-  header .toggle:hover, .side:hover { background: var(--hover); }
+  header .toggle:hover, .refreshes:hover, .side:hover { background: var(--hover); }
   .column { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
   .spaces { display: grid; flex: 1; min-height: 0; overflow: hidden; }
   /* The tabs go from 3 px above the first download, and come back over the 170 px above that. */

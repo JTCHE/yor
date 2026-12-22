@@ -43,6 +43,8 @@ struct PageExtras: Encodable {
         var rows: [Row]
         var fill, hover, ink: String
     }
+    /// The buttons of the Reader over a page (Shell+Reader.swift), and its Aa menu.
+    struct Reader: Encodable { var page: UUID; var close: String; var look: DesktopReader.Look }
     var link: Link?
     var find: Find?
     /// Of each page on screen that has some.
@@ -58,6 +60,9 @@ struct PageExtras: Encodable {
     var insecure: Bool?
     /// It has the whole screen: only what Cra says shows over it.
     var full: Bool?
+    var readers: [Reader]?
+    /// The address field's Reader button, which is there: whether Reader is open.
+    var reader: Bool?
 }
 
 extension Shell {
@@ -74,8 +79,8 @@ extension Shell {
         }
         let extras = PageExtras(link: linkState(shown), find: find, popups: popups.isEmpty ? nil : popups, history: pageTurn.history.flatMap { shown.contains($0.page) ? $0 : nil },
                                 asks: asksState(shown), crashes: crashesState(shown), insecure: DeveloperBarAddress.glyph(url: shownURL) == .insecure ? true : nil,
-                                full: shownPage.flatMap { shared.taken[$0]?.hasScreen } == true ? true : nil)
-        return extras.link == nil && extras.find == nil && extras.popups == nil && extras.history == nil && extras.asks == nil && extras.crashes == nil && extras.insecure == nil && extras.full == nil ? nil : extras
+                                full: shownPage.flatMap { shared.taken[$0]?.hasScreen } == true ? true : nil, readers: readersState, reader: readerButton)
+        return extras.link == nil && extras.find == nil && extras.popups == nil && extras.history == nil && extras.asks == nil && extras.crashes == nil && extras.insecure == nil && extras.full == nil && extras.readers == nil && extras.reader == nil ? nil : extras
     }
 
     private func linkState(_ shown: [UUID]) -> PageExtras.Link? {
@@ -373,6 +378,7 @@ extension Shared {
         pageAsks[id] = nil
         crashed[id] = nil
         taken[id] = nil
+        reader.left(id)
         icons.gone(id)
         for shell in windows.values {
             shell.pageTurn.link.gone(id)

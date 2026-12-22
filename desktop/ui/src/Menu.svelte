@@ -52,7 +52,7 @@
       </div>
     {:else if item.note}<p>{item.title}</p>
     {:else if item.colours}{@render swatches(item.colours)}
-    {:else}<button style:padding-left={item.depth ? `${9 + item.depth * 16}px` : undefined} class={{ indent: item.indent }} role="menuitem" disabled={item.off} title={item.tip} onclick={() => choose(item)}>{#if item.page}<i class="space"><Favicon url={item.page} /></i>{:else if item.glyph}<i class="space"><Icon name={item.glyph} size={14} /></i>{/if}{@render mark(item.space)}{item.title}{#if item.on}<span class="on">✓</span>{/if}{#if item.keys}<span class="keys">{item.keys}</span>{/if}</button>{/if}
+    {:else}<button style:padding-left={item.depth ? `${9 + item.depth * 16}px` : undefined} class={{ indent: item.indent }} role="menuitem" disabled={item.off} title={item.tip} onclick={() => choose(item)}>{#if item.dot}<i class="dot" style:background={item.dot}></i>{/if}{#if item.page}<i class="space"><Favicon url={item.page} /></i>{:else if item.glyph}<i class="space"><Icon name={item.glyph} size={14} /></i>{/if}{@render mark(item.space)}{item.title}{#if item.on}<span class="on">✓</span>{/if}{#if item.keys}<span class="keys">{item.keys}</span>{/if}</button>{/if}
   {/each}
 {/snippet}
 
@@ -72,6 +72,8 @@
   .sub { position: relative; }
   button { display: flex; align-items: center; width: 100%; height: 24px; padding: 0 9px; border-radius: 5px; white-space: nowrap; }
   .name { flex: 1; }
+  /* SidebarMenus.containerDot. */
+  .dot { flex: none; width: 9px; height: 9px; margin: 0 7.5px 0 1.5px; border-radius: 50%; }
   button > :global(.plugin) { margin-right: 6px; }
   /* [SpaceMenuIcon] a 16 pt square. */
   .space { display: grid; place-items: center; flex: none; width: 16px; height: 16px; margin-right: 6px; font-style: normal; }

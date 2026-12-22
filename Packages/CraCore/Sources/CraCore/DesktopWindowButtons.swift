@@ -22,9 +22,12 @@ public struct DesktopSidebarTop: Equatable, Sendable {
     public let address: Bool
     /// ← → ↻.
     public let navigation: Bool
+    /// The ⌄ after ↻, whose menu sets how a Developer Mode site refreshes.
+    public let refreshMenu: Bool
 
-    public init(toolbarShown: Bool, splitShown: Bool) {
+    public init(toolbarShown: Bool, splitShown: Bool, developer: Bool = false) {
         address = !toolbarShown
-        navigation = SidebarHeaderLayout.titleRowButtons(toolbarShown: toolbarShown, splitShown: splitShown, developerMode: false) == .navigation
+        refreshMenu = developer
+        navigation = SidebarHeaderLayout.titleRowButtons(toolbarShown: toolbarShown, splitShown: splitShown, developerMode: developer) != .toggleOnly
     }
 }

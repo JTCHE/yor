@@ -4,7 +4,7 @@ import Foundation
 /// the desktop app does is listed: a switch with no effect would be a lie.
 public enum DesktopSettings {
     public enum Page: String, CaseIterable, Codable, Sendable {
-        case sync, general, profiles, addressBar, sidebar, pages, commandBar, behavior, newTabs, views, shortcuts, about, environment, privacy
+        case sync, general, profiles, addressBar, sidebar, pages, commandBar, behavior, newTabs, views, containers, extensions, shortcuts, about, environment, privacy
 
         /// The tab it is, or is listed in.
         public var tab: SettingsTab {
@@ -13,7 +13,8 @@ public enum DesktopSettings {
             case .general: .general
             case .profiles: .profiles
             case .addressBar, .sidebar, .pages, .commandBar: .design
-            case .behavior, .newTabs, .views: .tabs
+            case .behavior, .newTabs, .views, .containers: .tabs
+            case .extensions: .extensions
             case .shortcuts: .shortcuts
             case .about, .environment: .system
             case .privacy: .privacy
@@ -23,8 +24,8 @@ public enum DesktopSettings {
         public var title: String {
             switch self {
             case .sync, .general, .profiles: tab.title
-            case .addressBar, .sidebar, .pages, .about, .environment, .commandBar, .behavior, .newTabs, .views: listed?.title ?? tab.title
-            case .privacy, .shortcuts: tab.title
+            case .addressBar, .sidebar, .pages, .about, .environment, .commandBar, .behavior, .newTabs, .views, .containers: listed?.title ?? tab.title
+            case .privacy, .extensions, .shortcuts: tab.title
             }
         }
 
@@ -169,6 +170,12 @@ public enum DesktopSettings {
                 if id == "linkHandlers" {
                     return Row(id: id, title: L10n.tr("Websites that open links"), detail: L10n.tr("Sites like Gmail that open email links instead of an app."), value: "", button: L10n.tr("Websites…"))
                 }
+                if id == "watchedPages" {
+                    return settings.notifyMe ? Row(id: id, title: L10n.tr("Watched Pages"), detail: L10n.tr("What each is watched for, and how its last check went."), value: "", button: L10n.tr("Pages…")) : nil
+                }
+                if id == "installedApps" {
+                    return Row(id: id, title: L10n.tr("Sites installed as apps"), detail: L10n.tr("Each has its own window and icon. Open or remove them here."), value: "", button: L10n.tr("Apps…"))
+                }
                 if id == "clearData" {
                     return Row(id: id, title: L10n.tr("Clear browsing data"), detail: L10n.tr("Delete history, cookies and cache."), value: "", button: L10n.tr("Clear…"))
                 }
@@ -219,14 +226,14 @@ public enum DesktopSettings {
         case .about: [(L10n.tr("Updates"), ["updates", "checkForUpdates"]), (L10n.tr("Opening and quitting"), ["warnBeforeQuitting"])]
         // Without what has no effect here: the sounds, the trackpad's, the engine's and the window's shadow (Power).
         case .environment: [(L10n.tr("Memory"), ["tabSleepTimerEnabled", "tabSleepAfter", "tabSleepForMemory", "tabSleepMemoryLevel", "keepActiveSites"])]
-        case .pages: [(nil, ["boostsEnabled"])]
+        case .pages: [(nil, ["boostsEnabled", "showReaderButton", "notifyMe", "watchedPages"])]
         case .addressBar: [(nil, ["editAddressInPlace", "suggestionsUnderToolbarAddress", "toolbarShowsFullURL"])]
         case .sidebar: [(nil, ["spaceHeader", "floatingSidebarOutline", "libraryClickBesideCloses", "sidebarPlayer", "nowPlayingTint"]), (L10n.tr("Favorites"), ["favoritesPerRow", "stretchLastFavoritesRow"]),
                         (L10n.tr("Folders"), ["folderCards", "showLoadedTabsInClosedFolders"]), (L10n.tr("Tabs"), ["tabColors", "tabHoverCard", "swipeBetweenSpaces"])]
         case .commandBar: [(nil, ["commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"]), (nil, ["quickActions"])]
         case .behavior: [(nil, ["reuseExistingTabs", "sharedFavorites", "autoArchiveToast", "followSidebarOrderOnClose", "sidebarCloseDirection", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection",
                                 "recentTabsInCurrentSpace", "resetPinnedTabsOnLaunch", "loadPinnedTabsOnLaunch", "renamedPinnedTabsShowPage"]),
-                         (L10n.tr("Links"), ["routes", "linkHandlers"]),
+                         (L10n.tr("Links"), ["routes", "linkHandlers", "installedApps", "appLinks"]),
                          (L10n.tr("Videos"), ["autoPictureInPicture", "autoPictureInPictureOnSpaceSwitch"])]
         case .newTabs: [(nil, ["newTabsAtTop", "newFoldersAtTop", "newTabButtonAtTop", "backgroundTabsBelowCurrent", "groupCommandClickedLinks", "optionShiftClickOpensTabInGroup", "linksStayInPinnedFolders"])]
         case .views: [(L10n.tr("Little Window"), ["littleWindowOnOptionCommandClick", "openExternalLinksInLittleWindow", "littleWindowArchiveAfter"]),
@@ -234,8 +241,10 @@ public enum DesktopSettings {
                       (L10n.tr("Split View"), ["splitMiddleClickAddsPane", "splitMorePanes", "splitGrid", "splitStacks"])]
         case .privacy: [(L10n.tr("Content blocking"), ["blocksAdsAndTrackers", "adBlockingLevel", "blockCookieBanners", "fingerprintingProtection", "blockLists"]),
                         (L10n.tr("Connection security"), ["httpsOnly"]), (L10n.tr("Data"), ["clearData"])]
-        // DesktopProfiles has its cards.
-        case .profiles, .shortcuts: []
+        // Its lists are DesktopContainers'.
+        case .containers: [(nil, ["tabContainersEnabled"])]
+        // DesktopProfiles and DesktopExtensionList have their cards.
+        case .profiles, .extensions, .shortcuts: []
         }
     }
 
@@ -285,6 +294,12 @@ public enum DesktopSettings {
                   { String($0.commandBarRows) }) { $0.commandBarRows = Int($1) ?? $0.commandBarRows }
         case "commandBarCurrentSpaceOnly": .toggle(L10n.tr("Only this space’s tabs"), L10n.tr("Find open tabs in this space only."), \.commandBarCurrentSpaceOnly)
         case "boostsEnabled": .toggle(L10n.tr("Enable Boosts on websites you visit"), "", \.boostsEnabled)
+        case "appLinks":
+            .menu(L10n.tr("Links to other sites in apps"), L10n.tr("A link you click in an installed app to another site opens in Cra, through Air Traffic Control, or stays in the app’s window."),
+                  WebAppLinkPolicy.allCases.map { Option(value: $0.rawValue, title: $0.label) }, { $0.appLinks.rawValue }) { $0.appLinks = WebAppLinkPolicy(rawValue: $1) ?? $0.appLinks }
+        case "notifyMe": .toggle(L10n.tr("Notify Me"), L10n.tr("Cra watches a page for you and tells you when it changes. Right-click its tab to begin."), \.notifyMe)
+        case "tabContainersEnabled": .toggle(L10n.tr("Use tab containers"), L10n.tr("Offer containers in tab and space menus."), \.tabContainersEnabled)
+        case "showReaderButton": .toggle(L10n.tr("Show the Reader button"), L10n.tr("A Reader button on article pages. Ctrl+Alt+R opens Reader either way."), \.showReaderButton)
         case "editAddressInPlace": .toggle(L10n.tr("Edit the address in place"), L10n.tr("Click the address to edit it in place. Ctrl+L still opens the command bar."), \.editAddressInPlace)
         case "suggestionsUnderToolbarAddress":
             .toggle(L10n.tr("Show suggestions under the toolbar’s address"), L10n.tr("Click the toolbar’s address or press Ctrl+L to edit it in place, with suggestions below."), \.suggestionsUnderToolbarAddress)
