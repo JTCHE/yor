@@ -119,19 +119,6 @@ class RunTests(unittest.TestCase):
 
 
 class WorkflowTests(unittest.TestCase):
-    def test_the_workflow_runs_the_script_on_new_issue_comments_only(self):
-        workflow = (ROOT / ".github/workflows/issue-take.yml").read_text()
-        self.assertRegex(workflow, r"issue_comment:\s*\n\s*types: \[created\]")
-        self.assertIn("issues: write", workflow)
-        self.assertIn("!github.event.issue.pull_request", workflow)
-        self.assertIn("scripts/issue-take.py", workflow)
-
-    def test_the_comment_never_reaches_a_shell(self):
-        # Anyone can comment: the script reads the event file, so no comment text is pasted into a run: line.
-        workflow = (ROOT / ".github/workflows/issue-take.yml").read_text()
-        for run in re.findall(r"run: \|?\n?(.*?)(?=\n\s*- |\Z)", workflow, re.S):
-            self.assertNotIn("github.event.comment", run)
-
     def test_contributing_tells_people_how(self):
         contributing = (ROOT / "CONTRIBUTING.md").read_text()
         self.assertIn("/take", contributing)

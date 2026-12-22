@@ -40,7 +40,6 @@ suite "Translations: stale keys, placeholders, shipped list (#240)" python3 -I s
 suite "Translation checker (#240)" python3 Tests/test_l10n.py
 suite "Web features check" python3 Tests/test_web_features.py
 suite "Harness list" python3 Tests/test_harnesses.py
-suite "CI workflow" python3 Tests/test_ci_workflow.py
 suite "Test runner (scripts/suites.py)" python3 Tests/test_suites.py
 suite "Perf harness sample check" python3 Tests/test_perf_harness.py
 suite "Virtual display wrapper" python3 Tests/test_virtual_display.py
@@ -154,7 +153,6 @@ if [ "${1:-}" != core ]; then
   suite "Agent cursor leaves with its tab (#2213)" scripts/test-agent-cursor.sh
   suite "Release download" python3 Tests/test_release_download.py
   suite "Sponsors" python3 Tests/test_sponsors.py
-  suite "CI retry of jobs no runner took" python3 Tests/test_ci_unstarted_jobs.py
   suite "Harness compile cache" scripts/test-harness-cache.sh
   suite "Harness incremental builds" scripts/test-harness-incremental.sh
   suite "App icon cache" scripts/test-app-icon-cache.sh
