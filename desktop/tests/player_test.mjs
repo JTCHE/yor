@@ -32,15 +32,20 @@ test("player_test", async () => {
   const press = (what) => ui.eval(`document.querySelector(".player article:last-child .${what}").click()`);
   const row = (title) => ui.eval(`[...document.querySelectorAll("nav .row")].find((e) => e.querySelector(".title")?.textContent === ${JSON.stringify(title)}).querySelector(".open").click()`);
 
-  /** Presses the switch of a row of Settings, found by its name. */
-  const setting = async (name) => {
-    await ui.key(",", 188, { ctrl: true });
-    await until("Settings", () => ui.eval(`!!document.querySelector("[aria-label=Sidebar][role=tab], .settings")`));
-    await ui.eval(`[...document.querySelectorAll(".settings button, .settings [role=tab]")].find((b) => b.textContent.trim() === "Sidebar")?.click()`);
-    await until(`${name}'s switch`, () => ui.eval(`!!document.querySelector('[role=switch][aria-label^="${name}"]')`));
-    await ui.eval(`document.querySelector('[role=switch][aria-label^="${name}"]').click()`);
+  /** Presses the switch of the row `id` of Settings, found by its search. */
+  const setting = async (name, id) => {
+    await real("tap Control_L+comma");
+    await until("Settings", () => ui.eval(`!!document.querySelector("[aria-label=Settings]")`));
+    await real("tap Control_L+f");
+    await until("its search", () => ui.eval(`document.activeElement.matches(".seek input")`));
+    await ui.send("Input.insertText", { text: name });
+    await until(`finds ${name}`, () => ui.eval(`document.querySelector("[role=option]")?.textContent.includes(${JSON.stringify(name)})`));
+    await real("tap Return");
+    await until("its switch", () => ui.eval(`!!document.querySelector("[data-row=${id}] input")`));
+    await ui.eval(`document.querySelector("[data-row=${id}] input").click()`);
     await sleep(200);
     await real("tap Escape");
+    await until("Settings closes", () => ui.eval(`!document.querySelector("[aria-label=Settings]")`));
   };
   const song = await open("/song"), audio = (what) => song.eval(`document.querySelector("audio").${what}`);
   await until("the song plays", async () => !(await audio("paused")) && (await audio("currentTime")) > 0.3);
@@ -87,7 +92,7 @@ test("player_test", async () => {
   await until("it plays", async () => (await aria.eval("document.querySelector('audio').currentTime")) > 0.3);
   await row("Notes");
   await until("Arc's card first", async () => (await cards()).length === 1 && !(await ui.eval(`!!document.querySelector(".island")`)));
-  await setting("Player with artwork");
+  await setting("Player with artwork", "nowPlayingStyle");
   await until("the slim player has its words", () => ui.eval(`document.querySelector(".island .line")?.textContent === "Aria  Someone"`));
   await until("and its artwork", () => ui.eval(`!!document.querySelector(".island .rest .art")?.naturalWidth`));
   picture("island");
@@ -100,7 +105,7 @@ test("player_test", async () => {
   await until("back 15 seconds is its start", async () => (await aria.eval("document.querySelector('audio').currentTime")) < 3);
   await ui.eval(`document.querySelector(".island .full .shut").click()`);
   await until("closed", async () => !(await cards()).length);
-  await setting("Player with artwork");
+  await setting("Player with artwork", "nowPlayingStyle");
 
   const call = await open("/call");
   // Chrome's switches that answer for the person also leave out what says that a page records.
