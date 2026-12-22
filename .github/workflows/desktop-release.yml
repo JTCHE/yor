@@ -1,0 +1,63 @@
+# Cra for Linux and Windows, from a tag desktop-v0.1.0-alpha.1 (the Mac's releases are the tags v*, release.yml). Chromium with
+# Cra's bridge is compiled elsewhere and fetched (scripts/desktop-engine.sh); the shell, the interface and the packages are
+# made here. A run by hand makes the packages without releasing them.
+name: Desktop release
+
+on:
+  push:
+    tags: ["desktop-v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to try, without releasing it
+        default: 0.0.0-test.1
+
+permissions:
+  contents: read
+
+env:
+  VERSION: ${{ inputs.version || github.ref_name }}
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  linux:
+    name: Linux packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - name: The engine for these sources
+        run: scripts/desktop-engine.sh fetch linux "$RUNNER_TEMP/engine"
+      - name: The interface
+        run: scripts/desktop-ui.sh build
+      - name: The browser's folder
+        run: ENGINE="$RUNNER_TEMP/engine" scripts/package-linux.sh
+      - name: .deb, .rpm, Arch and AppImage
+        run: scripts/package-linux-distros.sh "${VERSION#desktop-v}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux
+          path: |
+            build/linux/cra-browser*
+            build/linux/Cra-*.AppImage
+            build/linux/cra-linux-x64.tar.zst
+          compression-level: 0
+          if-no-files-found: error
+
+  release:
+    name: Release
+    if: github.event_name == 'push'
+    needs: [linux]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: files
+          merge-multiple: true
+      - name: Publish as a prerelease
+        run: |
+          (cd files && sha256sum -- * > SHA256SUMS)
+          gh release create "$VERSION" files/* --verify-tag --prerelease --latest=false --title "Cra ${VERSION#desktop-v} for Linux" --notes-file docs/desktop-release-notes.md
