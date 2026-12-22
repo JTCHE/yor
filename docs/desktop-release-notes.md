@@ -9,7 +9,7 @@ An alpha of Cra for Linux and Windows, for testing. Expect bugs, and keep your o
 | Others | `.AppImage` | make it executable, then open it |
 | Without installing for everyone | `cra-linux-x64.tar.zst` | unpack it and run `cra/install.sh` |
 
-The next one: install it over this one. Your data stays. Cra says when it is out and, for the Windows installer, the AppImage and the folder, installs it by itself once releases are signed.
+The next one: install it over this one. Your data stays, also when Cra is uninstalled, unless you tick the uninstaller's box. To import from another browser at any time: the ⋯ menu ▸ Import from Another Browser…. Cra says when it is out and, for the Windows installer, the AppImage and the folder, installs it by itself once releases are signed.
 
 New in this one:
 
