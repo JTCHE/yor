@@ -4,7 +4,7 @@ import Foundation
 /// the desktop app does is listed: a switch with no effect would be a lie.
 public enum DesktopSettings {
     public enum Page: String, CaseIterable, Codable, Sendable {
-        case sync, general, profiles, addressBar, sidebar, pages, commandBar, behavior, newTabs, views, shortcuts, about, environment, privacy
+        case sync, general, profiles, addressBar, sidebar, pages, appIcon, commandBar, behavior, newTabs, views, shortcuts, about, environment, privacy
 
         /// The tab it is, or is listed in.
         public var tab: SettingsTab {
@@ -12,7 +12,7 @@ public enum DesktopSettings {
             case .sync: .sync
             case .general: .general
             case .profiles: .profiles
-            case .addressBar, .sidebar, .pages, .commandBar: .design
+            case .addressBar, .sidebar, .pages, .appIcon, .commandBar: .design
             case .behavior, .newTabs, .views: .tabs
             case .shortcuts: .shortcuts
             case .about, .environment: .system
@@ -23,7 +23,7 @@ public enum DesktopSettings {
         public var title: String {
             switch self {
             case .sync, .general, .profiles: tab.title
-            case .addressBar, .sidebar, .pages, .about, .environment, .commandBar, .behavior, .newTabs, .views: listed?.title ?? tab.title
+            case .addressBar, .sidebar, .pages, .appIcon, .about, .environment, .commandBar, .behavior, .newTabs, .views: listed?.title ?? tab.title
             case .privacy, .shortcuts: tab.title
             }
         }
@@ -245,8 +245,8 @@ public enum DesktopSettings {
                       (L10n.tr("Split View"), ["splitMiddleClickAddsPane", "splitMorePanes", "splitGrid", "splitStacks"])]
         case .privacy: [(L10n.tr("Content blocking"), ["blocksAdsAndTrackers", "adBlockingLevel", "blockCookieBanners", "fingerprintingProtection", "blockLists"]),
                         (L10n.tr("Connection security"), ["httpsOnly"]), (L10n.tr("Data"), ["clearData"])]
-        // DesktopProfiles has its cards.
-        case .profiles, .shortcuts: []
+        // DesktopProfiles and DesktopAppIcon have their cards.
+        case .profiles, .shortcuts, .appIcon: []
         }
     }
 

@@ -17,6 +17,8 @@ copy("dictionaries") {
 
 source_set("cra_desktop") {
   sources = [
+    "app_icon.cc",
+    "app_icon.h",
     "blocking.cc",
     "blocking.h",
     "content_blocker.h",

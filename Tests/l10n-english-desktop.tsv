@@ -90,3 +90,12 @@ desktop/shell/Shell+Easels.swift	Windows NT 10.0; Win64; x64	a request’s heade
 desktop/shell/Shell+Easels.swift	X11; Linux x86_64	a request’s header
 Packages/CraCore/Sources/CraCore/DesktopDiagnostics.swift	*	the diagnostics and the version a report has, read by who fixes it, in English as on the Mac
 desktop/shell/Shell+Troubleshooting.swift	diagnostics export started	a log line
+Packages/CraCore/Sources/CraCore/DesktopAppIcon.swift	Candy	an icon’s name, as on the Mac
+Packages/CraCore/Sources/CraCore/DesktopAppIcon.swift	Hologram	an icon’s name, as on the Mac
+Packages/CraCore/Sources/CraCore/DesktopAppIcon.swift	Neon	an icon’s name, as on the Mac
+Packages/CraCore/Sources/CraCore/DesktopAppIcon.swift	Fluted Glass	an icon’s name, as on the Mac
+Packages/CraCore/Sources/CraCore/DesktopAppIcon.swift	Schoolbook	an icon’s name, as on the Mac
+Packages/CraCore/Sources/CraCore/DesktopAppIcon.swift	Colorful	an icon’s name, as on the Mac
+Packages/CraCore/Sources/CraCore/DesktopAppIcon.swift	Canary	an icon’s name, as on the Mac
+Packages/CraCore/Sources/CraCore/DesktopAppIcon.swift	Early Birds	an icon’s name, as on the Mac
+desktop/shell/Shell+AppIcon.swift	app icon: not written	a log line

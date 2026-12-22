@@ -26,6 +26,32 @@ void Troubleshooting() {
          orders.find("Cra Diagnostics 2") != std::string::npos, "Export Diagnostics… offers a zip");
 }
 
+// Settings > App Icon: files for the desktop's launcher, and the engine told.
+void AppIcons() {
+  const auto png = [](int side) {
+    std::string head("\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0", 18), out;
+    head += {static_cast<char>(side >> 8), static_cast<char>(side), 0, 0, static_cast<char>(side >> 8), static_cast<char>(side)};
+    constexpr char kLetters[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    for (size_t i = 0; i < head.size(); i += 3) {
+      const unsigned three = static_cast<unsigned char>(head[i]) << 16 | static_cast<unsigned char>(head[i + 1]) << 8 | static_cast<unsigned char>(head[i + 2]);
+      for (int shift : {18, 12, 6, 0}) out += kLetters[three >> shift & 63];
+    }
+    return "\"" + out + "\"";
+  };
+  std::string all;
+  for (int side : {16, 24, 32, 48, 64, 128, 256}) all += (all.empty() ? "" : ",") + png(side);
+  const char* shared = getenv("XDG_DATA_HOME");
+  const std::string launcher = (shared ? std::string(shared) : std::string(getenv("HOME")) + "/.local/share") + "/icons/hicolor/48x48/apps/cra.png";
+  Expect(Send(R"({"do":"openSettings","title":"appIcon"})") && Has("\"current\":\"plain\"") && Has("Fluted Glass"), "Settings > App Icon");
+  orders.clear();
+  Expect(Send("{\"do\":\"appIcon\",\"title\":\"neon\",\"paths\":[" + all + "]}") && Has("\"current\":\"neon\"") && std::ifstream(launcher).good(), "the launcher has the icon picked");
+  Expect(orders.find("\"do\":\"appIcon\"") != std::string::npos && orders.find("cra.ico") != std::string::npos, "and the engine is told");
+  Expect(!Send("{\"do\":\"appIcon\",\"title\":\"candy\",\"paths\":[" + png(16) + "]}") && Has("\"current\":\"neon\""), "not one that isn't whole");
+  Expect(Send("{\"do\":\"appIcon\",\"title\":\"custom\",\"paths\":[" + all + "]}") && Has("\"own\":\"iVBOR"), "one's own");
+  Expect(Send(R"({"do":"appIcon","title":"remove"})") && Has("\"current\":\"plain\"") && !Has("\"own\":\"iVBOR") && !std::ifstream(launcher).good(), "removed, Cra's own is back");
+  Expect(Send(R"({"do":"closeSettings"})"), "closed");
+}
+
 void PageCommands() {
   Tab("Quoted");
   orders.clear();
@@ -132,6 +158,7 @@ void AliasList() {
 void Commands() {
   PageCommands();
   Troubleshooting();
+  AppIcons();
   PinnedAway();
   SomeWindows();
   BarsRow();

@@ -48,6 +48,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/drop_data.h"
+#include "cra_desktop/app_icon.h"
 #include "cra_desktop/blocking.h"
 #include "cra_desktop/default_browser.h"
 #include "cra_desktop/easel_live.h"
@@ -871,7 +872,7 @@ void CraView::OnShellOrder(const std::string& window, const std::string& json) {
     const std::optional<base::DictValue> told = base::JSONReader::ReadDict(json, base::JSON_PARSE_RFC);
     const base::DictValue* run = told ? told->FindDict("run") : nullptr;
     if (!run || !run->FindString("do") || RunBlocking(*run) || RunDefaultBrowser(*run) || RunInstallAnswer(*run) || RunImport(EngineProfile(), *run) ||
-        RunMedia(*run) || RunFetch(*run) || RunEaselLive(*run) || RunIcons(*run) || RunAppAnswer(*run) || RunPageAnswer(*run) || RunSecureDNS(*run) || RunLinkHandlers(*run) || RunMemory(*run)) {
+        RunMedia(*run) || RunFetch(*run) || RunEaselLive(*run) || RunIcons(*run) || RunAppIcon(*run) || RunAppAnswer(*run) || RunPageAnswer(*run) || RunSecureDNS(*run) || RunLinkHandlers(*run) || RunMemory(*run)) {
       return;
     }
     if (*run->FindString("do") == "quit") {
@@ -931,6 +932,7 @@ void CraView::AddedToWidget() {
   WebView::AddedToWidget();
   widget_.Observe(GetWidget());
   active_ = GetWidget()->IsActive();
+  PutAppIcon(GetWidget());
   TellFrame();
 #if BUILDFLAG(IS_LINUX)
   const bool floats = ui::OzonePlatform::GetInstance()->GetPlatformProperties().supports_global_screen_coordinates;
@@ -1538,6 +1540,15 @@ bool CraView::StopsPopup(content::WebContents* source, const GURL& url) {
                                                                .Set("do", "popupOpens")
                                                                .Set("url", url.spec())
                                                                .Set("path", source->GetLastCommittedURL().spec())));
+}
+
+// static
+void CraView::EachWidget(base::FunctionRef<void(views::Widget*)> run) {
+  for (CraView* view : CraWindows()) {
+    if (views::Widget* widget = view->GetWidget(); widget && !view->closing_) {
+      run(widget);
+    }
+  }
 }
 
 // static

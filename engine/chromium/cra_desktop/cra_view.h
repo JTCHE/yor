@@ -12,6 +12,7 @@
 
 #include "base/callback_list.h"
 #include "base/functional/callback.h"
+#include "base/functional/function_ref.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted_memory.h"
 #include "base/memory/scoped_refptr.h"
@@ -92,6 +93,9 @@ class CraView : public views::WebView,
   static scoped_refptr<base::RefCountedMemory> Picture(const std::string& id);
   // What a window last showed of a page another has now, by "<window>/<tab>".
   static scoped_refptr<base::RefCountedMemory> Away(const std::string& id);
+
+  // Every window of Cra's.
+  static void EachWidget(base::FunctionRef<void(views::Widget*)> run);
 
   // One of the windows a person can see now, or none.
   static aura::Window* SeenWindow();

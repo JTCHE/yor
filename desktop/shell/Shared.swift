@@ -91,6 +91,7 @@ final class Shared {
     @ObservationIgnored var homeSetsDefault = false
     /// Goes up as Cra is put among the login items or taken off.
     var loginTurns = 0
+    var appIconTurns = 0
     /// What the engine told of the profiles it has loaded, by folder.
     var kept: [String: ProfileKept] = [:]
     /// The plugins' requests the engine makes, and whether it does.

@@ -28,6 +28,7 @@ struct SettingsState: Encodable {
     var linkHandlers: LinkHandlersState?
     var routes: RoutesState?
     var quickActions: QuickActionsState?
+    var appIcon: AppIconState?
     /// What the search finds, once something is typed.
     var found: [DesktopSettings.Found]?
     /// The row a pick went to, lit for a moment: `n` is new each time.
@@ -42,6 +43,7 @@ extension Shell {
                              sections: sections(page, store.settings), shortcuts: page == .shortcuts ? shortcutRows : nil,
                              priorities: page == .shortcuts ? ShortcutPriority.allCases.map { .init(id: $0, title: $0.title, subtitle: $0.subtitle) } : nil,
                              engines: page == .profiles ? enginesState : nil, profiles: page == .profiles ? profilesState : nil, blockLists: blockListsState, keepActive: keepActiveState, linkHandlers: linkHandlersState, routes: routesState, quickActions: quickActionsState,
+                             appIcon: page == .appIcon && shared.appIconTurns >= 0 ? AppIcon.state : nil,
                              found: settingsQuery.isEmpty ? nil : foundSettings, lit: settingsLit)
     }
 

@@ -2349,6 +2349,17 @@
 "Replace this screenshot with the live website?" = "Remplacer cette capture par le site en direct ?";
 "See an up-to-date, interactive view of whatever you've captured. This does not work on all sites. You can always flip back to the screenshot from this menu." = "Affichez une vue à jour et interactive de ce que vous avez capturé. Cela ne fonctionne pas sur tous les sites. Vous pouvez revenir à la capture à tout moment depuis ce menu.";
 
+/* AppIconPicker.swift */
+"Your own icon" = "Votre propre icône";
+"%@ app icon" = "Icône %@";
+"CURRENT ICON" = "ICÔNE ACTUELLE";
+"“%@” isn’t an image Cra can read." = "« %@ » n’est pas une image que Cra sait lire.";
+"Ready-made" = "Toutes faites";
+"Your own" = "La vôtre";
+"No Background" = "Sans fond";
+"Current icon: %@" = "Icône actuelle : %@";
+"Pick any image or drop one on “Your own icon”. The windows have it at once, the launcher and the shortcuts as soon as the desktop looks at them again." = "Choisissez une image ou déposez-la sur « Votre propre icône ». Les fenêtres l’ont tout de suite, le lanceur et les raccourcis dès que le bureau les relit.";
+
 /* Diagnostics.swift, SystemPages.swift */
 "Export Diagnostics…" = "Exporter le diagnostic…";
 "Copied Cra Info!" = "Infos de Cra copiées !";

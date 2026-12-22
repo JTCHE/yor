@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from "./l10n";
   import type { Command, SettingRow, SettingsState, ShortcutRow } from "./host";
+  import AppIcons from "./AppIcons.svelte";
   import BlockLists from "./BlockLists.svelte";
   import KeepActive from "./KeepActive.svelte";
   import LinkHandlers from "./LinkHandlers.svelte";
@@ -89,6 +90,7 @@
 </script>
 
 {#snippet cards()}
+    {#if settings.appIcon}<AppIcons icons={settings.appIcon} {send} />{/if}
     {#each settings.sections as section}
       {#if section.title}<h3 class="over">{section.title}</h3>{/if}
       <div class="card">

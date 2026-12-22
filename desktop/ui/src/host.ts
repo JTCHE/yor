@@ -49,6 +49,9 @@ export interface Swatch { id: string; css: string }
 export interface PicksState { ids: string[]; today: PickedRow[][]; pinned: PickedRow[][] }
 export interface PickedRow { action: string; title: string; off?: boolean }
 /** The rows of the space's menu wherever it opens (Shell+SpaceMenu.swift), and its Search Engine: `engine`, or `usual`. */
+/** Shell+AppIcon.swift. */
+export interface AppIconChoice { id: string; name: string; label: string }
+export interface AppIconState { current: string; name: string; marks: AppIconChoice[]; readyMade: AppIconChoice[]; sizes: number[]; /** A PNG in base64. */ own?: string }
 export interface SpaceMenuState { header: string[][]; dock: string[][]; library: string[][]; usual: string; engine?: string; engines: { keyword: string; name: string }[] }
 export interface MoveTarget extends IconOf { id: string; title: string }
 export interface Profile { id?: string; name: string }
@@ -188,6 +191,7 @@ export interface SettingsState {
   linkHandlers?: LinkHandlersState;
   routes?: RoutesState;
   quickActions?: QuickActionsState;
+  appIcon?: AppIconState;
   engines?: EnginesState; profiles?: ProfilesState;
   page: string; tab: string; tabs: { id: string; title: string; first: string; pages: { id: string; title: string }[] }[];
   sections: { title?: string; rows: SettingRow[]; footnote?: string; buttons?: { value: string; title: string }[] }[];
@@ -372,6 +376,8 @@ export type Command =
   /** `title`: close, add, or for the route `id` (none: Default) remove, match, text, opens or little, to `url`. */
   | { do: "routes"; title: string; id?: string; url?: string }
   /** `title`: close, remove the alias `name`, or save it, in place of `path`'s, for the address `url` or the script `text`. */
+  /** `title`: the icon, `paths`: its PNGs in base64, at `sizes`; "remove": the person's own. */
+  | { do: "appIcon"; title: string; paths?: string[] }
   | { do: "quickActions"; title: string; name?: string; path?: string; url?: string; text?: string }
   | { do: "iconWanted"; url: string; id?: string }
   | { do: "address"; id?: string; title?: string } | { do: "essentials"; title?: "all" }

@@ -87,6 +87,8 @@ struct ShellCommand: Decodable {
         case windowMade, clipboard, essentials, address
         /// Shell+Routes.swift.
         case routes, quickActions
+        /// Shell+AppIcon.swift.
+        case appIcon
         /// A sheet (Shell+Dialog.swift): its button `n` pressed, `title` in its field. From the engine: an extension install
         /// asked about, and no more.
         case dialog, installAsked, installWithdrawn
@@ -144,6 +146,8 @@ struct ShellCommand: Decodable {
     var y: Double?
     var rows: [Shell.FoundPage]?
     var path: String?
+    /// Pictures in base64: Cra's icon at each size.
+    var paths: [String]?
     var state: String?
     var extensions: [DesktopExtensions.Report]?
     var back: Bool?
@@ -799,9 +803,12 @@ final class Shell {
         case .linkHandlers: return run(linkHandlers: command)
         case .routes: return run(routes: command)
         case .quickActions: return run(quickActions: command)
+        case .appIcon: return run(appIcon: command)
         case .address: return run(address: command)
         case .importing: return run(importing: command)
-        case .engineVersion: shared.engineVersion = command.title
+        case .engineVersion:
+            shared.engineVersion = command.title
+            AppIcon.apply()
         case .defaultBrowser:
             shared.isDefaultBrowser = command.on == true
             shared.knowsDefaultBrowser = true

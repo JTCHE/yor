@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { UpdateState } from "../src/host";
 import { theWindow } from "./window";
 
@@ -15,6 +15,43 @@ describe("About", () => {
     expect([version.textContent, version.title, card.querySelector("small")!.textContent, card.textContent!.includes("Chromium 159.0.8154.113")]).toEqual(["Cra 0.1.0", "Copy the Cra version", "/home/me/Cra", true]);
     version.click();
     expect(w.last("setSetting")).toEqual({ do: "setSetting", title: "about", url: "" });
+  });
+});
+
+describe("App Icon", () => {
+  const w = theWindow();
+  const choice = (id: string, name: string) => ({ id, name, label: `${name} app icon` });
+  const show = (more = {}) => w.retell((s) => ({ ...s, settings: { page: "appIcon", tab: "design", tabs: [{ id: "design", title: "Design", first: "appIcon", pages: [] }], sections: [],
+    appIcon: { current: "plain", name: "No Background", marks: [choice("plain", "No Background"), choice("mono", "Mono")], readyMade: [choice("neon", "Neon")], sizes: [16, 256], ...more } } }));
+  const draws = () => {
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement) { return this.isConnected ? null : { drawImage() {} }; } as never;
+    HTMLCanvasElement.prototype.toDataURL = function (this: HTMLCanvasElement) { return `data:image/png;base64,${this.width}`; };
+  };
+  const tile = (label: string) => document.querySelector<HTMLElement>(`[role=radio][aria-label="${label}"]`)!;
+  it("sends the picked picture at each size, and none for Cra's own", async () => {
+    show();
+    HTMLImageElement.prototype.decode = () => Promise.resolve();
+    draws();
+    expect([tile("No Background app icon").getAttribute("aria-checked"), tile("Neon app icon").getAttribute("aria-checked")]).toEqual(["true", "false"]);
+    tile("Neon app icon").click();
+    await vi.waitFor(() => expect(w.last("appIcon")).toEqual({ do: "appIcon", title: "neon", paths: ["16", "256"] }));
+    tile("No Background app icon").click();
+    expect(w.last("appIcon")).toEqual({ do: "appIcon", title: "plain" });
+  });
+  it("takes a dropped picture, says when it isn't one, and removes it", async () => {
+    show();
+    draws();
+    const card = document.querySelector<HTMLElement>("[role=group][aria-label='Your own icon']")!;
+    const drop = (file: File) => w.fire(card, "drop", {}, { dataTransfer: { files: [file] } });
+    HTMLImageElement.prototype.decode = () => Promise.reject(new Error("no picture"));
+    drop(new File(["x"], "notes.txt"));
+    await vi.waitFor(() => expect(document.querySelector("[role=status]")!.textContent).toBe("“notes.txt” isn’t an image Cra can read."));
+    HTMLImageElement.prototype.decode = () => Promise.resolve();
+    drop(new File(["x"], "me.png", { type: "image/png" }));
+    await vi.waitFor(() => expect(w.last("appIcon")).toEqual({ do: "appIcon", title: "custom", paths: ["16", "256"] }));
+    show({ current: "custom", name: "Your own icon", own: "AAAA" });
+    [...card.querySelectorAll("button")].find((b) => b.textContent === "Remove")!.click();
+    expect(w.last("appIcon")).toEqual({ do: "appIcon", title: "remove" });
   });
 });
 
