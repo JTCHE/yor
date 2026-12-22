@@ -57,7 +57,7 @@
     box-shadow: 0 16px 50px rgb(0 0 0 / 0.4), 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.2), rgb(255 255 255 / 0.2)); }
   header { display: flex; align-items: center; flex: none; height: 76px; padding-top: 8px; border-bottom: 1px solid var(--line); }
   b { flex: 1; font-weight: 700; }
-  .new { width: 110px; height: 28px; border-radius: 6px; background: light-dark(#fff, rgb(255 255 255 / 0.14)); box-shadow: 0 0 0 0.5px var(--line), 0 1px 1px rgb(0 0 0 / 0.1); }
+  .new { text-align: center; width: 110px; height: 28px; border-radius: 6px; background: light-dark(#fff, rgb(255 255 255 / 0.14)); box-shadow: 0 0 0 0.5px var(--line), 0 1px 1px rgb(0 0 0 / 0.1); }
   .close, .remove { display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0; color: var(--dim); background: none; box-shadow: none; }
   .close { margin-left: 24px; }
   .remove { width: 14px; height: 14px; }
