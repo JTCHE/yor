@@ -102,9 +102,10 @@ Netflix ou Disney+, ni la synchro avec un vrai Mac.
 - Fermer la dernière fenêtre pendant un téléchargement montre encore la question de Chrome, pas la feuille de Cra.
 - Installer depuis le Chrome Web Store : `NETWORK=1`, `webstore_test`, avec uBlock Origin Lite.
 - Picture in Picture : sous Wayland, c'est le bureau qui place la fenêtre et décide si elle reste au-dessus des autres ; une
-  application ne peut pas le demander. Le lancer vers un coin et le pincement du Mac n'y sont pas, ni l'ouverture quand la
-  fenêtre de Cra est recouverte. Pour un appel, c'est Chrome qui ouvre sa propre fenêtre. Les icônes sont redessinées.
-- Lecteur : les cartes d'Arc, sans la variante « Player with artwork ». Les symboles sont redessinés. Vérifié par `player_test`.
+  application ne peut pas le demander : le lancer vers un coin n'existe que sous X11, le pincement change la taille partout où le
+  pavé tactile le dit (Ctrl et la molette ailleurs). Fenêtre recouverte : dite par Windows, et par X11 sans compositeur (avec
+  lui, X ne dit plus que réduite) ; Wayland dit seulement qu'une fenêtre est suspendue. Pour un appel, c'est Chrome qui ouvre la fenêtre que demande la page. Les icônes sont redessinées.
+- Lecteur : les cartes d'Arc, et « Player with artwork ». Les symboles sont redessinés. Vérifié par `player_test`.
 - Onglets endormis : un onglet épinglé dont un split montre la copie ne lui donne pas sa page et ne s'endort pas aussitôt ; il attend son
   tour. La mémoire de Chromium est rendue sans attendre une seconde de repos. Linux et Windows n'ont pas les
   niveaux de macOS : « Running low » est 1 000 Mo libres, « Critically low » 400, ceux de Chromium pour Windows. Le manque de mémoire
