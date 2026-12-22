@@ -92,6 +92,8 @@ int main() {
     Expect(!MediaType(std::string("/home/me/a.") + each).empty(), each);
   }
   Expect(MediaType("C:/Users/me/A B.PNG") == "image/png" && MediaType("/a/film.mov") == "video/mp4", "a picture and a film");
+  Expect(MediaType("/a/card.img") == "image/png" && MediaType("/a/card.ico") == "image/x-icon", "what an easel's card shows of its page");
+  Expect(PictureTab("easel/ABC.jpg?n=3", "easel/") == "ABC", "a live capture's picture");
   Expect(MediaType("/a/notes.txt").empty() && MediaType("/a.png/passwd").empty() && MediaType("/a/png").empty() && MediaType("").empty(), "nothing else");
   const auto media = ReadMedia("media/thumb.png?size=276&t=1000&path=%2Fhome%2Fme%2Fd%C3%A9j%C3%A0%20vu%26%2B.png", "media/thumb.png");
   Expect(media && media->path == "/home/me/d\xC3\xA9j\xC3\xA0 vu&+.png" && media->size == 276, "which small picture");

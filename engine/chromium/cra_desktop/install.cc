@@ -32,6 +32,7 @@
 #include "cra_desktop/blocking.h"
 #include "cra_desktop/cra_layout.h"
 #include "cra_desktop/cra_view.h"
+#include "cra_desktop/easel_live.h"
 #include "cra_desktop/install_hook.h"
 #include "cra_desktop/install_prompt.h"
 #include "cra_desktop/interface_ui.h"
@@ -67,6 +68,7 @@ class CraParts : public ChromeBrowserMainExtraParts {
       ShellLibrary::Get().SetListener(base::BindRepeating(&CraView::OnShellStates));
       content::WebUIConfigMap::GetInstance().AddWebUIConfig(std::make_unique<InterfaceUIConfig>());
       StartBlocking(profile);
+      SetEaselLiveWindow(base::BindRepeating(&CraView::SeenWindow));
       // The live folders' requests are RunFetch's from here.
       ShellLibrary::Get().Send("", R"({"do":"fetches","on":true})");
       WatchMemory();

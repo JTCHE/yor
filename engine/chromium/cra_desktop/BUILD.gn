@@ -29,6 +29,8 @@ source_set("cra_desktop") {
     "default_browser.h",
     "downloads.cc",
     "downloads.h",
+    "easel_live.cc",
+    "easel_live.h",
     "extensions.cc",
     "extensions.h",
     "fetch.cc",

@@ -49,6 +49,7 @@
 #include "content/public/common/drop_data.h"
 #include "cra_desktop/blocking.h"
 #include "cra_desktop/default_browser.h"
+#include "cra_desktop/easel_live.h"
 #include "cra_desktop/fetch.h"
 #include "cra_desktop/history.h"
 #include "cra_desktop/import.h"
@@ -869,7 +870,7 @@ void CraView::OnShellOrder(const std::string& window, const std::string& json) {
     const std::optional<base::DictValue> told = base::JSONReader::ReadDict(json, base::JSON_PARSE_RFC);
     const base::DictValue* run = told ? told->FindDict("run") : nullptr;
     if (!run || !run->FindString("do") || RunBlocking(*run) || RunDefaultBrowser(*run) || RunInstallAnswer(*run) || RunImport(EngineProfile(), *run) ||
-        RunMedia(*run) || RunFetch(*run) || RunIcons(*run) || RunAppAnswer(*run) || RunPageAnswer(*run) || RunSecureDNS(*run) || RunLinkHandlers(*run) || RunMemory(*run)) {
+        RunMedia(*run) || RunFetch(*run) || RunEaselLive(*run) || RunIcons(*run) || RunAppAnswer(*run) || RunPageAnswer(*run) || RunSecureDNS(*run) || RunLinkHandlers(*run) || RunMemory(*run)) {
       return;
     }
     if (*run->FindString("do") == "quit") {
@@ -1279,7 +1280,8 @@ void CraView::RunOrder(const std::string& json) {
   } else if (*verb == "readClipboard") {
     ReadClipboard(run->FindInt("n").value_or(0) == 1);
   } else if (*verb == "paste") {
-    if (content::WebContents* typed = TypedIn()) {
+    // 1: on an easel, which the interface draws; it reads the clipboard as the paste comes.
+    if (content::WebContents* typed = run->FindInt("n") == 1 ? web_contents() : TypedIn()) {
       typed->Paste();
     }
   } else if (*verb == "fillScreen") {
@@ -1530,6 +1532,22 @@ bool CraView::StopsPopup(content::WebContents* source, const GURL& url) {
                                                                .Set("do", "popupOpens")
                                                                .Set("url", url.spec())
                                                                .Set("path", source->GetLastCommittedURL().spec())));
+}
+
+// static
+aura::Window* CraView::SeenWindow() {
+  for (CraView* view : CraWindows()) {
+    const views::Widget* widget = view->GetWidget();
+    if (view->closing_ || !widget || !widget->IsVisible() || widget->IsMinimized()) {
+      continue;
+    }
+    aura::Window* window = widget->GetNativeWindow();
+    const aura::Window::OcclusionState seen = window->GetOcclusionState();
+    if (seen != aura::Window::OcclusionState::OCCLUDED && seen != aura::Window::OcclusionState::HIDDEN) {
+      return window;
+    }
+  }
+  return nullptr;
 }
 
 // static

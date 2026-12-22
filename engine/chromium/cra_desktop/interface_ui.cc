@@ -18,6 +18,7 @@
 #include "content/public/browser/web_ui_message_handler.h"
 #include "cra_desktop/cra_view.h"
 #include "cra_desktop/decisions.h"
+#include "cra_desktop/easel_live.h"
 #include "cra_desktop/media.h"
 #include "cra_desktop/page_icons.h"
 #include "cra_desktop/shell_library.h"
@@ -89,6 +90,10 @@ InterfaceUI::InterfaceUI(content::WebUI* web_ui) : WebUIController(web_ui) {
                              }
                              if (const std::string id = PictureTab(path, "peek/"); !id.empty()) {
                                std::move(done).Run(CraView::PeekPicture(id));
+                               return;
+                             }
+                             if (const std::string id = PictureTab(path, "easel/"); !id.empty()) {
+                               std::move(done).Run(EaselLivePicture(id));
                                return;
                              }
                              if (path.starts_with("icon.png?")) {

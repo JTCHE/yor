@@ -93,6 +93,9 @@ class CraView : public views::WebView,
   // What a window last showed of a page another has now, by "<window>/<tab>".
   static scoped_refptr<base::RefCountedMemory> Away(const std::string& id);
 
+  // One of the windows a person can see now, or none.
+  static aura::Window* SeenWindow();
+
   // A closing Peek's page, for the interface to move.
   static scoped_refptr<base::RefCountedMemory> PeekPicture(const std::string& id);
   // Whether the shell opens the page's link to `url` itself, in a Peek or elsewhere. `how` Chrome would: "link" in its own
