@@ -1,0 +1,448 @@
+{
+  "layouts" : [
+    {
+      "back" : false,
+      "button" : 28,
+      "call" : [
+        48,
+        82
+      ],
+      "centre" : 65,
+      "cover" : 40,
+      "height" : 178,
+      "pitch" : 34,
+      "rest" : [
+        89,
+        113
+      ],
+      "row" : true,
+      "scrubber" : 60,
+      "stacked" : true,
+      "text" : 12,
+      "under" : false,
+      "volume" : false,
+      "width" : 130
+    },
+    {
+      "back" : false,
+      "button" : 28,
+      "call" : [
+        48,
+        82
+      ],
+      "centre" : 65,
+      "cover" : 40,
+      "height" : 144,
+      "pitch" : 34,
+      "rest" : [
+        89,
+        113
+      ],
+      "row" : false,
+      "scrubber" : 60,
+      "stacked" : true,
+      "text" : 12,
+      "under" : false,
+      "volume" : false,
+      "width" : 130
+    },
+    {
+      "back" : false,
+      "button" : 32,
+      "call" : [
+        59.5,
+        99.5
+      ],
+      "centre" : 79.5,
+      "cover" : 40,
+      "height" : 178,
+      "pitch" : 40,
+      "rest" : [
+        118,
+        142
+      ],
+      "row" : true,
+      "scrubber" : 60,
+      "stacked" : true,
+      "text" : 12,
+      "under" : false,
+      "volume" : false,
+      "width" : 159
+    },
+    {
+      "back" : false,
+      "button" : 32,
+      "call" : [
+        59.5,
+        99.5
+      ],
+      "centre" : 79.5,
+      "cover" : 40,
+      "height" : 144,
+      "pitch" : 40,
+      "rest" : [
+        118,
+        142
+      ],
+      "row" : false,
+      "scrubber" : 60,
+      "stacked" : true,
+      "text" : 12,
+      "under" : false,
+      "volume" : false,
+      "width" : 159
+    },
+    {
+      "back" : false,
+      "button" : 32,
+      "call" : [
+        60,
+        100
+      ],
+      "centre" : 80,
+      "cover" : 40,
+      "height" : 138,
+      "pitch" : 40,
+      "rest" : [
+        119,
+        143
+      ],
+      "row" : true,
+      "scrubber" : 60,
+      "stacked" : false,
+      "text" : 62,
+      "under" : true,
+      "volume" : false,
+      "width" : 160
+    },
+    {
+      "back" : false,
+      "button" : 32,
+      "call" : [
+        60,
+        100
+      ],
+      "centre" : 80,
+      "cover" : 40,
+      "height" : 104,
+      "pitch" : 40,
+      "rest" : [
+        119,
+        143
+      ],
+      "row" : false,
+      "scrubber" : 60,
+      "stacked" : false,
+      "text" : 62,
+      "under" : true,
+      "volume" : false,
+      "width" : 160
+    },
+    {
+      "back" : false,
+      "button" : 32,
+      "call" : [
+        53,
+        93
+      ],
+      "centre" : 73,
+      "cover" : 40,
+      "height" : 138,
+      "pitch" : 40,
+      "rest" : [
+        139,
+        163
+      ],
+      "row" : true,
+      "scrubber" : 60,
+      "stacked" : false,
+      "text" : 62,
+      "under" : true,
+      "volume" : true,
+      "width" : 180
+    },
+    {
+      "back" : false,
+      "button" : 32,
+      "call" : [
+        53,
+        93
+      ],
+      "centre" : 73,
+      "cover" : 40,
+      "height" : 104,
+      "pitch" : 40,
+      "rest" : [
+        139,
+        163
+      ],
+      "row" : false,
+      "scrubber" : 60,
+      "stacked" : false,
+      "text" : 62,
+      "under" : true,
+      "volume" : true,
+      "width" : 180
+    },
+    {
+      "back" : true,
+      "button" : 32,
+      "call" : [
+        80,
+        120
+      ],
+      "centre" : 100,
+      "cover" : 40,
+      "height" : 138,
+      "pitch" : 40,
+      "rest" : [
+        159,
+        183
+      ],
+      "row" : true,
+      "scrubber" : 60,
+      "stacked" : false,
+      "text" : 62,
+      "under" : true,
+      "volume" : true,
+      "width" : 200
+    },
+    {
+      "back" : true,
+      "button" : 32,
+      "call" : [
+        80,
+        120
+      ],
+      "centre" : 100,
+      "cover" : 40,
+      "height" : 104,
+      "pitch" : 40,
+      "rest" : [
+        159,
+        183
+      ],
+      "row" : false,
+      "scrubber" : 60,
+      "stacked" : false,
+      "text" : 62,
+      "under" : true,
+      "volume" : true,
+      "width" : 200
+    },
+    {
+      "back" : true,
+      "button" : 32,
+      "call" : [
+        89.5,
+        129.5
+      ],
+      "centre" : 109.5,
+      "cover" : 40,
+      "height" : 138,
+      "pitch" : 40,
+      "rest" : [
+        178,
+        202
+      ],
+      "row" : true,
+      "scrubber" : 60,
+      "stacked" : false,
+      "text" : 62,
+      "under" : true,
+      "volume" : true,
+      "width" : 219
+    },
+    {
+      "back" : true,
+      "button" : 32,
+      "call" : [
+        89.5,
+        129.5
+      ],
+      "centre" : 109.5,
+      "cover" : 40,
+      "height" : 104,
+      "pitch" : 40,
+      "rest" : [
+        178,
+        202
+      ],
+      "row" : false,
+      "scrubber" : 60,
+      "stacked" : false,
+      "text" : 62,
+      "under" : true,
+      "volume" : true,
+      "width" : 219
+    },
+    {
+      "back" : true,
+      "button" : 36,
+      "call" : [
+        86,
+        134
+      ],
+      "centre" : 110,
+      "cover" : 48,
+      "height" : 144,
+      "pitch" : 48,
+      "rest" : [
+        179,
+        203
+      ],
+      "row" : true,
+      "scrubber" : 66,
+      "stacked" : false,
+      "text" : 72,
+      "under" : false,
+      "volume" : true,
+      "width" : 220
+    },
+    {
+      "back" : true,
+      "button" : 36,
+      "call" : [
+        86,
+        134
+      ],
+      "centre" : 110,
+      "cover" : 48,
+      "height" : 110,
+      "pitch" : 48,
+      "rest" : [
+        179,
+        203
+      ],
+      "row" : false,
+      "scrubber" : 66,
+      "stacked" : false,
+      "text" : 72,
+      "under" : false,
+      "volume" : true,
+      "width" : 220
+    },
+    {
+      "back" : true,
+      "button" : 36,
+      "call" : [
+        88,
+        136
+      ],
+      "centre" : 112,
+      "cover" : 48,
+      "height" : 144,
+      "pitch" : 48,
+      "rest" : [
+        183,
+        207
+      ],
+      "row" : true,
+      "scrubber" : 66,
+      "stacked" : false,
+      "text" : 72,
+      "under" : false,
+      "volume" : true,
+      "width" : 224
+    },
+    {
+      "back" : true,
+      "button" : 36,
+      "call" : [
+        88,
+        136
+      ],
+      "centre" : 112,
+      "cover" : 48,
+      "height" : 110,
+      "pitch" : 48,
+      "rest" : [
+        183,
+        207
+      ],
+      "row" : false,
+      "scrubber" : 66,
+      "stacked" : false,
+      "text" : 72,
+      "under" : false,
+      "volume" : true,
+      "width" : 224
+    },
+    {
+      "back" : true,
+      "button" : 36,
+      "call" : [
+        126,
+        174
+      ],
+      "centre" : 150,
+      "cover" : 48,
+      "height" : 144,
+      "pitch" : 48,
+      "rest" : [
+        259,
+        283
+      ],
+      "row" : true,
+      "scrubber" : 66,
+      "stacked" : false,
+      "text" : 72,
+      "under" : false,
+      "volume" : true,
+      "width" : 300
+    },
+    {
+      "back" : true,
+      "button" : 36,
+      "call" : [
+        126,
+        174
+      ],
+      "centre" : 150,
+      "cover" : 48,
+      "height" : 110,
+      "pitch" : 48,
+      "rest" : [
+        259,
+        283
+      ],
+      "row" : false,
+      "scrubber" : 66,
+      "stacked" : false,
+      "text" : 72,
+      "under" : false,
+      "volume" : true,
+      "width" : 300
+    }
+  ],
+  "times" : [
+    {
+      "duration" : 10,
+      "elapsed" : "0:00",
+      "fraction" : 0,
+      "position" : 0,
+      "remaining" : "-0:10"
+    },
+    {
+      "duration" : 208,
+      "elapsed" : "1:23",
+      "fraction" : 0.4009615384615385,
+      "position" : 83.4,
+      "remaining" : "-2:04"
+    },
+    {
+      "duration" : 7200,
+      "elapsed" : "1:02:03",
+      "fraction" : 0.5170833333333333,
+      "position" : 3723,
+      "remaining" : "-57:57"
+    },
+    {
+      "duration" : 10,
+      "elapsed" : "0:10",
+      "fraction" : 1,
+      "position" : 12,
+      "remaining" : "-0:00"
+    }
+  ]
+}

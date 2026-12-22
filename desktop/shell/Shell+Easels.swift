@@ -19,7 +19,7 @@ final class OpenEasel {
     /// How many pictures its live pages have given, by item.
     var shots: [UUID: Int] = [:]
 
-    init(_ easel: Easel, file: JSONStore<Easel>) { (editor, self.file) = (.init(easel), file) }
+    init(_ easel: Easel, file: JSONStore<Easel>, onCapture: Bool = false) { (editor, self.file) = (.init(easel, onCapture: onCapture), file) }
 }
 
 /// An easel on screen in this window.
@@ -200,6 +200,7 @@ extension Shared {
         var ids = Set(windows.values.flatMap { $0.easelPages.map(\.easel) })
         if windows.values.contains(where: { $0.library.page == .easels }) { ids.formUnion(easelList.map(\.id)) }
         if let sharing = easelSharing { ids.insert(sharing.easel.id) }
+        ids.formUnion(windows.values.compactMap { $0.captureEditor?.id })
         return ids.map { EaselFiles.pictures($0).path }.sorted()
     }
 
@@ -286,7 +287,7 @@ extension Shell {
     func edit(_ open: OpenEasel, _ body: (inout DesktopEaselEditor) -> Void) {
         let title = open.editor.document.title, changes = open.editor.changes
         body(&open.editor)
-        if open.editor.changes != changes { shared.changed(open, from: title) }
+        if open.editor.changes != changes, !open.editor.onCapture { shared.changed(open, from: title) }
     }
 
     /// Its own zoom and undo; whether the command was the easel's.
@@ -304,7 +305,7 @@ extension Shell {
 
     /// Ctrl+Z over an easel undoes there, and never a closed tab.
     func undoesInEasel() -> Bool {
-        guard let open = shownEasel else { return false }
+        guard let open = captureEditor?.open == true ? captureEditor?.easel : shownEasel else { return false }
         edit(open) { _ = $0.run(.init("undo")) }
         return true
     }
@@ -330,8 +331,8 @@ extension Shell {
     func run(easel command: ShellCommand) -> Bool {
         guard let event = command.easel else { return false }
         if event.act == "shrunk" { return shared.shrunk(event) }
-        guard let page = command.id, let id = easelPages.first(where: { $0.page == page })?.easel else { return false }
-        let open = shared.open(easel: id)
+        guard let page = command.id, let open = easel(in: page) else { return false }
+        let id = open.editor.document.id
         let point = event.x.flatMap { x in event.y.map { Easel.Point(x, $0) } }
         switch event.act {
         // `text`: what the clipboard has of ours.
@@ -393,8 +394,8 @@ extension Shell {
     func pickedForEasel(_ path: String) -> Bool? {
         guard let page = easelPicking else { return nil }
         easelPicking = nil
-        guard let id = easelPages.first(where: { $0.page == page })?.easel, let data = try? Data(contentsOf: URL(fileURLWithPath: path, isDirectory: false)) else { return false }
-        return add(picture: data, to: shared.open(easel: id), at: nil)
+        guard let open = easel(in: page), let data = try? Data(contentsOf: URL(fileURLWithPath: path, isDirectory: false)) else { return false }
+        return add(picture: data, to: open, at: nil)
     }
 
     private func fill(_ card: UUID, _ url: String, on open: OpenEasel) {

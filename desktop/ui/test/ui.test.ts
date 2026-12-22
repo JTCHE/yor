@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addressFor, shownAddress } from "../src/address";
 import App from "../src/App.svelte";
 import { demoHost, demoPlayer } from "../src/demo";
-import { places, restHeight } from "../src/player";
+import { callCentres, islandPlaces, openLayout, places, progress, restCall, restHeight } from "../src/player";
+import islandSamples from "./island-samples.json";
 import switcherText from "../src/Switcher.svelte?raw";
 import { favoriteColumns, favoriteGrid } from "../src/favorites";
 import { engineHost, type Command, type HomeState, type Host, type LittleState, type PeekState, type Row, type ShellState, type WindowTold } from "../src/host";
@@ -2101,13 +2102,32 @@ describe("a page's bar", () => {
 describe("the sidebar's player", () => {
   const cards = demoPlayer({ id: "a", title: "A" }, { id: "b", title: "B" }, { id: "c", title: "C" }, { id: "d", title: "D" }).cards;
   it("rests three deep, the newest in front, in the room the Mac gives it", () => {
-    expect([0, 1, 2, 3, 9].map(restHeight)).toEqual([0, 41, 48, 55, 55]);
+    expect([0, 1, 2, 3, 9].map((n) => restHeight(n))).toEqual([0, 41, 48, 55, 55]);
     expect(places(cards, false, undefined, 600)).toEqual([
       { x: 18, y: 14, height: 33, alpha: 0 }, { x: 18, y: 14, height: 33, alpha: 0.6 }, { x: 13, y: 7, height: 33, alpha: 0.8 }, { x: 8, y: 0, height: 33, alpha: 1 }]);
   });
   it("open, they go up one over the other, taller by a drawer, and one with no room is out of sight", () => {
     expect(places(cards, true, "d", 200)).toEqual([
       { x: 8, y: 244.5, height: 65.5, alpha: 0 }, { x: 8, y: 174, height: 65.5, alpha: 0 }, { x: 8, y: 103.5, height: 65.5, alpha: 1 }, { x: 8, y: 0, height: 98.5, alpha: 1 }]);
+  });
+});
+
+describe("the player with artwork", () => {
+  it("fits its width and tells the time as CraCore does", () => {
+    for (const s of islandSamples.layouts) {
+      const f = openLayout(s.width, s.row);
+      expect({ width: s.width, row: s.row, height: f.height, cover: f.cover, text: f.text, scrubber: f.scrubber, button: f.button, pitch: f.pitch, centre: f.centre, stacked: f.stacked, under: f.under, back: f.back, volume: f.volume, call: callCentres(f), rest: restCall(s.width) }).toEqual(s);
+    }
+    for (const s of islandSamples.times) expect(progress({ position: s.position, duration: s.duration, rate: 1, playing: false, at: 0 }, 50)).toEqual({ elapsed: s.elapsed, remaining: s.remaining, fraction: s.fraction });
+    expect(progress({ position: 5, duration: 60, rate: 2, playing: true, at: 100 }, 110)).toMatchObject({ elapsed: "0:25", remaining: "-0:35" });
+    expect([progress(undefined, 0), progress({ position: 5, rate: 1, playing: true, at: 0 }, 9)?.live]).toEqual([undefined, true]);
+  });
+  it("rests 30 high, and opens as tall as each needs", () => {
+    const cards = demoPlayer({ id: "a", title: "A" }, { id: "b", title: "B" }).cards;
+    cards[1]!.island = { name: "B", leading: { action: "skipBack", symbol: "gobackward.15" }, trailing: { action: "skipAhead", symbol: "goforward.15" }, clock: { position: 0, duration: 9, rate: 1, playing: true, at: 0 } };
+    expect([0, 1, 2, 3, 9].map((n) => restHeight(n, true))).toEqual([0, 38, 44, 50, 50]);
+    expect(islandPlaces(cards, false, undefined, 600, 240)).toEqual([{ x: 13, y: 6, height: 30, alpha: 0.8 }, { x: 8, y: 0, height: 30, alpha: 1 }]);
+    expect(islandPlaces(cards, true, "b", 600, 240)).toEqual([{ x: 8, y: 183, height: 110, alpha: 1 }, { x: 8, y: 0, height: 177, alpha: 1 }]);
   });
 });
 
@@ -2206,6 +2226,48 @@ describe("Windows' own buttons, and one address", () => {
     point("pointerup", 0);
     hover(false);
     expect([has(".player.open"), has(".player [role=slider]")]).toEqual([0, 0]);
+  });
+  it("with artwork, it is a slim bar that opens on the time and the skips", () => {
+    open({});
+    const card = demoPlayer({ id: "new", title: "Tab", video: true });
+    const island = { name: "Aria", artist: "Someone", artwork: "data:image/png;base64,AA==", leading: { action: "skipBack", symbol: "gobackward.15", help: "Back 15 Seconds" }, trailing: { action: "nexttrack", symbol: "forward.end.fill" }, clock: { position: 30, duration: 120, rate: 1, playing: false, at: 0 } };
+    alter({ player: { ...card, island: true, cards: [{ ...card.cards[0]!, island }] } });
+    expect(document.querySelector<HTMLElement>(".spaces")!.style.marginBottom).toBe("38px");
+    expect([document.querySelector(".island .line")!.textContent, document.querySelector<HTMLElement>(".island article")!.style.height, has(".island .rest .art")]).toEqual(["Aria  Someone", "30px", 1]);
+    tap(".island .end");
+    expect(sent.at(-1)).toEqual({ do: "player", id: "new", title: "toggle" });
+    hover(true);
+    expect([document.querySelector(".island .name")!.textContent, document.querySelector(".island .artist")!.textContent, document.querySelector(".times")!.textContent]).toEqual(["Aria", "Someone", "0:30-1:30"]);
+    expect(document.querySelector<HTMLButtonElement>(".island .full .next")!.disabled).toBe(true);
+    for (const [button, title] of [["previous", "skipBack"], ["play", "toggle"], ["pip", "pictureInPicture"], ["shut", "dismiss"]]) {
+      tap(`.island .full .${button}`);
+      expect(sent.at(-1)).toEqual({ do: "player", id: "new", title });
+      if (title === "dismiss") break;
+    }
+    const bar = document.querySelector<HTMLElement>(".island .scrubber")!;
+    bar.getBoundingClientRect = () => ({ x: 100, width: 200 }) as DOMRect;
+    const point = (type: string, x: number) => { bar.dispatchEvent(new MouseEvent(type, { clientX: x, bubbles: true })); flushSync(); };
+    const before = sent.length;
+    point("pointerdown", 150);
+    point("pointermove", 200);
+    expect([sent.length, bar.getAttribute("aria-valuenow")]).toEqual([before, "0.5"]);
+    point("pointerup", 200);
+    expect(sent.at(-1)).toEqual({ do: "player", id: "new", title: "seek", x: 60 });
+    for (const words of ["name", "artist", "cover"]) { tap(`.island .full .${words}`); expect(sent.at(-1)).toEqual({ do: "selectTab", id: "new" }); }
+    // A live one has no bar, and one that says nothing of its length no row.
+    alter({ player: { ...card, island: true, cards: [{ ...card.cards[0]!, island: { ...island, clock: { position: 3, rate: 1, playing: true, at: 0 } } }] } });
+    expect([has(".island .scrubber"), document.querySelector(".times")!.textContent]).toEqual([0, "Live"]);
+    alter({ player: { ...card, island: true, cards: [{ ...card.cards[0]!, island: { ...island, clock: undefined } }] } });
+    expect(has(".island .times")).toBe(0);
+  });
+  it("a tab a call shares is ringed, and another offers to take over", () => {
+    open({});
+    const row = (title: string, more: object) => ({ id: title, title, url: "https://a.test/", children: [], ...more });
+    const now = shown();
+    alter({ spaces: now.spaces.map((s) => (s.id === now.focusedSpace ? { ...s, today: [row("Call", { shared: true, instead: true }), row("Notes", { instead: true })] } : s)) as never });
+    expect([has(".row.shared"), labels(".instead")]).toEqual([1, ["Share this tab instead"]]);
+    tap(".instead");
+    expect(sent.at(-1)).toEqual({ do: "shareInstead", id: "Notes" });
   });
   it("a call's card has its microphone and camera alone, one of them dimmed", () => {
     open({});

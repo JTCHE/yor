@@ -119,7 +119,7 @@ extension Shell {
     var panesState: PanesState? {
         guard let split, let selected = store.selectedTabID, !homeShown || split.drop != nil else { return nil }
         let several = split.ids.count > 1
-        guard several || hasBar(store.item(selected)) || split.drop != nil else { return nil }
+        guard several || hasBar(store.item(selected)) || split.drop != nil || sharing != nil else { return nil }
         let frames = split.frames, theme = store.focusedSpace.theme.resolved(systemDark: shownDark)
         let dark = SplitPaneLook.glowSpaceIsDark(shown: theme)
         let pins = extensions.tiles.filter(\.pinned), pinned = pins.map(\.id)
@@ -137,8 +137,8 @@ extension Shell {
                          floats: floatsWindowBar && !isDeveloper(item) && !isEasel(id) ? true : nil,
                          options: several ? options(of: id) : [])
         }, pins: pins, dividers: split.dividers, pill: SplitPaneLook.pillWhite(darkSpace: dark, hovered: false), pillHover: SplitPaneLook.pillWhite(darkSpace: dark, hovered: true),
-           ring: several || replaces != nil ? DesktopPalette.hex(store.focusedSpace.theme.shadedDark) : nil,
-           ringed: replaces ?? (several ? selected : nil),
+           ring: sharing != nil ? TabSharing.css(dark: systemDark) : several || replaces != nil ? DesktopPalette.hex(store.focusedSpace.theme.shadedDark) : nil,
+           ringed: sharing ?? replaces ?? (several ? selected : nil),
            glow: SplitPaneLook.glow(panes: split.ids.count, focused: true, fullscreen: false, darkSpace: dark) != nil, region: region, replaces: replaces)
     }
 

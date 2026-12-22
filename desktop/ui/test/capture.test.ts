@@ -2,6 +2,8 @@
 import { flushSync } from "svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { beside, box, framed, isDrag, lifted, menuHeight, pixels, previewed, sections, selection, slid } from "../src/capture";
+import { band, card, along, linesOf, outlines, type Line } from "../src/captureEditor";
+import { shutterWave } from "../src/shutter";
 import type { CaptureState, PortraitState, ShellState } from "../src/host";
 import samples from "./capture-samples.json";
 import { theWindow } from "./window";
@@ -19,6 +21,31 @@ describe("the places are CraCore's", () => {
       expect([[l.canvas.w, l.canvas.h], list(l.page), list(l.mark!), list(previewed(size(s.page)))]).toEqual([s.canvas, s.at, s.mark, s.preview]);
     }
     expect(framed({ w: 100, h: 50 }).mark).toBeUndefined();
+  });
+  it("the easels in the menu, as many as there is room for", () => {
+    for (const m of samples.menus) {
+      const rows = [[{ action: "copy", title: "Copy" }, { action: "save", title: "Save..." }], [{ action: "edit", title: "Edit" }, { action: "retake", title: "Retake" }], [{ action: "newEasel", title: "New Easel" }, ...m.easels.map((title, i) => ({ action: `easel:${i}`, title }))]];
+      expect(sections(rows, m.typed, m.room).map((g) => g.map((r) => r.title))).toEqual(m.shows);
+    }
+  });
+  it("Edit's card, its spring and the band behind a text", () => {
+    for (const s of samples.cards) expect(list(card(size(s.picture), size(s.page)))).toEqual(s.at);
+    for (const [t, at] of samples.spring) expect(along(t!)).toBeCloseTo(at!, 6);
+    for (const s of samples.bands) {
+      const got = outlines(s.lines.map((l) => box(l) as Line)).flat(), want = s.outlines.flat();
+      expect(got).toHaveLength(want.length);
+      got.forEach((c, i) => c.forEach((v, j) => expect(v).toBeCloseTo(want[i]![j]!, 6)));
+    }
+    expect(band([{ x: 7, y: 0, w: 26, h: 20 }])).toBe("M0 8Q0 0 8 0L32 0Q40 0 40 8L40 12Q40 20 32 20L8 20Q0 20 0 12Z");
+  });
+  it("the shutter is two short clicks", () => {
+    const wave = shutterWave(48000), loudest = (from: number, to: number) => Math.max(...wave.slice(from * 48000, to * 48000).map(Math.abs));
+    expect(wave).toHaveLength(7680);
+    expect(loudest(0, 0.01)).toBeGreaterThan(0.2);
+    expect(loudest(0.055, 0.064)).toBeLessThan(0.01);
+    expect(loudest(0.065, 0.075)).toBeGreaterThan(0.2);
+    expect(loudest(0, 0.16)).toBeLessThanOrEqual(1);
+    expect(Math.abs(wave.at(-1)!)).toBeLessThan(0.001);
   });
   it("a drag, the field's rows and the slider's ends", () => {
     expect([isDrag({ x: 0, y: 0 }, { x: 3, y: 0 }), isDrag({ x: 0, y: 0 }, { x: 4, y: 0 })]).toEqual([false, true]);
@@ -94,6 +121,65 @@ describe("over the page", () => {
     expect(root().querySelector(".actions")).toBeNull();
     w.key("Escape", 27, {}, root());
     expect(said("close")).toHaveLength(1);
+  });
+
+  // Each letter 10 by 20, five to a line.
+  const laid = () => {
+    Range.prototype.getClientRects = function (this: Range) {
+      const text = this.startContainer.textContent!, before = text.slice(0, this.startOffset).split("\n"), row = before.length - 1, column = before.at(-1)!.length;
+      return [new DOMRect(column * 10, row * 20, 10, 20)] as unknown as DOMRectList;
+    };
+    HTMLElement.prototype.getBoundingClientRect = function () { return new DOMRect(0, 0, 100, 40); };
+  };
+  it("reads a text's lines as they are laid out", () => {
+    const own = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "getBoundingClientRect");
+    laid();
+    const p = document.createElement("p");
+    Object.defineProperty(p, "offsetWidth", { value: 100 });
+    p.textContent = "Look \n\nhere";
+    expect(linesOf(p)).toEqual([{ x: 0, y: 0, w: 40, h: 20, text: "Look" }, { x: 0, y: 0, w: 0, h: 0, text: "" }, { x: 0, y: 40, w: 40, h: 20, text: "here" }]);
+    if (own) Object.defineProperty(HTMLElement.prototype, "getBoundingClientRect", own); else delete (HTMLElement.prototype as Partial<HTMLElement>).getBoundingClientRect;
+  });
+
+  it("Edit draws on the capture, and what follows has the drawing", async () => {
+    const shapes: string[] = [];
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement) {
+      return new Proxy({}, { get: (_, name) => (...at: unknown[]) => { shapes.push(String(name)); if (name === "drawImage") drawn.push(at.slice(1) as number[]); return { fontBoundingBoxAscent: 1, fontBoundingBoxDescent: 1 }; }, set: () => true });
+    } as never;
+    vi.stubGlobal("OffscreenCanvas", class { getContext = HTMLCanvasElement.prototype.getContext; });
+    vi.stubGlobal("Path2D", class { rect() {} ellipse() {} moveTo() {} lineTo() {} roundRect() {} });
+    const rows = [[{ action: "copy", title: "Copy" }], [{ action: "edit", title: "Edit" }], [{ action: "newEasel", title: "New Easel" }, { action: "easel:e1", title: "Trip" }]];
+    const tell = await open({ rows });
+    press("pointerdown", 200, 150);
+    press("pointermove", 400, 250);
+    press("pointerup", 400, 250);
+    expect(said("taken")).toHaveLength(1);
+    const choose = (title: string) => { [...root().querySelectorAll<HTMLElement>(".actions button")].find((b) => b.textContent!.trim() === title)!.click(); flushSync(); };
+    choose("Trip");
+    expect(said("easel:e1")).toEqual([{ do: "capture", title: "easel:e1", n: 7, text: "QUJD", x: 200, y: 200, width: 400, height: 200 }]);
+    choose("Edit");
+    expect(said("edit")).toHaveLength(1);
+    const board = { id: "b1", title: "", titleSize: 34, items: [{ id: "i1", kind: "rectangle", frame: { x: 10, y: 10, width: 50, height: 40 }, colour: "#ff0000" }], tool: "pointer", picked: [], resizes: false, titlePicked: false, guides: [],
+      look: { canvas: "", peek: "", ink: "", bar: "", glyph: "", picked: "", hover: "", line: "", pill: "", pillText: "", pillStep: "" }, capture: true } as never;
+    tell({ ...w.now, capture: mode(w.now, { rows, editor: { page: "b1", folder: "/x", board } }) });
+    const editor = root().querySelector<HTMLElement>("[aria-label='Edit Capture']")!;
+    expect(editor.querySelector<HTMLElement>(".card")!.style.width).toBe("400px");
+    expect([...editor.querySelectorAll(".tools button")].map((b) => b.getAttribute("aria-label"))).toEqual(["Select", "Image", "Text", "Ellipse", "Rectangle", "Arrow", "Draw"]);
+    expect(editor.querySelector(".title")).toBeNull();
+    // Escape stays in it, and a press on the card is the drawing's.
+    w.key("Escape", 27, {}, editor.querySelector(".box")!);
+    expect(said("close")).toHaveLength(0);
+    w.fire(editor.querySelector(".box")!, "pointerdown", { clientX: 5, clientY: 5 }, { pointerId: 1 });
+    expect(w.last("easel")).toMatchObject({ id: "b1", easel: { act: "press" } });
+    expect(said("edited")).toHaveLength(0);
+    w.fire(editor, "pointerdown", { clientX: 2, clientY: 2 });
+    await vi.waitFor(() => expect(said("edited")).toHaveLength(1));
+    expect(shapes).toContain("stroke");
+    tell({ ...w.now, capture: mode(w.now, { rows }) });
+    expect(root().querySelector("[aria-label='Edit Capture']")).toBeNull();
+    expect(root().querySelector(".lifted")).not.toBeNull();
+    expect(document.activeElement).toBe(root().querySelector(".actions input"));
+    vi.unstubAllGlobals();
   });
 
   it("scrolls the page under it, and closes with a press elsewhere", async () => {

@@ -15,6 +15,11 @@ public struct DesktopPlayer: Equatable, Sendable {
         public var volume = 1.0
         /// The tab is in a call (#1054).
         public var call: PlayerCall?
+        /// What the page plays, read for the player with artwork (DesktopIsland).
+        public var media: NowPlayingMedia?
+        public var clock: NowPlayingClock?
+        /// It plays outside its document (#1188).
+        var outside = false
         public init(id: UUID, playing: Bool, hasVideo: Bool = false) { (self.id, self.playing, self.hasVideo) = (id, playing, hasVideo) }
     }
 

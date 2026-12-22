@@ -40,8 +40,8 @@ void Captures() {
   Answered(kUnder);
   Expect(Has("\"element\":[40,60,400,300]"), "which a click takes");
   Expect(Capture("out") && !Has("\"element\":["), "until the pointer leaves");
-  Expect(Capture("wheel", ",\"x\":100,\"y\":100,\"width\":0,\"height\":120") && orders.find("scrollBy") != std::string::npos, "the wheel scrolls the page");
-  Answered("true");
+  Expect(Capture("wheel", ",\"x\":100,\"y\":100,\"width\":0,\"height\":120") && orders.find("\"do\":\"captureWheel\",\"id\":\"" + tab + "\",\"text\":\"100.0 100.0 0.0 120.0\"") != std::string::npos, "the wheel goes to the page");
+  Answered("true", "captureWheel");
   const std::string second = Asked();
   Expect(second != first && Captured(second) && Has("\"shot\":" + second) && orders.find("{\"do\":\"dropCapture\",\"n\":" + first + "}") != std::string::npos, "and its picture is taken again");
   const std::string mode = Mode("capture");
@@ -55,6 +55,39 @@ void Captures() {
   Expect(Perform("capturePage") && Captured(Asked()) && Perform("toggleSidebar") && !Has("\"capture\":{") && Perform("toggleSidebar"), "and any other command");
   const std::string late = (Perform("capturePage"), Asked());
   Expect(Perform("capturePage") && Captured(late) && !Has("\"capture\":{"), "a picture that comes too late shows nothing");
+
+  // Edit: an easel's tools over it, kept for the next Edit, and never a file.
+  const std::string kPixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  const std::filesystem::path easels = std::filesystem::path(getenv("CRA_DATA_DIR")) / "Easels";
+  const auto files = [&] { size_t n = 0; if (std::filesystem::exists(easels)) for (const auto& each : std::filesystem::directory_iterator(easels)) n += each.path().extension() == ".json"; return n; };
+  orders.clear();
+  Expect(Perform("capturePage") && Captured(Asked()), "a capture for the editor");
+  const size_t at = state.find("\"shutter\":"), heard = at == std::string::npos ? 0 : std::stoul(state.substr(at + 10));
+  Expect(Capture("taken") && Has("\"shutter\":" + std::to_string(heard + 1)), "a capture is heard");
+  const auto sounds = [](const char* value) { return Send(std::string(R"({"do":"setSetting","title":"soundEffects","url":")") + value + "\"}"); };
+  Expect(sounds("off") && Capture("taken") && Has("\"shutter\":" + std::to_string(heard + 1)) && sounds("on"), "but with the sounds off");
+  Expect(!Capture("edited") && Capture("edit") && Has("\"editor\":{\"board\":{\"capture\":true"), "Edit opens over it");
+  const size_t inside = state.find("\"editor\":{"), named = state.find("\"page\":\"", inside) + 8;
+  const std::string board = state.substr(named, 36);
+  const auto act = [&](const std::string& what, const std::string& more = "") { return Send("{\"do\":\"easel\",\"id\":\"" + board + "\",\"easel\":{\"act\":\"" + what + "\"" + (more.empty() ? "" : "," + more) + "}}"); };
+  Expect(act("view", "\"view\":{\"x\":0,\"y\":0,\"width\":400,\"height\":300}") && act("tool", "\"text\":\"arrow\"") && act("press", "\"x\":20,\"y\":20") && act("drag", "\"x\":90,\"y\":80") && act("release", "\"x\":90,\"y\":80") && Has("\"kind\":\"arrow\""), "which draws as an easel does");
+  Expect(act("picture", "\"text\":\"" + kPixel + "\"") && std::filesystem::exists(easels / board) && orders.find("/Easels/" + board) != std::string::npos, "with pictures of its own");
+  Expect(act("undo") && !Has("\"kind\":\"image\"") && act("tool", "\"text\":\"text\"") && act("press", "\"x\":50,\"y\":50,\"longest\":200,\"height\":28") && Has("\"kind\":\"text\""), "and texts");
+  Expect(Capture("edited") && !Has("\"editor\":{") && !act("undo") && Capture("edit") && Has("\"kind\":\"arrow\"") && !Has("\"kind\":\"text\"") && Has(board), "Edit again goes on, without the box left empty");
+  Expect(files() == 0 && Capture("taken") && !std::filesystem::exists(easels / board) && Capture("edit") && !Has("\"kind\":\"arrow\""), "another capture starts clean");
+
+  // Onto an easel: a new one with the part of the page it was, then that one again.
+  const std::string where = ",\"text\":\"" + kPixel + "\",\"x\":200,\"y\":100,\"width\":1600,\"height\":400";
+  Expect(!Capture("newEasel") && Capture("newEasel", where) && !Has("\"capture\":{") && orders.find("scrollX") != std::string::npos, "New Easel asks the page where it is");
+  Answered("[0,250,1000,800]");
+  Expect(files() == 1 && Has("\"kind\":\"capture\"") && Has("\"url\":\"https://side.test/Captured\"") && Has("\"frame\":{\"height\":160,\"width\":640,\"x\":120,\"y\":160}"), "and has it, at its size there");
+  Expect(Has("\"name\":\"showLive\""), "which can go live");
+  const std::string easel = std::filesystem::directory_iterator(easels)->path().stem().string(), board2 = "easel:" + easel;
+  Expect(Send("{\"do\":\"selectTab\",\"id\":\"" + tab + "\"}") && Perform("capturePage") && Captured(Asked()) && Has("\"action\":\"" + board2 + "\"") && Has("\"action\":\"edit\"") && Has("\"action\":\"newEasel\""), "the menu has every easel");
+  Expect(!Capture("easel:" + tab, where) && Capture(board2, where), "one takes it as well");
+  Until([&] { return Has("\"kind\":\"capture\""); }, "a page that doesn't answer is not waited for");
+  Expect(files() == 1 && Has("\"y\":360}"), "below what it has");
+  Expect(Send("{\"do\":\"selectTab\",\"id\":\"" + tab + "\"}"), "back to the page");
 
   // Capture Image…
   orders.clear();

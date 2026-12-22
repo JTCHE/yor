@@ -3,8 +3,8 @@
 bool Perform(const std::string& id) { return Send("{\"do\":\"perform\",\"title\":\"" + id + "\"}"); }
 bool Clipboard(const std::string& text, bool typing) { return Send("{\"do\":\"clipboard\",\"text\":\"" + text + "\",\"on\":" + (typing ? "true" : "false") + "}"); }
 // The engine's answer to the last "evaluate".
-void Answered(const std::string& text) {
-  const size_t at = orders.rfind("\"do\":\"evaluate\""), title = orders.find("\"title\":\"", at) + 9;
+void Answered(const std::string& text, const std::string& verb = "evaluate") {
+  const size_t at = orders.rfind("\"do\":\"" + verb + "\""), title = orders.find("\"title\":\"", at) + 9;
   Expect(at != std::string::npos && Send("{\"do\":\"evaluated\",\"title\":\"" + orders.substr(title, orders.find('"', title) - title) + "\",\"text\":\"" + text + "\"}"), "the page answers");
 }
 

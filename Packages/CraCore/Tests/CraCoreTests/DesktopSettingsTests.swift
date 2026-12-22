@@ -60,7 +60,7 @@ import Testing
 
     /// SystemPages.swift's Memory: the time and the level under their switches, and what stays in memory.
     @Test func memoryFollowsItsSwitches() throws {
-        func section(_ settings: AppSettings) throws -> DesktopSettings.Section { try #require(DesktopSettings.sections(.environment, settings).first) }
+        func section(_ settings: AppSettings) throws -> DesktopSettings.Section { try #require(DesktopSettings.sections(.environment, settings).first { $0.title == "Memory" }) }
         var settings = AppSettings()
         #expect(try section(settings).rows.map(\.id) == ["tabSleepTimerEnabled", "tabSleepAfter", "tabSleepForMemory", "tabSleepMemoryLevel", "keepActiveSites"])
         #expect(try section(settings).footnote == "Tabs playing sound, recording or holding text you typed stay in memory. So do the 10 tabs you used last, unless the computer is short of memory.")
@@ -76,7 +76,7 @@ import Testing
     @Test func thePlayersColourNeedsThePlayer() {
         var settings = AppSettings()
         func ids() -> [String] { DesktopSettings.sections(.sidebar, settings)[0].rows.map(\.id) }
-        #expect(ids().suffix(2) == ["sidebarPlayer", "nowPlayingTint"])
+        #expect(ids().suffix(3) == ["sidebarPlayer", "nowPlayingTint", "nowPlayingStyle"])
         settings.sidebarPlayer = false
         #expect(ids().last == "sidebarPlayer")
     }
@@ -139,7 +139,7 @@ import Testing
     /// DesignPages.swift and TabsLinksPages.swift: the rows, and the one that hangs on another.
     @Test func designAndTabsHaveTheMacsRows() throws {
         func ids(_ page: DesktopSettings.Page, _ settings: AppSettings = AppSettings()) -> [String] { DesktopSettings.sections(page, settings).flatMap(\.rows).map(\.id) }
-        #expect(ids(.sidebar) == ["spaceHeader", "sidebarFollowsPage", "sidebarSide", "floatingSidebarOutline", "libraryClickBesideCloses", "sidebarPlayer", "nowPlayingTint", "tabSize", "tabColors", "selectedTabGlow", "tabHoverCard", "swipeBetweenSpaces", "favoriteLogoOutline", "favoritesPerRow", "stretchLastFavoritesRow", "narrowSidebar",
+        #expect(ids(.sidebar) == ["spaceHeader", "sidebarFollowsPage", "sidebarSide", "floatingSidebarOutline", "libraryClickBesideCloses", "sidebarPlayer", "nowPlayingTint", "nowPlayingStyle", "tabSize", "tabColors", "selectedTabGlow", "tabHoverCard", "swipeBetweenSpaces", "favoriteLogoOutline", "favoritesPerRow", "stretchLastFavoritesRow", "narrowSidebar",
                                   "folderCards", "showLoadedTabsInClosedFolders"])
         let never = try #require(DesktopSettings.setting("spaceHeader", to: "never", in: AppSettings()))
         #expect(!never.showSpaceHeader && SpaceHeaderChoice(never) == .never && DesktopSettings.setting("spaceHeader", to: "sometimes", in: never) == nil)

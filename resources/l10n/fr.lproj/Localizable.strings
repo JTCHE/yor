@@ -2710,3 +2710,12 @@
 "Go to Last Tab" = "Aller au dernier onglet";
 "Go to Tab %@" = "Aller à l’onglet %@";
 "Netflix and other protected videos play once Cra restarts" = "Netflix et les autres vidéos protégées marcheront après un redémarrage de Cra";
+"Edit Capture" = "Modifier la capture";
+"Play Yor sound effects" = "Jouer les effets sonores de Yor";
+"Player with artwork" = "Lecteur avec pochette";
+"A slim player with artwork, progress and 15-second skips." = "Un lecteur fin, avec la pochette, la progression et des sauts de 15 secondes.";
+"Back 15 Seconds" = "Reculer de 15 secondes";
+"Ahead 15 Seconds" = "Avancer de 15 secondes";
+"Live" = "En direct";
+"Progress" = "Progression";
+"Share this tab instead" = "Partager plutôt cet onglet";

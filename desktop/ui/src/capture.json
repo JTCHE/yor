@@ -11,6 +11,21 @@
     "text" : "rgb(255 255 255 / 0.9)"
   },
   "dragThreshold" : 4,
+  "editor" : {
+    "bar" : 272,
+    "barHeight" : 44,
+    "corner" : 8,
+    "friction" : 45.23893421169302,
+    "inset" : 12,
+    "margin" : 40,
+    "padding" : 7,
+    "placeholder" : 0.6,
+    "radius" : 10.5,
+    "seconds" : 0.27,
+    "stiffness" : 631.6546816697189,
+    "text" : 24,
+    "veil" : 0.776
+  },
   "light" : {
     "divider" : "rgb(0 0 0 / 0.07)",
     "field" : "rgb(0 0 0 / 0.07)",
@@ -23,6 +38,7 @@
   },
   "menu" : {
     "bottom" : 5.5,
+    "easels" : 8,
     "fieldGap" : 7.5,
     "fieldHeight" : 30,
     "fieldInset" : 10,

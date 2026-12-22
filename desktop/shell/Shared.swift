@@ -24,9 +24,14 @@ final class Shared {
     var audible: Set<UUID> = []
     /// The pages that use the camera or microphone.
     var capturing: Set<UUID> = []
+    /// A call shares it, and those it can switch to.
+    var sharedTabs: Set<UUID> = []
+    var insteadTabs: Set<UUID> = []
     @ObservationIgnored var pictures = DesktopPictureInPicture()
     /// The sidebar's player (Shell+Player.swift), and each page's sound as it is, before its speaker's two seconds more.
     var player = DesktopPlayer()
+    var artworks = DesktopArtworks()
+    @ObservationIgnored var readsMedia = false
     @ObservationIgnored var sounds: [UUID: AudibleHold] = [:]
     @ObservationIgnored var quiets: [UUID: Int] = [:]
     @ObservationIgnored var soundTurns = 0

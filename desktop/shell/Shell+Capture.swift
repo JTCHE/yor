@@ -15,6 +15,8 @@ struct CaptureState: Encodable {
     var element, lift: [Double]?
     var rows: [[Row]]
     var dark: Bool
+    /// Edit: what is drawn over the capture, as an easel's.
+    var editor: EaselState?
 }
 
 struct PortraitState: Encodable {
@@ -32,7 +34,8 @@ extension Shell {
         guard let capture, capture.page == shownPage, let shot = capture.shot else { return nil }
         return .init(page: capture.page, n: capture.turn, shot: shot, size: [Double(capture.size.width), Double(capture.size.height)],
                      element: capture.element.map(Self.box), lift: capture.lift.map(Self.box),
-                     rows: DesktopCapture.rows.map { $0.map { .init(action: Self.name($0.item), title: $0.title) } }, dark: shownDark)
+                     rows: DesktopCapture.rows(easels: shared.easelList.map { .init(id: $0.id, title: $0.isUntitled ? "" : $0.title) }).map { $0.map { .init(action: Self.name($0.item), title: $0.title) } },
+                     dark: shownDark, editor: captureEditorState)
     }
 
     var portraitState: PortraitState? {
@@ -46,7 +49,10 @@ extension Shell {
         case .copy: "copy"
         case .save: "save"
         case .retake: "retake"
-        case .message, .edit, .newEasel, .easel: ""
+        case .edit: "edit"
+        case .newEasel: "newEasel"
+        case .easel(let id): "easel:\(id.uuidString)"
+        case .message: ""
         }
     }
 
@@ -89,6 +95,7 @@ extension Shell {
     func endCapture() {
         guard let old = capture else { return }
         capture = nil
+        dropCaptureEditor()
         for n in [old.shot, old.turn] { if let n { order("dropCapture", n: n) } }
         if old.shot != nil, old.page == shownPage { order("focusPage") }
     }
@@ -122,7 +129,10 @@ extension Shell {
         case .captureKept:
             guard let n = command.n else { return false }
             let whole = fullCapture == n, kept = command.on == true
-            if whole { fullCapture = nil }
+            if whole {
+                fullCapture = nil
+                if kept, command.title != "save" { shutter() }
+            }
             if command.title == "save" {
                 if !kept { toast(L10n.tr("Failed to Save Capture")) }
             } else { toast(kept ? L10n.tr("Screenshot Copied to Clipboard") : L10n.tr("Capture Failed"), saves: kept && whole ? n : nil) }
@@ -150,19 +160,21 @@ extension Shell {
         case "out": _ = capture?.points(at: nil, deeper: false)
         case "wheel":
             guard let x = command.x, let y = command.y else { return false }
-            shared.ask(page, DesktopCapture.scrollScript(x: x, y: y, dx: command.width ?? 0, dy: command.height ?? 0)) { [weak self] _ in self?.takePicture() }
+            // As a wheel there, which another site's frame scrolls with too.
+            let turn = [x, y, command.width ?? 0, command.height ?? 0].map { "\($0)" }.joined(separator: " ")
+            shared.tellEngine("captureWheel", id: page, text: turn, title: shared.awaits { [weak self] _ in self?.takePicture() })
             // Smooth scrolling keeps the page moving after the last turn.
             captureSettles += 1
-            let turn = captureSettles
+            let settle = captureSettles
             Task { @MainActor [weak self] in
                 try? await Task.sleep(for: .milliseconds(250))
-                if let self, self.captureSettles == turn { self.takePicture() }
+                if let self, self.captureSettles == settle { self.takePicture() }
             }
         case "retake":
             endCapture()
             startCapture(of: page)
         case "close": endCapture()
-        default: return false
+        default: return act(onCapture: command, of: page)
         }
         return true
     }

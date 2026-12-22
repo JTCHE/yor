@@ -1904,6 +1904,38 @@ void Player() {
   Until([&] { return !Token("pauseMedia", song).empty(); }, "asks each page");
   Expect(AnswerTo("pauseMedia", song, "{\\\"session\\\":true,\\\"paused\\\":1,\\\"resisted\\\":0}") && page("pageAudible", song, ",\"on\":false"), "which pauses");
   Until([] { return Has("Paused 1 Tab"); }, "and a toast says how many");
+  // Player with artwork: what the page plays is read, and only then.
+  const auto set = [](const char* row, const char* to) { return Send(std::string("{\"do\":\"setSetting\",\"title\":\"") + row + "\",\"url\":\"" + to + "\"}"); };
+  Expect(page("pageAudible", song, ",\"on\":true") && page("pageMedia", song, ",\"state\":\"suspended\",\"on\":true") && page("pageMedia", song, ",\"state\":\"active\",\"on\":true") && Has("\"player\":{") && !Has("\"island\"") && !told("mediaSession.metadata"), "Arc's card reads nothing");
+  orders.clear();
+  Expect(set("nowPlayingStyle", "on") && Has("\"island\":true"), "Player with artwork");
+  Until([&] { return told("mediaSession.metadata"); }, "asks the page what plays");
+  const std::string aria = R"({\"title\":\"Aria\",\"artist\":\"Someone\",\"artwork\":[{\"src\":\"https://song.example/cover.png\",\"sizes\":\"128x128\"}],\"position\":30,\"duration\":120,\"rate\":1,\"paused\":false})";
+  Expect(AnswerTo("evaluate", song, aria) && Has("\"name\":\"Aria\"") && Has("\"artist\":\"Someone\"") && Has("\"duration\":120") && Has("\"action\":\"skipBack\"") && Has("\"action\":\"skipAhead\""), "its words, its time, and skips where it has no track");
+  Expect(told("\"do\":\"mediaArtwork\"") && told("https://song.example/cover.png") && AnswerTo("mediaArtwork", song, "data:image/png;base64,AA==") && Has("\"artwork\":\"data:image"), "and its picture");
+  orders.clear();
+  Expect(press(song, "skipBack") && told("(-15.0, null)") && AnswerTo("evaluate", song, "none") && told("\"text\":\"seekbackward\""), "15 seconds back, by the page's own handler when it has no element");
+  Expect(press(song, "seek", ",\"x\":60") && told("(0.0, 60.0)") && !press(song, "seek"), "and to a place");
+  Expect(set("nowPlayingStyle", "off") && !Has("\"island\""), "Arc's again");
+
+  // A window out of sight sends its video out; a call has its page's own window.
+  Expect(Send("{\"do\":\"selectTab\",\"id\":\"" + song + "\"}"), "the song in front");
+  orders.clear();
+  Expect(Send(R"({"do":"windowCovered","on":true})") && told("\"do\":\"pictureLook\""), "covered, its video is asked for");
+  Expect(page("pictureFound", song, ",\"title\":\"none\"") && Send(R"({"do":"windowCovered","on":false})"), "and back");
+  Expect(page("pageCapturing", song, ",\"on\":true"), "a call");
+  orders.clear();
+  Expect(Send("{\"do\":\"selectTab\",\"id\":\"" + quiet + "\"}") && told("\"do\":\"callHidden\"") && !told("\"do\":\"pictureLook\""), "left, is asked for its own window");
+  Expect(page("pictureFound", song, ",\"title\":\"asked\"") && Send("{\"do\":\"selectTab\",\"id\":\"" + song + "\"}") && told("\"do\":\"callShown\""), "which closes as it shows again");
+
+  // The marks of a tab a call shares.
+  Expect(Send(R"({"do":"paneArea","x":1010,"y":610})"), "the page's room");
+  Expect(page("pageSharing", song, ",\"on\":true") && Has("\"shared\":true") && Has("\"ringed\":\"" + song + "\"") && (Has("\"ring\":\"#FFCC00\"") || Has("\"ring\":\"#FFD60A\"")), "a shared tab is yellow, and so is its page");
+  Expect(!page("shareInstead", quiet, "") && page("pageSharing", quiet, ",\"on\":false,\"n\":1") && Has("\"instead\":true"), "another can take over");
+  orders.clear();
+  Expect(page("shareInstead", quiet, "") && told("\"do\":\"shareInstead\"") && AnswerTo("shareInstead", quiet, "true") && told("\"title\":"), "the call switches to it");
+  Expect(page("pageSharing", song, ",\"on\":false") && page("pageSharing", quiet, ",\"on\":false") && !Has("\"shared\":true") && !Has("\"instead\":true"), "the call ends");
+  Expect(page("pageCapturing", song, ",\"on\":false") && page("pageAudible", song, ",\"on\":false"), "all quiet");
   Expect(page("pageGone", song, "") && Act(song, "archive") && Act(quiet, "archive"), "all put away");
 }
 
