@@ -4,8 +4,8 @@ import Foundation
 /// and the scheme it gets when it has none.
 public enum TypedURL {
     /// Chrome's url_fixer treats absolute and home paths as file addresses (#900).
-    private static func isFilePath(_ t: String) -> Bool {
-        t.hasPrefix("/") || t == "~" || t.hasPrefix("~/")
+    private static func isFilePath(_ t: String, windows: Bool) -> Bool {
+        HostPath.isAbsolute(t, windows: windows) || t == "~" || t.hasPrefix("~/") || windows && t.hasPrefix("~\\")
     }
 
     /// A dotted host as typed: labels joined by dots, and one trailing dot, which Chromium's url_fixer keeps.
@@ -15,9 +15,9 @@ public enum TypedURL {
         t.range(of: #"^localhost\.?(:\d*)?([/?#].*)?$"#, options: .regularExpression) != nil
     }
 
-    public static func looksLikeURL(_ s: String, filePaths: Bool = true) -> Bool {
+    public static func looksLikeURL(_ s: String, filePaths: Bool = true, windows: Bool = HostPath.isWindows) -> Bool {
         let t = s.trimmingCharacters(in: .whitespaces)
-        if filePaths && isFilePath(t) { return true }
+        if filePaths && isFilePath(t, windows: windows) { return true }
         if t.isEmpty || t.contains(" ") { return false }
         if t.range(of: #"^[a-zA-Z][a-zA-Z0-9+.\-]*://"#, options: .regularExpression) != nil { return true }
         if isLocalhost(t) || t.hasPrefix("about:") || t.hasPrefix("view-source:") || t.hasPrefix("data:") || t.hasPrefix("file:") { return true }
@@ -32,11 +32,12 @@ public enum TypedURL {
         return tld.count > 1 && tld.contains { $0.isLetter }
     }
 
-    public static func fromInput(_ s: String, home: String = NSHomeDirectory()) -> String {
+    public static func fromInput(_ s: String, home: String = NSHomeDirectory(), windows: Bool = HostPath.isWindows) -> String {
         // cra://settings is Chromium's chrome://settings, as Arc's arc:// is (#944).
         let t = ChromePageAddress.typed(s.trimmingCharacters(in: .whitespaces))
-        if isFilePath(t) {
+        if isFilePath(t, windows: windows) {
             let path = t.hasPrefix("~") ? home + t.dropFirst() : t
+            if windows, HostPath.startsAtDrive(path) { return HostPath.driveURL(path) }
             return URL(fileURLWithPath: path, isDirectory: path.hasSuffix("/")).absoluteString
         }
         if t.range(of: #"^[a-zA-Z][a-zA-Z0-9+.\-]*://"#, options: .regularExpression) != nil { return t }

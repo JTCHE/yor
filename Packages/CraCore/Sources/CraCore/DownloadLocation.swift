@@ -19,9 +19,9 @@ public struct DownloadLocation: Codable, Equatable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        folder = try c.decodeIfPresent(String.self, forKey: .folder).flatMap { $0.hasPrefix("/") ? $0 : nil }
+        folder = try c.decodeIfPresent(String.self, forKey: .folder).flatMap { HostPath.isAbsolute($0) ? $0 : nil }
         askWhereToSave = try c.decodeIfPresent(Bool.self, forKey: .askWhereToSave) ?? false
-        lastSaveFolder = try c.decodeIfPresent(String.self, forKey: .lastSaveFolder).flatMap { $0.hasPrefix("/") ? $0 : nil }
+        lastSaveFolder = try c.decodeIfPresent(String.self, forKey: .lastSaveFolder).flatMap { HostPath.isAbsolute($0) ? $0 : nil }
     }
 
     /// The key AppSettings.downloadLocations files a profile under (nil is Default).
@@ -48,7 +48,7 @@ public enum DownloadsFolder {
     public static let environmentKey = "CRA_TEST_DOWNLOADS_DIR"
 
     public static func url(environment: [String: String], system: URL) -> URL {
-        guard let path = environment[environmentKey], path.hasPrefix("/") else { return system }
+        guard let path = environment[environmentKey], HostPath.isAbsolute(path) else { return system }
         return URL(fileURLWithPath: path, isDirectory: true)
     }
 

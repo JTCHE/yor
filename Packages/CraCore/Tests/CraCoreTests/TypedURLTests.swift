@@ -191,4 +191,15 @@ struct TypedURLTests {
         #expect(MobileSuggestions.destination(forTyped: "localhosting.com:3000", engine: .google) == "https://localhosting.com:3000")
     }
 
+    @Test func aWindowsPathIsAFile() {
+        for typed in [#"C:\Users\ada\a page.html"#, "C:/Users/ada/a page.html"] {
+            #expect(TypedURL.looksLikeURL(typed, windows: true))
+            #expect(TypedURL.fromInput(typed, windows: true) == "file:///C:/Users/ada/a%20page.html")
+        }
+        #expect(TypedURL.fromInput(#"~\Notes\"#, home: #"C:\Users\ada"#, windows: true) == "file:///C:/Users/ada/Notes/")
+        // Elsewhere, and for what only starts like one, nothing changes.
+        #expect(!TypedURL.looksLikeURL(#"C:\Users\ada"#, windows: false))
+        #expect(!TypedURL.looksLikeURL("c: what is it", windows: true))
+        #expect(TypedURL.fromInput("/Users/ada/a.html", windows: true) == "file:///Users/ada/a.html")
+    }
 }

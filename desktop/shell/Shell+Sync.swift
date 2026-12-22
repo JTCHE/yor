@@ -50,7 +50,7 @@ extension Shell {
     /// From the engine: the folder picked for `title`.
     func picked(_ command: ShellCommand) -> Bool {
         if let profile = command.title?.split(separator: " "), profile.count == 2, profile[0] == "downloads" { return picked(downloads: command.path, for: String(profile[1])) }
-        guard let what = command.title.flatMap(DesktopSync.Pick.init), let path = command.path, path.hasPrefix("/") || path.dropFirst().hasPrefix(":") else { return false }
+        guard let what = command.title.flatMap(DesktopSync.Pick.init), let path = command.path, HostPath.isAbsolute(path) else { return false }
         let url = URL(fileURLWithPath: path, isDirectory: true), sync = shared.sync
         syncNotice = nil
         switch what {

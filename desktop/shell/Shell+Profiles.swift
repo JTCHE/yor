@@ -145,7 +145,7 @@ extension Shell {
     /// From the engine: the folder picked for the profile filed under `key`.
     func picked(downloads path: String?, for key: String) -> Bool {
         let profile = UUID(uuidString: key)
-        guard let path, path.hasPrefix("/") || path.dropFirst().hasPrefix(":"), key == DownloadLocation.key(profileID: nil) || store.profile(profile) != nil else { return false }
+        guard let path, HostPath.isAbsolute(path), key == DownloadLocation.key(profileID: nil) || store.profile(profile) != nil else { return false }
         store.settings = DesktopProfiles.saving(in: URL(fileURLWithPath: path, isDirectory: true), downloads: DownloadsFolder.current, store.settings, profile: profile)
         shared.settle(profile: SearchEngines.folder(store.profilePath(profile: profile)))
         return true

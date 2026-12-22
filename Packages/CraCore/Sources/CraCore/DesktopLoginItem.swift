@@ -1,6 +1,7 @@
 import Foundation
 
-/// "Open Cra at login" on Linux: an entry in the desktop's autostart folder, as the XDG autostart specification has it.
+/// "Open Cra at login" on Windows and Linux. On Linux: an entry in the desktop's autostart folder, as the XDG autostart
+/// specification has it.
 public enum DesktopLoginItem {
     public static func file(config: String) -> String { "\(config)/autostart/cra.desktop" }
 
@@ -12,6 +13,19 @@ public enum DesktopLoginItem {
             quoted += c == "%" ? "%%" : String(c)
         }
         return "[Desktop Entry]\nType=Application\nName=Cra\nExec=\"\(quoted)\"\nIcon=cra\nTerminal=false\nX-GNOME-Autostart-enabled=true\n"
+    }
+
+    /// Windows': a value of the person's own Run key, by this name. Task Manager's "Startup apps" keeps what it turned off beside it.
+    public static let runKey = #"Software\Microsoft\Windows\CurrentVersion\Run"#
+    public static let approvedKey = #"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"#
+    public static let valueName = "Cra"
+
+    /// The command Windows runs: the program alone, quoted, since a folder's name may have a space.
+    public static func command(program: String) -> String { "\"\(program)\"" }
+
+    /// Whether a value of the Run key starts anything, given Task Manager's for it: its first byte is odd once turned off.
+    public static func starts(command: String?, approved: [UInt8]?) -> Bool {
+        command?.isEmpty == false && (approved?.first).map { $0 & 1 == 0 } ?? true
     }
 
     /// Whether an entry that is there starts anything: a desktop turns one off by a line in it.

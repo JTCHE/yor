@@ -147,4 +147,10 @@ struct DownloadLocationTests {
         #expect(DownloadFileName.unique("a.zip", in: downloads) { taken.contains($0) }.lastPathComponent == "a (2).zip")
         #expect(DownloadFileName.unique("README", in: downloads) { taken.contains($0) }.lastPathComponent == "README (1)")
     }
+
+    @Test func aWholePathStartsAtADriveOnWindows() {
+        #expect(HostPath.isAbsolute("C:/Users/ada", windows: true) && HostPath.isAbsolute(#"d:\Files"#, windows: true) && HostPath.isAbsolute("/home/ada", windows: true))
+        for no in ["C:", "C:file", "1:/x", "Downloads", ""] { #expect(!HostPath.isAbsolute(no, windows: true)) }
+        #expect(!HostPath.isAbsolute("C:/Users/ada", windows: false))
+    }
 }

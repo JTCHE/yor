@@ -22,6 +22,17 @@ import Testing
         #expect(OnboardingPins.offered(favorites: 3) && !OnboardingPins.offered(favorites: 4))
     }
 
+    @Test func opensAtLoginOnWindows() {
+        let command = DesktopLoginItem.command(program: #"C:\Program Files\Cra\chrome.exe"#)
+        #expect(command == #""C:\Program Files\Cra\chrome.exe""#)
+        #expect(DesktopLoginItem.starts(command: command, approved: nil))
+        // Task Manager: 2 is on, 3 is off, each with the time after it.
+        #expect(DesktopLoginItem.starts(command: command, approved: [2, 0, 0, 0]))
+        #expect(!DesktopLoginItem.starts(command: command, approved: [3, 0, 0, 0, 7]))
+        #expect(!DesktopLoginItem.starts(command: nil, approved: nil))
+        #expect(!DesktopLoginItem.starts(command: "", approved: [2]))
+    }
+
     @Test func opensAtLogin() {
         #expect(DesktopLoginItem.file(config: "/home/ada/.config") == "/home/ada/.config/autostart/cra.desktop")
         let entry = DesktopLoginItem.entry(program: "/home/ada/my $apps/100%/cra-browser")
