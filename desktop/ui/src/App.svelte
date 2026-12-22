@@ -16,7 +16,7 @@
   import Menu from "./Menu.svelte";
   import MediaPreview from "./MediaPreview.svelte";
   import type { MenuItem } from "./menus";
-  import { moves, settle, sidebarEase, spaceMs } from "./motion";
+  import { moves, settle, sidebarEase, sidebarMs, spaceMs } from "./motion";
   import { colours as coloursOf } from "./palette";
   import NewSpace from "./NewSpace.svelte";
   import Peek from "./Peek.svelte";
@@ -77,7 +77,16 @@
   let told = $state.raw<WindowTold>({ active: true, maximized: false, hovered: "", pressed: "" });
   /** What the sidebar's place takes of the window. */
   const column = $derived(reveal ? Math.round(base + (wide - base) * reveal) : width);
-  let sliding = 0, widening = 0;
+  let sliding = 0, widening = 0, passing = 0;
+  /** While the sidebar comes or goes the page keeps the wider of its two sizes and moves past the window's edge: laid out
+   *  again at each step it can't follow [SidebarSlidePages.frozen]. It is laid out once, as it leaves or once it is there. */
+  let passes = $state(false);
+  function pass() {
+    cancelAnimationFrame(passing);
+    passes = true;
+    // One step more than the sidebar's, whose clock starts a frame later.
+    run(sidebarMs + 34, (t) => t, () => moved++, (id) => (passing = id), () => { passes = false; moved++; });
+  }
   function run(ms: number, ease: (t: number) => number, at: (t: number) => void, frame: (id: number) => void, done?: () => void) {
     const from = performance.now();
     const step = () => {
@@ -102,7 +111,7 @@
     run(spaceMs, settle, (t) => (reveal = from + (to - from) * t), (id) => (sliding = id), () => { if (!to) { library = undefined; wide = 0; } });
   }
   $effect(() => { if (!widening && reveal && library) wide = wanted; });
-  $effect(() => () => { cancelAnimationFrame(sliding); cancelAnimationFrame(widening); });
+  $effect(() => () => { cancelAnimationFrame(sliding); cancelAnimationFrame(widening); cancelAnimationFrame(passing); });
   /** How far in from the window's edges what hangs from the sidebar is. */
   const off = $derived(shell?.floating && !shell.sidebar ? shell.floating.margin : 0);
   let frame = $state<HTMLElement>();
@@ -123,6 +132,7 @@
     follow(state);
     if (state.floating && !state.sidebar) out = true;
     else if (!state.sidebar || !shell?.floating || state.library || !moves()) out = false;
+    if (shell && !shell.sidebar !== !state.sidebar && !shell.floating && !state.floating && !shell.library && !state.library && !reveal && moves()) pass();
     shell = state;
   });
 
@@ -377,7 +387,7 @@
     {#if out}<div class="out" style:width="{width + 5}px" {@attach cover(width)}></div>{/if}
     {#if beside && !reveal}<div class={["handle", { floating: off }]} style:left={off ? `${off + width - 6}px` : undefined} role="separator" aria-orientation="vertical" onpointerdown={resize}
       ondblclick={() => send({ do: "sidebarResize", title: "reset" })}></div>{/if}
-    <main style:background={shell.home?.look.card} style:flex={reveal ? "none" : undefined} style:width={reveal ? `${pageWidth(around, wide, tabbed ? width : undefined, inset)}px` : undefined}
+    <main style:background={shell.home?.look.card} style:flex={reveal || passes ? "none" : undefined} style:width={reveal ? `${pageWidth(around, wide, tabbed ? width : undefined, inset)}px` : passes ? `${pageWidth(around, 0, undefined, inset)}px` : undefined}
       style:transform={back.x === 1 && back.y === 1 ? undefined : `scale(${back.x}, ${back.y})`} style:clip-path={mainCut}
       style:margin-bottom={shell.boost?.shelf ? `calc(var(--contentInset) + ${boostLook.shelf}px)` : undefined}
       style:margin-left={reveal ? `${tabbed ? 0 : Math.max(0, inset - column)}px` : undefined} class={{ alone: !shell.sidebar, blank: !row, bare: panes || !row || away(row.id) }} bind:this={page} role="presentation" ondragover={overPanes} ondragleave={leavePanes} ondrop={dropOnPanes}>

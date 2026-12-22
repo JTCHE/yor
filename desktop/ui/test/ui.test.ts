@@ -1765,6 +1765,20 @@ describe("the window", () => {
     press("s", 83, { ctrlKey: true });
     expect(document.querySelector("main")!.classList).toContain("alone");
   });
+  it("lays the page out once as the sidebar comes or goes, not at each step", async () => {
+    const still = window.matchMedia;
+    window.matchMedia = (() => ({ matches: false, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+    const main = document.querySelector<HTMLElement>("main")!;
+    const settled = () => vi.waitFor(() => expect(main.style.width).toBe(""), 2000);
+    await settled();
+    press("s", 83, { ctrlKey: true });
+    expect(main.style.width).toBe(`${innerWidth - 20}px`);
+    await settled();
+    press("s", 83, { ctrlKey: true });
+    expect(main.style.width).toBe(`${innerWidth - 20}px`);
+    await settled();
+    window.matchMedia = still;
+  });
 });
 
 describe("keys", () => {
