@@ -76,13 +76,11 @@ struct SiteControlCenterMotionTests {
         #expect(holes(0) == 0, "none before the burst, the circle is whole")
         #expect(holes(0.8) == 3 && holes(0.8, flipped: true) == 3, "all three are out")
         #expect(holes(2) == 0)
-#if canImport(CoreGraphics)
         func elements(_ t: Double) -> Int {
             var n = 0
             BoostSparks.circle(circle, at: t, spread: 0.8, flipped: false).applyWithBlock { _ in n += 1 }
             return n
         }
         #expect(elements(0) == elements(0.8) && elements(0.8) == elements(2))
-#endif
     }
 }
