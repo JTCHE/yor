@@ -46,6 +46,8 @@ source_set("cra_desktop") {
     "extensions.h",
     "fetch.cc",
     "fetch.h",
+    "glass.cc",
+    "glass.h",
     "hidden_pages.cc",
     "hidden_pages.h",
     "history.cc",
@@ -204,16 +206,22 @@ source_set("cra_desktop") {
     "//ui/gfx/geometry",
     "//ui/menus",
     "//ui/message_center/public/cpp",
+    "//ui/native_theme",
     "//ui/shell_dialogs",
     "//ui/views",
     "//ui/views/controls/webview",
     "//url",
   ]
   if (is_win) {
+    libs = [ "dwmapi.lib" ]
     deps += [ "//chrome/browser/webshare" ]
   }
   if (is_linux) {
     data_deps = [ ":dictionaries" ]
-    deps += [ "//ui/ozone" ]
+    deps += [
+      "//ui/gfx/x",
+      "//ui/linux:linux_ui",
+      "//ui/ozone",
+    ]
   }
 }

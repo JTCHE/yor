@@ -84,7 +84,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Dossiers dynamiques (GitHub, Jira, RSS…) | partiel | L'essai dans le navigateur n'a pas été lancé ; pas de plugin à installer | non | M | I | `Shell+LiveFolders.swift`, `livefolders_test` |
 | Onglets non chargés estompés | fait |  |  |  |  | `DesktopFade`, `look.test.ts` |
 | Barre latérale à droite | fait | Les boutons de la fenêtre restent à droite, au-dessus d'elle |  |  |  | `App.svelte`, `Shell+Floating.swift`, `look_test` (pas encore lancé) |
-| Barre flottante quand elle est cachée | partiel | Fond opaque ; sous Wayland, le pointeur hors de la fenêtre n'est pas connu | oui | M | G | `Shell+Floating.swift` |
+| Barre flottante quand elle est cachée | partiel | En verre sur la page avec « Barre translucide » ; sous Wayland, le pointeur hors de la fenêtre n'est pas connu | oui | M | G | `Shell+Floating.swift` |
 | Largeur, double-clic pour revenir, navigation au clavier | fait |  |  |  |  | `floating_test`, `Shell+KeyRing.swift` |
 | Taille des onglets, texte, barre étroite | fait |  |  |  |  | `DesktopAppearance`, `look.test.ts` |
 | Lecteur en bas de la barre | fait | Voir la partie 12 |  |  |  | `Player.svelte`, `player_test` |
@@ -214,8 +214,8 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Créer, renommer, ranger, supprimer, exporter un espace | fait |  |  |  |  | `Shell+SpaceMenu.swift` |
 | Glisser les espaces en bas de la barre | fait |  |  |  |  | `Dock.svelte` |
 | Profils séparés, un par espace | fait |  |  |  |  | `profiles_test` |
-| Éditeur de thème, grain, clair et sombre | partiel | Le panneau est opaque | non | S | G | `ThemeEditor.svelte` |
-| Fenêtre translucide | absent | Le bureau ne se voit pas à travers (Mica ou Acrylic sous Windows ; flou de KDE) | oui | M | G | `SidebarBackdrop` |
+| Éditeur de thème, grain, clair et sombre | fait | La page se voit floue à travers la carte (`ThemeEditorCard`) | non | S | G | `ThemeEditor.svelte` |
+| Fenêtre translucide | fait | Le bureau se voit à travers la barre et le fond : acrylique de Windows 11 (22H2), flou de KWin sous Wayland et X11, simple transparence ailleurs sous Linux avec le réglage. Opaque sous Windows 10, qui n'a pas d'API de flou documentée, et sans carte graphique sous Windows | oui | M | G | `DesktopGlass`, `glass.cc` |
 | Verre liquide | sans objet | Matière de macOS 26 |  |  |  | `ArcGlassImage.swift` |
 | Conteneurs (cookies séparés par onglet) | partiel | Les extensions non empaquetées n'y vont pas ; une Little Window ouverte depuis un conteneur n'y reste pas. Les liens `ext+container:` attendent un moteur reconstruit | non | S | J | `DesktopContainers.swift`, `Shell+Containers.swift`, `Containers.svelte` |
 | Synchro par iCloud | sans objet | iCloud n'existe pas ici ; un dossier partagé la remplace |  |  |  | `CloudKitSyncTransport.swift` |
@@ -291,7 +291,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 |---|---|---|---|---|---|---|
 | Fenêtre des réglages | partiel | Un panneau sur la page, pas une fenêtre | non | S | L | `Settings.svelte` |
 | Recherche, raccourcis, profils, moteurs, vie privée | fait |  |  |  |  | `settings_test`, `profile_settings_test` |
-| Apparence : translucide, taille, couleurs, coins, marge | partiel | Il manque la fenêtre translucide | oui | M | G | `DesignPages.swift` |
+| Apparence : translucide, taille, couleurs, coins, marge | fait | | oui | M | G | `DesignPages.swift` |
 | Sites sombres, et sites gardés clairs | fait |  |  |  |  | `DesktopDarkWebsites`, `Shell+DarkWebsites.swift`, `cra_desktop/dark_websites.cc`, `look_test` (pas encore lancé) |
 | Aperçus (dossiers, agenda, mail, Notion, GitHub) | fait |  |  |  |  | `DesktopSitePreview`, `Shell+SitePreviews.swift`, `cra_desktop/hidden_pages.cc`, `previews_test` |
 | Liens : ouvrir devant, applications, sites, Air Traffic Control | partiel | Air Traffic Control et les sites y sont ; ouvrir devant et les applications non | non | S | D | `DesktopSettings.swift` |

@@ -10,6 +10,7 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))  # python3 -I leaves the script's folder out
 import boost_tint  # noqa: E402
+import glass_edits  # noqa: E402
 import mac_patches  # noqa: E402
 import page_edits  # noqa: E402
 import windows_icon  # noqa: E402
@@ -35,7 +36,7 @@ INCLUDE = '#include "chrome/browser/cra_desktop_hooks.h"\n'
 DELEGATE = "chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc"
 
 # The Mac's own patches first: they are cut for Chrome's text as it is.
-EDITS = mac_patches.edits() + [
+EDITS = mac_patches.edits() + glass_edits.edits() + [
     # The desktop entry the package installs: for "default browser", and the windows' icon under Wayland.
     ("base/version_info/nix/version_extra_utils.cc", '  return "chromium-browser.desktop";\n', '  return "cra.desktop";\n'),
     ("chrome/app/chrome_main.cc", '#include "base/base_switches.h"\n',

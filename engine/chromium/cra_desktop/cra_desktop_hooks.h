@@ -73,6 +73,9 @@ inline int (*g_hit_test)(views::View* browser_view, const gfx::Point& point) = n
 // How many pixels at the top of a window of Cra's resize it, on its buttons and beside them (Windows). Set with g_draws_buttons.
 inline int (*g_top_edge)(bool on_button) = nullptr;
 
+// Whether the window of `frame` lets the desktop show through it (Glass): its frame then paints no ground of its own.
+inline bool (*g_clear_frame)(const views::View* frame) = nullptr;
+
 // Where an extension's popup of this window opens: `anchor`'s place, from its top right corner (under the button that was
 // pressed) or its top left. Null: Chrome's own button.
 inline views::View* (*g_popup_anchor)(BrowserWindowInterface* browser, bool* from_right) = nullptr;

@@ -40,6 +40,9 @@
 #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/views/chrome_layout_provider.h"
+#include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/views/frame/browser_widget.h"
 #include "chrome/browser/ui/views/frame/contents_web_view.h"
 #include "chrome/browser/ui/views/frame/multi_contents_view.h"
 #include "chrome/common/chrome_isolated_world_ids.h"
@@ -1015,6 +1018,7 @@ std::optional<base::DictValue> CraView::ShellState() const {
 void CraView::AddedToWidget() {
   WebView::AddedToWidget();
   widget_.Observe(GetWidget());
+  glass_ = std::make_unique<Glass>(GetWidget(), base::BindRepeating(&CraView::TellWindow, base::Unretained(this)));
   active_ = GetWidget()->IsActive();
   PutAppIcon(GetWidget());
   TellFrame();
@@ -1041,6 +1045,7 @@ bool CraView::PageFillsScreen() const {
 
 void CraView::RemovedFromWidget() {
   DropFindBars();
+  glass_.reset();
   widget_.Reset();
   frame_timer_.Stop();
   FollowPointer(false);
@@ -1123,6 +1128,8 @@ void CraView::TellWindow() {
   std::string json = Json(base::DictValue()
                               .Set("active", active_)
                               .Set("maximized", GetWidget()->IsMaximized())
+                              .Set("behind", glass_ ? glass_->Behind() : "opaque")
+                              .Set("blurs", PageBlurs::Can())
                               .Set("hovered", buttons_->Hovered())
                               .Set("pressed", buttons_->Pressed()));
   if (json != told_window_) {
@@ -1168,6 +1175,21 @@ void CraView::OnInterfaceMessage(const std::string& json) {
     drags_ = ReadRects(*command, "at");
     controls_ = ReadRects(*command, "but");
     drags_over_ = command->FindBool("over").value_or(false);
+  } else if (*verb == "glass") {
+    if (glass_) {
+      ShapeGlass();
+      glass_->Show(command->FindBool("on").value_or(false), command->FindBool("dark").value_or(false));
+    }
+  } else if (*verb == "glassPanels") {
+    std::vector<float> corners;
+    if (const base::ListValue* list = command->FindList("corners")) {
+      for (const base::Value& corner : *list) {
+        corners.push_back(static_cast<float>(corner.GetIfDouble().value_or(0)));
+      }
+    }
+    page_blurs_.Show(this, ReadRects(*command, "at"), corners);
+    Stack();
+    Relayout();
   } else if (*verb == "windowButtons") {
     buttons_->Place(ReadRects(*command, "at"));
   } else if (*verb == "dropFiles") {
@@ -1586,7 +1608,25 @@ gfx::RoundedCornersF CraView::peek_corners() const {
   return peek_bar_ ? gfx::RoundedCornersF(0, 0, kCorner, kCorner) : gfx::RoundedCornersF(kCorner);
 }
 
+void CraView::ShapeGlass() {
+  if (!glass_ || !parent()) {
+    return;
+  }
+  const gfx::Rect window = ConvertRectToWidget(GetLocalBounds());
+  gfx::Rect page = page_bounds_.value_or(gfx::Rect());
+  page.Offset(window.OffsetFromOrigin());
+  float corner = 0;
+#if BUILDFLAG(IS_LINUX)
+  // BrowserFrameViewLinux::GetRestoredCornerRadiusDip: the frame's own, where the window stands by itself.
+  if (BrowserView* view = BrowserView::GetBrowserViewForBrowser(browser_); view && !GetWidget()->IsMaximized() && !view->browser_widget()->tiled()) {
+    corner = ChromeLayoutProvider::Get()->GetCornerRadiusMetric(views::Emphasis::kHigh);
+  }
+#endif
+  glass_->Shape(window, corner, page);
+}
+
 void CraView::PutPagesSoon() {
+  ShapeGlass();
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce(&CraView::PutPages, weak_factory_.GetWeakPtr()));
 }
 
@@ -2427,6 +2467,7 @@ void CraView::Stack() {
       }
     }
   }
+  page_blurs_.Stack(this);
   // The window Views clips it with has the same bounds and is in front of the page as well.
   aura::Window* window = web_contents()->GetNativeView();
   if (window->parent() && window->parent() != GetWidget()->GetNativeWindow()) {
