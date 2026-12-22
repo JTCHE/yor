@@ -109,8 +109,10 @@ EDITS = mac_patches.edits() + [
      "  return !cra_desktop::g_takes_window &&\n         ExitTypeService::GetLastSessionExitType(profile) ==\n             ExitType::kCrashed &&\n"),
     ("chrome/browser/ui/startup/infobar_utils.cc", '#include "chrome/browser/ui/startup/infobar_utils.h"\n',
      '#include "chrome/browser/ui/startup/infobar_utils.h"\n' + INCLUDE),
-    ("chrome/browser/ui/startup/infobar_utils.cc", "  if (base::FeatureList::IsEnabled(features::kSessionRestoreInfobar)) {\n",
-     "  if (!cra_desktop::g_takes_window && base::FeatureList::IsEnabled(features::kSessionRestoreInfobar)) {\n"),
+    # Nor any of the bars Chrome opens with, over the first page: pin Chromium to the task bar, make it the default browser or the
+    # one for PDFs, open it with Windows, its missing Google keys. Only the warning about a dangerous switch stays.
+    ("chrome/browser/ui/startup/infobar_utils.cc", "    ShowBadFlagsPrompt(web_contents);\n  }\n",
+     "    ShowBadFlagsPrompt(web_contents);\n  }\n\n  if (cra_desktop::g_takes_window) {\n    return;\n  }\n"),
     # Chrome's own bubbles open under the app menu's button, which ends the browser when neither it nor the window is drawn.
     (FRAME + "app_menu_button.cc", '#include "chrome/browser/ui/views/frame/app_menu_button.h"\n',
      '#include "chrome/browser/ui/views/frame/app_menu_button.h"\n' + INCLUDE),
