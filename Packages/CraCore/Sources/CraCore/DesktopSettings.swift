@@ -145,6 +145,9 @@ public enum DesktopSettings {
                     return Row(id: id, title: "Export spaces and tabs as text", detail: "Save every space and its tabs as Markdown.", value: "", button: "Export Data")
                 default: break
                 }
+                if id == "linkHandlers" {
+                    return Row(id: id, title: "Websites that open links", detail: "Sites like Gmail that open email links instead of an app.", value: "", button: "Websites…")
+                }
                 if id == "clearData" {
                     return Row(id: id, title: "Clear browsing data", detail: "Delete history, cookies and cache.", value: "", button: "Clear…")
                 }
@@ -184,8 +187,8 @@ public enum DesktopSettings {
         case .newTabs: [(nil, ["newTabsAtTop", "newFoldersAtTop", "newTabButtonAtTop", "backgroundTabsBelowCurrent", "groupCommandClickedLinks", "optionShiftClickOpensTabInGroup", "linksStayInPinnedFolders"])]
         case .views: [("Little Window", ["littleWindowOnOptionCommandClick", "openExternalLinksInLittleWindow", "littleWindowArchiveAfter"]),
                       ("Peek", ["peekOnShiftClick", "peekLinksToOtherSites", "peekInEveryTab", "peekExpandInSourceTab", "peekClosesOnBack"]),
-                      ("Split View", ["splitMiddleClickAddsPane", "splitMorePanes", "splitGrid", "splitStacks"])]
-        case .privacy: [("Content blocking", ["blocksAdsAndTrackers", "adBlockingLevel", "blockCookieBanners", "blockLists"]),
+                      ("Split View", ["splitMiddleClickAddsPane", "splitMorePanes", "splitGrid", "splitStacks"]), ("Links", ["linkHandlers"])]
+        case .privacy: [("Content blocking", ["blocksAdsAndTrackers", "adBlockingLevel", "blockCookieBanners", "fingerprintingProtection", "blockLists"]),
                         ("Connection security", ["httpsOnly"]), ("Data", ["clearData"])]
         // DesktopProfiles has its cards.
         case .profiles, .shortcuts: []
@@ -285,6 +288,8 @@ public enum DesktopSettings {
                 return true
             }
         case "blockCookieBanners": .toggle("Block cookie banners", "Hides cookie banners from common consent tools.", \.blockCookieBanners)
+        case "fingerprintingProtection":
+            .toggle("Fingerprinting protection", "Adds faint noise to what fingerprinting sites read.", \.fingerprintingProtection)
         case "httpsOnly":
             .toggle("Always use secure connections", "Load pages over HTTPS, with a warning when a site can’t.", \.httpsOnly)
         case "splitGrid": .toggle("Show four panes as a grid", "Four panes show two by two, not in one row.", \.splitGrid)
