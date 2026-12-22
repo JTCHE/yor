@@ -39,6 +39,12 @@ extension Shell {
         previewTookKeys = false
     }
 
+    /// The colour of a space's front page, which its sidebar takes with "Sidebar follows the page" (MainWindowController.syncPageTint).
+    func pageTint(of space: UUID) -> String? {
+        guard store.settings.sidebarFollowsPage, let tab = store.selectedTabID(in: space) else { return nil }
+        return PageTint.colors(enabled: true, fronts: [space: (pageNavs[tab]?.colour, store.item(tab)?.tab?.themeColor)])[space]
+    }
+
     /// The favorite's dot, on any of its pages (FavoriteBadge).
     func unreadBadge(_ item: SidebarItem) -> FavoriteBadge.App? {
         guard store.isFavorite(item.id) else { return nil }

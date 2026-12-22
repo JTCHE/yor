@@ -158,6 +158,21 @@ describe("Settings ▸ Design", () => {
     as({});
     expect(icon().classList.contains("folder")).toBe(true);
   });
+  it("has the page's profile in a Little Window's address, and its menu", () => {
+    const little = { id: "P", url: "http://a.test/", card: false, host: "a.test", insecure: true, space: "Space", chevron: false, tones: { light: false }, extensions: [], extensionsOpen: false };
+    const tell = w.retell((s) => ({ ...s, little }) as unknown as ShellState);
+    expect([document.querySelector(".chip"), !!document.querySelector(".search.insecure")]).toEqual([null, true]);
+    tell({ ...w.now, little: { ...little, profile: "Work", profiles: [{ name: "Default", on: false }, { id: "W", name: "Work", on: true }] } } as unknown as ShellState);
+    const chip = document.querySelector<HTMLElement>(".chip")!;
+    // The padlock goes before the address.
+    expect([chip.textContent, !!document.querySelector(".search"), !!document.querySelector(".address .lock svg")]).toEqual(["Work", false, true]);
+    chip.click(); flushSync();
+    expect(w.last("little")).toBeUndefined();
+    expect(w.items(document.querySelector(".menu")!)).toEqual(["Default", "Work✓"]);
+    w.choose("Default");
+    expect(w.last("little")).toEqual({ do: "little", title: "profile" });
+    tell({ ...w.now, little: undefined });
+  });
   it("rings the tab the switcher brought", () => {
     const id = w.now.spaces[0]!.today.find((r) => !r.split && !r.folder)!.id;
     const tell = w.retell((s) => ({ ...s, switcherRing: id }));

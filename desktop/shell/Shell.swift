@@ -512,6 +512,9 @@ final class Shell {
     /// This is a Little Window; its page, and those of its pages (or a Blank Window's) other windows are about to take.
     var little: DesktopLittle?
     var littlePage: PeekPage?
+    /// The profile it loads in, and the address it was opened on.
+    var littleProfile: UUID?
+    var littleOpened: String?
     var littleLeaving: [PeekPage] = []
     var littleTitle = ""
     /// The size it was last given, not by hand.
@@ -521,6 +524,7 @@ final class Shell {
 
     init(_ shared: Shared, window: UUID, little start: Shared.LittleStart? = nil) {
         (little, littlePage, littleMade) = (start?.little, start?.page, start?.place.size)
+        (littleProfile, littleOpened) = (start?.profile, start?.page?.url)
         self.shared = shared
         self.window = window
         sidebarWidth = SidebarWidth.clamped(shared.store.prefs.sidebarWidth)
@@ -598,7 +602,7 @@ final class Shell {
         return ShellState(window: window, incognito: incognito, standalone: store.isStandalone(window: window),
                           elsewhere: panes.filter { shared.holders[$0].map { $0 != window } ?? false },
                           focusedSpace: store.focusedSpaceID, spaces: store.pagedSpaces(window: window).map { space in
-            ShellState.SpaceRow(id: space.id, title: space.title, emoji: space.emoji, symbol: space.symbol, image: Self.picture(space.iconImage), tinted: space.tintsIconImage ? true : nil, profile: space.profileID, palette: DesktopPalette(theme: space.theme, systemDark: systemDark, forcedDark: forcedDark, incognito: incognito),
+            ShellState.SpaceRow(id: space.id, title: space.title, emoji: space.emoji, symbol: space.symbol, image: Self.picture(space.iconImage), tinted: space.tintsIconImage ? true : nil, profile: space.profileID, palette: DesktopPalette(theme: space.theme, pageColor: pageTint(of: space.id), systemDark: systemDark, forcedDark: forcedDark, incognito: incognito),
                                 selectedTab: store.selectedTabID(in: space.id),
                                 favoritesList: space.favoritesContainerID, pinnedList: space.pinnedContainerID,
                                 todayList: space.todayContainerID,

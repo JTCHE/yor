@@ -108,6 +108,12 @@ public struct DesktopDialog: Equatable, Sendable {
               width: 560, buttonOutset: 21, suppression: L10n.tr("Never show me this again."), inset: 48.5)
     }
 
+    /// LittleWindowController.changeProfile.
+    public static func littleProfile(_ name: String) -> DesktopDialog {
+        .init(title: L10n.tr("Open this page in \(name)?"), message: L10n.tr("Each Profile has different browser data, so this webpage might look a little different."),
+              actions: [DialogAction(L10n.tr("Change Profile")), .cancel], suppression: L10n.tr("Don’t ask again"))
+    }
+
     /// MainWindowController.showEditPinnedURLDialog.
     public static func pinnedURL(_ url: String) -> DesktopDialog {
         .init(title: L10n.tr("Edit Pinned URL"), message: L10n.tr("This is what opens first when you click this tab or its favicon."),

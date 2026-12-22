@@ -1068,6 +1068,7 @@ void Split() {
   Expect(Has("\"navigationInBar\":true") && !Has("\"addressInBar\""), "a split's panes have the arrows, the sidebar keeps the address");
   Expect(Send(R"({"do":"pageNav","id":")" + two + R"(","back":true,"forward":false,"on":true,"colour":"#101010"})") &&
              Has("\"back\":true") && Has("\"loading\":true") && Has("\"fill\":\"#101010\""), "its bar knows its page");
+  Expect(!Has("rgb(16 16 16)") && Send(R"({"do":"openSettings","title":"sidebar"})") && Send(R"({"do":"setSetting","title":"sidebarFollowsPage","url":"on"})") && Has("rgb(16 16 16)") && Send(R"({"do":"setSetting","title":"sidebarFollowsPage","url":"off"})") && !Has("rgb(16 16 16)") && Send(R"({"do":"closeSettings"})"), "the sidebar takes the page's colour, when asked");
 
   Expect(Send(R"({"do":"divider","title":"drag","n":0,"x":100})") && Has("\"width\":600,\"x\":0"), "a divider follows the pointer");
   Expect(Send(R"({"do":"divider","title":"drag","n":0,"x":150})") && Has("\"width\":650,\"x\":0"), "from where it was pressed");
@@ -1288,6 +1289,15 @@ void Little() {
   Expect(Send("{\"do\":\"download\",\"id\":\"" + page + "\",\"n\":91,\"state\":\"running\",\"title\":\"small.zip\",\"path\":\"/tmp/small.zip\",\"x\":1,\"y\":4}") &&
              state.find("small.zip", state.find("\"little\":{")) != std::string::npos, "its page's download is in its card");
   Expect(Send("{\"do\":\"download\",\"id\":\"" + page + "\",\"n\":91,\"state\":\"cancelled\",\"title\":\"small.zip\",\"path\":\"/tmp/small.zip\",\"x\":1,\"y\":4}"), "until it ends");
+
+  // Its profile, once there are several: it asks, loads the page there, and its site keeps it.
+  Expect(!Has("\"profiles\":[{\"name\":") && Send("{\"do\":\"newProfile\",\"title\":\"Tide\"}") && Has("\"profile\":\"Default\",\"profiles\":[{\"name\":\"Default\",\"on\":true}"), "the profile shows");
+  const size_t tide = state.find("\"name\":\"Tide\"", state.find("\"little\":{"));
+  const std::string other = state.substr(state.rfind("\"id\":\"", tide) + 6, 36);
+  const std::string to = "{\"do\":\"little\",\"title\":\"profile\",\"url\":\"" + other + "\"}";
+  Expect(Send(to) && Has("Open this page in Tide?") && Send("{\"do\":\"dialog\",\"n\":1}") && Has("\"profile\":\"Default\""), "asks first");
+  Expect(Send(to) && Send("{\"do\":\"dialog\",\"n\":0,\"on\":true}") && Has("\"profile\":\"Tide\"") && Has("\"peeks\":[{\"id\":\"" + page + "\",\"profile\":\"Profile "), "the page is that profile's");
+  Expect(Send("{\"do\":\"little\",\"title\":\"profile\"}") && !Has("Open this page in") && Has("\"profile\":\"Default\"") && !Send("{\"do\":\"little\",\"title\":\"profile\",\"url\":\"" + page + "\"}"), "and asks no more");
 
   // To a space: the very page becomes a tab of the browser window's.
   orders.clear();

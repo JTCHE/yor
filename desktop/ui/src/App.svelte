@@ -474,7 +474,8 @@
 
 {#if shell?.little && space}
   <div class={["window", { caption: shell.caption, full }]} style={colours} style:color-scheme="light dark" bind:this={frame}>
-    <Little little={shell.little} caption={!!shell.caption} back={shell.back} bar={!!shell.bar} float={shell.floatBar} bind:page {cover} {send} />
+    <Little little={shell.little} caption={!!shell.caption} back={shell.back} bar={!!shell.bar} float={shell.floatBar} bind:page {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />
+    {#if menu}<Menu {...menu} {send} pick={pickIcon} close={closeMenu} />{/if}
     <PageOver extras={shell.page} {spot} {cover} {send} />
     {#if shell.bar}<CommandBar bar={shell.bar} dark={shell.little.card} little={shell.little.card ? "card" : "window"} {send} />{/if}
     {#if shell.dialog}{#key shell.dialog.title}<Dialog dialog={shell.dialog} {send} />{/key}{/if}

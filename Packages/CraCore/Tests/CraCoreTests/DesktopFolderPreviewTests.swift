@@ -22,6 +22,15 @@ struct DesktopFolderPreviewTests {
         #expect(DesktopFolderPreview(folder: old, expanded: false, items: [new], cards: false) == nil)
     }
 
+    /// PageTint: the page's colour exactly, light or dark whatever View ▸ Appearance says, and the space's own without one.
+    @Test func theSidebarFollowsThePage() {
+        let space = SpaceTheme(colors: ["#7AA982"], intensity: 0.6, noise: 0, appearance: "auto")
+        let light = DesktopPalette(theme: space, pageColor: "#F6F8FA", systemDark: true, forcedDark: true)
+        #expect(!light.dark && light.ground.contains("rgb(246 248 250)") && !light.ground.contains("rgb(245"))
+        #expect(DesktopPalette(theme: space, pageColor: "#0D1117", systemDark: false).dark)
+        #expect(DesktopPalette(theme: space, pageColor: nil, systemDark: true).ground == DesktopPalette(theme: space, systemDark: true).ground)
+    }
+
     @Test(arguments: [(59, "Just now"), (3599, "59 minutes ago"), (54_000, "15 hours ago"), (86_400, "1 day ago"), (86_400 * 8, "1 week ago"), (86_400 * 70, "2 months ago"), (86_400 * 800, "2 years ago")])
     func ages(seconds: Int, words: String) {
         #expect(DesktopFolderPreview.age(of: now.addingTimeInterval(-Double(seconds)), now: now) == words)

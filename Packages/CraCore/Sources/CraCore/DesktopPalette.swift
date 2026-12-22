@@ -48,7 +48,13 @@ public struct DesktopPalette: Codable, Equatable, Sendable {
     public var floatingDark: Bool
 
     /// `systemDark`: Windows' or the Linux desktop's own; `forcedDark`: View ▸ Appearance set to Light or Dark.
-    public init(theme: SpaceTheme, systemDark: Bool, forcedDark: Bool? = nil, incognito: Bool = false) {
+    /// `pageColor`: the front page's bar's, when "Sidebar follows the page" is on and it is known [PageTint].
+    public init(theme: SpaceTheme, pageColor: String?, systemDark: Bool, forcedDark: Bool? = nil, incognito: Bool = false) {
+        let tinted = PageTint.theme(space: theme, pageColor: pageColor, enabled: true), own = tinted != theme
+        self.init(theme: tinted, systemDark: systemDark, forcedDark: PageTint.forcedDark(forcedDark, tinted: own), incognito: incognito, arcGround: PageTint.arcGround(tinted: own))
+    }
+
+    public init(theme: SpaceTheme, systemDark: Bool, forcedDark: Bool? = nil, incognito: Bool = false, arcGround: Bool = true) {
         let shownDark = forcedDark ?? systemDark
         let lightMaterial = theme.usesLightMaterial(systemDark: shownDark, forcedDark: forcedDark)
         let theme = theme.resolved(systemDark: shownDark)
@@ -58,7 +64,7 @@ public struct DesktopPalette: Codable, Equatable, Sendable {
         let tip = TooltipTones(theme: theme, darkAppearance: shownDark)
         (tipFill, tipEdge, tipTitle) = (Self.css(tip.fill), Self.css(tip.fill.mixed(with: .white, 0.1)), Self.css(tip.title))
         (tipCap, tipGlyph, tipCapEdge) = (Self.css(tip.badge), Self.css(tip.ink), Self.css(tip.badge.mixed(with: tip.ink, 0.5)))
-        let shown = Ground(theme: theme, dark: dark, lightMaterial: lightMaterial, systemDark: systemDark)
+        let shown = Ground(theme: theme, dark: dark, lightMaterial: lightMaterial, systemDark: systemDark, arcGround: arcGround)
         ground = shown.css
         let texture = theme.texture, laid = theme.noise * ThemeGrain.strength(texture, isDark: dark)
         grain = theme.noise > 0 && ThemeOverlay.isVisible(opacity: laid)
@@ -131,7 +137,7 @@ private struct Ground {
     var first: RGB
     var firstAlpha: Double
 
-    init(theme: SpaceTheme, dark: Bool, lightMaterial: Bool, systemDark: Bool) {
+    init(theme: SpaceTheme, dark: Bool, lightMaterial: Bool, systemDark: Bool, arcGround: Bool = true) {
         let layers = SpaceGradient.layers(theme.colors.isEmpty ? ["#DDDDDD"] : theme.colors)
         let intensity = theme.intensity, see = theme.vibrant || theme.solid, over = theme.drawnOverMaterial
         let pull = see ? 0 : (1 - intensity) * (dark ? 0.35 : 0.6)
@@ -140,6 +146,7 @@ private struct Ground {
         let tone = { (hex: String) -> RGB in
             let c = read(hex)
             guard !see, !dark else { return c.mixed(with: far, pull) }
+            guard arcGround else { return c }
             let lit = { OpaqueThemeLight.channel($0, intensity: intensity) }
             return RGB(lit(c.r), lit(c.g), lit(c.b))
         }

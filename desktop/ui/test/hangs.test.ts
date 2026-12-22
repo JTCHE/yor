@@ -91,7 +91,7 @@ describe("the sidebar", () => {
   });
   it("goes when the pointer leaves the folder and the list", () => {
     const folder = w.now.spaces[0]!.pinned.find((r) => r.folder)!;
-    w.retell((s) => ({ ...s, folderPreviews: true, folderPreview: { id: folder.id, title: "", tabs: [], adds: false, height: 98 } }));
+    w.retell((s) => ({ ...s, folderPreviews: true, folderPreview: { id: folder.id, title: "", tabs: [], adds: false, height: 98 }, spaces: s.spaces.map((sp) => ({ ...sp, pinned: sp.pinned.map((r) => (r.id === folder.id ? { ...r, expanded: false, count: 1 } : r)) })) }));
     over(w.row(folder.title).querySelector(".open")!);
     over(w.face(color));
     wait(90);

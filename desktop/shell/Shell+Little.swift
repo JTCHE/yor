@@ -26,6 +26,15 @@ struct LittleState: Encodable {
     var copyKeys: String?
     /// Its strip hides until it is needed.
     var floats: Bool?
+    /// The page's profile, once there is one besides Default, and all of them for its menu (LittleWindowController.showsProfile).
+    var profile: String?
+    var profiles: [Profile]?
+    struct Profile: Encodable {
+        /// None: Default.
+        var id: UUID?
+        var name: String
+        var on: Bool
+    }
 }
 
 extension Shell {
@@ -45,7 +54,9 @@ extension Shell {
                            menu: little.menuOpen ? DesktopLittle.rows(store.orderedSpaces, target: space.id, dark: shownDark) : nil,
                            extensions: extensions.tiles, extensionsOpen: little.extensionsOpen,
                            download: live.map { downloadRow(.live($0), now: Date()) },
-                           backKeys: shortcut("goBack")?.display, copyKeys: shortcut("copyURL")?.display, floats: floatsKind == .little ? true : nil)
+                           backKeys: shortcut("goBack")?.display, copyKeys: shortcut("copyURL")?.display, floats: floatsKind == .little ? true : nil,
+                           profile: store.profiles.isEmpty ? nil : store.profileName(littleProfile),
+                           profiles: store.profiles.isEmpty ? nil : profileRows.map { .init(id: $0.id, name: $0.name, on: $0.id == littleProfile) })
     }
 
     /// The pages it keeps: its own, and those on their way to another window.
@@ -90,6 +101,10 @@ extension Shell {
                 guard let space = command.url.flatMap(UUID.init), store.space(space) != nil else { return false }
                 promote(to: space)
             case "menu": perform("littleWindowOpenInMenu")
+            case "profile":
+                let id = command.url.flatMap(UUID.init)
+                guard littlePage != nil, id == nil ? command.url == nil : store.profile(id) != nil else { return false }
+                changeProfile(to: id)
             case "closeMenus": self.little?.closeMenus()
             case "extensions":
                 commandBar.close()
@@ -208,13 +223,38 @@ extension Shell {
         }
     }
 
+    static let skipsProfileWarningKey = "shouldBypassConfirmLittleWindowProfileDialog"
+
+    /// LittleWindowController.changeProfile: asks once, then the page loads again in the other one, which its site keeps.
+    private func changeProfile(to id: UUID?) {
+        guard id != littleProfile else { return }
+        if UserDefaults.standard.bool(forKey: Self.skipsProfileWarningKey) { return reload(inProfile: id) }
+        ask(.littleProfile(store.profileName(id))) { [weak self] n, _ in
+            guard n == 0, let self else { return }
+            if self.dialogSuppressed { UserDefaults.standard.set(true, forKey: Self.skipsProfileWarningKey) }
+            self.reload(inProfile: id)
+        }
+    }
+
+    private func reload(inProfile id: UUID?) {
+        guard let page = littlePage else { return }
+        let address = LittleProfileChange.address(opened: littleOpened, shown: page.url, wentOn: pageNavs[page.id]?.back == true)
+        littleProfile = id
+        store.prefs.siteProfiles.remember(id, for: address)
+        // The engine sees it is another profile's, and loads it again there.
+        littlePage = PeekPage(id: page.id, url: address, profile: shared.folder(ofProfile: id))
+        pageNavs[page.id] = nil
+    }
+
     func loadLittle(_ url: String) {
+        littleOpened = url
         if let page = littlePage {
             littlePage?.url = url
             return order("navigate", id: page.id, text: url)
         }
         guard little?.leaving == false else { return }
-        littlePage = PeekPage(id: UUID(), url: url)
+        littleProfile = store.profileID(space: littleTarget)
+        littlePage = PeekPage(id: UUID(), url: url, profile: shared.folder(ofProfile: littleProfile))
         let size = DesktopLittle.size(saved: store.prefs.littleWindowSize)
         guard let card = frame, let room = screen, let place = little?.expand(from: card, to: size, screen: room) else {
             _ = little?.expand(from: .zero, to: size, screen: CGRect(origin: .zero, size: size))
@@ -246,7 +286,7 @@ extension Shell {
     /// Its page, for the archive, as the window goes; nil when there is nothing to keep.
     func archiveLittle() {
         guard let page = littlePage, little?.promoted == false else { return }
-        store.archiveLittleWindowPage(url: page.url, title: littleTitle, profile: store.profileID(space: littleTarget))
+        store.archiveLittleWindowPage(url: page.url, title: littleTitle, profile: littleProfile)
         littlePage = nil
     }
 
@@ -263,7 +303,7 @@ extension Shell {
         little?.promote()
         _ = little?.leave()
         littlePage = nil
-        littleLeaving.append(PeekPage(id: tab, url: page.url))
+        littleLeaving.append(PeekPage(id: tab, url: page.url, profile: page.profile))
         order("rename", id: page.id, text: tab.uuidString)
         // Not before the other window has it.
         order("closeWindowOnceGiven")
@@ -308,7 +348,7 @@ extension Shell {
         switch outcome {
         case .loadsHere: loadLittle(url)
         case .newWindow: shared.newWindow(incognito: incognito, from: self, url: url)
-        case .littleWindow: shared.openLittle(url, from: self)
+        case .littleWindow: shared.openLittle(url, from: self, tab: id)
         case .splitWithTab:
             guard let peek = peeks[id] else { return openInSplit(url: url, from: id) }
             joinSplit(peek, with: url)
@@ -320,18 +360,26 @@ extension Shell {
 
 extension Shared {
     /// What a Little Window starts with, until the engine has made its window.
-    struct LittleStart { var little: DesktopLittle; var page: PeekPage?; var place: CGRect }
+    struct LittleStart { var little: DesktopLittle; var page: PeekPage?; var place: CGRect; var profile: UUID? }
 
     var littles: [Shell] { windows.values.filter { $0.little != nil } }
 
-    /// AppDelegate.openLittleWindow: with no address, the card.
-    func openLittle(_ url: String?, space: UUID? = nil, page: UUID = UUID(), from source: Shell) {
-        let id = UUID()
+    /// The folder a profile's pages load in; nil: Default's.
+    func folder(ofProfile id: UUID?) -> String? { store.profilePath(profile: id).map { URL(fileURLWithPath: $0).lastPathComponent } }
+
+    /// AppDelegate.openLittleWindow: with no address, the card. `tab`: the page the link was in, whose profile it keeps.
+    func openLittle(_ url: String?, space: UUID? = nil, page: UUID = UUID(), from source: Shell, tab: UUID? = nil) {
+        let id = UUID(), lastUsed = store.focusedSpaceID(window: store.lastNormalWindowID)
+        // A site whose profile was picked in one opens in a space of that profile.
+        let space = space ?? (tab == nil ? url.flatMap { store.prefs.siteProfiles.space(for: $0, lastUsed: lastUsed, in: store.orderedSpaces) } : nil)
+        let profile = tab.flatMap { tab in
+            tab == source.littlePage?.id ? .some(source.littleProfile) : source.store.item(source.peeks[tab]?.source ?? tab).map { store.profileID(item: $0.id) }
+        } ?? store.profileID(space: space ?? lastUsed)
         let little = DesktopLittle(space: space.flatMap { store.space($0) == nil || store.isIncognito(space: $0) ? nil : $0 }, card: url == nil,
                                    dark: systemDark, now: Date())
         let room = source.screen ?? windows.values.compactMap(\.screen).first ?? CGRect(origin: .zero, size: DesktopLittle.defaultSize)
         let place = little.place(size: DesktopLittle.size(saved: store.prefs.littleWindowSize), screen: room, others: littles.count)
-        littlesComing[id] = LittleStart(little: little, page: url.map { PeekPage(id: page, url: $0) }, place: place)
+        littlesComing[id] = LittleStart(little: little, page: url.map { PeekPage(id: page, url: $0, profile: folder(ofProfile: profile)) }, place: place, profile: profile)
         ask(for: id, in: source.window)
         watchLittles()
     }

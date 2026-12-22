@@ -306,7 +306,7 @@ export interface PanesState {
 export interface LittleState {
   id?: string; url: string; card: boolean; host?: string; insecure: boolean; space: string; keys?: string; chevron: boolean; tones: { light: boolean } & Record<string, string | boolean>;
   menu?: { id: string; title: string; emoji: string; fill: string; ink: string }[]; extensions: { id: string; name: string; icon?: string }[]; extensionsOpen: boolean;
-  download?: Download; backKeys?: string; copyKeys?: string; floats?: boolean;
+  download?: Download; backKeys?: string; copyKeys?: string; floats?: boolean; /** The page's profile, once there are several, and its menu. */ profile?: string; profiles?: { id?: string; name: string; on: boolean }[];
 }
 export interface PeekState {
   id: string; url: string; title: string; phase: "finding" | "opening" | "shown" | "asking" | "leaving"; origin?: number[]; target?: number[];
