@@ -845,7 +845,6 @@
 /* BlockListCounts.swift */
 "No block list is in use." = "Aucune liste de blocage n’est utilisée.";
 "In use: %@ from %@." = "En service : %@ de %@.";
-"%@ rules" = "%@ règles";
 
 /* BlockedPopups.swift */
 "Pop-up Blocked" = "Fenêtre pop-up bloquée";
@@ -1157,14 +1156,12 @@
 
 /* PickedTabsMenu.swift */
 "Copy Links" = "Copier les liens";
-"Share %@ Items…" = "Partager %@ éléments…";
 "Change Icon…" = "Changer l’icône…";
 "Unmute" = "Rétablir le son";
 "Mute" = "Couper le son";
 "Open in Split View" = "Ouvrir en écran partagé";
 "Duplicate" = "Dupliquer";
 "Move to" = "Déplacer vers";
-"New Folder with %@ Items" = "Nouveau dossier avec %@ éléments";
 "Archive Items" = "Archiver les éléments";
 "Archive Tabs" = "Archiver les onglets";
 "Archive Tabs Below" = "Archiver les onglets en dessous";
@@ -1663,11 +1660,7 @@
 "Type a feature name or shortcut (like “Ctrl E”)" = "Fonction ou raccourci (comme « Ctrl E »)";
 "Custom Shortcuts" = "Raccourcis personnalisés";
 "Click, then press the new shortcut. Esc cancels, Backspace removes it." = "Cliquez, puis appuyez sur le nouveau raccourci. Échap annule, Retour arrière le supprime.";
-"Press keys…" = "Appuyez sur les touches…";
 "Change Shortcut" = "Modifier le raccourci";
-"Record Shortcut" = "Enregistrer un raccourci";
-"This shortcut conflicts with another shortcut: " = "Ce raccourci est en conflit avec un autre raccourci : ";
-"This shortcut conflicts with other shortcuts: " = "Ce raccourci est en conflit avec d’autres raccourcis : ";
 "Change shortcuts for your favorite actions, and even choose whether Cra or a website takes priority." = "Modifiez les raccourcis de vos actions préférées et choisissez même qui, de Cra ou d’un site web, a la priorité.";
 
 /* Sidebar.svelte */
@@ -1972,9 +1965,6 @@
 
 /* BlockListCounts.swift */
 "%@ Cra can’t use" = "%@ que Cra ne peut pas utiliser";
-"1 list" = "1 liste";
-"%@ lists" = "%@ listes";
-"1 rule" = "1 règle";
 
 /* BlockedPopups.swift */
 "1 Pop-up Blocked on This Page" = "1 fenêtre pop-up bloquée sur cette page";
@@ -2272,9 +2262,6 @@
 
 /* SecureDNS.swift */
 "a custom server" = "un serveur personnalisé";
-"%@, no provider%@" = "%@, aucun fournisseur%@";
-" (system resolver)" = " (résolveur du système)";
-"%@ via %@" = "%@ via %@";
 "Lookups go in plain text to the network’s resolver." = "Les recherches partent en clair vers le résolveur du réseau.";
 "No provider set, so pages can’t load. Choose one." = "Aucun fournisseur défini : les pages ne peuvent pas se charger. Choisissez-en un.";
 "Encrypted through %@. If it’s down, pages don’t load." = "Chiffré via %@. En cas de panne, les pages ne se chargent pas.";
@@ -2437,13 +2424,7 @@
 "%@ rules Cra can’t use" = "%@ règles que Cra ne peut pas utiliser";
 "No favorites" = "Aucun favori";
 "No tabs" = "Aucun onglet";
-"%@ of 1 favorite" = "%@ favori sur 1";
-"%@ of %@ favorites" = "%@ favoris sur %@";
-"%@ of 1 tab" = "%@ onglet sur 1";
-"%@ of %@ tabs" = "%@ onglets sur %@";
 "%@ and %@" = "%@ et %@";
-"New Group with %@ Items" = "Nouveau groupe avec %@ éléments";
-"New Group with %@ Tabs" = "Nouveau groupe avec %@ onglets";
 "Profiles %@ to your other Macs, not their logins or history." = "Les profils %@ avec vos autres ordinateurs, sans leurs identifiants ni leur historique.";
 "Profiles are %@ between computers." = "Les profils ne sont %@ entre les ordinateurs.";
 "In %@" = "Dans %@";
@@ -2580,7 +2561,6 @@
 "Developer Mode" = "Mode développeur";
 "Turn on Developer Mode for this Site" = "Activer le mode développeur pour ce site";
 "Turn off Developer Mode for this Site" = "Désactiver le mode développeur pour ce site";
-"Profile: %@" = "Profil : %@";
 "Use tab containers" = "Utiliser les conteneurs d’onglets";
 "Offer containers in tab and space menus." = "Proposer les conteneurs dans les menus des onglets et des espaces.";
 "Move to Container" = "Déplacer vers le conteneur";
@@ -2710,3 +2690,13 @@
 "Go to Last Tab" = "Aller au dernier onglet";
 "Go to Tab %@" = "Aller à l’onglet %@";
 "Netflix and other protected videos play once Cra restarts" = "Netflix et les autres vidéos protégées marcheront après un redémarrage de Cra";
+
+"%@ of %@ %@" = "%@ sur %@ %@";
+"Move tabs to %@?" = "Déplacer les onglets vers %@ ?";
+"Move tab to %@?" = "Déplacer l’onglet vers %@ ?";
+"%@ is using a different Profile, so you might get logged out or lose your progress in these tabs." = "%@ utilise un autre profil : vous pourriez être déconnecté ou perdre ce que vous faisiez dans ces onglets.";
+"%@ is using a different Profile, so you might get logged out or lose your progress in this tab." = "%@ utilise un autre profil : vous pourriez être déconnecté ou perdre ce que vous faisiez dans cet onglet.";
+"This can’t be undone!" = "Cette action est irréversible !";
+"Move them" = "Les déplacer";
+"Move it" = "Le déplacer";
+"%@ is already in use by “%@”" = "%@ est déjà utilisé par « %@ »";
