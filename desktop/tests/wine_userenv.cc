@@ -19,4 +19,24 @@ __declspec(dllexport) BOOL WINAPI GetUserProfileDirectoryW(HANDLE, LPWSTR to, LP
   GetEnvironmentVariableW(L"USERPROFILE", home, MAX_PATH);
   return Give(home, to, size);
 }
+
+// What Chromium takes from it (scripts/test-desktop-browser-windows.sh).
+__declspec(dllexport) BOOL WINAPI CreateEnvironmentBlock(LPVOID* block, HANDLE, BOOL) {
+  LPWCH from = GetEnvironmentStringsW();
+  size_t n = 0;
+  while (from[n] || from[n + 1]) ++n;
+  *block = HeapAlloc(GetProcessHeap(), 0, (n + 2) * sizeof(wchar_t));
+  CopyMemory(*block, from, (n + 2) * sizeof(wchar_t));
+  return FreeEnvironmentStringsW(from);
+}
+__declspec(dllexport) BOOL WINAPI DestroyEnvironmentBlock(LPVOID block) { return HeapFree(GetProcessHeap(), 0, block); }
+__declspec(dllexport) BOOL WINAPI RegisterGPNotification(HANDLE, BOOL) { return TRUE; }
+__declspec(dllexport) BOOL WINAPI UnregisterGPNotification(HANDLE) { return TRUE; }
+__declspec(dllexport) HRESULT WINAPI DeriveAppContainerSidFromAppContainerName(PCWSTR, PSID*) { return E_NOTIMPL; }
+__declspec(dllexport) HRESULT WINAPI CreateAppContainerProfile(PCWSTR, PCWSTR, PCWSTR, PSID_AND_ATTRIBUTES, DWORD, PSID*) { return E_NOTIMPL; }
+__declspec(dllexport) HRESULT WINAPI DeleteAppContainerProfile(PCWSTR) { return E_NOTIMPL; }
+__declspec(dllexport) HRESULT WINAPI GetAppContainerFolderPath(PCWSTR, PWSTR*) { return E_NOTIMPL; }
+__declspec(dllexport) HRESULT WINAPI GetAppContainerRegistryLocation(REGSAM, PHKEY) { return E_NOTIMPL; }
+__declspec(dllexport) BOOL WINAPI GetProfileType(DWORD* flags) { *flags = 0; return TRUE; }
+__declspec(dllexport) BOOL WINAPI ExpandEnvironmentStringsForUserW(HANDLE, LPCWSTR from, LPWSTR to, DWORD size) { return ExpandEnvironmentStringsW(from, to, size) != 0; }
 }

@@ -9,7 +9,7 @@ import Observation
 struct ImportState: Encodable {
     struct Browser: Encodable { var id: String; var name: String; var here: Bool }
     struct Row: Encodable { var id: Int; var title: String; var emoji: String; var tabs: Int; var on: Bool }
-    /// Something the spaces step brings besides the spaces: "favorites", "archive" or "settings".
+    /// Something the spaces step brings besides the spaces: "favorites", "archive", "extensions" or "settings".
     struct Extra: Encodable { var id: String; var title: String; var detail: String; var on: Bool }
     struct Profile: Encodable { var id: String; var name: String; var on: Bool }
     struct Item: Encodable { var title: String; var icon: String?; var folder: Int? }
@@ -78,6 +78,9 @@ final class ImportFlow {
     var favorites = true
     var archive = true
     var settings = true
+    /// What it has from the Chrome Web Store.
+    var extensions: [ImportableExtension] = []
+    var bringsExtensions = true
     /// The space last pointed at or ticked.
     var preview: Int?
     var profiles: [ChromiumProfile] = []
@@ -117,7 +120,11 @@ final class ImportFlow {
         turn += 1
         (source, plan, problem, file) = (next, nil, nil, nil)
         (credentials, credentialProblem, credentialsAttempted, credentialsIn, icons) = (.init(), nil, false, false, [:])
-        (unlocked, kept) = (nil, .init())
+        (unlocked, kept, extensions, bringsExtensions) = (nil, .init(), [], true)
+        Task {
+            let found = await Task.detached(priority: .userInitiated) { next.extensions() }.value
+            if source == next { extensions = found }
+        }
         if next.needsExportedFile { loader.cancel() } else {
             loader.load({ try next.plan() }) { [weak self] result in
                 switch result {
@@ -147,6 +154,7 @@ final class ImportFlow {
         case .unlock: !busy
         case .file: file != nil && !busy
         case .spaces: !selected.isEmpty || (favorites && plan?.favorites.isEmpty == false) || (archive && plan?.archive.isEmpty == false) || (settings && plan?.settings.isEmpty == false)
+            || (bringsExtensions && !extensions.isEmpty)
         case .progress: finished
         default: true
         }
@@ -321,7 +329,18 @@ final class ImportFlow {
         if settings && !plan.settings.isEmpty { all.append(.init(id: "settings", title: "Settings", detail: "Auto-archive")) }
         (tiles, finished, step) = (all, false, .progress)
 
-        let result = shared.store.apply(selection, includeArchive: archive, includeSettings: settings)
+        var bringing = selection
+        if bringsExtensions && !extensions.isEmpty {
+            all.insert(.init(id: "extensions", title: "Extensions", detail: count(extensions.count, "page")), at: all.firstIndex { $0.id == "settings" } ?? all.count)
+            tiles = all
+            // Each one's page in the Chrome Web Store, where it is added: a folder below the first space's pinned tabs.
+            let pages = extensions.map { ImportedItem(customTitle: $0.name, pageTitle: $0.name, url: $0.page) }
+            if bringing.spaces.isEmpty { bringing.spaces.append(ImportedSpace(title: plan.source, emoji: "🌐", theme: nil)) }
+            bringing.spaces[0].pinned.append(ImportedItem(customTitle: "Extensions to Add", pageTitle: "Extensions to Add", url: nil, isFolder: true, children: pages))
+        }
+        var result = shared.store.apply(bringing, includeArchive: archive, includeSettings: settings)
+        // The tabs' tile counts the browser's own.
+        result.report = expected
         firstSpace = result.spaceIDs.first
         if let source, source.kind.keepsTypedHistory {
             shared.store.importTypedHistory(userData: source.dataDir, sources: result.historySources, kind: source.kind)
@@ -408,6 +427,9 @@ final class ImportFlow {
             if let plan {
                 if !plan.favorites.isEmpty { state.extras.append(.init(id: "favorites", title: "Favorites", detail: "\(plan.favorites.count) in your current space", on: favorites)) }
                 if !plan.archive.isEmpty { state.extras.append(.init(id: "archive", title: "Archived Tabs", detail: "\(plan.archive.count) tabs", on: archive)) }
+                if !extensions.isEmpty {
+                    state.extras.append(.init(id: "extensions", title: "Extensions", detail: "\(extensions.count) to add from the Chrome Web Store", on: bringsExtensions))
+                }
                 if !plan.settings.isEmpty {
                     state.extras.append(.init(id: "settings", title: "Settings", detail: plan.settings.linkRoutes.isEmpty ? "Auto-archive, sidebar width and toolbar"
                                                                                        : "Auto-archive, toolbar and Air Traffic Control", on: settings))
@@ -454,6 +476,7 @@ extension Shell {
             flow.preview = n
         case "favorites": flow.favorites = command.on == true
         case "archive": flow.archive = command.on == true
+        case "extensions": flow.bringsExtensions = command.on == true
         case "settings": flow.settings = command.on == true
         case "profile":
             guard let id = command.url, flow.profiles.contains(where: { $0.id == id }) else { return false }

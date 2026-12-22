@@ -67,6 +67,8 @@ struct ImportSource: Identifiable, Hashable {
     var rawValue: String { name }
 
     #if os(macOS)   // Windows and Linux: desktop/shell/ImportSources.swift.
+    /// Arc's folder where it isn't the Mac's.
+    static let arcFolder: URL? = nil
     private static var support: URL {
         FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support", isDirectory: true)
     }
@@ -121,7 +123,16 @@ struct ImportSource: Identifiable, Hashable {
     /// other apps" on Cra's first launch (#757).
     var isAvailable: Bool {
         !OtherBrowserData.offered([otherBrowser], exists: { FileManager.default.fileExists(atPath: $0) },
-                                  installed: { _ in NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) != nil }).isEmpty
+                                  installed: { _ in hasRun }).isEmpty
+    }
+
+    /// Its app is there; on Windows and Linux, which have no list of those, what it writes on its first launch.
+    private var hasRun: Bool {
+        #if os(macOS)
+        return NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) != nil
+        #else
+        return FileManager.default.fileExists(atPath: dataDir.appendingPathComponent("Local State").path)
+        #endif
     }
 
     /// This browser as OtherBrowserData sees it: its own folder and its native messaging manifests.

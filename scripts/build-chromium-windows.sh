@@ -151,16 +151,20 @@ build() {
   inside "cd src && nice -n 15 ninja -k ${KEEP_GOING:-1} -j $((jobs > 0 ? jobs : 1)) -C $OUT ${TARGETS:-chrome}"
 }
 
-# The files chrome.exe runs with, as GN lists them, without symbols.
+# The files Chrome's own installer takes (chrome.release), and Cra's folder.
 package() {
   local to="$ROOT/chromium-win-x64.zip"
   [ ! -d "$ROOT/src/cra_desktop" ] || to="$ROOT/cra-win-x64.zip"
   rm -f "$to"
-  inside "cd src && gn desc $OUT //chrome:chrome runtime_deps > $OUT/runtime_deps.txt"
   python3 -I - "$ROOT/src/$OUT" "$to" <<'EOF'
 import pathlib, sys, zipfile
 out, to = pathlib.Path(sys.argv[1]), sys.argv[2]
-names = {line.strip().removeprefix("./") for line in (out / "runtime_deps.txt").read_text().splitlines()}
+names, part = set(), ""
+for line in (out.parents[1] / "chrome/installer/mini_installer/chrome.release").read_text().splitlines():
+    if line.startswith("["):
+        part = line
+    elif ": " in line and not line.startswith("#") and part != "[GOOGLE_CHROME]":
+        names |= {str(path.relative_to(out)) for path in out.glob(line.split(": ")[0].replace("\\", "/")) if path.is_file()}
 if (out / "cra").is_dir() and (out.parents[1] / "cra_desktop").is_dir():
     names.add("cra")
 with zipfile.ZipFile(to, "w", zipfile.ZIP_DEFLATED) as z:

@@ -1,25 +1,28 @@
 #!/bin/bash
-# test-desktop-browser-windows.sh <Cra's folder> [output folder]: the whole browser for Windows, started under Wine on a virtual
-# screen: its interface loads, its shell answers, a page opens. <output>: the log and a picture of the window. A first look before
-# a Windows PC, not in its place: Wine has no sandbox for Chromium and draws without a graphics card.
+# test-desktop-browser-windows.sh <Cra's folder> [test] [new output folder]: the whole browser for Windows under Wine on a virtual
+# screen with no network, through the tests of the Linux one (desktop/tests/*_test.mjs; default browser_test). The output folder keeps
+# the data, the log and pictures. A first look before a Windows PC, not in its place: Wine has no sandbox for Chromium, draws
+# without a graphics card and has windows of X11's. Run scripts/test-desktop-shell-windows.sh first: it makes userenv.dll.
 set -euo pipefail
-FROM="$(cd "${1:?usage: $0 <folder with chrome.exe> [output folder]}" && pwd)"; mkdir -p "${2:-build/wine}"; OUT="$(cd "${2:-build/wine}" && pwd)"
-[ -f "$FROM/chrome.exe" ] && [ -f "$FROM/cra/CraShell.dll" ] || { echo "no Cra in $FROM" >&2; exit 2; }
+FROM="$(cd "${1:?usage: $0 <folder with chrome.exe> [test] [output folder]}" && pwd)"; TEST="${2:-browser_test}"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
-IMAGE=cra-wine-screen:1
+[ -f "$FROM/chrome.exe" ] && [ -f "$FROM/cra/CraShell.dll" ] || { echo "no Cra in $FROM" >&2; exit 2; }
+[ -f "$REPO/desktop/tests/$TEST.mjs" ] || { echo "no test $TEST" >&2; exit 2; }
+OUT="${3:-$(mktemp -d)}"; mkdir -p "$OUT"; OUT="$(cd "$OUT" && pwd)"
+[ -z "$(ls -A "$OUT")" ] || { echo "$OUT is not empty: the test starts from nothing" >&2; exit 2; }
+echo "$OUT"
+IMAGE=cra-wine-screen:2
 podman image exists "$IMAGE" || podman build -t "$IMAGE" - <<'END'
 FROM docker.io/library/archlinux:latest
-RUN pacman -Syu --noconfirm wine python python-websockets xorg-server-xvfb openbox imagemagick curl ttf-liberation ttf-dejavu && pacman -Scc --noconfirm
+RUN pacman -Syu --noconfirm wine nodejs python python-xlib xorg-server-xvfb xorg-xprop xdotool openbox scrot ttf-liberation ttf-dejavu && pacman -Scc --noconfirm
 END
-podman run --rm --init --network none --userns=keep-id --security-opt label=disable --shm-size=2g -v "$FROM":/cra:ro -v "$OUT":/out \
-  -v "$REPO/.build/desktop-windows/wine/userenv.dll":/userenv.dll:ro -v "$REPO/desktop/tests/wine_browser.py":/wine_browser.py:ro \
-  -e HOME=/tmp/home -e WINEPREFIX=/tmp/home/wine -e WINEDEBUG="${WINEDEBUG:--all}" -e WINEDLLOVERRIDES="userenv=n,b;mscoree,mshtml=" -e FLAGS="${FLAGS:-}" "$IMAGE" \
-  timeout "${LIMIT:-170}" bash -uo pipefail -c '
-  mkdir -p /tmp/home /tmp/data; Xvfb :7 -screen 0 1280x820x24 >/dev/null 2>&1 & export DISPLAY=:7; sleep 1; openbox >/dev/null 2>&1 &
+podman run --rm --init --network none --userns=keep-id --security-opt label=disable --shm-size=2g -v "$FROM":/cra:ro -v "$OUT":/result -v "$REPO":/src:ro \
+  -e HOME=/tmp/home -e WINEPREFIX=/tmp/home/wine -e WINEDEBUG="${WINEDEBUG:--all}" -e WINEDLLOVERRIDES="userenv=n,b;mscoree,mshtml=" -e TEST="$TEST" \
+  -e CHROME_FLAGS="${CHROME_FLAGS:---no-sandbox}" "$IMAGE" bash -euo pipefail -c '
+  mkdir -p /tmp/home; Xvfb :7 -screen 0 1240x800x24 >/dev/null 2>&1 & export DISPLAY=:7; sleep 1; openbox >/dev/null 2>&1 &
   wineboot -i >/dev/null 2>&1; wineserver -w
-  cp -r /cra /tmp/Cra; cp /userenv.dll /tmp/Cra/
-  export CRA_DATA_DIR="Z:\\tmp\\data"
-  wine /tmp/Cra/chrome.exe --no-sandbox --disable-gpu --remote-debugging-port=9333 --enable-logging=stderr --window-size=1200,760 $FLAGS > /out/log.txt 2>&1 &
-  python3 /wine_browser.py; status=$?
-  import -window root /out/window.png || true; ls -R /tmp/data | head -20 > /out/data.txt
-  wineserver -k; exit $status'
+  cp -r /cra /tmp/Cra; cp /src/.build/desktop-windows/wine/userenv.dll /tmp/Cra/
+  # The tests start it as they start the Linux one.
+  printf "#!/bin/bash\nCRA_DATA_DIR=\"Z:\${CRA_DATA_DIR//\\//\\\\\\\\}\" exec wine /tmp/Cra/chrome.exe \"\$@\"\n" > /tmp/cra-in-wine; chmod 755 /tmp/cra-in-wine
+  timeout "${LIMIT:-170}" node "/src/desktop/tests/$TEST.mjs" /tmp/cra-in-wine /result 2> >(tee /result/log.txt >&2)'
+! grep -a "Check failed" "$OUT/log.txt" || { echo "FAILED: a check of Chromium's"; exit 1; }

@@ -50,5 +50,11 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
   CRA_DATA_DIR="$test_dir/import" CRA_IMPORT_HOME="$test_dir/home" CRA_IMPORT_KEYRING="a secret in the keyring" "$test_dir/shell_test" import
   python3 desktop/tests/make_kept_home.py "$test_dir/kept-home" linux
   CRA_DATA_DIR="$test_dir/kept" CRA_IMPORT_HOME="$test_dir/kept-home" CRA_IMPORT_KEYRING="a secret in the keyring" "$test_dir/shell_test" kept
+  # The browsers where each system puts them.
+  for each in linux flatpak snap; do
+    mkdir "$test_dir/places-$each"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/places-$each/settings.json"
+    browsers="$(python3 desktop/tests/make_browsers.py "$test_dir/$each-home" "$each")"
+    CRA_DATA_DIR="$test_dir/places-$each" CRA_IMPORT_HOME="$test_dir/$each-home" CRA_IMPORT_KEYRING="a secret in the keyring" "$test_dir/shell_test" places $browsers
+  done
   [ -n "$NETWORK" ] || [ "$(grep -c "GET /.*200" "$test_dir/asked")" -ge 4 ] || { echo "FAILED: the lists were not fetched"; cat "$test_dir/asked"; exit 1; }
   echo "lists fetched: ok"'

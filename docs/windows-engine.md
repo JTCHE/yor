@@ -158,7 +158,8 @@ Les chemins passent avec des `/`, même sous Windows (`C:/Users/…`) : `PathToS
 - **Jamais compilé :** le C++ du pont pour Windows. **Jamais essayé sur un vrai Windows :** tout.
 - Sous Wine aussi : l'import d'un Chrome fabriqué (DPAPI de Wine), l'installeur, sa mise à jour et sa désinstallation. Wine ne garde
   pas l'AppUserModelID d'un raccourci : à vérifier sur Windows (Cra épinglé et ses fenêtres font un seul bouton).
-- Pas testé sous Wine : le premier lancement, l'import de Firefox, Zen et Arc.
+- Sous Wine encore : le premier lancement, et l'import d'Arc, Dia, Chrome, Edge, Firefox et Zen fabriqués, à leur place sous Windows et
+  leurs fichiers ouverts (`make_browsers.py`). Aucun vrai profil de ces navigateurs n'a été lu.
 - L'installeur n'est pas signé : SmartScreen avertit. Les notifications sont celles de Chromium, pas celles de Windows : il faudrait
   inscrire `notification_helper.exe` et son identifiant COM.
 - À regarder au premier lancement : une Little Window est un peu plus petite que demandé (Windows compte ses bords
