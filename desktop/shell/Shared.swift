@@ -44,6 +44,10 @@ final class Shared {
     @ObservationIgnored var leaves = DesktopPageLeaves()
     var popups: [UUID: BlockedPopups] = [:]
     var popupsAllowed: Set<UUID> = []
+    /// What pages ask, and Chromium's secure DNS, with what it was just told to (Shell+Asks.swift).
+    var pageAsks: [UUID: DesktopPageAsk] = [:]
+    var secureDNS: DesktopSecureDNS?
+    @ObservationIgnored var dnsAsked: SecureDNSPrefs?
     /// The windows the engine has, by their session's id.
     var windows: [UUID: Shell] = [:]
     var isDefaultBrowser = false

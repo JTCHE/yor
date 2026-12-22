@@ -95,6 +95,8 @@ struct ShellCommand: Decodable {
         case pageAnswered, lastCloses, pagePopups, linkHover, findFound, pageZoomed, pageHistory, appAsked, page
         /// From the page's menu: Open Link in Little Window.
         case openLinkInLittle
+        /// From the engine (Shell+Asks.swift): a page's own dialog and "Save password?", asked and taken back; the secure DNS it has.
+        case pageAsked, pageAskGone, passwordAsked, passwordAskGone, secureDNS
         /// Rows picked with Ctrl and Shift (Shell+Picks.swift): `title` done to the picks from the row `id`.
         case picks
         /// Shell+Rows.swift: a link, text or file let go in the list `id`; the row `id` on the space `url`'s icon.
@@ -582,7 +584,7 @@ final class Shell {
     }
 
     func run(_ command: ShellCommand) -> Bool {
-        if let ran = run(page: command) { return ran }
+        if let ran = run(page: command) ?? run(asks: command) { return ran }
         if command.do == .pageCapturing, let id = command.id { if command.on == true { shared.capturing.insert(id) } else { shared.capturing.remove(id) } }
         // Any window's page, a tab's or not.
         if command.do == .pageChanged, let id = command.id, let url = command.url {
@@ -634,7 +636,7 @@ final class Shell {
         case .outsideLink:
             guard let url = command.url, !url.isEmpty else { return false }
             if DesktopBoosts.isLink(url) { offerBoost(url) } else { shared.openOutside(url, from: self) }
-        case .little, .pageAnswered, .lastCloses, .pagePopups, .linkHover, .findFound, .pageZoomed, .pageHistory, .appAsked, .page, .openLinkInLittle: return false
+        case .little, .pageAnswered, .lastCloses, .pagePopups, .linkHover, .findFound, .pageZoomed, .pageHistory, .appAsked, .page, .openLinkInLittle, .pageAsked, .pageAskGone, .passwordAsked, .passwordAskGone, .secureDNS: return false
         case .linkOpens, .peekFrom, .peekFound, .peekGoes, .pageCapturing, .peek: return run(peek: command)
         case .openLinkInSplit:
             guard let url = command.url, !url.isEmpty else { return false }
@@ -766,6 +768,7 @@ public func craShellStart(_ listener: @escaping ShellListener, _ context: Unsafe
         ProfileCleanup.run()
         Shared.running = Shared { window, json in (window?.uuidString ?? "").withCString { window in json.withCString { listener(context, window, $0) } } }
         Shared.running?.startBlocking()
+        Shared.running?.watchPageAsks()
         Shared.running?.startImports()
         Shared.running?.startLiveFolders()
         return 1
