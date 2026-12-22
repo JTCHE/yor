@@ -89,7 +89,7 @@ const archives = (id: string, near: { above: boolean; below: boolean }): MenuIte
 
 /** SidebarMenus.tab and .favorite. */
 export function tabMenu(row: Row, pinned: boolean, space: Space, shell: Shown): MenuItem[] {
-  const favorite = space.favorites.some((f) => f.id === row.id), open = row.id === space.selectedTab;
+  const favorite = space.favorites.some((f) => f.id === row.id), open = row.id === space.selectedTab, web = /^https?:/.test(row.url ?? "");
   return [
     { title: t("Copy Link"), run: act(row.id, "copyLink") }, "line",
     { title: t("Change Icon…"), icon: { id: row.id, at: "sidebar" } }, ...(row.icon ? [{ title: t("Use Site Icon"), run: { do: "setIcon", id: row.id } as Command }] : []),
@@ -97,7 +97,8 @@ export function tabMenu(row: Row, pinned: boolean, space: Space, shell: Shown): 
     { title: t("Rename…"), run: act(row.id, "rename") }, ...(row.renamed && !favorite ? [{ title: t("Use Page Title"), run: act(row.id, "usePageTitle") }] : []),
     ...(pinned && !row.liveIcon ? [{ title: t("Edit Pinned URL…"), run: act(row.id, "editPinned") }, { title: t("Replace Pinned URL with Current"), off: !row.away, run: act(row.id, "replacePin") }] : []),
     { title: row.muted ? t("Unmute") : t("Mute"), off: !row.muted && !row.audible, run: act(row.id, "mute") },
-    ...(open && /^https?:/.test(row.url ?? "") ? [{ title: t("Customize Page…"), run: { do: "perform", title: "newBoost" } as Command }] : []), "line",
+    ...(web && !favorite ? [{ title: t("Cast…"), run: act(row.id, "cast") }, ...(shell.watches ? [{ title: t("Notify Me When This Page Changes…"), run: act(row.id, "notifyMe") }] : [])] : []),
+    ...(open && web ? [{ title: t("Customize Page…"), run: { do: "perform", title: "newBoost" } as Command }] : []), "line",
     ...(open ? [{ title: t("Add Split View"), run: act(row.id, "addSplitView") }]
       : space.selectedTab ? [{ title: t("Open in Split View"), run: act(row.id, "openInSplit") }] : []),
     { title: t("Duplicate"), run: act(row.id, "duplicate") },

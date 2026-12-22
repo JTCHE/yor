@@ -61,6 +61,11 @@ final class Shared {
     /// The sites each profile lets open links, by its folder; what each page has taken (the screen, the pointer).
     var linkHandlers: [String: [LinkHandlerSites.Site]] = [:]
     var taken: [UUID: DesktopPageTaken] = [:]
+    var reader = DesktopReader()
+    /// The sites installed as apps, every profile's.
+    var apps: [InstalledWebApp] = []
+    /// What a click on each of the system's notifications opens.
+    var notified: [String: [String: String]] = [:]
     @ObservationIgnored var dnsAsked: SecureDNSPrefs?
     /// The icons that came, and the sites asked for theirs (Shell+SiteIcons.swift).
     var icons = DesktopIconTurns()
@@ -348,6 +353,7 @@ final class Shared {
 
     func stop() {
         LiveFolderManager.shared.stop()
+        PageWatchService.shared.stop()
         for shell in windows.values {
             shell.archiveLittle()
             shell.within { shell.closeTheme() }

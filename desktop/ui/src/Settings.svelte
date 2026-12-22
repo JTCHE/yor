@@ -3,6 +3,8 @@
   import type { Command, SettingRow, SettingsState, ShortcutRow } from "./host";
   import BlockLists from "./BlockLists.svelte";
   import KeepActive from "./KeepActive.svelte";
+  import Apps from "./Apps.svelte";
+  import Watches from "./Watches.svelte";
   import LinkHandlers from "./LinkHandlers.svelte";
   import QuickActions from "./QuickActions.svelte";
   import Routes from "./Routes.svelte";
@@ -196,6 +198,8 @@
     {/if}
     {/if}
     </div>
+    {#if settings.apps}<Apps apps={settings.apps} {send} />{/if}
+    {#if settings.watches}<Watches watches={settings.watches} {send} />{/if}
     {#if settings.linkHandlers}<LinkHandlers sites={settings.linkHandlers} {send} />{/if}
     {#if settings.routes}<Routes routes={settings.routes} {spaces} {send} />{/if}
     {#if settings.quickActions}<QuickActions actions={settings.quickActions} {send} />{/if}

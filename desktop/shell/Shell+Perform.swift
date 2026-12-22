@@ -20,7 +20,7 @@ extension Shell {
         ReplacePinCommand.id, NewDocumentApp.commandID, "settings", "openExtensions", "clearCache", "clearCookies", "clearSiteData", "toggleToolbar",
         "revealTab", "openLibrary", "showArchive", "viewMedia", "viewBoosts", "newBoost", "manageSpaces", "newWindow", "newIncognitoWindow", "newBlankWindow",
         "promoteLittleWindow", "littleWindowOpenInMenu", "newLittleWindow", "closeLittleWindows", OpenTabInLittleWindow.action,
-        "importData", "pictureInPicture", "pauseAllMedia", "newProfile", "changeProfile", "checkForUpdates",
+        "importData", "readerMode", "installApp", "notifyMe", "pictureInPicture", "pauseAllMedia", "newProfile", "changeProfile", "checkForUpdates",
     ]
 
     /// Whether this app has the command yet: one that would do nothing isn't listed and leaves its keys to the page.
@@ -105,6 +105,9 @@ extension Shell {
         case "newTab":
             if CommandBarShortcut.newTabClosesBar(openMode: commandBar.isOpen ? commandBar.mode : nil, overPage: !home.searches) { commandBar.close() } else { openBar(.newTab) }
         case "editURL": openBar(.editURL)
+        case "readerMode": toggleReader()
+        case "installApp": installApp()
+        case "notifyMe": showNotifyMe(for: nil)
         case "pictureInPicture": if let current { shared.togglePicture(current) }
         case "pauseAllMedia": shared.pauseAllMedia(from: self)
         case "newTabInGroup": if let group = current.flatMap({ store.groupForNewTab(of: $0) }) { openBar(.newTab, group: group) }

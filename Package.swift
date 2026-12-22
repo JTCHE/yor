@@ -72,7 +72,7 @@ let shared = ["App/CraCoreExports", "App/FeatureFlags", "Perf/Perf",
               "Services/Import/ChromiumImporter", "Services/Import/FirefoxImporter", "Services/Import/ZenImporter",
               "Services/Import/SafariImporter", "Services/Import/BookmarksFileImporter", "Services/Import/CredentialImport",
               "Services/Import/YabImporter", "Services/Import/ArdiaImporter", "Services/Import/PhiImporter", "Services/Import/CrestImporter",
-              "Services/LiveFolderManager", "Services/LiveFolderPluginStore", "UI/Sidebar/LiveFolderViews",
+              "Services/PageWatchService", "Services/PageWatchCommand", "Services/PageWatchNotifier", "Services/LiveFolderManager", "Services/LiveFolderPluginStore", "UI/Sidebar/LiveFolderViews",
               "UI/CommandBar/CommandBarController"]
 // BundleDirectory holds its folders by POSIX descriptors: desktop/shell/WindowsBundleDirectory.swift is Windows'.
 #if os(Windows)

@@ -17,13 +17,15 @@
     brush: "M13.500 2.500 7.600 8.200l1.500 1.500 4.900-6.600ZM6.900 9a2.300 2.300 0 0 0-2.600 2.200c0 1-.8 1.500-1.800 1.600 2.600 1 5.500.6 5.900-2.200", reorder: "M8 2v12M2 8h12M6.300 3.700 8 2l1.700 1.700M6.300 12.300 8 14l1.700-1.700M3.700 6.300 2 8l1.700 1.700M12.300 6.300 14 8l-1.700 1.700", sites: "M3 5h6M12 5h1M3 11h1M7 11h6M9.200 5a1.400 1.400 0 1 0 2.800 0 1.400 1.400 0 0 0-2.800 0ZM4.200 11a1.400 1.400 0 1 0 2.800 0 1.400 1.400 0 0 0-2.800 0Z",
     pin: "M5.300 2.600h5.400M6.300 2.600v4.100L4.300 9.200v1h7.400v-1L9.700 6.700V2.600M8 10.200v3.500", pinOff: "M5.300 2.600h5.400M6.300 2.600v4.100L4.300 9.200v1h7.400v-1L9.700 6.700V2.600M8 10.200v3.500M2.800 2.800l10.400 10.400",
     star: "m8 2.300 1.760 3.570 3.940.57-2.850 2.780.67 3.920L8 11.290l-3.520 1.850.67-3.920L2.300 6.440l3.940-.57Z", split: "M4 3.200h8A1.500 1.500 0 0 1 13.500 4.700v6.600a1.500 1.500 0 0 1-1.500 1.500H4a1.500 1.500 0 0 1-1.500-1.500V4.700A1.500 1.500 0 0 1 4 3.200ZM8 3.200v9.600",
+    reader: "M4.300 2h7.400a1.200 1.200 0 0 1 1.200 1.200v9.600a1.200 1.200 0 0 1-1.200 1.200H4.300a1.200 1.200 0 0 1-1.200-1.200V3.200A1.200 1.200 0 0 1 4.300 2ZM5.400 5h5.200M5.400 7.500h5.200M5.400 10h3.200",
     key: "M9.200 6.800a3.200 3.200 0 1 0-2.200-2.200ZM7 4.600 2.500 9.100V13.500H5V11.800H6.700V10.100H8.200L9.200 9.100M11.200 4.800h.01", doc: "M4.300 2h4.900l3.300 3.300v7.500a1.200 1.200 0 0 1-1.200 1.200H4.300a1.200 1.200 0 0 1-1.200-1.200V3.200A1.200 1.200 0 0 1 4.300 2ZM9 2.200v3.300h3.300", warning: "M8 2.300 14.200 13.200H1.800ZM8 6.200v3.400M8 11.500h.01",
   };
   export type IconName = keyof typeof paths;
 </script>
 <script lang="ts">
-  let { name, size = 16, line = 1.4 }: { name: IconName; size?: number; line?: number } = $props();
+  let { name, size = 16, line = 1.4, filled = false }: { name: IconName; size?: number; line?: number; /** Its first shape, the rest cut out of it. */ filled?: boolean } = $props();
+  const id = $props.id(), cut = $derived(paths[name].indexOf("Z") + 1);
 </script>
 
 <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width={name === "more" ? 2.2 : (line * 16) / size}
-  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={paths[name]} /></svg>
+  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{#if filled}<mask id={id}><rect width="16" height="16" fill="#fff" stroke="none" /><path d={paths[name].slice(cut)} stroke="#000" /></mask><path d={paths[name].slice(0, cut)} fill="currentColor" mask="url(#{id})" />{:else}<path d={paths[name]} />{/if}</svg>

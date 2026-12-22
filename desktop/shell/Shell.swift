@@ -109,6 +109,10 @@ struct ShellCommand: Decodable {
         case pageAsked, pageAskGone, passwordAsked, passwordAskGone, secureDNS
         /// And what a page took, Esc over its full screen, and the sites that open links (Shell+LinkHandlers.swift).
         case pageTook, fullscreenEscape, linkHandlers
+        /// Shell+Reader.swift, and Shell+WebApps.swift.
+        case reader, apps, appLink
+        /// Shell+Watch.swift.
+        case notifyMe, mayRead, notified
         /// The sites' icons (Shell+SiteIcons.swift). From the engine: a page's own, those Chromium was given, and what a site it was
         /// asked about has. Then the row `id`, or a suggestion, at `url` has none.
         case pageIcon, iconsTaken, iconPage, iconFetched, iconWanted
@@ -291,6 +295,9 @@ struct ShellState: Encodable {
     var permission: PermissionState?
     var downloads: DownloadsState
     var siteControls: SiteControlsState?
+    var notifyMe: NotifyMeState?
+    /// The tabs' menus have Notify Me When This Page Changes….
+    var watches: Bool?
     var panes: PanesState?
     var library: LibraryState?
     /// The Peek on screen, and every one the window keeps the page of.
@@ -402,6 +409,9 @@ final class Shell {
     /// The command runs from its keys.
     @ObservationIgnored var pressed = false
     var showsLinkHandlers = false
+    var showsApps = false
+    var showsWatches = false
+    var notifyMe: NotifyMe?
     /// The import window, while it is open.
     var importFlow: ImportFlow?
     var asking: Asking?
@@ -431,6 +441,8 @@ final class Shell {
     @ObservationIgnored var boostTurn = 0
     var pops = 0
     var pageTurn = PageTurn()
+    /// The page whose Reader has its Aa menu open.
+    var readerMenu: UUID?
     /// The Peek's button a shortcut pressed last.
     var peekPress: PeekState.Press?
     /// The Peek the bar edits the address of.
@@ -562,7 +574,7 @@ final class Shell {
         }, pluginIcons: pluginIcons, sidebar: sidebarVisible || library.page != nil, sidebarWidth: sidebarWidth, floating: floatingState, tracks: floating.tracks, ring: ringState, reveals: reveals,
            bar: barState, toast: toastText,
            renaming: renaming.flatMap { store.item($0) == nil && store.space($0) == nil ? nil : $0 }, makingSpace: makingSpace, switcher: switcherState, settings: settingsState,
-           theme: themeEditor.map { DesktopThemeEditorLook($0.editor, systemDark: shownDark) }, forcedDark: forcedDark, permission: permissionState, downloads: downloadsState, siteControls: siteControlsState,
+           theme: themeEditor.map { DesktopThemeEditorLook($0.editor, systemDark: shownDark) }, forcedDark: forcedDark, permission: permissionState, downloads: downloadsState, siteControls: siteControlsState, notifyMe: notifyMeState, watches: store.settings.notifyMe && !incognito ? true : nil,
            panes: panesState, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url, profile: profileFolder(of: $0.source)) } + littleLeaving, importing: importFlow?.state(systemDark: systemDark), dialog: asking.map { $0.dialog.look(held: $0.held) }, profiles: profileRows, profileDialog: profileDialogState, pops: pops, home: homeState, slide: slide, boost: boostState, boosted: isBoosted ? true : nil, page: pageExtras, back: goesBack(shownPage, nav), forward: nav.forward, loading: nav.loading,
            hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, moveTo: moveTargets,
            newTabBelow: store.settings.newTabButtonAtTop ? nil : true, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
@@ -780,6 +792,9 @@ final class Shell {
         case .keepActive: return run(keepActive: command)
         case .pageMedia, .pageControls, .pictureMinimized, .memory, .keepsActive, .pageIcon, .iconsTaken, .iconPage, .iconFetched, .iconWanted: return false
         case .linkHandlers: return run(linkHandlers: command)
+        case .reader: return run(reader: command)
+        case .apps, .appLink: return run(apps: command)
+        case .notifyMe, .mayRead, .notified: return run(watch: command)
         case .routes: return run(routes: command)
         case .quickActions: return run(quickActions: command)
         case .address: return run(address: command)
@@ -965,6 +980,11 @@ public func craShellKey(_ window: UnsafePointer<CChar>?, _ code: Int32, _ modifi
                 return 1
             }
             if code == 27, modifiers & 7 == 0, let taken = shell.escapePeek(phase, isRepeat: modifiers & 8 != 0) { return taken ? 1 : 0 }
+            // Escape leaves Reader before the page under it hears of it.
+            if code == 27, modifiers == 0, phase != .afterPage, shell.asking == nil, !shell.commandBar.isOpen, let read = shell.readPage {
+                shell.closeReader(read)
+                return 1
+            }
             guard let press = DesktopKeys.Press(code: Int(code), ctrl: modifiers & 1 != 0, alt: modifiers & 2 != 0, shift: modifiers & 4 != 0)
             else { return 0 }
             return shell.key(press, phase: phase, isRepeat: modifiers & 8 != 0, inField: inField) ? 1 : 0

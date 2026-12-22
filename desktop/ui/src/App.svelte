@@ -35,6 +35,7 @@
   import LoadingBar from "./LoadingBar.svelte";
   import ProfileDialog from "./ProfileDialog.svelte";
   import SiteControls from "./SiteControls.svelte";
+  import NotifyMe from "./NotifyMe.svelte";
   import Import from "./Import.svelte";
   import Settings from "./Settings.svelte";
   import TabCard from "./TabCard.svelte";
@@ -434,6 +435,7 @@
       return send(shell.library.filter ? { do: "library", title: "filter", on: false } : { do: "library", title: "leave" });
     }
     if (event.key === "Escape" && !held(event) && peek && !over) { event.preventDefault(); return send({ do: "key", code: 27, modifiers: event.repeat ? 8 : 0 }); }
+    if (event.key === "Escape" && !held(event) && shell?.page?.readers && !over) { event.preventDefault(); return send({ do: "key", code: 27, modifiers: 0 }); }
     if (event.key === "Escape" && !held(event) && shell?.picks && !over) { event.preventDefault(); return send({ do: "key", code: 27, modifiers: 0 }); }
     if (shell?.ring && !held(event) && !["Control", "Shift", "Alt", "Meta"].includes(event.key)) { event.preventDefault(); return send({ do: "ring", title: event.key }); }
     const press = shellKey(event, event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement, altRight || !windows);
@@ -526,6 +528,7 @@
     {#if shell.theme}<ThemeEditor above={shell.caption ? buttonsEnd + 6 : 0} theme={shell.theme} palette={space.palette} left={cardEdge ?? (beside ? column + off : 0)} {click} {send} />{/if}
     {#if shell.switcher}<Switcher switcher={shell.switcher} {send} />{/if}
     {#if shell.permission}{#key shell.permission.n}<Permission permission={shell.permission} sidebar={shell.sidebar && !shell.addressInBar} width={column} at={barSites} {cover} {send} />{/key}{/if}
+    {#if shell.notifyMe}<NotifyMe ask={shell.notifyMe} sidebar={beside && !shell.addressInBar} width={column + off} at={barSites} {send} />{/if}
     {#if shell.siteControls}<SiteControls controls={shell.siteControls} sidebar={beside && !shell.addressInBar} width={column + off} at={barSites} {send} open={(items, x, y) => (menu = { items, x, y })} />{/if}
     {#if media}<MediaPreview library={shell.library} {...media} width={around} height={tall} still={!!menu} {send} open={(items, x, y) => (menu = { items, x, y })} close={() => (media = undefined)} />{/if}
     {#if menu}<Menu {...menu} {send} pick={pickIcon} close={closeMenu} />{/if}

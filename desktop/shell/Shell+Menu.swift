@@ -37,6 +37,11 @@ extension Shell {
             guard let tab else { return false }
             store.setMuted(id, !tab.muted)
             order(tab.muted ? "unmutePage" : "mutePage", id: id)
+        case "cast" where tab?.url.hasPrefix("http") == true:
+            // Its page is shown, and made if it sleeps: Chrome's dialog is about the page in front.
+            if store.selectedTabID != id { store.selectTab(id, window: window) }
+            order("cast", id: id)
+        case "notifyMe" where tab != nil: showNotifyMe(for: id)
         case "reset" where tab != nil: reset(id)
         case "replacePin" where tab != nil: store.setPinnedHomeToCurrent(id)
         case "unload" where tab != nil:

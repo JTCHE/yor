@@ -34,6 +34,7 @@ extension Shell {
         let id = item.action, state = TabsMenu.decides(id) ? TabsMenu.state(of: id, facts) : nil
         var title = L10n.lookup(state?.title ?? item.title ?? bindings.action(id)?.name ?? id)
         if id == "fullScreenWindow", store.window(window).fullScreen { title = L10n.tr("Exit Full Screen") }
+        if id == "readerMode", readPage != nil { title = L10n.tr("Hide Reader") }
         let dimmed = state?.enabled == false || Self.ofSpaces.contains(id) && facts.isStandalone || Self.ofPage.contains(id) && shownPage == nil
             || id == "goBack" && !navigation.back || id == "goForward" && !navigation.forward
         let checked = id == store.settings.websiteAppearance.actionID || id == "stayOnTop" && staysOnTop
@@ -53,7 +54,7 @@ extension Shell {
     private static let ofSpaces: Set<String> = ["editTheme", "renameSpace", "deleteSpace", "nextSpace", "previousSpace", "manageSpaces", "changeProfile"]
     private static let ofPage: Set<String> = [
         "copyURL", "copyURLMarkdown", "copyURLQuote", "find", "findNext", "findPrevious", "useSelectionForFind", "jumpToSelection", "stop", "reload", "hardReload",
-        "clearCookies", "clearCache", "clearSiteData", "resetZoom", "zoomIn", "zoomOut", "pictureInPicture", "cast", "viewSource", "devTools", "inspectElement",
+        "clearCookies", "clearCache", "clearSiteData", "resetZoom", "zoomIn", "zoomOut", "installApp", "readerMode", "pictureInPicture", "cast", "viewSource", "devTools", "inspectElement",
         "jsConsole", "savePageAs", "print",
     ]
 

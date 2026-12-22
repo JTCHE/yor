@@ -32,7 +32,7 @@ podman run --rm --init --network none --userns=keep-id --security-opt label=disa
   mkdir /tmp/downloads /tmp/shared; echo other > /tmp/downloads/other.txt; echo other > "/tmp/downloads/in the cloud.exe"
   mkdir /tmp/locales; touch /tmp/locales/{en-US,fr,fr_FEMININE}.pak
   CRA_L10N_LANGUAGE=fr run french french
-  run data make; run data check; run sidebar sidebar; CRA_SLEEP_SPEED=600 run sleep sleep
+  run data make; run data check; run sidebar sidebar; run reading reading; CRA_SLEEP_SPEED=600 run sleep sleep
   for each in desk laptop desk-again; do
     device="${each%-again}"; CRA_SYNC_DEVICE="${device^}" run "sync-$device" "sync-$each" "Z:/tmp/shared"
   done

@@ -60,3 +60,6 @@ Packages/CraCore/Sources/CraCore/DesktopTabSleep.swift	no reply	a log line
 Packages/CraCore/Sources/CraCore/DesktopUpdate.swift	Cra	the app's name
 Packages/CraCore/Sources/CraCore/DesktopUpdate.swift	Cra-Setup-%@.exe	a file's name
 Packages/CraCore/Sources/CraCore/DesktopUpdate.swift	Cra-%@-x86_64.AppImage	a file's name
+Packages/CraCore/Sources/CraCore/DesktopReader.swift	window.__craReader?.close()	a script
+Packages/CraCore/Sources/CraCore/DesktopReader.swift	window.__craReader?.look.replaceSync(%@)	a script
+desktop/shell/Shell+WebApps.swift	Default	Chromium's folder for the default profile

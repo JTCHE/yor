@@ -38,11 +38,12 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
   python3 desktop/tests/signature_test.py "$test_dir/signature.so"
   python3 desktop/tests/make_home.py "$test_dir/home"
   CRA_DATA_DIR="$test_dir/first" XDG_CONFIG_HOME="$test_dir/config" CRA_IMPORT_HOME="$test_dir/home" CRA_IMPORT_KEYRING="a secret in the keyring" "$test_dir/shell_test" onboarding
-  for each in data import live kept sidebar sleep; do mkdir -p "$test_dir/$each"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/$each/settings.json"; done
+  for each in data import live kept sidebar reading sleep; do mkdir -p "$test_dir/$each"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/$each/settings.json"; done
   export XDG_CONFIG_HOME="$test_dir/config-make"
   "$test_dir/shell_test" make
   CRA_WINDOW_BUTTONS=circles "$test_dir/shell_test" check
   CRA_DATA_DIR="$test_dir/sidebar" "$test_dir/shell_test" sidebar
+  CRA_DATA_DIR="$test_dir/reading" "$test_dir/shell_test" reading
   # The computer in a language Cra has, and in one it does not.
   mkdir -p "$test_dir/package/cra" "$test_dir/package/locales"; ln -s /src/resources/* "$test_dir/package/cra"; touch "$test_dir/package/locales"/{en-US,fr,fr_FEMININE,nl}.pak
   for each in "french fr_FR.UTF-8" "other nl_NL.UTF-8"; do

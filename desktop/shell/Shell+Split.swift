@@ -109,7 +109,8 @@ extension Shell {
         return DesktopPaneBar(empty: item.isEmptyTab, inSplit: inSplit, sidebarVisible: sidebarVisible, focused: focused, back: nav.back, forward: nav.forward,
                               loading: nav.loading, pinned: pinned,
                               address: ToolbarAddressText.make(url: url, host: host, showsFullURL: store.settings.toolbarShowsFullURL),
-                              colour: ToolbarColor.hex(reported: nav.colour, remembered: item.tab?.themeColor))
+                              colour: ToolbarColor.hex(reported: nav.colour, remembered: item.tab?.themeColor),
+                              reader: shared.reader.button(item.id).shown(store.settings.showReaderButton))
     }
 
     /// PaneToolbarView.splitMenu.
@@ -141,6 +142,7 @@ extension Shell {
             guard let id = command.id, store.item(id)?.isTab == true else { return false }
             pageNavs[id] = PageNav(back: command.back == true, forward: command.forward == true, loading: command.on == true, colour: command.colour).after(pageNavs[id])
             if let colour = command.colour { store.setThemeColor(id, colour) }
+            shared.readerLoads(id, command.on == true)
         // `n`: the divider, `x`: how far from where the drag began; `title`: "drag", "end" or "even".
         case .divider: return divide(command)
         case .paneAct:
@@ -213,6 +215,7 @@ extension Shell {
         case "goBack", "goForward", "reload", "stop": order(name, id: id)
         case "editURL", "copyURL", "addSplitView", "toggleSidebar": perform(name)
         case "sites": siteControls = true
+        case "reader": perform("readerMode")
         case "extension" where parts.count == 2: shared.publish(); order("runExtension", text: parts[1])
         case "close": closePane(id)
         case "separate": separate(id)

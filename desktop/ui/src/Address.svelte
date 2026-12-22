@@ -30,6 +30,8 @@
       onclick={(e) => { e.stopPropagation(); perform("copyURL"); }}><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M6.800 9.200a2.600 2.600 0 0 0 3.700 0l2-2a2.600 2.600 0 0 0-3.700-3.700l-.7.7M9.200 6.800a2.600 2.600 0 0 0-3.700 0l-2 2a2.600 2.600 0 0 0 3.700 3.700l.7-.7" /></svg></span>
     <span class="sites" data-sites role="button" tabindex="-1" aria-label={t("Site Control Center")} title={t("Site Control Center")} onkeydown={() => {}}
       onclick={(e) => { e.stopPropagation(); send({ do: "siteControls", on: true }); }}>{#if shell.boosted}<BoostSparks button />{:else}<Icon name="sites" />{/if}</span>
+    {#if shell.page?.reader !== undefined}<span class="sites" role="button" tabindex="-1" aria-label={shell.page.reader ? t("Hide Reader") : t("Show Reader")} title={shell.page.reader ? t("Hide Reader") : t("Show Reader")} onkeydown={() => {}}
+      onclick={(e) => { e.stopPropagation(); perform("readerMode"); }}><Icon name="reader" size={15} filled={shell.page.reader} /></span>{/if}
   {/if}
 </button>{/if}
 

@@ -26,6 +26,8 @@ struct SettingsState: Encodable {
     var blockLists: BlockListsState?
     var keepActive: DesktopKeepActive?
     var linkHandlers: LinkHandlersState?
+    var apps: AppsState?
+    var watches: WatchesState?
     var routes: RoutesState?
     var quickActions: QuickActionsState?
     /// What the search finds, once something is typed.
@@ -41,7 +43,7 @@ extension Shell {
         return SettingsState(page: page, tab: page.tab.rawValue, tabs: DesktopSettings.tabs(fullName: store.settings.memberName ?? "", toolbar: store.settings.addressBarPlacement == .toolbar),
                              sections: sections(page, store.settings), shortcuts: page == .shortcuts ? shortcutRows : nil,
                              priorities: page == .shortcuts ? ShortcutPriority.allCases.map { .init(id: $0, title: $0.title, subtitle: $0.subtitle) } : nil,
-                             engines: page == .profiles ? enginesState : nil, profiles: page == .profiles ? profilesState : nil, blockLists: blockListsState, keepActive: keepActiveState, linkHandlers: linkHandlersState, routes: routesState, quickActions: quickActionsState,
+                             engines: page == .profiles ? enginesState : nil, profiles: page == .profiles ? profilesState : nil, blockLists: blockListsState, keepActive: keepActiveState, linkHandlers: linkHandlersState, apps: appsState, watches: watchesState, routes: routesState, quickActions: quickActionsState,
                              found: settingsQuery.isEmpty ? nil : foundSettings, lit: settingsLit)
     }
 
@@ -85,6 +87,7 @@ extension Shell {
         settingsPage = page
         (showsBlockLists, showsLinkHandlers, showsRoutes, showsQuickActions) = (false, false, false, false)
         closeKeepActive()
+        (showsApps, showsWatches) = (false, false)
         (engineProblem, engineWaiting) = (nil, nil)
         if page == .profiles { choose(profile: settingsProfile) }
         // They may have changed since.
@@ -120,6 +123,10 @@ extension Shell {
         case .setSetting where command.title == "linkHandlers":
             showsLinkHandlers = true
             shared.tellEngine("linkHandlers")
+        case .setSetting where command.title == "watchedPages": showsWatches = true
+        case .setSetting where command.title == "installedApps":
+            showsApps = true
+            shared.reloadApps()
         case .setSetting where command.title == "searchEngine": return pickEngine(command.url ?? "")
         case .setSetting where command.title == "defaultBrowser": shared.tellEngine("defaultBrowser", n: 1)
         case .setSetting where command.title == "openAtLogin":

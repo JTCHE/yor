@@ -35,6 +35,7 @@ extension Shared {
         }
         LiveFolderManager.shared.start(store: store)
         liveFolderTurns()
+        startNotifyMe()
     }
 
     /// The menus and tips say how long ago a folder was read: told again while someone may look.

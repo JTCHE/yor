@@ -149,6 +149,10 @@ export interface PlayerCard {
 export interface PlayerState { cards: PlayerCard[]; look: { dark: boolean; fill: string; ink: string; title: string; hover: string; placeholder: string; filled: string; empty: string; knob: string } }
 export interface FoundSetting { tab: string; title: string; trail: string; detail: string; page: string; row?: string }
 /** The sites each profile lets open links; `name` when there are several. */
+export interface AppsState { rows: { name: string; host: string }[] }
+/** Shell+Watch.swift. */
+export interface NotifyMeState { page: string; lookFor: string; interval: string; often: { id: string; title: string }[]; watched: boolean; problem?: string }
+export interface WatchesState { rows: { id: string; name: string; lookFor: string; interval: string; what: string; status: string; checking?: boolean }[]; often: { id: string; title: string }[] }
 export interface LinkHandlersState { groups: { id: string; name?: string; rows: { n: number; host: string; detail: string; scheme: string; tip: string }[] }[] }
 export interface SettingsState {
   /** What the search finds, once something is typed; and the row a pick went to, lit for a moment. */
@@ -158,6 +162,9 @@ export interface SettingsState {
   keepActive?: KeepActiveState;
   /** Websites that open links ▸ Websites…, while it is open. */
   linkHandlers?: LinkHandlersState;
+  /** The sites installed as apps. */
+  apps?: AppsState;
+  watches?: WatchesState;
   routes?: RoutesState;
   quickActions?: QuickActionsState;
   engines?: EnginesState; profiles?: ProfilesState;
@@ -196,6 +203,9 @@ export interface ShellState {
   pluginIcons?: Record<string, string>;
   profiles?: Profile[]; profileDialog?: ProfileDialogState;
   siteControls?: SiteControlsState;
+  notifyMe?: NotifyMeState;
+  /** The tabs' menus offer to watch a page. */
+  watches?: boolean;
   /** The panes on screen, in the panes' area; none for a page alone with no bar. */
   panes?: PanesState;
   /** The panes just told go to their places over 0.2 s: `n` is new each time. */
@@ -275,7 +285,7 @@ export interface HomeState {
   alone?: boolean;
 }
 export interface Place { x: number; y: number; width: number; height: number }
-export interface BarItem { kind: "back" | "forward" | "reload" | "extension" | "toggleSidebar" | "sites" | "addSplit" | "options" | "close" | "none"; enabled: boolean; id?: string; onHover: boolean }
+export interface BarItem { kind: "back" | "forward" | "reload" | "extension" | "toggleSidebar" | "sites" | "reader" | "addSplit" | "options" | "close" | "none"; enabled: boolean; id?: string; onHover: boolean; /** Reader is open. */ on?: boolean }
 export interface PaneBarState { left: BarItem[]; right: BarItem[]; lead: string; host: string; path: string; loading: boolean; fill?: string; ink?: string; dim?: string; hover?: string; rule?: string }
 export interface PaneMenuRow { action: string; title: string; on?: boolean; under?: PaneMenuRow[] }
 export interface PaneState { id: string; title: string; frame: Place; focused: boolean; empty: boolean; /** Its whole address, when a click edits it in place. */ edit?: string; bar?: PaneBarState; options: PaneMenuRow[][] }
@@ -300,7 +310,7 @@ export interface SiteControlsState { tiles: Tile[]; more: { action: string; titl
 export interface Download { id: string; name: string; line: string; picture: "file" | "badge" | "none"; progress?: number; path?: string; cloud?: boolean; menu: { action: string; title: string }[][] }
 /** A sheet over the window (CraCore's DesktopDialog.Look); `spacing`: over the content, the message or box, the field, the buttons; `outset`: how far the buttons reach past the text. */
 export interface DialogState {
-  title: string; message: string; heading?: string; lines: { line: string; details: string[] }[]; icon: "mark" | "application" | "extensionInstall" | "envelope" | "passwordKey" | "none"; picture?: string;
+  title: string; message: string; heading?: string; lines: { line: string; details: string[] }[]; icon: "mark" | "application" | "extensionInstall" | "envelope" | "passwordKey" | "site" | "none"; picture?: string;
   input?: string; placeholder?: string; requiresInput: boolean;
   /** A second field, for an address; the words shown in both while empty, and beside them. */
   address?: { value: string; hints: string[]; labels: string[] };
@@ -323,11 +333,17 @@ export interface PageExtras {
   insecure?: boolean;
   /** The page has the whole screen: only a toast shows over it. */
   full?: boolean;
+  /** The buttons over each page Reader is on, and its Aa menu; the address field's button, true while it is open. */
+  readers?: { page: string; close: string; look: ReaderLook }[]; reader?: boolean;
 }
+export interface ReaderChoice { id: string; title: string; on: boolean; dot?: string[] }
+export interface ReaderLook { ink: string; dark: boolean; menu?: { fonts: ReaderChoice[]; widths: ReaderChoice[]; themes: ReaderChoice[]; size: string; shrinks: boolean; grows: boolean } }
 export type Command =
   | { do: "texts" }
   /** `title` done over the page `id`, or the one shown. */
   | { do: "page"; title: string; id?: string; n?: number; on?: boolean; text?: string }
+  /** "close", "menu", "menuClosed" or a pick of the Aa menu's, on the Reader over the page `id`. */
+  | { do: "reader"; id: string; title: string }
   | { do: "openTab"; url: string }
   | { do: "update"; title: string }
   /** Settings ▸ Profiles: choose, rename, delete or page, of the profile `id` (none: Default). */
@@ -345,6 +361,9 @@ export type Command =
   | { do: "iconWanted"; url: string; id?: string }
   | { do: "address"; id?: string; title?: string } | { do: "essentials"; title?: "all" }
   | { do: "linkHandlers"; title: string; url?: string; n?: number }
+  /** "close", or "open" and "remove" the row `n`. */
+  | { do: "apps"; title: string; n?: number }
+  | { do: "notifyMe"; title: string; id?: string; text?: string; url?: string }
   | { do: "blockLists"; title: string; url?: string; on?: boolean }
   /** `title` done to the site `id` kept active: add (`url`), host (`url`), subdomains (`on`), remove; or close. */
   | { do: "keepActive"; title: string; id?: string; url?: string; on?: boolean }

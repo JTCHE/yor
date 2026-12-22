@@ -3,7 +3,7 @@ import Foundation
 /// Arc's confirmation sheet (UI/Windows/AppDialog.swift) on Windows and Linux: what one says, and the Mac's measures for it.
 /// The interface draws it over the window in DialogPalette's colours.
 public struct DesktopDialog: Equatable, Sendable {
-    public enum Icon: String, Codable, Sendable { case mark, application, extensionInstall, envelope, passwordKey, none }
+    public enum Icon: String, Codable, Sendable { case mark, application, extensionInstall, envelope, passwordKey, site, none }
 
     public var title: String
     public var message: String
@@ -98,6 +98,13 @@ public struct DesktopDialog: Equatable, Sendable {
     public static func renameSpace(_ name: String) -> DesktopDialog {
         .init(title: SpaceRenameDialog.title(name), actions: SpaceRenameDialog.actions, icon: .none, input: name, requiresInput: true,
               top: 54.5, inputSpacing: 24, buttonSpacing: 21.5)
+    }
+
+    /// PageCommands.installApp's sheet. `icon`: the site's, a PNG in base64.
+    public static func installApp(_ name: String, icon: String?) -> DesktopDialog {
+        .init(title: L10n.tr("Install Page as App"), message: L10n.tr("It opens in a window of its own, with its own icon in your computer’s menu of apps."),
+              actions: [DialogAction(L10n.tr("Install")), .cancel], icon: icon == nil ? .none : .site, picture: icon, input: name, placeholder: L10n.tr("Name"), requiresInput: true,
+              messageSpacing: 8, inputSpacing: 18, buttonSpacing: 24)
     }
 
     /// SidebarMenus.confirmShare: a link others can open is about to be copied.
