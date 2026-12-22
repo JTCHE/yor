@@ -78,6 +78,9 @@ while ($Queue.Count) {
     }
 }
 
+# The program agents start (docs/mcp.md), with the C runtime inside it: Swift's own clang makes it.
+clang -O2 -fuse-ld=lld -fms-runtime-lib=static "$Repo\desktop\mcp\yor_mcp.c" -o "$Yor\yor-mcp.exe"; Check "clang yor-mcp"
+
 Copy-Item -Recurse "$Repo\desktop\ui\dist" "$Yor\ui"
 # The translator: scripts/fetch-bergamot.sh has its files, their sums and where they are.
 foreach ($File in [regex]::Matches((Get-Content "$Repo\scripts\fetch-bergamot.sh" -Raw), '(?m)^(\S+) ([0-9a-f]{64}) (https://\S+)')) {

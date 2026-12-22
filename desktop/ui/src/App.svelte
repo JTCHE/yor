@@ -3,6 +3,8 @@
   import { t } from "./l10n";
   import { untrack } from "svelte";
   import { fade } from "svelte/transition";
+  import Agents from "./Agents.svelte";
+  import { bannerHeight, bannerOf, mark as markAgents } from "./agents.svelte";
   import BoostEditor from "./BoostEditor.svelte";
   import { boost, look as boostLook, pickMenu } from "./boosts";
   import CommandBar from "./CommandBar.svelte";
@@ -120,7 +122,10 @@
     return last?.bar && !last.floats && last.frame.width >= (tops.length > 1 ? 360 : 320) ? last : undefined;
   });
   /** The room a pane's bar takes above its page. */
-  const barOf = (p: PaneState) => (p.floats ? 0 : barHeight(p.bar));
+  const barOf = (p: PaneState) => (p.floats ? 0 : barHeight(p.bar)) + banner(p.id);
+  /** An agent changes the page's headers: the line that says so is above it, and the page as much lower. */
+  const banner = (id?: string) => bannerOf(shell?.headers?.find((h) => h.page === id));
+  $effect.pre(() => markAgents(shell?.agents));
   /** How far the page goes past the window beside the Library: its bar's end stays in sight. */
   const past = $derived(reveal ? Math.round(Math.max(0, wide + pageWidth(around, wide, tabbed ? width : undefined, inset) - around + inset) * Math.min(1, reveal)) : 0);
   /** What is above the page: contentInset, or the strip with Windows' buttons. */
@@ -289,6 +294,7 @@
   };
   const anyRow = (id: string) => { for (const s of shell?.spaces ?? []) { const hit = find([...s.pinned, ...s.today], id); if (hit) return hit; } return undefined; };
   const row = $derived(space && find([...space.favorites, ...space.pinned, ...space.today], space.selectedTab));
+  const lone = $derived(shell?.panes || shell?.little ? 0 : banner(row?.id));
   /** Add Split View's pane has no page yet. */
   const tab = $derived(row?.url ? row : undefined);
   const panes = $derived(shell?.panes);
@@ -362,6 +368,8 @@
     if (!hole || (panes && !pane)) return undefined;
     return pane ? { x: hole.x + pane.frame.x, y: hole.y + pane.frame.y + bar, w: pane.frame.width, h: pane.frame.height - bar } : { x: hole.x, y: hole.y, w: hole.width, h: hole.height };
   };
+  /** Where the pages are, all of them. */
+  const whole = $derived(hole && { x: hole.x, y: hole.y, w: hole.width, h: hole.height });
   const peekBar = $derived(peek?.bar && !peek.floats), corners = $derived(peekBar ? 0 : peekLook.corner), under = $derived(peekBar ? peekLook.bar : 0);
   const peekHole = $derived.by(() => {
     if (!peek || !peekLanded || peek.easel) return undefined;
@@ -431,7 +439,7 @@
   $effect(() => {
     const box = page, within = frame;
     if (!box || !within) return;
-    void shell?.sidebar, void shell?.floating, void moved, void column, void library, void panes, void over, void stripFree, void corner, void loose, void busy, void shell?.home, void round, void shell?.floatBar?.out;
+    void shell?.sidebar, void shell?.floating, void moved, void column, void library, void panes, void over, void stripFree, void corner, void loose, void busy, void shell?.home, void round, void shell?.floatBar?.out, void shell?.headers, void shell?.handoff, void lone;
     const rects = (which: string) => [...within.querySelectorAll(which)].filter((e) => !e.closest("[inert]")).map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
     const tell = () => {
       const r = unscaled(box), inBar = rects("[data-bar-sites]")[0];
@@ -580,9 +588,10 @@
 {/snippet}
 {#if shell?.little && space}
   <div class={["window", { caption: shell.caption, full }]} style={colours} style:color-scheme="light dark" bind:this={frame} {@attach fingers}>
-    <Little bind:this={littleOver} little={shell.little} easel={shell.easels?.[0]} caption={!!shell.caption} back={shell.back} bar={!!shell.bar} float={shell.floatBar} bind:page {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />
+    <Little bind:this={littleOver} little={shell.little} easel={shell.easels?.[0]} caption={!!shell.caption} back={shell.back} bar={!!shell.bar} line={shell.handoff ? bannerHeight : banner(shell.little.id)} float={shell.floatBar} bind:page {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />
     {#if menu}<Menu {...menu} {send} pick={pickIcon} close={closeMenu} />{/if}
     <PageOver extras={shell.page} {spot} {cover} {send} />
+    <Agents headers={shell.headers} handoff={shell.handoff} {spot} {whole} {cover} {send} />
     {@render captures()}
     {#if menu}<Menu {...menu} {send} pick={pickIcon} close={closeMenu} />{/if}
     {#if shell.bar}<CommandBar bar={shell.bar} dark={shell.little.card} little={shell.little.card ? "card" : "window"} {send} />{/if}
@@ -631,6 +640,7 @@
       ondblclick={() => send({ do: "sidebarResize", title: "reset" })}></div>{/if}
     <main style:background={shell.home?.look.card} style:flex={reveal || passes ? "none" : undefined} style:width={reveal ? `${pageWidth(around, wide, tabbed ? width : undefined, inset)}px` : passes ? `${pageWidth(around, 0, undefined, inset)}px` : undefined}
       style:transform={back.x === 1 && back.y === 1 ? undefined : `scale(${back.x}, ${back.y})`} style:clip-path={mainCut}
+      style:margin-top={lone ? `calc(var(--pageTop) + ${lone}px)` : undefined}
       style:margin-bottom={shell.boost?.shelf ? `calc(var(--contentInset) + ${boostLook.shelf}px)` : undefined}
       style:margin-left={reveal && !right ? `${tabbed ? 0 : Math.max(0, inset - column)}px` : undefined} style:margin-right={reveal && right ? `${tabbed ? 0 : Math.max(0, inset - column)}px` : undefined} class={{ alone: !shell.sidebar, blank: !row, fills: shell.look?.fills, bare: panes || !row || away(row.id) }} bind:this={page} role="presentation" ondragover={overPanes} ondragleave={leavePanes} ondrop={dropOnPanes}>
       {#if shell.home}<Home page={shell.home} bar={shell.home.searching ? shell.bar : undefined} covered={busy} {send} open={(items, x, y, up, end) => (menu = { items, x, y, up, end })} />{/if}
@@ -653,6 +663,7 @@
     {/if}
     {#if shell.boost}{#key shell.boost.editor.id}<BoostEditor above={shell.caption ? buttonsEnd + 6 : 0} editor={shell.boost.editor} width={around} height={tall} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}{/if}
     <PageOver extras={shell.page} {spot} {cover} {send} />
+    <Agents agents={shell.agents} headers={shell.headers} {spot} {whole} {round} {cover} {send} />
     {@render captures()}
     {#if shell.bar && !shell.home?.searching}<CommandBar bar={shell.bar} dark={shell.incognito} {send} />{/if}
     {#if shell.makingSpace}<NewSpace {send} />{/if}

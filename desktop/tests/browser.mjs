@@ -18,6 +18,8 @@ if (!["onboarding_test", "panels_test"].includes(process.env.TEST) && !existsSyn
 export const pages = {};
 export const asked = [];
 export const cookies = {};
+/** The last headers each path was asked for with. */
+export const headers = {};
 /** A video, by ranges as a player asks for it. */
 function film(q, r, data) {
   const [, from, to] = /bytes=(\d+)-(\d*)/.exec(q.headers.range ?? "") ?? [];
@@ -30,6 +32,7 @@ export const opened = [], visits = {};
 const server = createServer((q, r) => {
   const page = pages[q.url];
   asked.push(`${q.headers.host.split(":")[0]}${q.url}`);
+  headers[q.url] = q.headers;
   cookies[asked.at(-1)] = q.headers.cookie ?? "";
   if (q.headers["sec-fetch-mode"] === "navigate") {
     opened.push(asked.at(-1));

@@ -295,6 +295,11 @@ extension Shell {
 
     /// Its page, for the archive, as the window goes; nil when there is nothing to keep.
     func archiveLittle() {
+        // One an agent handed over is none of the person's.
+        if let page = littlePage, let handoff = shared.handoffs[page.id] {
+            littlePage = nil
+            return handoff.windowClosed()
+        }
         guard let page = littlePage, little?.promoted == false else { return }
         store.archiveLittleWindowPage(url: page.url, title: littleTitle, profile: littleProfile)
         littlePage = nil
@@ -303,6 +308,7 @@ extension Shell {
     /// LittleWindowController.promote(to:): its page, live as it is, a Today tab of `wanted` or of the space "Open in" names.
     func promote(to wanted: UUID?) {
         guard let page = littlePage, little?.leaving == false else { return }
+        shared.handoffs[page.id]?.promoted()
         commandBar.close()
         let space = wanted.flatMap { store.space($0) != nil && !store.isIncognito(space: $0) ? $0 : nil } ?? littleTarget
         let window = shared.browserWindow(for: space)

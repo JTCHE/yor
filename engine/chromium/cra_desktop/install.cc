@@ -32,6 +32,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/webui_config_map.h"
 #include "content/public/common/content_switches.h"
+#include "cra_desktop/agents.h"
 #include "cra_desktop/blocking.h"
 #include "cra_desktop/cra_layout.h"
 #include "cra_desktop/cra_view.h"
@@ -79,6 +80,9 @@ class CraParts : public ChromeBrowserMainExtraParts {
       content::WebUIConfigMap::GetInstance().AddWebUIConfig(std::make_unique<TranslatorUIConfig>());
       StartBlocking(profile);
       SetEaselLiveWindow(base::BindRepeating(&CraView::SeenWindow));
+      StartAgents({.page = base::BindRepeating(&CraView::PageAnywhere),
+                   .give = base::BindRepeating(&CraView::GiveBack),
+                   .window = base::BindRepeating(&CraView::AnyWindow)});
       // The live folders' requests are RunFetch's from here.
       ShellLibrary::Get().Send("", R"({"do":"fetches","on":true})");
       ShellLibrary::Get().Send("", R"({"do":"hiddenPage","title":"ready"})");
@@ -301,6 +305,8 @@ void Install() {
   g_is_cra = [](const BrowserWindowInterface* browser) { return CraView::ShowingFor(browser) != nullptr; };
   g_page_window = &CraView::PageWindow;
   g_page_menu_built = &BuildPageMenu;
+  g_menu_comes_up = &MenuComesUp;
+  g_starts_away = &WindowsStartAway;
   g_page_menu_command = &RunPageMenu;
   g_test_copy = base::Environment::Create()->HasVar("CRA_DATA_DIR");
   InstallPageAsks();

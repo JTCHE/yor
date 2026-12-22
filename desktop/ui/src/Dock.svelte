@@ -5,6 +5,8 @@
   import { centring, iconSize, overflows, squeezed, widths } from "./dock";
   import { spaceIdle, tip } from "./hangs";
   import type { Command, Row, ShellState, Space } from "./host";
+  import AgentFace from "./AgentFace.svelte";
+  import { marks as atWork } from "./agents.svelte";
   import SpaceIcon from "./SpaceIcon.svelte";
   import { drag, endDrag } from "./TabRow.svelte";
 
@@ -84,11 +86,11 @@
 <div class={["dock", { tight }]} role="presentation" bind:this={row} bind:clientWidth={room} onwheel={(e) => { if (cut && Math.abs(e.deltaX) > Math.abs(e.deltaY)) e.stopPropagation(); }}>
   {#each spaces as s, i (s.id)}
     <button class={["space", { current: s.id === (tight ? wide : space.id), small: small(s), dot: small(s) || (!s.emoji && !s.symbol && !s.image), dark: space.palette.dark, target: target === s.id, held: held?.moved && held.id === s.id, slides: held?.moved && (held.id !== s.id || held.lands) }]}
-      data-icon="dock {s.id}" {@attach tip(() => ({ text: s.title, badge: profile(s), keys: keys?.[`space${i + 1}`], at: "above", ms: spaceIdle }))} aria-label={s.title} style:translate={shift(s.id, i)} style:width={cells[i] ? `${cells[i]}px` : undefined} style:font-size={cells[i] ? `${iconSize(cells[i])}px` : undefined}
+      data-icon="dock {s.id}" {@attach tip(() => ({ text: atWork.spaces[s.id] ?? s.title, badge: profile(s), keys: keys?.[`space${i + 1}`], at: "above", ms: spaceIdle }))} aria-label={s.title} style:translate={shift(s.id, i)} style:width={cells[i] ? `${cells[i]}px` : undefined} style:font-size={cells[i] ? `${iconSize(cells[i])}px` : undefined}
       onpointerenter={() => (hovered = s.id)} onpointerleave={() => (hovered = undefined)}
       onpointerdown={(e) => press(e, s.id, i)} oncontextmenu={(e) => { e.preventDefault(); menu(s, e.clientX, e.clientY); }}
       ondragover={(e) => over(e, s)} ondragleave={leave} ondrop={(e) => drop(e, s)}
-      onclick={() => { if (just) just = false; else send({ do: "focusSpace", id: s.id }); }}>{#if !small(s) && (s.emoji || s.symbol || s.image)}<SpaceIcon icon={s} size={cells[i] ? Math.min(11, iconSize(cells[i])) : 11} picture={cells[i] ? Math.min(16, Math.floor(cells[i])) : 16} />{/if}</button>
+      onclick={() => { if (just) just = false; else send({ do: "focusSpace", id: s.id }); }}>{#if !small(s) && (s.emoji || s.symbol || s.image)}<SpaceIcon icon={s} size={cells[i] ? Math.min(11, iconSize(cells[i])) : 11} picture={cells[i] ? Math.min(16, Math.floor(cells[i])) : 16} />{/if}{#if atWork.spaces[s.id]}<i class="agent" role="img" aria-label={atWork.spaces[s.id]}><AgentFace side={8} still /></i>{/if}</button>
   {/each}
 </div>
 
@@ -109,6 +111,8 @@
   .tight .space:hover { background: none; opacity: 1; }
   .dot.dark::after { background: rgb(255 255 255 / 0.18); }
   .dot.dark.current::after { background: rgb(255 255 255 / 0.5); }
+  .agent { position: absolute; right: 0; bottom: 0; }
+  .space:has(.agent) { position: relative; }
   .space.target { background: var(--hover); opacity: 1; filter: none; }
   /* The ones it passes give their place in 0.2 s; let go, it slides into its own in 0.15. */
   .slides { transition: translate 0.2s ease-out; }

@@ -5,6 +5,7 @@
 #define unsetenv(name) _putenv_s(name, "")
 #include <windows.h>
 #include <dpapi.h>
+#include <process.h>
 static void usleep(double us) { Sleep(static_cast<DWORD>(us / 1000)); }
 using useconds_t = double;
 #else
@@ -2323,6 +2324,7 @@ void Update(const std::string& what) {
 #include "reading_checks.inc"
 #include "extension_checks.inc"
 #include "developer_checks.inc"
+#include "agents_checks.inc"
 #include "container_checks.inc"
 #include "follow_checks.inc"
 #include "address_checks.inc"
@@ -2333,6 +2335,8 @@ int main(int argc, char** argv) {
 #ifdef _WIN32
   if (mode == "protect" && argc > 2) return Protect(argv[2]);
   if (mode == "trust" && argc > 2) return Trust(argv[2]);
+  // An agent: a program of Windows' that starts yor-mcp, with its own input and output.
+  if (mode == "start" && argc > 2) return static_cast<int>(_spawnv(_P_WAIT, argv[2], argv + 2));
 #endif
 #ifndef _WIN32
   if (mode == "moved" && argc > 2) {
@@ -2342,7 +2346,7 @@ int main(int argc, char** argv) {
   }
 #endif
   const bool syncs = mode.starts_with("sync-") && argc > 2;
-  Expect(syncs || mode == "update" || mode == "sidebar" || mode == "easels" || mode.starts_with("translate") || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || mode == "system" || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || mode == "sleep" || (mode == "places" && argc > 2) || mode == "onboarding" || mode == "panels" || mode == "french" || mode == "other",
+  Expect(syncs || mode == "update" || mode == "sidebar" || mode == "easels" || mode.starts_with("translate") || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || (mode == "agents" && argc > 2) || mode == "system" || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || mode == "sleep" || (mode == "places" && argc > 2) || mode == "onboarding" || mode == "panels" || mode == "french" || mode == "other",
          "usage: shell_test make|check|live|live-again|archive|import|kept|sleep|sidebar|easels|translate|translate-again|reading|places <ids>|onboarding|french|other");
   if (mode == "sidebar") std::ofstream(std::string(getenv("CRA_DATA_DIR")) + "/quick-action-scripts.json") << R"({"hop": "return 'https://example.org/hop/' + args[0];"})";
   Expect(!Send("{\"do\":\"reopenTab\"}"), "no command before the start");
@@ -2376,7 +2380,7 @@ int main(int argc, char** argv) {
     std::printf("shell_test archive: ok\n");
     return 0;
   }
-  if (syncs || mode == "sidebar" || mode == "easels" || mode.starts_with("translate") || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || mode == "system" || mode == "import" || mode == "kept" || mode == "sleep" || mode == "places" || mode == "onboarding" || mode == "panels") {
+  if (syncs || mode == "sidebar" || mode == "easels" || mode.starts_with("translate") || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || mode == "agents" || mode == "system" || mode == "import" || mode == "kept" || mode == "sleep" || mode == "places" || mode == "onboarding" || mode == "panels") {
     if (syncs) {
       Sync(mode, argv[2]);
     } else if (mode == "sidebar") {
@@ -2393,6 +2397,8 @@ int main(int argc, char** argv) {
       System();
     } else if (mode == "containers") {
       Containers();
+    } else if (mode == "agents") {
+      Agents(argv[2]);
     } else if (mode == "extensions") {
       Extensions();
     } else if (mode == "easels") {

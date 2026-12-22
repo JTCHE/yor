@@ -152,6 +152,9 @@ inline bool (*g_out_of_sight)(const views::View* view) = nullptr;
 // Where a new window goes; false: where Chrome puts it.
 inline bool (*g_window_place)(const BrowserWindowInterface* browser, gfx::Rect* bounds) = nullptr;
 
+// Whether a new window opens put away: an agent wanted the browser, not the person.
+inline bool (*g_starts_away)() = nullptr;
+
 // The window was asked to close, before its pages are.
 inline void (*g_window_closing)(BrowserWindowInterface* browser) = nullptr;
 
@@ -209,6 +212,8 @@ inline constexpr int kMenuOpenLinkLittleWindow = 56702;
 inline constexpr int kMenuCaptureImage = 56703;
 inline constexpr int kMenuTranslatePage = 56704;
 inline constexpr int kMenuTranslateSelection = 56705;
+// Whether it comes up at all: not for an agent's click.
+inline bool (*g_menu_comes_up)(content::WebContents* contents) = nullptr;
 inline void (*g_page_menu_built)(content::WebContents* contents, const content::ContextMenuParams& params, ui::SimpleMenuModel* model) = nullptr;
 inline bool (*g_page_menu_command)(content::WebContents* contents, const content::ContextMenuParams& params, int command) = nullptr;
 

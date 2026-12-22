@@ -4,7 +4,7 @@ import Foundation
 /// the desktop app does is listed: a switch with no effect would be a lie.
 public enum DesktopSettings {
     public enum Page: String, CaseIterable, Codable, Sendable {
-        case sync, general, profiles, addressBar, sidebar, pages, appIcon, commandBar, previews, behavior, newTabs, views, containers, extensions, shortcuts, about, environment, reports, privacy
+        case sync, general, profiles, addressBar, sidebar, pages, appIcon, commandBar, previews, behavior, newTabs, views, containers, extensions, shortcuts, about, environment, reports, privacy, agents
 
         /// The tab it is, or is listed in.
         public var tab: SettingsTab {
@@ -18,6 +18,7 @@ public enum DesktopSettings {
             case .shortcuts: .shortcuts
             case .about, .environment, .reports: .system
             case .privacy: .privacy
+            case .agents: .ai
             }
         }
 
@@ -26,7 +27,7 @@ public enum DesktopSettings {
             case .sync, .general, .profiles: tab.title
             // The Mac's page is Reports; there are none here but this.
             case .reports: L10n.tr("Performance")
-            case .addressBar, .sidebar, .pages, .appIcon, .about, .environment, .commandBar, .previews, .behavior, .newTabs, .views, .containers: listed?.title ?? tab.title
+            case .addressBar, .sidebar, .pages, .appIcon, .about, .environment, .commandBar, .previews, .behavior, .newTabs, .views, .containers, .agents: listed?.title ?? tab.title
             case .privacy, .extensions, .shortcuts: tab.title
             }
         }
@@ -294,7 +295,7 @@ public enum DesktopSettings {
         // Its lists are DesktopContainers'.
         case .containers: [(nil, ["tabContainersEnabled"])]
         // DesktopProfiles, DesktopExtensionList and DesktopAppIcon have their cards.
-        case .profiles, .extensions, .shortcuts, .appIcon: []
+        case .profiles, .extensions, .shortcuts, .appIcon, .agents: []
         // DesktopPerformance's.
         case .reports: []
         }

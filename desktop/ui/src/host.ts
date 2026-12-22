@@ -216,7 +216,7 @@ export interface TranslationSettings { installed: TranslationRow[]; always: Tran
 export interface NotifyMeState { page: string; lookFor: string; interval: string; often: { id: string; title: string }[]; watched: boolean; problem?: string }
 export interface WatchesState { rows: { id: string; name: string; lookFor: string; interval: string; what: string; status: string; checking?: boolean }[]; often: { id: string; title: string }[] }
 export interface LinkHandlersState { groups: { id: string; name?: string; rows: { n: number; host: string; detail: string; scheme: string; tip: string }[] }[] }
-export interface SettingsState {
+export interface SettingsState { agents?: AgentSettings;
   /** What the search finds, once something is typed; and the row a pick went to, lit for a moment. */
   found?: FoundSetting[]; lit?: { row: string; n: number };
   /** Block lists ▸ Advanced…, while it is open. */
@@ -251,6 +251,7 @@ export interface UpdateState {
   progress?: number; label?: string; notes?: string[];
 }
 export interface ShellState {
+  agents?: AgentsState; headers?: HeaderBanner[]; handoff?: HandoffBanner;
   /** The language Cra is in, none for English; and once, when asked (`texts`), its translations (l10n.ts). */
   language?: string; texts?: Record<string, string>;
   window: string; incognito: boolean;
@@ -408,6 +409,21 @@ export interface LittleState {
   menu?: { id: string; title: string; emoji: string; fill: string; ink: string }[]; extensions: { id: string; name: string; icon?: string }[]; extensionsOpen: boolean;
   download?: Download; backKeys?: string; copyKeys?: string; floats?: boolean; /** The page's profile, once there are several, and its menu. */ profile?: string; profiles?: { id?: string; name: string; on: boolean }[];
 }
+/** What an agent shows over the pages and in the sidebar (AgentsPills.swift). */
+export interface AgentPill { /** None: the window's one, over all of them. */ page?: string; text: string; /** Only the face. */ face: boolean; title: string; keys: string[] }
+/** `x` and `y` in the page's CSS pixels, `zoom` of the window's to one, `ms` to get there. */
+export interface AgentCursor { page: string; x: number; y: number; zoom: number; ms: number; look: number[]; scrolls: number; presses: number; turn: number }
+export interface AgentCard { tab: string; text: string; click: "open" | "handoff" | "takeOver" }
+export interface AgentsState { pills: AgentPill[]; cursors: AgentCursor[]; glow?: { page: string; steps: number }; faces: string[]; mark?: string; spaces: { id: string; tip: string }[]; cards: AgentCard[] }
+/** `texts`: at each width, the longest first; `small`: only its thin line is left. */
+export interface HeaderBanner { page: string; texts: string[]; tip: string; paused: boolean; conflict: boolean; small: boolean }
+export interface HandoffBanner { origin: string; warning: string; reason?: string; tip: string; button?: string; buttonTip?: string; prominent: boolean }
+export interface AgentTile { id: string; name: string; state: "current" | "outdated" | "unreadable" | "absent"; installed: boolean; word: string; tip: string; popular: boolean }
+export interface AgentSettings {
+  on: boolean; failure?: string; line: string; names: string[]; more: number; allProfiles: boolean; profiles: { id?: string; name: string; on: boolean; colours: string[] }[]; profilesLine: string; profilesNote?: string;
+  tiles: AgentTile[]; message?: string; failed: boolean; command: { name: string; word: string; current: boolean; message?: string; failed: boolean };
+  answered: { id: string; title: string; detail: string; tip?: string; path: boolean }[]; answeredNote?: string;
+}
 export interface PeekState {
   id: string; url: string; title: string; phase: "finding" | "opening" | "shown" | "asking" | "leaving"; origin?: number[]; target?: number[];
   hold?: { call: boolean; help: string }; press?: { control: string; n: number }; bar?: PaneBarState; floats?: boolean; easel?: boolean; fill: string; ink: string;
@@ -466,6 +482,8 @@ export type Command =
   | { do: "glass"; on: boolean; dark: boolean } | { do: "glassPanels"; at: number[][]; corners: number[] }
   /** `title` done over the page `id`, or the one shown. */
   | { do: "page"; title: string; id?: string; n?: number; on?: boolean; text?: string }
+  /** Pressed on an agent's pill, card or line, of the page `id`; or in Settings ▸ AI ▸ Agents, for the agent `name` or the profile `id`. */
+  | { do: "agents"; title: string; id?: string; name?: string; on?: boolean }
   /** "close", "menu", "menuClosed" or a pick of the Aa menu's, on the Reader over the page `id`. */
   | { do: "reader"; id: string; title: string }
   | { do: "openTab"; url: string }

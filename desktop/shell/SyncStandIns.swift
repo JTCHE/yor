@@ -56,7 +56,11 @@ import Glibc
 
 /// The names BundleDirectory.swift calls its reads and writes by, beside its own methods of the same names.
 enum Darwin {
-    static func write(_ fd: Int32, _ bytes: UnsafeRawPointer?, _ count: Int) -> Int { Glibc.write(fd, bytes, count) }
+    /// To a socket whose other end is gone: an error, not a signal that ends the program.
+    static func write(_ fd: Int32, _ bytes: UnsafeRawPointer?, _ count: Int) -> Int {
+        let sent = Glibc.send(fd, bytes, count, Int32(MSG_NOSIGNAL))
+        return sent < 0 && errno == ENOTSOCK ? Glibc.write(fd, bytes, count) : sent
+    }
     typealias stat = Glibc.stat
     static func read(_ fd: Int32, _ bytes: UnsafeMutableRawPointer?, _ count: Int) -> Int { Glibc.read(fd, bytes, count) }
 }

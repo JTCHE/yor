@@ -28,6 +28,8 @@ podman run --rm --init --network none --userns=keep-id -e HOME=/tmp -e CONFIG="$
   # What it loads from the toolchain, and what those load.
   LD_LIBRARY_PATH="$runtime" ldd "$lib" | sed -n "s|.* => \($runtime/[^ ]*\) .*|\1|p" | while read -r each; do install -m 755 "$each" /yor/; done
   mv /yor/libYorShell.so.new /yor/libYorShell.so
+  # The program agents start (docs/mcp.md).
+  clang -O2 -Wall -Wextra -Werror desktop/mcp/yor_mcp.c -o /yor/yor-mcp -ldl
   readelf -d /yor/libYorShell.so | grep -E "RUNPATH|RPATH"
   LD_LIBRARY_PATH= ldd /yor/libYorShell.so | { ! grep "not found"; }
   # Only libraries every desktop has, and no newer glibc than Ubuntu 22.04 has.

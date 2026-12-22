@@ -14,14 +14,14 @@ enum MCPCommandLineSetup {
     /// cra, or cra-dev for the development build.
     static var command: String { MCPCommandLineInstall.commandName(bundleIdentifier: Bundle.main.bundleIdentifier) }
     static var executable: String { Bundle.main.executablePath ?? CommandLine.arguments[0] }
-    static var skill: String { MCPCommandLine.skill(command: command) }
+    static var skill: String { MCPBrand.words(MCPCommandLine.skill(command: command)) }
 
     struct Report: Equatable {
         var ok: Bool
         var message: String
     }
 
-    private static var scriptURL: URL { home.appendingPathComponent(MCPCommandLineInstall.binFolder).appendingPathComponent(command) }
+    private static var scriptURL: URL { home.appendingPathComponent(MCPCommandLineInstall.binFolder).appendingPathComponent(MCPCommandLineInstall.fileName(command: command)) }
 
     private static func skillFolders() -> [MCPCommandLineInstall.SkillFolder] {
         MCPCommandLineInstall.skillFolders(command: command) { FileManager.default.fileExists(atPath: home.appendingPathComponent($0).path) }

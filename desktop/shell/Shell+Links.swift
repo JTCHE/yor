@@ -17,6 +17,8 @@ extension Shell {
         pageTurn.peeksPopup = nil
         if select, let opener, opener == peeksPopup, store.item(opener) != nil { return openPeek(url, from: opener) }
         // A link in a Peek leaves it, for a tab below the one the Peek waits on (PeekTrigger.leavesPeek).
+        // A page an agent works in out of sight, or beside the person's, opens nothing in front of them (MCPServer.keepsPagesTabBehind).
+        let select = select && opener.map { MCPServer.shared.keepsPagesTabBehind($0, onScreen: agents.visibleTabIDs.contains($0)) } != true
         let source = opener.map { peeks[$0]?.source ?? $0 }.flatMap { store.item($0) == nil ? nil : $0 }
         let space = store.focusedSpaceID, standalone = isStandalone(space)
         let (slot, grouped) = source.map {
@@ -30,6 +32,7 @@ extension Shell {
             openedBehind(tab)
         }
         shared.holders[tab] = window
+        if let opener { shared.agentOpeners[tab] = opener }
         return tab
     }
 

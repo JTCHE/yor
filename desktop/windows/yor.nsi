@@ -332,6 +332,10 @@ Section "Yor" Main
   ${EndIf}
   ; Opened again meanwhile?
   Call AskToClose
+  ; The programs agents started hold files here, and start again by themselves.
+  nsExec::Exec 'taskkill /F /IM yor-mcp.exe'
+  Pop $R0
+  ClearErrors
   ; Windows' antivirus reads the new files for a while, and a folder with an open file in it can't be renamed.
   StrCpy $R0 0
   ${Do}
@@ -550,6 +554,9 @@ Function un.DeleteData
 FunctionEnd
 
 Section Uninstall
+  nsExec::Exec 'taskkill /F /IM yor-mcp.exe'
+  Pop $0
+  ClearErrors
   ${IfNot} ${FileExists} "$INSTDIR\${MARK}"
     MessageBox MB_OK|MB_ICONSTOP "$(NotYorsFolder)" /SD IDOK
     SetErrorLevel 2

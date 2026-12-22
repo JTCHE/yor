@@ -53,6 +53,10 @@ int cra_shell_key(const char* window, int code, int modifiers, int phase);
 // Runs the shell's timers and queued work that are due. Returns the seconds until the next call is needed.
 double cra_shell_pump(void);
 
+// The whole run of yor-mcp (desktop/mcp/yor_mcp.c), the program agents start, with its own words. It ends the program, or gives the
+// status to end it with. Nothing else of this file is called there.
+int cra_shell_agent(int count, const char* const* words);
+
 // Writes what is still unsaved. Call before the process ends.
 void cra_shell_stop(void);
 

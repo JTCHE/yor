@@ -108,6 +108,11 @@ class CraView : public views::WebView,
   // One of the windows a person can see now, or none.
   static aura::Window* SeenWindow();
 
+  // For an agent (agents.h): a tab's page, a page a window gives back, and a window, in sight if there is one.
+  static content::WebContents* PageAnywhere(const std::string& id);
+  static std::unique_ptr<content::WebContents> GiveBack(const std::string& id);
+  static aura::Window* AnyWindow();
+
   // A closing Peek's page, for the interface to move.
   static scoped_refptr<base::RefCountedMemory> PeekPicture(const std::string& id);
   // Whether the shell opens the page's link to `url` itself, in a Peek or elsewhere. `how` Chrome would: "link" in its own
@@ -283,7 +288,7 @@ class CraView : public views::WebView,
   // `clicked`: the click that opened it counts as one in it.
   content::WebContents* AddPage(TabStripModel& model, const std::string& url, bool show, bool clicked = false, const std::pair<std::string, int>* state = nullptr);
   // The page of the shell's tab `id`, muted if the tab is; null while its profile loads.
-  content::WebContents* AddTab(const Tabs& tabs, const std::string& id);
+  content::WebContents* AddTab(const Tabs& tabs, const std::string& id, bool empty = false);
   Page* PageFor(const std::string& id);
   Page* PageFor(content::WebContents* contents);
   content::WebContents* ContentsOf(const std::string& id);

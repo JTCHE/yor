@@ -10,7 +10,7 @@ import Testing
     private static let ids: [String] = rows(AppSettings()).filter { $0.button == nil && $0.buttons == nil }.map(\.id)
 
     @Test func everyPageOfSwitchesHasRows() {
-        for page in DesktopSettings.Page.allCases where ![.shortcuts, .profiles, .extensions, .appIcon, .reports].contains(page) {
+        for page in DesktopSettings.Page.allCases where ![.shortcuts, .profiles, .extensions, .appIcon, .reports, .agents].contains(page) {
             // Design ▸ Address bar is there with the toolbar.
             #expect(!DesktopSettings.sections(page, DesktopSettings.unfolded(AppSettings())).flatMap(\.rows).isEmpty)
         }
@@ -102,8 +102,8 @@ import Testing
     /// SettingsTab's order and names, and its pages down the left of a tab that has them.
     @Test func tabsAreTheMacs() {
         let tabs = DesktopSettings.tabs()
-        #expect(tabs.map(\.title) == ["Cra", "General", "Profiles", "Design", "Tabs & Links", "Shortcuts", "System", "Privacy", "Extensions"])
-        #expect(tabs.map { $0.pages.map(\.title) } == [[], [], [], ["Sidebar", "Pages", "App icon", "Command bar"], ["Previews", "Behavior", "New tabs", "Views", "Containers"], [], ["About", "Environment", "Performance"], [], []])
+        #expect(tabs.map(\.title) == ["Cra", "General", "Profiles", "Design", "Tabs & Links", "AI", "Shortcuts", "System", "Privacy", "Extensions"])
+        #expect(tabs.map { $0.pages.map(\.title) } == [[], [], [], ["Sidebar", "Pages", "App icon", "Command bar"], ["Previews", "Behavior", "New tabs", "Views", "Containers"], ["Agents"], [], ["About", "Environment", "Performance"], [], []])
         #expect(DesktopSettings.tabs(fullName: "Ada Lovelace").first?.title == "Ada")
         #expect(DesktopSettings.tabs(toolbar: true)[3].pages.map(\.title) == ["Address bar", "Sidebar", "Pages", "App icon", "Command bar"])
         #expect(DesktopSettings.Page.allCases.allSatisfy { page in DesktopSettings.tabs(toolbar: true).contains { $0.id == page.tab.rawValue && ($0.first == page || $0.pages.contains { $0.id == page }) } })

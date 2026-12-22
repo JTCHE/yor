@@ -17,6 +17,8 @@ copy("dictionaries") {
 
 source_set("cra_desktop") {
   sources = [
+    "agents.cc",
+    "agents.h",
     "app_icon.cc",
     "app_icon.h",
     "blocking.cc",
@@ -157,6 +159,7 @@ source_set("cra_desktop") {
     "//chrome/browser:certificate_viewer",
     "//chrome/browser:icon_manager",
     "//chrome/browser:shell_integration",
+    "//chrome/browser/sessions",
     "//chrome/browser/themes",
     "//chrome/browser/translate",
     "//chrome/browser/search_engines",
@@ -226,6 +229,7 @@ source_set("cra_desktop") {
     "//services/network/public/mojom",
     "//skia",
     "//sql",
+    "//third_party/blink/public/common",
     "//ui/accessibility",
     "//ui/aura",
     "//ui/base",

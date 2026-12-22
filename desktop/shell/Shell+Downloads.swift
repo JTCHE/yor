@@ -99,7 +99,9 @@ extension Shell {
             let report = DesktopDownloads.Report(id: UInt32(truncatingIfNeeded: n), state: state, name: name, path: command.path ?? "", url: command.url ?? "",
                                                  received: Int64(command.x ?? 0), total: Int64(command.y ?? 0))
             if state == .complete, !report.path.isEmpty { FilesOnDisk.shared.learn([report.path: .here]) }
+            let known = downloads.live.contains { $0.id == report.id }
             if downloads.report(report, now: Date()) { saveDownloads() }
+            shared.agentsHear(download: report.id, state: command.state ?? "", first: !known, from: command.id)
             // Of a Little Window's page: its card there.
             if let page = command.id, let shell = shared.littles.first(where: { $0.littlePage?.id == page }) {
                 let running = downloads.live.contains { $0.id == report.id && $0.running }
@@ -108,6 +110,7 @@ extension Shell {
         case .downloadRemoved:
             guard let n = command.n else { return false }
             downloads.removed(UInt32(truncatingIfNeeded: n))
+            shared.agentsHear(download: UInt32(truncatingIfNeeded: n), state: "removed", first: false, from: nil)
         case .downloadStarted:
             guard let x = command.x, let y = command.y, little == nil else { return false }
             let n = downloadsMoment.next()

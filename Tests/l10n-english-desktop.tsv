@@ -157,3 +157,14 @@ Packages/CraCore/Sources/CraCore/DesktopPerformance.swift	Yor %@, Chromium %@, u
 Packages/CraCore/Sources/CraCore/DesktopPerformance.swift	Main thread: %@ freezes ≥250 ms (%@ ≥1 s, %@ ≥2 s), longest %@; p99 pass %@	Copy Summary’s text, in English as on the Mac
 Packages/CraCore/Sources/CraCore/DesktopPerformance.swift	Tabs: %@, %@ loaded, %@ asleep, %@ window%@	Copy Summary’s text, in English as on the Mac
 Packages/CraCore/Sources/CraCore/DesktopPerformance.swift	page load: median %@, p95 %@ (%@)	Copy Summary’s text, in English as on the Mac
+desktop/shell/AgentsLaunch.swift	APPIMAGE	an environment variable
+desktop/shell/AgentsLaunch.swift	Yor	the app's name
+desktop/shell/AgentsPage.swift	The page is gone.	an agent's error, in English as every tool's
+desktop/shell/AgentsPage.swift	Page.captureScreenshot	a DevTools method
+desktop/shell/AgentsPills.swift	Ctrl	a key's name
+desktop/shell/AgentsPills.swift	mcp pill shows: %@	a log line
+desktop/shell/AgentsPills.swift	mcp pill: Take Over	a log line
+desktop/shell/AgentsPipes.swift	Windows didn't say who is signed in.	the doctor command's answer to an agent, in English
+desktop/shell/Shell+Agents.swift	Yor	the app's name
+desktop/shell/Shell+Agents.swift	its window	a log line
+desktop/shell/Shell+Agents.swift	Default	a profile's folder

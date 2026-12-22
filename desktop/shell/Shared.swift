@@ -39,6 +39,19 @@ final class Shared {
     @ObservationIgnored var sleep = DesktopTabSleep()
     @ObservationIgnored var pressure = PerfSystemSample.Pressure.normal
     @ObservationIgnored var reclaims = 0
+    /// What agents drive (Shell+Agents.swift): the app as their server knows it, the tab whose page opened each page, each page's
+    /// zoom, the questions the engine has yet to answer, and the pages handed to the person.
+    @ObservationIgnored lazy var agentsApp = AppDelegate(self)
+    /// A browser yor-mcp opened, which the person hasn't used.
+    @ObservationIgnored var launchedByAgent = false
+    @ObservationIgnored var agentDownloads: [UInt32: UUID] = [:]
+    @ObservationIgnored var agentOpeners: [UUID: UUID] = [:]
+    @ObservationIgnored var agentZoom: [UUID: Double] = [:]
+    @ObservationIgnored var agentAnswers: [UUID: (String?, String?) -> Void] = [:]
+    /// Goes up as something its settings show changed on the disk, and what the last Install of the command said.
+    var agentTurns = 0
+    var agentCommandReport: MCPCommandLineSetup.Report?
+    @ObservationIgnored var handoffs: [UUID: LittleWindowController] = [:]
     @ObservationIgnored var keptActive: [String: Set<String>] = [:]
     /// What pages were asked, by number (Shell+Boosts.swift).
     @ObservationIgnored var asks: [Int: (String) -> Void] = [:]
@@ -411,6 +424,7 @@ final class Shared {
                         shell.settleContainers(active: id == active)
                         shell.settleMedia()
                         shell.settleUpdate(active: id == active)
+                        shell.agents.pills.settle()
                     }
                     shell.settleToolbar()
                     return shell.state
@@ -456,6 +470,7 @@ final class Shared {
     }
 
     func stop() {
+        stopAgents()
         LiveFolderManager.shared.stop()
         PageWatchService.shared.stop()
         for shell in windows.values {

@@ -40,7 +40,8 @@ podman run --rm --init --network none --userns=keep-id --security-opt label=disa
   # The AppImage: the folder, a launcher and an icon, behind the runtime that mounts it.
   dir=/tmp/Yor.AppDir; mkdir $dir; cp -r /stage/opt/yor $dir/yor; cp /stage/usr/share/icons/hicolor/256x256/apps/yor.png $dir/yor.png; ln -s yor.png $dir/.DirIcon
   sed "s|@PROGRAM@|AppRun|" /linux/yor.desktop > $dir/yor.desktop
-  printf "#!/bin/sh\nexec \"\$(dirname \"\$(readlink -f \"\$0\")\")/yor/yor-browser\" \"\$@\"\n" > $dir/AppRun; chmod 755 $dir/AppRun
+  # An agent starts the AppImage itself as its helper, whose own place is only there while one runs.
+  printf "#!/bin/sh\nhere=\"\$(dirname \"\$(readlink -f \"\$0\")\")\"\ncase \"\$1\" in --mcp|--cli) for each in \"\$here\"/*/*/yor-mcp; do exec \"\$each\" \"\$@\"; done ;; esac\nexec \"\$here/yor/yor-browser\" \"\$@\"\n" > $dir/AppRun; chmod 755 $dir/AppRun
   mksquashfs $dir /tmp/fs -root-owned -noappend -comp zstd -Xcompression-level 15 -quiet -no-progress
   cat /runtime /tmp/fs > "/out/Yor-$VERSION-x86_64.AppImage"; chmod 755 "/out/Yor-$VERSION-x86_64.AppImage"'
 # GitHub renames a file with a ~ in it.
