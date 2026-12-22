@@ -25,6 +25,10 @@
   <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/github/license/crabrowser/cra"></a>
 </p>
 
+> **This fork brings Cra to Linux and Windows.** It is not an official Cra release. See
+> [Linux and Windows](#linux-and-windows) for what works; everything else on this page is about Cra for Mac and iPhone, from
+> [crabrowser/cra](https://github.com/crabrowser/cra).
+
 <p align="center">
   <a href="https://youtu.be/6S7i6Ilytaw"><img src="docs/screenshots/cra-1-0-video.jpg" alt="This is Cra 1.0, a one-minute video of Cra" width="760"></a><br>
   <sub><a href="https://youtu.be/6S7i6Ilytaw">Watch the Cra 1.0 video</a></sub>
@@ -187,6 +191,29 @@ Cra for iPhone, the open-source take on Arc Search, is free on the
 [TestFlight beta](https://testflight.apple.com/join/e7SdnNEr) first. It needs iOS 17; Browse for Me
 and Summarize run on the iPhone's own Apple Intelligence. Its code is in [`iOS/`](iOS) and its
 status in [docs/ios-parity.md](docs/ios-parity.md).
+
+## Linux and Windows
+
+The same sidebar, spaces and command bar, on a Chromium with Cra's own bridge. The decisions come from the Mac's Swift code
+(`CraCore` and many of the app's own files); the interface is redrawn in Svelte from the Mac's measurements.
+
+| | Linux | Windows |
+|---|---|---|
+| State | Runs; first alpha being prepared | Being built; not yet tried on a real PC |
+| Spaces, pinned tabs, folders, favorites, archive, command bar | ✅ | Same code, to be tried |
+| Split View, Peek, Little Windows, Picture in Picture | ✅ approximate in places | Same code, to be tried |
+| Extensions, ad blocking, downloads, incognito windows | ✅ | Same code, to be tried |
+| Import from other browsers | ✅ | To be tried; passwords not yet |
+| Netflix, Disney+ and other DRM streaming | Not tried yet | Not tried yet |
+| Boosts, Easels, live folders, tab containers | Not yet | Not yet |
+| Automatic updates | Not yet | Not yet |
+
+Alphas will be on this fork's [releases page](https://github.com/dodolereporter/cra-windows-linux/releases), named
+`desktop-v…`: `.deb`, `.rpm`, an Arch package and an AppImage for Linux, and an installer for Windows. They are for testing: expect bugs,
+and keep your other browser.
+
+To build it, see [docs/windows-linux-plan.md](docs/windows-linux-plan.md) and [docs/windows-engine.md](docs/windows-engine.md)
+(both in French).
 
 ## Build from source
 
