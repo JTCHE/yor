@@ -56,7 +56,7 @@
           {#each lists.custom as r (r.id)}{@render row(r)}{/each}
           {#if adding}
             <div class="row"><input class="text fill" aria-label={t("List address")} placeholder="https://example.com/list.txt" spellcheck="false" bind:value={address} {@attach focus} onkeydown={(e) => { if (e.key === "Enter") add(); }} />
-              <button onclick={() => (adding = false)}>{t("Cancel")}</button><button class="main" disabled={!address.trim()} onclick={add}>{t("Add")}</button></div>
+              <button onclick={() => act("file")}>{t("Choose File…")}</button><button onclick={() => (adding = false)}>{t("Cancel")}</button><button class="main" disabled={!address.trim()} onclick={add}>{t("Add")}</button></div>
           {/if}
         </div>
       {/if}

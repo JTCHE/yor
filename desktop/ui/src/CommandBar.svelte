@@ -7,6 +7,7 @@
   import look from "./address.json";
   import BarField from "./BarField.svelte";
   import Favicon from "./Favicon.svelte";
+  import { moves } from "./motion";
   import type { Bar, BarRow, Command } from "./host";
   import Icon, { type IconName } from "./Icon.svelte";
 
@@ -24,13 +25,28 @@
     at = { left: anchor.x, top: anchor.y, width: Math.max(0, Math.min(Math.min(Math.max(text, s.fieldMin), s.fieldMax) + s.chrome, innerWidth - anchor.x - s.margin)), field: s.input };
   };
   const panel = $derived(look[bar.over ?? "sidebar"]);
-  let list = $state<HTMLElement>();
+  let list = $state<HTMLElement>(), panelBox = $state<HTMLElement>();
+  // [CommandBarView.scopeChanged] Into a scope and out of it the bar dips, and a site's colour washes over it.
+  let turns = $state(0), wash = $state.raw<{ color: string }>();
+  let was = !!(() => bar)().scope;
+  $effect(() => {
+    if (!!bar.scope === was) return;
+    was = !!bar.scope;
+    if (!moves()) return;
+    turns += 1;
+    wash = bar.scopeLook?.highlight ? { color: bar.scopeLook.highlight } : undefined;
+    if (!wash) return;
+    const over = setTimeout(() => (wash = undefined), 1300);
+    return () => clearTimeout(over);
+  });
   $effect(() => { list?.children[bar.selected]?.scrollIntoView?.({ block: "nearest" }); });
 </script>
 
 <div class="veil" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) send({ do: "barClose" }); }}>
-  <div class={["bar", little, at && `at ${bar.over}`]} {@attach hang} role="dialog" aria-label={t("Command Bar")} style:color-scheme={dark ? "dark" : undefined} style:--selection={bar.selection} style:--fieldSelection={bar.fieldSelection} style:--places={bar.places}
+  {#if wash}{#key wash}<i class={["glow", little, at && `at ${bar.over}`]} style:left={at && `${at.left}px`} style:top={at && `${at.top}px`} style:width={at && `${at.width}px`} style:height="{panelBox?.offsetHeight ?? 0}px" style:--wash={wash.color}></i>{/key}{/if}
+  <div class={["bar", little, at && `at ${bar.over}`, { dips: turns % 2 === 1, again: turns > 0 && turns % 2 === 0 }]} bind:this={panelBox} {@attach hang} role="dialog" aria-label={t("Command Bar")} style:color-scheme={dark ? "dark" : undefined} style:--selection={bar.selection} style:--fieldSelection={bar.fieldSelection} style:--places={bar.places} style:background-color={bar.scopeLook?.fill} style:--pill={bar.scopeLook?.pill}
     style:left={at && `${at.left}px`} style:top={at && `${at.top}px`} style:width={at && `${at.width}px`} style:--field={at && `${at.field}px`} style:--text={at?.text !== undefined ? `${at.text}px` : undefined} style:--rowsTop="{panel.top}px" style:--rowsEnd="{panel.bottom}px" style:--round="{panel.corner}px">
+    {#if wash}{#key wash}<i class="wash" style:--wash={wash.color}></i>{/key}{/if}
     <div class="field">
       <span class="lead"><Icon name="search" size={18} line={1.8} /></span>
       {#if bar.scope}<span class="scope">{bar.scope}</span>{/if}
@@ -81,7 +97,21 @@
   .at .lead > :global(svg) { width: 14px; height: 14px; }
   .bar.toolbar .lead { left: calc(var(--text) + 4px); }
   .bar.toolbar .field { padding: 0 14px 0 calc(var(--text) + 32px); }
-  .scope, .pill { padding: 0 9px; border-radius: 4px; height: 24px; line-height: 24px; background: light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.13)); white-space: nowrap; }
+  .scope { flex: none; margin-right: 1px; padding: 0 10.5px; height: 23px; border-radius: 11.5px; font: 600 13px/23px var(--font); color: #fff; background: var(--pill); box-shadow: 0 0 16px color-mix(in srgb, var(--pill) 30%, transparent); white-space: nowrap; }
+  /* A spring toward 0.95 cut off after 0.1 s and played back [bounceAnimation]. */
+  .dips { animation: dip 0.2s; }
+  .again { animation: dipAgain 0.2s; }
+  @keyframes dip { 50% { scale: 0.988; } }
+  @keyframes dipAgain { 50% { scale: 0.988; } }
+  /* [showSplash] Inside at once, gone after a second [innerSplashCurve]; round the bar it blurs and fades. */
+  .wash { position: absolute; inset: 0; z-index: -1; background: var(--wash); opacity: 0; animation: wash 1s linear; }
+  @keyframes wash { 0%, 17% { opacity: 0.42; } 21% { opacity: 0.374; } 27% { opacity: 0.281; } 33% { opacity: 0.218; } 39% { opacity: 0.151; } 45% { opacity: 0.126; } 57% { opacity: 0.078; } 69% { opacity: 0.045; } 87% { opacity: 0.025; } 100% { opacity: 0; } }
+  .glow { position: absolute; left: 50%; top: max(20px, calc(50% - 168.5px)); width: min(var(--commandBarWidth), 100vw - 80px); translate: -50% 0; border-radius: 12px; background: var(--wash); animation: glow 1.2s ease-out forwards; pointer-events: none; }
+  .glow.at { translate: none; }
+  .glow.window { top: 33.333vh; width: min(500px, 100vw - 40px); }
+  .glow.card { display: none; }
+  @keyframes glow { from { filter: blur(0); opacity: 1; } to { filter: blur(150px); opacity: 0; } }
+  .pill { padding: 0 9px; border-radius: 4px; height: 24px; line-height: 24px; background: light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.13)); white-space: nowrap; }
   .hint { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 13px; }
   kbd { padding: 2px 6px; border-radius: 4px; background: var(--faint); font: 500 11px var(--font); }
   .rows { height: calc(var(--places) * var(--barRowHeight) + (var(--places) - 1) * var(--barRowGap) + 18px); overflow-y: auto; scrollbar-width: none; padding: 8px 10px; position: relative; }

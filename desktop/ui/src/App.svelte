@@ -57,11 +57,12 @@
     const box = document.querySelector(`[data-icon="${at} ${id}"]`)?.getBoundingClientRect();
     if (box) picking = { id, x: box.x + box.width / 2, y: at === "dock" ? box.y : box.bottom, up: at === "dock" };
   }
-  const picked = $derived.by((): { icon: IconOf; kind: "space" | "split" | "folder" | "tab" } | undefined => {
+  const picked = $derived.by((): { icon: IconOf; kind: "space" | "split" | "folder" | "tab"; group?: "logo" | "folder" | "picked" } | undefined => {
     const space = picking && shell?.spaces.find((s) => s.id === picking!.id);
     if (space) return { icon: space, kind: "space" };
     const all = (rows: Row[]): Row[] => rows.flatMap((r) => [r, ...all(r.children)]);
     const row = picking && shell && all(shell.spaces.flatMap((s) => [...s.favorites, ...s.pinned, ...s.today])).find((r) => r.id === picking!.id), split = row?.split;
+    if (row?.look?.picks) return { icon: { emoji: "" }, kind: "tab", group: row.look.picks };
     if (row?.folder) return { icon: row.look?.icon?.startsWith("emoji:") ? { emoji: row.look.icon.slice(6) } : { emoji: "", symbol: row.look?.icon }, kind: "folder" };
     if (row && !split) return { icon: { emoji: "" }, kind: "tab" };
     return split ? { icon: { emoji: split.emoji ?? "", symbol: split.symbol }, kind: "split" } : undefined;

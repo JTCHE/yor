@@ -31,6 +31,9 @@
   });
 
   let held = $state<number>();
+  /** [SplitPaneLayout.handleHitOutset] It takes the pointer over the pages' edges too. */
+  const grabbed = ({ frame: f, sideways }: PanesState["dividers"][number], by = panes.grab ?? 0): Place =>
+    sideways ? { ...f, x: f.x - by, width: f.width + 2 * by } : { ...f, y: f.y - by, height: f.height + 2 * by };
   function divide(event: PointerEvent, n: number, sideways: boolean) {
     if (event.button !== 0) return;
     const node = event.currentTarget as HTMLElement, from = sideways ? event.clientX : event.clientY;
@@ -79,7 +82,7 @@
     </section>
   {/each}
   {#each panes.dividers as d, n (n)}
-    <div class={["divider", { sideways: d.sideways, held: held === n }]} role="separator" aria-orientation={d.sideways ? "vertical" : "horizontal"} style={at(d.frame)}
+    <div class={["divider", { sideways: d.sideways, held: held === n }]} role="separator" aria-orientation={d.sideways ? "vertical" : "horizontal"} style={at(grabbed(d))} {@attach cover(d.frame.x, d.frame.y, d.frame.width, d.frame.height)}
       style:--rest={panes.pill} style:--over={panes.pillHover} onpointerdown={(e) => divide(e, n, d.sideways)} ondblclick={() => send({ do: "divider", title: "even", n })}><i></i></div>
   {/each}
   {#if panes.region}<div class="region" style={at(panes.region.frame)}>{#if panes.region.label}<span>{panes.region.label}</span>{/if}</div>{/if}

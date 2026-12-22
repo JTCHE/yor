@@ -8,14 +8,14 @@ Les approximations déjà connues sont dans [windows-linux-plan.md](windows-linu
 
 | État | Lignes | Sens |
 |---|---|---|
-| fait | 107 | le code est là, de l'interface au moteur |
-| partiel | 69 | marche, mais il manque ce que dit la ligne |
-| absent | 44 | rien à l'écran |
+| fait | 111 | le code est là, de l'interface au moteur |
+| partiel | 66 | marche, mais il manque ce que dit la ligne |
+| absent | 43 | rien à l'écran |
 | en cours | 9 | un autre agent y travaille en ce moment |
 | sans objet | 16 | n'a pas de sens hors du Mac |
 | **total** | **245** | |
 
-Il reste donc **113 lignes** à faire : 68 petites (S), 32 moyennes (M), 13 grandes (L). 60 demandent du C++, donc une
+Il reste donc **109 lignes** à faire : 64 petites (S), 32 moyennes (M), 13 grandes (L). 60 demandent du C++, donc une
 recompilation du moteur. Une ligne « fait » en regroupe souvent plusieurs du Mac : ces nombres comparent des sujets, pas un pourcentage.
 
 Le même relevé, compté dans les sources :
@@ -23,7 +23,7 @@ Le même relevé, compté dans les sources :
 | Quoi | Total | Fait | Partiel | Absent | Sans objet ou interne |
 |---|---|---|---|---|---|
 | Commandes (annexe A) | 136 | 119 | 0 | 16 | 1 |
-| Réglages enregistrés (annexe B) | 194 | 109 | 2 | 48 | 35 |
+| Réglages enregistrés (annexe B) | 194 | 112 | 2 | 45 | 35 |
 | Patchs du moteur du Mac (annexe C) | 116 | 47 | 0 | 36 à reprendre, 6 à trier | 27 |
 
 Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses essais ; L, plusieurs écrans ou un nouveau morceau du moteur.
@@ -133,7 +133,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Quick Actions (mots-clés à soi) | fait |  |  |  |  | `QuickActions.svelte`, `Shell+Routes.swift` |
 | New ChatGPT Message | partiel | La commande marche ; son interrupteur (Max) n'est pas dans les réglages | non | S | D | `Shell+Commands.swift` |
 | Commandes d'extensions dans la barre | absent | Tout | oui | S | F | `ExtensionCommands` |
-| Couleur du site sur la ligne choisie | absent | Tout | non | S | G | `commandBarSiteColor` |
+| Couleur du site sur la ligne choisie | fait |  |  |  |  | `DesktopScopeLook`, `CommandBar.svelte` |
 | Raccourcis modifiables, priorité page ou Cra | fait |  |  |  |  | `DesktopKeys.swift`, `settings_test` |
 | Un raccourci sur les autres claviers (AZERTY…) | partiel | Le moteur donne la lettre tapée ; jamais essayé sur Windows | non | S | H | `KeyboardLayoutCharacters.swift` |
 | Raccourci Little Window depuis une autre application | absent | Ctrl+Alt+N ne marche que dans Cra | oui | M | H | `GlobalHotkey.swift` → partie 15 |
@@ -196,7 +196,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Sur Mac | État | Ce qui manque | C++ | Taille | Lot | Où |
 |---|---|---|---|---|---|---|
 | Split : ajouter, fermer, tourner, grille, piles, focus au clavier | fait |  |  |  |  | `Shell+Split.swift`, `split_test` |
-| Split : saisir un séparateur | partiel | 10 px au lieu de 18 | non | S | G | `Panes.svelte` |
+| Split : saisir un séparateur | fait |  |  |  |  | `Panes.svelte` |
 | Split : image d'un onglet glissé, animation d'ouverture | partiel | La ligne suit le pointeur, pas la carte | non | S | G | `SplitPaneTransition.swift` |
 | Split renommé : rouvrir le dernier volet utilisé | fait |  |  |  |  | `Shell+Split.swift` |
 | Peek : Maj-clic, liens d'autres sites, agrandir, fermer | fait |  |  |  |  | `Shell+Peek.swift`, `peek_test` |
@@ -260,9 +260,9 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Panneau du site : extensions, Boosts, pubs, PiP, données | fait |  |  |  |  | `SiteControls.svelte` |
 | Panneau du site : partager, capturer | absent | Tout | non | S | E | `SiteControlCenter.swift` |
 | Panneau du site : Developer Mode, Dark Website | absent | Tout | non | S | J | `SiteControlCenter.swift` |
-| Panneau du site : More dans un Peek | partiel | Ouvre un onglet | non | S | G | `Shell+SiteControls.swift` |
+| Panneau du site : More dans un Peek | fait |  |  |  |  | `Shell+SiteControls.swift` |
 | Boosts : couleurs, polices, zap, code | fait | Essai en cours par un autre agent |  |  |  | `Shell+Boosts.swift` |
-| Blocage : Standard, Strict, listes, cookies, « My filters » | partiel | Pas de « Choose File… » ; la toute première seconde peut passer | non | S | G | `Shell+Blocking.swift`, `adblock_test` |
+| Blocage : Standard, Strict, listes, cookies, « My filters » | partiel | La toute première seconde peut passer | non | S | G | `Shell+Blocking.swift`, `adblock_test` |
 | HTTPS seulement | fait |  |  |  |  | `Shell+Settings.swift` |
 | DNS sécurisé | fait | Dans Réglages ▸ Privacy |  |  |  | `DesktopSecureDNS.swift`, `privacy.cc`, `asks_test` |
 | Protection contre l'empreinte | fait | Le patch du Mac, tel quel, et son réglage |  |  |  | `mac_patches.py`, `blocking.cc` |
@@ -295,7 +295,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Sites sombres, et sites gardés clairs | fait |  |  |  |  | `DesktopDarkWebsites`, `Shell+DarkWebsites.swift`, `cra_desktop/dark_websites.cc`, `look_test` (pas encore lancé) |
 | Aperçus (dossiers, agenda, mail, Notion, GitHub) | absent | Toute la page Previews | oui | L | I | `FavoritePreviewCard.swift` |
 | Liens : ouvrir devant, applications, sites, Air Traffic Control | partiel | Air Traffic Control et les sites y sont ; ouvrir devant et les applications non | non | S | D | `DesktopSettings.swift` |
-| Onglets : ⌃Tab entre espaces, onglets non chargés | partiel | Ctrl+Tab a son réglage d'espace ; pas l'anneau entre espaces ni depuis une autre application | non | S | G | `TabsLinksPages.swift` |
+| Onglets : ⌃Tab entre espaces, onglets non chargés | fait | Un clic depuis une autre application ouvre toujours l'onglet, comme partout sous Windows et Linux |  |  |  | `Shell+Switcher.swift`, `DesktopFade` |
 | Barre d'adresse : édition sur place, suggestions, Reader | partiel | Le bouton Reader attend le mode lecture | non | S | D | `DesktopSettings.swift` |
 | Système : mémoire, énergie, sons | partiel | La mémoire y est ; pas l'énergie ni les sons de Cra, qui n'ont pas d'effet ici | non | S | C | `SystemPages.swift` → `DesktopSettings.swift` |
 | Traduction, langue | partiel | Langues et correcteur oui ; traduction non | oui | M | J | `TranslatePopover.swift` |
@@ -492,9 +492,9 @@ Les suites numérotées (`splitPane1`…, `item1` à `item9`, `space1`…, `move
 Les champs d'`AppSettings`. Le fichier garde ceux qui n'ont pas d'effet ici, pour la synchro avec un Mac. « Interne » : une
 marque de migration ou un ancien champ, sans ligne dans les réglages.
 
-- **fait** (109) : `tabColors`, `tabHoverCard`, `swipeBetweenSpaces`, `searchEngine`, `customSearchEngines`, `newTabsAtTop`, `newFoldersAtTop`, `newTabButtonAtTop`, `showToolbar`, `toolbarShowsFullURL`, `memberName`, `peekClosesOnBack`, `hasSeenImportPrompt`, `introPlayed`, `peekLinksToOtherSites`, `peekInEveryTab`, `peekExpandInSourceTab`, `peekOnShiftClick`, `littleWindowOnOptionCommandClick`, `splitMorePanes`, `splitGrid`, `splitStacks`, `splitMiddleClickAddsPane`, `groupCommandClickedLinks`, `optionShiftClickOpensTabInGroup`, `linksStayInPinnedFolders`, `folderCards`, `recentTabsInCurrentSpace`, `backgroundTabsBelowCurrent`, `autoPictureInPicture`, `autoPictureInPictureOnSpaceSwitch`, `autoPictureInPictureSites`, `adAwayEnabled`, `anudeepEnabled`, `customBlocklists`, `disabledCustomBlocklists`, `strictListsVersion`, `personalBlockFilters`, `pausedFilterHosts`, `personalFiltersEnabled`, `warnBeforeQuitting`, `autoArchiveToast`, `httpsOnly`, `websiteAppearance`, `mediaLibraryEnabled`, `mediaFolders`, `mediaHidden`, `littleWindowArchiveAfter`, `restoreWindows`, `startOnNewTab`, `newTabOpens`, `newTabPageAddress`, `homeHiddenSites`, `homePage`, `blockCookieBanners`, `boostsEnabled`, `searchSuggestions`, `commandBarCurrentSpaceOnly`, `commandBarRecentRows`, `commandBarRows`, `followSidebarOrderOnClose`, `sidebarCloseDirection`, `reuseExistingTabs`, `reopenClosedTabCurrentSpaceOnly`, `reopenClosedTabKeepsSelection`, `resetPinnedTabsOnLaunch`, `loadPinnedTabsOnLaunch`, `renamedPinnedTabsShowPage`, `showLoadedTabsInClosedFolders`, `showSpaceHeader`, `showSpaceHeaderOnSingleSpace`, `sharedFavorites`, `floatingSidebarOutline`, `favoritesPerRow`, `stretchLastFavoritesRow`, `revealHiddenSidebarAtOnce`, `libraryClickBesideCloses`, `newDocumentApps`, `profileAutoArchive`, `tabSleepTimerEnabled`, `tabSleepAfter`, `tabSleepOnMemoryPressure`, `keepActiveSites`, `nowPlayingTint`, `sidebarPlayer`, `editAddressInPlace`, `suggestionsUnderToolbarAddress`, `linkRoutes`, `fadeUnloadedPinnedTabs`, `fadeUnloadedTodayTabs`, `fadeUnloadedFavorites`, `edgeToEdgeContent`, `edgeToEdgeRoundedCorners`, `pageMargin`, `favoriteLogoOutline`, `selectedTabGlow`, `sidebarDensity`, `tabTextSize`, `cornerRoundness`, `narrowSidebar`, `tabSize`, `sidebarSide`, `autoHideToolbar`, `revealToolbarAtOnce`, `autoHideLittleWindowToolbar`, `autoHidePeekToolbar`, `darkenWebsites`, `lightWebsites`, `shareThemeWithWebsites`.
+- **fait** (112) : `tabColors`, `tabHoverCard`, `swipeBetweenSpaces`, `searchEngine`, `customSearchEngines`, `newTabsAtTop`, `newFoldersAtTop`, `newTabButtonAtTop`, `showToolbar`, `toolbarShowsFullURL`, `memberName`, `peekClosesOnBack`, `hasSeenImportPrompt`, `introPlayed`, `peekLinksToOtherSites`, `peekInEveryTab`, `peekExpandInSourceTab`, `peekOnShiftClick`, `littleWindowOnOptionCommandClick`, `splitMorePanes`, `splitGrid`, `splitStacks`, `splitMiddleClickAddsPane`, `groupCommandClickedLinks`, `optionShiftClickOpensTabInGroup`, `linksStayInPinnedFolders`, `folderCards`, `recentTabsInCurrentSpace`, `backgroundTabsBelowCurrent`, `autoPictureInPicture`, `autoPictureInPictureOnSpaceSwitch`, `autoPictureInPictureSites`, `adAwayEnabled`, `anudeepEnabled`, `customBlocklists`, `disabledCustomBlocklists`, `strictListsVersion`, `personalBlockFilters`, `pausedFilterHosts`, `personalFiltersEnabled`, `warnBeforeQuitting`, `autoArchiveToast`, `httpsOnly`, `websiteAppearance`, `mediaLibraryEnabled`, `mediaFolders`, `mediaHidden`, `littleWindowArchiveAfter`, `restoreWindows`, `startOnNewTab`, `newTabOpens`, `newTabPageAddress`, `homeHiddenSites`, `homePage`, `blockCookieBanners`, `boostsEnabled`, `searchSuggestions`, `commandBarCurrentSpaceOnly`, `commandBarRecentRows`, `commandBarRows`, `followSidebarOrderOnClose`, `sidebarCloseDirection`, `reuseExistingTabs`, `reopenClosedTabCurrentSpaceOnly`, `reopenClosedTabKeepsSelection`, `resetPinnedTabsOnLaunch`, `loadPinnedTabsOnLaunch`, `renamedPinnedTabsShowPage`, `showLoadedTabsInClosedFolders`, `showSpaceHeader`, `showSpaceHeaderOnSingleSpace`, `sharedFavorites`, `floatingSidebarOutline`, `favoritesPerRow`, `stretchLastFavoritesRow`, `revealHiddenSidebarAtOnce`, `libraryClickBesideCloses`, `newDocumentApps`, `profileAutoArchive`, `tabSleepTimerEnabled`, `tabSleepAfter`, `tabSleepOnMemoryPressure`, `keepActiveSites`, `nowPlayingTint`, `sidebarPlayer`, `editAddressInPlace`, `suggestionsUnderToolbarAddress`, `linkRoutes`, `fadeUnloadedPinnedTabs`, `fadeUnloadedTodayTabs`, `fadeUnloadedFavorites`, `edgeToEdgeContent`, `edgeToEdgeRoundedCorners`, `pageMargin`, `favoriteLogoOutline`, `selectedTabGlow`, `sidebarDensity`, `tabTextSize`, `cornerRoundness`, `narrowSidebar`, `tabSize`, `sidebarSide`, `autoHideToolbar`, `revealToolbarAtOnce`, `autoHideLittleWindowToolbar`, `autoHidePeekToolbar`, `darkenWebsites`, `lightWebsites`, `shareThemeWithWebsites`, `commandBarSiteColor`, `tabSwitcherRingsAcrossSpaces`, `siteIconsOnFolders`.
 - **partiel** (2) : `moreFolderIcons`, `downloadLocations`.
-- **absent** (48) : `developerHosts`, `disabledDefaultDeveloperHosts`, `ignoreCacheHosts`, `sidePanelHeaderAbove`, `extensionPopupsAttachedToIcon`, `defaultLinkDestination`, `appLinks`, `littleWindowShortcutEverywhere`, `openLinksInForeground`, `siteIconsOnFolders`, `recentGroupColors`, `switchTabsFromBehind`, `tabSwitcherRingsAcrossSpaces`, `folderPreviews`, `favoriteBadgeOffHosts`, `powerSavingMode`, `powerSavingOnBatteryOnly`, `powerSavingLowBatteryOnly`, `translateWithGoogle`, `fingerprintingProtection`, `soundEffects`, `tabContainersEnabled`, `pageTopWindowDrag`, `favoritePreviews`, `recentPagesPreviews`, `outlookMailPreviews`, `outlookCalendarPreviews`, `notionCalendarPreviews`, `pullRequestPreviews`, `liveCalendar`, `calendarHoverPreview`, `calendarTimeToNextMeeting`, `calendarMeetingLink`, `commandBarSiteColor`, `showReaderButton`, `adaptiveDarkSites`, `translucentSidebar`, `sidebarFollowsPage`, `nowPlayingStyle`, `readerFont`, `readerTextSize`, `readerWidth`, `readerTheme`, `perfRecording`, `perfHidesSiteNames`, `chatGPTInCommandBar`, `notifyMe`, `askedToStar`.
+- **absent** (45) : `developerHosts`, `disabledDefaultDeveloperHosts`, `ignoreCacheHosts`, `sidePanelHeaderAbove`, `extensionPopupsAttachedToIcon`, `defaultLinkDestination`, `appLinks`, `littleWindowShortcutEverywhere`, `openLinksInForeground`, `recentGroupColors`, `switchTabsFromBehind`, `folderPreviews`, `favoriteBadgeOffHosts`, `powerSavingMode`, `powerSavingOnBatteryOnly`, `powerSavingLowBatteryOnly`, `translateWithGoogle`, `fingerprintingProtection`, `soundEffects`, `tabContainersEnabled`, `pageTopWindowDrag`, `favoritePreviews`, `recentPagesPreviews`, `outlookMailPreviews`, `outlookCalendarPreviews`, `notionCalendarPreviews`, `pullRequestPreviews`, `liveCalendar`, `calendarHoverPreview`, `calendarTimeToNextMeeting`, `calendarMeetingLink`, `showReaderButton`, `adaptiveDarkSites`, `translucentSidebar`, `sidebarFollowsPage`, `nowPlayingStyle`, `readerFont`, `readerTextSize`, `readerWidth`, `readerTheme`, `perfRecording`, `perfHidesSiteNames`, `chatGPTInCommandBar`, `notifyMe`, `askedToStar`.
 - **interne** (10) : `autoArchiveDays`, `newTabButtonDefaultMigrated`, `showStatusBar`, `toolbarDefaultMigrated`, `littleWindowOnOptionCommandClickDefaultMigrated`, `splitStacksDefaultMigrated`, `backgroundTabsBelowCurrentDefaultMigrated`, `warnBeforeQuittingDefaultMigrated`, `autoArchiveEnabled`, `commandBarScopeMigrated`.
 - **sans objet** (25) : `chromeEngine`, `fullscreenVideosOwnSpace`, `hapticFeedbackOnReorder`, `hapticFeedbackOnSpaceSwipe`, `keepInMenuBar`, `allowAppleEventsJavaScript`, `liquidGlassCommandBar`, `liquidGlassSidebarControls`, `glassStyle`, `sidebarGlassActiveOnly`, `sidebarGlassMonochromeTint`, `sidebarGlassOpacity`, `tidyTabs`, `tidyTabTitles`, `tidyDownloads`, `tidyGroupNames`, `groupAutoColor`, `groupEmoji`, `fiveSecondPreviews`, `askOnPage`, `instantLinks`, `sendAnonymousData`, `shareUsageStats`, `crashReports`, `askedToShare`.
 

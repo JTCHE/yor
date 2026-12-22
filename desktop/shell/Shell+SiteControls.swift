@@ -135,7 +135,10 @@ extension Shell {
         case "manageBoosts": openLibrary(.boosts, toggle: false)
         case "manageExtensions": store.createTab(url: DesktopExtensions.managePage)
         case "addExtension": store.createTab(url: DesktopExtensions.webStore)
-        case "allSiteSettings": if let page = SiteSettingsPage.url(for: shownURL) { store.createTab(url: page) }
+        case "allSiteSettings":
+            guard let page = SiteSettingsPage.url(for: shownURL) else { break }
+            // Over the page; a Peek's own waits on its tab (#1815).
+            if little == nil, let tab = store.selectedTabID, SiteSettingsPage.opensInPeek(fromPeek: shownPeek != nil) { _ = openPeek(page, from: tab) } else { store.createTab(url: page) }
         default: return false
         }
         return true

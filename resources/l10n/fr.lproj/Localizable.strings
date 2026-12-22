@@ -380,6 +380,14 @@
 "“example.com” with its subdomains also covers app.example.com, never notexample.com." = "« example.com » avec ses sous-domaines comprend aussi app.example.com, jamais notexample.com.";
 "Allow websites to get your theme data" = "Donner les couleurs du thème aux sites web";
 "Dark Website" = "Site sombre";
+"Fill the command bar with the site’s color" = "Remplir la barre de commande avec la couleur du site";
+"Site searches, like YouTube’s, take the site’s color." = "Les recherches sur un site, comme YouTube, prennent sa couleur.";
+"Ring tabs the tab switcher brings from another Space" = "Entourer les onglets amenés d’un autre espace";
+"A tab Ctrl+Tab brings from another Space gets a ring." = "Un onglet amené d’un autre espace par Ctrl+Tab est entouré.";
+"Site icons on folders" = "Icônes des sites sur les dossiers";
+"A folder shows its first tab’s site icon." = "Un dossier montre l’icône du site de son premier onglet.";
+"Tab's Logo" = "Logo de l’onglet";
+"Choose File…" = "Choisir un fichier…";
 "Hide the Little Window toolbar until you need it" = "Masquer la barre des Little Windows jusqu’à ce qu’elle serve";
 "Hide the Peek toolbar until you need it" = "Masquer la barre d’un Peek jusqu’à ce qu’elle serve";
 "The Peek’s toolbar slides in when the pointer reaches the top." = "La barre du Peek apparaît quand le pointeur atteint le haut.";

@@ -20,7 +20,7 @@ export interface Row {
   /** What its menu can't do; a Tidy Tabs group or one of links; a page is loaded for it; a closed folder's tabs. */
   off?: string[]; kind?: "tabs" | "links"; awake?: boolean; count?: number; /** Not loaded, and those are faded. */ faded?: boolean; /** A favorite's Tile Color. */ tile?: string;
   /** A folder's glyph: "folder:star" (Arc's own), an SF Symbol's name or "emoji:🌱". */
-  look?: { icon?: string; alone?: boolean; style?: "white" | "black" };
+  look?: { icon?: string; alone?: boolean; style?: "white" | "black"; logo?: { id?: string; url?: string; icon?: string; inked?: boolean; profile?: string; empty?: boolean }; picks?: "logo" | "folder" | "picked" };
   /** What a closed folder keeps in sight, and where each one is. */
   peeked?: { row: Row; list: string; index: number }[];
 }
@@ -66,7 +66,7 @@ export interface Bar {
   placeholder: string; query: string; push: { version: number; text: string; selected: boolean };
   preview?: string; previewVersion: number; completion?: string; selected: number; rows: BarRow[]; places: number;
   /** It hangs from an address: the sidebar's (SidebarAddressPanel) or the toolbar's (ToolbarAddressPanel). */
-  over?: "sidebar" | "toolbar"; scope?: string; hint?: string; selection: string; fieldSelection: string;
+  over?: "sidebar" | "toolbar"; scope?: string; /** [DesktopScopeLook] */ scopeLook?: { pill: string; highlight?: string; fill?: string }; hint?: string; selection: string; fieldSelection: string;
 }
 export interface SettingRow { id: string; title: string; detail: string; value: string; options?: { value: string; title: string; rule?: boolean; detail?: string; label?: string }[]; button?: string;
   /** Its options are pictures; or it is a field, with what it shows empty. */
@@ -196,6 +196,8 @@ export interface ShellState {
   floating?: { placed: boolean; edge: number; spring: number[]; margin: number; corner: number };
   /** The row the keyboard is on, or "newTab". */
   ring?: string;
+  /** The tab the switcher brought from another space [TabSwitcherRing]. */
+  switcherRing?: string;
   /** Goes up as the open tab's row is to be brought into sight. */
   reveals: number;
   home?: HomeState;
@@ -293,7 +295,7 @@ export interface PaneBarState { left: BarItem[]; right: BarItem[]; lead: string;
 export interface PaneMenuRow { action: string; title: string; on?: boolean; under?: PaneMenuRow[] }
 export interface PaneState { id: string; title: string; frame: Place; focused: boolean; empty: boolean; /** Its whole address, when a click edits it in place. */ edit?: string; bar?: PaneBarState; /** Its bar hides until it is needed (`floatBar`), and the page has its room. */ floats?: boolean; options: PaneMenuRow[][] }
 export interface PanesState {
-  panes: PaneState[]; pins: Tile[]; dividers: { frame: Place; sideways: boolean }[]; pill: number; pillHover: number; ring?: string; ringed?: string; glow: boolean;
+  panes: PaneState[]; pins: Tile[]; dividers: { frame: Place; sideways: boolean }[]; /** How far past its gap a divider is grabbed. */ grab?: number; pill: number; pillHover: number; ring?: string; ringed?: string; glow: boolean;
   region?: { frame: Place; label?: string }; replaces?: string;
 }
 /** The Peek over the page (Shell+Peek.swift); `origin` and `target` (x, y, width, height) are where it grows from and goes to, the whole area when there is none. */

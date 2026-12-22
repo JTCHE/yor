@@ -200,6 +200,7 @@ public enum DesktopSettings {
                 }
                 if id == "edgeToEdgeRoundedCorners", !SettingsGate.roundedCorners.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 if id == "autoHideToolbar" || id == "revealToolbarAtOnce", !SettingsGate.toolbarAutoHide.isOpen(SettingsGate.State(settings: settings)) { return nil }
+                if id == "siteIconsOnFolders", !SettingsGate.siteIconsOnFolders.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 if id == "revealToolbarAtOnce", !settings.autoHideToolbar { return nil }
                 if id == "sidebarCloseDirection", !settings.followSidebarOrderOnClose { return nil }
                 if id == "toolbarShowsFullURL", !SettingsGate.toolbarFullURL.isOpen(SettingsGate.State(settings: settings)) { return nil }
@@ -242,10 +243,10 @@ public enum DesktopSettings {
         case .addressBar: [(nil, ["editAddressInPlace", "suggestionsUnderToolbarAddress", "toolbarShowsFullURL"])]
         case .sidebar: [(nil, ["spaceHeader", "sidebarSide", "floatingSidebarOutline", "libraryClickBesideCloses", "sidebarPlayer", "nowPlayingTint"]), (L10n.tr("Tabs"), ["tabSize", "tabColors", "selectedTabGlow", "tabHoverCard", "swipeBetweenSpaces"]),
                         (L10n.tr("Favorites"), ["favoriteLogoOutline", "favoritesPerRow", "stretchLastFavoritesRow", "narrowSidebar"]),
-                        (L10n.tr("Folders"), ["folderCards", "showLoadedTabsInClosedFolders"])]
-        case .commandBar: [(nil, ["commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"]), (nil, ["quickActions"])]
+                        (L10n.tr("Folders"), ["folderCards", "siteIconsOnFolders", "showLoadedTabsInClosedFolders"])]
+        case .commandBar: [(nil, ["commandBarSiteColor", "commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"]), (nil, ["quickActions"])]
         case .behavior: [(nil, ["reuseExistingTabs", "sharedFavorites", "autoArchiveToast", "followSidebarOrderOnClose", "sidebarCloseDirection", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection",
-                                "recentTabsInCurrentSpace", "fadeUnloadedTabs", "resetPinnedTabsOnLaunch", "loadPinnedTabsOnLaunch", "renamedPinnedTabsShowPage"]),
+                                "recentTabsInCurrentSpace", "tabSwitcherRingsAcrossSpaces", "fadeUnloadedTabs", "resetPinnedTabsOnLaunch", "loadPinnedTabsOnLaunch", "renamedPinnedTabsShowPage"]),
                          (L10n.tr("Links"), ["routes", "linkHandlers"]),
                          (L10n.tr("Videos"), ["autoPictureInPicture", "autoPictureInPictureOnSpaceSwitch"])]
         case .newTabs: [(nil, ["newTabsAtTop", "newFoldersAtTop", "newTabButtonAtTop", "backgroundTabsBelowCurrent", "groupCommandClickedLinks", "optionShiftClickOpensTabInGroup", "linksStayInPinnedFolders"])]
@@ -310,6 +311,8 @@ public enum DesktopSettings {
 
     private static func control(_ id: String) -> Control? {
         switch id {
+        case "commandBarSiteColor":
+            .toggle(L10n.tr("Fill the command bar with the site’s color"), L10n.tr("Site searches, like YouTube’s, take the site’s color."), \.commandBarSiteColor)
         case "commandBarRecentRows":
             .menu(L10n.tr("Recent tabs"), L10n.tr("Recent tabs listed before you type."), numbers(CommandBarRowWindow.recentRowChoices) + [Option(value: "0", title: L10n.tr("None"))],
                   { String($0.commandBarRecentRows) }) { $0.commandBarRecentRows = Int($1) ?? $0.commandBarRecentRows }
@@ -382,6 +385,7 @@ public enum DesktopSettings {
         case "tabHoverCard": .toggle(L10n.tr("Tab card on hover"), L10n.tr("Hover a tab for a card with its name and quick actions."), \.tabHoverCard)
         case "tabColors": .toggle(L10n.tr("Tab colors"), L10n.tr("Right-click a tab ▸ Tab Color tints its row."), \.tabColors)
         case "swipeBetweenSpaces": .toggle(L10n.tr("Swipe between spaces in the sidebar"), L10n.tr("Two fingers across the sidebar go from space to space."), \.swipeBetweenSpaces)
+        case "siteIconsOnFolders": .toggle(L10n.tr("Site icons on folders"), L10n.tr("A folder shows its first tab’s site icon."), \.siteIconsOnFolders)
         case "folderCards": .toggle(L10n.tr("Open folders on cards"), L10n.tr("An open folder sits on a colored card, as in Dia."), \.folderCards)
         case "showLoadedTabsInClosedFolders": .toggle(L10n.tr("Show loaded tabs in closed folders"), L10n.tr("A closed folder keeps its loaded tabs in sight."), \.showLoadedTabsInClosedFolders)
         // The shell moves the favorites as it turns (SidebarStore.setFavoritesShared).
@@ -453,6 +457,8 @@ public enum DesktopSettings {
             .toggle(L10n.tr("Reopen tabs from this Space only"), L10n.tr("Ctrl+Shift+T reopens tabs from the Space you’re in."), \.reopenClosedTabCurrentSpaceOnly)
         case "reopenClosedTabKeepsSelection":
             .toggle(L10n.tr("Reopen tabs without switching to them"), L10n.tr("Ctrl+Shift+T reopens a tab without switching to it."), \.reopenClosedTabKeepsSelection)
+        case "tabSwitcherRingsAcrossSpaces":
+            .toggle(L10n.tr("Ring tabs the tab switcher brings from another Space"), L10n.tr("A tab Ctrl+Tab brings from another Space gets a ring."), \.tabSwitcherRingsAcrossSpaces)
         case "recentTabsInCurrentSpace":
             .toggle(L10n.tr("Ctrl+Tab stays in the current Space"), L10n.tr("Ctrl+Tab lists recent tabs from this Space only."), \.recentTabsInCurrentSpace)
         case "resetPinnedTabsOnLaunch":

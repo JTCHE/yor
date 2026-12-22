@@ -155,7 +155,7 @@
           <div class={["favorites", { blank: !space.favorites.length, gone: holds && by }]} style:translate={holds ? `${pager.at * width}px` : undefined} role="presentation" ondragover={(e) => overEnd(e, space.favoritesList, "favorites", space.favorites.length)}
             style={tiles(space)}>
             {#each space.favorites as f, i (f.id)}
-              <button style={tile(f, space)} class={{ selected: f.id === space.selectedTab, painted: f.tile, faded: f.faded, target: drag.over?.row === f.id, ringed: shell.ring === f.id }} {@attach tip(() => ({ text: f.title, at: "pointer" }))} aria-label={f.title} draggable="true" style:grid-column={spans(space, i)}
+              <button style={tile(f, space)} class={{ selected: f.id === space.selectedTab, painted: f.tile, faded: f.faded, target: drag.over?.row === f.id, ringed: (shell.ring ?? shell.switcherRing) === f.id }} {@attach tip(() => ({ text: f.title, at: "pointer" }))} aria-label={f.title} draggable="true" style:grid-column={spans(space, i)}
                 ondragstart={(e) => { if (e.dataTransfer) { markRow(e.dataTransfer, f.id); e.dataTransfer.effectAllowed = "copyMove"; } drag.id = f.id; drag.from = space.favoritesList; drag.tab = f; }} ondragend={endDrag}
                 ondragover={(e) => { if (!drag.id) return; e.preventDefault(); e.stopPropagation(); drag.over = { list: space.favoritesList, index: i, row: f.id, after: false }; }}
                 oncontextmenu={(e) => menu(e, f, true)} onclick={(e) => clickFavorite(e, f, send)}
@@ -172,12 +172,12 @@
           <button class="more" aria-label={t("Space menu")} onclick={(e) => open(spaceMenu(space, shell), e.clientX, e.clientY)}><Icon name="more" /></button>
         </h1>{/if}
         <nav bind:this={lists[space.id]} class={{ bare: space.headerHidden && !space.favorites.length }} aria-label={space.title}>
-          {#each space.pinned as row, i (row.id)}<TabRow {row} selected={space.selectedTab} pinned list={space.pinnedList} index={i} renaming={shell.renaming} ring={shell.ring} {send} {menu} />{/each}
+          {#each space.pinned as row, i (row.id)}<TabRow {row} selected={space.selectedTab} pinned list={space.pinnedList} index={i} renaming={shell.renaming} ring={shell.ring ?? shell.switcherRing} {send} {menu} />{/each}
           <div class={["line", { target: drag.over?.row === "line" }]} role="presentation" ondragover={(e) => overEnd(e, space.pinnedList, "line", space.pinned.length)}>
             <hr />{#if space.today.length}<button aria-label={t("Clear Today")} {@attach tip(() => ({ text: t("Clear Today tabs"), keys: shell.tipKeys?.clearToday }))} onclick={() => send({ do: "act", id: space.id, title: "clearToday" })}><Icon name="down" size={12} line={1.5} />{t("Clear")}</button>{/if}
           </div>
           {#if !shell.newTabBelow}{@render newTab()}{/if}
-          {#each space.today as row, i (row.id)}<TabRow {row} selected={space.selectedTab} pinned={false} list={space.todayList} index={i} renaming={shell.renaming} ring={shell.ring} {send} {menu} />{/each}
+          {#each space.today as row, i (row.id)}<TabRow {row} selected={space.selectedTab} pinned={false} list={space.todayList} index={i} renaming={shell.renaming} ring={shell.ring ?? shell.switcherRing} {send} {menu} />{/each}
           {#if shell.newTabBelow}{@render newTab()}{/if}
           <div class="rest" role="presentation" onpointerdown={blank} ondblclick={() => perform("newTab")} ondragover={(e) => overEnd(e, space.todayList, "rest", space.today.length)}
             oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(space, shell, "list"), e.clientX, e.clientY); }}></div>

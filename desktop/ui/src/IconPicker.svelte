@@ -9,7 +9,7 @@
   import { folderSuggestions, found, more, search, suggestions, titleOf, type Scope } from "./symbols";
   import emoji from "virtual:emoji";
 
-  let { id, icon, kind, x, y, up, send, close }: { id: string; icon: IconOf; kind: "space" | "split" | "folder" | "tab"; /** Where its arrow points. */ x: number; y: number; up: boolean; send: (c: Command) => void; close: () => void } = $props();
+  let { id, icon, kind, group, x, y, up, send, close }: { id: string; icon: IconOf; kind: "space" | "split" | "folder" | "tab"; /** A group's on cards, and what it shows [GroupLookPicker]. */ group?: "logo" | "folder" | "picked"; /** Where its arrow points. */ x: number; y: number; up: boolean; send: (c: Command) => void; close: () => void } = $props();
   const first = (() => icon)();
   let tab = $state((() => kind)() === "folder" ? 1 : first.image ? 2 : first.symbol ? 1 : 0);
   const offered = (() => kind)() === "folder" ? folderSuggestions : suggestions;
@@ -64,7 +64,7 @@
 
 <svelte:window onkeydowncapture={key} />
 <div class="veil" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) close(); }}>
-  <div class={["popover", { up }]} role="dialog" aria-label={t("Space icon")} style:left="{LEFT}px" style:top={up ? undefined : `${y + 11}px`} style:bottom={up ? `${innerHeight - y + 11}px` : undefined} style:--arrow="{x - LEFT}px">
+  <div class={["popover", { up, group }]} role="dialog" aria-label={t("Space icon")} style:left="{LEFT}px" style:top={up ? undefined : `${y + 11}px`} style:bottom={up ? `${innerHeight - y + 11}px` : undefined} style:--arrow="{x - LEFT}px">
     <div class="top">
       {#if kind === "folder"}<b>{t("Icon")}</b>{:else}<div class="tabs" role="radiogroup" aria-label={t("Kind")} style:width={kind !== "split" ? "160px" : "108px"}>
         {#each kind !== "split" ? [t("Emoji"), t("Icon"), t("Image")] : [t("Emoji"), t("Icon")] as name, i (name)}<button role="radio" aria-checked={tab === i} onclick={() => (tab = i)}>{name}</button>{/each}
@@ -102,6 +102,9 @@
         <p class={{ failed }}>{failed ? t("That file isn't a picture Cra can read.") : icon.tinted ? t("Drawn in the theme's colour, as the symbols are.") : t("Shown in full colour when the space is open, faded when it isn't.")}</p>
       </div>
     {/if}
+    {#if group}<div class="look"><div class="tabs" role="radiogroup" aria-label={t("Icon")}>
+      {#each [["logo", t("Tab's Logo")], ["folder", t("Folder")]] as [look, name] (look)}<button role="radio" aria-checked={group === look} onclick={() => { send({ do: "setIcon", id, title: look }); close(); }}>{name}</button>{/each}
+    </div></div>{/if}
   </div>
 </div>
 
@@ -110,6 +113,9 @@
   .popover { --body: light-dark(#f3f3f3, #2c2c2e); --edge: light-dark(rgb(0 0 0 / 0.18), rgb(255 255 255 / 0.2)); --soft: light-dark(rgb(0 0 0 / 0.5), rgb(255 255 255 / 0.55)); --fill: light-dark(#000, #fff);
     position: absolute; display: flex; flex-direction: column; width: 272px; height: 272px; border-radius: 12px; font-size: 13px; color: light-dark(rgb(0 0 0 / 0.85), rgb(255 255 255 / 0.85)); background: var(--body);
     filter: drop-shadow(0 0 0.5px var(--edge)) drop-shadow(0 6px 14px rgb(0 0 0 / 0.25)); animation: in 0.12s ease-out; }
+  .popover.group { height: 312px; }
+  .look { display: grid; place-items: center; box-sizing: border-box; flex: none; height: 40px; border-top: 1px solid color-mix(in srgb, var(--fill) 10%, transparent); }
+  .look .tabs { width: 220px; }
   .popover::before { content: ""; position: absolute; left: calc(var(--arrow) - 11px); bottom: 100%; width: 22px; height: 11px; background: var(--body); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
   .popover.up::before { bottom: auto; top: 100%; rotate: 180deg; }
   @keyframes in { from { opacity: 0; } }

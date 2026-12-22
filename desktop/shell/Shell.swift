@@ -219,6 +219,19 @@ struct ShellState: Encodable {
             /// The icon alone, no folder drawn.
             var alone: Bool?
             var style: FolderIconStyle?
+            /// On cards, a group's own icon in the folder's place [GroupIcon]: its first tab's, or the one picked.
+            var logo: Logo?
+            /// Change Icon… is a tab's there: "logo", "folder", or "picked".
+            var picks: String?
+        }
+        struct Logo: Encodable {
+            /// The tab whose icon it is; nil for an empty group's slot, and for a picked one.
+            var id: UUID?
+            var url: String?
+            var icon: String?
+            var inked: Bool?
+            var profile: String?
+            var empty: Bool?
         }
         /// The tabs a closed folder keeps in sight (FolderPeek), and the list and place each is really in.
         var peeked: [Peeked]?
@@ -284,6 +297,8 @@ struct ShellState: Encodable {
     var floatBar: Shell.FloatBar?
     /// The row the keyboard is on: its id, or "newTab".
     var ring: String?
+    /// The switcher's, on a tab it brought from another space: it takes no keys.
+    var switcherRing: UUID?
     /// Goes up as the open tab's row is to be brought into sight.
     var reveals: Int
     var bar: BarState?
@@ -403,6 +418,10 @@ final class Shell {
     var syncNotice: String?
     var showsBlockLists = false
     var showsKeepActive: DesktopKeepActive.List?
+    /// The file being chosen is a block list (Block lists ▸ Choose File…), and not a page to open.
+    var picksList = false
+    /// The tab the switcher brought from another space [TabSwitcherRing], while it is the open one.
+    var switcherRing: UUID?
     var showsQuickActions = false
     var showsRoutes = false
     var quickActionProblem: String?
@@ -575,7 +594,7 @@ final class Shell {
                                 todayList: space.todayContainerID,
                                 favorites: rows(space.favoritesContainerID), pinned: rows(space.pinnedContainerID),
                                 today: rows(space.todayContainerID), liveFolders: liveFolderKinds(in: space.id), menu: menu(of: space), headerHidden: store.hidesSpaceHeader(space.id) ? true : nil, places: places(in: space))
-        }, pluginIcons: pluginIcons, sidebar: sidebarVisible || library.page != nil, sidebarWidth: sidebarWidth, floating: floatingState, tracks: floating.tracks || floatBar != nil, floatBar: floatBar, ring: ringState, reveals: reveals,
+        }, pluginIcons: pluginIcons, sidebar: sidebarVisible || library.page != nil, sidebarWidth: sidebarWidth, floating: floatingState, tracks: floating.tracks || floatBar != nil, floatBar: floatBar, ring: ringState, switcherRing: switcherRing, reveals: reveals,
            bar: barState, toast: toastText,
            renaming: renaming.flatMap { store.item($0) == nil && store.space($0) == nil ? nil : $0 }, makingSpace: makingSpace, switcher: switcherState, settings: settingsState,
            theme: themeEditor.map { DesktopThemeEditorLook($0.editor, systemDark: shownDark) }, forcedDark: forcedDark, permission: permissionState, downloads: downloadsState, siteControls: siteControlsState,
@@ -645,7 +664,7 @@ final class Shell {
             }
             if $0.isFolder {
                 let look = FolderIconLook.drawn($0, enabled: store.settings.moreFolderIcons)
-                row.look = .init(icon: look.pick?.pickerID, alone: look.replacesFolder ? true : nil, style: $0.folderIcon)
+                row.look = .init(icon: look.pick?.pickerID, alone: look.replacesFolder ? true : nil, style: $0.folderIcon, logo: logo(of: $0), picks: iconPicks($0))
                 if !row.expanded {
                     let folder = $0.id
                     if store.settings.showLoadedTabsInClosedFolders { _ = shared.loadedTurns }
@@ -858,6 +877,7 @@ final class Shell {
         // `on`: Chromium went there itself, as "back to tab" does.
         case .selectTab:
             if command.on != true { clearPicks(anchor: id) }
+            switcherRing = nil
             store.selectTab(id, in: command.on == true ? shared.pictures.home(of: id) : nil)
         case .closeTab:
             hand.picks.picks.remove(id)

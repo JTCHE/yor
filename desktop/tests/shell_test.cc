@@ -684,6 +684,8 @@ void SiteControls() {
   const std::string tab = Selected();
   Expect(Send(R"({"do":"pageChanged","id":")" + tab + R"(","on":true,"x":0,"y":0})") && Send(R"({"do":"siteControls","on":true})") && Has("\"secure\":true"), "a page's connection is secure");
   Expect(Send(R"({"do":"pageChanged","id":")" + tab + R"(","on":true,"x":1,"y":0})") && Has("\"secure\":false"), "or not");
+  Expect(Send(R"({"do":"siteAct","title":"allSiteSettings"})") && Has("\"peek\":{") && Has("chrome://settings/content/siteDetails?site="), "its settings open over the page");
+  Expect(Send(R"({"do":"perform","title":"closeTab"})") && !Has("\"peek\":{") && Selected() == tab && Send(R"({"do":"siteControls","on":true})"), "which stays");
   Expect(Send(R"({"do":"siteAct","title":"clearCookies"})") && orders.find("Storage.clearDataForOrigin") != std::string::npos && orders.find("https://") != std::string::npos, "clears the site's cookies");
 }
 
@@ -1462,6 +1464,9 @@ void HomePage() {
   const auto picked = [](const std::string& path) { return Send("{\"do\":\"filePicked\",\"path\":\"" + path + "\"}"); };
   Expect(!picked("a page.html") && !Send("{\"do\":\"filePicked\"}") && picked("/home/me/a page#1.html") && !Has("\"home\":{") && Ordered("\"do\":\"navigate\"") && Ordered("file:///home/me/a%20page%231.html"),
          "which opens in the tab");
+  Expect(Send(R"({"do":"openSettings","title":"privacy"})") && Send(R"({"do":"setSetting","title":"blockLists","url":""})") && Send(R"({"do":"blockLists","title":"file"})") && picked("/nowhere/my list.txt") && Has("\"id\":\"file:///nowhere/my%20list.txt\""),
+         "Choose File\xE2\x80\xA6 in the block lists takes one for them");
+  Expect(Send(R"({"do":"blockLists","title":"remove","url":"file:///nowhere/my%20list.txt"})") && Send(R"({"do":"blockLists","title":"close"})") && Send(R"({"do":"closeSettings"})") && !Has("my%20list.txt"), "and once");
   Expect(picked("/home/me/other.html") && Has("file:///home/me/other.html") && Has("file:///home/me/a%20page%231.html"), "or in a new one, with no New Tab left");
   for (const char* each : {"file:///home/me/other.html", "file:///home/me/a%20page%231.html"}) {
     const size_t at = state.find("\"url\":\"" + std::string(each));

@@ -141,6 +141,51 @@ describe("Settings ▸ Design", () => {
     expect(win().style.getPropertyValue("--pageTop")).toBe("0px");
     expect(w.last("pageBounds")).toMatchObject({ corner: 0 });
   });
+  it("shows a group by its first tab's icon, whose picker has the folder too", () => {
+    const [folder] = w.now.spaces[0]!.pinned.filter((r) => r.folder);
+    const as = (look: object) => w.retell((s) => ({ ...s, spaces: s.spaces.map((sp) => ({ ...sp, pinned: sp.pinned.map((r) => (r.id === folder!.id ? { ...r, look } : r)) })) }) as ShellState);
+    as({ logo: { icon: "AAAA" }, picks: "picked" });
+    const icon = () => document.querySelector(`[data-icon="sidebar ${folder!.id}"]`)!;
+    expect(icon().tagName).toBe("IMG");
+    w.menu(w.row(folder!.title));
+    w.choose("Change Icon…");
+    const picker = document.querySelector(".popover.group")!;
+    expect([...picker.querySelectorAll(".look [role=radio]")].map((b) => [b.textContent, b.getAttribute("aria-checked")])).toEqual([["Tab's Logo", "false"], ["Folder", "false"]]);
+    (picker.querySelectorAll(".look button")[1] as HTMLElement).click(); flushSync();
+    expect(w.last("setIcon")).toEqual({ do: "setIcon", id: folder!.id, title: "folder" });
+    as({ logo: { empty: true }, picks: "logo" });
+    expect(icon().classList.contains("slot")).toBe(true);
+    as({});
+    expect(icon().classList.contains("folder")).toBe(true);
+  });
+  it("rings the tab the switcher brought", () => {
+    const id = w.now.spaces[0]!.today.find((r) => !r.split && !r.folder)!.id;
+    const tell = w.retell((s) => ({ ...s, switcherRing: id }));
+    expect(document.querySelectorAll("aside .ringed").length).toBe(1);
+    tell({ ...w.now, switcherRing: undefined });
+    expect(document.querySelectorAll("aside .ringed").length).toBe(0);
+  });
+  it("draws a site's search in its colour", () => {
+    window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList;
+    const bar = { placeholder: "", query: "", push: { version: 1, text: "", selected: false }, previewVersion: 0, selected: 0, rows: [], places: 5, selection: "red", fieldSelection: "red" };
+    const tell = w.retell((s) => ({ ...s, bar }) as ShellState);
+    expect(document.querySelector(".glow")).toBeNull();
+    tell({ ...w.now, bar: { ...bar, scope: "YouTube", scopeLook: { pill: "rgb(255, 0, 0)", highlight: "rgb(255, 0, 0)", fill: "rgb(70, 30, 30)" } } } as ShellState);
+    const box = document.querySelector<HTMLElement>(".bar[role=dialog]")!;
+    expect([box.style.getPropertyValue("--pill"), box.style.backgroundColor]).toEqual(["rgb(255, 0, 0)", "rgb(70, 30, 30)"]);
+    expect([box.classList.contains("dips"), !!document.querySelector(".glow"), !!box.querySelector(".wash")]).toEqual([true, true, true]);
+    tell({ ...w.now, bar } as ShellState);
+    expect([box.classList.contains("again"), !!document.querySelector(".glow"), box.style.backgroundColor]).toEqual([true, false, ""]);
+    tell({ ...w.now, bar: undefined });
+  });
+  it("takes a divider by 18 px, over the pages' edges", () => {
+    const pane = (id: string, x: number) => ({ id, title: id, frame: { x, y: 0, width: 426, height: 758 }, focused: x === 0, empty: false, options: [] });
+    const tell = w.retell((s) => ({ ...s, panes: { panes: [pane("P1", 0), pane("P2", 436)], pins: [], dividers: [{ frame: { x: 426, y: 0, width: 10, height: 758 }, sideways: true }], grab: 4, pill: 0, pillHover: 0, glow: false } }) as never);
+    const divider = document.querySelector<HTMLElement>(".divider")!;
+    expect([divider.style.left, divider.style.width, divider.style.height]).toEqual(["422px", "18px", "758px"]);
+    expect((w.last("notice") as { at: number[][] }).at.length).toBe(1);
+    tell({ ...w.now, panes: undefined });
+  });
   it("has a sheet of its own for the sites kept light", () => {
     const tell = w.retell((s) => ({ ...s, settings: { page: "pages", tab: "design", tabs: [{ id: "design", title: "Design", pages: [] }], sections: [], keepActive: { title: "Sites kept light", subtitle: "sub", empty: "none yet", footnote: "foot", sites: [], open: [] } } as never }));
     const sheet = document.querySelector("[role=dialog][aria-label='Sites kept light']")!;

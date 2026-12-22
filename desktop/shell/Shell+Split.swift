@@ -24,6 +24,8 @@ struct PanesState: Encodable {
     /// The pinned extensions on the bars.
     var pins: [DesktopExtensions.Tile]
     var dividers: [DesktopSplit.Divider]
+    /// How far past its gap each is grabbed.
+    var grab = Double(SplitPaneLayout.Constants.handleHitOutset)
     var pill: Double
     var pillHover: Double
     /// Arc's ring round the focused pane, and its glow on a dark space.
