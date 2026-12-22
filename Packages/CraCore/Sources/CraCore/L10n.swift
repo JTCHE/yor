@@ -39,6 +39,27 @@ public enum L10n {
         catalog.text(english)
     }
 
+    /// `tr` for text the Mac still shows in English in every language: `scripts/l10n.py` asks its translation for
+    /// Windows and Linux only, and the Mac's own list of strings doesn't grow.
+    public static func desktop(_ english: L10nString) -> String {
+        catalog.text(english)
+    }
+
+    /// `key` for the same text (`desktop`).
+    @inline(__always)
+    public static func desktopKey(_ english: String) -> String { english }
+
+    /// The locale of the numbers and the languages' names among Cra's text. The Mac's are English in every language.
+    public static var numbers: Locale {
+        #if !canImport(Darwin)
+        if language != "en", language != L10nCatalog.pseudoLanguage { return Locale(identifier: language) }
+        #endif
+        return Locale(identifier: "en_US")
+    }
+
+    /// A translated label put in the middle of another text (`L10nLanguage.inline`).
+    public static func inline(_ word: String) -> String { L10nLanguage.inline(word, in: language) }
+
     /// English written somewhere else (a command's name, a Settings row's title, passed as a `String`) in Cra's
     /// language, or itself without a translation.
     public static func lookup(_ english: String) -> String {

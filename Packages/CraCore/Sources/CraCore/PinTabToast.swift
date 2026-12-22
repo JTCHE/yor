@@ -15,6 +15,6 @@ public enum PinTabToast {
     /// Arc 1.177's "Pinned to " ("Letting user know the current tab has been added to a list", Arc's word for a
     /// folder), with the folder's own name. A folder with no name is "Folder".
     public static func text(folderTitle: String) -> String {
-        L10n.tr("Pinned to \(folderTitle.isEmpty ? "Folder" : folderTitle)")
+        L10n.tr("Pinned to \(folderTitle.isEmpty ? L10n.inline(L10n.desktop("Folder")) : folderTitle)")
     }
 }

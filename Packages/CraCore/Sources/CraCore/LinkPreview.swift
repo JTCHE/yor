@@ -61,11 +61,11 @@ public enum LinkPreview {
         // ⇧⌘-click opens the tab in front, and Arc says so (#1771); ⌘ alone and ⌥⇧'s group tab open it behind.
         let inFront = KeyChord.Modifiers(rawValue: modifiers).intersection(relevant).isSuperset(of: [.command, .shift])
         let trail = switch click {
-        case .peek: " in Peek"
-        case .splitView: " in Split View"
-        case .littleWindow: " in a Little Window"
-        case .newWindow: " in a new window"
-        case .newTab: inFront ? " in a new tab and focus it" : " in a new tab"
+        case .peek: L10n.desktop(" in Peek")
+        case .splitView: L10n.desktop(" in Split View")
+        case .littleWindow: L10n.desktop(" in a Little Window")
+        case .newWindow: L10n.desktop(" in a new window")
+        case .newTab: inFront ? L10n.desktop(" in a new tab and focus it") : L10n.desktop(" in a new tab")
         }
         return Text(lead: L10n.tr("Open "), emphasis: fullAddress(status), trail: trail)
     }

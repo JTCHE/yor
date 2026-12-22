@@ -20,7 +20,7 @@ if [ "$TEST" = network_test ]; then
   trap 'podman network rm "cra-nowhere-$$" >/dev/null' EXIT
 fi
 podman run --rm --init "${NET[@]}" --userns=keep-id --security-opt label=disable --shm-size=1g \
-  -v "$REPO":/src:ro -v "$SRC":/chromium:ro -v "$OUT":/result "${MORE[@]}" -e PROGRAM="$PROGRAM" -e HOME=/tmp/home -e TEST="$TEST" -e CHROME_FLAGS="${CHROME_FLAGS:---no-sandbox}" \
+  -v "$REPO":/src:ro -v "$SRC":/chromium:ro -v "$OUT":/result "${MORE[@]}" -e PROGRAM="$PROGRAM" -e HOME=/tmp/home -e TEST="$TEST" -e CRA_TEST_LANGUAGE -e CHROME_FLAGS="${CHROME_FLAGS:---no-sandbox}" \
   "cra-chromium-deps:${CHROMIUM_TAG:-159.0.8154.113}" bash -euo pipefail -c '
   mkdir -p "$HOME"
   Xvfb :7 -screen 0 1240x800x24 >/dev/null 2>&1 & export DISPLAY=:7

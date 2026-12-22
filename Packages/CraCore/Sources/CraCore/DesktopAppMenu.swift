@@ -25,40 +25,40 @@ public enum DesktopAppMenu {
     private static func rows(_ sections: [[String]]) -> [[Item]] { sections.map { $0.map { Item(action: $0) } } }
 
     public static let groups: [[Item]] = [
-        [.init(action: "newTab", title: "New Tab"), .init(action: "newWindow", title: "New Window"),
-         .init(action: "newIncognitoWindow", title: "New Incognito Window")],
-        [.init(action: "openLibrary", title: "Library"), .init(action: "manageExtensions", title: "Extensions"),
-         .init(action: "settings", title: "Settings…")],
+        [.init(action: "newTab", title: L10n.tr("New Tab")), .init(action: "newWindow", title: L10n.tr("New Window")),
+         .init(action: "newIncognitoWindow", title: L10n.tr("New Incognito Window"))],
+        [.init(action: "openLibrary", title: L10n.tr("Library")), .init(action: "manageExtensions", title: L10n.tr("Extensions")),
+         .init(action: "settings", title: L10n.tr("Settings…"))],
         // The Mac has them in its app menu (AppMenu).
         [.init(action: "importData"), .init(action: "checkForUpdates")],
-        [.init(title: "File", under: rows(FileMenu.sections)), .init(title: "Edit", under: edit), .init(title: "View", under: view),
-         .init(title: "Spaces", under: rows([["newSpace", "editTheme", "renameSpace", "changeProfile", "deleteSpace"], ["nextSpace", "previousSpace"], ["manageSpaces"]])),
-         .init(title: "Tabs", under: rows(TabsMenu.sections)),
-         .init(title: "Archive", under: rows([["goBack", "goForward"], ["viewArchive", "showArchive", "clearArchive"]])),
-         .init(title: "Window", under: windowMenu), .init(title: "Help", under: help)],
-        [.init(action: quit, title: "Quit Cra")],
+        [.init(title: L10n.tr("File"), under: rows(FileMenu.sections)), .init(title: L10n.tr("Edit"), under: edit), .init(title: L10n.tr("View"), under: view),
+         .init(title: L10n.tr("Spaces"), under: rows([["newSpace", "editTheme", "renameSpace", "changeProfile", "deleteSpace"], ["nextSpace", "previousSpace"], ["manageSpaces"]])),
+         .init(title: L10n.tr("Tabs"), under: rows(TabsMenu.sections)),
+         .init(title: L10n.tr("Archive"), under: rows([["goBack", "goForward"], ["viewArchive", "showArchive", "clearArchive"]])),
+         .init(title: L10n.tr("Window"), under: windowMenu), .init(title: L10n.tr("Help"), under: help)],
+        [.init(action: quit, title: L10n.tr("Quit Cra"))],
     ]
 
     private static let edit: [[Item]] = [
         rows([["copyURL", "copyURLMarkdown", "copyURLQuote", "pasteAndGo"]])[0],
-        [.init(title: "Find", under: rows([["find", "findNext", "findPrevious", "useSelectionForFind", "jumpToSelection"]]))],
+        [.init(title: L10n.tr("Find"), under: rows([["find", "findNext", "findPrevious", "useSelectionForFind", "jumpToSelection"]]))],
     ]
     private static let view: [[Item]] = [
-        [.init(title: "Appearance", under: [[.init(title: "Websites will use:")] + WebsiteAppearance.allCases.map { .init(action: $0.actionID, title: $0.title) }])],
+        [.init(title: L10n.tr("Appearance"), under: [[.init(title: L10n.tr("Websites will use:"))] + WebsiteAppearance.allCases.map { .init(action: $0.actionID, title: $0.title) }])],
     ] + rows([
         ["toggleSidebar", "toggleToolbar", "collapsePinned"], ["stop", "reload", "hardReload", "clearCookies", "clearCache", "clearSiteData"],
         ["resetZoom", "zoomIn", "zoomOut"], ["pictureInPicture", "cast"],
         ["addSplitView", "addRightSplit", "addBottomSplit", "closeSplitPane", "separateFromSplit", "expandSplitPane", "flipSplitOrientation"],
     ]) + [
-        [.init(title: "Developer", under: rows([["viewSource", "devTools", "inspectElement", "jsConsole"]]))],
-        [.init(action: "fullScreenWindow", title: "Enter Full Screen")],
+        [.init(title: L10n.tr("Developer"), under: rows([["viewSource", "devTools", "inspectElement", "jsConsole"]]))],
+        [.init(action: "fullScreenWindow", title: L10n.tr("Enter Full Screen"))],
     ]
     private static let windowMenu: [[Item]] = [
-        [.init(action: "stayOnTop"), .init(action: "minimizeWindow", title: "Minimize Window"), .init(action: "zoomWindow", title: "Zoom")],
+        [.init(action: "stayOnTop"), .init(action: "minimizeWindow", title: L10n.tr("Minimize Window")), .init(action: "zoomWindow", title: L10n.tr("Zoom"))],
     ] + rows([["openLibrary", "viewDownloads", "viewMedia", "viewBoosts"], ["littleWindowOpenInMenu", "closeLittleWindows"]])
     private static let help: [[Item]] = [
         [.init(action: "essentialShortcuts")] + HelpMenuLinks.all.map { $0.url == nil ? .init(action: "releaseNotes", title: $0.title) : .init(title: $0.title, url: $0.url) },
-        [.init(title: "Troubleshooting", under: rows([["taskManager"]]))],
+        [.init(title: L10n.tr("Troubleshooting"), under: rows([["taskManager"]]))],
     ]
 
     /// The groups without the commands this app doesn't have, nor a menu or a group left empty.

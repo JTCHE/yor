@@ -1,5 +1,6 @@
 <!-- A picture or video of Library ▸ Media over the dimmed window (MediaPreviewWindow.swift; CraCore's MediaPreview). -->
 <script lang="ts">
+  import { t } from "./l10n";
   import { untrack } from "svelte";
   import type { Command, LibraryState, MediaFile } from "./host";
   import Icon from "./Icon.svelte";
@@ -90,13 +91,13 @@
       {#key `${file.stamp} ${file.path}`}{#if unseen !== file.path}<div class="back" style:filter="blur({blur}px)"><MediaPicture {file} failed={() => (unseen = file!.path)} /></div>{/if}{/key}
       <div class="wash"></div>
       <header style:height="{P.header}px">
-        <button class="leave" style:left="9px" style:width="30px" aria-label="Close" onclick={leave}><Icon name="close" size={17} line={2} /></button>
-        <button class="turn" style:left="46px" style:width="28px" aria-label="Previous" disabled={at <= 0} onclick={() => step(-1)}><Icon name="chevron" size={18} line={2} /></button>
-        <button class="turn next" style:left="78px" style:width="28px" aria-label="Next" disabled={at >= files.length - 1} onclick={() => step(1)}><Icon name="chevron" size={18} line={2} /></button>
+        <button class="leave" style:left="9px" style:width="30px" aria-label={t("Close")} onclick={leave}><Icon name="close" size={17} line={2} /></button>
+        <button class="turn" style:left="46px" style:width="28px" aria-label={t("Previous")} disabled={at <= 0} onclick={() => step(-1)}><Icon name="chevron" size={18} line={2} /></button>
+        <button class="turn next" style:left="78px" style:width="28px" aria-label={t("Next")} disabled={at >= files.length - 1} onclick={() => step(1)}><Icon name="chevron" size={18} line={2} /></button>
         <strong>{file.name}</strong><span>{file.age}</span>
         <div>
-          <button class="filled" style:width="36px" aria-label="More" onclick={more}><Icon name="more" size={17} /></button>
-          <button class="filled open" onclick={openInApp}>Open<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 10 10 2M3.8 2H10v6.2" /></svg></button>
+          <button class="filled" style:width="36px" aria-label={t("More")} onclick={more}><Icon name="more" size={17} /></button>
+          <button class="filled open" onclick={openInApp}>{t("Open")}<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 10 10 2M3.8 2H10v6.2" /></svg></button>
         </div>
       </header>
       {#key `${file.stamp} ${file.path}`}

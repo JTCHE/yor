@@ -45,10 +45,10 @@ enum LiveFolderPluginProcess {
             let said = text.map { String(cString: $0) }
             switch end {
             case CraPluginDone: return Data((said ?? "").utf8)
-            case CraPluginStopped: throw call.stopped ?? LiveFolderPluginError.executionFailed("Plugin stopped before returning a result (crash or timeout)")
+            case CraPluginStopped: throw call.stopped ?? LiveFolderPluginError.executionFailed(L10n.tr("Plugin stopped before returning a result (crash or timeout)"))
             default:
                 let carried = state.flatMap { try? JSONSerialization.jsonObject(with: Data(String(cString: $0).utf8)) } as? [String: String]
-                throw LiveFolderPluginError.pluginFailed(said ?? "Plugin failed", carried ?? [:])
+                throw LiveFolderPluginError.pluginFailed(said ?? L10n.tr("Plugin failed"), carried ?? [:])
             }
         }
     }
@@ -59,7 +59,7 @@ extension QuickActionInvocation {
     func resolve(executable: URL, timeout: TimeInterval = 0.25) -> String? {
         resolve { script, input in
             try LiveFolderPluginProcess.invoke(executable: executable, script: script, method: "run", input: input, origins: [], timeout: timeout,
-                                               fetch: { _ in throw LiveFolderPluginError.executionFailed("Quick Actions cannot fetch") })
+                                               fetch: { _ in throw LiveFolderPluginError.executionFailed(L10n.tr("Quick Actions cannot fetch")) })
         }
     }
 }

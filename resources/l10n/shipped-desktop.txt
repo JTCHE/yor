@@ -1,0 +1,4 @@
+# The languages Cra shows its own text in on Windows and Linux, one code a line. shipped.txt is the Mac's and the
+# iPhone's; this list is apart because the desktop has text of its own (`scripts/l10n.py status` counts it).
+# French is a draft a French speaker still has to review (docs/windows-linux-plan.md, "Langues").
+fr

@@ -1,5 +1,6 @@
 <!-- [SidebarJumpPill] back to the open tab, while its row is scrolled wholly past an edge of the list (GitHub #1747). -->
 <script lang="ts">
+  import { t } from "./l10n";
   import { past, measures, tip } from "./hangs";
   import Icon from "./Icon.svelte";
   import { bezier, moves, springAt } from "./motion";
@@ -47,7 +48,7 @@
 </script>
 
 {#if edge}
-  <button in:comes out:goes aria-label="Scroll to the open tab" onclick={go} {@attach tip(() => ({ text: title.trim() }))}
+  <button in:comes out:goes aria-label={t("Scroll to the open tab")} onclick={go} {@attach tip(() => ({ text: title.trim() }))}
     style:top="{edge === "top" ? place.top + jump.inset : place.top + place.height - jump.inset - jump.side}px" style:width="{jump.side}px" style:height="{jump.side}px"
     style:--fill={jump.fill} style:--arrow={jump.arrow} style:--hover={jump.hover} style:--press={jump.press} style:--hoverMs="{jump.hoverMs}ms" style:--pressMs="{jump.pressMs}ms"><i><span style:rotate={edge === "top" ? "-90deg" : "90deg"}><Icon name="arrow" size={jump.arrowSize} line={2} /></span></i></button>
 {/if}

@@ -24,7 +24,7 @@ extension Shell {
             group.map { item in
                 var under = rows(item.under, facts)
                 // SpacesMenu's list, before its last row.
-                if item.title == "Spaces", !under.isEmpty, !facts.isStandalone { under.insert(spaceRows, at: under.count - 1) }
+                if item.title == L10n.tr("Spaces"), !under.isEmpty, !facts.isStandalone { under.insert(spaceRows, at: under.count - 1) }
                 return row(item, facts, under: under)
             }
         }
@@ -32,8 +32,8 @@ extension Shell {
 
     private func row(_ item: DesktopAppMenu.Item, _ facts: TabsMenu.Facts, under: [[AppMenuRow]]) -> AppMenuRow {
         let id = item.action, state = TabsMenu.decides(id) ? TabsMenu.state(of: id, facts) : nil
-        var title = state?.title ?? item.title ?? bindings.action(id)?.name ?? id
-        if id == "fullScreenWindow", store.window(window).fullScreen { title = "Exit Full Screen" }
+        var title = L10n.lookup(state?.title ?? item.title ?? bindings.action(id)?.name ?? id)
+        if id == "fullScreenWindow", store.window(window).fullScreen { title = L10n.tr("Exit Full Screen") }
         let dimmed = state?.enabled == false || Self.ofSpaces.contains(id) && facts.isStandalone || Self.ofPage.contains(id) && shownPage == nil
             || id == "goBack" && !navigation.back || id == "goForward" && !navigation.forward
         let checked = id == store.settings.websiteAppearance.actionID || id == "stayOnTop" && staysOnTop

@@ -109,6 +109,25 @@ class PlainText(unittest.TestCase):
         self.assertIn('iOS/Cra/Gone.swift no longer has "Old words"', problems[1])
 
 
+class DrawnByTheEngine(unittest.TestCase):
+    """The page menu's and the picture's words are drawn by Chromium's side of Windows and Linux."""
+
+    def test_its_words_are_collected_and_none_is_english_alone(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "engine/chromium/cra_desktop").mkdir(parents=True)
+            (root / "engine/chromium/cra_desktop/a.cc").write_text(
+                'Add(Text("Open \\"it\\""));\nAdd(u"Close");  // u"Not this"\nDraw(u"15"); frame->ExecuteJavaScript(u"go()");\nWriteText(words);\n', encoding="utf-8")
+            saved, l10n.ROOT = l10n.ROOT, folder
+            try:
+                found = [(text, marked) for _, _, text, marked in l10n.engine_text()]
+            finally:
+                l10n.ROOT = saved
+        self.assertEqual(found, [('Open "it"', True), ("Close", False)])
+        self.assertIn("Open Link in Split View", l10n.desktop_keys())
+        self.assertTrue(all(marked for *_, marked in l10n.engine_text()))
+
+
 class SpokenOnTheMac(unittest.TestCase):
     """What VoiceOver reads is text too: Settings' picture tiles read an English sentence around translated names
     (found by the Turkish translation, #2428)."""
@@ -190,6 +209,37 @@ class Check(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("fr has no resources/l10n/fr.lproj", out)
         self.assertIn("not android", out)
+
+    def test_the_desktop_ships_only_what_has_a_table(self):
+        (self.folder / "shipped-desktop.txt").write_text("de\n", encoding="utf-8")
+        code, out = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("de has no resources/l10n/de.lproj", out)
+
+
+class Desktop(unittest.TestCase):
+    keys = l10n.desktop_keys()
+
+    def test_its_text_is_gathered_from_every_part(self):
+        for text, place in {"New Tab": "", "Ctrl": "DesktopKeys.swift", "Zoom window": "desktop/ui/src/", "Quick Actions cannot fetch": "",
+                            "Required": "resources/live-folder-plugins/", "Clear Cache": "SiteMoreMenu.swift", "show notifications": "PermissionPrompt.swift"}.items():
+            self.assertIn(text, self.keys)
+            self.assertTrue(any(place in p for p in self.keys[text].places), text)
+
+    def test_what_only_the_mac_shows_is_left_out(self):
+        places = {p.split(":")[0].split("/")[-1] for k in self.keys.values() for p in k.places}
+        self.assertFalse(places & l10n.DESKTOP_NEVER_SHOWS)
+
+    def test_text_of_the_desktop_alone_is_no_string_of_the_macs(self):
+        self.assertNotIn("Clear Cache", l10n.keys())
+        self.assertNotIn("Zoom window", l10n.keys())
+
+    def test_a_language_the_desktop_ships_translates_all_of_it(self):
+        # No bar of 90 % here: the languages are ours, and new text comes with its French.
+        for line in (ROOT / "resources/l10n/shipped-desktop.txt").read_text(encoding="utf-8").splitlines():
+            if line and not line.startswith("#"):
+                have = l10n.translated_keys(line)
+                self.assertEqual([k for k in self.keys if k not in have], [])
 
 
 if __name__ == "__main__":

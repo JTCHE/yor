@@ -123,12 +123,14 @@ raccourci a toujours le suffixe de la personne, comme les fenêtres du navigateu
 
 ### L'API C attendue
 
-[desktop/include/cra_shell.h](../desktop/include/cra_shell.h) fait foi. Huit fonctions, convention C, exportées par leur nom,
+[desktop/include/cra_shell.h](../desktop/include/cra_shell.h) fait foi. Dix fonctions, convention C, exportées par leur nom,
 textes en UTF-8, toutes appelées sur le même thread, le principal du navigateur :
 
 | Fonction | Rôle |
 |---|---|
 | `int cra_shell_start(CraShellListener, void*)` | charge le dossier de données ; 1, ou 0 si déjà démarré |
+| `int cra_shell_locale(char* out, int size)` | la langue que doit parler Chromium (`fr`, `en-US`) ; 0 : à lui de choisir. Avant `cra_shell_start` |
+| `const char* cra_shell_text(const char* english)` | un texte dessiné par le moteur, dans la langue de Cra |
 | `int cra_shell_window(int incognito, char id[37], double frame[4])` | nouvelle fenêtre ; 1, 2 (personne ne l'a demandée) ou 0 |
 | `void cra_shell_window_closed(const char* window)` | fenêtre fermée pour de bon |
 | `int cra_shell_send(const char* window, const char* json)` | une commande ; 1 ou 0 |

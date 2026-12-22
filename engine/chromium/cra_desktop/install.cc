@@ -1,6 +1,7 @@
 #include "cra_desktop/install.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -9,6 +10,7 @@
 #include "base/environment.h"
 #include "base/functional/bind.h"
 #include "base/files/file_path.h"
+#include "base/no_destructor.h"
 #include "build/build_config.h"
 #include "chrome/browser/chrome_browser_main_extra_parts.h"
 #include "chrome/browser/lifetime/application_lifetime_desktop.h"
@@ -45,6 +47,7 @@
 #include "cra_desktop/tab_sleep.h"
 #include "ui/base/hit_test.h"
 #include "ui/base/page_transition_types.h"
+#include "ui/base/ui_base_switches.h"
 #include "ui/base/window_open_disposition.h"
 #include "ui/views/view_utils.h"
 
@@ -84,12 +87,26 @@ class CraParts : public ChromeBrowserMainExtraParts {
 
 #if BUILDFLAG(IS_LINUX)
 constexpr char kFolderVariable[] = "CHROME_USER_DATA_DIR";
+
+// Chromium's texts are in the first language of this list, for the browser and, inherited, for the zygote the pages come
+// from: on Linux no switch or setting says it (ui/base/l10n/l10n_util.cc).
+constexpr char kLanguageVariable[] = "LANGUAGE";
+// What it was, for the programs Cra opens. Null: Cra left it alone.
+std::optional<std::optional<std::string>>& OwnLanguage() {
+  static base::NoDestructor<std::optional<std::optional<std::string>>> own;
+  return *own;
+}
 #endif
 
 std::unique_ptr<ChromeBrowserMainExtraParts> MakeParts() {
 #if BUILDFLAG(IS_LINUX)
   // It was read by now, and isn't for the programs Cra opens: one may be another Chromium.
-  base::Environment::Create()->UnSetVar(kFolderVariable);
+  auto environment = base::Environment::Create();
+  environment->UnSetVar(kFolderVariable);
+  // Chromium's texts are loaded.
+  if (const auto own = std::exchange(OwnLanguage(), std::nullopt)) {
+    own->has_value() ? environment->SetVar(kLanguageVariable, **own) : environment->UnSetVar(kLanguageVariable);
+  }
 #endif
   return std::make_unique<CraParts>();
 }
@@ -198,6 +215,16 @@ void Install() {
     environment->SetVar("CHROME_DESKTOP", "cra.desktop");
   }
 #endif
+  // Chromium speaks Cra's language.
+  if (const std::string locale = ShellLibrary::Get().Locale(); !locale.empty() && !command_line->HasSwitch(switches::kLang)) {
+#if BUILDFLAG(IS_LINUX)
+    auto environment = base::Environment::Create();
+    OwnLanguage() = environment->GetVar(kLanguageVariable);
+    environment->SetVar(kLanguageVariable, locale);
+#else
+    command_line->AppendSwitchASCII(switches::kLang, locale);
+#endif
+  }
   g_make_parts = &MakeParts;
   g_takes_window = &TakesWindow;
   g_make_layout = &MakeLayout;

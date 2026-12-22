@@ -328,7 +328,7 @@ extension Shell {
         let ask = AppLinks.ask(app: name, initiator: command.url, rememberable: command.on == true, pageHost: page.flatMap { URL(string: $0)?.host })
         let always = ask.alwaysAllow.map { [DialogAction($0, role: .secondary)] } ?? []
         // The sheet has no box to tick: "Always allow" is a button, as "Quit, and don't ask again" is.
-        return self.ask(DesktopDialog(title: ask.title, message: ask.message, actions: [DialogAction("Open \(name)"), .cancel] + always)) { [shared] button, _ in
+        return self.ask(DesktopDialog(title: ask.title, message: ask.message, actions: [DialogAction(L10n.tr("Open \(name)")), .cancel] + always)) { [shared] button, _ in
             shared.tellEngine("answerApp", text: button == 0 ? "open" : button == 2 ? "always" : "cancel", n: n)
         }
     }

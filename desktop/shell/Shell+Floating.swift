@@ -85,7 +85,7 @@ extension Shell {
                 // Arc's tip, the first time a drag hides it.
                 if hiddenByResize, !UserDefaults.standard.bool(forKey: "hasHiddenSidebarWithGesture") {
                     UserDefaults.standard.set(true, forKey: "hasHiddenSidebarWithGesture")
-                    toast("You can use \(shortcut("toggleSidebar")?.display ?? "Ctrl+S") to easily show and hide your Sidebar!")
+                    toast(L10n.tr("You can use \(shortcut("toggleSidebar")?.display ?? "Ctrl+S") to easily show and hide your Sidebar!"))
                 }
                 hiddenByResize = false
                 store.prefs.sidebarWidth = sidebarWidth

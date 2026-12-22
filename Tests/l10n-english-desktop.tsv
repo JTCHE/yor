@@ -1,0 +1,59 @@
+# Text of Windows' and Linux's own Swift that stays English on purpose: file, text (* for a whole file), why, with tabs between.
+# scripts/l10n.py check fails on any other text there that skips L10n, and on a line here nothing needs.
+desktop/shell/Blocking.swift	CraShell.dll	this library's file
+desktop/shell/Blocking.swift	/libCraShell.so	this library's file
+desktop/shell/Credentials.swift	*	names of other browsers' files and keyring entries, and a log line
+desktop/shell/ImportSources.swift	*	paths and keyring entries
+desktop/shell/SearchEngines.swift	Default	Chromium's folder for the default profile
+desktop/shell/Shell+Blocking.swift	Anudeep’s Blacklist	the list's own name
+desktop/shell/Shell+Boosts.swift	(()=>{try{return String(%@)}catch{return ''}})()	a script for the page
+desktop/shell/Shell+Boosts.swift	Promise.resolve(%@).then(v=>{%@=String(v)})	a script for the page
+desktop/shell/Shell+Downloads.swift	Download	an action's name
+desktop/shell/Shell+Floating.swift	Ctrl+S	the keys as a keyboard has them, when the command has none
+desktop/shell/Shell+KeyRing.swift	Enter	a key's name to the page
+desktop/shell/Shell+KeyRing.swift	Escape	a key's name to the page
+desktop/shell/Shell+Library.swift	Default	Chromium's folder for the default profile
+desktop/shell/Shell+Onboarding.swift	Onboarding	who the import is from, kept in no text
+desktop/shell/Shell+Onboarding.swift	login item: not written	a log line
+desktop/shell/Shell+Profiles.swift	Default	Chromium's folder for the default profile
+desktop/shell/Shell+SearchEngines.swift	Default	Chromium's folder for the default profile
+desktop/shell/WindowsStandIns.swift	*	names of Windows' own
+Packages/CraCore/Sources/CraCore/DesktopBoosts.swift	Georgia	a font's name
+Packages/CraCore/Sources/CraCore/DesktopBoosts.swift	Palatino	a font's name
+Packages/CraCore/Sources/CraCore/DesktopBoosts.swift	Baskerville	a font's name
+Packages/CraCore/Sources/CraCore/DesktopBoosts.swift	Didot	a font's name
+Packages/CraCore/Sources/CraCore/DesktopBoosts.swift	American Typewriter	a font's name
+Packages/CraCore/Sources/CraCore/DesktopBoosts.swift	Rockwell	a font's name
+Packages/CraCore/Sources/CraCore/DesktopBoosts.swift	Times New Roman	a font's name
+Packages/CraCore/Sources/CraCore/DesktopBoosts.swift	Charter	a font's name
+Packages/CraCore/Sources/CraCore/DesktopBoosts.swift	Hoefler Text	a font's name
+Packages/CraCore/Sources/CraCore/DesktopBoosts.swift	Luminari	a font's name
+Packages/CraCore/Sources/CraCore/DesktopBoosts.swift	Menlo	a font's name
+Packages/CraCore/Sources/CraCore/DesktopBoosts.swift	PT Mono	a font's name
+Packages/CraCore/Sources/CraCore/DesktopBoosts.swift	Courier	a font's name
+Packages/CraCore/Sources/CraCore/DesktopBoosts.swift	Apple Chancery	a font's name
+Packages/CraCore/Sources/CraCore/DesktopBrowsers.swift	*	browsers' names and folders, and the Mac's English a line still in English is changed by
+Packages/CraCore/Sources/CraCore/DesktopDownloads.swift	/Trash/files	the trash's files, as its specification has them
+Packages/CraCore/Sources/CraCore/DesktopDownloads.swift	/Trash/info	the trash's files, as its specification has them
+Packages/CraCore/Sources/CraCore/DesktopDownloads.swift	ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.~/	the trash's files, as its specification has them
+Packages/CraCore/Sources/CraCore/DesktopDownloads.swift	[Trash Info]\nPath=%@\nDeletionDate=%@\n	the trash's files, as its specification has them
+Packages/CraCore/Sources/CraCore/DesktopExtensions.swift	Default	Chromium's folder for the default profile
+Packages/CraCore/Sources/CraCore/DesktopFolders.swift	*	the system's names of folders
+Packages/CraCore/Sources/CraCore/DesktopIcon.swift	IHDR	a PNG's own
+Packages/CraCore/Sources/CraCore/DesktopLanguage.swift	*	names of the environment's
+Packages/CraCore/Sources/CraCore/DesktopLibrary.swift	Default	Chromium's folder for the default profile
+Packages/CraCore/Sources/CraCore/DesktopLoginItem.swift	*	a file the desktop reads
+Packages/CraCore/Sources/CraCore/DesktopLook.swift	*	the Mac's source, for a style sheet
+Packages/CraCore/Sources/CraCore/DesktopSync.swift	\\bMac(s?)\\b	looks for the Mac's word
+Packages/CraCore/Sources/CraCore/DesktopLiveFolder.swift	Sign In to 	what GitHub’s plugin writes, looked for
+desktop/shell/Shell+Commands.swift	getSelection()	a script for the page
+desktop/shell/Shell+LinkHandlers.swift	Default	Chromium's folder for the default profile
+desktop/shell/Shell+Player.swift	document.querySelector('video') ? 'video' : ''	a script for the page
+desktop/shell/Shell+Sleep.swift	(v => { if (window.__cra) window.__cra.volume = v; document.querySelectorAll('video,audio').forEach(m => m.volume = v); })(%@)	a script for the page
+desktop/shell/Updates.swift	APPIMAGE	the environment's
+desktop/shell/Updates.swift	APPDIR	the environment's
+desktop/shell/Updates.swift	OWD	the environment's
+Packages/CraCore/Sources/CraCore/DesktopTabSleep.swift	no reply	a log line
+Packages/CraCore/Sources/CraCore/DesktopUpdate.swift	Cra	the app's name
+Packages/CraCore/Sources/CraCore/DesktopUpdate.swift	Cra-Setup-%@.exe	a file's name
+Packages/CraCore/Sources/CraCore/DesktopUpdate.swift	Cra-%@-x86_64.AppImage	a file's name

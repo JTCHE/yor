@@ -2,14 +2,15 @@
      fills and glyphs. On Windows the engine has a button of its own over each (window_buttons.cc), so that the system knows
      them (its snap layouts open from the middle one): it says which one the pointer is on, and presses them itself. -->
 <script lang="ts">
+  import { t } from "./l10n";
   import type { Command, PaneBarState, WindowTold } from "./host";
   let { dark, bar, told, send }: { dark: boolean; /** The page's bar they are at the end of, in its ink: they fill that bar, and take the pointer up to the window's edges. */ bar?: PaneBarState; told: WindowTold; send: (c: Command) => void } = $props();
   const buttons = $derived([
-    { name: "minimize", label: "Minimize", does: "minimizeWindow", path: "M0 5.5H10" },
-    { name: "maximize", label: told.maximized ? "Restore" : "Maximize", does: "zoomWindow",
+    { name: "minimize", label: t("Minimize"), does: "minimizeWindow", path: "M0 5.5H10" },
+    { name: "maximize", label: told.maximized ? t("Restore") : t("Maximize"), does: "zoomWindow",
       path: told.maximized ? "M2.5 2.5V2A1.5 1.5 0 0 1 4 .5H8A1.5 1.5 0 0 1 9.5 2V6A1.5 1.5 0 0 1 8 7.5H7.5M2 2.5H6A1.5 1.5 0 0 1 7.5 4V8A1.5 1.5 0 0 1 6 9.5H2A1.5 1.5 0 0 1 .5 8V4A1.5 1.5 0 0 1 2 2.5Z"
         : "M2 .5H8A1.5 1.5 0 0 1 9.5 2V8A1.5 1.5 0 0 1 8 9.5H2A1.5 1.5 0 0 1 .5 8V2A1.5 1.5 0 0 1 2 .5Z" },
-    { name: "close", label: "Close", does: "closeWindow", path: "M.35 .35 9.65 9.65M9.65 .35 .35 9.65" },
+    { name: "close", label: t("Close"), does: "closeWindow", path: "M.35 .35 9.65 9.65M9.65 .35 .35 9.65" },
   ] as const);
 </script>
 

@@ -1,5 +1,6 @@
 <!-- "An update is ready!" above the sidebar's foot (UpdateBanner.swift's ReadyCard): its sizes, fills and entrance, and its heart, whose arrow goes down once. -->
 <script lang="ts">
+  import { t } from "./l10n";
   import type { Command, ShellState } from "./host";
   let { card, dark, send }: { card: NonNullable<ShellState["updateCard"]>; dark: boolean; send: (c: Command) => void } = $props();
   const act = (title: string) => send({ do: "update", title });
@@ -11,7 +12,7 @@
     <svg width="40" height="37" viewBox="0 0 247 229" aria-hidden="true"><mask id="update-arrow"><path fill="#fff" d="M0 0H247V229H0Z" /><path class="arrow" d="M123.500 73V150M85 123.500 123.500 155 162 123.500" fill="none" stroke="#000" stroke-width="17" stroke-linecap="round" stroke-linejoin="round" /></mask>
       <path mask="url(#update-arrow)" fill="currentColor" d="M123.500 229C62 184 0 136 0 72 0 30 28 0 66 0c28 0 48 16 57.500 36C133 16 153 0 181 0c38 0 66 30 66 72 0 64-62 112-123.500 157Z" /></svg>
   </button>
-  <button class="close" aria-label="Dismiss" title="Dismiss" onclick={() => act("dismiss")}><svg width="8" height="8" viewBox="0 0 8 8" stroke="currentColor" stroke-width="1.300" stroke-linecap="round" aria-hidden="true"><path d="M.7.7 7.300 7.300M7.300.7.7 7.300" /></svg></button>
+  <button class="close" aria-label={t("Dismiss")} title={t("Dismiss")} onclick={() => act("dismiss")}><svg width="8" height="8" viewBox="0 0 8 8" stroke="currentColor" stroke-width="1.300" stroke-linecap="round" aria-hidden="true"><path d="M.7.7 7.300 7.300M7.300.7.7 7.300" /></svg></button>
 </div>
 
 <style>

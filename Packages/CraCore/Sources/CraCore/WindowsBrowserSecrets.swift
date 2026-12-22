@@ -44,7 +44,7 @@ public struct KeptByBrowser: Equatable, Sendable {
 
     /// The import window's sentence about them; nil when everything came over.
     public func sentence(browser: String) -> String? {
-        let kinds = [passwords > 0 ? "\(passwords) password\(passwords == 1 ? "" : "s")" : nil, cookies > 0 ? "\(cookies) cookie\(cookies == 1 ? "" : "s")" : nil].compactMap { $0 }
-        return isEmpty ? nil : "\(browser) keeps \(kinds.joined(separator: " and ")) to itself: no other app can open them."
+        let kinds = [passwords > 0 ? L10n.plural("%lld passwords", one: "%lld password", passwords) : nil, cookies > 0 ? L10n.plural("%lld cookies", one: "%lld cookie", cookies) : nil].compactMap { $0 }
+        return isEmpty ? nil : L10n.desktop("\(browser) keeps \(kinds.joined(separator: L10n.desktop(" and "))) to itself: no other app can open them.")
     }
 }

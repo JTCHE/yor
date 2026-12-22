@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "./l10n";
   import type { Command, Palette, ThemeEditorState } from "./host";
   import Icon from "./Icon.svelte";
   import { moves } from "./motion";
@@ -76,23 +77,23 @@
   // Arc's sun has eight rays; its stars are four-pointed (AppearanceGlyphMotion's places and sizes).
   const star = (x: number, y: number, w: number, h: number) => `M${x} ${y - h}Q${x + w * 0.18} ${y - h * 0.18} ${x + w} ${y}Q${x + w * 0.18} ${y + h * 0.18} ${x} ${y + h}Q${x - w * 0.18} ${y + h * 0.18} ${x - w} ${y}Q${x - w * 0.18} ${y - h * 0.18} ${x} ${y - h}Z`;
   const glyphs = [
-    { id: "auto", name: "Automatic", stars: [[7.4, 10.9, 6.3, 5.2, 0, 0.55], [12.9, 6.2, 3.1, 2.6, 0.16, 0.45], [9, 2.6, 2, 1.6, 0.33, 0.45]] },
-    { id: "light", name: "Light", stars: [] },
-    { id: "dark", name: "Dark", stars: [[14.1, 6.5, 2.9, 2.7, 0, 0.2], [10.6, 2.7, 1.8, 1.7, 0.15, 0.05]] },
+    { id: "auto", name: t("Automatic"), stars: [[7.4, 10.9, 6.3, 5.2, 0, 0.55], [12.9, 6.2, 3.1, 2.6, 0.16, 0.45], [9, 2.6, 2, 1.6, 0.33, 0.45]] },
+    { id: "light", name: t("Light"), stars: [] },
+    { id: "dark", name: t("Dark"), stars: [[14.1, 6.5, 2.9, 2.7, 0, 0.2], [10.6, 2.7, 1.8, 1.7, 0.15, 0.05]] },
   ] as const;
 </script>
 
 <svelte:window bind:innerHeight={windowHeight} onblur={() => send({ do: "closeTheme" })}
   onkeydown={(e) => { if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); send({ do: "closeTheme" }); } }} />
 <div class="veil" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) send({ do: "closeTheme" }); }}>
-  <div class={["card", { light: theme.light }]} role="dialog" aria-label="Edit Theme Color" style:left="{left + 13.5}px" style:top="{top}px" style:transform-origin="0 {click === undefined ? HEIGHT / 2 : Math.min(HEIGHT, Math.max(0, click - top))}px"
+  <div class={["card", { light: theme.light }]} role="dialog" aria-label={t("Edit Theme Color")} style:left="{left + 13.5}px" style:top="{top}px" style:transform-origin="0 {click === undefined ? HEIGHT / 2 : Math.min(HEIGHT, Math.max(0, click - top))}px"
     in:reveal|global={{}} out:reveal|global={{ out: true }}>
     <div class="tint" style:background={palette.ground}>
       {#if palette.grain}<i style:background-image="url(./grain/{palette.grain.texture}.png)" style:opacity={palette.grain.opacity} style:mix-blend-mode={palette.grain.blend}></i>{/if}
       <b></b>
     </div>
-    <div class={["pad", { grabbing: grabbed !== undefined }]} role="application" aria-label="Color pad" onpointerdown={pad} onpointermove={pad} onpointerup={letGo} onpointercancel={letGo}>
-      {#if !theme.knobs.length}<p>Tap to pick a color for this space</p>{/if}
+    <div class={["pad", { grabbing: grabbed !== undefined }]} role="application" aria-label={t("Color pad")} onpointerdown={pad} onpointermove={pad} onpointerup={letGo} onpointercancel={letGo}>
+      {#if !theme.knobs.length}<p>{t("Tap to pick a color for this space")}</p>{/if}
       {#each theme.knobs as k, i (i)}
         <span class={["knob", { main: i === 0 }]} role="presentation" style:left="{k.x}px" style:top="{k.y}px" style:background={k.colour}
           style:scale={grabbed === i ? 0.92 : knobHover || grabbed !== undefined ? 1.1 : 1} onpointerenter={() => (knobHover = true)} onpointerleave={() => (knobHover = false)}></span>
@@ -110,28 +111,28 @@
       {/each}
     </div>
     <div class="count">
-      <button aria-label="Remove a color" disabled={!theme.canRemove} onclick={() => run("remove")}><svg width="15" height="15" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2.600 8h10.800" /></svg></button>
-      <button aria-label="Add a color" disabled={!theme.canAdd} onclick={() => run("add")}><Icon name="plus" size={15} line={1.7} /></button>
+      <button aria-label={t("Remove a color")} disabled={!theme.canRemove} onclick={() => run("remove")}><svg width="15" height="15" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2.600 8h10.800" /></svg></button>
+      <button aria-label={t("Add a color")} disabled={!theme.canAdd} onclick={() => run("add")}><Icon name="plus" size={15} line={1.7} /></button>
     </div>
-    <input aria-label="Hex color" placeholder="#Hex" title="Type a hex code and press Return. Two or three codes make a gradient." spellcheck="false" value={typing ?? theme.hex}
+    <input aria-label={t("Hex color")} placeholder={t("#Hex")} title={t("Type a hex code and press Return. Two or three codes make a gradient.")} spellcheck="false" value={typing ?? theme.hex}
       oninput={(e) => (typing = e.currentTarget.value)} onkeydown={code} onblur={() => (typing = undefined)} />
     <div class="swatches">
-      <button class="arrow" aria-label="Move to previous preset page." disabled={theme.page === 0} onclick={() => run("page", { n: theme.page - 1 })}><span style:rotate="90deg"><Icon name="chevron" size={17} line={1.7} /></span></button>
+      <button class="arrow" aria-label={t("Move to previous preset page.")} disabled={theme.page === 0} onclick={() => run("page", { n: theme.page - 1 })}><span style:rotate="90deg"><Icon name="chevron" size={17} line={1.7} /></span></button>
       <div class="row"><div style:translate="{-theme.page * 265.5}px 0">
         {#each theme.pages as swatches, p (p)}{#each swatches as colours, i (i)}
-          <button class="swatch" aria-label="Set space color to {colours.join(', ')}" aria-hidden={p !== theme.page} tabindex={p === theme.page ? 0 : -1} style:pointer-events={p === theme.page ? undefined : "none"}
+          <button class="swatch" aria-label={t("Set space color to %@", colours.join(', '))} aria-hidden={p !== theme.page} tabindex={p === theme.page ? 0 : -1} style:pointer-events={p === theme.page ? undefined : "none"}
             style:background={colours.length > 1 ? `linear-gradient(135deg, ${colours.join(", ")})` : colours[0]} onclick={() => run("swatch", { n: i })}></button>
         {/each}{/each}
       </div></div>
-      <button class="arrow" aria-label="Move to next preset page." disabled={theme.page === theme.pages.length - 1} onclick={() => run("page", { n: theme.page + 1 })}><span style:rotate="-90deg"><Icon name="chevron" size={17} line={1.7} /></span></button>
+      <button class="arrow" aria-label={t("Move to next preset page.")} disabled={theme.page === theme.pages.length - 1} onclick={() => run("page", { n: theme.page + 1 })}><span style:rotate="-90deg"><Icon name="chevron" size={17} line={1.7} /></span></button>
     </div>
     <div class={["controls", { off: !theme.controls }]}>
-      <div class="slider" role="slider" tabindex="-1" aria-label="Intensity" aria-valuenow={Math.round(theme.intensity * 100)} aria-disabled={!theme.controls} onpointerdown={slide} onpointermove={slide} onpointerup={() => (sliding = false)} onpointercancel={() => (sliding = false)}>
+      <div class="slider" role="slider" tabindex="-1" aria-label={t("Intensity")} aria-valuenow={Math.round(theme.intensity * 100)} aria-disabled={!theme.controls} onpointerdown={slide} onpointermove={slide} onpointerup={() => (sliding = false)} onpointercancel={() => (sliding = false)}>
         <i></i>
         <svg width={SLIDER} height="50" aria-hidden="true"><path class="unlit" d={wave} />{#if theme.controls}<path class="lit" d={wave} style:clip-path="inset(-10px {SLIDER - at}px -10px -10px)" />{/if}</svg>
         {#if theme.controls}<span class={{ held: sliding }} style:left="{at}px" style:width="{theme.thumb[0]}px" style:height="{theme.thumb[1]}px"></span>{/if}
       </div>
-      <div class="dial" role="slider" tabindex="-1" aria-label="Grain" aria-valuenow={Math.round(theme.noise * 100)} aria-disabled={!theme.controls} onpointerdown={dial} onpointermove={dial} onpointerup={dial} onpointercancel={() => (turning = undefined)}>
+      <div class="dial" role="slider" tabindex="-1" aria-label={t("Grain")} aria-valuenow={Math.round(theme.noise * 100)} aria-disabled={!theme.controls} onpointerdown={dial} onpointermove={dial} onpointerup={dial} onpointercancel={() => (turning = undefined)}>
         {#each theme.lit as lit, i (i)}<i class={{ lit }} style:left="{round(i / theme.lit.length).x}px" style:top="{round(i / theme.lit.length).y}px"></i>{/each}
         <div class={{ disc: theme.grain }}>{#if theme.grain}<b style:background-image="url(./grain/{theme.grain.texture}.png)" style:background-size="{theme.grain.size}px" style:opacity={theme.grain.opacity}></b>{/if}</div>
         {#if theme.controls}<span style:left="{knob.x}px" style:top="{knob.y}px" style:rotate="{theme.noise}turn"></span>{/if}

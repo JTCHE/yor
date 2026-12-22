@@ -52,7 +52,7 @@ extension DesktopSettings {
                 for row in section.rows { add(page, section: section.title ?? "", title: row.title, detail: row.detail, id: row.id) }
             }
             // Its commands have a search of their own.
-            if page == .shortcuts { for title in ["Reset Shortcut to Default", "Reset All Shortcuts", "Priority"] { add(page, section: "", title: title, detail: "", id: nil) } }
+            if page == .shortcuts { for title in [L10n.tr("Reset Shortcut to Default"), L10n.tr("Reset All Shortcuts"), L10n.tr("Priority")] { add(page, section: "", title: title, detail: "", id: nil) } }
         }
         return SettingsSearch.results(for: query, in: entries).compactMap { entry in
             guard let (page, id) = rows["\(entry.place.name)/\(entry.title)"] else { return nil }

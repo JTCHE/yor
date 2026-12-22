@@ -122,15 +122,15 @@ extension Shell {
                          fetching: lists.fetching.contains(address), failure: lists.failures[address], removable: removable)
         }
         return .init(
-            builtIn: [.init(id: "adaway", name: "AdAway", detail: "Built in. Ad and tracker domains, in-app ads included.", on: settings.adAwayEnabled, count: lists.builtInCounts["adaway"]?.summary),
-                      .init(id: "anudeep", name: "Anudeep’s Blacklist", detail: "Built in. Known advertising and tracking servers.", on: settings.anudeepEnabled, count: lists.builtInCounts["anudeep"]?.summary)],
+            builtIn: [.init(id: "adaway", name: "AdAway", detail: L10n.tr("Built in. Ad and tracker domains, in-app ads included."), on: settings.adAwayEnabled, count: lists.builtInCounts["adaway"]?.summary),
+                      .init(id: "anudeep", name: "Anudeep’s Blacklist", detail: L10n.tr("Built in. Known advertising and tracking servers."), on: settings.anudeepEnabled, count: lists.builtInCounts["anudeep"]?.summary)],
             groups: DesktopFilterList.groups(selected: Set(settings.customBlocklists)).map { group in
                 .init(title: group.category.title, selected: group.selectedCount, open: [.ads, .tracking, .security].contains(group.category),
                       rows: group.entries.map { row($0.address, $0.name, $0.detail) })
             },
             custom: settings.customFilterAddresses.map { row($0, lists.cached[$0]?.name ?? $0, $0, removable: true) },
             canUpdate: !settings.customBlocklists.isEmpty && lists.fetching.isEmpty, problem: blockListProblem, taken: blockListsTaken,
-            failure: lists.networkFailure?.replacingOccurrences(of: "on this Mac", with: "on this computer"),
+            failure: lists.networkFailure.map { DesktopWords.onThisComputer($0) },
             personalOn: settings.personalFiltersEnabled, personal: settings.personalBlockFilters ?? "", personalCount: lists.personalCount(settings.personalBlockFilters).summary)
     }
 
@@ -153,7 +153,7 @@ extension Shell {
         case "add":
             switch CustomBlocklist.adding(command.url ?? "", to: store.settings.customBlocklists, httpsOnly: false) {
             case .invalid:
-                blockListProblem = "Enter the list’s web address, like https://example.com/list.txt."
+                blockListProblem = L10n.tr("Enter the list’s web address, like https://example.com/list.txt.")
                 return true
             case .added(let next): if let address = next.last { store.settings.setFilterList(address, enabled: true) }
             case .alreadyAdded: break

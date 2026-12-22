@@ -1,5 +1,6 @@
 <!-- Help ▸ Essential Keyboard Shortcuts (EssentialShortcutsWindow.swift), 475 × 462 at the top right; here over the window, not one of its own. -->
 <script lang="ts">
+  import { t } from "./l10n";
   import type { Command, ShellState } from "./host";
 
   let { rows, send }: { rows: NonNullable<ShellState["essentials"]>; send: (c: Command) => void } = $props();
@@ -7,10 +8,10 @@
   const focus = (node: HTMLElement): void => { node.focus(); };
 </script>
 
-<div class="panel" role="dialog" aria-label="Essential Keyboard Shortcuts" tabindex="-1" {@attach focus} onkeydown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } }}>
-  <button class="close" aria-label="Close" title="Close" onclick={close}><svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" aria-hidden="true"><path d="m1 1 8 8M9 1 1 9" /></svg></button>
-  <header><h2>Essential Keyboard Shortcuts</h2>
-    <button class="all" onclick={() => send({ do: "essentials", title: "all" })}>View All <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 8.5l7-7M3 1.5h5.5V7" /></svg></button></header>
+<div class="panel" role="dialog" aria-label={t("Essential Keyboard Shortcuts")} tabindex="-1" {@attach focus} onkeydown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } }}>
+  <button class="close" aria-label={t("Close")} title={t("Close")} onclick={close}><svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" aria-hidden="true"><path d="m1 1 8 8M9 1 1 9" /></svg></button>
+  <header><h2>{t("Essential Keyboard Shortcuts")}</h2>
+    <button class="all" onclick={() => send({ do: "essentials", title: "all" })}>{t("View All")} <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 8.5l7-7M3 1.5h5.5V7" /></svg></button></header>
   {#each rows as row (row.title)}
     <div class="row"><span><b>{row.title}</b><small>{row.detail}</small></span>
       <i>{#each row.keys as key}<kbd class={{ long: key.length > 1 }}><u>{key.length > 1 ? key.toUpperCase() : key}</u></kbd>{/each}</i></div>

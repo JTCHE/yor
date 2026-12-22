@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "./l10n";
   import AddressEdit from "./AddressEdit.svelte";
   import type { BarItem, Command, PaneState, ShellState } from "./host";
   import Icon, { type IconName } from "./Icon.svelte";
@@ -31,9 +32,9 @@
     const wait = setTimeout(() => (stops = true), 500);
     return () => clearTimeout(wait);
   });
-  const names = { back: "Go Back", forward: "Go Forward", extension: "", toggleSidebar: "Show Sidebar", sites: "Site Control Center", addSplit: "Add Split View", options: "Split View Options", close: "Close this Split Pane", none: "", reload: "" };
+  const names = { back: t("Go Back"), forward: t("Go Forward"), extension: "", toggleSidebar: t("Show Sidebar"), sites: t("Site Control Center"), addSplit: t("Add Split View"), options: t("Split View Options"), close: t("Close this Split Pane"), none: "", reload: "" };
   const glyphs: Record<BarItem["kind"], IconName> = { back: "back", forward: "forward", reload: "reload", extension: "sites", toggleSidebar: "sidebar", sites: "sites", addSplit: "addSplit", options: "options", close: "close", none: "more" };
-  const name = (i: BarItem) => (i.kind === "reload" ? (stops ? "Stop" : "Reload") : i.kind === "extension" ? icons[i.id!]?.name ?? "Extension" : names[i.kind]);
+  const name = (i: BarItem) => (i.kind === "reload" ? (stops ? t("Stop") : t("Reload")) : i.kind === "extension" ? icons[i.id!]?.name ?? t("Extension") : names[i.kind]);
   // The same tab's, as long as it may be.
   let edits = $state(false);
   const editing = $derived(edits && pane.edit !== undefined);
@@ -74,17 +75,17 @@
     {/each}
   </div>
   {#if pane.empty}
-    <button class="placeholder" data-control style:left="calc(50% - {(room + past) / 2}px)" onclick={() => act("editURL")}>Search or Enter URL…</button>
+    <button class="placeholder" data-control style:left="calc(50% - {(room + past) / 2}px)" onclick={() => act("editURL")}>{t("Search or Enter URL…")}</button>
   {:else if editing}
     <div class="address editing" data-control style:left="{left.length * 37 + 4}px" style:right="{room + past + right.length * 36 + 8}px"><AddressEdit id={pane.id} url={pane.edit!} ends={() => (edits = false)} {send} /></div>
   {:else}
     <div class="address" data-control style:left="{laid.x}px" style:width="{laid.width}px">
-      {#if laid.copy}<button class="copy" aria-label="Copy URL" title="Copy URL" onclick={() => act("copyURL")}><Icon name="link" size={12} line={1.3} /></button>{/if}
-      <button class={["url", { copy: laid.copy }]} aria-label="Address" onclick={edit}><span>{bar.lead}<b>{bar.host}</b>{bar.path}</span></button>
+      {#if laid.copy}<button class="copy" aria-label={t("Copy URL")} title={t("Copy URL")} onclick={() => act("copyURL")}><Icon name="link" size={12} line={1.3} /></button>{/if}
+      <button class={["url", { copy: laid.copy }]} aria-label={t("Address")} onclick={edit}><span>{bar.lead}<b>{bar.host}</b>{bar.path}</span></button>
     </div>
   {/if}
   {#if room}<div class="room" data-drag style:width="{room}px" style:right="{past}px">
-    <button data-control aria-label="Cra menu" title="Cra menu" onclick={(e) => { const b = e.currentTarget.getBoundingClientRect(); open(appMenu(shell!), b.right, b.bottom + 4, true); }}><Icon name="more" size={15} line={1.3} /></button>
+    <button data-control aria-label={t("Cra menu")} title={t("Cra menu")} onclick={(e) => { const b = e.currentTarget.getBoundingClientRect(); open(appMenu(shell!), b.right, b.bottom + 4, true); }}><Icon name="more" size={15} line={1.3} /></button>
   </div>{/if}
   <div class="group right" style:right={room ? `${room + past}px` : undefined}>
     <Popups id={pane.id} {open} />

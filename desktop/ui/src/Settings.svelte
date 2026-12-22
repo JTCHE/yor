@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "./l10n";
   import type { Command, SettingRow, SettingsState, ShortcutRow } from "./host";
   import BlockLists from "./BlockLists.svelte";
   import KeepActive from "./KeepActive.svelte";
@@ -33,7 +34,7 @@
   const groups = $derived.by(() => {
     const words = query.toLowerCase().split(/[\s+]+/).filter(Boolean);
     const found = (settings.shortcuts ?? []).filter((s) => words.every((w) => `${s.name} ${s.keys.join(" ")}`.toLowerCase().includes(w)));
-    return [{ title: "Customized Shortcuts", rows: found.filter((s) => s.custom) }, { title: "Default Shortcuts", rows: found.filter((s) => !s.custom) }].filter((g) => g.rows.length);
+    return [{ title: t("Customized Shortcuts"), rows: found.filter((s) => s.custom) }, { title: t("Default Shortcuts"), rows: found.filter((s) => !s.custom) }].filter((g) => g.rows.length);
   });
 
   /** ShortcutRecorder: Esc cancels, Backspace and Delete leave the command without keys. */
@@ -123,25 +124,25 @@
 <!-- On the window: a field that goes leaves the keyboard to nothing. -->
 <svelte:window onkeydowncapture={(e) => { if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "f") { e.preventDefault(); e.stopPropagation(); searching = true; } }} onkeydown={(e) => { if (e.key === "Escape" && !e.defaultPrevented) close(); }} />
 <div class="veil" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) close(); }}>
-  <div class="window" role="dialog" aria-label="Settings" tabindex="-1" {@attach focus}>
-    <button class="shut" aria-label="Close Settings" onclick={close}><Icon name="close" size={13} line={1.7} /></button>
-    <button class={["find", { on: searching }]} title="Search Settings (Ctrl+F)" aria-label="Search Settings" onclick={() => (searching ? endSearch() : (searching = true))}><Icon name="search" size={14} line={1.5} /></button>
+  <div class="window" role="dialog" aria-label={t("Settings")} tabindex="-1" {@attach focus}>
+    <button class="shut" aria-label={t("Close Settings")} onclick={close}><Icon name="close" size={13} line={1.7} /></button>
+    <button class={["find", { on: searching }]} title={t("Search Settings (Ctrl+F)")} aria-label={t("Search Settings")} onclick={() => (searching ? endSearch() : (searching = true))}><Icon name="search" size={14} line={1.5} /></button>
     {#if searching}
-      <div class="tabs"><label class="seek"><Icon name="search" size={13} /><input value={sought} {@attach focus} oninput={(e) => seek(e.currentTarget.value)} onkeydown={searchKey} placeholder="Search every setting" aria-label="Search every setting" spellcheck="false" autocomplete="off" />
-        {#if sought}<button aria-label="Clear" onclick={(e) => { seek(""); e.currentTarget.parentElement?.querySelector("input")?.focus(); }}><Icon name="close" size={9} line={1.6} /></button>{/if}</label></div>
+      <div class="tabs"><label class="seek"><Icon name="search" size={13} /><input value={sought} {@attach focus} oninput={(e) => seek(e.currentTarget.value)} onkeydown={searchKey} placeholder={t("Search every setting")} aria-label={t("Search every setting")} spellcheck="false" autocomplete="off" />
+        {#if sought}<button aria-label={t("Clear")} onclick={(e) => { seek(""); e.currentTarget.parentElement?.querySelector("input")?.focus(); }}><Icon name="close" size={9} line={1.6} /></button>{/if}</label></div>
     {:else}
     <div class="tabs" role="tablist">
-      {#each settings.tabs as t (t.id)}
-        <button role="tab" aria-label={t.title} aria-selected={t.id === settings.tab} onclick={() => go(t.first)}><svg width="21" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d={glyphs[t.id]} /></svg>{t.title}</button>
+      {#each settings.tabs as each (each.id)}
+        <button role="tab" aria-label={each.title} aria-selected={each.id === settings.tab} onclick={() => go(each.first)}><svg width="21" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d={glyphs[each.id]} /></svg>{each.title}</button>
       {/each}
     </div>
     {/if}
-    <strong>{searching ? "Search Settings" : tab.title}</strong>
+    <strong>{searching ? t("Search Settings") : tab.title}</strong>
     <div class="halves" bind:this={body}>
     {#if searching}
-      {#if !sought.trim()}<p class="none">Type what you’re looking for: a setting, a switch or a tab.</p>
-      {:else if settings.found && !found.length}<p class="none">No settings match “{sought}”.</p>
-      {:else}<div class="found" role="listbox" aria-label="Search Settings">{#each found as f, i (`${f.trail} ${f.title}`)}
+      {#if !sought.trim()}<p class="none">{t("Type what you’re looking for: a setting, a switch or a tab.")}</p>
+      {:else if settings.found && !found.length}<p class="none">{t("No settings match “%@”.", sought)}</p>
+      {:else}<div class="found" role="listbox" aria-label={t("Search Settings")}>{#each found as f, i (`${f.trail} ${f.title}`)}
         <button role="option" aria-selected={i === selection} {@attach i === selection ? (node) => node.scrollIntoView?.({ block: "nearest" }) : undefined} onclick={() => pickFound(i)}>
           <svg width="16" height="18" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d={glyphs[f.tab]} /></svg><span>{f.title}<small>{f.trail}</small>{#if f.detail}<small>{f.detail}</small>{/if}</span></button>
       {/each}</div>{/if}
@@ -156,7 +157,7 @@
     {#if settings.shortcuts}
       <div class="body shortcuts">
         <div class="list">
-          <label class="search"><Icon name="search" size={13} /><input bind:value={query} spellcheck="false" aria-label="Search shortcuts" placeholder="Type a feature name or shortcut (like “Ctrl E”)" /></label>
+          <label class="search"><Icon name="search" size={13} /><input bind:value={query} spellcheck="false" aria-label={t("Search shortcuts")} placeholder={t("Type a feature name or shortcut (like “Ctrl E”)")} /></label>
           <div class="scroll">
             {#each groups as group (group.title)}
               <h3>{group.title}</h3>
@@ -167,23 +168,23 @@
           </div>
         </div>
         <div class="detail">
-          <div class="caps">{#each row ? (row.keys[0]?.split("+") ?? ["", ""]) : ["Ctrl", "☺"] as cap}<span class={["cap", { dim: row && !row.keys.length }]}>{cap}</span>{/each}</div>
-          <h2>{row?.name ?? "Custom Shortcuts"}</h2>
+          <div class="caps">{#each row ? (row.keys[0]?.split("+") ?? ["", ""]) : [t("Ctrl"), "☺"] as cap}<span class={["cap", { dim: row && !row.keys.length }]}>{cap}</span>{/each}</div>
+          <h2>{row?.name ?? t("Custom Shortcuts")}</h2>
           {#if row}
-            <button class={["record", { on: recording }]} title="Click, then press the new shortcut. Esc cancels, Backspace removes it."
-              onclick={() => (recording = !recording)} onkeydown={(e) => record(e, row)} onkeyup={(e) => { if (recording) e.preventDefault(); }} onblur={() => (recording = false)}>{recording ? "Press keys…" : row.keys.length ? "Change Shortcut" : "Record Shortcut"}</button>
-            {#if row.conflicts.length}<p class="conflict">{row.conflicts.length === 1 ? "This shortcut conflicts with another shortcut: " : "This shortcut conflicts with other shortcuts: "}{row.conflicts.join(", ")}</p>{/if}
+            <button class={["record", { on: recording }]} title={t("Click, then press the new shortcut. Esc cancels, Backspace removes it.")}
+              onclick={() => (recording = !recording)} onkeydown={(e) => record(e, row)} onkeyup={(e) => { if (recording) e.preventDefault(); }} onblur={() => (recording = false)}>{recording ? t("Press keys…") : row.keys.length ? t("Change Shortcut") : t("Record Shortcut")}</button>
+            {#if row.conflicts.length}<p class="conflict">{row.conflicts.length === 1 ? t("This shortcut conflicts with another shortcut: ") : t("This shortcut conflicts with other shortcuts: ")}{row.conflicts.join(", ")}</p>{/if}
             {#if row.keys.length}
               <hr />
-              <select aria-label="Priority" value={row.priority} onchange={(e) => send({ do: "setShortcutPriority", title: row.id, url: e.currentTarget.value })}>
+              <select aria-label={t("Priority")} value={row.priority} onchange={(e) => send({ do: "setShortcutPriority", title: row.id, url: e.currentTarget.value })}>
                 {#each settings.priorities ?? [] as p (p.id)}<option value={p.id}>{p.title}</option>{/each}
               </select>
               <p>{settings.priorities?.find((p) => p.id === row.priority)?.subtitle}</p>
             {/if}
-          {:else}<p>Change shortcuts for your favorite actions, and even choose whether Cra or a website takes priority.</p>{/if}
+          {:else}<p>{t("Change shortcuts for your favorite actions, and even choose whether Cra or a website takes priority.")}</p>{/if}
           <span class="fill"></span>
-          {#if row}<button class="plain" disabled={!row.custom} onclick={() => send({ do: "resetShortcut", title: row.id })}>Reset Shortcut to Default</button>
-          {:else}<button class="plain" disabled={!settings.shortcuts.some((s) => s.custom)} onclick={() => send({ do: "resetShortcuts" })}>Reset All Shortcuts</button>{/if}
+          {#if row}<button class="plain" disabled={!row.custom} onclick={() => send({ do: "resetShortcut", title: row.id })}>{t("Reset Shortcut to Default")}</button>
+          {:else}<button class="plain" disabled={!settings.shortcuts.some((s) => s.custom)} onclick={() => send({ do: "resetShortcuts" })}>{t("Reset All Shortcuts")}</button>{/if}
         </div>
       </div>
     {:else if settings.profiles}

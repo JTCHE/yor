@@ -79,7 +79,7 @@ final class Updates {
         file.save(record)
         try? files.removeItem(atPath: Self.folder)
         if let failed = start.failed {
-            phase = .failed("Cra \(failed) couldn’t be installed. Quit Cra and try again, or install it yourself.", .init(version: failed, notes: []))
+            phase = .failed(L10n.tr("Cra \(failed) couldn’t be installed. Quit Cra and try again, or install it yourself."), .init(version: failed, notes: []))
         }
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(test == nil ? 10 : 0))
@@ -185,7 +185,7 @@ final class Updates {
         let found = answer.flatMap { answer in answer.status == 200 ? Result { try DesktopUpdate.newest(in: answer.data, above: version) } : nil }
         guard case .success(let release)? = found else {
             retryAt = Date().addingTimeInterval(DesktopUpdate.retryInterval)
-            if byHand { phase = .failed("Cra couldn’t reach GitHub to look for updates. Try again later.", nil) }
+            if byHand { phase = .failed(L10n.tr("Cra couldn’t reach GitHub to look for updates. Try again later."), nil) }
             return
         }
         keep { $0.checked = Date() }
@@ -243,7 +243,7 @@ final class Updates {
         } catch {
             guard mine == turn else { return }
             retryAt = Date().addingTimeInterval(DesktopUpdate.retryInterval)
-            if byHand { return fails("The download didn’t finish. Try again later.") }
+            if byHand { return fails(L10n.tr("The download didn’t finish. Try again later.")) }
             again = true
             drop(to: .idle)
         }
@@ -336,7 +336,7 @@ enum UpdateFiles {
             (tar.standardOutput, tar.standardError) = (FileHandle.nullDevice, FileHandle.nullDevice)
             try tar.run()
             tar.waitUntilExit()
-            guard tar.terminationStatus == 0 else { throw Problem(text: "The update couldn’t be unpacked. It needs the programs tar and zstd, and room on the disk.") }
+            guard tar.terminationStatus == 0 else { throw Problem(text: L10n.tr("The update couldn’t be unpacked. It needs the programs tar and zstd, and room on the disk.")) }
             try? FileManager.default.removeItem(atPath: path)
             let new = "\(folder)/cra", read = (try? String(contentsOfFile: "\(new)/cra/version", encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
             guard read == version.description, FileManager.default.isExecutableFile(atPath: "\(new)/cra-browser") else { throw DesktopUpdate.Refusal.damaged }

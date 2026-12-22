@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from "./l10n";
   import type { Snippet } from "svelte";
   import { look, springEase } from "./peek";
 
@@ -24,7 +25,7 @@
   const [width, height] = look.button as [number, number];
 </script>
 
-<button aria-label={hold ? look.holdText : label} title={hold?.help ?? tip} data-control
+<button aria-label={hold ? t("Confirm") : label} title={hold?.help ?? tip} data-control
   onpointerenter={() => ([settling, over] = [look.hover, true])} onpointerleave={() => ([settling, over, down] = [down ? look.press : look.hover, false, false])}
   onpointerdown={() => ([settling, down] = [look.press, true])} onpointerup={() => (down = false)} onclick={act}
   style:width="{hold ? width + look.holdSpacing + word : width}px" style:height="{height}px" style:--move={springEase(settling)} style:--pill={springEase(look.pill)}
@@ -34,7 +35,7 @@
     <i style:opacity={hold ? 0 : 1}>{@render children()}</i>
     {#if held}<i style:opacity={hold ? 1 : 0}>{@render held()}</i>
       <b bind:offsetWidth={word} style:left="{width - look.holdPadding + look.holdSpacing}px" style:font-size="{look.holdSize}px" style:opacity={hold ? 1 : 0}
-        style:transform="translateX({hold ? 0 : -(width - look.holdPadding + look.holdSpacing + word)}px)">{look.holdText}</b>{/if}
+        style:transform="translateX({hold ? 0 : -(width - look.holdPadding + look.holdSpacing + word)}px)">{t("Confirm")}</b>{/if}
   </span>
 </button>
 

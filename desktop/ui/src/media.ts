@@ -1,5 +1,6 @@
 // Library ▸ Media's places: MediaGridMetrics, MediaTile and MediaPreview, whose numbers CraCore writes in media.json
 // (DesktopMedia). Points from the top left.
+import { t } from "./l10n";
 import look from "./media.json";
 import type { MediaFile, MediaMenuRow, MediaState } from "./host";
 import type { MenuItem } from "./menus";
@@ -54,6 +55,6 @@ export const fileMenu = (file: MediaFile, media: MediaState): MenuItem[] => (fil
   .flatMap((group: MediaMenuRow[], i) => [...(i ? ["line" as const] : []), ...group.map((m): MenuItem => ({ title: m.title, run: { do: "library", title: m.action, url: file.path } }))]);
 /** The rail's Media button (LibraryView.mediaFoldersMenu). */
 export const foldersMenu = (media: MediaState): MenuItem[] => [
-  { title: "Show media", note: true }, ...media.folders.map((f): MenuItem => ({ title: f.title, on: f.on, run: { do: "library", title: "mediaFolder", url: f.id } })),
-  ...(media.enabled ? ["line" as const, { title: "Hide Media", run: { do: "library", title: "mediaOn", on: false } } satisfies MenuItem] : []),
+  { title: t("Show media"), note: true }, ...media.folders.map((f): MenuItem => ({ title: f.title, on: f.on, run: { do: "library", title: "mediaFolder", url: f.id } })),
+  ...(media.enabled ? ["line" as const, { title: t("Hide Media"), run: { do: "library", title: "mediaOn", on: false } } satisfies MenuItem] : []),
 ];

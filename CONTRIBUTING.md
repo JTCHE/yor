@@ -154,6 +154,9 @@ system. Websites keep their own language.
 - **Credit.** The release notes of the release that ships a language, and of every release that brings its
   translations further, name its translators.
 
+Windows and Linux ship languages of their own, `resources/l10n/shipped-desktop.txt`'s, from the same files. Their French
+(`fr.lproj`) is a draft: it takes a French speaker's review, line by line, before it counts for the Mac or the iPhone.
+
 How:
 
 1. `scripts/l10n.py update <code>` (for example `ru`, `zh-Hans`, `pt-BR`) makes or fills
@@ -182,7 +185,8 @@ How:
 
 For code: text a person reads goes through `L10n.tr("…")` (CraCore's `L10n`), counted text through
 `L10n.plural("%lld …", n)` with its English forms in `resources/l10n/en.lproj/Localizable.stringsdict`. Settings rows
-written with the Settings kit are found and translated by themselves.
+written with the Settings kit are found and translated by themselves. `L10n.desktop("…")` is for text the Mac still shows in
+English only: Windows and Linux ask its translation, and the Mac's list doesn't grow. In `desktop/ui`, `t("…")` does the same.
 
 ## Chromium
 

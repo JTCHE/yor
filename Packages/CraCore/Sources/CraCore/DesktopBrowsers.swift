@@ -94,11 +94,15 @@ extension DesktopBrowsers.Browser {
 
 /// The interface's words for this computer, where the shared files say "Mac".
 public enum DesktopWords {
-    public static func onThisComputer(_ text: String, _ system: DesktopBrowsers.System = .linux) -> String {
-        text.replacingOccurrences(of: "this Mac", with: "this computer")
+    public static func onThisComputer(_ text: String, _ system: DesktopBrowsers.System = .linux, in catalog: L10nCatalog = L10n.catalog) -> String {
+        let own = catalog.lookup
+        let text = catalog.language == "en" ? text : text.replacingOccurrences(of: own(L10n.key("this Mac")), with: own(L10n.key("this computer")))
+            .replacingOccurrences(of: own(L10n.key("macOS did not unlock")), with: own(system == .windows ? L10n.key("Windows did not unlock") : L10n.key("Your keyring did not unlock")))
+        // What isn't translated yet is still English.
+        return text.replacingOccurrences(of: "this Mac", with: "this computer")
             .replacingOccurrences(of: "macOS did not unlock", with: system == .windows ? "Windows did not unlock" : "Your keyring did not unlock")
     }
 
     /// Windows' browsers lock their cookies while they are open.
-    public static func closeFirst(_ browser: String) -> String { "\(browser) is open and has its cookies locked. Close it, then try again." }
+    public static func closeFirst(_ browser: String) -> String { L10n.tr("\(browser) is open and has its cookies locked. Close it, then try again.") }
 }

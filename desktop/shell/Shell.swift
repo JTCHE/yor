@@ -13,6 +13,8 @@ struct ShellCommand: Decodable {
         /// A space's or a split's icon (Shell+Icon.swift).
         case setIcon, tintIcon
         case quit
+        /// The interface wants the translations (l10n.ts).
+        case texts
         /// Space `id` searches with the engine whose keyword is `title`; none: the usual one (Shell+SpaceMenu.swift).
         case spaceEngine
         /// Profiles (Shell+Profiles.swift): space `id` takes `title`, a new one named `title` for the spaces `ids`, its dialog.
@@ -329,6 +331,9 @@ struct ShellState: Encodable {
     var tabCards: Bool?
     /// The keys help shows, by command, as menus write them.
     var tipKeys: [String: String]?
+    /// The language Cra is in, none for English; and once, when the interface asks (`texts`), its translations.
+    var language: String? = L10n.language == "en" ? nil : L10n.language
+    var texts: [String: String]?
     var picks: PicksState?
     var groups: GroupsState?
     var player: PlayerState?
@@ -373,6 +378,8 @@ final class Shell {
     /// Where it is, from the screen's top left, and the room on its screen.
     @ObservationIgnored var frame: CGRect?
     @ObservationIgnored var screen: CGRect?
+    /// The interface asked for the translations: Shared.publish gives them once.
+    var wantsTexts = false
     var renaming: UUID?
     var makingSpace = false
     var hand = SidebarHand()
@@ -603,7 +610,7 @@ final class Shell {
             row.subtitle = $0.tab?.sidebarSubtitle(developerMode: false)
             if let split = $0.split {
                 let named = $0.title != nil || split.icon != SpaceIcon.none
-                if $0.title == nil { row.title = "\($0.children.count) Tabs" }
+                if $0.title == nil { row.title = L10n.plural("%lld Tabs", one: "%lld Tab", $0.children.count) }
                 row.split = .init(vertical: split.orientation == .vertical, named: named, name: $0.title, emoji: split.emoji, symbol: split.symbol,
                                   full: $0.children.count >= store.splitPaneLimit, last: split.focusTabID.flatMap(Set($0.children).contains) == true ? split.focusTabID : nil)
             }
@@ -667,6 +674,7 @@ final class Shell {
         case .openSettings, .closeSettings, .setSetting, .settingsSearch, .folderPicked, .setShortcut, .setShortcutPriority, .resetShortcut, .resetShortcuts:
             return run(settings: command)
         case .setIcon, .tintIcon: return run(icon: command)
+        case .texts: wantsTexts = true
         case .quit:
             guard !isOnboarding else { return false }
             quit()
@@ -839,11 +847,39 @@ final class Shell {
     }
 }
 
+@_cdecl("cra_shell_locale")
+public func craShellLocale(_ out: UnsafeMutablePointer<CChar>?, _ size: Int32) -> Int32 {
+    MainActor.assumeIsolated {
+        guard let locale = DesktopTexts.chromium, let out, locale.utf8.count < size else { return 0 }
+        for (n, byte) in (Array(locale.utf8) + [0]).enumerated() { out[n] = CChar(bitPattern: byte) }
+        return 1
+    }
+}
+
+@MainActor private var engineText: UnsafeMutablePointer<CChar>?
+
+@_cdecl("cra_shell_text")
+public func craShellText(_ english: UnsafePointer<CChar>) -> UnsafePointer<CChar> {
+    nonisolated(unsafe) let english = english
+    nonisolated(unsafe) var told = english
+    MainActor.assumeIsolated {
+        let text = Array(L10n.lookup(String(cString: english)).utf8CString)
+        let kept = UnsafeMutablePointer<CChar>.allocate(capacity: text.count)
+        kept.initialize(from: text, count: text.count)
+        engineText?.deallocate()
+        engineText = kept
+        told = UnsafePointer(kept)
+    }
+    return told
+}
+
 @_cdecl("cra_shell_start")
 public func craShellStart(_ listener: @escaping ShellListener, _ context: UnsafeMutableRawPointer?) -> Int32 {
     nonisolated(unsafe) let context = context
     return MainActor.assumeIsolated {
         guard Shared.running == nil else { return 0 }
+        // Before any text is made: some is kept.
+        DesktopTexts.install()
         // Deleted profiles' folders, before Chromium opens them.
         ProfileCleanup.run()
         Shared.running = Shared { window, json in (window?.uuidString ?? "").withCString { window in json.withCString { listener(context, window, $0) } } }

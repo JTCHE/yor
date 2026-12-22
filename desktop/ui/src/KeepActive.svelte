@@ -1,5 +1,6 @@
 <!-- Settings ▸ System ▸ Environment ▸ Always keep these sites active ▸ Sites… (KeepActiveSitesView.swift, 508 × 440, over the pane). -->
 <script lang="ts">
+  import { t } from "./l10n";
   import type { Command, KeepActiveState } from "./host";
 
   let { list, send }: { list: KeepActiveState; send: (c: Command) => void } = $props();
@@ -16,26 +17,26 @@
 <svelte:window onkeydowncapture={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } }} />
 
 <div class="veil" role="presentation">
-  <div class="sheet" role="dialog" aria-label="Always keep these sites active" tabindex="-1" {@attach focus}>
+  <div class="sheet" role="dialog" aria-label={t("Always keep these sites active")} tabindex="-1" {@attach focus}>
     <header>
-      <div><h2>Always keep these sites active</h2><small>Their tabs stay in memory and keep running while hidden.</small></div>
-      <select aria-label="Add Site" value="" onchange={(e) => add(e.currentTarget)}>
-        <option value="" hidden>Add Site</option><option value="type">Type an Address</option>
-        {#if list.open.length}<optgroup label="Currently Open Sites">{#each list.open as host (host)}<option value="={host}">{host}</option>{/each}</optgroup>{/if}
+      <div><h2>{t("Always keep these sites active")}</h2><small>{t("Their tabs stay in memory and keep running while hidden.")}</small></div>
+      <select aria-label={t("Add Site")} value="" onchange={(e) => add(e.currentTarget)}>
+        <option value="" hidden>{t("Add Site")}</option><option value="type">{t("Type an Address")}</option>
+        {#if list.open.length}<optgroup label={t("Currently Open Sites")}>{#each list.open as host (host)}<option value="={host}">{host}</option>{/each}</optgroup>{/if}
       </select>
-      <button aria-label="Close" title="Close" onclick={close}><svg width="13" height="13" viewBox="0 0 13 13" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" aria-hidden="true"><path d="m2 2 9 9M11 2l-9 9" /></svg></button>
+      <button aria-label={t("Close")} title={t("Close")} onclick={close}><svg width="13" height="13" viewBox="0 0 13 13" stroke="currentColor" stroke-width="1.500" stroke-linecap="round" aria-hidden="true"><path d="m2 2 9 9M11 2l-9 9" /></svg></button>
     </header>
     <div class="scroll">
       {#each list.sites as s (s.id)}
         <div class="site">
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.200" aria-hidden="true"><circle cx="8" cy="8" r="6.300" /><path d="M1.700 8h12.600M8 1.700c3.400 3.700 3.400 8.900 0 12.600M8 1.700c-3.400 3.700-3.400 8.900 0 12.600" /></svg>
-          <input aria-label="Address" placeholder="example.com" spellcheck="false" autocomplete="off" value={s.host} onchange={(e) => act("host", { id: s.id, url: e.currentTarget.value })} {@attach (node) => { if (!s.host) node.focus(); }} />
-          <select aria-label="Scope" value={s.subdomains ? "on" : "off"} onchange={(e) => act("subdomains", { id: s.id, on: e.currentTarget.value === "on" })}><option value="on">and its subdomains</option><option value="off">this address only</option></select>
-          <button aria-label="Remove {s.host}" title="Remove" onclick={() => act("remove", { id: s.id })}><svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.200" stroke-linecap="round" aria-hidden="true"><circle cx="7.500" cy="7.500" r="6.400" /><path d="M4.500 7.500h6" /></svg></button>
+          <input aria-label={t("Address")} placeholder="example.com" spellcheck="false" autocomplete="off" value={s.host} onchange={(e) => act("host", { id: s.id, url: e.currentTarget.value })} {@attach (node) => { if (!s.host) node.focus(); }} />
+          <select aria-label={t("Scope")} value={s.subdomains ? "on" : "off"} onchange={(e) => act("subdomains", { id: s.id, on: e.currentTarget.value === "on" })}><option value="on">{t("and its subdomains")}</option><option value="off">{t("this address only")}</option></select>
+          <button aria-label={t("Remove %@", s.host)} title={t("Remove")} onclick={() => act("remove", { id: s.id })}><svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.200" stroke-linecap="round" aria-hidden="true"><circle cx="7.500" cy="7.500" r="6.400" /><path d="M4.500 7.500h6" /></svg></button>
         </div>
-      {:else}<p class="empty">Tabs on the sites you add here are never put to sleep or frozen, however long they stay hidden.</p>{/each}
+      {:else}<p class="empty">{t("Tabs on the sites you add here are never put to sleep or frozen, however long they stay hidden.")}</p>{/each}
     </div>
-    <p class="foot">“example.com” with its subdomains also covers app.example.com, never notexample.com. The same list is at chrome://settings/performance.</p>
+    <p class="foot">{t("“example.com” with its subdomains also covers app.example.com, never notexample.com. The same list is at chrome://settings/performance.")}</p>
   </div>
 </div>
 

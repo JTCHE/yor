@@ -1,5 +1,6 @@
 <!-- Settings ▸ Websites that open links ▸ Websites… (LinkHandlersView.swift, 508 × 440, over the pane). -->
 <script lang="ts">
+  import { t } from "./l10n";
   import type { Command, LinkHandlersState } from "./host";
 
   let { sites, send }: { sites: LinkHandlersState; send: (c: Command) => void } = $props();
@@ -16,9 +17,9 @@
 <svelte:window onkeydowncapture={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } }} />
 
 <div class="veil" role="presentation">
-  <div class="sheet" role="dialog" aria-label="Websites that open links" tabindex="-1" {@attach focus}>
-    <header><span><b>Websites that open links</b><small>Sites you let open email and other links, instead of an app on your computer.</small></span>
-      <button aria-label="Close" title="Close" onclick={close}><svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.200" stroke-linecap="round" aria-hidden="true"><path d="m2 2 11 11M13 2 2 13" /></svg></button></header>
+  <div class="sheet" role="dialog" aria-label={t("Websites that open links")} tabindex="-1" {@attach focus}>
+    <header><span><b>{t("Websites that open links")}</b><small>{t("Sites you let open email and other links, instead of an app on your computer.")}</small></span>
+      <button aria-label={t("Close")} title={t("Close")} onclick={close}><svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.200" stroke-linecap="round" aria-hidden="true"><path d="m2 2 11 11M13 2 2 13" /></svg></button></header>
     <div class="scroll">
       {#each sites.groups as g (g.id)}
         <section>
@@ -27,14 +28,14 @@
             <div class="row">
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={glyphs[alike[r.scheme] ?? r.scheme] ?? glyphs.link} /></svg>
               <span><i>{r.host}</i><small>{r.detail}</small></span>
-              <button aria-label="Remove {r.host}" title={r.tip} onclick={() => send({ do: "linkHandlers", title: "remove", url: g.id, n: r.n })}>
+              <button aria-label={t("Remove %@", r.host)} title={r.tip} onclick={() => send({ do: "linkHandlers", title: "remove", url: g.id, n: r.n })}>
                 <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6.500" fill="currentColor" /><path d="M4 7h6" stroke="light-dark(#fff, #282828)" stroke-width="1.400" stroke-linecap="round" /></svg></button>
             </div>
           {/each}
         </section>
-      {:else}<p class="none">When a website like Gmail asks to open email links and you allow it, it’s listed here.</p>{/each}
+      {:else}<p class="none">{t("When a website like Gmail asks to open email links and you allow it, it’s listed here.")}</p>{/each}
     </div>
-    <footer>A site asks when you visit it, as Gmail does for email links. Allowing it also makes Cra your computer’s app for those links. The same list is at chrome://settings/handlers.</footer>
+    <footer>{t("A site asks when you visit it, as Gmail does for email links. Allowing it also makes Cra your computer’s app for those links. The same list is at chrome://settings/handlers.")}</footer>
   </div>
 </div>
 

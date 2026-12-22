@@ -17,7 +17,7 @@ import Testing
     @Test func theFoldersGridIsTheMacs() throws {
         let text = try String(contentsOf: Self.ui.appending(path: "src/symbols.ts"), encoding: .utf8)
         let list = try #require(text.firstMatch(of: #/ion: string\]\[\] = ([\s\S]*?);/#)).1
-        #expect(list.matches(of: #/\["(\w+)", "\w+", "[\w-]+"\]/#).map { String($0.1) } == FolderSymbol.allCases.map(\.rawValue))
+        #expect(list.matches(of: #/\["(\w+)", t\("\w+"\), "[\w-]+"\]/#).map { String($0.1) } == FolderSymbol.allCases.map(\.rawValue))
         let stands = try #require(text.firstMatch(of: #/stands = new Set\(\[(.*?)\]\)/#)).1.matches(of: #/"([^"]+)"/#).map { String($0.1) }
         #expect(stands == SpaceIcon.pickerSymbols.filter { ArcSpaceIcon.ionicon(forSymbol: $0) != nil })
     }

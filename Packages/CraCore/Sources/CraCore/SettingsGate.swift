@@ -118,9 +118,9 @@ public enum SpaceHeaderChoice: String, CaseIterable, Sendable {
 
     public var title: String {
         switch self {
-        case .always: "Always"
-        case .withTwoOrMoreSpaces: "With two or more spaces"
-        case .never: "Never"
+        case .always: L10n.desktop("Always")
+        case .withTwoOrMoreSpaces: L10n.desktop("With two or more spaces")
+        case .never: L10n.desktop("Never")
         }
     }
 

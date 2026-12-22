@@ -119,6 +119,31 @@ Netflix ou Disney+, ni la synchro avec un vrai Mac.
 Des tests propres à macOS (CoreGraphics, ImageIO, SQLite3, JavaScriptCore, `assetutil`) sont exclus hors Mac : le code
 qu'ils couvrent a besoin d'un remplaçant avant d'être déclaré porté.
 
+### Langues
+
+Le texte de Cra suit la langue de l'ordinateur, sans sélecteur, comme sur le Mac : sous Linux `LC_ALL`, `LC_MESSAGES`, `LANG` et
+`LANGUAGE`, sous Windows la liste de langues d'affichage de la personne. Le shell choisit parmi `resources/l10n/shipped-desktop.txt`
+(à part de `shipped.txt`, celle du Mac et de l'iPhone) et envoie les traductions une fois à l'interface, qui les lit par
+`t("…")` (`desktop/ui/src/l10n.ts`). `CRA_L10N_LANGUAGE=en` ou `=fr` impose une langue pour un lancement ;
+`scripts/l10n.py status` dit où en est chacune, et `scripts/l10n.py check` refuse un texte qui n'y passe pas.
+
+**Le français (`resources/l10n/fr.lproj`) est un brouillon.** Personne ne l'a encore relu. Une personne francophone doit le relire
+ligne par ligne avant qu'il parte vers le projet d'origine, dont les règles (CONTRIBUTING.md, « Translating Cra ») refusent une
+traduction automatique non relue. D'ici là il ne sert que dans nos alphas.
+
+Ce que le moteur dessine lui-même (menu contextuel d'une page, commandes de l'image dans l'image, noms des boutons de la fenêtre)
+s'écrit `Text("…")` dans `engine/chromium/cra_desktop` : le moteur demande le mot au shell (`cra_shell_text`), et `l10n.py` le ramasse.
+
+**Le texte de Chromium** (dialogues des pages, impression, noms des autorisations, menu contextuel) vient d'un fichier de `locales/`
+à côté du programme. Chromium le choisit seul au démarrage : sous Linux d'après `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` et `LANG`, sous
+Windows d'après `--lang`, puis sa langue enregistrée, puis les langues d'affichage. Cra lui dit la sienne (`cra_shell_locale`,
+`DesktopLanguage.chromium`) avant que ce fichier soit lu : par `LANGUAGE` sous Linux, le temps du démarrage, et par `--lang` sous
+Windows. Dans une langue que Cra n'a pas (l'allemand), Chromium garde celle de l'ordinateur, comme sur le Mac. Les deux paquets
+portent toutes les langues de Chromium, le français compris.
+
+Restent en anglais : les noms des emojis et des symboles, et les mots par lesquels on les cherche ; les noms propres des listes de
+filtres.
+
 ## Architecture
 
     Interface HTML/CSS/TypeScript   barre latérale, barre de commande, réglages, bibliothèque, easels

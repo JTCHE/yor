@@ -7,7 +7,9 @@ import Foundation
 /// - `CRA_L10N_LANGUAGE` (one run) or the `CraPreviewLanguage` default shows a language that isn't shipped yet, for
 ///   its translator.
 /// - Otherwise the first of the device's languages that ships on `platform` ("mac" or "ios"), else English.
+///   Windows and Linux ship languages of their own, `shipped-desktop.txt`'s.
 public enum L10nLaunch {
+    public static let desktopList = "shipped-desktop.txt"
     public static let previewDefaultsKey = "CraPreviewLanguage"
 
     /// The languages `folder` has a table for, English left out.
@@ -17,8 +19,8 @@ public enum L10nLaunch {
     }
 
     public static func catalog(folder: URL, platform: String, preferred: [String], environment: [String: String],
-                               previewDefault: String?) -> L10nCatalog {
-        let shipped = (try? String(contentsOf: folder.appendingPathComponent("shipped.txt"), encoding: .utf8))
+                               previewDefault: String?, list: String = "shipped.txt") -> L10nCatalog {
+        let shipped = (try? String(contentsOf: folder.appendingPathComponent(list), encoding: .utf8))
             .map { L10nLanguage.shipped(fromList: $0, platform: platform) } ?? []
         let language = L10nLanguage.startup(preferred: preferred, shipped: shipped,
                                             preview: environment["CRA_L10N_LANGUAGE"] ?? previewDefault,
