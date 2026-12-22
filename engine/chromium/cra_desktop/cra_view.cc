@@ -542,6 +542,8 @@ CraView::CraView(BrowserWindowInterface* browser)
   captures_.Observe(MediaCaptureDevicesDispatcher::GetInstance()->GetMediaStreamCaptureIndicator().get());
   popup_anchor_ = AddChildView(std::make_unique<views::View>());
   popup_anchor_->SetCanProcessEventsWithinSubtree(false);
+  bubble_anchor_ = AddChildView(std::make_unique<views::View>());
+  bubble_anchor_->SetCanProcessEventsWithinSubtree(false);
   LoadInitialURL(GURL(kInterfaceURL));
   // The page shows through where the interface draws nothing, when the interface is in front.
   GetWebContents()->SetPageBaseBackgroundColor(SK_ColorTRANSPARENT);
@@ -578,6 +580,18 @@ CraView* CraView::ShowingFor(const BrowserWindowInterface* browser) {
 // static
 bool CraView::MakingSide() {
   return g_making_side;
+}
+
+// static
+CraView* CraView::ShowingFor(const views::View* view) {
+  const views::Widget* widget = view->GetWidget();
+  const auto in = [&](BrowserWindowInterface* browser) {
+    return widget && browser && browser->GetWindow() && browser->GetWindow()->GetNativeWindow() == widget->GetNativeWindow();
+  };
+  const auto found = std::ranges::find_if(CraWindows(), [&](CraView* window) {
+    return in(window->browser_) || std::ranges::any_of(window->sides_, [&](const auto& side) { return in(side.second->browser); });
+  });
+  return found == CraWindows().end() ? nullptr : *found;
 }
 
 // static
@@ -1212,6 +1226,11 @@ views::View* CraView::PopupAnchor(bool* from_right) {
   *from_right = ShownExtensions().TakeClicked() && !sites_.IsEmpty();
   popup_anchor_->SetBoundsRect(*from_right ? sites_ : gfx::Rect(40, 9, 1, 1));
   return popup_anchor_;
+}
+
+views::View* CraView::BubbleAnchor() {
+  bubble_anchor_->SetBoundsRect(gfx::Rect(std::max(0, width() - 24), 44, 1, 1));
+  return bubble_anchor_;
 }
 
 std::string CraView::ActiveTab() {

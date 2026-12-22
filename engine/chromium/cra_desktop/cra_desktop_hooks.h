@@ -66,6 +66,10 @@ inline bool (*g_drags)(views::View* browser_view, const gfx::Point& point) = nul
 // pressed) or its top left. Null: Chrome's own button.
 inline views::View* (*g_popup_anchor)(BrowserWindowInterface* browser, bool* from_right) = nullptr;
 
+// Where a bubble of Chrome's own opens in `view`'s window when it would be under the app menu's button, which Cra never shows.
+// Null: not a window of Cra's.
+inline views::View* (*g_bubble_anchor)(const views::View* view) = nullptr;
+
 // Chrome's own split view, asked for from its page menu (`url` beside the page `from`) or its keys (no `url`). True: Cra
 // made one of its own.
 inline bool (*g_split)(BrowserWindowInterface* browser, content::WebContents* from, const GURL& url) = nullptr;

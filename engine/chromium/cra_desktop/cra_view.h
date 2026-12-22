@@ -60,6 +60,8 @@ class CraView : public views::WebView,
   static CraView* ShowingFor(const BrowserWindowInterface* browser);
   static bool MakingSide();
   static bool IsOutOfSight(const views::View* view);
+  // The Cra window that is `view`'s, or that shows the pages of its window, kept out of sight. Null for none.
+  static CraView* ShowingFor(const views::View* view);
   static CraView* FromInterface(content::WebContents* contents);
   // Whether a window of `profile` can stand beside those there are.
   static bool TakesProfile(Profile* profile);
@@ -136,6 +138,8 @@ class CraView : public views::WebView,
 
   // Where an extension's popup opens.
   views::View* PopupAnchor(bool* from_right);
+  // For Chrome's own bubbles, which open under its app menu's button: the page's top right corner.
+  views::View* BubbleAnchor();
 
   bool OnKey(const input::NativeWebKeyboardEvent& event, bool unhandled);
 
@@ -256,6 +260,7 @@ class CraView : public views::WebView,
   // The interface's site controls button.
   gfx::Rect sites_;
   raw_ptr<views::View> popup_anchor_ = nullptr;
+  raw_ptr<views::View> bubble_anchor_ = nullptr;
   std::map<content::WebContents*, std::unique_ptr<Page>> pages_;
   // Always in the strip, shown when no tab is: Chrome closes a window with no tab.
   raw_ptr<content::WebContents> blank_ = nullptr;
