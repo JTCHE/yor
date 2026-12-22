@@ -33,6 +33,25 @@ struct DesktopBrowsersTests {
         #expect(windows.first { $0.id == "edge" }?.folders == ["C:/Users/a/AppData/Local/Microsoft/Edge/User Data"])
     }
 
+    /// A Store package's folder ends in a hash of its publisher.
+    @Test func aPackageIsFoundByItsName() throws {
+        let local = "C:/Users/a/AppData/Local", packages = "\(local)/Packages"
+        let names = ["Mozilla.Firefox_n80bbvh6b1yt2", "TheBrowserCompany.ArcOther_x", "TheBrowserCompany.Arc_ttt1ap7aakyb4", "TheBrowserCompany.Dia_ttt1ap7aakyb4"]
+        func folder(_ id: String, without gone: String? = nil) throws -> String {
+            try #require(windows.first { $0.id == id }).folder(exists: { !$0.contains("*") && $0 != gone }, list: { $0 == packages ? names : [] })
+        }
+        #expect(try folder("arc") == "\(packages)/TheBrowserCompany.Arc_ttt1ap7aakyb4/LocalCache/Local/Arc")
+        let dia = "\(packages)/TheBrowserCompany.Dia_ttt1ap7aakyb4/LocalCache/Local/Dia/User Data"
+        #expect(try folder("dia") == dia)
+        #expect(try folder("dia", without: dia) == "\(local)/Dia/User Data")
+        #expect(try folder("firefox") == "C:/Users/a/AppData/Roaming/Mozilla/Firefox")
+        #expect(try folder("firefox", without: "C:/Users/a/AppData/Roaming/Mozilla/Firefox") == "\(packages)/Mozilla.Firefox_n80bbvh6b1yt2/LocalCache/Roaming/Mozilla/Firefox")
+        #expect(try folder("zen") == "C:/Users/a/AppData/Roaming/zen")
+        // Not there, and none like it.
+        let arc = try #require(windows.first { $0.id == "arc" })
+        #expect(arc.folder(exists: { _ in false }, list: { _ in names }) == arc.folders[0])
+    }
+
     @Test func words() {
         #expect(DesktopWords.onThisComputer("Arc data was not found on this Mac.") == "Arc data was not found on this computer.")
         #expect(DesktopWords.onThisComputer("macOS did not unlock Chrome's data.") == "Your keyring did not unlock Chrome's data.")

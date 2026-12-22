@@ -1,6 +1,10 @@
 import Foundation
 
 /// Where the browsers Cra imports from keep their data on Windows and Linux, and the names their passwords' key goes by.
+///
+/// The folders are those of Firefox's own importer (browser/components/migration/ChromeMigrationUtils.sys.mjs) for Arc, Brave,
+/// Chrome, Chromium, Edge, Opera and Vivaldi, on both systems; yt-dlp's (yt_dlp/cookies.py) for Firefox, its Microsoft Store
+/// package and its Flatpak and Snap. Others say where they come from.
 public enum DesktopBrowsers {
     public enum System: Sendable { case linux, windows }
 
@@ -10,7 +14,8 @@ public enum DesktopBrowsers {
         /// "Chrome" in "Chrome Safe Storage", the key's label in a Linux keyring; nil for a browser that keeps none there. On Windows
         /// the key is in the browser's own folder (`WindowsBrowserSecrets`), and this only says that there is one.
         public let keyring: String?
-        /// The folder to read, tried in this order: the browser's own, then its Flatpak's and its Snap's.
+        /// The folder to read, tried in this order: the browser's own, then its Flatpak's and its Snap's, or its Microsoft Store
+        /// package's. A folder's name ending in "*" is the one that begins so: a package's ends in a hash of its publisher.
         public let folders: [String]
     }
 
@@ -45,8 +50,13 @@ public enum DesktopBrowsers {
             ]
         case .windows:
             func data(_ folder: String) -> [String] { ["\(at.local)/\(folder)/User Data"] }
+            // Windows gives a packaged program an AppData of its own.
+            func package(_ name: String, _ folder: String) -> String { "\(at.local)/Packages/\(name)_*/LocalCache/\(folder)" }
             return [
-                Browser(id: "arc", name: "Arc", keyring: "Arc", folders: ["\(at.local)/Packages/TheBrowserCompany.Arc_ttt1ap7aakyb4/LocalCache/Local/Arc"]),
+                Browser(id: "arc", name: "Arc", keyring: "Arc", // StorableSidebar.json here, "User Data" beside it: github.com/iamfitsum/arc-export-windows.
+                        folders: [package("TheBrowserCompany.Arc", "Local/Arc")]),
+                // As its maker's own Raycast extension finds it (raycast/extensions, extensions/dia/src/platform.ts).
+                Browser(id: "dia", name: "Dia", keyring: "Dia", folders: [package("TheBrowserCompany.Dia", "Local/Dia/User Data")] + data("Dia")),
                 Browser(id: "chrome", name: "Chrome", keyring: "Chrome", folders: data("Google/Chrome")),
                 Browser(id: "brave", name: "Brave", keyring: "Brave", folders: data("BraveSoftware/Brave-Browser")),
                 Browser(id: "edge", name: "Edge", keyring: "Edge", folders: data("Microsoft/Edge")),
@@ -55,7 +65,8 @@ public enum DesktopBrowsers {
                 Browser(id: "vivaldi", name: "Vivaldi", keyring: "Vivaldi", folders: data("Vivaldi")),
                 Browser(id: "chromium", name: "Chromium", keyring: "Chromium", folders: data("Chromium")),
                 Browser(id: "helium", name: "Helium", keyring: "Helium", folders: data("imput/Helium")),
-                Browser(id: "firefox", name: "Firefox", keyring: nil, folders: ["\(at.config)/Mozilla/Firefox"]),
+                Browser(id: "firefox", name: "Firefox", keyring: nil, folders: ["\(at.config)/Mozilla/Firefox", package("Mozilla.Firefox", "Roaming/Mozilla/Firefox")]),
+                // MOZ_APP_PROFILE (zen-browser/desktop, src/toolkit/moz-configure.patch), which nsXREDirProvider puts in %APPDATA%.
                 Browser(id: "zen", name: "Zen", keyring: nil, folders: ["\(at.config)/zen"]),
             ]
         }
@@ -63,8 +74,22 @@ public enum DesktopBrowsers {
 }
 
 extension DesktopBrowsers.Browser {
-    /// The folder to read: the first that is there, else its own, which isn't. Asks about the folders themselves, nothing in them.
-    public func folder(exists: (String) -> Bool) -> String { folders.first(where: exists) ?? folders[0] }
+    /// The folder to read: the first that is there, else its own, which isn't. Asks about the folders themselves, nothing in them;
+    /// `list` has the names in the one where a package's is looked for.
+    public func folder(exists: (String) -> Bool, list: (String) -> [String] = { _ in [] }) -> String {
+        for folder in folders {
+            if let found = Self.named(folder, list).first(where: exists) { return found }
+        }
+        return folders[0]
+    }
+
+    private static func named(_ folder: String, _ list: (String) -> [String]) -> [String] {
+        let parts = folder.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        guard let at = parts.firstIndex(where: { $0.hasSuffix("*") }) else { return [folder] }
+        let start = parts[at].dropLast().lowercased()
+        return list(parts[..<at].joined(separator: "/")).filter { $0.lowercased().hasPrefix(start) }.sorted()
+            .map { (parts[..<at] + [$0] + parts[(at + 1)...]).joined(separator: "/") }
+    }
 }
 
 /// The interface's words for this computer, where the shared files say "Mac".
