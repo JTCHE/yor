@@ -199,11 +199,11 @@ The same sidebar, spaces and command bar, on a Chromium with Cra's own bridge. T
 
 | | Linux | Windows |
 |---|---|---|
-| State | Runs; first alpha being prepared | Being built; not yet tried on a real PC |
-| Spaces, pinned tabs, folders, favorites, archive, command bar | ✅ | Same code, to be tried |
-| Split View, Peek, Little Windows, Picture in Picture | ✅ approximate in places | Same code, to be tried |
-| Extensions, ad blocking, downloads, incognito windows | ✅ | Same code, to be tried |
-| Import from other browsers | ✅ | To be tried; passwords not yet |
+| State | Runs; first alpha being prepared | First alpha being prepared |
+| Spaces, pinned tabs, folders, favorites, archive, command bar | ✅ | In the first alpha |
+| Split View, Peek, Little Windows, Picture in Picture | ✅ approximate in places | In the first alpha |
+| Extensions, ad blocking, downloads, incognito windows | ✅ | In the first alpha |
+| Import from other browsers | ✅ | In the first alpha; passwords not yet |
 | Netflix, Disney+ and other DRM streaming | Not tried yet | Not tried yet |
 | Boosts, Easels, live folders, tab containers | Not yet | Not yet |
 | Automatic updates | Not yet | Not yet |
