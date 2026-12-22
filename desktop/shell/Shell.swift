@@ -78,6 +78,8 @@ struct ShellCommand: Decodable {
         /// A sheet (Shell+Dialog.swift): its button `n` pressed, `title` in its field. From the engine: an extension install
         /// asked about, and no more.
         case dialog, installAsked, installWithdrawn
+        /// The home page (Shell+Home.swift): `title` done on it.
+        case home
         /// From the engine (Shell+PictureInPicture.swift): what a page said of its video (`title`), and whether it is in the window.
         case pictureFound, pictureInPicture
     }
@@ -128,6 +130,8 @@ struct ShellState: Encodable {
         var away = false
         /// Its own name, not its page's.
         var renamed: Bool?
+        /// A New Tab: the Cra mark goes where a page's icon does.
+        var mark: Bool?
         /// Its own icon, a PNG in base64; `inked`: a symbol, black, which a dark space turns light (TabCustomIcon.followsTheme).
         var icon: String?
         var inked: Bool?
@@ -236,6 +240,7 @@ struct ShellState: Encodable {
     var profileDialog: ProfileDialogState?
     /// Goes up with each Expand: the page's card swells and settles.
     var pops: Int
+    var home: HomeState?
     var slide: PaneSlide?
     /// The shown page's.
     var back: Bool
@@ -279,6 +284,9 @@ final class Shell {
     /// The import window, while it is open.
     var importFlow: ImportFlow?
     var asking: Asking?
+    /// What the sheet's second field had as its button was pressed.
+    @ObservationIgnored var dialogAddress = ""
+    var home = HomeTurn()
     @ObservationIgnored var asked = 0
     /// Why the last address in Your lists wasn't taken.
     var blockListProblem: String?
@@ -423,7 +431,7 @@ final class Shell {
            bar: barState, toast: toastText,
            renaming: renaming.flatMap { store.item($0) == nil && store.space($0) == nil ? nil : $0 }, makingSpace: makingSpace, switcher: switcherState, settings: settingsState,
            theme: themeEditor.map { DesktopThemeEditorLook($0.editor, systemDark: shownDark) }, forcedDark: forcedDark, permission: permissionState, downloads: downloadsState, siteControls: siteControlsState,
-           panes: panesState, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url, profile: profileFolder(of: $0.source)) } + littleLeaving, importing: importFlow?.state(systemDark: systemDark), dialog: asking.map { $0.dialog.look(held: $0.held) }, profiles: profileRows, profileDialog: profileDialogState, pops: pops, slide: slide, back: nav.back, forward: nav.forward, loading: nav.loading,
+           panes: panesState, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url, profile: profileFolder(of: $0.source)) } + littleLeaving, importing: importFlow?.state(systemDark: systemDark), dialog: asking.map { $0.dialog.look(held: $0.held) }, profiles: profileRows, profileDialog: profileDialogState, pops: pops, home: homeState, slide: slide, back: nav.back, forward: nav.forward, loading: nav.loading,
            hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, moveTo: moveTargets)
     }
 
@@ -451,6 +459,7 @@ final class Shell {
                 row.inked = TabCustomIcon.followsTheme(key: key) ? true : nil
             }
             if $0.isTab, $0.title != nil { row.renamed = true }
+            if HomePage.rowShowsMark(opens: store.settings.newTabOpens, emptyTab: $0.isEmptyTab, customIcon: $0.tab?.customIconKey != nil) { row.mark = true }
             if $0.isTab { row.profile = profileFolder(of: $0.id) }
             if let split = $0.split {
                 let named = $0.title != nil || split.icon != SpaceIcon.none
@@ -505,6 +514,7 @@ final class Shell {
         case .setProfile, .newProfile, .profileDialog, .profile, .profileSettings: return run(profiles: command)
         case .openTheme, .closeTheme, .theme: return run(theme: command)
         case .dialog, .installAsked, .installWithdrawn: return run(dialog: command)
+        case .home: return run(home: command)
         case .pictureFound, .pictureInPicture: return shared.picture(command)
         case .permissionAsked, .permissionWithdrawn, .permission: return run(permission: command)
         case .download, .downloadRemoved, .downloadsOpen, .downloadAct: return run(downloads: command)
@@ -559,7 +569,7 @@ final class Shell {
             if let s = command.screen, s.count == 4 { screen = CGRect(x: s[0], y: s[1], width: s[2], height: s[3]) }
             let text = NSStringFromRect(now)
             if store.window(window).frame != text { store.updateWindow(window) { $0.frame = text } }
-        case .openBar: openBar(.newTab)
+        case .openBar: if homeShown { if !commandBar.isOpen { openBar(.newTab, fromHome: true) } } else { openBar(.newTab) }
         case .rulesTaken:
             guard let id = command.id, let on = command.on else { return false }
             ChromiumFilterLists.answered(id, applied: on)
@@ -578,6 +588,9 @@ final class Shell {
         case .importing: return run(importing: command)
         case .defaultBrowser:
             shared.isDefaultBrowser = command.on == true
+            shared.knowsDefaultBrowser = true
+            if shared.homeSetsDefault, command.on == true { store.settings.homePage.choseCraAsDefault() }
+            shared.homeSetsDefault = false
             importFlow?.onboarding?.isDefault = command.on == true
         case .historyTaken:
             guard let n = command.n else { return false }

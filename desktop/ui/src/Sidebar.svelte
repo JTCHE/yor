@@ -128,7 +128,7 @@
           <div class={["line", { target: drag.over?.row === "line" }]} role="presentation" ondragover={(e) => overEnd(e, space.pinnedList, "line", space.pinned.length)}>
             <hr />{#if space.today.length}<button aria-label="Clear Today" onclick={() => send({ do: "act", id: space.id, title: "clearToday" })}><Icon name="down" size={12} line={1.5} />Clear</button>{/if}
           </div>
-          <button class={["new", { active: shell.bar && !shell.bar.push.text, ringed: shell.ring === "newTab" }]} onclick={() => perform("newTab")}><Icon name="plus" line={1.5} />New Tab</button>
+          <button class={["new", { active: shell.bar && !shell.bar.push.text && (!space.selectedTab || tab), ringed: shell.ring === "newTab" }]} onclick={() => perform("newTab")}><Icon name="plus" line={1.5} />New Tab</button>
           {#each space.today as row, i (row.id)}<TabRow {row} selected={space.selectedTab} pinned={false} list={space.todayList} index={i} renaming={shell.renaming} ring={shell.ring} {send} {menu} />{/each}
           <div class="rest" role="presentation" ondragover={(e) => overEnd(e, space.todayList, "rest", space.today.length)}
             oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(space, shell, "list"), e.clientX, e.clientY); }}></div>

@@ -41,7 +41,9 @@ extension Shell {
 
     func run(dialog command: ShellCommand) -> Bool {
         switch command.do {
-        case .dialog: return command.n != nil && answer(command.n, input: command.title ?? "")
+        case .dialog:
+            dialogAddress = command.url ?? ""
+            return command.n != nil && answer(command.n, input: command.title ?? "")
         // From the engine, which shows Chromium's own dialog when this is false.
         case .installAsked:
             guard let n = command.n, let dialog = command.install?.dialog else { return false }

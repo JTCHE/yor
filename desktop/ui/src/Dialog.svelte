@@ -9,9 +9,11 @@
   let { dialog, send }: { dialog: DialogState; send: (c: Command) => void } = $props();
   // svelte-ignore state_referenced_locally
   let text = $state(dialog.input ?? "");
+  // svelte-ignore state_referenced_locally
+  let address = $state(dialog.address?.value ?? "");
   const named = $derived(dialog.input !== undefined);
   const enabled = (b: DialogState["buttons"][number]) => b.key !== "↩" || (!dialog.held && (!dialog.requiresInput || !!text.trim()));
-  const press = (n: number) => send(named ? { do: "dialog", n, title: text } : { do: "dialog", n });
+  const press = (n: number) => send(dialog.address ? { do: "dialog", n, title: text, url: address } : named ? { do: "dialog", n, title: text } : { do: "dialog", n });
   const vars = Object.entries(colours).map(([name, value]) => `--${name}: ${value}`).join("; ");
   const focus = (node: HTMLElement): void => { node.focus(); if (node instanceof HTMLInputElement) node.select(); };
   function key(event: KeyboardEvent) {
@@ -50,7 +52,10 @@
         </div>
       {/if}
     </div>
-    {#if named}<input bind:value={text} aria-label={dialog.title} style:margin-top="{input}px" spellcheck="false" autocomplete="off" {@attach focus} />{/if}
+    {#if dialog.address}
+      <label style:margin-top="{input}px"><span>{dialog.address.labels[0]}</span><input bind:value={text} placeholder={dialog.address.hints[0]} spellcheck="false" autocomplete="off" {@attach dialog.address.value ? focus : () => {}} /></label>
+      <label style:margin-top="8px"><span>{dialog.address.labels[1]}</span><input bind:value={address} placeholder={dialog.address.hints[1]} spellcheck="false" autocomplete="off" {@attach dialog.address.value ? () => {} : focus} /></label>
+    {:else if named}<input bind:value={text} aria-label={dialog.title} style:margin-top="{input}px" spellcheck="false" autocomplete="off" {@attach focus} />{/if}
     <footer style:margin="{buttons}px {-dialog.outset}px 0">{@render row(true)}<i></i>{@render row(false)}</footer>
   </div>
 </div>
@@ -80,6 +85,8 @@
   li::before { content: "•"; position: absolute; left: 7px; }
   small { display: block; margin-top: 2px; font-size: 12px; line-height: 15px; }
   input { box-sizing: border-box; width: 100%; height: 37px; padding: 0 12px; border: 1px solid var(--fieldEdge); border-radius: 6px; outline: 0; font: 14px var(--font); color: var(--fieldText); background: var(--fieldFill); user-select: text; }
+  label span { flex: none; width: 56px; text-align: right; }
+  label { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--body); white-space: nowrap; }
   footer { display: flex; gap: 7px; }
   footer i { flex: 1; margin-right: -7px; }
   button { --hover: transparent; flex: none; display: flex; align-items: center; gap: 9px; box-sizing: border-box; height: 37px; padding: 0 11px 0 11.500px; border: 1px solid var(--secondaryEdge); border-radius: 8px; font-size: 13px; letter-spacing: -0.1px; font-weight: 500; white-space: nowrap; color: var(--label);

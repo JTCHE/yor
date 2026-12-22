@@ -32,13 +32,13 @@ mots de passe, cookies, historique ; par un fichier pour Firefox, Zen et les fav
 complet (animation, navigateur par défaut, ouverture à la connexion, import, favoris, thème), feuilles de confirmation (installer
 ou retirer une extension, quitter avec Ctrl+Q, téléchargements en cours, supprimer un espace, renommer un favori), police Inter
 fournie avec l'interface, Picture in Picture (en quittant l'onglet, par la commande, par site, avec les boutons d'Arc), synchro par un dossier partagé (espaces, onglets,
-réglages, raccourcis ; export et import des réglages), icônes des espaces, des onglets, des splits et des dossiers (emoji, symbole, image).
+réglages, raccourcis ; export et import des réglages), icônes des espaces, des onglets, des splits et des dossiers (emoji, symbole, image),
+page d'accueil (recherche, sites, fonds, salutation, astuces).
 
 `scripts/package-linux.sh` en fait un dossier et une archive, avec un `install.sh` sans root ; `package_test` l'installe, le
 lance et l'enlève.
 
-Pas encore faits : la page d'accueil (« New tab opens » ▸ Home Page), médias, Easels et Boosts de la
-Bibliothèque, Boosts, Easels, dossiers dynamiques, tout Windows, mises à jour, paquets des distributions. Jamais essayé : un vrai film sur
+Pas encore faits : médias, Easels et Boosts de la Bibliothèque, Boosts, Easels, dossiers dynamiques, tout Windows, mises à jour, paquets des distributions. Jamais essayé : un vrai film sur
 Netflix ou Disney+, ni la synchro avec un vrai Mac.
 
 `scripts/test-desktop-store.sh` lance sous Linux les tests du store écrits pour le Mac (`Tests/StoreTests.swift`), synchro comprise.
@@ -47,6 +47,8 @@ Netflix ou Disney+, ni la synchro avec un vrai Mac.
 
 - Réglages : une page au-dessus de la fenêtre, pas une fenêtre à part. Les onglets sont ceux du Mac, avec les pages à gauche ; il manque encore des lignes, et
   les onglets IA et Extensions. L'éditeur de thème est opaque.
+- Page d'accueil : sans la lumière qui court autour de la recherche à l'arrivée, ni la dictée, ni le fond d'écran du bureau.
+  « Open a tab or file » ne propose que les onglets, et « Try It for a Week » manque : les deux demandent du C++ dans le moteur.
 - Fond : sans la transparence du bureau. Sans compositeur, la fenêtre a un bord de 4 px.
 - Téléchargements : pas d'animation d'envol, pas de glisser vers le bureau, icônes de fichier au lieu de vignettes.
 - Synchro : le Mac doit choisir le même dossier (« Use a Folder… »). L'iPhone ne lit qu'iCloud : il ne voit pas ce dossier.

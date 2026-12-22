@@ -88,7 +88,7 @@ extension Shell {
         let current = tabBefore, space = store.focusedSpaceID
         switch id {
         case "newTab":
-            if CommandBarShortcut.newTabClosesBar(openMode: commandBar.isOpen ? commandBar.mode : nil, overPage: true) { commandBar.close() } else { openBar(.newTab) }
+            if CommandBarShortcut.newTabClosesBar(openMode: commandBar.isOpen ? commandBar.mode : nil, overPage: !home.searches) { commandBar.close() } else { openBar(.newTab) }
         case "editURL": openBar(.editURL)
         case "pictureInPicture": if let current { shared.togglePicture(current) }
         case "newTabInGroup": if let group = current.flatMap({ store.groupForNewTab(of: $0) }) { openBar(.newTab, group: group) }
@@ -98,7 +98,7 @@ extension Shell {
         case "newFolder":
             renaming = store.settings.folderCards ? store.newGroup(inSpace: space) : store.newFolder(inSpace: space)?.id
         case "closeTab":
-            switch FileMenu.closeTab(commandBarOpen: commandBar.isOpen, tabSelected: current != nil, barInPage: false) {
+            switch FileMenu.closeTab(commandBarOpen: commandBar.isOpen, tabSelected: current != nil, barInPage: home.searches) {
             case .commandBar: commandBar.close()
             case .tab: if let current { close(current, commandW: true) }
             case .window: order("closeWindow")

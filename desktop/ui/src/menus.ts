@@ -1,7 +1,7 @@
 // The sidebar's menus, in the Mac's order and words (SidebarMenus.swift). What isn't here yet has no row.
 import type { Command, Download, IconOf, PaneMenuRow, PaneState, Row, ShellState, Space } from "./host";
 
-export type MenuItem = { title: string; run?: Command; off?: boolean; on?: boolean; note?: true; /** Opens the icon picker at what shows this one's icon: in the dock, a card or the sidebar. */ icon?: { id: string; at: "sidebar" | "dock" | "card" }; /** A space's own, before its name. */ space?: IconOf; /** All of a name cut short. */ tip?: string; under?: MenuItem[] } | "line";
+export type MenuItem = { title: string; run?: Command; off?: boolean; on?: boolean; note?: true; /** Under the row before it. */ indent?: boolean; /** The interface's own. */ call?: () => void; /** A page, its icon before the title. */ page?: string; /** Opens the icon picker at what shows this one's icon: in the dock, a card or the sidebar. */ icon?: { id: string; at: "sidebar" | "dock" | "card" }; /** A space's own, before its name. */ space?: IconOf; /** All of a name cut short. */ tip?: string; under?: MenuItem[] } | "line";
 
 const act = (id: string, title: string, url?: string): Command => ({ do: "act", id, title, ...(url ? { url } : {}) });
 /** SpaceMenuTitle: a space's name keeps 24 characters in a menu, whatever is around it. */

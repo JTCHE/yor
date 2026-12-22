@@ -150,7 +150,8 @@ public enum DesktopSettings {
                 if id == "adBlockingLevel", !settings.blocksAdsAndTrackers { return nil }
                 if id == "peekInEveryTab", !SettingsGate.peekInEveryTab.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 return control(id)?.row(id, settings)
-            }, footnote: ids == ["addressBarPlacement"] ? toolbarKeys.map { "\($0) switches it too." } : nil,
+            }, footnote: ids == ["addressBarPlacement"] ? toolbarKeys.map { "\($0) switches it too." }
+                : ids == ["newTabOpens"] && settings.newTabOpens != .webPage ? "Right-click the Home Page to add your own sites." : nil,
                buttons: page == .about ? [Option(value: "moreSettings", title: "More Settings…")] : nil)
         }
     }
@@ -280,11 +281,12 @@ public enum DesktopSettings {
         case "addressBarPlacement":
             .menu("Address bar", "", AddressBarPlacement.allCases.map { .init(value: $0.rawValue, title: $0.title, detail: $0.detail, label: "\($0.title): the address bar \($0.detail.lowercased())") },
                   { $0.addressBarPlacement.rawValue }) { settings, value in AddressBarPlacement(rawValue: value).map { settings.addressBarPlacement = $0 } }
-        // GeneralPage.swift's NewTabOpensTile. The home page isn't here yet.
+        // GeneralPage.swift's NewTabOpensTile.
         case "newTabOpens":
             .menu("New tab opens", "", [.init(value: NewTabOpens.commandBar.rawValue, title: "Command Bar", detail: "Over the page, as in Arc", label: "Command Bar: Ctrl+T opens the command bar over the page"),
+                                        .init(value: NewTabOpens.homePage.rawValue, title: "Home Page", detail: "A New Tab with search, as in Dia", label: "Home Page: Ctrl+T opens a New Tab with the home page"),
                                         .init(value: NewTabOpens.webPage.rawValue, title: "Web Page", detail: "A page or an extension’s", label: "Web Page: Ctrl+T opens a new tab with your page")],
-                  { $0.newTabOpens == .webPage ? NewTabOpens.webPage.rawValue : NewTabOpens.commandBar.rawValue }) { settings, value in NewTabOpens(rawValue: value).map { settings.newTabOpens = $0 } }
+                  { $0.newTabOpens.rawValue }) { settings, value in NewTabOpens(rawValue: value).map { settings.newTabOpens = $0 } }
         case "newTabPageAddress":
             Control(title: "Web page", detail: "Leave it empty for an extension’s new tab page.", read: \.newTabPageAddress, write: { $0.newTabPageAddress = $1; return true }, placeholder: NewTabPage.chromeNewTab)
         case "restoreWindows": .toggle("Restore windows from the last session", "Reopen every window you had open when you quit.", \.restoreWindows)

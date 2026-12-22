@@ -5,6 +5,8 @@ export interface Row {
   expanded?: boolean; unread?: boolean; audible?: boolean; muted?: boolean; away?: boolean; renamed?: boolean;
   /** Its own icon, a PNG in base64; `inked`: black, light in a dark space. */
   icon?: string; inked?: boolean;
+  /** A New Tab: the Cra mark is its icon. */
+  mark?: boolean;
   /** A split, its panes the children; `named`: it shows its own name or icon in their place. */
   split?: { vertical: boolean; named: boolean; name?: string; emoji?: string; symbol?: string; full: boolean };
   /** A folder's glyph: "folder:star" (Arc's own), an SF Symbol's name or "emoji:🌱". */
@@ -119,6 +121,7 @@ export interface ShellState {
   ring?: string;
   /** Goes up as the open tab's row is to be brought into sight. */
   reveals: number;
+  home?: HomeState;
   bar?: Bar; toast?: { n: number; text: string; tab?: string }; renaming?: string; makingSpace: boolean; settings?: SettingsState; importing?: ImportState; dialog?: DialogState; switcher?: SwitcherState; theme?: ThemeEditorState; permission?: PermissionState; downloads: { progress?: number; rows?: Download[] };
   profiles?: Profile[]; profileDialog?: ProfileDialogState;
   siteControls?: SiteControlsState;
@@ -139,6 +142,23 @@ export interface ShellState {
   cards?: boolean;
   /** Where a Blank Window's tabs can move. */
   moveTo?: MoveTarget[];
+}
+/** The home page (Shell+Home.swift): places are x, y, width, height in the card. */
+export interface HomeRow { action?: string; title: string; on?: boolean; off?: boolean; indent?: boolean; under?: HomeRow[][] }
+export interface HomeSite { host: string; url: string; title: string; /** None: it doesn't fit. */ at?: number[] }
+export interface HomeState {
+  look: { light: boolean; card: string; veil?: string; mark: string[]; power: string; accent: string };
+  bar: number[]; sites: HomeSite[];
+  /** Goes up as the page plays in. */
+  plays: number;
+  /** The command bar is the page's own search. */
+  searching: boolean;
+  go: { title: string; on: boolean }; tabs: { id: string; title: string; url: string }[]; greeting?: string; space?: string; whatsNew?: { text: string; link: string };
+  /** The Default Browser bar; `press` and `close`: what its button and its × ask for. */
+  ask?: { text: string; button: string; press: string; close: string };
+  tip?: { keys: string[]; text: string }; menu: HomeRow[]; corner: HomeRow[];
+  /** `data`: a JPEG in base64, while asked for. */
+  background?: { kind: string; colors: string[]; file?: string; data?: string };
 }
 export interface Place { x: number; y: number; width: number; height: number }
 export interface BarItem { kind: "back" | "forward" | "reload" | "extension" | "toggleSidebar" | "sites" | "addSplit" | "options" | "close" | "none"; enabled: boolean; id?: string; onHover: boolean }
@@ -167,7 +187,10 @@ export interface Download { id: string; name: string; line: string; picture: "fi
 /** A sheet over the window (CraCore's DesktopDialog.Look); `spacing`: over the content, the message or box, the field, the buttons; `outset`: how far the buttons reach past the text. */
 export interface DialogState {
   title: string; message: string; heading?: string; lines: { line: string; details: string[] }[]; icon: "mark" | "application" | "extensionInstall" | "none"; picture?: string;
-  input?: string; requiresInput: boolean; held: boolean; spacing: [number, number, number, number]; width: number; outset: number;
+  input?: string; requiresInput: boolean;
+  /** A second field, for an address; the words shown in both while empty, and beside them. */
+  address?: { value: string; hints: string[]; labels: string[] };
+  held: boolean; spacing: [number, number, number, number]; width: number; outset: number;
   buttons: { n: number; title: string; key: string; style: "accent" | "destructive" | "secondary"; leading: boolean }[];
 }
 /** A page's request: `question` in the popover, `message` in the card; `symbol` is PermissionPrompt.symbol's. */
@@ -200,7 +223,9 @@ export type Command =
   | { do: "systemDark"; on: boolean }
   | { do: "permission"; n: number; on: boolean }
   /** The sheet's button `n`, with its field's text. */
-  | { do: "dialog"; n: number; title?: string }
+  | { do: "dialog"; n: number; title?: string; /** Its second field's. */ url?: string }
+  /** `title` done on the home page (Shell+Home.swift). */
+  | { do: "home"; title: string; id?: string; url?: string; name?: string; path?: string; on?: boolean; n?: number; x?: number; y?: number; width?: number }
   /** Space `id` takes the profile `title`; none: Default. */
   | { do: "setProfile"; id: string; title?: string }
   /** Space `id` searches with the engine whose keyword is `title`; none: the usual one. */

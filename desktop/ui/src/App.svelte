@@ -9,6 +9,7 @@
   import Little from "./Little.svelte";
   import { libraryWidth, pageWidth } from "./library";
   import Lights from "./Lights.svelte";
+  import Home from "./Home.svelte";
   import IconPicker from "./IconPicker.svelte";
   import Menu from "./Menu.svelte";
   import type { MenuItem } from "./menus";
@@ -31,7 +32,7 @@
 
   let { host }: { host: Host } = $props();
   let shell = $state.raw<ShellState>();
-  let menu = $state.raw<{ items: MenuItem[]; x: number; y: number; up?: boolean }>();
+  let menu = $state.raw<{ items: MenuItem[]; x: number; y: number; up?: boolean; end?: boolean }>();
   /** Change Space Icon… and a split's: the picker points at that icon. */
   let picking = $state.raw<{ id: string; x: number; y: number; up: boolean }>();
   function pickIcon({ id, at }: { id: string; at: string }) {
@@ -131,7 +132,8 @@
   const panes = $derived(shell?.panes);
   const away = (id: string) => shell?.elsewhere.includes(id) ?? false;
   const colours = $derived(space && coloursOf(space));
-  const over = $derived(!!shell?.bar || !!menu || !!picking || !!shell?.makingSpace || !!shell?.settings || !!shell?.importing || !!shell?.dialog || !!shell?.profileDialog || !!shell?.switcher || !!shell?.theme || !!shell?.siteControls || !!shell?.ring || !!shell?.little?.menu || !!shell?.little?.extensionsOpen);
+  const busy = $derived(!!menu || !!picking || !!shell?.makingSpace || !!shell?.settings || !!shell?.importing || !!shell?.dialog || !!shell?.profileDialog || !!shell?.switcher || !!shell?.theme || !!shell?.siteControls || !!shell?.ring || !!shell?.little?.menu || !!shell?.little?.extensionsOpen);
+  const over = $derived(!!shell?.bar || busy);
   /** Everything but the page's place: the page shows through when the interface is in front, and never blinks as it comes or goes. */
   const holes = $derived.by(() => {
     if (!row || !hole) return undefined;
@@ -343,9 +345,10 @@
     {#if out}<div class="out" style:width="{width + 5}px" {@attach cover(width)}></div>{/if}
     {#if beside && !reveal}<div class={["handle", { floating: off }]} style:left={off ? `${off + width - 6}px` : undefined} role="separator" aria-orientation="vertical" onpointerdown={resize}
       ondblclick={() => send({ do: "sidebarResize", title: "reset" })}></div>{/if}
-    <main style:flex={reveal ? "none" : undefined} style:width={reveal ? `${pageWidth(around, wide, tabbed ? width : undefined, inset)}px` : undefined}
+    <main style:background={shell.home?.look.card} style:flex={reveal ? "none" : undefined} style:width={reveal ? `${pageWidth(around, wide, tabbed ? width : undefined, inset)}px` : undefined}
       style:transform={back.x === 1 && back.y === 1 ? undefined : `scale(${back.x}, ${back.y})`} style:clip-path={mainCut}
       style:margin-left={reveal ? `${tabbed ? 0 : Math.max(0, inset - column)}px` : undefined} class={{ alone: !shell.sidebar, blank: !row, bare: panes || !row || away(row.id) }} bind:this={page} role="presentation" ondragover={overPanes} ondragleave={leavePanes} ondrop={dropOnPanes}>
+      {#if shell.home}<Home page={shell.home} bar={shell.home.searching ? shell.bar : undefined} covered={busy} {send} open={(items, x, y, up, end) => (menu = { items, x, y, up, end })} />{/if}
       {#if panes}<Panes {panes} window={shell.window} {away} slide={shell.slide} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />
       {:else if tab && away(tab.id)}{#key tab.id}<Elsewhere window={shell.window} id={tab.id} {send} />{/key}
       {:else if drag.tab}<div class="over" {@attach cover()}></div>{/if}
@@ -359,7 +362,7 @@
       <div class="dismiss" style:left="{Math.max(peekLook.dismissInset, peekArea.x)}px" style:inset-block="{peekLook.dismissInset}px" style:right="{peekLook.dismissInset}px" role="presentation" onclick={() => send({ do: "peek", id: peek.id, title: "background" })}></div>
       {#key peek.id}<Peek {peek} area={peekArea} card={peekCard} lands={(there) => (peekLanded = there)} {veil} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}
     {/if}
-    {#if shell.bar}<CommandBar bar={shell.bar} dark={shell.incognito} {send} />{/if}
+    {#if shell.bar && !shell.home?.searching}<CommandBar bar={shell.bar} dark={shell.incognito} {send} />{/if}
     {#if shell.makingSpace}<NewSpace {send} />{/if}
     {#if shell.settings}<Settings settings={shell.settings} {send} />{/if}
     {#if shell.importing}<Import state={shell.importing} {send} />{/if}

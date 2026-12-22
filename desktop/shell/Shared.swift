@@ -34,6 +34,9 @@ final class Shared {
     /// The windows the engine has, by their session's id.
     var windows: [UUID: Shell] = [:]
     var isDefaultBrowser = false
+    /// The engine has said so; and the home page's button asked for it.
+    var knowsDefaultBrowser = false
+    @ObservationIgnored var homeSetsDefault = false
     /// Goes up as Cra is put among the login items or taken off.
     var loginTurns = 0
     /// What the engine told of the profiles it has loaded, by folder.
@@ -220,10 +223,12 @@ final class Shared {
         let mine = watch
         let states = withObservationTracking {
             settle()
+            let active = store.activeWindowID
             return windows.map { id, shell in
                 (id, shell.within {
                     if shell.little == nil {
                         shell.settlePeeks()
+                        shell.settleHome(active: id == active)
                         shell.settleFloating()
                         shell.settleSync()
                     }

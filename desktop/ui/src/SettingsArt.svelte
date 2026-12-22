@@ -2,10 +2,10 @@
 <script lang="ts">
   let { name }: { name: string } = $props();
   const tints = {
-    lavender: ["#dbd6f7", "#ada3eb", "#6654d1"], peach: ["#fce0cc", "#f2a880", "#d66129"], sky: ["#cfe3fa", "#80adf0", "#2666d6"],
+    lavender: ["#dbd6f7", "#ada3eb", "#6654d1"], peach: ["#fce0cc", "#f2a880", "#d66129"], sky: ["#cfe3fa", "#80adf0", "#2666d6"], mint: ["#cfedde", "#7ac4a1", "#1f855c"],
   };
   // Each picture's tint, its rows and the one that is open.
-  const all: Record<string, [keyof typeof tints, number, number]> = { sidebar: ["lavender", 4, 1], toolbar: ["peach", 3, 0], commandBar: ["sky", 4, 1], webPage: ["sky", 4, 0] };
+  const all: Record<string, [keyof typeof tints, number, number]> = { sidebar: ["lavender", 4, 1], toolbar: ["peach", 3, 0], commandBar: ["sky", 4, 1], webPage: ["sky", 4, 0], homePage: ["mint", 4, 0] };
   const [tint, rows, open] = $derived(all[name] ?? all.sidebar!);
   const [bg, theme, ink] = $derived(tints[tint]);
   const lengths = [1, 0.75, 0.9, 0.55, 0.85];
@@ -31,6 +31,12 @@
       {#if name === "sidebar"}{@render lines(4, 32, 31, 12)}
       {:else if name === "toolbar"}
         {@render field(29.5, 8.55, 30)}<rect x="27" y="14.5" width="50" height="0.6" fill="#000" fill-opacity="0.1" />{@render lines(4, 32, 31, 19.1)}
+      {:else if name === "homePage"}
+        <!-- 5 + 2.6 + 5.5 + 2.6 + 5.5 high, in the middle. -->
+        <rect x="27" y="7" width="50" height="42" fill={theme} fill-opacity="0.12" /><circle cx="52" cy="19.9" r="2.5" fill={ink} fill-opacity="0.85" />
+        <rect x="36" y="25" width="32" height="5.5" rx="1.5" fill="#fff" style="filter: drop-shadow(0 0.6px 0.6px rgb(0 0 0 / 0.18))" />
+        <circle cx="39.3" cy="27.4" r="1" fill="none" stroke={ink} stroke-width="0.55" /><path d="M40.05 28.15l.9.9" stroke={ink} stroke-width="0.6" stroke-linecap="round" /><rect x="42.7" y="26.95" width="13" height="1.6" rx="0.8" fill="#d6d6d6" />
+        {#each ["#f4b400", "#4285f4", "#db4437", "#0f9d58"] as c, i (i)}<rect x={38 + i * 7.5} y="33.1" width="5.5" height="5.5" rx="1.2" fill-opacity="0.05" /><circle cx={40.75 + i * 7.5} cy="35.85" r="1.3" fill={c} />{/each}
       {:else if name === "webPage"}
         <rect x="27" y="7" width="50" height="42" fill="#1f2a44" fill-opacity="0.9" />
         {#each ["#f4b400", "#4285f4", "#db4437", "#0f9d58", "#ab47bc", "#ff7043"] as c, i (i)}<rect x={35.5 + (i % 3) * 12} y={19.5 + Math.floor(i / 3) * 10} width="9" height="7" rx="1.6" fill={c} fill-opacity="0.85" />{/each}

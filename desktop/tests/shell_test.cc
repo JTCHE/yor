@@ -850,6 +850,59 @@ void NewTabPage() {
   Expect(Send("{\"do\":\"perform\",\"title\":\"closeTab\"}") && Send("{\"do\":\"openSettings\",\"title\":\"general\"}") && opens("commandBar") && !Has("newTabPageAddress") && Send("{\"do\":\"closeSettings\"}"), "or the bar, as ever");
 }
 
+// New tab opens > Home Page (Shell+Home.swift).
+void HomePage() {
+  const auto home = [](const std::string& title, const std::string& more = "") { return Send("{\"do\":\"home\",\"title\":\"" + title + "\"" + more + "}"); };
+  const auto act = [&](const std::string& what) { return home("act", ",\"url\":\"" + what + "\""); };
+  const auto newTab = [] { return Send("{\"do\":\"perform\",\"title\":\"newTab\"}"); };
+  const auto dialog = [](const std::string& name, const std::string& url) { return Send("{\"do\":\"dialog\",\"n\":0,\"title\":\"" + name + "\",\"url\":\"" + url + "\"}"); };
+  const std::string mark = "\"mark\":true";
+  // The tab showing the site, in the sidebar.
+  const auto shown = [] {
+    const size_t at = state.find("\"unread\":false,\"url\":\"https://github.com/\"");
+    return at == std::string::npos ? std::string() : state.substr(state.rfind("\"id\":\"", at) + 6, 36);
+  };
+  Expect(!home("search") && !Has("\"home\":{"), "no home page with the command bar");
+  Expect(Send("{\"do\":\"openSettings\",\"title\":\"general\"}") && Send("{\"do\":\"setSetting\",\"title\":\"newTabOpens\",\"url\":\"homePage\"}") && Send("{\"do\":\"closeSettings\"}") && !Has("\"home\":{"), "nor over a page");
+  Expect(Send("{\"do\":\"paneArea\",\"x\":1000,\"y\":800}") && newTab() && Has("\"home\":{") && Has(mark) && Has("\"searching\":true") && Has("\"bar\":{") && Has("\"bar\":[175,281,652,117]"), "a New Tab with its search open");
+  Expect(Has("\"rows\":[]") && Has("\"go\":{\"on\":false,\"title\":\"Go\"}") && !Has("\"greeting\":"), "nothing listed before a word");
+  Expect(Has("\"tabs\":[{"), "the other tabs are under its button");
+  Expect(Send("{\"do\":\"barEscape\"}") && !Has("\"home\":{") && !Has(mark), "Escape leaves things as they were");
+  Expect(newTab() && Send("{\"do\":\"barClose\"}") && Has("\"home\":{") && Has("\"searching\":false") && !Has("\"bar\":{"), "a click away leaves the page at rest");
+  Expect(home("type", ",\"name\":\"q\"") && Has("\"query\":\"q\"") && Has("\"searching\":true") && Has("\"on\":true,\"title\":\"") && !Has("\"rows\":[]"), "a key starts the search");
+  Expect(Send("{\"do\":\"barEscape\"}") && Has("\"home\":{"), "Escape with a word typed keeps the tab");
+  // Its foot, and its menu.
+  Expect(Send("{\"do\":\"defaultBrowser\",\"on\":false}") && Has("Cra works best as your default browser") && !Has("\"tip\":"), "it asks to be the default browser");
+  orders.clear();
+  Expect(home("dismissDefault") && !Has("Cra works best") && Has("\"tip\":{\"keys\":["), "for a week not, and a tip comes back");
+  Expect(act("toggle.greeting") && Has("\"greeting\":\"Good ") && act("toggle.greeting") && !Has("\"greeting\":\""), "the greeting");
+  Expect(!act("toggle.nonsense") && !act("background.wallpaper") && !home("nonsense"), "nothing else");
+  // Sites.
+  Expect(act("addWebsite") && Has("Add a Website") && Has("\"hints\":[\"Optional\",\"example.com\"]") && dialog("", "github.com") && Has("\"host\":\"github.com\"") && Has("\"at\":[458,432,84,86]"), "a site added shows in the middle");
+  Expect(act("addWebsite") && dialog("Docs", "docs.example/start") && Has("\"at\":[412,432,84,86],\"host\":\"github.com\"") && Has("\"at\":[504,432,84,86],\"host\":\"docs.example\",\"title\":\"Docs\",\"url\":\"https://docs.example/start\""), "another beside it");
+  Expect(act("addWebsite") && dialog("", "not a site") && !Has("not a site"), "what isn't one adds nothing");
+  Expect(home("moveSite", ",\"url\":\"docs.example\",\"n\":-1") && Has("\"at\":[412,432,84,86],\"host\":\"docs.example\"") && !home("moveSite", ",\"url\":\"docs.example\",\"n\":-1"), "moved left, as far as it goes");
+  Expect(home("reorder", ",\"url\":\"github.com,docs.example\"") && Has("\"at\":[412,432,84,86],\"host\":\"github.com\"") && !home("reorder", ",\"url\":\"github.com\""), "dragged back");
+  Expect(home("editSite", ",\"url\":\"docs.example\"") && Has("Edit “Docs”") && dialog("Manual", "docs.example/all") && Has("\"title\":\"Manual\",\"url\":\"https://docs.example/all\""), "edited in its place");
+  Expect(act("ownSites") && Has("\"on\":true,\"title\":\"Sites for This Space Only\"") && home("removeSite", ",\"url\":\"docs.example\"") && !Has("docs.example/all"), "this space's own row");
+  Expect(act("ownSites") && Has("docs.example/all"), "the shared one kept its own");
+  Expect(home("removeSite", ",\"url\":\"docs.example\"") && !Has("docs.example/all") && !home("site", ",\"url\":\"docs.example\""), "and taken off");
+  // Backgrounds.
+  Expect(act("background.dusk") && Has("\"background\":{\"colors\":[],\"kind\":\"dusk\"}") && !Has("\"veil\""), "a background");
+  Expect(home("mean", ",\"x\":0.2,\"y\":0.15,\"width\":0.3") && Has("\"light\":false") && Has("\"veil\":\"rgb(0 0 0 / "), "and its veil once measured");
+  Expect(!home("picture", ",\"path\":\"bm90IGEgcGljdHVyZQ==\"") && home("picture", ",\"path\":\"/9j/4AAQSkZJRg==\"") && Has("\"kind\":\"picture\"") && Has("Your Picture") && !Has("\"data\":"), "a picture of one's own");
+  Expect(home("wantPicture") && Has("\"data\":\"/9j/4AAQSkZJRg==\"") && home("havePicture") && !Has("\"data\":"), "told when asked for");
+  Expect(act("background.none") && !Has("\"background\":{") && Has("Your Picture"), "none, and it is kept");
+  // What it opens fills the tab; one left empty goes.
+  orders.clear();
+  Expect(home("site", ",\"url\":\"github.com\"") && !Has("\"home\":{") && Ordered("\"do\":\"navigate\"") && Ordered("https://github.com/") && !Has(mark), "a card opens in the tab");
+  Expect(newTab() && Has(mark) && Send("{\"do\":\"barClose\"}"), "another New Tab");
+  Expect(Send("{\"do\":\"selectTab\",\"id\":\"" + shown() + "\"}") && !Has(mark), "closes once left");
+  Expect(newTab() && home("site", ",\"url\":\"github.com\",\"on\":true") && Has("\"home\":{") && Send("{\"do\":\"barEscape\"}"), "or opens behind it");
+  while (!shown().empty()) Expect(Send("{\"do\":\"closeTab\",\"id\":\"" + shown() + "\"}"), "closed");
+  Expect(Send("{\"do\":\"openSettings\",\"title\":\"general\"}") && Send("{\"do\":\"setSetting\",\"title\":\"newTabOpens\",\"url\":\"commandBar\"}") && Send("{\"do\":\"closeSettings\"}") && !Has("\"home\":{"), "the bar again");
+}
+
 // Another browser's data (desktop/tests/make_home.py), each by the window's own buttons.
 void Import() {
   const auto act = [](const std::string& title, const std::string& more = "") { return Send("{\"do\":\"importing\",\"title\":\"" + title + "\"" + more + "}"); };
@@ -1124,6 +1177,7 @@ int main(int argc, char** argv) {
     Little();
     Blocking();
     NewTabPage();
+    HomePage();
     Expect(Send("{\"do\":\"closeTab\",\"id\":\"" + IdOf("Third") + "\"}"), "closes one");
     Settle();
     const std::string only = state.substr(state.find("\"focusedSpace\":\"") + 16, 36);

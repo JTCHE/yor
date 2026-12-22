@@ -1,17 +1,24 @@
 <script lang="ts">
   import type { Command, IconOf } from "./host";
+  import Favicon from "./Favicon.svelte";
   import Icon from "./Icon.svelte";
   import type { MenuItem } from "./menus";
   import SpaceIcon from "./SpaceIcon.svelte";
-  let { items, x, y, up = false, send, pick, close }: { items: MenuItem[]; x: number; y: number; up?: boolean; send: (c: Command) => void; pick: (icon: { id: string; at: string }) => void; close: () => void } = $props();
+  let { items, x, y, up = false, end = false, send, pick, close }: { items: MenuItem[]; x: number; y: number; up?: boolean; /** `x` is its right edge. */ end?: boolean; send: (c: Command) => void; pick: (icon: { id: string; at: string }) => void; close: () => void } = $props();
   let open = $state.raw<MenuItem>();
   function fit(node: HTMLElement): void {
     const box = node.getBoundingClientRect();
-    node.style.left = `${Math.max(6, Math.min(x, innerWidth - box.width - 6))}px`;
+    node.style.left = `${Math.max(6, Math.min(end ? x - box.width : x, innerWidth - box.width - 6))}px`;
     node.style.top = `${Math.max(6, Math.min(up ? y - box.height : y, innerHeight - box.height - 6))}px`;
     node.focus();
   }
-  function choose(item: Exclude<MenuItem, "line">) { if (item.off || !(item.run || item.icon)) return; close(); if (item.run) send(item.run); if (item.icon) pick(item.icon); }
+  /** A submenu with no room on the right opens on the left, and stays in the window. */
+  function beside(node: HTMLElement): void {
+    const box = node.getBoundingClientRect(), low = box.bottom - innerHeight + 6;
+    if (box.right > innerWidth - 6) Object.assign(node.style, { left: "auto", right: "calc(100% - 4px)" });
+    if (low > 0) node.style.top = `${-5 - low}px`;
+  }
+  function choose(item: Exclude<MenuItem, "line">) { if (item.off || !(item.run || item.icon || item.call)) return; close(); item.call?.(); if (item.run) send(item.run); if (item.icon) pick(item.icon); }
   const step = (event: KeyboardEvent) => {
     if (event.key === "Escape") { event.stopPropagation(); close(); return; }
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
@@ -32,13 +39,13 @@
         <div class="sub" role="presentation" onpointerenter={() => (open = item)} onpointerleave={() => (open = undefined)}>
           <button role="menuitem" title={item.tip} onclick={() => (open = item)}><span>{item.title}</span><span class="turn"><Icon name="chevron" size={11} line={1.6} /></span></button>
           {#if open === item}
-            <div class="menu under" role="menu">
+            <div class="menu under" role="menu" {@attach beside}>
               {#each item.under as inner}{#if inner === "line"}<hr />{:else}<button role="menuitem" disabled={inner.off} title={inner.tip} onclick={() => choose(inner)}>{@render mark(inner.space)}{inner.title}{#if inner.on}<span class="on">✓</span>{/if}</button>{/if}{/each}
             </div>
           {/if}
         </div>
       {:else if item.note}<p>{item.title}</p>
-      {:else}<button role="menuitem" disabled={item.off} title={item.tip} onclick={() => choose(item)}>{@render mark(item.space)}{item.title}{#if item.on}<span class="on">✓</span>{/if}</button>{/if}
+      {:else}<button class={{ indent: item.indent }} role="menuitem" disabled={item.off} title={item.tip} onclick={() => choose(item)}>{#if item.page}<i class="space"><Favicon url={item.page} /></i>{/if}{@render mark(item.space)}{item.title}{#if item.on}<span class="on">✓</span>{/if}</button>{/if}
     {/each}
   </div>
 </div>
@@ -53,6 +60,7 @@
   button span:first-child { flex: 1; }
   /* [SpaceMenuIcon] a 16 pt square. */
   .space { display: grid; place-items: center; flex: none; width: 16px; height: 16px; margin-right: 6px; font-style: normal; }
+  .indent { padding-left: 25px; }
   .on { margin-left: auto; padding-left: 18px; }
   p { margin: 0; padding: 4px 9px; font-size: 11px; font-weight: 600; opacity: 0.5; }
   .turn { rotate: -90deg; margin-left: 18px; opacity: 0.7; }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { segments } from "./home";
   import type { Row } from "./host";
   // Chrome's own favicon service; the rounded square (SidebarRowLook.BlankFavicon: 14 in 16, corner 3) without one.
   /** `row`: a tab's, which may have an icon of its own. */
@@ -10,6 +11,10 @@
 
 {#if row?.icon}
   <img class={{ inked: row.inked }} src="data:image/png;base64,{row.icon}" alt="" width="16" height="16" data-icon="sidebar {row.id}" />
+{:else if row?.mark}
+  <!-- HomeMark.rowImage: the Cra mark, its segments one over the other. -->
+  <svg data-icon="sidebar {row.id}" width="16" height="16" viewBox="4.5 7.5 48 48" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round" aria-hidden="true">
+    {#each [3, 2, 1, 0] as i (i)}<path d={segments[i]} stroke-opacity={[1, 0.8, 0.64, 0.5][i]} />{/each}</svg>
 {:else if source && !failed}
   <img data-icon={row && `sidebar ${row.id}`} src={source} alt="" width="16" height="16" onerror={() => (failed = true)} />
 {:else}
@@ -17,7 +22,7 @@
 {/if}
 
 <style>
-  img, span { width: 16px; height: 16px; flex: none; }
+  img, span, svg { width: 16px; height: 16px; flex: none; }
   .inked { filter: var(--inked, none); }
   span::before { content: ""; display: block; width: 14px; height: 14px; margin: 1px; border-radius: 3px; background: currentColor; opacity: var(--blank, 0.18); }
 </style>
