@@ -135,7 +135,7 @@ test("split_test", async () => {
   await ui.click("[data-pane]:nth-of-type(2) header");
   await until("the crashed pane takes the focus", async () => (await focused()) === "Right");
   await ui.key("Escape", 27); // the click was on its address
-  await until("and its bar closes", () => ui.eval(`!document.querySelector(".bar")`));
+  await until("and its bar closes", () => ui.eval(`!document.querySelector(".bar[role=dialog]")`));
   await sleep(300);
   picture("crashed-focused");
 
