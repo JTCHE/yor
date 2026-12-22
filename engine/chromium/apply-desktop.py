@@ -390,7 +390,7 @@ EDITS = mac_patches.edits() + glass_edits.edits() + [
      "  // Only extensions enabled in incognito should have access to requests in an\n  // incognito context.\n"),
     # The network rules' extension (blocking.cc).
     ("chrome/browser/extensions/component_extensions_allowlist/allowlist.cc", "      extension_misc::kAimEligibilityExtensionId,\n",
-     "      \"nddccjlgchhhajchaphmkffkclfmcemb\",\n      extension_misc::kAimEligibilityExtensionId,\n"),
+     "      \"nddccjlgchhhajchaphmkffkclfmcemb\",\n      \"odcdicfndfbhfiebokaibmfckicgofip\",\n      extension_misc::kAimEligibilityExtensionId,\n"),
     # Scripts before a document's own (blocking.cc), as Android's web views have them.
     (RENDERER, '#include "components/content_settings/core/common/content_settings_pattern.h"\n',
      '#include "components/content_settings/core/common/content_settings_pattern.h"\n'

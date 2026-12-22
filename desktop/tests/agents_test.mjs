@@ -117,7 +117,8 @@ test("agents_test", async () => {
   picture("at-work");
   await real("tap Control_L+period");
   await until("Ctrl+. takes over", async () => !(await has(".pill .take")));
-  await agent.call("tabs_list", {}, true);
+  // As on the Mac: Yor hangs up, and the agent's program ends with it (MCPServer.stopFromPill).
+  await Promise.race([agent.gone, sleep(10000).then(() => { throw new Error("the agent is still connected"); })]);
   is("and the agent is stopped", true);
 
   const second = new Agent();
