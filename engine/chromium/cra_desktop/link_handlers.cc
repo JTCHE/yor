@@ -1,10 +1,14 @@
 #include "cra_desktop/link_handlers.h"
 
 #include <algorithm>
+#include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/json/json_writer.h"
+#include "base/strings/string_split.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/custom_handlers/protocol_handler_registry_factory.h"
 #include "chrome/browser/profiles/profile.h"
@@ -59,7 +63,8 @@ bool RunLinkHandlers(const base::DictValue& run) {
   if (!verb || (*verb != "linkHandlers" && *verb != "removeLinkHandler")) {
     return false;
   }
-  const std::string *folder = run.FindString("id"), *scheme = run.FindString("text"), *url = run.FindString("title");
+  const std::string *folder = run.FindString("text"), *site = run.FindString("title");
+  const std::optional<std::pair<std::string_view, std::string_view>> removed = site ? base::SplitStringOnce(*site, ' ') : std::nullopt;
   base::DictValue profiles;
   for (Profile* profile : g_browser_process->profile_manager()->GetLoadedProfiles()) {
     ProtocolHandlerRegistry* registry = ProtocolHandlerRegistryFactory::GetForBrowserContext(profile);
@@ -67,8 +72,8 @@ bool RunLinkHandlers(const base::DictValue& run) {
       continue;
     }
     const std::string name = profile->GetBaseName().AsUTF8Unsafe();
-    if (*verb == "removeLinkHandler" && folder && *folder == name && scheme && url) {
-      Remove(registry, ProtocolHandler::CreateProtocolHandler(*scheme, GURL(*url)), run.FindInt("n").value_or(0) == 1);
+    if (*verb == "removeLinkHandler" && folder && *folder == name && removed) {
+      Remove(registry, ProtocolHandler::CreateProtocolHandler(std::string(removed->first), GURL(removed->second)), run.FindInt("n").value_or(0) == 1);
     }
     profiles.Set(name, Rows(registry));
   }

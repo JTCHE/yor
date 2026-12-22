@@ -6,8 +6,8 @@
 
 namespace cra_desktop {
 
-// The shell's orders "linkHandlers", which has every loaded profile's told, and "removeLinkHandler" (`id`: the profile's folder,
-// `text`: the scheme, `title`: the site's address, `n` 1: one turned down), which tells them again. False for any other order.
+// The shell's orders "linkHandlers", which has every loaded profile's told, and "removeLinkHandler" (`text`: the profile's
+// folder, `title`: the scheme, a space and the site's address, `n` 1: one turned down), which tells them again. False for any other order.
 bool RunLinkHandlers(const base::DictValue& run);
 
 }  // namespace cra_desktop
