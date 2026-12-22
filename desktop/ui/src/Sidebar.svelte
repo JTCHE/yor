@@ -20,6 +20,9 @@
   import Navigation from "./Navigation.svelte";
   import Player from "./Player.svelte";
   import { restHeight } from "./player";
+  import AgentCards from "./AgentCards.svelte";
+  import AgentFace from "./AgentFace.svelte";
+  import { marks as atWork } from "./agents.svelte";
   import JumpButton from "./JumpButton.svelte";
   import LibraryButton from "./LibraryButton.svelte";
   import Lights from "./Lights.svelte";
@@ -64,6 +67,7 @@
   let library = $state<HTMLElement>();
   let list = $state<HTMLElement>();
   let room = $state(0);
+  const under = $derived(shell.player ? restHeight(shell.player.cards.length) : 0);
   let hover: ReturnType<typeof setTimeout> | undefined;
   const listOpen = $derived(!!shell.downloads.rows?.length);
   $effect(() => { if (shell.downloads.rows?.length) listed = shell.downloads.rows; });
@@ -149,7 +153,7 @@
   {#if !shell.addressInBar}<Address {shell} {tab} {send} {open} />{/if}
 
   <div class={["column", { listing: listOpen }]} bind:this={list} bind:clientHeight={room}>
-  <div class={["spaces", { under: listOpen, moving: pager.moving }]} style:--list="{listed.length * 56 - 16}px" style:margin-bottom={shell.player ? `${restHeight(shell.player.cards.length)}px` : undefined} role="presentation" ondrop={(e) => land(e, send)} ondragovercapture={(e) => arrives(e, findRow)} ondragover={(e) => { if (drag.id) e.preventDefault(); }} ondragleave={departs}>
+  <div class={["spaces", { under: listOpen, moving: pager.moving }]} style:--list="{listed.length * 56 - 16}px" style:margin-bottom={shell.player || shell.agents?.cards.length ? `${under + (shell.agents?.cards.length ?? 0) * 38}px` : undefined} role="presentation" ondrop={(e) => land(e, send)} ondragovercapture={(e) => arrives(e, findRow)} ondragover={(e) => { if (drag.id) e.preventDefault(); }} ondragleave={departs}>
     {#each strip as { s: space, by } (space.id)}
       <section class={{ glows: shell.look?.glow }} style={[colours(space), glow(shell.look, space.palette.dark)].filter(Boolean).join("; ")} style:translate={by - pager.at ? `${(by - pager.at) * width}px` : undefined} inert={!!by}>
         {#if space.favorites.length || drag.id}
@@ -160,7 +164,7 @@
                 ondragstart={(e) => { if (e.dataTransfer) { markRow(e.dataTransfer, f.id); e.dataTransfer.effectAllowed = "copyMove"; } drag.id = f.id; drag.from = space.favoritesList; drag.tab = f; }} ondragend={endDrag}
                 ondragover={(e) => { if (!drag.id) return; e.preventDefault(); e.stopPropagation(); drag.over = { list: space.favoritesList, index: i, row: f.id, after: false }; }}
                 oncontextmenu={(e) => menu(e, f, true)} onclick={(e) => clickFavorite(e, f, send)}
-                onauxclick={(e) => { if (e.button === 1) send({ do: "act", id: f.id, title: "middleClick" }); }}><Favicon url={f.url} row={f} />{#if f.badge}<i class="dot" transition:fade={{ duration: moves() ? 300 : 0, easing: quadOut }} style:--day={f.badge[0]} style:--night={f.badge[1]}></i>{/if}{#if f.countdown}<small>{f.countdown}</small>{/if}</button>
+                onauxclick={(e) => { if (e.button === 1) send({ do: "act", id: f.id, title: "middleClick" }); }}><Favicon url={f.url} row={f} />{#if f.badge}<i class="dot" transition:fade={{ duration: moves() ? 300 : 0, easing: quadOut }} style:--day={f.badge[0]} style:--night={f.badge[1]}></i>{/if}{#if f.countdown}<small>{f.countdown}</small>{/if}{#if atWork.faces.has(f.id) || f.split && f.children.some((p) => atWork.faces.has(p.id))}<i class={["agent", atWork.mark]} role="img" aria-label={t("Agent working")}><AgentFace side={11} eyes={space.palette.dark ? "#000" : "#fff"} /></i>{/if}</button>
             {/each}
           </div>
         {/if}
@@ -187,6 +191,7 @@
       </section>
     {/each}
   </div>
+  {#if shell.agents?.cards.length && !listOpen}<AgentCards cards={shell.agents.cards} bottom={under} {send} {open} />{/if}
   {#if shell.player}<Player player={shell.player} {room} covered={listOpen} {send} />{/if}
   <Downloads rows={listed} shown={listOpen} {send} {open} />
   {#if shell.downloads.renamed}{#key shell.downloads.renamed.n}<DownloadRenameCard card={shell.downloads.renamed} dark={space.palette.dark} {library} {send} />{/key}{/if}
@@ -244,6 +249,11 @@
   section { position: relative; grid-area: 1 / 1; color: var(--ink); display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0 var(--rowInset); }
   .favorites { display: grid; gap: var(--tileGap); margin-bottom: 8px; }
   .favorites.blank { height: var(--tileHeight); border-radius: var(--tileCorner); background: var(--pill); }
+  .agent { position: absolute; right: 4px; bottom: 4px; color: light-dark(#1c1c1f, #fff); }
+  .favorites button:has(.agent.glow) { animation: agent 2.4s ease-in-out infinite alternate; }
+  .favorites button:has(.agent.tint) { box-shadow: inset 0 0 0 1.5px #865fef; }
+  @keyframes agent { from { box-shadow: 0 0 0 1px rgb(65 96 255 / 0.6), 0 0 6px rgb(134 95 239 / 0.6); } to { box-shadow: 0 0 0 1px rgb(65 96 255), 0 0 12px rgb(240 167 117); } }
+  @media (prefers-reduced-motion: reduce) { .favorites button:has(.agent.glow) { animation: none; box-shadow: 0 0 0 1px rgb(65 96 255 / 0.8), 0 0 9px rgb(134 95 239 / 0.8); } }
   .favorites button { position: relative; --iconSide: var(--tileFavicon); display: grid; place-items: center; height: var(--tileHeight); border-radius: var(--tileCorner); background: var(--pill);
     transition: background 0.15s, scale 0.2s cubic-bezier(0.34, 1.7, 0.64, 1); }
   .favorites button:hover { background: var(--pillHover); }

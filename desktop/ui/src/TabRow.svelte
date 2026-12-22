@@ -44,6 +44,8 @@
 <script lang="ts">
   import { t } from "./l10n";
   import { dropped, isOutside, markRow, onMiddle, rowFrom, splitHold, spot, type Spot } from "./drop";
+  import AgentFace from "./AgentFace.svelte";
+  import { marks as atWork } from "./agents.svelte";
   import Favicon from "./Favicon.svelte";
   import { clickFolder, clickTab, hand } from "./hand.svelte";
   import FolderGlyph from "./FolderGlyph.svelte";
@@ -168,7 +170,7 @@
     <SplitRow {row} {selected} {pinned} {depth} {renaming} {send} />
   </div>
 {:else}
-  <div transition:place class={["row", look, { ringed: ring === row.id, faded: row.faded }, mark]} style:--tint={row.folder ? undefined : row.tint?.box} role="presentation" draggable="true" ondragstart={start}
+  <div transition:place class={["row", look, { ringed: ring === row.id, faded: row.faded }, mark, atWork.faces.has(row.id) && atWork.mark && `agent-${atWork.mark}`]} style:--tint={row.folder ? undefined : row.tint?.box} role="presentation" draggable="true" ondragstart={start}
     ondragend={ended} ondragover={over} oncontextmenu={(e) => menu(e, row, pinned)} {@attach tip(() => (row.previews && row.id !== selected && renaming !== row.id ? { text: "", site: row.id } : { text: renaming === row.id ? "" : row.title, at: "pointer", tab: row, pinned }))}>
     {#if look.selected}<i class="lit"></i>{/if}
     <!-- [RecordingDot] 7 px where the icon starts, which goes 14 px on. -->
@@ -183,6 +185,7 @@
     {#if row.audible || row.muted}
       <button class="glyph" aria-label={row.muted ? t("Unmute") : t("Mute")} {@attach tip(() => ({ text: row.muted ? t("Unmute Tab") : t("Mute Tab") }))} onclick={() => send({ do: "act", id: row.id, title: "mute" })}><Icon name={row.muted ? "muted" : "speaker"} /></button>
     {/if}
+    {#if atWork.faces.has(row.id)}<span class="agent" role="img" aria-label={t("Agent working")} {@attach tip(() => ({ text: t("An agent is working in this tab") }))}><AgentFace side={16} eyes="var(--agentEyes)" /></span>{/if}
     <button class="close" aria-label={`${keeps ? t("Close and Keep Pinned") : t("Close")} ${row.title}`} {@attach tip(() => ({ text: keeps ? t("Close and Keep Pinned") : t("Archive this tab"), keys: row.id === selected ? hand.closeKeys : undefined }))} onclick={() => send(pinned && !keeps ? { do: "act", id: row.id, title: "archive" } : { do: "closeTab", id: row.id })}><Icon name={keeps ? "minus" : "close"} size={14} line={1.6} /></button>
   </div>
 {/if}
@@ -237,6 +240,13 @@
   .before::before { top: -3px; }
   .after::after { bottom: -4px; }
   .combine, .combine:hover { gap: 1px; padding: 0; background-color: var(--selected); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 35%, transparent), 0 2px 6px rgb(0 0 0 / 0.1); border-width: 0; border-radius: 12px; animation: grow 0.34s cubic-bezier(0.34, 1.36, 0.64, 1); }
+  .agent { flex: none; display: grid; place-items: center; width: 24px; height: 24px; color: light-dark(#1c1c1f, #fff); --agentEyes: light-dark(#fff, #1c1c1f); }
+  .agent-glow { border-radius: 10px; animation: agent 2.4s ease-in-out infinite alternate; }
+  @keyframes agent { from { box-shadow: 0 0 0 1px rgb(134 95 239 / 0.6), -3px 0 6px rgb(65 96 255 / 0.45), 3px 0 6px rgb(240 167 117 / 0.45); } to { box-shadow: 0 0 0 1px rgb(134 95 239), -4px 0 12px rgb(65 96 255 / 0.75), 4px 0 12px rgb(240 167 117 / 0.75); } }
+  /* Dia's gradient, and its shimmer across. */
+  .agent-tint::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0.32; background: linear-gradient(90deg, transparent 40%, rgb(255 255 255 / 0.7) 50%, transparent 60%) 0 0 / 250% 100%, linear-gradient(90deg, #fff, #fffade, #f0a775, #a869a3, #865fef, #4160ff); animation: shimmer 2.2s ease-in-out infinite; }
+  @keyframes shimmer { from { background-position: 120% 0, 0 0; } to { background-position: -20% 0, 0 0; } }
+  @media (prefers-reduced-motion: reduce) { .agent-glow, .agent-tint::before { animation: none; } .agent-glow { box-shadow: 0 0 0 1px rgb(134 95 239 / 0.8), 0 0 9px rgb(134 95 239 / 0.6); } }
   .recording { position: absolute; z-index: 1; top: calc(50% - 3.5px); width: 7px; height: 7px; border-radius: 50%; background: var(--red); --red: light-dark(#ff3b30, #ff453a); animation: record 0.75s ease-in-out infinite alternate; }
   @keyframes record { to { background: color-mix(in srgb, #fff 35%, var(--red)); } }
   @media (prefers-reduced-motion: reduce) { .recording { animation: none; } }
