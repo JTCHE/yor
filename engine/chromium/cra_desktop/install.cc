@@ -216,6 +216,7 @@ void Install() {
       return true;
     }
     const char* how = disposition == WindowOpenDisposition::kNewForegroundTab   ? "newTab"
+                      : disposition == WindowOpenDisposition::kNewPopup         ? "newTab"
                       : disposition == WindowOpenDisposition::kNewWindow        ? "window"
                       : disposition == WindowOpenDisposition::kNewBackgroundTab ? "behind"
                       : disposition == WindowOpenDisposition::kNewSplitView     ? "split"

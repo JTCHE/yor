@@ -105,6 +105,16 @@ EDITS = [
     (ASKED, "bool JavaScriptTabModalDialogManagerDelegateDesktop::IsWebContentsForemost() {\n",
      "bool JavaScriptTabModalDialogManagerDelegateDesktop::IsWebContentsForemost() {\n"
      "  if (cra_desktop::g_page_in_sight && cra_desktop::g_page_in_sight(web_contents_)) {\n    return true;\n  }\n"),
+    # The window a page asks for with a size (a sign-in) is a tab of Cra's, or a Peek, never a window of Chrome's.
+    (DELEGATE, "  if (disposition == ui::mojom::WindowOpenDisposition::kNewSplitView &&\n      !user_gesture) {\n",
+     "  if (disposition == ui::mojom::WindowOpenDisposition::kNewPopup && source && cra_desktop::g_is_page && cra_desktop::g_is_page(source)) {\n"
+     "    disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;\n  }\n\n"
+     "  if (disposition == ui::mojom::WindowOpenDisposition::kNewSplitView &&\n      !user_gesture) {\n"),
+    (DELEGATE, "  chrome::ConfigureTabGroupForNavigation(popup_delegate->nav_params());\n",
+     "  if (NavigateParams* asked = popup_delegate->nav_params(); asked->disposition == ui::mojom::WindowOpenDisposition::kNewPopup && source &&\n"
+     "                                                            cra_desktop::g_is_page && cra_desktop::g_is_page(source)) {\n"
+     "    asked->disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;\n  }\n\n"
+     "  chrome::ConfigureTabGroupForNavigation(popup_delegate->nav_params());\n"),
     # A site that asks as it loads to open a kind of link (Gmail) asks in Cra's card too (patches/cra-link-handlers).
     (DELEGATE, "      PageSpecificContentSettingsDelegate::FromWebContents(web_contents);\n  if (!user_gesture) {\n",
      "      PageSpecificContentSettingsDelegate::FromWebContents(web_contents);\n"
