@@ -186,6 +186,8 @@ export interface ShellState {
   caption?: boolean;
   /** The bar above the page has the address, or ← → ↻, in the sidebar's place. */
   addressInBar?: boolean; navigationInBar?: boolean;
+  /** The toolbar is a row over the whole window, that ends with Windows' buttons; and the extensions pinned in it. */
+  row?: boolean; rowPins?: Tile[];
 }
 /** The engine's word on the window, and which of its buttons the pointer is on and holds: "minimize", "maximize", "close" or "". */
 export interface WindowTold { active: boolean; maximized: boolean; hovered: string; pressed: string }

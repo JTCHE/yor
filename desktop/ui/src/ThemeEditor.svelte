@@ -2,13 +2,14 @@
   import type { Command, Palette, ThemeEditorState } from "./host";
   import Icon from "./Icon.svelte";
   import { moves } from "./motion";
-  let { theme, palette, left, click, send }: { theme: ThemeEditorState; palette: Palette; left: number; click?: number; send: (c: Command) => void } = $props();
+  let { above, theme, palette, left, click, send }: { /** What is over the page at the window's top, with Windows' buttons. */ above: number; theme: ThemeEditorState; palette: Palette; left: number; click?: number; send: (c: Command) => void } = $props();
 
   const run = (title: string, more: { n?: number; x?: number; y?: number; url?: string } = {}) => send({ do: "theme", title, ...more });
   const WIDTH = 355, HEIGHT = 503, MARGIN = 12;
   let windowHeight = $state(innerHeight);
   // ThemeEditorPlacement.cardTop: centred on the click, kept in the window.
-  const top = $derived(click === undefined ? MARGIN : Math.min(Math.max(MARGIN, windowHeight - MARGIN - HEIGHT), Math.max(MARGIN, click - HEIGHT / 2)));
+  const highest = $derived(Math.max(MARGIN, above));
+  const top = $derived(click === undefined ? highest : Math.min(Math.max(highest, windowHeight - MARGIN - HEIGHT), Math.max(highest, click - HEIGHT / 2)));
 
   // ThemeEditorReveal's spring in, ThemeEditorDismissal's ease out, from the card's edge at the height of the click.
   function reveal(_: Element, o: { out?: boolean }) {

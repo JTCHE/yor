@@ -1966,12 +1966,11 @@ describe("Windows' own buttons, and one address", () => {
     expect(has("aside [aria-label='Hide Sidebar']")).toBe(1);
   });
   it("a page's bar moves the window beside its buttons and address, but in a split, where it moves its pane", () => {
-    open({ caption: true, toolbar: true });
-    expect(has("main [data-drag] [role=toolbar]")).toBe(1);
-    expect([...document.querySelectorAll("main [data-drag] button")].every((b) => b.closest("[data-control]"))).toBe(true);
-    unmount(app);
     open({ toolbar: true });
     expect(has("main [data-drag]")).toBe(0);
+    alter({ caption: true });
+    expect(has("main [data-drag] [role=toolbar]")).toBe(1);
+    expect([...document.querySelectorAll("main [data-drag] button")].every((b) => b.closest("[data-control]"))).toBe(true);
     const [a, b] = shown().spaces[0]!.today;
     sent.length = 0;
     alter({});
@@ -2001,9 +2000,39 @@ describe("Windows' own buttons, and one address", () => {
     open({});
     expect([has("aside .address"), has("aside .nav"), has("main [role=toolbar]")]).toEqual([1, 1, 0]);
     unmount(app);
-    open({ toolbar: true, caption: true });
+    open({ toolbar: true });
     expect([has("aside .address"), has("aside .nav"), has("main [role=toolbar]")]).toEqual([0, 0, 1]);
     expect(has("aside [aria-label='Hide Sidebar']")).toBe(1);
+  });
+  it("beside Windows' buttons the toolbar is one row over the window, with all the sidebar's own had", () => {
+    open({ toolbar: true, caption: true });
+    expect([has("aside header"), has("aside .address"), has("main [role=toolbar]"), has(".strip"), has(".toolbar[data-drag]")]).toEqual([0, 0, 0, 0, 1]);
+    expect(labels(".toolbar .group button")).toEqual(["Hide Sidebar", "Back", "Forward", "Reload", "Blocker", "Site Control Center"]);
+    expect([...document.querySelectorAll(".toolbar button")].every((b) => b.closest("[data-control]"))).toBe(true);
+    expect(document.querySelectorAll(".address")).toHaveLength(1);
+    expect(document.querySelector(".toolbar .address")!.textContent).toContain("crabrowser.app");
+    const look = document.querySelector<HTMLElement>(".window")!.style;
+    expect([look.getPropertyValue("--pageTop"), look.getPropertyValue("--captionHeight")]).toEqual(["44px", "44px"]);
+    const press = (label: string) => document.querySelector<HTMLElement>(`.toolbar [aria-label="${label}"]`)!.click();
+    sent.length = 0;
+    for (const l of ["Reload", "Blocker", "Site Control Center"]) press(l);
+    document.querySelector<HTMLElement>(".toolbar .address")!.click();
+    expect(sent.filter((c) => ["perform", "paneAct", "siteControls"].includes(c.do))).toMatchObject([{ do: "perform", title: "reload" }, { do: "paneAct", title: "extension:ext-a" }, { do: "siteControls", on: true }, { do: "perform", title: "editURL" }]);
+  });
+  it("the theme editor stays clear of the window's buttons", () => {
+    open({ toolbar: true, caption: true });
+    demoSend({ do: "openTheme", id: "studio" });
+    expect(document.querySelector<HTMLElement>("[aria-label='Edit Theme Color']")!.style.top).toBe("50px");
+  });
+  it("that row stays with the sidebar hidden, and gives its site controls their popover", () => {
+    open({ toolbar: true, caption: true });
+    alter({ sidebar: false });
+    expect(labels(".toolbar .group button")[0]).toBe("Show Sidebar");
+    document.querySelector<HTMLElement>("[data-bar-sites]")!.getBoundingClientRect = () => new DOMRect(590, 6, 32, 32);
+    window.innerWidth = 780; window.dispatchEvent(new Event("resize"));
+    alter({ permission: { n: 1, question: "q?", message: "m", symbol: "camera" } });
+    const popover = document.querySelector<HTMLElement>("[role=dialog]")!;
+    expect([popover.className.includes("popover"), popover.style.left, popover.style.top]).toEqual([true, "488px", "47px"]);
   });
   it("a split keeps the address in the sidebar", () => {
     open({});
