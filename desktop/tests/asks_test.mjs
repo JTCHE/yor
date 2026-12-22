@@ -82,7 +82,7 @@ test("asks_test", async () => {
   await ui.send("Input.insertText", { text: `http://127.0.0.1:${guarded.address().port}/` });
   await sleep(300);
   await real("tap Return");
-  await sleep(2000);
+  await sleep(4000);  // a page of the browser's own dialogs: nothing tells it is there
   picture("sign-in");
   for (const c of "crab") await real(`tap ${c}`);
   await real("tap Tab");
