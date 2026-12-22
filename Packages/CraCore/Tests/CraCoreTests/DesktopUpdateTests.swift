@@ -36,9 +36,9 @@ import Testing
 
     @Test func addressesAreMadeHere() {
         let source = DesktopUpdate.Source.gitHub
-        #expect(source.list == "https://api.github.com/repos/dodolereporter/cra-windows-linux/releases?per_page=30")
-        #expect(source.file("SHA256SUMS", of: v("0.1.0-alpha.3"))?.absoluteString == "https://github.com/dodolereporter/cra-windows-linux/releases/download/desktop-v0.1.0-alpha.3/SHA256SUMS")
-        #expect(source.page(v("0.1.0")) == "https://github.com/dodolereporter/cra-windows-linux/releases/tag/desktop-v0.1.0")
+        #expect(source.list == "https://api.github.com/repos/yorbrowser/yor/releases?per_page=30")
+        #expect(source.file("SHA256SUMS", of: v("0.1.0-alpha.3"))?.absoluteString == "https://github.com/yorbrowser/yor/releases/download/desktop-v0.1.0-alpha.3/SHA256SUMS")
+        #expect(source.page(v("0.1.0")) == "https://github.com/yorbrowser/yor/releases/tag/desktop-v0.1.0")
         #expect(DesktopUpdate.Source(test: "https://localhost:8099/updates") != nil)
         for other in ["https://example.com", "http://localhost:1", "https://localhost.example.com", "https://localhost@example.com", ""] { #expect(DesktopUpdate.Source(test: other) == nil, "\(other)") }
     }

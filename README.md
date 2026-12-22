@@ -1,44 +1,48 @@
 <p align="center">
-  <img src="brand/cra-segments-icon.svg" alt="Cra logo" width="112" height="112">
-</p>
-
-<h1 align="center">Cra for Windows and Linux</h1>
-
-<p align="center">
-  An Arc-like browser with a sidebar instead of a tab strip.<br>
-  A community port of <a href="https://github.com/crabrowser/cra">Cra</a>, the open-source macOS browser by Victor Kildahl.
+  <a href="https://yorbrowser.com">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="brand/yor/readme-hero-dark.png">
+      <img src="brand/yor/readme-hero-light.png" alt="Yor, an Arc-like browser for Windows and Linux" width="820">
+    </picture>
+  </a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/dodolereporter/cra-windows-linux/releases"><b>Download the alpha</b></a> ·
-  <a href="#arc-cra-and-this-port">What works</a> ·
+  <a href="https://yorbrowser.com/download"><b>Download the alpha</b></a> ·
+  <a href="https://yorbrowser.com">Website</a> ·
+  <a href="#arc-cra-and-yor">What works</a> ·
   <a href="#what-is-left">What is left</a> ·
-  <a href="https://github.com/dodolereporter/cra-windows-linux/issues">Report a bug</a> ·
-  <a href="https://crabrowser.app">Cra for Mac</a>
+  <a href="https://github.com/yorbrowser/yor/issues">Report a bug</a>
 </p>
 
 <p align="center">
-  <img alt="State: alpha" src="https://img.shields.io/badge/state-alpha-orange">
-  <img alt="Windows 10 and 11" src="https://img.shields.io/badge/Windows-10%20%26%2011-blue">
-  <img alt="Linux x86-64" src="https://img.shields.io/badge/Linux-x86--64-blue">
-  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-lightgrey"></a>
+  <img alt="State: alpha" src="https://img.shields.io/badge/state-alpha-F660C8">
+  <img alt="Windows 10 and 11" src="https://img.shields.io/badge/Windows-10%20%26%2011-103DDF">
+  <img alt="Linux x86-64" src="https://img.shields.io/badge/Linux-x86--64-103DDF">
+  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-4121A4"></a>
 </p>
+
+Yor is a free, open-source browser that puts your tabs in a sidebar. It keeps what made Arc worth using: spaces, pinned tabs,
+favorites, a command bar that searches everything, tabs that archive themselves, Split View and Little Windows.
+
+It is an unofficial fork of [Cra](https://github.com/crabrowser/cra), the open-source browser for Mac and iPhone by Victor Kildahl,
+brought to Windows and Linux and kept as close to the Mac's as it can be.
 
 <p align="center">
-  <img src="docs/screenshots/cra-linux-windows.png" alt="Cra on Linux: pinned tabs, today's tabs and a page beside the sidebar" width="820">
+  <img src="docs/screenshots/yor.png" alt="Yor on Linux: favorites, pinned tabs and today's tabs in the sidebar, beside a page" width="820">
 </p>
-
-Cra keeps what made Arc worth using: spaces, pinned tabs, favorites, a command bar that searches everything, tabs that archive
-themselves, Split View and Little Windows. Cra itself is for Mac and iPhone. This project brings it to Windows and Linux, as close
-to the Mac's as it can be.
 
 > [!WARNING]
-> **This is an alpha.** Expect bugs, and keep your other browser. It isn't an official Cra release: please report what breaks
-> [here](https://github.com/dodolereporter/cra-windows-linux/issues), not to Cra's author.
+> **This is an alpha.** Expect bugs, and keep your other browser. Please report what breaks
+> [here](https://github.com/yorbrowser/yor/issues), not to Cra's author.
+
+> [!NOTE]
+> **Yor was called "Cra for Windows and Linux" until December 2026.** Alpha 4 still has that name in its files, its windows and its
+> menus. The next version changes it.
 
 ## Install
 
-Files are on the [releases page](https://github.com/dodolereporter/cra-windows-linux/releases), under the names `desktop-v…`. 64-bit
+Files are on the [releases page](https://github.com/yorbrowser/yor/releases), under the names `desktop-v…`. 64-bit
 Intel and AMD computers only.
 
 | System | File | How |
@@ -51,9 +55,9 @@ Intel and AMD computers only.
 | Linux, for you only | `cra-linux-x64.tar.zst` | Unpack it and run `cra/install.sh` |
 
 From alpha 3 on, the Windows installer's copy, the AppImage and the folder update themselves, and check each update's signature. With
-a `.deb`, `.rpm` or Arch package, Cra tells you when a version is out.
+a `.deb`, `.rpm` or Arch package, Yor tells you when a version is out.
 
-## Arc, Cra and this port
+## Arc, Cra and Yor
 
 ✅ there · 🟡 there, with something missing · ❌ not yet · ➖ doesn't apply, or not offered
 
@@ -61,7 +65,7 @@ a `.deb`, `.rpm` or Arch package, Cra tells you when a version is out.
 
 ### Sidebar and tabs
 
-| | Arc | Cra | Cra for Windows and Linux |
+| | Arc | Cra | Yor |
 |---|:---:|:---:|---|
 | Spaces, each with its theme | ✅ | ✅ | ✅ |
 | Pinned tabs, favorites, folders | ✅ | ✅ | ✅ |
@@ -75,19 +79,19 @@ a `.deb`, `.rpm` or Arch package, Cra tells you when a version is out.
 
 ### Getting around
 
-| | Arc | Cra | Cra for Windows and Linux |
+| | Arc | Cra | Yor |
 |---|:---:|:---:|---|
 | Command bar | ✅ | ✅ | ✅ a few commands wait for their feature |
 | Arc's keyboard shortcuts | ✅ | ✅ | ✅ with Ctrl for ⌘, and yours to change |
 | Split View | ✅ | ✅ | ✅ |
 | Peek | ✅ | ✅ | ✅ |
-| Little Arc / Little Window | ✅ | ✅ | 🟡 its shortcut only works inside Cra |
+| Little Arc / Little Window | ✅ | ✅ | 🟡 its shortcut only works inside Yor |
 | Air Traffic Control | ✅ | ✅ | ✅ |
 | Address in the sidebar or above the page | ✅ | ✅ | ✅ |
 
 ### Pages
 
-| | Arc | Cra | Cra for Windows and Linux |
+| | Arc | Cra | Yor |
 |---|:---:|:---:|---|
 | Chrome extensions | ✅ | ✅ | ✅ from the Chrome Web Store, with their settings page and side panels |
 | Built-in ad and tracker blocker | ❌ | ✅ | ✅ |
@@ -103,7 +107,7 @@ a `.deb`, `.rpm` or Arch package, Cra tells you when a version is out.
 
 ### Library and tools
 
-| | Arc | Cra | Cra for Windows and Linux |
+| | Arc | Cra | Yor |
 |---|:---:|:---:|---|
 | Library: media, downloads, spaces, Boosts, archive | ✅ | ✅ | ✅ |
 | Easels | ✅ | ✅ | ✅ |
@@ -114,7 +118,7 @@ a `.deb`, `.rpm` or Arch package, Cra tells you when a version is out.
 
 ### System
 
-| | Arc | Cra | Cra for Windows and Linux |
+| | Arc | Cra | Yor |
 |---|:---:|:---:|---|
 | Import from Arc | ➖ | ✅ | ✅ on Windows |
 | Import from other browsers | ✅ | ✅ | 🟡 see [Import](#import) |
@@ -125,20 +129,14 @@ a `.deb`, `.rpm` or Arch package, Cra tells you when a version is out.
 
 ## What is left
 
-**Alpha 4, being written now**
+**Next**
 
-- Easels, captures, sharing, and dragging a download out
-- Reader, translation, Developer Mode, sites as apps, containers
-- Extensions: their settings page, side panels, access to each site, one shared between profiles
-- Looks: sidebar on the right, tab size, site colours, dark websites, bars that hide
-- Previews on favorites and folders
-
-**After that**
-
+- The name Yor in the app itself, with its icon
+- Page translation, and an editor for captures
 - A see-through window
 - Little Window from any application, with one shortcut for the whole computer
 - Agents (MCP)
-- Trying it for real: Netflix and Disney+, sync with a Mac, screen readers, touch screens, several monitors
+- Disney+, Netflix on Windows, and sync with a Mac
 - A signed Windows installer
 
 **For 1.0.0**
@@ -149,11 +147,11 @@ The whole list, line by line against the Mac's, is in [docs/desktop-parity.md](d
 
 ## Import
 
-On the first launch, or later from ⋯ ▸ *Import from Another Browser…*, Cra brings over tabs, folders, bookmarks and history, and
+On the first launch, or later from ⋯ ▸ *Import from Another Browser…*, Yor brings over tabs, folders, bookmarks and history, and
 passwords and sign-ins where the other browser allows it.
 
 - **Arc** (Windows) and **Zen**: with their spaces and pinned tabs. If some of Zen's spaces don't come, please open an issue.
-- **Chrome** on Windows locks its passwords to itself: export them to a CSV file, and Cra reads it.
+- **Chrome** on Windows locks its passwords to itself: export them to a CSV file, and Yor reads it.
 - **Dia** on Windows encrypts its spaces, so those don't come.
 - **Extensions** are listed for you to add again from the Chrome Web Store.
 
@@ -180,7 +178,7 @@ Arc's shortcuts, with <kbd>Ctrl</kbd> for ⌘ and <kbd>Ctrl</kbd> <kbd>Alt</kbd>
 ## Privacy
 
 - No account, and no usage statistics. Your spaces and tabs are files on your computer.
-- At rest, Cra asks the network only for Chromium's own components (Widevine, revoked certificates, lists of unsafe files), and
+- At rest, Yor asks the network only for Chromium's own components (Widevine, revoked certificates, lists of unsafe files), and
   GitHub for its updates, which can be turned off in Settings ▸ System. [A test](desktop/tests/network_test.mjs) checks what the engine asks for.
 - Your spaces and settings stay on your computer when you uninstall, unless you ask the uninstaller to delete them.
 
@@ -224,7 +222,7 @@ This repository also holds the code of the original, unchanged in what it does. 
 
 - [Cra for Mac](https://github.com/crabrowser/cra), with its [releases](https://github.com/crabrowser/cra/releases/latest) and [help](https://crabrowser.app/help)
 - [Cra for iPhone](https://apps.apple.com/app/id6834101298) on the App Store
-- [Sponsor Victor](https://github.com/sponsors/VictorKildahl), who makes Cra: without that work this port wouldn't exist
+- [Sponsor Victor](https://github.com/sponsors/VictorKildahl), who makes Cra: without that work Yor wouldn't exist
 
 ## Licence
 

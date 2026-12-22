@@ -10,7 +10,7 @@ maintainer: ${MAINTAINER}
 description: |
   Cra, a web browser with its tabs in a sidebar
   Spaces, pinned tabs and folders, split view and Chrome's extensions. An alpha: made for trying it.
-homepage: https://github.com/dodolereporter/cra-windows-linux
+homepage: https://github.com/yorbrowser/yor
 license: MIT
 contents:
   - src: /stage/opt/cra

@@ -42,7 +42,7 @@ public struct DesktopVersion: Comparable, Hashable, Codable, Sendable, CustomStr
 
 /// Updates on Windows and Linux (docs/desktop-updates.md): what is decided without the network, the disk or a window.
 public enum DesktopUpdate {
-    public static let repository = "dodolereporter/cra-windows-linux"
+    public static let repository = "yorbrowser/yor"
     public static let checkInterval: TimeInterval = 8 * 60 * 60
     /// After a check nothing answered.
     public static let retryInterval: TimeInterval = 30 * 60
