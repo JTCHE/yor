@@ -18,6 +18,18 @@ export interface Tip {
 const tips = new WeakMap<Element, () => Tip>();
 export const tip = (of: () => Tip): Attachment => (node) => { tips.set(node, of); return () => { tips.delete(node); }; };
 
+/** What the control under the pointer says in its `title`, which the system would show in a bubble of its own: it is taken from it
+    until `untitled` runs. "Back (Ctrl+[)" is its words, then its keys. */
+export function titled(target: EventTarget | null): { node: Element; tip: Tip; untitled: () => void } | undefined {
+  const node = target instanceof Element ? target.closest("[title]") : null, title = node?.getAttribute("title");
+  if (!node || !title) return undefined;
+  node.removeAttribute("title");
+  const [, text = title, keys] = title.match(/^(.*\S) \(((?:(?:Ctrl|Alt|Shift|Win|Super)\+)+\S+|F\d+)\)$/) ?? [];
+  const mine: Tip = { text, keys };
+  tips.set(node, () => mine);
+  return { node, tip: mine, untitled: () => { if (tips.get(node)?.() === mine) tips.delete(node); if (!node.hasAttribute("title")) node.setAttribute("title", title); } };
+}
+
 /** The smallest control under the pointer that has something to say, or the tab's row it is in. */
 export function under(target: EventTarget | null, wanted: (t: Tip) => boolean): { node: Element; tip: Tip } | undefined {
   for (let node = target instanceof Element ? target : null; node; node = node.parentElement) {

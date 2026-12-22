@@ -1,8 +1,9 @@
 <!-- [ArcTooltipController, ArcTooltipLabel] a control's words after a rest on it, in the space's colours. -->
 <script lang="ts">
   import type { Attachment } from "svelte/attachments";
+  import { untrack } from "svelte";
   import { fade } from "svelte/transition";
-  import { caps, fades, idle, measures, placed, renameHint, under, warm, type Tip } from "./hangs";
+  import { caps, fades, idle, measures, placed, renameHint, titled, under, warm, type Tip } from "./hangs";
 
   let { off, cards, edge, right, width, height, cover }: {
     /** Something is open over the window, or a row is dragged. */ off: boolean; /** Tabs have their card. */ cards: boolean;
@@ -21,8 +22,21 @@
     if (tip.tab) ({ shows: hint, hinted } = renameHint(tip.tab.id, !!tip.tab.renamed, hinted));
     shown = { tip, node, pointer, hint, n: ++n };
   }
+  /** The control under the pointer whose `title` this shows, and gives back. */
+  let borrowed: ReturnType<typeof titled>;
+  const giveBack = () => { borrowed?.untitled(); borrowed = undefined; };
+  /** What is open over the window has its own to say. */
+  const speaks = (node: Element) => !off || node === borrowed?.node;
+  function borrow(target: EventTarget | null) {
+    if (borrowed && target instanceof Node && borrowed.node.contains(target) && !(target as Element).closest?.("[title]")) return;
+    const next = titled(target);
+    giveBack();
+    borrowed = next;
+  }
   function move(event: PointerEvent) {
-    const hit = off || event.buttons || event.pointerType === "touch" ? undefined : under(event.target, (t) => !!t.text && !(cards && t.tab));
+    borrow(event.target);
+    let hit = event.buttons || event.pointerType === "touch" ? undefined : under(event.target, (t) => !!t.text && !(cards && t.tab));
+    if (hit && !speaks(hit.node)) hit = undefined;
     if (!hit) { hide(); return cancel(); }
     if (shown?.node === hit.node) return;
     const pointer = { x: event.clientX, y: event.clientY };
@@ -32,10 +46,10 @@
     // Every move starts the wait again.
     cancel();
     const { node } = hit;
-    due = { node, timer: setTimeout(() => { if (node.isConnected && !off) { const now = under(node, (t) => !!t.text); if (now?.node === node) show(node, now.tip, pointer); } }, hit.tip.ms ?? (hit.tip.tab ? measures.tip.tabMs : idle)) };
+    due = { node, timer: setTimeout(() => { if (node.isConnected && speaks(node)) { const now = under(node, (t) => !!t.text); if (now?.node === node) show(node, now.tip, pointer); } }, hit.tip.ms ?? (hit.tip.tab ? measures.tip.tabMs : idle)) };
   }
-  $effect(() => { if (off) dismiss(); });
-  $effect(() => () => clearTimeout(due?.timer));
+  $effect(() => { if (off) untrack(dismiss); });
+  $effect(() => () => { clearTimeout(due?.timer); giveBack(); });
   // Its control went from under a pointer at rest: a closed tab's row.
   $effect(() => {
     if (!shown) return;
@@ -56,7 +70,7 @@
 </script>
 
 <svelte:window onpointermove={move} onpointerdowncapture={dismiss} onwheelcapture={dismiss} ondragstartcapture={dismiss} onblur={dismiss} onkeydowncapture={(e) => { if (!modifiers.has(e.key)) dismiss(); }} />
-<svelte:document onpointerleave={() => { cancel(); hide(); }} />
+<svelte:document onpointerleave={() => { cancel(); hide(); giveBack(); }} />
 
 {#if shown}{#key shown.n}
   <div class={["tip", { by: shown.tip.at === "pointer", over: at.over, two: shown.hint }]} role="tooltip" {@attach place(shown)} out:fade={{ duration: fades }}>
@@ -67,7 +81,7 @@
 {/key}{/if}
 
 <style>
-  .tip { position: absolute; z-index: 20; display: flex; align-items: center; box-sizing: border-box; width: max-content; min-height: 28px; padding: 0 10px; border-radius: 14px; pointer-events: none;
+  .tip { position: absolute; z-index: 30; display: flex; align-items: center; box-sizing: border-box; width: max-content; min-height: 28px; padding: 0 10px; border-radius: 14px; pointer-events: none;
     font-size: 12px; line-height: 15px; font-weight: 500; color: var(--tipTitle); background: var(--tipFill); box-shadow: inset 0 0 0 0.5px var(--tipEdge); }
   /* Two lines or more: a rounded rectangle. */
   .two, .tip:global(.wraps) { padding-block: 6px; border-radius: 10px; }

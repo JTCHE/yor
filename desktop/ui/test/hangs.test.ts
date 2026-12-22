@@ -89,6 +89,31 @@ describe("the sidebar", () => {
     wait(500);
     expect(w.last("folderPreview")).toBeUndefined();
   });
+  it("shows what the system's own bubbles would say, keys apart, and gives the title back", () => {
+    const back = document.querySelector<HTMLElement>("aside [aria-label=Back]")!, bubble = () => document.querySelector("[role=tooltip]");
+    w.retell((s) => ({ ...s, back: true, tipKeys: { ...s.tipKeys, goBack: "Ctrl+[" } }));
+    const now = document.querySelector<HTMLElement>("aside [aria-label=Back]")!;
+    expect(back.isConnected).toBe(false);
+    expect(now.title).toBe("Back (Ctrl+[)");
+    over(now);
+    // The system shows nothing for a control without one.
+    expect(now.hasAttribute("title")).toBe(false);
+    wait(1600);
+    expect([bubble()!.querySelector("b")!.textContent, ...[...bubble()!.querySelectorAll("kbd")].map((k) => k.textContent)]).toEqual(["Back", "Ctrl", "["]);
+    over(document.querySelector("main")!);
+    expect(now.title).toBe("Back (Ctrl+[)");
+    expect(bubble()).toBeNull();
+  });
+  it("in Settings too, though what is under it is quiet", () => {
+    w.tell({ do: "openSettings", title: "general" });
+    w.retell((s) => s);
+    const find = document.querySelector<HTMLElement>(".veil [title^='Search Settings']")!;
+    over(find);
+    wait(1600);
+    expect(document.querySelector("[role=tooltip] b")!.textContent).toBe("Search Settings");
+    over(document.querySelector("aside .new")!);
+    expect(document.querySelector("[role=tooltip]")).toBeNull();
+  });
   it("goes when the pointer leaves the folder and the list", () => {
     const folder = w.now.spaces[0]!.pinned.find((r) => r.folder)!;
     w.retell((s) => ({ ...s, folderPreviews: true, folderPreview: { id: folder.id, title: "", tabs: [], adds: false, height: 98 }, spaces: s.spaces.map((sp) => ({ ...sp, pinned: sp.pinned.map((r) => (r.id === folder.id ? { ...r, expanded: false, count: 1 } : r)) })) }));

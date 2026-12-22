@@ -4,15 +4,16 @@
   import { t } from "./l10n";
   import type { Command } from "./host";
   import { histories } from "./pages.svelte";
-  let { back, forward, send, toggle = false }: { back?: boolean; forward?: boolean; send: (c: Command) => void; /** With the button that shows the sidebar before them. */ toggle?: boolean } = $props();
+  let { back, forward, send, keys, toggle = false }: { /** The commands' keys. */ keys?: Record<string, string>; back?: boolean; forward?: boolean; send: (c: Command) => void; /** With the button that shows the sidebar before them. */ toggle?: boolean } = $props();
+  const says = (name: string, id: string) => (keys?.[id] ? `${name} (${keys[id]})` : name);
   const perform = (title: string) => send({ do: "perform", title });
 </script>
 
 <div class={["nav", { top: toggle }]} data-control>
-  {#if toggle}<button aria-label={t("Show Sidebar")} title={t("Show Sidebar")} onclick={() => perform("toggleSidebar")}><Icon name="sidebar" /></button>{/if}
-  <button aria-label={t("Back")} disabled={!back} {@attach histories(false)} onclick={() => perform("goBack")}><Icon name="back" /></button>
-  <button aria-label={t("Forward")} disabled={!forward} {@attach histories(true)} onclick={() => perform("goForward")}><Icon name="forward" /></button>
-  <button aria-label={t("Reload")} onclick={() => perform("reload")}><Icon name="reload" /></button>
+  {#if toggle}<button aria-label={t("Show Sidebar")} title={says(t("Show Sidebar"), "toggleSidebar")} onclick={() => perform("toggleSidebar")}><Icon name="sidebar" /></button>{/if}
+  <button aria-label={t("Back")} title={says(t("Back"), "goBack")} disabled={!back} {@attach histories(false)} onclick={() => perform("goBack")}><Icon name="back" /></button>
+  <button aria-label={t("Forward")} title={says(t("Forward"), "goForward")} disabled={!forward} {@attach histories(true)} onclick={() => perform("goForward")}><Icon name="forward" /></button>
+  <button aria-label={t("Reload")} title={says(t("Reload"), "reload")} onclick={() => perform("reload")}><Icon name="reload" /></button>
 </div>
 
 <style>
