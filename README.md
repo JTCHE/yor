@@ -208,7 +208,7 @@ The same sidebar, spaces and command bar, on a Chromium with Cra's own bridge. T
 | Boosts, live folders, home page, Library's media | ✅ | ✅ in the alpha |
 | Interface in French | ✅ | ✅ in the alpha |
 | Easels, tab containers, captures, reader, translation | Not yet | Not yet |
-| Automatic updates | AppImage and folder, once releases are signed. Packages are only told | The installer's, once releases are signed |
+| Automatic updates | AppImage and folder. Packages are only told | The installer's |
 
 Alphas are on this fork's [releases page](https://github.com/dodolereporter/cra-windows-linux/releases), named
 `desktop-v…`: `.deb`, `.rpm`, an Arch package and an AppImage for Linux, and an installer for Windows. They are for testing: expect bugs,

@@ -9,7 +9,7 @@ An alpha of Cra for Linux and Windows, for testing. Expect bugs, and keep your o
 | Others | `.AppImage` | make it executable, then open it |
 | Without installing for everyone | `cra-linux-x64.tar.zst` | unpack it and run `cra/install.sh` |
 
-The next one: install it over this one. Your data stays, also when Cra is uninstalled, unless you tick the uninstaller's box. To import from another browser at any time: the ⋯ menu ▸ Import from Another Browser…. Cra says when it is out and, for the Windows installer, the AppImage and the folder, installs it by itself once releases are signed.
+The next one: install it over this one. Your data stays, also when Cra is uninstalled, unless you tick the uninstaller's box. To import from another browser at any time: the ⋯ menu ▸ Import from Another Browser…. Cra says when it is out and, for the Windows installer, the AppImage and the folder, installs it by itself, from this version on.
 
 New in this one:
 
@@ -26,6 +26,7 @@ New in this one:
 - Cra's Original icon, larger and without its ground. The extensions' icons are at their full size.
 - The sites' icons that didn't show, such as ChatGPT's and Claude's.
 - A thin bar under the address while a page loads, also for the tabs Cra opens itself.
+- Updates install themselves from here on: alpha 4 will come to this one by itself.
 - Passwords are saved and filled, a player for the music and videos of other tabs, and tabs that sleep.
 - The uninstaller can also delete your data, if you tick its box, and Import from Another Browser… is in the ⋯ menu.
 - Find in page keeps the last letters of a fast hand.

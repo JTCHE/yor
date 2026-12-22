@@ -4,7 +4,7 @@ import { ended, go, page, pages, picture, real, sleep, start, test, until } from
 
 pages["/one"] = `<title>Page One</title><h1>One</h1>`;
 // The test has a container of its own: every Chromium in it is this one.
-const running = () => readdirSync("/proc").filter((pid) => { try { return /^\d+$/.test(pid) && /(^|[\\/])chrome(\.exe)?$/.test(readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0")[0]); } catch { return false; } });
+const running = () => readdirSync("/proc").filter((pid) => { try { return /^\d+$/.test(pid) && /(^|[\\/])(?:chrome|cra-browser)(\.exe)?$/.test(readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0")[0]); } catch { return false; } });
 const kill = async () => {
   if (!existsSync("/run/.containerenv") && !existsSync("/.dockerenv")) throw new Error("only in a container");
   if (!running().length) throw new Error("no Cra to end");
