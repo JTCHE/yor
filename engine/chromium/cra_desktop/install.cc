@@ -34,6 +34,7 @@
 #include "cra_desktop/install_prompt.h"
 #include "cra_desktop/interface_ui.h"
 #include "cra_desktop/media.h"
+#include "cra_desktop/page_asks.h"
 #include "cra_desktop/page_menu.h"
 #include "cra_desktop/page_orders.h"
 #include "cra_desktop/page_tells.h"
@@ -243,6 +244,7 @@ void Install() {
   g_page_window = &CraView::PageWindow;
   g_page_menu_built = &BuildPageMenu;
   g_page_menu_command = &RunPageMenu;
+  InstallPageAsks();
   InstallPageTells();
   g_document_factories = &AddMediaFactory;
   g_boost_tint = &BoostTint;

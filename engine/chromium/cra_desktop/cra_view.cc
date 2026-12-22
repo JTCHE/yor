@@ -53,10 +53,12 @@
 #include "cra_desktop/install_prompt.h"
 #include "cra_desktop/interface_ui.h"
 #include "cra_desktop/media.h"
+#include "cra_desktop/page_asks.h"
 #include "cra_desktop/page_orders.h"
 #include "cra_desktop/page_tells.h"
 #include "cra_desktop/permission_prompt.h"
 #include "cra_desktop/shell_library.h"
+#include "cra_desktop/privacy.h"
 #include "cra_desktop/save_file.h"
 #include "cra_desktop/site_data.h"
 #include "content/public/browser/navigation_entry.h"
@@ -842,7 +844,7 @@ void CraView::OnShellOrder(const std::string& window, const std::string& json) {
     const std::optional<base::DictValue> told = base::JSONReader::ReadDict(json, base::JSON_PARSE_RFC);
     const base::DictValue* run = told ? told->FindDict("run") : nullptr;
     if (!run || !run->FindString("do") || RunBlocking(*run) || RunDefaultBrowser(*run) || RunInstallAnswer(*run) || RunImport(EngineProfile(), *run) ||
-        RunMedia(*run) || RunFetch(*run) || RunAppAnswer(*run)) {
+        RunMedia(*run) || RunFetch(*run) || RunAppAnswer(*run) || RunPageAnswer(*run) || RunSecureDNS(*run)) {
       return;
     }
     if (*run->FindString("do") == "quit") {
