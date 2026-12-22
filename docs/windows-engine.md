@@ -192,13 +192,13 @@ Le code `0x80000003` est un `CHECK` de Chromium, `0xc000001d` une erreur de Swif
   pas l'AppUserModelID d'un raccourci : à vérifier sur Windows (Cra épinglé et ses fenêtres font un seul bouton).
 - Sous Wine encore : le premier lancement, et l'import d'Arc, Dia, Chrome, Edge, Firefox et Zen fabriqués, à leur place sous Windows et
   leurs fichiers ouverts (`make_browsers.py`). Aucun vrai profil de ces navigateurs n'a été lu.
-- L'installeur n'est pas signé : SmartScreen avertit. Les notifications sont celles de Chromium, pas celles de Windows : il faudrait
-  inscrire `notification_helper.exe` et son identifiant COM.
+- L'installeur n'est pas signé : SmartScreen avertit. Il inscrit `notification_helper.exe` et son identifiant COM : les notifications
+  passent alors par Windows, et un clic rouvre Cra fermé. À essayer sur un vrai Windows.
 - À regarder au premier lancement : une Little Window est un peu plus petite que demandé (Windows compte ses bords
   invisibles), Ctrl+Alt sur un clavier AZERTY, les touches et la souris quand le shell travaille, l'extinction de Windows
   avec Cra ouvert (rien ne doit être perdu).
-- Différences acceptées pour l'instant : une fenêtre se ferme sans fondu, pas de menu d'ancrage de Windows 11 sur le bouton
-  de zoom.
+- Différences acceptées pour l'instant : une fenêtre se ferme sans fondu. Le menu d'ancrage de Windows 11 doit sortir du bouton
+  Agrandir, qui se déclare à Windows comme celui de Chrome : à voir sur un vrai Windows 11.
 - Les services d'élévation et de traçage ont encore les identifiants COM de Chromium. Une installation par personne ne les inscrit pas.
 - Les textes de Chromium disent encore « Chromium », sauf le nom du produit.
 - Pas commencé : mises à jour automatiques, raccourci global, Mica.

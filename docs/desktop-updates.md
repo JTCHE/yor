@@ -9,7 +9,8 @@ banner and the words are the Mac's (`SoftwareUpdater`, `UpdaterWindow`, `UpdateB
 | `Cra-Setup-….exe` | Once Cra has ended, the new setup runs silently over the old version (`/S /WAIT=<process> /OPEN=<0 or 1> /D=<folder>`) |
 | `.AppImage` | The file is replaced, under the name it has |
 | `cra-linux-x64.tar.zst`, unpacked or installed by its `install.sh` | The folder is replaced. Needs `tar` and `zstd` |
-| `.deb`, `.rpm`, `.pkg.tar.zst`, or a folder Cra can't write in | Cra only says that a version is out, and opens its page |
+| `.deb`, `.rpm`, `.pkg.tar.zst` | Cra says that a version is out, and downloads nothing by itself. A click downloads the package, another installs it: `pkexec` asks for the person's password, then `cra/install-package.sh` copies the package where only root writes, checks its SHA-256 again and gives it to `apt-get`, `dnf` or `zypper`, or `pacman`. Closed, the question changes nothing. Needs `pkexec`; without it, the next line |
+| Another package, or a folder Cra can't write in | Cra only says that a version is out, and opens its page |
 | A build with no version (`cra/version`) | "Development builds don’t update." |
 
 - **Which one**: the highest version above the one running. Prereleases count only while the one running is one; drafts never.
@@ -18,7 +19,11 @@ banner and the words are the Mac's (`SoftwareUpdater`, `UpdaterWindow`, `UpdateB
   (GitHub is asked only by "Check for Updates…").
 - **Same windows**: the shell saves them as at any quit. After a restart for an update all come back, whatever "Restore windows" says.
 - **A failed install** leaves the old version. It is said at the next start, and that version isn't downloaded again by itself.
-- **Not done**: the Mac's restart by itself while the person is away; resuming a download.
+- **By itself**: as on the Mac, once the update waits and the person is away (Cra behind the other programs for ten minutes and no key or
+  mouse for two, or half an hour without either), Cra restarts with the new version. Not while something downloads, plays, records
+  or asks, nor with an incognito window, a Little Window or an installed site's window open. The engine tells how long nothing was
+  touched (`system_watch.cc`); on a Wayland desktop that doesn't say, it never happens. A package is never installed this way.
+- **A download that breaks** goes on from where it was after 2, 10 and 60 seconds, then at the next look, with the same checks at its end.
 
 ## Signature
 
