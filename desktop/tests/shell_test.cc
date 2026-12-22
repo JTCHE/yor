@@ -1996,9 +1996,9 @@ int main(int argc, char** argv) {
   Expect(!Send("{\"do\":\"reopenTab\"}"), "no command before the start");
   if (mode == "french" || mode == "other") {
     // Before the start, as the engine asks. The locales are beside the shell's folder, as in a package.
-    char locale[32] = "", small[2] = "";
+    char locale[32] = "", tight[2] = "";
     Expect(cra_shell_locale(locale, sizeof(locale)) == 1 && locale == std::string(mode == "french" ? "fr" : "nl"), "Chromium speaks Cra's language, or the computer's");
-    Expect(cra_shell_locale(small, sizeof(small)) == 0 && !small[0], "which has to fit");
+    Expect(cra_shell_locale(tight, sizeof(tight)) == 0 && !tight[0], "which has to fit");
   }
   Expect(cra_shell_start(&Listen, nullptr) == 1 && calls == 0, "starts, with no window yet");
   Expect(orders.find("\"do\":\"quietScript\"") != std::string::npos, "the engine has what Cra sees in pages (the text typed in them) from the start");
