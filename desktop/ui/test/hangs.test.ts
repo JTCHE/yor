@@ -115,6 +115,7 @@ describe("the sidebar", () => {
     wait(240);
     expect(find()).toBeNull();
     wait(20);
+    expect(find()!.querySelector(".day")).toBeNull();
     const event = find()!.querySelector<HTMLElement>(".event")!;
     expect([find()!.style.width, find()!.style.height, event.style.top, event.style.left, event.style.height]).toEqual(["238px", "255px", "379px", "50%", "12px"]);
     find()!.querySelector<HTMLElement>(".gear")!.click(); flushSync();
@@ -148,6 +149,8 @@ describe("the sidebar", () => {
     wait(260);
     expect(document.querySelector(".tabCard")).toBeNull();
     const pull = card({ kind: "pull", text: "Fix it", pull: { url: "https://github.com/a/b/pull/1", line: "a/b#1", draft: true, states: true, waits: true, checks: "failed", done: "3/5", failing: ["lint"], more: "and 1 more", labels: [{ name: "bug", color: "red", ink: "red" }], extra: 2 } });
+    // What is in the card isn't styled as the card.
+    expect(pull.querySelector(".pull")).toBeNull();
     expect([...pull.querySelectorAll(".state, .failing, em, .extra")].map((n) => n.textContent!.trim())).toEqual(["Draft", "3/5", "lint", "bug", "+2"]);
     expect(card({ kind: "empty", text: "Nothing", leaf: true }).textContent!.trim()).toBe("Nothing🍃");
     expect(card({ kind: "pages", height: 77.5, rows: [{ title: "Roadmap", age: "2m", url: "https://linear.app/a" }] }).querySelector(".page")!.textContent).toContain("Roadmap");

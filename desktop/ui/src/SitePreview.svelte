@@ -106,7 +106,7 @@
     {#if card.kind === "empty"}<p>{card.text}{#if card.leaf}<span>🍃</span>{/if}</p>
     {:else if card.kind === "signIn"}<p>{card.text}</p><button class="primary" onclick={() => go(card.url)}>{t("Sign In")}</button>
     {:else if card.kind === "day"}
-      <div class="scroll" {@attach down}><div class="day" style:height="{24 * m.hour}px">
+      <div class="scroll" {@attach down}><div class="timeline" style:height="{24 * m.hour}px">
         {#each card.hours! as hour, i (i)}<span class="hour" style:top="{i * m.hour}px">{hour}</span>{/each}
         <i class="now" style:top="{card.now! - 3}px" style:left="{m.left - 3}px" style:right="{m.right}px"></i>
         <div class="events" style:left="{m.left}px" style:right="{m.right}px">
@@ -117,7 +117,7 @@
         </div>
       </div></div>
     {:else if pull}
-      <button class="pull" onclick={() => go(pull.url)}>
+      <button class="request" onclick={() => go(pull.url)}>
         <svg class={{ draft: pull.draft }} width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">{#if pull.draft}<path d="M3.250 1a2.250 2.250 0 0 1 .75 4.372v5.256a2.251 2.251 0 1 1-1.500 0V5.372A2.250 2.250 0 0 1 3.250 1Zm9.500 14a2.250 2.250 0 1 1 0-4.500 2.250 2.250 0 0 1 0 4.500ZM2.500 3.250a.75.75 0 1 0 1.500 0 .75.75 0 0 0-1.500 0ZM3.250 12a.75.75 0 1 0 0 1.500.75.75 0 0 0 0-1.500Zm9.500 0a.75.75 0 1 0 0 1.500.75.75 0 0 0 0-1.500ZM14 7.500a1.250 1.250 0 1 1-2.500 0 1.250 1.250 0 0 1 2.500 0Zm0-4.250a1.250 1.250 0 1 1-2.500 0 1.250 1.250 0 0 1 2.500 0Z" />{:else}<path d="M1.500 3.250a2.250 2.250 0 1 1 3 2.122v5.256a2.251 2.251 0 1 1-1.500 0V5.372A2.250 2.250 0 0 1 1.500 3.250Zm5.677-.177L9.573.677A.25.25 0 0 1 10 .854V2.500h1A2.500 2.500 0 0 1 13.500 5v5.628a2.251 2.251 0 1 1-1.500 0V5a1 1 0 0 0-1-1h-1v1.646a.25.25 0 0 1-.427.177L7.177 3.427a.25.25 0 0 1 0-.354ZM3.750 2.500a.75.75 0 1 0 0 1.500.75.75 0 0 0 0-1.500Zm0 9.500a.75.75 0 1 0 0 1.500.75.75 0 0 0 0-1.500Zm8.250.75a.75.75 0 1 0 1.500 0 .75.75 0 0 0-1.500 0Z" />{/if}</svg>
         <span class="about"><b>{card.text}</b><span class="line">{pull.line}</span>
           {#if pull.states}<span class="flow">
@@ -185,7 +185,7 @@
   .round.plus:hover { background: var(--plusHover); }
   .round.gear { background: var(--gear); }
   .round.gear:hover { background: var(--gearHover); }
-  .day { position: relative; }
+  .timeline { position: relative; }
   .hour { position: absolute; left: 0; right: 0; padding: 3px 0 0 5px; border-top: 1px solid var(--line); font-size: 11px; line-height: 13px; color: var(--secondary); }
   .now { position: absolute; height: 6px; background: radial-gradient(circle at 3px 3px, var(--now) 3px, transparent 3.300px), linear-gradient(var(--now) 0 0) 6px 50% / 100% 1.500px no-repeat; }
   .events { position: absolute; top: 0; bottom: 0; }
@@ -199,12 +199,12 @@
   .whole small { font-size: 10px; line-height: 12px; color: var(--eventTime); }
   .join { flex: none; padding: 2px 6px; border-radius: 99px; font-size: 10px; font-weight: 600; line-height: 12px; color: rgb(0 0 0 / 0.85); background: rgb(255 240 199); }
   .compact .join { padding-block: 0; }
-  .pull { display: flex; gap: 8px; box-sizing: border-box; width: 100%; padding: var(--inset); text-align: left; }
-  .pull:hover { background: var(--hover); }
-  .pull > svg { flex: none; margin: 1px; color: rgb(63 185 80); }
-  .pull > svg.draft { color: var(--secondary); }
-  .pull .about { display: flex; flex: 1; flex-direction: column; gap: 7px; min-width: 0; }
-  .pull b { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
+  .request { display: flex; gap: 8px; box-sizing: border-box; width: 100%; padding: var(--inset); text-align: left; }
+  .request:hover { background: var(--hover); }
+  .request > svg { flex: none; margin: 1px; color: rgb(63 185 80); }
+  .request > svg.draft { color: var(--secondary); }
+  .request .about { display: flex; flex: 1; flex-direction: column; gap: 7px; min-width: 0; }
+  .request b { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
   .flow { display: flex; flex-wrap: wrap; gap: 8px; }
   .labels { gap: 5px; }
   .state { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; line-height: 15px; }
