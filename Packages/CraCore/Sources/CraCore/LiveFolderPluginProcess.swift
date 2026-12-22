@@ -20,6 +20,41 @@ public struct LiveFolderPluginResponse: Codable, Sendable {
     }
 }
 
+/// What Cra holds a plugin's session requests to, whatever runs its script: the Mac's host below, or the desktop shell's engine.
+public struct LiveFolderPluginSession {
+    private let origins: [LiveFolderSessionOrigin]
+    private var requests = 0
+
+    public init(origins: [LiveFolderSessionOrigin]) { self.origins = origins }
+
+    /// The request the script asked for as `json`; throws for one it may not make, which ends the call.
+    public mutating func request(_ json: String?) throws -> LiveFolderPluginRequest {
+        requests += 1
+        guard requests <= 200, let json else { throw failure("Invalid plugin request") }
+        let request = try JSONDecoder().decode(LiveFolderPluginRequest.self, from: Data(json.utf8))
+        guard let url = URL(string: request.url), origins.contains(where: { $0.permits(url) }) else {
+            throw failure("Plugin requested an origin without permission")
+        }
+        let blockedHeaders = Set(["cookie", "authorization", "proxy-authorization", "host", "origin", "referer"])
+        guard (request.headers ?? [:]).allSatisfy({ key, value in
+            !blockedHeaders.contains(key.lowercased()) && !key.contains("\r") && !key.contains("\n")
+                && !value.contains("\r") && !value.contains("\n")
+        }) else { throw failure("Plugin supplied a restricted request header") }
+        return request
+    }
+
+    /// `response` as the script gets it.
+    public func answer(_ response: LiveFolderPluginResponse) throws -> Data {
+        guard response.body.utf8.count <= 4 * 1024 * 1024 else { throw failure("Session response exceeds the size limit") }
+        guard let final = URL(string: response.url), origins.contains(where: { $0.permits(final) }) else {
+            throw failure("Session response is outside the permitted origins")
+        }
+        return try JSONEncoder().encode(response)
+    }
+
+    private func failure(_ message: String) -> LiveFolderPluginError { .executionFailed(message) }
+}
+
 // Runs the plugin host as a child process, which only the Mac allows.
 #if os(macOS)
 public enum LiveFolderPluginProcess {
@@ -52,7 +87,7 @@ public enum LiveFolderPluginProcess {
         }
         try incoming.fileHandleForWriting.write(contentsOf: invocation + Data([10]))
         var buffer = Data()
-        var requests = 0
+        var session = LiveFolderPluginSession(origins: origins)
         while true {
             while !buffer.contains(10) {
                 var bytes = [UInt8](repeating: 0, count: 4096)
@@ -77,23 +112,8 @@ public enum LiveFolderPluginProcess {
                 throw LiveFolderPluginError.pluginFailed(message["message"] as? String ?? "Plugin failed",
                                                         message["state"] as? [String: String] ?? [:])
             case "fetch":
-                requests += 1
-                guard requests <= 200, let json = message["request"] as? String else { throw failure("Invalid plugin request") }
-                let request = try JSONDecoder().decode(LiveFolderPluginRequest.self, from: Data(json.utf8))
-                guard let url = URL(string: request.url), origins.contains(where: { $0.permits(url) }) else {
-                    throw failure("Plugin requested an origin without permission")
-                }
-                let blockedHeaders = Set(["cookie", "authorization", "proxy-authorization", "host", "origin", "referer"])
-                guard (request.headers ?? [:]).allSatisfy({ key, value in
-                    !blockedHeaders.contains(key.lowercased()) && !key.contains("\r") && !key.contains("\n")
-                        && !value.contains("\r") && !value.contains("\n")
-                }) else { throw failure("Plugin supplied a restricted request header") }
-                let response = try fetch(request)
-                guard response.body.utf8.count <= 4 * 1024 * 1024 else { throw failure("Session response exceeds the size limit") }
-                guard let final = URL(string: response.url), origins.contains(where: { $0.permits(final) }) else {
-                    throw failure("Session response is outside the permitted origins")
-                }
-                try incoming.fileHandleForWriting.write(contentsOf: JSONEncoder().encode(response) + Data([10]))
+                let response = try fetch(session.request(message["request"] as? String))
+                try incoming.fileHandleForWriting.write(contentsOf: session.answer(response) + Data([10]))
             default:
                 throw failure("Unknown plugin message")
             }
