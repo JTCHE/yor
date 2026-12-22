@@ -43,20 +43,20 @@
 
 <style>
   .veil { position: fixed; inset: 0; z-index: 30; }
-  .popover { --ink: light-dark(0 0 0, 255 255 255); position: absolute; top: calc(var(--off, 0px) + 46px + var(--addressHeight) - 4px + 9px); box-sizing: border-box; min-height: 102px; padding: 11px 10px 10px; border-radius: 10px;
-             font-size: 14px; line-height: 17px; color: rgb(var(--ink) / 0.8); background: light-dark(rgb(245 245 246), rgb(59 59 61)); box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.2), 0 6px 22px rgb(0 0 0 / 0.3); }
-  .badge { position: absolute; left: 10px; top: 11px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: rgb(var(--ink) / 0.82); background: rgb(var(--ink) / 0.06); }
+  .popover { --on: light-dark(#000, #fff); position: absolute; top: calc(var(--off, 0px) + 46px + var(--addressHeight) - 4px + 9px); box-sizing: border-box; min-height: 102px; padding: 11px 10px 10px; border-radius: 10px;
+             font-size: 14px; line-height: 17px; color: rgb(from var(--on) r g b / 0.8); background: light-dark(rgb(245 245 246), rgb(59 59 61)); box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.2), 0 6px 22px rgb(0 0 0 / 0.3); }
+  .badge { position: absolute; left: 10px; top: 11px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: rgb(from var(--on) r g b / 0.82); background: rgb(from var(--on) r g b / 0.06); }
   p { display: flex; align-items: center; min-height: 32px; margin: 0 0 0 40px; overflow-wrap: anywhere; }
-  small { display: block; margin: 8px 2px 0; font-size: 12px; line-height: 16px; color: rgb(var(--ink) / 0.6); font-variant-numeric: tabular-nums; }
-  progress { display: block; width: 100%; height: 4px; margin-top: 10px; border-radius: 2px; overflow: hidden; appearance: none; background: rgb(var(--ink) / 0.1); }
+  small { display: block; margin: 8px 2px 0; font-size: 12px; line-height: 16px; color: rgb(from var(--on) r g b / 0.6); font-variant-numeric: tabular-nums; }
+  progress { display: block; width: 100%; height: 4px; margin-top: 10px; border-radius: 2px; overflow: hidden; appearance: none; background: rgb(from var(--on) r g b / 0.1); }
   progress::-webkit-progress-bar { background: none; }
-  progress::-webkit-progress-value { border-radius: 2px; background: rgb(var(--ink) / 0.6); transition: width 0.15s; }
+  progress::-webkit-progress-value { border-radius: 2px; background: rgb(from var(--on) r g b / 0.6); transition: width 0.15s; }
   .buttons { display: flex; gap: 7px; margin-top: 17px; }
   small ~ .buttons { margin-top: 12px; }
-  button { flex: 1; min-width: 0; height: 32px; padding: 0 4px; border-radius: 4px; overflow: hidden; text-align: center; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; font-weight: 600; color: rgb(var(--ink) / 0.82); background: rgb(var(--ink) / 0.06); }
-  button:hover { background: rgb(var(--ink) / 0.1); }
-  button:active { background: rgb(var(--ink) / 0.14); }
-  .main { border-radius: 5.5px; color: rgb(var(--ink) / 0.88); background: rgb(var(--ink) / 0.3); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.3); }
-  .main:hover { background: rgb(var(--ink) / 0.34); }
-  .main:active { background: rgb(var(--ink) / 0.38); }
+  button { flex: 1; min-width: 0; height: 32px; padding: 0 4px; border-radius: 4px; overflow: hidden; text-align: center; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; font-weight: 600; color: rgb(from var(--on) r g b / 0.82); background: rgb(from var(--on) r g b / 0.06); }
+  button:hover { background: rgb(from var(--on) r g b / 0.1); }
+  button:active { background: rgb(from var(--on) r g b / 0.14); }
+  .main { border-radius: 5.5px; color: rgb(from var(--on) r g b / 0.88); background: rgb(from var(--on) r g b / 0.3); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.3); }
+  .main:hover { background: rgb(from var(--on) r g b / 0.34); }
+  .main:active { background: rgb(from var(--on) r g b / 0.38); }
 </style>
