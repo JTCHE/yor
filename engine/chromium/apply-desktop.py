@@ -23,6 +23,7 @@ DOWNLOADS = "chrome/browser/download/chrome_download_manager_delegate.cc"
 PICTURE = "chrome/browser/ui/views/overlay/video_overlay_window_views"
 CLIENT = "chrome/browser/chrome_content_browser_client.cc"
 STARTUP = "chrome/browser/ui/startup/startup_browser_creator_impl.cc"
+RULES = "extensions/browser/api/declarative_net_request/ruleset_manager.cc"
 REQUESTS = "extensions/browser/api/web_request/web_request_proxying_url_loader_factory.cc"
 RENDERER = "chrome/renderer/chrome_content_renderer_client.cc"
 MODES = "chrome/install_static/chromium_install_modes.h"
@@ -391,6 +392,16 @@ EDITS = mac_patches.edits() + [
      "    if (cra_desktop::g_block_request(request_.url, info_->global_id, top_frame && top_frame->has_value() ? &top_frame->value() : nullptr)) {\n"
      "      OnRequestError(CreateURLLoaderCompletionStatus(net::ERR_BLOCKED_BY_CLIENT, info_->web_request_type == WebRequestResourceType::SUB_FRAME),\n"
      "                     state_on_error);\n      return;\n    }\n  }\n"),
+    (RULES, '#include "extensions/browser/api/declarative_net_request/ruleset_manager.h"\n',
+     '#include "extensions/browser/api/declarative_net_request/ruleset_manager.h"\n'
+     '#include "chrome/browser/cra_desktop_hooks.h"  // nogncheck: Cra\'s layer\n'),
+    # A site Cra's rules are off for, from its first request on.
+    (RULES, "  // Only extensions enabled in incognito should have access to requests in an\n  // incognito context.\n",
+     "  if (cra_desktop::g_rules_let &&\n"
+     "      cra_desktop::g_rules_let(ruleset.extension_id, request.parent_routing_id,\n"
+     "                               request.initiator && request.web_request_type != WebRequestResourceType::SUB_FRAME ? &*request.initiator : nullptr)) {\n"
+     "    return false;\n  }\n\n"
+     "  // Only extensions enabled in incognito should have access to requests in an\n  // incognito context.\n"),
     # The network rules' extension (blocking.cc).
     ("chrome/browser/extensions/component_extensions_allowlist/allowlist.cc", "      extension_misc::kAimEligibilityExtensionId,\n",
      "      \"nddccjlgchhhajchaphmkffkclfmcemb\",\n      extension_misc::kAimEligibilityExtensionId,\n"),

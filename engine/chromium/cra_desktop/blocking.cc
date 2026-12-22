@@ -154,7 +154,9 @@ class Rules : public extensions::ExtensionRegistryObserver {
     }
     const int before = std::exchange(exceptions_, static_cast<int>(waiting_->exceptions.size()));
     if (before || exceptions_) {
-      service->UpdateSessionRules(*extension, Ids(before), std::move(waiting_->exceptions), base::DoNothing());
+      service->UpdateSessionRules(*extension, Ids(before), std::move(waiting_->exceptions), base::BindOnce([](std::optional<std::string> error) {
+        LOG_IF(ERROR, error.has_value()) << "Cra: the sites' exceptions aren't in: " << *error;
+      }));
     }
     service->UpdateDynamicRules(*extension, Ids(kMostRules), std::move(waiting_->rules),
                                 base::BindOnce(&Rules::Answer, base::Unretained(this), revision_));
@@ -364,6 +366,23 @@ bool BlocksRequest(const GURL& url, const content::GlobalRenderFrameHostId& fram
     page = cra_blocker::WebHost(top_frame->GetURL().spec());
   }
   return !page.empty() && cra_blocker::ShouldBlock(cra_blocker::WebHost(url.spec()), page);
+}
+
+bool RulesLet(const std::string& extension, const content::GlobalRenderFrameHostId& frame, const url::Origin* initiator) {
+  if (extension != kFilterId) {
+    return false;
+  }
+  content::RenderFrameHost* host = content::RenderFrameHost::FromID(frame);
+  if (!host) {
+    return false;
+  }
+  content::RenderFrameHost* main = host->GetOutermostMainFrame();
+  // The page itself says whose it is: its frame may still have the address before, or none.
+  std::string page = host == main && initiator ? cra_blocker::WebHost(initiator->GetTupleOrPrecursorTupleIfOpaque().Serialize()) : "";
+  if (page.empty()) {
+    page = cra_blocker::WebHost(main->GetLastCommittedURL().spec());
+  }
+  return !page.empty() && cra_blocker::IsPaused(page);
 }
 
 }  // namespace cra_desktop

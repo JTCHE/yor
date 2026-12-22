@@ -130,6 +130,10 @@ inline void (*g_window_closing)(BrowserWindowInterface* browser) = nullptr;
 // frame's navigation, else null.
 inline bool (*g_block_request)(const GURL& url, const content::GlobalRenderFrameHostId& frame, const url::Origin* top_frame) = nullptr;
 
+// Whether an extension's network rules leave a request alone: Cra's own do on a site its ad blocking is off for. `frame`: the
+// one that asks, or a new frame's parent. `initiator`: null for a frame's navigation.
+inline bool (*g_rules_let)(const std::string& extension, const content::GlobalRenderFrameHostId& frame, const url::Origin* initiator) = nullptr;
+
 // The page the shell closes, or has asked already: its "Leave site?" is answered "Leave" without a word.
 inline bool (*g_closing_without_asking)(content::WebContents* contents) = nullptr;
 

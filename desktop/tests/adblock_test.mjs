@@ -96,6 +96,15 @@ test("adblock_test", async () => {
   await ui.key("Escape", 27);
   await until("and after a reload everything", async () => { await p.send("Page.reload"); await sleep(900); p = await at("news.example", "/b"); const now = await look(p); console.log(`${Date.now() - off} ms after the switch: ${now.ran} ${now.first}`); return now.ran === "own,ad,ad,banner" && now.first === "undefined"; });
   await is("frames and scripts", p, { failed: "", frame: true, first: "undefined", inner: "undefined" });
+  // Its first scripts may be asked for before the browser knows of the new page: once isn't enough to tell.
+  for (let n = 0; n < 8; n++) {
+    await p.send("Page.reload");
+    await sleep(700);
+    p = await at("news.example", "/b");
+    const { ran, failed } = await look(p);
+    if (failed || !ran.includes("banner")) throw new Error(`reload ${n + 1}: ran ${ran}, failed ${failed}`);
+  }
+  console.log("ok: and at each of eight reloads");
   await click(p);
   await until("its pop-ups open", async () => (await popped()) === 1);
   p = await visit("www.news.example", "/c");

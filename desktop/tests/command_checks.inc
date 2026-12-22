@@ -41,8 +41,13 @@ void AppIcons() {
   };
   std::string all;
   for (int side : {16, 24, 32, 48, 64, 128, 256}) all += (all.empty() ? "" : ",") + png(side);
+#ifdef _WIN32
+  // The windows and shortcuts take theirs from the engine: there is no launcher's folder.
+  const std::string launcher = std::string(getenv("CRA_DATA_DIR")) + "/AppIcon/cra.ico";
+#else
   const char* shared = getenv("XDG_DATA_HOME");
   const std::string launcher = (shared ? std::string(shared) : std::string(getenv("HOME")) + "/.local/share") + "/icons/hicolor/48x48/apps/cra.png";
+#endif
   Expect(Send(R"({"do":"openSettings","title":"appIcon"})") && Has("\"current\":\"plain\"") && Has("Fluted Glass"), "Settings > App Icon");
   orders.clear();
   Expect(Send("{\"do\":\"appIcon\",\"title\":\"neon\",\"paths\":[" + all + "]}") && Has("\"current\":\"neon\"") && std::ifstream(launcher).good(), "the launcher has the icon picked");

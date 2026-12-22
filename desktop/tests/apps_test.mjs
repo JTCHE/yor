@@ -27,11 +27,12 @@ test("apps_test", async () => {
   await send({ do: "apps", title: "close" });
   await send({ do: "closeSettings" });
 
-  // The app's page is the one in a window of its own size, not the tab's: that one has Cra's sidebar beside it.
+  // The tab's page is as wide as Cra's card; the app's is the other, in a window of its own.
   let window;
+  const card = await ui.eval(`document.querySelector("main").getBoundingClientRect().width`);
   for (const found of await mails()) {
     const at = await Target.open(found.webSocketDebuggerUrl);
-    if (await at.eval(`matchMedia("(display-mode: standalone)").matches || outerWidth - innerWidth < 100`)) window = at;
+    if (Math.abs((await at.eval("innerWidth")) - card) > 2) window = at;
   }
   if (!window) throw new Error("no window of the app's own");
   await window.eval(`document.getElementById("out").click()`);

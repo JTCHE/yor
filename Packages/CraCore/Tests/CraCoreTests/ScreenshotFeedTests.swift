@@ -154,6 +154,13 @@ struct ScreenshotFeedTests {
         #expect(ScreenshotFeed.folder(environment: [key: "shots"], system: nil) == nil)
     }
 
+    /// Windows' whole paths start with a drive.
+    @Test func aTestRunNamesItsScreenshotFolderOnWindows() {
+        let key = ScreenshotFeed.folderEnvironmentKey
+        for path in ["C:/shots", "C:\\shots"] { #expect(ScreenshotFeed.folder(environment: [key: path], system: nil) == path) }
+        #expect(ScreenshotFeed.folder(environment: [key: "C:shots"], system: nil) == nil)
+    }
+
     /// In the tray a screenshot takes its place among the downloads by date, as a finished file
     /// (draggable, with Open, Copy, Show in Finder), and the tray still shows the newest few.
     @Test func trayMixesScreenshotsWithDownloadsByDate() {

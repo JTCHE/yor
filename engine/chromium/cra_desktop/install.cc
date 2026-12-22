@@ -269,6 +269,7 @@ void Install() {
     return user_gesture && how && CraView::OpensPeek(source, url, how, keeps_opener);
   };
   g_block_request = &BlocksRequest;
+  g_rules_let = &RulesLet;
   g_download_opens = [](content::WebContents* source, const GURL& url) { return CraView::OpensPeek(source, url, "download"); };
   g_outside_link = &CraView::OpensOutside;
   g_external_link = [](const GURL& url, bool from_page, bool user_gesture) {

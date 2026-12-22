@@ -79,8 +79,14 @@ public enum ScreenshotFeed {
     /// folder, as the system's own setting writes it).
     public static func folder(environment: [String: String], system: String?) -> String? {
         guard let named = environment[folderEnvironmentKey].map({ ($0 as NSString).expandingTildeInPath }),
-              named.hasPrefix("/") else { return system }
+              named.hasPrefix("/") || startsWithDrive(named) else { return system }
         return named
+    }
+
+    /// "C:\" or "C:/", a whole path of Windows'.
+    private static func startsWithDrive(_ path: String) -> Bool {
+        let start = Array(path.prefix(3))
+        return start.count == 3 && start[0].isLetter && start[1] == ":" && (start[2] == "\\" || start[2] == "/")
     }
 
     /// Screenshots and recordings as the system saves them (Screenshot ▸ Options ▸ format).

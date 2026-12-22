@@ -38,6 +38,11 @@ void AddPageScripts(content::WebContents* contents);
 // has no frame yet.
 bool BlocksRequest(const GURL& url, const content::GlobalRenderFrameHostId& frame, const url::Origin* top_frame);
 
+// Whether `extension` is Cra's network rules and the page a site's they are off for. The rules' own exceptions
+// (DesktopNetworkRules.siteExceptions) are in only once the browser knows of the new page, which its first scripts may
+// ask before.
+bool RulesLet(const std::string& extension, const content::GlobalRenderFrameHostId& frame, const url::Origin* initiator);
+
 }  // namespace cra_desktop
 
 #endif  // CRA_DESKTOP_BLOCKING_H_

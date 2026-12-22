@@ -43,6 +43,12 @@ inline void SetPausedHosts(DomainSet hosts) {
     state.pausedHosts.swap(hosts);
 }
 
+inline bool IsPaused(const std::string& pageHost) {
+    auto& state = State();
+    std::shared_lock lock(state.mutex);
+    return state.pausedHosts.count(pageHost) > 0;
+}
+
 inline size_t Count() {
     auto& state = State();
     std::shared_lock lock(state.mutex);
