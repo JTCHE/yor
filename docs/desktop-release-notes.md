@@ -19,6 +19,7 @@ New in this one:
 - Captures of a part of a page, of all of it, of an image, or framed for sharing.
 - Reader, sites installed as apps, Notify Me when a page changes, and Cast in a tab's menu.
 - Developer Mode for a site, with its bar, and containers with cookies of their own.
+- Ad blocking switched off for a site no longer holds back the page's first scripts.
 - Extensions: their settings page, their side panels, and which sites they may read.
 - Hover a folder or a favorite for its preview: mail, calendar and the next meeting.
 - The sidebar on the right, the tabs' height and text size, dark websites, and a toolbar that hides.
