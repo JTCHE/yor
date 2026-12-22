@@ -15,7 +15,7 @@ test("wheel_test", async () => {
   const row = (name) => ui.eval(`(() => { const e = [...document.querySelectorAll("nav .row .open")].find((r) => r.textContent.trim() === ${JSON.stringify(name)}); e?.scrollIntoView({ block: "nearest" });
     const r = e?.getBoundingClientRect(); return r && { id: e.closest("[data-id]")?.dataset.id, at: [screenX + r.x + r.width / 2, screenY + r.y + r.height / 2].map(Math.round).join(" ") }; })()`);
   const wheel = async (name) => { const r = await until(`${name}'s row`, () => row(name)); await new Promise((f) => setTimeout(f, 300)); await real(`wheel ${(await row(name)).at}`); return r; };
-  await until("the list scrolls", () => ui.eval(`[...document.querySelectorAll("nav *")].some((e) => e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY))`));
+  await until("the list scrolls", () => ui.eval(`[...document.querySelectorAll("nav, nav *")].some((e) => e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY))`));
 
   await wheel("Six");
   await until("a Today tab goes", async () => !(await titles(ui)).includes("Six"));
