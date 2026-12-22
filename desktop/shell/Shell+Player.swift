@@ -37,7 +37,7 @@ extension Shell {
                          icon: key.flatMap { Self.picture(TabIcons.picture($0)) }, inked: key.map(TabCustomIcon.followsTheme) == true ? true : nil,
                          playing: entry.playing, previous: entry.hasPrevious, next: entry.hasNext, video: entry.hasVideo, volume: entry.volume,
                          call: entry.call.map { call in PlayerCall.Button.allCases.map { .init(action: $0.rawValue, symbol: call.symbol($0), help: call.enabled($0) ? call.help($0) : nil) } })
-        }, look: DesktopPlayerLook(theme: store.focusedSpace.theme, systemDark: systemDark, forcedDark: forcedDark, tint: store.settings.nowPlayingTint))
+        }, look: DesktopPlayerLook(theme: store.focusedSpace.theme, systemDark: systemDark, forcedDark: forcedDark, tint: store.settings.nowPlayingTint, translucent: store.settings.translucentSidebar))
     }
 
     /// `title` pressed on the card of the tab `id`; "volume": `x`.

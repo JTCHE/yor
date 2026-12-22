@@ -259,7 +259,7 @@ public enum DesktopSettings {
         case .environment: [(L10n.tr("Memory"), ["tabSleepTimerEnabled", "tabSleepAfter", "tabSleepForMemory", "tabSleepMemoryLevel", "keepActiveSites"])]
         case .pages: [(nil, ["pageEdges", "edgeToEdgeRoundedCorners", "autoHideToolbar", "revealToolbarAtOnce", "darkenWebsites", "lightWebsites"]), (nil, ["shareThemeWithWebsites", "boostsEnabled", "showReaderButton", "notifyMe", "watchedPages"])]
         case .addressBar: [(nil, ["editAddressInPlace", "suggestionsUnderToolbarAddress", "toolbarShowsFullURL"])]
-        case .sidebar: [(nil, ["spaceHeader", "sidebarFollowsPage", "sidebarSide", "floatingSidebarOutline", "libraryClickBesideCloses", "sidebarPlayer", "nowPlayingTint"]), (L10n.tr("Tabs"), ["tabSize", "tabColors", "selectedTabGlow", "tabHoverCard", "swipeBetweenSpaces"]),
+        case .sidebar: [(nil, ["spaceHeader", "translucentSidebar", "sidebarFollowsPage", "sidebarSide", "floatingSidebarOutline", "libraryClickBesideCloses", "sidebarPlayer", "nowPlayingTint"]), (L10n.tr("Tabs"), ["tabSize", "tabColors", "selectedTabGlow", "tabHoverCard", "swipeBetweenSpaces"]),
                         (L10n.tr("Favorites"), ["favoriteLogoOutline", "favoritesPerRow", "stretchLastFavoritesRow", "narrowSidebar"]),
                         (L10n.tr("Folders"), ["folderCards", "siteIconsOnFolders", "showLoadedTabsInClosedFolders"])]
         case .commandBar: [(nil, ["commandBarSiteColor", "commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"]), (nil, ["quickActions"])]
@@ -357,6 +357,7 @@ public enum DesktopSettings {
         case "spaceHeader":
             .menu(L10n.tr("Space header"), L10n.tr("When the space’s name shows above your tabs."), SpaceHeaderChoice.allCases.map { .init(value: $0.rawValue, title: $0.title) },
                   { SpaceHeaderChoice($0).rawValue }) { settings, value in SpaceHeaderChoice(rawValue: value).map { settings = $0.applied(to: settings) } }
+        case "translucentSidebar": .toggle(L10n.tr("Translucent sidebar"), L10n.tr("The sidebar and window turn to glass."), \.translucentSidebar)
         case "sidebarFollowsPage": .toggle(L10n.tr("Sidebar follows the page"), L10n.tr("The sidebar takes the color of the page you’re on."), \.sidebarFollowsPage)
         case "sidebarSide":
             Control(title: L10n.tr("Sidebar on the right"), detail: L10n.desktop("The sidebar sits on the right, under the window’s buttons."), read: { $0.sidebarSide == .right ? "on" : "off" }) { settings, value in

@@ -462,6 +462,8 @@
 "Open this page in %@?" = "Ouvrir cette page dans %@ ?";
 "Each Profile has different browser data, so this webpage might look a little different." = "Chaque profil a ses propres données de navigation : cette page pourrait être un peu différente.";
 "Don’t ask again" = "Ne plus demander";
+"Translucent sidebar" = "Barre translucide";
+"The sidebar and window turn to glass." = "La barre et la fenêtre deviennent du verre.";
 "Sidebar follows the page" = "La barre suit la page";
 "The sidebar takes the color of the page you’re on." = "La barre latérale prend la couleur de la page affichée.";
 "Search %@…" = "Rechercher dans %@…";
