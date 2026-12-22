@@ -15,7 +15,7 @@ refresh() {
 # What Cra's own install.sh put there, and nothing else. The data stays: Yor takes it as it starts (DesktopDataFolders).
 leave_cra() {
   [ -f "$OLD/.cra-package" ] || return 0
-  if [ "$(readlink "$HOME/.local/bin/cra-browser")" = "$OLD/cra-browser" ]; then rm -f "$HOME/.local/bin/cra-browser"; fi
+  if [ "$(readlink "$HOME/.local/bin/cra")" = "$OLD/cra-browser" ]; then rm -f "$HOME/.local/bin/cra"; fi
   if grep -qsF "$OLD/cra-browser" "$DATA/applications/cra.desktop"; then
     rm -f "$DATA/applications/cra.desktop" "$DATA"/icons/hicolor/*/apps/cra.png
     # It stays the default browser if it was. Twice: two names in a row share the ";" between them.

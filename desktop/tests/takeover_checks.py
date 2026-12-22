@@ -8,7 +8,9 @@ menu, pins = start.parent, user / "AppData/Roaming/Microsoft/Internet Explorer/Q
 
 
 def wide(path):
-    return path.read_bytes().decode("utf-16-le", "ignore") + path.read_bytes()[1:].decode("utf-16-le", "ignore") if path.is_file() else ""
+    """A shortcut's texts: Windows writes some in one byte a letter and some in two."""
+    data = path.read_bytes() if path.is_file() else b""
+    return "\n".join([data.decode("latin-1"), data.decode("utf-16-le", "ignore"), data[1:].decode("utf-16-le", "ignore")])
 
 
 def had_cra():

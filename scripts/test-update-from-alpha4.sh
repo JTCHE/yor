@@ -56,7 +56,7 @@ podman run --rm --init --network none --tmpfs /etc/ssl/certs:mode=1777,notmpcopy
     [ "$(cat "$t/opened" 2>/dev/null)" = "$3" ] || fail "$2 does not open $3"
   }
   takes folder "$HOME/.local/opt/cra" "$HOME/.local/opt/yor/yor-browser"
-  [ ! -e "$HOME/.local/opt/cra" ] && [ ! -L "$HOME/.local/bin/cra-browser" ] && [ ! -e "$XDG_DATA_HOME/applications/cra.desktop" ] && [ -z "$(find "$HOME/.local" -name "cra*")" ] || fail "something of Cra is left"
+  [ ! -e "$HOME/.local/opt/cra" ] && [ ! -L "$HOME/.local/bin/cra" ] && [ ! -e "$XDG_DATA_HOME/applications/cra.desktop" ] && [ -z "$(find "$HOME/.local" -name "cra*")" ] || fail "something of Cra is left"
   [ "$(readlink "$HOME/.local/bin/yor-browser")" = "$HOME/.local/opt/yor/yor-browser" ] && grep -q "Name=Yor" "$XDG_DATA_HOME/applications/yor.desktop" && [ -f "$XDG_DATA_HOME/icons/hicolor/48x48/apps/yor.png" ] || fail "Yor is not installed"
   [ ! -e "$HOME/.local/opt/yor/cra-browser" ] && [ ! -e "$HOME/.local/opt/yor/cra" ] || fail "what was only for Cra stays"
   [ "$(cat "$XDG_CONFIG_HOME/mimeapps.list")" = "$(printf "[Default Applications]\nx-scheme-handler/http=yor.desktop\nx-scheme-handler/https=firefox.desktop;yor.desktop;")" ] || { cat "$XDG_CONFIG_HOME/mimeapps.list"; fail "no longer the default browser"; }
