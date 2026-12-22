@@ -94,7 +94,7 @@ extension Shared {
     }
 
     func captures(_ id: UUID, _ on: Bool) {
-        if on { capturing.insert(id) } else { capturing.remove(id) }
+        if on != capturing.contains(id) { if on { capturing.insert(id) } else { capturing.remove(id) } }
         if store.item(id)?.isTab == true { follow(id, player.captures(id, on)) }
     }
 

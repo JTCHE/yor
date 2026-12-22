@@ -13,9 +13,8 @@ struct SwitcherState: Encodable, Equatable {
 
 /// Arc's ⌃Tab switcher (UI/TabSwitcher/TabSwitcher.swift): open while the shortcut's modifiers are held.
 struct Switcher {
-    /// TabSwitcherMetrics: how many cards, and how long before they show (a quick tap never shows them).
+    /// TabSwitcherMetrics: how many cards.
     static let maxItems = 5
-    static let showDelay: TimeInterval = 0.15
 
     var tabs: [UUID]
     var selected: Int
@@ -43,6 +42,7 @@ extension Shell {
 
     /// `held`: the modifiers of the press, none from a menu or the command bar, which switch straight away.
     func cycleTabs(_ action: String, held: Int) {
+        let pressed = ProcessInfo.processInfo.systemUptime
         guard let delta = Self.switcherDeltas[action] else { return }
         if switcher != nil {
             switcher?.move(delta)
@@ -57,7 +57,7 @@ extension Shell {
         switcherOpenings += 1
         let opening = switcherOpenings
         Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(Switcher.showDelay))
+            try? await Task.sleep(for: .seconds(TabSwitcherReveal.wait(pressedAt: pressed, now: ProcessInfo.processInfo.systemUptime)))
             if let self, self.switcherOpenings == opening { self.switcher?.shown = true }
         }
     }

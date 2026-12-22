@@ -150,6 +150,8 @@ struct ShellState: Encodable {
         var unread = false
         var audible = false
         var muted = false
+        /// Its page uses the camera or microphone (RecordingDot).
+        var recording: Bool?
         /// The Chromium folder its page loads in; none: Default's.
         var profile: String?
         /// A pinned tab away from its pinned page; not a live folder's, whose page is its item's.
@@ -555,6 +557,7 @@ final class Shell {
             }
             if HomePage.rowShowsMark(opens: store.settings.newTabOpens, emptyTab: $0.isEmptyTab, customIcon: $0.tab?.customIconKey != nil) { row.mark = true }
             if $0.isTab { row.profile = profileFolder(of: $0.id) }
+            if $0.isTab, shared.capturing.contains($0.id) { row.recording = true }
             row.live = live($0)
             row.tint = tint(of: $0)
             row.off = dimmed($0)
@@ -709,7 +712,7 @@ final class Shell {
             shared.pages[id] = nil
             shared.shown.remove(id)
             shared.loadedTurns += 1
-            shared.capturing.remove(id)
+            if shared.capturing.contains(id) { shared.capturing.remove(id) }
             shared.pictures.gone(id)
             shared.mediaGone(id)
             shared.sleep.gone(id)

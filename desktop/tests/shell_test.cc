@@ -691,7 +691,7 @@ void Switcher() {
   const std::string second = Selected();
   Expect(second != first && !second.empty(), "a tap goes to the tab before");
   Expect(Key(0x09, kCtrl, kBefore) == 1, "and again");
-  for (int i = 0; i < 20 && !Has("\"switcher\":{"); ++i) Settle();  // showDelay is 0.15 s
+  for (int i = 0; i < 20 && !Has("\"switcher\":{"); ++i) Settle();  // TabSwitcherReveal: 0.13 s
   Expect(Has("\"switcher\":{\"cards\":["), "held, the cards show");
   Expect(Key('W', kCtrl, kBefore) == 1 && Selected() == second, "every key is its own meanwhile");
   Expect(Key(0x09, kCtrl | kShift, kBefore) == 1 && Key(0x1B, kCtrl, kBefore) == 1 && !Has("\"switcher\":{"), "Esc closes it");
@@ -1649,10 +1649,10 @@ void Player() {
   Expect(page("pageAudible", song, ",\"on\":false") && Has("\"audible\":true"), "its speaker stays a moment");
   Until([] { return !Has("\"audible\":true"); }, "two seconds");
 
-  Expect(page("pageCapturing", song, ",\"on\":true") && page("pageControls", song, ",\"text\":\"togglemicrophone\",\"title\":\"off\"") && Has("\"symbol\":\"mic.slash\"") && Has("\"symbol\":\"video.fill\""), "a call has a card");
+  Expect(page("pageCapturing", song, ",\"on\":true") && Has("\"recording\":true") && page("pageControls", song, ",\"text\":\"togglemicrophone\",\"title\":\"off\"") && Has("\"symbol\":\"mic.slash\"") && Has("\"symbol\":\"video.fill\""), "a call has a card");
   orders.clear();
   Expect(press(song, "togglemicrophone") && told("\"text\":\"togglemicrophone\"") && !press(song, "togglecamera"), "with the button its page takes");
-  Expect(page("pageCapturing", song, ",\"on\":false") && !Has("\"player\":{"), "until it ends");
+  Expect(page("pageCapturing", song, ",\"on\":false") && !Has("\"player\":{") && !Has("\"recording\":true"), "until it ends");
 
   Expect(page("pageAudible", song, ",\"on\":true"), "it plays again");
   orders.clear();

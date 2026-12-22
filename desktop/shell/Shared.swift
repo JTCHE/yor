@@ -20,7 +20,7 @@ final class Shared {
     var systemDark = false
     var audible: Set<UUID> = []
     /// The pages that use the camera or microphone.
-    @ObservationIgnored var capturing: Set<UUID> = []
+    var capturing: Set<UUID> = []
     @ObservationIgnored var pictures = DesktopPictureInPicture()
     /// The sidebar's player (Shell+Player.swift), and each page's sound as it is, before its speaker's two seconds more.
     var player = DesktopPlayer()

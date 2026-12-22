@@ -4,6 +4,7 @@ import { addressFor, shownAddress } from "../src/address";
 import App from "../src/App.svelte";
 import { demoHost, demoPlayer } from "../src/demo";
 import { places, restHeight } from "../src/player";
+import switcherText from "../src/Switcher.svelte?raw";
 import { favoriteColumns, favoriteGrid } from "../src/favorites";
 import { engineHost, type Command, type HomeState, type Host, type LittleState, type PeekState, type Row, type ShellState, type WindowTold } from "../src/host";
 import { arc, look as boostLook, sparkAt, star } from "../src/boosts";
@@ -14,7 +15,7 @@ import type { BarItem } from "../src/host";
 import { icon as mediaIcon, inPanel, inTile, look as mediaLook, onto, overhang, panelIn, tileSide } from "../src/media";
 import { cardSlot, cardsWidth, column, GlyphMotion, libraryWidth, pageWidth, rail } from "../src/library";
 import { bezier, settle, sidebarEase, springAt } from "../src/motion";
-import { buttonsBeside, cardIn, closing, look, opening, popAt, springEase, standing, stands, type Box, type Moment } from "../src/peek";
+import { buttonsBeside, cardIn, closing, look, opening, popAt, springEase, standing, stands, still, type Box, type Moment } from "../src/peek";
 import { frame as introAt } from "../src/intro";
 import introSamples from "./intro-samples.json";
 import samples from "./peek-samples.json";
@@ -23,6 +24,17 @@ import { landed, mean, segments, tabsOrFile } from "../src/home";
 import { hole, shape, turned } from "../src/folder";
 import { found, known, more, search, suggestions } from "../src/symbols";
 import symbolSamples from "./symbol-samples.json";
+
+/** Svelte keeps the first it makes. `tell` says an element's size changed. */
+class Sizes {
+  private static made = new Set<Sizes>();
+  private on = new Set<Element>();
+  constructor(private then: ResizeObserverCallback) { Sizes.made.add(this); }
+  observe(e: Element) { this.on.add(e); }
+  unobserve(e: Element) { this.on.delete(e); }
+  disconnect() { this.on.clear(); }
+  static tell(e: Element) { for (const s of this.made) if (s.on.has(e)) s.then([{ target: e }] as unknown as ResizeObserverEntry[], s as unknown as ResizeObserver); }
+}
 
 describe("addressFor", () => {
   it.each([
@@ -140,7 +152,7 @@ describe("the window", () => {
   beforeEach(() => {
     // Reduced motion on, so a row that goes is gone at once.
     window.matchMedia = (query: string) => ({ matches: query.includes("reduced-motion"), addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList;
-    window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
+    window.ResizeObserver = Sizes as unknown as typeof ResizeObserver;
     // Nor a canvas to draw on.
     HTMLCanvasElement.prototype.getContext = () => null;
     // jsdom has no animations: each is over as it starts.
@@ -1965,6 +1977,10 @@ describe("a Peek's motion is CraCore's", () => {
     for (const [t, ...at] of samples.toArea) near(list(closing(card, area, true, t! * 1000)), at);
     for (const [t, scale] of samples.pop) near([popAt(t! * 1000)], [scale!]);
   });
+  it("fades where it is with Reduce Motion on, out of no link and into none", () => {
+    for (const [t, ...at] of samples.stillOpening) near(list(still(card, t! * 1000, false)), at);
+    for (const [t, ...at] of samples.stillClosing) near(list(still(card, t! * 1000, true)), at);
+  });
   it("stands the page 9 px in on every side, on a spring", () => {
     const s = stands(1, 900, 600);
     near([900 * s.x, 600 * s.y], [882, 582]);
@@ -2020,7 +2036,7 @@ describe("Windows' own buttons, and one address", () => {
   let demoSend: (c: Command) => void;
   function open(look: Parameters<typeof demoHost>[0]) {
     window.matchMedia = (query: string) => ({ matches: query.includes("reduced-motion"), addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList;
-    window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
+    window.ResizeObserver = Sizes as unknown as typeof ResizeObserver;
     HTMLCanvasElement.prototype.getContext = () => null;
     sent = [];
     const demo = demoHost(look);
@@ -2115,6 +2131,44 @@ describe("Windows' own buttons, and one address", () => {
     expect(document.querySelector<HTMLButtonElement>(".player .camera")!.disabled).toBe(true);
     tap(".player .microphone");
     expect(sent.at(-1)).toEqual({ do: "player", id: "call", title: "togglemicrophone" });
+  });
+  it("the switcher's cards touch, 182 wide, in a panel 15 in", () => {
+    open({});
+    alter({ switcher: { cards: [{ id: "a", title: "A" }, { id: "b", title: "B" }], selected: 1, dark: true, highlight: "rgb(255 255 255 / 0.1)" } });
+    expect([has("[aria-label='Recent tabs'] [role=option]"), has("[role=option].selected")]).toEqual([2, 1]);
+    // TabSwitcherMetrics. No style sheet here: its own text.
+    for (const rule of [".panel { display: flex; padding: 16px 15px;", "flex: 0 1 182px; min-width: 0; width: 182px; height: 158px;", "left: 12px; right: 12px; top: 12px; height: 105px;"]) expect(switcherText).toContain(rule);
+  });
+  it("the Library's names fade as the window gets too short for them, and the icons ease to the middle", () => {
+    open({});
+    const moved: [Keyframe[], KeyframeAnimationOptions][] = [], real = Element.prototype.animate;
+    Element.prototype.animate = function (frames, how) { moved.push([frames as Keyframe[], how as KeyframeAnimationOptions]); return { cancel() {}, onfinish: null, finished: Promise.resolve() } as unknown as Animation; };
+    try {
+      let tall = 760;
+      Object.defineProperty(HTMLElement.prototype, "clientHeight", { configurable: true, get: () => tall });
+      demoSend({ do: "library", title: "open" });
+      const names = () => [...document.querySelectorAll(".rail .tile b")].map((b) => b.classList.contains("gone"));
+      expect(new Set(names())).toEqual(new Set([false]));
+      window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList;
+      moved.length = 0;
+      tall = 300; Sizes.tell(document.querySelector("aside[aria-label=Library]")!); flushSync();
+      expect(new Set(names())).toEqual(new Set([true]));
+      expect(moved).toHaveLength(names().length);
+      const by = (rail.tile.gap + rail.tile.line) / 2;
+      expect(moved[0]).toEqual([[{ translate: `0 ${-by}px` }, { translate: "0 0" }], { duration: 100, easing: "ease-in-out", composite: "add" }]);
+      tall = 760; Sizes.tell(document.querySelector("aside[aria-label=Library]")!); flushSync();
+      expect(moved.at(-1)).toEqual([[{ translate: `0 ${by}px` }, { translate: "0 0" }], { duration: 140, easing: "ease-in-out", composite: "add" }]);
+    } finally { Element.prototype.animate = real; delete (HTMLElement.prototype as { clientHeight?: number }).clientHeight; }
+  });
+  it("a tab on a call has a red dot where its icon starts, the icon 14 px on", () => {
+    open({});
+    const now = shown().spaces[0]!, [first, ...rest] = now.today;
+    expect(has(".recording")).toBe(0);
+    alter({ spaces: [{ ...now, today: [{ ...first!, recording: true }, ...rest] }, ...shown().spaces.slice(1)] });
+    const dot = document.querySelector<HTMLElement>(".recording")!, lead = dot.style.left;
+    expect([has(".recording"), dot.title]).toEqual([1, "This tab is using your camera or microphone"]);
+    expect(dot.parentElement!.querySelector<HTMLElement>(".open")!.style.paddingLeft).toMatch(/ \+ 14px\)$/);
+    expect(lead).toContain("--rowLeading");
   });
   it("under the downloads the cards stay folded", () => {
     open({});

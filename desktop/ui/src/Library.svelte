@@ -9,6 +9,7 @@
   import Media from "./Media.svelte";
   import { foldersMenu, icon } from "./media";
   import { downloadMenu, type MenuItem } from "./menus";
+  import { moves } from "./motion";
   import RailIcon from "./RailIcon.svelte";
   import SpaceCards from "./SpaceCards.svelte";
 
@@ -19,6 +20,15 @@
   const act = (title: LibraryAct, more: { id?: string; url?: string; on?: boolean } = {}) => send({ do: "library", title, ...more });
   let height = $state(800);
   const col = $derived(column(library.pages.length, height));
+  /** [LibraryRailButton.transitionLabel] As the names go or come back the icon eases to its new place; a live resize moves it at once. */
+  function eased(node: HTMLElement) {
+    let had: boolean | undefined;
+    $effect(() => {
+      const has = col.labels, by = (rail.tile.gap + rail.tile.line) / 2;
+      if (had !== undefined && had !== has && moves()) node.animate([{ translate: `0 ${has ? by : -by}px` }, { translate: "0 0" }], { duration: has ? 140 : 100, easing: "ease-in-out", composite: "add" });
+      had = has;
+    });
+  }
   /** Files the system has no icon for. */
   const bare = $state<Record<string, boolean>>({});
 
@@ -52,8 +62,8 @@
     {#each library.pages as page, i (page.id)}
       <button class="tile" role="tab" data-control aria-label={page.title} aria-selected={library.page === page.id} title={col.labels ? undefined : page.title} style:top="{col.top + i * col.slot}px" style:height="{col.tile}px"
         onclick={() => act("show", { url: page.id })} oncontextmenu={(e) => railMenu(e, page.id)}>
-        <span class="icon" style:top="{col.icon}px"><RailIcon name={page.id} selected={library.page === page.id} {lines} {inside} /></span>
-        {#if col.labels}<b style:top="{col.label - 0.5}px">{page.title}</b>{/if}
+        <span class="icon" style:top="{col.icon}px" {@attach eased}><RailIcon name={page.id} selected={library.page === page.id} {lines} {inside} /></span>
+        <b class={{ gone: !col.labels }} style:top="{col.label - 0.5}px">{page.title}</b>
       </button>
     {/each}
     <button class="back" data-control aria-label="Exit the Library" title="Exit the Library (Esc)" onclick={() => act("leave")}><Icon name="back" line={1.6} /></button>
@@ -121,7 +131,8 @@
   .tile:hover::before { background: rgb(var(--i) / 0.0425); }
   .tile[aria-selected="true"]::before { background: rgb(var(--i) / 0.085); }
   .icon { position: absolute; left: 30.5px; }
-  .tile b { position: absolute; left: 0; right: 0; font-size: 11px; line-height: 14px; font-weight: 700; text-align: center; color: rgb(var(--i) / 0.595); }
+  .tile b { position: absolute; left: 0; right: 0; font-size: 11px; line-height: 14px; font-weight: 700; text-align: center; color: rgb(var(--i) / 0.595); transition: opacity 0.14s ease-in-out; }
+  .tile b.gone { opacity: 0; transition-duration: 0.1s; }
   .tile[aria-selected="true"] b { color: rgb(var(--i) / 0.85); }
   .back { position: absolute; left: 8px; bottom: 8px; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: var(--secondary); transition: background 0.15s; }
   .back:hover { background: var(--hover); }
