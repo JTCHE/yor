@@ -134,6 +134,31 @@ textes en UTF-8, toutes appelées sur le même thread, le principal du navigateu
 
 Les chemins passent avec des `/`, même sous Windows (`C:/Users/…`) : `PathToShell` et `PathFromShell` font la conversion.
 
+### Quand Cra s'arrête tout seul
+
+Chaque arrêt brutal laisse un rapport, dès le premier lancement : `%LOCALAPPDATA%\Cra\Chromium\Crashpad\reports\<identifiant>.dmp`.
+Rien n'est envoyé. La personne peut joindre le plus récent à un signalement ; il contient des morceaux de la mémoire de Cra (des
+adresses, du texte de pages) : à envoyer en privé, jamais dans un ticket public.
+
+Sans rapport à cet endroit (l'alpha 1 ne crée pas le dossier avant son premier lancement, et s'arrête alors sans un mot), on le demande
+depuis PowerShell, dans un dossier qui existe :
+
+```powershell
+$d = "$env:USERPROFILE\Desktop\cra-crash"; mkdir -Force $d
+$env:BREAKPAD_DUMP_LOCATION = $d
+& "$env:LOCALAPPDATA\Programs\Cra\chrome.exe" --enable-logging
+```
+
+Pour le lire il faut `chrome.dll`, `CraShell.dll` et leurs `.pdb` de cette version exacte, à garder pour chaque version publiée, hors du
+dépôt :
+
+- sur Windows, WinDbg : ouvrir le `.dmp`, `.sympath <dossier des .pdb>`, `.reload /f`, puis `!analyze -v` ;
+- sur Linux, `lldb --core <rapport.dmp>`, puis `target modules add` et `target symbols add` pour chacun, et `bt all`. Une adresse seule
+  se lit avec `llvm-symbolizer --obj=chrome.dll --relative-address -f -C 0x<adresse>` (`third_party/llvm-build` de Chromium l'a).
+
+Le code `0x80000003` est un `CHECK` de Chromium, `0xc000001d` une erreur de Swift (indice hors d'un tableau, `nil` déballé).
+`desktop/tests/crash_test.mjs` vérifie que le rapport est écrit.
+
 ## Ce qui est propre à Linux, et son équivalent
 
 | Où | Linux | Windows |

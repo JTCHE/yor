@@ -17,11 +17,9 @@ test("scale_test", async () => {
   const click = async (selector) => {
     const [x, y] = await ui.eval(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(), d = devicePixelRatio, w = (outerWidth - innerWidth) / 2;
       return [(screenX + w + r.x + r.width / 2) * d, (screenY + outerHeight - innerHeight - w + r.y + r.height / 2) * d].map(Math.round); })()`);
-    console.log(selector, x, y);
     await real(`move ${x - 2} ${y}`);
     await real(`click ${x} ${y}`);
   };
-  console.log(await ui.eval(`[...document.querySelectorAll("button")].map((b) => b.getAttribute("aria-label") ?? b.title).join(" | ")`));
   await click(`[aria-label="Hide Sidebar"], [aria-label="Toggle Sidebar"], [aria-label*="idebar"]`);
   await until("a click hides the sidebar", () => ui.eval(`!document.querySelector("aside")`));
   await sleep(700);
