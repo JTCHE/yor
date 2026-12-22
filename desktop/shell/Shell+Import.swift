@@ -55,6 +55,8 @@ struct ImportState: Encodable {
     /// What the file step takes ("html", "csv"), and the one it has.
     var takes: String
     var file: String?
+    /// What the browser keeps to itself, in a sentence.
+    var kept: String?
 }
 
 @MainActor
@@ -85,6 +87,9 @@ final class ImportFlow {
     var credentialProblem: String?
     var credentialsAttempted = false
     var credentialsIn = false
+    /// What the browser's own key opened, and what it doesn't: a file of passwords adds to the first.
+    var unlocked: ImportedCredentials?
+    var kept = KeptByBrowser()
     var file: String?
     var tiles: [Tile] = []
     var finished = false
@@ -112,11 +117,12 @@ final class ImportFlow {
         turn += 1
         (source, plan, problem, file) = (next, nil, nil, nil)
         (credentials, credentialProblem, credentialsAttempted, credentialsIn, icons) = (.init(), nil, false, false, [:])
+        (unlocked, kept) = (nil, .init())
         if next.needsExportedFile { loader.cancel() } else {
             loader.load({ try next.plan() }) { [weak self] result in
                 switch result {
                 case .success(let plan): self?.take(plan)
-                case .failure(let error): self?.problem = DesktopWords.onThisComputer(error.localizedDescription)
+                case .failure(let error): self?.problem = Self.words(error)
                 }
             }
         }
@@ -191,7 +197,7 @@ final class ImportFlow {
         switch step {
         case .unlock:
             turn += 1
-            (busy, credentials, credentialsAttempted) = (false, .init(), false)
+            (busy, problem, credentials, credentialsAttempted, unlocked, kept) = (false, nil, .init(), false, nil, .init())
             toSpaces()
         case .file:
             forgetFile()
@@ -208,7 +214,7 @@ final class ImportFlow {
     func back() {
         guard [.unlock, .file, .spaces].contains(step) else { return }
         turn += 1
-        busy = false
+        (busy, problem) = (false, nil)
         step = .source
     }
 
@@ -225,8 +231,14 @@ final class ImportFlow {
         guard !picked.isEmpty else { return toSpaces() }
         turn += 1
         let now = turn
-        busy = true
+        (busy, problem, unlocked, kept) = (true, nil, nil, .init())
         Task {
+            let bound = await Task.detached(priority: .userInitiated) { Result { try BoundSecrets.count(in: picked) } }.value
+            guard now == turn else { return }
+            guard case .success(let bound) = bound else {
+                (busy, problem) = (false, DesktopWords.closeFirst(source.name))
+                return
+            }
             let result = await Task.detached(priority: .userInitiated) { () -> Result<ImportedCredentials, Error> in
                 guard let secret = ChromiumCrypto.keychainSecret(service: service, account: account) else {
                     return .failure(CredentialImportError.keychainDenied(source.name))
@@ -236,8 +248,11 @@ final class ImportFlow {
             guard now == turn else { return }
             (busy, credentialsAttempted) = (false, true)
             switch result {
-            case .success(let read): credentials = read
-            case .failure(let error): (credentials, credentialProblem) = (.init(), DesktopWords.onThisComputer(error.localizedDescription))
+            case .success(let read):
+                (credentials, unlocked, kept) = (read, read, bound)
+                // Its own export has the passwords.
+                if bound.passwords > 0 { return step = .file }
+            case .failure(let error): (credentials, credentialProblem) = (.init(), Self.words(error))
             }
             toSpaces()
         }
@@ -272,8 +287,10 @@ final class ImportFlow {
             case .success(let export):
                 file = name
                 if bookmarks { take(export.plan) }
-                credentials = ImportedCredentials(logins: export.logins)
-                credentialsAttempted = !export.logins.isEmpty
+                func key(_ login: ImportedLogin) -> [String] { [login.signonRealm, login.username] }
+                let there = Set(export.logins.map(key))
+                credentials = ImportedCredentials(cookies: unlocked?.cookies ?? [], logins: export.logins + (unlocked?.logins ?? []).filter { !there.contains(key($0)) })
+                credentialsAttempted = unlocked != nil || !export.logins.isEmpty
             case .failure(let error): (file, problem) = (nil, error.localizedDescription)
             }
         }
@@ -282,7 +299,7 @@ final class ImportFlow {
 
     func forgetFile() {
         turn += 1
-        (busy, file, problem, credentials, credentialsAttempted) = (false, nil, nil, .init(), false)
+        (busy, file, problem, credentials, credentialsAttempted) = (false, nil, nil, unlocked ?? .init(), unlocked != nil)
         if takesFile { plan = nil }
     }
 
@@ -338,6 +355,19 @@ final class ImportFlow {
         }
     }
 
+    private static func words(_ error: Error) -> String {
+        #if os(Windows)
+        DesktopWords.onThisComputer(error.localizedDescription, .windows)
+        #else
+        DesktopWords.onThisComputer(error.localizedDescription)
+        #endif
+    }
+
+    /// The passwords of its file are no longer missing.
+    private var keptSentence: String? {
+        KeptByBrowser(passwords: file == nil ? kept.passwords : 0, cookies: kept.cookies).sentence(browser: source?.name ?? "")
+    }
+
     var succeeded: Bool { credentialProblem == nil && credentialsIn }
 
     // MARK: State
@@ -371,6 +401,7 @@ final class ImportFlow {
             state.browsers = ImportSourceList.ordered(sources.map(\.id), importable: here).compactMap { byID[$0] }.map { .init(id: $0.id, name: $0.name, here: here.contains($0.id)) }
             // The picked card counts them.
             state.spaces = spaces.enumerated().map { .init(id: $0, title: $1.title, emoji: "", tabs: $1.itemCount, on: selected.contains($0)) }
+        case .file, .result: state.kept = keptSentence
         case .unlock: state.profiles = profiles.map { .init(id: $0.id, name: $0.name, on: pickedProfiles.contains($0.id)) }
         case .spaces:
             state.spaces = spaces.enumerated().map { .init(id: $0, title: $1.title, emoji: $1.emoji, tabs: $1.itemCount, on: selected.contains($0)) }

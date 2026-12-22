@@ -35,14 +35,16 @@
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (skipped) skipped = undefined; else if (closes) act("close"); }
     else if (e.key === "Enter" && !(e.target as HTMLElement).closest?.("button, [role=checkbox], [role=radio]") && s.ready && !intro) { e.preventDefault(); e.stopPropagation(); act("next"); }
   };
+  // Windows opens what is the person's without asking; a keyring asks.
+  const windows = navigator.userAgent.includes("Windows");
   const title = $derived(s.step === "source" ? "Import now to get connected" : s.step === "unlock" ? "Unlock your data for import"
     : s.step === "file" ? (s.takes === "html" ? "Import a bookmarks file" : `Import ${s.name} passwords`) : s.step === "spaces" ? "Select spaces to import" : s.step === "pins" ? "Keep your favorites handy" : s.step === "personalize" ? "Make it yours"
     : `${s.finished ? "Imported" : "Importing"} from ${s.name}`);
   const subtitle = $derived(s.step === "source" ? "Import once and stay in your flow. Your spaces, tabs, folders and passwords come with you."
-    : s.step === "unlock" ? (s.profiles.length > 1 ? "Some data is encrypted, so your keyring may ask for your password to open the selected profiles."
+    : s.step === "unlock" ? (windows ? "Some data is encrypted. Windows opens it for you, and it goes straight into Cra." : s.profiles.length > 1 ? "Some data is encrypted, so your keyring may ask for your password to open the selected profiles."
       : "Some data is encrypted, so your keyring may ask for your password to bring it securely into Cra.")
     : s.step === "file" ? (s.takes === "html" ? "Export your bookmarks as an HTML file from any browser, then drop the file here. Only bookmarks come over."
-      : `In ${s.name}, open Settings ▸ Passwords ▸ ⋯ ▸ Export Passwords, then drop the file here.`)
+      : `${s.kept ? `${s.kept} To bring its passwords, in` : "In"} ${s.name}, open Settings ▸ Passwords ▸ ⋯ ▸ Export Passwords, then drop the file here.`)
     : s.step === "pins" ? "Pin the apps you use most so they're always a click away in Cra." : s.step === "personalize" ? "Pick the theme color and layout that feel right for you."
     : s.takes === "html" ? "Your bookmarks come over as one space, with their folders." : `We'll import your ${s.name} spaces, tabs, and folders to Cra.`);
 </script>
@@ -145,7 +147,8 @@
           {#if s.profiles.length > 1}
             <div class="list">{#each s.profiles as p (p.id)}{@render row(p.on, () => act("profile", { url: p.id, on: !p.on }), p.name, "Passwords and sign-ins", "profile")}{/each}</div>
           {:else}<div class="row alone"><span class="mark"><Glyph name="key" size={16} /></span><span class="fill"><b>Passwords and sign-ins</b><small>So you don't have to enter all your passwords again</small></span></div>{/if}
-          {@render pair(s.busy ? "Waiting for password" : "Continue")}
+          {#if s.problem}<p class="problem" role="alert">{s.problem}</p>{/if}
+          {@render pair(s.busy ? (windows ? "Reading…" : "Waiting for password") : "Continue")}
         {:else if s.step === "file"}
           <div class="drop">
             <input type="file" accept=".{s.takes}" hidden bind:this={chooser} onchange={(e) => { void read(e.currentTarget.files?.[0]); e.currentTarget.value = ""; }} />
@@ -181,7 +184,7 @@
           <div class="result">
             <span class={{ failed: !s.succeeded }}><Glyph name={s.succeeded ? "done" : "warning"} size={44} /></span>
             <h1>{s.succeeded ? "You're all set" : "Something went wrong"}</h1>
-            <p>{s.succeeded ? "Your passwords and cookies are now available in Cra. Start browsing and you'll be signed in to your sites."
+            <p>{s.succeeded && s.kept ? `${s.kept} You'll sign in to those sites again in Cra.` : s.succeeded ? "Your passwords and cookies are now available in Cra. Start browsing and you'll be signed in to your sites."
               : "Cra was unable to import your passwords and cookies. You can try again now or skip this step."}</p>
           </div>
           {#if s.succeeded}{@render next("Continue")}{:else}{@render pair("Try Again")}{/if}

@@ -94,6 +94,28 @@ swift build -c release --scratch-path .build\desktop -Xswiftc -DCRA_DESKTOP --pr
 Sans dossier `cra`, ou si la DLL ne se charge pas, `chrome.exe` ouvre un Chromium ordinaire et l'écrit dans son journal
 (`--enable-logging=stderr`).
 
+### L'installeur
+
+```sh
+scripts/package-windows.sh                      # ~/chromium-cra-win/cra-win-x64.zip → build/windows/cra-setup-x64.exe
+scripts/package-windows.sh dossier/Cra sortie   # ou le dossier décompressé
+scripts/test-desktop-installer-windows.sh       # installer, mettre à jour, désinstaller un faux Cra sous Wine
+```
+
+Fait sur Linux avec NSIS ([desktop/windows/cra.nsi](../desktop/windows/cra.nsi)), sans droits d'administrateur : `%LOCALAPPDATA%\Programs\Cra`,
+menu Démarrer, bureau au choix, Paramètres ▸ Applications. Le relancer met à jour : la nouvelle version est écrite en entier à côté,
+puis les dossiers sont échangés. Si Cra est ouvert, il demande de le fermer et ne le ferme jamais lui-même. La désinstallation laisse
+`%LOCALAPPDATA%\Cra` (et `HKCU\Software\Cra`, où Chromium protège les réglages du profil), et le dit. En ligne de commande : `/S`,
+`/DESKTOP=1`, `/D=dossier` en dernier ; code 3 si Cra était ouvert.
+
+[desktop/windows/registration.py](../desktop/windows/registration.py) écrit dans HKCU ce qui fait de Cra un navigateur pour Windows, et
+`check <src>` compare ses noms au code de Chromium (à relancer à chaque nouvelle version). Les noms n'ont pas de suffixe : Chromium garde
+ceux d'une installation déjà inscrite sans, et un Cra lancé d'un autre dossier prend les siens, avec suffixe. L'AppUserModelID du
+raccourci a toujours le suffixe de la personne, comme les fenêtres du navigateur.
+
+`apply-desktop.py` donne à `chrome.exe` le nom, l'éditeur et l'icône de Cra (`windows_icon.py`, depuis les logos). Il reste
+`chrome.exe` : Chromium s'en sert par ce nom (`chrome_constants.cc`, vérification des fichiers, installation des applications web).
+
 ### L'API C attendue
 
 [desktop/include/cra_shell.h](../desktop/include/cra_shell.h) fait foi. Huit fonctions, convention C, exportées par leur nom,
@@ -127,18 +149,23 @@ Les chemins passent avec des `/`, même sous Windows (`C:/Users/…`) : `PathToS
 | `Shell+Onboarding.swift` | dossier `autostart` | clé `Run` du registre, et le choix fait dans le Gestionnaire des tâches |
 | `Blocking.swift` | `/proc/self/maps` | `GetModuleFileName` |
 | `IOKit.swift` (nom de l'ordinateur) | `/etc/machine-id` | `MachineGuid` du registre |
-| `Credentials.swift` | libsecret, KWallet, AES-CBC | rien : l'import des mots de passe n'est pas proposé. Chrome lie les siens à son propre programme depuis 2024 |
+| `Credentials.swift` | libsecret, KWallet, AES-CBC | la clé de « Local State » ouverte par DPAPI, AES-256-GCM (v10). Ce qu'un navigateur lie à son propre programme (v20, Chrome depuis 2024) n'est pas lu : compté, dit, et son export CSV est proposé |
 
 ## État
 
 - Vérifié sur Linux : `gn gen` accepte la configuration Windows avec et sans le pont.
 - `CraShell.dll` se compile ; ses tests (onglets, espaces, réglages, ouverture au démarrage, synchro, archive) passent sous Wine.
 - **Jamais compilé :** le C++ du pont pour Windows. **Jamais essayé sur un vrai Windows :** tout.
-- Pas testé sous Wine : l'import des autres navigateurs et le premier lancement.
+- Sous Wine aussi : l'import d'un Chrome fabriqué (DPAPI de Wine), l'installeur, sa mise à jour et sa désinstallation. Wine ne garde
+  pas l'AppUserModelID d'un raccourci : à vérifier sur Windows (Cra épinglé et ses fenêtres font un seul bouton).
+- Pas testé sous Wine : le premier lancement, l'import de Firefox, Zen et Arc.
+- L'installeur n'est pas signé : SmartScreen avertit. Les notifications sont celles de Chromium, pas celles de Windows : il faudrait
+  inscrire `notification_helper.exe` et son identifiant COM.
 - À regarder au premier lancement : une Little Window est un peu plus petite que demandé (Windows compte ses bords
   invisibles), Ctrl+Alt sur un clavier AZERTY, les touches et la souris quand le shell travaille, l'extinction de Windows
   avec Cra ouvert (rien ne doit être perdu).
 - Différences acceptées pour l'instant : une fenêtre se ferme sans fondu, pas de menu d'ancrage de Windows 11 sur le bouton
   de zoom.
-- Avant un installeur : les services d'élévation et de traçage ont encore les identifiants COM de Chromium.
-- Pas commencé : installeur, icône et nom de `chrome.exe`, mises à jour, raccourci global, Mica.
+- Les services d'élévation et de traçage ont encore les identifiants COM de Chromium. Une installation par personne ne les inscrit pas.
+- Les textes de Chromium disent encore « Chromium », sauf le nom du produit.
+- Pas commencé : mises à jour automatiques, raccourci global, Mica.

@@ -2,6 +2,7 @@
 // `shell_test make` opens tabs and spaces, `shell_test check` finds them again in a new process.
 #ifdef _WIN32
 #include <windows.h>
+#include <dpapi.h>
 static void usleep(double us) { Sleep(static_cast<DWORD>(us / 1000)); }
 using useconds_t = double;
 #else
@@ -1232,6 +1233,71 @@ void Import() {
   Expect(act("forgetFile") && Has("\"ready\":false") && act("skip") && !Has("\"importing\":{"), "forgotten, and out");
 }
 
+// A browser that keeps some of it to itself (desktop/tests/make_kept_home.py): counted, said, and its export asked for instead.
+void Kept() {
+  const auto act = [](const std::string& title, const std::string& more = "") { return Send("{\"do\":\"importing\",\"title\":\"" + title + "\"" + more + "}"); };
+  const auto unlock = [&] {
+    Expect(act("pick", ",\"url\":\"chrome\""), "Chrome");
+    Until([] { return Has("\"ready\":true"); }, "is read");
+    Expect(act("next") && Has("\"step\":\"unlock\"") && !Has("\"kept\""), "its passwords");
+  };
+  Expect(Send("{\"do\":\"perform\",\"title\":\"importData\"}") && Has("\"step\":\"source\""), "the window opens");
+  unlock();
+#ifdef _WIN32
+  const std::string cookies = std::string(getenv("CRA_IMPORT_HOME")) + "/AppData/Local/Google/Chrome/User Data/Default/Network/Cookies";
+  const HANDLE open = CreateFileA(cookies.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+  Expect(open != INVALID_HANDLE_VALUE && act("next"), "while Chrome is open");
+  Until([] { return Has("Chrome is open and has its cookies locked. Close it, then try again."); }, "it is said so");
+  Expect(Has("\"step\":\"unlock\"") && Has("\"ready\":true"), "on the same step");
+  CloseHandle(open);
+#endif
+  Expect(act("next"), "unlocks");
+  const std::string both = "\"kept\":\"Chrome keeps 1 password and 1 cookie to itself: no other app can open them.\"";
+  Until([] { return Has("\"step\":\"file\""); }, "then asks for its export");
+  Expect(Has(both) && Has("\"takes\":\"csv\"") && Has("\"ready\":false") && !Has("\"problem\""), "saying why");
+  Expect(act("skip") && Has("\"step\":\"spaces\""), "which can be left");
+  Expect(act("back") && Has("\"step\":\"source\""), "back");
+  unlock();
+  Expect(act("next"), "unlocks again");
+  Until([] { return Has("\"step\":\"file\""); }, "asks again");
+  Expect(act("file", ",\"name\":\"p.csv\",\"url\":\"url,username,password\\nhttps://kept.example/,ada,from the file\\nhttps://open.example/,ada,newer in the file\\n\""), "with the file");
+  Until([] { return Has("\"file\":\"p.csv\"") && Has("\"ready\":true"); }, "read");
+  Expect(!Has("1 password and") && Has("Chrome keeps 1 cookie to itself: no other app can open them."), "the passwords are no longer missing");
+  Expect(act("forgetFile") && Has(both), "until it is taken back");
+  Expect(act("file", ",\"name\":\"p.csv\",\"url\":\"url,username,password\\nhttps://kept.example/,ada,from the file\\nhttps://open.example/,ada,newer in the file\\n\""), "the file again");
+  Until([] { return Has("\"ready\":true"); }, "read again");
+  orders.clear();
+  Expect(act("next") && Has("\"step\":\"spaces\"") && act("next") && Has("\"step\":\"progress\""), "goes");
+  Until([] { return Ordered("\"do\":\"importCredentials\""); }, "the engine gets them");
+  const size_t at = orders.find("\"do\":\"importCredentials\"");
+  const std::string given = orders.substr(at, orders.find('\n', at) - at);
+  const auto times = [&](const std::string& text) { int n = 0; for (size_t i = given.find(text); i != std::string::npos; i = given.find(text, i + 1)) ++n; return n; };
+  Expect(times("from the file") == 1 && times("newer in the file") == 1 && times("\\\"password\\\":") ==
+#ifdef _WIN32
+         3 && times("older horse") == 1 && times("\\\"value\\\":\\\"in\\\"") == 1,
+#else
+         2 && times("\\\"value\\\":\\\"here\\\"") == 1,
+#endif
+         "the file's passwords, those only the browser's key had, and its cookies");
+  Expect(times("\\\"host\\\":") == 1 && times("never.example") == 0, "nothing of what it keeps");
+  Expect(Send("{\"do\":\"credentialsTaken\",\"id\":\"" + given.substr(given.find("\"id\":\"") + 6, 36) + "\",\"on\":true}"), "it has them");
+  Until([] { return Has("\"finished\":true"); }, "done");
+  Expect(act("next") && Has("\"step\":\"result\"") && Has("\"succeeded\":true") && Has("\"kept\":\"Chrome keeps 1 cookie to itself: no other app can open them.\""), "and says what stayed");
+  Expect(act("next") && !Has("\"importing\":{"), "shuts");
+}
+
+#ifdef _WIN32
+// `text` (hex) as Windows protects it for this person, in hex.
+int Protect(const std::string& text) {
+  std::string bytes;
+  for (size_t i = 0; i + 1 < text.size(); i += 2) bytes += static_cast<char>(std::stoi(text.substr(i, 2), nullptr, 16));
+  DATA_BLOB in = {static_cast<DWORD>(bytes.size()), reinterpret_cast<BYTE*>(bytes.data())}, out = {};
+  if (!CryptProtectData(&in, nullptr, nullptr, nullptr, nullptr, CRYPTPROTECT_UI_FORBIDDEN, &out)) return 1;
+  for (DWORD i = 0; i < out.cbData; ++i) std::printf("%02x", out.pbData[i]);
+  return 0;
+}
+#endif
+
 // The sheets: what asks first, and what each button does.
 void Pictures() {
   const auto told = [](const std::string& what) { return orders.find(what) != std::string::npos; };
@@ -1368,8 +1434,11 @@ void Sync(const std::string& step, const std::string& folder) {
 
 int main(int argc, char** argv) {
   const std::string mode = argc > 1 ? argv[1] : "";
+#ifdef _WIN32
+  if (mode == "protect" && argc > 2) return Protect(argv[2]);
+#endif
   const bool syncs = mode.starts_with("sync-") && argc > 2;
-  Expect(syncs || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "onboarding", "usage: shell_test make|check|live|live-again|archive|import|onboarding");
+  Expect(syncs || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || mode == "onboarding", "usage: shell_test make|check|live|live-again|archive|import|kept|onboarding");
   Expect(!Send("{\"do\":\"reopenTab\"}"), "no command before the start");
   Expect(cra_shell_start(&Listen, nullptr) == 1 && calls == 0, "starts, with no window yet");
   Expect(cra_shell_start(&Listen, nullptr) == 0, "starts once");
@@ -1382,11 +1451,13 @@ int main(int argc, char** argv) {
     std::printf("shell_test archive: ok\n");
     return 0;
   }
-  if (syncs || mode == "import" || mode == "onboarding") {
+  if (syncs || mode == "import" || mode == "kept" || mode == "onboarding") {
     if (syncs) {
       Sync(mode, argv[2]);
     } else if (mode == "import") {
       Import();
+    } else if (mode == "kept") {
+      Kept();
     } else {
       Onboard();
       Expect(Send("{\"do\":\"barClose\"}"), "the bar is shut");

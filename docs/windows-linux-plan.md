@@ -87,7 +87,7 @@ Netflix ou Disney+, ni la synchro avec un vrai Mac.
 - Blocage des pubs : pas de « Choose File… » pour une liste, pas de réglage du DNS sécurisé ni d'anti-empreinte dans Privacy.
   Au tout premier lancement, une page ouverte dans la première seconde peut passer avant que les listes soient lues.
   `NETWORK=1 scripts/test-desktop-browser.sh <dossier> strict_test` essaie Strict avec les vraies listes.
-- Import : pas d'extensions, pas de mots de passe sous Windows. Tout va dans le profil Default, comme sur le Mac (seuls Arc et Dia y apportent leurs profils). Avec le portefeuille de KDE, jamais
+- Import : pas d'extensions. Sous Windows, pas les mots de passe et cookies qu'un navigateur lie à son propre programme (Chrome) : son export CSV est proposé. Tout va dans le profil Default, comme sur le Mac (seuls Arc et Dia y apportent leurs profils). Avec le portefeuille de KDE, jamais
   essayé. `scripts/test-desktop-host.sh` essaie un vrai trousseau GNOME, isolé, avec les bibliothèques et le réseau de la machine.
 - Réseau : une requête abandonnée va au bout (`finishedData`). L'annuler arrêtait tout le navigateur, un défaut de
   swift-corelibs-foundation 6.4.4, quand la réponse arrivait au même moment.
