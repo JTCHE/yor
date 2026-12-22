@@ -73,15 +73,16 @@ extension Shell {
         return true
     }
 
-    /// MainWindowController.middleClickClose: every picked tab when this is one; a pinned tab that isn't open is archived.
+    /// Every picked tab when this is one (DesktopMiddleClick).
     private func middleClose(_ id: UUID) {
-        if store.isFavorite(id) {
-            if store.selectedTabID == id || store.hasPage(id) { close(id, fromItsMenu: true) }
-            return
+        let group = store.isFavorite(id) ? [id] : group(for: id)
+        closeInOrder(Array(group)) { id in
+            switch DesktopMiddleClick.on(kept: store.isPinned(id) || store.isFavorite(id), open: store.selectedTabID == id || hasPage(id)) {
+            case .unload: close(id, fromItsMenu: true)
+            case .close: close(id)
+            case .nothing: break
+            }
         }
-        let group = group(for: id)
-        if group.count == 1, store.isPinned(id), store.selectedTabID != id { return archive(id) }
-        closeInOrder(group) { self.close($0) }
         hand.picks.picks.subtract(group)
     }
 

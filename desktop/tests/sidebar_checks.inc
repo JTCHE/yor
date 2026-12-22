@@ -77,7 +77,10 @@ void RowMenus() {
   Expect(Act(zoo, "share") && Copied("#"), "a folder is shared");
   // The middle button and the ×.
   Expect(Act(gnu, "middleClick") && !In("today", "Gnu"), "the middle button closes a tab");
-  Expect(Act(ant, "middleClick") && !In("pinned", "Ant"), "and archives a pinned one that isn't open");
+  // By its id: back on the address it is pinned to, it has that page's title again.
+  Expect(Do("selectTab", ant) && Act(ant, "middleClick") && Has("\"id\":\"" + ant) && Selected() != ant, "a pinned one is closed, and stays");
+  Expect(Act(ant, "middleClick") && Has("\"id\":\"" + ant), "also when it isn't open");
+  Expect(Act(elk, "middleClick") && In("pinned", "Elk"), "and in a folder");
   Expect(Act(IdOf("Den"), "removeGroup") && !In("pinned", "Fox"), "a folder goes with its tabs");
   Expect(Key('Z', kCtrl, kInterface) == 1 && In("pinned", "Fox") && In("pinned", "Den"), "Ctrl+Z has it back at once");
   Expect(Key('Z', kCtrl, kBefore) == 0, "the page has Ctrl+Z first");

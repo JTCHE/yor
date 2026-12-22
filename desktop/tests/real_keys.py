@@ -2,7 +2,7 @@
 """real_keys.py: presses real keys and moves the real pointer of an X display (XTEST), which pass through the whole
 browser as a person's do; the DevTools protocol's skip the browser's own shortcuts. One command a line on stdin, "ok" back:
     tap Control_L+Shift_L+t     down Control_L     up Control_L     click 300 200     move 300 200
-    press 300 200     release 300 200     menu 300 200 (the right button)     drag 300 200 500 400 (pressed, moved, held)"""
+    press 300 200     release 300 200     menu 300 200 (the right button)     wheel 300 200 (the middle one)     drag 300 200 500 400 (pressed, moved, held)"""
 import ctypes
 import ctypes.util
 import sys
@@ -55,11 +55,11 @@ for line in sys.stdin:
     else:
         at = [int(n) for n in rest]
         move(*at[:2])
-        if verb in ("click", "press", "drag", "menu"):
-            button(3 if verb == "menu" else 1, True)
+        if verb in ("click", "press", "drag", "menu", "wheel"):
+            button({"menu": 3, "wheel": 2}.get(verb, 1), True)
         if verb == "drag":
             for i in range(1, 13):
                 move(*(round(a + (b - a) * i / 12) for a, b in zip(at[:2], at[2:])))
-        if verb in ("click", "release", "menu"):
-            button(3 if verb == "menu" else 1, False)
+        if verb in ("click", "release", "menu", "wheel"):
+            button({"menu": 3, "wheel": 2}.get(verb, 1), False)
     print("ok", flush=True)
