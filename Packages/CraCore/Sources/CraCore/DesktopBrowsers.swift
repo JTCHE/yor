@@ -7,7 +7,8 @@ public enum DesktopBrowsers {
     public struct Browser: Equatable, Sendable {
         public let id: String
         public let name: String
-        /// "Chrome" in "Chrome Safe Storage", the key's label in a Linux keyring; nil for a browser that keeps none there.
+        /// "Chrome" in "Chrome Safe Storage", the key's label in a Linux keyring; nil for a browser that keeps none there. On Windows
+        /// the key is in the browser's own folder (`WindowsBrowserSecrets`), and this only says that there is one.
         public let keyring: String?
         /// The folder to read, tried in this order: the browser's own, then its Flatpak's and its Snap's.
         public let folders: [String]
@@ -45,15 +46,15 @@ public enum DesktopBrowsers {
         case .windows:
             func data(_ folder: String) -> [String] { ["\(at.local)/\(folder)/User Data"] }
             return [
-                Browser(id: "arc", name: "Arc", keyring: nil, folders: ["\(at.local)/Packages/TheBrowserCompany.Arc_ttt1ap7aakyb4/LocalCache/Local/Arc"]),
-                Browser(id: "chrome", name: "Chrome", keyring: nil, folders: data("Google/Chrome")),
-                Browser(id: "brave", name: "Brave", keyring: nil, folders: data("BraveSoftware/Brave-Browser")),
-                Browser(id: "edge", name: "Edge", keyring: nil, folders: data("Microsoft/Edge")),
-                Browser(id: "opera", name: "Opera", keyring: nil, folders: ["\(at.config)/Opera Software/Opera Stable"]),
-                Browser(id: "operagx", name: "Opera GX", keyring: nil, folders: ["\(at.config)/Opera Software/Opera GX Stable"]),
-                Browser(id: "vivaldi", name: "Vivaldi", keyring: nil, folders: data("Vivaldi")),
-                Browser(id: "chromium", name: "Chromium", keyring: nil, folders: data("Chromium")),
-                Browser(id: "helium", name: "Helium", keyring: nil, folders: data("imput/Helium")),
+                Browser(id: "arc", name: "Arc", keyring: "Arc", folders: ["\(at.local)/Packages/TheBrowserCompany.Arc_ttt1ap7aakyb4/LocalCache/Local/Arc"]),
+                Browser(id: "chrome", name: "Chrome", keyring: "Chrome", folders: data("Google/Chrome")),
+                Browser(id: "brave", name: "Brave", keyring: "Brave", folders: data("BraveSoftware/Brave-Browser")),
+                Browser(id: "edge", name: "Edge", keyring: "Edge", folders: data("Microsoft/Edge")),
+                Browser(id: "opera", name: "Opera", keyring: "Opera", folders: ["\(at.config)/Opera Software/Opera Stable"]),
+                Browser(id: "operagx", name: "Opera GX", keyring: "Opera GX", folders: ["\(at.config)/Opera Software/Opera GX Stable"]),
+                Browser(id: "vivaldi", name: "Vivaldi", keyring: "Vivaldi", folders: data("Vivaldi")),
+                Browser(id: "chromium", name: "Chromium", keyring: "Chromium", folders: data("Chromium")),
+                Browser(id: "helium", name: "Helium", keyring: "Helium", folders: data("imput/Helium")),
                 Browser(id: "firefox", name: "Firefox", keyring: nil, folders: ["\(at.config)/Mozilla/Firefox"]),
                 Browser(id: "zen", name: "Zen", keyring: nil, folders: ["\(at.config)/zen"]),
             ]
@@ -68,7 +69,11 @@ extension DesktopBrowsers.Browser {
 
 /// The interface's words for this computer, where the shared files say "Mac".
 public enum DesktopWords {
-    public static func onThisComputer(_ text: String) -> String {
-        text.replacingOccurrences(of: "this Mac", with: "this computer").replacingOccurrences(of: "macOS did not unlock", with: "Your keyring did not unlock")
+    public static func onThisComputer(_ text: String, _ system: DesktopBrowsers.System = .linux) -> String {
+        text.replacingOccurrences(of: "this Mac", with: "this computer")
+            .replacingOccurrences(of: "macOS did not unlock", with: system == .windows ? "Windows did not unlock" : "Your keyring did not unlock")
     }
+
+    /// Windows' browsers lock their cookies while they are open.
+    public static func closeFirst(_ browser: String) -> String { "\(browser) is open and has its cookies locked. Close it, then try again." }
 }

@@ -1,10 +1,32 @@
 #if !canImport(Darwin)
+import CraCore
 import CryptoKit
 import Foundation
 
 /// How Chromium's browsers encrypt passwords and cookies on Linux (os_crypt_linux.cc): AES-128-CBC with a key made from a
-/// fixed word (v10) or from the secret the browser keeps in the person's keyring (v11). `CredentialImport.swift` has the Mac's.
+/// fixed word (v10) or from the secret the browser keeps in the person's keyring (v11). `CredentialImport.swift` has the Mac's,
+/// CraCore's `WindowsBrowserSecrets` Windows'.
 enum ChromiumCrypto {
+    #if os(Windows)
+    static func key(fromSecret secret: String) -> Data { Data(base64Encoded: secret) ?? Data() }
+
+    static func decrypt(_ blob: Data, key: Data) -> Data? {
+        switch WindowsBrowserSecrets.kind(of: blob) {
+        case .browserKey: WindowsBrowserSecrets.open(blob, key: key)
+        case .person: WindowsProtection.open(blob)
+        // `BoundSecrets` counts those.
+        case .bound: nil
+        }
+    }
+
+    /// The browser's own key, from "Local State" in its data folder (`account`), in base 64: Windows opens it for the person who
+    /// is signed in, and nobody is asked. "" for a browser without one; nil when Windows doesn't open it.
+    static func keychainSecret(service: String, account: String) -> String? {
+        guard let state = try? Data(contentsOf: URL(fileURLWithPath: account).appendingPathComponent("Local State")) else { return nil }
+        guard let key = WindowsBrowserSecrets.protectedKey(localState: state) else { return "" }
+        return WindowsProtection.open(key)?.base64EncodedString()
+    }
+    #else
     /// Both keys, one after the other: a profile can hold rows of either.
     static func key(fromSecret secret: String) -> Data { derived("peanuts") + derived(secret) }
 
@@ -38,23 +60,88 @@ enum ChromiumCrypto {
         return nil
     }
 
-    static func hostDigest(_ host: String) -> Data { Data(SHA256.hash(data: Data(host.utf8))) }
-
     /// The secret in the person's keyring, which may ask for its password: off the main thread. "" without a keyring or a
     /// secret in it, when every row is v10.
     static func keychainSecret(service: String, account: String) -> String? {
         if let test = ProcessInfo.processInfo.environment["CRA_IMPORT_KEYRING"] { return test }
-        #if os(Linux)
         switch Keyring.secret(application: account) {
         case .found(let secret): return secret
         case .refused: return nil
         case .none: return Keyring.wallet(entry: service, folder: service.replacingOccurrences(of: "Safe Storage", with: "Keys")) ?? ""
         }
-        #else
-        return nil
-        #endif
+    }
+    #endif
+
+    static func hostDigest(_ host: String) -> Data { Data(SHA256.hash(data: Data(host.utf8))) }
+}
+
+/// The passwords and cookies a browser keeps for its own program alone (`WindowsBrowserSecrets.Kind.bound`), counted, never opened.
+enum BoundSecrets {
+    /// The browser is open, and has its files locked.
+    struct Locked: Error {}
+
+    /// Of what the importer would have read (ChromiumImporter.credentials).
+    static func count(in profiles: [ChromiumProfile]) throws -> KeptByBrowser {
+        var kept = KeptByBrowser()
+        func read(_ profile: ChromiumProfile, _ name: String) throws -> SQLiteSnapshot? {
+            let file = profile.dir.appendingPathComponent(name)
+            let copy = SQLiteSnapshot(copying: file)
+            #if os(Windows)
+            if copy == nil && WindowsProtection.isThere(file.path) { throw Locked() }
+            #endif
+            return copy
+        }
+        func number(_ db: SQLiteSnapshot, _ sql: String) -> Int { Int(db.scalar(sql) as? Int64 ?? 0) }
+        for profile in profiles {
+            if let db = try read(profile, "Cookies") ?? read(profile, "Network/Cookies") {
+                let own = db.columns(of: "cookies").contains("top_frame_site_key") ? "AND top_frame_site_key = ''" : ""
+                kept.cookies += number(db, "SELECT count(*) FROM cookies WHERE substr(encrypted_value, 1, 3) = x'763230' AND (expires_utc = 0 OR expires_utc > \(ChromiumTime.now)) \(own)")
+            }
+            if let db = try read(profile, "Login Data") {
+                kept.passwords += number(db, "SELECT count(*) FROM logins WHERE substr(password_value, 1, 3) = x'763230' AND blacklisted_by_user = 0")
+            }
+        }
+        return kept
     }
 }
+
+#if os(Windows)
+import WinSDK
+
+/// What the import asks Windows itself. Its data protection (CryptUnprotectData): what a program protected for the person who is signed in, opened for them.
+enum WindowsProtection {
+    private struct Blob {
+        var count: DWORD = 0
+        var bytes: UnsafeMutablePointer<UInt8>?
+    }
+    private typealias Unprotect = @convention(c) (UnsafeMutableRawPointer, UnsafeMutableRawPointer?, UnsafeMutableRawPointer?, UnsafeMutableRawPointer?,
+                                                  UnsafeMutableRawPointer?, DWORD, UnsafeMutableRawPointer) -> Int32
+
+    /// Swift's Windows module has no dpapi.h: asked for by name, in Windows' own folder.
+    private static let unprotect: Unprotect? = "crypt32.dll".withCString(encodedAs: UTF16.self) { LoadLibraryExW($0, nil, DWORD(LOAD_LIBRARY_SEARCH_SYSTEM32)) }
+        .flatMap { GetProcAddress($0, "CryptUnprotectData") }.map { unsafeBitCast($0, to: Unprotect.self) }
+
+    /// A locked file too, which Foundation says isn't there.
+    static func isThere(_ path: String) -> Bool {
+        path.withCString(encodedAs: UTF16.self) { GetFileAttributesW($0) } != INVALID_FILE_ATTRIBUTES
+    }
+
+    static func open(_ data: Data) -> Data? {
+        guard let unprotect, !data.isEmpty else { return nil }
+        var bytes = [UInt8](data), out = Blob()
+        let opened = bytes.withUnsafeMutableBufferPointer { all in
+            var given = Blob(count: DWORD(all.count), bytes: all.baseAddress)
+            return unprotect(&given, nil, nil, nil, nil, 1, &out)   // CRYPTPROTECT_UI_FORBIDDEN
+        }
+        guard opened != 0, let plain = out.bytes else { return nil }
+        defer {
+            plain.update(repeating: 0, count: Int(out.count))
+            LocalFree(plain)
+        }
+        return Data(bytes: plain, count: Int(out.count))
+    }
+}
+#endif
 
 #if os(Linux)
 import Glibc

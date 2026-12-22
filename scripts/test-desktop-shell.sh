@@ -30,7 +30,7 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
   fi
   python3 desktop/tests/make_home.py "$test_dir/home"
   CRA_DATA_DIR="$test_dir/first" XDG_CONFIG_HOME="$test_dir/config" CRA_IMPORT_HOME="$test_dir/home" CRA_IMPORT_KEYRING="a secret in the keyring" "$test_dir/shell_test" onboarding
-  for each in data import; do mkdir -p "$test_dir/$each"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/$each/settings.json"; done
+  for each in data import kept; do mkdir -p "$test_dir/$each"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/$each/settings.json"; done
   export XDG_CONFIG_HOME="$test_dir/config-make"
   "$test_dir/shell_test" make
   "$test_dir/shell_test" check
@@ -45,5 +45,7 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
   "$test_dir/shell_test" archive
   ls "$CRA_DATA_DIR"
   CRA_DATA_DIR="$test_dir/import" CRA_IMPORT_HOME="$test_dir/home" CRA_IMPORT_KEYRING="a secret in the keyring" "$test_dir/shell_test" import
+  python3 desktop/tests/make_kept_home.py "$test_dir/kept-home" linux
+  CRA_DATA_DIR="$test_dir/kept" CRA_IMPORT_HOME="$test_dir/kept-home" CRA_IMPORT_KEYRING="a secret in the keyring" "$test_dir/shell_test" kept
   [ -n "$NETWORK" ] || [ "$(grep -c "GET /.*200" "$test_dir/asked")" -ge 4 ] || { echo "FAILED: the lists were not fetched"; cat "$test_dir/asked"; exit 1; }
   echo "lists fetched: ok"'
