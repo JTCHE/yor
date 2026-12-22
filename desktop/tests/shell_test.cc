@@ -776,6 +776,22 @@ void Peek() {
   Expect(Send(R"({"do":"selectTab","id":")" + before + "\"}"), "as it was");
 }
 
+// Alt+Shift-click with its switch, on a link of the tab in the folder "Papers".
+void GroupClick() {
+  const std::string before = Selected(), page = IdOf("Menu");
+  const auto click = [&] { return Send(R"({"do":"linkOpens","id":")" + page + R"(","url":"https://group.test/","title":"window","n":6,"y":0.1})"); };
+  const auto turn = [](const char* to) { return Send(R"({"do":"openSettings","title":"newTabs"})") && Send(std::string(R"({"do":"setSetting","title":"optionShiftClickOpensTabInGroup","url":")") + to + "\"}") && Send(R"({"do":"closeSettings"})"); };
+  Expect(turn("on"), "switched on");
+  orders.clear();
+  Expect(click() && In("pinned", "https://group.test/") && Selected() == before && Has("\"peeks\":[]") && orders.find("\"do\":\"load\"") != std::string::npos, "a tab in the page's folder, behind");
+  const size_t at = state.find("\"url\":\"https://group.test/\"");
+  const std::string added = state.substr(state.rfind("\"id\":\"", at) + 6, 36);
+  Expect(Act(added, "archive") && Send(R"({"do":"library","title":"remove","id":")" + added + "\"}") && !In("pinned", "https://group.test/"), "closed");
+  Expect(turn("off") && click() && !Has("\"peeks\":[]") && !In("pinned", "https://group.test/"), "without it, a Peek as with Shift");
+  const size_t peek = state.find("\"peeks\":[{\"id\":\"");
+  Expect(Send(R"({"do":"closeTab","id":")" + state.substr(peek + 16, 36) + "\"}") && Has("\"peeks\":[]"), "gone");
+}
+
 // Arc's Split View: made, resized, dragged into, and closed with the bar that would fill it. Leaves the tabs it found.
 void Split() {
   const std::string before = Selected();
@@ -811,6 +827,13 @@ void Split() {
 
   orders.clear();
   Expect(Send(R"({"do":"paneAct","id":")" + page + R"(","title":"reload"})") && orders == R"({"run":{"do":"reload","id":")" + page + "\"}}", "a bar acts on its own page");
+
+  // A middle click on a link, with its switch.
+  const auto middle = [&](int held) { return Send(R"({"do":"linkOpens","id":")" + page + R"(","url":"https://split.test/middle","title":"behind","n":)" + std::to_string(held) + R"(,"y":0.1})"); };
+  const auto adds = [](const char* on) { return Send(R"({"do":"openSettings","title":"views"})") && Send(std::string(R"({"do":"setSetting","title":"splitMiddleClickAddsPane","url":")") + on + "\"}") && Send(R"({"do":"closeSettings"})"); };
+  Expect(!middle(8) && adds("on") && !middle(1) && In("today", "2 Tabs"), "opens a tab behind, as Ctrl-click still does");
+  Expect(middle(8) && In("today", "3 Tabs") && Has("split.test/middle"), "or a new pane");
+  Expect(Send(R"({"do":"perform","title":"closeSplitPane"})") && In("today", "2 Tabs") && adds("off"), "closed");
 
   // Another tab let go on the right of the panes, then a pane's middle.
   Expect(Send(R"({"do":"openTab","url":"https://split.test/three","title":"Three"})"), "a tab to drag");
@@ -1535,6 +1558,7 @@ int main(int argc, char** argv) {
   }
   if (mode == "make") {
     Menus();
+    GroupClick();
     CommandBar();
     History();
     Switcher();

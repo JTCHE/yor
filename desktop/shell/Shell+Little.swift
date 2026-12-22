@@ -278,6 +278,14 @@ extension Shell {
             outcome = DesktopLittle.tabLink(url, asked, held: held, age: age, settings: settings, incognito: incognito)
             // A Shift-click, or another site's link, may open in a Peek.
             if outcome == nil {
+                if DesktopLittle.middleClickAddsPane(url, asked, held: held, age: age, panes: store.paneTabIDs(for: id).count, limit: store.splitPaneLimit, settings: settings) {
+                    return openInSplit(url: url, from: id)
+                }
+                // BrowserManager.opensTabInGroup.
+                if asked == .window, let slot = store.groupLinkClickSlot(url, from: id, clickModifiers: DesktopLittle.modifiers(held: held), clickAge: age) {
+                    openBehind(url, from: id, in: slot)
+                    return true
+                }
                 guard asked != .behind, asked != .split, asked != .download,
                       DesktopPeeks.opens(url, from: tab.url, shiftClick: asked == .window, newTab: asked == .newTab, held: held, age: age,
                                          fromPinned: store.isPinned(id), settings: settings) else { return false }

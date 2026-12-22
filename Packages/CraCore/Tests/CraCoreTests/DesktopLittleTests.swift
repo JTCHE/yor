@@ -95,6 +95,20 @@ import CoreGraphics
         #expect(link(.split, 3) == .splitWithTab)
     }
 
+    @Test func aMiddleClickInASplitAddsAPane() {
+        var settings = AppSettings()
+        func adds(_ asked: DesktopLittle.Asked = .behind, held: Int = 8, age: Double = 0.1, panes: Int = 2, limit: Int = 4, url: String = "https://a.example/") -> Bool {
+            DesktopLittle.middleClickAddsPane(url, asked, held: held, age: age, panes: panes, limit: limit, settings: settings)
+        }
+        #expect(!adds())
+        settings.splitMiddleClickAddsPane = true
+        #expect(adds())
+        // Ctrl-click and Ctrl-middle-click open behind too; Shift with the middle button, in front.
+        #expect(!adds(held: 1) && !adds(held: 9) && !adds(.newTab, held: 12) && !adds(held: 0))
+        #expect(!adds(age: -1) && !adds(age: 3) && !adds(panes: 1) && !adds(panes: 4) && !adds(url: "mailto:a@a.example"))
+        #expect(DesktopLittle.modifiers(held: 8) == 0 && DesktopLittle.tabLink("https://a.example/", .behind, held: 8, age: 0.1, settings: settings, incognito: false) == nil)
+    }
+
     @Test func theOpenInMenuListsTheTargetFirstOrLastAsTheMacDoes() {
         let spaces = ["A", "B", "C"].map {
             Space(id: UUID(), title: $0, emoji: "", theme: SpaceTheme.presets[0], favoritesContainerID: UUID(), pinnedContainerID: UUID(), todayContainerID: UUID(),

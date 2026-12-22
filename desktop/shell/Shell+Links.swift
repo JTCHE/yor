@@ -23,14 +23,27 @@ extension Shell {
         let tab = store.createTab(url: url, select: select, parent: slot?.parent, index: slot?.index, referrer: source).id
         if !select {
             if !standalone, grouped == nil, let source { store.linkOpenedUngrouped(tab, from: source) }
-            store.markUnread(tab, true)
-            let at = store.spaceID(ofItem: tab)
-            if let text = BackgroundTabToast.text(sidebarVisible: sidebarVisible, tabSpace: at, shownSpace: space, tabSpaceTitle: at.flatMap { store.space($0)?.title }) {
-                toast(text, shows: tab)
-            }
+            openedBehind(tab)
         }
         shared.holders[tab] = window
         return tab
+    }
+
+    private func openedBehind(_ tab: UUID) {
+        store.markUnread(tab, true)
+        let at = store.spaceID(ofItem: tab)
+        if let text = BackgroundTabToast.text(sidebarVisible: sidebarVisible, tabSpace: at, shownSpace: store.focusedSpaceID, tabSpaceTitle: at.flatMap { store.space($0)?.title }) {
+            toast(text, shows: tab)
+        }
+    }
+
+    /// openLinkTab(inBackground:inGroup:): a link's tab at `slot` in `source`'s group, loaded behind the page.
+    func openBehind(_ url: String, from source: UUID, in slot: LinkTabPlacement.Slot) {
+        let space = store.spaceID(ofItem: source) ?? store.focusedSpaceID
+        if !isStandalone(space), let existing = store.reusableTab(for: url, in: space, referrer: source, window: window) { return store.selectTab(existing, in: space, window: window) }
+        let tab = store.createTab(url: url, in: space, select: false, parent: slot.parent, index: slot.index, window: window, referrer: source).id
+        openedBehind(tab)
+        order("load", id: tab)
     }
 
     func isStandalone(_ space: UUID) -> Bool { store.isStandalone(window: window) || store.isStandalone(space: space) }

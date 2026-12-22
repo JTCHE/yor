@@ -63,6 +63,8 @@
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "third_party/blink/public/mojom/navigation/was_activated_option.mojom.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
+#include "third_party/blink/public/common/input/web_keyboard_event.h"
+#include "third_party/blink/public/common/input/web_mouse_event.h"
 #include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/aura/env.h"
@@ -344,8 +346,11 @@ class CraView::Page : public content::WebContentsObserver {
   // puts that tab back in front.
   std::optional<std::string> over;
   scoped_refptr<base::RefCountedMemory> picture;
-  // The last time a button went down in it, and the keys held then, as cra_shell_key has them.
+  // The last time a button went down in it.
   base::TimeTicks pressed;
+  // The same for a click or a Return, which opens a link as one does, until a link has it; and the keys held then, as
+  // cra_shell_key has them, 8 for the middle button.
+  base::TimeTicks clicked;
   int held = 0;
 
   void DidFinishNavigation(content::NavigationHandle* navigation) override {
@@ -381,11 +386,17 @@ class CraView::Page : public content::WebContentsObserver {
   void OnWebContentsFocused(content::RenderWidgetHost*) override { FocusPane(); }
   // The keyboard may be the interface's, and a click then brings no focus event.
   void DidGetUserInteraction(const blink::WebInputEvent& event) override {
-    if (event.GetType() == blink::WebInputEvent::Type::kMouseDown) {
+    const bool down = event.GetType() == blink::WebInputEvent::Type::kMouseDown;
+    if (down) {
       pressed = base::TimeTicks::Now();
+    }
+    if (down || (event.GetType() == blink::WebInputEvent::Type::kRawKeyDown &&
+                 static_cast<const blink::WebKeyboardEvent&>(event).windows_key_code == ui::VKEY_RETURN)) {
+      clicked = base::TimeTicks::Now();
       const int keys = event.GetModifiers();
       held = (keys & blink::WebInputEvent::kControlKey ? 1 : 0) | (keys & blink::WebInputEvent::kAltKey ? 2 : 0) |
-             (keys & blink::WebInputEvent::kShiftKey ? 4 : 0);
+             (keys & blink::WebInputEvent::kShiftKey ? 4 : 0) |
+             (down && static_cast<const blink::WebMouseEvent&>(event).button == blink::WebPointerProperties::Button::kMiddle ? 8 : 0);
     }
     if (event.GetType() == blink::WebInputEvent::Type::kMouseDown || event.GetType() == blink::WebInputEvent::Type::kTouchStart) {
       FocusPane();
@@ -1280,8 +1291,12 @@ bool CraView::OpensPeek(content::WebContents* source, const GURL& url, const std
     told.Set("title", how);
     told.Set("n", page->held);
     told.Set("on", keeps_opener);
-    told.Set("y", page->pressed.is_null() ? -1 : (base::TimeTicks::Now() - page->pressed).InSecondsF());
+    told.Set("y", page->clicked.is_null() ? -1 : (base::TimeTicks::Now() - page->clicked).InSecondsF());
     if (view->Send(Json(told))) {
+      // One click, one link.
+      if (Page* still = view->PageFor(source)) {
+        still->clicked = base::TimeTicks();
+      }
       return true;
     }
     view->peek_click_ = GURL();

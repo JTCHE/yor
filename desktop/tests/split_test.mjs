@@ -114,6 +114,13 @@ test("split_test", async () => {
   await real("tap Control_L+w");
   await until("which Ctrl+W closes", async () => (await names()).length === 3);
 
+  // With its switch, a middle click does too.
+  for (const command of [{ do: "openSettings", title: "views" }, { do: "setSetting", title: "splitMiddleClickAddsPane", url: "on" }, { do: "closeSettings" }]) await ui.eval(`window.craEngine.send(${JSON.stringify(JSON.stringify(command))})`);
+  await left.click("#go", "middle");
+  await until("a middle click on a link adds a pane", async () => (await names()).includes("Linked") && (await names()).length === 4);
+  await real("tap Control_L+w");
+  await until("which closes the same way", async () => (await names()).length === 3);
+
   // Chrome's own keys for a split, Alt+Shift+N, are Cra's Blank Window (windows_test.mjs).
   await real("tap Control_L+Alt_L+Shift_L+equal");
   await until("Add Split View's keys add a pane", () => ui.eval(`!!document.querySelector("[data-pane].empty")`));

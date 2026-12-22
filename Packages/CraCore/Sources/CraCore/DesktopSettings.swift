@@ -181,10 +181,10 @@ public enum DesktopSettings {
         case .behavior: [(nil, ["reuseExistingTabs", "sharedFavorites", "autoArchiveToast", "followSidebarOrderOnClose", "sidebarCloseDirection", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection",
                                 "recentTabsInCurrentSpace", "resetPinnedTabsOnLaunch", "loadPinnedTabsOnLaunch", "renamedPinnedTabsShowPage"]),
                          ("Videos", ["autoPictureInPicture", "autoPictureInPictureOnSpaceSwitch"])]
-        case .newTabs: [(nil, ["newTabsAtTop", "newFoldersAtTop", "newTabButtonAtTop", "backgroundTabsBelowCurrent", "groupCommandClickedLinks", "linksStayInPinnedFolders"])]
+        case .newTabs: [(nil, ["newTabsAtTop", "newFoldersAtTop", "newTabButtonAtTop", "backgroundTabsBelowCurrent", "groupCommandClickedLinks", "optionShiftClickOpensTabInGroup", "linksStayInPinnedFolders"])]
         case .views: [("Little Window", ["littleWindowOnOptionCommandClick", "openExternalLinksInLittleWindow", "littleWindowArchiveAfter"]),
                       ("Peek", ["peekOnShiftClick", "peekLinksToOtherSites", "peekInEveryTab", "peekExpandInSourceTab", "peekClosesOnBack"]),
-                      ("Split View", ["splitMorePanes", "splitGrid", "splitStacks"])]
+                      ("Split View", ["splitMiddleClickAddsPane", "splitMorePanes", "splitGrid", "splitStacks"])]
         case .privacy: [("Content blocking", ["blocksAdsAndTrackers", "adBlockingLevel", "blockCookieBanners", "blockLists"]),
                         ("Connection security", ["httpsOnly"]), ("Data", ["clearData"])]
         // DesktopProfiles has its cards.
@@ -268,6 +268,8 @@ public enum DesktopSettings {
         case "backgroundTabsBelowCurrent":
             .toggle("Open background tabs below the current tab", "Ctrl-clicked links open below the tab you’re reading.", \.backgroundTabsBelowCurrent)
         case "groupCommandClickedLinks": .toggle("Group links you Ctrl-click", "Ctrl-clicking a link puts both tabs in a folder.", \.groupCommandClickedLinks)
+        case "splitMiddleClickAddsPane":
+            .toggle("Middle-click a link in a split to add a pane", "Middle-click a link in a split to open a new pane.", \.splitMiddleClickAddsPane)
         case "splitMorePanes":
             .toggle("More than four panes in a split", "Up to \(SplitPaneLimit.more) panes in a split, not Arc’s four.", \.splitMorePanes)
         case "blocksAdsAndTrackers":
@@ -338,6 +340,8 @@ public enum DesktopSettings {
         case "autoPictureInPictureOnSpaceSwitch": .toggle("Also when you switch to another space", "", \.autoPictureInPictureOnSpaceSwitch)
         case "newTabsAtTop": .toggle("New tabs at the top", "A new tab goes above your other tabs instead of below them.", \.newTabsAtTop)
         case "newFoldersAtTop": .toggle("New folders at the top", "New folders go above your pinned tabs.", \.newFoldersAtTop)
+        case "optionShiftClickOpensTabInGroup":
+            .toggle("Alt+Shift-click opens tab in group", "Alt+Shift-click opens a link in the tab’s group, not a Peek.", \.optionShiftClickOpensTabInGroup)
         case "linksStayInPinnedFolders":
             .toggle("Keep links in pinned folders", "Links you open in a new tab from a pinned folder stay in that folder.", \.linksStayInPinnedFolders)
         default: nil

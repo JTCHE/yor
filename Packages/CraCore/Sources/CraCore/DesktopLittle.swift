@@ -98,6 +98,13 @@ public struct DesktopLittle: Equatable, Sendable {
         return keys.rawValue
     }
 
+    /// A link in a tab's page the engine means to open behind it, middle-clicked in a split: a new pane, with the switch on.
+    /// The engine tells the middle button among the keys.
+    public static func middleClickAddsPane(_ url: String, _ asked: Asked, held: Int, age: TimeInterval, panes: Int, limit: Int, settings: AppSettings) -> Bool {
+        asked == .behind && held & 8 != 0
+            && LinkSplitClick.middleClickAddsPane(url, enabled: settings.splitMiddleClickAddsPane, panes: panes, limit: limit, clickAge: age, modifiers: modifiers(held: held))
+    }
+
     /// How the engine means to open a clicked link.
     public enum Asked: String, Sendable { case link, newTab, window, behind, split, download }
 
