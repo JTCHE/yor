@@ -2,7 +2,12 @@ import CraCore
 import Foundation
 
 /// A Peek's page, for the engine to keep.
-struct PeekPage: Encodable { var id: UUID; var url: String }
+struct PeekPage: Encodable {
+    var id: UUID
+    var url: String
+    /// As ShellState.Row's: the profile of the page it opened from.
+    var profile: String?
+}
 
 /// The Peek on screen (LittleWindowController+Peek): its card, its buttons and where it moves from and to.
 struct PeekState: Encodable {

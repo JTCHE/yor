@@ -19,7 +19,7 @@ extension Shell {
         ReplacePinCommand.id, NewDocumentApp.commandID, "settings", "openExtensions", "clearCache", "clearCookies", "clearSiteData", "toggleToolbar",
         "revealTab", "openLibrary", "showArchive", "manageSpaces", "newWindow", "newIncognitoWindow", "newBlankWindow",
         "promoteLittleWindow", "littleWindowOpenInMenu", "newLittleWindow", "closeLittleWindows", OpenTabInLittleWindow.action,
-        "importData", "pictureInPicture",
+        "importData", "pictureInPicture", "newProfile", "changeProfile",
     ]
 
     /// Whether this app has the command yet: one that would do nothing isn't listed and leaves its keys to the page.
@@ -121,6 +121,7 @@ extension Shell {
         case "newWindow": shared.newWindow(from: self)
         case "newIncognitoWindow": shared.newWindow(incognito: true, from: self)
         case "newLittleWindow": shared.openLittle(nil, from: self)
+        case "newProfile", "changeProfile": if !store.isStandalone(window: window) { profileDialog = .init(change: id == "changeProfile", space: space) }
         case "closeLittleWindows": for shell in shared.littles { shell.closeLittle() }
         case OpenTabInLittleWindow.action:
             if let item = current.flatMap(store.item), OpenTabInLittleWindow.opens(tabHasPage: item.isTab && !item.isEmptyTab, littleWindowInFront: false), let url = item.tab?.url {

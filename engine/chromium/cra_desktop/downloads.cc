@@ -52,6 +52,19 @@ void Tell(Profile* profile, base::DictValue command) {
   ShellLibrary::Get().Send(CraView::AnyOf(profile), base::WriteJson(command).value_or("{}"));
 }
 
+// Room for a profile's downloads between its first number and the next profile's.
+constexpr int kNumbers = 10'000'000;
+
+std::map<int, Downloads*>& Numbered() {
+  static base::NoDestructor<std::map<int, Downloads*>> all;
+  return *all;
+}
+
+int NextFirst() {
+  static int next = 0;
+  return kNumbers * next++;
+}
+
 }  // namespace
 
 // static
@@ -65,12 +78,21 @@ std::shared_ptr<Downloads> Downloads::For(Profile* profile) {
   return one;
 }
 
-Downloads::Downloads(Profile* profile) : profile_(profile), notifier_(profile->GetDownloadManager(), this) {
+Downloads::Downloads(Profile* profile) : profile_(profile), first_(NextFirst()), notifier_(profile->GetDownloadManager(), this) {
+  Numbered()[first_] = this;
   // Chrome's own card for a download hangs from its toolbar, which is hidden.
   profile->GetPrefs()->SetBoolean(prefs::kDownloadBubblePartialViewEnabled, false);
 }
 
-Downloads::~Downloads() = default;
+Downloads::~Downloads() {
+  Numbered().erase(first_);
+}
+
+// static
+bool Downloads::RunIn(Downloads& own, const std::string& verb, int n, const std::string* text) {
+  const auto found = Numbered().find(n / kNumbers * kNumbers);
+  return (text || found == Numbered().end() ? own : *found->second).Run(verb, n, text);
+}
 
 void Downloads::OnDownloadCreated(content::DownloadManager* manager, DownloadItem* item) {
   if (item->GetState() == DownloadItem::IN_PROGRESS && DownloadItemModel(item).ShouldShowInUi()) {
@@ -97,7 +119,7 @@ void Downloads::OnDownloadUpdated(content::DownloadManager* manager, DownloadIte
   }
   Tell(profile_, std::move(told)
            .Set("do", "download")
-           .Set("n", static_cast<int>(item->GetId()))
+           .Set("n", NumberOf(*item))
            .Set("state", state)
            .Set("title", item->GetFileNameToReportUser().AsUTF8Unsafe())
            .Set("path", item->GetTargetFilePath().AsUTF8Unsafe())
@@ -108,7 +130,7 @@ void Downloads::OnDownloadUpdated(content::DownloadManager* manager, DownloadIte
 
 void Downloads::OnDownloadRemoved(content::DownloadManager* manager, DownloadItem* item) {
   running_.erase(item->GetId());
-  Tell(profile_, base::DictValue().Set("do", "downloadRemoved").Set("n", static_cast<int>(item->GetId())));
+  Tell(profile_, base::DictValue().Set("do", "downloadRemoved").Set("n", NumberOf(*item)));
 }
 
 bool Downloads::Run(const std::string& verb, int n, const std::string* text) {
@@ -138,7 +160,7 @@ bool Downloads::Run(const std::string& verb, int n, const std::string* text) {
     return false;
   }
   content::DownloadManager* manager = notifier_.GetManager();
-  DownloadItem* item = manager ? manager->GetDownload(static_cast<uint32_t>(n)) : nullptr;
+  DownloadItem* item = manager ? manager->GetDownload(static_cast<uint32_t>(n - first_)) : nullptr;
   if (!item) {
     return true;
   }

@@ -1,5 +1,5 @@
 // The sidebar's menus, in the Mac's order and words (SidebarMenus.swift). What isn't here yet has no row.
-import type { Command, Download, PaneMenuRow, PaneState, Row, Space } from "./host";
+import type { Command, Download, PaneMenuRow, PaneState, Profile, Row, Space } from "./host";
 
 export type MenuItem = { title: string; run?: Command; off?: boolean; on?: boolean; note?: true; /** Opens the icon picker at what shows this one's icon: in the dock, a card or the sidebar. */ icon?: { id: string; at: "sidebar" | "dock" | "card" }; under?: MenuItem[] } | "line";
 
@@ -75,11 +75,13 @@ export function folderMenu(row: Row, space: Space, spaces: Space[]): MenuItem[] 
 }
 
 /** `alone`: an incognito or Blank Window's space (SpaceMenuLayout), beside no others. */
-export const spaceMenu = (space: Space, spaces: Space[], alone = false, at: "sidebar" | "dock" | "card" = "sidebar"): MenuItem[] => alone ? [
+export const spaceMenu = (space: Space, spaces: Space[], alone = false, at: "sidebar" | "dock" | "card" = "sidebar", profiles: Profile[] = []): MenuItem[] => alone ? [
   { title: "Change Space Icon…", icon: { id: space.id, at } }, { title: "Rename Space…", run: act(space.id, "rename") }, { title: "Edit Theme Color…", run: { do: "openTheme", id: space.id } }, "line",
   { title: "New Folder", run: act(space.id, "newFolder") },
 ] : [
   { title: "Change Space Icon…", icon: { id: space.id, at } }, { title: "Rename Space…", run: act(space.id, "rename") }, { title: "Edit Theme Color…", run: { do: "openTheme", id: space.id } }, "line",
+  { title: "Set Profile", under: [...profiles.map((p): MenuItem => ({ title: p.name, on: p.id === space.profile, run: { do: "setProfile", id: space.id, ...(p.id ? { title: p.id } : {}) } })), "line",
+    { title: "New Profile…", run: { do: "profileDialog", on: true, id: space.id } }] }, "line",
   { title: "New Folder", run: act(space.id, "newFolder") }, { title: "New Space…", run: { do: "perform", title: "newSpace" } }, "line",
   { title: "Delete Space…", off: spaces.length < 2, run: act(space.id, "delete") },
 ];

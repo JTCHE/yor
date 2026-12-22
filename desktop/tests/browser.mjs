@@ -3,7 +3,7 @@
 // the pictures>.
 import { spawn, execFileSync } from "node:child_process";
 import { createServer } from "node:http";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 
 
 export const out = process.argv[3];
@@ -33,6 +33,9 @@ const server = createServer((q, r) => {
 }).listen(0, "127.0.0.1");
 await new Promise((done) => server.once("listening", done));
 export const site = `http://127.0.0.1:${server.address().port}`;
+
+/** A profile besides Default has its folder. */
+export const existsProfile = () => readdirSync(`${out}/data/Chromium`).some((name) => name.startsWith("Profile "));
 
 export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 let step = "";

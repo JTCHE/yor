@@ -120,6 +120,50 @@ EDITS = [
      "    contents_views.push_back(inactive_contents_view);\n  }\n  for (views::View* child : children()) {\n"
      "    if (auto* pane = views::AsViewClass<ContentsWebView>(child)) {\n      contents_views.push_back(pane);\n    }\n  }\n"
      "  return contents_views;\n"),
+    # A page of another profile is in a Chrome window out of sight, and what Chrome shows for it in the one it is seen in.
+    (FRAME + "contents_web_view.cc", '#include "chrome/browser/ui/views/frame/contents_web_view.h"\n',
+     '#include "chrome/browser/ui/views/frame/contents_web_view.h"\n' + INCLUDE),
+    (FRAME + "contents_web_view.cc", "void ContentsWebView::SetWebContents(content::WebContents* web_contents) {\n",
+     "void ContentsWebView::SetWebContents(content::WebContents* web_contents) {\n"
+     "  if (web_contents && cra_desktop::g_out_of_sight && cra_desktop::g_out_of_sight(this)) {\n    return;\n  }\n"),
+    (FRAME + "find_bar_owner_views.cc", '#include "chrome/browser/ui/views/frame/find_bar_owner_views.h"\n',
+     '#include "chrome/browser/ui/views/frame/find_bar_owner_views.h"\n' + INCLUDE),
+    (FRAME + "find_bar_owner_views.cc", "FindBarOwnerViews::FindBarOwnerViews(BrowserView* browser_view,\n",
+     "namespace {\nBrowserView* InSight(BrowserView* view) {\n"
+     "  BrowserWindowInterface* front = cra_desktop::g_front ? cra_desktop::g_front(view->browser()) : nullptr;\n"
+     "  return front ? BrowserView::GetBrowserViewForBrowser(front) : view;\n}\n}  // namespace\n\n"
+     "FindBarOwnerViews::FindBarOwnerViews(BrowserView* browser_view,\n"),
+    (FRAME + "find_bar_owner_views.cc", "  return browser_view_->GetWidget();\n", "  return InSight(browser_view_)->GetWidget();\n"),
+    (FRAME + "find_bar_owner_views.cc", "  return browser_view_->GetFindBarBoundingBox();\n", "  return InSight(browser_view_)->GetFindBarBoundingBox();\n"),
+    (FRAME + "find_bar_owner_views.cc", "  return browser_view_->bounds();\n", "  return InSight(browser_view_)->bounds();\n"),
+    (FRAME + "find_bar_owner_views.cc", "  return browser_view_->GetWidgetForAnchoring();\n", "  return InSight(browser_view_)->GetWidgetForAnchoring();\n"),
+    # Its find bar is that window's child, and goes before it does.
+    ("chrome/browser/ui/find_bar/find_bar_controller.h", "  bool HasFindBar() const { return find_bar_ != nullptr; }\n",
+     "  bool HasFindBar() const { return find_bar_ != nullptr; }\n\n  // Until it is asked for again.\n"
+     "  void DropFindBar();\n"),
+    ("chrome/browser/ui/find_bar/find_bar_controller.cc", "FindBarController::~FindBarController() {\n",
+     "void FindBarController::DropFindBar() {\n  if (!find_bar_) {\n    return;\n  }\n  ChangeWebContents(nullptr);\n  find_bar_platform_helper_.reset();\n  find_bar_.reset();\n}\n\n"
+     "FindBarController::~FindBarController() {\n"),
+    (FRAME + "browser_view.cc", "WebContentsModalDialogHost* BrowserView::GetWebContentsModalDialogHost() {\n",
+     "WebContentsModalDialogHost* BrowserView::GetWebContentsModalDialogHost() {\n"
+     "  if (BrowserWindowInterface* front = cra_desktop::g_front ? cra_desktop::g_front(browser_.get()) : nullptr) {\n"
+     "    return GetBrowserViewForBrowser(front)->GetWebContentsModalDialogHost();\n  }\n"),
+    (FRAME + "browser_view.cc", "WebContentsModalDialogHost* BrowserView::GetWebContentsModalDialogHostFor(\n    content::WebContents* web_contents) {\n",
+     "WebContentsModalDialogHost* BrowserView::GetWebContentsModalDialogHostFor(\n    content::WebContents* web_contents) {\n"
+     "  if (BrowserWindowInterface* front = cra_desktop::g_front ? cra_desktop::g_front(browser_.get()) : nullptr) {\n"
+     "    return GetBrowserViewForBrowser(front)->GetWebContentsModalDialogHostFor(web_contents);\n  }\n"),
+    (FRAME + "browser_view.cc", "bool BrowserView::IsFullscreen() const {\n",
+     "bool BrowserView::IsFullscreen() const {\n"
+     "  if (BrowserWindowInterface* front = cra_desktop::g_front ? cra_desktop::g_front(browser_.get()) : nullptr) {\n"
+     "    return GetBrowserViewForBrowser(front)->IsFullscreen();\n  }\n"),
+    (FRAME + "browser_view.cc", "void BrowserView::ProcessFullscreen(bool fullscreen, const int64_t display_id) {\n",
+     "void BrowserView::ProcessFullscreen(bool fullscreen, const int64_t display_id) {\n"
+     "  if (BrowserWindowInterface* front = cra_desktop::g_front ? cra_desktop::g_front(browser_.get()) : nullptr) {\n"
+     "    GetBrowserViewForBrowser(front)->ProcessFullscreen(fullscreen, display_id);\n    FullscreenStateChanged();\n    return;\n  }\n"),
+    (FRAME + "browser_view.cc", "void BrowserView::Activate() {\n",
+     "void BrowserView::Activate() {\n"
+     "  if (BrowserWindowInterface* front = cra_desktop::g_front ? cra_desktop::g_front(browser_.get()) : nullptr) {\n"
+     "    GetBrowserViewForBrowser(front)->Activate();\n    return;\n  }\n"),
     # Cra's windows: where each was, and their pages go to another as one closes.
     (FRAME + "browser_view.cc", "  chrome::GetSavedWindowBoundsAndShowState(browser_.get(), bounds, show_state);\n",
      "  chrome::GetSavedWindowBoundsAndShowState(browser_.get(), bounds, show_state);\n"

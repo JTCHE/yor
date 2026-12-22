@@ -19,6 +19,7 @@ namespace cra_desktop {
 struct Tabs {
   std::map<std::string, std::string> urls;  // by tab id, in every space
   std::set<std::string> muted = {};
+  std::map<std::string, std::string> profiles = {};  // the Chromium folder a tab's page loads in, when not Default's
   std::string shown = {};
   std::vector<std::string> panes = {};  // the split's on screen, `shown` too; none for a page alone
   std::string peek = {};  // the Peek on screen over them; every Peek's address is in `urls`
@@ -36,6 +37,29 @@ inline void LeaveElsewhere(Tabs& tabs, const std::set<std::string>& elsewhere) {
     tabs.shown.clear();
   }
   std::erase_if(tabs.panes, [&](const std::string& id) { return elsewhere.contains(id); });
+}
+
+// The folder of `id`'s page. One that could lead out of the data folder is none of Cra's: Default's instead.
+inline std::string ProfileOf(const Tabs& tabs, const std::string& id) {
+  constexpr std::string_view kDefault = "Default";
+  const auto found = tabs.profiles.find(id);
+  if (found == tabs.profiles.end() || found->second.empty() || found->second.starts_with('.') ||
+      found->second.find_first_of("/\\:") != std::string::npos) {
+    return std::string(kDefault);
+  }
+  return found->second;
+}
+
+// The pages, by tab with the folder each is in, whose tab is another profile's now: a page can't change profile, so it
+// loads again there.
+inline std::vector<std::string> Reprofiled(const Tabs& tabs, const std::map<std::string, std::string>& open) {
+  std::vector<std::string> moved;
+  for (const auto& [id, folder] : open) {
+    if (tabs.urls.contains(id) && ProfileOf(tabs, id) != folder) {
+      moved.push_back(id);
+    }
+  }
+  return moved;
 }
 
 // What to do to the pages that are `open`. A tab gets its page when it is first shown, as on the Mac: a sidebar of a

@@ -22,6 +22,7 @@
   import { drag, endDrag } from "./TabRow.svelte";
   import Dialog from "./Dialog.svelte";
   import Permission from "./Permission.svelte";
+  import ProfileDialog from "./ProfileDialog.svelte";
   import SiteControls from "./SiteControls.svelte";
   import Import from "./Import.svelte";
   import Settings from "./Settings.svelte";
@@ -130,7 +131,7 @@
   const panes = $derived(shell?.panes);
   const away = (id: string) => shell?.elsewhere.includes(id) ?? false;
   const colours = $derived(space && coloursOf(space));
-  const over = $derived(!!shell?.bar || !!menu || !!picking || !!shell?.makingSpace || !!shell?.settings || !!shell?.importing || !!shell?.dialog || !!shell?.switcher || !!shell?.theme || !!shell?.siteControls || !!shell?.ring || !!shell?.little?.menu || !!shell?.little?.extensionsOpen);
+  const over = $derived(!!shell?.bar || !!menu || !!picking || !!shell?.makingSpace || !!shell?.settings || !!shell?.importing || !!shell?.dialog || !!shell?.profileDialog || !!shell?.switcher || !!shell?.theme || !!shell?.siteControls || !!shell?.ring || !!shell?.little?.menu || !!shell?.little?.extensionsOpen);
   /** Everything but the page's place: the page shows through when the interface is in front, and never blinks as it comes or goes. */
   const holes = $derived.by(() => {
     if (!row || !hole) return undefined;
@@ -364,6 +365,7 @@
     {#if shell.siteControls}<SiteControls controls={shell.siteControls} sidebar={beside} width={column + off} {send} open={(items, x, y) => (menu = { items, x, y })} />{/if}
     {#if menu}<Menu {...menu} {send} pick={pickIcon} close={() => (menu = undefined)} />{/if}
     {#if picking && picked}<IconPicker {...picking} {...picked} {send} close={() => (picking = undefined)} />{/if}
+    {#if shell.profileDialog}<ProfileDialog asked={shell.profileDialog} spaces={shell.spaces} profiles={shell.profiles ?? []} {send} />{/if}
     {#if shell.dialog}{#key shell.dialog.title}<Dialog dialog={shell.dialog} {send} />{/key}{/if}
     {#if shell.toast}{#key shell.toast.n}<output {@attach cover()} in:fade={{ duration: 120 }} out:fade={{ duration: 180 }}>{#if shell.toast.tab}<button onclick={() => send({ do: "library", title: "view", id: shell!.toast!.tab })}>{shell.toast.text}</button>{:else}{shell.toast.text}{/if}</output>{/key}{/if}
   </div>

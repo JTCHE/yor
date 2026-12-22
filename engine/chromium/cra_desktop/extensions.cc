@@ -102,8 +102,17 @@ void Extensions::Changed() {
   }
 }
 
+void Extensions::Show() {
+  told_.clear();
+  Changed();
+}
+
 void Extensions::Tell() {
   telling_ = false;
+  CraView* view = CraView::ShowingFor(browser_);
+  if (!view || !view->ShowsPagesOf(browser_)) {
+    return;
+  }
   if (!model_ || !model_->actions_initialized()) {
     return;
   }
@@ -132,8 +141,7 @@ void Extensions::Tell() {
   std::string json = base::WriteJson(base::DictValue().Set("do", "extensions").Set("extensions", std::move(rows))).value_or("");
   if (json != told_) {
     told_ = json;
-    CraView* view = CraView::ForBrowser(browser_);
-    ShellLibrary::Get().Send(view ? view->window() : "", json);
+    ShellLibrary::Get().Send(view->window(), json);
   }
 }
 

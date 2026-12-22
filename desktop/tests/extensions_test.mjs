@@ -2,6 +2,7 @@
 import { go, page, pages, picture, quit, real, sleep, start, target, test, until } from "./browser.mjs";
 
 pages["/one"] = `<title>Page One</title><h1>One</h1>`;
+pages["/two"] = `<title>Page Two</title><h1>Two</h1>`;
 const folder = new URL("extension", import.meta.url).pathname;
 
 test("extensions_test", async () => {
@@ -52,5 +53,32 @@ test("extensions_test", async () => {
   picture("remove");
   await real("tap Return");
   await until("and it is gone", async () => !(await target((url) => url.endsWith("/worker.js"))));
+
+  // Another profile has its own: the one removed here is still there, and its popup sees that profile's page.
+  const send = (command) => ui.eval(`craEngine.send(${JSON.stringify(JSON.stringify(command))})`);
+  const lists = (there) => ui.eval(`(() => { if (!document.querySelector(".popover .more")) { document.querySelector(".sites")?.click(); return false; } return !!${tile} === ${there}; })()`);
+  await send({ do: "createSpace", title: "Work", emoji: "💼" });
+  await until("a second space", () => ui.eval(`document.querySelector("h1").textContent.includes("Work")`));
+  const work = await ui.eval(`[...document.querySelectorAll("footer .space")].at(-1).dataset.icon.split(" ")[1]`);
+  await send({ do: "newProfile", title: "Office", ids: [work] });
+  await sleep(500);
+  await real("tap Control_L+t");
+  await go(ui, "/two");
+  await page("/two");
+  await until("the second profile lists its own", () => lists(true));
+  await sleep(300);
+  picture("second-profile");
+  const there = await ui.eval(`(() => { const r = ${tile}.getBoundingClientRect(); return [r.x + r.width / 2 + screenX + (outerWidth - innerWidth) / 2, r.y + r.height / 2 + screenY + (outerHeight - innerHeight) / 2].map(Math.round); })()`);
+  await real(`click ${there[0]} ${there[1]}`);
+  const second = await until("its popup opens too", () => target((url) => url.endsWith("/popup.html")));
+  await sleep(700);
+  picture("second-popup");
+  await until("on the second profile's tab", async () => (await second.eval("document.querySelector('#tab').textContent")) === "Page Two");
+  await real("tap Escape");
+  const first = await ui.eval(`document.querySelector("footer .space").dataset.icon.split(" ")[1]`);
+  await send({ do: "focusSpace", id: first });
+  await page("/one");
+  await sleep(500);
+  await until("the first still has none", () => lists(false));
   await quit();
 });

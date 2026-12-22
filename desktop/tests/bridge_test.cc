@@ -37,6 +37,12 @@ int main() {
   peeking.urls["waiting"] = "https://waiting.test";
   Expect(PlanPages(peeking, {"a"}).load == Ids{"p"} && PlanPages(peeking, {"a", "p", "waiting"}).close.empty(), "a Peek loads over its tab, and one of another tab waits");
 
+  const Tabs profiles{.urls = tabs.urls, .profiles = {{"a", "Profile 7"}, {"b", "../../secret"}, {"c", ".."}}};
+  Expect(ProfileOf(profiles, "a") == "Profile 7" && ProfileOf(profiles, "z") == "Default", "a tab's profile, and Default without one");
+  Expect(ProfileOf(profiles, "b") == "Default" && ProfileOf(profiles, "c") == "Default", "never a folder out of Cra's");
+  Expect(Reprofiled(profiles, {{"a", "Default"}, {"b", "Default"}}) == Ids{"a"}, "a page whose space changed profile loads again");
+  Expect(Reprofiled(profiles, {{"a", "Profile 7"}, {"gone", "Profile 7"}}).empty(), "one in its profile stays, a closed tab's is none of this");
+
   Tabs away = split;
   LeaveElsewhere(away, {"b", "other"});
   Expect(away.shown == "a" && away.panes == Ids{"a", "empty"}, "a pane whose page another window has isn't loaded");

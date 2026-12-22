@@ -35,6 +35,9 @@ class Extensions : public ToolbarActionsModel::Observer {
   // Tells the shell soon, and once for all that changes until then: an extension, or the shown page.
   void Changed();
 
+  // The window shows a page of this browser's again: the shell has another profile's until told.
+  void Show();
+
   // Whether the popup now opening is for a click in the Site Control Center, not a shortcut or the extension's own doing.
   bool TakeClicked();
 

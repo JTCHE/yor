@@ -20,7 +20,12 @@
 #include "chrome/browser/download/download_core_service.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/profiles/profile_manager.h"
+#include "chrome/browser/ui/browser_window/public/create_browser_window.h"
+#include "chrome/browser/ui/browser_window.h"
+#include "chrome/browser/ui/find_bar/find_bar_controller.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/browser_commands.h"
@@ -110,6 +115,9 @@ void ReadRows(const base::DictValue& space, std::string_view list, Tabs& tabs) {
       if (row->FindBool("muted").value_or(false)) {
         tabs.muted.insert(*id);
       }
+      if (const std::string* profile = row->FindString("profile")) {
+        tabs.profiles[*id] = *profile;
+      }
     }
   }
 }
@@ -143,7 +151,11 @@ std::optional<Tabs> ReadTabs(const base::DictValue& state) {
   }
   if (const base::ListValue* peeks = state.FindList("peeks")) {
     for (const base::Value& peek : *peeks) {
-      tabs.urls[*peek.GetDict().FindString("id")] = *peek.GetDict().FindString("url");
+      const std::string& id = *peek.GetDict().FindString("id");
+      tabs.urls[id] = *peek.GetDict().FindString("url");
+      if (const std::string* profile = peek.GetDict().FindString("profile")) {
+        tabs.profiles[id] = *profile;
+      }
     }
   }
   if (const base::DictValue* peek = state.FindDict("peek")) {
@@ -278,6 +290,16 @@ bool ClickCarriesOver(const url::Origin& from, const GURL& to) {
   return (from.scheme() == "http" || from.scheme() == "https") && to.SchemeIsHTTPOrHTTPS() &&
          (from.host() == to.host() ||
           net::registry_controlled_domains::SameDomainOrHost(to, from, INCLUDE_PRIVATE_REGISTRIES));
+}
+
+// A side's window is being made, and Chrome asks what kind it is.
+bool g_making_side = false;
+
+std::string FolderOf(Profile* profile) {
+  return profile->GetOriginalProfile()->GetBaseName().AsUTF8Unsafe();
+}
+std::string FolderOf(content::WebContents* contents) {
+  return FolderOf(Profile::FromBrowserContext(contents->GetBrowserContext()));
 }
 
 std::string Json(const base::DictValue& value) {
@@ -502,6 +524,7 @@ CraView::CraView(BrowserWindowInterface* browser)
 }
 
 CraView::~CraView() {
+  CloseSides();
   if (model_) {
     model_->RemoveObserver(this);
   }
@@ -518,6 +541,156 @@ CraView* CraView::ForBrowser(const BrowserWindowInterface* browser) {
 }
 
 // static
+CraView* CraView::ShowingFor(const BrowserWindowInterface* browser) {
+  const auto found = std::ranges::find_if(CraWindows(), [&](CraView* view) {
+    return view->browser_ == browser ||
+           std::ranges::any_of(view->sides_, [&](const auto& side) { return side.second->browser == browser; });
+  });
+  return found == CraWindows().end() ? nullptr : *found;
+}
+
+// static
+bool CraView::MakingSide() {
+  return g_making_side;
+}
+
+// static
+bool CraView::IsOutOfSight(const views::View* view) {
+  const views::Widget* widget = view->GetWidget();
+  return widget && std::ranges::any_of(CraWindows(), [&](CraView* window) {
+    return std::ranges::any_of(window->sides_, [&](const auto& side) {
+      return side.second->browser && side.second->browser->GetWindow()->GetNativeWindow() == widget->GetNativeWindow();
+    });
+  });
+}
+
+CraView::Side::Side(BrowserWindowInterface* browser)
+    : browser(browser), model(browser->GetTabStripModel()), downloads(Downloads::For(browser->GetProfile())), extensions(browser) {}
+CraView::Side::~Side() = default;
+
+bool CraView::IsOwn(const std::string& folder) const {
+  // An incognito window has the one profile.
+  return browser_->GetProfile()->IsOffTheRecord() || FolderOf(browser_->GetProfile()) == folder;
+}
+
+CraView::Side* CraView::SideFor(const std::string& folder) {
+  if (const auto found = sides_.find(folder); found != sides_.end()) {
+    return found->second.get();
+  }
+  ProfileManager* profiles = g_browser_process->profile_manager();
+  Profile* profile = profiles->GetProfileByPath(profiles->user_data_dir().AppendASCII(folder));
+  if (!profile) {
+    LoadProfile(folder);
+    return nullptr;
+  }
+  StartBlocking(profile);
+  BrowserWindowCreateParams params(*profile, /*from_user_gesture=*/false);
+  params.omit_from_session_restore = true;
+  params.should_trigger_session_restore = false;
+  BrowserWindowInterface* browser = nullptr;
+  {
+    base::AutoReset<bool> making(&g_making_side, true);
+    browser = CreateBrowserWindow(std::move(params));
+  }
+  if (!browser) {
+    return nullptr;
+  }
+  Side* side = (sides_[folder] = std::make_unique<Side>(browser)).get();
+  side->model->AddObserver(this);
+  side->blank = AddPage(*side->model, "about:blank", /*show=*/true);
+  return side;
+}
+
+void CraView::LoadProfile(const std::string& folder) {
+  if (!loading_.insert(folder).second) {
+    return;
+  }
+  ProfileManager* profiles = g_browser_process->profile_manager();
+  profiles->CreateProfileAsync(profiles->user_data_dir().AppendASCII(folder),
+                               base::BindOnce(
+                                   [](base::WeakPtr<CraView> self, const std::string& folder, Profile* profile) {
+                                     if (!profile) {
+                                       LOG(ERROR) << "Cra: the profile " << folder << " can't be opened";
+                                     } else if (self) {
+                                       self->loading_.erase(folder);
+                                       // Not from inside the profile manager's own call.
+                                       base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+                                           FROM_HERE, base::BindOnce(&CraView::ShowShellTabs, self));
+                                     }
+                                   },
+                                   weak_factory_.GetWeakPtr(), folder));
+}
+
+void CraView::DropFindBars() {
+  for (const auto& [folder, side] : sides_) {
+    if (FindBarController* find = side->model ? FindBarController::From(side->browser) : nullptr) {
+      find->DropFindBar();
+    }
+  }
+}
+
+void CraView::OnWidgetDestroying(views::Widget* widget) {
+  DropFindBars();
+}
+
+void CraView::CloseSides() {
+  side_page_ = nullptr;
+  for (auto& [folder, side] : std::exchange(sides_, {})) {
+    if (!side->model) {
+      continue;
+    }
+    side->model->RemoveObserver(this);
+    std::erase_if(pages_, [&](const auto& page) { return side->model->GetIndexOfWebContents(page.first) != TabStripModel::kNoTab; });
+    // This window may be going inside a call of Chrome's about all of them.
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce([](base::WeakPtr<BrowserWindowInterface> browser) {
+          if (browser) {
+            browser->GetWindow()->Close();
+          }
+        }, side->browser->GetWeakPtr()));
+  }
+}
+
+TabStripModel* CraView::StripOf(content::WebContents* contents) {
+  if (model_ && model_->GetIndexOfWebContents(contents) != TabStripModel::kNoTab) {
+    return model_;
+  }
+  for (const auto& [folder, side] : sides_) {
+    if (side->model && side->model->GetIndexOfWebContents(contents) != TabStripModel::kNoTab) {
+      return side->model;
+    }
+  }
+  return nullptr;
+}
+
+bool CraView::IsBlank(content::WebContents* contents) const {
+  return contents == blank_ || std::ranges::any_of(sides_, [&](const auto& side) { return side.second->blank == contents; });
+}
+
+content::WebContents* CraView::Shown() const {
+  return side_page_ ? side_page_.get() : model_ ? model_->GetActiveWebContents() : nullptr;
+}
+
+BrowserWindowInterface* CraView::ShownBrowser() {
+  for (const auto& [folder, side] : sides_) {
+    if (side_page_ && side->model && side->model->GetIndexOfWebContents(side_page_) != TabStripModel::kNoTab) {
+      return side->browser;
+    }
+  }
+  return browser_;
+}
+
+Extensions& CraView::ShownExtensions() {
+  BrowserWindowInterface* shown = ShownBrowser();
+  for (const auto& [folder, side] : sides_) {
+    if (side->browser == shown) {
+      return side->extensions;
+    }
+  }
+  return extensions_;
+}
+
+// static
 CraView* CraView::FromInterface(content::WebContents* contents) {
   const auto found = std::ranges::find_if(CraWindows(), [&](CraView* view) { return view->web_contents() == contents; });
   return found == CraWindows().end() ? nullptr : *found;
@@ -530,7 +703,10 @@ bool CraView::TakesProfile(Profile* profile) {
 
 // static
 std::string CraView::AnyOf(Profile* profile) {
-  const auto found = std::ranges::find_if(CraWindows(), [&](CraView* view) { return view->browser_->GetProfile() == profile; });
+  const auto found = std::ranges::find_if(CraWindows(), [&](CraView* view) {
+    return view->browser_->GetProfile() == profile ||
+           std::ranges::any_of(view->sides_, [&](const auto& side) { return side.second->model && side.second->model->profile() == profile; });
+  });
   return found == CraWindows().end() ? "" : (*found)->window_;
 }
 
@@ -630,6 +806,7 @@ void CraView::AddedToWidget() {
 }
 
 void CraView::RemovedFromWidget() {
+  DropFindBars();
   widget_.Reset();
   frame_timer_.Stop();
   FollowPointer(false);
@@ -733,7 +910,7 @@ void CraView::OnInterfaceMessage(const std::string& json) {
   } else if (*verb == "zoomWindow") {
     chrome::ExecuteCommand(browser_, GetWidget()->IsMaximized() ? IDC_RESTORE_WINDOW : IDC_MAXIMIZE_WINDOW);
   } else if (const auto chrome_command = kEngineCommands.find(*verb); chrome_command != kEngineCommands.end()) {
-    chrome::ExecuteCommand(browser_, chrome_command->second);
+    chrome::ExecuteCommand(verb->ends_with("Window") ? browser_.get() : ShownBrowser(), chrome_command->second);
   } else if (!Send(json)) {
     LOG(WARNING) << "Cra: the shell refused " << *verb;
   }
@@ -815,7 +992,7 @@ bool CraView::OnKey(const input::NativeWebKeyboardEvent& event, bool unhandled) 
     return false;
   }
   // Escape leaves a page's full screen before anything of Cra's.
-  if (event.windows_key_code == ui::VKEY_ESCAPE && model_ && model_->GetActiveWebContents() && model_->GetActiveWebContents()->IsFullscreen()) {
+  if (event.windows_key_code == ui::VKEY_ESCAPE && Shown() && Shown()->IsFullscreen()) {
     return false;
   }
   const int modifiers = event.GetModifiers();
@@ -927,7 +1104,7 @@ void CraView::RunOrder(const std::string& json) {
   } else if (*verb == "allowPermission" || *verb == "denyPermission") {
     AnswerPermission(run->FindInt("n").value_or(0), *verb == "allowPermission");
   } else if (*verb == "searchHistory" && text) {
-    SearchHistory(browser_->GetProfile(), *text, run->FindInt("n").value_or(0),
+    SearchHistory(ShownBrowser()->GetProfile(), *text, run->FindInt("n").value_or(0),
                   base::BindOnce(
                       [](const std::string& window, const std::string& id, base::ListValue rows) {
                         ShellLibrary::Get().Send(
@@ -935,7 +1112,7 @@ void CraView::RunOrder(const std::string& json) {
                       },
                       window_, id));
   } else if (*verb == "deleteHistory" && text) {
-    DeleteHistoryURL(browser_->GetProfile(), *text);
+    DeleteHistoryURL(ShownBrowser()->GetProfile(), *text);
   } else if (*verb == "load") {
     const std::optional<base::DictValue> state = ShellState();
     const std::optional<Tabs> tabs = state ? ReadTabs(*state) : std::nullopt;
@@ -945,7 +1122,8 @@ void CraView::RunOrder(const std::string& json) {
     }
   } else if (!id.empty() && RunOn(ContentsOf(id), *verb)) {
   } else if (const auto command = kEngineCommands.find(*verb); command != kEngineCommands.end()) {
-    chrome::ExecuteCommand(browser_, command->second);
+    // The page's own go to its browser; the window's are this one's.
+    chrome::ExecuteCommand(verb->ends_with("Window") ? browser_.get() : ShownBrowser(), command->second);
   } else if (*verb == "clearData" && text) {
     if (Page* page = PageFor(id)) {
       ClearSiteData(page->web_contents(), *text);
@@ -954,7 +1132,7 @@ void CraView::RunOrder(const std::string& json) {
     RequestFocus();
   } else if (*verb == "focusPage") {
     if (!ShowsBlank() && !overlay_ && GetWidget()->IsActive()) {
-      model_->GetActiveWebContents()->Focus();
+      Shown()->Focus();
     }
   } else if (*verb == "setSearchEngine" && text) {
     if (std::optional<base::DictValue> engine = base::JSONReader::ReadDict(*text, base::JSON_PARSE_RFC)) {
@@ -962,7 +1140,7 @@ void CraView::RunOrder(const std::string& json) {
     }
   } else if (*verb == "turnOffExtension" && text) {
     search_engines_->TurnOff(*text);
-  } else if (!extensions_.Run(*verb, text) && !downloads_->Run(*verb, run->FindInt("n").value_or(0), text)) {
+  } else if (!ShownExtensions().Run(*verb, text) && !Downloads::RunIn(*downloads_, *verb, run->FindInt("n").value_or(0), text)) {
     LOG(WARNING) << "Cra: the engine can't " << *verb;
   }
 }
@@ -990,17 +1168,17 @@ void CraView::CloseWindow() {
 
 views::View* CraView::PopupAnchor(bool* from_right) {
   // Under the site controls for a click there, else ExtensionPopupCorner.inset from the window's corner.
-  *from_right = extensions_.TakeClicked() && !sites_.IsEmpty();
+  *from_right = ShownExtensions().TakeClicked() && !sites_.IsEmpty();
   popup_anchor_->SetBoundsRect(*from_right ? sites_ : gfx::Rect(40, 9, 1, 1));
   return popup_anchor_;
 }
 
 std::string CraView::ActiveTab() {
-  return model_ && model_->GetActiveWebContents() ? TabOf(model_->GetActiveWebContents()) : "";
+  return Shown() ? TabOf(Shown()) : "";
 }
 
 bool CraView::ShowsBlank() const {
-  return blank_ && model_ && model_->GetActiveWebContents() == blank_;
+  return blank_ && Shown() == blank_;
 }
 
 void CraView::Relayout() {
@@ -1044,7 +1222,7 @@ void CraView::PutPages() {
     if (auto* main = views::AsViewClass<MultiContentsView>(child)) {
       put(main->GetActiveContentsView(), !peek_.empty() && ActiveTab() == peek_);
     } else if (auto* pane = views::AsViewClass<ContentsWebView>(child)) {
-      put(pane, false);
+      put(pane, !peek_.empty() && TabOf(pane->web_contents()) == peek_);
     } else if (child == panes_.ring()) {
       child->layer()->SetTransform(Standing(page_scale_, centre, child->bounds().origin()));
     }
@@ -1249,10 +1427,14 @@ void CraView::Unload(const std::string& id) {
   }
   base::AutoReset<bool> showing(&showing_, true);
   content::WebContents* contents = page->web_contents();
+  TabStripModel* strip = StripOf(contents);
+  if (!strip) {
+    return;
+  }
   if (contents == model_->GetActiveWebContents() && blank_) {
     model_->ActivateTabAt(model_->GetIndexOfWebContents(blank_));
   }
-  model_->CloseWebContentsAt(model_->GetIndexOfWebContents(contents), TabCloseTypes::CLOSE_NONE);
+  strip->CloseWebContentsAt(strip->GetIndexOfWebContents(contents), TabCloseTypes::CLOSE_NONE);
 }
 
 void CraView::TellInterface() {
@@ -1327,13 +1509,17 @@ std::unique_ptr<tabs::TabModel> CraView::Give(const std::string& id) {
   if (closes_once_given_) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce(&CraView::CloseWindow, weak_factory_.GetWeakPtr()));
   }
-  return model_->DetachTabAtForInsertion(model_->GetIndexOfWebContents(contents));
+  TabStripModel* strip = StripOf(contents);
+  return strip ? strip->DetachTabAtForInsertion(strip->GetIndexOfWebContents(contents)) : nullptr;
 }
 
 void CraView::Take(std::unique_ptr<tabs::TabModel> tab, const std::string& id) {
   base::AutoReset<bool> showing(&showing_, true);
   content::WebContents* contents = tab->GetContents();
-  model_->InsertDetachedTabAt(model_->count(), std::move(tab), ADD_NONE);
+  const std::string folder = FolderOf(contents);
+  Side* side = IsOwn(folder) ? nullptr : SideFor(folder);
+  TabStripModel* strip = side ? side->model.get() : model_.get();
+  strip->InsertDetachedTabAt(strip->count(), std::move(tab), ADD_NONE);
   PageFor(contents)->id = id;
   aways_.erase(id);
 }
@@ -1365,7 +1551,7 @@ void CraView::HandOver() {
 
 bool CraView::PageIsNew(const Page& page) const {
   content::WebContents* contents = page.web_contents();
-  return page.id.empty() && page.opener.empty() && contents != blank_ && !contents->HasOpener() &&
+  return page.id.empty() && page.opener.empty() && !IsBlank(contents) && !contents->HasOpener() &&
          IsNowhere(contents->GetVisibleURL().spec());
 }
 
@@ -1378,6 +1564,16 @@ void CraView::ShowTabs() {
   if (!tabs) {
     LOG(ERROR) << "Cra: unreadable state from the shell";
     return;
+  }
+  // A page can't change profile: one whose space did loads again.
+  std::map<std::string, std::string> folders;
+  for (const auto& [contents, page] : pages_) {
+    if (!page->id.empty() && !browser_->GetProfile()->IsOffTheRecord()) {
+      folders[page->id] = FolderOf(contents);
+    }
+  }
+  for (const std::string& id : Reprofiled(*tabs, folders)) {
+    Unload(id);
   }
   std::set<std::string> open;
   for (const auto& [contents, page] : pages_) {
@@ -1394,10 +1590,16 @@ void CraView::ShowTabs() {
   if (theme->GetBrowserColorScheme() != scheme) {
     theme->SetBrowserColorScheme(scheme);
   }
+  for (const auto& [folder, side] : sides_) {
+    ThemeService* its = side->model ? ThemeServiceFactory::GetForProfile(side->model->profile()) : nullptr;
+    if (its && its->GetBrowserColorScheme() != scheme) {
+      its->SetBrowserColorScheme(scheme);
+    }
+  }
 
   base::AutoReset<bool> showing(&showing_, true);
   if (!blank_) {
-    blank_ = AddPage("about:blank", /*show=*/false);
+    blank_ = AddPage(*model_, "about:blank", /*show=*/false);
   }
   for (const std::string& id : plan.load) {
     AddTab(*tabs, id);
@@ -1422,6 +1624,20 @@ void CraView::ShowTabs() {
   }
   panes_.Read(*state);
   // The next page shows before the last goes: no blank between two tabs.
+  // Another profile's is in a pane, over this window's blank page.
+  content::WebContents* aside = contents && StripOf(contents) != model_ ? contents : nullptr;
+  const bool turned = side_page_ != aside;
+  if (turned) {
+    TakePictures();
+    side_page_ = aside;
+    if (aside) {
+      TabStripModel* strip = StripOf(aside);
+      strip->ActivateTabAt(strip->GetIndexOfWebContents(aside));
+    }
+  }
+  if (aside) {
+    contents = nullptr;
+  }
   const int index = model_->GetIndexOfWebContents(contents ? contents : blank_.get());
   if (index != TabStripModel::kNoTab && index != model_->active_index()) {
     TakePictures();
@@ -1441,17 +1657,27 @@ void CraView::ShowTabs() {
       contents->Focus();
     }
   }
+  contents = contents ? contents : aside;
   std::vector<content::WebContents*> others;
+  if (aside) {
+    others.push_back(aside);
+  }
   std::vector<std::string> seen = tabs->panes;
   if (seen.empty() && peeks) {
     seen.push_back(tabs->shown);
   }
   for (const std::string& id : seen) {
-    if (Page* other = PageFor(id); other && other->web_contents() != model_->GetActiveWebContents()) {
+    if (Page* other = PageFor(id); other && other->web_contents() != model_->GetActiveWebContents() && other->web_contents() != aside) {
       others.push_back(other->web_contents());
     }
   }
   panes_.Host(others);
+  if (turned) {
+    ShownExtensions().Show();
+    if (aside && !overlay_ && !state->FindString("ring") && GetWidget()->IsActive()) {
+      aside->Focus();
+    }
+  }
   // Its card's buttons may have had the keyboard.
   if (peeked && contents && !overlay_ && GetWidget()->IsActive()) {
     contents->Focus();
@@ -1480,15 +1706,14 @@ void CraView::CloseGone() {
   bool real = false;
   for (const auto& [contents, page] : pages_) {
     // The new tab page Chrome opened the window with goes too.
-    if ((!page->id.empty() && !tabs->urls.contains(page->id)) || (PageIsNew(*page) && contents != model_->GetActiveWebContents())) {
+    if ((!page->id.empty() && !tabs->urls.contains(page->id)) || (PageIsNew(*page) && StripOf(contents) && contents != StripOf(contents)->GetActiveWebContents())) {
       going.push_back(contents);
     }
-    real = real || (contents != blank_ && !PageIsNew(*page));
+    real = real || (!IsBlank(contents) && !PageIsNew(*page));
   }
   for (content::WebContents* gone : going) {
-    const int at = model_->GetIndexOfWebContents(gone);
-    if (at != TabStripModel::kNoTab) {
-      model_->CloseWebContentsAt(at, TabCloseTypes::CLOSE_NONE);
+    if (TabStripModel* strip = StripOf(gone)) {
+      strip->CloseWebContentsAt(strip->GetIndexOfWebContents(gone), TabCloseTypes::CLOSE_NONE);
     }
   }
   if (std::exchange(fresh_, false) && !real) {
@@ -1496,13 +1721,13 @@ void CraView::CloseGone() {
   }
 }
 
-content::WebContents* CraView::AddPage(const std::string& url, bool show, bool clicked) {
-  content::WebContents::CreateParams params(browser_->GetProfile());
+content::WebContents* CraView::AddPage(TabStripModel& model, const std::string& url, bool show, bool clicked) {
+  content::WebContents::CreateParams params(model.profile());
   params.initially_hidden = !show;
   std::unique_ptr<content::WebContents> contents = content::WebContents::Create(params);
   content::WebContents* added = contents.get();
   // The strip's TabModel attaches Chrome's tab helpers, so extensions, passwords and downloads work in it.
-  model_->InsertWebContentsAt(model_->count(), std::move(contents), show ? ADD_ACTIVE : ADD_NONE);
+  model.InsertWebContentsAt(model.count(), std::move(contents), show ? ADD_ACTIVE : ADD_NONE);
   content::NavigationController::LoadURLParams load{GURL(url)};
   if (clicked) {
     load.has_user_gesture = true;
@@ -1513,7 +1738,13 @@ content::WebContents* CraView::AddPage(const std::string& url, bool show, bool c
 }
 
 content::WebContents* CraView::AddTab(const Tabs& tabs, const std::string& id) {
-  if (CraView* holder = Holding(id); holder && holder != this && holder->browser_->GetProfile() == browser_->GetProfile()) {
+  const std::string folder = ProfileOf(tabs, id);
+  Side* side = IsOwn(folder) ? nullptr : SideFor(folder);
+  if (!IsOwn(folder) && !side) {
+    return nullptr;
+  }
+  TabStripModel& strip = side ? *side->model : *model_;
+  if (CraView* holder = Holding(id); holder && holder != this && holder->ContentsOf(id)->GetBrowserContext() == strip.profile()) {
     if (std::unique_ptr<tabs::TabModel> tab = holder->Give(id)) {
       Take(std::move(tab), id);
       return PageFor(id)->web_contents();
@@ -1523,7 +1754,7 @@ content::WebContents* CraView::AddTab(const Tabs& tabs, const std::string& id) {
   if (id == tabs.peek) {
     peek_click_ = GURL();
   }
-  content::WebContents* contents = AddPage(tabs.urls.at(id), /*show=*/false, clicked);
+  content::WebContents* contents = AddPage(strip, tabs.urls.at(id), /*show=*/false, clicked);
   PageFor(contents)->id = id;
   contents->SetAudioMuted(tabs.muted.contains(id));
   return contents;
@@ -1552,11 +1783,12 @@ CraView::Page* CraView::PageFor(content::WebContents* contents) {
 
 void CraView::Adopt(Page& page) {
   content::WebContents* contents = page.web_contents();
-  if (contents == blank_ || !model_ || model_->GetIndexOfWebContents(contents) == TabStripModel::kNoTab) {
+  TabStripModel* strip = StripOf(contents);
+  if (IsBlank(contents) || !strip) {
     return;
   }
   page.id = ShellLibrary::Get().Open(window_, contents->GetVisibleURL().spec(), page.opener,
-                                     contents == model_->GetActiveWebContents() || page.over == shown_);
+                                     contents == strip->GetActiveWebContents() || page.over == shown_);
 }
 
 void CraView::OnTabStripModelChanged(TabStripModel* model,
@@ -1590,6 +1822,9 @@ void CraView::OnTabStripModelChanged(TabStripModel* model,
       }
       const std::string id = found->second->id;
       panes_.Drop(removed.contents);
+      if (side_page_ == removed.contents) {
+        side_page_ = nullptr;
+      }
       pages_.erase(found);
       if (removed.contents == blank_) {
         blank_ = nullptr;
@@ -1605,6 +1840,9 @@ void CraView::OnTabStripModelChanged(TabStripModel* model,
       auto page = std::make_unique<Page>(*this, replace->new_contents, found->second->id);
       page->opener = found->second->opener;
       panes_.Drop(replace->old_contents);
+      if (side_page_ == replace->old_contents) {
+        side_page_ = replace->new_contents;
+      }
       pages_.erase(found);
       pages_[replace->new_contents] = std::move(page);
       if (replace->old_contents == blank_) {
@@ -1613,7 +1851,7 @@ void CraView::OnTabStripModelChanged(TabStripModel* model,
     }
   }
   if (selection.active_tab_changed() && !closing_) {
-    extensions_.Changed();
+    ShownExtensions().Changed();
   }
   // Chrome went to another tab (an extension, a notification's click).
   if (selection.active_tab_changed() && !showing_ && !closing_ && selection.new_contents) {
@@ -1624,15 +1862,22 @@ void CraView::OnTabStripModelChanged(TabStripModel* model,
 }
 
 void CraView::WillCloseAllTabs(TabStripModel* model) {
-  closing_ = true;
+  // A side's goes with this window, or with all of Chrome.
+  closing_ = closing_ || model == model_ || browser_shutdown::IsTryingToQuit();
 }
 
 void CraView::CloseAllTabsStopped(TabStripModel* model, CloseAllStoppedReason reason) {
   // Done, the window goes; canceled, it stays.
-  closing_ = reason != kCloseAllCanceled;
+  if (model == model_ || reason == kCloseAllCanceled) {
+    closing_ = reason != kCloseAllCanceled;
+  }
 }
 
 void CraView::OnTabStripModelDestroyed(TabStripModel* model) {
+  if (model != model_) {
+    std::erase_if(sides_, [&](const auto& side) { return side.second->model == model; });
+    return;
+  }
   closing_ = true;
   pages_.clear();
   blank_ = nullptr;
@@ -1647,7 +1892,7 @@ void CraView::SetOverlay(bool on) {
   Stack();
   if (on) {
     RequestFocus();
-  } else if (content::WebContents* shown = model_ && GetWidget()->IsActive() ? model_->GetActiveWebContents() : nullptr;
+  } else if (content::WebContents* shown = GetWidget()->IsActive() ? Shown() : nullptr;
              shown && shown != blank_) {
     shown->Focus();
   }
@@ -1672,7 +1917,8 @@ void CraView::Stack() {
   if (peeks) {
     // Its page over the others and their ring, all under the interface.
     for (views::View* child : std::vector<views::View*>(parent()->children().begin(), parent()->children().end())) {
-      if (views::IsViewClass<MultiContentsView>(child)) {
+      auto* pane = views::AsViewClass<ContentsWebView>(child);
+      if (side_page_ ? pane && pane->web_contents() == side_page_ : views::IsViewClass<MultiContentsView>(child)) {
         parent()->ReorderChildView(child, last - 1);
       }
     }

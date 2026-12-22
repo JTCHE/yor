@@ -74,6 +74,13 @@ inline bool (*g_download_opens)(content::WebContents* source, const GURL& url) =
 // Another program opened `url` with the browser, which runs. True: Cra opened it.
 inline bool (*g_outside_link)(const GURL& url) = nullptr;
 
+// A window kept out of sight for the pages of another profile (CraView::Side): the browser of the window they show in, whose
+// find bar, dialogs and full screen are theirs. Null for any other window.
+inline BrowserWindowInterface* (*g_front)(BrowserWindowInterface* browser) = nullptr;
+
+// Whether `view` is in such a window: it takes no page, which would leave the one in sight for it.
+inline bool (*g_out_of_sight)(const views::View* view) = nullptr;
+
 // Where a new window goes; false: where Chrome puts it.
 inline bool (*g_window_place)(const BrowserWindowInterface* browser, gfx::Rect* bounds) = nullptr;
 

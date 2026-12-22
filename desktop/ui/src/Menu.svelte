@@ -3,7 +3,7 @@
   import Icon from "./Icon.svelte";
   import type { MenuItem } from "./menus";
   let { items, x, y, up = false, send, pick, close }: { items: MenuItem[]; x: number; y: number; up?: boolean; send: (c: Command) => void; pick: (icon: { id: string; at: string }) => void; close: () => void } = $props();
-  let open = $state<MenuItem>();
+  let open = $state.raw<MenuItem>();
   function fit(node: HTMLElement): void {
     const box = node.getBoundingClientRect();
     node.style.left = `${Math.max(6, Math.min(x, innerWidth - box.width - 6))}px`;
@@ -30,7 +30,7 @@
           <button role="menuitem" onclick={() => (open = item)}><span>{item.title}</span><span class="turn"><Icon name="chevron" size={11} line={1.6} /></span></button>
           {#if open === item}
             <div class="menu under" role="menu">
-              {#each item.under as inner}{#if inner === "line"}<hr />{:else}<button role="menuitem" disabled={inner.off} onclick={() => choose(inner)}>{inner.title}</button>{/if}{/each}
+              {#each item.under as inner}{#if inner === "line"}<hr />{:else}<button role="menuitem" disabled={inner.off} onclick={() => choose(inner)}>{inner.title}{#if inner.on}<span class="on">✓</span>{/if}</button>{/if}{/each}
             </div>
           {/if}
         </div>

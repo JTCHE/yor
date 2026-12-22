@@ -12,6 +12,8 @@ struct ShellCommand: Decodable {
         case createSpace, focusSpace, cancelSpace
         /// A space's or a split's icon (Shell+Icon.swift).
         case setIcon, tintIcon
+        /// Profiles (Shell+Profiles.swift): space `id` takes `title`, a new one named `title` for the spaces `ids`, its dialog.
+        case setProfile, newProfile, profileDialog
         /// A command of KeyBindingRegistry's, by `title`.
         case perform
         case favoriteTab, renameItem, toggleFolder, moveItem
@@ -77,6 +79,7 @@ struct ShellCommand: Decodable {
     }
     var `do`: Verb
     var id: UUID?
+    var ids: [UUID]?
     var url: String?
     var title: String?
     var emoji: String?
@@ -112,6 +115,8 @@ struct ShellState: Encodable {
         var unread = false
         var audible = false
         var muted = false
+        /// The Chromium folder its page loads in; none: Default's.
+        var profile: String?
         /// A pinned tab away from its pinned page.
         var away = false
         /// Its own name, not its page's.
@@ -149,6 +154,7 @@ struct ShellState: Encodable {
             var index: Int
         }
     }
+    struct Profile: Encodable { var id: UUID?; var name: String }
     struct Toast: Encodable, Equatable {
         var n: Int
         var text: String
@@ -164,6 +170,8 @@ struct ShellState: Encodable {
         /// A PNG, in base64; `tinted`: drawn in the theme's ink.
         var image: String?
         var tinted: Bool?
+        /// Its profile's id; none: Default.
+        var profile: UUID?
         var palette: DesktopPalette
         var selectedTab: UUID?
         /// Where moveItem puts a row: the lists' own ids.
@@ -214,6 +222,8 @@ struct ShellState: Encodable {
     var little: LittleState?
     var importing: ImportState?
     var dialog: DesktopDialog.Look?
+    var profiles: [Profile] = []
+    var profileDialog: ProfileDialogState?
     /// Goes up with each Expand: the page's card swells and settles.
     var pops: Int
     var slide: PaneSlide?
@@ -263,6 +273,7 @@ final class Shell {
     var downloadsNow: Date?
     var library = DesktopLibrary()
     var peeks = DesktopPeeks()
+    var profileDialog: ProfileDialogAsk?
     var pops = 0
     /// The Peek's button a shortcut pressed last.
     var peekPress: PeekState.Press?
@@ -384,7 +395,7 @@ final class Shell {
         return ShellState(window: window, incognito: incognito, standalone: store.isStandalone(window: window),
                           elsewhere: panes.filter { shared.holders[$0].map { $0 != window } ?? false },
                           focusedSpace: store.focusedSpaceID, spaces: store.pagedSpaces(window: window).map { space in
-            ShellState.SpaceRow(id: space.id, title: space.title, emoji: space.emoji, symbol: space.symbol, image: Self.picture(space.iconImage), tinted: space.tintsIconImage ? true : nil, palette: DesktopPalette(theme: space.theme, systemDark: systemDark, forcedDark: forcedDark, incognito: incognito),
+            ShellState.SpaceRow(id: space.id, title: space.title, emoji: space.emoji, symbol: space.symbol, image: Self.picture(space.iconImage), tinted: space.tintsIconImage ? true : nil, profile: space.profileID, palette: DesktopPalette(theme: space.theme, systemDark: systemDark, forcedDark: forcedDark, incognito: incognito),
                                 selectedTab: store.selectedTabID(in: space.id),
                                 favoritesList: space.favoritesContainerID, pinnedList: space.pinnedContainerID,
                                 todayList: space.todayContainerID,
@@ -394,7 +405,7 @@ final class Shell {
            bar: barState, toast: toastText,
            renaming: renaming.flatMap { store.item($0) == nil && store.space($0) == nil ? nil : $0 }, makingSpace: makingSpace, switcher: switcherState, settings: settingsState,
            theme: themeEditor.map { DesktopThemeEditorLook($0.editor, systemDark: shownDark) }, forcedDark: forcedDark, permission: permissionState, downloads: downloadsState, siteControls: siteControlsState,
-           panes: panesState, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url) }, importing: importFlow?.state(systemDark: systemDark), dialog: asking.map { $0.dialog.look(held: $0.held) }, pops: pops, slide: slide, back: nav.back, forward: nav.forward, loading: nav.loading)
+           panes: panesState, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url, profile: profileFolder(of: $0.source)) }, importing: importFlow?.state(systemDark: systemDark), dialog: asking.map { $0.dialog.look(held: $0.held) }, profiles: profileRows, profileDialog: profileDialogState, pops: pops, slide: slide, back: nav.back, forward: nav.forward, loading: nav.loading)
     }
 
     /// A Little Window's: no tabs, and the space "Open in" names for its colours.
@@ -421,6 +432,7 @@ final class Shell {
                 row.inked = TabCustomIcon.followsTheme(key: key) ? true : nil
             }
             if $0.isTab, $0.title != nil { row.renamed = true }
+            if $0.isTab { row.profile = profileFolder(of: $0.id) }
             if let split = $0.split {
                 let named = $0.title != nil || split.icon != SpaceIcon.none
                 if $0.title == nil { row.title = "\($0.children.count) Tabs" }
@@ -470,6 +482,7 @@ final class Shell {
         case .openSettings, .closeSettings, .setSetting, .folderPicked, .setShortcut, .setShortcutPriority, .resetShortcut, .resetShortcuts:
             return run(settings: command)
         case .setIcon, .tintIcon: return run(icon: command)
+        case .setProfile, .newProfile, .profileDialog: return run(profiles: command)
         case .openTheme, .closeTheme, .theme: return run(theme: command)
         case .dialog, .installAsked, .installWithdrawn: return run(dialog: command)
         case .pictureFound, .pictureInPicture: return shared.picture(command)

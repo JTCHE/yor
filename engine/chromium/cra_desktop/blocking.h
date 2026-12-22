@@ -17,10 +17,10 @@ class Origin;
 
 namespace cra_desktop {
 
-// Once, with the first profile.
+// For each profile as it opens; the first is the engine's. Again on the same one does nothing.
 void StartBlocking(Profile* profile);
 
-// That profile, which orders for the engine itself are for; null before it and once it is gone.
+// The first profile, which orders for the engine itself are for; null before it and once it is gone.
 Profile* EngineProfile();
 
 // The shell's {"do":…} for the engine itself. False when it is another's.

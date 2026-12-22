@@ -74,7 +74,7 @@ std::unique_ptr<ChromeBrowserMainExtraParts> MakeParts() {
 // Every browser window of the one profile, incognito too. Popups are Chrome's.
 bool TakesWindow(BrowserWindowInterface* browser) {
   Profile* profile = browser->GetProfile();
-  return ShellLibrary::Get().running() && browser->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL &&
+  return ShellLibrary::Get().running() && !CraView::MakingSide() && browser->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL &&
          !profile->IsGuestSession() && CraView::TakesProfile(profile);
 }
 
@@ -86,7 +86,7 @@ std::unique_ptr<BrowserViewLayout> MakeLayout(std::unique_ptr<BrowserViewLayoutD
 }
 
 bool OnKey(BrowserWindowInterface* browser, const input::NativeWebKeyboardEvent& event, bool unhandled) {
-  CraView* view = CraView::ForBrowser(browser);
+  CraView* view = CraView::ShowingFor(browser);
   return view && view->OnKey(event, unhandled);
 }
 
@@ -150,6 +150,10 @@ void Install() {
   if (command_line->HasSwitch(switches::kProcessType)) {
     return;
   }
+  // Else Chrome opens on the profile used last, or asks which; the others are for a space's pages (CraView::SideFor).
+  if (!command_line->HasSwitch(switches::kProfileDirectory)) {
+    command_line->AppendSwitchASCII(switches::kProfileDirectory, "Default");
+  }
   if (!command_line->HasSwitch(switches::kUserDataDir)) {
 #if BUILDFLAG(IS_LINUX)
     // The switch would be in the window's name, by which the desktop finds its launcher.
@@ -192,7 +196,7 @@ void Install() {
   g_download_opens = [](content::WebContents* source, const GURL& url) { return CraView::OpensPeek(source, url, "download"); };
   g_outside_link = &CraView::OpensOutside;
   g_split = [](BrowserWindowInterface* browser, content::WebContents* from, const GURL& url) {
-    CraView* view = CraView::ForBrowser(browser);
+    CraView* view = CraView::ShowingFor(browser);
     if (view) {
       view->Split(from, url);
     }
@@ -211,8 +215,13 @@ void Install() {
       view->HandOver();
     }
   };
+  g_front = [](BrowserWindowInterface* browser) -> BrowserWindowInterface* {
+    CraView* view = CraView::ForBrowser(browser) ? nullptr : CraView::ShowingFor(browser);
+    return view ? view->browser() : nullptr;
+  };
+  g_out_of_sight = &CraView::IsOutOfSight;
   g_popup_anchor = [](BrowserWindowInterface* browser, bool* from_right) -> views::View* {
-    CraView* view = CraView::ForBrowser(browser);
+    CraView* view = CraView::ShowingFor(browser);
     return view ? view->PopupAnchor(from_right) : nullptr;
   };
 }

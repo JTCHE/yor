@@ -63,7 +63,7 @@ BrowserViewLayoutImpl::ProposedLayout CraLayout::CalculateProposedLayout(const B
     const std::string active = cra_->ActiveTab();
     const bool peek = !active.empty() && active == cra_->peek();
     const std::optional<gfx::Rect> at = panes.PageAt(active, area);
-    shown = at && !cra_->ShowsBlank();
+    shown = at && !cra_->ShowsBlank() && !cra_->ShowsSide();
     page = at.value_or(gfx::Rect());
     page = Inside(page, window);
     corners = panes.CornersOf(active);
@@ -74,14 +74,25 @@ BrowserViewLayoutImpl::ProposedLayout CraLayout::CalculateProposedLayout(const B
     }
     for (const auto& [contents, view] : panes.views()) {
       const std::string id = cra_->TabOf(contents);
-      const std::optional<gfx::Rect> pane = panes.PageAt(id, area);
+      // A Peek of another profile's page is in a view of its own.
+      const bool peeks = peek && id == active;
+      const std::optional<gfx::Rect> pane = peeks ? std::optional(page) : panes.PageAt(id, area);
+      const gfx::RoundedCornersF round = cra_->little() ? gfx::RoundedCornersF() : peeks ? corners : panes.CornersOf(id);
       layout.AddChild(view, Inside(pane.value_or(gfx::Rect()), window), pane.has_value());
-      view->holder()->SetNativeViewCornerRadii(panes.CornersOf(id));
-      view->SetBackgroundRadii(panes.CornersOf(id));
+      view->holder()->SetNativeViewCornerRadii(round);
+      view->SetBackgroundRadii(round);
     }
     if (views::View* ring = cra_->panes().ring()) {
       const std::optional<gfx::Rect> around = panes.RingAt(area);
       layout.AddChild(ring, around.value_or(gfx::Rect()), around.has_value());
+    }
+  }
+  if (fullscreen) {
+    for (const auto& [contents, view] : cra_->panes().views()) {
+      if (cra_->TabOf(contents) == cra_->ActiveTab()) {
+        layout.AddChild(view, window);
+        shown = false;
+      }
     }
   }
   if (views().infobar_container && views().infobar_container->parent() == views().browser_view) {

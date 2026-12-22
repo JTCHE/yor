@@ -477,6 +477,44 @@ describe("the window", () => {
     expect(sent.at(-1)).toEqual({ do: "setSetting", title: "syncStop", url: "" });
   });
 
+  it("Set Profile names the profiles, ticks the space's, and makes a new one in two steps", () => {
+    const tap = (e: Element | null | undefined) => { (e as HTMLElement).click(); flushSync(); };
+    const item = (title: string) => [...document.querySelectorAll("[role=menuitem]")].find((e) => e.textContent!.trim() === title);
+    retell((s) => ({ ...s, profiles: [{ name: "Default" }, { id: "P1", name: "Work" }], spaces: s.spaces.map((x, i) => (i ? x : { ...x, profile: "P1" })) }));
+    const open = () => { menuOn("h1"); tap(item("Set Profile")); };
+    open();
+    const under = () => [...document.querySelectorAll<HTMLElement>(".under [role=menuitem]")];
+    expect(under().map((e) => e.textContent!.trim())).toEqual(["Default", "Work✓", "New Profile…"]);
+    tap(under()[0]!);
+    expect(sent).toContainEqual({ do: "setProfile", id: "studio" });
+    open(); tap(under()[2]!);
+    expect(sent).toContainEqual({ do: "profileDialog", on: true, id: "studio" });
+
+    retell((s) => ({ ...s, profileDialog: { change: false, space: "studio", note: ["Profiles are ", "not synced", " between computers."] } }));
+    const button = (name: string) => document.querySelector<HTMLButtonElement>(`[role=dialog] [aria-label="${name}"]`)!;
+    expect(document.querySelector("[role=dialog] small b")!.textContent).toBe("not synced");
+    expect(button("Next").disabled).toBe(true);
+    const field = document.querySelector<HTMLInputElement>("#profile-name")!;
+    field.value = " Office "; field.dispatchEvent(new Event("input", { bubbles: true })); flushSync();
+    tap(button("Next"));
+    expect([...document.querySelectorAll("[role=checkbox]")].map((e) => e.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+    tap(button("Nuit")); tap(button("Create Profile"));
+    expect(sent.at(-1)).toEqual({ do: "newProfile", title: "Office", ids: ["studio", "nuit"] });
+  });
+
+  it("Change Profile starts at the space's own and changes nothing when it stays", () => {
+    const tap = (e: Element | null | undefined) => { (e as HTMLElement).click(); flushSync(); };
+    retell((s) => ({ ...s, profiles: [{ name: "Default" }, { id: "P1", name: "Work" }], profileDialog: { change: true, space: "studio", note: ["", "", ""] } }));
+    const card = () => document.querySelector<HTMLElement>("[role=dialog]")!, button = (name: string) => card().querySelector<HTMLElement>(`[aria-label="${name}"]`)!;
+    expect(card().querySelector(".pill")!.textContent).toBe("Default");
+    tap(button("Change Profile"));
+    expect(sent.at(-1)).toEqual({ do: "profileDialog", on: false });
+    tap(card().querySelector<HTMLElement>(".pill")!);
+    tap([...card().querySelectorAll<HTMLElement>("[role=menuitem]")][1]!);
+    tap(button("Change Profile"));
+    expect(sent.at(-1)).toEqual({ do: "setProfile", id: "studio", title: "P1" });
+  });
+
   it("an incognito window has no spaces to go to, no + and a dark bar", () => {
     retell((s) => ({ ...s, incognito: true, standalone: true, spaces: [s.spaces[0]!] }));
     expect(document.querySelectorAll("footer .space, footer .add")).toHaveLength(0);

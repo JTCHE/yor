@@ -107,7 +107,8 @@ std::unique_ptr<Snapshot> ReadSnapshot(const base::FilePath& file) {
 // The network rules, as those of an extension of Chrome's own.
 class Rules : public extensions::ExtensionRegistryObserver {
  public:
-  explicit Rules(Profile* profile) : profile_(profile) {
+  // `answers`: tells the shell once the rules are in, as one profile does for all.
+  Rules(Profile* profile, bool answers) : profile_(profile), answers_(answers) {
     registry_.Observe(extensions::ExtensionRegistry::Get(profile));
     extensions::ComponentLoader::Get(profile)->Add(kManifest, CraFolder().AppendASCII("blocklist"));
   }
@@ -161,10 +162,14 @@ class Rules : public extensions::ExtensionRegistryObserver {
     if (error) {
       LOG(ERROR) << "Cra: the network rules aren't in: " << *error;
     }
+    if (!answers_) {
+      return;
+    }
     ShellLibrary::Get().Send("", base::WriteJson(base::DictValue().Set("do", "rulesTaken").Set("id", revision).Set("on", !error)).value_or(""));
   }
 
   raw_ptr<Profile> profile_;
+  const bool answers_;
   base::ScopedObservation<extensions::ExtensionRegistry, extensions::ExtensionRegistryObserver> registry_{this};
   scoped_refptr<base::SequencedTaskRunner> reader_ =
       base::ThreadPool::CreateSequencedTaskRunner({base::MayBlock(), base::TaskPriority::USER_VISIBLE});
@@ -174,9 +179,21 @@ class Rules : public extensions::ExtensionRegistryObserver {
   int exceptions_ = 0;
 };
 
-Rules*& TheRules() {
-  static Rules* rules = nullptr;
-  return rules;
+// One for each profile, the engine's first; never destroyed.
+std::vector<Rules*>& AllRules() {
+  static base::NoDestructor<std::vector<Rules*>> rules;
+  return *rules;
+}
+
+// What a profile that opens later starts from.
+struct Latest {
+  std::string revision;
+  base::FilePath file;
+  std::optional<bool> https_only;
+};
+Latest& TheLatest() {
+  static base::NoDestructor<Latest> latest;
+  return *latest;
 }
 
 // Before each document's own scripts: the lists' in the page's world, and one the page can't see.
@@ -240,8 +257,16 @@ WEB_CONTENTS_USER_DATA_KEY_IMPL(PageScripts);
 }  // namespace
 
 void StartBlocking(Profile* profile) {
-  if (!TheRules()) {
-    TheRules() = new Rules(profile);
+  if (std::ranges::any_of(AllRules(), [&](Rules* rules) { return rules->profile() == profile; })) {
+    return;
+  }
+  auto* rules = new Rules(profile, /*answers=*/AllRules().empty());
+  AllRules().push_back(rules);
+  if (!TheLatest().revision.empty()) {
+    rules->Take(TheLatest().revision, TheLatest().file);
+  }
+  if (TheLatest().https_only) {
+    profile->GetPrefs()->SetBoolean(prefs::kHttpsOnlyModeEnabled, *TheLatest().https_only);
   }
 }
 
@@ -265,12 +290,19 @@ bool RunBlocking(const base::DictValue& run) {
     }
   } else if (*verb == "networkRules") {
     const std::string* revision = run.FindString("id");
-    if (TheRules() && revision) {
-      TheRules()->Take(*revision, base::FilePath::FromUTF8Unsafe(text));
+    if (revision) {
+      TheLatest().revision = *revision;
+      TheLatest().file = base::FilePath::FromUTF8Unsafe(text);
+      for (Rules* rules : AllRules()) {
+        rules->Take(*revision, TheLatest().file);
+      }
     }
   } else if (*verb == "httpsOnly") {
-    if (TheRules() && TheRules()->profile()) {
-      TheRules()->profile()->GetPrefs()->SetBoolean(prefs::kHttpsOnlyModeEnabled, on);
+    TheLatest().https_only = on;
+    for (Rules* rules : AllRules()) {
+      if (rules->profile()) {
+        rules->profile()->GetPrefs()->SetBoolean(prefs::kHttpsOnlyModeEnabled, on);
+      }
     }
   } else {
     return false;
@@ -279,7 +311,7 @@ bool RunBlocking(const base::DictValue& run) {
 }
 
 Profile* EngineProfile() {
-  return TheRules() ? TheRules()->profile() : nullptr;
+  return AllRules().empty() ? nullptr : AllRules().front()->profile();
 }
 
 void AddPageScripts(content::WebContents* contents) {

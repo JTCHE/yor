@@ -20,8 +20,13 @@ export interface Palette {
 export interface IconOf { emoji: string; symbol?: string; image?: string; tinted?: boolean }
 export interface Space extends IconOf {
   id: string; title: string; palette: Palette; selectedTab?: string;
+  /** Its profile's id; none: Default. */
+  profile?: string;
   favoritesList: string; pinnedList: string; todayList: string; favorites: Row[]; pinned: Row[]; today: Row[];
 }
+export interface Profile { id?: string; name: string }
+/** Create a new Profile, or with `change` the space's. `note`: the line under the name, its middle bold. */
+export interface ProfileDialogState { change: boolean; space?: string; note: string[] }
 export interface BarRow {
   id: string; kind: "command" | "search" | "page" | "tab" | "space"; title: string; detail: string; url?: string; symbol?: string;
   trailing?: string; pill?: string; emoji?: string; arrow: boolean; deletable: boolean;
@@ -106,6 +111,7 @@ export interface ShellState {
   /** Goes up as the open tab's row is to be brought into sight. */
   reveals: number;
   bar?: Bar; toast?: { n: number; text: string; tab?: string }; renaming?: string; makingSpace: boolean; settings?: SettingsState; importing?: ImportState; dialog?: DialogState; switcher?: SwitcherState; theme?: ThemeEditorState; permission?: PermissionState; downloads: { progress?: number; rows?: Download[] };
+  profiles?: Profile[]; profileDialog?: ProfileDialogState;
   siteControls?: SiteControlsState;
   /** The panes on screen, in the panes' area; none for a page alone with no bar. */
   panes?: PanesState;
@@ -178,6 +184,10 @@ export type Command =
   | { do: "permission"; n: number; on: boolean }
   /** The sheet's button `n`, with its field's text. */
   | { do: "dialog"; n: number; title?: string }
+  /** Space `id` takes the profile `title`; none: Default. */
+  | { do: "setProfile"; id: string; title?: string }
+  | { do: "newProfile"; title: string; ids: string[] }
+  | { do: "profileDialog"; on: boolean; id?: string }
   | { do: "downloadsOpen" | "siteControls"; on: boolean }
   /** `title` done to the extension `url`, or to the shown page (Shell+SiteControls.swift). */
   | { do: "extensionAct"; title: string; url: string }

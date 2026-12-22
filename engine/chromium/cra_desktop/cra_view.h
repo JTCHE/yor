@@ -6,6 +6,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -54,6 +55,10 @@ class CraView : public views::WebView,
   ~CraView() override;
 
   static CraView* ForBrowser(const BrowserWindowInterface* browser);
+  // The window whose pages are `browser`'s: its own, or one of its sides'.
+  static CraView* ShowingFor(const BrowserWindowInterface* browser);
+  static bool MakingSide();
+  static bool IsOutOfSight(const views::View* view);
   static CraView* FromInterface(content::WebContents* contents);
   // Whether a window of `profile` can stand beside those there are.
   static bool TakesProfile(Profile* profile);
@@ -83,6 +88,8 @@ class CraView : public views::WebView,
   // Whether the shell opens a page another program asked for.
   static bool OpensOutside(const GURL& url);
 
+  BrowserWindowInterface* browser() { return browser_; }
+  bool ShowsPagesOf(const BrowserWindowInterface* browser) { return ShownBrowser() == browser; }
   // The shell's id for it, and where it opens (empty: anywhere).
   const std::string& window() const { return window_; }
   const gfx::Rect& first_frame() const { return first_frame_; }
@@ -101,6 +108,8 @@ class CraView : public views::WebView,
   // The tab whose page is the window's active one, and whether that is no page at all.
   std::string ActiveTab();
   bool ShowsBlank() const;
+  // The page shown is another profile's, in a pane.
+  bool ShowsSide() const { return side_page_ != nullptr; }
   // Chrome's split view, as Cra's: `url` beside the page `from`, or an empty pane beside the one shown.
   void Split(content::WebContents* from, const GURL& url);
 
@@ -134,6 +143,7 @@ class CraView : public views::WebView,
   // views::WidgetObserver:
   void OnWidgetActivationChanged(views::Widget* widget, bool active) override;
   void OnWidgetBoundsChanged(views::Widget* widget, const gfx::Rect& bounds) override;
+  void OnWidgetDestroying(views::Widget* widget) override;
 
   // MediaStreamCaptureIndicator::Observer:
   void OnIsCapturingVideoChanged(content::WebContents* contents, bool capturing) override;
@@ -150,6 +160,33 @@ class CraView : public views::WebView,
  private:
   class Page;
   class Presses;
+  // Another profile's pages in this window: the strip of a Chrome window of that profile which is never shown. Its pages
+  // are drawn in this window's panes, and its active one is the last of them shown.
+  struct Side {
+    Side(BrowserWindowInterface* browser);
+    ~Side();
+    raw_ptr<BrowserWindowInterface> browser;
+    raw_ptr<TabStripModel> model;
+    raw_ptr<content::WebContents> blank = nullptr;
+    std::shared_ptr<Downloads> downloads;
+    Extensions extensions;
+  };
+  // The side of the profile in `folder`; null while it loads, and then the tabs are shown again.
+  Side* SideFor(const std::string& folder);
+  void LoadProfile(const std::string& folder);
+  // The strip that has the page, null for none.
+  TabStripModel* StripOf(content::WebContents* contents);
+  bool IsBlank(content::WebContents* contents) const;
+  // Whether pages of the profile in `folder` are this window's own.
+  bool IsOwn(const std::string& folder) const;
+  void CloseSides();
+  // Their find bars hang from this window.
+  void DropFindBars();
+  // The page the window shows, and the browser it is in.
+  content::WebContents* Shown() const;
+  BrowserWindowInterface* ShownBrowser();
+  // Of the profile of the page shown.
+  Extensions& ShownExtensions();
 
   // The window, if any, that has the page of the tab `id`.
   static CraView* Holding(const std::string& id);
@@ -176,8 +213,8 @@ class CraView : public views::WebView,
   void Take(std::unique_ptr<tabs::TabModel> tab, const std::string& id);
   bool PageIsNew(const Page& page) const;
   // `clicked`: the click that opened it counts as one in it.
-  content::WebContents* AddPage(const std::string& url, bool show, bool clicked = false);
-  // The page of the shell's tab `id`, muted if the tab is.
+  content::WebContents* AddPage(TabStripModel& model, const std::string& url, bool show, bool clicked = false);
+  // The page of the shell's tab `id`, muted if the tab is; null while its profile loads.
   content::WebContents* AddTab(const Tabs& tabs, const std::string& id);
   Page* PageFor(const std::string& id);
   Page* PageFor(content::WebContents* contents);
@@ -220,6 +257,10 @@ class CraView : public views::WebView,
   std::map<content::WebContents*, std::unique_ptr<Page>> pages_;
   // Always in the strip, shown when no tab is: Chrome closes a window with no tab.
   raw_ptr<content::WebContents> blank_ = nullptr;
+  // By the profile's folder. `side_page_`: the page of one the window shows; its own strip is then on `blank_`.
+  std::map<std::string, std::unique_ptr<Side>> sides_;
+  std::set<std::string> loading_;
+  raw_ptr<content::WebContents> side_page_ = nullptr;
   Interface interface_;
   Panes panes_;
   std::string shown_;

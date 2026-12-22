@@ -115,11 +115,11 @@
             {/each}
           </div>
         {/if}
-        <h1 oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(space, shell.spaces, shell.standalone), e.clientX, e.clientY); }}>
+        <h1 oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(space, shell.spaces, shell.standalone, "sidebar", shell.profiles), e.clientX, e.clientY); }}>
           <span class="emoji" data-icon="sidebar {space.id}"><SpaceIcon icon={space} size={13} /></span>
           {#if shell.renaming === space.id}<Rename id={space.id} title={space.title} {send} />{:else}
             <button class="name" onclick={() => send(space.pinned.length ? { do: "act", id: space.id, title: "togglePinned" } : { do: "act", id: space.id, title: "rename" })}>{space.title}</button>{/if}
-          <button class="more" aria-label="Space menu" onclick={(e) => open(spaceMenu(space, shell.spaces, shell.standalone), e.clientX, e.clientY)}><Icon name="more" /></button>
+          <button class="more" aria-label="Space menu" onclick={(e) => open(spaceMenu(space, shell.spaces, shell.standalone, "sidebar", shell.profiles), e.clientX, e.clientY)}><Icon name="more" /></button>
         </h1>
         <nav aria-label={space.title}>
           {#each space.pinned as row, i (row.id)}<TabRow {row} selected={space.selectedTab} pinned list={space.pinnedList} index={i} renaming={shell.renaming} ring={shell.ring} {send} {menu} />{/each}
@@ -129,7 +129,7 @@
           <button class={["new", { active: shell.bar && !shell.bar.push.text, ringed: shell.ring === "newTab" }]} onclick={() => perform("newTab")}><Icon name="plus" line={1.5} />New Tab</button>
           {#each space.today as row, i (row.id)}<TabRow {row} selected={space.selectedTab} pinned={false} list={space.todayList} index={i} renaming={shell.renaming} ring={shell.ring} {send} {menu} />{/each}
           <div class="rest" role="presentation" ondragover={(e) => overEnd(e, space.todayList, "rest", space.today.length)}
-            oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(space, shell.spaces, shell.standalone), e.clientX, e.clientY); }}></div>
+            oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(space, shell.spaces, shell.standalone, "sidebar", shell.profiles), e.clientX, e.clientY); }}></div>
         </nav>
       </section>
     {/key}
@@ -142,7 +142,7 @@
     <div class="dock">
       {#each shell.standalone ? [] : shell.spaces as s (s.id)}
         <button class={["space", { current: s.id === space.id, dot: !s.emoji && !s.symbol && !s.image, dark: space.palette.dark }]} data-icon="dock {s.id}" title={s.title} aria-label={s.title}
-          oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(s, shell.spaces, false, "dock"), e.clientX, e.clientY, true); }}
+          oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(s, shell.spaces, false, "dock", shell.profiles), e.clientX, e.clientY, true); }}
           onclick={() => send({ do: "focusSpace", id: s.id })}>{#if s.emoji || s.symbol || s.image}<SpaceIcon icon={s} size={11} picture={16} />{/if}</button>
       {/each}
     </div>

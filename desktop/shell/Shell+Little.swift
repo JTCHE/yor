@@ -137,7 +137,7 @@ extension Shell {
         // A Little Window has no sidebar and no split.
         case "toggleSidebar", "pinTab", "favoriteTab", "renameTab", "duplicateTab", OpenTabInLittleWindow.action, "resetTab", "unloadTab", "clearToday",
              "nextTab", "previousTab", "recentTab", "recentTabBackward", "recentTabAllSpaces", "recentTabAllSpacesBackward", "revealTab", "collapsePinned",
-             "collapseAllFolders", "expandAllFolders", "openExtensions": break
+             "collapseAllFolders", "expandAllFolders", "openExtensions", "newProfile", "changeProfile": break
         case _ where Self.splitCommands.contains(id) || id.hasPrefix("splitPane"): break
         case "newWindow", "newIncognitoWindow", "newBlankWindow", "newLittleWindow", "closeLittleWindows", "appearanceAutomatic", "appearanceLight", "appearanceDark":
             return false

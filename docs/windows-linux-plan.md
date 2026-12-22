@@ -24,7 +24,7 @@ Objectif : toutes les fonctions de Cra pour Mac, utilisables au quotidien sur Wi
 Marchent dans le vrai navigateur, sous Linux : onglets, espaces, dossiers, favoris, barre de commande, raccourcis, réglages,
 Ctrl+Tab, thèmes, historique, permissions, téléchargements, extensions, centre de contrôle du site, Split View, plusieurs
 fenêtres (une page passe de l'une à l'autre sans se recharger), navigation privée, Blank Window, session retrouvée au
-redémarrage, barre latérale flottante et redimensionnable, parcours de la barre au clavier, moteurs de recherche,
+redémarrage, profils (un par espace : cookies, extensions, téléchargements et historique séparés), barre latérale flottante et redimensionnable, parcours de la barre au clavier, moteurs de recherche,
 Bibliothèque (téléchargements, espaces, onglets archivés), Peek, Little Windows (Ctrl+Alt+N, Ctrl+Alt-clic, liens ouverts
 par une autre application), blocage des pubs et des traqueurs (les listes et le code du Mac : Standard, Strict, listes au
 choix, « My filters », pause par site, bandeaux de cookies), import des autres navigateurs (espaces, onglets, dossiers, icônes,
@@ -37,7 +37,7 @@ réglages, raccourcis ; export et import des réglages), icônes des espaces, de
 `scripts/package-linux.sh` en fait un dossier et une archive, avec un `install.sh` sans root ; `package_test` l'installe, le
 lance et l'enlève.
 
-Pas encore faits : un profil par espace (tous partagent le même),
+Pas encore faits : la page Profils des réglages, un moteur de recherche par profil, l'import dans un profil choisi,
 médias, Easels et Boosts de la Bibliothèque, Boosts, Easels, dossiers
 dynamiques, tout Windows, mises à jour, paquets des distributions. Jamais essayé : un vrai film sur
 Netflix ou Disney+, ni la synchro avec un vrai Mac.
@@ -72,7 +72,7 @@ Netflix ou Disney+, ni la synchro avec un vrai Mac.
 - Blocage des pubs : pas de « Choose File… » pour une liste, pas de réglage du DNS sécurisé ni d'anti-empreinte dans Privacy.
   Au tout premier lancement, une page ouverte dans la première seconde peut passer avant que les listes soient lues.
   `NETWORK=1 scripts/test-desktop-browser.sh <dossier> strict_test` essaie Strict avec les vraies listes.
-- Import : pas d'extensions, pas de mots de passe sous Windows. Tout va dans l'unique profil. Avec le portefeuille de KDE, jamais
+- Import : pas d'extensions, pas de mots de passe sous Windows. Tout va dans le profil Default. Avec le portefeuille de KDE, jamais
   essayé. `scripts/test-desktop-host.sh` essaie un vrai trousseau GNOME, isolé, avec les bibliothèques et le réseau de la machine.
 - Réseau : une requête abandonnée va au bout (`finishedData`). L'annuler arrêtait tout le navigateur, un défaut de
   swift-corelibs-foundation 6.4.4, quand la réponse arrivait au même moment.

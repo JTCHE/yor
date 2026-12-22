@@ -153,6 +153,14 @@ void Menus() {
   Expect(Act(folder, "newFolderInside"), "a folder in the folder");
   Expect(Act(IdOf("New Folder"), "deleteFolder") && !Has("\"New Folder\"") && !Has("\"renaming\":"), "deleted");
   Expect(!Act(tab, "deleteFolder") && !Act(folder, "archive") && !Act(folder, "nonsense"), "nothing a row's menu hasn't");
+  const std::string set = "{\"do\":\"setProfile\",\"id\":\"" + here + "\"";
+  Expect(Send("{\"do\":\"perform\",\"title\":\"changeProfile\"}") && Has("\"profileDialog\":{\"change\":true") && Has("not synced"), "Change Profile asks");
+  Expect(Send("{\"do\":\"profileDialog\",\"on\":false}") && !Has("\"profileDialog\":"), "and is called off");
+  Expect(!Send("{\"do\":\"newProfile\",\"title\":\"  \"}") && !Send(set + ",\"title\":\"" + tab + "\"}"), "no profile without a name, none that isn't there");
+  Expect(!Has("\"profile\":\""), "every page is Default's until then");
+  Expect(Send("{\"do\":\"newProfile\",\"title\":\" Work \",\"ids\":[\"" + here + "\"]}") && Has("\"name\":\"Work\"") && Has("\"profile\":\"Profile "),
+         "a new profile, and its space's pages load in its folder");
+  Expect(Send(set + "}") && !Has("\"profile\":\"") && Has("\"name\":\"Work\""), "back on Default, the profile is kept");
   Expect(!Act(tab, "moveToSpace") && !Act(tab, "moveToSpace", ",\"url\":\"" + tab + "\""), "moves to a space only");
 }
 
