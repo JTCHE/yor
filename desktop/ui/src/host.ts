@@ -232,6 +232,8 @@ export interface ShellState {
   /** The "⋯" button's (CraCore's DesktopAppMenu). */
   appMenu?: AppMenuRow[][];
   /** Help ▸ Essential Keyboard Shortcuts is open: its rows, with the keys there are here. */
+  /** When the open tab's load began, in milliseconds since 1970. */
+  loadingSince?: number;
   essentials?: { title: string; detail: string; keys: string[] }[];
 }
 /** A row of the "⋯" menu; without an action a menu, a page to open or a line that only says something. */

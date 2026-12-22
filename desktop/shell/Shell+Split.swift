@@ -49,7 +49,20 @@ struct MenuRow: Encodable {
 }
 
 /// What the engine says of a loaded page besides its address and title.
-struct PageNav: Equatable { var back = false, forward = false, loading = false; var colour: String? }
+struct PageNav: Equatable {
+    var back = false, forward = false, loading = false
+    var colour: String?
+    /// When the load that runs began, in milliseconds since 1970 (LoadingIndicator.Clock).
+    var since: Double?
+
+    /// This, just told, after `before`.
+    func after(_ before: PageNav?, now: Date = Date()) -> PageNav {
+        var new = self
+        new.colour = colour ?? before?.colour
+        new.since = loading ? before?.since ?? (now.timeIntervalSince1970 * 1000).rounded() : nil
+        return new
+    }
+}
 
 extension Shell {
     /// The split on screen as laid out: a page alone is a split of one.
@@ -124,8 +137,7 @@ extension Shell {
             paneArea = CGSize(width: x, height: y)
         case .pageNav:
             guard let id = command.id, store.item(id)?.isTab == true else { return false }
-            pageNavs[id] = PageNav(back: command.back == true, forward: command.forward == true, loading: command.on == true,
-                                   colour: command.colour ?? pageNavs[id]?.colour)
+            pageNavs[id] = PageNav(back: command.back == true, forward: command.forward == true, loading: command.on == true, colour: command.colour).after(pageNavs[id])
             if let colour = command.colour { store.setThemeColor(id, colour) }
         // `n`: the divider, `x`: how far from where the drag began; `title`: "drag", "end" or "even".
         case .divider: return divide(command)

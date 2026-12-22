@@ -340,6 +340,8 @@ struct ShellState: Encodable {
     var update: DesktopUpdate.Window?
     var updateCard: DesktopUpdate.Banner?
     var essentials: [Shell.EssentialRow]?
+    /// The open tab's load, in milliseconds since 1970: the loading bar.
+    var loadingSince: Double?
 
     static let windowButtons: DesktopWindowButtons = {
         #if os(Windows)
@@ -557,7 +559,7 @@ final class Shell {
            hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, moveTo: moveTargets,
            newTabBelow: store.settings.newTabButtonAtTop ? nil : true, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
             stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, swipeOff: store.settings.swipeBetweenSpaces ? nil : true, tabCards: store.settings.tabHoverCard ? true : nil, tipKeys: tipKeys, picks: picksState, groups: groupsState, player: playerState, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true,
-           appMenu: appMenu, update: updateWindow, updateCard: incognito ? nil : shared.updates.banner, essentials: essentials)
+           appMenu: appMenu, update: updateWindow, updateCard: incognito ? nil : shared.updates.banner, essentials: essentials, loadingSince: store.selectedTabID.flatMap { pageNavs[$0]?.since })
     }
 
     /// A Little Window's: no tabs, and the space "Open in" names for its colours.

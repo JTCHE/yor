@@ -31,6 +31,7 @@
   import Dialog from "./Dialog.svelte";
   import Permission from "./Permission.svelte";
   import Essentials from "./Essentials.svelte";
+  import LoadingBar from "./LoadingBar.svelte";
   import ProfileDialog from "./ProfileDialog.svelte";
   import SiteControls from "./SiteControls.svelte";
   import Import from "./Import.svelte";
@@ -486,6 +487,7 @@
       <Library {library} {shell} dark={space.palette.dark} lines={space.palette.railLines} inside={space.palette.railInside} width={wide} x={(reveal - 1) * wide} {send} open={(items, x, y, up) => (menu = { items, x, y, up })} show={(path, from) => (media = { path, from })} />
       {#if !shell.caption}<div class="lights"><Lights {send} /></div>{/if}
     {/if}
+    {#if !full && !reveal}<LoadingBar since={shell.loadingSince} tab={tab?.id} dark={space.palette.dark} left={shell.sidebar ? column : inset} right={inset} />{/if}
     {#if shell.caption}<div class="strip" data-drag style:height="{pageTop}px" style:left="{(shell.sidebar || reveal) && !shell.importing?.onboarding ? column : 0}px"></div>{/if}
     {#if out}<div class="out" style:width="{width + 5}px" {@attach cover(width)}></div>{/if}
     {#if beside && !reveal}<div class={["handle", { floating: off }]} style:left={off ? `${off + width - 6}px` : undefined} role="separator" aria-orientation="vertical" onpointerdown={resize}

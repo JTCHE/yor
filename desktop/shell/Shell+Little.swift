@@ -63,7 +63,7 @@ extension Shell {
             if let title = command.title { littleTitle = title }
         case .pageNav where command.id == littlePage?.id:
             guard let id = command.id else { return false }
-            pageNavs[id] = PageNav(back: command.back == true, forward: command.forward == true, loading: command.on == true, colour: command.colour ?? pageNavs[id]?.colour)
+            pageNavs[id] = PageNav(back: command.back == true, forward: command.forward == true, loading: command.on == true, colour: command.colour).after(pageNavs[id])
         // It closed itself.
         case .closeTab where command.id == littlePage?.id: leaveLittle()
         case .pageChanged, .pageNav, .closeTab, .pageAudible, .pageCapturing, .selectTab, .paneArea, .pointer, .systemDark, .openBar, .windowMade: break

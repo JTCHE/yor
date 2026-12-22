@@ -121,4 +121,14 @@ void Commands() {
   Routes();
   AliasList();
   SpaceCommands();
+
+  // The loading bar: when the open tab's load began, kept through its news, and gone with it.
+  Expect(Send(R"({"do":"openTab","url":"https://slow.test/"})"), "a page");
+  const std::string slow = Selected();
+  const auto nav = [&](const char* on) { return Send(R"({"do":"pageNav","id":")" + slow + R"(","back":false,"forward":false,"on":)" + on + "}"); };
+  Expect(nav("true") && Has("\"loadingSince\":"), "it loads");
+  const std::string since = state.substr(state.find("\"loadingSince\":"), 28);
+  Expect(nav("true") && Has(since), "since the same moment");
+  Expect(nav("false") && !Has("\"loadingSince\":"), "loaded");
+  Expect(Send(R"({"do":"closeTab","id":")" + slow + "\"}"), "closed");
 }
