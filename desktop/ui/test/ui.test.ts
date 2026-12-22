@@ -2323,6 +2323,22 @@ describe("Windows' own buttons, and one address", () => {
     open({});
     expect(last()).toMatchObject({ over: false });
   });
+  it("the find bar keeps what is typed while the shell still answers the letter before, and takes other words", () => {
+    open({});
+    const page = shown().spaces[0]!.selectedTab!, find = (query: string, n = 1) => alter({ page: { find: { page, query, focus: n } } });
+    find("");
+    const field = document.querySelector<HTMLInputElement>("[role=search] input")!;
+    const type = (text: string) => { field.value = text; field.dispatchEvent(new Event("input", { bubbles: true })); flushSync(); };
+    type("c");
+    type("cr");
+    find("c");
+    expect(field.value).toBe("cr");
+    type("cra");
+    find("cra");
+    expect(field.value).toBe("cra");
+    find("the page's own words", 2);
+    expect(field.value).toBe("the page's own words");
+  });
   it("the strip has the whole width without the sidebar", () => {
     open({ caption: true });
     alter({ sidebar: false });
