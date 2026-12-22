@@ -10,6 +10,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
+#include "base/values.h"
 #include "chrome/browser/ui/toolbar/toolbar_actions_model.h"
 
 class BrowserWindowInterface;
@@ -29,8 +30,9 @@ class Extensions : public ToolbarActionsModel::Observer {
   explicit Extensions(BrowserWindowInterface* browser);
   ~Extensions() override;
 
-  // One of the shell's orders on the extension `id`. False for any other order.
-  bool Run(const std::string& verb, const std::string* id);
+  // One of the shell's orders on the extension `id`; `what`: a row of its own in its menu (extensionItem), or onClick, onSite or
+  // onAllSites (extensionAccess). False for any other order.
+  bool Run(const std::string& verb, const std::string* id, const std::string* what = nullptr);
 
   // Tells the shell soon, and once for all that changes until then: an extension, or the shown page.
   void Changed();

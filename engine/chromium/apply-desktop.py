@@ -486,6 +486,8 @@ def plan(src: pathlib.Path) -> dict[pathlib.Path, bytes]:
     for source in sorted((HERE / "cra_desktop").iterdir()):
         folder = "chrome/browser" if source.name == "cra_desktop_hooks.h" else "cra_desktop"
         files[src / folder / source.name] = source.read_bytes()
+    # The Mac's own hooks, for the patches of its that call them; null but for those cra_desktop sets.
+    files[src / "chrome/browser/cra_engine_hooks.h"] = (HERE / "hooks/cra_engine_hooks.h").read_bytes()
     # The Mac bridge's own matching.
     files[src / "cra_desktop/content_blocker.h"] = (HERE.parents[1] / "Sources/CraEngine/CraContentBlocker.h").read_bytes()
     # When Safe Browsing's lists are asked for after a launch (safe-browsing-launch-update.patch).

@@ -19,6 +19,9 @@ namespace {
 // which Chrome would then take for hidden and stop drawing, so it would never say.
 constexpr int kSidebarWidth = 328;
 constexpr int kContentInset = 10;
+// Between the page and a side panel, as between two panes; and what a panel leaves of the page.
+constexpr int kPanelGap = 8;
+constexpr int kPageBesidePanel = 320;
 
 // `page` within `window`, but past its right edge as it is: beside the Library
 // a page keeps its width, and the window cuts it off (LibraryWidth.page).
@@ -101,6 +104,19 @@ BrowserViewLayoutImpl::ProposedLayout CraLayout::CalculateProposedLayout(const B
     bar.set_height(visible ? std::min(views().infobar_container->GetPreferredSize().height(), page.height()) : 0);
     layout.AddChild(views().infobar_container, bar, visible);
     page.Inset(gfx::Insets::TLBR(bar.height(), 0, 0, 0));
+  }
+  // An extension's side panel is beside the page, on its right, at the width the person gave it.
+  SidePanel* side = views().side_panel;
+  const bool opened = side && shown && !fullscreen && !cra_->little() && cra_->ShowsSidePanel() && side->state() != SidePanel::State::kClosed;
+  if (opened) {
+    gfx::Rect panel = page;
+    const int width = std::min(side->GetPreferredSize().width(), std::max(0, page.width() - kPageBesidePanel));
+    panel.set_width(width);
+    // It slides in as Chrome's does.
+    page.set_width(page.width() - static_cast<int>((width + kPanelGap) * side->GetAnimationValue()));
+    panel.set_x(page.right() + kPanelGap);
+    layout.AddChild(side, panel, true);
+    side->SetBackgroundRadii(corners);
   }
   // Chrome never expects a page of no size.
   page.set_size(gfx::Size(std::max(page.width(), 1), std::max(page.height(), 1)));

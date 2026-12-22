@@ -34,6 +34,8 @@
 #include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_model.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
+#include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/frame/contents_web_view.h"
 #include "chrome/browser/ui/views/frame/multi_contents_view.h"
@@ -64,6 +66,7 @@
 #include "cra_desktop/permission_prompt.h"
 #include "cra_desktop/shell_library.h"
 #include "cra_desktop/privacy.h"
+#include "cra_desktop/profile_extensions.h"
 #include "cra_desktop/save_file.h"
 #include "cra_desktop/site_data.h"
 #include "cra_desktop/tab_sleep.h"
@@ -795,6 +798,11 @@ content::WebContents* CraView::Shown() const {
   return side_page_ ? side_page_.get() : model_ ? model_->GetActiveWebContents() : nullptr;
 }
 
+bool CraView::ShowsSidePanel() const {
+  SidePanelUI* side = SidePanelUI::From(browser_);
+  return side && peek_.empty() && side->GetCurrentEntryId() == SidePanelEntryId::kExtension;
+}
+
 BrowserWindowInterface* CraView::ShownBrowser() {
   for (const auto& [folder, side] : sides_) {
     if (side_page_ && side->model && side->model->GetIndexOfWebContents(side_page_) != TabStripModel::kNoTab) {
@@ -871,7 +879,7 @@ void CraView::OnShellOrder(const std::string& window, const std::string& json) {
     const std::optional<base::DictValue> told = base::JSONReader::ReadDict(json, base::JSON_PARSE_RFC);
     const base::DictValue* run = told ? told->FindDict("run") : nullptr;
     if (!run || !run->FindString("do") || RunBlocking(*run) || RunDefaultBrowser(*run) || RunInstallAnswer(*run) || RunImport(EngineProfile(), *run) ||
-        RunMedia(*run) || RunFetch(*run) || RunIcons(*run) || RunAppAnswer(*run) || RunPageAnswer(*run) || RunSecureDNS(*run) || RunLinkHandlers(*run) || RunMemory(*run) || RunWebApps(*run) || RunWatchedPages(*run)) {
+        RunMedia(*run) || RunFetch(*run) || RunIcons(*run) || RunAppAnswer(*run) || RunPageAnswer(*run) || RunSecureDNS(*run) || RunLinkHandlers(*run) || RunMemory(*run) || RunWebApps(*run) || RunWatchedPages(*run) || RunProfileExtensions(*run)) {
       return;
     }
     if (*run->FindString("do") == "quit") {
@@ -1315,6 +1323,7 @@ void CraView::RunOrder(const std::string& json) {
                      }
                    },
                    weak_factory_.GetWeakPtr(), *what));
+  } else if (RunExtensionPicks(*run, GetWidget()->GetNativeWindow())) {
   } else if (*verb == "unload") {
     Unload(id);
   } else if (*verb == "leavePage") {
@@ -1396,7 +1405,7 @@ void CraView::RunOrder(const std::string& json) {
     }
   } else if (const std::string* folder = run->FindString("title");
              text && SearchEngines::Run(*verb, folder ? *folder : "", *text, run->FindInt("n").value_or(0))) {
-  } else if (!ShownExtensions().Run(*verb, text) && !Downloads::RunIn(*downloads_, *verb, run->FindInt("n").value_or(0), text)) {
+  } else if (!ShownExtensions().Run(*verb, text, run->FindString("title")) && !Downloads::RunIn(*downloads_, *verb, run->FindInt("n").value_or(0), text)) {
     LOG(WARNING) << "Cra: the engine can't " << *verb;
   }
 }

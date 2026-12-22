@@ -127,6 +127,8 @@ class CraView : public views::WebView,
   bool ShowsBlank() const;
   // The page shown is another profile's, in a pane.
   bool ShowsSide() const { return side_page_ != nullptr; }
+  // Chrome's side panel has an extension's: its own (bookmarks, history…) are the interface's.
+  bool ShowsSidePanel() const;
   // Chrome's split view, as Cra's: `url` beside the page `from`, or an empty pane beside the one shown.
   void Split(content::WebContents* from, const GURL& url);
 

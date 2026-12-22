@@ -74,6 +74,8 @@ source_set("cra_desktop") {
     "picture_layout.h",
     "privacy.cc",
     "privacy.h",
+    "profile_extensions.cc",
+    "profile_extensions.h",
     "save_file.cc",
     "save_file.h",
     "search_engines.cc",

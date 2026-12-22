@@ -43,6 +43,7 @@
 #include "cra_desktop/permission_hook.h"
 #include "cra_desktop/permission_prompt.h"
 #include "cra_desktop/picture_controls.h"
+#include "cra_desktop/profile_extensions.h"
 #include "cra_desktop/shell_library.h"
 #include "cra_desktop/tab_sleep.h"
 #include "cra_desktop/watched_pages.h"
@@ -80,6 +81,7 @@ class CraParts : public ChromeBrowserMainExtraParts {
         }
       }));
     }
+    WatchSharedExtensions(profile);
   }
   void PostMainMessageLoopRun() override { ShellLibrary::Get().Stop(); }
 
