@@ -3,7 +3,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { out, page, pages, picture, quit, real, site, sleep, start, test, until } from "./browser.mjs";
 
-pages["/shop"] = "<title>Shop</title><body><h1 id=head>Shop</h1><div id=ad style='width:300px;height:120px;background:#fc0'>Buy</div><p>Text</p>";
+pages["/shop"] = "<title>Shop</title><body><h1 id=head>Shop</h1><div id=ad style='width:300px;height:120px;background:#fc0'>Buy</div><p>Text</p><a id=gift href='cra-boost:cut'>A Boost</a>";
 
 test("boosts_test", async () => {
   let ui = await start("--window-size=1200,820");
@@ -35,6 +35,22 @@ test("boosts_test", async () => {
   picture("inverted");
   await ui.eval(`${panel}.querySelector("[aria-label=Undo]").click()`);
   await until("Undo", () => shop.eval(`!getComputedStyle(document.documentElement).filter.includes("invert")`));
+
+  // The tint: the engine's own drawing, which no style tells.
+  const drawn = async () => {
+    const { data } = await shop.send("Page.captureScreenshot", { format: "png" });
+    const { x, y } = await shop.eval(`(() => { const r = document.getElementById("ad").getBoundingClientRect(); return { x: r.right - 10, y: r.bottom - 10 }; })()`);
+    return ui.eval(`(async () => { const i = new Image(); i.src = "data:image/png;base64,${data}"; await i.decode(); const c = document.createElement("canvas"); c.width = i.width; c.height = i.height;
+      const g = c.getContext("2d"); g.drawImage(i, 0, 0); return [...g.getImageData(${x}, ${y}, 1, 1).data].slice(0, 3).join(); })()`);
+  };
+  const plain = await drawn();
+  const wheel = await ui.eval(`(() => { const r = document.querySelector("[role=group][aria-label=Color]").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 + 28 }; })()`);
+  for (const type of ["mousePressed", "mouseReleased"]) await ui.send("Input.dispatchMouseEvent", { type, ...wheel, button: "left", clickCount: 1 });
+  await until("the wheel colours the page", async () => (await drawn()) !== plain);
+  if ((await shop.eval(`getComputedStyle(document.documentElement).filter`)) !== "none") throw new Error("with no filter");
+  picture("tinted");
+  await ui.eval(`${panel}.querySelector("[aria-label=Undo]").click()`);
+  await until("Undo takes it off", async () => (await drawn()) === plain);
 
   await press("Code");
   await until("the code is there", () => ui.eval(`!!${panel}.querySelector("textarea")`));
@@ -77,5 +93,7 @@ test("boosts_test", async () => {
   picture("library");
   await ui.eval(`document.querySelector("aside .row [role=switch]").click()`);
   await until("turned off, the page is as it was", async () => Number(await zoom()) === 1);
+  await shop.click("#gift");
+  await until("a Boost's link is Cra's to open", () => ui.eval(`document.body.textContent.includes("This Boost Link Doesn’t Work")`));
   await quit();
 });

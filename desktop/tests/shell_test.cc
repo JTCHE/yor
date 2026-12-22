@@ -1446,6 +1446,7 @@ int main(int argc, char** argv) {
   Expect(!Send("{\"do\":\"reopenTab\"}"), "no command before the start");
   Expect(cra_shell_start(&Listen, nullptr) == 1 && calls == 0, "starts, with no window yet");
   Expect(cra_shell_start(&Listen, nullptr) == 0, "starts once");
+  Expect(Send("{\"do\":\"fetches\",\"on\":true}") && Send("{\"do\":\"fetches\",\"on\":false}"), "the engine says before any window that it makes the requests");
   double frame[4] = {};
   Expect(NewWindow(false, frame) == 1 && calls == 1 && Has("\"window\":\"" + window + "\""), "the first window is the last run's, and told");
   if (mode == "archive") {

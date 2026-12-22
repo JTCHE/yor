@@ -732,6 +732,8 @@ public func craShellSend(_ window: UnsafePointer<CChar>?, _ json: UnsafePointer<
     nonisolated(unsafe) let window = window
     return MainActor.assumeIsolated {
         guard let command = try? JSONDecoder().decode(ShellCommand.self, from: data) else { return 0 }
+        // Before the first window too: a folder may be read as Cra starts.
+        if [.fetches, .fetched].contains(command.do), let shared = Shared.running, shared.current == nil { return shared.fetched(command) ? 1 : 0 }
         return Shared.enter(window, or: 0, telling: command.do != .pointer) { $0.run(command) ? 1 : 0 }
     }
 }

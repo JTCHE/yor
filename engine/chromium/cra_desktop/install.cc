@@ -59,6 +59,8 @@ class CraParts : public ChromeBrowserMainExtraParts {
       ShellLibrary::Get().SetListener(base::BindRepeating(&CraView::OnShellStates));
       content::WebUIConfigMap::GetInstance().AddWebUIConfig(std::make_unique<InterfaceUIConfig>());
       StartBlocking(profile);
+      // The live folders' requests are RunFetch's from here.
+      ShellLibrary::Get().Send("", R"({"do":"fetches","on":true})");
       InstallPictureControls(profile->GetPath());
       // The computer shuts down or the session ends: Chrome ends its process at once, without PostMainMessageLoopRun.
       ending_ = chrome::AddClosingAllBrowsersCallback(base::BindRepeating([](bool closing) {

@@ -1,14 +1,16 @@
 // Live folders in the real browser: a feed made a folder from the space's menu, its story opened, refreshed, still there after a
-// restart, and deleted. The feed is this test's own, asked for without the person's cookies until the engine takes `fetch` orders.
+// restart, and deleted. The feed is this test's own, asked for with the person's cookies.
 import { createServer } from "node:http";
 import { picture, quit, sleep, start, test, until } from "./browser.mjs";
 
-let stories = 1;
+let stories = 1, cookie = "";
 const server = createServer((request, response) => {
   const at = `http://127.0.0.1:${server.address().port}`;
+  if (request.url === "/feed.xml") cookie = request.headers.cookie ?? "";
   if (request.url === "/feed.xml") return response.end(`<?xml version="1.0"?><rss version="2.0"><channel><title>The News</title>${Array.from({ length: stories }, (_, n) =>
     `<item><title>Story ${n + 1}</title><link>${at}/story/${n + 1}</link><pubDate>Mon, 0${n + 1} Jun 2026 10:00:00 GMT</pubDate></item>`).join("")}</channel></rss>`);
   response.setHeader("Content-Type", "text/html");
+  response.setHeader("Set-Cookie", "who=me; SameSite=Strict; HttpOnly; Max-Age=3600");
   response.end(`<title>Page of ${request.url}</title>`);
 });
 
@@ -51,6 +53,7 @@ test("livefolders_test", async () => {
   picture("menu");
   await choose("10 items");
   await has("Story 2");
+  if (cookie !== "who=me") throw new Error(`asked as the person, whose cookie the story's page left: ${cookie}`);
   await sleep(700);
   await quit();
 
