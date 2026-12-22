@@ -7,8 +7,10 @@ pages["/follow"] = `<title>Follow</title><style>body{margin:0;background:#ffffff
 
 test("follow_test", async () => {
   const ui = await start("--window-size=1100,760");
-  const shown = () => ui.eval(`[...document.querySelectorAll("header")].map((e) => getComputedStyle(e).backgroundColor).join()`);
+  const shown = () => ui.eval(`[...document.querySelectorAll("header[data-bar]")].map((e) => getComputedStyle(e).backgroundColor).join()`);
   const is = (what, colour) => until(what, async () => (await shown()).includes(colour));
+  const set = (title, url) => ui.eval(`craEngine.send(JSON.stringify({ do: "setSetting", title: ${JSON.stringify(title)}, url: ${JSON.stringify(url)} }))`);
+  await set("addressBarPlacement", "toolbar");
   await real("tap Control_L+t");
   await go(ui, "/follow");
   const site = await page("/follow");
