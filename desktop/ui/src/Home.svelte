@@ -125,7 +125,7 @@
         onpointerdown={(e) => grab(e, site)} oncontextmenu={(e) => { e.preventDefault(); e.stopPropagation(); open(siteMenu(site, page), e.clientX, e.clientY); }}>
         <button class="card" title={site.host} aria-label={site.title} onclick={(e) => { if (!dragged) send(home("site", { url: site.host, on: e.ctrlKey })); }} onauxclick={(e) => { if (e.button === 1) send(home("site", { url: site.host, on: true })); }}>
           <span class="square">
-            {#if window.craEngine && !missing[site.host]}<img src="chrome://favicon2/?size=32&scaleFactor=2x&pageUrl={encodeURIComponent(site.url)}" alt="" width="28" height="28" draggable="false" onerror={() => (missing[site.host] = true)} />
+            {#if window.craEngine && !missing[site.host]}<img src="chrome://favicon2/?size=32&scaleFactor=2x&forceEmptyDefaultFavicon=1&pageUrl={encodeURIComponent(site.url)}" alt="" width="28" height="28" draggable="false" onerror={() => (missing[site.host] = true)} />
             {:else}<b>{[...site.title][0]?.toUpperCase() ?? "•"}</b>{/if}
           </span>
           <span class="name">{site.title}</span>

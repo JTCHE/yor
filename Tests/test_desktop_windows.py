@@ -114,5 +114,25 @@ class Registration(unittest.TestCase):
         self.assertLessEqual(len(self.names["pdf"]) + 27, 39)
 
 
+class MacPatches(unittest.TestCase):
+    """engine/chromium/mac_patches.py: the Mac's patches Windows and Linux take whole."""
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location("mac_patches", pathlib.Path(__file__).resolve().parents[1] / "engine/chromium/mac_patches.py")
+        self.patches = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.patches)
+
+    def test_a_hunk_is_the_text_before_and_after(self):
+        patch = "Why.\n\n--- a/x.cc\n+++ b/x.cc\n@@ -1,3 +1,4 @@ void F()\n one\n-two\n+2\n+2.5\n three\n@@ -9 +10 @@\n-nine\n+9\n"
+        self.assertEqual(self.patches.hunks(patch), [("x.cc", "one\ntwo\nthree\n", "one\n2\n2.5\nthree\n"), ("x.cc", "nine\n", "9\n")])
+
+    def test_a_new_file_is_refused(self):
+        with self.assertRaises(ValueError):
+            self.patches.hunks("--- /dev/null\n+++ b/x.cc\n@@ -0,0 +1 @@\n+one\n")
+
+    def test_the_security_fix_the_mac_has_is_in_both(self):
+        files = {file for file, _, _ in self.patches.edits()}
+        self.assertIn("third_party/blink/renderer/modules/xr/xr_camera_update_helper.cc", files)
+
+
 if __name__ == "__main__":
     unittest.main()

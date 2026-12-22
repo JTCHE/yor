@@ -54,8 +54,12 @@ public enum DownloadsFolder {
 
     /// This process's: the user's Downloads folder unless the environment names a test run's.
     public static var current: URL {
-        url(environment: ProcessInfo.processInfo.environment,
-            system: FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0])
+        #if os(Linux)
+        let system = DesktopFolders.url(.downloads)
+        #else
+        let system = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
+        #endif
+        return url(environment: ProcessInfo.processInfo.environment, system: system)
     }
 }
 

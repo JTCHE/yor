@@ -7,10 +7,10 @@
 
   let { boosts, dark, send, open }: { boosts: BoostRow[]; dark: boolean; send: (c: Command) => void; open: (items: MenuItem[], x: number, y: number) => void } = $props();
   let renaming = $state<string>();
-  /** Sites with no icon. */
+  /** Sites with no icon: the engine answers nothing rather than its globe. */
   const bare = $state<Record<string, boolean>>({});
   const engine = !!window.craEngine;
-  const icon = (host: string) => `chrome://favicon2/?size=32&scaleFactor=2x&allowGoogleServerFallback=0&pageUrl=${encodeURIComponent(`https://${host}/`)}`;
+  const icon = (host: string) => `chrome://favicon2/?size=32&scaleFactor=2x&allowGoogleServerFallback=0&forceEmptyDefaultFavicon=1&pageUrl=${encodeURIComponent(`https://${host}/`)}`;
   function rename(row: BoostRow, name: string) {
     if (renaming !== row.id) return;
     renaming = undefined;

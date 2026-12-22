@@ -36,7 +36,7 @@ réglages, raccourcis ; export et import des réglages), icônes des espaces, de
 page d'accueil (recherche, sites, fonds, salutation, astuces).
 
 Les dossiers dynamiques (Azure DevOps, Documents, GitHub, GitLab, Jira, RSS) ont le code, les plugins, les menus et les textes du Mac.
-`desktop/tests/livefolders_test.mjs` n'a pas encore été lancé dans le navigateur.
+Vérifié dans le navigateur par `desktop/tests/livefolders_test.mjs`.
 
 `scripts/package-linux.sh` en fait un dossier et une archive, avec un `install.sh` sans root ; `package_test` l'installe, le
 lance et l'enlève.
@@ -65,11 +65,11 @@ Netflix ou Disney+, ni la synchro avec un vrai Mac.
 - Médias : la vignette d'une vidéo est sa première image, lue dans le fichier quand elle approche de l'écran, sans vignette gardée. Les fichiers
   passent par `cra-media:` (`cra_desktop/media.cc`), pour l'interface seule et dans les seuls dossiers cochés. Une image HEIC ou TIFF, que
   Chromium ne lit pas, a l'icône du système. « Open » ne nomme pas l'application. Les captures d'écran sont
-  cherchées dans `Screenshots` parmi les images, sinon sur le bureau. `media_test` n'a pas encore été lancé.
+  cherchées dans `Screenshots` parmi les images, sinon sur le bureau. Les dossiers sont ceux que nomme `user-dirs.dirs`, dans la langue du système. Vérifié par `media_test`.
 - Boosts : la teinte est celle du Mac, dessinée par le moteur (`boost_tint.py` reprend le code de `patches/cra-boost-tint.patch`).
   Les polices d'Apple absentes ont un équivalent du même genre. Renommer et Supprimer passent par la
   feuille de Cra. En vue partagée, la barre de Zap est sous tous les volets. Le bouton des outils de développement ne sait pas
-  s'ils ont été fermés autrement. `boosts_test` n'a pas encore été lancé.
+  s'ils ont été fermés autrement. Vérifié par `boosts_test`.
 - Extensions : la fenêtre d'une extension est celle de Chrome ; son menu n'a ni ses propres lignes ni l'accès aux sites.
 - Centre de contrôle du site : sans Partager ni captures ; des réglages du site, seulement « Ad Blocking ».
 - Split View : un séparateur s'attrape sur ses 10 px, pas sur 4 px de plus de chaque côté. L'image qui suit un onglet

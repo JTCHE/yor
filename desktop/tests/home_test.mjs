@@ -30,6 +30,7 @@ test("home_test", async () => {
   await ui.eval(`(() => { const [name, url] = document.querySelectorAll("[role=alertdialog] input"); for (const [f, v] of [[name, "Two"], [url, ${JSON.stringify(site + "/two")}]]) { f.value = v; f.dispatchEvent(new InputEvent("input", { bubbles: true })); } })()`);
   await real("tap Return");
   await until("its card", () => has(".home .site"));
+  await until("with no icon of its own, its letter", () => ui.eval(`document.querySelector(".home .site .square b")?.textContent === "T"`));
   await sleep(700);
   await send({ do: "home", title: "act", url: "background.dusk" });
   await until("a background, and the page dark on it", async () => (await has("[data-background=dusk] canvas")) && !(await has(".home.light")));
