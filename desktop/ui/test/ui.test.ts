@@ -22,7 +22,8 @@ import { frame as introAt } from "../src/intro";
 import introSamples from "./intro-samples.json";
 import samples from "./peek-samples.json";
 import { colours as oneColour } from "../src/picture";
-import { landed, mean, segments, tabsOrFile } from "../src/home";
+import { landed, mean, tabsOrFile } from "../src/home";
+import { order, pieces } from "../src/mark";
 import { hole, shape, turned } from "../src/folder";
 import { found, known, more, search, suggestions } from "../src/symbols";
 import symbolSamples from "./symbol-samples.json";
@@ -50,19 +51,27 @@ describe("addressFor", () => {
   it("shows the site", () => {
     expect(shownAddress("https://www.example.com/a?b")).toBe("example.com");
     expect(shownAddress(undefined)).toBe("");
+    expect(shownAddress("chrome://settings/privacy")).toBe("yor://settings");
   });
 });
 
 describe("the first launch's intro", () => {
-  // CraCore's own frames (DesktopIntro.samples).
+  // The Mac's beats, stage and cover, from CraCore's own frames (DesktopIntro.samples); what plays in them is Yor's mark.
   it.each(introSamples.map((s) => [s.t, s.skippedAt, s] as const))("%f s, skipped at %s", (t, skipped, s) => {
     const f = introAt(t, skipped ?? undefined), near = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThan(0.002);
-    expect([f.dots.length, f.strokes.length, f.ended]).toEqual([s.dots.length, s.strokes.length, s.ended]);
+    expect([f.dots.length > 0, f.pieces.length > 0, f.ended]).toEqual([s.dots.length > 0, s.strokes.length > 0, s.ended]);
     near(f.stage, s.stage); near(f.show, s.show);
     [f.cover.mark, f.cover.title, f.cover.body, f.cover.button].forEach((v, i) => near(v, s.cover[i]!));
-    f.dots.forEach((d, i) => { const w = s.dots[i]!; near(d.x, w.center[0]!); near(d.y, w.center[1]!); near(d.size, w.size); near(d.opacity, w.opacity); near(d.ripple, w.ripple); near(d.rippleOpacity, w.rippleOpacity); });
-    f.strokes.forEach((l, i) => { const w = s.strokes[i]!; near(l.width, w.width); near(l.outline, w.outline);
-      ([[0, w.first], [8, w.middle], [16, w.last]] as const).forEach(([n, at]) => { near(l.points[n]![0], at[0]!); near(l.points[n]![1], at[1]!); }); });
+    if (f.dots.length) order.forEach((k, i) => { const d = f.dots[k]!, w = s.dots[i]!; near(d.size, w.size); near(d.opacity, w.opacity); near(d.ripple, w.ripple); near(d.rippleOpacity, w.rippleOpacity); });
+  });
+  it("brings the arms in, then the foot, and leaves the mark on the cover", () => {
+    const [stem, left, right] = [0, 1, 2].map((i) => introAt(3).pieces[i]!.grown) as [number, number, number];
+    expect(left >= right && right > stem).toBe(true);
+    // Whole: every piece in the mark's own place, 168 px in the middle, then the cover's 56.
+    for (const [t, x, y, size] of [[3.5, 464, 272, 168], [5, 60, 178, 56]] as const) for (const p of introAt(t).pieces) {
+      expect(p.grown).toBe(1);
+      expect([p.x, p.y, p.scale * 64].map((v) => Math.round(v))).toEqual([x - size / 2, y - size / 2, size]);
+    }
   });
 });
 
@@ -324,7 +333,7 @@ describe("the window", () => {
       expect(home().querySelector(".rows")).toBeNull();
       expect(home().querySelector<HTMLElement>(".bar")!.style.height).toBe("117px");
       expect(home().querySelector<HTMLButtonElement>(".go")!.disabled).toBe(true);
-      expect([...document.querySelectorAll("nav svg[data-icon] path")].map((p) => p.getAttribute("d"))).toEqual([...segments].reverse());
+      expect([...document.querySelectorAll("nav svg[data-icon] path")].map((p) => p.getAttribute("d"))).toEqual(order.map((i) => pieces[i]));
       // The bar fills this tab: the New Tab row isn't the one it makes.
       expect(document.querySelector("nav .new.active")).toBeNull();
       expect(document.querySelector("main")!.style.background).toBe("rgba(255, 255, 255, 0.8)");
@@ -805,7 +814,7 @@ describe("the window", () => {
 
   it("Settings says how sync goes, and asks for a folder", () => {
     press(",", 188, { ctrlKey: true });
-    document.querySelector<HTMLElement>("[role=tab][aria-label=Cra]")!.click(); flushSync();
+    document.querySelector<HTMLElement>("[role=tab][aria-label=Yor]")!.click(); flushSync();
     const settings = document.querySelector<HTMLElement>("[aria-label=Settings]")!;
     expect(settings.textContent).toContain("Synced 2 minutes ago");
     expect(settings.textContent).toContain("Also on Studio");
@@ -930,11 +939,11 @@ describe("the window", () => {
     expect(places()).toHaveLength(1);
   });
   it("lists the space's tabs, folders open", () => {
-    expect(titles()).toEqual(["Launch", "Roadmap", "Release checklist", "Hacker News", "Cra — A calmer way to browse", "OKLCH Color Picker & Converter"]);
-    expect(document.querySelector("[aria-current=page]")?.textContent).toContain("Cra");
+    expect(titles()).toEqual(["Launch", "Roadmap", "Release checklist", "Hacker News", "Yor — A calmer way to browse", "OKLCH Color Picker & Converter"]);
+    expect(document.querySelector("[aria-current=page]")?.textContent).toContain("Yor");
   });
   it("shows the address in the sidebar and no bar over the page", () => {
-    expect(document.querySelector("aside .address")?.textContent).toContain("crabrowser.app");
+    expect(document.querySelector("aside .address")?.textContent).toContain("yorbrowser.com");
     expect(document.querySelector("main")!.children).toHaveLength(0);
   });
   it("Ctrl+T opens an address, Ctrl+W closes it, Ctrl+Shift+T brings it back", () => {
@@ -1250,7 +1259,7 @@ describe("the window", () => {
     tap(rows()[1]!);
     expect(sent.at(-1)).toEqual({ do: "importing", title: "atLogin", on: true });
     button("Continue");
-    await at("Privacy in Cra,you're in control");
+    await at("Privacy in Yor,you're in control");
     expect(rows().map((r) => r.querySelector("b")!.textContent)).toEqual(["Enable AdAway", "Enable Anudeep’s Blacklist"]);
     button("Continue");
     await at("Import now to get connected");
@@ -1262,7 +1271,7 @@ describe("the window", () => {
     await at("Make it yours");
     tap(labelled("Color 2"));
     tap(labelled("Toolbar: the address bar in a toolbar above the page"));
-    expect(box().querySelector(".toolbar")!.textContent).toBe("crabrowser.app");
+    expect(box().querySelector(".toolbar")!.textContent).toBe("yorbrowser.com");
     button("Continue");
     await at("Welcome to your newhome on the internet");
     button("Start browsing");
@@ -1299,7 +1308,7 @@ describe("the window", () => {
     retell((s) => ({ ...s, importing: { ...s.importing!, step: "file", takes: "csv", problem: undefined, kept } }));
     await vi.waitFor(() => { flushSync(); expect(box().querySelector(".subtitle")?.textContent).toBe(`${kept} To bring its passwords, in Chrome, open Settings ▸ Passwords ▸ ⋯ ▸ Export Passwords, then drop the file here.`); });
     retell((s) => ({ ...s, importing: { ...s.importing!, step: "result", succeeded: true, kept } }));
-    await vi.waitFor(() => { flushSync(); expect(box().querySelector(".result p")?.textContent).toBe(`${kept} You'll sign in to those sites again in Cra.`); });
+    await vi.waitFor(() => { flushSync(); expect(box().querySelector(".result p")?.textContent).toBe(`${kept} You'll sign in to those sites again in Yor.`); });
     retell((s) => ({ ...s, importing: { ...s.importing!, step: "result", succeeded: true } }));
     await vi.waitFor(() => { flushSync(); expect(box().querySelector(".result p")?.textContent).toContain("you'll be signed in to your sites"); });
   });
@@ -1518,7 +1527,7 @@ describe("the window", () => {
     expect(sent.at(-1)).toEqual({ do: "downloadAct", title: "cancel", url: "live-1" });
     list().querySelector(".row")!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
     flushSync();
-    choose("Hide from Cra");
+    choose("Hide from Yor");
     expect(sent).toContainEqual({ do: "downloadAct", title: "hide", url: "a" });
     move(20, 300);
     await vi.waitFor(() => { flushSync(); expect(list().classList).not.toContain("shown"); });
@@ -1600,7 +1609,7 @@ describe("the window", () => {
     expect(picture()).toBeNull();
     expect(menu(tab)).toEqual(["Show media", "Documents✓", "Desktop", "Screenshots✓", "Downloads✓", "—", "Hide Media"]);
     document.querySelector("[role=menu]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); flushSync();
-    expect(menu(tiles()[1]!)).toEqual(["Copy Video", "—", "Show in Folder", "—", "Hide from Cra"]);
+    expect(menu(tiles()[1]!)).toEqual(["Copy Video", "—", "Show in Folder", "—", "Hide from Yor"]);
     choose("Copy Video");
     expect(sent).toContainEqual({ do: "library", title: "mediaCopy", url: "/home/me/Pictures/Holiday.mp4" });
 
@@ -1614,7 +1623,7 @@ describe("the window", () => {
     expect(over()!.querySelector("video[controls]")!.getAttribute("src")).toBe("cra-media:file?t=999&path=%2Fhome%2Fme%2FPictures%2FHoliday.mp4");
     press(" ", 32); expect(name()).toBe("Holiday.mp4"); // the video's
     over()!.querySelector<HTMLElement>("[aria-label=More]")!.click(); flushSync();
-    choose("Hide from Cra");
+    choose("Hide from Yor");
     expect(name()).toBe("Chart.webp"); // the next one
     press("ArrowLeft", 37); expect(name()).toBe("Sunset.png");
     press(" ", 32); await closed();
@@ -1849,7 +1858,7 @@ describe("the window", () => {
     expect(panel()!.querySelectorAll(".pinned")).toHaveLength(2);
     panel()!.querySelector("[aria-label=Anchor]")!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
     flushSync();
-    choose("Remove from Cra");
+    choose("Remove from Yor");
     expect(last()).toEqual({ do: "extensionAct", title: "remove", url: "anchor" });
     click("Site Control Center");
     // The site's own switch, which leaves the panel open.
@@ -1873,7 +1882,7 @@ describe("the window", () => {
   it("a tab resting on another's middle makes a split, whose panes have their bars", () => {
     vi.useFakeTimers();
     try {
-      const color = rowOf("OKLCH"), cra = rowOf("Cra —");
+      const color = rowOf("OKLCH"), cra = rowOf("Yor —");
       cra.getBoundingClientRect = () => new DOMRect(0, 0, 300, 40);
       drags("dragstart", color);
       expect(sent.at(-1)).toEqual({ do: "notice", at: [[0, 0, 0, 0]] }); // over the page as well
@@ -1896,7 +1905,7 @@ describe("the window", () => {
     bar.dispatchEvent(new MouseEvent("pointerenter"));
     flushSync();
     expect(buttons()).toEqual(["Go Back", "Go Forward", "Reload", "Site Control Center", "Split View Options", "Close this Split Pane"]);
-    expect(bar.textContent).toContain("crabrowser.app");
+    expect(bar.textContent).toContain("yorbrowser.com");
     // The pages show through the interface, one hole for each.
     expect(document.querySelector<HTMLElement>(".grounds .grounds")!.style.clipPath.split("Z")).toHaveLength(4);
     click("Close this Split Pane");
@@ -2508,23 +2517,23 @@ describe("Windows' own buttons, and one address", () => {
     const [a, b] = shown().spaces[0]!.today;
     demoSend({ do: "combine", id: b!.id, url: a!.id, on: false });
     expect([...document.querySelectorAll<HTMLElement>("main [role=toolbar] .right")].map((e) => e.style.right)).toEqual(["", "174px"]);
-    expect([has("main .room"), has("aside .address"), has("[aria-label='Cra menu']")]).toEqual([1, 1, 1]);
+    expect([has("main .room"), has("aside .address"), has("[aria-label='Yor menu']")]).toEqual([1, 1, 1]);
     const now = shown().panes!;
     alter({ panes: { ...now, panes: now.panes.map((p) => ({ ...p, frame: { ...p.frame, width: 216 } })) } });
-    expect([has("main .room"), document.querySelector<HTMLElement>(".strip")!.style.height, has("[aria-label='Cra menu']")]).toEqual([0, "32px", 1]);
+    expect([has("main .room"), document.querySelector<HTMLElement>(".strip")!.style.height, has("[aria-label='Yor menu']")]).toEqual([0, "32px", 1]);
   });
   it.each([[{}], [{ caption: true }], [{ caption: true, toolbar: true }]])("one Cra menu has the app's own commands and their keys: %j", (look) => {
     open(look);
-    expect(labels("[aria-label='Cra menu']")).toHaveLength(1);
+    expect(labels("[aria-label='Yor menu']")).toHaveLength(1);
     const choose = (title: string) => {
-      document.querySelector<HTMLElement>("[aria-label='Cra menu']")!.click(); flushSync();
+      document.querySelector<HTMLElement>("[aria-label='Yor menu']")!.click(); flushSync();
       [...document.querySelectorAll<HTMLElement>("[role=menuitem]")].find((e) => e.textContent!.startsWith(title))!.click(); flushSync();
     };
-    document.querySelector<HTMLElement>("[aria-label='Cra menu']")!.click(); flushSync();
-    expect([...document.querySelectorAll("[role=menuitem]")].map((e) => e.textContent)).toEqual(["New TabCtrl+T", "New WindowCtrl+N", "New Incognito WindowCtrl+Shift+N", "LibraryCtrl+Shift+L", "Extensions", "Settings…Ctrl+,", "File", "View", "Help", "Quit CraCtrl+Q"]);
+    document.querySelector<HTMLElement>("[aria-label='Yor menu']")!.click(); flushSync();
+    expect([...document.querySelectorAll("[role=menuitem]")].map((e) => e.textContent)).toEqual(["New TabCtrl+T", "New WindowCtrl+N", "New Incognito WindowCtrl+Shift+N", "LibraryCtrl+Shift+L", "Extensions", "Settings…Ctrl+,", "File", "View", "Help", "Quit YorCtrl+Q"]);
     expect(has("[role=menu] hr")).toBe(3);
     document.querySelector<HTMLElement>("[role=menu]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); flushSync();
-    choose("Quit Cra");
+    choose("Quit Yor");
     expect(sent).toContainEqual({ do: "quit" });
     choose("Settings…");
     expect(has("[role=dialog][aria-label=Settings]") || sent.some((c) => c.do === "perform" && c.title === "settings")).toBeTruthy();

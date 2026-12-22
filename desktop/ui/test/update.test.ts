@@ -24,22 +24,22 @@ describe("App Icon", () => {
   const w = theWindow();
   const choice = (id: string, name: string) => ({ id, name, label: `${name} app icon` });
   const show = (more = {}) => w.retell((s) => ({ ...s, settings: { page: "appIcon", tab: "design", tabs: [{ id: "design", title: "Design", first: "appIcon", pages: [] }], sections: [],
-    appIcon: { current: "plain", name: "No Background", marks: [choice("plain", "No Background"), choice("mono", "Mono")], readyMade: [choice("neon", "Neon")], sizes: [16, 256], ...more } } }));
+    appIcon: { current: "original", name: "Original", marks: [choice("original", "Original"), choice("mono", "Mono"), choice("neon", "Neon")], sizes: [16, 256], ...more } } }));
   const draws = () => {
     HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement) { return this.isConnected ? null : { drawImage() {} }; } as never;
     HTMLCanvasElement.prototype.toDataURL = function (this: HTMLCanvasElement) { return `data:image/png;base64,${this.width}`; };
   };
   const tile = (label: string) => document.querySelector<HTMLElement>(`[role=radio][aria-label="${label}"]`)!;
-  it("sends the picked picture at each size, and none for Cra's own", async () => {
+  it("sends the picked picture at each size, and none for the program's own", async () => {
     show();
     HTMLImageElement.prototype.decode = () => Promise.resolve();
     draws();
     expect(tile("Neon app icon").querySelector("img")).toBeTruthy();
-    expect([tile("No Background app icon").getAttribute("aria-checked"), tile("Neon app icon").getAttribute("aria-checked")]).toEqual(["true", "false"]);
+    expect([tile("Original app icon").getAttribute("aria-checked"), tile("Neon app icon").getAttribute("aria-checked")]).toEqual(["true", "false"]);
     tile("Neon app icon").click();
     await vi.waitFor(() => expect(w.last("appIcon")).toEqual({ do: "appIcon", title: "neon", paths: ["16", "256"] }));
-    tile("No Background app icon").click();
-    expect(w.last("appIcon")).toEqual({ do: "appIcon", title: "plain" });
+    tile("Original app icon").click();
+    expect(w.last("appIcon")).toEqual({ do: "appIcon", title: "original" });
   });
   it("takes a dropped picture, says when it isn't one, and removes it", async () => {
     show();
@@ -48,7 +48,7 @@ describe("App Icon", () => {
     const drop = (file: File) => w.fire(card, "drop", {}, { dataTransfer: { files: [file] } });
     HTMLImageElement.prototype.decode = () => Promise.reject(new Error("no picture"));
     drop(new File(["x"], "notes.txt"));
-    await vi.waitFor(() => expect(document.querySelector("p[role=status]")!.textContent).toBe("“notes.txt” isn’t an image Cra can read."));
+    await vi.waitFor(() => expect(document.querySelector("p[role=status]")!.textContent).toBe("“notes.txt” isn’t an image Yor can read."));
     HTMLImageElement.prototype.decode = () => Promise.resolve();
     drop(new File(["x"], "me.png", { type: "image/png" }));
     await vi.waitFor(() => expect(w.last("appIcon")).toEqual({ do: "appIcon", title: "custom", paths: ["16", "256"] }));
@@ -81,9 +81,9 @@ describe("the member card and Share Cra", () => {
     press("Done");
     expect(w.last("memberCard")).toEqual({ do: "memberCard", title: "name", text: "Ada" });
     expect(document.querySelector("[aria-label='Full name']")).toBeNull();
-    press("Make Cra your default");
+    press("Make Yor your default");
     expect(w.last("memberCard")).toEqual({ do: "memberCard", title: "default" });
-    press("Share Cra");
+    press("Share Yor");
     expect(w.last("shareCra")).toEqual({ do: "shareCra", title: "open" });
   });
   it("turns toward the pointer, and is flat for less motion", () => {
@@ -94,11 +94,11 @@ describe("the member card and Share Cra", () => {
   it("shares Cra's link", async () => {
     const wrote: string[] = [];
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (s: string) => void wrote.push(s) } });
-    w.retell((s) => ({ ...s, shareCra: { message: "Here’s a link", link: "https://crabrowser.app/x" } }));
+    w.retell((s) => ({ ...s, shareCra: { message: "Here’s a link", link: "https://yorbrowser.com/x" } }));
     expect(w.last("overlay")).toEqual({ do: "overlay", on: true });
     press("COPY LINK");
     await vi.waitFor(() => expect(document.querySelector(".ticket .foot")!.textContent).toBe("COPIED!"));
-    expect(wrote).toEqual(["https://crabrowser.app/x"]);
+    expect(wrote).toEqual(["https://yorbrowser.com/x"]);
     w.key("Escape", 27, {}, document.querySelector(".sheet")!);
     expect(w.last("shareCra")).toEqual({ do: "shareCra" });
   });
@@ -163,7 +163,7 @@ describe("a finger held", () => {
     expect(menu()).toBe(true);
   });
   it("takes the row along once it moves", () => {
-    const over = w.row("Cra — A calmer way to browse");
+    const over = w.row("Yor — A calmer way to browse");
     over.getBoundingClientRect = () => ({ x: 0, y: 130, width: 300, height: 32 }) as DOMRect;
     document.elementFromPoint = () => over;
     at("pointerdown"); vi.advanceTimersByTime(600); at("pointermove", 160); at("pointerup", 160);

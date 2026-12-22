@@ -17,11 +17,11 @@ END
 NET=(--network none --tmpfs /etc/ssl/certs:mode=1777,notmpcopyup); [ -z "${NETWORK:-}" ] || NET=()
 podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e HOME=/tmp -e CRA_RESOURCES=/src/resources -v "$REPO":/src:z -w /src "$IMAGE" bash -euo pipefail -c '
   flags=(--scratch-path .build/desktop -Xswiftc -DCRA_DESKTOP -Xswiftc -no-toolchain-stdlib-rpath)
-  swift build "${flags[@]}" --product CraShell
+  swift build "${flags[@]}" --product YorShell
   lib="$(swift build "${flags[@]}" --show-bin-path)"
   export LD_LIBRARY_PATH="$(dirname "$(dirname "$(readlink -f "$(command -v swift)")")")/lib/swift/linux"
   test_dir="$(mktemp -d)"
-  clang++ -std=c++20 -Wall -Werror desktop/tests/shell_test.cc -L"$lib" -lCraShell -Wl,-rpath,"$lib" -o "$test_dir/shell_test"
+  clang++ -std=c++20 -Wall -Werror desktop/tests/shell_test.cc -L"$lib" -lYorShell -Wl,-rpath,"$lib" -o "$test_dir/shell_test"
   clang++ -std=c++20 -Wall -Wextra -Werror desktop/tests/bridge_test.cc -o "$test_dir/bridge_test"
   "$test_dir/bridge_test"
   export CRA_DATA_DIR="$test_dir/data" CRA_TEST_CLOUD_FILES="in the cloud" CRA_TEST_DOWNLOADS_DIR="$test_dir/downloads"
@@ -49,11 +49,22 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
   CRA_DATA_DIR="$test_dir/developer" "$test_dir/shell_test" developer
   CRA_DATA_DIR="$test_dir/containers" "$test_dir/shell_test" containers
   CRA_DATA_DIR="$test_dir/easels" "$test_dir/shell_test" easels
+  # The folders of one who had Cra: while it is open, then once it is closed, and at the start after.
+  moved="$test_dir/moved"; mkdir -p "$moved/config/cra/Chromium/Default" "$moved/config/autostart" "$moved/data/Cra" "$moved/data/applications" "$moved/cache/cra"
+  cp "$test_dir/data/"*.json "$moved/data/Cra/"; sed -i "0,/\"title\" *: *\"[^\"]*\"/s//\"title\":\"Kept from Cra\"/" "$moved/data/Cra/sidebar.json"
+  printf cookies > "$moved/config/cra/Chromium/Default/Cookies"; ln -s "$(hostname)-$$" "$moved/config/cra/Chromium/SingletonLock"
+  printf "[Desktop Entry]\nType=Application\nName=Cra\nExec=\"/opt/cra/cra-browser\"\nIcon=cra\n" > "$moved/config/autostart/cra.desktop"
+  printf "[Default Applications]\nx-scheme-handler/https=cra.desktop\n" > "$moved/config/mimeapps.list"; touch "$moved/data/applications/yor.desktop"
+  printf "[Desktop Entry]\nName=Chat\nExec=/opt/cra/cra-browser --app-id=abc\n" > "$moved/data/applications/chrome-abc-Default.desktop"
+  for each in open closed again; do
+    env -u CRA_DATA_DIR HOME="$moved" XDG_CONFIG_HOME="$moved/config" XDG_DATA_HOME="$moved/data" XDG_CACHE_HOME="$moved/cache" "$test_dir/shell_test" moved $each
+    [ $each != open ] || rm "$moved/config/cra/Chromium/SingletonLock"
+  done
   # The computer in a language Cra has, and in one it does not.
-  mkdir -p "$test_dir/package/cra" "$test_dir/package/locales"; ln -s /src/resources/* "$test_dir/package/cra"; touch "$test_dir/package/locales"/{en-US,fr,fr_FEMININE,nl}.pak
+  mkdir -p "$test_dir/package/yor" "$test_dir/package/locales"; ln -s /src/resources/* "$test_dir/package/yor"; touch "$test_dir/package/locales"/{en-US,fr,fr_FEMININE,nl}.pak
   for each in "french fr_FR.UTF-8" "other nl_NL.UTF-8"; do
     set -- $each; mkdir "$test_dir/$1"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/$1/settings.json"
-    LC_ALL="$2" LANGUAGE= CRA_RESOURCES="$test_dir/package/cra" CRA_DATA_DIR="$test_dir/$1" "$test_dir/shell_test" "$1"
+    LC_ALL="$2" LANGUAGE= CRA_RESOURCES="$test_dir/package/yor" CRA_DATA_DIR="$test_dir/$1" "$test_dir/shell_test" "$1"
   done
   # Tabs put to sleep, ten minutes going by in a second.
   CRA_DATA_DIR="$test_dir/sleep" CRA_SLEEP_SPEED=600 "$test_dir/shell_test" sleep
@@ -68,14 +79,14 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
     for each in folder appImage package; do mkdir "$test_dir/update-$each"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/update-$each/settings.json"; done
     updates package good 0.1.0-alpha.2 package /nowhere
     for each in unsigned forged old damaged; do rm -f "$test_dir/update-folder/update.json"; updates $each $each 0.1.0-alpha.2 folder "$UPDATES/installed"; done
-    [ "$(cat "$UPDATES/installed/cra/version")" = 0.1.0-alpha.2 ] || { echo "FAILED: a refused update was installed"; exit 1; }
+    [ "$(cat "$UPDATES/installed/yor/version")" = 0.1.0-alpha.2 ] || { echo "FAILED: a refused update was installed"; exit 1; }
     for each in folder appImage; do
-      target="$UPDATES/installed"; [ $each = folder ] || target="$UPDATES/Cra of mine.AppImage"
+      target="$UPDATES/installed"; [ $each = folder ] || target="$UPDATES/Yor of mine.AppImage"
       rm -f "$test_dir/update-$each/update.json"
       updates good good 0.1.0-alpha.2 $each "$target"
       for n in $(seq 100); do [ ! -e "$UPDATES/opened" ] || break; sleep 0.1; done
       [ "$(cat "$UPDATES/opened")" = 0.1.0-alpha.3 ] || { echo "FAILED: the new $each did not open"; exit 1; }
-      rm "$UPDATES/opened"; [ -z "$(ls -d "$target".cra-* 2>/dev/null)" ] || { echo "FAILED: something is left beside it"; exit 1; }
+      rm "$UPDATES/opened"; [ -z "$(ls -d "$target".yor-* 2>/dev/null)" ] || { echo "FAILED: something is left beside it"; exit 1; }
       updates after good 0.1.0-alpha.3 $each "$target"
       updates off good 0.1.0-alpha.2 $each "$target"
     done

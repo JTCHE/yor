@@ -186,7 +186,7 @@ void Notify(const std::string& id, const std::string& title, const std::string& 
     return;
   }
   const message_center::Notification notification(
-      message_center::NOTIFICATION_TYPE_SIMPLE, "cra-" + id, base::UTF8ToUTF16(title), base::UTF8ToUTF16(body), ui::ImageModel(), base::UTF8ToUTF16(std::string_view("Cra")), GURL(),
+      message_center::NOTIFICATION_TYPE_SIMPLE, "cra-" + id, base::UTF8ToUTF16(title), base::UTF8ToUTF16(body), ui::ImageModel(), base::UTF8ToUTF16(std::string_view("Yor")), GURL(),
       message_center::NotifierId(message_center::NotifierType::SYSTEM_COMPONENT, "cra.notify-me"), message_center::RichNotificationData(),
       base::MakeRefCounted<message_center::HandleNotificationClickDelegate>(base::BindRepeating(
           [](const std::string& id) {

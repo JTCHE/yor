@@ -9,13 +9,13 @@
 #include <string>
 
 #include "ui/base/window_open_disposition.h"
+#include "url/gurl.h"
 
 class BrowserViewLayout;
 class BrowserViewLayoutDelegate;
 class BrowserWindowInterface;
 class ChromeBrowserMainExtraParts;
 struct BrowserViewLayoutViews;
-class GURL;
 namespace aura {
 class Window;
 }
@@ -51,6 +51,13 @@ class View;
 }
 
 namespace cra_desktop {
+
+// The links the system hands the app, which open in it and not in another program (desktop/windows/registration.py and
+// desktop/linux/yor.desktop register the same): yor:, a Boost's or an easel's, which are Cra's on the Mac too, and a page's in a
+// named container.
+inline bool IsOwnLink(const GURL& url) {
+  return url.SchemeIs("yor") || url.SchemeIs("cra-boost") || url.SchemeIs("cra-easel") || url.SchemeIs("ext+container");
+}
 
 // Cra's part of the browser process's start, after Chrome's own.
 inline std::unique_ptr<ChromeBrowserMainExtraParts> (*g_make_parts)() = nullptr;

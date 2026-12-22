@@ -1,5 +1,5 @@
 # The .deb, .rpm and Arch packages (scripts/package-linux-distros.sh): one folder in /opt, as Chrome's own.
-name: cra-browser
+name: yor-browser
 arch: amd64
 platform: linux
 version: ${VERSION}
@@ -8,16 +8,20 @@ section: web
 priority: optional
 maintainer: ${MAINTAINER}
 description: |
-  Cra, a web browser with its tabs in a sidebar
-  Spaces, pinned tabs and folders, split view and Chrome's extensions. An alpha: made for trying it.
+  Yor, a web browser with its tabs in a sidebar
+  Spaces, pinned tabs and folders, split view and Chrome's extensions. Based on Cra by Victor Kildahl. A beta: made for trying it.
 homepage: https://github.com/yorbrowser/yor
 license: MIT
+# Its name until 0.1.0-alpha.4: installing Yor takes that one away.
+provides: [cra-browser]
+replaces: [cra-browser]
+conflicts: [cra-browser]
 contents:
-  - src: /stage/opt/cra
-    dst: /opt/cra
+  - src: /stage/opt/yor
+    dst: /opt/yor
     type: tree
-  - src: /opt/cra/cra-browser
-    dst: /usr/bin/cra
+  - src: /opt/yor/yor-browser
+    dst: /usr/bin/yor-browser
     type: symlink
   - src: /stage/usr
     dst: /usr
@@ -29,17 +33,17 @@ overrides:
   deb:
     # Ubuntu since 23.10 lets a program make its own sandbox only when a profile says so (Chromium's apparmor.template).
     contents:
-      - src: /stage/opt/cra
-        dst: /opt/cra
+      - src: /stage/opt/yor
+        dst: /opt/yor
         type: tree
-      - src: /opt/cra/cra-browser
-        dst: /usr/bin/cra
+      - src: /opt/yor/yor-browser
+        dst: /usr/bin/yor-browser
         type: symlink
       - src: /stage/usr
         dst: /usr
         type: tree
       - src: /packages/apparmor
-        dst: /etc/apparmor.d/cra-browser
+        dst: /etc/apparmor.d/yor-browser
         type: config
     depends:
       - ca-certificates

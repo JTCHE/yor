@@ -3,7 +3,7 @@ import type { ShellState } from "../src/host";
 import { renameWindow } from "../src/hand.svelte";
 import { inSpace, row, theWindow } from "./window";
 
-const crab = "Cra — A calmer way to browse", color = "OKLCH Color Picker & Converter";
+const crab = "Yor — A calmer way to browse", color = "OKLCH Color Picker & Converter";
 
 describe("tabs picked with Ctrl and Shift", () => {
   const w = theWindow();

@@ -1,7 +1,7 @@
 <!-- The updater's window (UpdaterWindow.swift), over Cra's: its sizes and words, which come from the shell (CraCore's DesktopUpdate.window). -->
 <script lang="ts">
   import { t } from "./l10n";
-  import icon from "../../../resources/app-icons/original.png?url";
+  import icon from "../../brand/icons/original.png?url";
   import type { Command, UpdateState } from "./host";
   let { update, send }: { update: UpdateState; send: (c: Command) => void } = $props();
   const act = (title: string) => send({ do: "update", title });
@@ -22,7 +22,7 @@
   <div class="card" role="dialog" aria-modal="true" aria-label={t("Software Update")} tabindex="-1" {@attach focus}>
     <div class="controls">
       <img src={icon} alt="" />
-      <h2>Cra</h2>
+      <h2>Yor</h2>
       <p class="version">{update.version}</p>
       <p class="status" role="status">{update.status}</p>
       {#if update.progress !== undefined}

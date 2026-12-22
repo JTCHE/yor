@@ -86,7 +86,7 @@ let sharedHere = shared.filter { $0 != "Services/BundleDirectory" }
 #else
 let sharedHere = shared
 #endif
-package.products = [.library(name: "CraShell", type: .dynamic, targets: ["CraShell"])]
+package.products = [.library(name: "YorShell", type: .dynamic, targets: ["CraShell"])]
 package.targets = [
     // Modules of Apple's and the engine's names, with the little the shared files use of them.
     .target(name: "AppKit", path: "desktop/stand-ins/AppKit"),

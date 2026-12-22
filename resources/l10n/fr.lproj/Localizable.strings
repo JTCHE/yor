@@ -2709,3 +2709,8 @@
 "Live" = "En direct";
 "Progress" = "Progression";
 "Share this tab instead" = "Partager plutôt cet onglet";
+/* DesktopSettings.swift: what Windows' and Linux's app is made from */
+"Based on Cra by Victor Kildahl" = "Basé sur Cra de Victor Kildahl";
+"Open source, under the MIT License. Its engine is Chromium." = "Open source, sous licence MIT. Son moteur est Chromium.";
+"Website" = "Site web";
+"Licenses" = "Licences";

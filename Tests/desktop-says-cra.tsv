@@ -1,0 +1,14 @@
+# Cra's name in the Windows and Linux app where it is meant (scripts/lint.py, desktop-says-cra): file, a part of the text or *, why.
+Packages/CraCore/Sources/CraCore/DesktopBrand.swift	*	the name it looks for
+Packages/CraCore/Sources/CraCore/DesktopDataFolders.swift	*	the folders and files of one who had Cra
+Packages/CraCore/Sources/CraCore/DesktopLinks.swift	https://crabrowser.app	Cra's own site, from the credits
+Packages/CraCore/Sources/CraCore/DesktopLoginItem.swift	Name=Cra	the entry of one who had Cra
+desktop/linux/install.sh	*	takes an installed Cra's place
+desktop/linux/update.sh	cra-browser	a Cra unpacked by hand, which updated to Yor
+desktop/linux/packages/nfpm.yaml	[cra-browser]	the package it takes the place of
+desktop/linux/packages/nfpm.yaml	Based on Cra by Victor Kildahl	the credits
+desktop/linux/packages/refresh.sh	/etc/apparmor.d/cra-browser	what Cra's package leaves
+desktop/windows/takeover.nsh	*	takes an installed Cra's place
+desktop/windows/texts.nsh	its old name	tells one who has Cra that this is it
+engine/chromium/cra_desktop/fetch.cc	*	Chromium's note on a request, for who reads the code
+engine/chromium/cra_desktop/page_icons.cc	*	Chromium's note on a request, for who reads the code

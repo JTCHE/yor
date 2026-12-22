@@ -6,13 +6,16 @@ import argparse
 import pathlib
 import subprocess
 import sys
+import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))  # python3 -I leaves the script's folder out
 import boost_tint  # noqa: E402
 import mac_patches  # noqa: E402
 import page_edits  # noqa: E402
+import rebrand_strings  # noqa: E402
 import windows_icon  # noqa: E402
+import yor_name  # noqa: E402
 
 FRAME = "chrome/browser/ui/views/frame/"
 EXTENSIONS = "chrome/browser/ui/views/extensions/"
@@ -27,9 +30,7 @@ STARTUP = "chrome/browser/ui/startup/startup_browser_creator_impl.cc"
 RULES = "extensions/browser/api/declarative_net_request/ruleset_manager.cc"
 REQUESTS = "extensions/browser/api/web_request/web_request_proxying_url_loader_factory.cc"
 RENDERER = "chrome/renderer/chrome_content_renderer_client.cc"
-MODES = "chrome/install_static/chromium_install_modes.h"
 THEME = "chrome/app/theme/chromium/"
-STRINGS = "chrome/app/chromium_strings.grd"
 INCLUDE = '#include "chrome/browser/cra_desktop_hooks.h"\n'
 
 # (file, Chrome's text, Cra's). Chrome's text must be there exactly once.
@@ -38,7 +39,7 @@ DELEGATE = "chrome/browser/ui/browser_web_contents_delegate/browser_web_contents
 # The Mac's own patches first: they are cut for Chrome's text as it is.
 EDITS = mac_patches.edits() + [
     # The desktop entry the package installs: for "default browser", and the windows' icon under Wayland.
-    ("base/version_info/nix/version_extra_utils.cc", '  return "chromium-browser.desktop";\n', '  return "cra.desktop";\n'),
+    ("base/version_info/nix/version_extra_utils.cc", '  return "chromium-browser.desktop";\n', '  return "yor.desktop";\n'),
     ("chrome/app/chrome_main.cc", '#include "base/base_switches.h"\n',
      '#include "base/base_switches.h"\n#include "cra_desktop/install.h"\n'),
     ("chrome/app/chrome_main.cc",
@@ -130,50 +131,13 @@ EDITS = mac_patches.edits() + [
      '#include "chrome/browser/ui/views/frame/browser_desktop_window_tree_host_win.h"\n' + INCLUDE),
     (FRAME + "browser_desktop_window_tree_host_win.cc", "  if (badged) {\n    CHECK(browser_view_);\n",
      "  if (badged && !cra_desktop::g_takes_window) {\n    CHECK(browser_view_);\n"),
-    # Windows' data folder, which chrome.exe needs before chrome.dll is there: %LOCALAPPDATA%\\Cra\\Chromium, beside the shell's
-    # own files, or in CRA_DATA_DIR (install.cc has Linux's).
-    ("chrome/install_static/user_data_dir.cc", "  // This environment variable should be set on Windows Vista and later\n",
-     "  if (std::wstring data = GetEnvironmentString(L\"CRA_DATA_DIR\"); !data.empty()) {\n"
-     "    *result = data + L\"\\\\Chromium\";\n    return true;\n  }\n\n"
-     "  // This environment variable should be set on Windows Vista and later\n"),
-    ("chrome/install_static/user_data_dir.cc", '  result->append(L"User Data");\n', '  result->append(L"Chromium");\n'),
-    # The same folder where the browser asks whether a profile is the usual one: a window of any other has the profile's name in its
-    # AppUserModelID, and the task bar showed it beside the pinned Cra.
-    ("chrome/common/chrome_paths_win.cc", "  if (!base::PathService::Get(base::DIR_LOCAL_APP_DATA, result))\n    return false;\n"
-     "  *result = result->Append(install_static::GetChromeInstallSubDirectory());\n  *result = result->Append(chrome::kUserDataDirname);\n",
-     "  if (!base::PathService::Get(base::DIR_LOCAL_APP_DATA, result))\n    return false;\n"
-     "  *result = result->Append(install_static::GetChromeInstallSubDirectory());\n  *result = result->Append(L\"Chromium\");\n"),
     # Crashpad starts before anything has made that folder, makes only the last one itself, and without it ends a process that
     # crashes with no word and no report.
     ("chrome/install_static/install_util.cc", '  return user_data_dir.append(L"\\\\Crashpad");\n',
      '  user_data_dir.append(L"\\\\Crashpad");\n  RecursiveDirectoryCreate(user_data_dir);\n  return user_data_dir;\n'),
-    # Its own name in Windows' registry, the task bar and the default browser's list, so an installed Chromium keeps its own.
-    (MODES, 'kProductPathName[] = L"Chromium";', 'kProductPathName[] = L"Cra";'),
-    (MODES, '.base_app_name = L"Chromium", ', '.base_app_name = L"Cra", '),
-    (MODES, '.base_app_id = L"Chromium", ', '.base_app_id = L"Cra", '),
-    (MODES, 'L"ChromiumHTM"', 'L"CraHTM"'),
-    (MODES, 'L"Chromium HTML Document"', 'L"Cra HTML Document"'),
-    (MODES, 'L"ChromiumPDF"', 'L"CraPDF"'),
-    (MODES, 'L"Chromium PDF Document"', 'L"Cra PDF Document"'),
-    (MODES, 'L"{7D2B3E1D-D096-4594-9D8F-A6667F12E0AC}"', 'L"{B2F3C0D4-6C0E-4B0B-9E57-0C1B5C3F7A21}"'),
-    # A clicked notification's own COM class. The elevation and tracing services' stay Chromium's: a per-person install doesn't register them.
-    (MODES, "{0x635EFA6F,", "{0x635EFA70,"),
-    # No chromium:// links of its own: they are an installed Chromium's. And Win+R's "chrome" stays Chrome's: Cra's is "cra".
-    (MODES, '.direct_launch_url_scheme = "chromium",', '.direct_launch_url_scheme = "",'),
-    ("chrome/installer/util/shell_util.cc", "                    chrome_exe.BaseName().value()});\n", '                    L"cra.exe"});\n'),
     # A profile for each space isn't a person: the desktop's shortcut isn't renamed after one.
     ("chrome/browser/profiles/profile_shortcut_manager_win.cc", "  return chrome::IsUsingDefaultOrEnforcedDataDirectory().value_or(false);\n",
      "  return false;  // Cra's profiles are its spaces'.\n"),
-    # The name Windows' Default apps, the windows' titles and the shortcuts say (not translated; the other strings still say Chromium).
-    (STRINGS, '"The Chrome application name" translateable="false">\n            Chromium\n',
-     '"The Chrome application name" translateable="false">\n            Cra\n'),
-    (STRINGS, '"The Chrome application short name." translateable="false">\n            Chromium\n',
-     '"The Chrome application short name." translateable="false">\n            Cra\n'),
-    # The window's name on the task bar and in Alt+Tab. In every language: the text says no more than the name.
-    (STRINGS, '"IDS_BROWSER_WINDOW_TITLE_FORMAT" desc="The format for titles displayed in tabs and popup windows">\n              <ph name="PAGE_TITLE">$1<ex>Google</ex></ph> - Chromium\n',
-     '"IDS_BROWSER_WINDOW_TITLE_FORMAT" desc="The format for titles displayed in tabs and popup windows">\n              <ph name="PAGE_TITLE">$1<ex>Google</ex></ph> - Cra\n'),
-    (STRINGS, '"IDS_ACCESSIBLE_BROWSER_WINDOW_TITLE_FORMAT" desc="The format for the accessible name of a tabbed browser window">\n            <ph name="PAGE_TITLE">$1<ex>Google</ex></ph> - Chromium\n',
-     '"IDS_ACCESSIBLE_BROWSER_WINDOW_TITLE_FORMAT" desc="The format for the accessible name of a tabbed browser window">\n            <ph name="PAGE_TITLE">$1<ex>Google</ex></ph> - Cra\n'),
     # Its pages' permission prompts are Cra's.
     (PERMISSIONS + "permission_prompt_factory.cc", '#include "chrome/browser/ui/views/permissions/permission_prompt_factory.h"\n',
      '#include "chrome/browser/ui/views/permissions/permission_prompt_factory.h"\n#include "cra_desktop/permission_hook.h"\n'),
@@ -357,16 +321,16 @@ EDITS = mac_patches.edits() + [
     (STARTUP, "  // Launchers that only need to hand a URL to an already-running browser can\n",
      "  // Links other programs open, and nothing else.\n"
      "  if (cra_desktop::g_outside_link && process_startup == chrome::startup::IsProcessStartup::kNo &&\n"
-     "      std::ranges::all_of(tabs, [](const StartupTab& tab) { return tab.url.SchemeIsHTTPOrHTTPS() || tab.url.SchemeIsFile() || tab.url.SchemeIs(\"cra-boost\") || tab.url.SchemeIs(\"ext+container\"); }) &&\n"
+     "      std::ranges::all_of(tabs, [](const StartupTab& tab) { return tab.url.SchemeIsHTTPOrHTTPS() || tab.url.SchemeIsFile() || cra_desktop::IsOwnLink(tab.url); }) &&\n"
      "      cra_desktop::g_outside_link(tabs.front().url)) {\n"
      "    for (size_t i = 1; i < tabs.size(); ++i) {\n      cra_desktop::g_outside_link(tabs[i].url);\n    }\n"
      "    return browser ? browser : GetLastActiveBrowserWindowInterfaceWithAnyProfile();\n  }\n\n"
      "  // Launchers that only need to hand a URL to an already-running browser can\n"),
-    # A shared Boost's link, and a container's: from a program, and typed or clicked.
+    # Links of its own (IsOwnLink): from a program, and typed or clicked.
     ("chrome/browser/ui/startup/url_util.cc", '#include "chrome/browser/ui/startup/url_util.h"\n',
      '#include "chrome/browser/ui/startup/url_util.h"\n' + INCLUDE),
     ("chrome/browser/ui/startup/url_util.cc", "      url.spec() == url::kAboutBlankURL) {\n",
-     "      url.spec() == url::kAboutBlankURL ||\n      (cra_desktop::g_external_link && (url.SchemeIs(\"cra-boost\") || url.SchemeIs(\"ext+container\")))) {\n"),
+     "      url.spec() == url::kAboutBlankURL ||\n      (cra_desktop::g_external_link && cra_desktop::IsOwnLink(url))) {\n"),
     (CLIENT, "  CHECK(content::BrowserThread::CurrentlyOn(content::BrowserThread::UI));\n\n  // Direct launch schemes (google-chrome:, chromium:) are not supported on\n",
      "  CHECK(content::BrowserThread::CurrentlyOn(content::BrowserThread::UI));\n\n"
      "  if (cra_desktop::g_external_link &&\n      cra_desktop::g_external_link(url, initiating_origin.has_value(), has_user_gesture)) {\n    return true;\n  }\n\n"
@@ -527,7 +491,7 @@ EDITS = mac_patches.edits() + [
      '        "//chrome/browser:chrome_process_singleton",\n        "//chrome/browser:process_singleton",\n        "//cra_desktop",\n'),
     ("chrome/BUILD.gn", '      "//chrome/browser/win/isolated_browser:isolated_browser_support",\n      "//chrome/chrome_elf",\n',
      '      "//chrome/browser/win/isolated_browser:isolated_browser_support",\n      "//chrome/chrome_elf",\n      "//cra_desktop",\n'),
-] + boost_tint.edits() + page_edits.EDITS
+] + yor_name.EDITS + boost_tint.edits() + page_edits.EDITS
 
 
 def chromes(src: pathlib.Path, name: str) -> str:
@@ -536,6 +500,20 @@ def chromes(src: pathlib.Path, name: str) -> str:
     if kept.returncode:
         sys.exit(f"apply-desktop.py: {name}: {kept.stderr.decode().strip()}")
     return kept.stdout.decode()
+
+
+def product_strings(src: pathlib.Path, edited: dict[pathlib.Path, str]) -> dict[pathlib.Path, str]:
+    """Chromium's own windows and pages say Yor, in every language (rebrand_strings.py): the files that change, on top of the edits."""
+    def text(name: str) -> str:
+        return edited.get(src / name) or chromes(src, name)
+    names = rebrand_strings.files(text)
+    with tempfile.TemporaryDirectory() as folder:
+        work = pathlib.Path(folder)
+        for name in names:
+            (work / name).parent.mkdir(parents=True, exist_ok=True)
+            (work / name).write_bytes(text(name).encode())
+        rebrand_strings.apply(work, rebrand_strings.grit_ids(src), rebrand_strings.rebrand_yor)
+        return {src / name: (work / name).read_bytes().decode() for name in names}
 
 
 def plan(src: pathlib.Path) -> dict[pathlib.Path, bytes]:
@@ -554,6 +532,7 @@ def plan(src: pathlib.Path) -> dict[pathlib.Path, bytes]:
             wrong.append(f"{name}: expected once: {old.strip().splitlines()[0]}")
     if wrong:
         sys.exit("apply-desktop.py: Chrome's code changed:\n  " + "\n  ".join(wrong))
+    out |= product_strings(src, out)
     files = {path: text.encode() for path, text in out.items()}
     for source in sorted((HERE / "cra_desktop").iterdir()):
         folder = "chrome/browser" if source.name == "cra_desktop_hooks.h" else "cra_desktop"
@@ -565,10 +544,10 @@ def plan(src: pathlib.Path) -> dict[pathlib.Path, bytes]:
     files[src / "cra_desktop/adaptive_dark_policy.h"] = (HERE / "cra/adaptive_dark_policy.h").read_bytes()
     # When Safe Browsing's lists are asked for after a launch (safe-browsing-launch-update.patch).
     files[src / "cra/CraSafeBrowsingUpdate.h"] = (HERE.parents[1] / "Sources/CraEngine/CraSafeBrowsingUpdate.h").read_bytes()
-    # chrome.exe's name and company in its version resource, and its icon, which web pages and PDFs on the disk get too.
-    files[src / THEME / "BRANDING"] = (HERE / "branding/BRANDING").read_bytes()
+    # yor.exe's name and company in its version resource, and its icon, which web pages and PDFs on the disk get too.
+    files[src / THEME / "BRANDING"] = (HERE / "branding/desktop/BRANDING").read_bytes()
     for name in ("chromium", "chromium_doc", "chromium_pdf"):
-        files[src / THEME / f"win/{name}.ico"] = windows_icon.cra()
+        files[src / THEME / f"win/{name}.ico"] = windows_icon.yor()
     for name, data in windows_icon.product_logos().items():
         files[src / "chrome/app/theme" / name] = data
     return {path: data for path, data in files.items() if not path.exists() or path.read_bytes() != data}

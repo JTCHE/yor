@@ -6,7 +6,7 @@ const SIDE = 96;
 export async function normalized(file: Blob): Promise<{ png: string; rgba: Uint8ClampedArray } | undefined> {
   const image = new Image();
   try {
-    // chrome://cra takes no blob: pictures.
+    // chrome://yor takes no blob: pictures.
     image.src = await new Promise<string>((done, fail) => { const r = new FileReader(); r.onload = () => done(r.result as string); r.onerror = fail; r.readAsDataURL(file); });
     await image.decode();
     // An SVG with no size of its own is a square.
@@ -49,14 +49,14 @@ export async function drawn(what: { emoji?: string; glyph?: Glyph }): Promise<st
 }
 
 /** A picture as Cra's icon, at each of `sides`: whole and in the middle of a square, or its middle alone (`shown` of its side). */
-export async function iconSizes(url: string, sides: number[], shown: number): Promise<string[] | undefined> {
+export async function iconSizes(url: string, sides: number[]): Promise<string[] | undefined> {
   const image = new Image();
   try {
     image.src = url;
     await image.decode();
     const w = image.naturalWidth || 256, h = image.naturalHeight || 256;
     return sides.map((side) => {
-      const canvas = Object.assign(document.createElement("canvas"), { width: side, height: side }), pen = canvas.getContext("2d")!, scale = side / (Math.max(w, h) * shown);
+      const canvas = Object.assign(document.createElement("canvas"), { width: side, height: side }), pen = canvas.getContext("2d")!, scale = side / Math.max(w, h);
       pen.imageSmoothingQuality = "high";
       pen.drawImage(image, (side - w * scale) / 2, (side - h * scale) / 2, w * scale, h * scale);
       return canvas.toDataURL("image/png").split(",")[1]!;

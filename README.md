@@ -37,8 +37,8 @@ brought to Windows and Linux and kept as close to the Mac's as it can be.
 > [here](https://github.com/yorbrowser/yor/issues), not to Cra's author.
 
 > [!NOTE]
-> **Yor was called "Cra for Windows and Linux" until December 2026.** Alpha 4 still has that name in its files, its windows and its
-> menus. The next version changes it.
+> **Yor was called "Cra for Windows and Linux" until December 2026.** An installed alpha updates itself to
+> Yor, or Yor's installer takes its place, with your data ([how](docs/yor-name.md)).
 
 ## Install
 
@@ -47,12 +47,12 @@ Intel and AMD computers only.
 
 | System | File | How |
 |---|---|---|
-| Windows 10 and 11 | `Cra-Setup-….exe` | Open it. It isn't signed yet, so Windows warns: *More info ▸ Run anyway* |
-| Debian, Ubuntu, Mint | `.deb` | `sudo apt install ./cra-browser_*.deb` |
-| Fedora, openSUSE | `.rpm` | `sudo dnf install ./cra-browser-*.rpm` |
-| Arch, Manjaro | `.pkg.tar.zst` | `sudo pacman -U cra-browser-*.pkg.tar.zst` |
+| Windows 10 and 11 | `Yor-Setup-….exe` | Open it. It isn't signed yet, so Windows warns: *More info ▸ Run anyway* |
+| Debian, Ubuntu, Mint | `.deb` | `sudo apt install ./yor-browser_*.deb` |
+| Fedora, openSUSE | `.rpm` | `sudo dnf install ./yor-browser-*.rpm` |
+| Arch, Manjaro | `.pkg.tar.zst` | `sudo pacman -U yor-browser-*.pkg.tar.zst` |
 | Any other Linux | `.AppImage` | Make it executable, then open it |
-| Linux, for you only | `cra-linux-x64.tar.zst` | Unpack it and run `cra/install.sh` |
+| Linux, for you only | `yor-linux-x64.tar.zst` | Unpack it and run `yor/install.sh` |
 
 From alpha 3 on, the Windows installer's copy, the AppImage and the folder update themselves, and check each update's signature. With
 a `.deb`, `.rpm` or Arch package, Yor tells you when a version is out.

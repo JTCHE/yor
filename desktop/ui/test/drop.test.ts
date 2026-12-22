@@ -10,7 +10,7 @@ function carrying(data: Record<string, string>) {
 
 describe("the sidebar", () => {
   const w = theWindow();
-  const crab = "Cra — A calmer way to browse", color = "OKLCH Color Picker & Converter";
+  const crab = "Yor — A calmer way to browse", color = "OKLCH Color Picker & Converter";
   const box = (e: Element, y = 0) => { e.getBoundingClientRect = () => ({ x: 0, y, width: 300, height: 40, left: 0, right: 300, top: y, bottom: y + 40 }) as DOMRect; return e; };
   const today = () => w.now.spaces[0]!.todayList;
   /** Over a row, that share of its height down, and let go there. */

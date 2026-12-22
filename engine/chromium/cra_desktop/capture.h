@@ -25,7 +25,7 @@ bool RunCapture(content::WebContents* contents, const std::string& window, Profi
 // The interface drew the picture `n` anew: `png` in base64. False when it is no PNG.
 bool ReplaceCapture(int n, const std::string& png);
 
-// For chrome://cra/capture/<n>.png.
+// For chrome://yor/capture/<n>.png.
 scoped_refptr<base::RefCountedMemory> CapturePicture(const std::string& n);
 
 }  // namespace cra_desktop

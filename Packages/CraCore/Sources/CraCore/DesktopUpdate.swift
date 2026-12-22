@@ -46,7 +46,7 @@ public enum DesktopUpdate {
     public static let checkInterval: TimeInterval = 8 * 60 * 60
     /// After a check nothing answered.
     public static let retryInterval: TimeInterval = 30 * 60
-    public static let agent = "Cra"
+    public static let agent = "Yor"
 
     /// Settings ▸ System ▸ About ▸ Updates.
     public enum Mode: String, Codable, CaseIterable, Sendable {
@@ -77,9 +77,9 @@ public enum DesktopUpdate {
 
         public func file(_ version: DesktopVersion) -> String? {
             switch self {
-            case .setup: "Cra-Setup-\(version).exe"
-            case .appImage: "Cra-\(version)-x86_64.AppImage"
-            case .folder: "cra-linux-x64.tar.zst"
+            case .setup: "Yor-Setup-\(version).exe"
+            case .appImage: "Yor-\(version)-x86_64.AppImage"
+            case .folder: "yor-linux-x64.tar.zst"
             case .package: nil
             }
         }

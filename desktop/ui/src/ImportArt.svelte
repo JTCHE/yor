@@ -1,8 +1,8 @@
 <!-- The picture beside the import's steps (UI/Onboarding/ImportFlowArt.swift), from what is being imported. 477 × 544. -->
 <script lang="ts">
   import { fade } from "svelte/transition";
-  import mark from "../../../resources/brand/cra-mark@2x.png?url";
-  import icon from "../../../resources/app-icons/original.png?url";
+  import mark from "../../brand/yor-mark.svg?url";
+  import icon from "../../brand/icons/original.png?url";
   import type { ImportItem, ImportState } from "./host";
   import Icon from "./Icon.svelte";
   import Glyph, { type GlyphName } from "./ImportGlyph.svelte";
@@ -61,10 +61,10 @@
       <b class="lights"><i></i><i></i><i></i></b>
       {#if making && !bar}<div class="controls" transition:fade={{ duration: 200 }}><Icon name="sidebar" size={13} /><Icon name="back" size={13} /><Icon name="forward" size={13} /><Icon name="reload" size={13} /></div>{/if}
       <div class="sidebar drawn" style:--pill={own.pill} style:--line={own.separator} style:--faint={own.secondaryInk}>
-        {#if making && !bar}<div class="address" transition:fade={{ duration: 200 }}>crabrowser.app</div>{/if}
+        {#if making && !bar}<div class="address" transition:fade={{ duration: 200 }}>yorbrowser.com</div>{/if}
         {#each [0.7, 0.5, 0.82, 0.6, 0.44] as w (w)}<div class="line"><i></i><u style:width="{70 * w}px"></u></div>{/each}
       </div>
-      <div class="pane">{#if bar}<div class="toolbar" transition:fade={{ duration: 200 }}>crabrowser.app</div>{/if}</div>
+      <div class="pane">{#if bar}<div class="toolbar" transition:fade={{ duration: 200 }}>yorbrowser.com</div>{/if}</div>
     </div>
   {:else if s.step !== "cover" && s.step !== "privacy"}
     {#each [118, 140] as r (r)}<div class="orbit" style:width="{r * 2 * K}px" style:left="{238.5 - r * K}px" style:top="{272 - r * K}px"></div>{/each}

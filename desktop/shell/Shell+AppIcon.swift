@@ -6,7 +6,6 @@ struct AppIconState: Encodable {
     var current: String
     var name: String
     var marks = DesktopAppIcon.marks
-    var readyMade = DesktopAppIcon.readyMade
     /// What the interface sends of a pick.
     var sizes = DesktopAppIcon.sizes
     /// The person's own, a PNG in base64.
@@ -21,18 +20,18 @@ enum AppIcon {
     /// The person's own, kept while another is picked.
     private static var own: Data? { try? Data(contentsOf: file("own.png")) }
     static var state: AppIconState {
-        let own = own, id = DesktopAppIcon.current(UserDefaults.standard.string(forKey: DesktopAppIcon.key), hasOwn: own != nil)
+        let own = own, id = DesktopAppIcon.current(UserDefaults.standard.string(forKey: DesktopAppIcon.key), old: UserDefaults.standard.string(forKey: DesktopAppIcon.oldKey), hasOwn: own != nil)
         return .init(current: id, name: DesktopAppIcon.name(of: id), own: own?.base64EncodedString())
     }
 
     /// `pictures`: DesktopAppIcon.sizes', none for Cra's own.
     static func pick(_ id: String, pictures: [String]) -> Bool {
         let own = id == DesktopAppIcon.own
-        guard own || (DesktopAppIcon.marks + DesktopAppIcon.readyMade).contains(where: { $0.id == id }) else { return false }
+        guard own || DesktopAppIcon.marks.contains(where: { $0.id == id }) else { return false }
         if id == DesktopAppIcon.standard {
-            UserDefaults.standard.removeObject(forKey: DesktopAppIcon.key)
+            for key in [DesktopAppIcon.key, DesktopAppIcon.oldKey] { UserDefaults.standard.removeObject(forKey: key) }
             for size in DesktopAppIcon.sizes { try? FileManager.default.removeItem(at: file("\(size).png")) }
-            try? FileManager.default.removeItem(at: file("cra.ico"))
+            try? FileManager.default.removeItem(at: file("yor.ico"))
             restore()
             return true
         }
@@ -40,7 +39,7 @@ enum AppIcon {
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             for (size, png) in sized { try png.write(to: file("\(size).png"), options: .atomic) }
-            try DesktopAppIcon.ico(sized).write(to: file("cra.ico"), options: .atomic)
+            try DesktopAppIcon.ico(sized).write(to: file("yor.ico"), options: .atomic)
             if own { try largest.png.write(to: file("own.png"), options: .atomic) }
         } catch {
             CraLog.note("app icon: not written")
@@ -62,7 +61,7 @@ enum AppIcon {
         #if !os(Windows)
         launcher { try? Data(contentsOf: file("\($0).png")) }
         #endif
-        Shared.running?.tellEngine("appIcon", text: file("256.png").path, title: file("cra.ico").path)
+        Shared.running?.tellEngine("appIcon", text: file("256.png").path, title: file("yor.ico").path)
     }
 
     private static func restore() {

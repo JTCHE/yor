@@ -114,7 +114,7 @@ class CraView : public views::WebView,
   // Whether the block lists stop the tab or window `source`'s page opens for `url`.
   static bool StopsPopup(content::WebContents* source, const GURL& url);
   // Whether the shell opens a page another program asked for.
-  static bool OpensOutside(const GURL& url);
+  static bool OpensOutside(const GURL& url, bool from_page = false);
 
   BrowserWindowInterface* browser() { return browser_; }
   bool ShowsPagesOf(const BrowserWindowInterface* browser) { return ShownBrowser() == browser; }

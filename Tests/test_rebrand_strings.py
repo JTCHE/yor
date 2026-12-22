@@ -106,6 +106,18 @@ class RebrandStrings(unittest.TestCase):
         # A translation that puts a space inside the link keeps the link's word too.
         self.assertIn('<ph name="BEGIN_LINK_CHROMIUM" />Chromium <ph name="END_LINK_CHROMIUM" />', license)
 
+    def test_on_windows_and_linux_they_say_yor(self):
+        rb.apply(self.work, fake_ids, rb.rebrand_yor)
+        ids = dict(fake_ids(self.work / "chrome/app/chromium_strings.grd"))
+        da = self.xtb("chrome/app/resources/chromium_strings_da.xtb")
+        self.assertEqual(da[ids["IDS_SETTINGS_ABOUT_PROGRAM"]], "Om Yor")
+        self.assertEqual(da[ids["IDS_SETTINGS_SAVE_IN"]], 'Yors downloads gemmes i <ph name="FOLDER" />')
+        # The copyright line is still theirs.
+        self.assertIn("The Chromium Authors", da[ids["IDS_ABOUT_VERSION_COPYRIGHT"]])
+        for path in self.work.rglob("*"):
+            if path.is_file():
+                self.assertNotRegex(path.read_text(), r"\bCra\b")
+
     def test_lists_the_part_and_translations_of_each_grd(self):
         read = lambda p: (FIXTURES / p).read_text()  # noqa: E731
         self.assertEqual(rb.files(read), [

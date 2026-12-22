@@ -1,4 +1,4 @@
-# Cra for Linux and Windows, from a tag desktop-v0.1.0-alpha.1 (the Mac's releases are the tags v*, release.yml). Chromium with
+# Yor for Linux and Windows, from a tag desktop-v0.1.0-alpha.1 (the Mac's releases are the tags v*, release.yml). Chromium with
 # Cra's bridge is compiled elsewhere and fetched (scripts/desktop-engine.sh); the shell, the interface and the packages are
 # made here. A run by hand makes the packages without releasing them.
 name: Desktop release
@@ -38,9 +38,9 @@ jobs:
         with:
           name: linux
           path: |
-            build/linux/cra-browser*
-            build/linux/Cra-*.AppImage
-            build/linux/cra-linux-x64.tar.zst
+            build/linux/yor-browser*
+            build/linux/Yor-*.AppImage
+            build/linux/yor-linux-x64.tar.zst
           compression-level: 0
           if-no-files-found: error
 
@@ -64,11 +64,11 @@ jobs:
             foreach ($Name in "SDKROOT") { $Value = [Environment]::GetEnvironmentVariable($Name, $Scope); if ($Value) { Add-Content $env:GITHUB_ENV "$Name=$Value" } }
           }
       - name: The shell and the interface
-        run: scripts\build-desktop-windows.ps1 -To "$env:RUNNER_TEMP\Cra"
+        run: scripts\build-desktop-windows.ps1 -To "$env:RUNNER_TEMP\Yor"
       - uses: actions/upload-artifact@v7
         with:
           name: windows-shell
-          path: ${{ runner.temp }}/Cra
+          path: ${{ runner.temp }}/Yor
           if-no-files-found: error
 
   windows:
@@ -79,20 +79,20 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: The engine for these sources
-        run: scripts/desktop-engine.sh fetch windows "$RUNNER_TEMP/Cra"
+        run: scripts/desktop-engine.sh fetch windows "$RUNNER_TEMP/Yor"
       - uses: actions/download-artifact@v8
         with:
           name: windows-shell
-          path: ${{ runner.temp }}/Cra
-      - name: Cra-Setup.exe
+          path: ${{ runner.temp }}/Yor
+      - name: Yor-Setup.exe
         run: |
-          number="${VERSION#desktop-v}"; rm "$RUNNER_TEMP/Cra/ENGINE"
-          VERSION="$number" scripts/package-windows.sh "$RUNNER_TEMP/Cra"
-          mv build/windows/cra-setup-x64.exe "build/windows/Cra-Setup-$number.exe"
+          number="${VERSION#desktop-v}"; rm "$RUNNER_TEMP/Yor/ENGINE"
+          VERSION="$number" scripts/package-windows.sh "$RUNNER_TEMP/Yor"
+          mv build/windows/yor-setup-x64.exe "build/windows/Yor-Setup-$number.exe"
       - uses: actions/upload-artifact@v7
         with:
           name: windows
-          path: build/windows/Cra-Setup-*.exe
+          path: build/windows/Yor-Setup-*.exe
           compression-level: 0
           if-no-files-found: error
 
@@ -110,13 +110,15 @@ jobs:
           path: files
           pattern: "{linux,windows}"
           merge-multiple: true
+      - name: For the alphas that were called Cra
+        run: scripts/for-installed-cra.sh files "${VERSION#desktop-v}"
       - name: Sign and publish as a prerelease
         env:
           DESKTOP_UPDATE_KEY: ${{ secrets.DESKTOP_UPDATE_KEY }}
         run: |
           (cd files && sha256sum -- * > SHA256SUMS)
           scripts/update-key.sh sign files
-          gh release create "$VERSION" files/* --verify-tag --prerelease --latest=false --title "Cra ${VERSION#desktop-v} for Linux and Windows" --notes-file docs/desktop-release-notes.md
+          gh release create "$VERSION" files/* --verify-tag --prerelease --latest=false --title "Yor ${VERSION#desktop-v} for Linux and Windows" --notes-file docs/desktop-release-notes.md
       - name: Say it on Discord
         continue-on-error: true
         env:

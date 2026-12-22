@@ -151,22 +151,27 @@ build() {
   inside "cd src && nice -n 15 ninja -k ${KEEP_GOING:-1} -j $((jobs > 0 ? jobs : 1)) -C $OUT ${TARGETS:-chrome}"
 }
 
-# The files Chrome's own installer takes (chrome.release), and Cra's folder.
+# The files Chrome's own installer takes (chrome.release), and Yor's folder. Its programs get their names here: ninja's are Chrome's,
+# and Chromium's code looks for these (engine/chromium/yor_name.py).
 package() {
   local to="$ROOT/chromium-win-x64.zip"
-  [ ! -d "$ROOT/src/cra_desktop" ] || to="$ROOT/cra-win-x64.zip"
+  [ ! -d "$ROOT/src/cra_desktop" ] || to="$ROOT/yor-win-x64.zip"
   rm -f "$to"
   python3 -I - "$ROOT/src/$OUT" "$to" <<'EOF'
 import pathlib, sys, zipfile
 out, to = pathlib.Path(sys.argv[1]), sys.argv[2]
 names, part = set(), ""
+yors = {"chrome.exe": "yor.exe", "chrome_proxy.exe": "yor_proxy.exe", "chrome_pwa_launcher.exe": "yor_pwa_launcher.exe"}
 for line in (out.parents[1] / "chrome/installer/mini_installer/chrome.release").read_text().splitlines():
     if line.startswith("["):
         part = line
     elif ": " in line and not line.startswith("#") and part != "[GOOGLE_CHROME]":
         names |= {str(path.relative_to(out)) for path in out.glob(line.split(": ")[0].replace("\\", "/")) if path.is_file()}
-if (out / "cra").is_dir() and (out.parents[1] / "cra_desktop").is_dir():
-    names.add("cra")
+bridged = (out.parents[1] / "cra_desktop").is_dir()
+if not bridged:
+    yors = {}
+elif (out / "yor").is_dir():
+    names.add("yor")
 with zipfile.ZipFile(to, "w", zipfile.ZIP_DEFLATED) as z:
     for name in sorted(names):
         path = out / name
@@ -174,8 +179,9 @@ with zipfile.ZipFile(to, "w", zipfile.ZIP_DEFLATED) as z:
             continue
         for file in sorted(path.rglob("*")) if path.is_dir() else [path]:
             if file.is_file():
-                z.write(file, pathlib.Path("Cra") / file.relative_to(out))
-    if "Cra/chrome.exe" not in z.namelist():
+                inner = str(file.relative_to(out))
+                z.write(file, pathlib.Path("Yor") / yors.get(inner, inner))
+    if "Yor/" + yors.get("chrome.exe", "chrome.exe") not in z.namelist():
         sys.exit("no chrome.exe in " + str(out))
 EOF
   ls -lh "$to"

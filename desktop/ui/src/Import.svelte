@@ -3,7 +3,7 @@
   import { plural, t } from "./l10n";
   import { fly, scale } from "svelte/transition";
   import type { Command, ImportState } from "./host";
-  import mark from "../../../resources/brand/cra-mark@2x.png?url";
+  import mark from "../../brand/yor-mark.svg?url";
   import ImportArt from "./ImportArt.svelte";
   import Intro from "./Intro.svelte";
   import { moves } from "./motion";

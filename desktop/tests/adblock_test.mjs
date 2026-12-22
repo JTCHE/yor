@@ -120,11 +120,11 @@ test("adblock_test", async () => {
   await is("blocks from the first page", p, { ran: "own", failed: "listed,mine,path", mine: false, said: false, first: "true", inner: "true" });
 
   // Incognito.
-  const known = (await list()).filter((t) => t.url.startsWith("chrome://cra")).map((t) => t.id);
+  const known = (await list()).filter((t) => t.url.startsWith("chrome://yor")).map((t) => t.id);
   await real("tap Control_L+Shift_L+n");
   const main = ui;
   ui = await until("an incognito window opens", async () => {
-    const found = (await list()).find((t) => t.url.startsWith("chrome://cra") && !known.includes(t.id));
+    const found = (await list()).find((t) => t.url.startsWith("chrome://yor") && !known.includes(t.id));
     const other = found && await Target.open(found.webSocketDebuggerUrl);
     return other && await other.eval(`!!document.querySelector(".bar input")`) && other;
   });

@@ -214,7 +214,7 @@ extension Shell {
             order("copy", text: shared.diagnostics.info)
             toast(L10n.tr("Copied Cra Info!"))
         case "exportDiagnostics": exportDiagnostics()
-        case "releaseNotes": store.createTab(url: "https://crabrowser.app/release-notes")
+        case "releaseNotes": store.createTab(url: shared.updates.notes)
         case "languageSettings": store.createTab(url: BrowserLanguages.settingsPage)
         case "clearBrowsingData": store.createTab(url: BrowsingDataClear.pageURL)
         case "manageExtensions": store.createTab(url: "chrome://extensions")

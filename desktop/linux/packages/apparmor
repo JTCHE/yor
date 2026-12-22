@@ -1,9 +1,9 @@
-# Lets Cra make the user namespaces its sandbox is made of (chrome/installer/linux/common/apparmor.template).
+# Lets Yor make the user namespaces its sandbox is made of (chrome/installer/linux/common/apparmor.template).
 abi <abi/4.0>,
 include <tunables/global>
 
-profile cra-browser /opt/cra/cra-browser flags=(unconfined) {
+profile yor-browser /opt/yor/yor-browser flags=(unconfined) {
   userns,
 
-  include if exists <local/cra-browser>
+  include if exists <local/yor-browser>
 }

@@ -129,7 +129,7 @@ export async function another(name, env = {}) {
   const gone = new Promise((done) => other.once("exit", (code, signal) => done(`${code ?? signal}`)));
   process.once("exit", () => other.kill("SIGKILL"));
   const ui = await until(`${name}'s interface opens`, async () => {
-    const found = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.url.startsWith("chrome://cra"));
+    const found = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.url.startsWith("chrome://yor"));
     return found && Target.open(found.webSocketDebuggerUrl);
   });
   await until("with its sidebar", () => still(ui));
@@ -149,7 +149,7 @@ export async function start(...more) {
     { env: { ...process.env, CRA_DATA_DIR: `${out}/data` }, stdio: ["ignore", "inherit", "inherit"] });
   const mine = browser;
   mine.gone = new Promise((done) => mine.once("exit", (code, signal) => { mine.ended = `${code ?? signal}`; done(); }));
-  const ui = await until("Cra's interface opens", async () => { if (browser.ended) throw new Error(`the browser ended: ${browser.ended}`); return target((url) => url.startsWith("chrome://cra")); });
+  const ui = await until("Cra's interface opens", async () => { if (browser.ended) throw new Error(`the browser ended: ${browser.ended}`); return target((url) => url.startsWith("chrome://yor")); });
   await until("with its sidebar", () => still(ui));
   return ui;
 }

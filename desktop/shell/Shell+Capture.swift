@@ -8,7 +8,7 @@ struct CaptureState: Encodable {
     var page: UUID
     /// Its number, which what is drawn goes back under.
     var n: Int
-    /// The page's picture, chrome://cra/capture/<shot>.png, and its size in pixels.
+    /// The page's picture, chrome://yor/capture/<shot>.png, and its size in pixels.
     var shot: Int
     var size: [Double]
     /// What a click takes, in the picture's pixels; the image taken at once.

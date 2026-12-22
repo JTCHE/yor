@@ -9,9 +9,6 @@ const spring = (response: number, damping: number) => springEase([(2 * Math.PI /
 /** HomeMotion's, and the mark's swing. */
 export const springs = { smooth: spring(0.4, 0.85), snappy: spring(0.2, 0.9), bouncy: spring(0.3, 0.6), press: spring(0.12, 1), release: spring(0.28, 0.55), swing: spring(0.6, 0.78) };
 
-/** HomeMark.segments: arcs of radius 18 on the 64 px canvas, 12 wide, the foot of the C first. */
-export const segments = ["M23 47.59A18 18 0 0 0 43.08 46.18", "M14.04 30.74A18 18 0 0 0 24.68 48.44", "M25.26 15.31A18 18 0 0 0 14.01 32.63", "M43.08 17.82A18 18 0 0 0 23.55 16.11"];
-
 export const home = (title: string, more: Partial<Extract<Command, { do: "home" }>> = {}): Command => ({ do: "home", title, ...more });
 
 /** The page's rows, told by the shell. */

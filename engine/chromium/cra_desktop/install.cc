@@ -171,15 +171,19 @@ std::unique_ptr<permissions::PermissionPrompt> PermissionPromptFor(content::WebC
 }
 
 #if BUILDFLAG(IS_LINUX)
-// Never Chromium's own folder: the person may use Chromium too. On Windows chrome.exe asks for it before this library is
-// loaded: chrome/install_static/user_data_dir.cc has the same (apply-desktop.py).
+// Never Chromium's own folder: the person may use Chromium too. On Windows yor.exe asks for it before this library is
+// loaded: chrome/install_static/user_data_dir.cc has the same (yor_name.py).
 base::FilePath ProfileFolder() {
   auto environment = base::Environment::Create();
   if (std::optional<std::string> data = environment->GetVar("CRA_DATA_DIR"); data && !data->empty()) {
     return base::FilePath::FromUTF8Unsafe(*data).AppendASCII("Chromium");
   }
+  // The shell's word: Cra's folder is renamed at the first start (CraCore's DesktopDataFolders).
+  if (const base::FilePath folder = ShellLibrary::Get().Profile(); !folder.empty()) {
+    return folder;
+  }
   return base::nix::GetXDGDirectory(environment.get(), base::nix::kXdgConfigHomeEnvVar, base::nix::kDotConfigDir)
-      .AppendASCII("cra")
+      .AppendASCII("yor")
       .AppendASCII("Chromium");
 }
 #endif
@@ -187,11 +191,6 @@ base::FilePath ProfileFolder() {
 }  // namespace
 
 namespace {
-
-// SharedBoost.installScheme.
-constexpr char kBoostScheme[] = "cra-boost";
-// ContainerLink's: a page in a named tab container.
-constexpr char kContainerScheme[] = "ext+container";
 
 // A clicked link of a page's own tab, before its request goes out (CraNavigationThrottle on the Mac).
 class LinkThrottle : public content::NavigationThrottle {
@@ -227,7 +226,7 @@ void Install() {
     base::Environment::Create()->SetVar(kFolderVariable, ProfileFolder().AsUTF8Unsafe());
   }
   if (auto environment = base::Environment::Create(); !environment->HasVar("CHROME_DESKTOP")) {
-    environment->SetVar("CHROME_DESKTOP", "cra.desktop");
+    environment->SetVar("CHROME_DESKTOP", "yor.desktop");
   }
 #endif
   // Chromium speaks Cra's language.
@@ -273,14 +272,14 @@ void Install() {
   g_block_request = &BlocksRequest;
   g_rules_let = &RulesLet;
   g_download_opens = [](content::WebContents* source, const GURL& url) { return CraView::OpensPeek(source, url, "download"); };
-  g_outside_link = &CraView::OpensOutside;
+  g_outside_link = [](const GURL& url) { return CraView::OpensOutside(url); };
   g_external_link = [](const GURL& url, bool from_page, bool user_gesture) {
-    if (!url.SchemeIs(kBoostScheme) && !url.SchemeIs(kContainerScheme)) {
+    if (!IsOwnLink(url)) {
       return false;
     }
     // A page can't ask by itself.
     if (!from_page || user_gesture) {
-      CraView::OpensOutside(url);
+      CraView::OpensOutside(url, from_page);
     }
     return true;
   };

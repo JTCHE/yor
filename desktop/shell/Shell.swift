@@ -904,6 +904,7 @@ final class Shell {
         case .paneArea, .pageNav, .divider, .paneAct, .paneDrag, .paneDrop, .paneMove, .combine: return run(split: command)
         case .outsideLink:
             guard let url = command.url, !url.isEmpty else { return false }
+            if DesktopAddress.isLink(url) { return open(yorLink: url, fromPage: command.on == true) }
             if DesktopBoosts.isLink(url) { offerBoost(url) } else if ContainerLink.isLink(url) { offer(containerLink: url) } else if DesktopEasels.isLink(url) { offerEasel(url) } else { shared.openOutside(url, from: self) }
         case .little, .pageEnded, .swipesBack, .pageAnswered, .lastCloses, .pagePopups, .linkHover, .findFound, .pageZoomed, .pageHistory, .appAsked, .page, .openLinkInLittle, .pageAsked, .pageAskGone, .passwordAsked, .passwordAskGone, .secureDNS, .pageTook, .fullscreenEscape: return false
         case .linkOpens, .peekFrom, .peekFound, .pageState, .peekGoes, .pageCapturing, .peek: return run(peek: command)
@@ -1119,6 +1120,7 @@ public func craShellStart(_ listener: @escaping ShellListener, _ context: Unsafe
         CraLog.startSession(owner: true)
         // Before any text is made: some is kept.
         DesktopTexts.install()
+        DataFolders.renameTheRest()
         // Deleted profiles' folders, before Chromium opens them.
         ProfileCleanup.run()
         Shared.running = Shared { window, json in (window?.uuidString ?? "").withCString { window in json.withCString { listener(context, window, $0) } } }

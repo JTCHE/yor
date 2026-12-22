@@ -41,7 +41,8 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Rouvrir les fenêtres et onglets au démarrage | partiel | Sous Wayland, la place n'est pas retrouvée (une application n'y sait pas où elle est) | non | S |  | `Shell.swift`, `commands_test` |
 | Menu de l'application (Fichier, Édition, Présentation, Espaces, Onglets, Archive, Extensions, Fenêtre, Aide) | fait | Le bouton « ⋯ » a les huit menus du Mac, avec leurs touches et leurs cases |  |  |  | `DesktopAppMenu.swift`, `Shell+AppMenu.swift`, `commands_test` |
 | Undo, Redo, Copier, Coller, Tout sélectionner | fait | Par les touches et le menu de la page |  |  |  | moteur |
-| À propos de Cra, version copiée d'un clic | fait | La version de Cra et celle du moteur, dans Réglages ▸ Système |  |  |  | `DesktopSettings.swift`, `troubleshooting_test` |
+| Adresses `cra://` | partiel | `yor://` : tapée, `yor://settings` ouvre la page du moteur, et `chrome://` s'affiche `yor://` ; d'un autre programme, une page, `open`, `commandbar`, `dismiss` ; d'une page web, une page et après un clic. Le passage par le système est à essayer sur le moteur compilé ([yor-name.md](yor-name.md)) |  | S | L | `DesktopAddress.swift`, `address_test` |
+| À propos de Yor, version copiée d'un clic | fait | La version de Yor et celle du moteur, dans Réglages ▸ Système, avec « Basé sur Cra de Victor Kildahl » et les licences |  |  |  | `DesktopSettings.swift`, `troubleshooting_test` |
 | Aide ▸ Essential Keyboard Shortcuts | fait | Sur la fenêtre, pas dans une fenêtre à elle |  |  |  | `Essentials.svelte` |
 | Aide ▸ Dépannage (données, infos, diagnostics) | fait | Les diagnostics sont un ZIP, sans noms de sites si on le veut |  |  |  | `DesktopDiagnostics.swift`, `Shell+Troubleshooting.swift`, `troubleshooting_test` |
 | Fenêtre ▸ Stay On Top | fait | Absent du menu sous Wayland, qui ne le permet pas |  |  |  | `Shell+Commands.swift`, `cra_view.cc` |
@@ -53,7 +54,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Import de Safari, Crest, Phi, Yab, Ardia | sans objet | Ces navigateurs n'existent que sur Mac |  |  |  | `Services/Import` |
 | Menu du Dock, icône dans la barre des menus | sans objet | Remplacés par la liste de la barre des tâches (partie 15) |  |  |  | `MenuBarItem.swift` |
 | Lueur qui monte au lancement | fait | Par-dessus la page aussi, une fois par fenêtre |  |  |  | `App.svelte`, `Shared.swift` |
-| Choisir l'icône de Cra | partiel | La page et l'icône du lanceur de Linux marchent ; celle des fenêtres et des raccourcis de Windows est écrite, à compiler et à essayer | oui | S | L | `AppIcons.svelte`, `Shell+AppIcon.swift`, `app_icon.cc` |
+| Choisir l'icône de Yor | partiel | Six icônes de Yor (Original, Midnight, Mono, Paper, Neon, Forest) et la sienne. La page et l'icône du lanceur de Linux marchent ; celle des fenêtres et des raccourcis de Windows est écrite, à compiler et à essayer | oui | S | L | `AppIcons.svelte`, `Shell+AppIcon.swift`, `app_icon.cc` |
 | Ombres, coins et contour de fenêtre de macOS | sans objet | C'est le bureau qui les dessine |  |  |  | `WindowRimLayer.swift` |
 
 ## 2. Barre latérale
@@ -329,7 +330,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Mises à jour automatiques (Sparkle) | partiel | Le redémarrage tout seul quand la personne est absente, la reprise d'un téléchargement. Jamais essayé sur un vrai Windows ni depuis GitHub, et rien n'est installé tant que la clé publique manque ([desktop-updates.md](desktop-updates.md)) | non | L | H | `SoftwareUpdater.swift` → `Updates.swift`, `DesktopUpdate.swift` |
 | Notifications du système | partiel | Celles de Chromium ; celle de Windows, une fois Cra fermé, n'a pas été essayée | oui | S | H | `SystemNotificationCenter.swift`, `registration.py` |
 | Touches de lecture du clavier, panneau de lecture du système | partiel | Chromium parle à Windows et à MPRIS. À essayer sur un vrai bureau : lecture et piste suivante au clavier, onglet caché ; le nom affiché. Sous Linux le lecteur s'appelle Yor sur le bus (`mpris_test`, à lancer sur le moteur construit) ; Windows affiche le nom de l'application installée | oui | S | C | `NowPlaying.swift`, `mpris_test` |
-| Liste de la barre des tâches (menu du Dock) | partiel | Linux : New Window et Incognito. Windows : celle de Chromium, à vérifier ; ni Little Window ni espaces | oui | S | H | `cra.desktop` |
+| Liste de la barre des tâches (menu du Dock) | partiel | Linux : New Window et Incognito. Windows : celle de Chromium, à vérifier ; ni Little Window ni espaces | oui | S | H | `yor.desktop` |
 | Avancée et pastille sur l'icône | partiel | Chromium le fait sous Windows ; à vérifier sous Linux | oui | S | H | `cra-download-dock-badge.patch` |
 | Clair ou sombre du système | partiel | Suivi au travers de Chromium ; à essayer sous GNOME, KDE et Windows | non | S | H | `palette.ts` |
 | Navigateur par défaut | partiel | Marche ; Windows ouvre ses réglages. Pas de commande | non | S | H | `default_browser.cc`, `registration.py` |
@@ -346,7 +347,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Lecteurs d'écran (Narrateur, Orca) | partiel | Chaque bouton essayé a un nom, les avis sont annoncés ; reste à écouter avec Narrateur et Orca | non | S | L | `App.svelte`, `BarField.svelte`, `access_test` |
 | Mouvements réduits du système | fait | Seul ce qui dit une attente tourne encore |  |  |  | `app.css`, `motion.ts`, `access_test` |
 | Trousseau (GNOME, KDE, Windows) | partiel | GNOME essayé ; KDE jamais | non | S | H | `Credentials.swift` |
-| Installeur signé, paquets, magasins | partiel | L'installeur de Windows n'est pas signé : SmartScreen prévient | non | M | H | `cra.nsi`, `package-linux-distros.sh` |
+| Installeur signé, paquets, magasins | partiel | L'installeur de Windows n'est pas signé : SmartScreen prévient | non | M | H | `yor.nsi`, `package-linux-distros.sh` |
 | Textes de Chromium | partiel | Ses fenêtres disent encore « Chromium » | oui | S | H | `rebrand_strings.py` |
 
 ## Dans quel ordre

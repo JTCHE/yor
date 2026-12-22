@@ -15,11 +15,11 @@ struct Bundle: Sendable {
     private static let folder: String = {
         if let set = ProcessInfo.processInfo.environment["CRA_RESOURCES"], !set.isEmpty { return set }
         #if os(Windows)
-        return WindowsModule.path(of: "CraShell.dll").map { URL(fileURLWithPath: $0).deletingLastPathComponent().path } ?? "."
+        return WindowsModule.path(of: "YorShell.dll").map { URL(fileURLWithPath: $0).deletingLastPathComponent().path } ?? "."
         #else
         // Glibc's module leaves dladdr out.
         let maps = (try? String(contentsOfFile: "/proc/self/maps", encoding: .utf8)) ?? ""
-        let name = maps.split(separator: "\n").first { $0.hasSuffix("/libCraShell.so") }.flatMap { line in line.firstIndex(of: "/").map { String(line[$0...]) } }
+        let name = maps.split(separator: "\n").first { $0.hasSuffix("/libYorShell.so") }.flatMap { line in line.firstIndex(of: "/").map { String(line[$0...]) } }
         return name.map { URL(fileURLWithPath: $0).deletingLastPathComponent().path } ?? "."
         #endif
     }()

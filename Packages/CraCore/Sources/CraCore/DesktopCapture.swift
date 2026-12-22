@@ -165,7 +165,7 @@ public struct DesktopCapture: Equatable, Sendable {
         f.locale = Locale(identifier: "en_US_POSIX")
         f.timeZone = zone
         f.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
-        return "Cra Capture \(f.string(from: date)).png"
+        return "Yor Capture \(f.string(from: date)).png"
     }
 
     // MARK: What the interface draws, as `desktop/ui/src/capture.json`
