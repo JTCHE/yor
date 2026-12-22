@@ -32,6 +32,7 @@ describe("App Icon", () => {
     show();
     HTMLImageElement.prototype.decode = () => Promise.resolve();
     draws();
+    expect(tile("Neon app icon").querySelector("img")).toBeTruthy();
     expect([tile("No Background app icon").getAttribute("aria-checked"), tile("Neon app icon").getAttribute("aria-checked")]).toEqual(["true", "false"]);
     tile("Neon app icon").click();
     await vi.waitFor(() => expect(w.last("appIcon")).toEqual({ do: "appIcon", title: "neon", paths: ["16", "256"] }));
@@ -50,7 +51,7 @@ describe("App Icon", () => {
     drop(new File(["x"], "me.png", { type: "image/png" }));
     await vi.waitFor(() => expect(w.last("appIcon")).toEqual({ do: "appIcon", title: "custom", paths: ["16", "256"] }));
     show({ current: "custom", name: "Your own icon", own: "AAAA" });
-    [...card.querySelectorAll("button")].find((b) => b.textContent === "Remove")!.click();
+    [...document.querySelectorAll<HTMLElement>("[aria-label='Your own icon'] button")].find((b) => b.textContent === "Remove")!.click();
     expect(w.last("appIcon")).toEqual({ do: "appIcon", title: "remove" });
   });
 });

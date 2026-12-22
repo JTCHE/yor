@@ -7,10 +7,10 @@
   import plain from "../../../engine/chromium/branding/desktop/256.png?url";
 
   let { icons, send }: { icons: AppIconState; send: (c: Command) => void } = $props();
-  const files = import.meta.glob<string>("../../../resources/app-icons/*.png", { eager: true, import: "default", query: "?url" });
+  const files = Object.fromEntries(Object.entries(import.meta.glob<string>("../../../resources/app-icons/*.png", { eager: true, import: "default", query: "?url" })).map(([path, url]) => [path.split("/").at(-1)!.replace(".png", ""), url]));
   /** The Mac's pictures have the Dock's margin around their tile: here a tile is as large as its place. */
   const TILE = 824 / 1024;
-  const source = (id: string) => (id === "plain" ? plain : id === "custom" ? (icons.own ? `data:image/png;base64,${icons.own}` : "") : files[`../../../resources/app-icons/${id}.png`] ?? "");
+  const source = (id: string) => (id === "plain" ? plain : id === "custom" ? (icons.own ? `data:image/png;base64,${icons.own}` : "") : files[id] ?? "");
   let failed = $state(""), over = $state(false);
 
   async function pick(id: string) {
@@ -66,7 +66,7 @@
   .art img { width: 100%; height: 100%; object-fit: contain; }
   .tiles { display: flex; flex-wrap: wrap; gap: 8px 0; padding: 10px 8px; }
   .tiles button { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 66px; padding: 5px 0 0; font-size: 11px; }
-  .tiles span { max-width: 62px; overflow-wrap: break-word; }
+  .tiles span { width: 66px; text-align: center; }
   [aria-checked="true"], .mine[aria-pressed="true"] > span { font-weight: 600; color: var(--accent); }
   [aria-checked="true"] .art, .mine[aria-pressed="true"] .art { outline: 2.5px solid var(--accent); outline-offset: 2.5px; }
   .own { display: flex; align-items: center; gap: 8px; height: 70px; padding-right: 16px; }

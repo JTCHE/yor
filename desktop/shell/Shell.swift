@@ -903,6 +903,8 @@ public func craShellStart(_ listener: @escaping ShellListener, _ context: Unsafe
     nonisolated(unsafe) let context = context
     return MainActor.assumeIsolated {
         guard Shared.running == nil else { return 0 }
+        // The engine has one process for a data folder.
+        CraLog.startSession(owner: true)
         // Before any text is made: some is kept.
         DesktopTexts.install()
         // Deleted profiles' folders, before Chromium opens them.
