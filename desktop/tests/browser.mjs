@@ -32,7 +32,8 @@ export const opened = [], visits = {};
 const server = createServer((q, r) => {
   const page = pages[q.url];
   asked.push(`${q.headers.host.split(":")[0]}${q.url}`);
-  headers[q.url] = q.headers;
+  // The page itself, not what Yor asks of the same address after it (its icon).
+  if (!headers[q.url] || q.headers["sec-fetch-mode"] === "navigate") headers[q.url] = q.headers;
   cookies[asked.at(-1)] = q.headers.cookie ?? "";
   if (q.headers["sec-fetch-mode"] === "navigate") {
     opened.push(asked.at(-1));

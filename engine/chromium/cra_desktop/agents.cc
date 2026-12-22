@@ -492,13 +492,14 @@ class Headers : public extensions::ExtensionRegistryObserver {
       return;
     }
     busy_ = true;
+    // Out before the call, which can answer at once: Given would give the emptied set again, and the rules would be gone.
+    std::vector<Rule> rules = *std::exchange(waiting_, std::nullopt);
     std::vector<int> before = ids_, next;
-    for (const Rule& rule : *waiting_) {
+    for (const Rule& rule : rules) {
       next.push_back(rule.id);
     }
-    service->UpdateSessionRules(*extension, std::move(before), std::move(*waiting_),
+    service->UpdateSessionRules(*extension, std::move(before), std::move(rules),
                                 base::BindOnce(&Headers::Given, weak_factory_.GetWeakPtr(), std::move(next), std::exchange(tokens_, {})));
-    waiting_.reset();
   }
   void Given(std::vector<int> ids, std::vector<std::string> tokens, std::optional<std::string> error) {
     busy_ = false;

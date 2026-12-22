@@ -151,6 +151,8 @@ test("picture_test", async () => {
   await on(film, false);
 
   // A call has its page's own window, for as long as it is out of sight.
+  // There is one window: the film gives it up.
+  await film.eval("document.querySelector('video').pause()");
   // Chromium has it for https and files alone.
   writeFileSync(`${out}/call.html`, pages["/call"]);
   await ui.key("t", 84, { ctrl: true });

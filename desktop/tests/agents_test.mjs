@@ -130,14 +130,14 @@ test("agents_test", async () => {
   await second.call("page_wait", { tabId: theirs, text: "Other" });
   await second.call("page_network", { tabId: theirs });
   await second.call("browser_headers", { action: "set", domains: ["127.0.0.1"], requestHeaders: { "X-Yor-Test": "one" } });
-  await until("the line over the page says its headers are changed", () => ui.eval(`document.querySelector(".line")?.textContent.includes("X-Yor-Test")`));
+  await until("the line over the page says its headers are changed", () => ui.eval(`document.querySelector(".line[role=status]")?.textContent.includes("X-Yor-Test")`));
   await second.call("page_navigate", { tabId: theirs, url: `${site}/headers` });
   await until("the header goes with its requests", () => headers["/headers"]?.["x-yor-test"] === "one");
   const lowered = await ui.eval(`parseFloat(getComputedStyle(document.querySelector("main")).marginTop)`);
   is("and the page is under the line", lowered >= 34, lowered);
   picture("headers");
   is("the person ends it", await press("Abort"));
-  await until("and the line goes", async () => !(await has(".line")));
+  await until("and the line goes", async () => !(await has(".line[role=status]")));
 
   // A page handed to the person, and back.
   const given = JSON.parse(await second.call("tab_open", { url: `${site}/form`, windowless: true, handoffCapable: true })).tabId;
