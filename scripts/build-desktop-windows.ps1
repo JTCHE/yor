@@ -79,6 +79,13 @@ while ($Queue.Count) {
 }
 
 Copy-Item -Recurse "$Repo\desktop\ui\dist" "$Cra\ui"
+# The translator: scripts/fetch-bergamot.sh has its files, their sums and where they are.
+foreach ($File in [regex]::Matches((Get-Content "$Repo\scripts\fetch-bergamot.sh" -Raw), '(?m)^(\S+) ([0-9a-f]{64}) (https://\S+)')) {
+    $At = "$Cra\ui\translator\$($File.Groups[1].Value)"
+    Invoke-WebRequest $File.Groups[3].Value -OutFile $At -UseBasicParsing
+    if ((Get-FileHash $At -Algorithm SHA256).Hash -ne $File.Groups[2].Value) { throw "$At isn't the pinned one" }
+}
+Copy-Item "$Repo\resources\translation\models.json" "$Cra\ui\translator"
 foreach ($Name in "adaway.txt", "anudeep.txt", "NOTICE.txt", "page-recovery.js", "procedural.js", "scriptlet-host-gate.js", "scriptlets.js") {
     Copy-Item "$Repo\resources\blocklist\$Name" "$Cra\blocklist"
 }
