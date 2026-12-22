@@ -63,13 +63,21 @@ test("boosts_test", async () => {
   await ui.eval(`${panel}.querySelector("[aria-label^=Zap]").click()`);
   await until("Zap's bar comes", () => ui.eval(`!!${shelf}`));
   await sleep(600);
-  await shop.click("#ad");
-  await until("a click hides it", () => shop.eval(`getComputedStyle(document.getElementById("ad")).display === "none"`));
+  // A click asks first, under the element; the popover is in a closed shadow root, so its button by its place (BoostZap).
+  const zapThis = async () => {
+    await shop.click("#ad");
+    await sleep(300);
+    if ((await shop.eval(`getComputedStyle(document.getElementById("ad")).display`)) !== "block") throw new Error("a click asks first");
+    const at = await shop.eval(`(() => { const r = document.getElementById("ad").getBoundingClientRect(); return { x: r.x + 42, y: r.bottom + 41 }; })()`);
+    for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await shop.send("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1 });
+  };
+  await zapThis();
+  await until("Zap this hides it", () => shop.eval(`getComputedStyle(document.getElementById("ad")).display === "none"`));
   await until("a cell brings it back", () => ui.eval(`${shelf}.querySelectorAll(".cells button").length === 1`));
   picture("zapped");
   await ui.eval(`${shelf}.querySelector(".cells button").click()`);
   await until("it is back", () => shop.eval(`getComputedStyle(document.getElementById("ad")).display === "block"`));
-  await shop.click("#ad");
+  await zapThis();
   await until("hidden again", () => shop.eval(`getComputedStyle(document.getElementById("ad")).display === "none"`));
   await ui.eval(`${shelf}.querySelector(".end").click()`);
   await until("Done", () => ui.eval(`!${shelf}`));
@@ -89,9 +97,10 @@ test("boosts_test", async () => {
   await real("tap Control_L+Shift_L+l");
   await until("the Library opens", () => ui.eval(`!!document.querySelector("aside[aria-label=Library]")`));
   await ui.eval(`document.querySelector("[role=tab][aria-label=Boosts]").click()`);
-  await until("lists it", () => ui.eval(`document.querySelector("aside .row .title")?.textContent === "My Boost"`));
+  await until("lists it", () => ui.eval(`document.querySelector("aside[aria-label=Library] .row .title")?.textContent === "My Boost"`));
+  await until("a site with no icon has the brush", () => ui.eval(`!!document.querySelector("aside[aria-label=Library] .row .icon svg")`));
   picture("library");
-  await ui.eval(`document.querySelector("aside .row [role=switch]").click()`);
+  await ui.eval(`document.querySelector("aside[aria-label=Library] .row [role=switch]").click()`);
   await until("turned off, the page is as it was", async () => Number(await zoom()) === 1);
   await shop.click("#gift");
   await until("a Boost's link is Cra's to open", () => ui.eval(`document.body.textContent.includes("This Boost Link Doesn’t Work")`));

@@ -7,13 +7,15 @@ const home = `${out}/home`;
 process.env.HOME = home;
 process.env.XDG_CONFIG_HOME = `${home}/.config`;
 process.env.CRA_TEST_DOWNLOADS_DIR = `${home}/Downloads`;
-for (const each of ["Documents", "Desktop", "Downloads", "Pictures/Screenshots", ".config"]) mkdirSync(`${home}/${each}`, { recursive: true });
+for (const each of ["Documents", "Desktop", "Downloads", "Images/Screenshots", ".config"]) mkdirSync(`${home}/${each}`, { recursive: true });
+// The system's own names for them, in its language.
+writeFileSync(`${home}/.config/user-dirs.dirs`, `XDG_PICTURES_DIR="$HOME/Images"\n`);
 // 2 by 1, red.
-writeFileSync(`${home}/Pictures/Screenshots/red.png`, Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAADUlEQVR4nGP4z8AARAAI/gH/xp559wAAAABJRU5ErkJggg==", "base64"));
+writeFileSync(`${home}/Images/Screenshots/red.png`, Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAADUlEQVR4nGP4z8AARAAI/gH/xp559wAAAABJRU5ErkJggg==", "base64"));
 copyFileSync(new URL("tone.mp4", import.meta.url).pathname, `${home}/Downloads/tone.mp4`);
 writeFileSync(`${home}/Downloads/notes.txt`, "not media");
 // Outside, and a way out.
-copyFileSync(`${home}/Pictures/Screenshots/red.png`, `${home}/red.png`);
+copyFileSync(`${home}/Images/Screenshots/red.png`, `${home}/red.png`);
 symlinkSync(`${home}/red.png`, `${home}/Downloads/linked.png`);
 
 test("media_test", async () => {
@@ -32,8 +34,8 @@ test("media_test", async () => {
   await until("a video by its first frame", () => ui.eval(`${shelf}.querySelector("[title='tone.mp4'] .picture video")?.videoWidth > 0`));
   // Only the folders ticked, and media.
   const loads = (path) => ui.eval(`new Promise((done) => { const i = new Image(); i.onload = () => done(true); i.onerror = () => done(false); i.src = "cra-media:file?path=" + encodeURIComponent(${JSON.stringify(path)}); })`);
-  if (!(await loads(`${home}/Pictures/Screenshots/red.png`))) throw new Error("a picture there is given");
-  for (const path of [`${home}/red.png`, `${home}/Pictures/Screenshots/../../red.png`, `${home}/Downloads/linked.png`, `${home}/Downloads/notes.txt`])
+  if (!(await loads(`${home}/Images/Screenshots/red.png`))) throw new Error("a picture there is given");
+  for (const path of [`${home}/red.png`, `${home}/Images/Screenshots/../../red.png`, `${home}/Downloads/linked.png`, `${home}/Downloads/notes.txt`])
     if (await loads(path)) throw new Error(`${path} is given`);
   await sleep(300);
   picture("grid");
@@ -47,6 +49,7 @@ test("media_test", async () => {
   await until("a video plays at once", () => ui.eval(`${preview}?.querySelector("video[controls]")?.currentTime > 0`));
   await ui.eval(`document.querySelector("[role=dialog] [aria-label=More]").click()`);
   await until("it has its menu", () => ui.eval(`[...document.querySelectorAll("[role=menuitem]")].map((e) => e.textContent).join() === "Copy Video,Show in Folder,Hide from Cra"`));
+  await sleep(400);
   picture("menu");
   await ui.eval(`[...document.querySelectorAll("[role=menuitem]")].at(-1).click()`);
   await until("hidden, the next one shows", () => ui.eval(`${preview}?.querySelector("strong").textContent === "red.png"`));
