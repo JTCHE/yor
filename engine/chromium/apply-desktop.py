@@ -156,6 +156,11 @@ EDITS = [
      '"The Chrome application name" translateable="false">\n            Cra\n'),
     (STRINGS, '"The Chrome application short name." translateable="false">\n            Chromium\n',
      '"The Chrome application short name." translateable="false">\n            Cra\n'),
+    # The window's name on the task bar and in Alt+Tab. In every language: the text says no more than the name.
+    (STRINGS, '"IDS_BROWSER_WINDOW_TITLE_FORMAT" desc="The format for titles displayed in tabs and popup windows">\n              <ph name="PAGE_TITLE">$1<ex>Google</ex></ph> - Chromium\n',
+     '"IDS_BROWSER_WINDOW_TITLE_FORMAT" desc="The format for titles displayed in tabs and popup windows">\n              <ph name="PAGE_TITLE">$1<ex>Google</ex></ph> - Cra\n'),
+    (STRINGS, '"IDS_ACCESSIBLE_BROWSER_WINDOW_TITLE_FORMAT" desc="The format for the accessible name of a tabbed browser window">\n            <ph name="PAGE_TITLE">$1<ex>Google</ex></ph> - Chromium\n',
+     '"IDS_ACCESSIBLE_BROWSER_WINDOW_TITLE_FORMAT" desc="The format for the accessible name of a tabbed browser window">\n            <ph name="PAGE_TITLE">$1<ex>Google</ex></ph> - Cra\n'),
     # Its pages' permission prompts are Cra's.
     (PERMISSIONS + "permission_prompt_factory.cc", '#include "chrome/browser/ui/views/permissions/permission_prompt_factory.h"\n',
      '#include "chrome/browser/ui/views/permissions/permission_prompt_factory.h"\n#include "cra_desktop/permission_hook.h"\n'),
