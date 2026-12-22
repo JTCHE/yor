@@ -38,6 +38,9 @@ test("easels_test", async () => {
   const drag = async (...points) => { await real(`press ${await at(...points[0])}`); for (const p of points.slice(1)) { await real(`move ${await at(...p)}`); await sleep(40); } await real(`release ${await at(...points.at(-1))}`); };
   const kinds = () => ui.eval(`[...${canvas}.querySelectorAll("[data-item]")].map((e) => e.classList[1])`);
 
+  // The sidebar has come to rest: a press in between is another button's.
+  const create = () => ui.eval(`document.querySelector("button[aria-label=Create]").getBoundingClientRect().x`);
+  await until("the + is still", async () => { const x = await create(); await sleep(250); return x === await create(); });
   await ui.click(`button[aria-label=Create]`);
   await until("the + menu has New Easel", () => ui.eval(`[...document.querySelectorAll("[role=menuitem]")].some((b) => b.textContent.trim() === "New Easel")`));
   await ui.eval(`[...document.querySelectorAll("[role=menuitem]")].find((b) => b.textContent.trim() === "New Easel").click()`);
