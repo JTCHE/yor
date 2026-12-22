@@ -56,9 +56,9 @@ public struct DesktopFloating: Equatable {
     ///   - keepOut: what hangs from the sidebar; `revealedByKey` is worked out here.
     ///   - mayRetract: `SidebarPresentation.mayRetract`.
     ///   - sheet: a dialog is up over the window.
-    ///   - wait: `FloatingSidebarGeometry.revealWait`.
+    ///   - wait: none here, unlike Arc's 0.1 s on the Mac: it comes out as the pointer reaches the edge.
     public mutating func look(_ look: Look, sidebarWidth: Double, keepOut: FloatingSidebarKeepOut = .init(), mayRetract: Bool = true,
-                              sheet: Bool = false, wait: TimeInterval = FloatingSidebarGeometry.revealDwell, now: TimeInterval) {
+                              sheet: Bool = false, wait: TimeInterval = 0, now: TimeInterval) {
         last = look
         guard hidden else { return }
         let bounds = CGRect(origin: .zero, size: look.window), width = CGFloat(sidebarWidth)

@@ -90,7 +90,7 @@
     <Popups id={pane.id} {open} />
     {#each right as item (item.kind + (item.id ?? ""))}
       <button class={[item.kind]} data-control data-bar-sites={(item.kind === "sites" && pane.focused) || undefined} aria-label={name(item)} title={name(item)} onclick={(e) => press(item, e)}>
-        {#if item.kind === "extension" && icons[item.id!]?.icon}<img src="data:image/png;base64,{icons[item.id!]!.icon}" alt="" width="16" height="16" />
+        {#if item.kind === "extension" && icons[item.id!]?.icon}<img src="data:image/png;base64,{icons[item.id!]!.icon}" alt="" width="28" height="28" />
         {:else}<Icon name={glyphs[item.kind]} size={item.kind === "close" ? 14 : 15} line={1.3} />{/if}
       </button>
     {/each}
@@ -110,6 +110,8 @@
   .group .nav { width: 37px; }
   .group button:not(:disabled):hover, .room button:hover, .copy:hover, .url:hover { background: var(--barHover); }
   .nav:disabled { opacity: 0.35; }
+  /* Chrome's own button, 28 px: the extension's icon is the 16 px in its middle, its badge over the foot. */
+  .extension img { margin: -1px 0; }
   .glyph { position: absolute; display: grid; }
   /* Boxes stand 4 px apart; options and close edge to edge. */
   .right button:not(.close, .options):not(:last-child) { margin-right: 4px; }

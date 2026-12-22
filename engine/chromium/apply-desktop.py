@@ -494,6 +494,8 @@ def plan(src: pathlib.Path) -> dict[pathlib.Path, bytes]:
     files[src / THEME / "BRANDING"] = (HERE / "branding/BRANDING").read_bytes()
     for name in ("chromium", "chromium_doc", "chromium_pdf"):
         files[src / THEME / f"win/{name}.ico"] = windows_icon.cra()
+    for name, data in windows_icon.product_logos().items():
+        files[src / "chrome/app/theme" / name] = data
     return {path: data for path, data in files.items() if not path.exists() or path.read_bytes() != data}
 
 

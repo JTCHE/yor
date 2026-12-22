@@ -221,7 +221,7 @@ public enum DesktopSettings {
         case .environment: [("Memory", ["tabSleepTimerEnabled", "tabSleepAfter", "tabSleepForMemory", "tabSleepMemoryLevel", "keepActiveSites"])]
         case .pages: [(nil, ["boostsEnabled"])]
         case .addressBar: [(nil, ["editAddressInPlace", "suggestionsUnderToolbarAddress", "toolbarShowsFullURL"])]
-        case .sidebar: [(nil, ["spaceHeader", "floatingSidebarOutline", "revealHiddenSidebarAtOnce", "libraryClickBesideCloses", "sidebarPlayer", "nowPlayingTint"]), ("Favorites", ["favoritesPerRow", "stretchLastFavoritesRow"]),
+        case .sidebar: [(nil, ["spaceHeader", "floatingSidebarOutline", "libraryClickBesideCloses", "sidebarPlayer", "nowPlayingTint"]), ("Favorites", ["favoritesPerRow", "stretchLastFavoritesRow"]),
                         ("Folders", ["folderCards", "showLoadedTabsInClosedFolders"]), ("Tabs", ["tabColors", "tabHoverCard", "swipeBetweenSpaces"])]
         case .commandBar: [(nil, ["commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"]), (nil, ["quickActions"])]
         case .behavior: [(nil, ["reuseExistingTabs", "sharedFavorites", "autoArchiveToast", "followSidebarOrderOnClose", "sidebarCloseDirection", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection",
@@ -293,8 +293,6 @@ public enum DesktopSettings {
             .menu("Space header", "When the space’s name shows above your tabs.", SpaceHeaderChoice.allCases.map { .init(value: $0.rawValue, title: $0.title) },
                   { SpaceHeaderChoice($0).rawValue }) { settings, value in SpaceHeaderChoice(rawValue: value).map { settings = $0.applied(to: settings) } }
         case "floatingSidebarOutline": .toggle("Floating sidebar outline", "A thin white edge on the floating sidebar in dark mode.", \.floatingSidebarOutline)
-        case "revealHiddenSidebarAtOnce":
-            .toggle("Show the hidden sidebar without waiting", "The hidden sidebar slides out without Arc’s short pause.", \.revealHiddenSidebarAtOnce)
         case "libraryClickBesideCloses": .toggle("Click beside the Library closes it", "Clicking the page beside the open Library closes it.", \.libraryClickBesideCloses)
         case "sidebarPlayer": .toggle("Sidebar player", "Shows what other tabs are playing at the bottom of the sidebar.", \.sidebarPlayer)
         case "nowPlayingTint":

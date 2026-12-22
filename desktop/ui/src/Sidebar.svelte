@@ -88,6 +88,8 @@
     was = now;
   });
   // What came last decides how it goes: Svelte asks once it is on its way out.
+  /** Over a page whose bar has the address, the arrows and the button that shows the sidebar: its own row would be a hole. */
+  const headless = $derived(floats && !!shell.caption && !!shell.addressInBar && !!shell.navigationInBar && !shell.floating?.placed && !shell.home);
   const enter = (n: HTMLElement) => still ? { duration: 0 } : floats ? reveal(n, { spring: shell.floating?.placed ? undefined : shell.floating?.spring }) : sidebarSlide(n);
   const leave = (n: HTMLElement) => n.classList.contains("floating") ? tuck(n) : sidebarSlide(n);
 
@@ -118,9 +120,9 @@
   {#if floats || docking}<div class="ground" style:background={space.palette.ground}>
     {#if space.palette.grain}<i style:background-image="url(./grain/{space.palette.grain.texture}.png)" style:opacity={space.palette.grain.opacity} style:mix-blend-mode={space.palette.grain.blend}></i>{/if}
   </div>{/if}
-  <header data-drag class={{ caption: shell.caption }}>
+  <header data-drag class={{ caption: shell.caption, headless }}>
     {#if !shell.caption}<Lights {send} />{/if}
-    {#if !narrow}<button class="toggle" data-control aria-label="Hide Sidebar" onclick={() => perform("toggleSidebar")}><Icon name="sidebar" /></button>{/if}
+    {#if !narrow && !headless}<button class="toggle" data-control aria-label="Hide Sidebar" onclick={() => perform("toggleSidebar")}><Icon name="sidebar" /></button>{/if}
     <span class="fill"></span>
     {#if !shell.navigationInBar}<div class="nav" data-control>
       <button aria-label="Back" disabled={!shell.back} {@attach histories(false)} onclick={() => perform("goBack")}><Icon name="back" /></button>
@@ -198,6 +200,7 @@
   .favorites :global(.ringed)::after { border-radius: var(--tileCorner); }
   header { display: flex; align-items: center; flex: none; height: 44px; padding: 4px 6px 0 0; position: relative; }
   .fill { flex: 1; }
+  header.headless { height: 8px; padding: 0; }
   header .toggle, .nav button { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: var(--secondary); transition: background 0.15s; }
   .nav button:disabled { opacity: 0.35; background: none; }
   .toggle { position: absolute; left: 77px; }

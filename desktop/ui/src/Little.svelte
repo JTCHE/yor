@@ -189,7 +189,7 @@
   .light .list button { color: var(--menuTitle); }
   .list .selected { background: var(--highlight); }
   .art { flex: none; display: grid; place-items: center; width: 24px; height: 24px; }
-  .art img { width: 24px; height: 24px; object-fit: contain; }
+  .art img { width: 28px; height: 28px; margin: -2px; max-width: none; }
 
   .down { position: absolute; z-index: 2; display: grid; grid-template: 17px 15px / 1fr; align-content: center; gap: 3px; padding: 0 34px 0 57px; border: 1px solid rgb(255 255 255 / 0.08); color: rgb(255 255 255 / 0.9); background: rgb(28 28 28 / 0.97); box-shadow: 0 4px 14px rgb(0 0 0 / 0.3); }
   .down .picture { position: absolute; left: 7px; top: 7px; display: grid; place-items: center; width: 40px; height: 40px; }

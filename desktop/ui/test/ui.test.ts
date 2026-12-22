@@ -2299,6 +2299,14 @@ describe("Windows' own buttons, and one address", () => {
     demoSend({ do: "closeSettings" });
     demoSend({ do: "perform", title: "newTab" });
     expect(last()).toMatchObject({ over: false });
+    // The home page's own search is in the page: a window with no tab opens with it.
+    demoSend({ do: "barClose" });
+    demoSend({ do: "openSettings", title: "general" });
+    demoSend({ do: "setSetting", title: "newTabOpens", url: "homePage" });
+    demoSend({ do: "closeSettings" });
+    demoSend({ do: "perform", title: "newTab" });
+    expect(shown().home?.searching).toBe(true);
+    expect(last()).toMatchObject({ over: true });
     unmount(app);
     open({});
     expect(last()).toMatchObject({ over: false });

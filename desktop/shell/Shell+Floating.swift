@@ -44,13 +44,11 @@ extension Shell {
         case .pointer:
             guard let x = command.x, let y = command.y, let width = command.width, let height = command.height, let n = command.n else { return false }
             var now = floating
-            let atOnce = store.settings.revealHiddenSidebarAtOnce
             now.look(.init(point: CGPoint(x: x, y: y), window: CGSize(width: width, height: height), pressed: n & 1 != 0, over: n & 2 != 0, active: n & 4 != 0),
                      sidebarWidth: sidebarWidth,
                      keepOut: .init(siteControlsOpen: siteControls, addressOpen: commandBar.isOpen && commandBar.mode == .editURL,
                                     popoverOpen: sidebarHeld || themeEditor != nil || makingSpace),
-                     mayRetract: presentation.mayRetract, sheet: sheetUp, wait: FloatingSidebarGeometry.revealWait(atOnce: atOnce),
-                     now: ProcessInfo.processInfo.systemUptime)
+                     mayRetract: presentation.mayRetract, sheet: sheetUp, now: ProcessInfo.processInfo.systemUptime)
             keep(now)
         case .pointerAway:
             var now = floating

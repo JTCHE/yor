@@ -72,9 +72,21 @@ class Icon(unittest.TestCase):
     def test_cras_has_windows_sizes_from_the_logos(self):
         found = list(images(icon.cra()))
         self.assertEqual([(w, h) for w, h, _ in found], [(n, n) for n in (16, 24, 32, 48, 64, 256)])
-        self.assertEqual(found[-1][2], (icon.THEME / "chromium/product_logo_256.png").read_bytes())
+        self.assertEqual(found[-1][2], (icon.PICTURES / "256.png").read_bytes())
         for width, _, data in found[:-1]:
             self.assertEqual(len(data), 40 + width * width * 4 + (width + 31) // 32 * 4 * width)
+
+    def test_they_have_no_ground_and_fill_their_height(self):
+        for logo in icon.LOGOS:
+            size, _, rgba = icon.pixels(logo.read_bytes())
+            solid = [n // size for n in range(size * size) if rgba[n * 4 + 3] > 100]
+            self.assertLessEqual(size - (max(solid) - min(solid) + 1), max(1, size // 16), logo.name)
+            self.assertEqual([rgba[corner * 4 + 3] for corner in (0, size - 1, size * size - 1)], [0, 0, 0], logo.name)
+
+    def test_chromes_own_logos_are_cras(self):
+        for name, data in icon.product_logos().items():
+            width = icon.pixels(data)[0]
+            self.assertEqual(width, int(name.split("_")[-1][:-4]) * (2 if "200" in name else 1), name)
 
     def test_the_installers_picture_has_the_logo_in_its_middle(self):
         data, (_, _, rgba) = icon.side(), icon.pixels(icon.LOGOS[-1].read_bytes())
