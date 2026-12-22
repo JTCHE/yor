@@ -49,6 +49,17 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
   CRA_DATA_DIR="$test_dir/developer" "$test_dir/shell_test" developer
   CRA_DATA_DIR="$test_dir/containers" "$test_dir/shell_test" containers
   CRA_DATA_DIR="$test_dir/easels" "$test_dir/shell_test" easels
+  # The folders of one who had Cra: while it is open, then once it is closed, and at the start after.
+  moved="$test_dir/moved"; mkdir -p "$moved/config/cra/Chromium/Default" "$moved/config/autostart" "$moved/data/Cra" "$moved/data/applications" "$moved/cache/cra"
+  cp "$test_dir/data/"*.json "$moved/data/Cra/"; sed -i "0,/\"title\" *: *\"[^\"]*\"/s//\"title\":\"Kept from Cra\"/" "$moved/data/Cra/sidebar.json"
+  printf cookies > "$moved/config/cra/Chromium/Default/Cookies"; ln -s "$(hostname)-$$" "$moved/config/cra/Chromium/SingletonLock"
+  printf "[Desktop Entry]\nType=Application\nName=Cra\nExec=\"/opt/cra/cra-browser\"\nIcon=cra\n" > "$moved/config/autostart/cra.desktop"
+  printf "[Default Applications]\nx-scheme-handler/https=cra.desktop\n" > "$moved/config/mimeapps.list"; touch "$moved/data/applications/yor.desktop"
+  printf "[Desktop Entry]\nName=Chat\nExec=/opt/cra/cra-browser --app-id=abc\n" > "$moved/data/applications/chrome-abc-Default.desktop"
+  for each in open closed again; do
+    env -u CRA_DATA_DIR HOME="$moved" XDG_CONFIG_HOME="$moved/config" XDG_DATA_HOME="$moved/data" XDG_CACHE_HOME="$moved/cache" "$test_dir/shell_test" moved $each
+    [ $each != open ] || rm "$moved/config/cra/Chromium/SingletonLock"
+  done
   # The computer in a language Cra has, and in one it does not.
   mkdir -p "$test_dir/package/yor" "$test_dir/package/locales"; ln -s /src/resources/* "$test_dir/package/yor"; touch "$test_dir/package/locales"/{en-US,fr,fr_FEMININE,nl}.pak
   for each in "french fr_FR.UTF-8" "other nl_NL.UTF-8"; do

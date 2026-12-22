@@ -50,6 +50,7 @@ describe("addressFor", () => {
   it("shows the site", () => {
     expect(shownAddress("https://www.example.com/a?b")).toBe("example.com");
     expect(shownAddress(undefined)).toBe("");
+    expect(shownAddress("chrome://settings/privacy")).toBe("yor://settings");
   });
 });
 

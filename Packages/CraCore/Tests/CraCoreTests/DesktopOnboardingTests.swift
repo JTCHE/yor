@@ -23,8 +23,8 @@ import Testing
     }
 
     @Test func opensAtLoginOnWindows() {
-        let command = DesktopLoginItem.command(program: #"C:\Program Files\Cra\chrome.exe"#)
-        #expect(command == #""C:\Program Files\Cra\chrome.exe""#)
+        let command = DesktopLoginItem.command(program: #"C:\Program Files\Yor\yor.exe"#)
+        #expect(command == #""C:\Program Files\Yor\yor.exe""#)
         #expect(DesktopLoginItem.starts(command: command, approved: nil))
         // Task Manager: 2 is on, 3 is off, each with the time after it.
         #expect(DesktopLoginItem.starts(command: command, approved: [2, 0, 0, 0]))
@@ -34,12 +34,20 @@ import Testing
     }
 
     @Test func opensAtLogin() {
-        #expect(DesktopLoginItem.file(config: "/home/ada/.config") == "/home/ada/.config/autostart/cra.desktop")
-        let entry = DesktopLoginItem.entry(program: "/home/ada/my $apps/100%/cra-browser")
-        #expect(entry.contains(#"Exec="/home/ada/my \\$apps/100%%/cra-browser""#))
+        #expect(DesktopLoginItem.file(config: "/home/ada/.config") == "/home/ada/.config/autostart/yor.desktop")
+        let entry = DesktopLoginItem.entry(program: "/home/ada/my $apps/100%/yor-browser")
+        #expect(entry.contains(#"Exec="/home/ada/my \\$apps/100%%/yor-browser""#))
         #expect(DesktopLoginItem.starts(entry))
         #expect(!DesktopLoginItem.starts(entry + "Hidden=true\n"))
         #expect(!DesktopLoginItem.starts(entry.replacingOccurrences(of: "enabled=true", with: "enabled=false")))
+    }
+
+    @Test func crasOwnEntryBecomesYorsAsItWas() {
+        let old = DesktopLoginItem.entry(program: "/opt/cra/cra-browser").replacingOccurrences(of: "Name=Yor", with: "Name=Cra").replacingOccurrences(of: "Icon=yor", with: "Icon=cra")
+        #expect(DesktopLoginItem.renamed(old, program: "/opt/yor/yor-browser") == DesktopLoginItem.entry(program: "/opt/yor/yor-browser"))
+        let off = DesktopLoginItem.renamed(old + "Hidden=true\n", program: "/opt/yor/yor-browser")
+        #expect(off.map(DesktopLoginItem.starts) == false)
+        #expect(DesktopLoginItem.renamed("[Desktop Entry]\nName=Other\nExec=x\n", program: "/opt/yor/yor-browser") == nil)
     }
 
     @Test func theInterfacePlaysCraCoresIntro() throws {

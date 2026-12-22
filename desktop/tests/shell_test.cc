@@ -45,9 +45,9 @@ int Open(const char* url, const char* opener, int select, char id[37]) { return 
 // What the system itself has for the login: an entry, or on Windows a value of the Run key.
 bool OpensAtLogin() {
 #ifdef _WIN32
-  return RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", L"Cra", RRF_RT_REG_SZ, nullptr, nullptr, nullptr) == ERROR_SUCCESS;
+  return RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", L"Yor", RRF_RT_REG_SZ, nullptr, nullptr, nullptr) == ERROR_SUCCESS;
 #else
-  return std::filesystem::exists(std::string(getenv("XDG_CONFIG_HOME")) + "/autostart/cra.desktop");
+  return std::filesystem::exists(std::string(getenv("XDG_CONFIG_HOME")) + "/autostart/yor.desktop");
 #endif
 }
 
@@ -1536,9 +1536,9 @@ void HomePage() {
   Expect(home("type", ",\"name\":\"q\"") && Has("\"query\":\"q\"") && Has("\"searching\":true") && Has("\"on\":true,\"title\":\"") && !Has("\"rows\":[]"), "a key starts the search");
   Expect(Send("{\"do\":\"barEscape\"}") && Has("\"home\":{"), "Escape with a word typed keeps the tab");
   // Its foot, and its menu.
-  Expect(Send("{\"do\":\"defaultBrowser\",\"on\":false}") && Has("Cra works best as your default browser") && !Has("\"tip\":"), "it asks to be the default browser");
+  Expect(Send("{\"do\":\"defaultBrowser\",\"on\":false}") && Has("Yor works best as your default browser") && !Has("\"tip\":"), "it asks to be the default browser");
   orders.clear();
-  Expect(home("dismissDefault") && !Has("Cra works best") && Has("\"tip\":{\"keys\":["), "for a week not, and a tip comes back");
+  Expect(home("dismissDefault") && !Has("Yor works best") && Has("\"tip\":{\"keys\":["), "for a week not, and a tip comes back");
   Expect(act("toggle.greeting") && Has("\"greeting\":\"Good ") && act("toggle.greeting") && !Has("\"greeting\":\""), "the greeting");
   Expect(!act("toggle.nonsense") && !act("background.wallpaper") && !home("nonsense"), "nothing else");
   // Sites.
@@ -1632,8 +1632,8 @@ void Import() {
   // Settings > Your data.
   Expect(Send("{\"do\":\"openSettings\",\"title\":\"sync\"}") && Has("Bring tabs and passwords from Chrome, Firefox and more."), "Settings says which are here");
   orders.clear();
-  Expect(Send("{\"do\":\"setSetting\",\"title\":\"exportSpaces\",\"url\":\"\"}") && Ordered("\"do\":\"saveFile\"") && Ordered("NETSCAPE-Bookmark-file-1") && Ordered("Docs</A>") && Ordered("\"title\":\"Cra Spaces 20"), "saves the pinned tabs");
-  Expect(Send("{\"do\":\"setSetting\",\"title\":\"exportData\",\"url\":\"\"}") && Ordered("\"title\":\"Cra Data Export.md\""), "and everything as text");
+  Expect(Send("{\"do\":\"setSetting\",\"title\":\"exportSpaces\",\"url\":\"\"}") && Ordered("\"do\":\"saveFile\"") && Ordered("NETSCAPE-Bookmark-file-1") && Ordered("Docs</A>") && Ordered("\"title\":\"Yor Spaces 20"), "saves the pinned tabs");
+  Expect(Send("{\"do\":\"setSetting\",\"title\":\"exportData\",\"url\":\"\"}") && Ordered("\"title\":\"Yor Data Export.md\""), "and everything as text");
   Expect(Send("{\"do\":\"setSetting\",\"title\":\"importData\",\"url\":\"\"}") && Has("\"step\":\"source\"") && !Has("\"settings\":{") && act("close"), "or imports");
 
   // Firefox: a file for its passwords.
@@ -1944,7 +1944,7 @@ void Dialogs() {
   const auto press = [](int n, const std::string& more = "") { return Send("{\"do\":\"dialog\",\"n\":" + std::to_string(n) + more + "}"); };
   const std::string ask = "{\"do\":\"installAsked\",\"n\":7,\"install\":{\"type\":\"install\",\"name\":\"Buoy\",\"permissions\":[{\"line\":\"Float\",\"details\":[]}],\"extras\":[]}}";
   orders.clear();
-  Expect(!press(0) && Send(ask) && Has("Add the \u201cBuoy\u201d extension to Cra?") && Has("\"held\":true"), "an install is asked in Cra's sheet");
+  Expect(!press(0) && Send(ask) && Has("Add the \u201cBuoy\u201d extension to Yor?") && Has("\"held\":true"), "an install is asked in Cra's sheet");
   Expect(!press(0) && !press(5) && Has("\"dialog\":{"), "which takes no yes at first");
   Expect(!Send(ask), "one at a time: Chromium shows its own for a second");
   Expect(Send("{\"do\":\"perform\",\"title\":\"newTab\"}") && !Has("\"bar\":{"), "and no command runs under it");
@@ -1969,10 +1969,10 @@ void Dialogs() {
   Expect(press(0, ",\"title\":\" Post \"") && In("favorites", "Post"), "with its new name");
   Expect(Send("{\"do\":\"perform\",\"title\":\"favoriteTab\"}") && Act(mail, "archive"), "and put away");
 
-  Expect(Has(R"({"action":"settings","keys":"Ctrl+,","title":"Settings…"})") && Has(R"({"action":"quit","keys":"Ctrl+Q","title":"Quit Cra"})") && Has(R"("title":"Extensions")"), "the app's menu, with its keys");
-  Expect(Send("{\"do\":\"quit\"}") && Has("\"Quit Cra?\"") && press(1), "Quit Cra asks too");
+  Expect(Has(R"({"action":"settings","keys":"Ctrl+,","title":"Settings…"})") && Has(R"({"action":"quit","keys":"Ctrl+Q","title":"Quit Yor"})") && Has(R"("title":"Extensions")"), "the app's menu, with its keys");
+  Expect(Send("{\"do\":\"quit\"}") && Has("\"Quit Yor?\"") && press(1), "Quit Cra asks too");
   orders.clear();
-  Expect(Key('Q', kCtrl, kBefore) == 1 && Has("\"Quit Cra?\"") && press(1) && orders.find("\"do\":\"quit\"") == std::string::npos, "Ctrl+Q asks");
+  Expect(Key('Q', kCtrl, kBefore) == 1 && Has("\"Quit Yor?\"") && press(1) && orders.find("\"do\":\"quit\"") == std::string::npos, "Ctrl+Q asks");
   Expect(Key('Q', kCtrl, kBefore) == 1 && Key('Q', kCtrl | kRepeat, kInterface) == 1 && Has("\"dialog\":{"), "held down it goes on asking");
   Expect(Key('Q', kCtrl, kInterface) == 1 && !Has("\"dialog\":{") && orders.find("\"do\":\"quit\"") != std::string::npos, "and again it quits");
   orders.clear();
@@ -1980,7 +1980,7 @@ void Dialogs() {
   orders.clear();
   Expect(Key('Q', kCtrl, kBefore) == 1 && !Has("\"dialog\":{") && orders.find("\"do\":\"quit\"") != std::string::npos, "nor does it");
   Expect(Send("{\"do\":\"openSettings\",\"title\":\"general\"}") && Send("{\"do\":\"setSetting\",\"title\":\"warnBeforeQuitting\",\"url\":\"on\"}"), "but for Settings");
-  Expect(Send("{\"do\":\"closeSettings\"}") && Key('Q', kCtrl, kBefore) == 1 && Has("\"Quit Cra?\"") && press(1), "which has it back");
+  Expect(Send("{\"do\":\"closeSettings\"}") && Key('Q', kCtrl, kBefore) == 1 && Has("\"Quit Yor?\"") && press(1), "which has it back");
 }
 
 // The first launch, step by step.
@@ -2042,7 +2042,7 @@ void Sync(const std::string& step, const std::string& folder) {
     Expect(Send("{\"do\":\"folderPicked\",\"title\":\"syncExport\",\"path\":\"" + folder + "\"}"), "an export");
     Until([] { return Has("Exported to "); }, "says where it went");
     Expect(Send("{\"do\":\"folderPicked\",\"title\":\"syncImport\",\"path\":\"/nowhere\"}"), "an import of nothing");
-    Until([] { return Has("The folder holds no Cra settings."); }, "says so");
+    Until([] { return Has("The folder holds no Yor settings."); }, "says so");
     Expect(Send("{\"do\":\"closeTab\",\"id\":\"" + IdOf("From the laptop") + "\"}") && !Has("laptop.example"), "a tab closed since");
     Expect(Send("{\"do\":\"folderPicked\",\"title\":\"syncImport\",\"path\":\"" + folder + "\"}"), "an import of the export");
     Until([] { return Has("Import these settings?"); }, "asks first");
@@ -2072,14 +2072,14 @@ void Texts(bool french) {
 // Updates (docs/desktop-updates.md), on releases of the test's own server signed with keys made for the run (make_update.py).
 void Update(const std::string& what) {
   if (what == "after") {
-    Expect(Has("\"title\":\"Cra updated!\""), "the new version says so");
+    Expect(Has("\"title\":\"Yor updated!\""), "the new version says so");
     Expect(Send("{\"do\":\"update\",\"title\":\"banner\"}") && Has("/tag/desktop-v0.1.0-alpha.3"), "and its card opens its page");
-    Expect(!Has("Cra updated!"), "once");
+    Expect(!Has("Yor updated!"), "once");
     Expect(Send("{\"do\":\"perform\",\"title\":\"checkForUpdates\"}") && Has("Checking for updates"), "Check for Updates… shows its window at once");
     Until([] { return Has("Your browser is up to date"); }, "nothing newer");
     Expect(Send("{\"do\":\"update\",\"title\":\"later\"}") && !Has("Your browser is up to date"), "closed");
-    Expect(Send("{\"do\":\"openSettings\",\"title\":\"about\"}") && Has("Cra 0.1.0-alpha.3") && Has("Last checked today at"), "Settings says which version and when it looked");
-    Expect(Send("{\"do\":\"setSetting\",\"title\":\"updates\",\"url\":\"off\"}") && Has("Cra looks for a version only when"), "and turns it off");
+    Expect(Send("{\"do\":\"openSettings\",\"title\":\"about\"}") && Has("Yor 0.1.0-alpha.3") && Has("Last checked today at"), "Settings says which version and when it looked");
+    Expect(Send("{\"do\":\"setSetting\",\"title\":\"updates\",\"url\":\"off\"}") && Has("Yor looks for a version only when"), "and turns it off");
     Expect(!Send("{\"do\":\"setSetting\",\"title\":\"updates\",\"url\":\"never\"}"), "to what there is");
     return;
   }
@@ -2089,16 +2089,16 @@ void Update(const std::string& what) {
     return;
   }
   if (what == "package") {
-    Until([] { return Has("New Cra Version Available"); }, "a package is told");
-    Expect(Send("{\"do\":\"update\",\"title\":\"banner\"}") && Has("update Cra the way you installed it"), "how to update");
+    Until([] { return Has("New Yor Version Available"); }, "a package is told");
+    Expect(Send("{\"do\":\"update\",\"title\":\"banner\"}") && Has("update Yor the way you installed it"), "how to update");
     Expect(!Send("{\"do\":\"update\",\"title\":\"download\"}"), "and downloads nothing");
-    Expect(Send("{\"do\":\"update\",\"title\":\"page\"}") && Has("/tag/desktop-v0.1.0-alpha.3") && !Has("update Cra the way"), "its page opens");
+    Expect(Send("{\"do\":\"update\",\"title\":\"page\"}") && Has("/tag/desktop-v0.1.0-alpha.3") && !Has("update Yor the way"), "its page opens");
     return;
   }
   if (what != "good") {
     Until([] { return Has("The update wasn’t installed"); }, "a refused update is told");
     Expect(Send("{\"do\":\"update\",\"title\":\"banner\"}"), "and why");
-    Expect(Has(what == "unsigned" ? "This update isn’t signed" : what == "forged" ? "signature isn’t Cra’s" : what == "old" ? "signature is another version’s" : "isn’t the file that was signed"), "the reason");
+    Expect(Has(what == "unsigned" ? "This update isn’t signed" : what == "forged" ? "signature isn’t Yor’s" : what == "old" ? "signature is another version’s" : "isn’t the file that was signed"), "the reason");
     Expect(!Send("{\"do\":\"update\",\"title\":\"restart\"}"), "it can't be installed");
     return;
   }
@@ -2113,12 +2113,20 @@ void Update(const std::string& what) {
 #include "extension_checks.inc"
 #include "developer_checks.inc"
 #include "container_checks.inc"
+#include "address_checks.inc"
 
 int main(int argc, char** argv) {
   const std::string mode = argc > 1 ? argv[1] : "";
 #ifdef _WIN32
   if (mode == "protect" && argc > 2) return Protect(argv[2]);
   if (mode == "trust" && argc > 2) return Trust(argv[2]);
+#endif
+#ifndef _WIN32
+  if (mode == "moved" && argc > 2) {
+    const int left = Moved(argv[2]);
+    std::printf("shell_test moved %s: ok\n", argv[2]);
+    return left;
+  }
 #endif
   const bool syncs = mode.starts_with("sync-") && argc > 2;
   Expect(syncs || mode == "update" || mode == "sidebar" || mode == "easels" || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || mode == "sleep" || (mode == "places" && argc > 2) || mode == "onboarding" || mode == "french" || mode == "other",
@@ -2162,6 +2170,7 @@ int main(int argc, char** argv) {
       Sidebar();
       Addresses();
       Commands();
+      OwnAddresses();
     } else if (mode == "reading") {
       Reading();
     } else if (mode == "developer") {

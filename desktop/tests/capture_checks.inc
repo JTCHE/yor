@@ -26,7 +26,7 @@ void Captures() {
   const std::string whole = Asked();
   Expect(Captured(whole) && orders.find("{\"do\":\"copyCapture\",\"n\":" + whole + "}") != std::string::npos, "and copied");
   Expect(Send("{\"do\":\"captureKept\",\"n\":" + whole + ",\"title\":\"copy\",\"on\":true}") && Has("Screenshot Copied to Clipboard") && Has("\"saves\":" + whole), "the toast offers to save it");
-  Expect(Send("{\"do\":\"capture\",\"title\":\"keep\",\"n\":" + whole + "}") && orders.find("\"do\":\"saveCapture\",\"n\":" + whole + ",\"text\":\"Save Capture Image\",\"title\":\"Cra Capture ") != std::string::npos, "under a name with its time");
+  Expect(Send("{\"do\":\"capture\",\"title\":\"keep\",\"n\":" + whole + "}") && orders.find("\"do\":\"saveCapture\",\"n\":" + whole + ",\"text\":\"Save Capture Image\",\"title\":\"Yor Capture ") != std::string::npos, "under a name with its time");
   Expect(Send("{\"do\":\"captureKept\",\"n\":" + whole + ",\"title\":\"save\",\"on\":false}") && Has("Failed to Save Capture"), "and says when it can't");
   Expect(Perform("captureFullPage") && Captured(Asked(), false) && Has("Capture Failed"), "a page that gives none");
 

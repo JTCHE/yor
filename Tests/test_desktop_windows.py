@@ -171,6 +171,15 @@ class MacPatches(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.patches.hunks("--- a/x.cc\n+++ /dev/null\n@@ -1 +0,0 @@\n-one\n")
 
+    def test_an_engines_id_changes_with_all_it_is_made_of(self):
+        """Else a release takes an engine that another version of these files made."""
+        made = (ROOT / "scripts/desktop-engine.sh").read_text().split("id() {")[1].split("}")[0]
+        applied = (ROOT / "engine/chromium/apply-desktop.py").read_text()
+        for module in re.findall(r"^import (\w+)  # noqa: E402$", applied, re.M):
+            self.assertIn(f"engine/chromium/{module}.py", made)
+        for header in ("yor_data_folder.h", "cra_engine_hooks.h"):
+            self.assertIn(f"engine/chromium/hooks/{header}", made)
+
     def test_a_page_with_a_live_connection_is_not_frozen(self):
         edits = {file: (old, new) for file, old, new in self.patches.edits()}
         self.assertEqual(edits["content/public/browser/cra_live_connection.h"][0], "")

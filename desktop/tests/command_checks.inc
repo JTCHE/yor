@@ -44,18 +44,18 @@ void AppIcons() {
   for (int side : {16, 24, 32, 48, 64, 128, 256}) all += (all.empty() ? "" : ",") + png(side);
 #ifdef _WIN32
   // The windows and shortcuts take theirs from the engine: there is no launcher's folder.
-  const std::string launcher = std::string(getenv("CRA_DATA_DIR")) + "/AppIcon/cra.ico";
+  const std::string launcher = std::string(getenv("CRA_DATA_DIR")) + "/AppIcon/yor.ico";
 #else
   const char* shared = getenv("XDG_DATA_HOME");
-  const std::string launcher = (shared ? std::string(shared) : std::string(getenv("HOME")) + "/.local/share") + "/icons/hicolor/48x48/apps/cra.png";
+  const std::string launcher = (shared ? std::string(shared) : std::string(getenv("HOME")) + "/.local/share") + "/icons/hicolor/48x48/apps/yor.png";
 #endif
-  Expect(Send(R"({"do":"openSettings","title":"appIcon"})") && Has("\"current\":\"plain\"") && Has("Fluted Glass"), "Settings > App Icon");
+  Expect(Send(R"({"do":"openSettings","title":"appIcon"})") && Has("\"current\":\"original\"") && Has("Midnight") && !Has("Fluted Glass"), "Settings > App Icon");
   orders.clear();
   Expect(Send("{\"do\":\"appIcon\",\"title\":\"neon\",\"paths\":[" + all + "]}") && Has("\"current\":\"neon\"") && std::ifstream(launcher).good(), "the launcher has the icon picked");
-  Expect(orders.find("\"do\":\"appIcon\"") != std::string::npos && orders.find("cra.ico") != std::string::npos, "and the engine is told");
-  Expect(!Send("{\"do\":\"appIcon\",\"title\":\"candy\",\"paths\":[" + png(16) + "]}") && Has("\"current\":\"neon\""), "not one that isn't whole");
+  Expect(orders.find("\"do\":\"appIcon\"") != std::string::npos && orders.find("yor.ico") != std::string::npos, "and the engine is told");
+  Expect(!Send("{\"do\":\"appIcon\",\"title\":\"paper\",\"paths\":[" + png(16) + "]}") && Has("\"current\":\"neon\""), "not one that isn't whole");
   Expect(Send("{\"do\":\"appIcon\",\"title\":\"custom\",\"paths\":[" + all + "]}") && Has("\"own\":\"iVBOR"), "one's own");
-  Expect(Send(R"({"do":"appIcon","title":"remove"})") && Has("\"current\":\"plain\"") && !Has("\"own\":\"iVBOR") && !std::ifstream(launcher).good(), "removed, Cra's own is back");
+  Expect(Send(R"({"do":"appIcon","title":"remove"})") && Has("\"current\":\"original\"") && !Has("\"own\":\"iVBOR") && !std::ifstream(launcher).good(), "removed, the program's own is back");
   Expect(Send(R"({"do":"closeSettings"})"), "closed");
 }
 
