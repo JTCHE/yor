@@ -20,6 +20,7 @@ New in this one:
 - Renaming a tab, a folder or a space: the cursor is in its name at once.
 - The window's buttons and the panels' closing ones are at the right on Linux too.
 - The hidden sidebar comes out with no wait, and starts at its top when the address is above the page.
+- With the address in the sidebar and the sidebar hidden, its button, Back, Forward and Reload stay at the top left.
 - Windows: one Cra on the task bar, not two. If two stay, unpin Cra and pin it again.
 - None of Chromium's own bars ("Pin Chromium to the taskbar") any more.
 - Cra's Original icon, larger and without its ground. The extensions' icons are at their full size.
