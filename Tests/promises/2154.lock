@@ -4,6 +4,7 @@
 #2154  Packages/CraCore/Tests/CraCoreTests/CaptureEditorMotionTests.swift::theCardMovesAsArcs  e3e34b7e6d90
 #2154  Packages/CraCore/Tests/CraCoreTests/CaptureEditorMotionTests.swift::theCardStartsOverTheCapture  245cd8e93688
 #2154  Packages/CraCore/Tests/CraCoreTests/CaptureMenuLayoutTests.swift::copySaveAndMessageLeaveTheMenuUp  3e95567c9376
+#2154  Packages/CraCore/Tests/CraCoreTests/DesktopTipTests.swift::keys  52b388636ecb
 #2154  Packages/CraCore/Tests/CraCoreTests/TooltipKeysTests.swift::aCapIsDownWhileItsModifierIsHeld  1c5493bb7533
 #2154  Packages/CraCore/Tests/CraCoreTests/TooltipKeysTests.swift::aTipWhoseShortcutWasTypedWaitsForThePointerToComeBack  f5e8b049fa6e
 #2154  Packages/CraCore/Tests/CraCoreTests/TooltipKeysTests.swift::anotherKeyIsNotTheShortcut  897113b16eb4
