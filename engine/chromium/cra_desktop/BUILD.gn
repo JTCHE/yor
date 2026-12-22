@@ -48,6 +48,11 @@ source_set("cra_desktop") {
     "media.h",
     "now_playing.cc",
     "now_playing.h",
+    "link_handlers.cc",
+    "link_handlers.h",
+    "page_ask_hook.h",
+    "page_asks.cc",
+    "page_asks.h",
     "page_menu.cc",
     "page_menu.h",
     "page_orders.cc",
@@ -65,6 +70,8 @@ source_set("cra_desktop") {
     "picture_in_picture.cc",
     "picture_in_picture.h",
     "picture_layout.h",
+    "privacy.cc",
+    "privacy.h",
     "save_file.cc",
     "save_file.h",
     "search_engines.cc",
@@ -75,6 +82,8 @@ source_set("cra_desktop") {
     "site_data.h",
     "tab_sleep.cc",
     "tab_sleep.h",
+    "wheels.cc",
+    "wheels.h",
     "window_buttons.cc",
     "window_buttons.h",
   ]
@@ -88,6 +97,7 @@ source_set("cra_desktop") {
     "//chrome/browser/external_protocol",
     "//chrome/browser/lifetime",
     "//chrome/browser/profiles:profile",
+    "//chrome/browser:certificate_viewer",
     "//chrome/browser:shell_integration",
     "//chrome/browser/themes",
     "//chrome/browser/search_engines",
@@ -103,6 +113,7 @@ source_set("cra_desktop") {
     "//chrome/browser/favicon",
     "//chrome/browser/history",
     "//chrome/browser/password_manager/factories",
+    "//components/custom_handlers",
     "//components/download/content/public",
     "//components/download/public/common:public",
     "//components/favicon/core",
@@ -113,10 +124,12 @@ source_set("cra_desktop") {
     "//components/blocked_content",
     "//components/content_settings/core/browser",
     "//components/find_in_page",
+    "//components/javascript_dialogs",
     "//components/js_injection/common:enum_mojom",
     "//components/keyed_service/core",
     "//components/language/core/browser",
     "//components/password_manager/core/browser:password_form",
+    "//components/password_manager/core/common",
     "//components/password_manager/core/browser/password_store:password_store_interface",
     "//components/performance_manager",
     "//components/permissions",
@@ -125,6 +138,7 @@ source_set("cra_desktop") {
     "//components/query_parser",
     "//components/search_engines",
     "//components/spellcheck/browser",
+    "//components/tabs:public",
     "//components/viz/common",
     "//components/zoom",
     "//content/public/browser",
@@ -159,5 +173,6 @@ source_set("cra_desktop") {
   ]
   if (is_linux) {
     data_deps = [ ":dictionaries" ]
+    deps += [ "//ui/ozone" ]
   }
 }

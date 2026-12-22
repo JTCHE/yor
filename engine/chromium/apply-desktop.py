@@ -32,7 +32,8 @@ INCLUDE = '#include "chrome/browser/cra_desktop_hooks.h"\n'
 # (file, Chrome's text, Cra's). Chrome's text must be there exactly once.
 DELEGATE = "chrome/browser/ui/browser_web_contents_delegate/browser_web_contents_delegate.cc"
 
-EDITS = [
+# The Mac's own patches first: they are cut for Chrome's text as it is.
+EDITS = mac_patches.edits() + [
     # The desktop entry the package installs: for "default browser", and the windows' icon under Wayland.
     ("base/version_info/nix/version_extra_utils.cc", '  return "chromium-browser.desktop";\n', '  return "cra.desktop";\n'),
     ("chrome/app/chrome_main.cc", '#include "base/base_switches.h"\n',
@@ -446,7 +447,7 @@ EDITS = [
      '        "//chrome/browser:chrome_process_singleton",\n        "//chrome/browser:process_singleton",\n        "//cra_desktop",\n'),
     ("chrome/BUILD.gn", '      "//chrome/browser/win/isolated_browser:isolated_browser_support",\n      "//chrome/chrome_elf",\n',
      '      "//chrome/browser/win/isolated_browser:isolated_browser_support",\n      "//chrome/chrome_elf",\n      "//cra_desktop",\n'),
-] + boost_tint.edits() + mac_patches.edits() + page_edits.EDITS
+] + boost_tint.edits() + page_edits.EDITS
 
 
 def chromes(src: pathlib.Path, name: str) -> str:
@@ -463,6 +464,9 @@ def plan(src: pathlib.Path) -> dict[pathlib.Path, bytes]:
     wrong = []
     for name, old, new in EDITS:
         path = src / name
+        if not old:   # a new file of a patch's
+            out[path] = new
+            continue
         text = out[path] if path in out else chromes(src, name)
         if text.count(old) == 1:
             out[path] = text.replace(old, new)
@@ -474,7 +478,6 @@ def plan(src: pathlib.Path) -> dict[pathlib.Path, bytes]:
     for source in sorted((HERE / "cra_desktop").iterdir()):
         folder = "chrome/browser" if source.name == "cra_desktop_hooks.h" else "cra_desktop"
         files[src / folder / source.name] = source.read_bytes()
-    files |= {src / name: text.encode() for name, text in mac_patches.made().items()}
     # The Mac bridge's own matching.
     files[src / "cra_desktop/content_blocker.h"] = (HERE.parents[1] / "Sources/CraEngine/CraContentBlocker.h").read_bytes()
     # When Safe Browsing's lists are asked for after a launch (safe-browsing-launch-update.patch).

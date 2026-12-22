@@ -12,7 +12,12 @@ export const histories = (forward: boolean, id?: string): Attachment<HTMLButtonE
   const show = () => { over.anchor = node.getBoundingClientRect(); over.send({ do: "page", title: "history", on: forward, ...(id ? { id } : {}) }); };
   const down = (e: PointerEvent) => { held = false; clearTimeout(waiting); if (e.button === 0 && !node.disabled) waiting = setTimeout(() => { held = true; show(); }, look.hold); };
   const up = () => clearTimeout(waiting);
-  const click = (e: MouseEvent) => { if (!held) return; held = false; e.preventDefault(); e.stopImmediatePropagation(); };
+  const click = (e: MouseEvent) => {
+    // Ctrl-click: the nearest page that way in a new tab (BackForwardMenu.opensNewTab).
+    if (!held && !(e.ctrlKey && e.detail)) return;
+    if (!held) over.send({ do: "page", title: "historyTab", on: forward, ...(id ? { id } : {}) });
+    held = false; e.preventDefault(); e.stopImmediatePropagation();
+  };
   const menu = (e: MouseEvent) => { e.preventDefault(); if (!node.disabled) show(); };
   node.addEventListener("pointerdown", down); node.addEventListener("pointerup", up); node.addEventListener("pointerleave", up);
   node.addEventListener("click", click, true); node.addEventListener("contextmenu", menu);

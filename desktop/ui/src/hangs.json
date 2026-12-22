@@ -1,0 +1,16 @@
+{
+  "card": { "minWidth": 168.0, "maxWidth": 198.0, "height": 91.0, "corner": 12.0, "inset": 14.0, "top": 15.0, "size": 13.0, "icon": 16.0, "iconColumn": 24.0, "button": 28.0, "buttonCentre": 18.5, "glyph": 14.0, "openScale": 0.8, "closeScale": 0.95 },
+  "cardMs": { "show": 250, "open": 75, "grace": 150, "close": 70 },
+  "cardTones": {
+    "fill": "light-dark(rgb(250 250 250), rgb(38 38 38))",
+    "ring": "light-dark(rgb(0 0 0 / 0.1), rgb(60 60 60))",
+    "title": "light-dark(rgb(0 0 0 / 0.85), rgb(222 222 222))",
+    "site": "light-dark(rgb(0 0 0 / 0.5), rgb(157 157 157))",
+    "glyph": "light-dark(rgb(0 0 0 / 0.5), rgb(157 157 157))",
+    "glyphOff": "light-dark(rgb(0 0 0 / 0.2), rgb(157 157 157 / 0.4))",
+    "buttonHover": "light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.08))",
+    "shadow": "light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.35))"
+  },
+  "jump": { "side": 28.0, "inset": 7.0, "fill": "#EDEDF0", "arrow": "#252528", "arrowSize": 13.0, "hover": 1.0747330960854091, "press": 0.9288256227758007, "hoverMs": 120, "pressMs": 80, "scrollMs": 200 },
+  "tip": { "tabMs": 1500, "rename": "Double-click to rename" }
+}

@@ -16,11 +16,13 @@
   import Menu from "./Menu.svelte";
   import MediaPreview from "./MediaPreview.svelte";
   import type { MenuItem } from "./menus";
-  import { moves, settle, sidebarEase, sidebarMs, spaceMs } from "./motion";
+  import { moves, sidebarEase, sidebarMs, spaceMs } from "./motion";
+  import { Pager } from "./pager.svelte";
   import { colours as coloursOf } from "./palette";
   import NewSpace from "./NewSpace.svelte";
   import Peek from "./Peek.svelte";
   import { allBut, around as cut, cardIn, look as peekLook, popAt, standing, standingMs, stands } from "./peek";
+  import { settling, settlingSpeed, underAlpha } from "./swipe";
   import Switcher from "./Switcher.svelte";
   import PageOver from "./PageOver.svelte";
   import { over as pageOver } from "./pages.svelte";
@@ -28,11 +30,14 @@
   import { drag, endDrag } from "./TabRow.svelte";
   import Dialog from "./Dialog.svelte";
   import Permission from "./Permission.svelte";
+  import Essentials from "./Essentials.svelte";
   import ProfileDialog from "./ProfileDialog.svelte";
   import SiteControls from "./SiteControls.svelte";
   import Import from "./Import.svelte";
   import Settings from "./Settings.svelte";
+  import TabCard from "./TabCard.svelte";
   import ThemeEditor from "./ThemeEditor.svelte";
+  import Tips from "./Tips.svelte";
   import ZapShelf from "./ZapShelf.svelte";
   import Sidebar from "./Sidebar.svelte";
   import WindowButtons from "./WindowButtons.svelte";
@@ -91,7 +96,7 @@
   const buttonsEnd = $derived(corner ? inset + 32 : shell?.caption ? 32 : 0);
   let told = $state.raw<WindowTold>({ active: true, maximized: false, hovered: "", pressed: "" });
   /** What the sidebar's place takes of the window. */
-  const column = $derived(reveal ? Math.round(base + (wide - base) * reveal) : width);
+  const column = $derived(reveal ? Math.round(reveal > 1 ? wide * reveal : base + (wide - base) * Math.max(0, reveal)) : width);
   let sliding = 0, widening = 0, passing = 0;
   /** While the sidebar comes or goes the page keeps the wider of its two sizes and moves past the window's edge: laid out
    *  again at each step it can't follow [SidebarSlidePages.frozen]. It is laid out once, as it leaves or once it is there. */
@@ -121,10 +126,59 @@
       else if (was.page !== next.library.page && to !== from) { cancelAnimationFrame(widening); run(100, sidebarEase, (t) => (wide = from + (to - from) * t), (id) => (widening = id)); }
     }
     if (!opening && !closing) return;
-    const from = reveal, to = opening ? 1 : 0;
-    cancelAnimationFrame(sliding);
-    run(spaceMs, settle, (t) => (reveal = from + (to - from) * t), (id) => (sliding = id), () => { if (!to) { library = undefined; wide = 0; } });
+    asked = false;
+    if (closing) { dropped = false; if (reveal && toward !== 0) slideTo(0); else if (!reveal) gone(); } else if (gripped !== undefined) reveal = gripped; else if (!dropped) slideTo(1);
   }
+  // Two fingers on it [LibrarySwipe]: `gripped` is where they have it, and `toward` where it goes once let go. It opens as they
+  // set off, so `asked` until the shell has, and `dropped` when they gave it up before.
+  let gripped: number | undefined, toward: number | undefined, asked = false, dropped = false;
+  let swiped = $state(false);
+  const gone = () => { library = undefined; wide = 0; swiped = false; };
+  function slideTo(to: 0 | 1, speed = 0) {
+    cancelAnimationFrame(sliding);
+    toward = to;
+    const from = reveal - to;
+    let start: number | undefined;
+    const step = (now: number) => {
+      start ??= now - 1000 / 60;
+      const t = (now - start) / 1000, x = settling(from, speed, t);
+      if (moves() && (Math.abs(x) * wide >= 0.25 || Math.abs(settlingSpeed(from, speed, t)) * wide >= 5)) { reveal = to + x; sliding = requestAnimationFrame(step); return; }
+      reveal = to;
+      toward = undefined;
+      if (to) swiped = false; else gone();
+    };
+    if (moves()) sliding = requestAnimationFrame(step); else step(0);
+  }
+  const pager = new Pager({
+    spaces: () => shell?.spaces ?? [], focused: () => shell?.spaces.findIndex((s) => s.id === shell?.focusedSpace) ?? 0, width: () => width,
+    off: () => !shell || !!shell.swipeOff || !!shell.standalone || !!shell.little || over, offersNew: () => !shell?.incognito,
+    focus: (id) => send({ do: "focusSpace", id }), newSpace: () => send({ do: "perform", title: "newSpace" }),
+    library: {
+      reveal: () => reveal, toward: () => toward, open: () => !!shell?.library, allowed: () => beside, width: () => wide || wanted || 1, fromHidden: () => !!shell?.library?.fromHidden,
+      drag(r) {
+        cancelAnimationFrame(sliding);
+        toward = undefined;
+        gripped = r;
+        swiped = true;
+        dropped = false;
+        if (!shell?.library && !asked) { asked = true; send({ do: "library", title: "open" }); }
+        if (library && shell?.library) reveal = gripped;
+      },
+      settle(to, speed) {
+        gripped = undefined;
+        if (!to && (shell?.library || asked)) { dropped = !shell?.library; send({ do: "library", title: "leave" }); }
+        if (library && reveal !== to) slideTo(to, speed);
+      },
+      press: () => send({ do: "library", title: "open" }),
+    },
+  });
+  /** What is under a wheel over the Library has no more to scroll that way: the cards go first, and the rail takes no swipe. */
+  function spent(event: WheelEvent): boolean {
+    if (shell?.library?.page !== "spaces") return true;
+    const cards = (event.target as Element).closest(".strip"), end = !!cards && cards.scrollLeft >= cards.scrollWidth - cards.clientWidth - 1, right = (event.deltaX || event.deltaY) > 0;
+    return event.deltaX && !event.shiftKey ? (cards ? end && right : false) : !cards || (right ? end : cards.scrollLeft <= 1);
+  }
+  const wheel = (event: WheelEvent) => { if ((event.target as Element).closest("[data-pages]") && pager.wheeled(event, spent(event))) event.preventDefault(); };
   $effect(() => { if (!widening && reveal && library) wide = wanted; });
   $effect(() => () => { cancelAnimationFrame(sliding); cancelAnimationFrame(widening); cancelAnimationFrame(passing); });
   /** How far in from the window's edges what hangs from the sidebar is. */
@@ -132,8 +186,6 @@
   let frame = $state<HTMLElement>();
   let page = $state<HTMLElement>();
   let hole = $state<DOMRect>();
-  /** Which side the space last gone to is on: 1 right, -1 left. */
-  let way = $state(1);
 
   // The host is given once, at the start.
   // svelte-ignore state_referenced_locally
@@ -141,9 +193,15 @@
   // svelte-ignore state_referenced_locally
   host.window?.((state) => { told = state; });
   // svelte-ignore state_referenced_locally
+  host.wheel?.((what) => pager.told(what));
+  $effect(() => () => pager.stop());
+  // svelte-ignore state_referenced_locally
   host.listen((state) => {
     const at = (id?: string) => state.spaces.findIndex((s) => s.id === id);
-    if (shell && shell.focusedSpace !== state.focusedSpace) way = at(state.focusedSpace) < at(shell.focusedSpace) ? -1 : 1;
+    if (shell && shell.focusedSpace !== state.focusedSpace) {
+      const was = shell.focusedSpace;
+      pager.went({ id: was, index: at(was) }, state.focusedSpace, at(state.focusedSpace));
+    }
     follow(state);
     // On its way back it stays in front of the page to its end (Sidebar's `gone`): the page would hide it at once.
     const goes = state.sidebar ? "docks" : "tucks";
@@ -159,7 +217,9 @@
   const space = $derived(shell?.spaces.find((s) => s.id === shell?.focusedSpace));
   const ground = $derived(JSON.stringify([space?.palette.ground, space?.palette.grain]));
   /** A space's ground fades in as it comes; one being edited follows the pad. */
-  const groundMs = () => (moves() && !shell?.theme ? spaceMs : 0);
+  const groundMs = () => (moves() && !shell?.theme && !pager.moving ? spaceMs : 0);
+  /** The ground of the space a swipe or a change of space is part of the way from, or to. */
+  const passed = $derived(pager.ground && shell?.spaces.find((s) => s.id === pager.ground!.id)?.palette);
   /** Where the last press was: the theme editor opens there. */
   let click = $state<number>();
   /** Beside the card its brush is on, where there is room [editSpaceThemeBeside]. */
@@ -168,6 +228,7 @@
     for (const r of rows) { const hit = r.id === id ? r : find(r.children, id); if (hit) return hit; }
     return undefined;
   };
+  const anyRow = (id: string) => { for (const s of shell?.spaces ?? []) { const hit = find([...s.pinned, ...s.today], id); if (hit) return hit; } return undefined; };
   const row = $derived(space && find([...space.favorites, ...space.pinned, ...space.today], space.selectedTab));
   /** Add Split View's pane has no page yet. */
   const tab = $derived(row?.url ? row : undefined);
@@ -176,6 +237,8 @@
   const colours = $derived(space && coloursOf(space));
   const busy = $derived(!!menu || !!shell?.page?.history || !!picking || !!media || !!shell?.makingSpace || !!shell?.settings || !!shell?.importing || !!shell?.dialog || !!shell?.profileDialog || !!shell?.switcher || !!shell?.theme || !!shell?.siteControls || !!shell?.ring || !!shell?.little?.menu || !!shell?.little?.extensionsOpen);
   const over = $derived(!!shell?.bar || busy);
+  /** The page has the whole screen: the interface comes over it for a toast, and shows nothing else. */
+  const full = $derived(!!shell?.page?.full && !over);
   /** What is over the page is a panel in its middle, away from the strip: that still moves the window. */
   const stripFree = $derived(!!shell?.caption && !shell.bar && !menu && !picking && !media && !shell.theme && !shell.ring && !shell.switcher && !shell.little);
   /** Everything but the page's place: the page shows through when the interface is in front, and never blinks as it comes or goes. */
@@ -258,6 +321,13 @@
     dark.addEventListener("change", tell);
     return () => dark.removeEventListener("change", tell);
   });
+
+  /** A mouse's back and forward buttons over the sidebar go to the page before and after [MouseButtonSpaceSwitch], as they are let go. */
+  function side(event: MouseEvent) {
+    if ((event.button !== 3 && event.button !== 4) || !(event.target as Element).closest("[data-pages]") || shell?.standalone) return;
+    event.preventDefault();
+    if (event.type === "mouseup") pager.step(event.button === 3 ? -1 : 1);
+  }
 
   // The page is over the interface but while something of the interface's opens over it.
   $effect(() => { if (over) { send({ do: "overlay", on: true }); return () => send({ do: "overlay", on: false }); } });
@@ -385,7 +455,7 @@
 <svelte:window bind:innerWidth={around} bind:innerHeight={tall} ondragenter={(e) => { if (drag.id) e.preventDefault(); }} onpointerdowncapture={(e) => { if (shell?.ring) send({ do: "ringEnd" }); if (!shell?.theme) { click = e.clientY; const card = (e.target as Element).closest?.(".card")?.getBoundingClientRect(); cardEdge = card && Math.min(card.right, around - 380); } }} onkeydown={key} onkeyup={released} oncontextmenu={(e) => { if (!(e.target instanceof HTMLInputElement)) e.preventDefault(); }} />
 
 {#if shell?.little && space}
-  <div class={["window", { caption: shell.caption }]} style={colours} style:color-scheme="light dark" bind:this={frame}>
+  <div class={["window", { caption: shell.caption, full }]} style={colours} style:color-scheme="light dark" bind:this={frame}>
     <Little little={shell.little} caption={!!shell.caption} back={shell.back} bar={!!shell.bar} bind:page {cover} {send} />
     <PageOver extras={shell.page} {spot} {cover} {send} />
     {#if shell.bar}<CommandBar bar={shell.bar} dark={shell.little.card} little={shell.little.card ? "card" : "window"} {send} />{/if}
@@ -395,16 +465,19 @@
     {#if shell.toast}{#key shell.toast.n}<output class="little" {@attach cover()} in:fade={{ duration: 120 }} out:fade={{ duration: 180 }}>{shell.toast.text}</output>{/key}{/if}
   </div>
 {:else if shell && space}
-  <div class="window" style={colours} style:--pageTop="{pageTop}px" style:--hangTop="{Math.max(inset, buttonsEnd) + 12}px" style:--off="{off}px" style:color-scheme="light dark" bind:this={frame}>
+  <div class={["window", { full }]} style={colours} style:--pageTop="{pageTop}px" style:--hangTop="{Math.max(inset, buttonsEnd) + 12}px" style:--off="{off}px" style:color-scheme="light dark" bind:this={frame} onwheel={wheel} onmousedown={side} onmouseup={side} role="presentation">
     <div class="grounds" style:clip-path={peekCut}><div class="grounds" style:clip-path={holes}>
       {#key ground}<div class="ground" style:background={space.palette.ground} in:fade={{ duration: groundMs() }} out:fade={{ delay: groundMs(), duration: 0 }}>
         {#if space.palette.grain}<i style:background-image="url(./grain/{space.palette.grain.texture}.png)" style:opacity={space.palette.grain.opacity} style:mix-blend-mode={space.palette.grain.blend}></i>{/if}
       </div>{/key}
+      {#if passed}<div class="ground" style:background={passed.ground} style:opacity={Math.min(1, Math.abs(pager.at) / pager.ground!.span)}>
+        {#if passed.grain}<i style:background-image="url(./grain/{passed.grain.texture}.png)" style:opacity={passed.grain.opacity} style:mix-blend-mode={passed.grain.blend}></i>{/if}
+      </div>{/if}
     </div></div>
-    <div class={["side", { receding: reveal }]} style:width={reveal ? `${column}px` : undefined} style:--shrink={1 - 0.1 * Math.min(1, reveal)} style:--fade={Math.max(0, 1 - 2 * reveal)}
+    <div class={["side", { receding: reveal }]} style:width={reveal ? `${column}px` : undefined} style:--shrink={1 - 0.1 * Math.min(1, reveal)} style:--fade={swiped ? underAlpha(reveal) : Math.max(0, 1 - 2 * reveal)}
       style:--about="{wide}px 50%" inert={reveal > 0.5}>
     {#if shell.library ? tabbed : beside}
-      <Sidebar {shell} appMenuHere={!corner} {space} tab={addressed} {colours} {width} {way} {send} still={reveal > 0} open={(items, x, y, up) => (menu = { items, x, y, up })}
+      <Sidebar {shell} appMenuHere={!corner} {space} tab={addressed} {width} {pager} {send} still={reveal > 0} open={(items, x, y, up) => (menu = { items, x, y, up })}
         settled={(docked) => { if (docked) { out = false; going = undefined; } moved++; }} gone={() => { if (!shell?.floating) { out = false; going = undefined; } }} />
     {/if}
     </div>
@@ -440,7 +513,7 @@
     <PageOver extras={shell.page} {spot} {cover} {send} />
     {#if shell.bar && !shell.home?.searching}<CommandBar bar={shell.bar} dark={shell.incognito} {send} />{/if}
     {#if shell.makingSpace}<NewSpace {send} />{/if}
-    {#if shell.settings}<Settings settings={shell.settings} {send} />{/if}
+    {#if shell.settings}<Settings settings={shell.settings} spaces={shell.spaces} {send} />{/if}
     {#if shell.importing}<Import state={shell.importing} {send} />{/if}
     {#if shell.theme}<ThemeEditor above={shell.caption ? buttonsEnd + 6 : 0} theme={shell.theme} palette={space.palette} left={cardEdge ?? (beside ? column + off : 0)} {click} {send} />{/if}
     {#if shell.switcher}<Switcher switcher={shell.switcher} {send} />{/if}
@@ -449,8 +522,11 @@
     {#if media}<MediaPreview library={shell.library} {...media} width={around} height={tall} still={!!menu} {send} open={(items, x, y) => (menu = { items, x, y })} close={() => (media = undefined)} />{/if}
     {#if menu}<Menu {...menu} {send} pick={pickIcon} close={closeMenu} />{/if}
     {#if picking && picked}<IconPicker {...picking} {...picked} {send} close={() => (picking = undefined)} />{/if}
+    {#if shell.essentials}<Essentials rows={shell.essentials} {send} />{/if}
     {#if shell.profileDialog}<ProfileDialog asked={shell.profileDialog} spaces={shell.spaces} profiles={shell.profiles ?? []} {send} />{/if}
     {#if shell.dialog}{#key shell.dialog.title}<Dialog dialog={shell.dialog} {send} />{/key}{/if}
+    <Tips off={over || !!drag.id} cards={!!shell.tabCards} edge={reveal ? column : beside ? width + off : 0} width={around} height={tall} {cover} />
+    {#if shell.tabCards && beside && !reveal}<TabCard off={over || !!drag.id} rows={anyRow} picks={shell.picks?.ids ?? []} renaming={shell.renaming} open={space.selectedTab} splits={!!row} blank={!!shell.standalone} x={off + width} height={tall} {cover} {send} />{/if}
     {#if shell.toast}{#key shell.toast.n}<output {@attach cover()} in:fade={{ duration: 120 }} out:fade={{ duration: 180 }}>{#if shell.toast.tab}<button onclick={() => send({ do: "library", title: "view", id: shell!.toast!.tab })}>{shell.toast.text}</button>{:else}{shell.toast.text}{/if}</output>{/key}{/if}
     {#if shell.caption}<WindowButtons dark={space.palette.dark} bar={corner?.bar} {told} {send} />{/if}
   </div>
@@ -483,6 +559,8 @@
   .under { position: absolute; inset: 46px 0 0; --contentInset: 0px; --pageTop: 0px; --hangTop: 12px; pointer-events: none; }
   .under > :global(*) { pointer-events: auto; }
   /* [LittlePalette.toast] */
+  .window.full { background: none; }
+  .window.full > :global(:not(output)) { opacity: 0; }
   output.little { right: 8px; top: 8px; background: linear-gradient(rgb(41 18 77), rgb(33 16 61)); box-shadow: inset 0 0 0 1px rgb(33 14 66), 0 6px 22px rgb(0 0 0 / 0.3); }
   .caption output.little { right: calc(8px + 3 * var(--captionWidth)); }
   output { position: absolute; z-index: 6; right: 22px; top: var(--hangTop); padding: 9px 14px; border-radius: 10px; font-size: 13px; font-weight: 500; color: #fff; background: rgb(26 26 26 / 0.92); box-shadow: 0 6px 22px rgb(0 0 0 / 0.3); }

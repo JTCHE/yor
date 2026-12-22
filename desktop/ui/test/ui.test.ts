@@ -14,8 +14,9 @@ import { layBar } from "../src/toolbar";
 import type { BarItem } from "../src/host";
 import { icon as mediaIcon, inPanel, inTile, look as mediaLook, onto, overhang, panelIn, tileSide } from "../src/media";
 import { cardSlot, cardsWidth, column, GlyphMotion, libraryWidth, pageWidth, rail } from "../src/library";
-import { bezier, settle, sidebarEase, springAt } from "../src/motion";
+import { bezier, sidebarEase, springAt } from "../src/motion";
 import { buttonsBeside, cardIn, closing, look, opening, popAt, springEase, standing, stands, still, type Box, type Moment } from "../src/peek";
+import { under } from "../src/hangs";
 import { frame as introAt } from "../src/intro";
 import introSamples from "./intro-samples.json";
 import samples from "./peek-samples.json";
@@ -140,8 +141,7 @@ describe("motion", () => {
     [0.42, 0.71, 0.87, 0.96].forEach((arc, i) => expect(Math.abs(after[i]! - arc)).toBeLessThan(0.06));
   });
   it("starts and ends in place", () => {
-    for (const ease of [settle, bezier(0.25, 0.1, 0.25, 1)]) { expect(ease(0)).toBe(0); expect(ease(1)).toBe(1); }
-    expect(settle(0.99)).toBeGreaterThan(0.99);
+    for (const ease of [bezier(0.25, 0.1, 0.25, 1)]) { expect(ease(0)).toBe(0); expect(ease(1)).toBe(1); }
   });
 });
 
@@ -1366,6 +1366,70 @@ describe("the window", () => {
     expect(sent.at(-1)).toEqual({ do: "page", title: "historyClosed" });
     paged(undefined);
   });
+  const asking = (over: Partial<import("../src/host").DialogState> = {}): import("../src/host").DialogState => ({ title: "a.test says", message: "One\nTwo", lines: [], icon: "none", requiresInput: false, held: false, spacing: [38.5, 10, 16, 26], width: 450, outset: 10.5,
+    buttons: [{ n: 1, title: "Cancel", key: "ESC", style: "secondary", leading: false }, { n: 0, title: "OK", key: "↩", style: "accent", leading: false }], ...over });
+  it("a page's own dialog is over that page, and leaves the window its keys", () => {
+    const page = tabHere(), sheet = () => document.querySelector<HTMLElement>("[role=alertdialog]");
+    paged({ asks: [{ page, n: 3, dialog: asking({ input: "Crab" }) }] });
+    expect(sheet()!.getAttribute("aria-label")).toBe("a.test says");
+    expect(document.querySelector(".veil.within")).toBeTruthy();
+    const field = sheet()!.querySelector("input")!;
+    expect([document.activeElement, field.value]).toEqual([field, "Crab"]);
+    const count = sent.length;
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    expect(sent.slice(count)).not.toContainEqual(expect.objectContaining({ title: "answer" }));
+    field.value = "Lobster"; field.dispatchEvent(new Event("input", { bubbles: true })); flushSync();
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    expect(sent.at(-1)).toEqual({ do: "page", title: "answer", id: page, n: 0, text: "Lobster" });
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(sent.at(-1)).toMatchObject({ title: "answer", n: 1 });
+    expect(sent.slice(count)).not.toContainEqual({ do: "overlay", on: true });
+    paged({ asks: [{ page: "elsewhere", n: 4, dialog: asking() }] });
+    expect(document.querySelectorAll(".veil.within").length).toBeLessThanOrEqual(1);
+    paged(undefined);
+    expect(sheet()).toBeNull();
+  });
+  it("an http page has the red lock before its address, and a certificate opens from its badge", () => {
+    const lock = () => document.querySelector(".address [aria-label='Not Secure']");
+    paged({ insecure: true });
+    expect(lock()).toBeTruthy();
+    paged(undefined);
+    expect(lock()).toBeNull();
+    const controls = { tiles: [], more: [], settings: [], canBoost: false, boosts: [], secure: true };
+    retell((s) => ({ ...s, siteControls: { ...controls, certificate: true } })); flushSync();
+    document.querySelector<HTMLElement>("button.secure")!.click();
+    expect(sent.at(-1)).toEqual({ do: "siteAct", title: "certificate" });
+    retell((s) => ({ ...s, siteControls: controls })); flushSync();
+    expect(document.querySelector("button.secure")).toBeNull();
+    retell((s) => ({ ...s, siteControls: undefined })); flushSync();
+  });
+  it("Ctrl-click on Back asks for the page before in a new tab, and a plain one goes back", () => {
+    retell((s) => ({ ...s, back: true })); flushSync();
+    const back = document.querySelector<HTMLElement>("[aria-label=Back]")!;
+    back.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true, detail: 1 }));
+    expect(sent.at(-1)).toEqual({ do: "page", title: "historyTab", on: false });
+    back.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+    expect(sent.at(-1)).toMatchObject({ do: "perform", title: "goBack" });
+  });
+  it("over a page that has the screen only a toast shows", () => {
+    paged({ full: true });
+    retell((s) => ({ ...s, page: { full: true }, toast: { n: 900, text: "To exit full screen, press Esc." } })); flushSync();
+    expect(document.querySelector(".window.full > output")?.textContent).toContain("press Esc");
+    paged(undefined);
+    expect(document.querySelector(".window.full")).toBeNull();
+  });
+  it("the sites that open links are listed, and removed one by one", () => {
+    const list = (groups: import("../src/host").LinkHandlersState["groups"]) => { retell((s) => ({ ...s, settings: { page: "views", tab: "tabs", tabs: [{ id: "tabs", title: "Tabs", first: "views", pages: [] }], sections: [], linkHandlers: { groups } } })); flushSync(); };
+    const by = (name: string) => document.querySelector<HTMLElement>(`[aria-label="${name}"]`);
+    list([]);
+    expect(by("Websites that open links")!.textContent).toContain("When a website like Gmail");
+    list([{ id: "Default", rows: [{ n: 0, host: "mail.test", detail: "Opens email links", scheme: "mailto", tip: "Stop it opening these links" }] }]);
+    by("Remove mail.test")!.click();
+    expect(sent.at(-1)).toEqual({ do: "linkHandlers", title: "remove", url: "Default", n: 0 });
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(sent.at(-1)).toEqual({ do: "linkHandlers", title: "close" });
+    retell((s) => ({ ...s, settings: undefined })); flushSync();
+  });
   it("pop-ups held back are offered from the address field", () => {
     const page = tabHere();
     paged({ popups: [{ page, title: "Pop-ups Blocked", heading: "2 Pop-ups Blocked on This Page", rows: [{ n: 1, title: "pop.test/1", url: "https://pop.test/1" }, { n: 2, title: "pop.test/2", url: "https://pop.test/2" }], all: "Open All 2 Pop-ups", allow: "Always Allow Pop-ups from a.test" }] });
@@ -1911,6 +1975,7 @@ describe("dropping a row", () => {
     expect(spot("today", 3, 0.8)).toEqual({ list: "today", index: 4 });
     expect(spot("pinned", 1, 0.5, "folder")).toEqual({ list: "folder", index: 0, into: true });
     expect(spot("pinned", 1, 0.9, "folder")).toEqual({ list: "pinned", index: 2 });
+    expect(spot("pinned", 1, 0.9, "folder", true)).toEqual({ list: "folder", index: 0 });
   });
 });
 
@@ -2166,7 +2231,7 @@ describe("Windows' own buttons, and one address", () => {
     expect(has(".recording")).toBe(0);
     alter({ spaces: [{ ...now, today: [{ ...first!, recording: true }, ...rest] }, ...shown().spaces.slice(1)] });
     const dot = document.querySelector<HTMLElement>(".recording")!, lead = dot.style.left;
-    expect([has(".recording"), dot.title]).toEqual([1, "This tab is using your camera or microphone"]);
+    expect([has(".recording"), under(dot, (t) => !!t.text)?.tip.text]).toEqual([1, "This tab is using your camera or microphone"]);
     expect(dot.parentElement!.querySelector<HTMLElement>(".open")!.style.paddingLeft).toMatch(/ \+ 14px\)$/);
     expect(lead).toContain("--rowLeading");
   });

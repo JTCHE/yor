@@ -7,7 +7,7 @@ const palette = (stops: string[], dark = false): Palette => {
   const tone = (light: number, night: number) => (dark ? `rgb(255 255 255 / ${night})` : `rgb(0 0 0 / ${light})`);
   const ink = dark ? tone(0, 0.92) : "rgb(32 26 50)";
   return { dark, ground: `linear-gradient(135deg, ${stops[0]} 0%, ${stops[1]} 76%)`, grain: { texture: "grain", opacity: 0.02, blend: dark ? "hard-light" : "multiply" }, ink, secondaryInk: tone(0.5, 0.6), hover: tone(0.045, 0.07), selected: dark ? tone(0, 0.13) : "rgb(255 255 255 / 0.74)",
-    separator: tone(0.09, 0.12), pill: tone(0.045, 0.095), pillHover: tone(0.09, 0.145), address: dark ? tone(0, 0.65) : ink, placeholder: tone(0.38, 0.3),
+    separator: tone(0.09, 0.12), tipFill: "rgb(9 6 30)", tipEdge: "rgb(34 31 53)", tipTitle: "rgb(221 219 236)", tipCap: "rgb(211 208 232)", tipGlyph: "rgb(32 26 98)", tipCapEdge: "rgb(121 117 165)", pill: tone(0.045, 0.095), pillHover: tone(0.09, 0.145), address: dark ? tone(0, 0.65) : ink, placeholder: tone(0.38, 0.3),
     sectionTitle: tone(0.46, 0.45), clear: tone(0.38, 0.3), rowGlyph: tone(0.59, 0.55), rowClose: tone(0.59, 0.6), badge: dark ? "rgb(140 120 220 / 0.6)" : "rgb(203 206 255)", addFill: dark ? "rgb(0 0 0)" : "rgb(203 206 255)", addInk: dark ? tone(0, 0.94) : ink, railLines: dark ? "rgb(235 230 255)" : ink, railInside: dark ? "rgb(40 36 66)" : "rgb(220 222 255)", folderTint: dark ? "rgb(222 220 230)" : ink, folderFill: dark ? "rgb(66 62 82)" : "rgb(220 222 255)", folderBack: dark ? "rgb(66 62 82)" : "rgb(126 122 180)", emptyCard: `rgb(255 255 255 / ${dark ? 0.1 : 0.65})`, floatingDark: dark };
 };
 const theme = (): ThemeEditorState => ({
@@ -40,7 +40,10 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
   first.selectedTab = first.today[0]!.id;
   const second: Space = { id: "nuit", ...lists("nuit"), title: "Nuit", emoji: "🌙", palette: palette(["rgb(28 30 58)", "rgb(52 34 66)"], true),
                           favorites: [], pinned: [], today: [row("Arch Linux", "https://archlinux.org")] };
-  const state: ShellState = { window: "W", incognito: false, standalone: false, elsewhere: [], focusedSpace: first.id, spaces: [first, second], sidebar: true, sidebarWidth: 328, reveals: 0, makingSpace: false, downloads: {}, pops: 0, back: false, forward: false, loading: false };
+  const state: ShellState = { window: "W", incognito: false, standalone: false, elsewhere: [], focusedSpace: first.id, spaces: [first, second], sidebar: true, sidebarWidth: 328, reveals: 0, makingSpace: false, downloads: {}, pops: 0, back: false, forward: false, loading: false,
+    tipKeys: { space1: "Ctrl+1", space2: "Ctrl+2", openLibrary: "Ctrl+Shift+L", closeTab: "Ctrl+W" }, profiles: [{ name: "Default" }] };
+  // http://localhost:5173/#hover: a tab's card under the pointer.
+  if (location.hash === "#hover") state.tabCards = true;
   // http://localhost:5173/#cards: folders as cards, with their colours.
   if (location.hash === "#cards") {
     const swatches = { neutral: "#8E8E93", green: "#34C759", blue: "#3B82F6", purple: "#A855F7", amber: "#F5B400", rose: "#F472B6", red: "#EF4444", orange: "#F97316" };

@@ -1,5 +1,6 @@
 <!-- The Library in the sidebar's place (LibraryView.swift, LibraryFilterPanel.swift; their measures). -->
 <script lang="ts">
+  import { tip } from "./hangs";
   import DownloadBadge from "./DownloadBadge.svelte";
   import Favicon from "./Favicon.svelte";
   import BoostList from "./BoostList.svelte";
@@ -57,16 +58,16 @@
   }
 </script>
 
-<aside class={{ dark }} aria-label="Library" style:width="{width}px" style:left="{x}px" bind:clientHeight={height}>
+<aside data-pages class={{ dark }} aria-label="Library" style:width="{width}px" style:left="{x}px" bind:clientHeight={height}>
   <div class="rail" data-drag role="tablist" aria-label="Library pages">
     {#each library.pages as page, i (page.id)}
-      <button class="tile" role="tab" data-control aria-label={page.title} aria-selected={library.page === page.id} title={col.labels ? undefined : page.title} style:top="{col.top + i * col.slot}px" style:height="{col.tile}px"
+      <button class="tile" role="tab" data-control aria-label={page.title} aria-selected={library.page === page.id} {@attach tip(() => ({ text: col.labels ? "" : page.title }))} style:top="{col.top + i * col.slot}px" style:height="{col.tile}px"
         onclick={() => act("show", { url: page.id })} oncontextmenu={(e) => railMenu(e, page.id)}>
         <span class="icon" style:top="{col.icon}px" {@attach eased}><RailIcon name={page.id} selected={library.page === page.id} {lines} {inside} /></span>
         <b class={{ gone: !col.labels }} style:top="{col.label - 0.5}px">{page.title}</b>
       </button>
     {/each}
-    <button class="back" data-control aria-label="Exit the Library" title="Exit the Library (Esc)" onclick={() => act("leave")}><Icon name="back" line={1.6} /></button>
+    <button class="back" data-control aria-label="Exit the Library" {@attach tip(() => ({ text: "Exit the Library", keys: "Esc" }))} onclick={() => act("leave")}><Icon name="back" line={1.6} /></button>
   </div>
   <div class="page">
     {#if library.page === "spaces"}<SpaceCards {shell} {send} {open} />

@@ -3,6 +3,7 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
   import type { Attachment } from "svelte/attachments";
+  import Dialog from "./Dialog.svelte";
   import Favicon from "./Favicon.svelte";
   import type { Command, PageExtras } from "./host";
   import look from "./page.json";
@@ -39,6 +40,8 @@
   });
   onDestroy(() => { clearTimeout(waiting); clearTimeout(growing); });
   const under = $derived(shown && spot(shown.page));
+
+  const asks = $derived((extras?.asks ?? []).flatMap((ask) => { const there = spot(ask.page); return there ? [{ ask, there }] : []; }));
 
   const find = $derived(extras?.find), at = $derived(find && spot(find.page));
   let field = $state<HTMLInputElement>();
@@ -83,6 +86,10 @@
     style:max-width="{Math.min(wide ? Infinity : look.link.max, under.w - 2 * look.link.inset)}px" style:padding-inline="{look.link.padding}px" style:background={shown.fill}
     style:transition-duration="{clear ? look.link.fadeIn : look.link.fadeOut}ms"><i {@attach cover()}></i><span bind:this={words}>{shown.lead}<b>{shown.emphasis}</b>{shown.trail}</span></div>
 {/if}
+
+{#each asks as { ask, there } (ask.n)}
+  <Dialog dialog={ask.dialog} at={there} cover={cover(there.x, there.y, there.w, there.h)} send={(c) => { if (c.do === "dialog") send({ do: "page", title: "answer", id: ask.page, n: c.n, text: c.title ?? "" }); }} />
+{/each}
 
 {#if find && at}
   <div class="find" role="search" style:left="{at.x + at.w - look.find.width - look.find.inset}px" style:top="{at.y + look.find.inset}px" style:width="{look.find.width}px" style:height="{look.find.height}px"

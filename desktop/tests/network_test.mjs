@@ -36,6 +36,8 @@ test("network_test", async () => {
   if (!wanted.delete("proof.example")) throw new Error("the proxy sees nothing");
   const through = `--proxy-server=http://127.0.0.1:${proxy.address().port}`;
   let ui = await start(through);
+  // Offline, Chromium keeps what it has to ask Google for later: a computer with no network at all proves nothing.
+  if (!(await ui.eval("navigator.onLine"))) throw new Error("the browser takes itself for offline");
   await sleep(45000);
   quiet("on a first start and at rest");
 

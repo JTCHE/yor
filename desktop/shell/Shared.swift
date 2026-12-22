@@ -54,9 +54,18 @@ final class Shared {
     @ObservationIgnored var leaves = DesktopPageLeaves()
     var popups: [UUID: BlockedPopups] = [:]
     var popupsAllowed: Set<UUID> = []
+    /// What pages ask, and Chromium's secure DNS, with what it was just told to (Shell+Asks.swift).
+    var pageAsks: [UUID: DesktopPageAsk] = [:]
+    var secureDNS: DesktopSecureDNS?
+    /// The sites each profile lets open links, by its folder; what each page has taken (the screen, the pointer).
+    var linkHandlers: [String: [LinkHandlerSites.Site]] = [:]
+    var taken: [UUID: DesktopPageTaken] = [:]
+    @ObservationIgnored var dnsAsked: SecureDNSPrefs?
     /// The windows the engine has, by their session's id.
     var windows: [UUID: Shell] = [:]
     var isDefaultBrowser = false
+    /// A window can stay over the others: not on Wayland, whose compositor alone decides.
+    var windowsFloat = true
     /// The engine has said so; and the home page's button asked for it.
     var knowsDefaultBrowser = false
     @ObservationIgnored var homeSetsDefault = false
@@ -214,6 +223,12 @@ final class Shared {
         return incognito ? store.addIncognitoWindow(frame: frame, profileID: profile)
             : blank ? store.addBlankWindow(frame: frame, profileID: profile)
             : store.addWindow(spaceID: store.focusedSpaceID(window: store.lastNormalWindowID), frame: frame)
+    }
+
+    /// A window just added to the store: the engine makes it.
+    func open(_ window: UUID, from source: Shell) {
+        coming.append(window)
+        order("newWindow", in: source.window)
     }
 
     /// In front, opened again when it was closed.

@@ -3,7 +3,7 @@ import Foundation
 /// Arc's confirmation sheet (UI/Windows/AppDialog.swift) on Windows and Linux: what one says, and the Mac's measures for it.
 /// The interface draws it over the window in DialogPalette's colours.
 public struct DesktopDialog: Equatable, Sendable {
-    public enum Icon: String, Codable, Sendable { case mark, application, extensionInstall, envelope, none }
+    public enum Icon: String, Codable, Sendable { case mark, application, extensionInstall, envelope, passwordKey, none }
 
     public var title: String
     public var message: String
@@ -85,6 +85,9 @@ public struct DesktopDialog: Equatable, Sendable {
         .init(title: "Delete your “\(title)” Space?", message: "This will archive all the tabs and folders inside it.",
               actions: [DialogAction("Delete", role: .destructive), .cancel])
     }
+
+    /// The same, for the only one.
+    public static let lastSpace = DesktopDialog(title: "You need at least one space.")
 
     /// MainWindowController.showRenameTabDialog.
     public static func renameTab(_ name: String) -> DesktopDialog {

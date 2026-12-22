@@ -26,21 +26,24 @@ WHOLE = [
     "tab-group-sync-closed-window", "cra-pip-session-gone",
     # A page with a WebSocket open isn't frozen, which would close it.
     "page-live-connections",
+    # Settings ▸ Privacy ▸ Fingerprinting protection.
+    "cra-prefs", "fingerprinting-protection",
 ]
 IN_PARTS = ["cra-boost-tint"]   # boost_tint.py
 
 
 def hunks(patch: str) -> list[tuple[str, str, str]]:
-    """(file, the text before, the text after) of each hunk. Only changes to files that are there: no new or removed ones
-    (`made` has the new ones)."""
+    """(file, the text before, the text after) of each hunk; a new file has no text before. No removed or renamed ones."""
     out: list[tuple[str, str, str]] = []
     lines = patch.splitlines(keepends=True)
-    file, at = "", 0
+    file, at, new_file = "", 0, False
     while at < len(lines):
         line = lines[at]
         at += 1
-        if line.startswith(("--- /dev/null", "+++ /dev/null", "rename from ", "GIT binary patch")):
+        if line.startswith(("+++ /dev/null", "rename from ", "GIT binary patch")):
             raise ValueError(f"not an edit of a file that is there: {line.strip()}")
+        if line.startswith("--- "):
+            new_file = line.startswith("--- /dev/null")
         if line.startswith("+++ b/"):
             file = line[6:].split("\t")[0].strip()
         found = re.match(r"@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@", line)
@@ -63,31 +66,14 @@ def hunks(patch: str) -> list[tuple[str, str, str]]:
                 new -= 1
         if old or new:
             raise ValueError(f"{file}: a hunk is longer than it says")
+        if new_file and before:
+            raise ValueError(f"{file}: a new file with lines of an old one")
         out.append((file, "".join(before), "".join(after)))
     return out
 
 
-def files(patch: str) -> list[str]:
-    """The patch, a file at a time."""
-    return re.split(r"^(?=diff --git )", patch, flags=re.M)
-
-
-def is_new(part: str) -> bool:
-    return "\n--- /dev/null\n" in part
-
-
-def made() -> dict[str, str]:
-    """The files the patches add, whole."""
-    out: dict[str, str] = {}
-    for name in WHOLE:
-        for part in filter(is_new, files((HERE / f"{name}.patch").read_text())):
-            [(file, _, text)] = hunks(part.replace("--- /dev/null", "--- a/new", 1))
-            out[file] = text
-    return out
-
-
 def edits() -> list[tuple[str, str, str]]:
-    return [each for name in WHOLE for part in files((HERE / f"{name}.patch").read_text()) if not is_new(part) for each in hunks(part)]
+    return [each for name in WHOLE for each in hunks((HERE / f"{name}.patch").read_text())]
 
 
 if __name__ == "__main__":

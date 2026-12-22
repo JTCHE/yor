@@ -1,10 +1,11 @@
 <!-- Arc's Library glyph (LibraryGlyphView.swift): a box, with a star, a dot and a triangle over it that move under the pointer. -->
 <script lang="ts">
+  import { tip } from "./hangs";
   import type { Snippet } from "svelte";
   import { GlyphMotion, rail, sheet } from "./library";
   import { moves } from "./motion";
 
-  let { node = $bindable(), dark, press, children }: { node?: HTMLElement; dark: boolean; press: () => void; children?: Snippet } = $props();
+  let { keys, node = $bindable(), dark, press, children }: { keys?: string; node?: HTMLElement; dark: boolean; press: () => void; children?: Snippet } = $props();
   const G = rail.glyph, SIDE = 32, BOX = { left: -6, right: 6, top: -1 };
   let canvas = $state<HTMLCanvasElement>();
   let held = $state(false);
@@ -85,7 +86,7 @@
 </script>
 
 <svelte:window onpointerup={() => (held = false)} />
-<button bind:this={node} aria-label="Library" title="Library" onclick={press} onpointerenter={() => hover(true)} onpointerleave={() => hover(false)} onpointerdown={() => (held = true)}>
+<button bind:this={node} aria-label="Library" {@attach tip(() => ({ text: "View Library", keys, at: "trailing" }))} onclick={press} onpointerenter={() => hover(true)} onpointerleave={() => hover(false)} onpointerdown={() => (held = true)}>
   <canvas bind:this={canvas}></canvas>{@render children?.()}
 </button>
 

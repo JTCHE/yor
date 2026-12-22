@@ -31,6 +31,7 @@
 #include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -45,6 +46,7 @@
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "content/public/common/drop_data.h"
 #include "cra_desktop/blocking.h"
 #include "cra_desktop/default_browser.h"
 #include "cra_desktop/fetch.h"
@@ -54,15 +56,19 @@
 #include "cra_desktop/interface_ui.h"
 #include "cra_desktop/media.h"
 #include "cra_desktop/now_playing.h"
+#include "cra_desktop/link_handlers.h"
+#include "cra_desktop/page_asks.h"
 #include "cra_desktop/page_orders.h"
 #include "cra_desktop/page_tells.h"
 #include "cra_desktop/permission_prompt.h"
 #include "cra_desktop/shell_library.h"
+#include "cra_desktop/privacy.h"
 #include "cra_desktop/save_file.h"
 #include "cra_desktop/site_data.h"
 #include "cra_desktop/tab_sleep.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/ssl_status.h"
+#include "net/base/filename_util.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "third_party/blink/public/mojom/navigation/was_activated_option.mojom.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
@@ -76,6 +82,7 @@
 #include "ui/compositor/layer.h"
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
+#include "ui/base/clipboard/clipboard.h"
 #include "ui/base/clipboard/scoped_clipboard_writer.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/events/keycodes/keyboard_codes.h"
@@ -94,6 +101,10 @@
 
 #if BUILDFLAG(IS_WIN)
 #include "ui/events/win/system_event_state_lookup.h"
+#endif
+
+#if BUILDFLAG(IS_LINUX)
+#include "ui/ozone/public/ozone_platform.h"
 #endif
 
 namespace cra_desktop {
@@ -196,6 +207,7 @@ constexpr auto kEngineCommands = base::MakeFixedFlatMap<std::string_view, int>({
     {"find", IDC_FIND},
     {"findNext", IDC_FIND_NEXT},
     {"findPrevious", IDC_FIND_PREVIOUS},
+    {"fullScreenWindow", IDC_FULLSCREEN},
     {"goBack", IDC_BACK},
     {"goForward", IDC_FORWARD},
     {"hardReload", IDC_RELOAD_BYPASSING_CACHE},
@@ -846,7 +858,7 @@ void CraView::OnShellOrder(const std::string& window, const std::string& json) {
     const std::optional<base::DictValue> told = base::JSONReader::ReadDict(json, base::JSON_PARSE_RFC);
     const base::DictValue* run = told ? told->FindDict("run") : nullptr;
     if (!run || !run->FindString("do") || RunBlocking(*run) || RunDefaultBrowser(*run) || RunInstallAnswer(*run) || RunImport(EngineProfile(), *run) ||
-        RunMedia(*run) || RunFetch(*run) || RunAppAnswer(*run) || RunMemory(*run)) {
+        RunMedia(*run) || RunFetch(*run) || RunAppAnswer(*run) || RunPageAnswer(*run) || RunSecureDNS(*run) || RunLinkHandlers(*run) || RunMemory(*run)) {
       return;
     }
     if (*run->FindString("do") == "quit") {
@@ -907,6 +919,16 @@ void CraView::AddedToWidget() {
   widget_.Observe(GetWidget());
   active_ = GetWidget()->IsActive();
   TellFrame();
+#if BUILDFLAG(IS_LINUX)
+  const bool floats = ui::OzonePlatform::GetInstance()->GetPlatformProperties().supports_global_screen_coordinates;
+#else
+  const bool floats = true;
+#endif
+  Send(Json(base::DictValue().Set("do", "windowMade").Set("on", floats)));
+}
+
+bool CraView::FillsScreen() const {
+  return browser_ && ExclusiveAccessManager::From(browser_)->fullscreen_controller()->IsFullscreenForBrowser();
 }
 
 void CraView::RemovedFromWidget() {
@@ -950,7 +972,14 @@ void CraView::TellFrame() {
   frame_timer_.Start(FROM_HERE, base::Milliseconds(300), base::BindOnce(
       [](CraView* self) {
         views::Widget* widget = self->GetWidget();
-        if (!widget || self->closing_ || widget->IsMinimized() || widget->IsFullscreen()) {
+        if (!widget || self->closing_ || widget->IsMinimized()) {
+          return;
+        }
+        if (widget->IsFullscreen()) {
+          // Not a page's own.
+          if (self->FillsScreen()) {
+            self->Send(R"({"do":"windowFrame","on":true})");
+          }
           return;
         }
         const gfx::Rect at = widget->GetRestoredBounds();
@@ -968,7 +997,10 @@ void CraView::TellFrame() {
 
 void CraView::SetInterface(Interface interface) {
   interface_ = std::move(interface);
+  wheels_.reset();
   if (interface_) {
+    wheels_ = std::make_unique<Wheels>(web_contents()->GetPrimaryMainFrame()->GetRenderWidgetHost(),
+                                       base::BindRepeating(interface_, "onWheel"));
     interface_.Run("onState", ShellLibrary::Get().state(window_));
     told_window_.clear();
     TellWindow();
@@ -1029,6 +1061,14 @@ void CraView::OnInterfaceMessage(const std::string& json) {
     drags_over_ = command->FindBool("over").value_or(false);
   } else if (*verb == "windowButtons") {
     buttons_->Place(ReadRects(*command, "at"));
+  } else if (*verb == "dropFiles") {
+    // Files let go on the sidebar: the shell makes a tab of the first it can show, as the Mac's.
+    const std::string* id = command->FindString("id");
+    for (const GURL& file : std::exchange(dragged_, {})) {
+      if (Send(Json(base::DictValue().Set("do", "dropLink").Set("id", id ? *id : "").Set("n", command->FindInt("n").value_or(0)).Set("path", file.spec())))) {
+        break;
+      }
+    }
   } else if (*verb == "sites") {
     const std::vector<gfx::Rect> at = ReadRects(*command, "at");
     sites_ = at.empty() ? gfx::Rect() : at.front();
@@ -1045,6 +1085,14 @@ void CraView::OnInterfaceMessage(const std::string& json) {
 }
 
 // static
+bool CraView::CanDragEnter(content::WebContents* source, const content::DropData& data, blink::DragOperationsMask operations_allowed) {
+  dragged_.clear();
+  for (const ui::FileInfo& file : data.filenames) {
+    dragged_.push_back(net::FilePathToFileURL(file.path));
+  }
+  return true;
+}
+
 scoped_refptr<base::RefCountedMemory> CraView::Picture(const std::string& id) {
   CraView* view = Holding(id);
   return view ? view->PageFor(id)->picture : nullptr;
@@ -1121,7 +1169,9 @@ bool CraView::OnKey(const input::NativeWebKeyboardEvent& event, bool unhandled) 
   }
   // Escape leaves a page's full screen before anything of Cra's.
   if (event.windows_key_code == ui::VKEY_ESCAPE && Shown() && Shown()->IsFullscreen()) {
-    return false;
+    // The shell counts them while the page holds the keyboard (KeyboardLockEscape).
+    return event.GetType() == WebInputEvent::Type::kRawKeyDown && !unhandled && !(event.GetModifiers() & WebInputEvent::kIsAutoRepeat) &&
+           ShellLibrary::Get().Send(window_, R"({"do":"fullscreenEscape"})");
   }
   const int modifiers = event.GetModifiers();
   bool alt_graph = (modifiers & WebInputEvent::kAltGrKey) != 0, both = false;
@@ -1145,7 +1195,30 @@ bool CraView::OnKey(const input::NativeWebKeyboardEvent& event, bool unhandled) 
   if (pressed && !released && !unhandled && event.windows_key_code == ui::VKEY_TAB && (*pressed & 3) && model_) {
     TakePictures();
   }
-  return pressed && ShellLibrary::Get().Key(window_, event.windows_key_code, *pressed, released ? 3 : unhandled ? 1 : 0);
+  const int in_field = Shown() && Shown()->IsFocusedElementEditable() ? 16 : 0;
+  return pressed && ShellLibrary::Get().Key(window_, event.windows_key_code, *pressed | in_field, released ? 3 : unhandled ? 1 : 0);
+}
+
+content::WebContents* CraView::TypedIn() {
+  for (content::WebContents* contents : {web_contents(), Shown()}) {
+    content::RenderWidgetHostView* view = contents ? contents->GetRenderWidgetHostView() : nullptr;
+    if (view && view->HasFocus() && contents->IsFocusedElementEditable()) {
+      return contents;
+    }
+  }
+  return nullptr;
+}
+
+void CraView::ReadClipboard(bool pressed) {
+  ui::Clipboard::GetForCurrentThread()->ReadText(
+      ui::ClipboardBuffer::kCopyPaste, std::nullopt,
+      base::BindOnce(
+          [](base::WeakPtr<CraView> view, bool typing, std::u16string text) {
+            if (view) {
+              view->Send(Json(base::DictValue().Set("do", "clipboard").Set("text", base::UTF16ToUTF8(text)).Set("on", typing)));
+            }
+          },
+          weak_factory_.GetWeakPtr(), pressed && TypedIn() != nullptr));
 }
 
 FramePart CraView::PartAt(const gfx::Point& point) const {
@@ -1192,6 +1265,23 @@ void CraView::RunOrder(const std::string& json) {
         FROM_HERE, base::BindOnce(&CraView::CloseWindow, weak_factory_.GetWeakPtr()), base::Seconds(3));
   } else if (*verb == "copy" && text) {
     ui::ScopedClipboardWriter(ui::ClipboardBuffer::kCopyPaste).WriteText(base::UTF8ToUTF16(*text));
+  } else if (*verb == "readClipboard") {
+    ReadClipboard(run->FindInt("n").value_or(0) == 1);
+  } else if (*verb == "paste") {
+    if (content::WebContents* typed = TypedIn()) {
+      typed->Paste();
+    }
+  } else if (*verb == "fillScreen") {
+    // Once Chrome has shown the window.
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce(
+        [](base::WeakPtr<CraView> view) {
+          if (view && view->browser_ && !view->closing_ && !view->GetWidget()->IsFullscreen()) {
+            chrome::ToggleFullscreenMode(view->browser_, /*user_initiated=*/false);
+          }
+        },
+        weak_factory_.GetWeakPtr()));
+  } else if (*verb == "stayOnTop") {
+    GetWidget()->SetZOrderLevel(run->FindInt("n").value_or(0) == 1 ? ui::ZOrderLevel::kFloatingWindow : ui::ZOrderLevel::kNormal);
   } else if (const std::string* name = run->FindString("title"); *verb == "saveFile" && text && name) {
     SaveFile(model_->profile(), GetWidget()->GetNativeWindow(), *name, *text, run->FindInt("n").value_or(0) == 1);
   } else if (*verb == "pickFile") {
@@ -2168,7 +2258,9 @@ void CraView::Stack() {
   }
   if (!overlay_ && front && page_bounds_) {
     NoticePlaces places{.parts = notice_};
-    if (peeks) {
+    if (GetWidget()->IsFullscreen()) {
+      places.pages.push_back(GetLocalBounds());
+    } else if (peeks) {
       if (peek_seen_ && peek_bounds_) {
         places.pages.push_back(*peek_bounds_);
       }

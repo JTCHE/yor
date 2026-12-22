@@ -25,21 +25,28 @@ extension Shell {
 
     /// Whether this app has the command yet: one that would do nothing isn't listed and leaves its keys to the page.
     static func has(_ id: String) -> Bool {
-        engineCommands.contains(id) || own.contains(id) || splitCommands.contains(id) || findCommands.contains(id) || LiveFolderPluginStore.shared.entry(forCommand: id) != nil
+        engineCommands.contains(id) || own.contains(id) || moreCommands.contains(id) || splitCommands.contains(id) || findCommands.contains(id) || LiveFolderPluginStore.shared.entry(forCommand: id) != nil
             || ["item", "space", "moveTabToSpace", "splitPane"].contains { id.hasPrefix($0) && Int(id.dropFirst($0.count)) != nil }
     }
 
     static func offers(_ id: String, store: SidebarStore) -> Bool { has(id) && TabGroupEdits.offers(action: id, cards: store.settings.folderCards) }
-    func offers(_ id: String) -> Bool { Self.offers(id, store: store) }
+    func offers(_ id: String) -> Bool { Self.offers(id, store: store) && (id != "stayOnTop" || shared.windowsFloat) && (id != "setDefaultBrowser" || !shared.isDefaultBrowser) }
 
     /// The command's keys on this keyboard.
+    /// What the sidebar's help shows keys for: a space of the dock, the Library, and Close on the open tab.
+    var tipKeys: [String: String] {
+        let ids = store.spaceOrder.indices.prefix(9).map { "space\($0 + 1)" } + ["openLibrary", "closeTab", "clearToday"]
+        return Dictionary(uniqueKeysWithValues: ids.compactMap { id in shortcut(id).map { (id, $0.display) } })
+    }
+
     func shortcut(_ id: String) -> DesktopKeys.Press? { bindings.action(id)?.primary.map(DesktopKeys.press) }
 
     /// Where a key press comes from (cra_shell.h).
     enum KeyPhase: Int32 { case beforePage = 0, afterPage = 1, interface = 2, released = 3 }
 
+    /// `inField`: a page's own text field has the keys.
     /// Runs the command a press is for, when it is Cra's at this point (AppDelegate.handleReservedKey).
-    func key(_ press: DesktopKeys.Press, phase: KeyPhase, isRepeat: Bool) -> Bool {
+    func key(_ press: DesktopKeys.Press, phase: KeyPhase, isRepeat: Bool, inField: Bool = false) -> Bool {
         if quits(press) {
             if !isRepeat { quit() }
             return true
@@ -56,8 +63,10 @@ extension Shell {
                     if !isRepeat { offerAgain(action, press, pressedAt: at) }
                     return false
                 }
-            } else if !priority.takesBeforePage() { return false }
+            } else if !(action.id == "pasteAndGo" ? PasteAndGo.takesBeforePage(priority, pageFieldHasKeys: inField) : priority.takesBeforePage()) { return false }
         } else if useBoth.pageLeft(action.id) { toastText = nil }
+        pressed = true
+        defer { pressed = false }
         perform(action.id, held: (press.ctrl ? 1 : 0) | (press.alt ? 2 : 0))
         return true
     }
@@ -112,6 +121,12 @@ extension Shell {
             }
         case "reopenClosedTab": _ = reopenClosed()
         case "copyURL":
+            if let url = barCopies {
+                order("copy", text: url)
+                commandBar.close()
+                toast("Copied Current URL")
+                break
+            }
             let picked = CleanURL.tabsToCopy(picked: picks, listed: store.listedTabIDs(in: space, window: window), open: current).compactMap { store.item($0)?.tab?.url }
             if picked.count > 1 {
                 copyLinks(picked)
@@ -192,7 +207,7 @@ extension Shell {
         case "appearanceLight": store.settings.websiteAppearance = .light
         case "appearanceDark": store.settings.websiteAppearance = .dark
         default:
-            if perform(split: id, current: current) { break }
+            if perform(split: id, current: current) || perform(more: id, current: current) { break }
             if id.hasPrefix("item"), let n = Int(id.dropFirst(4)) {
                 let tabs = store.numberedTabs(in: space)
                 // The last one for 9 (Arc's "Go to last Sidebar Item").

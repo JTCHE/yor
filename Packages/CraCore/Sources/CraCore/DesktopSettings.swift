@@ -145,6 +145,16 @@ public enum DesktopSettings {
                     return Row(id: id, title: "Export spaces and tabs as text", detail: "Save every space and its tabs as Markdown.", value: "", button: "Export Data")
                 default: break
                 }
+                if id == "routes" {
+                    return Row(id: id, title: "Choose where links open inside Cra.", detail: "Send links from other apps to the space you choose, by what their address contains."
+                                   + (settings.linkRoutes.isEmpty ? "" : settings.linkRoutes.count == 1 ? " 1 route set." : " \(settings.linkRoutes.count) routes set."), value: "", button: "Air Traffic Control…")
+                }
+                if id == "quickActions" {
+                    return Row(id: id, title: "Quick Actions", detail: "Aliases that open URLs or run JavaScript from the command bar.", value: "", button: "Edit…")
+                }
+                if id == "linkHandlers" {
+                    return Row(id: id, title: "Websites that open links", detail: "Sites like Gmail that open email links instead of an app.", value: "", button: "Websites…")
+                }
                 if id == "clearData" {
                     return Row(id: id, title: "Clear browsing data", detail: "Delete history, cookies and cache.", value: "", button: "Clear…")
                 }
@@ -197,16 +207,17 @@ public enum DesktopSettings {
         case .pages: [(nil, ["boostsEnabled"])]
         case .addressBar: [(nil, ["toolbarShowsFullURL"])]
         case .sidebar: [(nil, ["spaceHeader", "floatingSidebarOutline", "revealHiddenSidebarAtOnce", "libraryClickBesideCloses", "sidebarPlayer", "nowPlayingTint"]), ("Favorites", ["favoritesPerRow", "stretchLastFavoritesRow"]),
-                        ("Folders", ["folderCards", "showLoadedTabsInClosedFolders"]), ("Tabs", ["tabColors"])]
-        case .commandBar: [(nil, ["commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"])]
+                        ("Folders", ["folderCards", "showLoadedTabsInClosedFolders"]), ("Tabs", ["tabColors", "tabHoverCard", "swipeBetweenSpaces"])]
+        case .commandBar: [(nil, ["commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"]), (nil, ["quickActions"])]
         case .behavior: [(nil, ["reuseExistingTabs", "sharedFavorites", "autoArchiveToast", "followSidebarOrderOnClose", "sidebarCloseDirection", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection",
                                 "recentTabsInCurrentSpace", "resetPinnedTabsOnLaunch", "loadPinnedTabsOnLaunch", "renamedPinnedTabsShowPage"]),
+                         ("Links", ["routes", "linkHandlers"]),
                          ("Videos", ["autoPictureInPicture", "autoPictureInPictureOnSpaceSwitch"])]
         case .newTabs: [(nil, ["newTabsAtTop", "newFoldersAtTop", "newTabButtonAtTop", "backgroundTabsBelowCurrent", "groupCommandClickedLinks", "optionShiftClickOpensTabInGroup", "linksStayInPinnedFolders"])]
         case .views: [("Little Window", ["littleWindowOnOptionCommandClick", "openExternalLinksInLittleWindow", "littleWindowArchiveAfter"]),
                       ("Peek", ["peekOnShiftClick", "peekLinksToOtherSites", "peekInEveryTab", "peekExpandInSourceTab", "peekClosesOnBack"]),
                       ("Split View", ["splitMiddleClickAddsPane", "splitMorePanes", "splitGrid", "splitStacks"])]
-        case .privacy: [("Content blocking", ["blocksAdsAndTrackers", "adBlockingLevel", "blockCookieBanners", "blockLists"]),
+        case .privacy: [("Content blocking", ["blocksAdsAndTrackers", "adBlockingLevel", "blockCookieBanners", "fingerprintingProtection", "blockLists"]),
                         ("Connection security", ["httpsOnly"]), ("Data", ["clearData"])]
         // DesktopProfiles has its cards.
         case .profiles, .shortcuts: []
@@ -294,7 +305,9 @@ public enum DesktopSettings {
                 return true
             }, range: [FavoritesLayout.perRowRange.lowerBound, FavoritesLayout.perRowRange.upperBound])
         case "stretchLastFavoritesRow": .toggle("Stretch the last row of favorites", "A short last row of favorites fills the width.", \.stretchLastFavoritesRow)
+        case "tabHoverCard": .toggle("Tab card on hover", "Hover a tab for a card with its name and quick actions.", \.tabHoverCard)
         case "tabColors": .toggle("Tab colors", "Right-click a tab ▸ Tab Color tints its row.", \.tabColors)
+        case "swipeBetweenSpaces": .toggle("Swipe between spaces in the sidebar", "Two fingers across the sidebar go from space to space.", \.swipeBetweenSpaces)
         case "folderCards": .toggle("Open folders on cards", "An open folder sits on a colored card, as in Dia.", \.folderCards)
         case "showLoadedTabsInClosedFolders": .toggle("Show loaded tabs in closed folders", "A closed folder keeps its loaded tabs in sight.", \.showLoadedTabsInClosedFolders)
         // The shell moves the favorites as it turns (SidebarStore.setFavoritesShared).
@@ -326,6 +339,8 @@ public enum DesktopSettings {
                 return true
             }
         case "blockCookieBanners": .toggle("Block cookie banners", "Hides cookie banners from common consent tools.", \.blockCookieBanners)
+        case "fingerprintingProtection":
+            .toggle("Fingerprinting protection", "Adds faint noise to what fingerprinting sites read.", \.fingerprintingProtection)
         case "httpsOnly":
             .toggle("Always use secure connections", "Load pages over HTTPS, with a warning when a site can’t.", \.httpsOnly)
         case "splitGrid": .toggle("Show four panes as a grid", "Four panes show two by two, not in one row.", \.splitGrid)
