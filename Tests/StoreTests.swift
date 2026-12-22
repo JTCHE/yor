@@ -11882,7 +11882,7 @@ enum StoreTests {
     private static func unchangedSavesLeaveTheFileAlone() {
         let store = JSONStore<[String]>("same-\(UUID().uuidString).json")
         defer { store.remove(); waitForPersistenceWrites() }
-        func inode() -> UInt64 { var s = stat(); return lstat(store.url.path, &s) == 0 ? s.st_ino : 0 }
+        func inode() -> UInt64 { var s = stat(); return lstat(store.url.path, &s) == 0 ? UInt64(s.st_ino) : 0 }
         let bak = store.url.appendingPathExtension("bak")
         expect(store.saveNow(["a"]) && store.saveNow(["b"]), "two versions saved")
         let kept = inode(), before = try? Data(contentsOf: bak)
