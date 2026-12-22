@@ -5,6 +5,20 @@ import { inSpace, row, theWindow } from "./window";
 
 const crab = "Yor — A calmer way to browse", color = "OKLCH Color Picker & Converter";
 
+describe("a call that shares a tab", () => {
+  const w = theWindow();
+  it("rings its pane of a split, and offers the other in its place", () => {
+    const pane = (id: string, marks: { shared?: boolean; instead?: boolean }) => ({ ...row(id, id.toUpperCase()), ...marks });
+    w.retell((s) => inSpace(s, { selectedTab: "x", today: [row("s", "2 Tabs", { folder: false, children: [pane("x", { shared: true, instead: true }), pane("y", { instead: true })], split: { vertical: false, named: false, full: false } })] }));
+    const [x, y] = [...document.querySelectorAll("nav .split .cell")];
+    expect(x!.classList.contains("shared")).toBe(true);
+    expect(y!.classList.contains("shared")).toBe(false);
+    expect(x!.querySelector(".instead")).toBeNull();
+    w.fire(y!.querySelector(".instead")!, "click");
+    expect(w.last("shareInstead")).toEqual({ do: "shareInstead", id: "y" });
+  });
+});
+
 describe("tabs picked with Ctrl and Shift", () => {
   const w = theWindow();
   const picked = () => [...document.querySelectorAll("nav .row.picked, nav .row.selected")].map((e) => e.querySelector(".title")!.textContent);

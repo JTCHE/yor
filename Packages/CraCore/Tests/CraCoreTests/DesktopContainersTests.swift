@@ -81,4 +81,19 @@ struct DesktopContainersTests {
         #expect(DesktopContainers.extensions(inProfileFolder: folder) == [a])
         #expect(DesktopContainers.extensions(inProfileFolder: folder.appendingPathComponent("none")).isEmpty)
     }
+
+    /// An extension a profile runs from a folder goes to its containers too, from that folder, and stays there while another
+    /// profile hasn't said what it has.
+    @Test func anUnpackedExtensionGoesToItsContainers() {
+        let own = DesktopExtensionList.Installed(id: "mine", name: "Mine", store: false, folder: "/home/crab/mine")
+        let wanted = DesktopContainers.wanted(listed: ["Default": [own]], onDisk: [:])
+        #expect(wanted.folders == ["mine": "/home/crab/mine"])
+        #expect(DesktopContainers.plan(.init(), container: "Container A", wanted, holds: [], refused: []).install == ["mine"])
+        var record = ContainerExtensions()
+        record.settle(container: "Container A", wanted: ["mine"], containerHas: ["mine"])
+        let unsaid = DesktopContainers.wanted(listed: [:], onDisk: ["Default": []])
+        #expect(DesktopContainers.plan(record, container: "Container A", unsaid, holds: [own], refused: []).uninstall.isEmpty)
+        let gone = DesktopContainers.wanted(listed: ["Default": []], onDisk: [:])
+        #expect(DesktopContainers.plan(record, container: "Container A", gone, holds: [own], refused: []).uninstall == ["mine"])
+    }
 }

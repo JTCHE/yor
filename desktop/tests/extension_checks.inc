@@ -58,7 +58,69 @@ void ExtensionSettings() {
   Expect(Send("{\"do\":\"extensionList\",\"title\":\"manager\"}") && !Has("\"settings\":{") && Has("chrome://extensions"), "and Chromium's own page");
 }
 
+// The programs' manifests that test-desktop-shell.sh put in the other browsers' folders, before the shell started.
+void NativeHosts() {
+  const std::string to = std::string(getenv("CRA_DATA_DIR")) + "/Chromium/NativeMessagingHosts/";
+  const auto holds = [&](const char* name, const char* what) {
+    std::ifstream file(to + name);
+    return std::string(std::istreambuf_iterator<char>(file), {}).find(what) != std::string::npos;
+  };
+  Expect(holds("com.locker.json", "from Chrome") && holds("com.kelp.json", "from Chromium"), "a program that knows Chrome or Chromium is found by its extension");
+  Expect(!holds("com.openai.codexextension.json", "a") && !holds("com.anthropic.claude_code_browser_extension.json", "a"), "but not one that would drive the browser");
+}
+
+// Its popup's window and its side panel (Shell+SidePanel.swift).
+void ExtensionWindows() {
+  Expect(!Has("\"extensionLook\"") && Send(R"({"do":"popupMoved","x":-30.4,"y":12})") && Has(R"("extensionLook":{"x":-30,"y":12})"), "a popup dragged away opens there again");
+  Expect(Send(R"({"do":"setSetting","title":"extensionPopupsAttachedToIcon","url":"on"})") && Has(R"("extensionLook":{"popover":true})"), "but one that points at its button");
+  Expect(Send(R"({"do":"setSetting","title":"extensionPopupsAttachedToIcon","url":"off"})") && Has(R"("x":-30)") && Send(R"({"do":"popupMoved","x":0,"y":0})") && !Has("\"extensionLook\""), "back");
+  const std::string page = Loaded("Sea", "https://sea.test/"), other = Loaded("Rock", "https://rock.test/");
+  orders.clear();
+  Expect(Send(R"({"do":"popupShown","on":true})") && Send(R"({"do":"perform","title":"closeTab"})") && Ordered(R"("do":"closePopup")") && Has("\"title\":\"Rock\""), "Close Tab closes the popup, not the tab");
+  Expect(Send(R"({"do":"popupShown","on":false})"), "it is gone");
+
+  const std::string ask = R"({"do":"sidePanel","text":"b","name":"Buoy","profile":"Default","url":"chrome-extension://b/panel.html","title":")";
+  Expect(!Send(R"({"do":"sidePanel","title":"open","text":"b","url":"https://sea.test/"})"), "a side panel is the extension's own page");
+  Expect(Send(ask + "toggle\",\"on\":true,\"id\":\"" + other + "\"}") && Has(R"("sidePanel":{"key":"window","name":"Buoy","pages":400,"width":360})") && Has(R"("sidePanels":[{"extension":"b","key":"window","profile":"Default","url":"chrome-extension://b/panel.html"}])"), "one for every tab");
+  Expect(Send("{\"do\":\"selectTab\",\"id\":\"" + page + "\"}") && Has("\"sidePanel\":{"), "is beside the next too");
+  Expect(Send(R"({"do":"sidePanel","title":"width","x":900})") && Has("\"width\":640"), "no wider than the Mac's");
+  Expect(Send(R"({"do":"sidePanel","title":"shut","url":"window"})") && !Has("\"sidePanel") && !Send(R"({"do":"sidePanel","title":"shut","url":"window"})"), "and closes");
+  Expect(Send(ask + "open\",\"on\":false,\"id\":\"" + page + "\"}") && Has("\"sidePanel\":{\"key\":\"" + page), "one for its own tab");
+  Expect(Send("{\"do\":\"selectTab\",\"id\":\"" + other + "\"}") && !Has("\"sidePanel\":{") && Has("\"sidePanels\":["), "is out of sight on another, and kept");
+  Expect(Says("pageGone", page, "") && Act(page, "archive") && !Has("\"sidePanels\""), "until its tab goes");
+  Expect(Send(ask + "open\",\"on\":true}") && Send(R"({"do":"sidePanel","title":"gone","text":"b","profile":"Default"})") && !Has("\"sidePanel"), "or its extension");
+  Expect(Act(other, "archive"), "put away");
+}
+
+// A live folder plugin of the person's own, from a ZIP (Shell+Plugins.swift), in a process apart (shell_test plugins <folder>).
+void Plugins(const std::string& zips) {
+  Expect(Send(R"({"do":"openSettings","title":"extensions"})"), "Settings \u25b8 Extensions");
+  Until([] { return Has(R"("id":"cra.rss","name":"RSS Feed","on":true,"own":true)"); }, "lists the plugins that come with it");
+  Expect(Has("\"adds\":true"), "and offers to add one");
+  const auto add = [&](const char* zip) {
+    orders.clear();
+    Expect(Send(R"({"do":"plugins","title":"add"})") && Ordered("\"do\":\"pickFile\"") && Send("{\"do\":\"filePicked\",\"path\":\"" + zips + "/" + zip + "\"}"), zip);
+  };
+  add("broken.zip");
+  Until([] { return Has("Unsupported plugin ZIP"); }, "what is no plugin is refused");
+  add("tides.zip");
+  Until([] { return Has("Add \u201cTides\u201d?") && Has("\u2022 https://tides.test"); }, "it says what the plugin may read");
+  Expect(Send(R"({"do":"dialog","n":1})") && !Has("test.tides"), "Cancel adds nothing");
+  add("tides.zip");
+  Until([] { return Has("Add \u201cTides\u201d?"); }, "asked again");
+  Expect(Send(R"({"do":"dialog","n":0})"), "added");
+  Until([] { return Has(R"("id":"test.tides","name":"Tides","on":true,"own":false)"); }, "it is there");
+  Expect(!Has("Unsupported plugin ZIP"), "with nothing wrong");
+  Expect(!Send(R"({"do":"plugins","title":"remove","url":"cra.rss"})"), "those that come with it stay");
+  Expect(Send(R"({"do":"plugins","title":"turn","url":"test.tides","on":false})"), "turned off");
+  Until([] { return Has(R"("id":"test.tides","name":"Tides","on":false)"); }, "it is off");
+  Expect(Send(R"({"do":"plugins","title":"remove","url":"test.tides"})") && Has("Remove \u201cTides\u201d?") && Send(R"({"do":"dialog","n":0})"), "and removed");
+  Until([] { return !Has("test.tides"); }, "once asked");
+}
+
 void Extensions() {
+  NativeHosts();
+  ExtensionWindows();
   ExtensionMenus();
   ExtensionSettings();
 }

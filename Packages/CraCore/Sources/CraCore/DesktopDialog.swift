@@ -83,6 +83,19 @@ public struct DesktopDialog: Equatable, Sendable {
               actions: [DialogAction(L10n.tr("Remove"), role: .destructive), .cancel])
     }
 
+    /// PluginsPane.add: what a live folder plugin may read, which is what the person trusts it with.
+    public static func addPlugin(_ manifest: LiveFolderPluginManifest) -> DesktopDialog {
+        let sites = manifest.sessionOrigins.map { "• " + $0 } + (manifest.sessionSetting == nil ? [] : [L10n.tr("• The address you enter when you add its folder")])
+        let message = sites.isEmpty ? L10n.tr("This plugin doesn’t use your browser session. It can’t read files or reach the network.")
+            : L10n.tr("This plugin can load pages from these sites signed in as you, with the profile of the Space its folder is in, and can send what it reads to any of them:\n\n\(sites.joined(separator: "\n"))\n\nOnly add plugins from people you trust.")
+        return .init(title: L10n.tr("Add “\(manifest.name)”?"), message: message, actions: [DialogAction(L10n.tr("Add Plugin")), .cancel])
+    }
+
+    public static func removePlugin(_ name: String) -> DesktopDialog {
+        .init(title: L10n.tr("Remove “\(name)”?"), message: L10n.tr("The plugin will move to the Trash. Its existing folders and tabs will stay in the sidebar."),
+              actions: [DialogAction(L10n.tr("Remove Plugin"), role: .destructive), .cancel])
+    }
+
     /// AppDelegate.confirmDeleteSpace.
     public static func deleteSpace(_ title: String) -> DesktopDialog {
         .init(title: L10n.tr("Delete your “\(title)” Space?"), message: L10n.tr("This will archive all the tabs and folders inside it."),

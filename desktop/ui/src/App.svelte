@@ -29,6 +29,7 @@
   import { moves, sidebarEase, sidebarMs, spaceMs } from "./motion";
   import { Pager } from "./pager.svelte";
   import { colours as coloursOf } from "./palette";
+  import { pressPin } from "./pins";
   import Navigation from "./Navigation.svelte";
   import NewSpace from "./NewSpace.svelte";
   import Peek from "./Peek.svelte";
@@ -56,6 +57,8 @@
   import TranslateSelection from "./TranslateSelection.svelte";
   import Import from "./Import.svelte";
   import Settings from "./Settings.svelte";
+  import SidePanel from "./SidePanel.svelte";
+  import { panelWidth } from "./sidePanel";
   import FolderPreview from "./FolderPreview.svelte";
   import SitePreview from "./SitePreview.svelte";
   import TabCard from "./TabCard.svelte";
@@ -113,9 +116,14 @@
   const buttoned = $derived(!!shell?.caption && !shell.fullScreen);
   /** Windows' buttons are over the sidebar, or the Library, and the page has its whole height. */
   const capped = $derived(right && buttoned && (!!shell?.sidebar || !!shell?.library || reveal > 0));
+  /** An extension's side panel, beside the page and as far from it as two panes are: its width, 0 without one or without the room. */
+  const panelGap = $derived(shell?.look?.fills ? 6 : Math.max(6, inset));
+  const panelRoom = $derived(around - (tabbed ? width + inset : 2 * inset));
+  const panelled = $derived(shell?.sidePanel && !reveal ? panelWidth(shell.sidePanel.width, panelRoom, panelGap, shell.sidePanel.pages) : 0);
+  let panelPage = $state<HTMLElement>();
   /** The bar in the window's top right corner: Windows' buttons are at its end. */
   const corner = $derived.by(() => {
-    if (!shell || !buttoned || shell.little || capped) return undefined;
+    if (!shell || !buttoned || shell.little || capped || panelled) return undefined;
     const tops = shell.panes?.panes.filter((p) => p.frame.y < 1) ?? [];
     const last = tops.reduce<(typeof tops)[number] | undefined>((a, p) => (!a || p.frame.x > a.frame.x ? p : a), undefined);
     // Too narrow for its own buttons and these: they have their strip.
@@ -439,7 +447,7 @@
   $effect(() => {
     const box = page, within = frame;
     if (!box || !within) return;
-    void shell?.sidebar, void shell?.floating, void moved, void column, void library, void panes, void over, void stripFree, void corner, void loose, void busy, void shell?.home, void round, void shell?.floatBar?.out, void shell?.headers, void shell?.handoff, void lone;
+    void shell?.sidebar, void shell?.floating, void moved, void column, void library, void panes, void over, void stripFree, void corner, void loose, void busy, void shell?.home, void round, void panelled, void panelPage, void shell?.extensionLook, void shell?.floatBar?.out, void shell?.headers, void shell?.handoff, void lone;
     const rects = (which: string) => [...within.querySelectorAll(which)].filter((e) => !e.closest("[inert]")).map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
     const tell = () => {
       const r = unscaled(box), inBar = rects("[data-bar-sites]")[0];
@@ -450,6 +458,7 @@
         { do: "sites", at: shell?.little ? rects("[data-sites]") : inBar ? [inBar] : beside && !reveal ? [[right ? around - off - 40 : off + width - 40, off + 50 + (buttoned && right && !shell?.navigationInBar && width < 290 ? 32 : 0), 28, 28]] : [] },
         { do: "drag", at: rects(over && stripFree && !shell?.panel && (busy || !shell?.home?.searching) ? ".strip, main [data-drag]" : "[data-drag]"), but: rects("[data-control]"), over: stripFree || !!shell?.panel },
         { do: "windowButtons", at: rects("[data-caption]") },
+        { do: "sidePanelPlace", at: panelled && panelPage ? [(({ x, y, width, height }) => [x, y, width, height])(panelPage.getBoundingClientRect())] : [], corners: shell?.extensionLook?.headerAbove ? [round, round, round, round] : [0, 0, round, round] },
       ];
       // Every state from the shell comes through here, most with nothing moved.
       if (toldPlaces === (toldPlaces = JSON.stringify(places))) return;
@@ -632,13 +641,13 @@
     {#if buttoned}<div class="strip" data-drag style:height="{pageTop}px" style:left="{(shell.sidebar || reveal) && !right && !shell.importing?.onboarding ? column : 0}px" style:right="{capped && !shell.importing?.onboarding ? column : 0}px"></div>{/if}
     {#if hiddenTops}<Navigation toggle keys={shell.tipKeys} back={shell.back} forward={shell.forward} {send} />{/if}
     {#if loose.length}<div class="loose" data-control style:right={capped ? `${column + 6}px` : buttoned ? "calc(6px + 3 * var(--captionWidth))" : "6px"}>
-      {#each loose as pin, i (pin.id)}<button data-bar-sites={i === loose.length - 1 || undefined} aria-label={pin.name} title={pin.name} onclick={() => send({ do: "extensionAct", url: pin.id, title: "run" })}>
+      {#each loose as pin, i (pin.id)}<button data-bar-sites={i === loose.length - 1 || undefined} aria-label={pin.name} title={pin.name} onclick={(e) => pressPin(e.currentTarget, { do: "extensionAct", url: pin.id, title: "run" }, send)}>
         {#if pin.icon}<img src="data:image/png;base64,{pin.icon}" alt="" width="28" height="28" />{:else}<span>{pin.name.slice(0, 1)}</span>{/if}</button>{/each}
     </div>{/if}
     {#if out}<div class="out" style:width="{width + 5}px" {@attach cover(width)}></div>{/if}
     {#if beside && !reveal}<div class={["handle", { floating: off }]} style:left={off && !right ? `${off + width - 6}px` : undefined} style:right={off && right ? `${off + width - 6}px` : undefined} role="separator" aria-orientation="vertical" onpointerdown={resize}
       ondblclick={() => send({ do: "sidebarResize", title: "reset" })}></div>{/if}
-    <main style:background={shell.home?.look.card} style:flex={reveal || passes ? "none" : undefined} style:width={reveal ? `${pageWidth(around, wide, tabbed ? width : undefined, inset)}px` : passes ? `${pageWidth(around, 0, undefined, inset)}px` : undefined}
+    <main style:background={shell.home?.look.card} style:flex={reveal || passes ? "none" : undefined} style:width={reveal ? `${pageWidth(around, wide, tabbed ? width : undefined, inset)}px` : passes ? `${pageWidth(around, 0, undefined, inset) - (panelled && panelled + panelGap)}px` : undefined}
       style:transform={back.x === 1 && back.y === 1 ? undefined : `scale(${back.x}, ${back.y})`} style:clip-path={mainCut}
       style:margin-top={lone ? `calc(var(--pageTop) + ${lone}px)` : undefined}
       style:margin-bottom={shell.boost?.shelf ? `calc(var(--contentInset) + ${boostLook.shelf}px)` : undefined}
@@ -652,6 +661,7 @@
       {:else if tab && !shell.home && library?.besideLeaves}<div class="over" data-beside {@attach cover(wide, reveal === 1, around)} role="presentation" onpointerdown={leaveBeside}></div>{/if}
       {#if shell.boost?.shelf}<ZapShelf shelf={shell.boost.shelf} zapped={shell.boost.editor.zapped} {send} />{/if}
     </main>
+    {#if panelled}<SidePanel panel={shell.sidePanel!} above={!!shell.extensionLook?.headerAbove} width={panelled} gap={panelGap} most={panelRoom - panelGap - shell.sidePanel!.pages} {right} {send} bind:body={panelPage} />{/if}
     {#if backness}
       <div class="veil" style:clip-path={peekCut}><div class="veil" style:clip-path={veiled}><div class="ground" style:background={space.palette.ground} style:opacity={Math.min(1, Math.max(0, (1 - peekLook.pageAlpha) * backness))}>
         {#if space.palette.grain}<i style:background-image="url(./grain/{space.palette.grain.texture}.png)" style:opacity={space.palette.grain.opacity} style:mix-blend-mode={space.palette.grain.blend}></i>{/if}
@@ -722,7 +732,8 @@
   .loose img { margin: -1px 0; }
   main { position: relative; flex: 1; min-width: 0; margin: var(--pageTop) var(--contentInset) var(--contentInset) 0; border-radius: var(--contentCornerRadius); box-shadow: 0 2px 6px rgb(0 0 0 / 0.25); }
   main.alone { margin-left: var(--contentInset); }
-  .right main { margin-inline: var(--contentInset) 0; }
+  .right main { order: 1; margin-inline: var(--contentInset) 0; }
+  .right > :global(.panel) { margin-right: 0; }
   .right main.alone { margin-right: var(--contentInset); }
   main.bare, main.fills { box-shadow: none; }
   main.blank { background: var(--emptyCard); }

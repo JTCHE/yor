@@ -2,6 +2,17 @@ import CraCore
 import Testing
 
 @Suite struct DesktopPageAskTests {
+    /// navigator.share where the system has no panel for it: who asks, what is shared, and its ways out.
+    @Test func aPageShares() throws {
+        let ask = try #require(DesktopPageAsk(n: 4, kind: 3, title: "a.test", message: "Look\nhttps://a.test/crab", prompt: "A crab"))
+        #expect(ask.dialog.title == "Share from a.test" && ask.dialog.message == "A crab\nLook\nhttps://a.test/crab")
+        #expect(ask.way(button: 0) == .copy("Look\nhttps://a.test/crab"))
+        #expect(ask.way(button: 1) == .mail("mailto:?subject=A%20crab&body=Look%0Ahttps%3A%2F%2Fa.test%2Fcrab"))
+        #expect(ask.way(button: 2) == nil)
+        #expect(DesktopPageAsk(n: 1, kind: 0, title: "a.test says", message: "", prompt: "")?.way(button: 0) == nil)
+        #expect(try #require(DesktopPageAsk(n: 4, kind: 3, title: "a.test", message: String(repeating: "x", count: 5000), prompt: "")).dialog.message.count == 401)
+    }
+
     @Test func aPagesDialogsHaveTheButtonsAndFieldOfTheirKind() throws {
         let alert = try #require(DesktopPageAsk(n: 1, kind: 0, title: "a.test says", message: "Hi", prompt: "")).dialog
         #expect(alert.actions.buttons.map(\.title) == ["OK"] && alert.input == nil && alert.message == "Hi" && alert.title == "a.test says")
@@ -14,7 +25,7 @@ import Testing
 
     @Test func oneNobodyIsNamedForStaysChromiums() {
         #expect(DesktopPageAsk(n: 1, kind: 0, title: "", message: "Your password?", prompt: "") == nil)
-        #expect(DesktopPageAsk(n: 1, kind: 3, title: "a.test says", message: "", prompt: "") == nil)
+        #expect(DesktopPageAsk(n: 1, kind: 4, title: "a.test says", message: "", prompt: "") == nil)
     }
 
     @Test func savePasswordIsArcsSheet() {

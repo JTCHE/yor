@@ -1,11 +1,11 @@
 <!-- Settings ▸ Extensions (ExtensionsPane.swift): what the profiles share, each profile's own, and the ways to add one; Share across Profiles…
      (ShareAcrossProfilesSheet.swift, 380 wide) over it. -->
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { untrack, type Snippet } from "svelte";
   import { t } from "./l10n";
-  import type { Command, ExtensionRow, ExtensionsState } from "./host";
+  import type { Command, ExtensionRow, ExtensionsState, PluginsState } from "./host";
 
-  let { list, send }: { list: ExtensionsState; send: (c: Command) => void } = $props();
+  let { list, plugins, send, cards }: { list: ExtensionsState; plugins?: PluginsState; send: (c: Command) => void; cards?: Snippet } = $props();
   const act = (title: string, more: { url?: string; text?: string; on?: boolean } = {}) => send({ do: "extensionList", title, ...more });
   /** The shared one whose Profiles menu is open. */
   let open = $state<string>();
@@ -61,6 +61,24 @@
   </div>
   <button class="plain" onclick={() => act("manager")}>{t("Open Chrome’s Extension Manager")}</button>
   {#if list.problem}<p class="foot failed" role="alert">{list.problem}</p>{/if}
+  {@render cards?.()}
+  <!-- PluginsPane.swift. -->
+  {#if plugins}<section aria-label={t("Live folder plugins")}>
+    <h2 class="over">{t("Live folder plugins")}</h2>
+    <div class="card">
+      {#each plugins.rows as p (p.id)}
+        <div class="setting"><span><b>{p.name} {p.version}</b><small>{p.own ? t("Built-in") : t("Installed plugin")}</small></span>
+          {#if !p.own}<button class="plain" disabled={plugins.busy} aria-label={t("Remove %@", p.name)} onclick={() => send({ do: "plugins", title: "remove", url: p.id })}>{t("Remove…")}</button>{/if}
+          <input type="checkbox" role="switch" disabled={plugins.busy} aria-label={t("Enable %@", p.name)} checked={p.on} onchange={(e) => send({ do: "plugins", title: "turn", url: p.id, on: e.currentTarget.checked })} /></div>
+      {:else}<p class="none">{t("No plugins installed.")}</p>{/each}
+    </div>
+    <div class="ways">
+      {#if plugins.adds}<button class="plain" disabled={plugins.busy} onclick={() => send({ do: "plugins", title: "add" })}>{t("Add Plugin…")}</button>{/if}<span></span>
+      <button class="plain" disabled={plugins.busy} onclick={() => send({ do: "plugins", title: "reload" })}>{t("Reload Plugins")}</button>
+    </div>
+    <p class="foot">{t("Create folders from the sidebar’s Live Folders menu. Disabling or removing a plugin keeps its existing folders and tabs.")}</p>
+    {#each plugins.problems as problem, i (i)}<p class="foot failed" role="alert">{problem}</p>{/each}
+  </section>{/if}
 </div>
 
 {#if sheet}

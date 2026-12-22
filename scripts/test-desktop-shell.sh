@@ -18,6 +18,7 @@ NET=(--network none --tmpfs /etc/ssl/certs:mode=1777,notmpcopyup); [ -z "${NETWO
 podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e HOME=/tmp -e CRA_RESOURCES=/src/resources -v "$REPO":/src:z -w /src "$IMAGE" bash -euo pipefail -c '
   flags=(--scratch-path .build/desktop -Xswiftc -DCRA_DESKTOP -Xswiftc -no-toolchain-stdlib-rpath)
   swift build "${flags[@]}" --product YorShell
+  swift build "${flags[@]}" --product YorPluginHost
   lib="$(swift build "${flags[@]}" --show-bin-path)"
   export LD_LIBRARY_PATH="$(dirname "$(dirname "$(readlink -f "$(command -v swift)")")")/lib/swift/linux"
   test_dir="$(mktemp -d)"
@@ -46,14 +47,21 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
   export XDG_DATA_HOME="$test_dir/share"
   CRA_DATA_DIR="$test_dir/first" XDG_CONFIG_HOME="$test_dir/config" CRA_IMPORT_HOME="$test_dir/home" CRA_IMPORT_KEYRING="a secret in the keyring" "$test_dir/shell_test" onboarding
   CRA_PANELS=1 CRA_DATA_DIR="$test_dir/panels" XDG_CONFIG_HOME="$test_dir/config-panels" CRA_IMPORT_HOME="$test_dir/home" CRA_IMPORT_KEYRING="" "$test_dir/shell_test" panels
-  for each in data import live kept sidebar reading extensions developer containers sleep easels translate; do mkdir -p "$test_dir/$each"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/$each/settings.json"; done
+  for each in data import live kept sidebar reading extensions plugins developer containers sleep easels translate; do mkdir -p "$test_dir/$each"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/$each/settings.json"; done
   export XDG_CONFIG_HOME="$test_dir/config-make"
   mkdir -p "$test_dir/translation/ui"; ln -s /src/resources/* "$test_dir/translation"; ln -s /src/desktop/ui/public/translator "$test_dir/translation/ui/translator"
   "$test_dir/shell_test" make
   CRA_WINDOW_BUTTONS=circles "$test_dir/shell_test" check
   CRA_DATA_DIR="$test_dir/sidebar" "$test_dir/shell_test" sidebar
   CRA_DATA_DIR="$test_dir/reading" "$test_dir/shell_test" reading
-  CRA_DATA_DIR="$test_dir/extensions" "$test_dir/shell_test" extensions
+  hosts="$test_dir/config-hosts"; mkdir -p "$hosts"/{google-chrome,chromium}/NativeMessagingHosts
+  for each in com.locker com.openai.codexextension com.anthropic.claude_code_browser_extension; do echo "{\"description\": \"from Chrome\"}" > "$hosts/google-chrome/NativeMessagingHosts/$each.json"; done
+  for each in com.locker com.kelp; do echo "{\"description\": \"from Chromium\"}" > "$hosts/chromium/NativeMessagingHosts/$each.json"; done
+  XDG_CONFIG_HOME="$hosts" CRA_DATA_DIR="$test_dir/extensions" "$test_dir/shell_test" extensions
+  # A plugin of the person’s own, with the program that runs it beside the shell as in a package.
+  mkdir "$test_dir/apart"; ln -s /src/resources/l10n /src/resources/blocklist "$test_dir/apart"; cp -r /src/resources/live-folder-plugins "$lib/YorPluginHost" "$test_dir/apart"
+  python3 desktop/tests/make_plugin.py "$test_dir/zips"
+  CRA_RESOURCES="$test_dir/apart" CRA_DATA_DIR="$test_dir/plugins" "$test_dir/shell_test" plugins "$test_dir/zips"
   CRA_DATA_DIR="$test_dir/developer" "$test_dir/shell_test" developer
   CRA_DATA_DIR="$test_dir/containers" "$test_dir/shell_test" containers
   # With the desktop entry a package would have installed.

@@ -95,7 +95,12 @@ extension LiveFolderPluginStore {
     }
 
     private static var executable: URL {
-        Bundle.main.executableURL!.deletingLastPathComponent().appendingPathComponent("CraPluginHost")
+#if CRA_DESKTOP
+        let program = "YorPluginHost"
+#else
+        let program = "CraPluginHost"
+#endif
+        return Bundle.main.executableURL!.deletingLastPathComponent().appendingPathComponent(program)
     }
 
     /// Reads both plugin folders again. A call while one runs waits for a second pass that starts

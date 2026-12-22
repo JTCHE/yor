@@ -3,8 +3,9 @@ import Foundation
 /// What a page or Chromium for it asks in Cra's sheet on Windows and Linux: its alert(), confirm() and prompt() over the page
 /// itself, and "Save password?" over the window (engine/chromium/cra_desktop/page_asks.cc).
 public struct DesktopPageAsk: Equatable, Sendable {
-    /// content::JavaScriptDialogType.
-    public enum Kind: Int, Sendable { case alert, confirm, prompt }
+    /// content::JavaScriptDialogType; then navigator.share on Linux, which has no panel for it: `title` is the site, `message` the
+    /// text or link, `prompt` its title.
+    public enum Kind: Int, Sendable { case alert, confirm, prompt, share }
 
     /// The engine's number for it.
     public var n: Int
@@ -22,8 +23,29 @@ public struct DesktopPageAsk: Equatable, Sendable {
 
     /// The Mac's sheet for it (engine/chromium/cra/page_dialog_sheet.mm) in AppDialog's look.
     public var dialog: DesktopDialog {
-        DesktopDialog(title: title, message: message, actions: kind == .alert ? [DialogAction(L10n.tr("OK"))] : [DialogAction(L10n.tr("OK")), .cancel],
+        if kind == .share {
+            return DesktopDialog(title: L10n.tr("Share from \(title)"), message: shownShare, actions: [DialogAction(L10n.tr("Copy")), DialogAction(L10n.tr("Email Link…"), role: .secondary), .cancel],
+                                 icon: .none, messageSpacing: 10, buttonSpacing: 26)
+        }
+        return DesktopDialog(title: title, message: message, actions: kind == .alert ? [DialogAction(L10n.tr("OK"))] : [DialogAction(L10n.tr("OK")), .cancel],
                       icon: .none, input: kind == .prompt ? prompt : nil, messageSpacing: 10, inputSpacing: 16, buttonSpacing: 26)
+    }
+
+    /// What is shared, short enough for the sheet.
+    private var shownShare: String {
+        let all = [prompt, message == prompt ? "" : message].filter { !$0.isEmpty }.joined(separator: "\n")
+        return all.count > 400 ? all.prefix(400) + "…" : all
+    }
+
+    /// navigator.share's text and link on their way out.
+    public enum Way: Equatable, Sendable { case copy(String), mail(String) }
+    public func way(button: Int) -> Way? {
+        guard kind == .share else { return nil }
+        switch button {
+        case 0: return .copy(message)
+        case 1: return PageShare.mail(title: prompt.isEmpty ? title : prompt, url: message).map(Way.mail)
+        default: return nil
+        }
     }
 
     /// What the engine takes for the button at `button`, or none.

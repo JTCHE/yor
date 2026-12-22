@@ -56,6 +56,12 @@ struct ShellCommand: Decodable {
         case downloadStarted, downloadRenamed
         /// The Site Control Center (Shell+SiteControls.swift): the engine's extensions, then the interface's.
         case extensions, siteControls, extensionAct, siteAct
+        /// From the engine: an extension's popup was dropped (`x`, `y`) from where it opens; one is up (`on`) or gone.
+        case popupMoved, popupShown
+        /// Shell+Plugins.swift.
+        case plugins
+        /// Shell+SidePanel.swift: `title` asked for an extension's side panel, or done to its card.
+        case sidePanel
         /// Split View (Shell+Split.swift): the room there is, a page's own state from the engine, then what the interface does.
         case paneArea, pageNav, divider, paneAct, paneDrag, paneDrop, paneMove, combine, openLinkInSplit
         /// From the engine: the window came to the front, went behind another, or stands at (`x`, `y`), `width` × `height`, on `screen`.
@@ -456,6 +462,11 @@ struct ShellState: Encodable {
     var language: String? = L10n.language == "en" ? nil : L10n.language
     var texts: [String: String]?
     var picks: PicksState?
+    /// For the engine: how it draws an extension's popup and side panel, where that isn't Arc's.
+    var extensionLook: DesktopExtensionLook?
+    /// An extension's side panel (Shell+SidePanel.swift): the card, and the pages the engine keeps.
+    var sidePanel: DesktopSidePanels.Shown?
+    var sidePanels: [DesktopSidePanels.Page]?
     var groups: GroupsState?
     var player: PlayerState?
     /// The window's buttons are Windows' (DesktopWindowButtons), not the Mac's circles.
@@ -544,6 +555,10 @@ final class Shell {
     var sitePreview: UUID?
     /// The file being chosen is a block list (Block lists ▸ Choose File…), and not a page to open.
     var picksList = false
+    /// And a live folder plugin's ZIP (Shell+Plugins.swift), which is then read; and what was wrong with one.
+    @ObservationIgnored var picksPlugin = false
+    var pluginComes = false
+    var pluginProblem: String?
     /// The tab the switcher brought from another space [TabSwitcherRing], while it is the open one.
     var switcherRing: UUID?
     var showsQuickActions = false
@@ -639,6 +654,11 @@ final class Shell {
     /// The page whose developer bar the suggestions are over.
     @ObservationIgnored var barDeveloper: UUID?
     var paneArea: CGSize?
+    /// An extension's popup has the keys: Close Tab closes it (ExtensionPopupWindow.closes(forCloseCommandIn:)).
+    @ObservationIgnored var popupShown = false
+    /// The key just asked about is a command's, once the page has left it.
+    @ObservationIgnored var keyWaits = false
+    var sidePanels = DesktopSidePanels()
     /// A divider being dragged: written to the store once it is let go.
     var dividerDrag: (split: UUID, start: SplitData, now: SplitData)?
     var paneDrop: SplitDropProposal.Target?
@@ -674,6 +694,8 @@ final class Shell {
     var littlePage: PeekPage?
     /// The profile it loads in, and the address it was opened on.
     var littleProfile: UUID?
+    /// The container it is in: its tab's, or its opener's (LittleWindowController.containerID).
+    var littleContainer: UUID?
     var littleOpened: String?
     var littleLeaving: [PeekPage] = []
     var littleTitle = ""
@@ -684,7 +706,7 @@ final class Shell {
 
     init(_ shared: Shared, window: UUID, little start: Shared.LittleStart? = nil) {
         (little, littlePage, littleMade) = (start?.little, start?.page, start?.place.size)
-        (littleProfile, littleOpened) = (start?.profile, start?.page?.url)
+        (littleProfile, littleContainer, littleOpened) = (start?.profile, start?.container, start?.page?.url)
         self.shared = shared
         self.window = window
         sidebarWidth = SidebarWidth.clamped(shared.store.prefs.sidebarWidth)
@@ -779,7 +801,7 @@ final class Shell {
            panes: panesState, loosePins: loosePins, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url, profile: profileFolder(of: $0.source)) } + littleLeaving, importing: showsSheets ? importFlow?.state(systemDark: systemDark) : nil, dialog: elsewhere ? nil : asking.map { $0.dialog.look(held: $0.held) }, profiles: profileRows, profileDialog: elsewhere ? nil : profileDialogState, pops: pops, home: homeState, easels: easelStates, easelShrink: store.activeWindowID == window ? shared.easelShrink : nil, slide: slide, boost: boostState, boosted: isBoosted ? true : nil, page: pageExtras, back: goesBack(shownPage, nav), forward: nav.forward, loading: nav.loading,
            hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, moveTo: moveTargets,
            newTabBelow: store.settings.newTabButtonAtTop ? nil : true, look: appearance, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
-            stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, swipeOff: store.settings.swipeBetweenSpaces ? nil : true, tabCards: store.settings.tabHoverCard ? true : nil, tipKeys: tipKeys, tip: tip, picks: picksState, groups: groupsState, player: playerState, fullScreen: store.window(window).fullScreen ? true : nil, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true, refreshMenu: top.refreshMenu ? true : nil,
+            stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, swipeOff: store.settings.swipeBetweenSpaces ? nil : true, tabCards: store.settings.tabHoverCard ? true : nil, tipKeys: tipKeys, tip: tip, picks: picksState, extensionLook: DesktopExtensionLook(store.settings, offset: shared.extensionLook.offset ?? .init()), sidePanel: sidePanel, sidePanels: sidePanelPages, groups: groupsState, player: playerState, fullScreen: store.window(window).fullScreen ? true : nil, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true, refreshMenu: top.refreshMenu ? true : nil,
            appMenu: appMenu, reloadMenu: reloadMenu, editAddress: editAddress, update: updateWindow, updateCard: incognito ? nil : shared.updates.banner, essentials: essentials, capture: captureState, shutter: shutters == 0 ? nil : shutters, portrait: portraitState, shares: sharesState, shareCra: elsewhere ? nil : shareCraState, launches: launches ? true : nil, loadingSince: store.selectedTabID.flatMap { pageNavs[$0]?.since }, loadingStill: LoadingIndicator.animates(isKey: false, isMain: inFront, powerSaving: shared.savesPower) ? nil : true, agents: agents.pills.state, headers: headerBanners, icons: shared.icons.turns)
     }
 
@@ -936,7 +958,9 @@ final class Shell {
         case .fetches, .fetched: return shared.fetched(command)
         case .permissionAsked, .permissionWithdrawn, .permission: return run(permission: command)
         case .download, .downloadRemoved, .downloadsOpen, .downloadAct, .downloadStarted, .downloadRenamed: return run(downloads: command)
-        case .extensions, .siteControls, .extensionAct, .siteAct: return run(siteControls: command)
+        case .extensions, .siteControls, .extensionAct, .siteAct, .popupMoved, .popupShown: return run(siteControls: command)
+        case .sidePanel: return run(sidePanel: command)
+        case .plugins: return run(plugins: command)
         case .paneArea, .pageNav, .divider, .paneAct, .paneDrag, .paneDrop, .paneMove, .combine: return run(split: command)
         case .outsideLink:
             guard let url = command.url, !url.isEmpty else { return false }
@@ -1279,7 +1303,7 @@ public func craShellKey(_ window: UnsafePointer<CChar>?, _ code: Int32, _ modifi
             }
             guard let press = DesktopKeys.Press(code: Int(code), ctrl: modifiers & 1 != 0, alt: modifiers & 2 != 0, shift: modifiers & 4 != 0)
             else { return 0 }
-            return shell.key(press, phase: phase, isRepeat: modifiers & 8 != 0, inField: inField) ? 1 : 0
+            return shell.key(press, phase: phase, isRepeat: modifiers & 8 != 0, inField: inField) ? 1 : phase == .beforePage && shell.keyWaits ? 2 : 0
         }
     }
 }

@@ -195,7 +195,8 @@ extension Shell {
         case .page: return act(overPage: command)
         case .openLinkInLittle:
             guard let url = command.url, !url.isEmpty else { return false }
-            shared.openLittle(url, from: self)
+            // A container's link stays in it, in its tab's profile.
+            shared.openLittle(url, from: self, tab: command.id.flatMap { id in store.item(peeks[id]?.source ?? id)?.tab?.containerID == nil && id != littlePage?.id ? nil : id })
         default: return nil
         }
         return true

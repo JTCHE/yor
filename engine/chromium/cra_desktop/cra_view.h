@@ -29,6 +29,7 @@
 #include "cra_desktop/glass.h"
 #include "cra_desktop/growth.h"
 #include "cra_desktop/panes.h"
+#include "cra_desktop/side_panel.h"
 #include "cra_desktop/search_engines.h"
 #include "cra_desktop/wheels.h"
 #include "cra_desktop/window_buttons.h"
@@ -88,6 +89,10 @@ class CraView : public views::WebView,
   static bool ClosesUnasked(content::WebContents* contents);
   // A page's own column of a window of Cra's, from the window's top (patches/cra-page-window-bounds.patch).
   static bool PageWindow(aura::Window* page, gfx::Rect* bounds);
+  // The window whose shell tab `contents`' page is, or null.
+  static CraView* Showing(content::WebContents* contents);
+  // Selects the tab of a page of this window's, asked for by an extension or by the page.
+  void Reveal(content::WebContents* contents);
   // The window that has `contents`'s page, or "".
   static std::string WindowOf(content::WebContents* contents);
   // Tells its window where the pointer is as `contents`' page starts a download.
@@ -153,10 +158,27 @@ class CraView : public views::WebView,
   bool ShowsBlank() const;
   // The page shown is another profile's, in a pane.
   bool ShowsSide() const { return side_page_ != nullptr; }
-  // Chrome's side panel has an extension's: its own (bookmarks, history…) are the interface's.
-  bool ShowsSidePanel() const;
+  // An extension's side panel beside the page.
+  SidePanels& side_panels() { return side_panels_; }
+  // The name of a profile's folder, by which the shell knows it.
+  static std::string ProfileFolder(Profile* profile);
+  // The window that holds the pages of the profile in `folder`, null while there is none.
+  BrowserWindowInterface* BrowserOf(const std::string& folder);
+  // An extension's button as the interface last had it, "" for none.
+  std::string ExtensionIcon(const std::string& id);
+  // Whether a page that opens may take the keys: the window has them, and nothing of the interface's is open.
+  bool GivesKeys();
+  void FocusPage();
   // Chrome's split view, as Cra's: `url` beside the page `from`, or an empty pane beside the one shown.
   void Split(content::WebContents* from, const GURL& url);
+
+  // How an extension's popup and side panel are drawn (DesktopExtensionLook).
+  struct ExtensionLook {
+    bool popover = false;
+    bool header_above = false;
+    gfx::Vector2d offset;
+  };
+  const ExtensionLook& extension_look() const { return extension_look_; }
 
   // The Peek over the page, "" for none, and its page's place in its card.
   const std::string& peek() const { return peek_; }
@@ -182,6 +204,8 @@ class CraView : public views::WebView,
   views::View* BubbleAnchor();
 
   bool OnKey(const input::NativeWebKeyboardEvent& event, bool unhandled);
+  // The key it just didn't take is Cra's once the page has left it.
+  bool key_waits() const { return key_waits_; }
 
   // content::WebContentsObserver, of the interface:
   void OnFocusChangedInPage(const content::FocusedNodeDetails& details) override;
@@ -327,6 +351,11 @@ class CraView : public views::WebView,
   Extensions extensions_;
   // The interface's site controls button.
   gfx::Rect sites_;
+  // A pinned extension's own button, from its press to the popup it opens.
+  gfx::Rect pressed_;
+  ExtensionLook extension_look_;
+  bool key_waits_ = false;
+  SidePanels side_panels_{*this};
   raw_ptr<views::View> popup_anchor_ = nullptr;
   raw_ptr<views::View> bubble_anchor_ = nullptr;
   std::map<content::WebContents*, std::unique_ptr<Page>> pages_;

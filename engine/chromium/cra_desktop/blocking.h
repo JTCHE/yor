@@ -12,6 +12,7 @@ class GURL;
 class Profile;
 namespace content {
 struct GlobalRenderFrameHostId;
+class NavigationThrottleRegistry;
 class WebContents;
 }
 namespace url {
@@ -30,6 +31,9 @@ void WithProfile(const std::string* folder, base::OnceCallback<void(Profile*)> t
 
 // The shell's {"do":…} for the engine itself. False when it is another's.
 bool RunBlocking(const base::DictValue& run);
+
+// The first pages of a launch wait for the lists to be in (WaitForLists), once their answer has come.
+void AddListsThrottle(content::NavigationThrottleRegistry& registry);
 
 // The page gets the scripts in every document, and new ones as they change. Again on the same page does nothing.
 void AddPageScripts(content::WebContents* contents);

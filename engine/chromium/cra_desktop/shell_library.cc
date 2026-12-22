@@ -138,8 +138,8 @@ bool ShellLibrary::Send(const std::string& window, const std::string& json) {
   return running_ && send_(window.empty() ? nullptr : window.c_str(), json.c_str()) == 1;
 }
 
-bool ShellLibrary::Key(const std::string& window, int code, int modifiers, int phase) {
-  return running_ && key_(window.c_str(), code, modifiers, phase) == 1;
+int ShellLibrary::Key(const std::string& window, int code, int modifiers, int phase) {
+  return running_ ? key_(window.c_str(), code, modifiers, phase) : 0;
 }
 
 std::string ShellLibrary::Open(const std::string& window, const std::string& url, const std::string& opener, bool select) {

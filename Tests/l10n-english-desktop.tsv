@@ -110,6 +110,10 @@ Packages/CraCore/Sources/CraCore/DesktopDiagnostics.swift	*	the diagnostics and 
 desktop/shell/Shell+Troubleshooting.swift	diagnostics export started	a log line
 Packages/CraCore/Sources/CraCore/DesktopAppIcon.swift	*	the icons’ names, which no language translates
 desktop/shell/Shell+AppIcon.swift	app icon: not written	a log line
+desktop/shell/Shell+SidePanel.swift	Default	Chromium's folder for the default profile
+desktop/shell/Shell+Extensions.swift	HOME	a variable of the environment
+Packages/CraCore/Sources/CraCore/DesktopNativeHosts.swift	%@/google-chrome/NativeMessagingHosts	a folder of Chrome's
+Packages/CraCore/Sources/CraCore/DesktopNativeHosts.swift	%@/chromium/NativeMessagingHosts	a folder of Chromium's
 Packages/CraCore/Sources/CraCore/DesktopCapture.swift	JSON.stringify([scrollX, scrollY, innerWidth, innerHeight])	a script
 Packages/CraCore/Sources/CraCore/DesktopCapture.swift	Ideas %@	an easel in the samples of a test
 desktop/shell/Shell+Member.swift	My Yor Card.png	a file’s name

@@ -16,6 +16,7 @@ podman run --rm --init --network none --userns=keep-id -e HOME=/tmp -e CONFIG="$
   -v "$REPO":/src:z -v "$TO":/yor:z -w /src "$IMAGE" bash -euo pipefail -c '
   flags=(--scratch-path .build/desktop -Xswiftc -DCRA_DESKTOP -Xswiftc -no-toolchain-stdlib-rpath)  # its own copies only, not a Swift of the system
   swift build -c "$CONFIG" "${flags[@]}" --product YorShell
+  swift build -c "$CONFIG" "${flags[@]}" --product YorPluginHost
   lib="$(swift build -c "$CONFIG" "${flags[@]}" --show-bin-path)/libYorShell.so"
   runtime="$(dirname "$(dirname "$(readlink -f "$(command -v swift)")")")/lib/swift/linux"
   # The optimiser drops an entry point that is not public.
@@ -24,6 +25,9 @@ podman run --rm --init --network none --userns=keep-id -e HOME=/tmp -e CONFIG="$
     grep -q " T $name\$" <<< "$exported" || { echo "libYorShell.so has no $name" >&2; exit 1; }
   done
   rm -f /yor/*.so
+  # What an added live folder plugin runs in: C alone, with none of the libraries of Swift.
+  install -m 755 "$(dirname "$lib")/YorPluginHost" /yor/YorPluginHost
+  ! ldd /yor/YorPluginHost | grep -i swift || { echo "YorPluginHost needs Swift" >&2; exit 1; }
   install -m 755 "$lib" /yor/libYorShell.so.new
   # What it loads from the toolchain, and what those load.
   LD_LIBRARY_PATH="$runtime" ldd "$lib" | sed -n "s|.* => \($runtime/[^ ]*\) .*|\1|p" | while read -r each; do install -m 755 "$each" /yor/; done

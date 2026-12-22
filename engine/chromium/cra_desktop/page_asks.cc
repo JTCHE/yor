@@ -22,6 +22,7 @@
 #include "content/public/browser/web_contents_observer.h"
 #include "cra_desktop/cra_view.h"
 #include "cra_desktop/page_ask_hook.h"
+#include "cra_desktop/share_hook.h"
 #include "cra_desktop/shell_library.h"
 #include "url/origin.h"
 
@@ -123,6 +124,63 @@ base::WeakPtr<javascript_dialogs::TabModalDialogView> AskForPage(content::WebCon
   return view;
 }
 
+// MARK: navigator.share
+
+// Its panel is up over the page (Linux: Windows has its own).
+class ShareAsk : public content::WebContentsObserver {
+ public:
+  ShareAsk(int n, content::WebContents* contents, base::OnceCallback<void(bool)> done) : content::WebContentsObserver(contents), n_(n), done_(std::move(done)) {}
+  ~ShareAsk() override { Answer(false); }
+
+  void Answer(bool shared) {
+    if (done_) {
+      std::move(done_).Run(shared);
+    }
+  }
+
+ private:
+  void PrimaryPageChanged(content::Page& page) override { Goes(); }
+  void PrimaryMainFrameRenderProcessGone(base::TerminationStatus status) override { Goes(); }
+  void WebContentsDestroyed() override { Goes(); }
+  void Goes();
+
+  const int n_;
+  base::OnceCallback<void(bool)> done_;
+};
+
+std::map<int, std::unique_ptr<ShareAsk>>& ShareAsks() {
+  static base::NoDestructor<std::map<int, std::unique_ptr<ShareAsk>>> asks;
+  return *asks;
+}
+
+void ShareAsk::Goes() {
+  Tell(web_contents(), "pageAskGone", base::DictValue().Set("n", n_));
+  // This one ends here.
+  ShareAsks().erase(n_);
+}
+
+// g_page_share.
+void AskToShare(content::WebContents* contents, const std::string& title, const std::string& text, const GURL& url, base::OnceCallback<void(bool)> done) {
+  std::string shared = text;
+  if (url.is_valid()) {
+    shared += (shared.empty() ? "" : "\n") + url.spec();
+  }
+  const url::Origin origin = contents->GetPrimaryMainFrame()->GetLastCommittedOrigin();
+  const int n = NextAsk();
+  // DesktopPageAsk.Kind.share: who asks, what is shared, and its title.
+  if (!Tell(contents, "pageAsked",
+            base::DictValue()
+                .Set("n", n)
+                .Set("x", 3)
+                .Set("title", origin.opaque() ? std::string() : origin.host())
+                .Set("text", shared.empty() ? title : shared)
+                .Set("url", title))) {
+    std::move(done).Run(false);
+    return;
+  }
+  ShareAsks()[n] = std::make_unique<ShareAsk>(n, contents, std::move(done));
+}
+
 // MARK: "Save password?"
 
 // The prompt Cra's sheet asks now: the controller Chrome's bubble would hold, made as the bubble shows and gone as it closes, which
@@ -197,6 +255,7 @@ bool AskForPassword(content::WebContents* contents, bool user_action) {
 }  // namespace
 
 void InstallPageAsks() {
+  g_page_share = &AskToShare;
   g_page_dialog = &AskForPage;
   // Chrome lets only the front window's selected tab ask: here a page may show beside another, or in a window of another profile's.
   g_page_in_sight = [](content::WebContents* contents) {
@@ -220,9 +279,13 @@ bool RunPageAnswer(const base::DictValue& run) {
     }
     return true;
   }
-  if (const auto found = PageAsks().find(n); found != PageAsks().end()) {
+  if (const auto found = ShareAsks().find(n); found != ShareAsks().end()) {
+    const std::unique_ptr<ShareAsk> ask = std::move(found->second);
+    ShareAsks().erase(found);
+    ask->Answer(answer && *answer == "ok");
+  } else if (const auto asked = PageAsks().find(n); asked != PageAsks().end()) {
     const std::string* typed = run.FindString("title");
-    found->second->Answer(answer && *answer == "ok", typed ? base::UTF8ToUTF16(*typed) : std::u16string());
+    asked->second->Answer(answer && *answer == "ok", typed ? base::UTF8ToUTF16(*typed) : std::u16string());
   }
   return true;
 }

@@ -50,6 +50,22 @@ inline std::string WheelSays(const WheelStep& step, bool& down) {
   return step.touch ? R"({"phase":"began","touch":true})" : R"({"phase":"began","touch":false})";
 }
 
+// What the ad blocking has of the shell as Cra starts. The lists take a moment to read, and the pages of the last session, or a
+// link another program opens, come sooner: such a page's answer waits to be shown, so that what it asks for in turn finds
+// the lists in. Its own request is on its way meanwhile.
+struct ListsIn {
+  std::optional<bool> on;  // whether anything is blocked at all, once the shell has said
+  bool domains = false;    // the listed domains
+  bool rules = false;      // the network rules, in this page's profile, or refused
+};
+// At most this long after the profile opened: no page is held back by a list that doesn't come.
+inline constexpr int kListsWaitMs = 2500;
+// How long a page still waits, 0 for not at all.
+inline int WaitForLists(const ListsIn& in, int since_profile_ms) {
+  const bool ready = in.on && (!*in.on || (in.domains && in.rules));
+  return ready || since_profile_ms >= kListsWaitMs ? 0 : kListsWaitMs - (since_profile_ms < 0 ? 0 : since_profile_ms);
+}
+
 // Leaves out the tabs on screen whose page another window has: the interface draws their picture.
 inline void LeaveElsewhere(Tabs& tabs, const std::set<std::string>& elsewhere) {
   if (elsewhere.contains(tabs.shown)) {

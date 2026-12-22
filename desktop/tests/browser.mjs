@@ -115,12 +115,15 @@ export const page = (path) => until(`${path} is loaded`, async () => { const fou
 // Keys and clicks as a person's: the DevTools protocol's own skip the browser's shortcuts.
 const hands = spawn("python3", [new URL("real_keys.py", import.meta.url).pathname], { stdio: ["pipe", "pipe", "inherit"] });
 let did = () => {};
-hands.stdout.on("data", () => did());
+hands.stdout.on("data", (said) => did(`${said}`.trim()));
 export const real = (line) => new Promise((done, fail) => {
   const late = setTimeout(() => fail(new Error(`${line}: no answer`)), 5000);
-  did = () => { clearTimeout(late); done(); };
+  did = (said) => { clearTimeout(late); done(said); };
   hands.stdin.write(`${line}\n`);
 });
+
+/** Where in `box` (x, y, width, height on the screen) the picture is another than when `real("keep")` was said; undefined: nowhere. */
+export const changed = async (box) => { const at = await real(`changed ${box.map(Math.round).join(" ")}`); return at ? at.split(" ").map(Number) : undefined; };
 
 /** Another Cra beside it, on data of its own; `env`: more for it. Its interface, and how it ends. */
 export async function another(name, env = {}) {

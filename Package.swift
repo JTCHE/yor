@@ -89,7 +89,7 @@ let sharedHere = shared.filter { $0 != "Services/BundleDirectory" }
 #else
 let sharedHere = shared
 #endif
-package.products = [.library(name: "YorShell", type: .dynamic, targets: ["CraShell"])]
+package.products = [.library(name: "YorShell", type: .dynamic, targets: ["CraShell"]), .executable(name: "YorPluginHost", targets: ["YorPluginHost"])]
 package.targets = [
     // Modules of Apple's and the engine's names, with the little the shared files use of them.
     .target(name: "AppKit", path: "desktop/stand-ins/AppKit"),
@@ -102,12 +102,14 @@ package.targets = [
     .target(name: "SQLite3", path: "vendor/sqlite", cSettings: [.define("SQLITE_OMIT_LOAD_EXTENSION"), .define("SQLITE_THREADSAFE", to: "1"),
                                                                 .unsafeFlags(["-fvisibility=hidden", "-w"])]),
     // scripts/fetch-quickjs.sh, and the one call the shell makes of it: live folder plugins (desktop/shell/PluginEngine.swift).
-    .target(name: "QuickJS", path: "vendor/quickjs", cSettings: [.define("_GNU_SOURCE"), .unsafeFlags(["-fvisibility=hidden", "-w"])]),
-    .target(name: "PluginEngine", dependencies: ["QuickJS"], path: "desktop/plugin-engine", cSettings: [.unsafeFlags(["-fvisibility=hidden"])]),
+    .target(name: "QuickJS", path: "vendor/quickjs", cSettings: [.define("_GNU_SOURCE"), .unsafeFlags(["-fvisibility=hidden", "-w"])], linkerSettings: [.linkedLibrary("m", .when(platforms: [.linux]))]),
+    .target(name: "PluginEngine", dependencies: ["QuickJS"], path: "desktop/plugin-engine", cSettings: [.define("_GNU_SOURCE"), .unsafeFlags(["-fvisibility=hidden"])]),
+    // An installed plugin runs in this program, which gives up everything first (Linux).
+    .executableTarget(name: "YorPluginHost", dependencies: ["PluginEngine"], path: "desktop/plugin-host"),
     // Checks an update before it is installed (docs/desktop-updates.md).
     .target(name: "Signature", path: "desktop/signature", exclude: ["tweetnacl.inc"], cSettings: [.unsafeFlags(["-fvisibility=hidden", "-w"])]),
     .target(name: "CraShell", dependencies: [.product(name: "CraCore", package: "CraCore"), "AppKit", "SwiftUI", "CraEngine", "Compression", "CryptoKit", "IOKit", "SQLite3", "PluginEngine", "Signature"], path: ".",
-            exclude: ["Packages", "engine", "docs", "iOS", "resources", "scripts", "Tests", "brand", "boosts", "desktop/ui", "desktop/stand-ins", "desktop/plugin-engine", "desktop/signature", "vendor"],
+            exclude: ["Packages", "engine", "docs", "iOS", "resources", "scripts", "Tests", "brand", "boosts", "desktop/ui", "desktop/stand-ins", "desktop/plugin-engine", "desktop/plugin-host", "desktop/signature", "vendor"],
             sources: sharedHere.map { "Sources/Cra/\($0).swift" } + ["desktop/shell"]),
 ]
 // scripts/test-desktop-store.sh: the Mac's own store and sync tests, on the same files.

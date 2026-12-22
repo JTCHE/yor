@@ -3,9 +3,26 @@ import CraCore
 import Foundation
 import PluginEngine
 
-/// CraCore's, which the Mac runs in a process of its own, CraPluginHost: here QuickJS runs the script on the calling thread. It
-/// has no way to files or the network; each session request comes through here, and is held to the same rules.
+/// CraCore's, which the Mac runs in a process of its own, YorPluginHost: so does Linux (desktop/plugin-host), with QuickJS. Without
+/// that program, as on Windows, the plugins that come with the browser run on the calling thread, and no other does. A script has no
+/// way to files or the network; each session request comes through here, and is held to the same rules.
 enum LiveFolderPluginProcess {
+    /// Whether a plugin runs apart, so that one from elsewhere may be added.
+    static func runsApart(_ host: URL) -> Bool {
+        #if os(Linux)
+        FileManager.default.isExecutableFile(atPath: host.path)
+        #else
+        false
+        #endif
+    }
+
+    /// The scripts that come with the browser, by which one that may run in it is known.
+    private static let own: Set<String> = {
+        let folder = Bundle.main.resourceURL!.appendingPathComponent("live-folder-plugins", isDirectory: true)
+        let each = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        return Set(LiveFolderPluginCatalog(directories: each).packages.map(\.script))
+    }()
+
     private final class Call {
         var session: LiveFolderPluginSession
         let fetch: (LiveFolderPluginRequest) throws -> LiveFolderPluginResponse
@@ -31,13 +48,18 @@ enum LiveFolderPluginProcess {
 
     static func invoke(executable: URL, script: String, method: String, input: Data, origins: [LiveFolderSessionOrigin], timeout: TimeInterval = 30,
                        fetch: (LiveFolderPluginRequest) throws -> LiveFolderPluginResponse) throws -> Data {
-        try withoutActuallyEscaping(fetch) { fetch in
+        let apart = runsApart(executable)
+        guard apart || method == "run" || own.contains(script) else { throw LiveFolderPluginError.executionFailed(L10n.tr("Added plugins don’t run on this system")) }
+        return try withoutActuallyEscaping(fetch) { fetch in
             let call = Call(origins: origins, fetch: fetch)
             var text: UnsafeMutablePointer<CChar>?, state: UnsafeMutablePointer<CChar>?
-            let end = cra_plugin_run(script, method, String(decoding: input, as: UTF8.self), timeout, { context, request in
+            let answers: CraPluginFetch = { context, request in
                 guard let context, let request else { return nil }
                 return Unmanaged<Call>.fromOpaque(context).takeUnretainedValue().answer(String(cString: request))
-            }, Unmanaged.passUnretained(call).toOpaque(), &text, &state)
+            }
+            let context = Unmanaged.passUnretained(call).toOpaque(), given = String(decoding: input, as: UTF8.self)
+            let end = apart ? cra_plugin_run_apart(executable.path, script, method, given, timeout, answers, context, &text, &state)
+                : cra_plugin_run(script, method, given, timeout, answers, context, &text, &state)
             defer {
                 free(text)
                 free(state)

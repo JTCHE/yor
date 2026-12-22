@@ -42,6 +42,8 @@ class Extensions : public ToolbarActionsModel::Observer {
 
   // Whether the popup now opening is for a click in the Site Control Center, not a shortcut or the extension's own doing.
   bool TakeClicked();
+  // Its button, a PNG in base64, "" when it has none.
+  std::string Icon(const std::string& id);
 
   void OnToolbarActionAdded(const ToolbarActionsModel::ActionId& id) override;
   void OnToolbarActionRemoved(const ToolbarActionsModel::ActionId& id) override;

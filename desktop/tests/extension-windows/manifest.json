@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Cra windows",
+  "version": "1.0",
+  "permissions": ["tabs", "sidePanel", "nativeMessaging"],
+  "background": { "service_worker": "worker.js" },
+  "action": { "default_title": "Cra windows", "default_popup": "popup.html" },
+  "side_panel": { "default_path": "panel.html" },
+  "commands": {
+    "ours": { "suggested_key": { "default": "Ctrl+Shift+Y" }, "description": "A key of its own" },
+    "theirs": { "suggested_key": { "default": "Ctrl+Shift+X" }, "description": "A key for the test to give to the browser too" }
+  }
+}

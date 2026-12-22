@@ -10,6 +10,17 @@ struct ExtensionsState: Encodable {
 }
 
 extension Shared {
+    /// Before Chromium opens a profile.
+    func linkNativeHosts() {
+        #if os(Linux)
+        let env = ProcessInfo.processInfo.environment
+        func absolute(_ key: String) -> String? { env[key].flatMap { $0.hasPrefix("/") ? $0 : nil } }
+        let config = absolute("XDG_CONFIG_HOME") ?? (absolute("HOME") ?? NSHomeDirectory()) + "/.config"
+        DesktopNativeHosts.link(into: AppPaths.chromiumCache.appendingPathComponent("NativeMessagingHosts", isDirectory: true),
+                                from: DesktopNativeHosts.folders(config: config), leftOut: DesktopNativeHosts.leftOut(localAgents: false))
+        #endif
+    }
+
     var extensionProfiles: [DesktopExtensionList.Profile] {
         [.init(folder: "Default", name: store.profileName(nil))] + store.profiles.map { .init(folder: $0.directoryName, name: $0.name) }
     }
