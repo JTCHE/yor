@@ -64,6 +64,19 @@ test("pages_test", async () => {
   await real("tap Escape");
   await sleep(300);
 
+  // Rename from a row's menu: the page had the keys, and the name's field takes them with no other click.
+  await two.click("body");
+  await ui.eval(`document.querySelector("nav [aria-current=page]").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 60, clientY: 300 }))`);
+  await until("the row's menu", () => ui.eval(`[...document.querySelectorAll("[role=menuitem]")].some((e) => /^Rename/.test(e.textContent))`));
+  await ui.eval(`[...document.querySelectorAll("[role=menuitem]")].find((e) => /^Rename/.test(e.textContent)).click()`);
+  await until("its name can be typed", () => ui.eval(`document.hasFocus() && document.activeElement.matches("nav input")`));
+  await sleep(500);
+  for (const key of ["n", "e", "w"]) await real(`tap ${key}`);
+  await until("what is typed is the name", () => ui.eval(`document.activeElement.value === "new"`));
+  await real("tap Escape");
+  await until("Escape keeps the old one", () => ui.eval(`!document.querySelector("nav input")`));
+  await until("the page has the keys again", () => two.eval(`document.hasFocus()`));
+
   await real(`click ${await at(400, 100)}`);
   await until("the click's own pop-up comes in front", () => ui.eval(`document.querySelector("[aria-current=page]")?.textContent.includes("Pop 1")`));
   await ui.eval(`[...document.querySelectorAll("nav .title")].find((e) => e.textContent === "Two").click()`);

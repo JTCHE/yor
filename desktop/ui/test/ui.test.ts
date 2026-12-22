@@ -1643,7 +1643,7 @@ describe("the window", () => {
     name.value = "Atelier";
     name.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     flushSync();
-    expect(sent).toContainEqual({ do: "renameItem", id: "studio", title: "Atelier" });
+    expect(sent).toContainEqual({ do: "renameItem", id: "studio", title: "Atelier", on: true });
     const handle = cards()[0]!.querySelector<HTMLElement>(".move")!;
     handle.setPointerCapture = () => {};
     const at = (type: string, x: number) => { handle.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: 700, bubbles: true })); flushSync(); };

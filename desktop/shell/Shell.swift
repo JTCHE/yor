@@ -23,7 +23,9 @@ struct ShellCommand: Decodable {
         case profile, profileSettings
         /// A command of KeyBindingRegistry's, by `title`.
         case perform
-        case favoriteTab, renameItem, toggleFolder, moveItem
+        case favoriteTab, toggleFolder, moveItem
+        /// Row or space `id` takes the name `title`; none keeps its own. `on`: the page has the keys again. And its field, which needs them.
+        case renameItem, takeKeys
         /// The tab switcher (Shell+Switcher.swift): the pointer on card `n`, a click there, and away from it.
         case switcherHover, switcherPick, switcherCancel
         /// Settings (Shell+Settings.swift).
@@ -707,8 +709,10 @@ final class Shell {
         case .act:
             guard let id = command.id, let name = command.title else { return false }
             return act(name, on: id, to: command.url.flatMap(UUID.init))
+        case .takeKeys: order("focusInterface")
         case .renameItem:
             renaming = nil
+            if command.on == true { order("focusPage") }
             guard let id = command.id else { return false }
             let title = command.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             if var space = store.space(id) {
