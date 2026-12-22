@@ -38,6 +38,7 @@ struct DesktopHomeTests {
         // A black space keeps a grey mark.
         #expect(DesktopHome.look(colors: ["#000000"], appearanceLight: false, onTab: true).power == "rgb(173 173 173)")
         #expect(DesktopHome.look(colors: ["#FF0000"], appearanceLight: false, onTab: true).power == "rgb(255 64 64)")
+        #expect(DesktopHome.look(colors: ["#FF0000", "#000000"], appearanceLight: false, onTab: true).lights == ["rgb(255 64 64)", "rgb(173 173 173)"])
     }
 
     /// HomeBackgroundView: the picture decides, and its veil.
@@ -75,6 +76,8 @@ struct DesktopHomeTests {
         #expect(DesktopHome.corner(kept, isPrivate: false)[1].under?[1].last?.title == "Your Picture")
         #expect(DesktopHome.corner(kept, isPrivate: false)[1].under?[1].filter { $0.on == true }.map(\.title) == ["Dusk"])
         #expect(DesktopHome.corner(kept, isPrivate: true).isEmpty)
+        // The desktop's own picture is the last of them, where it can be read.
+        #expect(DesktopHome.corner(nil, isPrivate: false, wallpaper: true)[1].under?[1].map(\.title).last == "Desktop Wallpaper")
     }
 
     /// Every row's action is one, but the picture's, which the interface chooses.
@@ -84,7 +87,7 @@ struct DesktopHomeTests {
         for action in all.flatMap({ [$0] + ($0.under ?? []).joined() }).compactMap(\.action) where action != "choosePicture" {
             #expect(DesktopHome.Press(action) != nil, "\(action)")
         }
-        for wrong in ["", "toggle", "toggle.tips", "background.wallpaper", "background.paisley", "ownSites.x"] { #expect(DesktopHome.Press(wrong) == nil) }
+        for wrong in ["", "toggle", "toggle.tips", "background.paisley", "ownSites.x"] { #expect(DesktopHome.Press(wrong) == nil) }
     }
 
     @Test func goNamesTheEngine() {

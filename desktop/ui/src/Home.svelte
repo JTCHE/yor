@@ -10,6 +10,7 @@
   import { icon } from "./CommandBar.svelte";
   import Favicon from "./Favicon.svelte";
   import { cornerMenu, home, homeMenu, landed, pictureOf, segments, siteMenu, springs, tabsOrFile } from "./home";
+  import HomeLight from "./HomeLight.svelte";
   import HomeBackground from "./HomeBackground.svelte";
   import type { Bar, BarRow, Command, HomeSite, HomeState } from "./host";
   import Icon from "./Icon.svelte";
@@ -112,6 +113,7 @@
 <svelte:window onkeydown={key} onpointerdowncapture={pressed} />
 <div class={["home", { light: page.look.light, plays, slides }]} style="{vars}; --after: {after}ms" style:--power={page.look.power} style:--accent={page.look.accent} style:--l="{page.beside?.[0] ?? 0}px" style:--r="{page.beside?.[1] ?? 0}px" role="presentation" bind:clientHeight={height} bind:clientWidth={width} oncontextmenu={menu}>
   {#if page.background}<HomeBackground background={page.background} veil={page.look.veil} {send} />{/if}
+  {#if plays && !page.alone}{#key turn}<HomeLight colours={page.look.lights ?? []} dark={!page.look.light} bar={page.bar} />{/key}{/if}
   {#if y >= 74 && !page.alone}
     {#key turn}
       <button class="mark" tabindex="-1" aria-label="Cra" style:left="{x + wide / 2 - 42}px" style:top="{y - 98}px" onclick={() => turn++}>
@@ -147,7 +149,7 @@
     {/if}
     {#if page.ask}
       <div class="ask in" style:--n="2"><svg width="16" height="16" viewBox="4.5 7.5 48 48" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round" aria-hidden="true">{#each segments as d (d)}<path {d} />{/each}</svg>
-        <span>{page.ask.text}</span><button class="pill" onclick={() => send(home(page.ask!.press))}>{page.ask.button}</button>
+        <span>{page.ask.text}</span><button class="pill quiet" onclick={() => send(home(page.ask!.otherPress))}>{page.ask.other}</button><button class="pill" onclick={() => send(home(page.ask!.press))}>{page.ask.button}</button>
         <button class="shut" aria-label={t("Close")} onclick={() => send(home(page.ask!.close))}><Icon name="close" size={11} line={1.4} /></button></div>
     {:else if page.tip}
       <div class="tip in" style:--n="2">{#each page.tip.keys as k, i (i)}<kbd>{k}</kbd>{/each}<span>{page.tip.text}</span></div>
@@ -278,6 +280,9 @@
   .ask .shut { width: 20px; height: 20px; margin-left: 12px; color: rgb(var(--k) / 0.45); }
   .pill { flex: none; height: 28px; padding: 0 14px; border-radius: 14px; font-size: 13px; font-weight: 600; color: #000; background: #d5d5d5; }
   .light .pill { color: #fff; background: #4c4c4c; }
+  .pill.quiet, .light .pill.quiet { margin-right: 8px; box-shadow: inset 0 0 0 1px rgb(var(--k) / 0.15); font-weight: 400; color: rgb(var(--k) / 0.6); background: none; }
+  .light .pill.quiet { box-shadow: inset 0 0 0 1px rgb(var(--k) / 0.12); }
+  .pill.quiet:hover { background: rgb(var(--k) / 0.07); }
   .pill:hover { opacity: 0.9; }
   .pill:active { opacity: 0.78; }
   .tip { bottom: 22px; height: 24px; gap: 3px; font-size: 12px; color: rgb(var(--k) / 0.5); }

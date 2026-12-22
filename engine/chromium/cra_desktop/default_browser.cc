@@ -6,8 +6,11 @@
 #include "base/json/json_writer.h"
 #include "base/logging.h"
 #include "base/memory/scoped_refptr.h"
+#include "build/build_config.h"
+#include "chrome/browser/platform_util.h"
 #include "chrome/browser/shell_integration.h"
 #include "cra_desktop/shell_library.h"
+#include "url/gurl.h"
 
 namespace cra_desktop {
 
@@ -16,7 +19,15 @@ bool RunDefaultBrowser(const base::DictValue& run) {
   if (!verb || *verb != "defaultBrowser") {
     return false;
   }
-  const bool set = run.FindInt("n").value_or(0) == 1;
+  const int n = run.FindInt("n").value_or(0);
+#if BUILDFLAG(IS_WIN)
+  // Only the person can give the links to another browser.
+  if (n == 2) {
+    platform_util::OpenExternal(GURL("ms-settings:defaultapps"));
+    return true;
+  }
+#endif
+  const bool set = n == 1;
   auto answer = base::BindOnce(
       [](bool set, shell_integration::DefaultWebClientState state) {
         const bool is = state == shell_integration::IS_DEFAULT;

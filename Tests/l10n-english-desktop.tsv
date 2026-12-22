@@ -111,3 +111,18 @@ Packages/CraCore/Sources/CraCore/DesktopAppIcon.swift	Canary	an icon’s name, a
 Packages/CraCore/Sources/CraCore/DesktopAppIcon.swift	Early Birds	an icon’s name, as on the Mac
 desktop/shell/Shell+AppIcon.swift	app icon: not written	a log line
 desktop/shell/Shell+Member.swift	My Cra Card.png	a file’s name, as on the Mac
+desktop/shell/Wallpaper.swift	APPDATA	an environment variable
+Packages/CraCore/Sources/CraCore/DesktopOtherBrowser.swift	Name	a key of the system's own file
+Packages/CraCore/Sources/CraCore/DesktopOtherBrowser.swift	Google Chrome	a browser's name
+Packages/CraCore/Sources/CraCore/DesktopOtherBrowser.swift	Microsoft Edge	a browser's name
+Packages/CraCore/Sources/CraCore/DesktopOtherBrowser.swift	Firefox	a browser's name
+Packages/CraCore/Sources/CraCore/DesktopOtherBrowser.swift	Brave	a browser's name
+Packages/CraCore/Sources/CraCore/DesktopOtherBrowser.swift	Opera	a browser's name
+Packages/CraCore/Sources/CraCore/DesktopOtherBrowser.swift	Opera GX	a browser's name
+Packages/CraCore/Sources/CraCore/DesktopOtherBrowser.swift	Vivaldi	a browser's name
+Packages/CraCore/Sources/CraCore/DesktopOtherBrowser.swift	Arc	a browser's name
+Packages/CraCore/Sources/CraCore/DesktopOtherBrowser.swift	Zen	a browser's name
+Packages/CraCore/Sources/CraCore/DesktopOtherBrowser.swift	Chromium	a browser's name
+Packages/CraCore/Sources/CraCore/DesktopWallpaper.swift	[Containments]	a key of the system's own file
+Packages/CraCore/Sources/CraCore/DesktopWallpaper.swift	[Wallpaper][org.kde.image][General]	a key of the system's own file
+Packages/CraCore/Sources/CraCore/DesktopWallpaper.swift	Image=	a key of the system's own file

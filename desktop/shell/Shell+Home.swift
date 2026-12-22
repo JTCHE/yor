@@ -7,7 +7,7 @@ struct HomeState: Encodable {
     /// `at`: its place in the card, nil for one that doesn't fit.
     struct Site: Encodable { var host: String; var url: String; var title: String; var at: [Double]? }
     /// The Default Browser bar at the page's foot; `press` and `close` are what its button and its × ask for.
-    struct Ask: Encodable { var text: String; var button: String; var press: String; var close: String }
+    struct Ask: Encodable { var text: String; var button: String; var press: String; var close: String; var other: String; var otherPress: String }
     struct Tip: Encodable { var keys: [String]; var text: String }
     struct Tab: Encodable { var id: UUID; var title: String; var url: String }
     struct WhatsNew: Encodable { var text: String; var link: String }
@@ -90,8 +90,11 @@ extension Shell {
 
     private var homeColors: [String] { store.focusedSpace.theme.resolved(systemDark: shownDark).colors }
 
+    /// The wallpaper's to the interface, which asks for it by that: another picture has another.
+    private var wallpaperName: String? { shared.wallpaper.map { "wallpaper \($0.changed) \($0.path)" } }
+
     /// What a measure of the background was taken of.
-    private func measured(_ background: HomeBackground) -> String { ([background.kind, background.file ?? ""] + homeColors).joined(separator: " ") }
+    private func measured(_ background: HomeBackground) -> String { ([background.kind, background.shown == .wallpaper ? wallpaperName ?? "" : background.file ?? ""] + homeColors).joined(separator: " ") }
 
     var homeState: HomeState? {
         guard let fill = homeFill else { return nil }
@@ -134,23 +137,28 @@ extension Shell {
            // The bar takes the foot while it asks.
            tip: ask == nil ? tip.map { .init(keys: $0.keys, text: $0.text) } : nil,
            menu: DesktopHome.menu(choices, row: row, ownSites: space.homeSites != nil, isPrivate: isPrivate),
-           corner: DesktopHome.corner(space.homeBackground, isPrivate: isPrivate),
+           corner: DesktopHome.corner(space.homeBackground, isPrivate: isPrivate, wallpaper: shared.wallpaper != nil),
            background: background.flatMap { b, kind in
-               guard kind.isDrawn || kind == .picture else { return nil }
-               let file = kind == .picture ? b.file : nil
+               guard kind.isDrawn || kind == .picture || kind == .wallpaper && shared.wallpaper != nil else { return nil }
+               let file = kind == .picture ? b.file : kind == .wallpaper ? wallpaperName : nil
                return .init(kind: kind.rawValue, colors: kind == .spaceColors ? homeColors : [], file: file,
-                            data: file.flatMap { home.wants == $0 ? HomePictures.data($0)?.base64EncodedString() : nil })
+                            data: file.flatMap { home.wants == $0 ? (kind == .wallpaper ? shared.wallpaper.flatMap { try? Data(contentsOf: URL(fileURLWithPath: $0.path)) } : HomePictures.data($0))?.base64EncodedString() : nil })
            })
     }
 
-    /// The Default Browser bar, once the engine has said whether Cra is it. A week's try is left out: going back takes
-    /// knowing the browser before, which the engine doesn't tell.
+    /// The Default Browser bar, once the engine has said whether Cra is it.
     private func homeAsk(_ choices: HomePageChoices, isPrivate: Bool, now: Date) -> HomeState.Ask? {
         guard !isPrivate, shared.knowsDefaultBrowser else { return nil }
-        switch HomeDefaultBrowser.bar(isDefault: shared.isDefaultBrowser, snoozedUntil: choices.defaultBrowserSnoozedUntil, trial: choices.defaultBrowserTrial, previousName: nil, now: now) {
+        let trial = choices.defaultBrowserTrial
+        let previous = trial?.previousApp.flatMap { id in
+            shared.browserNames[id] ?? OtherBrowser.name(of: id).map { shared.browserNames[id] = $0; return $0 }
+        }
+        switch HomeDefaultBrowser.bar(isDefault: shared.isDefaultBrowser, snoozedUntil: choices.defaultBrowserSnoozedUntil, trial: trial, previousName: previous, now: now) {
         case .none: return nil
-        case .ask: return .init(text: HomeDefaultBrowser.askText, button: HomeDefaultBrowser.setLabel, press: "setDefault", close: "dismissDefault")
-        case .trialEnded: return .init(text: HomeDefaultBrowser.endedText(previous: nil), button: HomeDefaultBrowser.keepLabel, press: "keepDefault", close: "keepDefault")
+        case .ask: return .init(text: HomeDefaultBrowser.askText, button: HomeDefaultBrowser.setLabel, press: "setDefault", close: "dismissDefault",
+                                 other: HomeDefaultBrowser.tryLabel, otherPress: "tryDefault")
+        case .trialEnded: return .init(text: HomeDefaultBrowser.endedText(previous: previous), button: HomeDefaultBrowser.keepLabel, press: "keepDefault", close: "keepDefault",
+                                        other: HomeDefaultBrowser.switchBackLabel(previous: previous), otherPress: "switchBack")
         }
     }
 
@@ -177,7 +185,7 @@ extension Shell {
             return
         }
         homeCame()
-        let covered = commandBar.isOpen || asking != nil || settingsPage != nil || importFlow != nil || makingSpace || themeEditor != nil || renaming != nil
+        let covered = commandBar.isOpen || asking != nil || sheetOpen || makingSpace || themeEditor != nil || renaming != nil
             || switcher != nil || library.page != nil || profileDialog != nil || siteControls || keyRing != nil
         if home.waits, active, !covered { openBar(.newTab, fromHome: true) }
     }
@@ -188,6 +196,7 @@ extension Shell {
         home.onScreen = true
         home.waits = true
         home.shows += 1
+        shared.lookForWallpaper(screen: screen?.size ?? CGSize(width: 1920, height: 1080))
         if home.seen.insert("\(store.focusedSpaceID)|\(store.selectedTabID?.uuidString ?? "none")").inserted { home.plays += 1 }
         if !shared.knowsDefaultBrowser { shared.tellEngine("defaultBrowser") }
     }
@@ -269,12 +278,14 @@ extension Shell {
         case "dismissDefault":
             store.settings.homePage.defaultBrowserSnoozedUntil = HomeDefaultBrowser.snooze(from: Date())
             store.settings.homePage.defaultBrowserTrial = nil
+        case "tryDefault": tryAsDefault()
+        case "switchBack": switchBack()
         case "keepDefault": store.settings.homePage.defaultBrowserTrial = nil
         // The background as drawn: its mean, each channel 0...1.
         case "mean":
             guard let r = command.x, let g = command.y, let b = command.width, let background = store.focusedSpace.homeBackground else { return false }
             home.mean = (measured(background), RGB(r, g, b))
-        case "wantPicture": home.wants = store.focusedSpace.homeBackground?.file
+        case "wantPicture": home.wants = store.focusedSpace.homeBackground?.shown == .wallpaper ? wallpaperName : store.focusedSpace.homeBackground?.file
         case "havePicture": home.wants = nil
         // Choose a Picture…: a JPEG in base64, made by the interface.
         case "picture":
@@ -300,7 +311,7 @@ extension Shell {
             commandBar.close()
             openTheme(of: store.focusedSpace)
         case .background(let kind):
-            guard !homeIsPrivate else { return false }
+            guard !homeIsPrivate, kind != .wallpaper || shared.wallpaper != nil else { return false }
             store.setHomeBackground(HomeBackground.choosing(kind, over: store.focusedSpace.homeBackground), forSpace: store.focusedSpaceID)
         }
         return true
