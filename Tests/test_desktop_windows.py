@@ -3,6 +3,7 @@
 desktop/windows/registration.py. Run by scripts/test-desktop-installer-windows.sh."""
 import importlib.util
 import pathlib
+import re
 import struct
 import sys
 import unittest
@@ -140,6 +141,13 @@ class MacPatches(unittest.TestCase):
     def test_the_security_fix_the_mac_has_is_in_both(self):
         files = {file for file, _, _ in self.patches.edits()}
         self.assertIn("third_party/blink/renderer/modules/xr/xr_camera_update_helper.cc", files)
+
+    def test_the_browser_looks_for_its_profiles_where_it_puts_them(self):
+        """Else the usual one is a stranger, and its windows aren't the pinned Cra's on the task bar."""
+        text = (ROOT / "engine/chromium/apply-desktop.py").read_text()
+        puts = re.search(r"""result->append\(L"User Data"\);\\n', '  result->append\(L"(\w+)"\);""", text)
+        looks = re.search(r'chrome_paths_win\.cc.*?result->Append\(L\\"(\w+)\\"\)', text, re.S)
+        self.assertEqual(puts[1], looks[1])
 
 
 if __name__ == "__main__":

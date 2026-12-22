@@ -132,6 +132,12 @@ EDITS = mac_patches.edits() + [
      "    *result = data + L\"\\\\Chromium\";\n    return true;\n  }\n\n"
      "  // This environment variable should be set on Windows Vista and later\n"),
     ("chrome/install_static/user_data_dir.cc", '  result->append(L"User Data");\n', '  result->append(L"Chromium");\n'),
+    # The same folder where the browser asks whether a profile is the usual one: a window of any other has the profile's name in its
+    # AppUserModelID, and the task bar showed it beside the pinned Cra.
+    ("chrome/common/chrome_paths_win.cc", "  if (!base::PathService::Get(base::DIR_LOCAL_APP_DATA, result))\n    return false;\n"
+     "  *result = result->Append(install_static::GetChromeInstallSubDirectory());\n  *result = result->Append(chrome::kUserDataDirname);\n",
+     "  if (!base::PathService::Get(base::DIR_LOCAL_APP_DATA, result))\n    return false;\n"
+     "  *result = result->Append(install_static::GetChromeInstallSubDirectory());\n  *result = result->Append(L\"Chromium\");\n"),
     # Crashpad starts before anything has made that folder, makes only the last one itself, and without it ends a process that
     # crashes with no word and no report.
     ("chrome/install_static/install_util.cc", '  return user_data_dir.append(L"\\\\Crashpad");\n',
