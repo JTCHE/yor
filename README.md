@@ -10,6 +10,7 @@
 <p align="center">
   <a href="https://yorbrowser.com/download"><b>Download the alpha</b></a> ·
   <a href="https://yorbrowser.com">Website</a> ·
+  <a href="https://discord.gg/dT5fgt6yVk">Discord</a> ·
   <a href="#arc-cra-and-yor">What works</a> ·
   <a href="#what-is-left">What is left</a> ·
   <a href="https://github.com/yorbrowser/yor/issues">Report a bug</a>
