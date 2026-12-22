@@ -78,7 +78,9 @@ void BuildPageMenu(content::WebContents* contents, const content::ContextMenuPar
   for (int id : {IDC_CONTENT_CONTEXT_GENERATE_QR_CODE, IDC_CONTENT_CONTEXT_OPENLINKINPROFILE, IDC_CONTENT_CONTEXT_OPENLINKSPLITVIEW,
                  IDC_CONTENT_CONTEXT_OPENLINKBOOKMARKAPP, IDC_CONTENT_CONTEXT_SEARCHLENSFORVIDEOFRAME,
                  IDC_CONTENT_CONTEXT_SEARCHWEBFORVIDEOFRAME, IDC_CONTENT_CONTEXT_OPEN_IN_READING_MODE,
-                 IDC_CONTENT_CONTEXT_LISTEN_TO_THIS_PAGE}) {
+                 IDC_CONTENT_CONTEXT_LISTEN_TO_THIS_PAGE,
+                 // Google's search of a part of the page, which Arc's menu hasn't.
+                 IDC_CONTENT_CONTEXT_LENS_REGION_SEARCH, IDC_CONTENT_CONTEXT_WEB_REGION_SEARCH}) {
     while (std::optional<size_t> at = model->GetIndexOfCommandId(id)) {
       model->RemoveItemAt(*at);
     }

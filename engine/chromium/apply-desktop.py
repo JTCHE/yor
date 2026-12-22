@@ -281,6 +281,35 @@ EDITS = mac_patches.edits() + [
      "  if (cra_desktop::g_split && cra_desktop::g_split(browser, source_web_contents_, params_.link_url)) {\n    return;\n  }\n\n"
      "  TabStripModel* const tab_strip_model = browser->GetTabStripModel();\n"
      "  tabs::TabInterface* const source_tab =\n"),
+    # Its corners are round, as the Mac's popover's and the interface's panels'.
+    (EXTENSIONS + "extension_popup.cc", "  set_use_round_corners(false);\n", "  set_use_round_corners(true);\n  set_corner_radius(12);\n"),
+    # The engine's own menus (a page's right click, an extension's) look like the interface's (desktop/ui/src/Menu.svelte).
+    ("ui/views/controls/menu/menu_config.cc", "  InitPlatform();\n}\n",
+     "  InitPlatform();\n"
+     "  font_list = context_menu_font_list = font_list.DeriveWithSizeDelta(13 - font_list.GetFontSize());\n"
+     "  corner_radius = auxiliary_corner_radius = 10;\n"
+     "  rounded_menu_vertical_border_size = 5;\n"
+     "  minimum_text_item_height = 24;\n"
+     "  item_vertical_margin = 3;\n"
+     "  item_corner_radius = 5;\n"
+     "  item_horizontal_border_padding = 6;\n"
+     "  separator_height = 11;\n"
+     "  separator_horizontal_border_padding = 14;\n"
+     "  icons_in_label = true;\n}\n"),
+    ("ui/views/controls/menu/menu_item_view.cc", "gfx::Insets MenuItemView::GetHighlightInsets() const {\n  if (!menu_item_background_.has_value()) {\n    return gfx::Insets();\n  }\n",
+     "gfx::Insets MenuItemView::GetHighlightInsets() const {\n  if (!menu_item_background_.has_value()) {\n    return gfx::Insets::VH(0, 5);\n  }\n"),
+    ("ui/color/material_ui_color_mixer.cc", "  mixer[kColorPrimaryBackground] = {kColorSysSurface};\n",
+     "  if (key.contrast_mode != ColorProviderKey::ContrastMode::kHigh) {\n"
+     "    const SkColor words = dark_mode ? SkColorSetRGB(0xEC, 0xEC, 0xEC) : SkColorSetRGB(0x1C, 0x1C, 0x1E);\n"
+     "    mixer[kColorMenuBackground] = {dark_mode ? SkColorSetRGB(0x28, 0x28, 0x2A) : SkColorSetRGB(0xF6, 0xF6, 0xF6)};\n"
+     "    mixer[kColorMenuItemBackgroundSelected] = {dark_mode ? SkColorSetRGB(0x2F, 0x6F, 0xE0) : SkColorSetRGB(0x2F, 0x7C, 0xF6)};\n"
+     "    mixer[kColorMenuItemForeground] = {words};\n"
+     "    mixer[kColorMenuItemForegroundSelected] = {SK_ColorWHITE};\n"
+     "    mixer[kColorMenuItemForegroundSecondary] = {SkColorSetA(words, 0x8C)};\n"
+     "    mixer[kColorMenuItemForegroundDisabled] = {SkColorSetA(words, 0x66)};\n"
+     "    mixer[kColorMenuSeparator] = {dark_mode ? SkColorSetA(SK_ColorWHITE, 0x21) : SkColorSetA(SK_ColorBLACK, 0x1A)};\n"
+     "  }\n"
+     "  mixer[kColorPrimaryBackground] = {kColorSysSurface};\n"),
     ("chrome/browser/ui/browser_commands.cc", '#include "chrome/browser/ui/browser_commands.h"\n',
      '#include "chrome/browser/ui/browser_commands.h"\n' + INCLUDE),
     ("chrome/browser/ui/browser_commands.cc", "                 split_tabs::SplitTabCreatedSource source) {\n",
