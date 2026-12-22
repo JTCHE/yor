@@ -1,7 +1,8 @@
 <script lang="ts">
-  import type { Command } from "./host";
+  import type { Command, IconOf } from "./host";
   import Icon from "./Icon.svelte";
   import type { MenuItem } from "./menus";
+  import SpaceIcon from "./SpaceIcon.svelte";
   let { items, x, y, up = false, send, pick, close }: { items: MenuItem[]; x: number; y: number; up?: boolean; send: (c: Command) => void; pick: (icon: { id: string; at: string }) => void; close: () => void } = $props();
   let open = $state.raw<MenuItem>();
   function fit(node: HTMLElement): void {
@@ -21,21 +22,23 @@
   };
 </script>
 
+{#snippet mark(icon?: IconOf)}{#if icon && (icon.emoji || icon.symbol || icon.image)}<i class="space"><SpaceIcon {icon} size={13} picture={16} /></i>{/if}{/snippet}
+
 <div class="veil" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) close(); }} oncontextmenu={(e) => { e.preventDefault(); if (e.target === e.currentTarget) close(); }}>
   <div class="menu" role="menu" tabindex="-1" {@attach fit} onkeydown={step}>
     {#each items as item}
       {#if item === "line"}<hr />
       {:else if item.under}
         <div class="sub" role="presentation" onpointerenter={() => (open = item)} onpointerleave={() => (open = undefined)}>
-          <button role="menuitem" onclick={() => (open = item)}><span>{item.title}</span><span class="turn"><Icon name="chevron" size={11} line={1.6} /></span></button>
+          <button role="menuitem" title={item.tip} onclick={() => (open = item)}><span>{item.title}</span><span class="turn"><Icon name="chevron" size={11} line={1.6} /></span></button>
           {#if open === item}
             <div class="menu under" role="menu">
-              {#each item.under as inner}{#if inner === "line"}<hr />{:else}<button role="menuitem" disabled={inner.off} onclick={() => choose(inner)}>{inner.title}{#if inner.on}<span class="on">✓</span>{/if}</button>{/if}{/each}
+              {#each item.under as inner}{#if inner === "line"}<hr />{:else}<button role="menuitem" disabled={inner.off} title={inner.tip} onclick={() => choose(inner)}>{@render mark(inner.space)}{inner.title}{#if inner.on}<span class="on">✓</span>{/if}</button>{/if}{/each}
             </div>
           {/if}
         </div>
       {:else if item.note}<p>{item.title}</p>
-      {:else}<button role="menuitem" disabled={item.off} onclick={() => choose(item)}>{item.title}{#if item.on}<span class="on">✓</span>{/if}</button>{/if}
+      {:else}<button role="menuitem" disabled={item.off} title={item.tip} onclick={() => choose(item)}>{@render mark(item.space)}{item.title}{#if item.on}<span class="on">✓</span>{/if}</button>{/if}
     {/each}
   </div>
 </div>
@@ -48,6 +51,8 @@
   .sub { position: relative; }
   button { display: flex; align-items: center; width: 100%; height: 24px; padding: 0 9px; border-radius: 5px; white-space: nowrap; }
   button span:first-child { flex: 1; }
+  /* [SpaceMenuIcon] a 16 pt square. */
+  .space { display: grid; place-items: center; flex: none; width: 16px; height: 16px; margin-right: 6px; font-style: normal; }
   .on { margin-left: auto; padding-left: 18px; }
   p { margin: 0; padding: 4px 9px; font-size: 11px; font-weight: 600; opacity: 0.5; }
   .turn { rotate: -90deg; margin-left: 18px; opacity: 0.7; }

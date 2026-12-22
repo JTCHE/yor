@@ -168,6 +168,32 @@ void Menus() {
   Expect(Act(folder, "newFolderInside"), "a folder in the folder");
   Expect(Act(IdOf("New Folder"), "deleteFolder") && !Has("\"New Folder\"") && !Has("\"renaming\":"), "deleted");
   Expect(!Act(tab, "deleteFolder") && !Act(folder, "archive") && !Act(folder, "nonsense"), "nothing a row's menu hasn't");
+  // The space's menu (Shell+SpaceMenu.swift), from another space.
+  Expect(Send("{\"do\":\"perform\",\"title\":\"previousSpace\"}"), "to the other space");
+  const std::string second = state.substr(state.find("\"focusedSpace\":\"") + 16, 36);
+  Expect(second != here && Has("\"header\":[[\"changeIcon\",\"rename\",\"editTheme\",\"setProfile\",\"searchEngine\"],[\"newFolder\"],[\"export\"],[\"manageSpaces\"],[\"delete\"]]"),
+         "a space's menu has the Mac's rows");
+  Expect(Act(here, "dock.rename") && Has("\"focusedSpace\":\"" + here) && Has("\"title\":\"Rename “"), "from the dock Rename Space… opens the space, and asks in a dialog");
+  Expect(!Send("{\"do\":\"dialog\",\"n\":0,\"title\":\"\"}") && Send("{\"do\":\"dialog\",\"n\":0,\"title\":\" Atelier \"}") && Has("\"title\":\"Atelier\"") && !Has("\"Travail\""), "takes a name, trimmed");
+  Expect(Act(here, "library.rename") && Send("{\"do\":\"dialog\",\"n\":0,\"title\":\"Travail\"}") && Has("\"title\":\"Travail\""), "so does a card's in the Library");
+  Expect(Act(here, "header.rename") && Has("\"renaming\":\"" + here) && Send("{\"do\":\"renameItem\",\"id\":\"" + here + "\"}"), "in its header it renames in place");
+  Expect(Has("\"usual\":\"Default (Google)\"") && !Has("\"engine\":\""), "the usual engine at first");
+  const std::string engine = "{\"do\":\"spaceEngine\",\"id\":\"" + here + "\"";
+  const size_t duck = state.find("\",\"name\":\"DuckDuckGo\"");
+  Expect(duck != std::string::npos, "with DuckDuckGo to pick");
+  const size_t from = state.rfind('"', duck - 1) + 1;
+  const std::string keyword = state.substr(from, duck - from);
+  Expect(!Send(engine + ",\"title\":\"nonsense\"}") && Send(engine + ",\"title\":\"" + keyword + "\"}") && Has("\"engine\":\"" + keyword + "\""), "the space takes it");
+  Expect(Send(engine + "}") && !Has("\"engine\":\""), "and gives it back");
+  Expect(Send("{\"do\":\"createSpace\",\"title\":\"Passing\",\"emoji\":\"\"}"), "a space of three");
+  const std::string passing = state.substr(state.find("\"focusedSpace\":\"") + 16, 36);
+  Expect(Act(passing, "header.newFolder") && Send("{\"do\":\"renameItem\",\"id\":\"" + IdOf("New Folder") + "\",\"title\":\"Gone\"}"), "with a folder");
+  Expect(!Act(passing, "header.export") && !Act(passing, "header.export", ",\"url\":\"" + passing + "\"") && Act(passing, "header.export", ",\"url\":\"" + here + "\""), "is exported into another");
+  Expect(Has("\"focusedSpace\":\"" + here) && !Has(passing) && In("pinned", "Passing") && In("pinned", "Gone"), "where it is a folder, and no longer a space");
+  Expect(Act(IdOf("Passing"), "deleteFolder") && !Has("\"Passing\""), "deleted");
+  Expect(Act(here, "header.manageSpaces") && Has("\"page\":\"spaces\"") && Send("{\"do\":\"library\",\"title\":\"show\",\"url\":\"downloads\"}") && Send("{\"do\":\"library\",\"title\":\"leave\"}"), "Manage Spaces… opens the Library");
+  Expect(!Act(here, "header.hideSpaceHeader") && !Act(here, "header.liveFolders") && !Act(here, "library.manageSpaces"), "nothing its menu hasn't");
+  Expect(Act(here, "list.editTheme") && Has("\"theme\":{") && Send("{\"do\":\"closeTheme\"}"), "Edit Theme Color… opens the editor");
   const std::string set = "{\"do\":\"setProfile\",\"id\":\"" + here + "\"";
   Expect(Send("{\"do\":\"perform\",\"title\":\"changeProfile\"}") && Has("\"profileDialog\":{\"change\":true") && Has("not synced"), "Change Profile asks");
   Expect(Send("{\"do\":\"profileDialog\",\"on\":false}") && !Has("\"profileDialog\":"), "and is called off");
@@ -657,7 +683,25 @@ void Windows() {
   orders.clear();
   Expect(Send("{\"do\":\"perform\",\"title\":\"newBlankWindow\"}") && NewWindow(false) == 1 && Has("\"standalone\":true") && Has("\"incognito\":false") && !Has("Second"),
          "a Blank Window has a sidebar of its own");
-  cra_shell_window_closed(window.c_str());
+  Expect(Has("\"moveTo\":[{") && states[other].find("\"moveTo\"") == std::string::npos, "whose tabs can move to a space");
+  const std::string blank = window, own = state.substr(state.find("\"focusedSpace\":\"") + 16, 36), to = state.substr(state.find("\"moveTo\":["), 200);
+  const std::string target = to.substr(to.find("\"id\":\"") + 6, 36);
+  Expect(Send("{\"do\":\"barClose\"}") && Send("{\"do\":\"openTab\",\"url\":\"https://example.com/one\",\"title\":\"Blank one\"}") &&
+             Send("{\"do\":\"openTab\",\"url\":\"https://example.com/two\",\"title\":\"Blank two\"}"), "two tabs in it");
+  const std::string shown = state.substr(state.find("\"selectedTab\":\"") + 15, 36);
+  orders.clear();
+  Expect(!Act(own, "moveTo") && !Act(own, "moveTo", ",\"url\":\"" + own + "\"") && Act(own, "moveTo", ",\"url\":\"" + target + "\""), "Move to… a space");
+  Expect(orders.find("closeWindowOnceGiven") != std::string::npos && orders.find("activateWindow") != std::string::npos && !In("today", "Blank one"), "lets them go, and closes once the page is given");
+  Expect(state.find("\"peeks\":[{\"id\":\"" + shown) != std::string::npos, "keeping it until then");
+  std::string normal;
+  for (const auto& [id, told] : states) {
+    if (id != blank && told.find("\"selectedTab\":\"" + shown) != std::string::npos) normal = id;
+  }
+  Expect(!normal.empty(), "the open one shows in a normal window");
+  cra_shell_window_closed(blank.c_str());
+  Turn(normal);
+  Expect(In("today", "Blank one") && In("today", "Blank two") && !Has("This Window"), "with the others, on top of Today");
+  Expect(Send("{\"do\":\"act\",\"id\":\"" + IdOf("Blank one") + "\",\"title\":\"archive\"}") && Send("{\"do\":\"act\",\"id\":\"" + IdOf("Blank two") + "\",\"title\":\"archive\"}"), "gone again");
   Turn(first);
   Expect(NewWindow(false) == 2 && !Has("\"bar\":{"), "a window of the engine's own is empty");
   cra_shell_window_closed(window.c_str());
@@ -1082,6 +1126,9 @@ int main(int argc, char** argv) {
     NewTabPage();
     Expect(Send("{\"do\":\"closeTab\",\"id\":\"" + IdOf("Third") + "\"}"), "closes one");
     Settle();
+    const std::string only = state.substr(state.find("\"focusedSpace\":\"") + 16, 36);
+    Expect(Act(only, "header.hideSpaceHeader") && Has("\"headerHidden\":true") && Has("\"hidesDock\":true") && Has("\"header\":[[\"rename\""), "one space's name and icon can be hidden");
+    Expect(Act(only, "list.showSpaceHeader") && !Has("\"headerHidden\"") && !Has("\"hidesDock\"") && !Act(only, "header.delete"), "and shown again; it can't be deleted");
     Expect(Send("{\"do\":\"createSpace\",\"title\":\"Travail\",\"emoji\":\"\xF0\x9F\x92\xBC\"}"), "makes a space");
     Settle();
   }

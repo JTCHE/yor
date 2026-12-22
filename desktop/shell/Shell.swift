@@ -12,6 +12,8 @@ struct ShellCommand: Decodable {
         case createSpace, focusSpace, cancelSpace
         /// A space's or a split's icon (Shell+Icon.swift).
         case setIcon, tintIcon
+        /// Space `id` searches with the engine whose keyword is `title`; none: the usual one (Shell+SpaceMenu.swift).
+        case spaceEngine
         /// Profiles (Shell+Profiles.swift): space `id` takes `title`, a new one named `title` for the spaces `ids`, its dialog.
         case setProfile, newProfile, profileDialog
         /// `title` done to the profile `id` (none: Default) in Settings; from the engine: a profile loaded, and what Chromium keeps for it.
@@ -186,6 +188,9 @@ struct ShellState: Encodable {
         var favorites: [Row]
         var pinned: [Row]
         var today: [Row]
+        /// Shell+SpaceMenu.swift.
+        var menu: SpaceMenuState?
+        var headerHidden: Bool?
     }
     var window: UUID
     var incognito: Bool
@@ -236,6 +241,12 @@ struct ShellState: Encodable {
     var back: Bool
     var forward: Bool
     var loading: Bool
+    /// Hide Space Header, with one space: its icon goes too.
+    var hidesDock: Bool?
+    /// Folders are cards, and called groups.
+    var cards: Bool?
+    /// Where a Blank Window's tabs can move.
+    var moveTo: [SpaceMenuState.Target]?
 }
 
 /// Something for the engine to do now, told as {"run": …}: never part of the state, which can be told twice.
@@ -314,7 +325,7 @@ final class Shell {
     var reveals = 0
     var toastText: ShellState.Toast?
     @ObservationIgnored private var toasts = 0
-    /// This is a Little Window; its page, and those of its pages other windows are about to take.
+    /// This is a Little Window; its page, and those of its pages (or a Blank Window's) other windows are about to take.
     var little: DesktopLittle?
     var littlePage: PeekPage?
     var littleLeaving: [PeekPage] = []
@@ -407,12 +418,13 @@ final class Shell {
                                 favoritesList: space.favoritesContainerID, pinnedList: space.pinnedContainerID,
                                 todayList: space.todayContainerID,
                                 favorites: rows(space.favoritesContainerID), pinned: rows(space.pinnedContainerID),
-                                today: rows(space.todayContainerID))
+                                today: rows(space.todayContainerID), menu: menu(of: space), headerHidden: store.hidesSpaceHeader(space.id) ? true : nil)
         }, sidebar: sidebarVisible || library.page != nil, sidebarWidth: sidebarWidth, floating: floatingState, tracks: floating.tracks, ring: ringState, reveals: reveals,
            bar: barState, toast: toastText,
            renaming: renaming.flatMap { store.item($0) == nil && store.space($0) == nil ? nil : $0 }, makingSpace: makingSpace, switcher: switcherState, settings: settingsState,
            theme: themeEditor.map { DesktopThemeEditorLook($0.editor, systemDark: shownDark) }, forcedDark: forcedDark, permission: permissionState, downloads: downloadsState, siteControls: siteControlsState,
-           panes: panesState, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url, profile: profileFolder(of: $0.source)) }, importing: importFlow?.state(systemDark: systemDark), dialog: asking.map { $0.dialog.look(held: $0.held) }, profiles: profileRows, profileDialog: profileDialogState, pops: pops, slide: slide, back: nav.back, forward: nav.forward, loading: nav.loading)
+           panes: panesState, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url, profile: profileFolder(of: $0.source)) } + littleLeaving, importing: importFlow?.state(systemDark: systemDark), dialog: asking.map { $0.dialog.look(held: $0.held) }, profiles: profileRows, profileDialog: profileDialogState, pops: pops, slide: slide, back: nav.back, forward: nav.forward, loading: nav.loading,
+           hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, moveTo: moveTargets)
     }
 
     /// A Little Window's: no tabs, and the space "Open in" names for its colours.
@@ -489,6 +501,7 @@ final class Shell {
         case .openSettings, .closeSettings, .setSetting, .folderPicked, .setShortcut, .setShortcutPriority, .resetShortcut, .resetShortcuts:
             return run(settings: command)
         case .setIcon, .tintIcon: return run(icon: command)
+        case .spaceEngine: return command.id.map { setEngine(command.title, ofSpace: $0) } ?? false
         case .setProfile, .newProfile, .profileDialog, .profile, .profileSettings: return run(profiles: command)
         case .openTheme, .closeTheme, .theme: return run(theme: command)
         case .dialog, .installAsked, .installWithdrawn: return run(dialog: command)

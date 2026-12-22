@@ -84,7 +84,7 @@ Netflix ou Disney+, ni la synchro avec un vrai Mac.
 - Premier lancement : dans la fenêtre du navigateur, pas dans la sienne ; pas de ligne sur le partage des statistiques, Cra n'en
   envoyant pas ici.
 - Moteurs de recherche : pas de lien de session Kagi.
-- Fenêtres : pas de « Move to… » dans une Blank Window, pas d'onglet détaché en le glissant dehors ; le plein écran n'est pas
+- Fenêtres : pas d'onglet détaché en le glissant dehors ; le plein écran n'est pas
   retrouvé. Sous Wayland, le bureau place les fenêtres lui-même. Les pop-ups sont ceux de Chrome.
 
 Des tests propres à macOS (CoreGraphics, ImageIO, SQLite3, JavaScriptCore, `assetutil`) sont exclus hors Mac : le code

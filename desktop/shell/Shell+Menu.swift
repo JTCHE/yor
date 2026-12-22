@@ -9,7 +9,10 @@ extension Shell {
     }
 
     func act(_ name: String, on id: UUID, to target: UUID?) -> Bool {
-        if let space = store.space(id) { return act(name, onSpace: space) }
+        if let space = store.space(id) {
+            if let press = DesktopSpaceMenu.Press(name) { return act(press, on: space, to: target) }
+            return name == "moveTo" ? target.map { moveBlankWindow(toSpace: $0) } ?? false : act(name, onSpace: space)
+        }
         guard let item = store.item(id) else { return false }
         let tab = item.tab
         switch name {

@@ -23,7 +23,11 @@ export interface Space extends IconOf {
   /** Its profile's id; none: Default. */
   profile?: string;
   favoritesList: string; pinnedList: string; todayList: string; favorites: Row[]; pinned: Row[]; today: Row[];
+  menu?: SpaceMenuState; headerHidden?: boolean;
 }
+/** The rows of the space's menu wherever it opens (Shell+SpaceMenu.swift), and its Search Engine: `engine`, or `usual`. */
+export interface SpaceMenuState { header: string[][]; dock: string[][]; library: string[][]; usual: string; engine?: string; engines: { keyword: string; name: string }[] }
+export interface MoveTarget extends IconOf { id: string; title: string }
 export interface Profile { id?: string; name: string }
 /** Create a new Profile, or with `change` the space's. `note`: the line under the name, its middle bold. */
 export interface ProfileDialogState { change: boolean; space?: string; note: string[] }
@@ -129,6 +133,12 @@ export interface ShellState {
   /** Goes up with each Expand: the page swells and settles. */
   pops: number;
   back: boolean; forward: boolean; loading: boolean;
+  /** Hide Space Header, with one space: its icon goes too. */
+  hidesDock?: boolean;
+  /** Folders are cards, and called groups. */
+  cards?: boolean;
+  /** Where a Blank Window's tabs can move. */
+  moveTo?: MoveTarget[];
 }
 export interface Place { x: number; y: number; width: number; height: number }
 export interface BarItem { kind: "back" | "forward" | "reload" | "extension" | "toggleSidebar" | "sites" | "addSplit" | "options" | "close" | "none"; enabled: boolean; id?: string; onHover: boolean }
@@ -193,6 +203,8 @@ export type Command =
   | { do: "dialog"; n: number; title?: string }
   /** Space `id` takes the profile `title`; none: Default. */
   | { do: "setProfile"; id: string; title?: string }
+  /** Space `id` searches with the engine whose keyword is `title`; none: the usual one. */
+  | { do: "spaceEngine"; id: string; title?: string }
   | { do: "newProfile"; title: string; ids: string[] }
   | { do: "profileDialog"; on: boolean; id?: string }
   | { do: "downloadsOpen" | "siteControls"; on: boolean }

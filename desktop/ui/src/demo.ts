@@ -19,7 +19,9 @@ const theme = (): ThemeEditorState => ({
 let made = 0;
 const row = (title: string, url?: string, children?: Row[]): Row =>
   ({ id: `row-${++made}`, title, url, folder: children !== undefined, children: children ?? [], expanded: children !== undefined });
-const lists = (id: string) => ({ favoritesList: `${id}-favorites`, pinnedList: `${id}-pinned`, todayList: `${id}-today` });
+const menuRows = (card = false) => [["changeIcon", "rename", "editTheme", "setProfile", "searchEngine"], ["newFolder"], ["export"], ...(card ? [] : [["manageSpaces"]]), ["delete"]];
+const spaceMenu = () => ({ header: menuRows(), dock: menuRows(), library: menuRows(true), usual: "Default (Google)", engines: [{ keyword: "google.com", name: "Google" }, { keyword: "duckduckgo.com", name: "DuckDuckGo" }] });
+const lists = (id: string) => ({ favoritesList: `${id}-favorites`, pinnedList: `${id}-pinned`, todayList: `${id}-today`, menu: spaceMenu() });
 
 export function demoHost(): Host {
   const first: Space = {
@@ -237,7 +239,8 @@ export function demoHost(): Host {
         case "focusSpace": state.focusedSpace = command.id; break;
         case "moveItem": { const to = listOf(command.url), r = to && take(command.id); if (r) to.splice(command.n ?? to.length, 0, r); break; }
         case "act":
-          if (command.title === "rename") state.renaming = command.id;
+          if (command.title === "rename" || command.title === "header.rename") state.renaming = command.id;
+          else if (command.title.endsWith(".editTheme")) state.theme = theme();
           else if (command.title === "addSplitView" || command.title === "openInSplit") { if (command.title === "openInSplit") join(command.id, space.selectedTab!, false); else perform("addSplitView"); }
           else if (command.title === "separate") unsplit(command.id, true);
           else if (command.title === "separateAll") for (const c of all(space.today).find((r) => r.id === command.id)?.children.slice(1) ?? []) unsplit(c.id, true);
@@ -250,6 +253,7 @@ export function demoHost(): Host {
           if (r && command.title) r.title = command.title;
           break;
         }
+        case "spaceEngine": { const s = state.spaces.find((x) => x.id === command.id); if (s?.menu) { if (command.title) s.menu.engine = command.title; else delete s.menu.engine; } break; }
         case "switcherHover": if (state.switcher) state.switcher.selected = command.n; break;
         case "switcherPick": here().selectedTab = state.switcher?.cards[command.n]?.id ?? here().selectedTab; delete state.switcher; break;
         case "switcherCancel": delete state.switcher; break;

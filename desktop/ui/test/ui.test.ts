@@ -531,10 +531,72 @@ describe("the window", () => {
   });
 
   it("an incognito window has no spaces to go to, no + and a dark bar", () => {
-    retell((s) => ({ ...s, incognito: true, standalone: true, spaces: [s.spaces[0]!] }));
+    const rows = [["changeIcon", "rename", "editTheme", "searchEngine"], ["newFolder"]];
+    retell((s) => ({ ...s, incognito: true, standalone: true, spaces: [{ ...s.spaces[0]!, menu: { ...s.spaces[0]!.menu!, header: rows } }] }));
     expect(document.querySelectorAll("footer .space, footer .add")).toHaveLength(0);
     menuOn("h1");
-    expect([...document.querySelectorAll("[role=menuitem]")].map((e) => e.textContent!.trim())).toEqual(["Change Space Icon…", "Rename Space…", "Edit Theme Color…", "New Folder"]);
+    expect([...document.querySelectorAll("[role=menuitem]")].map((e) => e.textContent!.trim())).toEqual(["Change Space Icon…", "Rename Space…", "Edit Theme Color…", "Search Engine", "New Folder"]);
+  });
+
+  const items = (within = "") => [...document.querySelectorAll<HTMLButtonElement>(`${within} [role=menuitem]`)].map((e) => e.textContent!.trim());
+  it("a space's menu is the Mac's, and says where it was opened", () => {
+    menuOn("h1");
+    expect(items()).toEqual(["Change Space Icon…", "Rename Space…", "Edit Theme Color…", "Set Profile", "Search Engine", "New Folder", "Export “Studio” into Folder", "Manage Spaces…", "Delete Space"]);
+    choose("Rename Space…");
+    expect(sent).toContainEqual({ do: "act", id: "studio", title: "header.rename" });
+    menuOn("nav .rest"); choose("Rename Space…");
+    expect(sent).toContainEqual({ do: "act", id: "studio", title: "list.rename" });
+    menuOn("footer .space:last-child"); choose("New Folder");
+    expect(sent).toContainEqual({ do: "act", id: "nuit", title: "dock.newFolder" });
+    menuOn("h1"); choose("Export “Studio” into Folder");
+    const spaces = [...document.querySelectorAll<HTMLButtonElement>(".under [role=menuitem]")];
+    expect(spaces.map((e) => [e.textContent!.trim(), e.disabled])).toEqual([["🎨Studio", true], ["🌙Nuit", false]]);
+    spaces[1]!.click(); flushSync();
+    expect(sent).toContainEqual({ do: "act", id: "studio", title: "header.export", url: "nuit" });
+  });
+
+  it("a space picks its search engine, or goes back to the usual one", () => {
+    const open = () => { menuOn("h1"); choose("Search Engine"); };
+    open();
+    expect(items(".under")).toEqual(["Default (Google)✓", "Google", "DuckDuckGo"]);
+    choose("DuckDuckGo");
+    expect(sent).toContainEqual({ do: "spaceEngine", id: "studio", title: "duckduckgo.com" });
+    open();
+    expect(items(".under")).toEqual(["Default (Google)", "Google", "DuckDuckGo✓"]);
+    choose("Default (Google)");
+    expect(sent).toContainEqual({ do: "spaceEngine", id: "studio" });
+  });
+
+  it("a long name keeps 24 characters in a menu, all of it in its tip", () => {
+    const name = "Home".repeat(8);
+    retell((s) => ({ ...s, cards: true, spaces: [{ ...s.spaces[0]!, title: name }, s.spaces[1]!] }));
+    menuOn("h1");
+    const row = [...document.querySelectorAll("[role=menuitem]")].find((e) => e.textContent!.startsWith("Export"))!;
+    expect([row.textContent!.trim(), row.getAttribute("title")]).toEqual([`Export “${"Home".repeat(6)}…” into Group`, `Export “${name}” into Group`]);
+    expect(items()).toContain("New Group");
+  });
+
+  it("hides the space's name, and its icon with one space, but keeps the menu", () => {
+    const hidden = (s: ShellState): ShellState => { const one = s.spaces[0]!; return { ...s, hidesDock: true, spaces: [{ ...one, favorites: [], headerHidden: true, menu: { ...one.menu!, header: [["rename"], ["manageSpaces", "showSpaceHeader"], ["delete"]] } }] }; };
+    retell(hidden);
+    expect(document.querySelector("h1")).toBeNull();
+    expect(document.querySelectorAll("footer .space")).toHaveLength(0);
+    expect(document.querySelector("nav")!.className).toContain("bare");
+    menuOn("nav .rest");
+    expect(items()).toEqual(["Rename Space…", "Manage Spaces…", "Show Space Header", "Delete Space"]);
+    choose("Show Space Header");
+    expect(sent).toContainEqual({ do: "act", id: "studio", title: "list.showSpaceHeader" });
+  });
+
+  it("a Blank Window's header has only Move to…, which names the spaces", () => {
+    retell((s) => ({ ...s, standalone: true, focusedSpace: "own", moveTo: s.spaces.map(({ id, title, emoji }) => ({ id, title, emoji })), spaces: [{ ...s.spaces[0]!, id: "own", title: "This Window", emoji: "", favorites: [], pinned: [] }] }));
+    expect(document.querySelector("h1")!.textContent!.replace(/\s+/g, " ").trim()).toBe("This WindowMove to…");
+    document.querySelector<HTMLElement>("h1 .moveTo")!.click(); flushSync();
+    expect(items()).toEqual(["🎨Studio", "🌙Nuit"]);
+    choose("🌙Nuit");
+    expect(sent).toContainEqual({ do: "act", id: "own", title: "moveTo", url: "nuit" });
+    menuOn("nav .rest");
+    expect(items()).toEqual(["🎨Studio", "🌙Nuit"]);
   });
 
   it("tells the engine the page's place at once, and again only when it moves", () => {

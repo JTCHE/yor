@@ -58,7 +58,7 @@
       <div class="ground" style:background={space.palette.ground}>
         {#if space.palette.grain}<i style:background-image="url(./grain/{space.palette.grain.texture}.png)" style:opacity={space.palette.grain.opacity} style:mix-blend-mode={space.palette.grain.blend}></i>{/if}
       </div>
-      <header class={{ dark: space.palette.dark }} role="presentation" oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(space, shell.spaces, false, "card"), e.clientX, e.clientY); }}>
+      <header class={{ dark: space.palette.dark }} role="presentation" oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(space, shell, "library"), e.clientX, e.clientY); }}>
         <span class="emoji" data-icon="card {space.id}"><SpaceIcon icon={space} size={13} /></span>
         {#if naming === space.id}<Rename id={space.id} title={space.title} send={(c) => { naming = undefined; send(c); }} />
         {:else}<button class="name" onclick={() => (naming = space.id)}>{space.title}</button>{/if}
@@ -71,7 +71,7 @@
         <div class="rest" role="presentation" ondragover={(e) => overEnd(e, space.todayList, `rest-${space.id}`, space.today.length)}></div>
       </nav>
       <button class="move" aria-label="Drag to Reorder Space" title="Drag to Reorder Space" onpointerdown={(e) => hold(e, space.id, at)}><Icon name="reorder" /></button>
-      <button class="more" aria-label="{space.title} options" onclick={(e) => open(spaceMenu(space, shell.spaces, false, "card"), e.clientX, e.clientY)}><Icon name="more" /></button>
+      <button class="more" aria-label="{space.title} options" onclick={(e) => open(spaceMenu(space, shell, "library"), e.clientX, e.clientY)}><Icon name="more" /></button>
     </section>
   {/each}
   <button class="plus" aria-label="New Space" title="New Space" style:left="{cardX(shell.spaces.length) - C.gap + C.plusGap}px" onclick={() => send({ do: "perform", title: "newSpace" })}><Icon name="plus" line={1.8} /></button>

@@ -74,6 +74,12 @@ public struct DesktopDialog: Equatable, Sendable {
         .init(title: TabRenameDialog.title, actions: TabRenameDialog.actions, icon: .none, input: name, top: 54.5, inputSpacing: 24, buttonSpacing: 21.5)
     }
 
+    /// MainWindowController.showRenameSpaceDialog.
+    public static func renameSpace(_ name: String) -> DesktopDialog {
+        .init(title: SpaceRenameDialog.title(name), actions: SpaceRenameDialog.actions, icon: .none, input: name, requiresInput: true,
+              top: 54.5, inputSpacing: 24, buttonSpacing: 21.5)
+    }
+
     /// ProfilesPane.rename.
     public static func renameProfile(_ name: String) -> DesktopDialog {
         .init(title: "Rename your Profile", message: "This won’t affect the names of any of the Spaces associated with this Profile.",

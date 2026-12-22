@@ -8,10 +8,8 @@ extension Shell {
     func run(theme command: ShellCommand) -> Bool {
         switch command.do {
         case .openTheme:
-            guard let id = command.id, let space = store.space(id) else { return false }
-            closeTheme()
-            themeEditor = (id, DesktopThemeEditor(theme: space.theme, forcedDark: forcedDark,
-                                                  lastPage: UserDefaults.standard.integer(forKey: Self.pageKey)))
+            guard let space = command.id.flatMap(store.space) else { return false }
+            openTheme(of: space)
         case .closeTheme: closeTheme()
         case .theme:
             guard var open = themeEditor, let action = Self.action(command), open.editor.run(action) else { return false }
@@ -24,6 +22,12 @@ extension Shell {
         default: return false
         }
         return true
+    }
+
+    func openTheme(of space: Space) {
+        closeTheme()
+        themeEditor = (space.id, DesktopThemeEditor(theme: space.theme, forcedDark: forcedDark,
+                                                    lastPage: UserDefaults.standard.integer(forKey: Self.pageKey)))
     }
 
     func closeTheme() {

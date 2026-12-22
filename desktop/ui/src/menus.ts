@@ -1,11 +1,17 @@
 // The sidebar's menus, in the Mac's order and words (SidebarMenus.swift). What isn't here yet has no row.
-import type { Command, Download, PaneMenuRow, PaneState, Profile, Row, Space } from "./host";
+import type { Command, Download, IconOf, PaneMenuRow, PaneState, Row, ShellState, Space } from "./host";
 
-export type MenuItem = { title: string; run?: Command; off?: boolean; on?: boolean; note?: true; /** Opens the icon picker at what shows this one's icon: in the dock, a card or the sidebar. */ icon?: { id: string; at: "sidebar" | "dock" | "card" }; under?: MenuItem[] } | "line";
+export type MenuItem = { title: string; run?: Command; off?: boolean; on?: boolean; note?: true; /** Opens the icon picker at what shows this one's icon: in the dock, a card or the sidebar. */ icon?: { id: string; at: "sidebar" | "dock" | "card" }; /** A space's own, before its name. */ space?: IconOf; /** All of a name cut short. */ tip?: string; under?: MenuItem[] } | "line";
 
 const act = (id: string, title: string, url?: string): Command => ({ do: "act", id, title, ...(url ? { url } : {}) });
+/** SpaceMenuTitle: a space's name keeps 24 characters in a menu, whatever is around it. */
+function named(name: string, before = "", after = ""): { title: string; tip?: string } {
+  const all = [...name], title = before + (all.length > 24 ? `${all.slice(0, 24).join("")}…` : name) + after;
+  return all.length > 24 ? { title, tip: before + name + after } : { title };
+}
+const spaceRow = (s: IconOf & { title: string }, run: Command, off = false): MenuItem => ({ ...named(s.title), space: { emoji: s.emoji, symbol: s.symbol, image: s.image, tinted: s.tinted }, off, run });
 const moves = (id: string, spaces: Space[], here: string): MenuItem[] => spaces.length < 2 ? [] : [{
-  title: "Move to", under: spaces.map((s) => ({ title: `${s.emoji} ${s.title}`.trim(), off: s.id === here, run: act(id, "moveToSpace", s.id) })) }];
+  title: "Move to", under: spaces.map((s) => spaceRow(s, act(id, "moveToSpace", s.id), s.id === here)) }];
 
 /** A pane's Split View Options, told by the shell. */
 export function paneMenu(pane: PaneState): MenuItem[] {
@@ -74,17 +80,28 @@ export function folderMenu(row: Row, space: Space, spaces: Space[]): MenuItem[] 
   ];
 }
 
-/** `alone`: an incognito or Blank Window's space (SpaceMenuLayout), beside no others. */
-export const spaceMenu = (space: Space, spaces: Space[], alone = false, at: "sidebar" | "dock" | "card" = "sidebar", profiles: Profile[] = []): MenuItem[] => alone ? [
-  { title: "Change Space Icon…", icon: { id: space.id, at } }, { title: "Rename Space…", run: act(space.id, "rename") }, { title: "Edit Theme Color…", run: { do: "openTheme", id: space.id } }, "line",
-  { title: "New Folder", run: act(space.id, "newFolder") },
-] : [
-  { title: "Change Space Icon…", icon: { id: space.id, at } }, { title: "Rename Space…", run: act(space.id, "rename") }, { title: "Edit Theme Color…", run: { do: "openTheme", id: space.id } }, "line",
-  { title: "Set Profile", under: [...profiles.map((p): MenuItem => ({ title: p.name, on: p.id === space.profile, run: { do: "setProfile", id: space.id, ...(p.id ? { title: p.id } : {}) } })), "line",
-    { title: "New Profile…", run: { do: "profileDialog", on: true, id: space.id } }] }, "line",
-  { title: "New Folder", run: act(space.id, "newFolder") }, { title: "New Space…", run: { do: "perform", title: "newSpace" } }, "line",
-  { title: "Delete Space…", off: spaces.length < 2, run: act(space.id, "delete") },
-];
+/** SpaceMenu.add, the rows told by the shell (SpaceMenuLayout). `at`: "list" is the empty part under the tabs. In a Blank Window it is "Move to…"'s. */
+export function spaceMenu(space: Space, shell: Pick<ShellState, "spaces" | "profiles" | "cards" | "standalone" | "moveTo">, at: "header" | "list" | "dock" | "library" = "header"): MenuItem[] {
+  if (shell.moveTo) return shell.moveTo.map((s) => spaceRow(s, act(space.id, "moveTo", s.id)));
+  const menu = space.menu, press = (item: string, url?: string) => act(space.id, `${at}.${item}`, url);
+  if (!menu) return [];
+  const rows: Record<string, () => MenuItem> = {
+    changeIcon: () => ({ title: "Change Space Icon…", icon: { id: space.id, at: at === "dock" ? at : at === "library" ? "card" : "sidebar" } }),
+    rename: () => ({ title: "Rename Space…", run: press("rename") }),
+    editTheme: () => ({ title: "Edit Theme Color…", run: press("editTheme") }),
+    setProfile: () => ({ title: "Set Profile", under: [...(shell.profiles ?? []).map((p): MenuItem => ({ title: p.name, on: p.id === space.profile, run: { do: "setProfile", id: space.id, ...(p.id ? { title: p.id } : {}) } })), "line",
+      { title: "New Profile…", run: { do: "profileDialog", on: true, id: space.id } }] }),
+    searchEngine: () => ({ title: "Search Engine", under: [{ title: menu.usual, on: !menu.engine, run: { do: "spaceEngine", id: space.id } }, "line",
+      ...menu.engines.map((e): MenuItem => ({ title: e.name, on: e.keyword === menu.engine, run: { do: "spaceEngine", id: space.id, title: e.keyword } }))] }),
+    newFolder: () => ({ title: shell.cards ? "New Group" : "New Folder", off: !!shell.cards && shell.standalone, run: press("newFolder") }),
+    export: () => ({ ...named(space.title, "Export “", `” into ${shell.cards ? "Group" : "Folder"}`), under: shell.spaces.map((s) => spaceRow(s, press("export", s.id), s.id === space.id)) }),
+    manageSpaces: () => ({ title: "Manage Spaces…", run: press("manageSpaces") }),
+    hideSpaceHeader: () => ({ title: "Hide Space Header", run: press("hideSpaceHeader") }),
+    showSpaceHeader: () => ({ title: "Show Space Header", run: press("showSpaceHeader") }),
+    delete: () => ({ title: "Delete Space", off: shell.spaces.length < 2, run: press("delete") }),
+  };
+  return (at === "dock" || at === "library" ? menu[at] : menu.header).flatMap((group, i) => [...(i ? ["line" as const] : []), ...group.flatMap((r) => rows[r]?.() ?? [])]);
+}
 
 export const createMenu = (space: Space, alone = false): MenuItem[] => [
   ...(alone ? [] : [{ title: "New Space…", run: { do: "perform", title: "newSpace" } } as MenuItem]), { title: "New Folder", run: act(space.id, "newFolder") },

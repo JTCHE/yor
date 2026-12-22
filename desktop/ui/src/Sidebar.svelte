@@ -115,13 +115,15 @@
             {/each}
           </div>
         {/if}
-        <h1 oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(space, shell.spaces, shell.standalone, "sidebar", shell.profiles), e.clientX, e.clientY); }}>
+        {#if shell.moveTo}<h1 class="blank" oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(space, shell), e.clientX, e.clientY); }}>
+          <span class="name">{space.title}</span><button class="moveTo" onclick={(e) => open(spaceMenu(space, shell), e.clientX, e.clientY)}>Move to…</button>
+        </h1>{:else if !space.headerHidden}<h1 oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(space, shell), e.clientX, e.clientY); }}>
           <span class="emoji" data-icon="sidebar {space.id}"><SpaceIcon icon={space} size={13} /></span>
           {#if shell.renaming === space.id}<Rename id={space.id} title={space.title} {send} />{:else}
             <button class="name" onclick={() => send(space.pinned.length ? { do: "act", id: space.id, title: "togglePinned" } : { do: "act", id: space.id, title: "rename" })}>{space.title}</button>{/if}
-          <button class="more" aria-label="Space menu" onclick={(e) => open(spaceMenu(space, shell.spaces, shell.standalone, "sidebar", shell.profiles), e.clientX, e.clientY)}><Icon name="more" /></button>
-        </h1>
-        <nav aria-label={space.title}>
+          <button class="more" aria-label="Space menu" onclick={(e) => open(spaceMenu(space, shell), e.clientX, e.clientY)}><Icon name="more" /></button>
+        </h1>{/if}
+        <nav class={{ bare: space.headerHidden && !space.favorites.length }} aria-label={space.title}>
           {#each space.pinned as row, i (row.id)}<TabRow {row} selected={space.selectedTab} pinned list={space.pinnedList} index={i} renaming={shell.renaming} ring={shell.ring} {send} {menu} />{/each}
           <div class={["line", { target: drag.over?.row === "line" }]} role="presentation" ondragover={(e) => overEnd(e, space.pinnedList, "line", space.pinned.length)}>
             <hr />{#if space.today.length}<button aria-label="Clear Today" onclick={() => send({ do: "act", id: space.id, title: "clearToday" })}><Icon name="down" size={12} line={1.5} />Clear</button>{/if}
@@ -129,7 +131,7 @@
           <button class={["new", { active: shell.bar && !shell.bar.push.text, ringed: shell.ring === "newTab" }]} onclick={() => perform("newTab")}><Icon name="plus" line={1.5} />New Tab</button>
           {#each space.today as row, i (row.id)}<TabRow {row} selected={space.selectedTab} pinned={false} list={space.todayList} index={i} renaming={shell.renaming} ring={shell.ring} {send} {menu} />{/each}
           <div class="rest" role="presentation" ondragover={(e) => overEnd(e, space.todayList, "rest", space.today.length)}
-            oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(space, shell.spaces, shell.standalone, "sidebar", shell.profiles), e.clientX, e.clientY); }}></div>
+            oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(space, shell, "list"), e.clientX, e.clientY); }}></div>
         </nav>
       </section>
     {/key}
@@ -140,9 +142,9 @@
   <footer>
     <LibraryButton bind:node={library} dark={space.palette.dark} press={() => shell.downloads.progress === undefined ? send({ do: "library", title: "open" }) : send({ do: "library", title: "show", url: "downloads" })}>{#if shell.downloads.progress !== undefined}<span class="bin" transition:fade={{ duration: 200 }}><DownloadBadge progress={shell.downloads.progress} /></span>{/if}</LibraryButton>
     <div class="dock">
-      {#each shell.standalone ? [] : shell.spaces as s (s.id)}
+      {#each shell.standalone || shell.hidesDock ? [] : shell.spaces as s (s.id)}
         <button class={["space", { current: s.id === space.id, dot: !s.emoji && !s.symbol && !s.image, dark: space.palette.dark }]} data-icon="dock {s.id}" title={s.title} aria-label={s.title}
-          oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(s, shell.spaces, false, "dock", shell.profiles), e.clientX, e.clientY, true); }}
+          oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(s, shell, "dock"), e.clientX, e.clientY, true); }}
           onclick={() => send({ do: "focusSpace", id: s.id })}>{#if s.emoji || s.symbol || s.image}<SpaceIcon icon={s} size={11} picture={16} />{/if}</button>
       {/each}
     </div>
@@ -195,7 +197,16 @@
   /* [SpaceHeaderView] the icon's centre at 18.25, the name at 36, 13 pt semibold. */
   h1 { position: relative; display: flex; align-items: center; flex: none; height: var(--rowHeight); margin: 0; padding: 0 6.5px 0 36px; border-radius: 12px; font-size: var(--spaceNameSize); font-weight: 600; color: var(--sectionTitle); transition: background 0.15s; }
   h1:hover { background: var(--hover); }
+  /* [BlankHeader] 5 pt higher and its tabs 1.5 pt closer; "Move to…" ends 15 pt in, while the pointer is over the sidebar. */
+  h1.blank { padding: 0 15px 0 8px; margin: -5px 0 -1.5px; }
+  h1.blank:hover { background: none; }
+  .moveTo { position: relative; z-index: 0; display: none; font-size: 11px; font-weight: 500; color: var(--secondary); }
+  aside:hover .moveTo, .moveTo:focus-visible { display: block; }
+  .moveTo:active::before { content: ""; position: absolute; z-index: -1; inset: 50% -12.5px auto -11px; height: 27.5px; translate: 0 -50%; border-radius: 8px; background: var(--hover); }
+  /* [SpaceColumnView.place] under the address, with neither favorites nor a header. */
+  nav.bare { margin-top: -3px; }
   .emoji { position: absolute; left: 18.25px; translate: -50% 0; font-size: 14px; }
+  .blank .name { height: auto; }
   .name { flex: 1; min-width: 0; height: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .more { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; opacity: 0; }
   h1:hover .more, .more:focus-visible { opacity: 1; }
