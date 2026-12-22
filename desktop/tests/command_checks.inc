@@ -9,6 +9,23 @@ void Answered(const std::string& text) {
 }
 
 
+// Help > Troubleshooting, and About's version.
+void Troubleshooting() {
+  Expect(Has("\"exportDiagnostics\"") && Has("\"revealData\"") && Has("\"copyAppInfo\""), "Help > Troubleshooting has the Mac's rows");
+  Expect(Send(R"({"do":"engineVersion","title":"159.0.1.2"})"), "the engine says its version");
+  orders.clear();
+  Expect(Perform("copyAppInfo") && Has("Copied Cra Info!") && Copied("\\nChromium 159.0.1.2\\n"), "Copy Cra Info");
+  orders.clear();
+  Expect(Perform("revealData") && orders.find("\"do\":\"showFile\"") != std::string::npos, "Reveal Cra Data shows its folder");
+  Expect(Send(R"({"do":"openSettings","title":"about"})") && Has("Chromium 159.0.1.2") && Send(R"({"do":"setSetting","title":"about","url":""})") && Has("Cra version copied to clipboard") &&
+         Copied(" \u00b7 Chromium 159.0.1.2"), "a click on the version copies it");
+  Expect(Send(R"({"do":"closeSettings"})"), "closed");
+  orders.clear();
+  // A zip starts with PK\3\4.
+  Expect(Perform("exportDiagnostics") && orders.find("\"do\":\"saveFile\"") != std::string::npos && orders.find("\"n\":3") != std::string::npos && orders.find("\"UEsDB") != std::string::npos &&
+         orders.find("Cra Diagnostics 2") != std::string::npos, "Export Diagnostics… offers a zip");
+}
+
 void PageCommands() {
   Tab("Quoted");
   orders.clear();
@@ -114,6 +131,7 @@ void AliasList() {
 
 void Commands() {
   PageCommands();
+  Troubleshooting();
   PinnedAway();
   SomeWindows();
   BarsRow();

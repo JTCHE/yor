@@ -2349,6 +2349,12 @@
 "Replace this screenshot with the live website?" = "Remplacer cette capture par le site en direct ?";
 "See an up-to-date, interactive view of whatever you've captured. This does not work on all sites. You can always flip back to the screenshot from this menu." = "Affichez une vue à jour et interactive de ce que vous avez capturé. Cela ne fonctionne pas sur tous les sites. Vous pouvez revenir à la capture à tout moment depuis ce menu.";
 
+/* Diagnostics.swift, SystemPages.swift */
+"Export Diagnostics…" = "Exporter le diagnostic…";
+"Copied Cra Info!" = "Infos de Cra copiées !";
+"Copy the Cra version" = "Copier la version de Cra";
+"Cra version copied to clipboard" = "Version de Cra copiée";
+
 /* EaselToolbar.swift, EaselSizePill.swift */
 "Easel" = "Easel";
 "Share Easel…" = "Partager l’easel…";

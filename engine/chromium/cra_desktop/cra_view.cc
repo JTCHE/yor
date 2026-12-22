@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "base/auto_reset.h"
+#include "base/base64.h"
 #include "base/containers/fixed_flat_map.h"
 #include "base/functional/bind.h"
 #include "base/json/json_reader.h"
@@ -1296,7 +1297,12 @@ void CraView::RunOrder(const std::string& json) {
   } else if (*verb == "stayOnTop") {
     GetWidget()->SetZOrderLevel(run->FindInt("n").value_or(0) == 1 ? ui::ZOrderLevel::kFloatingWindow : ui::ZOrderLevel::kNormal);
   } else if (const std::string* name = run->FindString("title"); *verb == "saveFile" && text && name) {
-    SaveFile(model_->profile(), GetWidget()->GetNativeWindow(), *name, *text, run->FindInt("n").value_or(0) == 1);
+    // 1: and shows it in its folder; 2: `text` is base64.
+    const int how = run->FindInt("n").value_or(0);
+    std::string bytes = *text;
+    if (!(how & 2) || base::Base64Decode(*text, &bytes)) {
+      SaveFile(model_->profile(), GetWidget()->GetNativeWindow(), *name, std::move(bytes), how & 1);
+    }
   } else if (*verb == "pickFile") {
     PickFile(model_->profile(), GetWidget()->GetNativeWindow(),
              base::BindOnce(

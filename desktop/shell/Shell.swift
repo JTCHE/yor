@@ -80,6 +80,8 @@ struct ShellCommand: Decodable {
         case importing, historyTaken, credentialsTaken
         /// From the engine: whether Cra opens the links of other programs.
         case defaultBrowser
+        /// From the engine as it starts: its version in `title`.
+        case engineVersion
         /// Shell+Commands.swift. From the engine: the window is there, `on` when one can stay over others, and the clipboard's `text`, `on` with the
         /// keys in a field. Then Essential Keyboard Shortcuts' window, closed or with `title` "all".
         case windowMade, clipboard, essentials, address
@@ -799,6 +801,7 @@ final class Shell {
         case .quickActions: return run(quickActions: command)
         case .address: return run(address: command)
         case .importing: return run(importing: command)
+        case .engineVersion: shared.engineVersion = command.title
         case .defaultBrowser:
             shared.isDefaultBrowser = command.on == true
             shared.knowsDefaultBrowser = true

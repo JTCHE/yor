@@ -149,6 +149,21 @@ import Testing
         #expect(b.run("type", text: "x", item: id, longest: 1, height: 1) == nil)
     }
 
+    /// The box left says it is done after the next one has the keyboard: that one goes on.
+    @Test func aTextLeftDoesNotEndTheNextOne() throws {
+        let b = Board()
+        b.run("press", 200, 300, clicks: 2)
+        let first = try #require(b.typing)
+        b.run("type", text: "one", item: first, longest: 9, height: 26)
+        b.run("press", 200, 600, clicks: 2)
+        let second = try #require(b.typing)
+        #expect(second != first)
+        b.run("finish", item: first)
+        #expect(b.typing == second)
+        b.run("finish", item: second)
+        #expect(b.typing == nil)
+    }
+
     /// Opening one from a Mac writes nothing: only the person's changes do.
     @Test func measuringATextIsNoChange() throws {
         let b = Board([Easel.newText(at: .init(200, 200))]), id = b.document.items[0].id

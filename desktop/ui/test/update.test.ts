@@ -7,6 +7,17 @@ const ready: UpdateState = {
   plain: { title: "Remind me Later", action: "later" }, notes: ["One <b>thing</b>", "Another"],
 };
 
+describe("About", () => {
+  const w = theWindow();
+  it("has Cra's version, copied on a click, its engine and its folder", () => {
+    w.retell((s) => ({ ...s, settings: { page: "about", tab: "system", tabs: [{ id: "system", title: "System", first: "about", pages: [] }], sections: [{ rows: [{ id: "about", title: "Cra 0.1.0", detail: "Chromium 159.0.8154.113", value: "", button: "Copy the Cra version", note: "/home/me/Cra" }] }] } }));
+    const card = document.querySelector<HTMLElement>("[data-row=about]")!, version = card.querySelector("button")!;
+    expect([version.textContent, version.title, card.querySelector("small")!.textContent, card.textContent!.includes("Chromium 159.0.8154.113")]).toEqual(["Cra 0.1.0", "Copy the Cra version", "/home/me/Cra", true]);
+    version.click();
+    expect(w.last("setSetting")).toEqual({ do: "setSetting", title: "about", url: "" });
+  });
+});
+
 describe("updates", () => {
   const w = theWindow();
   const sheet = () => document.querySelector<HTMLElement>("[aria-label='Software Update']")!;

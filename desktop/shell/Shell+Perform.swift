@@ -21,6 +21,7 @@ extension Shell {
         "revealTab", "openLibrary", "showArchive", "viewMedia", "viewBoosts", "viewEasels", "newBoost", "newEasel", "manageSpaces", "newWindow", "newIncognitoWindow", "newBlankWindow",
         "promoteLittleWindow", "littleWindowOpenInMenu", "newLittleWindow", "closeLittleWindows", OpenTabInLittleWindow.action,
         "importData", "pictureInPicture", "pauseAllMedia", "newProfile", "changeProfile", "checkForUpdates",
+        "exportDiagnostics", "revealData", "copyAppInfo",
     ]
 
     /// Whether this app has the command yet: one that would do nothing isn't listed and leaves its keys to the page.
@@ -195,6 +196,11 @@ extension Shell {
         case "recentTab", "recentTabBackward", "recentTabAllSpaces", "recentTabAllSpacesBackward": cycleTabs(id, held: held)
         case "nextSpace": stepSpace(1)
         case "previousSpace": stepSpace(-1)
+        case "revealData": order("showFile", text: AppPaths.supportDir.path)
+        case "copyAppInfo":
+            order("copy", text: shared.diagnostics.info)
+            toast(L10n.tr("Copied Cra Info!"))
+        case "exportDiagnostics": exportDiagnostics()
         case "releaseNotes": store.createTab(url: "https://crabrowser.app/release-notes")
         case "languageSettings": store.createTab(url: BrowserLanguages.settingsPage)
         case "clearBrowsingData": store.createTab(url: BrowsingDataClear.pageURL)

@@ -88,3 +88,5 @@ desktop/shell/Shell+Easels.swift	Mozilla/5.0 (%@) AppleWebKit/537.36 (KHTML, lik
 desktop/shell/Shell+Easels.swift	User-Agent	a request’s header
 desktop/shell/Shell+Easels.swift	Windows NT 10.0; Win64; x64	a request’s header
 desktop/shell/Shell+Easels.swift	X11; Linux x86_64	a request’s header
+Packages/CraCore/Sources/CraCore/DesktopDiagnostics.swift	*	the diagnostics and the version a report has, read by who fixes it, in English as on the Mac
+desktop/shell/Shell+Troubleshooting.swift	diagnostics export started	a log line

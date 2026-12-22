@@ -11,6 +11,7 @@
   import Profiles from "./Profiles.svelte";
   import SearchEngines from "./SearchEngines.svelte";
   import SettingsArt from "./SettingsArt.svelte";
+  import mark from "../../../resources/brand/cra-mark@2x.png?url";
 
   let { settings, spaces = [], send }: { settings: SettingsState; spaces?: { id: string; title: string }[]; send: (c: Command) => void } = $props();
   const close = () => send({ do: "closeSettings" });
@@ -96,6 +97,10 @@
             <div class={["pictures", { lit: lit === r.id }]} data-row={r.id} role="radiogroup" aria-label={r.title}>{#each r.options ?? [] as o (o.value)}
               <button role="radio" aria-checked={o.value === r.value} aria-label={o.label} onclick={() => send({ do: "setSetting", title: r.id, url: o.value })}><i><SettingsArt name={o.value} /></i><b>{o.title}</b><small>{o.detail}</small></button>
             {/each}</div>
+          {:else if r.id === "about"}
+            <!-- SystemAboutPage's card: a click copies the version with its engine, for a report. -->
+            <div class={["about", { lit: lit === r.id }]} data-row={r.id}><img src={mark} alt="" width="48" height="48" />
+              <span><button title={r.button} aria-label="{r.title}: {r.button}" onclick={() => send({ do: "setSetting", title: r.id, url: "" })}>{r.title}</button><span>{r.detail}</span><small>{r.note}</small></span></div>
           {:else}
           <svelte:element this={r.button || r.buttons || r.note !== undefined ? "div" : "label"} class={["setting", { lit: lit === r.id }]} data-row={r.id}>
             <span><b class={{ dim: r.note !== undefined, failed: r.failed }}>{r.title}</b>{#if r.detail}<small>{r.detail}</small>{/if}</span>
@@ -250,6 +255,11 @@
   .over { margin: 0 0 6px 10px; font-size: 11px; font-weight: 400; color: var(--dim); }
   .card { margin-bottom: 20px; border-radius: 5.5px; background: light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.05)); box-shadow: inset 0 0 0 1px var(--line); }
   .body > .card:has(+ .card) { margin-bottom: 8px; }
+  .about { display: flex; align-items: center; gap: 14px; padding: 14px; }
+  .about img { flex: none; object-fit: contain; }
+  .about > span { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; font-size: 12px; color: var(--dim); }
+  .about button { padding: 0; border: 0; border-radius: 3px; background: none; font: 600 14px var(--font); color: light-dark(#000, #fff); cursor: pointer; }
+  .about small { font-size: 11px; overflow-wrap: anywhere; user-select: text; }
   .setting { display: flex; align-items: center; gap: 14px; margin: 0 10px; padding: 9px 0; }
   .setting:not(:first-child) { border-top: 1px solid var(--line); }
   .setting > span { flex: 1; min-width: 0; }

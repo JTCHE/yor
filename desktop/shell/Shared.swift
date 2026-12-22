@@ -68,6 +68,9 @@ final class Shared {
     var popupsAllowed: Set<UUID> = []
     /// What pages ask, and Chromium's secure DNS, with what it was just told to (Shell+Asks.swift).
     var pageAsks: [UUID: DesktopPageAsk] = [:]
+    @ObservationIgnored let started = Date()
+    /// Chromium's version, as the engine says it.
+    var engineVersion: String?
     var secureDNS: DesktopSecureDNS?
     /// The sites each profile lets open links, by its folder; what each page has taken (the screen, the pointer).
     var linkHandlers: [String: [LinkHandlerSites.Site]] = [:]

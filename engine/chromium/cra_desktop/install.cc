@@ -11,6 +11,9 @@
 #include "base/functional/bind.h"
 #include "base/files/file_path.h"
 #include "base/no_destructor.h"
+#include "base/json/json_writer.h"
+#include "base/values.h"
+#include "base/version_info/version_info.h"
 #include "build/build_config.h"
 #include "chrome/browser/chrome_browser_main_extra_parts.h"
 #include "chrome/browser/lifetime/application_lifetime_desktop.h"
@@ -71,6 +74,7 @@ class CraParts : public ChromeBrowserMainExtraParts {
       SetEaselLiveWindow(base::BindRepeating(&CraView::SeenWindow));
       // The live folders' requests are RunFetch's from here.
       ShellLibrary::Get().Send("", R"({"do":"fetches","on":true})");
+      ShellLibrary::Get().Send("", base::WriteJson(base::DictValue().Set("do", "engineVersion").Set("title", version_info::GetVersionNumber())).value_or("{}"));
       WatchMemory();
       InstallPictureControls(profile->GetPath());
       // The computer shuts down or the session ends: Chrome ends its process at once, without PostMainMessageLoopRun.

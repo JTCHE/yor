@@ -49,7 +49,8 @@ extension Shell {
         page == .profiles ? profileSections : withSecureDNS(DesktopSettings.sections(page, settings, listsInUse: page == .privacy ? BlockLists.shared.inUse : nil,
                                                                        toolbarKeys: bindings.action("toggleToolbar")?.primary.map { DesktopKeys.press(for: $0).display }, system: page == .general ? system : nil,
                                                                        browsers: page == .sync ? ImportSource.allCases.filter { !$0.kind.takesExportedFile && $0.isAvailable }.map(\.name) : [],
-                                                                       sync: page == .sync ? syncState : nil, updates: page == .about ? shared.updates.settings : nil))
+                                                                       sync: page == .sync ? syncState : nil, updates: page == .about ? shared.updates.settings : nil,
+                                                                       about: page == .about ? .init(cra: shared.diagnostics, folder: AppPaths.supportDir.path) : nil))
     }
 
     private var foundSettings: [DesktopSettings.Found] {
@@ -72,7 +73,7 @@ extension Shell {
     }
 
     /// The engine asks where, over this window. `reveal`: and shows the file in its folder.
-    private func save(_ text: String, as name: String, reveal: Bool) {
+    func save(_ text: String, as name: String, reveal: Bool) {
         // A test's, in place of the dialog, as on the Mac.
         if ProcessInfo.processInfo.environment["CRA_TEST_EXPORT_DATA"] == "1" {
             try? text.write(to: AppPaths.file("data-export.\((name as NSString).pathExtension)"), atomically: true, encoding: .utf8)
@@ -133,6 +134,9 @@ extension Shell {
         case .setSetting where command.title == "updates":
             guard let mode = command.url.flatMap(DesktopUpdate.Mode.init) else { return false }
             shared.updates.set(mode)
+        case .setSetting where command.title == "about":
+            order("copy", text: shared.diagnostics.line)
+            toast(L10n.tr("Cra version copied to clipboard"))
         case .setSetting where command.title == "checkForUpdates": perform("checkForUpdates")
         case .setSetting where command.title == "importData": perform("importData")
         case .setSetting where command.title == "exportSpaces": save(SidebarExport.bookmarksHTML(store), as: SidebarExport.fileName(), reveal: true)
