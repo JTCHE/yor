@@ -161,6 +161,21 @@ class MacPatches(unittest.TestCase):
         looks = re.search(r'chrome_paths_win\.cc.*?result->Append\(L\\"(\w+)\\"\)', text, re.S)
         self.assertEqual(puts[1], looks[1])
 
+    def test_the_engines_menus_measure_what_the_interfaces_do(self):
+        """A page's right click is Chrome's own menu: it has Menu.svelte's sizes and colours."""
+        text = (ROOT / "engine/chromium/apply-desktop.py").read_text()
+        menu = (ROOT / "desktop/ui/src/Menu.svelte").read_text()
+        for css, engine in (("border-radius: 10px", "corner_radius = auxiliary_corner_radius = 10;"), ("height: 24px", "minimum_text_item_height = 24;"),
+                            ("font-size: 13px", "DeriveWithSizeDelta(13 -"), ("light-dark(#2f7cf6, #2f6fe0)", "SkColorSetRGB(0x2F, 0x6F, 0xE0) : SkColorSetRGB(0x2F, 0x7C, 0xF6)"),
+                            ("light-dark(#1c1c1e, #ececec)", "SkColorSetRGB(0xEC, 0xEC, 0xEC) : SkColorSetRGB(0x1C, 0x1C, 0x1E)")):
+            self.assertIn(css, menu)
+            self.assertIn(engine, text)
+
+    def test_an_extensions_popup_has_the_panels_corners(self):
+        text = (ROOT / "engine/chromium/apply-desktop.py").read_text()
+        self.assertIn("border-radius: 12px", (ROOT / "desktop/ui/src/SiteControls.svelte").read_text())
+        self.assertRegex(text, r'extension_popup\.cc", .*set_use_round_corners\(true\);.*set_corner_radius\(12\);')
+
 
 if __name__ == "__main__":
     unittest.main()

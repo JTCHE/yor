@@ -199,15 +199,16 @@ The same sidebar, spaces and command bar, on a Chromium with Cra's own bridge. T
 
 | | Linux | Windows |
 |---|---|---|
-| State | Second alpha out | Second alpha out |
+| State | Third alpha out | Third alpha out |
 | Spaces, pinned tabs, folders, favorites, archive, command bar | ✅ | ✅ in the alpha |
 | Split View, Peek, Little Windows, Picture in Picture | ✅ approximate in places | ✅ in the alpha |
 | Extensions, ad blocking, downloads, incognito windows | ✅ | ✅ in the alpha |
 | Import from other browsers | ✅ | Arc, Dia, Chrome, Edge, Firefox and Zen; Zen's spaces may not all come |
 | Netflix, Disney+ and other DRM streaming | Not tried yet | Not tried yet |
 | Boosts, live folders, home page, Library's media | ✅ | ✅ in the alpha |
-| Easels, tab containers, captures, reader | Not yet | Not yet |
-| Automatic updates | The installer's: in the next alpha | AppImage and folder: in the next alpha. Packages are only told |
+| Interface in French | ✅ | ✅ in the alpha |
+| Easels, tab containers, captures, reader, translation | Not yet | Not yet |
+| Automatic updates | AppImage and folder, once releases are signed. Packages are only told | The installer's, once releases are signed |
 
 Alphas are on this fork's [releases page](https://github.com/dodolereporter/cra-windows-linux/releases), named
 `desktop-v…`: `.deb`, `.rpm`, an Arch package and an AppImage for Linux, and an installer for Windows. They are for testing: expect bugs,

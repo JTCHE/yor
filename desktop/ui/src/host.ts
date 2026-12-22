@@ -355,7 +355,8 @@ export type Command =
   | { do: "perform"; title: string }
   /** A row's menu (Shell+Menu.swift); `url` is the space it goes to. */
   | { do: "act"; id: string; title: string; url?: string }
-  | { do: "renameItem"; id: string; title?: string }
+  | { do: "renameItem"; id: string; title?: string; on?: boolean }
+  | { do: "takeKeys" }
   /** `url` is the list's or the folder's id. */
   | { do: "moveItem"; id: string; url: string; n?: number; /** With Alt held: a copy. */ on?: boolean }
   /** A link, text or file let go in the list `id`. */
