@@ -1813,6 +1813,7 @@ describe("dropping a row", () => {
     expect(spot("today", 3, 0.8)).toEqual({ list: "today", index: 4 });
     expect(spot("pinned", 1, 0.5, "folder")).toEqual({ list: "folder", index: 0, into: true });
     expect(spot("pinned", 1, 0.9, "folder")).toEqual({ list: "pinned", index: 2 });
+    expect(spot("pinned", 1, 0.9, "folder", true)).toEqual({ list: "folder", index: 0 });
   });
 });
 

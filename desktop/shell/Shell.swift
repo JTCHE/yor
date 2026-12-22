@@ -92,7 +92,7 @@ struct ShellCommand: Decodable {
         /// Rows picked with Ctrl and Shift (Shell+Picks.swift): `title` done to the picks from the row `id`.
         case picks
         /// Shell+Rows.swift: a link, text or file let go in the list `id`; the row `id` on the space `url`'s icon.
-        case dropLink, dropOnSpace
+        case dropLink, dropOnSpace, tearOff
     }
     var `do`: Verb
     var id: UUID?
@@ -654,6 +654,9 @@ final class Shell {
             guard let id = command.id, store.item(id) != nil, let into = command.url.flatMap(UUID.init), store.item(into) != nil else { return false }
             return drop(id, in: into, at: command.n, copying: command.on == true)
         case .dropLink: return drop(link: command)
+        case .tearOff:
+            guard let id = command.id, let x = command.x, let y = command.y else { return false }
+            return shared.tearOff(id, at: CGPoint(x: x, y: y), from: self)
         case .dropOnSpace:
             guard let id = command.id, store.item(id) != nil, let space = command.url.flatMap(UUID.init) else { return false }
             return drop(id, onSpace: space)

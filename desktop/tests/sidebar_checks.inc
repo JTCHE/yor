@@ -157,6 +157,16 @@ void ClearedToday() {
   Expect(Key('Z', kCtrl, kInterface) == 1 && In("today", "Pig") && In("today", "Quail"), "and Ctrl+Z has them all back");
 }
 
+// A tab let go outside the windows has one of its own: a Today tab goes, a pinned one leaves a copy.
+void TornOff() {
+  Expect(Send("{\"do\":\"windowFrame\",\"x\":40,\"y\":50,\"width\":900,\"height\":600,\"screen\":[0,0,1920,1080]}"), "it knows its place");
+  const std::string swan = Tab("Swan");
+  orders.clear();
+  Expect(Send("{\"do\":\"tearOff\",\"id\":\"" + swan + "\",\"x\":300,\"y\":300}") && In("today", "Swan") && !Ordered("newWindow"), "not over a window of Cra");
+  Expect(Send("{\"do\":\"tearOff\",\"id\":\"" + swan + "\",\"x\":1500,\"y\":700}") && !In("today", "Swan") && Ordered("newWindow"), "outside it goes to one of its own");
+  Expect(!Send("{\"do\":\"tearOff\",\"id\":\"" + swan + "\"}"), "but from a place");
+}
+
 void Sidebar() {
   PickedTabs();
   RowMenus();
@@ -164,4 +174,5 @@ void Sidebar() {
   Favourites();
   Groups();
   ClearedToday();
+  TornOff();
 }

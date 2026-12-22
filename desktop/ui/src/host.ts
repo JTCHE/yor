@@ -280,6 +280,10 @@ export type Command =
   /** `url` is the list's or the folder's id. */
   | { do: "moveItem"; id: string; url: string; n?: number; /** With Alt held: a copy. */ on?: boolean }
   /** A link, text or file let go in the list `id`. */
+  /** To the engine, which knows where the files let go are: each it opens is a `dropLink`. */
+  | { do: "dropFiles"; id: string; n: number }
+  /** A tab let go at a point of the screen that took nothing: a window of its own, but over a window of Cra. */
+  | { do: "tearOff"; id: string; x: number; y: number }
   | { do: "dropLink"; id: string; n?: number; url?: string; name?: string; text?: string; path?: string }
   /** The row `id` let go on the space `url`'s icon. */
   | { do: "dropOnSpace"; id: string; url: string }

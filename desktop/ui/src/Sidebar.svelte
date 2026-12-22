@@ -1,8 +1,10 @@
 <script lang="ts">
   import Address from "./Address.svelte";
+  import Dock from "./Dock.svelte";
   import DownloadBadge from "./DownloadBadge.svelte";
   import Downloads from "./Downloads.svelte";
   import Favicon from "./Favicon.svelte";
+  import { markRow } from "./drop";
   import { favoriteGrid } from "./favorites";
   import type { Command, Download, Row, ShellState, Space } from "./host";
   import { clickFavorite, clickHeader, hand } from "./hand.svelte";
@@ -19,7 +21,7 @@
   import { marks } from "./PluginMark.svelte";
   import Rename from "./Rename.svelte";
   import SpaceIcon from "./SpaceIcon.svelte";
-  import TabRow, { drag, endDrag, land, overEnd } from "./TabRow.svelte";
+  import TabRow, { arrives, departs, drag, endDrag, land, overEnd } from "./TabRow.svelte";
 
   let { shell, space, tab, width, pager, still, send, open, settled }: {
     shell: ShellState; space: Space; tab?: Row; width: number; pager: Pager; /** The Library uncovers it: it is there at once. */ still: boolean; send: (c: Command) => void;
@@ -84,6 +86,7 @@
     const on = shell.ring;
     (node?.querySelector("section:not([inert]) .ringed") ?? (on ? null : node?.querySelector("section:not([inert]) nav .row.selected")))?.scrollIntoView?.({ block: "nearest" });
   });
+  const findRow = (id: string) => { const all = (rows: Row[]): Row[] => rows.flatMap((r) => [r, ...all(r.children)]); return all(shell.spaces.flatMap((s) => [...s.favorites, ...s.pinned, ...s.today])).find((r) => r.id === id); };
   const gridOf = (s: Space) => favoriteGrid(s.favorites.length, width - 16, shell.favoritesPerRow, shell.stretchesFavorites);
   const tiles = (s: Space) => { const g = gridOf(s); return `grid-template-columns: repeat(${g.tracks}, 1fr)${g.gap === 8 ? "" : `; gap: ${g.gap}px`}${g.height ? `; --tileHeight: ${g.height}px` : ""}`; };
   const spans = (s: Space, i: number) => { const g = gridOf(s); return g.span > 1 || g.wide > 1 ? `span ${i < g.short ? g.span : g.wide}` : undefined; };
@@ -117,7 +120,7 @@
   {#if !shell.addressInBar}<Address {shell} {tab} {send} />{/if}
 
   <div class="column" bind:this={list}>
-  <div class={["spaces", { under: listOpen, moving: pager.moving }]} style:--list="{listed.length * 56 - 16}px" role="presentation" ondrop={(e) => land(e, send)} ondragover={(e) => { if (drag.id) e.preventDefault(); }}>
+  <div class={["spaces", { under: listOpen, moving: pager.moving }]} style:--list="{listed.length * 56 - 16}px" role="presentation" ondrop={(e) => land(e, send)} ondragovercapture={(e) => arrives(e, findRow)} ondragover={(e) => { if (drag.id) e.preventDefault(); }} ondragleave={departs}>
     {#each strip as { s: space, by } (space.id)}
       <section style={colours(space)} style:translate={by - pager.at ? `${(by - pager.at) * width}px` : undefined} inert={!!by}>
         {#if space.favorites.length || drag.id}
@@ -125,7 +128,7 @@
             style={tiles(space)}>
             {#each space.favorites as f, i (f.id)}
               <button class={{ selected: f.id === space.selectedTab, target: drag.over?.row === f.id, ringed: shell.ring === f.id }} title={f.title} aria-label={f.title} draggable="true" style:grid-column={spans(space, i)}
-                ondragstart={() => { drag.id = f.id; drag.from = space.favoritesList; drag.tab = f; }} ondragend={endDrag}
+                ondragstart={(e) => { if (e.dataTransfer) { markRow(e.dataTransfer, f.id); e.dataTransfer.effectAllowed = "copyMove"; } drag.id = f.id; drag.from = space.favoritesList; drag.tab = f; }} ondragend={endDrag}
                 ondragover={(e) => { if (!drag.id) return; e.preventDefault(); e.stopPropagation(); drag.over = { list: space.favoritesList, index: i, row: f.id, after: false }; }}
                 oncontextmenu={(e) => menu(e, f, true)} onclick={(e) => clickFavorite(e, f, send)}
                 onauxclick={(e) => { if (e.button === 1) send({ do: "act", id: f.id, title: "middleClick" }); }}><Favicon url={f.url} row={f} /></button>
@@ -161,13 +164,7 @@
 
   <footer>
     <LibraryButton bind:node={library} dark={space.palette.dark} press={() => shell.downloads.progress === undefined ? send({ do: "library", title: "open" }) : send({ do: "library", title: "show", url: "downloads" })}>{#if shell.downloads.progress !== undefined}<span class="bin" transition:fade={{ duration: 200 }}><DownloadBadge progress={shell.downloads.progress} /></span>{/if}</LibraryButton>
-    <div class="dock">
-      {#each shell.standalone || shell.hidesDock ? [] : shell.spaces as s (s.id)}
-        <button class={["space", { current: s.id === space.id, dot: !s.emoji && !s.symbol && !s.image, dark: space.palette.dark }]} data-icon="dock {s.id}" title={s.title} aria-label={s.title}
-          oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(s, shell, "dock"), e.clientX, e.clientY, true); }}
-          onclick={() => send({ do: "focusSpace", id: s.id })}>{#if s.emoji || s.symbol || s.image}<SpaceIcon icon={s} size={11} picture={16} />{/if}</button>
-      {/each}
-    </div>
+    <Dock spaces={shell.standalone || shell.hidesDock ? [] : shell.spaces} {space} find={findRow} menu={(s, x, y) => open(spaceMenu(s, shell, "dock"), x, y, true)} {send} />
     {#if shell.incognito}<span class="side"></span>{:else}<button class="side add" aria-label="Create" onclick={(e) => { const b = e.currentTarget.getBoundingClientRect(); open(createMenu(space, shell.standalone), b.x + b.width / 2 - 194, b.y - 10, true); }}><Icon name="plus" /></button>{/if}
   </footer>
 </aside>
@@ -246,16 +243,4 @@
   /* [SpaceDockView] 36 pt, 6 pt from the bottom. */
   footer { display: flex; align-items: center; flex: none; height: 36px; margin: 8px 8px 6px; }
   .side { position: relative; display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px; color: var(--secondary); transition: background 0.25s; }
-  .dock { display: flex; justify-content: center; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-  .space { display: grid; place-items: center; flex: none; width: var(--dockCellWidth); height: 32px; font-size: var(--dockIconSize); border-radius: 8px; filter: grayscale(1); opacity: 0.55;
-    transition: background 0.25s, filter 0.25s, opacity 0.25s, scale 0.2s cubic-bezier(0.34, 1.7, 0.64, 1); }
-  .space:hover { background: var(--hover); opacity: 0.85; }
-  .space:active { scale: 0.92; }
-  .space.current { filter: none; opacity: 1; }
-  /* SpaceDock.dotAlpha. */
-  .space.dot { filter: none; opacity: 1; }
-  .dot::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: rgb(0 0 0 / 0.25); }
-  .dot.current::after { background: rgb(0 0 0 / 0.5); }
-  .dot.dark::after { background: rgb(255 255 255 / 0.18); }
-  .dot.dark.current::after { background: rgb(255 255 255 / 0.5); }
 </style>

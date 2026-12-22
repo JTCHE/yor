@@ -202,6 +202,12 @@ final class Shared {
             : store.addWindow(spaceID: store.focusedSpaceID(window: store.lastNormalWindowID), frame: frame)
     }
 
+    /// A window just added to the store: the engine makes it.
+    func open(_ window: UUID, from source: Shell) {
+        coming.append(window)
+        order("newWindow", in: source.window)
+    }
+
     /// In front, opened again when it was closed.
     func bring(_ window: UUID, from source: Shell) {
         if windows[window] != nil { return order("activateWindow", in: window) }

@@ -997,10 +997,12 @@ void CraView::OnInterfaceMessage(const std::string& json) {
   } else if (*verb == "windowButtons") {
     buttons_->Place(ReadRects(*command, "at"));
   } else if (*verb == "dropFiles") {
-    // Files let go on the sidebar: the shell gets each as a link of its own, in the order they came.
+    // Files let go on the sidebar: the shell makes a tab of the first it can show, as the Mac's.
     const std::string* id = command->FindString("id");
-    for (int n = command->FindInt("n").value_or(0); const GURL& file : std::exchange(dragged_, {})) {
-      Send(Json(base::DictValue().Set("do", "dropLink").Set("id", id ? *id : "").Set("n", n++).Set("path", file.spec())));
+    for (const GURL& file : std::exchange(dragged_, {})) {
+      if (Send(Json(base::DictValue().Set("do", "dropLink").Set("id", id ? *id : "").Set("n", command->FindInt("n").value_or(0)).Set("path", file.spec())))) {
+        break;
+      }
     }
   } else if (*verb == "sites") {
     const std::vector<gfx::Rect> at = ReadRects(*command, "at");
