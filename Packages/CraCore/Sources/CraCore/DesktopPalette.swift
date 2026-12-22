@@ -95,6 +95,14 @@ public struct DesktopPalette: Codable, Equatable, Sendable {
         emptyCard = "rgb(255 255 255 / \(CardVeil.noTabCard(light: light, groundLightness: CardVeil.lightness(of: theme.colors))))"
     }
 
+    /// The sidebar's colour at its foot, where the player's cards are (`playerGround`), and whether the space is dark.
+    static func foot(theme: SpaceTheme, systemDark: Bool, forcedDark: Bool?) -> (colour: RGB, dark: Bool, theme: SpaceTheme) {
+        let shown = forcedDark ?? systemDark, light = theme.usesLightMaterial(systemDark: shown, forcedDark: forcedDark)
+        let theme = theme.resolved(systemDark: shown)
+        let last = Ground(theme: theme, dark: theme.isDark, lightMaterial: light, systemDark: systemDark).base.last
+        return (last.map { RGB($0.r, $0.g, $0.b) } ?? RGB(0.5, 0.5, 0.5), theme.isDark, theme)
+    }
+
     static func css(_ tone: SidebarTones.Tone) -> String { "rgb(\(tone.white ? "255 255 255" : "0 0 0") / \(tone.alpha))" }
 
     /// "#RRGGBB".
