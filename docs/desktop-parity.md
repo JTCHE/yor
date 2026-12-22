@@ -24,7 +24,7 @@ Le même relevé, compté dans les sources :
 |---|---|---|---|---|---|
 | Commandes (annexe A) | 136 | 103 | 0 | 32 | 1 |
 | Réglages enregistrés (annexe B) | 194 | 79 | 3 | 77 | 35 |
-| Patchs du moteur du Mac (annexe C) | 116 | 39 | 0 | 45 à reprendre, 6 à trier | 26 |
+| Patchs du moteur du Mac (annexe C) | 116 | 45 | 0 | 38 à reprendre, 6 à trier | 27 |
 
 Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses essais ; L, plusieurs écrans ou un nouveau morceau du moteur.
 « Lot » renvoie aux lots de travail, à la fin.
@@ -112,7 +112,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Texte choisi : Search … for au-dessus de Copy | fait |  |  |  |  | `page_menu.cc` |
 | Page : Translate, View Source, Inspect | fait |  |  |  |  | `page_menu.cc` |
 | Extension (barre et centre de contrôle) | partiel | Ni les lignes de l'extension ni l'accès aux sites | oui | M | F | `ExtensionActionMenu` → `extensions.cc` |
-| Précédent et Suivant, appui long : l'historique de l'onglet | fait | Aussi au clic droit ; Ctrl-clic sur les boutons eux-mêmes reste à faire |  |  |  | `pages.svelte.ts`, `PageOver.svelte`, `pages_test` |
+| Précédent et Suivant, appui long : l'historique de l'onglet | fait | Aussi au clic droit ; Ctrl-clic sur un bouton : la page dans un nouvel onglet |  |  |  | `pages.svelte.ts`, `PageOver.svelte`, `pages_test`, `taken_test` |
 | Recharger, appui long : vider le cache… | absent | Tout | non | S | D | `ReloadMenuRows` |
 | Téléchargement | partiel | Manque Rename | non | S | E | `DownloadRowMenu.swift` |
 | Bibliothèque : archives, espaces, Boosts, médias | partiel | Pas les Easels ; Share Boost à vérifier avec l'agent Boosts | non | S | K | `Library.svelte` |
@@ -140,7 +140,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Air Traffic Control : tel site dans tel espace | partiel | Les règles importées ou synchronisées sont suivies ; aucun écran pour en faire | non | M | D | `AirTrafficControlView.swift` → `Settings.svelte` |
 | Liens d'autres applications vers Cra | fait |  |  |  |  | `little_test` |
 | Clic sur un lien qui part dans un autre navigateur | en cours | Chrome s'est ouvert à côté | oui | S |  | `g_external_link` |
-| Demander avant d'ouvrir une application (mailto, Zoom) | partiel | La question est celle de Cra ; pas de liste dans les réglages | oui | S | A | `page_tells.cc`, `Shell+Page.swift` |
+| Demander avant d'ouvrir une application (mailto, Zoom) | partiel | La question est celle de Cra ; la liste des sites qui ouvrent des liens est dans les réglages, pas encore celle des applications | oui | S | A | `page_tells.cc`, `link_handlers.cc`, `LinkHandlers.svelte`, `taken_test` |
 
 ## 5. Adresse, navigation et page
 
@@ -158,8 +158,8 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | « Quitter le site ? » en fermant un onglet, un Peek, en quittant | fait | Onglet, onglet épinglé, Peek, archivage : la question vient avant que l'onglet parte ; fenêtre et sortie : celle de Chrome |  |  |  | `DesktopPageLeaves.swift`, `cra_view.cc`, `leave_test` |
 | Page qui ne répond plus ; page plantée | partiel | Fenêtre et page de Chrome ; un onglet dont la page ne répond plus se ferme quand même | oui | S | A | `leave_test` |
 | Pop-ups bloqués : avis, et ouvrir | fait | Un bouton dans l'adresse : ouvrir, tout ouvrir, toujours permettre |  |  |  | `Popups.svelte`, `page_tells.cc`, `pages_test` |
-| Pop-ups demandés par une page (connexion) | partiel | Fenêtre de Chrome, pas un Peek | oui | M | A | `MainWindowController+PageWindows.swift` |
-| Certificat, cadenas, « Not Secure » | partiel | La pastille est dans le centre de contrôle ; pas dans l'adresse ni la fiche du certificat | oui | S | A | `CertificateWindow.swift` |
+| Pop-ups demandés par une page (connexion) | fait | Un onglet, ou un Peek depuis un onglet épinglé ; la page qui l'a ouvert reçoit sa réponse |  |  |  | `Shell+Links.swift`, `page_edits.py`, `taken_test` |
+| Certificat, cadenas, « Not Secure » | fait | Cadenas rouge dans l'adresse d'une page http ; la fiche du certificat est celle de Chrome |  |  |  | `Address.svelte`, `SiteControls.svelte`, `privacy.cc` |
 | Page Historique sans limite de temps | fait |  |  |  |  | `cra-history-no-expiry.patch` |
 | La page mesure sa vraie largeur | fait |  |  |  |  | `cra_view.cc`, `pages_test` |
 | Page d'accueil : recherche, sites, fonds, astuces | partiel | Ni la lumière à l'arrivée, ni dictée, ni fond du bureau | non | S | L | `Home.svelte` |
@@ -175,9 +175,9 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 |---|---|---|---|---|---|---|
 | Notifications, position, caméra, micro : la question | fait | Dessinée par Cra |  |  |  | `permission_prompt.cc`, `chrome_ui_test` |
 | Une question attend que son onglet soit devant | fait |  |  |  |  | `Shell+Permissions.swift` |
-| Alertes et questions des pages | partiel | Dialogues de Chrome, non dessinés comme ceux d'Arc | oui | M | A | `PageDialogs.swift` |
-| Connexion HTTP, FedCM, paiement, certificat client | partiel | Fenêtres de Chrome ; jamais essayées ici | oui | M | A | `Tests/web-features.tsv` |
-| Enregistrer un mot de passe | partiel | Bulle de Chrome ; sa place n'est pas vérifiée, la barre dont elle dépend étant cachée | oui | M | A | `PasswordSavePrompts.swift` |
+| Alertes et questions des pages | fait | Dans la feuille de Cra, sur leur page |  |  |  | `page_asks.cc`, `Shell+Asks.swift`, `asks_test` |
+| Connexion HTTP, FedCM, paiement, certificat client | partiel | Fenêtres de Chrome, comme sur Mac pour la connexion HTTP ; FedCM, paiement et certificat client jamais essayés ici | oui | M | A | `Tests/web-features.tsv`, `asks_test` |
+| Enregistrer un mot de passe | fait | Dans la feuille de Cra |  |  |  | `page_asks.cc`, `Shell+Asks.swift`, `asks_test` |
 | Remplir un mot de passe | fait | Par Chromium |  |  |  | moteur |
 | Menus, dates, couleurs, pipette, choix de fichiers | fait | Ceux de Chrome et du bureau |  |  |  | moteur |
 | USB, série, HID, Bluetooth | partiel | Fenêtres de Chrome attachées à une barre cachée ; à essayer | oui | S | A | `g_popup_anchor` |
@@ -187,7 +187,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Codes reçus par SMS remplis tout seuls | sans objet | Viennent de l'iPhone par macOS |  |  |  | `VerificationField.swift` |
 | Cast | partiel | Fenêtre de Chrome ; à essayer sur un vrai appareil | oui | S | J | `cra-cast-dialog.patch` |
 | Partager depuis une page (navigator.share) | partiel | Windows a son panneau ; Linux n'en a pas | oui | S | E | `SharingService.swift` |
-| Plein écran et pointeur : l'avis | partiel | Celui de Chrome | oui | S | A | `ExclusiveAccessNotice` |
+| Plein écran et pointeur : l'avis | fait | Le message de Cra ; Échap deux fois si la page tient aussi le clavier |  |  |  | `DesktopPageTaken.swift`, `Shell+Page.swift`, `taken_test` |
 | Déposer un fichier dans une page | fait |  |  |  |  | moteur |
 | Films protégés (Widevine) | partiel | Le module est là ; jamais essayé avec un vrai film | non | S | H | `widevine_test` |
 
@@ -264,9 +264,9 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Boosts : couleurs, polices, zap, code | fait | Essai en cours par un autre agent |  |  |  | `Shell+Boosts.swift` |
 | Blocage : Standard, Strict, listes, cookies, « My filters » | partiel | Pas de « Choose File… » ; la toute première seconde peut passer | non | S | G | `Shell+Blocking.swift`, `adblock_test` |
 | HTTPS seulement | fait |  |  |  |  | `Shell+Settings.swift` |
-| DNS sécurisé | absent | Tout | oui | S | A | `SecureDNSSetting.swift` |
-| Protection contre l'empreinte | absent | Tout | oui | M | A | `fingerprinting-protection.patch` |
-| Couper les appels de Chromium à Google | fait | 13 des 14 patchs du Mac, tels quels ; le 14e (RLZ) ne sert qu'à un Chrome de marque. `network_test` compte ce qui sort encore : pas encore passé sur le nouveau moteur |  |  |  | `mac_patches.py`, `network_test` |
+| DNS sécurisé | fait | Dans Réglages ▸ Privacy |  |  |  | `DesktopSecureDNS.swift`, `privacy.cc`, `asks_test` |
+| Protection contre l'empreinte | fait | Le patch du Mac, tel quel, et son réglage |  |  |  | `mac_patches.py`, `blocking.cc` |
+| Couper les appels de Chromium à Google | fait | 13 des 14 patchs du Mac, tels quels ; le 14e (RLZ) ne sert qu'à un Chrome de marque. En plus, Google n'est plus interrogé au démarrage sur les comptes des cookies ; à vérifier par `network_test` sur un moteur reconstruit |  |  |  | `mac_patches.py`, `page_edits.py`, `network_test` |
 | Safe Browsing | partiel | Celui de Chromium, avec les patchs du Mac pour ses mises à jour ; sans les réglages du Mac. Aucune clé Google vue dans la construction : les listes ne se mettent peut-être pas à jour | oui | S | A | `mac_patches.py` |
 | Statistiques et rapports d'arrêt, si on accepte | sans objet | Rien n'est envoyé ici ; à décider avant d'ajouter |  |  |  | `SharingService.swift` |
 
@@ -357,14 +357,14 @@ fichier neuf. Le moteur est long à compiler : regrouper le C++ d'un temps en un
 
 ### Premier temps : ce qu'une personne venue d'Arc cherche dans la première heure
 
-#### Lot A : Pages et vie privée (15 lignes)
+#### Lot A : Pages et vie privée (8 lignes)
 
-Restent les fenêtres que les pages demandent (alertes, connexion, mot de passe, paiement), le cadenas, le DNS sécurisé et la protection contre l'empreinte.
+Restent les fenêtres de Chrome jamais essayées ici (FedCM, paiement, certificat client, appareils), Safe Browsing et le correcteur.
 
-- **Lignes** : Image : chercher avec son moteur, Capture Image… ; Demander avant d'ouvrir une application (mailto, Zoom) ; Balayer à deux doigts pour revenir ; Page qui ne répond plus ; page plantée ; Pop-ups demandés par une page (connexion) ; Certificat, cadenas, « Not Secure » ; Alertes et questions des pages ; Connexion HTTP, FedCM, paiement, certificat client ; Enregistrer un mot de passe ; USB, série, HID, Bluetooth ; Plein écran et pointeur : l'avis ; DNS sécurisé ; Protection contre l'empreinte ; Safe Browsing ; Correcteur d'orthographe.
+- **Lignes** : Image : chercher avec son moteur, Capture Image… ; Demander avant d'ouvrir une application (mailto, Zoom) ; Balayer à deux doigts pour revenir ; Page qui ne répond plus ; page plantée ; Connexion HTTP, FedCM, paiement, certificat client ; USB, série, HID, Bluetooth ; Safe Browsing ; Correcteur d'orthographe.
 - **À suivre sur Mac** : `engine/chromium/cra/bridge.mm` (1700 à 1850), `PageCloseAsk.swift`, `BrowserManager+BlockedPopups.swift`, `ChromiumDialogs.swift`, `LinkPreview*`.
 - **Fichiers touchés** : `cra_desktop/page_tells.cc`, `page_edits.py`, `Shell+Page.swift`, `PageOver.svelte` ; `apply-desktop.py`, `cra_view.cc`.
-- **Essais** : `leave_test`, `pages_test` et `network_test` pour ce qui est fait ; `chrome_ui_test` pour les fenêtres de Chrome.
+- **Essais** : `leave_test`, `pages_test`, `asks_test`, `taken_test` et `network_test` pour ce qui est fait ; `chrome_ui_test` pour les fenêtres de Chrome.
 
 #### Lot B : Barre latérale à la main (1 ligne)
 
@@ -504,16 +504,16 @@ marque de migration ou un ancien champ, sans ligne dans les réglages.
 Sous Windows et Linux, `mac_patches.py` applique tels quels ceux de `engine/chromium/patches` qui conviennent ; `apply-desktop.py` et les
 crochets de `cra_desktop` en refont d'autres.
 
-- **repris tel quel** (28) par `mac_patches.py` : `blink-xr-camera-update-uaf`, `0003-disable-autofill-download-manager`, `disable-dial-repeating-discovery`, `disable-domain-reliability`, `disable-fetching-field-trials`, `disable-fonts-googleapis-references`, `disable-intranet-redirect-detector`, `disable-mei-preload`, `disable-network-time-tracker`, `disable-profile-avatar-downloading`, `disable-untraceable-urls`, `disable-webrtc-log-uploader`, `safe_browsing-disable-incident-reporting`, `safe_browsing-disable-reporting-of-safebrowsing-over`, `safe-browsing-update-interval`, `safe-browsing-launch-update`, `blocked-popups`, `cra-history-no-expiry`, `cra-returning-page-loads-fresh`, `cra-paint-holding`, `settings-no-on-startup`, `settings-like-arc`, `cra-service-worker-bfcache-evict`, `cra-dialog-dismissal-detached-contents`, `cra-accessibility-selection-no-node`, `cra-feature-observer-after-performance-manager`, `renderer-startup-reused-process`, `tab-group-sync-closed-window`.
-- **refait** (11) : `cra-boost-tint`, `cra-content-blocking`, `cra-extension-install-prompt`, `extension-popup-no-popout-wait`, `extension-install-ui-null-tab`, `cra-permissions`, `cra-session-cookies`, `cra-close-without-asking`, `cra-page-menu`, `cra-links`, `cra-page-window-bounds`.
-- **à reprendre, lot A** (12) : `cra-exclusive-access-notice`, `cra-fedcm-dialog`, `cra-find-bar-hosted-page`, `cra-keys`, `cra-link-handlers`, `cra-native-page-dialogs`, `cra-page-dialogs`, `cra-password-save-prompt`, `cra-payments-window`, `fingerprinting-protection`, `cra-prefs`, `settings-cra-owns`.
+- **repris tel quel** (30) par `mac_patches.py` : `blink-xr-camera-update-uaf`, `0003-disable-autofill-download-manager`, `disable-dial-repeating-discovery`, `disable-domain-reliability`, `disable-fetching-field-trials`, `disable-fonts-googleapis-references`, `disable-intranet-redirect-detector`, `disable-mei-preload`, `disable-network-time-tracker`, `disable-profile-avatar-downloading`, `disable-untraceable-urls`, `disable-webrtc-log-uploader`, `safe_browsing-disable-incident-reporting`, `safe_browsing-disable-reporting-of-safebrowsing-over`, `safe-browsing-update-interval`, `safe-browsing-launch-update`, `blocked-popups`, `cra-history-no-expiry`, `cra-returning-page-loads-fresh`, `cra-paint-holding`, `settings-no-on-startup`, `settings-like-arc`, `cra-service-worker-bfcache-evict`, `cra-dialog-dismissal-detached-contents`, `cra-accessibility-selection-no-node`, `cra-feature-observer-after-performance-manager`, `renderer-startup-reused-process`, `tab-group-sync-closed-window`, `fingerprinting-protection`, `cra-prefs`.
+- **refait** (15) : `cra-boost-tint`, `cra-content-blocking`, `cra-extension-install-prompt`, `extension-popup-no-popout-wait`, `extension-install-ui-null-tab`, `cra-permissions`, `cra-session-cookies`, `cra-close-without-asking`, `cra-page-menu`, `cra-links`, `cra-page-window-bounds`, `cra-exclusive-access-notice`, `cra-link-handlers`, `cra-native-page-dialogs`, `cra-password-save-prompt`.
+- **à reprendre, lot A** (5) : `cra-fedcm-dialog`, `cra-find-bar-hosted-page`, `cra-keys`, `cra-page-dialogs`, `settings-cra-owns`.
 - **à reprendre, lot C** (3) : `auto-pip-tab-hidden`, `page-live-connections`, `cra-pip-session-gone`.
 - **à reprendre, lot E** (3) : `cra-downloads`, `cra-download-tabs`, `cra-download-started-animation`.
 - **à reprendre, lot F** (18) : `cra-extension-dialogs-parent`, `cra-extension-page-chooser`, `cra-extension-popup-window`, `cra-hidden-pages-tabs-query`, `cra-shown-pages-tabs-discard`, `cra-tabs-shown-index`, `extension-managed-by-cra`, `extension-profiles`, `extension-reload-location`, `extensions-action-updates`, `extension-shared-remove-hint`, `extension-shared-storage`, `extension-side-panels`, `extensions-manifest-v2`, `extension-store-copies-install-type`, `extension-tab-activate`, `extension-window-focus`, `webstore-installer-own-install`.
 - **à reprendre, lot G** (4) : `cra-adaptive-dark-mode`, `cra-dark-site-own-theme`, `cra-dark-websites-background-threshold`, `cra-fullscreen-status`.
 - **à reprendre, lot J** (5) : `cra-cast-dialog`, `cra-devtools`, `cra-web-app-folder`, `speech-on-device`, `translate-ui`.
 - **à trier** (6), corrections de pannes ou de fenêtres cachées propres à la façon dont le Mac montre les pages : `cra-browser-element-checks`, `cra-file-picker-window`, `cra-hosted-pages`, `cra-page-host-tab-strip`, `cra-permission-tabs`, `page-activate`.
-- **sans objet** (26) : `cra-adopted-page-draws`, `cra-alerts-helper-launch`, `cra-allocator-zone-fallback`, `cra-file-stream-unguard-on-delete`, `cra-helper-framework-gone`, `cra-notifications-modern-client`, `cra-page-compositor`, `cra-secure-input-field-blur`, `cra-test-pasteboard`, `cra-webauthn-icloud-keychain-window`, `keychain-service-name`, `secure-input-active-app`, `webauthn-keychain-access-group`, `context-menu-embedded-view`, `cra-download-dock-badge`, `0021-disable-rlz`, `cra-about-no-update-check`, `cra-locale`, `cra-relaunch`, `cra-input-unreadable-events`, `cra-hidden-filter-helper`, `cra-page-enable-detached-host`, `cra-dialog-closed-frame-gone`, `cra-page-hang`, `cra-demand-content-filter`, `cra-private-content-filter`.
+- **sans objet** (27) : `cra-adopted-page-draws`, `cra-alerts-helper-launch`, `cra-allocator-zone-fallback`, `cra-file-stream-unguard-on-delete`, `cra-helper-framework-gone`, `cra-notifications-modern-client`, `cra-page-compositor`, `cra-secure-input-field-blur`, `cra-test-pasteboard`, `cra-webauthn-icloud-keychain-window`, `keychain-service-name`, `secure-input-active-app`, `webauthn-keychain-access-group`, `context-menu-embedded-view`, `cra-download-dock-badge`, `0021-disable-rlz`, `cra-about-no-update-check`, `cra-locale`, `cra-relaunch`, `cra-input-unreadable-events`, `cra-hidden-filter-helper`, `cra-page-enable-detached-host`, `cra-dialog-closed-frame-gone`, `cra-page-hang`, `cra-demand-content-filter`, `cra-private-content-filter`, `cra-payments-window`.
 
 ## Annexe D : les scénarios du Mac
 
