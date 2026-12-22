@@ -22,7 +22,7 @@ test("panels_test", async () => {
   const size = (ui) => ui.eval("[innerWidth, innerHeight].join()");
   const first = await another("the first launch has a window", ".panel [aria-label=Import]");
   await windows(1);
-  await until("as big as the import", async () => (await size(first)) === "928,544");
+  await until("as big as the import", async () => { const has = await size(first); if (has !== "928,544") throw new Error(has); return true; });
   if (await first.eval(`!!document.querySelector("aside, main")`)) throw new Error("no browser window under it");
   await until("the show ends by itself", () => first.eval(`!document.querySelector(".panel canvas")`));
   await sleep(400);

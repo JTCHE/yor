@@ -19,10 +19,15 @@ test("motion_test", async () => {
     const send = (command) => ui.eval(`craEngine.send(${JSON.stringify(JSON.stringify(command))})`);
 
     // A Little Window: once it has grown its page is where the pointer finds it.
-    await real("move 620 400");
-    await send({ do: "openLinkInLittle", id: await ui.eval(`document.querySelector("nav .row.selected, nav [data-id]")?.dataset.id ?? ""`), url: new URL("/peeked", await source.eval("location.href")).href });
+    const spot = async () => {
+      const [a, b] = await source.eval(`(() => { const r = link.getBoundingClientRect(); return [r.x + 10, r.y + 10]; })()`), [c, d] = await ui.eval(`(({ x, y }) => [screenX + x, screenY + y])(document.querySelector("main").getBoundingClientRect())`);
+      return `${Math.round(a + c)} ${Math.round(b + d)}`;
+    };
+    for (const k of ["Control_L", "Alt_L"]) await real(`down ${k}`);
+    await real(`click ${await spot()}`);
+    for (const k of ["Control_L", "Alt_L"]) await real(`up ${k}`);
     const little = await until("a Little Window opens", async () => {
-      for (const t of (await list()).filter((t) => t.url.startsWith("chrome://cra"))) { const it = await Target.open(t.webSocketDebuggerUrl); if (await it.eval(`!!document.querySelector(".little, header .pill")`)) return it; }
+      for (const t of (await list()).filter((t) => t.url.startsWith("chrome://cra"))) { const it = await Target.open(t.webSocketDebuggerUrl); if (await it.eval(`!!document.querySelector("header .pill") && !document.querySelector("aside")`)) return it; }
       return false;
     });
     for (let i = 0; i < 4; i++) { picture(`grows-${i}`); }
@@ -35,9 +40,8 @@ test("motion_test", async () => {
 
     // A Peek pulled aside: the engine's page and the interface's card are one.
     await sleep(500);
-    const at = await source.eval(`(() => { const r = link.getBoundingClientRect(); return [r.x + 10, r.y + 10]; })()`), main = await ui.eval(`(({ x, y }) => [screenX + x, screenY + y])(document.querySelector("main").getBoundingClientRect())`);
     await real("down Shift_L");
-    await real(`click ${Math.round(main[0] + at[0])} ${Math.round(main[1] + at[1])}`);
+    await real(`click ${await spot()}`);
     await real("up Shift_L");
     await until("a Peek lands", () => ui.eval(`document.querySelector("[data-peek]")?.dataset.peek === "shown" && !document.querySelector("[data-peek] .page")`));
     await sleep(400);
