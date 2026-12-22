@@ -7,7 +7,7 @@ import { createInterface } from "node:readline";
 import { asked, go, headers, list, opened, out, page, pages, picture, quit, real, site, sleep, start, test, until } from "./browser.mjs";
 
 const folder = dirname(process.argv[2]);
-// In Wine, the program for Windows, which finds Yor by a named pipe.
+// In Wine, the program for Windows, which finds Yor by a named pipe. Yor asks whose it is: what started it, which Wine has only of its own.
 const wine = process.argv[2].endsWith("yor-in-wine"), inWindows = (path) => (wine ? `Z:${path.replaceAll("/", "\\")}` : path);
 const helper = wine ? "/tmp/Yor/yor/yor-mcp.exe" : readdirSync(folder, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => join(folder, d.name, "yor-mcp")).find((f) => existsSync(f));
 const place = `${out}/data/mcp.sock`;
@@ -17,7 +17,7 @@ class Agent {
     this.name = name;
     this.n = 0;
     this.waiting = new Map();
-    this.process = spawn(wine ? "wine" : helper, [...(wine ? [helper] : []), "--mcp", inWindows(place)], { stdio: ["pipe", "pipe", "inherit"], env: { ...process.env, CRA_DATA_DIR: inWindows(`${out}/data`) } });
+    this.process = spawn(wine ? "wine" : helper, [...(wine ? ["cmd.exe", "/c", helper.replaceAll("/", "\\")] : []), "--mcp", inWindows(place)], { stdio: ["pipe", "pipe", "inherit"], env: { ...process.env, CRA_DATA_DIR: inWindows(`${out}/data`) } });
     createInterface({ input: this.process.stdout }).on("line", (line) => { const m = JSON.parse(line); this.waiting.get(m.id)?.(m); this.waiting.delete(m.id); });
     this.gone = new Promise((done) => this.process.once("exit", done));
   }
@@ -103,7 +103,7 @@ test("agents_test", async () => {
   is("a PDF is a file of this person's", (await agent.call("page_pdf", { tabId })).includes("mcp-exports"));
   const { downloadId } = JSON.parse(await agent.call("page_download", { tabId, url: `${site}/other` }));
   const saved = JSON.parse(await until("a download ends", () => agent.call("download_status", { tabId, downloadId }).then((t) => t.includes('"completed"') && t)));
-  is("in a private folder", readFileSync(saved.path, "utf8").includes("Other"), saved);
+  is("in a private folder", readFileSync(saved.path.replace(/^Z:/, ""), "utf8").includes("Other"), saved);
   await agent.call("tab_open", { url: "chrome://settings" }, true);
   await agent.call("page_navigate", { tabId, url: "chrome://password-manager/passwords" }, true);
   is("the browser's own pages stay out", true);
@@ -126,7 +126,7 @@ test("agents_test", async () => {
   await second.call("tabs_list");
   // Request headers, of the agent's own pages alone.
   const seen = {};
-  const theirs = JSON.parse(await second.call("tab_open", { url: `${site}/other`, select: true })).tabId;
+  const theirs = JSON.parse((await second.call("tab_open", { url: `${site}/other`, select: true })).split("\n")[0]).tabId;
   await second.call("page_wait", { tabId: theirs, text: "Other" });
   await second.call("page_network", { tabId: theirs });
   await second.call("browser_headers", { action: "set", domains: ["127.0.0.1"], requestHeaders: { "X-Yor-Test": "one" } });
@@ -140,7 +140,7 @@ test("agents_test", async () => {
   await until("and the line goes", async () => !(await has(".line[role=status]")));
 
   // A page handed to the person, and back.
-  const given = JSON.parse(await second.call("tab_open", { url: `${site}/form`, windowless: true, handoffCapable: true })).tabId;
+  const given = JSON.parse((await second.call("tab_open", { url: `${site}/form`, windowless: true, handoffCapable: true })).split("\n")[0]).tabId;
   await second.call("page_wait", { tabId: given, selector: "#send" });
   await second.call("page_evaluate", { tabId: given, expression: "window.kept = 41" });
   await second.call("tab_handoff", { tabId: given, action: "start", reason: "Sign in" });

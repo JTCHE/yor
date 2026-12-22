@@ -45,6 +45,8 @@ test("panels_test", async () => {
   await windows(2);
   await until("of the Mac's size", async () => (await size(settings)) === "864,650");
   if (await main.eval(`!!document.querySelector("[aria-label=Settings][role=dialog]")`)) throw new Error("nothing over the page");
+  // Its first tab has the person's name, or the browser's.
+  if (await settings.eval(`[...document.querySelectorAll("[role=tab]")].some((e) => e.textContent.trim() === "Cra")`)) throw new Error("a tab is called Cra");
   await sleep(300);
   picture("settings");
   const [x, y] = await settings.eval("[screenX, screenY]");
