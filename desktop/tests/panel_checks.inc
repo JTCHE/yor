@@ -33,7 +33,7 @@ void PanelWindows() {
   Expect(NewWindow(false, frame) == 1 && Has("\"panel\":\"settings\"") && Has("\"settings\":{") && frame[2] == 864 && frame[3] == 650, "of the Mac's size, with Settings in it");
   const std::string settings = window;
   Expect(Send(R"({"do":"activateWindow"})") && Send(R"({"do":"setSetting","title":"translucentSidebar","url":"on"})") && states[browser].find("\"sharp\":\"") != std::string::npos, "a setting changes the browser window");
-  Expect(Send(R"({"do":"setSetting","title":"translucentSidebar","url":"off"})") && Send(R"({"do":"setSetting","title":"about"})") && Has("Cra version copied") && states[browser].find("Cra version copied") == std::string::npos, "its toasts are its own");
+  Expect(Send(R"({"do":"setSetting","title":"translucentSidebar","url":"off"})") && Send(R"({"do":"setSetting","title":"about"})") && Has("Yor version copied") && states[browser].find("Yor version copied") == std::string::npos, "its toasts are its own");
   Turn(browser);
   orders.clear();
   Expect(Send(R"({"do":"perform","title":"settings"})") && asked("activateWindow") && !Has("\"settings\":{"), "asked for again it comes in front");
