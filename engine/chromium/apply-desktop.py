@@ -91,6 +91,25 @@ EDITS = [
      "  if (cra_desktop::g_draws_buttons && cra_desktop::g_draws_buttons(GetBrowserView()->browser())) {\n"
      "    caption_button_container_->SetVisible(false);\n    caption_button_container_->SetBounds(width(), 0, 0, 0);\n    return;\n  }\n"),
     # A profile for each space isn't a person: no picture of one over the task bar's icon.
+    # Cra brings its session back by itself, after a crash too: no bubble that offers to, no window of Chrome's own for each
+    # profile that was open, and no bar to have Chromium do it.
+    ("chrome/browser/ui/startup/startup_browser_creator.cc", '#include "chrome/browser/ui/startup/startup_browser_creator.h"\n',
+     '#include "chrome/browser/ui/startup/startup_browser_creator.h"\n' + INCLUDE),
+    ("chrome/browser/ui/startup/startup_browser_creator.cc", "  return ExitTypeService::GetLastSessionExitType(profile) ==\n             ExitType::kCrashed &&\n",
+     "  return !cra_desktop::g_takes_window &&\n         ExitTypeService::GetLastSessionExitType(profile) ==\n             ExitType::kCrashed &&\n"),
+    ("chrome/browser/ui/startup/infobar_utils.cc", '#include "chrome/browser/ui/startup/infobar_utils.h"\n',
+     '#include "chrome/browser/ui/startup/infobar_utils.h"\n' + INCLUDE),
+    ("chrome/browser/ui/startup/infobar_utils.cc", "  if (base::FeatureList::IsEnabled(features::kSessionRestoreInfobar)) {\n",
+     "  if (!cra_desktop::g_takes_window && base::FeatureList::IsEnabled(features::kSessionRestoreInfobar)) {\n"),
+    # Chrome's own bubbles open under the app menu's button, which ends the browser when neither it nor the window is drawn.
+    (FRAME + "app_menu_button.cc", '#include "chrome/browser/ui/views/frame/app_menu_button.h"\n',
+     '#include "chrome/browser/ui/views/frame/app_menu_button.h"\n' + INCLUDE),
+    (FRAME + "app_menu_button.cc", "  auto* const elements = BrowserElementsViews::From(this);\n  CHECK(elements);\n",
+     "  if (views::View* cra = cra_desktop::g_bubble_anchor ? cra_desktop::g_bubble_anchor(this) : nullptr) {\n"
+     "    return views::BubbleAnchor(cra);\n  }\n"
+     "  auto* const elements = BrowserElementsViews::From(this);\n"
+     "  if (cra_desktop::g_takes_window && !(elements && elements->GetElement(kFallbackPopupAnchorElementId))) {\n"
+     "    return views::BubbleAnchor();\n  }\n  CHECK(elements);\n"),
     (FRAME + "browser_desktop_window_tree_host_win.cc", '#include "chrome/browser/ui/views/frame/browser_desktop_window_tree_host_win.h"\n',
      '#include "chrome/browser/ui/views/frame/browser_desktop_window_tree_host_win.h"\n' + INCLUDE),
     (FRAME + "browser_desktop_window_tree_host_win.cc", "  if (badged) {\n    CHECK(browser_view_);\n",

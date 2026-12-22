@@ -250,6 +250,10 @@ void Install() {
     CraView* view = CraView::ShowingFor(browser);
     return view ? view->PopupAnchor(from_right) : nullptr;
   };
+  g_bubble_anchor = [](const views::View* in) -> views::View* {
+    CraView* view = CraView::ShowingFor(in);
+    return view ? view->BubbleAnchor() : nullptr;
+  };
 }
 
 }  // namespace cra_desktop

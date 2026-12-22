@@ -15,8 +15,8 @@ tree "$WORK/one" "locales/old one.pak"; tree "$WORK/two" locales/new.pak
 podman run --rm cra-wine cat /usr/lib/wine/x86_64-windows/cmd.exe > "$WORK/chrome.exe"
 for each in one two; do cp "$WORK/chrome.exe" "$WORK/$each/Cra/"; done
 (cd "$WORK/two" && python3 -I -m zipfile -c two.zip Cra)
-FAST=1 VERSION=1.0.0 "$REPO/scripts/package-windows.sh" "$WORK/one/Cra" "$WORK/out1" >/dev/null
-FAST=1 VERSION=1.0.1 "$REPO/scripts/package-windows.sh" "$WORK/two/two.zip" "$WORK/out2" >/dev/null
+PATIENCE=6 FAST=1 VERSION=1.0.0 "$REPO/scripts/package-windows.sh" "$WORK/one/Cra" "$WORK/out1" >/dev/null
+PATIENCE=6 FAST=1 VERSION=1.0.1 "$REPO/scripts/package-windows.sh" "$WORK/two/two.zip" "$WORK/out2" >/dev/null
 podman run --rm --init --network none --userns=keep-id --security-opt label=disable -v "$REPO":/src:ro -v "$WORK":/work:ro -e HOME=/tmp/home \
   -e WINEDEBUG="${WINEDEBUG:--all}" -e WINEPREFIX=/tmp/home/wine -e WINEDLLOVERRIDES="mscoree,mshtml=" cra-wine timeout 300 bash -euo pipefail -c '
   mkdir -p /tmp/home; wineboot -i >/dev/null 2>&1; wineserver -w; python3 /src/desktop/tests/installer_test.py /work/out1/cra-setup-x64.exe /work/out2/cra-setup-x64.exe'
