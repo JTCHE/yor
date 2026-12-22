@@ -27,6 +27,11 @@ EDITS = [
     ("chrome/browser/navigation_predictor/search_engine_preconnector.cc",
      "BASE_FEATURE(kPreconnectToSearch, base::FEATURE_ENABLED_BY_DEFAULT);\n",
      "BASE_FEATURE(kPreconnectToSearch, base::FEATURE_DISABLED_BY_DEFAULT);\n"),
+    # Which Google accounts the cookies hold, asked at every start as the browser's own sign-in would need: only with an account in
+    # the browser's own sign-in. A Google sign-in in a page still has it looked at (its cookie changes).
+    ("components/signin/internal/identity_manager/gaia_cookie_manager_service.cc",
+     "  if (list_accounts_stale_) {\n    // `ListAccounts()` doesn't mean a change has happened",
+     "  if (list_accounts_stale_ && !token_service_->GetAccounts().empty()) {\n    // `ListAccounts()` doesn't mean a change has happened"),
     # The dictionaries that come with Cra (cra_desktop/BUILD.gn); Google's server is asked for the other languages alone. On
     # Windows the folder beside the program is Chrome's own place for them, and Windows checks the spelling itself.
     (SPELLING, "      spellcheck::GetVersionedFileName(language, dict_dir);\n\n  return OpenDictionaryFile(task_runner, dict_path);\n",
