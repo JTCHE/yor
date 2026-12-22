@@ -4,7 +4,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { go, page, pages, picture, quit, sleep, start, test, until } from "./browser.mjs";
 
-pages["/one"] = `<title>One</title><body style="margin:0;background:#ffe9c4"><h1>One</h1>`;
+pages["/one"] = `<title>One</title><style>body{margin:0;background:#ffe9c4!important}</style><h1>One</h1>`;
 const run = (program, ...args) => execFileSync(program, args, { encoding: "utf8" });
 const BLUR = "_KDE_NET_WM_BLUR_BEHIND_REGION";
 const near = (a, b, by) => a.every((v, i) => Math.abs(v - b[i]) <= by);

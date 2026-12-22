@@ -77,6 +77,24 @@ EDITS = [
      "#if BUILDFLAG(IS_LINUX)\n  if (Window* const under = display::Screen::Get()->GetWindowAtScreenPoint(mouse_location);\n"
      "      !under || under->GetRootWindow() != window()) {\n    return details;\n  }\n#endif\n"
      "  ConvertPointFromScreen(&mouse_location);\n"),
+    # A page holds its first picture until it has content, 4 s at most (the Mac's patch), and a frame's isn't its own: one of a frame and
+    # a script alone (a game, a sign-in, "are you human?") stayed white, and took no wheel, for all of it. Its script is no content.
+    ("third_party/blink/renderer/core/frame/local_frame_view.cc",
+     '#include "third_party/blink/renderer/core/html/html_iframe_element.h"\n',
+     '#include "third_party/blink/renderer/core/html/html_iframe_element.h"\n'
+     '#include "third_party/blink/renderer/core/html/html_script_element.h"\n'
+     '#include "third_party/blink/renderer/core/html/html_style_element.h"\n'),
+    ("third_party/blink/renderer/core/frame/local_frame_view.cc",
+     "  for (const Node* child = body->firstChild(); child;\n       child = child->nextSibling()) {\n"
+     "    if (const auto* text = DynamicTo<Text>(child)) {\n",
+     "  bool frames = false, scripts = false;\n"
+     "  for (const Node* child = body->firstChild(); child;\n       child = child->nextSibling()) {\n"
+     "    if (IsA<HTMLScriptElement>(*child) || IsA<HTMLStyleElement>(*child)) {\n      scripts = true;\n      continue;\n    }\n"
+     "    frames = frames || IsA<HTMLIFrameElement>(*child);\n"
+     "    if (const auto* text = DynamicTo<Text>(child)) {\n"),
+    ("third_party/blink/renderer/core/frame/local_frame_view.cc",
+     "    return false;\n  }\n  return true;\n}\n\n}  // namespace\n\n// The maximum number of updatePlugins",
+     "    return false;\n  }\n  // Without a frame, the script is what draws the page.\n  return frames || !scripts;\n}\n\n}  // namespace\n\n// The maximum number of updatePlugins"),
     # Cra's toast says the zoom, whatever changed it: a shortcut, Chrome's own or Ctrl and the wheel.
     ("chrome/browser/ui/browser_commands.cc",
      "  zoom::PageZoom::Zoom(browser->GetTabStripModel()->GetActiveWebContents(),\n                       zoom);\n}\n",

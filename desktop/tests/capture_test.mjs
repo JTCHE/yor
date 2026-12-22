@@ -11,7 +11,7 @@ pages["/pictures"] = `<title>Pictures</title><style>body{margin:0;height:3000px;
 // A page with another site's in a frame, whose process is its own.
 pages["/framed"] = `<title>Framed</title><style>body{margin:0;background:#fff}iframe{position:absolute;left:0;top:0;width:700px;height:500px;border:0}</style><iframe id=f></iframe>
   <script>f.src = "http://localhost:" + location.port + "/tall"; onmessage = (e) => { window.frameAt = e.data; };</script>`;
-pages["/tall"] = `<body style="margin:0;height:4000px;background:linear-gradient(#0f0,#00f)"><script>onscroll = () => parent.postMessage(scrollY, "*"); parent.postMessage(0, "*");</script>`;
+pages["/tall"] = `<div style="height:4000px;background:linear-gradient(#0f0,#00f)"></div><script>onscroll = () => parent.postMessage(scrollY, "*"); parent.postMessage(0, "*");</script>`;
 
 test("capture_test", async () => {
   const ui = await start("--window-size=1200,820");

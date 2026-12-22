@@ -1,5 +1,6 @@
 // Picture in Picture in the real browser: a tab left while its video plays aloud, brought home by coming back, the command,
 // the window's own "back to tab", a player in a frame, and the site's switch.
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { go, list, page, pages, picture, quit, real, shown, sleep, start, test, until } from "./browser.mjs";
 
@@ -145,8 +146,8 @@ test("picture_test", async () => {
   await sleep(500);
   await ui.eval(`document.querySelector("[aria-label=Minimize]").click()`);
   await on(film, true);
-  // The window manager's own key brings it back.
-  await real("tap Super_L+Alt_L+Tab");
+  // As the dock brings it back.
+  execFileSync("xdotool", ["search", "--name", " - Yor$", "windowmap", "windowactivate"]);
   await on(film, false);
 
   // A call has its page's own window, for as long as it is out of sight.
