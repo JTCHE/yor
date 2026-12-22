@@ -69,6 +69,8 @@ class CraView : public views::WebView,
   // The Cra window that is `view`'s, or that shows the pages of its window, kept out of sight. Null for none.
   static CraView* ShowingFor(const views::View* view);
   static CraView* FromInterface(content::WebContents* contents);
+  // The interface of a window, whichever; null without one.
+  static content::WebContents* AnyInterface();
   // Whether a window of `profile` can stand beside those there are.
   static bool TakesProfile(Profile* profile);
   // The id of a window of `profile`, "" for none.

@@ -62,6 +62,11 @@ final class Shared {
     var linkHandlers: [String: [LinkHandlerSites.Site]] = [:]
     var taken: [UUID: DesktopPageTaken] = [:]
     @ObservationIgnored var dnsAsked: SecureDNSPrefs?
+    /// The icons that came, and the sites asked for theirs (Shell+SiteIcons.swift).
+    var icons = DesktopIconTurns()
+    @ObservationIgnored var siteIcons = SiteIconQueue()
+    @ObservationIgnored var siteIconPages: [String: String] = [:]
+    @ObservationIgnored var siteIconAsks: [UUID: SiteIconAsk] = [:]
     /// The windows the engine has, by their session's id.
     var windows: [UUID: Shell] = [:]
     var isDefaultBrowser = false

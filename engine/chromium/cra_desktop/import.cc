@@ -18,11 +18,9 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/cancelable_task_tracker.h"
 #include "base/task/thread_pool.h"
-#include "chrome/browser/favicon/favicon_service_factory.h"
 #include "chrome/browser/history/history_service_factory.h"
 #include "chrome/browser/password_manager/factories/profile_password_store_factory.h"
 #include "chrome/browser/profiles/profile.h"
-#include "components/favicon/core/favicon_service.h"
 #include "components/history/core/browser/history_backend.h"
 #include "components/history/core/browser/history_database.h"
 #include "components/history/core/browser/history_db_task.h"
@@ -34,6 +32,7 @@
 #include "components/password_manager/core/browser/password_store/password_store_interface.h"
 #include "components/password_manager/core/browser/password_store/stored_credential.h"
 #include "content/public/browser/storage_partition.h"
+#include "cra_desktop/page_icons.h"
 #include "cra_desktop/shell_library.h"
 #include "net/cookies/canonical_cookie.h"
 #include "net/cookies/cookie_options.h"
@@ -65,44 +64,36 @@ std::string TextFrom(const base::DictValue& row, const char* key) {
 
 // MARK: Icons
 
-struct Icon {
-  GURL page;
-  std::string png;
-  gfx::Size size;
-};
-
-std::vector<Icon> ReadIcons(std::vector<std::pair<std::string, std::string>> files) {
-  std::vector<Icon> out;
+// Each page's, in whatever format the other browser had it.
+std::vector<std::pair<GURL, std::string>> ReadIcons(std::vector<std::pair<std::string, std::string>> files) {
+  std::vector<std::pair<GURL, std::string>> out;
   for (const auto& [page, path] : files) {
-    Icon icon{GURL(page)};
-    // A PNG says its size in its first chunk.
-    if (!icon.page.is_valid() || !base::ReadFileToStringWithMaxSize(PathFromShell(path), &icon.png, 1 << 20) || icon.png.size() < 24) {
-      continue;
-    }
-    const auto number = [&](size_t at) {
-      int value = 0;
-      for (size_t i = at; i < at + 4; ++i) {
-        value = value << 8 | static_cast<uint8_t>(icon.png[i]);
-      }
-      return value;
-    };
-    icon.size = gfx::Size(number(16), number(20));
-    if (icon.size.width() > 0 && icon.size.width() <= 1024 && icon.size.height() > 0 && icon.size.height() <= 1024) {
-      out.push_back(std::move(icon));
+    std::string bytes;
+    if (const GURL url(page); url.is_valid() && base::ReadFileToStringWithMaxSize(PathFromShell(path), &bytes, 1 << 20)) {
+      out.emplace_back(url, std::move(bytes));
     }
   }
   return out;
 }
 
-void TakeIcons(base::WeakPtr<Profile> profile, std::vector<Icon> icons) {
-  favicon::FaviconService* service = profile ? FaviconServiceFactory::GetForProfile(profile.get(), ServiceAccessType::EXPLICIT_ACCESS) : nullptr;
-  if (!service) {
-    return;
-  }
-  for (Icon& icon : icons) {
-    // The page's own icon takes its place on the first visit.
-    service->MergeFavicon(icon.page, icon.page.Resolve("/favicon.ico"), favicon_base::IconType::kFavicon,
-                          base::MakeRefCounted<base::RefCountedString>(std::move(icon.png)), icon.size);
+void TakeIcons(base::WeakPtr<Profile> profile, std::vector<std::pair<GURL, std::string>> icons) {
+  const auto all = base::BarrierCallback<std::string>(icons.size(), base::BindOnce([](std::vector<std::string> pages) {
+                                                        std::erase(pages, "");
+                                                        if (!pages.empty()) {
+                                                          TellTaken(base::JoinString(pages, "\n"));
+                                                        }
+                                                      }));
+  for (auto& [page, bytes] : icons) {
+    DrawIcon(std::move(bytes), base::BindOnce(
+                                   [](base::WeakPtr<Profile> profile, const GURL& page, base::OnceCallback<void(std::string)> done, std::string png, gfx::Size size) {
+                                     const bool drawn = !png.empty();
+                                     if (drawn) {
+                                       // The page's own icon takes its place on the first visit.
+                                       KeepIcon(profile.get(), page, page.Resolve("/favicon.ico"), std::move(png), size);
+                                     }
+                                     std::move(done).Run(drawn ? page.spec() : "");
+                                   },
+                                   profile, page, all));
   }
 }
 

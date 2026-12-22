@@ -91,3 +91,17 @@ with open(f"{firefox}/one.default-release/sessionstore.jsonlz4", "wb") as f:
     f.write(b"mozLz40\0" + struct.pack("<I", len(session)) + b"\xf0" + extra + bytes([length]) + session)
 
 shutil.copytree(f"{FIXTURES}/Zen", f"{HOME}/.zen")
+# Two of its Essentials' icons as Firefox keeps them: an SVG, whose width is 65535, beside a smaller PNG, and an ICO. The SVG would
+# load a picture and run a script if it could.
+svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" onload="fetch('http://tracker.example{PORT}/script')">
+<rect width="8" height="8" fill="#00c800"/><image width="8" height="8" href="http://tracker.example{PORT}/picture"/></svg>'''.encode()
+blue = png((0, 0, 200))
+ico = struct.pack("<HHHBBBBHHII", 0, 1, 1, 32, 32, 0, 0, 1, 24, len(blue), 22) + blue
+database(f"{HOME}/.zen/abc.default-release/favicons.sqlite",
+         ("CREATE TABLE moz_icons (id INTEGER PRIMARY KEY, icon_url TEXT, fixed_icon_url_hash INTEGER, width INTEGER, root INTEGER, color INTEGER, expire_ms INTEGER, data BLOB)",),
+         ("CREATE TABLE moz_pages_w_icons (id INTEGER PRIMARY KEY, page_url TEXT, page_url_hash INTEGER)",),
+         ("CREATE TABLE moz_icons_to_pages (page_id INTEGER, icon_id INTEGER, expire_ms INTEGER, PRIMARY KEY (page_id, icon_id)) WITHOUT ROWID",),
+         ("INSERT INTO moz_icons VALUES (?,?,?,?,?,?,?,?)", (1, "https://mail.example.com/i.png", 1, 32, 0, None, 0, png((200, 0, 0))),
+          (2, "https://mail.example.com/i.svg", 2, 65535, 0, None, 0, svg), (3, "https://build.example.com/favicon.ico", 3, 32, 1, None, 0, ico)),
+         ("INSERT INTO moz_pages_w_icons VALUES (?,?,?)", (1, "https://mail.example.com/", 1), (2, "https://build.example.com/", 2)),
+         ("INSERT INTO moz_icons_to_pages VALUES (?,?,?)", (1, 1, 0), (1, 2, 0), (2, 3, 0)))
