@@ -39,6 +39,7 @@
 #include "cra_desktop/permission_prompt.h"
 #include "cra_desktop/picture_controls.h"
 #include "cra_desktop/shell_library.h"
+#include "ui/base/hit_test.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/base/window_open_disposition.h"
 #include "ui/views/view_utils.h"
@@ -108,13 +109,24 @@ bool OnKey(BrowserWindowInterface* browser, const input::NativeWebKeyboardEvent&
   return view && view->OnKey(event, unhandled);
 }
 
-bool Drags(views::View* browser_view, const gfx::Point& point) {
+int HitTest(views::View* browser_view, const gfx::Point& point) {
   for (views::View* child : browser_view->children()) {
     if (auto* view = views::AsViewClass<CraView>(child)) {
-      return view->Drags(views::View::ConvertPointToTarget(browser_view, view, point));
+      switch (view->PartAt(views::View::ConvertPointToTarget(browser_view, view, point))) {
+        case FramePart::kTitle:
+          return HTCAPTION;
+        case FramePart::kMinimize:
+          return HTMINBUTTON;
+        case FramePart::kMaximize:
+          return HTMAXBUTTON;
+        case FramePart::kClose:
+          return HTCLOSE;
+        case FramePart::kNone:
+          return HTNOWHERE;
+      }
     }
   }
-  return false;
+  return HTNOWHERE;
 }
 
 std::unique_ptr<permissions::PermissionPrompt> PermissionPromptFor(content::WebContents* contents,
@@ -188,7 +200,8 @@ void Install() {
   g_key = &OnKey;
   g_permission_prompt = &PermissionPromptFor;
   g_install_prompt = &TakeInstallPrompt;
-  g_drags = &Drags;
+  g_hit_test = &HitTest;
+  g_top_edge = &TopEdge;
   g_navigation_throttles = [](content::NavigationThrottleRegistry& registry) {
     if (!CraView::TabAnywhere(registry.GetNavigationHandle().GetWebContents()).empty()) {
       registry.AddThrottle(std::make_unique<LinkThrottle>(registry));
@@ -249,6 +262,10 @@ void Install() {
   g_popup_anchor = [](BrowserWindowInterface* browser, bool* from_right) -> views::View* {
     CraView* view = CraView::ShowingFor(browser);
     return view ? view->PopupAnchor(from_right) : nullptr;
+  };
+  g_bubble_anchor = [](const views::View* in) -> views::View* {
+    CraView* view = CraView::ShowingFor(in);
+    return view ? view->BubbleAnchor() : nullptr;
   };
 }
 

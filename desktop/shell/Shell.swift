@@ -276,6 +276,20 @@ struct ShellState: Encodable {
     /// Settings ▸ Favorites per row, past Arc's four, and Stretch the last row of favorites.
     var favoritesPerRow: Int?
     var stretchesFavorites: Bool?
+    /// The window's buttons are Windows' own (DesktopWindowButtons), not the Mac's circles.
+    var caption: Bool? = Self.windowButtons == .windows ? true : nil
+    /// The bar above the page has the address, or ← → ↻: the sidebar doesn't (DesktopSidebarTop).
+    var addressInBar: Bool?
+    var navigationInBar: Bool?
+
+    static let windowButtons: DesktopWindowButtons = {
+        #if os(Windows)
+        let windows = true
+        #else
+        let windows = false
+        #endif
+        return .look(onWindows: windows, asked: ProcessInfo.processInfo.environment["CRA_WINDOW_BUTTONS"])
+    }()
 }
 
 /// Something for the engine to do now, told as {"run": …}: never part of the state, which can be told twice.
@@ -450,6 +464,7 @@ final class Shell {
         if let little = littleState { return state(of: little) }
         let nav = shownPage.flatMap { pageNavs[$0] } ?? PageNav()
         let panes = store.selectedTabID.map(store.paneTabIDs) ?? []
+        let top = DesktopSidebarTop(toolbarShown: store.settings.showToolbar, splitShown: panes.count > 1)
         return ShellState(window: window, incognito: incognito, standalone: store.isStandalone(window: window),
                           elsewhere: panes.filter { shared.holders[$0].map { $0 != window } ?? false },
                           focusedSpace: store.focusedSpaceID, spaces: store.pagedSpaces(window: window).map { space in
@@ -466,7 +481,7 @@ final class Shell {
            panes: panesState, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url, profile: profileFolder(of: $0.source)) } + littleLeaving, importing: importFlow?.state(systemDark: systemDark), dialog: asking.map { $0.dialog.look(held: $0.held) }, profiles: profileRows, profileDialog: profileDialogState, pops: pops, home: homeState, slide: slide, boost: boostState, boosted: isBoosted ? true : nil, back: nav.back, forward: nav.forward, loading: nav.loading,
            hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, moveTo: moveTargets,
            newTabBelow: store.settings.newTabButtonAtTop ? nil : true, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
-           stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil)
+           stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true)
     }
 
     /// A Little Window's: no tabs, and the space "Open in" names for its colours.

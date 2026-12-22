@@ -46,7 +46,11 @@ struct DownloadLocationTests {
         let run = DownloadsFolder.url(environment: [key: "/private/tmp/run/home/Downloads"], system: downloads)
         #expect(DownloadLocation().folderURL(downloads: run) { _ in true } == run)
         // This process's reads its own environment.
+        #if os(Linux)
+        let system = DesktopFolders.url(.downloads)
+        #else
         let system = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
+        #endif
         #expect(DownloadsFolder.current == DownloadsFolder.url(environment: ProcessInfo.processInfo.environment, system: system))
     }
 

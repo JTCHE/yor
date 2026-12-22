@@ -30,6 +30,7 @@ test("home_test", async () => {
   await ui.eval(`(() => { const [name, url] = document.querySelectorAll("[role=alertdialog] input"); for (const [f, v] of [[name, "Two"], [url, ${JSON.stringify(site + "/two")}]]) { f.value = v; f.dispatchEvent(new InputEvent("input", { bubbles: true })); } })()`);
   await real("tap Return");
   await until("its card", () => has(".home .site"));
+  await until("with no icon of its own, its letter", () => ui.eval(`document.querySelector(".home .site .square b")?.textContent === "T"`));
   await sleep(700);
   await send({ do: "home", title: "act", url: "background.dusk" });
   await until("a background, and the page dark on it", async () => (await has("[data-background=dusk] canvas")) && !(await has(".home.light")));
@@ -58,6 +59,6 @@ test("home_test", async () => {
   await ui.eval(`document.querySelector(".home .chip").click()`);
   await until("its row", () => ui.eval(`[...document.querySelectorAll("[role=menuitem]")].at(-1)?.textContent === "Open File…"`));
   await real("tap Escape");
-  await send({ do: "filePicked", path: `${out}/a page#1.html` });
+  await send({ do: "filePicked", path: process.env.WINEPREFIX ? `Z:${`${out}/a page#1.html`.replaceAll("/", "\\")}` : `${out}/a page#1.html` });
   await until("the file opens in the New Tab", async () => (await shown(ui)) === "From a file" && !(await has(".home")));
 });

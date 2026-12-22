@@ -86,6 +86,38 @@ inline Plan PlanPages(const Tabs& tabs, const std::set<std::string>& open) {
   return plan;
 }
 
+// What part of the window `point` is in: a button (`buttons`: minimise, maximise, close, or none at all), the title bar, or
+// nothing of the frame. `covered`: something of the interface's is over all, which the buttons alone are in front of.
+enum class FramePart { kNone, kTitle, kMinimize, kMaximize, kClose };
+template <typename Point, typename Rect>
+FramePart FrameAt(const Point& point, const std::vector<Rect>& title, const std::vector<Rect>& controls, const std::vector<Rect>& buttons,
+                  bool covered, bool fullscreen) {
+  const auto in = [&](const std::vector<Rect>& rects) {
+    for (const Rect& rect : rects) {
+      if (rect.Contains(point)) {
+        return true;
+      }
+    }
+    return false;
+  };
+  if (fullscreen) {
+    return FramePart::kNone;
+  }
+  constexpr std::array<FramePart, 3> kParts = {FramePart::kMinimize, FramePart::kMaximize, FramePart::kClose};
+  for (size_t i = 0; i < kParts.size() && buttons.size() == kParts.size(); ++i) {
+    if (buttons[i].Contains(point)) {
+      return kParts[i];
+    }
+  }
+  return !covered && in(title) && !in(controls) ? FramePart::kTitle : FramePart::kNone;
+}
+
+// How far down from its top a window that isn't maximised is resized: a thin edge, for the rest of the top moves it, and one
+// pixel over its buttons.
+constexpr int TopEdge(bool on_button) {
+  return on_button ? 1 : 4;
+}
+
 // An address no tab is made for: a page that hasn't gone anywhere, and Chrome's new tab page.
 inline bool IsNowhere(std::string_view url) {
   return url.empty() || url == "about:blank" || url.starts_with("chrome://newtab") ||

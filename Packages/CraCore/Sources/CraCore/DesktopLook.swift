@@ -25,6 +25,7 @@ public enum DesktopLook {
             ("spaceNameSize", size.spaceNameSize), ("dockCellWidth", SpaceDock.cellWidth), ("dockIconSize", SpaceDock.iconPointSize),
             ("toolbarHeight", Double(PaneBar.height)), ("commandFieldSize", CommandBarType.fieldSize),
             ("barTitleSize", CommandBarType.titleSize), ("addressHeight", CGFloat(TranslateURLLine.fieldHeight)),
+            ("captionWidth", CGFloat(DesktopWindowButtons.width)), ("captionHeight", CGFloat(DesktopWindowButtons.height)),
             ("lightsLeading", CGFloat(TrafficLightLayout.leading)), ("lightsPitch", CGFloat(TrafficLightLayout.systemPitch(macOSMajor: 26))),
         ].map { ($0.0, Double($0.1)) }
         let lines = (theme.map { ($0.name, $0.value) } + measured.map { ($0.name, $0.value) } + shared).sorted { $0.0 < $1.0 }.map { name, value in

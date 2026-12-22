@@ -9,11 +9,12 @@
   import type { Command, SiteControlsState, Tile } from "./host";
   import type { MenuItem } from "./menus";
 
-  let { controls, sidebar, width, send, open }: {
-    controls: SiteControlsState; sidebar: boolean; width: number; send: (c: Command) => void; open: (items: MenuItem[], x: number, y: number) => void;
+  let { controls, sidebar, width, at, send, open }: {
+    controls: SiteControlsState; sidebar: boolean; width: number; /** The pane bar's site controls. */ at?: number[]; send: (c: Command) => void; open: (items: MenuItem[], x: number, y: number) => void;
   } = $props();
-  const middle = $derived(sidebar ? width - 26 : 144);
-  const left = $derived(Math.max(8, middle - 118));
+  let wide = $state(1280);
+  const middle = $derived(at ? at[0]! + at[2]! / 2 : sidebar ? width - 26 : 144);
+  const left = $derived(Math.max(8, Math.min(middle - 118, wide - 244)));
   const act = (tile: Tile, title: string) => send({ do: "extensionAct", title, url: tile.id });
   const site = (title: string) => send({ do: "siteAct", title });
   const close = () => send({ do: "siteControls", on: false });
@@ -27,11 +28,11 @@
 
 {#snippet sparkle()}<svg class="sparkle" width="7" height="7" viewBox="-3.500 -3.500 7 7" fill="currentColor" aria-hidden="true"><path d="M0-3.500Q.600-.600 3.500 0 .600.600 0 3.500-.600.600-3.500 0-.600-.600 0-3.500Z" /></svg>{/snippet}
 
-<svelte:window onkeydown={(e) => { if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); close(); } }} />
+<svelte:window bind:innerWidth={wide} onkeydown={(e) => { if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); close(); } }} />
 
 <div class="veil" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) close(); }}>
-  <div class={["popover", { sidebar, themed: controls.accent }]} role="dialog" aria-label="Site Control Center" style:left="{left}px" style:--theme={controls.accent} transition:fade={{ duration: 120 }}>
-    {#if sidebar}<svg class="arrow" width="26" height="13" viewBox="0 0 26 13" style:left="{middle - left - 13}px" aria-hidden="true"><path d="M0 13C6 13 9.500 0 13 0s7 13 13 13Z" fill="currentColor" /></svg>{/if}
+  <div class={["popover", { sidebar, themed: controls.accent }]} role="dialog" aria-label="Site Control Center" style:left="{left}px" style:top={at && `${at[1]! + at[3]! + 9}px`} style:--theme={controls.accent} transition:fade={{ duration: 120 }}>
+    {#if at || sidebar}<svg class="arrow" width="26" height="13" viewBox="0 0 26 13" style:left="{middle - left - 13}px" aria-hidden="true"><path d="M0 13C6 13 9.500 0 13 0s7 13 13 13Z" fill="currentColor" /></svg>{/if}
     <div class="actions">
       {#if controls.canBoost}<button class="new" aria-label="New Boost" title="New Boost" onclick={() => site("newBoost")}><BoostGlyph name="brush" size={16} />{@render sparkle()}</button>{:else}<button aria-label="Copy URL" title="Copy URL" onclick={() => site("copyURL")}><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6.800 9.200a2.600 2.600 0 0 0 3.700 0l2-2a2.600 2.600 0 0 0-3.700-3.700l-.7.7M9.200 6.800a2.600 2.600 0 0 0-3.700 0l-2 2a2.600 2.600 0 0 0 3.700 3.700l.7-.7" /></svg></button>{/if}
     </div>
@@ -87,7 +88,7 @@
 <style>
   .veil { position: absolute; inset: 0; z-index: 4; }
   .popover { --surface: light-dark(#f4f4f5, #272728); --accent: light-dark(var(--theme, #232325), #f0f1fe); --quiet: light-dark(#6e6e73, #979798);
-    position: absolute; top: 22px; box-sizing: border-box; width: 236px; padding: 9px 10px 10px; border-radius: 12px; color: light-dark(#232325, #dcdcdc); background: var(--surface);
+    position: absolute; top: calc(var(--pageTop) + 12px); box-sizing: border-box; width: 236px; padding: 9px 10px 10px; border-radius: 12px; color: light-dark(#232325, #dcdcdc); background: var(--surface);
     box-shadow: 0 8px 28px rgb(0 0 0 / 0.28), 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.2), rgb(255 255 255 / 0.2)); }
   /* SiteControlCenterColors' inactive, glyphOnAccent and glyphOnInactive. */
   .popover { --inactive: light-dark(#c7c7cc, #6a6a6f); --glyphOn: light-dark(#fff, #232325); --glyphOff: light-dark(#3a3a3c, #232325); }

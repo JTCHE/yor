@@ -10,6 +10,7 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))  # python3 -I leaves the script's folder out
 import boost_tint  # noqa: E402
+import mac_patches  # noqa: E402
 import windows_icon  # noqa: E402
 
 FRAME = "chrome/browser/ui/views/frame/"
@@ -67,14 +68,15 @@ EDITS = [
     (FRAME + "browser_view.cc",
      "    gfx::NativeView child,\n    const gfx::Point& location) {\n",
      "    gfx::NativeView child,\n    const gfx::Point& location) {\n"
-     "  if (gfx::Point at = location; cra_desktop::g_drags) {\n"
+     "  if (gfx::Point at = location; cra_desktop::g_hit_test) {\n"
      "    views::View::ConvertPointToTarget(GetWidget()->GetRootView(), this, &at);\n"
-     "    if (cra_desktop::g_drags(this, at)) {\n      return false;\n    }\n  }\n"),
+     "    if (cra_desktop::g_hit_test(this, at) != HTNOWHERE) {\n      return false;\n    }\n  }\n"),
     (FRAME + "browser_view.cc",
      "  views::View::ConvertPointToTarget(parent(), this,\n                                    &point_in_browser_view_coords);\n\n"
      "  // Check if the point is in the web_app_frame_toolbar_.",
      "  views::View::ConvertPointToTarget(parent(), this,\n                                    &point_in_browser_view_coords);\n\n"
-     "  if (cra_desktop::g_drags && cra_desktop::g_drags(this, point_in_browser_view_coords)) {\n    return HTCAPTION;\n  }\n\n"
+     "  if (const int part = cra_desktop::g_hit_test ? cra_desktop::g_hit_test(this, point_in_browser_view_coords) : HTNOWHERE;\n"
+     "      part != HTNOWHERE) {\n    return part;\n  }\n\n"
      "  // Check if the point is in the web_app_frame_toolbar_."),
     # The interface has the window's own close, minimise and zoom.
     (FRAME + "browser_frame_view_linux.cc", '#include "chrome/browser/ui/views/frame/browser_frame_view_linux.h"\n',
@@ -89,6 +91,33 @@ EDITS = [
      '  TRACE_EVENT0("views.frame", "BrowserFrameViewWin::LayoutCaptionButtons");\n\n'
      "  if (cra_desktop::g_draws_buttons && cra_desktop::g_draws_buttons(GetBrowserView()->browser())) {\n"
      "    caption_button_container_->SetVisible(false);\n    caption_button_container_->SetBounds(width(), 0, 0, 0);\n    return;\n  }\n"),
+    # All of the interface's title bar moves the window: its top edge resizes it only on the outermost pixels, corners as well.
+    (FRAME + "browser_frame_view_win.cc", "    if (window_component == HTTOP && !IsMaximized()) {\n",
+     "    if (cra_desktop::g_draws_buttons && cra_desktop::g_draws_buttons(GetBrowserView()->browser())) {\n"
+     "      const bool on_button = frame_component == HTMINBUTTON || frame_component == HTMAXBUTTON || frame_component == HTCLOSE;\n"
+     "      const bool resizes = window_component != HTNOWHERE && !IsMaximized() && !browser_widget()->IsFullscreen() &&\n"
+     "                           point.y() < cra_desktop::g_top_edge(on_button);\n"
+     "      return resizes ? window_component : frame_component;\n    }\n"
+     "    if (window_component == HTTOP && !IsMaximized()) {\n"),
+    # Cra brings its session back by itself, after a crash too: no bubble that offers to, no window of Chrome's own for each
+    # profile that was open, and no bar to have Chromium do it.
+    ("chrome/browser/ui/startup/startup_browser_creator.cc", '#include "chrome/browser/ui/startup/startup_browser_creator.h"\n',
+     '#include "chrome/browser/ui/startup/startup_browser_creator.h"\n' + INCLUDE),
+    ("chrome/browser/ui/startup/startup_browser_creator.cc", "  return ExitTypeService::GetLastSessionExitType(profile) ==\n             ExitType::kCrashed &&\n",
+     "  return !cra_desktop::g_takes_window &&\n         ExitTypeService::GetLastSessionExitType(profile) ==\n             ExitType::kCrashed &&\n"),
+    ("chrome/browser/ui/startup/infobar_utils.cc", '#include "chrome/browser/ui/startup/infobar_utils.h"\n',
+     '#include "chrome/browser/ui/startup/infobar_utils.h"\n' + INCLUDE),
+    ("chrome/browser/ui/startup/infobar_utils.cc", "  if (base::FeatureList::IsEnabled(features::kSessionRestoreInfobar)) {\n",
+     "  if (!cra_desktop::g_takes_window && base::FeatureList::IsEnabled(features::kSessionRestoreInfobar)) {\n"),
+    # Chrome's own bubbles open under the app menu's button, which ends the browser when neither it nor the window is drawn.
+    (FRAME + "app_menu_button.cc", '#include "chrome/browser/ui/views/frame/app_menu_button.h"\n',
+     '#include "chrome/browser/ui/views/frame/app_menu_button.h"\n' + INCLUDE),
+    (FRAME + "app_menu_button.cc", "  auto* const elements = BrowserElementsViews::From(this);\n  CHECK(elements);\n",
+     "  if (views::View* cra = cra_desktop::g_bubble_anchor ? cra_desktop::g_bubble_anchor(this) : nullptr) {\n"
+     "    return views::BubbleAnchor(cra);\n  }\n"
+     "  auto* const elements = BrowserElementsViews::From(this);\n"
+     "  if (cra_desktop::g_takes_window && !(elements && elements->GetElement(kFallbackPopupAnchorElementId))) {\n"
+     "    return views::BubbleAnchor();\n  }\n  CHECK(elements);\n"),
     # A profile for each space isn't a person: no picture of one over the task bar's icon.
     (FRAME + "browser_desktop_window_tree_host_win.cc", '#include "chrome/browser/ui/views/frame/browser_desktop_window_tree_host_win.h"\n',
      '#include "chrome/browser/ui/views/frame/browser_desktop_window_tree_host_win.h"\n' + INCLUDE),
@@ -396,7 +425,7 @@ EDITS = [
      '        "//chrome/browser:chrome_process_singleton",\n        "//chrome/browser:process_singleton",\n        "//cra_desktop",\n'),
     ("chrome/BUILD.gn", '      "//chrome/browser/win/isolated_browser:isolated_browser_support",\n      "//chrome/chrome_elf",\n',
      '      "//chrome/browser/win/isolated_browser:isolated_browser_support",\n      "//chrome/chrome_elf",\n      "//cra_desktop",\n'),
-] + boost_tint.edits()
+] + boost_tint.edits() + mac_patches.edits()
 
 
 def chromes(src: pathlib.Path, name: str) -> str:

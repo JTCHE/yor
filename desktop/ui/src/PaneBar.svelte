@@ -47,7 +47,7 @@
   style:background-color={bar.fill} style:--barInk={bar.ink} style:--barDim={bar.dim} style:--barHover={bar.hover} style:--rule={bar.rule}>
   <div class="group left">
     {#each left as item (item.kind)}
-      <button class="nav" disabled={!item.enabled} aria-label={name(item)} title={name(item)} onclick={(e) => press(item, e)}>
+      <button class="nav" data-control disabled={!item.enabled} aria-label={name(item)} title={name(item)} onclick={(e) => press(item, e)}>
         {#if item.kind === "reload"}
           {#key stops}<span class="glyph" in:swap out:swap><Icon name={stops ? "close" : "reload"} size={14} line={1.4} /></span>{/key}
         {:else}<Icon name={glyphs[item.kind]} size={pane.empty ? 15.5 : 14} line={1.4} />{/if}
@@ -55,16 +55,16 @@
     {/each}
   </div>
   {#if pane.empty}
-    <button class="placeholder" onclick={() => act("editURL")}>Search or Enter URL…</button>
+    <button class="placeholder" data-control onclick={() => act("editURL")}>Search or Enter URL…</button>
   {:else}
-    <div class="address" style:left="{laid.x}px" style:width="{laid.width}px">
+    <div class="address" data-control style:left="{laid.x}px" style:width="{laid.width}px">
       {#if laid.copy}<button class="copy" aria-label="Copy URL" title="Copy URL" onclick={() => act("copyURL")}><Icon name="link" size={12} line={1.3} /></button>{/if}
       <button class={["url", { copy: laid.copy }]} aria-label="Address" onclick={() => act("editURL")}><span>{bar.lead}<b>{bar.host}</b>{bar.path}</span></button>
     </div>
   {/if}
   <div class="group right">
     {#each right as item (item.kind + (item.id ?? ""))}
-      <button class={[item.kind]} aria-label={name(item)} title={name(item)} onclick={(e) => press(item, e)}>
+      <button class={[item.kind]} data-control data-bar-sites={(item.kind === "sites" && pane.focused) || undefined} aria-label={name(item)} title={name(item)} onclick={(e) => press(item, e)}>
         {#if item.kind === "extension" && icons[item.id!]?.icon}<img src="data:image/png;base64,{icons[item.id!]!.icon}" alt="" width="16" height="16" />
         {:else}<Icon name={glyphs[item.kind]} size={item.kind === "close" ? 14 : 15} line={1.3} />{/if}
       </button>
