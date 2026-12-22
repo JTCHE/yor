@@ -224,6 +224,11 @@ This repository also holds the code of the original, unchanged in what it does. 
 - [Cra for iPhone](https://apps.apple.com/app/id6834101298) on the App Store
 - [Sponsor Victor](https://github.com/sponsors/VictorKildahl), who makes Cra: without that work Yor wouldn't exist
 
+## Support Yor
+
+Yor is free and stays free. If it is useful to you, a gift helps it move faster:
+[GitHub Sponsors](https://github.com/sponsors/dodolereporter) or [Ko-fi](https://ko-fi.com/dodolereporter).
+
 ## Licence
 
 MIT, as Cra: see [LICENSE](LICENSE). Arc is a trademark of The Browser Company. This project isn't affiliated with it, and isn't an

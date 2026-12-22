@@ -52,4 +52,9 @@ struct DesktopAddressTests {
             #expect(link.hasPrefix("https://yorbrowser.com/") || link.hasPrefix("https://github.com/yorbrowser/yor"), "\(link)")
         }
     }
+
+    @Test func aGiftGoesToWhoeverMakesYor() {
+        #expect(DesktopLinks.help.last?.url == "https://yorbrowser.com/support")
+        #expect([DesktopLinks.sponsors, DesktopLinks.kofi] == ["https://github.com/sponsors/dodolereporter", "https://ko-fi.com/dodolereporter"])
+    }
 }

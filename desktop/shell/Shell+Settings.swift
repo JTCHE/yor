@@ -160,6 +160,9 @@ extension Shell {
         case .setSetting where command.title == "craSite" || command.title == "credits":
             settingsPage = nil
             open(page: command.title == "credits" ? "chrome://credits" : DesktopLinks.cra, inProfile: nil)
+        case .setSetting where command.title == "sponsors" || command.title == "kofi":
+            settingsPage = nil
+            open(page: command.title == "kofi" ? DesktopLinks.kofi : DesktopLinks.sponsors, inProfile: nil)
         case .setSetting where command.title == "updates":
             guard let mode = command.url.flatMap(DesktopUpdate.Mode.init) else { return false }
             shared.updates.set(mode)

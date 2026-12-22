@@ -10,11 +10,15 @@ public enum DesktopLinks {
     /// Share Yor with a Friend: the site's page for those who leave Arc, as the Mac's.
     public static let share = site + "/move-from-arc"
     public static let cra = "https://crabrowser.app"
+    /// Gifts to whoever makes Yor: the site's page, which also names Cra's author, and the two places it leads to.
+    public static let support = site + "/support"
+    public static let sponsors = "https://github.com/sponsors/dodolereporter", kofi = "https://ko-fi.com/dodolereporter"
 
-    /// Help's, in HelpMenuLinks' order. The Discord and the sponsors' page are Cra's own.
+    /// Help's, in HelpMenuLinks' order.
     public static var help: [HelpMenuLinks.Link] {
         [.init(title: L10n.tr("Cra Help"), url: site + "/faq"), .init(title: L10n.tr("Release Notes"), url: nil),
-         .init(title: L10n.tr("Report an Issue…"), url: repository + "/issues"), .init(title: L10n.tr("Star Cra on GitHub"), url: repository)]
+         .init(title: L10n.tr("Report an Issue…"), url: repository + "/issues"), .init(title: L10n.tr("Star Cra on GitHub"), url: repository),
+         .init(title: L10n.tr("Support Yor…"), url: support)]
     }
 }
 

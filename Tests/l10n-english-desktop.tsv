@@ -124,3 +124,5 @@ Packages/CraCore/Sources/CraCore/DesktopOtherBrowser.swift	Chromium	a browser's 
 Packages/CraCore/Sources/CraCore/DesktopWallpaper.swift	[Containments]	a key of the system's own file
 Packages/CraCore/Sources/CraCore/DesktopWallpaper.swift	[Wallpaper][org.kde.image][General]	a key of the system's own file
 Packages/CraCore/Sources/CraCore/DesktopWallpaper.swift	Image=	a key of the system's own file
+Packages/CraCore/Sources/CraCore/DesktopSettings.swift	GitHub Sponsors	a service's name
+Packages/CraCore/Sources/CraCore/DesktopSettings.swift	Ko-fi	a service's name

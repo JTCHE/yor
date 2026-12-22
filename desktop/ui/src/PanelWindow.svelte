@@ -22,7 +22,7 @@
   {#if shell.importing}<Import state={shell.importing} windowed {send} />{/if}
   <div class="grip" data-drag></div>
   {#if shell.caption}<WindowButtons dark={!bright} only="close" {told} {send} />{:else}<div class="lights"><Lights only {send} /></div>{/if}
-  <Tips off cards={false} edge={0} width={wide} height={tall} cover={() => () => {}} />
+  <Tips off {send} cards={false} edge={0} width={wide} height={tall} cover={() => () => {}} />
   {#if shell.shareCra}<ShareCra share={shell.shareCra} {send} />{/if}
   {#if shell.profileDialog}<ProfileDialog asked={shell.profileDialog} spaces={shell.spaces} profiles={shell.profiles ?? []} {send} />{/if}
   {#if shell.dialog}{#key shell.dialog.title}<Dialog dialog={shell.dialog} {send} />{/key}{/if}
