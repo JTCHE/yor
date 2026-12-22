@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="https://yorbrowser.com/download"><b>Download the alpha</b></a> ·
+  <a href="https://yorbrowser.com/download"><b>Download the beta</b></a> ·
   <a href="https://yorbrowser.com">Website</a> ·
   <a href="https://discord.gg/dT5fgt6yVk">Discord</a> ·
   <a href="#arc-cra-and-yor">What works</a> ·
@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <img alt="State: alpha" src="https://img.shields.io/badge/state-alpha-F660C8">
+  <img alt="State: beta" src="https://img.shields.io/badge/state-beta-F660C8">
   <img alt="Windows 10 and 11" src="https://img.shields.io/badge/Windows-10%20%26%2011-103DDF">
   <img alt="Linux x86-64" src="https://img.shields.io/badge/Linux-x86--64-103DDF">
   <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-4121A4"></a>
@@ -34,7 +34,7 @@ brought to Windows and Linux and kept as close to the Mac's as it can be.
 </p>
 
 > [!WARNING]
-> **This is an alpha.** Expect bugs, and keep your other browser. Please report what breaks
+> **This is a beta.** Expect bugs, and keep your other browser. Please report what breaks
 > [here](https://github.com/yorbrowser/yor/issues), not to Cra's author.
 
 > [!NOTE]
@@ -56,7 +56,7 @@ Intel and AMD computers only.
 | Linux, for you only | `yor-linux-x64.tar.zst` | Unpack it and run `yor/install.sh` |
 
 From alpha 3 on, the Windows installer's copy, the AppImage and the folder update themselves, and check each update's signature. With
-a `.deb`, `.rpm` or Arch package, Yor tells you when a version is out.
+a `.deb`, `.rpm` or Arch package, Yor tells you when a version is out, and installs it on a click.
 
 ## Arc, Cra and Yor
 
@@ -72,21 +72,21 @@ a `.deb`, `.rpm` or Arch package, Yor tells you when a version is out.
 | Pinned tabs, favorites, folders | ✅ | ✅ | ✅ |
 | Today tabs and auto-archive | ✅ | ✅ | ✅ |
 | Profiles | ✅ | ✅ | ✅ |
-| Live folders (GitHub, GitLab, Jira, RSS…) | ✅ | ✅ | 🟡 no pull request card, no plugins of your own |
-| Hidden sidebar that slides out | ✅ | ✅ | 🟡 opaque |
+| Live folders (GitHub, GitLab, Jira, RSS…) | ✅ | ✅ | ✅ |
+| Hidden sidebar that slides out | ✅ | ✅ | ✅ |
 | Sidebar on the right, tab size, site colours | ✅ | ✅ | ✅ |
 | Previews on favorites (calendar, mail) | ✅ | ✅ | ✅ |
-| See-through window | ✅ | ✅ | ❌ |
+| See-through window | ✅ | ✅ | 🟡 blurred on Windows 11 and KDE; not on Windows 10 |
 
 ### Getting around
 
 | | Arc | Cra | Yor |
 |---|:---:|:---:|---|
-| Command bar | ✅ | ✅ | ✅ a few commands wait for their feature |
+| Command bar | ✅ | ✅ | ✅ |
 | Arc's keyboard shortcuts | ✅ | ✅ | ✅ with Ctrl for ⌘, and yours to change |
 | Split View | ✅ | ✅ | ✅ |
 | Peek | ✅ | ✅ | ✅ |
-| Little Arc / Little Window | ✅ | ✅ | 🟡 its shortcut only works inside Yor |
+| Little Arc / Little Window | ✅ | ✅ | ✅ from any application |
 | Air Traffic Control | ✅ | ✅ | ✅ |
 | Address in the sidebar or above the page | ✅ | ✅ | ✅ |
 
@@ -102,7 +102,7 @@ a `.deb`, `.rpm` or Arch package, Yor tells you when a version is out.
 | Private windows | ✅ | ✅ | ✅ |
 | Passwords saved and filled | ✅ | ✅ | ✅ |
 | Netflix, Disney+ and other DRM streaming | ✅ | ✅ | 🟡 Netflix plays on Linux; Disney+, and Windows, not tried yet |
-| Translate a page | ✅ | ✅ | ❌ |
+| Translate a page | ✅ | ✅ | ✅ on your computer |
 | Developer Mode | ✅ | ✅ | ✅ |
 | Reader, sites as apps, Notify Me | ➖ | ✅ | ✅ Notify Me compares by rules, with no AI |
 
@@ -112,10 +112,10 @@ a `.deb`, `.rpm` or Arch package, Yor tells you when a version is out.
 |---|:---:|:---:|---|
 | Library: media, downloads, spaces, Boosts, archive | ✅ | ✅ | ✅ |
 | Easels | ✅ | ✅ | ✅ |
-| Captures: a part of a page, or all of it | ✅ | ✅ | 🟡 no editor yet |
+| Captures: a part of a page, or all of it | ✅ | ✅ | ✅ |
 | Drag a download out, rename it | ✅ | ✅ | ✅ |
-| Agents (MCP) | ➖ | ✅ | ❌ |
-| Arc Max / AI on your device | ✅ | ✅ | ❌ not planned for now: Cra uses Apple Intelligence for it |
+| Agents (MCP) | ➖ | ✅ | ✅ |
+| Arc Max / AI on your device | ✅ | ✅ | ❌ planned after 1.0.0, with your own key |
 
 ### System
 
@@ -124,7 +124,7 @@ a `.deb`, `.rpm` or Arch package, Yor tells you when a version is out.
 | Import from Arc | ➖ | ✅ | ✅ on Windows |
 | Import from other browsers | ✅ | ✅ | 🟡 see [Import](#import) |
 | Sync between computers | ✅ with an account | ✅ iCloud or a folder | 🟡 through a folder you share; not tried with a Mac, and an iPhone can't see it |
-| Automatic updates | ✅ | ✅ | ✅ not for `.deb`, `.rpm` and Arch packages |
+| Automatic updates | ✅ | ✅ | ✅ on a click for `.deb`, `.rpm` and Arch packages |
 | French interface | ➖ | 🟡 | ✅ |
 | Signed installer | ✅ | ✅ | ❌ |
 
@@ -132,17 +132,17 @@ a `.deb`, `.rpm` or Arch package, Yor tells you when a version is out.
 
 **Next**
 
-- The name Yor in the app itself, with its icon
-- Page translation, and an editor for captures
-- A see-through window
-- Little Window from any application, with one shortcut for the whole computer
-- Agents (MCP)
 - Disney+, Netflix on Windows, and sync with a Mac
 - A signed Windows installer
 
 **For 1.0.0**
 
 - Windows and Linux on ARM computers, beside Intel and AMD
+- Tidy Tabs: sort the open tabs into groups, without AI
+
+**After it**
+
+- AI features, with your own key (OpenAI, Claude, Mistral…)
 
 The whole list, line by line against the Mac's, is in [docs/desktop-parity.md](docs/desktop-parity.md) (in French).
 
