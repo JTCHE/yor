@@ -50,7 +50,7 @@ Netflix ou Disney+, ni la synchro avec un vrai Mac.
 ### Ce qui n'est qu'approché
 
 - Réglages : une page au-dessus de la fenêtre, pas une fenêtre à part. Les onglets sont ceux du Mac, avec les pages à gauche ; la recherche (Ctrl+F) ne trouve
-  que les lignes qui existent ici. Il manque les onglets IA et Extensions, la page Previews, et les lignes sans effet hors du Mac ou qui demandent le moteur
+  que les lignes qui existent ici. Il manque les onglets IA et Extensions, et les lignes sans effet hors du Mac ou qui demandent le moteur
   (DNS, traduction, économie d'énergie, sons…). « Click beside the Library closes it » retient aussi le clic droit. L'éditeur de thème est opaque.
 - Page d'accueil : sans la lumière qui court autour de la recherche à l'arrivée, ni la dictée, ni le fond d'écran du bureau.
   « Try It for a Week » manque : il faudrait connaître le navigateur par défaut d'avant.
@@ -59,7 +59,7 @@ Netflix ou Disney+, ni la synchro avec un vrai Mac.
 - Synchro : le Mac doit choisir le même dossier (« Use a Folder… »). L'iPhone ne lit qu'iCloud : il ne voit pas ce dossier.
   Un Easel reçu d'un Mac ne s'ouvre pas.
 - Icônes : les SF Symbols n'existent que chez Apple. Leurs dessins viennent d'Ionicons (les 56 d'Arc) et de Phosphor ; un
-  symbole sans équivalent prend le plus proche, et son nom est gardé. « More folder icons » n'a pas encore son réglage.
+  symbole sans équivalent prend le plus proche, et son nom est gardé. « More folder icons » a son réglage.
 - Bibliothèque : pas de bouton « Share Cra », un fichier ne se glisse pas
   hors de la liste, et le balayage à deux doigts ne l'ouvre pas.
 - Médias : la vignette d'une vidéo est sa première image, lue dans le fichier quand elle approche de l'écran, sans vignette gardée. Les fichiers
@@ -72,7 +72,10 @@ Netflix ou Disney+, ni la synchro avec un vrai Mac.
   s'ils ont été fermés autrement. Vérifié par `boosts_test`.
 - Extensions : la fenêtre d'une extension est celle de Chrome ; son menu n'a ni ses propres lignes ni l'accès aux sites.
 - Centre de contrôle du site : sans Partager ni captures ; des réglages du site, sans « Developer Mode ».
-- Split View : un séparateur s'attrape sur ses 10 px, pas sur 4 px de plus de chaque côté. L'image qui suit un onglet
+- Aperçus à côté d'un favori : l'agenda et Outlook sont lus sur une page cachée du moteur (`cra_desktop/hidden_pages.cc`), avec les
+  cookies du profil, comme sur Mac. Jamais essayé avec un vrai compte Google ou Microsoft. `previews_test` n'a pas encore été lancé.
+- Peek : deux doigts vers la droite le ferment, mais la carte ne suit pas les doigts.
+- Split View : l'image qui suit un onglet
   glissé est celle de sa ligne, pas la carte de 216 × 238 px. Pas de « Share Split View… » ; un split
   renommé s'ouvre sur son premier volet, pas sur le dernier utilisé.
 - Peek : pas de fermeture en balayant à deux doigts, et « Quitter le site ? » n'est pas

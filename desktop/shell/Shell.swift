@@ -14,6 +14,8 @@ struct ShellCommand: Decodable {
         case setIcon, tintIcon
         /// A closed folder's tabs beside it (Shell+Previews.swift).
         case folderPreview
+        /// The card beside a favorite or a pinned tab, and a meeting's (Shell+SitePreviews.swift); from the engine: its hidden pages.
+        case sitePreview, meeting, hiddenPage
         case quit
         /// The interface wants the translations (l10n.ts).
         case texts
@@ -171,6 +173,23 @@ struct ShellState: Encodable {
         /// A favorite's dot: its colour in light and in dark [FavoriteBadge]; and whether its site has one.
         var badge: [String]?
         var badges: Bool?
+        /// Its site has a card on hover; a Calendar favorite's time to the next meeting, and its menu.
+        var previews: Bool?
+        var countdown: String?
+        var calendar: Calendar?
+        struct Calendar: Encodable {
+            /// Live Calendar is on: the rest says how.
+            var on: Bool
+            var status: String
+            var hover: Bool
+            var countdown: Bool
+            var link: [Link]
+            struct Link: Encodable {
+                var id: String
+                var title: String
+                var on: Bool?
+            }
+        }
         var audible = false
         var muted = false
         /// Its page uses the camera or microphone (RecordingDot).
@@ -304,6 +323,8 @@ struct ShellState: Encodable {
     var ring: String?
     var folderPreview: DesktopFolderPreview?
     var folderPreviews: Bool?
+    var sitePreview: DesktopSitePreview?
+    var meeting: DesktopMeetingCard?
     /// The switcher's, on a tab it brought from another space: it takes no keys.
     var switcherRing: UUID?
     /// Goes up as the open tab's row is to be brought into sight.
@@ -432,6 +453,8 @@ final class Shell {
     /// The closed folder whose tabs are listed beside it (Shell+Previews.swift), and whether its field took the page's keys.
     var folderPreview: UUID?
     var previewTookKeys = false
+    /// The favorite or pinned tab whose card is asked for.
+    var sitePreview: UUID?
     /// The file being chosen is a block list (Block lists ▸ Choose File…), and not a page to open.
     var picksList = false
     /// The tab the switcher brought from another space [TabSwitcherRing], while it is the open one.
@@ -612,7 +635,7 @@ final class Shell {
                                 todayList: space.todayContainerID,
                                 favorites: rows(space.favoritesContainerID), pinned: rows(space.pinnedContainerID),
                                 today: rows(space.todayContainerID), liveFolders: liveFolderKinds(in: space.id), menu: menu(of: space), headerHidden: store.hidesSpaceHeader(space.id) ? true : nil, places: places(in: space))
-        }, pluginIcons: pluginIcons, sidebar: sidebarVisible || library.page != nil, sidebarWidth: sidebarWidth, floating: floatingState, tracks: floating.tracks || floatBar != nil, floatBar: floatBar, ring: ringState, folderPreview: folderPreviewState, folderPreviews: store.settings.folderPreviews ? true : nil, switcherRing: switcherRing, reveals: reveals,
+        }, pluginIcons: pluginIcons, sidebar: sidebarVisible || library.page != nil, sidebarWidth: sidebarWidth, floating: floatingState, tracks: floating.tracks || floatBar != nil, floatBar: floatBar, ring: ringState, folderPreview: folderPreviewState, folderPreviews: store.settings.folderPreviews ? true : nil, sitePreview: sitePreviewState, meeting: meetingState, switcherRing: switcherRing, reveals: reveals,
            bar: barState, toast: toastText,
            renaming: renaming.flatMap { store.item($0) == nil && store.space($0) == nil ? nil : $0 }, makingSpace: makingSpace, switcher: switcherState, settings: settingsState,
            theme: themeEditor.map { DesktopThemeEditorLook($0.editor, systemDark: shownDark) }, forcedDark: forcedDark, permission: permissionState, downloads: downloadsState, siteControls: siteControlsState,
@@ -673,6 +696,9 @@ final class Shell {
             if fades($0) { row.faded = true }
             row.badge = unreadBadge($0).map { [FavoriteBadge.color($0, dark: false), FavoriteBadge.color($0, dark: true)] }
             row.badges = badges($0)
+            if previewKind($0) != nil { row.previews = true }
+            row.calendar = calendarMenu($0)
+            row.countdown = countdown($0)
             if $0.isFolder, !row.expanded { row.count = store.tabs(under: $0.id).count }
             row.liveIcon = liveIcon($0)
             row.subtitle = $0.tab?.sidebarSubtitle(developerMode: false)
@@ -716,7 +742,7 @@ final class Shell {
         }
         if let ran = run(little: command) { return ran }
         if let id = command.id, peeks[id] != nil, let ran = run(peekPage: command, id) { return ran }
-        if ![.pointer, .fetches, .fetched, .rulesTaken, .pageCommitted, .pageGone, .popupOpens, .pageChanged, .pageAudible, .evaluated, .pictureFound, .pictureInPicture, .pageNav, .pageCapturing, .paneArea, .download, .downloadRemoved, .extensions, .activateWindow, .deactivateWindow, .windowFrame].contains(command.do) { tellArchived() }
+        if ![.pointer, .fetches, .fetched, .hiddenPage, .rulesTaken, .pageCommitted, .pageGone, .popupOpens, .pageChanged, .pageAudible, .evaluated, .pictureFound, .pictureInPicture, .pageNav, .pageCapturing, .paneArea, .download, .downloadRemoved, .extensions, .activateWindow, .deactivateWindow, .windowFrame].contains(command.do) { tellArchived() }
         switch command.do {
         case .openTab:
             guard let url = command.url, !url.isEmpty else { return false }
@@ -884,6 +910,9 @@ final class Shell {
         case .searchEngines, .engine: return run(engines: command)
         case .ringEnd: keyRing = nil
         case .folderPreview: return run(folderPreview: command)
+        case .sitePreview: return run(sitePreview: command)
+        case .meeting: return run(meeting: command)
+        case .hiddenPage: return HiddenPage.told(command)
         case .reopenTab:
             return reopenClosed()
         case .selectTab, .closeTab, .pinTab, .unpinTab, .favoriteTab, .pageChanged, .pageAudible:
@@ -961,6 +990,7 @@ public func craShellStart(_ listener: @escaping ShellListener, _ context: Unsafe
         Shared.running?.watchPageAsks()
         Shared.running?.startImports()
         Shared.running?.startLiveFolders()
+        Shared.running?.startSitePreviews()
         return 1
     }
 }
@@ -997,6 +1027,7 @@ public func craShellSend(_ window: UnsafePointer<CChar>?, _ json: UnsafePointer<
         guard let command = try? JSONDecoder().decode(ShellCommand.self, from: data) else { return 0 }
         // Before the first window too: a folder may be read as Cra starts.
         if [.fetches, .fetched].contains(command.do), let shared = Shared.running, shared.current == nil { return shared.fetched(command) ? 1 : 0 }
+        if command.do == .hiddenPage, Shared.running?.current == nil { return HiddenPage.told(command) ? 1 : 0 }
         return Shared.enter(window, or: 0, telling: command.do != .pointer && command.do != .linkHover) { $0.run(command) ? 1 : 0 }
     }
 }

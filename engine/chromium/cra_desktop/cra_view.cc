@@ -51,6 +51,7 @@
 #include "cra_desktop/dark_websites.h"
 #include "cra_desktop/default_browser.h"
 #include "cra_desktop/fetch.h"
+#include "cra_desktop/hidden_pages.h"
 #include "cra_desktop/history.h"
 #include "cra_desktop/import.h"
 #include "cra_desktop/install_prompt.h"
@@ -881,7 +882,7 @@ void CraView::OnShellOrder(const std::string& window, const std::string& json) {
     const std::optional<base::DictValue> told = base::JSONReader::ReadDict(json, base::JSON_PARSE_RFC);
     const base::DictValue* run = told ? told->FindDict("run") : nullptr;
     if (!run || !run->FindString("do") || RunBlocking(*run) || RunDefaultBrowser(*run) || RunInstallAnswer(*run) || RunImport(EngineProfile(), *run) ||
-        RunMedia(*run) || RunFetch(*run) || RunIcons(*run) || RunAppAnswer(*run) || RunPageAnswer(*run) || RunSecureDNS(*run) || RunDarkWebsites(*run) || RunLinkHandlers(*run) || RunMemory(*run)) {
+        RunMedia(*run) || RunFetch(*run) || RunHiddenPage(*run) || RunIcons(*run) || RunAppAnswer(*run) || RunPageAnswer(*run) || RunSecureDNS(*run) || RunDarkWebsites(*run) || RunLinkHandlers(*run) || RunMemory(*run)) {
       return;
     }
     if (*run->FindString("do") == "quit") {

@@ -169,7 +169,7 @@
   </div>
 {:else}
   <div transition:place class={["row", look, { ringed: ring === row.id, faded: row.faded }, mark]} style:--tint={row.folder ? undefined : row.tint?.box} role="presentation" draggable="true" ondragstart={start}
-    ondragend={ended} ondragover={over} oncontextmenu={(e) => menu(e, row, pinned)} {@attach tip(() => ({ text: renaming === row.id ? "" : row.title, at: "pointer", tab: row, pinned }))}>
+    ondragend={ended} ondragover={over} oncontextmenu={(e) => menu(e, row, pinned)} {@attach tip(() => (row.previews && row.id !== selected && renaming !== row.id ? { text: "", site: row.id } : { text: renaming === row.id ? "" : row.title, at: "pointer", tab: row, pinned }))}>
     {#if look.selected}<i class="lit"></i>{/if}
     <!-- [RecordingDot] 7 px where the icon starts, which goes 14 px on. -->
     {#if row.recording}<i class="recording" style:left={lead} {@attach tip(() => ({ text: t("This tab is using your camera or microphone") }))}></i>{/if}

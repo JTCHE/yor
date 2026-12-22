@@ -102,6 +102,10 @@ export function tabMenu(row: Row, pinned: boolean, space: Space, shell: Shown): 
     ...(own ? [{ title: t("Custom"), dot: row.tile, on: true, run: act(row.id, `tile:${row.tile}`) }] : []), { title: t("Other Color…"), colour: { id: row.id, act: "tile", value: row.tile } }, "line",
     { title: t("Use This Color for All Favorites"), run: act(row.id, "tileForAll") }] };
   return [
+    ...(favorite && row.calendar ? [{ title: t("Live Calendar"), under: !row.calendar.on ? [{ title: t("Enable Live Calendar"), run: act(row.id, "calendar:on") }] : [
+      { title: row.calendar.status, off: true }, { title: t("Refresh"), run: act(row.id, "calendar:refresh") }, "line",
+      { title: t("Show Hover Preview"), on: row.calendar.hover, run: act(row.id, "calendar:hover") }, { title: t("Show Time to Next Meeting"), on: row.calendar.countdown, run: act(row.id, "calendar:countdown") },
+      { title: t("Show Next Meeting Link"), under: row.calendar.link.map((l) => ({ title: l.title, on: !!l.on, run: act(row.id, `calendar:${l.id}`) })) }] }, "line"] as MenuItem[] : []),
     ...(favorite && row.badges !== undefined ? [{ title: t("Show Unread Badge"), on: row.badges, run: act(row.id, "unreadBadge") }, "line"] as MenuItem[] : []),
     { title: t("Copy Link"), run: act(row.id, "copyLink") }, "line",
     { title: t("Change Icon…"), icon: { id: row.id, at: "sidebar" } }, ...(row.icon ? [{ title: t("Use Site Icon"), run: { do: "setIcon", id: row.id } as Command }] : []),

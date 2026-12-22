@@ -31,7 +31,7 @@ extension ShellState {
 extension Shared {
     func startLiveFolders() {
         CraEngineRuntime.fetches = { url, headers, profile, done in
-            MainActor.assumeIsolated { Shared.running?.pluginFetch(url, headers: headers ?? [:], profile: profile, done) ?? done(0, url, "") }
+            MainActor.assumeIsolated { Shared.running?.fetch(url, headers: headers ?? [:], profile: profile, done) ?? done(0, url, "") }
         }
         LiveFolderManager.shared.start(store: store)
         liveFolderTurns()
@@ -56,7 +56,7 @@ extension Shared {
     // MARK: The network
 
     /// A plugin's GET, with the profile's own cookies once the engine can make it (`fetches`), and until then as nobody.
-    private func pluginFetch(_ url: String, headers: [String: String], profile: String?, _ done: @escaping @Sendable (Int, String, String) -> Void) {
+    func fetch(_ url: String, headers: [String: String], profile: String?, _ done: @escaping @Sendable (Int, String, String) -> Void) {
         // "\r\n" is one Character: the Mac's look for either lets it by.
         guard let address = URL(string: url), !headers.contains(where: { ($0.key + $0.value).utf8.contains { $0 < 32 } }) else { return done(0, url, "") }
         guard engineFetches else { return PlainFetch.get(address, headers: headers, done) }

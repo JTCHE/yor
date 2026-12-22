@@ -154,6 +154,8 @@ final class LiveCalendarClient {
     }
 }
 
+// Windows and Linux: desktop/shell/HiddenPage.swift.
+#if !CRA_DESKTOP
 /// A page no one sees: loads `url` in the profile, runs `script` (a promise of a string) once the
 /// page committed, answers once, and is closed by its owner. Outlook's reader watches instead:
 /// the page's own requests go to `watch` until it returns the script to run (it needs the
@@ -324,3 +326,4 @@ final class HiddenPage: NSObject, @preconcurrency CraBrowserDelegate {
     func browserDidReceiveFocus(_ browser: CraBrowser) {}
     func browserDidClose(_ browser: CraBrowser) {}
 }
+#endif

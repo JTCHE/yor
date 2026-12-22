@@ -82,6 +82,12 @@ final class Shared {
     /// The plugins' requests the engine makes, and whether it does.
     @ObservationIgnored var fetching: [UUID: @Sendable (Int, String, String) -> Void] = [:]
     @ObservationIgnored var engineFetches = false
+    /// Goes up as a calendar, a mailbox or a pull request's checks came, and with the time to the next meeting.
+    var previewTurn = 0
+    @ObservationIgnored var previewObservers: [NSObjectProtocol] = []
+    /// Gmail's unread mail, by feed and profile; what card an address has, for none has one.
+    var inboxes: [String: GmailPreview.Inbox] = [:]
+    @ObservationIgnored var previewCards: [String: Bool] = [:]
     /// Goes up as what live folders say of their age is out of date.
     var liveTurn = 0
     /// Sessions the engine was asked a window for.

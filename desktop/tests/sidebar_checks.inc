@@ -126,6 +126,51 @@ void Favourites() {
   Expect(Key('Z', kCtrl, kInterface) == 1 && In("favorites", "Emu"), "Ctrl+Z puts it back");
 }
 
+// The card beside a favorite, with the engine's part played here.
+void SitePreviews() {
+  const std::string owl = Tab("Owl"), rat = Tab("Rat"), elk = Tab("Elk");
+  const auto card = [](const char* what, const std::string& id, const std::string& more = "") { return Do("sitePreview", id, Quoted("title", what) + more); };
+  Expect(Do("pageChanged", owl, Quoted("url", "https://calendar.google.com/calendar/u/0/r")) && !Has("\"previews\":true") && !card("hover", owl), "a Today tab has no card");
+  orders.clear();
+  Expect(Send(R"({"do":"hiddenPage","title":"ready"})") && Do("favoriteTab", owl) && Has("\"previews\":true") && Has("\"calendar\":{"), "a Calendar favorite has one");
+  Do("selectTab", elk);
+  Until([] { return orders.find("https://calendar.google.com/calendar/u/0/embed\",\"title\":\"open\"") != std::string::npos; }, "its day is read on a hidden page");
+  const size_t at = orders.rfind("\"id\":\"", orders.find("/embed\"")) + 6;
+  const std::string page = orders.substr(at, 36);
+  const auto tells = [&](const char* what, const std::string& text = "") { return Send("{\"do\":\"hiddenPage\",\"id\":\"" + page + "\",\"title\":\"" + what + "\"" + Quoted("text", text) + "}"); };
+  Expect(tells("committed", "https://calendar.google.com/") && orders.find("Runtime.evaluate") == std::string::npos && tells("loaded") && orders.find("Runtime.evaluate") != std::string::npos, "asked once it is there");
+  Expect(card("hover", owl) && !Has("\"sitePreview\":{"), "nothing to show yet");
+  // In the past and in the future, whatever the hour.
+  const auto when = [](int minutes) { char out[32]; const time_t t = time(nullptr) + minutes * 60; strftime(out, sizeof out, "%Y-%m-%dT%H:%M:%SZ", gmtime(&t)); return std::string(out); };
+  const std::string items = R"({\\\"items\\\":[{\\\"summary\\\":\\\"Stand-up\\\",\\\"hangoutLink\\\":\\\"https://zoom.us/j/1\\\",\\\"start\\\":{\\\"dateTime\\\":\\\")" + when(-1) + R"(\\\"},\\\"end\\\":{\\\"dateTime\\\":\\\")" + when(30) + R"(\\\"}}]})";
+  Expect(tells("said", R"({\"id\":1,\"result\":{\"result\":{\"type\":\"string\",\"value\":\")" + items + R"(\"}}})"), "the answer");
+  Until([] { return Has("\"sitePreview\":{") && Has("\"kind\":\"day\"") && Has("\"title\":\"Stand-up\""); }, "the card has it");
+  Expect(orders.find("\"title\":\"close\"") != std::string::npos && !tells("loaded"), "the page is gone");
+  Expect(Has("\"countdown\":\"Now\"") && Has("\"meeting\":{") , "the tile counts, and the meeting shows");
+  Expect(Do("perform", "", Quoted("title", "joinNextMeeting")) && Has("https://zoom.us/j/1"), "Join Meeting opens it");
+  Expect(Send(R"({"do":"meeting","title":"dismiss"})") && !Send(R"({"do":"meeting","title":"join"})"), "closed once");
+  Until([] { return !Has("\"meeting\":{"); }, "it stays closed");
+  Expect(Act(owl, "calendar:countdown") && !Has("\"countdown\":\"Now\"") && Act(owl, "calendar:countdown") && Act(owl, "calendar:never") && !Act(owl, "calendar:later"), "its menu");
+  Do("selectTab", elk);
+  Expect(card("hover", owl) && !card("open", owl, Quoted("url", "javascript:alert(1)")), "only a page");
+  orders.clear();
+  Expect(card("open", owl, Quoted("url", "https://calendar.google.com/calendar/event?e=1")) && Selected() == owl && Ordered("navigate"), "an event opens in the favorite");
+  Expect(!card("off", elk) && card("off", owl) && Has("\"calendar\":{\"countdown\":true,\"hover\":true,\"link\"") && Act(owl, "calendar:on"), "Live Calendar off, and on");
+
+  // Recent pages come from the history; unread mail from its feed.
+  Expect(Do("pageChanged", rat, Quoted("url", "https://linear.app/team")) && Do("favoriteTab", rat), "Linear");
+  Do("selectTab", elk);
+  Expect(card("hover", rat) && Has("\"kind\":\"empty\"") && card("close", rat) && !Has("\"sitePreview\":{"), "with no page yet");
+  Expect(Do("pageChanged", rat, Quoted("url", "https://mail.google.com/mail/u/0/#inbox")), "Gmail");
+  Expect(Send(R"({"do":"fetches","on":true})"), "the engine fetches");
+  orders.clear();
+  Expect(card("hover", rat) && !Has("\"sitePreview\":{") && Ordered("fetch"), "asks for the mail");
+  const std::string mail = orders.substr(orders.find("\"id\":\"", orders.find("\"fetch\"")) + 6, 36);
+  Expect(Send("{\"do\":\"fetched\",\"id\":\"" + mail + R"(","n":200,"url":"https://mail.google.com/mail/u/0/feed/atom","title":"<feed><fullcount>1</fullcount><entry><title>Lunch</title><summary>At one</summary><author><name>Ada</name></author></entry></feed>"})"), "the feed");
+  Until([] { return Has("\"kind\":\"mails\"") && Has("\"subject\":\"Lunch\""); }, "the mail");
+  for (const std::string& id : {owl, rat}) Act(id, "removeFavorite");
+}
+
 void Groups() {
   const auto set = [](const char* what, const char* to) { return Send(std::string("{\"do\":\"setSetting\",\"title\":\"") + what + "\",\"url\":\"" + to + "\"}"); };
   const std::string newt = Tab("Newt"), owl = Tab("Owl");
@@ -234,6 +279,7 @@ void Sidebar() {
   RowMenus();
   Drops();
   Favourites();
+  SitePreviews();
   Groups();
   ClearedToday();
   TornOff();

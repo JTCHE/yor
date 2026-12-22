@@ -245,7 +245,7 @@ public enum DesktopSettings {
                         (L10n.tr("Favorites"), ["favoriteLogoOutline", "favoritesPerRow", "stretchLastFavoritesRow", "narrowSidebar"]),
                         (L10n.tr("Folders"), ["folderCards", "siteIconsOnFolders", "showLoadedTabsInClosedFolders"])]
         case .commandBar: [(nil, ["commandBarSiteColor", "commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"]), (nil, ["quickActions"])]
-        case .previews: [(nil, ["folderPreviews"])]
+        case .previews: [(nil, ["folderPreviews", "calendarHoverPreview", "favoritePreviews", "outlookCalendarPreviews", "outlookMailPreviews", "recentPagesPreviews", "notionCalendarPreviews", "pullRequestPreviews"])]
         case .behavior: [(nil, ["reuseExistingTabs", "sharedFavorites", "autoArchiveToast", "followSidebarOrderOnClose", "sidebarCloseDirection", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection",
                                 "recentTabsInCurrentSpace", "tabSwitcherRingsAcrossSpaces", "fadeUnloadedTabs", "resetPinnedTabsOnLaunch", "loadPinnedTabsOnLaunch", "renamedPinnedTabsShowPage"]),
                          (L10n.tr("Links"), ["routes", "linkHandlers"]),
@@ -460,6 +460,13 @@ public enum DesktopSettings {
         case "reopenClosedTabKeepsSelection":
             .toggle(L10n.tr("Reopen tabs without switching to them"), L10n.tr("Ctrl+Shift+T reopens a tab without switching to it."), \.reopenClosedTabKeepsSelection)
         case "folderPreviews": .toggle(L10n.tr("Folders"), L10n.desktop("Hover a closed folder to list its tabs."), \.folderPreviews)
+        case "calendarHoverPreview": .toggle(L10n.tr("Google Calendar"), "", \.calendarHoverPreview)
+        case "favoritePreviews": .toggle(L10n.tr("Google Mail"), "", \.favoritePreviews)
+        case "outlookCalendarPreviews": .toggle(L10n.tr("Outlook Calendar"), "", \.outlookCalendarPreviews)
+        case "outlookMailPreviews": .toggle(L10n.tr("Outlook Mail"), "", \.outlookMailPreviews)
+        case "recentPagesPreviews": .toggle(L10n.tr("Recent pages on Linear, Notion, and Figma"), "", \.recentPagesPreviews)
+        case "notionCalendarPreviews": .toggle(L10n.tr("Notion Calendar"), "", \.notionCalendarPreviews)
+        case "pullRequestPreviews": .toggle(L10n.tr("GitHub Pull Requests"), "", \.pullRequestPreviews)
         case "tabSwitcherRingsAcrossSpaces":
             .toggle(L10n.tr("Ring tabs the tab switcher brings from another Space"), L10n.tr("A tab Ctrl+Tab brings from another Space gets a ring."), \.tabSwitcherRingsAcrossSpaces)
         case "recentTabsInCurrentSpace":

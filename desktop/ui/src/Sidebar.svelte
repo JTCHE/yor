@@ -156,11 +156,11 @@
           <div class={["favorites", { blank: !space.favorites.length, gone: holds && by }]} style:translate={holds ? `${pager.at * width}px` : undefined} role="presentation" ondragover={(e) => overEnd(e, space.favoritesList, "favorites", space.favorites.length)}
             style={tiles(space)}>
             {#each space.favorites as f, i (f.id)}
-              <button style={tile(f, space)} class={{ selected: f.id === space.selectedTab, painted: f.tile, faded: f.faded, target: drag.over?.row === f.id, ringed: (shell.ring ?? shell.switcherRing) === f.id }} {@attach tip(() => ({ text: f.title, at: "pointer" }))} aria-label={f.title} draggable="true" style:grid-column={spans(space, i)}
+              <button style={tile(f, space)} class={{ selected: f.id === space.selectedTab, painted: f.tile, faded: f.faded, target: drag.over?.row === f.id, ringed: (shell.ring ?? shell.switcherRing) === f.id }} {@attach tip(() => (f.previews && f.id !== space.selectedTab ? { text: "", site: f.id } : { text: f.title, at: "pointer" }))} data-tile={f.id} aria-label={f.title} draggable="true" style:grid-column={spans(space, i)}
                 ondragstart={(e) => { if (e.dataTransfer) { markRow(e.dataTransfer, f.id); e.dataTransfer.effectAllowed = "copyMove"; } drag.id = f.id; drag.from = space.favoritesList; drag.tab = f; }} ondragend={endDrag}
                 ondragover={(e) => { if (!drag.id) return; e.preventDefault(); e.stopPropagation(); drag.over = { list: space.favoritesList, index: i, row: f.id, after: false }; }}
                 oncontextmenu={(e) => menu(e, f, true)} onclick={(e) => clickFavorite(e, f, send)}
-                onauxclick={(e) => { if (e.button === 1) send({ do: "act", id: f.id, title: "middleClick" }); }}><Favicon url={f.url} row={f} />{#if f.badge}<i class="dot" transition:fade={{ duration: moves() ? 300 : 0, easing: quadOut }} style:--day={f.badge[0]} style:--night={f.badge[1]}></i>{/if}</button>
+                onauxclick={(e) => { if (e.button === 1) send({ do: "act", id: f.id, title: "middleClick" }); }}><Favicon url={f.url} row={f} />{#if f.badge}<i class="dot" transition:fade={{ duration: moves() ? 300 : 0, easing: quadOut }} style:--day={f.badge[0]} style:--night={f.badge[1]}></i>{/if}{#if f.countdown}<small>{f.countdown}</small>{/if}</button>
             {/each}
           </div>
         {/if}
@@ -251,6 +251,7 @@
   .favorites button.selected::before { content: ""; position: absolute; inset: 0; padding: 2px; border-radius: inherit; background: var(--rim); opacity: var(--rimAlpha); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
   /* [FavoriteBadge] 5 px, its middle 10.5 from the corner. */
   .dot { position: absolute; right: 8px; bottom: 8px; width: 5px; height: 5px; border-radius: 50%; background: light-dark(var(--day), var(--night)); }
+  .favorites small { position: absolute; top: 3px; right: 5px; font-size: 9px; font-weight: 600; line-height: 12px; }
   .favorites button.painted { background: var(--tile); }
   .favorites button.painted:hover, .favorites button.painted.selected { background: linear-gradient(var(--shade), var(--shade)) var(--tile); }
   /* [UnloadedTabFade.opacity] */

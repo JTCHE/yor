@@ -118,6 +118,7 @@ extension Shell {
         case "unreadBadge":
             guard badges(item) != nil, let host = item.tab.flatMap({ FavoriteBadge.host(of: $0.url) }) else { return false }
             store.settings.toggleFavoriteBadge(host: host)
+        case "calendar" where parts.count == 2: return act(calendar: parts[1], item)
         case "tileForAll" where store.isFavorite(id):
             guard let space = store.space(store.focusedSpaceID) else { return false }
             store.setTileColor(item.tab?.tileColor, for: store.favoriteTabs(in: space).map(\.id))

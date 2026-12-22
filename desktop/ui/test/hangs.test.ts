@@ -2,7 +2,7 @@
 import { flushSync } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cardTop, caps, measures, past, placed, renameHint, site } from "../src/hangs";
-import type { ShellState } from "../src/host";
+import type { Row, ShellState } from "../src/host";
 import { theWindow } from "./window";
 
 describe("a bubble", () => {
@@ -98,6 +98,61 @@ describe("the sidebar", () => {
     expect(w.last("folderPreview")).toBeUndefined();
     wait(20);
     expect(w.last("folderPreview")).toEqual({ do: "folderPreview", title: "close" });
+  });
+  it("shows what a favorite's site has, and the meeting to join", () => {
+    const [cal, other] = w.now.spaces[0]!.favorites, tiles = () => [...document.querySelectorAll<HTMLElement>(".favorites button")];
+    const link = [{ id: "never", title: "Never", on: true }];
+    const favorite = (f: Row): Row => (f.id === cal!.id ? { ...f, previews: true, countdown: "12m", calendar: { on: true, status: "Last fetch: Just now", hover: true, countdown: true, link } } : f);
+    const tell = w.retell((s) => ({ ...s, spaces: s.spaces.map((sp, i) => (i ? sp : { ...sp, selectedTab: "none", favorites: sp.favorites.map(favorite) })) }));
+    const find = () => document.querySelector<HTMLElement>(".sitePreview"), said = () => w.sent.filter((c) => c.do === "sitePreview").map((c) => (c as { title: string }).title);
+    expect(tiles()[0]!.querySelector("small")!.textContent).toBe("12m");
+    w.sent.length = 0;
+    over(tiles()[0]!);
+    expect(w.last("sitePreview")).toEqual({ do: "sitePreview", title: "hover", id: cal!.id });
+    const day = { id: cal!.id, kind: "day" as const, beside: false, height: 255, hours: ["12 AM", "1 AM"], now: 525, scroll: 491, plus: { title: "New Event", url: "https://c.test/new" }, gear: { fetched: "Last fetch: Just now", off: "Disable Live Calendar" },
+      events: [{ title: "Call", time: "9:00 – 9:20", top: 378, height: 14, column: 1, columns: 2, past: false, compact: true, url: "https://c.test/e", join: "https://zoom.us/j/1" }] };
+    tell({ ...w.now, sitePreview: day });
+    wait(240);
+    expect(find()).toBeNull();
+    wait(20);
+    const event = find()!.querySelector<HTMLElement>(".event")!;
+    expect([find()!.style.width, find()!.style.height, event.style.top, event.style.left, event.style.height]).toEqual(["238px", "255px", "379px", "50%", "12px"]);
+    find()!.querySelector<HTMLElement>(".gear")!.click(); flushSync();
+    expect(w.items(document.querySelector(".menu")!)).toEqual(["(Last fetch: Just now)", "Refresh", "—", "Disable Live Calendar"]);
+    w.choose("Refresh");
+    expect(said()).toEqual(["hover", "refresh"]);
+    find()!.querySelector<HTMLElement>(".join")!.click(); flushSync();
+    expect([w.last("sitePreview"), find()]).toEqual([{ do: "sitePreview", title: "join", id: cal!.id, url: "https://zoom.us/j/1" }, null]);
+    // Left for a tile with no card.
+    over(tiles()[1]!); over(tiles()[0]!);
+    wait(260);
+    expect(find()).not.toBeNull();
+    over(tiles()[1]!);
+    wait(140);
+    expect(find()).not.toBeNull();
+    wait(20);
+    expect([w.last("sitePreview"), find(), other!.previews]).toEqual([{ do: "sitePreview", title: "close" }, null, undefined]);
+    expect(w.menu(tiles()[0]!)[0]).toBe("Live Calendar ▸");
+    w.key("Escape", 27);
+
+    tell({ ...w.now, sitePreview: undefined, meeting: { id: cal!.id, title: "Stand-up", time: "In 2 min · 9:00 – 9:20" } });
+    expect(find()!.textContent).toContain("Stand-upIn 2 min");
+    find()!.querySelector<HTMLElement>(".dismiss")!.click();
+    expect(w.last("meeting")).toEqual({ do: "meeting", title: "dismiss" });
+  });
+  it("shows a pinned tab's pull request, mail and pages", () => {
+    const tab = w.now.spaces[0]!.pinned.find((r) => !r.folder && !r.split && r.id !== w.now.spaces[0]!.selectedTab)!;
+    const tell = w.retell((s) => ({ ...s, tabCards: true, spaces: s.spaces.map((sp) => ({ ...sp, pinned: sp.pinned.map((r) => (r.id === tab.id ? { ...r, previews: true } : r)) })) }));
+    const card = (more: Partial<NonNullable<ShellState["sitePreview"]>>) => { tell({ ...w.now, sitePreview: { id: tab.id, beside: true, kind: "empty", ...more } }); return document.querySelector<HTMLElement>(".sitePreview")!; };
+    over(w.face(tab.title));
+    wait(260);
+    expect(document.querySelector(".tabCard")).toBeNull();
+    const pull = card({ kind: "pull", text: "Fix it", pull: { url: "https://github.com/a/b/pull/1", line: "a/b#1", draft: true, states: true, waits: true, checks: "failed", done: "3/5", failing: ["lint"], more: "and 1 more", labels: [{ name: "bug", color: "red", ink: "red" }], extra: 2 } });
+    expect([...pull.querySelectorAll(".state, .failing, em, .extra")].map((n) => n.textContent!.trim())).toEqual(["Draft", "3/5", "lint", "bug", "+2"]);
+    expect(card({ kind: "empty", text: "Nothing", leaf: true }).textContent!.trim()).toBe("Nothing🍃");
+    expect(card({ kind: "pages", height: 77.5, rows: [{ title: "Roadmap", age: "2m", url: "https://linear.app/a" }] }).querySelector(".page")!.textContent).toContain("Roadmap");
+    card({ kind: "mails", height: 84, rows: [{ title: "Ada", subject: "Lunch", text: "At one", age: "3h", url: "https://m.test/1" }] }).querySelector<HTMLElement>(".mail")!.click();
+    expect(w.last("sitePreview")).toEqual({ do: "sitePreview", title: "open", id: tab.id, url: "https://m.test/1" });
   });
   it("has a dot on a favorite with something unread, and its menu's row", () => {
     const tile = () => document.querySelector<HTMLElement>(".favorites button")!;

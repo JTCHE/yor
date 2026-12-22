@@ -60,3 +60,7 @@ Packages/CraCore/Sources/CraCore/DesktopTabSleep.swift	no reply	a log line
 Packages/CraCore/Sources/CraCore/DesktopUpdate.swift	Cra	the app's name
 Packages/CraCore/Sources/CraCore/DesktopUpdate.swift	Cra-Setup-%@.exe	a file's name
 Packages/CraCore/Sources/CraCore/DesktopUpdate.swift	Cra-%@-x86_64.AppImage	a file's name
+desktop/shell/HiddenPage.swift	Network.disable	a method of Chrome's debugging protocol
+desktop/shell/HiddenPage.swift	Runtime.evaluate	a method of Chrome's debugging protocol
+desktop/shell/Shell+SitePreviews.swift	Outlook	a product's name
+desktop/shell/Shell+SitePreviews.swift	Google Calendar	a product's name
