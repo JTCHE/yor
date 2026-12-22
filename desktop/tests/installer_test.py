@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""installer_test.py <setup of version 1> <setup of version 2>: Cra's installer on a new Wine prefix (scripts/test-desktop-installer-windows.sh)."""
+"""installer_test.py <setup of version 1> <setup of version 2> <press.exe>: Cra's installer on a new Wine prefix (scripts/test-desktop-installer-windows.sh)."""
 import base64
 import hashlib
 import importlib.util
@@ -17,7 +17,7 @@ sys.dont_write_bytecode = True
 spec.loader.exec_module(registration)
 
 PREFIX = pathlib.Path(os.environ["WINEPREFIX"])
-ONE, TWO = sys.argv[1:]
+ONE, TWO, PRESS = sys.argv[1:]
 UNINSTALL = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Cra"
 RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
 failed = 0
@@ -25,7 +25,7 @@ failed = 0
 
 def check(what, fine):
     global failed
-    print(("ok: " if fine else "FAILED: ") + what)
+    print(("ok: " if fine else "FAILED: ") + what, flush=True)
     failed += not fine
 
 
@@ -159,31 +159,35 @@ wine(TWO, "/S", "/DESKTOP=1")
 check("the person's data is as it was", data.read_text() == "the person's")
 
 # As Cra updates itself (desktop/shell/Updates.swift): started while it is open, in its place once it has ended, then opened.
-opened = PREFIX / "drive_c/opened.txt"
-reg(r"Software\Microsoft\Command Processor", "AutoRun", r"echo opened> C:\opened.txt")
+def open_ones():
+    """The process of each Cra that is open."""
+    listed = subprocess.run(["winedbg", "--command", "info proc"], capture_output=True, text=True).stdout
+    return {int(p, 16) for p in re.findall(r"([0-9a-f]{8})\s+\d+\s+\S*\s*'chrome\.exe'", listed)}
 
 
 def by_itself(setup, closes=True):
     """How it ended, and whether Cra was opened after."""
     running = subprocess.Popen(["wine", str(home / "chrome.exe"), "/k"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(3)
-    listed = subprocess.run(["winedbg", "--command", "info proc"], capture_output=True, text=True).stdout
-    pid = int(re.search(r"([0-9a-f]{8})\s+\d+\s+\S*\s*'chrome\.exe'", listed)[1], 16)
-    opened.unlink(missing_ok=True)
+    [pid] = open_ones()
     update = subprocess.Popen(["wine", setup, "/S", f"/WAIT={pid if closes else 0}", "/OPEN=1", f"/D={folder}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(4)
-    waits = update.poll() is None and not opened.exists() and (home / "locales/new.pak").exists()
+    waits = update.poll() is None and open_ones() == {pid} and (home / "locales/new.pak").exists()
     if closes:
         running.communicate(b"exit\r\n", timeout=20)
     ended = update.wait(timeout=90)
     if not closes:
         running.communicate(b"exit\r\n", timeout=20)
     for _ in range(20):
-        if opened.exists():
+        if opened := bool(open_ones() - {pid}):
             break
         time.sleep(0.5)
+    # The Cra it opened stays open.
+    subprocess.run(["wine", "taskkill", "/f", "/im", "chrome.exe"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     subprocess.run(["wineserver", "-w"])
-    return waits, ended, opened.exists()
+    found = waits, ended, opened
+    print("   waited, exit code, opened:", *found)
+    return found
 
 
 check("an update of Cra's own waits for it, goes in, and opens it", by_itself(ONE) == (True, 0, True) and (home / "locales/old one.pak").exists() and not (home / "locales/new.pak").exists())
@@ -228,4 +232,68 @@ check("no longer the default", r"software\classes\http\shell\open\command" not i
 check("nor at login", now[RUN.lower()] == {"Other": r'"C:\other\browser.exe"'})
 check("others' names stay", r"software\classes\https\shell\open\command" in now and now[r"software\classes\.xht"][""] == "OtherHTM"
       and "OtherHTM" in now[r"software\classes\.htm\openwithprogids"] and now[r"software\registeredapplications"] == {"Other": r"Software\Other"})
+
+# "Also delete my Cra data": only ever the person's own tick in the uninstaller's window.
+folder_of_data = local / "Cra"
+neighbour = local / "Cra Notes/mine.txt"
+neighbour.parent.mkdir()
+neighbour.write_text("mine")
+elsewhere = PREFIX / "drive_c/elsewhere"
+
+
+def fill():
+    data.parent.mkdir(parents=True, exist_ok=True)
+    data.write_text("the person's")
+    deep = folder_of_data / "/".join(["a folder with a long name"] * 12)
+    deep.mkdir(parents=True, exist_ok=True)
+    (deep / "file").write_text("deep")
+    (folder_of_data / "read only").write_text("x")
+    (folder_of_data / "read only").chmod(0o444)
+
+
+def uninstall(tick, used=False):
+    """What its last page said, once Cra was installed and removed by hand. `used`: a program has the data's folder."""
+    check("installed again", wine(ONE, "/S") == 0)
+    said = PREFIX / "drive_c/said.txt"
+    said.unlink(missing_ok=True)
+    user_of_it = subprocess.Popen(["wine", "cmd", "/k"], cwd=folder_of_data, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) if used else None
+    time.sleep(2 if used else 0)
+    window = subprocess.Popen(["wine", str(home / "uninstall.exe")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(3)
+    subprocess.run(["scrot", "-o", f"/shots/uninstaller-{tick}.png"])
+    pressed = subprocess.run(["wine", PRESS, f"/TICK={tick}", r"/SAID=C:\said.txt"], stderr=subprocess.DEVNULL).returncode
+    if user_of_it:
+        user_of_it.communicate(b"exit\r\n", timeout=20)
+    if pressed:
+        check(f"the uninstaller's window is pressed ({pressed})", False)
+        subprocess.run(["wineserver", "-k"])
+    window.wait(timeout=60)
+    subprocess.run(["wineserver", "-w"])
+    return said.read_text("utf-16-le") if said.exists() else ""
+
+
+def left_over():
+    return [p.name for p in local.iterdir() if p.name.endswith(".tmp")]
+
+
+fill()
+said = uninstall(0)
+check("the box unticked, the data stays, and it is said", "still in" in said and data.read_text() == "the person's" and not home.exists())
+wine(ONE, "/S")
+wine(str(home / "uninstall.exe"), "/S", f"_?={folder}")
+check("silent, it stays", data.read_text() == "the person's")
+again()
+said = uninstall(1, used=True)
+check("ticked while a program uses it, all of it stays, and it is said", "was not deleted" in said and data.exists() and (folder_of_data / "read only").exists() and not left_over())
+elsewhere.mkdir()
+(elsewhere / "theirs.txt").write_text("theirs")
+for kind, name in (("/J", "junction"), ("/D", "link")):
+    wine("cmd", "/c", rf"mklink {kind} C:\users\{user.name}\AppData\Local\Cra\{name} C:\elsewhere")
+said = uninstall(1)
+check("ticked, the data goes, and it is said", said == "Your data is deleted too." and not folder_of_data.exists() and not home.exists() and not left_over())
+check("but not what a link in it leads to", (elsewhere / "theirs.txt").read_text() == "theirs")
+check("nor its neighbour", neighbour.read_text() == "mine")
+wine("cmd", "/c", rf"mklink /J C:\users\{user.name}\AppData\Local\Cra C:\elsewhere")
+said = uninstall(1)
+check("a data folder that is a link is left alone", "is a link" in said and (elsewhere / "theirs.txt").exists() and wine("cmd", "/c", rf"dir C:\users\{user.name}\AppData\Local\Cra\theirs.txt") == 0)
 sys.exit(1 if failed else 0)
