@@ -39,7 +39,7 @@ test("search_test", async () => {
   await until("the bar opens", () => ui.eval(`!!document.querySelector(".bar input")`));
   await ui.send("Input.insertText", { text: "ff" });
   await real("tap Tab");
-  await until("Tab on its keyword searches there", () => ui.eval(`document.querySelector(".bar").textContent.includes("Finder")`));
+  await until("Tab on its keyword searches there", () => ui.eval(`document.querySelector(".bar .scope")?.textContent.includes("Finder") ?? false`));
   await ui.send("Input.insertText", { text: "cats dogs" });
   await sleep(300);
   picture("scope");

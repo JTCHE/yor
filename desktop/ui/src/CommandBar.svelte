@@ -53,6 +53,7 @@
     send({ do: "barQuery", title: typed, on: false });
     return true;
   }
+  // Tab goes to the shell without a hint too: typed at once after a keyword, it comes before the hint does.
   function key(event: KeyboardEvent) {
     if (event.isComposing) return;
     const plain = !event.ctrlKey && !event.altKey && !event.metaKey;
@@ -61,7 +62,7 @@
     if (step) send({ do: "barMove", n: step });
     else if (event.key === "Enter") send(event.altKey ? { do: "barReturn", on: false, title: "split" } : { do: "barReturn", on: event.ctrlKey });
     else if (event.key === "Escape") send({ do: "barEscape" });
-    else if (event.key === "Tab") { if (bar.hint) send({ do: "barTab" }); else take(); }
+    else if (event.key === "Tab") { if (completed && !bar.hint) take(); else send({ do: "barTab" }); }
     else if (plain && !event.shiftKey && (event.key === "ArrowRight" || event.key === "End") && completed) take();
     else if (event.key === "Backspace" && bar.scope && !field?.value) send({ do: "barLeaveScope" });
     else return;
