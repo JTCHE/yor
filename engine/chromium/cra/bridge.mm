@@ -321,6 +321,7 @@ CraBrowser* _Nullable (^g_extension_tab_handler)(NSString*, NSString* _Nullable,
 void (^g_stray_page_handler)(NSString*, NSString* _Nullable) = nil;
 void (^g_tab_group_handler)(NSString*, NSString*, NSInteger, NSArray<CraBrowser*>*) = nil;
 void (^g_process_event_handler)(NSString*, NSString*, NSString* _Nullable) = nil;
+void (^g_page_ended_handler)(CraBrowser*, NSString*, NSInteger) = nil;
 void (^g_view_source_handler)(CraBrowser*, NSString*) = nil;
 void (^g_relaunch_handler)(NSArray<NSString*>*) = nil;
 NSString* _Nullable (^g_image_search_title)(NSString*) = nil;
@@ -335,7 +336,8 @@ constexpr int kMenuOpenLinkNewTab = cra::kCraMenuFirst;
 constexpr int kMenuOpenLinkSplitView = cra::kCraMenuFirst + 1;
 constexpr int kMenuOpenLinkLittleWindow = cra::kCraMenuFirst + 2;
 constexpr int kMenuCaptureImage = cra::kCraMenuFirst + 3;
-void (^g_download_destination_handler)(NSString* _Nullable, NSString*, void (^)(NSString* _Nullable)) = nil;
+// The app's answer where a download goes; `save_as` when the page's menu asked a place for it (#2321).
+void (^g_download_destination_handler)(NSString* _Nullable, NSString*, BOOL save_as, void (^)(NSString* _Nullable)) = nil;
 // Chrome windows an extension opened as popups (windows.create type popup), which stay Chrome's.
 NSHashTable<NSWindow*>* g_extension_windows = nil;
 // Set while the bridge makes one of its own hidden Browsers.
@@ -601,6 +603,10 @@ class PageObserver : public content::WebContentsObserver,
         break;
     }
     [owner_ pageProcessEvent:@"terminated" detail:@(what) url:GURL()];
+    // Held for the call: owner_ is weak, and a tab can be closing as its process ends.
+    if (CraBrowser* owner = owner_; owner && g_page_ended_handler && !browser_shutdown::HasShutdownStarted()) {
+      g_page_ended_handler(owner, @(what), web_contents()->GetCrashedErrorCode());
+    }
   }
   void OnRendererUnresponsive(content::RenderProcessHost* host) override {
     [owner_ pageProcessEvent:@"unresponsive" detail:@"" url:GURL()];
@@ -635,7 +641,12 @@ class PageObserver : public content::WebContentsObserver,
       [owner_ applyPageCanvasTo:new_host->GetView()];
     }
   }
-  void RenderViewReady() override { [owner_ applyPageCanvasTo:web_contents()->GetRenderWidgetHostView()]; }
+  void RenderViewReady() override {
+    [owner_ applyPageCanvasTo:web_contents()->GetRenderWidgetHostView()];
+    if (CraBrowser* owner = owner_; owner && g_page_ended_handler) {
+      g_page_ended_handler(owner, @"", 0);
+    }
+  }
 
   void DidStartNavigation(content::NavigationHandle* handle) override {
     WatchInfoBars();
@@ -1178,6 +1189,12 @@ class PageHost : public TabStripModelObserver {
   // An ephemeral group (Chrome's focus mode), which the app doesn't hear of, became a regular one.
   void OnTabGroupPromoted(const tab_groups::TabGroupId& group) override { QueueGroup(group); }
 
+  // Whether the group is in this host's Browser (GroupMakers).
+  bool Holds(const tab_groups::TabGroupId& group) const {
+    TabGroupModel* groups = browser_ ? browser_->GetTabStripModel()->group_model() : nullptr;
+    return groups && groups->ContainsTabGroup(group);
+  }
+
   void OnTabStripModelDestroyed(TabStripModel* model) override;
 
   // A page that was in the window before it became a host: a Cra tab, as an extension's tabs.create page is.
@@ -1368,11 +1385,48 @@ PageHost* HostOf(content::WebContents* contents) {
   return nullptr;
 }
 
-void PageActivation(content::WebContents* contents, bool by_page) {
+// The id of the extension whose chrome.tabs.group made each tab group, by the group, while a host holds the group
+// (ExtensionMadeTabGroup). One map for every host: chrome.tabGroups.move takes a group to another window with its id.
+std::map<tab_groups::TabGroupId, std::string>& GroupMakers() {
+  static auto* makers = new std::map<tab_groups::TabGroupId, std::string>();
+  return *makers;
+}
+
+// Forgets the maker of each group that no host holds any more: the group closed, or its Browser did. Run before each
+// read and each new maker, so it doesn't depend on the group handler, which hears of a closing only while it is set.
+void ForgetMakersOfClosedGroups() {
+  std::erase_if(GroupMakers(), [](const auto& maker) {
+    return std::ranges::none_of(AllHosts(), [&](PageHost* host) { return host->Holds(maker.first); });
+  });
+}
+
+// An extension's chrome.tabs.group made `group` (patches/cra-extension-tab-group-maker.patch): the bridge keeps the
+// extension as its maker (GroupMakers). A group in a Browser of Chrome's own isn't Cra's, and with no app to tell (no
+// group handler) nothing is kept. `extension` is null for a call that came from no extension. The group is queued
+// already, and the app asks for the maker when it hears of the group, in a later task.
+void ExtensionMadeTabGroup(const extensions::Extension* extension, const tab_groups::TabGroupId& group) {
+  ForgetMakersOfClosedGroups();
+  if (!extension || !g_tab_group_handler) {
+    return;
+  }
+  for (PageHost* host : AllHosts()) {
+    if (host->Holds(group)) {
+      GroupMakers().emplace(group, extension->id());
+      return;
+    }
+  }
+}
+
+bool PageActivation(content::WebContents* contents, bool by_page) {
   CraBrowser* browser = BrowserFor(contents);
+  // A web app's window isn't one of Cra's pages: Chrome brings it forward (#1914).
+  if (!browser && cra::IsWebAppPage(contents)) {
+    return false;
+  }
   if ([browser.delegate respondsToSelector:@selector(browserRequestsActivation:byPage:)]) {
     [browser.delegate browserRequestsActivation:browser byPage:by_page];
   }
+  return true;
 }
 
 // Keys in Cra's pages (patches/cra-keys.patch): Cra's reserved shortcuts before the page, the rest after it; what
@@ -1451,6 +1505,7 @@ void ReportDownload(download::DownloadItem* item, bool removed) {
   info.receivedBytes = item->GetReceivedBytes();
   info.totalBytes = item->GetTotalBytes();
   info.percent = item->PercentComplete();
+  info.saveAs = item->GetTargetDisposition() == download::DownloadItem::TARGET_DISPOSITION_PROMPT;
   switch (item->GetState()) {
     case download::DownloadItem::COMPLETE:
       info.state = CraDownloadStateComplete;
@@ -1471,7 +1526,9 @@ void ReportDownload(download::DownloadItem* item, bool removed) {
 }
 
 // Where a download goes (patches/cra-downloads.patch): the app's handler, with the page's profile folder (nil
-// for Default and off the record) and the name Chrome suggests; without one, where Chrome suggests.
+// for Default and off the record), the name Chrome suggests and whether the download asks for a place of its own
+// (Save Image As…, Save Link As…, an extension's saveAs: true: TARGET_DISPOSITION_PROMPT, #2321); without one, where
+// Chrome suggests.
 void DownloadPath(download::DownloadItem* item,
                   const base::FilePath& suggested,
                   base::OnceCallback<void(std::optional<base::FilePath>)> done) {
@@ -1497,7 +1554,8 @@ void DownloadPath(download::DownloadItem* item,
     }
   }
   __block base::OnceCallback<void(std::optional<base::FilePath>)> answer = std::move(done);
-  g_download_destination_handler(profile, name.length ? name : @"download", ^(NSString* path) {
+  BOOL save_as = item->GetTargetDisposition() == download::DownloadItem::TARGET_DISPOSITION_PROMPT;
+  g_download_destination_handler(profile, name.length ? name : @"download", save_as, ^(NSString* path) {
     if (answer) {
       std::move(answer).Run(path.length ? std::optional<base::FilePath>(base::FilePath(UTF8(path))) : std::nullopt);
     }
@@ -2690,6 +2748,7 @@ void RunReadyBlocks() {
   g_navigation_throttles = &AddNavigationThrottles;
   g_download_intercept = &DownloadIntercept;
   g_closing_without_asking = &ClosingWithoutAsking;
+  g_extension_made_tab_group = &ExtensionMadeTabGroup;
   // Cra's app holds a request from a tab behind until its tab shows (BrowserManager, PermissionAsk).
   permissions::cra::g_asks_from_any_tab = [](content::WebContents* contents) { return BrowserFor(contents) != nil; };
   MediaCaptureDevicesDispatcher::GetInstance()->GetMediaStreamCaptureIndicator()->AddObserver(&Captures());
@@ -3219,6 +3278,10 @@ static BOOL UninstallExtensionIn(content::BrowserContext* context, NSString* ext
   page.frame = _container.bounds;
   page.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
   [_container addSubview:page];
+  // Its layer has no delegate, so Core Animation cross-fades the whole page area for a quarter of a second whenever a
+  // page view goes in or out: Chromium takes a page out of the back/forward cache a moment after a later link, with
+  // the page on screen fading as it did (GitHub #2332).
+  page.layer.actions = @{@"sublayers" : NSNull.null};
   // A page made hidden (a background tab: a ⌘-click, a restored tab) gets a hidden view from Chrome
   // (WebContentsViewMac::CreateView), and Chrome's view host unhides it when it attaches the page. Cra's
   // pages never attach there (cra_hosted_page.h), so Cra unhides it: the page is shown and hidden with
@@ -5282,6 +5345,16 @@ class HeldTaskRunner : public base::TaskRunner {
 + (void)setExtensionTabGroupHandler:(void (^)(NSString*, NSString*, NSInteger, NSArray<CraBrowser*>*))handler {
   g_tab_group_handler = [handler copy];
 }
++ (NSString*)extensionThatMadeTabGroup:(NSString*)groupID {
+  ForgetMakersOfClosedGroups();
+  std::string group = base::SysNSStringToUTF8(groupID);
+  for (const auto& [made, extension] : GroupMakers()) {
+    if (made.ToString() == group) {
+      return NS(extension);
+    }
+  }
+  return nil;
+}
 + (void)setPageWindowStartHandler:(NSRect (^)(NSSize))handler {
   g_page_window_start = [handler copy];
 }
@@ -5311,6 +5384,7 @@ class HeldTaskRunner : public base::TaskRunner {
     @"IDC_CONTENT_CONTEXT_OPENLINKOFFTHERECORD" : @(IDC_CONTENT_CONTEXT_OPENLINKOFFTHERECORD),
     @"IDC_CONTENT_CONTEXT_COPYLINKLOCATION" : @(IDC_CONTENT_CONTEXT_COPYLINKLOCATION),
     @"IDC_CONTENT_CONTEXT_COPYIMAGE" : @(IDC_CONTENT_CONTEXT_COPYIMAGE),
+    @"IDC_CONTENT_CONTEXT_SAVEIMAGEAS" : @(IDC_CONTENT_CONTEXT_SAVEIMAGEAS),
     @"IDC_CONTENT_CONTEXT_TRANSLATE" : @(IDC_CONTENT_CONTEXT_TRANSLATE),
     @"IDC_RELOAD" : @(IDC_RELOAD),
     @"IDC_BACK" : @(IDC_BACK),
@@ -5332,6 +5406,17 @@ class HeldTaskRunner : public base::TaskRunner {
   return @"none";
 }
 + (void)setDownloadDestinationHandler:(void (^)(NSString* _Nullable, NSString*, void (^)(NSString* _Nullable)))handler {
+  void (^old)(NSString* _Nullable, NSString*, void (^)(NSString* _Nullable)) = [handler copy];
+  // Not `old ? ^… : nil`: the engine's compiler takes no block with nil in a conditional.
+  if (!old) {
+    g_download_destination_handler = nil;
+    return;
+  }
+  g_download_destination_handler =
+      ^(NSString* profile, NSString* name, BOOL, void (^done)(NSString* _Nullable)) { old(profile, name, done); };
+}
++ (void)setSaveAsDownloadDestinationHandler:(void (^)(NSString* _Nullable, NSString*, BOOL,
+                                                      void (^)(NSString* _Nullable)))handler {
   g_download_destination_handler = [handler copy];
 }
 + (BOOL)controlDownload:(uint32_t)identifier action:(CraDownloadControl)action {
@@ -5342,6 +5427,9 @@ class HeldTaskRunner : public base::TaskRunner {
 }
 + (void)setProcessEventHandler:(void (^)(NSString*, NSString*, NSString* _Nullable))handler {
   g_process_event_handler = [handler copy];
+}
++ (void)setPageEndedHandler:(void (^)(CraBrowser*, NSString*, NSInteger))handler {
+  g_page_ended_handler = [handler copy];
 }
 + (BOOL)isExtensionWindow:(NSWindow*)window {
   return [g_extension_windows containsObject:window];

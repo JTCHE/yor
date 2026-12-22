@@ -40,20 +40,11 @@
     0.58,
     1
   ],
-  "easeOutCubic" : [
-    0.215,
-    0.61,
-    0.355,
-    1
-  ],
   "fade" : [
     0,
     75
   ],
-  "height" : [
-    28,
-    210
-  ],
+  "heightLag" : 14,
   "holdFill" : "rgb(245 55 20)",
   "holdPadding" : 8,
   "holdSize" : 13,
@@ -77,6 +68,11 @@
   },
   "keyPress" : 150,
   "lead" : 30,
+  "open" : [
+    657.7,
+    44.367
+  ],
+  "openFor" : 370,
   "pageAlpha" : 0.3,
   "pageInset" : 9,
   "pill" : [
@@ -104,10 +100,6 @@
     "scale" : 1,
     "shadow" : 0.2
   },
-  "scale" : [
-    16,
-    205
-  ],
   "shadowDrop" : 1,
   "shadowOpacity" : 0.33,
   "shadowRadius" : 4,
