@@ -39,6 +39,7 @@ func getuid() -> UInt32 {
 func getpid() -> Int32 { Int32(bitPattern: GetCurrentProcessId()) }
 
 let O_WRONLY = _O_WRONLY, O_APPEND = _O_APPEND, O_CREAT = _O_CREAT, O_CLOEXEC = _O_NOINHERIT
+let CLOCK_MONOTONIC_RAW: Int32 = 4
 let O_EVTONLY: Int32 = 1 << 30
 let F_DUPFD_CLOEXEC: Int32 = 1
 let SIGTRAP = SIGABRT   // CraLog's trap in a debug build

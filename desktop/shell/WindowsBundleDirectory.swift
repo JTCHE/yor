@@ -16,7 +16,7 @@ final class BundleDirectory {
             if Self.kind(at) == nil, create { try? FileManager.default.createDirectory(at: at, withIntermediateDirectories: false) }
             switch Self.kind(at) {
             case .folder: break
-            case .link: throw POSIXError(.ELOOP)
+            case .link: throw POSIXError(.EPERM)   // no ELOOP here
             case nil: throw POSIXError(.ENOENT)
             default: throw POSIXError(.ENOTDIR)
             }

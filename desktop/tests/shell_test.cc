@@ -1,6 +1,12 @@
 // The shell through its C API, as the engine uses it. Run twice on one data folder (scripts/test-desktop-shell.sh):
 // `shell_test make` opens tabs and spaces, `shell_test check` finds them again in a new process.
+#ifdef _WIN32
+#include <windows.h>
+static void usleep(double us) { Sleep(static_cast<DWORD>(us / 1000)); }
+using useconds_t = double;
+#else
 #include <unistd.h>
+#endif
 
 #include <cstdio>
 #include <filesystem>
@@ -31,6 +37,15 @@ void Listen(void*, const char* of, const char* json) {
 
 int Key(int code, int modifiers, int phase) { return cra_shell_key(window.c_str(), code, modifiers, phase); }
 int Open(const char* url, const char* opener, int select, char id[37]) { return cra_shell_open(window.c_str(), url, opener, select, id); }
+
+// What the system itself has for the login: an entry, or on Windows a value of the Run key.
+bool OpensAtLogin() {
+#ifdef _WIN32
+  return RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", L"Cra", RRF_RT_REG_SZ, nullptr, nullptr, nullptr) == ERROR_SUCCESS;
+#else
+  return std::filesystem::exists(std::string(getenv("XDG_CONFIG_HOME")) + "/autostart/cra.desktop");
+#endif
+}
 
 // Drives another window.
 void Turn(const std::string& to) {
@@ -229,10 +244,9 @@ void Profiles(const std::string& engines) {
 void Settings() {
   Expect(Key(0xBC, kCtrl, kBefore) == 0 && Key(0xBC, kCtrl, kAfter) == 1 && Has("\"settings\":{") && Has("\"tab\":\"general\"") && Has("\"openAtLogin\"") && orders.find("defaultBrowser") != std::string::npos, "Ctrl+, opens Settings");
   Expect(Has("\"button\":\"Make Default\"") && Send("{\"do\":\"defaultBrowser\",\"on\":true}") && Has("\"note\":\"Default\""), "which says whether Cra opens links");
-  const std::string entry = std::string(getenv("XDG_CONFIG_HOME")) + "/autostart/cra.desktop";
   const auto login = [](const char* to) { return Send(std::string("{\"do\":\"setSetting\",\"title\":\"openAtLogin\",\"url\":\"") + to + "\"}"); };
-  const bool was = std::filesystem::exists(entry);
-  Expect(login(was ? "off" : "on") && std::filesystem::exists(entry) != was && login(was ? "on" : "off") && std::filesystem::exists(entry) == was && !login("maybe"), "and has it open at login or not");
+  const bool was = OpensAtLogin();
+  Expect(login(was ? "off" : "on") && OpensAtLogin() != was && login(was ? "on" : "off") && OpensAtLogin() == was && !login("maybe"), "and has it open at login or not");
   Expect(Send("{\"do\":\"openSettings\",\"title\":\"about\"}") && Has("\"tab\":\"system\"") && Has("\"warnBeforeQuitting\""), "System has its page");
   Expect(Send("{\"do\":\"openSettings\",\"title\":\"profiles\"}") && Has("\"searchEngine\""), "an engine is a profile's own");
   const auto engine = [](const char* name, const char* keyword, const char* url, int built_in) {
@@ -951,8 +965,7 @@ void Onboard() {
   Expect(act("introOver") && Has("\"intro\":false") && act("next") && Has("\"step\":\"defaultBrowser\"") && Has("\"neighbours\":[\"firefox\",\"chrome\"]"), "then the default browser");
   orders.clear();
   Expect(act("atLogin", ",\"on\":true") && act("next") && Has("\"step\":\"privacy\"") && Ordered("\"do\":\"defaultBrowser\",\"n\":1"), "asked for");
-  const std::string entry = std::string(getenv("XDG_CONFIG_HOME")) + "/autostart/cra.desktop";
-  Expect(std::filesystem::exists(entry), "and an entry for the login");
+  Expect(OpensAtLogin(), "and an entry for the login");
   Expect(Send("{\"do\":\"defaultBrowser\",\"on\":true}") && Has("\"isDefault\":true"), "the engine says it is");
   Expect(act("anudeep", ",\"on\":false") && Has("\"anudeep\":false") && act("anudeep", ",\"on\":true"), "the lists");
   Expect(act("next") && Has("\"step\":\"source\"") && act("pick", ",\"url\":\"chrome\""), "the import");

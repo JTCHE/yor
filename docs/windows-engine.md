@@ -1,7 +1,7 @@
 # Moteur Windows, compilé depuis Linux
 
-Étape 3 de [windows-linux-plan.md](windows-linux-plan.md). Chromium et le pont se compilent sur Linux ; le shell Swift
-(`CraShell.dll`) se compile sur le PC Windows. Les deux se rejoignent dans le dossier du navigateur.
+Étape 3 de [windows-linux-plan.md](windows-linux-plan.md). Tout se compile sur Linux : Chromium, le pont C++ et le shell Swift
+(`CraShell.dll`). Le PC Windows ne sert qu'à essayer le résultat.
 
 ## 1. Les outils Microsoft
 
@@ -68,21 +68,27 @@ scripts/build-chromium-windows.sh bridge && scripts/build-chromium-windows.sh ge
 scripts/build-chromium-windows.sh build && scripts/build-chromium-windows.sh zip   # ~/chromium-cra-win/cra-win-x64.zip
 ```
 
-## 3. Le shell Swift (sur le PC Windows)
+## 3. Le shell Swift
 
-Il faut Swift 6.4.4 pour Windows x64 (swift.org), le Visual Studio ci-dessus et, si l'interface n'est pas déjà construite, Node.
-Depuis PowerShell, à la racine du dépôt :
-
-```powershell
-scripts\build-desktop-windows.ps1 -To C:\chemin\vers\Cra
+```sh
+scripts/desktop-ui.sh build
+scripts/build-desktop-windows.sh          # CraShell.dll et tout le dossier cra, à côté de chrome.exe
+scripts/test-desktop-shell-windows.sh     # les tests du shell sur cette DLL, sous Wine
 ```
 
-`-To` est le dossier qui contient `chrome.exe`. Le script télécharge SQLite (version et empreinte de `scripts/fetch-sqlite.sh`),
-compile, vérifie les fonctions exportées et remplit `Cra\cra\` : `CraShell.dll`, les DLL de Swift, `ui`, `blocklist`.
-La compilation seule :
+Le compilateur Swift de Linux produit aussi du code Windows. Le script prend les bibliothèques Swift de Windows dans l'installeur
+officiel de swift.org (2,1 Go, une fois) et utilise les outils Microsoft de l'étape 1. Il vérifie les fonctions exportées et copie les
+DLL de Swift nécessaires. À lancer avant `build-chromium-windows.sh zip`, qui prend le dossier `cra`.
+
+Wine n'est pas Windows : ces tests attrapent les erreurs grossières, l'essai sur un vrai PC reste à faire.
+
+### Sur un PC Windows
+
+Il faut Swift 6.4.4 pour Windows x64 (swift.org), Visual Studio 2026 et, si l'interface n'est pas déjà construite, Node :
 
 ```powershell
-swift build -c release --scratch-path .build\desktop -Xswiftc -DCRA_DESKTOP --product CraShell
+scripts\build-desktop-windows.ps1 -To C:\chemin\vers\Cra    # le dossier de chrome.exe
+swift build -c release --scratch-path .build\desktop -Xswiftc -DCRA_DESKTOP --product CraShell    # la compilation seule
 ```
 
 Sans dossier `cra`, ou si la DLL ne se charge pas, `chrome.exe` ouvre un Chromium ordinaire et l'écrit dans son journal
@@ -126,7 +132,9 @@ Les chemins passent avec des `/`, même sous Windows (`C:/Users/…`) : `PathToS
 ## État
 
 - Vérifié sur Linux : `gn gen` accepte la configuration Windows avec et sans le pont.
-- **Jamais compilé :** le C++ du pont pour Windows et tout le Swift propre à Windows.
+- `CraShell.dll` se compile ; ses tests (onglets, espaces, réglages, ouverture au démarrage, synchro, archive) passent sous Wine.
+- **Jamais compilé :** le C++ du pont pour Windows. **Jamais essayé sur un vrai Windows :** tout.
+- Pas testé sous Wine : l'import des autres navigateurs et le premier lancement.
 - À regarder au premier lancement : une Little Window est un peu plus petite que demandé (Windows compte ses bords
   invisibles), Ctrl+Alt sur un clavier AZERTY, les touches et la souris quand le shell travaille, l'extinction de Windows
   avec Cra ouvert (rien ne doit être perdu).
