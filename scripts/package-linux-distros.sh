@@ -14,7 +14,7 @@ FROM docker.io/goreleaser/nfpm:latest AS nfpm
 FROM docker.io/library/debian:trixie-slim
 COPY --from=nfpm /usr/bin/nfpm /usr/bin/nfpm
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl desktop-file-utils file squashfs-tools zstd && rm -rf /var/lib/apt/lists/*
-RUN curl -fsSL -o /runtime https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64
+RUN curl -fsSL --retry 6 --retry-all-errors --retry-delay 10 -o /runtime https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64
 END
 
 STAGE="$(mktemp -d "$OUT/stage.XXXXXX")"; trap 'rm -rf "$STAGE"' EXIT
