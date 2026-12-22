@@ -1,13 +1,13 @@
 import Foundation
 
-/// How a window's close, minimise and zoom buttons look on Windows and Linux: the one place that decides it. Linux keeps the
-/// Mac's circles; Windows has its own, at the top right, in a strip above the page.
+/// How a window's close, minimise and zoom buttons look on Windows and Linux: the one place that decides it. Both have
+/// Windows', at the top right, in a strip above the page; the Mac's circles, at the left, are there to be asked for.
 public enum DesktopWindowButtons: String, Codable, Sendable, CaseIterable {
     case circles, windows
 
-    /// `asked` (CRA_WINDOW_BUTTONS) names the other look, to test it anywhere.
-    public static func look(onWindows: Bool, asked: String? = nil) -> Self {
-        asked.flatMap(Self.init) ?? (onWindows ? .windows : .circles)
+    /// `asked`: CRA_WINDOW_BUTTONS.
+    public static func look(asked: String? = nil) -> Self {
+        asked.flatMap(Self.init) ?? .windows
     }
 
     /// Windows 11's caption button.

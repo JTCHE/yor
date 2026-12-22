@@ -3,16 +3,10 @@ import Foundation
 import Testing
 
 @Suite struct DesktopWindowButtonsTests {
-    @Test func windowsHasItsOwnAndLinuxTheMacs() {
-        #expect(DesktopWindowButtons.look(onWindows: true) == .windows)
-        #expect(DesktopWindowButtons.look(onWindows: false) == .circles)
-    }
-
-    @Test func theOtherLookCanBeAskedFor() {
-        #expect(DesktopWindowButtons.look(onWindows: false, asked: "windows") == .windows)
-        #expect(DesktopWindowButtons.look(onWindows: true, asked: "circles") == .circles)
-        #expect(DesktopWindowButtons.look(onWindows: true, asked: "") == .windows)
-        #expect(DesktopWindowButtons.look(onWindows: false, asked: "neon") == .circles)
+    @Test func theyAreAtTheRightUnlessTheMacsAreAskedFor() {
+        #expect(DesktopWindowButtons.look() == .windows)
+        #expect(DesktopWindowButtons.look(asked: "circles") == .circles)
+        #expect(DesktopWindowButtons.look(asked: "") == .windows && DesktopWindowButtons.look(asked: "neon") == .windows)
     }
 
     @Test(arguments: [(false, false, true, true), (true, false, false, false), (false, true, true, false), (true, true, false, false)])

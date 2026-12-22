@@ -1971,7 +1971,7 @@ int main(int argc, char** argv) {
 #ifdef _WIN32
   Expect(Has("\"caption\":true"), "Windows' own buttons");
 #else
-  Expect(Has("\"caption\":true") == (getenv("CRA_WINDOW_BUTTONS") != nullptr), "the Mac's circles, or Windows' buttons when asked");
+  Expect(Has("\"caption\":true") == (getenv("CRA_WINDOW_BUTTONS") == nullptr), "Windows' buttons, or the Mac's circles when asked");
 #endif
   if (mode == "update" && argc > 2) {
     Update(argv[2]);

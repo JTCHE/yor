@@ -41,7 +41,7 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
   for each in data import live kept sidebar sleep; do mkdir -p "$test_dir/$each"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/$each/settings.json"; done
   export XDG_CONFIG_HOME="$test_dir/config-make"
   "$test_dir/shell_test" make
-  CRA_WINDOW_BUTTONS=windows "$test_dir/shell_test" check
+  CRA_WINDOW_BUTTONS=circles "$test_dir/shell_test" check
   CRA_DATA_DIR="$test_dir/sidebar" "$test_dir/shell_test" sidebar
   # Tabs put to sleep, ten minutes going by in a second.
   CRA_DATA_DIR="$test_dir/sleep" CRA_SLEEP_SPEED=600 "$test_dir/shell_test" sleep

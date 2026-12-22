@@ -332,7 +332,7 @@ struct ShellState: Encodable {
     var picks: PicksState?
     var groups: GroupsState?
     var player: PlayerState?
-    /// The window's buttons are Windows' own (DesktopWindowButtons), not the Mac's circles.
+    /// The window's buttons are Windows' (DesktopWindowButtons), not the Mac's circles.
     var caption: Bool? = Self.windowButtons == .windows ? true : nil
     /// The bar above the page has the address, or ← → ↻: the sidebar doesn't (DesktopSidebarTop).
     var addressInBar: Bool?
@@ -350,14 +350,7 @@ struct ShellState: Encodable {
     /// DesktopIconTurns: the icons that came, by tab, host and profile.
     var icons: [String: Int]?
 
-    static let windowButtons: DesktopWindowButtons = {
-        #if os(Windows)
-        let windows = true
-        #else
-        let windows = false
-        #endif
-        return .look(onWindows: windows, asked: ProcessInfo.processInfo.environment["CRA_WINDOW_BUTTONS"])
-    }()
+    static let windowButtons = DesktopWindowButtons.look(asked: ProcessInfo.processInfo.environment["CRA_WINDOW_BUTTONS"])
 }
 
 /// Something for the engine to do now, told as {"run": …}: never part of the state, which can be told twice.

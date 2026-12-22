@@ -1,8 +1,7 @@
-// Windows' own buttons in the real browser (asked for by name on Linux), at 100 % and 150 %: at the top right, they act, and the
+// The window's buttons in the real browser, Windows' on Linux too, at 100 % and 150 %: at the top right, they act, and the
 // strip beside them moves the window. Then the bar above the page, which they end, with the only address, and an address a page may not open.
 import { go, page, pages, picture, quit, real, sleep, start, target, test, titles, until } from "./browser.mjs";
 
-process.env.CRA_WINDOW_BUTTONS = "windows";
 pages["/plain"] = `<title>Plain</title><p>Plain`;
 pages["/opens"] = `<title>Opens</title><button style="width:300px;height:200px" onclick="window.open('about:blank#blocked')">Open</button>`;
 
