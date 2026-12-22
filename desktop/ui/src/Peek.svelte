@@ -28,6 +28,18 @@
   const pane = $derived<PaneState>({ id, title: peek.title, frame: { x: 0, y: 0, width: card.w, height: card.h }, focused: true, empty: false, bar: peek.bar, options: [] });
   const act = (title: string, on?: boolean) => send({ do: "peek", id, title, on });
 
+  /** Two fingers over the page around the card [PeekSwipe]: to the right they close it. The shell has their travel, and the
+      card stays put meanwhile: its page is the engine's. */
+  let fingers = false;
+  export function wheeled(what: { phase: "began" | "ended"; touch: boolean }) {
+    if (what.phase === "began" ? !what.touch || phase !== "shown" : !fingers) return;
+    fingers = what.phase === "began";
+    act(fingers ? "swipeBegan" : "swipeEnded");
+  }
+  function wheel(event: WheelEvent) {
+    if (fingers && !(event.target as Element).closest?.("aside, .card, [data-pages]")) send({ do: "peek", id, title: "swipe", x: -event.deltaX, y: -event.deltaY });
+  }
+
   // Its page is where the card's is, drawn once the card has landed.
   $effect(() => send({ do: "peekPlace", id, at: [[card.x, card.y + bar, card.w, card.h - bar]], on: seen }));
 
@@ -83,6 +95,8 @@
     });
   });
 </script>
+
+<svelte:window onwheel={wheel} />
 
 {#if phase !== "finding" && (moment || seen || landed)}
   <div class="card" data-peek={phase} style:left="{at.x}px" style:top="{at.y}px" style:width="{at.w}px" style:height="{at.h}px" style:opacity={at.opacity}

@@ -5,7 +5,7 @@
   import { boost, look as boostLook, pickMenu } from "./boosts";
   import CommandBar from "./CommandBar.svelte";
   import Elsewhere from "./Elsewhere.svelte";
-  import type { BoostPick, Command, Host, LibraryState, Row, ShellState, IconOf, WindowTold } from "./host";
+  import type { BoostPick, Command, Host, LibraryState, Row, ShellState, IconOf, WheelTold, WindowTold } from "./host";
   import { held, rightAlt, shellKey } from "./keys";
   import Library from "./Library.svelte";
   import Little from "./Little.svelte";
@@ -200,6 +200,7 @@
   const off = $derived(shell?.floating && !shell.sidebar ? shell.floating.margin : 0);
   let frame = $state<HTMLElement>();
   let page = $state<HTMLElement>();
+  let peekOver = $state<{ wheeled(what: WheelTold): void }>(), littleOver = $state<{ wheeled(what: WheelTold): void }>();
   let hole = $state<DOMRect>();
 
   // The host is given once, at the start.
@@ -208,7 +209,7 @@
   // svelte-ignore state_referenced_locally
   host.window?.((state) => { told = state; });
   // svelte-ignore state_referenced_locally
-  host.wheel?.((what) => pager.told(what));
+  host.wheel?.((what) => { pager.told(what); peekOver?.wheeled(what); littleOver?.wheeled(what); });
   $effect(() => () => pager.stop());
   // svelte-ignore state_referenced_locally
   host.listen((state) => {
@@ -474,7 +475,7 @@
 
 {#if shell?.little && space}
   <div class={["window", { caption: shell.caption, full }]} style={colours} style:color-scheme="light dark" bind:this={frame}>
-    <Little little={shell.little} caption={!!shell.caption} back={shell.back} bar={!!shell.bar} float={shell.floatBar} bind:page {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />
+    <Little bind:this={littleOver} little={shell.little} caption={!!shell.caption} back={shell.back} bar={!!shell.bar} float={shell.floatBar} bind:page {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />
     {#if menu}<Menu {...menu} {send} pick={pickIcon} close={closeMenu} />{/if}
     <PageOver extras={shell.page} {spot} {cover} {send} />
     {#if shell.bar}<CommandBar bar={shell.bar} dark={shell.little.card} little={shell.little.card ? "card" : "window"} {send} />{/if}
@@ -528,7 +529,7 @@
     {/if}
     {#if peek}
       <div class="dismiss" style:left="{Math.max(peekLook.dismissInset, peekArea.x)}px" style:inset-block="{peekArea.y + peekLook.dismissInset}px {peekLook.dismissInset}px" style:right="{Math.max(peekLook.dismissInset, right && beside && shell.sidebar ? column : 0)}px" role="presentation" onclick={() => send({ do: "peek", id: peek.id, title: "background" })}></div>
-      {#key peek.id}<Peek {peek} area={peekArea} card={peekCard} lands={(there) => (peekLanded = there)} {veil} float={shell.floatBar} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}
+      {#key peek.id}<Peek bind:this={peekOver} {peek} area={peekArea} card={peekCard} lands={(there) => (peekLanded = there)} {veil} float={shell.floatBar} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}
     {/if}
     {#if shell.boost}{#key shell.boost.editor.id}<BoostEditor above={shell.caption ? buttonsEnd + 6 : 0} editor={shell.boost.editor} width={around} height={tall} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}{/if}
     <PageOver extras={shell.page} {spot} {cover} {send} />

@@ -435,9 +435,9 @@ export type Command =
   | { do: "paneDrag"; id: string; x?: number; y?: number }
   | { do: "paneDrop"; id: string }
   /** What happens to the Peek `id`, and its bar's buttons (`on`: Expand with Ctrl held). */
-  | { do: "peek"; id: string; title: string; on?: boolean }
+  | { do: "peek"; id: string; title: string; on?: boolean; x?: number; y?: number }
   /** `title` done to this Little Window; `url` is the space it opens in. */
-  | { do: "little"; title: string; url?: string }
+  | { do: "little"; title: string; url?: string; x?: number; y?: number }
   /** To the engine: where the Peek's page goes, and whether it is seen; how the other pages stand. */
   | { do: "peekPlace"; id: string; at: number[][]; on: boolean }
   | { do: "pageScale"; x: number; y: number }

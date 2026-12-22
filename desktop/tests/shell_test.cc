@@ -752,6 +752,27 @@ void Peek() {
   Expect(Has(R"("peeks":[{"id":")" + first) && Selected() == source, "its page is the window's, and the tab stays");
   Expect(Key(0x1B, 0, kInterface) == 1 && PeekId().empty() && !Has(first), "closed before it was seen, it is gone");
 
+  // Two fingers over the page around it: far enough to the right and it closes [PeekSwipe].
+  {
+    const std::string swiped = open("https://other.test/swiped");
+    const auto fingers = [&](const char* what, const char* more = "") { return Send("{\"do\":\"peek\",\"id\":\"" + swiped + "\",\"title\":\"" + what + "\"" + more + "}"); };
+    const auto swipe = [&](const char* step, int steps) {
+      Expect(fingers("swipeBegan"), "two fingers on the pad");
+      for (int i = 0; i < steps; ++i) {
+        Expect(fingers("swipe", step), "go");
+        Settle();
+      }
+      Expect(fingers("swipeEnded"), "and lift");
+    };
+    swipe(",\"x\":10,\"y\":0", 4);
+    swipe(",\"x\":-30,\"y\":0", 6);
+    Expect(PeekId() == swiped && PeekIs("phase") == "\"shown\"", "too short, or to the left, leaves it");
+    orders.clear();
+    swipe(",\"x\":30,\"y\":1", 6);
+    Expect(orders.find("\"do\":\"peekLeave\",\"id\":\"" + swiped) != std::string::npos || PeekId().empty(), "to the right closes it");
+    Until([] { return PeekId().empty(); }, "and it goes");
+  }
+
   const std::string id = open("https://other.test/a");
   Expect(PeekIs("origin") == "[10,20,30,12]" && PeekIs("bar").empty(), "no bar with the address in the sidebar");
   Expect(Send(R"({"do":"pageChanged","id":")" + id + R"(","url":"https://other.test/b","title":"Other"})") && PeekIs("url") == "\"https://other.test/b\"" && PeekIs("title") == "\"Other\"", "its page moves on");
@@ -1289,6 +1310,14 @@ void Little() {
   Expect(Send("{\"do\":\"download\",\"id\":\"" + page + "\",\"n\":91,\"state\":\"running\",\"title\":\"small.zip\",\"path\":\"/tmp/small.zip\",\"x\":1,\"y\":4}") &&
              state.find("small.zip", state.find("\"little\":{")) != std::string::npos, "its page's download is in its card");
   Expect(Send("{\"do\":\"download\",\"id\":\"" + page + "\",\"n\":91,\"state\":\"cancelled\",\"title\":\"small.zip\",\"path\":\"/tmp/small.zip\",\"x\":1,\"y\":4}"), "until it ends");
+
+  // Two fingers across its strip [LittleBarSwipe].
+  const auto strip = [&](const char* x) {
+    return Send(R"({"do":"little","title":"swipeBegan"})") && Send(std::string(R"({"do":"little","title":"swipe","y":0,"x":)") + x + "}") && Send(R"({"do":"little","title":"swipeEnded"})");
+  };
+  Expect(Send("{\"do\":\"pageNav\",\"id\":\"" + page + "\",\"back\":true,\"forward\":true,\"on\":false}"), "it went on");
+  orders.clear();
+  Expect(strip("50") && !Ordered("goBack") && strip("70") && Ordered("goBack") && !Ordered("goForward") && strip("-70") && Ordered("goForward"), "a swipe goes back, or forward");
 
   // Its profile, once there are several: it asks, loads the page there, and its site keeps it.
   Expect(!Has("\"profiles\":[{\"name\":") && Send("{\"do\":\"newProfile\",\"title\":\"Tide\"}") && Has("\"profile\":\"Default\",\"profiles\":[{\"name\":\"Default\",\"on\":true}"), "the profile shows");

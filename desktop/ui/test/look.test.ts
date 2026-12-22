@@ -169,9 +169,30 @@ describe("Settings ▸ Design", () => {
     chip.click(); flushSync();
     expect(w.last("little")).toBeUndefined();
     expect(w.items(document.querySelector(".menu")!)).toEqual(["Default", "Work✓"]);
+    w.fingers({ phase: "began", touch: true });
+    document.querySelector("header")!.dispatchEvent(new WheelEvent("wheel", { deltaX: 40, bubbles: true }));
+    w.fingers({ phase: "ended", touch: true });
+    expect(w.sent.filter((c) => c.do === "little").map((c) => [(c as { title: string }).title, (c as { x?: number }).x])).toEqual([["swipeBegan", undefined], ["swipe", -40], ["swipeEnded", undefined]]);
     w.choose("Default");
     expect(w.last("little")).toEqual({ do: "little", title: "profile" });
     tell({ ...w.now, little: undefined });
+  });
+  it("tells the shell of two fingers beside a Peek", () => {
+    const peek = { id: "P", url: "https://a.test/", title: "A", phase: "shown", fill: "red", ink: "red" };
+    const tell = w.retell((s) => ({ ...s, peek }) as unknown as ShellState), told = () => w.sent.filter((c) => c.do === "peek");
+    const moves = (on: Element) => { on.dispatchEvent(new WheelEvent("wheel", { deltaX: -30, deltaY: 2, bubbles: true })); };
+    w.sent.length = 0;
+    moves(document.querySelector("main")!);
+    w.fingers({ phase: "began", touch: false });
+    moves(document.querySelector("main")!);
+    expect(told()).toEqual([]);
+    w.fingers({ phase: "began", touch: true });
+    moves(document.querySelector("main")!);
+    moves(document.querySelector("[data-peek]")!);
+    moves(document.querySelector("aside")!);
+    w.fingers({ phase: "ended", touch: true });
+    expect(told()).toEqual([{ do: "peek", id: "P", title: "swipeBegan" }, { do: "peek", id: "P", title: "swipe", x: 30, y: -2 }, { do: "peek", id: "P", title: "swipeEnded" }]);
+    tell({ ...w.now, peek: undefined });
   });
   it("rings the tab the switcher brought", () => {
     const id = w.now.spaces[0]!.today.find((r) => !r.split && !r.folder)!.id;

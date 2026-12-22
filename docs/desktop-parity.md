@@ -9,8 +9,8 @@ Les approximations déjà connues sont dans [windows-linux-plan.md](windows-linu
 | État | Lignes | Sens |
 |---|---|---|
 | fait | 114 | le code est là, de l'interface au moteur |
-| partiel | 66 | marche, mais il manque ce que dit la ligne |
-| absent | 40 | rien à l'écran |
+| partiel | 67 | marche, mais il manque ce que dit la ligne |
+| absent | 39 | rien à l'écran |
 | en cours | 9 | un autre agent y travaille en ce moment |
 | sans objet | 16 | n'a pas de sens hors du Mac |
 | **total** | **245** | |
@@ -200,11 +200,11 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Split : image d'un onglet glissé, animation d'ouverture | partiel | La ligne suit le pointeur, pas la carte : ni Windows ni Linux ne changent l'image d'un glisser en cours. Le Mac n'anime pas l'ouverture | non | S | G | `SplitPaneTransition.swift` |
 | Split renommé : rouvrir le dernier volet utilisé | fait |  |  |  |  | `Shell+Split.swift` |
 | Peek : Maj-clic, liens d'autres sites, agrandir, fermer | fait |  |  |  |  | `Shell+Peek.swift`, `peek_test` |
-| Peek : fermer en balayant | absent | Tout | oui | S | G | `PeekSwipe` |
+| Peek : fermer en balayant | partiel | Deux doigts vers la droite le ferment, avec les seuils du Mac ; la carte ne suit pas les doigts. À essayer sur un vrai pavé tactile | oui | S | G | `Peek.svelte`, `Shell+Peek.swift` |
 | Peek : barre qui se cache | fait |  |  |  |  | `DesktopFloatingBar`, `Peek.svelte` |
 | Little Window : ouvrir, déplacer dans un espace, extensions | fait |  |  |  |  | `Little.svelte`, `little_test` |
 | Little Window : profil du site | fait | La page se recharge dans l'autre profil, comme sur Mac ; à essayer dans le navigateur |  |  |  | `Shell+Little.swift`, `Little.svelte` |
-| Little Window : animation, balayage, barre qui se cache | partiel | La barre se cache ; manquent l'animation d'ouverture et le balayage | oui | S | G | `LittleToolbarView.swift` |
+| Little Window : animation, balayage, barre qui se cache | partiel | La barre se cache, le balayage recule ou avance ; il manque l'animation d'ouverture | oui | S | G | `LittleToolbarView.swift` |
 | Little Window : archivée après un temps | fait |  |  |  |  | `Shell+Little.swift` |
 
 ## 8. Espaces, profils, thèmes et synchro

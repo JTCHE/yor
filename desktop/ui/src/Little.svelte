@@ -45,6 +45,14 @@
     open(little.profiles!.map((p) => ({ title: p.name, on: p.on, run: { do: "little", title: "profile", ...(p.id ? { url: p.id } : {}) } })), box.x, box.bottom + 4);
   }
 
+  /** Two fingers across the strip [LittleBarSwipe]; the shell has their travel. */
+  let fingers = false;
+  export function wheeled(what: { phase: "began" | "ended"; touch: boolean }) {
+    if (what.phase === "began" ? !what.touch : !fingers) return;
+    fingers = what.phase === "began";
+    act(fingers ? "swipeBegan" : "swipeEnded");
+  }
+
   let asked = $state("");
   let selected = $state(0);
   let list = $state<HTMLElement>();
@@ -80,7 +88,7 @@
 
 <div class={["little", { card: little.card, light: tones.light }]} style={colours}>
   {#snippet strip()}
-    <header data-drag style:height="{look.bar}px" style:padding-right={right ? `${right + look.right}px` : undefined}>
+    <header data-drag onwheel={(e) => { if (fingers) send({ do: "little", title: "swipe", x: -e.deltaX, y: -e.deltaY }); }} style:height="{look.bar}px" style:padding-right={right ? `${right + look.right}px` : undefined}>
       {#if !caption}<div class="lights"><Lights {send} /></div>{/if}
       {#if back}<button class="icon back" data-control style:left="{look.back - shift}px" aria-label={t("Go Back")} onpointerenter={(e) => hover(e, t("Go Back"), little.backKeys)} onpointerleave={unhover}
         onclick={() => act("goBack")}><Icon name="back" size={15} line={1.6} /></button>{/if}

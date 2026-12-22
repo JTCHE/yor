@@ -126,6 +126,13 @@ extension Shell {
             case "gone": peekGone(id)
             case "close": close(peek: id, by: .closeButton)
             case "background": close(peek: id, by: .background)
+            // Two fingers over the page around its card [PeekSwipe]: `x` and `y` as the content moves.
+            case "swipeBegan": peekSwipe.begin()
+            case "swipe":
+                guard let x = command.x, let y = command.y else { return false }
+                _ = peekSwipe.move(dx: x, dy: y, inverted: true, at: ProcessInfo.processInfo.systemUptime)
+            case "swipeEnded":
+                if peekSwipe.end(at: ProcessInfo.processInfo.systemUptime) == .close { close(peek: id, by: .swipe) }
             case "expand": expand(peek, held: command.on == true)
             case "split": joinSplit(peek)
             case "goBack", "goForward", "reload", "stop", "editURL", "copyURL": perform(command.title ?? "")

@@ -112,6 +112,14 @@ extension Shell {
                 self.little?.extensionsOpen.toggle()
             case "goBack", "copyURL", "editURL": perform(command.title ?? "")
             case "close": closeLittle()
+            // Two fingers across its strip go back or forward, as over its page: `x` and `y` as the content moves.
+            case "swipeBegan": littleSwipe.begin()
+            case "swipe":
+                guard let x = command.x, let y = command.y else { return false }
+                _ = littleSwipe.move(dx: x, dy: y, inverted: true)
+            case "swipeEnded":
+                guard let page = littlePage, let way = littleSwipe.end() else { break }
+                if way == .forward { order("goForward", id: page.id) } else if pageNavs[page.id]?.back == true { order("goBack", id: page.id) }
             default: return false
             }
         case .extensionAct:

@@ -425,6 +425,10 @@ final class Shell {
     var syncNotice: String?
     var showsBlockLists = false
     var showsKeepActive: DesktopKeepActive.List?
+    /// Two fingers over the page around a Peek.
+    var peekSwipe = PeekSwipe()
+    /// Two fingers across a Little Window's strip.
+    var littleSwipe = LittleBarSwipe()
     /// The closed folder whose tabs are listed beside it (Shell+Previews.swift), and whether its field took the page's keys.
     var folderPreview: UUID?
     var previewTookKeys = false
