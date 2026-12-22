@@ -6,6 +6,7 @@
   import type { MenuItem } from "./menus";
   import { appMenu, barMenu, extensionMenu, paneMenu, reloadMenu } from "./menus";
   import { swap } from "./motion";
+  import { pressPin } from "./pins";
   import { histories } from "./pages.svelte";
   import Popups from "./Popups.svelte";
   import { layBar } from "./toolbar";
@@ -67,7 +68,7 @@
     else if (i.kind === "back") act("goBack");
     else if (i.kind === "forward") act("goForward");
     else if (i.kind === "reload") act(stops ? "stop" : "reload");
-    else if (i.kind === "extension") act(`extension:${i.id}`);
+    else if (i.kind === "extension") pressPin(event.currentTarget as Element, { do: "paneAct", id: pane.id, title: `extension:${i.id}` }, send);
     else if (i.kind === "addSplit") act("addSplitView");
     else act(i.kind);
   }

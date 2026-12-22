@@ -248,6 +248,8 @@ extension Shell {
         guard let page = littlePage else { return }
         let address = LittleProfileChange.address(opened: littleOpened, shown: page.url, wentOn: pageNavs[page.id]?.back == true)
         littleProfile = id
+        // Another profile is the container's way out too.
+        littleContainer = nil
         store.prefs.siteProfiles.remember(id, for: address)
         // The engine sees it is another profile's, and loads it again there.
         littlePage = PeekPage(id: page.id, url: address, profile: shared.folder(ofProfile: id))
@@ -305,7 +307,7 @@ extension Shell {
         let space = wanted.flatMap { store.space($0) != nil && !store.isIncognito(space: $0) ? $0 : nil } ?? littleTarget
         let window = shared.browserWindow(for: space)
         store.activeWindowID = window
-        let tab = store.createTab(url: page.url, title: littleTitle, in: space, select: true, window: window).id
+        let tab = store.createTab(url: page.url, title: littleTitle, in: space, select: true, window: window, container: littleContainer).id
         (pageNavs[tab], connections[tab]) = (pageNavs[page.id], connections[page.id])
         shared.holders[tab] = window
         little?.promote()
@@ -368,7 +370,7 @@ extension Shell {
 
 extension Shared {
     /// What a Little Window starts with, until the engine has made its window.
-    struct LittleStart { var little: DesktopLittle; var page: PeekPage?; var place: CGRect; var profile: UUID? }
+    struct LittleStart { var little: DesktopLittle; var page: PeekPage?; var place: CGRect; var profile: UUID?; var container: UUID? }
 
     var littles: [Shell] { windows.values.filter { $0.little != nil } }
 
@@ -383,11 +385,14 @@ extension Shared {
         let profile = tab.flatMap { tab in
             tab == source.littlePage?.id ? .some(source.littleProfile) : source.store.item(source.peeks[tab]?.source ?? tab).map { store.profileID(item: $0.id) }
         } ?? store.profileID(space: space ?? lastUsed)
+        // A container's tab, or a window of it, keeps its sign-ins in the next.
+        let container = store.container(tab.flatMap { $0 == source.littlePage?.id ? source.littleContainer : store.item(source.peeks[$0]?.source ?? $0)?.tab?.containerID })
+        let folder = container.map { URL(fileURLWithPath: store.containerPath($0)).lastPathComponent } ?? folder(ofProfile: profile)
         let little = DesktopLittle(space: space.flatMap { store.space($0) == nil || store.isIncognito(space: $0) ? nil : $0 }, card: url == nil,
                                    dark: systemDark, now: Date())
         let room = source.screen ?? windows.values.compactMap(\.screen).first ?? CGRect(origin: .zero, size: DesktopLittle.defaultSize)
         let place = little.place(size: DesktopLittle.size(saved: store.prefs.littleWindowSize), screen: room, others: littles.count)
-        littlesComing[id] = LittleStart(little: little, page: url.map { PeekPage(id: page, url: $0, profile: folder(ofProfile: profile)) }, place: place, profile: profile)
+        littlesComing[id] = LittleStart(little: little, page: url.map { PeekPage(id: page, url: $0, profile: folder) }, place: place, profile: profile, container: container?.id)
         ask(for: id, in: source.window)
         watchLittles()
     }

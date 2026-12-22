@@ -36,6 +36,11 @@ extension Shell {
         case "copyLink":
             guard let tab else { return false }
             order("copy", text: CleanURL.withoutTrackers(tab.url))
+        // TabSharing: the call goes on with this tab, which is shown.
+        case "shareInstead":
+            guard shared.sharing[id] == .instead else { return false }
+            order("shareInstead", id: id)
+            store.selectTab(id)
         case "mute":
             guard let tab else { return false }
             store.setMuted(id, !tab.muted)

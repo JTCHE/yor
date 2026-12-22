@@ -111,3 +111,7 @@ Packages/CraCore/Sources/CraCore/DesktopAppIcon.swift	Canary	an icon’s name, a
 Packages/CraCore/Sources/CraCore/DesktopAppIcon.swift	Early Birds	an icon’s name, as on the Mac
 desktop/shell/Shell+AppIcon.swift	app icon: not written	a log line
 desktop/shell/Shell+Member.swift	My Cra Card.png	a file’s name, as on the Mac
+desktop/shell/Shell+SidePanel.swift	Default	Chromium's folder for the default profile
+desktop/shell/Shell+Extensions.swift	HOME	a variable of the environment
+Packages/CraCore/Sources/CraCore/DesktopNativeHosts.swift	%@/google-chrome/NativeMessagingHosts	a folder of Chrome's
+Packages/CraCore/Sources/CraCore/DesktopNativeHosts.swift	%@/chromium/NativeMessagingHosts	a folder of Chromium's

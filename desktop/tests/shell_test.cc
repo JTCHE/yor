@@ -39,7 +39,9 @@ void Listen(void*, const char* of, const char* json) {
   ++calls;
 }
 
-int Key(int code, int modifiers, int phase) { return cra_shell_key(window.c_str(), code, modifiers, phase); }
+int KeyAnswer(int code, int modifiers, int phase) { return cra_shell_key(window.c_str(), code, modifiers, phase); }
+// Whether it was run: 2 says only whose it is once the page has left it.
+int Key(int code, int modifiers, int phase) { return KeyAnswer(code, modifiers, phase) == 1; }
 int Open(const char* url, const char* opener, int select, char id[37]) { return cra_shell_open(window.c_str(), url, opener, select, id); }
 
 // What the system itself has for the login: an entry, or on Windows a value of the Run key.
@@ -213,6 +215,7 @@ void CommandBar() {
   Expect(Key('K', kCtrl, kBefore) == 0 && Key('T', 0, kBefore) == 0, "other keys are the page's");
   Expect(Key('D', kCtrl, kBefore) == 0, "Ctrl+D is the page's first");
   Expect(Key('F', kCtrl, kBefore) == 0 && Key('F', kCtrl, kAfter) == 1, "find is Cra's, after the page");
+  Expect(KeyAnswer('F', kCtrl, kBefore) == 2 && KeyAnswer('T', kCtrl | kAlt | kShift, kBefore) == 0, "and no extension's before it, as a key of nobody's may be");
   Until([] { return Has("\"find\":{"); }, "its bar opens, with no page to ask for its selection");
   Expect(Send(R"({"do":"page","title":"findClose"})") && !Has("\"find\":{"), "and closes");
 
@@ -2121,7 +2124,7 @@ int main(int argc, char** argv) {
   if (mode == "trust" && argc > 2) return Trust(argv[2]);
 #endif
   const bool syncs = mode.starts_with("sync-") && argc > 2;
-  Expect(syncs || mode == "update" || mode == "sidebar" || mode == "easels" || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || mode == "sleep" || (mode == "places" && argc > 2) || mode == "onboarding" || mode == "french" || mode == "other",
+  Expect(syncs || mode == "update" || (mode == "plugins" && argc > 2) || mode == "sidebar" || mode == "easels" || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || mode == "sleep" || (mode == "places" && argc > 2) || mode == "onboarding" || mode == "french" || mode == "other",
          "usage: shell_test make|check|live|live-again|archive|import|kept|sleep|sidebar|easels|reading|places <ids>|onboarding|french|other");
   if (mode == "sidebar") std::ofstream(std::string(getenv("CRA_DATA_DIR")) + "/quick-action-scripts.json") << R"({"hop": "return 'https://example.org/hop/' + args[0];"})";
   Expect(!Send("{\"do\":\"reopenTab\"}"), "no command before the start");
@@ -2153,6 +2156,12 @@ int main(int argc, char** argv) {
     Expect(Send("{\"do\":\"systemDark\",\"on\":true}") && Has("Auto archived "), "and a toast says so");
     cra_shell_stop();
     std::printf("shell_test archive: ok\n");
+    return 0;
+  }
+  if (mode == "plugins") {
+    Plugins(argv[2]);
+    cra_shell_stop();
+    std::printf("shell_test plugins: ok\n");
     return 0;
   }
   if (syncs || mode == "sidebar" || mode == "easels" || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || mode == "import" || mode == "kept" || mode == "sleep" || mode == "places" || mode == "onboarding") {

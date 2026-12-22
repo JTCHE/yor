@@ -217,7 +217,7 @@
         </div>
       </div>
     {:else if settings.extensions}
-      <Extensions list={settings.extensions} {send} />
+      <Extensions list={settings.extensions} plugins={settings.plugins} {send} {cards} />
     {:else if settings.containers}
       <Containers page={settings.containers} {send} {cards} />
     {:else if settings.profiles}

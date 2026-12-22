@@ -45,7 +45,20 @@ extension Shell {
     func answer(page: UUID, _ command: ShellCommand) -> Bool {
         guard let button = command.n, let ask = shared.pageAsks[page], ask.dialog.takes(button, input: command.text, held: false) else { return false }
         shared.pageAsks[page] = nil
+        if ask.kind == .share {
+            switch ask.way(button: button) {
+            case .copy(let text): order("copy", text: text)
+            case .mail(let mail): order("mail", text: mail)
+            case nil: return tellEngine(share: ask.n, done: false)
+            }
+            return tellEngine(share: ask.n, done: true)
+        }
         shared.tellEngine("answerPage", text: DesktopPageAsk.answer(button: button), title: command.text ?? "", n: ask.n)
+        return true
+    }
+
+    private func tellEngine(share n: Int, done: Bool) -> Bool {
+        shared.tellEngine("answerPage", text: DesktopPageAsk.answer(button: done ? 0 : nil), n: n)
         return true
     }
 

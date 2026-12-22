@@ -11,7 +11,7 @@ export interface Row {
   /** The container its page is in. */
   container?: Container;
   id: string; title: string; url?: string; folder: boolean; children: Row[];
-  expanded?: boolean; unread?: boolean; /** A favorite's dot, in light and in dark; and whether its site's is on. */ badge?: [string, string]; badges?: boolean; /** Its site has a card on hover. */ previews?: boolean; /** To a Calendar favorite's next meeting; and its Live Calendar menu. */ countdown?: string; calendar?: { on: boolean; status: string; hover: boolean; countdown: boolean; link: { id: string; title: string; on?: boolean }[] }; audible?: boolean; muted?: boolean; /** Its page uses the camera or microphone. */ recording?: boolean; away?: boolean; renamed?: boolean;
+  expanded?: boolean; unread?: boolean; /** A favorite's dot, in light and in dark; and whether its site's is on. */ badge?: [string, string]; badges?: boolean; /** Its site has a card on hover. */ previews?: boolean; /** To a Calendar favorite's next meeting; and its Live Calendar menu. */ countdown?: string; calendar?: { on: boolean; status: string; hover: boolean; countdown: boolean; link: { id: string; title: string; on?: boolean }[] }; audible?: boolean; muted?: boolean; /** Its page uses the camera or microphone. */ recording?: boolean; /** A call shares it, or can instead of the one it shares. */ sharing?: "shared" | "instead"; away?: boolean; renamed?: boolean;
   /** A live folder. `icon`: its plugin's, in pluginIcons; `status`: the line in it while it is open with no tabs. */
   live?: { icon?: string; busy?: boolean; warning?: { symbol: string; help: string }; help: string; status?: { text: string; url?: string }; menuTitle: string; menu: LiveMenuRow[][] };
   /** A live folder's tab: its plugin, whose icon it shows; and the line under a title. */
@@ -202,6 +202,8 @@ export interface AppsState { rows: { name: string; host: string }[] }
 export interface ExtensionProfile { folder: string; title: string; on: boolean; off?: boolean }
 export interface ExtensionRow { id: string; name: string; version: string; description?: string; logo?: string; lines: string[]; /** Whose own it is; none: it is shared. */ profile?: string; on?: boolean; shares?: boolean; menu?: ExtensionProfile[]; stop?: string; canStop?: boolean }
 export interface ExtensionsState { sections: { title: string; rows: ExtensionRow[] }[]; sheet?: { id: string; home: string; title: string; message: string; profiles: ExtensionProfile[] }; problem?: string }
+/** Shell+Plugins.swift. */
+export interface PluginsState { rows: { id: string; name: string; version: string; own: boolean; on: boolean }[]; adds: boolean; busy?: boolean; problems: string[] }
 /** Shell+Watch.swift. */
 export interface NotifyMeState { page: string; lookFor: string; interval: string; often: { id: string; title: string }[]; watched: boolean; problem?: string }
 export interface WatchesState { rows: { id: string; name: string; lookFor: string; interval: string; what: string; status: string; checking?: boolean }[]; often: { id: string; title: string }[] }
@@ -217,6 +219,7 @@ export interface SettingsState {
   /** The sites installed as apps. */
   apps?: AppsState;
   extensions?: ExtensionsState;
+  plugins?: PluginsState;
   containers?: ContainersPage;
   watches?: WatchesState;
   routes?: RoutesState;
@@ -270,6 +273,9 @@ export interface ShellState {
   reveals: number;
   /** With no tab, the pinned extensions: for the window's top, no page's bar being there. */
   loosePins?: Tile[];
+  /** The extension's side panel on screen (Shell+SidePanel.swift); and how the engine draws what is an extension's. */
+  sidePanel?: SidePanelState;
+  extensionLook?: { popover?: boolean; headerAbove?: boolean; x?: number; y?: number };
   home?: HomeState;
   bar?: Bar; toast?: { n: number; text: string; tab?: string; updates?: boolean; /** Its Save button is for this picture. */ saves?: number }; capture?: CaptureState; portrait?: PortraitState; /** Share… lists what to do with a link. */ shares?: string; renaming?: string; makingSpace: boolean; settings?: SettingsState; importing?: ImportState; dialog?: DialogState; switcher?: SwitcherState; theme?: ThemeEditorState; permission?: PermissionState; downloads: { progress?: number; rows?: Download[]; flight?: DownloadFlight; renamed?: DownloadRenamed }; player?: PlayerState;
   /** SVG, by live folder plugin. */
@@ -352,6 +358,8 @@ export interface QuickActionsState { rows: { alias: string; url?: string; script
 /** The engine's word on the window, and which of its buttons the pointer is on and holds: "minimize", "maximize", "close" or "". */
 export interface WheelTold { phase: "began" | "ended"; /** A touch pad, not a mouse's wheel. */ touch: boolean }
 export interface WindowTold { active: boolean; maximized: boolean; hovered: string; pressed: string }
+/** DesktopSidePanels.Shown: `pages` is what the pages need beside it. */
+export interface SidePanelState { key: string; name: string; icon?: string; width: number; pages: number }
 /** The home page (Shell+Home.swift): places are x, y, width, height in the card. */
 export interface HomeRow { action?: string; title: string; on?: boolean; off?: boolean; indent?: boolean; under?: HomeRow[][] }
 export interface HomeSite { host: string; url: string; title: string; /** None: it doesn't fit. */ at?: number[] }
@@ -467,6 +475,8 @@ export type Command =
   /** "close", or "open" and "remove" the row `n`. */
   | { do: "apps"; title: string; n?: number }
   | { do: "containers"; title: string; id?: string; text?: string }
+  /** `title` ("add", "reload", "turn", "remove") done to the live folder plugin `url`. */
+  | { do: "plugins"; title: string; url?: string; on?: boolean }
   | { do: "extensionList"; title: string; url?: string; text?: string; on?: boolean }
   | { do: "notifyMe"; title: string; id?: string; text?: string; url?: string }
   | { do: "blockLists"; title: string; url?: string; on?: boolean }
@@ -526,6 +536,12 @@ export type Command =
   | { do: "share"; title: "copy" | "mail" | "close" }
   /** To the engine: where the site controls button is, which an extension's popup hangs from; nothing while there is none. */
   | { do: "sites"; at: number[][] }
+  /** To the engine: the pinned extension's own button that was just pressed, for the popup it opens. */
+  | { do: "popupAt"; at: number[][] }
+  /** The side panel's card: closed (`url`: its key), or its edge dragged to the width `x`. */
+  | { do: "sidePanel"; title: "shut" | "width"; url?: string; x?: number }
+  /** To the engine: where the side panel's page is, and the round of its corners; nothing while there is none. */
+  | { do: "sidePanelPlace"; at: number[][]; corners: number[] }
   | { do: "downloadAct"; title: string; url: string }
   /** The card of a file just renamed: "undo", "open" or "close". */
   | { do: "downloadRenamed"; title: "undo" | "open" | "close"; n: number }

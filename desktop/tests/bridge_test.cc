@@ -136,5 +136,9 @@ int main() {
   Expect(WheelSays({.touch = true, .glides = true}, down) == off && WheelSays({.touch = true, .ended = true, .glides = true}, down).empty(), "they leave it gliding");
   Expect(WheelSays({.touch = true, .began = true}, down) == on && WheelSays({.touch = true, .ended = true}, down) == off, "or at rest");
   Expect(WheelSays({.began = true}, down) == R"({"phase":"began","touch":false})" && WheelSays({.ended = true}, down).empty() && !down, "a mouse's wheel");
+  // A page that comes before the block lists waits for them, for a while.
+  Expect(WaitForLists({}, 0) == kListsWaitMs && WaitForLists({}, 1000) == kListsWaitMs - 1000 && WaitForLists({}, kListsWaitMs) == 0, "until the shell has said, but no longer than that");
+  Expect(WaitForLists({.on = false}, 0) == 0 && WaitForLists({.on = true}, 0) > 0, "not with blocking off");
+  Expect(WaitForLists({.on = true, .domains = true}, 0) > 0 && WaitForLists({.on = true, .rules = true}, 0) > 0 && WaitForLists({.on = true, .domains = true, .rules = true}, 0) == 0, "for the domains and the rules");
   std::printf("bridge_test: ok\n");
 }

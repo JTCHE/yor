@@ -21,6 +21,21 @@ void MoveToContainer() {
   Expect(!Act(space, "header.defaultContainer", Quoted("url", page)) && Act(space, "header.defaultContainer") && !Has("\"usual\":\"C0A7"), "none again");
 }
 
+// A Little Window opened from a container's tab is in it, and so is the tab its page becomes (LittleWindowController.containerID).
+void ContainerLittle() {
+  const std::string first = window, page = Loaded("Bay", "https://bay.test/");
+  Expect(Act(page, "moveToContainer", Quoted("url", kPersonal)), "a tab in a container");
+  Expect(Send("{\"do\":\"openLinkInLittle\",\"id\":\"" + page + "\",\"url\":\"https://small.test/\"}") && NewWindow(false) == 1 && Has("\"little\":{") && Has(kFolder), "its link's Little Window is in it too");
+  const std::string little = window;
+  Expect(Send("{\"do\":\"little\",\"title\":\"open\"}"), "its page is sent to the space");
+  cra_shell_window_closed(little.c_str());
+  Turn(first);
+  const size_t at = state.find("\"url\":\"https://small.test/\"");
+  Expect(at != std::string::npos && state.rfind("\"container\":{\"color\":\"#37ADFF\"", at) != std::string::npos, "and stays in the container");
+  const std::string sent = Selected();
+  Expect(Says("pageGone", sent, "") && Act(sent, "archive") && Says("pageGone", page, "") && Act(page, "archive") && !Has("bay.test"), "put away");
+}
+
 void ContainerSettings() {
   Expect(!Contain("add"), "only from Settings");
   Expect(Send("{\"do\":\"openSettings\",\"title\":\"containers\"}") && Has("\"add\":\"Add Container to Default\"") && Has("\"title\":\"Turquoise\""), "Settings \u25b8 Containers");
@@ -55,11 +70,16 @@ void ContainerExtensionsAre() {
   orders.clear();
   Expect(Send("{\"do\":\"extensions\",\"extensions\":[{\"id\":\"" + buoy + "\",\"name\":\"B\",\"options\":false,\"fromWebStore\":true}]}") && Lists("listExtensions", "Default", "[" + one(anchor, false) + "]"), "turned off in Default");
   Expect(!Ordered("\"do\":\"dropExtension\""), "the person's own stays");
+  orders.clear();
+  Expect(Send("{\"do\":\"extensions\",\"extensions\":[{\"id\":\"mine\",\"name\":\"M\",\"options\":false,\"fromWebStore\":false}]}") &&
+         Lists("listExtensions", "Default", "[" + one(anchor, true) + ",{\"id\":\"mine\",\"name\":\"M\",\"version\":\"1\",\"on\":true,\"store\":false,\"folder\":\"/tmp/mine\"}]"), "one run from a folder");
+  Expect(Ordered("\"do\":\"loadExtension\",\"profile\":\"" + folder + "\",\"text\":\"/tmp/mine\""), "is run from it in the container too");
 }
 
 void Containers() {
   Expect(Send(R"({"do":"paneArea","x":900,"y":700})"), "a window");
   MoveToContainer();
+  ContainerLittle();
   ContainerSettings();
   ContainerAsks();
   ContainerExtensionsAre();

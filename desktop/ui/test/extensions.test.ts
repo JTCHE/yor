@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ExtensionsState, ShellState } from "../src/host";
+import { panelWidth } from "../src/sidePanel";
 import { theWindow } from "./window";
 
 const page = (extensions: ExtensionsState) => (s: ShellState): ShellState => ({ ...s, settings: { page: "extensions", tab: "extensions", tabs: [{ id: "extensions", title: "Extensions", first: "extensions", pages: [] }], sections: [], extensions } as unknown as ShellState["settings"] });
@@ -40,6 +41,20 @@ describe("Settings ▸ Extensions", () => {
     w.fire(document.querySelectorAll(".menu button")[1]!, "click");
     expect(w.last("extensionList")).toEqual({ do: "extensionList", title: "include", url: "b", text: "Profile W", on: false });
   });
+  it("lists the live folder plugins: turned off, and only an added one removed", () => {
+    const plugins = { rows: [{ id: "cra.rss", name: "RSS Feed", version: "1.0.0", own: true, on: true }, { id: "t", name: "Tides", version: "2", own: false, on: true }], adds: true, problems: ["No ZIP"] };
+    const tell = w.retell((s) => { const now = page({ sections: [] })(s); return { ...now, settings: { ...now.settings!, plugins } }; });
+    const box = document.querySelector<HTMLInputElement>("[aria-label='Enable Tides']")!;
+    box.checked = false; w.fire(box, "change");
+    expect(w.last("plugins")).toEqual({ do: "plugins", title: "turn", url: "t", on: false });
+    expect(document.querySelector("[aria-label='Remove RSS Feed']")).toBeNull();
+    w.fire(document.querySelector("[aria-label='Remove Tides']")!, "click");
+    expect(w.last("plugins")).toEqual({ do: "plugins", title: "remove", url: "t" });
+    w.fire(button("Add Plugin"), "click");
+    expect(w.last("plugins")).toEqual({ do: "plugins", title: "add" });
+    tell({ ...w.now, settings: { ...w.now.settings!, plugins: { ...plugins, adds: false } } });
+    expect(button("Add Plugin")).toBeUndefined();
+  });
   it("the sheet picks who gets it", () => {
     const sheet = { id: "b", home: "Default", title: "Share “Buoy” across Profiles", message: "…", profiles: [{ folder: "Default", title: "Personal (set up here)", on: true, off: true }, { folder: "P1", title: "Work", on: true }, { folder: "P2", title: "School", on: false }] };
     w.retell(page({ sections: [], sheet }));
@@ -66,5 +81,33 @@ describe("A pinned extension's button", () => {
     expect(rows.map((r) => r.textContent!.replace(/[✓▸›]/g, "").trim())).toEqual(["Buoy", "Lock", "This Can Read and Change Site Data"]);
     w.fire(rows[1]!, "click");
     expect(w.last("extensionAct")).toEqual({ do: "extensionAct", title: "item:slock", url: "b" });
+  });
+});
+
+describe("An extension's popup and side panel", () => {
+  const w = theWindow();
+  const panel = { key: "window", name: "Buoy", width: 360, pages: 300 };
+  it("a pinned extension says where its button is, then runs", () => {
+    w.retell((s) => ({ ...s, panes: undefined, loosePins: [{ id: "b", name: "Buoy", pinned: true, ringed: false, menu: [] }] }));
+    w.sent.length = 0;
+    w.fire(document.querySelector(".loose button")!, "click");
+    expect(w.sent.filter((c) => c.do === "popupAt" || c.do === "extensionAct")).toEqual([{ do: "popupAt", at: [[0, 0, 0, 0]] }, { do: "extensionAct", url: "b", title: "run" }]);
+  });
+  it("the panel is a card beside the page, and closes", () => {
+    const tell = w.retell((s) => ({ ...s, sidePanel: panel }));
+    const card = document.querySelector<HTMLElement>("aside.panel")!;
+    expect(card.getAttribute("aria-label")).toBe("Buoy");
+    expect(card.style.width).toBe("360px");
+    expect(card.querySelector("header")!.style.height).toBe("36px");
+    w.fire(card.querySelector("header button")!, "click");
+    expect(w.last("sidePanel")).toEqual({ do: "sidePanel", title: "shut", url: "window" });
+    tell({ ...w.now, extensionLook: { headerAbove: true } });
+    expect(document.querySelector("aside.panel.above header")!.getAttribute("style")).toContain("40px");
+    // No room for the page beside it: it waits for a wider window.
+    tell({ ...w.now, sidePanel: { ...panel, pages: 4000 } });
+    expect(document.querySelector("aside.panel")).toBeNull();
+  });
+  it("is as wide as ExtensionSidePanelWidth says", () => {
+    expect([panelWidth(360, 1200, 10, 400), panelWidth(900, 1200, 10, 400), panelWidth(500, 800, 10, 400), panelWidth(100, 1200, 10, 400), panelWidth(360, 729, 10, 400)]).toEqual([360, 640, 390, 320, 0]);
   });
 });

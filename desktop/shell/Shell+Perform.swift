@@ -49,6 +49,7 @@ extension Shell {
     /// `inField`: a page's own text field has the keys.
     /// Runs the command a press is for, when it is Cra's at this point (AppDelegate.handleReservedKey).
     func key(_ press: DesktopKeys.Press, phase: KeyPhase, isRepeat: Bool, inField: Bool = false) -> Bool {
+        keyWaits = false
         if quits(press) {
             if !isRepeat { quit() }
             return true
@@ -58,6 +59,9 @@ extension Shell {
             offers(a.id) && (a.id != "promoteLittleWindow" || shownPeek != nil || little != nil) && (a.id != "littleWindowOpenInMenu" || little != nil) && ExitShortcut.isLookedUpByKey(a.id) && a.shortcuts.contains { DesktopKeys.press(for: $0) == press }
         }) else { return false }
         if phase == .beforePage {
+            // ExtensionCommands.extensionTakesBeforePage: a command that can run keeps its key from the extensions, though the
+            // page has it first.
+            keyWaits = !ExtensionCommands.extensionTakesBeforePage(craRowCanRun: true, craRowHidden: false)
             let priority = bindings.priority(of: action.id)
             if priority == .useBoth {
                 let at = ProcessInfo.processInfo.systemUptime
@@ -87,6 +91,7 @@ extension Shell {
     func perform(_ id: String, held: Int = 0) {
         guard offers(id), !isOnboarding && asking == nil || id == "closeWindow" else { return }
         store.recordCommandUse(id)
+        if popupShown, id == "closeTab" || id == "closeWindow" { return order("closePopup") }
         // Any other command ends the mode before it runs.
         if id != "capturePage" { endCapture() }
         if id != "capturePortrait" { endPortrait() }

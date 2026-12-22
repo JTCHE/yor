@@ -150,7 +150,7 @@ extension Shared {
             tellEngine("switchExtension", text: id, n: on ? 1 : 0, profile: folder)
         }
         for id in plan.install where extensionsAsked.insert("\(folder)/\(id)").inserted {
-            tellEngine("addExtension", text: id, title: awaits { [weak self] wrong in
+            tellEngine(wanted.folders[id] == nil ? "addExtension" : "loadExtension", text: wanted.folders[id] ?? id, title: awaits { [weak self] wrong in
                 guard let self else { return }
                 if !wrong.isEmpty { extensionRefusals.refuse(folder: id, inProfile: folder) }
                 listExtensions(ofContainer: folder)

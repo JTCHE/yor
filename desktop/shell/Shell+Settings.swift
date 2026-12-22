@@ -28,6 +28,7 @@ struct SettingsState: Encodable {
     var linkHandlers: LinkHandlersState?
     var apps: AppsState?
     var extensions: ExtensionsState?
+    var plugins: PluginsState?
     var containers: DesktopContainers.Page?
     var watches: WatchesState?
     var routes: RoutesState?
@@ -49,7 +50,7 @@ extension Shell {
         return SettingsState(page: page, tab: page.tab.rawValue, tabs: DesktopSettings.tabs(fullName: memberName, toolbar: store.settings.addressBarPlacement == .toolbar),
                              sections: sections(page, store.settings), shortcuts: page == .shortcuts ? shortcutRows : nil,
                              priorities: page == .shortcuts ? ShortcutPriority.allCases.map { .init(id: $0, title: $0.title, subtitle: $0.subtitle) } : nil,
-                             engines: page == .profiles ? enginesState : nil, profiles: page == .profiles ? profilesState : nil, blockLists: blockListsState, keepActive: keepActiveState, linkHandlers: linkHandlersState, apps: appsState, extensions: extensionsState, containers: containersPage, watches: watchesState, routes: routesState, quickActions: quickActionsState,
+                             engines: page == .profiles ? enginesState : nil, profiles: page == .profiles ? profilesState : nil, blockLists: blockListsState, keepActive: keepActiveState, linkHandlers: linkHandlersState, apps: appsState, extensions: extensionsState, plugins: pluginsState, containers: containersPage, watches: watchesState, routes: routesState, quickActions: quickActionsState,
                              appIcon: page == .appIcon && shared.appIconTurns >= 0 ? AppIcon.state : nil,
                              card: page == .sync ? memberCard : nil, asksDefault: page == .sync && !shared.isDefaultBrowser ? true : nil,
                              found: settingsQuery.isEmpty ? nil : foundSettings, lit: settingsLit)

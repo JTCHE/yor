@@ -152,7 +152,7 @@ extension Shell {
             default: store.settings.setFilterList(list, enabled: on)
             }
         case "file":
-            picksList = true
+            (picksList, picksPlugin) = (true, false)
             order("pickFile")
         case "add", "picked":
             let lists = store.settings.customBlocklists

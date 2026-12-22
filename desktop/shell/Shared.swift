@@ -17,6 +17,7 @@ final class Shared {
     @ObservationIgnored var archived = AutoArchiveNotice()
     @ObservationIgnored let downloadsFile = JSONStore<[DownloadList.Entry]>("downloads.json")
     @ObservationIgnored let pinsFile = JSONStore<PinnedExtensions>("pinned-extensions.json")
+    @ObservationIgnored let lookFile = JSONStore<DesktopExtensionLook.Kept>("extension-look.json")
     @ObservationIgnored let sharedFile = JSONStore<SharedExtensions>("shared-extensions.json")
     @ObservationIgnored let containerFile = JSONStore<ContainerExtensions>("container-extensions.json")
     @ObservationIgnored var historySearch: (id: UUID, done: ([[String: Any]]) -> Void)?
@@ -84,6 +85,10 @@ final class Shared {
     /// Every profile's, as Settings lists them, and those shared (Shell+Extensions.swift).
     var extensionList = DesktopExtensionList()
     var sharedExtensions = SharedExtensions()
+    /// By page, while a call shares a tab.
+    var sharing: [UUID: TabSharing.Mark] = [:]
+    /// Where the person drags the extensions' popups to, and how wide a side panel is.
+    var extensionLook = DesktopExtensionLook.Kept() { didSet { if extensionLook != oldValue { lookFile.save(extensionLook) } } }
     /// The containers' (Shell+Containers.swift), and what Cra put there.
     @ObservationIgnored var containerExtensionList = DesktopExtensionList()
     @ObservationIgnored var containerRecord = ContainerExtensions()
@@ -157,6 +162,8 @@ final class Shared {
         store.hasPage = { [weak self] id in self.map { $0.pages[id] != nil || $0.shown.contains(id) } ?? false }
         sharedExtensions = sharedFile.load(or: { .init() })
         containerRecord = containerFile.load(or: { .init() })
+        extensionLook = lookFile.load(or: { .init() })
+        linkNativeHosts()
         connectHistory()
         connectProfiles()
         archivePasses()
@@ -355,6 +362,7 @@ final class Shared {
                 (id, shell.within {
                     if shell.little == nil {
                         shell.settlePeeks()
+                        shell.trimSidePanels()
                         shell.settlePicks()
                         shell.settleHome(active: id == active)
                         if let tab = store.selectedTabID(in: store.focusedSpaceID(window: id), window: id) { shown.formUnion([tab] + store.paneTabIDs(for: tab)) }

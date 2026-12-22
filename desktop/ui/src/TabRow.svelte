@@ -168,7 +168,7 @@
     <SplitRow {row} {selected} {pinned} {depth} {renaming} {send} />
   </div>
 {:else}
-  <div transition:place class={["row", look, { ringed: ring === row.id, faded: row.faded }, mark]} style:--tint={row.folder ? undefined : row.tint?.box} role="presentation" draggable="true" ondragstart={start}
+  <div transition:place class={["row", look, { ringed: ring === row.id, faded: row.faded, shared: row.sharing === "shared" }, mark]} style:--tint={row.folder ? undefined : row.tint?.box} role="presentation" draggable="true" ondragstart={start}
     ondragend={ended} ondragover={over} oncontextmenu={(e) => menu(e, row, pinned)} {@attach tip(() => (row.previews && row.id !== selected && renaming !== row.id ? { text: "", site: row.id } : { text: renaming === row.id ? "" : row.title, at: "pointer", tab: row, pinned }))}>
     {#if look.selected}<i class="lit"></i>{/if}
     <!-- [RecordingDot] 7 px where the icon starts, which goes 14 px on. -->
@@ -182,6 +182,10 @@
     </button>
     {#if row.audible || row.muted}
       <button class="glyph" aria-label={row.muted ? t("Unmute") : t("Mute")} {@attach tip(() => ({ text: row.muted ? t("Unmute Tab") : t("Mute Tab") }))} onclick={() => send({ do: "act", id: row.id, title: "mute" })}><Icon name={row.muted ? "muted" : "speaker"} /></button>
+    {/if}
+    {#if row.sharing === "instead"}
+      <!-- rectangle.inset.filled.and.person.filled -->
+      <button class="close instead" aria-label={`${t("Share this tab instead")}: ${row.title}`} {@attach tip(() => ({ text: t("Share this tab instead") }))} onclick={() => send({ do: "act", id: row.id, title: "shareInstead" })}><svg width="16" height="14" viewBox="0 0 16 14" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M2.500 0h11A2.500 2.500 0 0 1 16 2.500V6h-1.300V2.500c0-.7-.5-1.200-1.200-1.200h-11c-.7 0-1.200.5-1.200 1.200v6c0 .7.500 1.200 1.200 1.200H7V11H2.500A2.500 2.500 0 0 1 0 8.500v-6A2.500 2.500 0 0 1 2.500 0ZM2.500 3.200c0-.4.300-.7.700-.7h9.600c.4 0 .7.300.7.700V6A3 3 0 0 0 9 8.500H3.200a.7.700 0 0 1-.7-.7Z" /><circle cx="11.700" cy="8.300" r="1.900" /><path d="M8 13.300c0-1.500 1.600-2.500 3.700-2.500s3.700 1 3.700 2.500c0 .4-.3.700-.7.700h-6c-.4 0-.7-.3-.7-.7Z" /></svg></button>
     {/if}
     <button class="close" aria-label={`${keeps ? t("Close and Keep Pinned") : t("Close")} ${row.title}`} {@attach tip(() => ({ text: keeps ? t("Close and Keep Pinned") : t("Archive this tab"), keys: row.id === selected ? hand.closeKeys : undefined }))} onclick={() => send(pinned && !keeps ? { do: "act", id: row.id, title: "archive" } : { do: "closeTab", id: row.id })}><Icon name={keeps ? "minus" : "close"} size={14} line={1.6} /></button>
   </div>
@@ -237,6 +241,9 @@
   .before::before { top: -3px; }
   .after::after { bottom: -4px; }
   .combine, .combine:hover { gap: 1px; padding: 0; background-color: var(--selected); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 35%, transparent), 0 2px 6px rgb(0 0 0 / 0.1); border-width: 0; border-radius: 12px; animation: grow 0.34s cubic-bezier(0.34, 1.36, 0.64, 1); }
+  /* [TabSharing] a call shares it: 2 of yellow along the fill's edge. */
+  .shared::after { content: ""; position: absolute; inset: 0; border: 2px solid light-dark(#ffcc00, #ffd60a); border-radius: var(--tabFillCorner); pointer-events: none; }
+  .instead { margin-right: 0; }
   .recording { position: absolute; z-index: 1; top: calc(50% - 3.5px); width: 7px; height: 7px; border-radius: 50%; background: var(--red); --red: light-dark(#ff3b30, #ff453a); animation: record 0.75s ease-in-out infinite alternate; }
   @keyframes record { to { background: color-mix(in srgb, #fff 35%, var(--red)); } }
   @media (prefers-reduced-motion: reduce) { .recording { animation: none; } }
