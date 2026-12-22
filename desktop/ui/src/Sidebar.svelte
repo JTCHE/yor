@@ -20,7 +20,7 @@
   import Lights from "./Lights.svelte";
   import BoostSparks from "./BoostSparks.svelte";
   import Address from "./Address.svelte";
-  import { appMenu, createMenu, folderMenu, pickedMenu, spaceMenu, splitMenu, tabMenu, type MenuItem } from "./menus";
+  import { appMenu, createMenu, folderMenu, pickedMenu, refreshMenu, spaceMenu, splitMenu, tabMenu, type MenuItem } from "./menus";
   import { moves, reveal, sidebar as sidebarSlide, sidebarMs, tuck } from "./motion";
   import NewSpacePlus from "./NewSpacePlus.svelte";
   import type { Pager } from "./pager.svelte";
@@ -129,6 +129,7 @@
       <button aria-label={t("Back")} disabled={!shell.back} {@attach histories(false)} onclick={() => perform("goBack")}><Icon name="back" /></button>
       <button aria-label={t("Forward")} disabled={!shell.forward} {@attach histories(true)} onclick={() => perform("goForward")}><Icon name="forward" /></button>
       <button aria-label={t("Reload")} onclick={() => perform("reload")}><Icon name="reload" /></button>
+      {#if shell.refreshMenu}<button class="refreshes" aria-label={t("Refresh Options")} title={t("Refresh Options")} onclick={(e) => { const at = e.currentTarget.getBoundingClientRect(); open(refreshMenu(shell), e.detail ? e.clientX : at.x, e.detail ? e.clientY : at.bottom + 4); }}><Icon name="chevron" size={9} line={2.2} /></button>{/if}
     </div>{/if}
   </header>
   {#if !shell.addressInBar}<Address {shell} {tab} {send} {open} />{/if}
@@ -203,6 +204,7 @@
   .fill { flex: 1; }
   header.headless { height: 8px; padding: 0; }
   header .toggle, .nav button { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: var(--secondary); transition: background 0.15s; }
+  .nav .refreshes { width: 14px; margin-left: -6px; border-radius: 5px; }
   .nav button:disabled { opacity: 0.35; background: none; }
   .toggle { position: absolute; left: 77px; }
   .nav { display: flex; gap: 2px; }

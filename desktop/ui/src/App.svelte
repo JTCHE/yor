@@ -34,7 +34,9 @@
   import Essentials from "./Essentials.svelte";
   import LoadingBar from "./LoadingBar.svelte";
   import ProfileDialog from "./ProfileDialog.svelte";
+  import DeveloperExtensions from "./DeveloperExtensions.svelte";
   import SiteControls from "./SiteControls.svelte";
+  import { barHeight } from "./toolbar";
   import NotifyMe from "./NotifyMe.svelte";
   import Import from "./Import.svelte";
   import Settings from "./Settings.svelte";
@@ -97,7 +99,7 @@
   /** What is above the page: contentInset, or the strip with Windows' buttons. */
   const pageTop = $derived(shell?.caption && !corner ? 32 : inset);
   /** Where Windows' buttons end; without them, the window's top. */
-  const buttonsEnd = $derived(corner ? inset + 32 : shell?.caption ? 32 : 0);
+  const buttonsEnd = $derived(corner ? inset + barHeight(corner.bar) : shell?.caption ? 32 : 0);
   let told = $state.raw<WindowTold>({ active: true, maximized: false, hovered: "", pressed: "" });
   /** What the sidebar's place takes of the window. */
   const column = $derived(reveal ? Math.round(reveal > 1 ? wide * reveal : base + (wide - base) * Math.max(0, reveal)) : width);
@@ -252,7 +254,7 @@
     if (!row || !hole) return undefined;
     const { x: left, y: top } = hole, mid = { x: left + hole.width / 2, y: top + hole.height / 2 };
     // A page under its bar is square at the top.
-    const pages = panes ? panes.panes.filter((p) => !p.empty && !away(p.id)).map((p) => ({ x: left + p.frame.x, y: top + p.frame.y + (p.bar ? 32 : 0), w: p.frame.width, h: p.frame.height - (p.bar ? 32 : 0), t: p.bar ? 0 : 6 }))
+    const pages = panes ? panes.panes.filter((p) => !p.empty && !away(p.id)).map((p) => ({ x: left + p.frame.x, y: top + p.frame.y + barHeight(p.bar), w: p.frame.width, h: p.frame.height - barHeight(p.bar), t: p.bar ? 0 : 6 }))
       : tab && !away(tab.id) ? [{ x: left, y: top, w: hole.width, h: hole.height, t: 6 }] : [];
     if (!pages.length) return undefined;
     return allBut(pages.map(({ x, y, w, h, t }) => cut({ x: mid.x + (x - mid.x) * back.x, y: mid.y + (y - mid.y) * back.y, w: w * back.x, h: h * back.y }, t, 6)));
@@ -297,7 +299,7 @@
   /** Where a page is in the window, as it stands. */
   const spot = (id: string) => {
     if (id === peek?.id) return peekHole;
-    const pane = panes?.panes.find((p) => p.id === id), bar = pane?.bar ? 32 : 0;
+    const pane = panes?.panes.find((p) => p.id === id), bar = barHeight(pane?.bar);
     if (!hole || (panes && !pane)) return undefined;
     return pane ? { x: hole.x + pane.frame.x, y: hole.y + pane.frame.y + bar, w: pane.frame.width, h: pane.frame.height - bar } : { x: hole.x, y: hole.y, w: hole.width, h: hole.height };
   };
@@ -529,6 +531,7 @@
     {#if shell.switcher}<Switcher switcher={shell.switcher} {send} />{/if}
     {#if shell.permission}{#key shell.permission.n}<Permission permission={shell.permission} sidebar={shell.sidebar && !shell.addressInBar} width={column} at={barSites} {cover} {send} />{/key}{/if}
     {#if shell.notifyMe}<NotifyMe ask={shell.notifyMe} sidebar={beside && !shell.addressInBar} width={column + off} at={barSites} {send} />{/if}
+    {#if shell.developerExtensions}<DeveloperExtensions list={shell.developerExtensions} {send} open={(items, x, y) => (menu = { items, x, y })} />{/if}
     {#if shell.siteControls}<SiteControls controls={shell.siteControls} sidebar={beside && !shell.addressInBar} width={column + off} at={barSites} {send} open={(items, x, y) => (menu = { items, x, y })} />{/if}
     {#if media}<MediaPreview library={shell.library} {...media} width={around} height={tall} still={!!menu} {send} open={(items, x, y) => (menu = { items, x, y })} close={() => (media = undefined)} />{/if}
     {#if menu}<Menu {...menu} {send} pick={pickIcon} close={closeMenu} />{/if}

@@ -6,17 +6,20 @@
   import { t } from "./l10n";
   import look from "./address.json";
   import BarField from "./BarField.svelte";
+  import DevGlyph, { type DevGlyphName } from "./DevGlyph.svelte";
   import Favicon from "./Favicon.svelte";
   import type { Bar, BarRow, Command } from "./host";
   import Icon, { type IconName } from "./Icon.svelte";
 
   let { bar, dark = false, little, send }: { bar: Bar; /** IncognitoLook.commandBarDark. */ dark?: boolean; /** A Little Window's, or its card. */ little?: "card" | "window"; send: (c: Command) => void } = $props();
   /** Where an address's own panel goes: over the field pressed, as wide as its text; or over the toolbar, and as wide. */
-  let at = $state<{ left: number; top: number; width: number; field: number; text?: number }>();
+  let at = $state<{ left: number; top: number; width: number; field: number; text?: number; /** The developer bar's, whose glyph and address stay where they were. */ developer?: DevGlyphName }>();
   const hang = (node: HTMLElement): void => {
     const from = bar.over && document.querySelector(bar.over === "toolbar" ? "[data-bar]" : "[data-address]"), anchor = from?.getBoundingClientRect();
     if (!from || !anchor) return;
     // It is typed after the toolbar's buttons, where the address starts.
+    const site = from.querySelector<HTMLElement>("[data-glyph]");
+    if (bar.over === "toolbar" && site) return void (at = { left: anchor.x, top: anchor.y, width: anchor.width, field: anchor.height, text: site.getBoundingClientRect().x - anchor.x + 1, developer: site.dataset.glyph as DevGlyphName });
     if (bar.over === "toolbar") return void (at = { left: anchor.x, top: anchor.y, width: anchor.width, field: anchor.height, text: (from.querySelector(".left")?.getBoundingClientRect().right ?? anchor.x) - anchor.x });
     const s = look.sidebar, ruler = document.createElement("canvas").getContext("2d");
     if (ruler) ruler.font = `500 ${s.size}px ${getComputedStyle(node).fontFamily}`;
@@ -29,10 +32,10 @@
 </script>
 
 <div class="veil" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) send({ do: "barClose" }); }}>
-  <div class={["bar", little, at && `at ${bar.over}`]} {@attach hang} role="dialog" aria-label={t("Command Bar")} style:color-scheme={dark ? "dark" : undefined} style:--selection={bar.selection} style:--fieldSelection={bar.fieldSelection} style:--places={bar.places}
+  <div class={["bar", little, at && `at ${bar.over}`, { developer: at?.developer }]} {@attach hang} role="dialog" aria-label={t("Command Bar")} style:color-scheme={dark ? "dark" : undefined} style:--selection={bar.selection} style:--fieldSelection={bar.fieldSelection} style:--places={bar.places}
     style:left={at && `${at.left}px`} style:top={at && `${at.top}px`} style:width={at && `${at.width}px`} style:--field={at && `${at.field}px`} style:--text={at?.text !== undefined ? `${at.text}px` : undefined} style:--rowsTop="{panel.top}px" style:--rowsEnd="{panel.bottom}px" style:--round="{panel.corner}px">
     <div class="field">
-      <span class="lead"><Icon name="search" size={18} line={1.8} /></span>
+      <span class={["lead", at?.developer]}>{#if at?.developer}<DevGlyph name={at.developer} size={14} />{:else}<Icon name="search" size={18} line={1.8} />{/if}</span>
       {#if bar.scope}<span class="scope">{bar.scope}</span>{/if}
       <BarField {bar} {send} />
       {#if bar.hint}<span class="hint">{bar.hint}<kbd>Tab</kbd></span>{/if}
@@ -80,6 +83,9 @@
   .at .field > :global(input) { font-size: 13px; }
   .at .lead > :global(svg) { width: 14px; height: 14px; }
   .bar.toolbar .lead { left: calc(var(--text) + 4px); }
+  .bar.developer .field > :global(input) { font-family: Inconsolata, monospace; }
+  .bar.developer .lead { left: calc(var(--text) + 2px); }
+  .bar .lead.insecure { color: rgb(211 97 77); }
   .bar.toolbar .field { padding: 0 14px 0 calc(var(--text) + 32px); }
   .scope, .pill { padding: 0 9px; border-radius: 4px; height: 24px; line-height: 24px; background: light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.13)); white-space: nowrap; }
   .hint { display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 13px; }

@@ -172,6 +172,8 @@ public struct DesktopPaneBar: Codable, Equatable, Sendable {
     public var fill: String?
     public var ink, dim, hover: String?
     public var rule: String?
+    /// Over a Developer Mode site (DesktopDeveloperBar.swift).
+    public var developer: Developer?
 
     public init(empty: Bool, inSplit: Bool, sidebarVisible: Bool, focused: Bool, back: Bool = false, forward: Bool = false, loading: Bool = false,
                 pinned: [String] = [], address: ToolbarAddressText? = nil, colour: String? = nil, reader: ToolbarComposition.ReaderButton = .none) {
@@ -224,7 +226,7 @@ extension DesktopPaneBar.Item {
         case .splitOptions: kind = "options"
         case .closePane: kind = "close"
         case .reader(let open): (kind, on) = ("reader", open ? true : nil)
-        // The developer bar's and Translate's aren't on this bar.
+        // Translate's isn't on this bar; the developer bar's are `init(developer:)`'s.
         default: kind = "none"
         }
     }

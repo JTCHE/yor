@@ -57,7 +57,7 @@ export interface BarRow {
   trailing?: string; pill?: string; emoji?: string; /** An extension's, a PNG in base64. */ icon?: string; arrow: boolean; deletable: boolean;
 }
 export interface Bar {
-  placeholder: string; query: string; push: { version: number; text: string; selected: boolean };
+  placeholder: string; query: string; push: { version: number; text: string; selected: boolean; /** Where the caret goes, when not at its end. */ caret?: number };
   preview?: string; previewVersion: number; completion?: string; selected: number; rows: BarRow[]; places: number;
   /** It hangs from an address: the sidebar's (SidebarAddressPanel) or the toolbar's (ToolbarAddressPanel). */
   over?: "sidebar" | "toolbar"; scope?: string; hint?: string; selection: string; fieldSelection: string;
@@ -208,6 +208,8 @@ export interface ShellState {
   pluginIcons?: Record<string, string>;
   profiles?: Profile[]; profileDialog?: ProfileDialogState;
   siteControls?: SiteControlsState;
+  /** The developer bar's list of the profile's extensions. */
+  developerExtensions?: { profile: string; tiles: Tile[] };
   notifyMe?: NotifyMeState;
   /** The tabs' menus offer to watch a page. */
   watches?: boolean;
@@ -250,7 +252,7 @@ export interface ShellState {
   /** The window's buttons are Windows' own, at its top right, not the Mac's circles (CraCore's DesktopWindowButtons). */
   caption?: boolean;
   /** The bar above the page has the address, or ← → ↻, in the sidebar's place. */
-  addressInBar?: boolean; navigationInBar?: boolean;
+  addressInBar?: boolean; navigationInBar?: boolean; /** The ⌄ after ↻: a Developer Mode site's. */ refreshMenu?: boolean;
   /** The "⋯" button's (CraCore's DesktopAppMenu). */
   appMenu?: AppMenuRow[][];
   reloadMenu?: AppMenuRow[][];
@@ -290,8 +292,8 @@ export interface HomeState {
   alone?: boolean;
 }
 export interface Place { x: number; y: number; width: number; height: number }
-export interface BarItem { kind: "back" | "forward" | "reload" | "extension" | "toggleSidebar" | "sites" | "reader" | "addSplit" | "options" | "close" | "none"; enabled: boolean; id?: string; onHover: boolean; /** Reader is open. */ on?: boolean }
-export interface PaneBarState { left: BarItem[]; right: BarItem[]; lead: string; host: string; path: string; loading: boolean; fill?: string; ink?: string; dim?: string; hover?: string; rule?: string }
+export interface BarItem { kind: "back" | "forward" | "reload" | "extension" | "toggleSidebar" | "sites" | "reader" | "addSplit" | "options" | "close" | "none" | "copyURL" | "divider" | "capturePortrait" | "capturePage" | "jsConsole" | "networkPanel" | "inspectElement" | "extensions"; enabled: boolean; id?: string; onHover: boolean; /** Reader is open. */ on?: boolean }
+export interface PaneBarState { left: BarItem[]; right: BarItem[]; lead: string; host: string; path: string; loading: boolean; fill?: string; ink?: string; dim?: string; hover?: string; rule?: string; /** Arc's, over a Developer Mode site; `typed`: what it reads was typed there and left. */ developer?: { address: string; typed?: boolean; glyph: "lock" | "info" | "insecure"; divider: string; selection: string } }
 export interface PaneMenuRow { action: string; title: string; on?: boolean; under?: PaneMenuRow[] }
 export interface PaneState { id: string; title: string; frame: Place; focused: boolean; empty: boolean; /** Its whole address, when a click edits it in place. */ edit?: string; bar?: PaneBarState; options: PaneMenuRow[][] }
 export interface PanesState {

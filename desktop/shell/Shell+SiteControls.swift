@@ -30,12 +30,14 @@ extension Shell {
     private var siteSettings: [SiteControlsState.Setting] {
         guard let blocks = blocksHere else { return [] }
         let pictures = store.settings.allowsAutoPictureInPicture(url: shownURL)
-        return [.init(id: "blocking", title: L10n.tr("Ad Blocking"), detail: blocks ? L10n.tr("On") : L10n.tr("Off · Reload page"), on: blocks),
+        let developer = store.settings.isDeveloperMode(url: shownURL)
+        return [.init(id: "developerMode", title: L10n.tr("Developer Mode"), detail: developer ? L10n.tr("On") : L10n.tr("Off"), on: developer),
+                .init(id: "blocking", title: L10n.tr("Ad Blocking"), detail: blocks ? L10n.tr("On") : L10n.tr("Off · Reload page"), on: blocks),
                 .init(id: "autoPictureInPicture", title: L10n.tr("Automatic Picture-In-Picture"), detail: pictures ? L10n.tr("Allowed") : L10n.tr("Disabled"), on: pictures)]
     }
 
     var siteControlsState: SiteControlsState? {
-        guard siteControls else { return nil }
+        guard siteControls, !developerExtensions else { return nil }
         let theme = store.space(store.focusedSpaceID)?.theme.resolved(systemDark: shownDark)
         return .init(tiles: extensions.tiles, more: DesktopExtensions.more(boosts: canBoost),
                      settings: siteSettings, canBoost: canBoost, boosts: canBoost ? DesktopBoosts.onSite(shownURL, BoostStore.shared.boosts) : [],
@@ -124,7 +126,12 @@ extension Shell {
                 store.settings.toggleAutoPictureInPicture(url: shownURL)
                 return true
             }
+            if action == "developerMode" {
+                store.settings.toggleDeveloperMode(url: shownURL)
+                return true
+            }
             siteControls = false
+            if action.hasPrefix("refresh:") { return refresh(as: String(action.dropFirst(8))) }
             return act(site: action)
         default: return false
         }

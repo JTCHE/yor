@@ -35,6 +35,7 @@ extension Shell {
         var title = L10n.lookup(state?.title ?? item.title ?? bindings.action(id)?.name ?? id)
         if id == "fullScreenWindow", store.window(window).fullScreen { title = L10n.tr("Exit Full Screen") }
         if id == "readerMode", readPage != nil { title = L10n.tr("Hide Reader") }
+        if id == "toggleDeveloperMode" { title = store.settings.isDeveloperMode(url: shownURL) ? L10n.tr("Turn off Developer Mode for this Site") : L10n.tr("Turn on Developer Mode for this Site") }
         let dimmed = state?.enabled == false || Self.ofSpaces.contains(id) && facts.isStandalone || Self.ofPage.contains(id) && shownPage == nil
             || id == "goBack" && !navigation.back || id == "goForward" && !navigation.forward
         let checked = id == store.settings.websiteAppearance.actionID || id == "stayOnTop" && staysOnTop
@@ -54,7 +55,7 @@ extension Shell {
     private static let ofSpaces: Set<String> = ["editTheme", "renameSpace", "deleteSpace", "nextSpace", "previousSpace", "manageSpaces", "changeProfile"]
     private static let ofPage: Set<String> = [
         "copyURL", "copyURLMarkdown", "copyURLQuote", "find", "findNext", "findPrevious", "useSelectionForFind", "jumpToSelection", "stop", "reload", "hardReload",
-        "clearCookies", "clearCache", "clearSiteData", "resetZoom", "zoomIn", "zoomOut", "installApp", "readerMode", "pictureInPicture", "cast", "viewSource", "devTools", "inspectElement",
+        "clearCookies", "clearCache", "clearSiteData", "resetZoom", "zoomIn", "zoomOut", "installApp", "toggleDeveloperMode", "readerMode", "pictureInPicture", "cast", "viewSource", "devTools", "inspectElement",
         "jsConsole", "savePageAs", "print",
     ]
 

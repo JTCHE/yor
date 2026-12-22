@@ -21,7 +21,7 @@
       previewed = previewVersion;
       typed = input.value = push.text;
       completed = false;
-      if (push.selected) input.select(); else input.setSelectionRange(push.text.length, push.text.length);
+      if (push.selected) input.select(); else input.setSelectionRange(push.caret ?? push.text.length, push.caret ?? push.text.length);
       input.focus();
     } else if (previewVersion !== previewed) {
       previewed = previewVersion;

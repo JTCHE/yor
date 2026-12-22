@@ -2415,3 +2415,12 @@
 "%@ (its settings)" = "%@ (ses réglages)";
 "%@ (set up here)" = "%@ (réglée ici)";
 "Cra manages this extension. Remove it, or choose its profiles, in Cra's Settings ▸ Extensions." = "Cra gère cette extension. Retirez-la, ou choisissez ses profils, dans Réglages de Cra ▸ Extensions.";
+"Toggle Console" = "Afficher ou masquer la console";
+"Inspect Element" = "Inspecter un élément";
+"Refresh Options" = "Options d’actualisation";
+"Toggle Network Panel" = "Afficher ou masquer le panneau Réseau";
+"Capture a portion of this page" = "Capturer une partie de cette page";
+"Developer Mode" = "Mode développeur";
+"Turn on Developer Mode for this Site" = "Activer le mode développeur pour ce site";
+"Turn off Developer Mode for this Site" = "Désactiver le mode développeur pour ce site";
+"Profile: %@" = "Profil : %@";

@@ -316,6 +316,7 @@ final class Shared {
                         if let tab = store.selectedTabID(in: store.focusedSpaceID(window: id), window: id) { shown.formUnion([tab] + store.paneTabIDs(for: tab)) }
                         shell.settleFloating()
                         shell.settleSync()
+                        shell.settleDeveloper()
                         shell.settleMedia()
                         shell.settleUpdate(active: id == active)
                     }

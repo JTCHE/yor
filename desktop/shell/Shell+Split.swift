@@ -81,7 +81,7 @@ extension Shell {
     var panesState: PanesState? {
         guard let split, let selected = store.selectedTabID, !homeShown || split.drop != nil else { return nil }
         let several = split.ids.count > 1
-        guard several || store.settings.showToolbar || split.drop != nil else { return nil }
+        guard several || hasBar(store.item(selected)) || split.drop != nil else { return nil }
         let frames = split.frames, theme = store.focusedSpace.theme.resolved(systemDark: shownDark)
         let dark = SplitPaneLook.glowSpaceIsDark(shown: theme)
         let pins = extensions.tiles.filter(\.pinned), pinned = pins.map(\.id)
@@ -95,7 +95,7 @@ extension Shell {
         return PanesState(panes: split.ids.compactMap { id in
             guard let item = store.item(id), let frame = frames[id] else { return nil }
             return .init(id: id, title: item.displayTitle, frame: frame, focused: id == selected, empty: item.isEmptyTab, edit: editAddress(of: item),
-                         bar: several || store.settings.showToolbar ? bar(of: item, focused: id == selected, inSplit: several, pinned: pinned) : nil,
+                         bar: several || hasBar(item) ? bar(of: item, focused: id == selected, inSplit: several, pinned: pinned) : nil,
                          options: several ? options(of: id) : [])
         }, pins: pins, dividers: split.dividers, pill: SplitPaneLook.pillWhite(darkSpace: dark, hovered: false), pillHover: SplitPaneLook.pillWhite(darkSpace: dark, hovered: true),
            ring: several || replaces != nil ? DesktopPalette.hex(store.focusedSpace.theme.shadedDark) : nil,
@@ -104,6 +104,7 @@ extension Shell {
     }
 
     private func bar(of item: SidebarItem, focused: Bool, inSplit: Bool, pinned: [String]) -> DesktopPaneBar {
+        if isDeveloper(item) { return developerBar(of: item, focused: focused, inSplit: inSplit, pinned: pinned) }
         let nav = pageNavs[item.id] ?? PageNav(), url = item.tab?.url ?? ""
         let host = AppSettings.siteKey(for: url).map(IDNDisplay.host) ?? SuggestionEngine.humanURL(url)
         return DesktopPaneBar(empty: item.isEmptyTab, inSplit: inSplit, sidebarVisible: sidebarVisible, focused: focused, back: nav.back, forward: nav.forward,
@@ -212,9 +213,10 @@ extension Shell {
         if name != "close", store.selectedTabID != id { store.selectTab(id) }
         switch parts[0] {
         case "focus": break
-        case "goBack", "goForward", "reload", "stop": order(name, id: id)
+        case "goBack", "goForward", "stop": order(name, id: id)
+        case "reload": order(refreshesWithoutCache(id) ? "hardReload" : name, id: id)
         case "editURL", "copyURL", "addSplitView", "toggleSidebar": perform(name)
-        case "sites": siteControls = true
+        case "sites": (siteControls, developerExtensions) = (true, false)
         case "reader": perform("readerMode")
         case "extension" where parts.count == 2: shared.publish(); order("runExtension", text: parts[1])
         case "close": closePane(id)
@@ -229,7 +231,7 @@ extension Shell {
             store.setSplitWidthFactors(split.id, [:])
             store.setSplitGridFactors(split.id, nil)
             store.setSplitStacks(split.id, preset.stacks(split.children, main: id))
-        default: return false
+        default: return act(developer: parts[0], parts.count == 2 ? parts[1] : nil, onPane: id)
         }
         return true
     }
@@ -298,6 +300,7 @@ extension Shell {
     func barClosed() {
         if little != nil { return littleBarClosed() }
         homeBarClosed()
+        developerBarClosed()
         let pane = barEmptyPane
         barEmptyPane = nil
         let still = pane.map { store.item($0)?.isEmptyTab == true && store.splitContaining($0) != nil } ?? false

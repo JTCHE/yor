@@ -50,7 +50,7 @@ public enum DesktopAppMenu {
         ["resetZoom", "zoomIn", "zoomOut"], ["readerMode"], ["pictureInPicture", "cast"],
         ["addSplitView", "addRightSplit", "addBottomSplit", "closeSplitPane", "separateFromSplit", "expandSplitPane", "flipSplitOrientation"],
     ]) + [
-        [.init(title: L10n.tr("Developer"), under: rows([["viewSource", "devTools", "inspectElement", "jsConsole"]]))],
+        [.init(title: L10n.tr("Developer"), under: rows([["viewSource", "devTools", "inspectElement", "jsConsole"], ["toggleDeveloperMode"]]))],
         [.init(action: "fullScreenWindow", title: L10n.tr("Enter Full Screen"))],
     ]
     private static let windowMenu: [[Item]] = [

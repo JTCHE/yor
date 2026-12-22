@@ -297,6 +297,7 @@ struct ShellState: Encodable {
     var permission: PermissionState?
     var downloads: DownloadsState
     var siteControls: SiteControlsState?
+    var developerExtensions: DeveloperExtensionsState?
     var notifyMe: NotifyMeState?
     /// The tabs' menus have Notify Me When This Page Changes….
     var watches: Bool?
@@ -351,6 +352,8 @@ struct ShellState: Encodable {
     /// The bar above the page has the address, or ← → ↻: the sidebar doesn't (DesktopSidebarTop).
     var addressInBar: Bool?
     var navigationInBar: Bool?
+    /// The ⌄ after the sidebar's ↻: a Developer Mode site's.
+    var refreshMenu: Bool?
     /// Shell+AppMenu.swift.
     var appMenu: [[AppMenuRow]]?
     var reloadMenu: [[AppMenuRow]]?
@@ -455,7 +458,13 @@ final class Shell {
     @ObservationIgnored var barOver: BarOver?
     @ObservationIgnored var closedPeek: ReopenClosedTab.ClosedPeek?
     var extensions = DesktopExtensions()
-    var siteControls = false
+    var siteControls = false { didSet { if !siteControls { developerExtensions = false } } }
+    /// It is the developer bar's list of extensions that is open.
+    var developerExtensions = false
+    /// What was typed on a developer bar and left there.
+    var addressDraft: DeveloperAddressEdit.Draft?
+    /// The page whose developer bar the suggestions are over.
+    @ObservationIgnored var barDeveloper: UUID?
     var paneArea: CGSize?
     /// A divider being dragged: written to the store once it is let go.
     var dividerDrag: (split: UUID, start: SplitData, now: SplitData)?
@@ -566,7 +575,7 @@ final class Shell {
         if let little = littleState { return state(of: little) }
         let nav = shownPage.flatMap { pageNavs[$0] } ?? PageNav()
         let panes = store.selectedTabID.map(store.paneTabIDs) ?? []
-        let top = DesktopSidebarTop(toolbarShown: store.settings.showToolbar, splitShown: panes.count > 1)
+        let top = DesktopSidebarTop(toolbarShown: store.settings.showToolbar, splitShown: panes.count > 1, developer: isDeveloper(store.selectedTab))
         return ShellState(window: window, incognito: incognito, standalone: store.isStandalone(window: window),
                           elsewhere: panes.filter { shared.holders[$0].map { $0 != window } ?? false },
                           focusedSpace: store.focusedSpaceID, spaces: store.pagedSpaces(window: window).map { space in
@@ -579,11 +588,11 @@ final class Shell {
         }, pluginIcons: pluginIcons, sidebar: sidebarVisible || library.page != nil, sidebarWidth: sidebarWidth, floating: floatingState, tracks: floating.tracks, ring: ringState, reveals: reveals,
            bar: barState, toast: toastText,
            renaming: renaming.flatMap { store.item($0) == nil && store.space($0) == nil ? nil : $0 }, makingSpace: makingSpace, switcher: switcherState, settings: settingsState,
-           theme: themeEditor.map { DesktopThemeEditorLook($0.editor, systemDark: shownDark) }, forcedDark: forcedDark, permission: permissionState, downloads: downloadsState, siteControls: siteControlsState, notifyMe: notifyMeState, watches: store.settings.notifyMe && !incognito ? true : nil,
+           theme: themeEditor.map { DesktopThemeEditorLook($0.editor, systemDark: shownDark) }, forcedDark: forcedDark, permission: permissionState, downloads: downloadsState, siteControls: siteControlsState, developerExtensions: developerExtensionsState, notifyMe: notifyMeState, watches: store.settings.notifyMe && !incognito ? true : nil,
            panes: panesState, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url, profile: profileFolder(of: $0.source)) } + littleLeaving, importing: importFlow?.state(systemDark: systemDark), dialog: asking.map { $0.dialog.look(held: $0.held) }, profiles: profileRows, profileDialog: profileDialogState, pops: pops, home: homeState, slide: slide, boost: boostState, boosted: isBoosted ? true : nil, page: pageExtras, back: goesBack(shownPage, nav), forward: nav.forward, loading: nav.loading,
            hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, moveTo: moveTargets,
            newTabBelow: store.settings.newTabButtonAtTop ? nil : true, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
-            stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, swipeOff: store.settings.swipeBetweenSpaces ? nil : true, tabCards: store.settings.tabHoverCard ? true : nil, tipKeys: tipKeys, picks: picksState, groups: groupsState, player: playerState, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true,
+            stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, swipeOff: store.settings.swipeBetweenSpaces ? nil : true, tabCards: store.settings.tabHoverCard ? true : nil, tipKeys: tipKeys, picks: picksState, groups: groupsState, player: playerState, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true, refreshMenu: top.refreshMenu ? true : nil,
            appMenu: appMenu, reloadMenu: reloadMenu, editAddress: editAddress, update: updateWindow, updateCard: incognito ? nil : shared.updates.banner, essentials: essentials, loadingSince: store.selectedTabID.flatMap { pageNavs[$0]?.since }, icons: shared.icons.turns)
     }
 

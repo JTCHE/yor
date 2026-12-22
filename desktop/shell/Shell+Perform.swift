@@ -20,7 +20,7 @@ extension Shell {
         ReplacePinCommand.id, NewDocumentApp.commandID, "settings", "openExtensions", "clearCache", "clearCookies", "clearSiteData", "toggleToolbar",
         "revealTab", "openLibrary", "showArchive", "viewMedia", "viewBoosts", "newBoost", "manageSpaces", "newWindow", "newIncognitoWindow", "newBlankWindow",
         "promoteLittleWindow", "littleWindowOpenInMenu", "newLittleWindow", "closeLittleWindows", OpenTabInLittleWindow.action,
-        "importData", "readerMode", "installApp", "notifyMe", "pictureInPicture", "pauseAllMedia", "newProfile", "changeProfile", "checkForUpdates",
+        "importData", "toggleDeveloperMode", "readerMode", "installApp", "notifyMe", "pictureInPicture", "pauseAllMedia", "newProfile", "changeProfile", "checkForUpdates",
     ]
 
     /// Whether this app has the command yet: one that would do nothing isn't listed and leaves its keys to the page.
@@ -98,7 +98,7 @@ extension Shell {
         }
         if Self.findCommands.contains(id) { return perform(find: id) }
         if let peek = shownPeek, perform(peek: id, on: peek, held: held) { return }
-        if Self.engineCommands.contains(id) { return order(id, id: tabBefore) }
+        if Self.engineCommands.contains(id) { return order(id == "reload" && refreshesWithoutCache(tabBefore) ? "hardReload" : id, id: tabBefore) }
         if addLiveFolder(command: id) { return }
         let current = tabBefore, space = store.focusedSpaceID
         switch id {
@@ -106,6 +106,7 @@ extension Shell {
             if CommandBarShortcut.newTabClosesBar(openMode: commandBar.isOpen ? commandBar.mode : nil, overPage: !home.searches) { commandBar.close() } else { openBar(.newTab) }
         case "editURL": openBar(.editURL)
         case "readerMode": toggleReader()
+        case "toggleDeveloperMode": if !shownURL.isEmpty { store.settings.toggleDeveloperMode(url: shownURL) }
         case "installApp": installApp()
         case "notifyMe": showNotifyMe(for: nil)
         case "pictureInPicture": if let current { shared.togglePicture(current) }

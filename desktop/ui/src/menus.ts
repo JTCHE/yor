@@ -57,6 +57,8 @@ export const tileMenu = (groups: TileMenuRow[][], run: (action: string) => Comma
 export const extensionMenu = (tile: Tile): MenuItem[] => tileMenu(tile.menu, (title) => ({ do: "extensionAct", title, url: tile.id }));
 /** Refresh's own menu, told by the shell. */
 export const reloadMenu = (shell: ShellState): MenuItem[] => appRows(shell.reloadMenu ?? []);
+/** The same after the sidebar's refresh on a Developer Mode site, which keeps to the way picked. */
+export const refreshMenu = (shell: ShellState): MenuItem[] => reloadMenu(shell).map((m) => m !== "line" && m.run?.do === "perform" && (m.run.title === "reload" || m.run.title === "hardReload") ? { ...m, run: { do: "siteAct", title: `refresh:${m.run.title}` } } : m);
 export const appMenu = (shell: ShellState): MenuItem[] => appRows(shell.appMenu ?? []);
 
 /** A download's row (DownloadRowMenu), told by the shell. */

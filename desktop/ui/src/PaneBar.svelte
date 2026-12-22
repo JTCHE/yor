@@ -33,8 +33,8 @@
     return () => clearTimeout(wait);
   });
   const names = { back: t("Go Back"), forward: t("Go Forward"), extension: "", toggleSidebar: t("Show Sidebar"), sites: t("Site Control Center"), reader: "", addSplit: t("Add Split View"), options: t("Split View Options"), close: t("Close this Split Pane"), none: "", reload: "" };
-  const glyphs: Record<BarItem["kind"], IconName> = { back: "back", forward: "forward", reload: "reload", extension: "sites", toggleSidebar: "sidebar", sites: "sites", reader: "reader", addSplit: "addSplit", options: "options", close: "close", none: "more" };
-  const name = (i: BarItem) => (i.kind === "reload" ? (stops ? t("Stop") : t("Reload")) : i.kind === "reader" ? (i.on ? t("Hide Reader") : t("Show Reader")) : i.kind === "extension" ? icons[i.id!]?.name ?? t("Extension") : names[i.kind]);
+  const glyphs: Partial<Record<BarItem["kind"], IconName>> = { back: "back", forward: "forward", reload: "reload", extension: "sites", toggleSidebar: "sidebar", sites: "sites", reader: "reader", addSplit: "addSplit", options: "options", close: "close", none: "more" };
+  const name = (i: BarItem) => (i.kind === "reload" ? (stops ? t("Stop") : t("Reload")) : i.kind === "reader" ? (i.on ? t("Hide Reader") : t("Show Reader")) : i.kind === "extension" ? icons[i.id!]?.name ?? t("Extension") : names[i.kind as keyof typeof names]);
   // The same tab's, as long as it may be.
   let edits = $state(false);
   const editing = $derived(edits && pane.edit !== undefined);
@@ -77,7 +77,7 @@
       <button class="nav" data-control {@attach item.kind === "back" || item.kind === "forward" ? histories(item.kind === "forward", pane.id) : undefined} disabled={!item.enabled} aria-label={name(item)} title={name(item)} onclick={(e) => press(item, e)} oncontextmenu={(e) => more(item, e)}>
         {#if item.kind === "reload"}
           {#key stops}<span class="glyph" in:swap out:swap><Icon name={stops ? "close" : "reload"} size={14} line={1.4} /></span>{/key}
-        {:else}<Icon name={glyphs[item.kind]} size={pane.empty ? 15.5 : 14} line={1.4} />{/if}
+        {:else}<Icon name={glyphs[item.kind]!} size={pane.empty ? 15.5 : 14} line={1.4} />{/if}
       </button>
     {/each}
   </div>
@@ -99,7 +99,7 @@
     {#each right as item (item.kind + (item.id ?? ""))}
       <button class={[item.kind]} data-control data-bar-sites={(item.kind === "sites" && pane.focused) || undefined} aria-label={name(item)} title={name(item)} onclick={(e) => press(item, e)} oncontextmenu={(e) => its(item, e)}>
         {#if item.kind === "extension" && icons[item.id!]?.icon}<img src="data:image/png;base64,{icons[item.id!]!.icon}" alt="" width="28" height="28" />
-        {:else}<Icon name={glyphs[item.kind]} size={item.kind === "close" ? 14 : 15} line={1.3} filled={item.on} />{/if}
+        {:else}<Icon name={glyphs[item.kind]!} size={item.kind === "close" ? 14 : 15} line={1.3} filled={item.on} />{/if}
       </button>
     {/each}
   </div>

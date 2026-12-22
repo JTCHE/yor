@@ -24,7 +24,7 @@ struct BarState: Encodable {
         var deletable: Bool
     }
     /// Text to put in the field when `version` changes.
-    struct Push: Encodable { var version: Int; var text: String; var selected: Bool }
+    struct Push: Encodable { var version: Int; var text: String; var selected: Bool; /** Not at its end. */ var caret: Int? }
     var placeholder: String
     var query: String
     var push: Push
@@ -51,7 +51,7 @@ extension Shell {
         guard bar.isOpen else { return nil }
         let tones = CommandBarTones(theme: bar.theme ?? store.focusedSpace.theme.resolved(systemDark: shownDark), dark: little?.isCard == true || IncognitoLook.commandBarDark(incognito: incognito) ?? shownDark)
         return BarState(placeholder: bar.placeholder, query: bar.query,
-                        push: .init(version: bar.fieldTextVersion, text: bar.fieldText, selected: bar.fieldTextSelected),
+                        push: .init(version: bar.fieldTextVersion, text: bar.fieldText, selected: bar.fieldTextSelected, caret: bar.fieldTextCaret),
                         preview: bar.previewText, previewVersion: bar.previewVersion, completion: bar.result.inlineCompletion,
                         selected: bar.selectedIndex, rows: bar.result.items.enumerated().map { row($1, deletable: bar.canDelete(row: $0)) },
                         places: bar.rowPlaces, scope: bar.scope?.name, hint: bar.offeredScopeHint?.text, over: barOver,
@@ -103,8 +103,10 @@ extension Shell {
         let prefill = peek.map { ChromePageAddress.display($0.url) } ?? (mode == .editURL && !empty ? tab?.tab.map { ChromePageAddress.display($0.url) } : nil)
         commandBar.theme = store.focusedSpace.theme.resolved(systemDark: shownDark)
         commandBar.focusedSpaceID = store.focusedSpaceID
-        let bars = peek == nil && !empty && tab != nil && !homeShown && store.settings.showToolbar
-        barOver = fromSidebar ? .sidebar : ToolbarAddressPanel.opens(editingURL: mode == .editURL, barShown: bars, developer: false, enabled: store.settings.suggestionsUnderToolbarAddress) ? .toolbar : nil
+        let bars = peek == nil && !empty && tab != nil && !homeShown && hasBar(tab)
+        let developer = bars && isDeveloper(tab)
+        barOver = fromSidebar ? .sidebar : ToolbarAddressPanel.opens(editingURL: mode == .editURL, barShown: bars, developer: developer, enabled: store.settings.suggestionsUnderToolbarAddress) ? .toolbar : nil
+        barDeveloper = developer && barOver == .toolbar ? tab?.id : nil
         barPeek = peek?.id
         barEmptyPane = empty ? store.selectedTabID : nil
         home.searches = onHome

@@ -1,6 +1,17 @@
 // Where a page's bar puts its address and what it leaves out when it is narrow: PaneToolbarView.layout with CraCore's
 // ToolbarRoom and ToolbarAddressPlacement, on widths only the interface can measure.
-import type { BarItem } from "./host";
+import type { BarItem, PaneBarState } from "./host";
+
+/** How tall a page's bar is (CraCore's PaneBar): 40 px over a Developer Mode site. */
+export const barHeight = (bar?: PaneBarState): number => (!bar ? 0 : bar.developer ? 40 : 32);
+/** The developer bar's buttons, in the order they stand: its tools, then after a rule the extensions and the rest. In a split too narrow
+ *  for them beside 80 px of address, only Copy URL is left of the tools (PaneToolbarView.layout). */
+export function developerTools(right: BarItem[], width: number, inSplit: boolean): { tools: BarItem[]; rest: BarItem[] } {
+  const end = right.findIndex((i) => i.kind === "inspectElement") + 1, tools = right.slice(0, end), rest = right.slice(end);
+  let rules = 0;
+  const wide = tools.reduce((sum, i) => sum + (i.kind === "divider" ? (rules++ ? 17 : 28) : 28), 0);
+  return { tools: inSplit && width - 5.5 - rest.length * 28 < wide + 96 ? tools.slice(0, 1) : tools, rest };
+}
 
 export const navBox = 37, box = 32, gap = 4, copyLead = 20;
 const isBox = (i?: BarItem) => !!i && i.kind !== "close";
