@@ -130,7 +130,7 @@ export async function another(name, env = {}) {
     const found = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.url.startsWith("chrome://cra"));
     return found && Target.open(found.webSocketDebuggerUrl);
   });
-  await until("with its sidebar", () => ui.eval(`!!document.querySelector("aside")`));
+  await until("with its sidebar", () => settled(ui));
   return { ui, async quit() {
     const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
     (await Target.open(webSocketDebuggerUrl)).send("Browser.close").catch(() => {});
@@ -148,8 +148,15 @@ export async function start(...more) {
   const mine = browser;
   mine.gone = new Promise((done) => mine.once("exit", (code, signal) => { mine.ended = `${code ?? signal}`; done(); }));
   const ui = await until("Cra's interface opens", async () => { if (browser.ended) throw new Error(`the browser ended: ${browser.ended}`); return target((url) => url.startsWith("chrome://cra")); });
-  await until("with its sidebar", () => ui.eval(`!!document.querySelector("aside")`));
+  await until("with its sidebar", () => settled(ui));
   return ui;
+}
+/** Whether the sidebar is there and stays where it is: it slides in as a window opens, and a click would miss what it holds. */
+async function settled(ui) {
+  const place = () => ui.eval(`(() => { const r = document.querySelector("aside")?.getBoundingClientRect(); return r && [r.x, r.y, r.width].join(); })()`);
+  const one = await place();
+  await sleep(150);
+  return !!one && one === await place();
 }
 /** Until the browser has ended by itself, well. */
 export const ended = () => until("Cra is gone", async () => { if (browser.ended && browser.ended !== "0") throw new Error(`it ended with ${browser.ended}`); return browser.ended === "0"; });
