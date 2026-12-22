@@ -7,7 +7,7 @@ import type { Plugin } from "vite";
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const ionicons = here("./node_modules/ionicons/dist/svg"), phosphor = here("./node_modules/@phosphor-icons/core/assets");
-const swift = (path: string) => readFileSync(here(`../../${path}`), "utf8");
+const swift = (path: string) => readFileSync(here(`../../${path}`), "utf8").replaceAll("\r\n", "\n");  // as git writes them on Windows
 
 /** [viewBox, its contents]. */
 export type Glyph = [string, string];

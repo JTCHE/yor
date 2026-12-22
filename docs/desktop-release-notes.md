@@ -10,3 +10,6 @@ An alpha of Cra for Linux and Windows, for testing. Expect bugs, and keep your o
 | Without installing for everyone | `cra-linux-x64.tar.zst` | unpack it and run `cra/install.sh` |
 
 There are no automatic updates yet: install the next one over this one. Your data stays.
+
+Known gaps: Netflix and other protected streaming are untried, Boosts, Easels, live folders and the home page are for the next alpha, and the
+Windows version has been tried on a compatibility layer more than on real PCs: tell us what breaks in the issues.
