@@ -50,6 +50,7 @@
 #include "cra_desktop/profile_extensions.h"
 #include "cra_desktop/protected_video.h"
 #include "cra_desktop/shell_library.h"
+#include "cra_desktop/taskbar.h"
 #include "cra_desktop/tab_sleep.h"
 #include "cra_desktop/watched_pages.h"
 #include "cra_desktop/web_apps.h"
@@ -92,6 +93,8 @@ class CraParts : public ChromeBrowserMainExtraParts {
     }
     WatchSharedExtensions(profile);
   }
+  // Started from its icon's menu.
+  void PostBrowserStart() override { Launch(*base::CommandLine::ForCurrentProcess()); }
   void PostMainMessageLoopRun() override { ShellLibrary::Get().Stop(); }
 
  private:
@@ -274,6 +277,7 @@ void Install() {
   g_rules_let = &RulesLet;
   g_download_opens = [](content::WebContents* source, const GURL& url) { return CraView::OpensPeek(source, url, "download"); };
   g_outside_link = &CraView::OpensOutside;
+  InstallTaskbar();
   g_external_link = [](const GURL& url, bool from_page, bool user_gesture) {
     if (!url.SchemeIs(kBoostScheme) && !url.SchemeIs(kContainerScheme)) {
       return false;

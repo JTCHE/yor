@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "ui/base/window_open_disposition.h"
 
@@ -18,6 +19,9 @@ struct BrowserViewLayoutViews;
 class GURL;
 namespace aura {
 class Window;
+}
+namespace base {
+class CommandLine;
 }
 namespace content {
 struct ContextMenuParams;
@@ -98,6 +102,21 @@ inline bool (*g_download_opens)(content::WebContents* source, const GURL& url) =
 
 // Another program opened `url` with the browser, which runs. True: Cra opened it.
 inline bool (*g_outside_link)(const GURL& url) = nullptr;
+
+// Cra was started while it runs, by its icon's menu. True: Cra did what the command line says.
+inline bool (*g_launch)(const base::CommandLine& line) = nullptr;
+
+// Rows for the menu of Cra's icon in Windows' taskbar, below Chrome's New Window and New Incognito Window: each starts Cra with the
+// switch `name`=`value`. Called on the jump list's own thread.
+struct JumpItem {
+  std::u16string title;
+  std::string name;
+  std::string value;
+};
+inline std::vector<JumpItem> (*g_jump_items)() = nullptr;
+
+// "Open Link in New Tab" in a page's menu goes to the tab (Settings > Tabs).
+inline bool g_links_in_front = false;
 
 // An address no page can show, on its way to the system's programs: `from_page` for a page's own, `user_gesture` when it was
 // clicked. True: it was Cra's.

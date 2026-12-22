@@ -109,6 +109,19 @@ EDITS = mac_patches.edits() + [
      '#include "chrome/browser/ui/startup/startup_browser_creator.h"\n' + INCLUDE),
     ("chrome/browser/ui/startup/startup_browser_creator.cc", "  return ExitTypeService::GetLastSessionExitType(profile) ==\n             ExitType::kCrashed &&\n",
      "  return !cra_desktop::g_takes_window &&\n         ExitTypeService::GetLastSessionExitType(profile) ==\n             ExitType::kCrashed &&\n"),
+    # Its icon's menu, while Cra runs (cra_desktop/taskbar.cc).
+    ("chrome/browser/ui/startup/startup_browser_creator.cc", "  if (profile_path_info.mode == StartupProfileMode::kError) {\n    return;\n  }\n\n  Profile* profile = nullptr;\n",
+     "  if (profile_path_info.mode == StartupProfileMode::kError) {\n    return;\n  }\n"
+     "  if (cra_desktop::g_launch && cra_desktop::g_launch(command_line)) {\n    return;\n  }\n\n  Profile* profile = nullptr;\n"),
+    ("chrome/browser/win/jumplist.cc", '#include "chrome/browser/win/jumplist.h"\n', '#include "chrome/browser/win/jumplist.h"\n' + INCLUDE),
+    ("chrome/browser/win/jumplist.cc", "  return jumplist_updater->AddTasks(items);\n",
+     "  if (cra_desktop::g_jump_items) {\n    for (const cra_desktop::JumpItem& row : cra_desktop::g_jump_items()) {\n"
+     "      scoped_refptr<ShellLinkItem> link = CreateShellLink(cmd_line_profile_dir);\n"
+     "      link->GetCommandLine()->AppendSwitchUTF8(row.name, row.value);\n"
+     "      link->set_title(row.title);\n      link->set_icon(chrome_path, icon_index);\n      items.push_back(link);\n    }\n  }\n\n"
+     "  return jumplist_updater->AddTasks(items);\n"),
+    ("chrome/browser/win/jumplist.h", "  void Shutdown() override;\n\n private:\n",
+     "  void Shutdown() override;\n\n  // Cra's rows are others now.\n  void CraItemsChanged() { OnIncognitoAvailabilityChanged(); }\n\n private:\n"),
     ("chrome/browser/ui/startup/infobar_utils.cc", '#include "chrome/browser/ui/startup/infobar_utils.h"\n',
      '#include "chrome/browser/ui/startup/infobar_utils.h"\n' + INCLUDE),
     # Nor any of the bars Chrome opens with, over the first page: pin Chromium to the task bar, make it the default browser or the
@@ -275,6 +288,10 @@ EDITS = mac_patches.edits() + [
     ("chrome/browser/renderer_context_menu/render_view_context_menu.cc",
      '#include "chrome/browser/renderer_context_menu/render_view_context_menu.h"\n',
      '#include "chrome/browser/renderer_context_menu/render_view_context_menu.h"\n' + INCLUDE),
+    ("chrome/browser/renderer_context_menu/render_view_context_menu.cc",
+     "      ui::mojom::WindowOpenDisposition new_tab_disposition =\n          ui::mojom::WindowOpenDisposition::kNewBackgroundTab;\n",
+     "      ui::mojom::WindowOpenDisposition new_tab_disposition =\n          cra_desktop::g_links_in_front ? ui::mojom::WindowOpenDisposition::kNewForegroundTab\n"
+     "                                        : ui::mojom::WindowOpenDisposition::kNewBackgroundTab;\n"),
     ("chrome/browser/renderer_context_menu/render_view_context_menu.cc",
      "  CHECK(browser->GetType() == BrowserWindowInterface::TYPE_NORMAL);\n\n"
      "  TabStripModel* const tab_strip_model = browser->GetTabStripModel();\n"

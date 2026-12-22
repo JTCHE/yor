@@ -61,6 +61,7 @@
 #include "cra_desktop/drag_file.h"
 #include "cra_desktop/easel_live.h"
 #include "cra_desktop/fetch.h"
+#include "cra_desktop/global_keys.h"
 #include "cra_desktop/hidden_pages.h"
 #include "cra_desktop/history.h"
 #include "cra_desktop/import.h"
@@ -73,6 +74,7 @@
 #include "cra_desktop/page_icons.h"
 #include "cra_desktop/page_orders.h"
 #include "cra_desktop/page_tells.h"
+#include "cra_desktop/perf_watch.h"
 #include "cra_desktop/permission_prompt.h"
 #include "cra_desktop/share.h"
 #include "cra_desktop/shell_library.h"
@@ -80,6 +82,8 @@
 #include "cra_desktop/profile_extensions.h"
 #include "cra_desktop/save_file.h"
 #include "cra_desktop/site_data.h"
+#include "cra_desktop/system_watch.h"
+#include "cra_desktop/taskbar.h"
 #include "cra_desktop/tab_sleep.h"
 #include "cra_desktop/watched_pages.h"
 #include "cra_desktop/web_apps.h"
@@ -356,11 +360,34 @@ class CraView::Presses : public ui::EventObserver {
  public:
   explicit Presses(CraView* view)
       : view_(view),
-        monitor_(views::EventMonitor::CreateWindowMonitor(this, view->GetWidget()->GetNativeWindow(), {ui::EventType::kMousePressed})) {}
+        monitor_(views::EventMonitor::CreateWindowMonitor(this, view->GetWidget()->GetNativeWindow(), {ui::EventType::kMousePressed, ui::EventType::kTouchPressed,
+                                                                                                           ui::EventType::kTouchMoved})) {}
 
-  void OnEvent(const ui::Event& event) override { view_->TellPointer(true); }
+  void OnEvent(const ui::Event& event) override {
+    if (!event.IsTouchEvent()) {
+      view_->TellPointer(true);
+      return;
+    }
+    // A finger, which no cursor follows on Linux.
+    gfx::Point at = event.AsTouchEvent()->root_location();
+    views::View::ConvertPointFromWidget(view_, &at);
+    if (event.type() == ui::EventType::kTouchPressed) {
+      finger_ = at;
+      view_->TellFinger(at, false);
+    } else if (finger_ && std::abs(at.x() - finger_->x()) >= kFingerIn) {
+      const bool from_left = finger_->x() < view_->width() / 2, in = from_left == (at.x() > finger_->x());
+      const int edge = from_left ? finger_->x() : view_->width() - finger_->x();
+      if (in && edge <= kFingerEdge && std::abs(at.x() - finger_->x()) > 2 * std::abs(at.y() - finger_->y())) {
+        view_->TellFinger(*finger_, true);
+      }
+      finger_.reset();
+    }
+  }
 
  private:
+  // DesktopFloating.fingerEdge, and how far one goes before it is a swipe.
+  static constexpr int kFingerEdge = 24, kFingerIn = 16;
+  std::optional<gfx::Point> finger_;
   const raw_ptr<CraView> view_;
   const std::unique_ptr<views::EventMonitor> monitor_;
 };
@@ -956,7 +983,8 @@ void CraView::OnShellOrder(const std::string& window, const std::string& json) {
     const std::optional<base::DictValue> told = base::JSONReader::ReadDict(json, base::JSON_PARSE_RFC);
     const base::DictValue* run = told ? told->FindDict("run") : nullptr;
     if (!run || !run->FindString("do") || RunBlocking(*run) || RunDefaultBrowser(*run) || RunInstallAnswer(*run) || RunImport(EngineProfile(), *run) ||
-        RunMedia(*run) || RunFetch(*run) || RunEaselLive(*run) || RunHiddenPage(*run) || RunIcons(*run) || RunAppIcon(*run) || RunAppAnswer(*run) || RunPageAnswer(*run) || RunSecureDNS(*run) || RunDarkWebsites(*run) || RunLinkHandlers(*run) || RunMemory(*run) || RunWebApps(*run) || RunWatchedPages(*run) || RunProfileExtensions(*run)) {
+        RunMedia(*run) || RunFetch(*run) || RunEaselLive(*run) || RunHiddenPage(*run) || RunIcons(*run) || RunAppIcon(*run) || RunAppAnswer(*run) || RunPageAnswer(*run) || RunSecureDNS(*run) || RunDarkWebsites(*run) || RunLinkHandlers(*run) || RunMemory(*run) || RunWebApps(*run) || RunWatchedPages(*run) || RunProfileExtensions(*run) ||
+        RunGlobalKey(*run) || RunSystemWatch(*run) || RunTaskbar(*run) || RunPerfWatch(*run)) {
       return;
     }
     if (*run->FindString("do") == "quit") {
@@ -1956,6 +1984,13 @@ void CraView::TellPointer(bool pressed) {
     looks_ = 0;
   }
   Send(now);
+}
+
+void CraView::TellFinger(const gfx::Point& at, bool came_in) {
+  if (!closing_) {
+    Send(Json(base::DictValue().Set("do", "pointer").Set("x", at.x()).Set("y", at.y()).Set("width", width()).Set("height", height())
+                  .Set("n", 1 | 2 | 4 | 8 | (came_in ? 16 : 0))));
+  }
 }
 
 void CraView::ShowShellTabs() {
