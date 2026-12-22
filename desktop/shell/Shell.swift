@@ -12,6 +12,8 @@ struct ShellCommand: Decodable {
         case createSpace, focusSpace, cancelSpace
         /// A space's or a split's icon (Shell+Icon.swift).
         case setIcon, tintIcon
+        /// Space `id` searches with the engine whose keyword is `title`; none: the usual one (Shell+SpaceMenu.swift).
+        case spaceEngine
         /// Profiles (Shell+Profiles.swift): space `id` takes `title`, a new one named `title` for the spaces `ids`, its dialog.
         case setProfile, newProfile, profileDialog
         /// `title` done to the profile `id` (none: Default) in Settings; from the engine: a profile loaded, and what Chromium keeps for it.
@@ -22,7 +24,7 @@ struct ShellCommand: Decodable {
         /// The tab switcher (Shell+Switcher.swift): the pointer on card `n`, a click there, and away from it.
         case switcherHover, switcherPick, switcherCancel
         /// Settings (Shell+Settings.swift).
-        case openSettings, closeSettings, setSetting, folderPicked, setShortcut, setShortcutPriority, resetShortcut, resetShortcuts
+        case openSettings, closeSettings, setSetting, settingsSearch, folderPicked, setShortcut, setShortcutPriority, resetShortcut, resetShortcuts
         /// A row's menu, by `title` (Shell+Menu.swift).
         case act
         /// The command bar (Shell+Bar.swift).
@@ -76,6 +78,8 @@ struct ShellCommand: Decodable {
         /// A sheet (Shell+Dialog.swift): its button `n` pressed, `title` in its field. From the engine: an extension install
         /// asked about, and no more.
         case dialog, installAsked, installWithdrawn
+        /// The home page (Shell+Home.swift): `title` done on it.
+        case home
         /// From the engine (Shell+PictureInPicture.swift): what a page said of its video (`title`), and whether it is in the window.
         case pictureFound, pictureInPicture
         /// Boosts (Shell+Boosts.swift): `title` done to the boost `id`, or to the open editor.
@@ -135,6 +139,8 @@ struct ShellState: Encodable {
         var live: Live?
         var liveIcon: String?
         var subtitle: String?
+        /// A New Tab: the Cra mark goes where a page's icon does.
+        var mark: Bool?
         /// Its own icon, a PNG in base64; `inked`: a symbol, black, which a dark space turns light (TabCustomIcon.followsTheme).
         var icon: String?
         var inked: Bool?
@@ -197,6 +203,9 @@ struct ShellState: Encodable {
         var today: [Row]
         /// Live Folders ▸ in its menu.
         var liveFolders: [DesktopLiveFolder.Item]?
+        /// Shell+SpaceMenu.swift.
+        var menu: SpaceMenuState?
+        var headerHidden: Bool?
     }
     var window: UUID
     var incognito: Bool
@@ -244,6 +253,7 @@ struct ShellState: Encodable {
     var profileDialog: ProfileDialogState?
     /// Goes up with each Expand: the page's card swells and settles.
     var pops: Int
+    var home: HomeState?
     var slide: PaneSlide?
     var boost: BoostState?
     /// The page has a boost of the user's on.
@@ -252,6 +262,17 @@ struct ShellState: Encodable {
     var back: Bool
     var forward: Bool
     var loading: Bool
+    /// Hide Space Header, with one space: its icon goes too.
+    var hidesDock: Bool?
+    /// Folders are cards, and called groups.
+    var cards: Bool?
+    /// Where a Blank Window's tabs can move.
+    var moveTo: [SpaceMenuState.Target]?
+    /// The + New Tab row is under the tabs.
+    var newTabBelow: Bool?
+    /// Settings ▸ Favorites per row, past Arc's four, and Stretch the last row of favorites.
+    var favoritesPerRow: Int?
+    var stretchesFavorites: Bool?
 }
 
 /// Something for the engine to do now, told as {"run": …}: never part of the state, which can be told twice.
@@ -277,6 +298,8 @@ final class Shell {
     var renaming: UUID?
     var makingSpace = false
     var settingsPage: DesktopSettings.Page?
+    var settingsQuery = ""
+    var settingsLit: SettingsState.Lit?
     /// The one on the right of Settings ▸ Profiles; nil: Default.
     var settingsProfile: UUID?
     var syncNotice: String?
@@ -284,6 +307,9 @@ final class Shell {
     /// The import window, while it is open.
     var importFlow: ImportFlow?
     var asking: Asking?
+    /// What the sheet's second field had as its button was pressed.
+    @ObservationIgnored var dialogAddress = ""
+    var home = HomeTurn()
     @ObservationIgnored var asked = 0
     /// Why the last address in Your lists wasn't taken.
     var blockListProblem: String?
@@ -335,7 +361,7 @@ final class Shell {
     var reveals = 0
     var toastText: ShellState.Toast?
     @ObservationIgnored private var toasts = 0
-    /// This is a Little Window; its page, and those of its pages other windows are about to take.
+    /// This is a Little Window; its page, and those of its pages (or a Blank Window's) other windows are about to take.
     var little: DesktopLittle?
     var littlePage: PeekPage?
     var littleLeaving: [PeekPage] = []
@@ -428,12 +454,15 @@ final class Shell {
                                 favoritesList: space.favoritesContainerID, pinnedList: space.pinnedContainerID,
                                 todayList: space.todayContainerID,
                                 favorites: rows(space.favoritesContainerID), pinned: rows(space.pinnedContainerID),
-                                today: rows(space.todayContainerID), liveFolders: liveFolderKinds(in: space.id))
+                                today: rows(space.todayContainerID), liveFolders: liveFolderKinds(in: space.id), menu: menu(of: space), headerHidden: store.hidesSpaceHeader(space.id) ? true : nil)
         }, pluginIcons: pluginIcons, sidebar: sidebarVisible || library.page != nil, sidebarWidth: sidebarWidth, floating: floatingState, tracks: floating.tracks, ring: ringState, reveals: reveals,
            bar: barState, toast: toastText,
            renaming: renaming.flatMap { store.item($0) == nil && store.space($0) == nil ? nil : $0 }, makingSpace: makingSpace, switcher: switcherState, settings: settingsState,
            theme: themeEditor.map { DesktopThemeEditorLook($0.editor, systemDark: shownDark) }, forcedDark: forcedDark, permission: permissionState, downloads: downloadsState, siteControls: siteControlsState,
-           panes: panesState, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url, profile: profileFolder(of: $0.source)) }, importing: importFlow?.state(systemDark: systemDark), dialog: asking.map { $0.dialog.look(held: $0.held) }, profiles: profileRows, profileDialog: profileDialogState, pops: pops, slide: slide, boost: boostState, boosted: isBoosted ? true : nil, back: nav.back, forward: nav.forward, loading: nav.loading)
+           panes: panesState, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url, profile: profileFolder(of: $0.source)) } + littleLeaving, importing: importFlow?.state(systemDark: systemDark), dialog: asking.map { $0.dialog.look(held: $0.held) }, profiles: profileRows, profileDialog: profileDialogState, pops: pops, home: homeState, slide: slide, boost: boostState, boosted: isBoosted ? true : nil, back: nav.back, forward: nav.forward, loading: nav.loading,
+           hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, moveTo: moveTargets,
+           newTabBelow: store.settings.newTabButtonAtTop ? nil : true, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
+           stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil)
     }
 
     /// A Little Window's: no tabs, and the space "Open in" names for its colours.
@@ -460,6 +489,10 @@ final class Shell {
                 row.inked = TabCustomIcon.followsTheme(key: key) ? true : nil
             }
             if $0.isTab, $0.title != nil { row.renamed = true }
+            if RenamedTabTitle.showsPage(enabled: store.settings.renamedPinnedTabsShowPage, renamed: $0.title != nil, pinned: store.isPinned($0.id), navigatedAway: row.away), let url = $0.tab?.url {
+                row.title = TidyTitleRules.arc.tidy($0.pageTitle, url: url)
+            }
+            if HomePage.rowShowsMark(opens: store.settings.newTabOpens, emptyTab: $0.isEmptyTab, customIcon: $0.tab?.customIconKey != nil) { row.mark = true }
             if $0.isTab { row.profile = profileFolder(of: $0.id) }
             row.live = live($0)
             row.liveIcon = liveIcon($0)
@@ -474,7 +507,12 @@ final class Shell {
                 let look = FolderIconLook.drawn($0, enabled: store.settings.moreFolderIcons)
                 row.look = .init(icon: look.pick?.pickerID, alone: look.replacesFolder ? true : nil, style: $0.folderIcon)
                 if !row.expanded {
-                    let peeked = store.peekedTabs(in: $0.id, window: window).compactMap { tab in
+                    let folder = $0.id
+                    if store.settings.showLoadedTabsInClosedFolders { _ = shared.loadedTurns }
+                    // The page's tab, and with Show loaded tabs in closed folders each that has a page.
+                    let shown = FolderPeek.shown(peeked: store.peekedTabs(in: folder, window: window).map(\.id), showsLoaded: store.settings.showLoadedTabsInClosedFolders,
+                                                 isLoaded: store.hasPage) { store.tabs(under: folder).map(\.id) }
+                    let peeked = shown.compactMap(store.item).compactMap { tab in
                         tab.parentID.map { list in ShellState.Row.Peeked(row: self.row(tab), list: list, index: store.children(of: list).firstIndex { $0.id == tab.id } ?? 0) }
                     }
                     row.peeked = peeked.isEmpty ? nil : peeked
@@ -513,12 +551,14 @@ final class Shell {
             switcher?.selected = n
         case .switcherPick: commitSwitcher(at: command.n)
         case .switcherCancel: switcher = nil
-        case .openSettings, .closeSettings, .setSetting, .folderPicked, .setShortcut, .setShortcutPriority, .resetShortcut, .resetShortcuts:
+        case .openSettings, .closeSettings, .setSetting, .settingsSearch, .folderPicked, .setShortcut, .setShortcutPriority, .resetShortcut, .resetShortcuts:
             return run(settings: command)
         case .setIcon, .tintIcon: return run(icon: command)
+        case .spaceEngine: return command.id.map { setEngine(command.title, ofSpace: $0) } ?? false
         case .setProfile, .newProfile, .profileDialog, .profile, .profileSettings: return run(profiles: command)
         case .openTheme, .closeTheme, .theme: return run(theme: command)
         case .dialog, .installAsked, .installWithdrawn: return run(dialog: command)
+        case .home: return run(home: command)
         case .pictureFound, .pictureInPicture: return shared.picture(command)
         case .liveFolder: return run(liveFolder: command)
         case .fetches, .fetched: return shared.fetched(command)
@@ -575,7 +615,7 @@ final class Shell {
             if let s = command.screen, s.count == 4 { screen = CGRect(x: s[0], y: s[1], width: s[2], height: s[3]) }
             let text = NSStringFromRect(now)
             if store.window(window).frame != text { store.updateWindow(window) { $0.frame = text } }
-        case .openBar: openBar(.newTab)
+        case .openBar: if homeShown { if !commandBar.isOpen { openBar(.newTab, fromHome: true) } } else { openBar(.newTab) }
         case .rulesTaken:
             guard let id = command.id, let on = command.on else { return false }
             ChromiumFilterLists.answered(id, applied: on)
@@ -585,6 +625,8 @@ final class Shell {
         case .pageGone:
             guard let id = command.id else { return false }
             shared.pages[id] = nil
+            shared.shown.remove(id)
+            shared.loadedTurns += 1
             shared.capturing.remove(id)
             shared.pictures.gone(id)
         case .popupOpens:
@@ -594,6 +636,9 @@ final class Shell {
         case .importing: return run(importing: command)
         case .defaultBrowser:
             shared.isDefaultBrowser = command.on == true
+            shared.knowsDefaultBrowser = true
+            if shared.homeSetsDefault, command.on == true { store.settings.homePage.choseCraAsDefault() }
+            shared.homeSetsDefault = false
             importFlow?.onboarding?.isDefault = command.on == true
         case .historyTaken:
             guard let n = command.n else { return false }

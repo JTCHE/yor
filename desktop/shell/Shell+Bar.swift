@@ -84,7 +84,8 @@ extension Shell {
     }
 
     /// MainWindowController.openCommandBar, for the bar centred in the window.
-    func openBar(_ mode: CommandBarMode, group: UUID? = nil) {
+    /// `fromHome`: the home page's own box and keys ask for it.
+    func openBar(_ mode: CommandBarMode, group: UUID? = nil, fromHome: Bool = false) {
         // Settings ▸ General ▸ New tab opens ▸ Web Page (MainWindowController.openWebPageTab).
         if mode == .newTab, HomePage.newTab(opens: store.settings.newTabOpens, homeShown: false, forGroup: group != nil, standalone: store.isStandalone(window: window)) == .pageTab {
             commandBar.close()
@@ -92,12 +93,15 @@ extension Shell {
             store.createTab(url: NewTabPage.address(typed: store.settings.newTabPageAddress), window: window)
             return
         }
+        let onHome = homeTakes(mode, group: group, fromHome: fromHome)
         let tab = store.selectedTab, empty = tab?.isEmptyTab == true, peek = mode == .editURL ? shownPeek : nil
         let prefill = peek.map { ChromePageAddress.display($0.url) } ?? (mode == .editURL && !empty ? tab?.tab.map { ChromePageAddress.display($0.url) } : nil)
         commandBar.theme = store.focusedSpace.theme.resolved(systemDark: shownDark)
         commandBar.focusedSpaceID = store.focusedSpaceID
         barPeek = peek?.id
         barEmptyPane = empty ? store.selectedTabID : nil
+        home.searches = onHome
+        commandBar.quietUntilTyped = onHome
         commandBar.open(mode: mode == .editURL && peek == nil && (tab == nil || empty) ? .newTab : mode, prefill: prefill, group: group)
     }
 

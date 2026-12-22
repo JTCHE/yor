@@ -15,7 +15,8 @@ extension Shell {
         var corner: Double
     }
 
-    var presentation: SidebarPresentation { .init(sidebarVisible: sidebarVisible || library.page != nil, hasSelectedTab: store.selectedTabID != nil) }
+    var presentation: SidebarPresentation { .init(sidebarVisible: sidebarVisible || library.page != nil, hasSelectedTab: store.selectedTabID != nil,
+                                                               homePageFillsWindow: HomePage.fillsEmptyWindow(opens: store.settings.newTabOpens)) }
 
     var floatingState: FloatingState? {
         _ = floatingTurn

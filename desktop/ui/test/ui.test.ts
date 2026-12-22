@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addressFor, shownAddress } from "../src/address";
 import App from "../src/App.svelte";
 import { demoHost } from "../src/demo";
-import { favoriteColumns } from "../src/favorites";
+import { favoriteColumns, favoriteGrid } from "../src/favorites";
 import { engineHost, type Command, type Host, type LittleState, type PeekState, type Row, type ShellState } from "../src/host";
 import { arc, look as boostLook, sparkAt, star } from "../src/boosts";
 import { rightAlt, shellKey } from "../src/keys";
@@ -18,6 +18,7 @@ import { frame as introAt } from "../src/intro";
 import introSamples from "./intro-samples.json";
 import samples from "./peek-samples.json";
 import { colours as oneColour } from "../src/picture";
+import { landed, mean, segments } from "../src/home";
 import { hole, shape, turned } from "../src/folder";
 import { found, known, more, search, suggestions } from "../src/symbols";
 import symbolSamples from "./symbol-samples.json";
@@ -93,6 +94,14 @@ describe("favorites", () => {
   // The cases FavoritesLayout documents from Arc: one fills the row, five go 3 + 2, nine 3 × 3, four at 200 pt 2 × 2.
   it.each([[1, 312, 1], [4, 312, 4], [5, 312, 3], [9, 312, 3], [4, 200, 2], [0, 312, 4], [3, 40, 1]])(
     "%i in %i pt: %i across", (count, width, columns) => expect(favoriteColumns(count, width)).toBe(columns));
+  // FavoritesLayout's: a 230 pt sidebar fits five of eight, 32 pt at least and square.
+  it("puts more in a row than Arc, and stretches a short last one", () => {
+    expect(favoriteColumns(3, 214, 8)).toBe(5);
+    expect(favoriteGrid(8, 484, 8)).toEqual({ tracks: 8, gap: 6, height: 47, span: 1, short: 8, wide: 1 });
+    expect(favoriteGrid(8, 214, 5).height).toBe(38);
+    expect(favoriteGrid(10, 312, 4, true)).toEqual({ tracks: 8, gap: 8, span: 2, short: 8, wide: 4 });
+    expect(favoriteGrid(8, 312, 4, true)).toMatchObject({ tracks: 4, span: 1, wide: 1 });
+  });
 });
 
 describe("the engine", () => {
@@ -238,7 +247,7 @@ describe("the window", () => {
       expect(document.querySelector(".menu")).toBeNull();
       open(); choose("RSS Feed"); choose("Repositories"); choose("a/b✓");
       expect(asked().at(-1)).toEqual({ do: "liveFolder", id: "news", title: "repository", name: "a/b" });
-      open(); choose("Move to"); choose("🌙 Nuit");
+      open(); choose("Move to"); choose("🌙Nuit");
       expect(asked().at(-1)).toEqual({ do: "act", id: "news", title: "moveToSpace", url: "nuit" });
       open(); choose("Delete Live Folder");
       expect(asked().at(-1)).toEqual({ do: "liveFolder", id: "news", title: "delete" });
@@ -247,7 +256,9 @@ describe("the window", () => {
     });
     it("is made from the space's menu, where one there asks to go", () => {
       tell(folder());
-      menuOn("h1"); choose("Live Folders");
+      menuOn("h1");
+      expect([...document.querySelectorAll(".menu > button, .menu > .sub > button")].map((e) => e.textContent!.trim()).slice(5, 8)).toEqual(["New Folder", "Live Folders", "Export “Studio” into Folder"]);
+      choose("Live Folders");
       expect(marked()).toEqual(["The News"]);
       choose("RSS Feed…");
       expect(asked().at(-1)).toEqual({ do: "liveFolder", id: "studio", title: "add", name: "cra.rss" });
@@ -284,6 +295,105 @@ describe("the window", () => {
     expect(card.querySelector("img")!.getAttribute("src")).toMatch(/^\.\/away\/W\/.+\.jpg/);
     card.querySelector("button")!.click();
     expect(sent).toContainEqual({ do: "activateWindow" });
+  });
+
+  describe("the home page", () => {
+    const home = () => document.querySelector<HTMLElement>("main .home")!;
+    beforeEach(() => { shell.send({ do: "openSettings", title: "general" }); shell.send({ do: "setSetting", title: "newTabOpens", url: "homePage" }); shell.send({ do: "closeSettings" }); press("t", 84, { ctrlKey: true }); sent = []; });
+
+    it("is a New Tab with its search in the page, and the mark in its row", () => {
+      expect(home().querySelector(".bar input")).toBe(document.activeElement);
+      expect(field().placeholder).toBe("Search or enter address");
+      expect(document.querySelectorAll(".bar")).toHaveLength(1);
+      expect(home().querySelector(".rows")).toBeNull();
+      expect(home().querySelector<HTMLElement>(".bar")!.style.height).toBe("117px");
+      expect(home().querySelector<HTMLButtonElement>(".go")!.disabled).toBe(true);
+      expect([...document.querySelectorAll("nav svg[data-icon] path")].map((p) => p.getAttribute("d"))).toEqual([...segments].reverse());
+      // The bar fills this tab: the New Tab row isn't the one it makes.
+      expect(document.querySelector("nav .new.active")).toBeNull();
+      expect(document.querySelector("main")!.style.background).toBe("rgba(255, 255, 255, 0.8)");
+    });
+    it("lists what is found in the bar, and its cards step back", () => {
+      type("arch");
+      expect(sent).toContainEqual({ do: "barQuery", title: "arch", on: true });
+      expect(home().querySelectorAll(".row").length).toBeGreaterThan(0);
+      const n = home().querySelectorAll(".row").length;
+      expect(home().querySelector<HTMLElement>(".bar")!.style.height).toBe(`${117 + n * 40 - 4 + 12}px`);
+      expect(home().querySelectorAll(".site.back")).toHaveLength(3);
+      home().querySelector<HTMLElement>(".go")!.click();
+      expect(sent).toContainEqual({ do: "barReturn", on: false });
+    });
+    it("closes its search by a click elsewhere, and a key starts it again", () => {
+      home().dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+      flushSync();
+      expect(sent).toContainEqual({ do: "barClose" });
+      expect(field()).toBeNull();
+      expect(home().querySelector(".rest")!.textContent).toBe("Search or enter address");
+      press("a", 65);
+      expect(sent).toContainEqual({ do: "home", title: "type", name: "a" });
+      expect(field().value).toBe("a");
+      shell.send({ do: "barClose" }); flushSync(); sent = [];
+      press("Enter", 13);
+      expect(sent).toContainEqual({ do: "home", title: "search" });
+      shell.send({ do: "barClose" }); flushSync(); sent = [];
+      press("Shift", 16, { shiftKey: true }); press(" ", 32); press("a", 65, { altKey: true });
+      expect(sent.filter((c) => c.do === "home")).toEqual([]);
+    });
+    it("opens its cards here, behind with Ctrl or the middle button, and does what their menu says", () => {
+      const card = home().querySelector<HTMLElement>(".site .card")!;
+      card.click();
+      expect(sent).toContainEqual({ do: "home", title: "site", url: "github.com", on: false });
+      card.dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true }));
+      expect(sent).toContainEqual({ do: "home", title: "site", url: "github.com", on: true });
+      menuOn(".home .site");
+      expect([...document.querySelectorAll("[role=menuitem]")].map((e) => e.textContent!.trim())).toEqual(["Open in New Tab", "Copy Link", "Edit…", "Move Left", "Move Right", "Remove “Github”", "Add Website…"]);
+      expect(document.querySelectorAll<HTMLButtonElement>("[role=menuitem]")[3]!.disabled).toBe(true);
+      choose("Move Right");
+      expect(sent).toContainEqual({ do: "home", title: "moveSite", url: "github.com", n: 1 });
+      click("Hide Figma");
+      expect(sent).toContainEqual({ do: "home", title: "removeSite", url: "figma.com" });
+    });
+    it("moves a card dragged to where it is let go, and doesn't open it", () => {
+      const site = home().querySelector<HTMLElement>(".site")!, from = parseFloat(site.style.left);
+      const pointer = (type: string, clientX: number) => { site.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX, clientY: 5 }), { pointerId: 1 })); flushSync(); };
+      site.setPointerCapture = () => {};
+      pointer("pointerdown", 5); pointer("pointermove", 7);
+      expect(site.classList).not.toContain("held");
+      pointer("pointermove", 185);
+      expect(parseFloat(site.style.left) - from).toBe(180);
+      expect(parseFloat(home().querySelectorAll<HTMLElement>(".site")[1]!.style.left)).toBe(from);
+      pointer("pointerup", 185);
+      site.querySelector<HTMLElement>(".card")!.click();
+      expect(sent.filter((c) => c.do === "home")).toEqual([{ do: "home", title: "reorder", url: "figma.com,notion.so,github.com" }]);
+    });
+    it("has the page's menu by a right-click, and the space's rows over it by the corner button", () => {
+      menuOn(".home");
+      expect([...document.querySelectorAll("[role=menuitem].indent")].map((e) => e.textContent!.trim())).toEqual(["Add Website…", "Sites for This Space Only"]);
+      choose("Greeting✓");
+      expect(sent).toContainEqual({ do: "home", title: "act", url: "toggle.greeting" });
+      click("Customize New Tab");
+      const background = [...document.querySelectorAll<HTMLElement>("[role=menuitem]")].find((e) => e.textContent!.includes("Background"))!;
+      background.click(); flushSync();
+      choose("Dusk");
+      expect(sent).toContainEqual({ do: "home", title: "act", url: "background.dusk" });
+      expect(home().querySelector("[data-background=dusk] canvas")).not.toBeNull();
+    });
+    it("asks for a site's name and address in a sheet, the address first", () => {
+      shell.send({ do: "home", title: "act", url: "addWebsite" }); flushSync();
+      const [name, address] = [...document.querySelectorAll<HTMLInputElement>("[role=alertdialog] input")];
+      expect(document.activeElement).toBe(address);
+      expect([name!.placeholder, address!.placeholder]).toEqual(["Optional", "example.com"]);
+      type("Docs", name); type("docs.example", address);
+      press("Enter", 13, {}, address);
+      expect(sent).toContainEqual({ do: "dialog", n: 0, title: "Docs", url: "docs.example" });
+    });
+    it("lands a card on the nearest place, and has no mean without a canvas", () => {
+      const at = (x: number) => [x, 0, 84, 86], shown = ["a", "b", "c"].map((host, i) => ({ host, url: "", title: host, at: at(i * 92) }));
+      expect(landed("a", 42 + 92 * 1.4, shown)).toEqual(["b", "a", "c"]);
+      expect(landed("c", -500, shown)).toEqual(["c", "a", "b"]);
+      expect(landed("b", 134, shown)).toEqual(["a", "b", "c"]);
+      expect(mean(100, 100, () => {})).toBeUndefined();
+    });
   });
 
   describe("a Little Window", () => {
@@ -570,14 +680,60 @@ describe("the window", () => {
     expect(sent.findLast((c) => c.do === "act")).toEqual({ do: "act", id, title: "usePageTitle" });
   });
 
+  it("Settings' search takes the tabs' place, and lights the row picked", () => {
+    press(",", 188, { ctrlKey: true });
+    const settings = () => document.querySelector<HTMLElement>("[aria-label=Settings]")!;
+    press("f", 70, { ctrlKey: true });
+    const input = settings().querySelector<HTMLInputElement>("input[aria-label='Search every setting']")!;
+    expect(document.activeElement).toBe(input);
+    expect(settings().querySelector("[role=tablist]")).toBeNull();
+    expect(settings().querySelector("strong")!.textContent).toBe("Search Settings");
+    expect(settings().querySelector(".none")!.textContent).toBe("Type what you’re looking for: a setting, a switch or a tab.");
+    type("zzz", input);
+    expect(sent).toContainEqual({ do: "settingsSearch", title: "zzz" });
+    expect(settings().querySelector(".none")!.textContent).toBe("No settings match “zzz”.");
+    type("block", input);
+    const chosen = () => [...settings().querySelectorAll("[role=option]")].map((o) => o.getAttribute("aria-selected"));
+    expect(chosen().slice(0, 2)).toEqual(["true", "false"]);
+    press("ArrowDown", 40, {}, input);
+    expect(chosen().slice(0, 2)).toEqual(["false", "true"]);
+    press("ArrowUp", 38, {}, input);
+    press("Enter", 13, {}, input);
+    expect(sent).toContainEqual({ do: "settingsSearch", title: "block", n: 0 });
+    expect(settings().querySelector(".lit")!.getAttribute("data-row")).toBe("blocksAdsAndTrackers");
+    expect(settings().querySelector("[role=tablist]")).not.toBeNull();
+    // Esc closes the search, then Settings.
+    click("Search Settings");
+    press("Escape", 27, {}, settings().querySelector(".seek input")!);
+    expect(settings().querySelector("[role=tablist]")).not.toBeNull();
+    press("Escape", 27);
+    expect(settings()).toBeNull();
+  });
+  it("Settings' slider sets a number", () => {
+    retell((s) => ({ ...s, settings: { page: "sidebar", tab: "design", tabs: [{ id: "design", title: "Design", first: "sidebar", pages: [{ id: "sidebar", title: "Sidebar" }] }], sections: [{ title: "Favorites", rows: [{ id: "favoritesPerRow", title: "Favorites per row", detail: "", value: "5", range: [4, 8] }] }] } }));
+    const slider = document.querySelector<HTMLInputElement>("[type=range]")!;
+    expect([slider.min, slider.max, slider.value, slider.nextElementSibling!.textContent]).toEqual(["4", "8", "5", "5"]);
+    slider.value = "7";
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(sent).toContainEqual({ do: "setSetting", title: "favoritesPerRow", url: "7" });
+  });
+  it("the New Tab row goes under the tabs, and favorites fill their row", () => {
+    const rows = () => [...document.querySelectorAll("nav .new, nav .row")].map((e) => e.textContent!.trim());
+    expect(rows().at(-1)).not.toBe("New Tab");
+    retell((s) => ({ ...s, newTabBelow: true, favoritesPerRow: 5, stretchesFavorites: true, spaces: s.spaces.map((x) => ({ ...x, favorites: [...x.favorites, ...x.favorites.map((f) => ({ ...f, id: `${f.id}-2` }))].slice(0, 7) })) }));
+    expect(rows().at(-1)).toBe("New Tab");
+    const tiles = [...document.querySelectorAll<HTMLElement>(".favorites button")];
+    expect(document.querySelector<HTMLElement>(".favorites")!.style.gridTemplateColumns).toBe("repeat(10, 1fr)");
+    expect(tiles.map((t) => t.style.gridColumn)).toEqual([...Array(5).fill("span 2"), ...Array(2).fill("span 5")]);
+  });
   it("Settings' pictures choose what a new tab opens, and its page is typed", () => {
     press(",", 188, { ctrlKey: true });
     const settings = document.querySelector<HTMLElement>("[aria-label=Settings]")!;
     const tiles = () => [...settings.querySelectorAll<HTMLElement>("[role=radiogroup][aria-label='New tab opens'] [role=radio]")];
-    expect(tiles().map((t) => [t.querySelector("b")!.textContent, t.getAttribute("aria-checked"), !!t.querySelector("svg")])).toEqual([["Command Bar", "true", true], ["Web Page", "false", true]]);
-    tiles()[1]!.click(); flushSync();
+    expect(tiles().map((t) => [t.querySelector("b")!.textContent, t.getAttribute("aria-checked"), !!t.querySelector("svg")])).toEqual([["Command Bar", "true", true], ["Home Page", "false", true], ["Web Page", "false", true]]);
+    tiles()[2]!.click(); flushSync();
     expect(sent.at(-1)).toEqual({ do: "setSetting", title: "newTabOpens", url: "webPage" });
-    expect(tiles().map((t) => t.getAttribute("aria-checked"))).toEqual(["false", "true"]);
+    expect(tiles().map((t) => t.getAttribute("aria-checked"))).toEqual(["false", "false", "true"]);
     const field = settings.querySelector<HTMLInputElement>("[aria-label='Web page']")!;
     expect(field.placeholder).toBe("chrome://newtab/");
     field.value = "example.com"; field.dispatchEvent(new Event("change", { bubbles: true })); flushSync();
@@ -635,10 +791,72 @@ describe("the window", () => {
   });
 
   it("an incognito window has no spaces to go to, no + and a dark bar", () => {
-    retell((s) => ({ ...s, incognito: true, standalone: true, spaces: [s.spaces[0]!] }));
+    const rows = [["changeIcon", "rename", "editTheme", "searchEngine"], ["newFolder"]];
+    retell((s) => ({ ...s, incognito: true, standalone: true, spaces: [{ ...s.spaces[0]!, menu: { ...s.spaces[0]!.menu!, header: rows } }] }));
     expect(document.querySelectorAll("footer .space, footer .add")).toHaveLength(0);
     menuOn("h1");
-    expect([...document.querySelectorAll("[role=menuitem]")].map((e) => e.textContent!.trim())).toEqual(["Change Space Icon…", "Rename Space…", "Edit Theme Color…", "New Folder"]);
+    expect([...document.querySelectorAll("[role=menuitem]")].map((e) => e.textContent!.trim())).toEqual(["Change Space Icon…", "Rename Space…", "Edit Theme Color…", "Search Engine", "New Folder"]);
+  });
+
+  const items = (within = "") => [...document.querySelectorAll<HTMLButtonElement>(`${within} [role=menuitem]`)].map((e) => e.textContent!.trim());
+  it("a space's menu is the Mac's, and says where it was opened", () => {
+    menuOn("h1");
+    expect(items()).toEqual(["Change Space Icon…", "Rename Space…", "Edit Theme Color…", "Set Profile", "Search Engine", "New Folder", "Export “Studio” into Folder", "Manage Spaces…", "Delete Space"]);
+    choose("Rename Space…");
+    expect(sent).toContainEqual({ do: "act", id: "studio", title: "header.rename" });
+    menuOn("nav .rest"); choose("Rename Space…");
+    expect(sent).toContainEqual({ do: "act", id: "studio", title: "list.rename" });
+    menuOn("footer .space:last-child"); choose("New Folder");
+    expect(sent).toContainEqual({ do: "act", id: "nuit", title: "dock.newFolder" });
+    menuOn("h1"); choose("Export “Studio” into Folder");
+    const spaces = [...document.querySelectorAll<HTMLButtonElement>(".under [role=menuitem]")];
+    expect(spaces.map((e) => [e.textContent!.trim(), e.disabled])).toEqual([["🎨Studio", true], ["🌙Nuit", false]]);
+    spaces[1]!.click(); flushSync();
+    expect(sent).toContainEqual({ do: "act", id: "studio", title: "header.export", url: "nuit" });
+  });
+
+  it("a space picks its search engine, or goes back to the usual one", () => {
+    const open = () => { menuOn("h1"); choose("Search Engine"); };
+    open();
+    expect(items(".under")).toEqual(["Default (Google)✓", "Google", "DuckDuckGo"]);
+    choose("DuckDuckGo");
+    expect(sent).toContainEqual({ do: "spaceEngine", id: "studio", title: "duckduckgo.com" });
+    open();
+    expect(items(".under")).toEqual(["Default (Google)", "Google", "DuckDuckGo✓"]);
+    choose("Default (Google)");
+    expect(sent).toContainEqual({ do: "spaceEngine", id: "studio" });
+  });
+
+  it("a long name keeps 24 characters in a menu, all of it in its tip", () => {
+    const name = "Home".repeat(8);
+    retell((s) => ({ ...s, cards: true, spaces: [{ ...s.spaces[0]!, title: name }, s.spaces[1]!] }));
+    menuOn("h1");
+    const row = [...document.querySelectorAll("[role=menuitem]")].find((e) => e.textContent!.startsWith("Export"))!;
+    expect([row.textContent!.trim(), row.getAttribute("title")]).toEqual([`Export “${"Home".repeat(6)}…” into Group`, `Export “${name}” into Group`]);
+    expect(items()).toContain("New Group");
+  });
+
+  it("hides the space's name, and its icon with one space, but keeps the menu", () => {
+    const hidden = (s: ShellState): ShellState => { const one = s.spaces[0]!; return { ...s, hidesDock: true, spaces: [{ ...one, favorites: [], headerHidden: true, menu: { ...one.menu!, header: [["rename"], ["manageSpaces", "showSpaceHeader"], ["delete"]] } }] }; };
+    retell(hidden);
+    expect(document.querySelector("h1")).toBeNull();
+    expect(document.querySelectorAll("footer .space")).toHaveLength(0);
+    expect(document.querySelector("nav")!.className).toContain("bare");
+    menuOn("nav .rest");
+    expect(items()).toEqual(["Rename Space…", "Manage Spaces…", "Show Space Header", "Delete Space"]);
+    choose("Show Space Header");
+    expect(sent).toContainEqual({ do: "act", id: "studio", title: "list.showSpaceHeader" });
+  });
+
+  it("a Blank Window's header has only Move to…, which names the spaces", () => {
+    retell((s) => ({ ...s, standalone: true, focusedSpace: "own", moveTo: s.spaces.map(({ id, title, emoji }) => ({ id, title, emoji })), spaces: [{ ...s.spaces[0]!, id: "own", title: "This Window", emoji: "", favorites: [], pinned: [] }] }));
+    expect(document.querySelector("h1")!.textContent!.replace(/\s+/g, " ").trim()).toBe("This WindowMove to…");
+    document.querySelector<HTMLElement>("h1 .moveTo")!.click(); flushSync();
+    expect(items()).toEqual(["🎨Studio", "🌙Nuit"]);
+    choose("🌙Nuit");
+    expect(sent).toContainEqual({ do: "act", id: "own", title: "moveTo", url: "nuit" });
+    menuOn("nav .rest");
+    expect(items()).toEqual(["🎨Studio", "🌙Nuit"]);
   });
 
   it("tells the engine the page's place at once, and again only when it moves", () => {
@@ -1040,6 +1258,19 @@ describe("the window", () => {
     expect(ask().textContent).toContain("wants to use your camera and microphone");
     ask().querySelector<HTMLElement>("button")!.click();
     expect(sent).toContainEqual({ do: "permission", n: 1, on: false });
+  });
+  it("a press on the page beside the Library leaves it, when Settings says so", () => {
+    press("l", 76, { ctrlKey: true, shiftKey: true });
+    const beside = () => document.querySelectorAll<HTMLElement>("[data-beside]");
+    expect(beside().length).toBe(0);
+    retell((s) => ({ ...s, library: { ...s.library!, besideLeaves: true } }));
+    expect(beside().length).toBe(1);
+    const down = (button: number) => { beside()[0]!.dispatchEvent(new MouseEvent("pointerdown", { button, bubbles: true })); flushSync(); };
+    sent.length = 0;
+    down(2);
+    expect(sent).not.toContainEqual({ do: "library", title: "leave" });
+    down(0);
+    expect(sent).toContainEqual({ do: "library", title: "leave" });
   });
   it("hovering the Library button lists the downloads, and leaving closes them", async () => {
     const aside = document.querySelector<HTMLElement>("aside")!, library = document.querySelector<HTMLElement>("[aria-label=Library]")!;

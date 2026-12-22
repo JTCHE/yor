@@ -11,6 +11,7 @@
   import Little from "./Little.svelte";
   import { libraryWidth, pageWidth } from "./library";
   import Lights from "./Lights.svelte";
+  import Home from "./Home.svelte";
   import IconPicker from "./IconPicker.svelte";
   import Menu from "./Menu.svelte";
   import MediaPreview from "./MediaPreview.svelte";
@@ -35,7 +36,7 @@
 
   let { host }: { host: Host } = $props();
   let shell = $state.raw<ShellState>();
-  let menu = $state.raw<{ items: MenuItem[]; x: number; y: number; up?: boolean }>();
+  let menu = $state.raw<{ items: MenuItem[]; x: number; y: number; up?: boolean; end?: boolean }>();
   /** The picture of Library ▸ Media that is open, and where its tile was. */
   let media = $state.raw<{ path: string; from: DOMRect }>();
   /** Change Space Icon… and a split's: the picker points at that icon. */
@@ -137,7 +138,8 @@
   const panes = $derived(shell?.panes);
   const away = (id: string) => shell?.elsewhere.includes(id) ?? false;
   const colours = $derived(space && coloursOf(space));
-  const over = $derived(!!shell?.bar || !!menu || !!picking || !!media || !!shell?.makingSpace || !!shell?.settings || !!shell?.importing || !!shell?.dialog || !!shell?.profileDialog || !!shell?.switcher || !!shell?.theme || !!shell?.siteControls || !!shell?.ring || !!shell?.little?.menu || !!shell?.little?.extensionsOpen);
+  const busy = $derived(!!menu || !!picking || !!media || !!shell?.makingSpace || !!shell?.settings || !!shell?.importing || !!shell?.dialog || !!shell?.profileDialog || !!shell?.switcher || !!shell?.theme || !!shell?.siteControls || !!shell?.ring || !!shell?.little?.menu || !!shell?.little?.extensionsOpen);
+  const over = $derived(!!shell?.bar || busy);
   /** Everything but the page's place: the page shows through when the interface is in front, and never blinks as it comes or goes. */
   const holes = $derived.by(() => {
     if (!row || !hole) return undefined;
@@ -256,6 +258,8 @@
     // The next one's place is told with this one's going.
     return () => { covers.delete(mine); queueMicrotask(() => send({ do: "notice", at: [...covers.values()] })); };
   };
+  /** Settings ▸ Click beside the Library closes it: the press goes no further, nor a second one while it leaves. */
+  const leaveBeside = (e: PointerEvent) => { if (e.button === 0 && shell?.library) send({ do: "library", title: "leave" }); };
   // A tab over the panes: a room opens where it would go.
   let last = "";
   function overPanes(event: DragEvent) {
@@ -359,13 +363,15 @@
     {#if out}<div class="out" style:width="{width + 5}px" {@attach cover(width)}></div>{/if}
     {#if beside && !reveal}<div class={["handle", { floating: off }]} style:left={off ? `${off + width - 6}px` : undefined} role="separator" aria-orientation="vertical" onpointerdown={resize}
       ondblclick={() => send({ do: "sidebarResize", title: "reset" })}></div>{/if}
-    <main style:flex={reveal ? "none" : undefined} style:width={reveal ? `${pageWidth(around, wide, tabbed ? width : undefined, inset)}px` : undefined}
+    <main style:background={shell.home?.look.card} style:flex={reveal ? "none" : undefined} style:width={reveal ? `${pageWidth(around, wide, tabbed ? width : undefined, inset)}px` : undefined}
       style:transform={back.x === 1 && back.y === 1 ? undefined : `scale(${back.x}, ${back.y})`} style:clip-path={mainCut}
       style:margin-bottom={shell.boost?.shelf ? `calc(var(--contentInset) + ${boostLook.shelf}px)` : undefined}
       style:margin-left={reveal ? `${tabbed ? 0 : Math.max(0, inset - column)}px` : undefined} class={{ alone: !shell.sidebar, blank: !row, bare: panes || !row || away(row.id) }} bind:this={page} role="presentation" ondragover={overPanes} ondragleave={leavePanes} ondrop={dropOnPanes}>
-      {#if panes}<Panes {panes} window={shell.window} {away} slide={shell.slide} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />
+      {#if shell.home}<Home page={shell.home} bar={shell.home.searching ? shell.bar : undefined} covered={busy} {send} open={(items, x, y, up, end) => (menu = { items, x, y, up, end })} />{/if}
+      {#if panes}<Panes {panes} besideLibrary={library?.besideLeaves ? leaveBeside : undefined} settled={reveal === 1 ? wide : 0} window={shell.window} {away} slide={shell.slide} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />
       {:else if tab && away(tab.id)}{#key tab.id}<Elsewhere window={shell.window} id={tab.id} {send} />{/key}
-      {:else if drag.tab}<div class="over" {@attach cover()}></div>{/if}
+      {:else if drag.tab}<div class="over" {@attach cover()}></div>
+      {:else if tab && !shell.home && library?.besideLeaves}<div class="over" data-beside {@attach cover(wide, reveal === 1, around)} role="presentation" onpointerdown={leaveBeside}></div>{/if}
       {#if shell.boost?.shelf}<ZapShelf shelf={shell.boost.shelf} zapped={shell.boost.editor.zapped} {send} />{/if}
     </main>
     {#if backness}
@@ -378,7 +384,7 @@
       {#key peek.id}<Peek {peek} area={peekArea} card={peekCard} lands={(there) => (peekLanded = there)} {veil} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}
     {/if}
     {#if shell.boost}{#key shell.boost.editor.id}<BoostEditor editor={shell.boost.editor} width={around} height={tall} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}{/if}
-    {#if shell.bar}<CommandBar bar={shell.bar} dark={shell.incognito} {send} />{/if}
+    {#if shell.bar && !shell.home?.searching}<CommandBar bar={shell.bar} dark={shell.incognito} {send} />{/if}
     {#if shell.makingSpace}<NewSpace {send} />{/if}
     {#if shell.settings}<Settings settings={shell.settings} {send} />{/if}
     {#if shell.importing}<Import state={shell.importing} {send} />{/if}

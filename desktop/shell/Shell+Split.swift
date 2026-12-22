@@ -63,7 +63,7 @@ extension Shell {
     }
 
     var panesState: PanesState? {
-        guard let split, let selected = store.selectedTabID else { return nil }
+        guard let split, let selected = store.selectedTabID, !homeShown || split.drop != nil else { return nil }
         let several = split.ids.count > 1
         guard several || store.settings.showToolbar || split.drop != nil else { return nil }
         let frames = split.frames, theme = store.focusedSpace.theme.resolved(systemDark: shownDark)
@@ -285,6 +285,7 @@ extension Shell {
     /// The bar went without a pick: Add Split View's empty pane goes with it.
     func barClosed() {
         if little != nil { return littleBarClosed() }
+        homeBarClosed()
         let pane = barEmptyPane
         barEmptyPane = nil
         let still = pane.map { store.item($0)?.isEmptyTab == true && store.splitContaining($0) != nil } ?? false

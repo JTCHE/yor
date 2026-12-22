@@ -1,7 +1,7 @@
 // A stand-in shell for working on the interface in a plain browser (npm run dev). Its rules are only rough copies:
 // the real ones are the store's, in Swift.
 import { addressFor } from "./address";
-import type { BoostEditorState, BoostRow, BarItem, BlockListRow, BlockListsState, ImportState, LibraryPage, OnboardingState, LibraryState, MediaFile, MediaState, Download, Bar, BarRow, Command, Host, Palette, PanesState, PaneState, Row, SettingsState, ShellState, Space, ThemeEditorState } from "./host";
+import type { HomeState, BoostEditorState, BoostRow, BarItem, BlockListRow, BlockListsState, ImportState, LibraryPage, OnboardingState, LibraryState, MediaFile, MediaState, Download, Bar, BarRow, Command, Host, Palette, PanesState, PaneState, Row, SettingsState, ShellState, Space, ThemeEditorState } from "./host";
 
 const palette = (stops: string[], dark = false): Palette => {
   const tone = (light: number, night: number) => (dark ? `rgb(255 255 255 / ${night})` : `rgb(0 0 0 / ${light})`);
@@ -19,7 +19,9 @@ const theme = (): ThemeEditorState => ({
 let made = 0;
 const row = (title: string, url?: string, children?: Row[]): Row =>
   ({ id: `row-${++made}`, title, url, folder: children !== undefined, children: children ?? [], expanded: children !== undefined });
-const lists = (id: string) => ({ favoritesList: `${id}-favorites`, pinnedList: `${id}-pinned`, todayList: `${id}-today` });
+const menuRows = (card = false) => [["changeIcon", "rename", "editTheme", "setProfile", "searchEngine"], ["newFolder", "liveFolders"], ["export"], ...(card ? [] : [["manageSpaces"]]), ["delete"]];
+const spaceMenu = () => ({ header: menuRows(), dock: menuRows(), library: menuRows(true), usual: "Default (Google)", engines: [{ keyword: "google.com", name: "Google" }, { keyword: "duckduckgo.com", name: "DuckDuckGo" }] });
+const lists = (id: string) => ({ favoritesList: `${id}-favorites`, pinnedList: `${id}-pinned`, todayList: `${id}-today`, menu: spaceMenu() });
 
 export function demoHost(): Host {
   const first: Space = {
@@ -163,7 +165,7 @@ export function demoHost(): Host {
           { id: "languages", title: "Website languages", detail: "Danish, English", value: "", button: "Change…", busy: true }, { id: "spellCheck", title: "Check spelling while typing", detail: "", value: "on", busy: true }] }]
       : page === "general" ? [
           { title: "New tab opens", rows: [{ id: "newTabOpens", title: "New tab opens", detail: "", value: values["newTabOpens"] ?? "commandBar", pictures: true, options: [
-            { value: "commandBar", title: "Command Bar", detail: "Over the page, as in Arc", label: "Command Bar: Ctrl+T opens the command bar over the page" }, { value: "webPage", title: "Web Page", detail: "A page or an extension’s", label: "Web Page: Ctrl+T opens a new tab with your page" }] }] },
+            { value: "commandBar", title: "Command Bar", detail: "Over the page, as in Arc", label: "Command Bar: Ctrl+T opens the command bar over the page" }, { value: "homePage", title: "Home Page", detail: "A New Tab with search, as in Dia", label: "Home Page: Ctrl+T opens a New Tab with the home page" }, { value: "webPage", title: "Web Page", detail: "A page or an extension’s", label: "Web Page: Ctrl+T opens a new tab with your page" }] }] },
           { rows: [{ id: "newTabPageAddress", title: "Web page", detail: "Leave it empty for an extension’s new tab page.", value: "", placeholder: "chrome://newtab/" }] }]
       : page === "newTabs" ? [{ rows: [{ id: "newTabsAtTop", title: "New tabs at the top", detail: "A new tab goes above your other tabs instead of below them.", value: values["newTabsAtTop"]! }] }]
       : page === "privacy" ? [{ title: "Content blocking", rows: [
@@ -252,10 +254,27 @@ export function demoHost(): Host {
     secure: true, accent: "rgb(45 74 252)", more: [[{ action: "clearCache", title: "Clear Cache" }], [{ action: "addExtension", title: "Add Extension…" }]],
     tiles: ["Buoy", "Anchor"].map((name, i) => ({ id: name.toLowerCase(), name, pinned: !i, ringed: false, menu: [[{ action: "", title: name }], [{ action: "remove", title: "Remove from Cra" }]] })),
   });
+  let plays = 0, backdrop: string | undefined;
+  const search = (query: string): Bar => { const bar = ask(query); return query ? bar : { ...bar, rows: [], places: 0 }; };
+  /** The home page on a New Tab, in the card as it is. */
+  function homePage(): HomeState | undefined {
+    if (!tabs().find((r) => r.id === here().selectedTab)?.mark) return undefined;
+    const bar = [Math.round(area.x / 2 - 325), Math.round(area.y * 0.35), 652, 117], sites = ["github.com", "figma.com", "notion.so"], picture = (kind: string, title: string) => ({ action: `background.${kind}`, title, on: (backdrop ?? "none") === kind });
+    return { look: { light: true, card: "rgb(255 255 255 / 0.8)", mark: ["rgb(86 86 240)", "rgb(110 110 240)", "rgb(140 140 245)", "rgb(170 170 250)"], power: "rgb(86 86 240)", accent: "rgb(70 70 200)", ...(backdrop ? { veil: "rgb(255 255 255 / 0.1)" } : {}) },
+      bar, sites: sites.map((host, i) => ({ host, url: `https://${host}/`, title: host.split(".")[0]!.replace(/^./, (c) => c.toUpperCase()), at: [bar[0]! + 192 + i * 92, bar[1]! + 151, 84, 86] })), plays,
+      searching: !!state.bar, go: { title: state.bar?.query ? "Google" : "Go", on: !!state.bar?.query }, tabs: tabs().filter((r) => !r.mark).map((r) => ({ id: r.id, title: r.title, url: r.url! })), greeting: "Good morning", space: `${here().emoji} ${here().title}`,
+      whatsNew: { text: "Cra updated to 0.1.70.", link: "See What’s New" }, tip: { keys: ["Ctrl", "Shift", "T"], text: "Reopen the last closed tab" }, ...(backdrop ? { background: { kind: backdrop, colors: ["#d6d6fa", "#f9e8ec"] } } : {}),
+      menu: [{ action: "toggle.greeting", title: "Greeting", on: true }, { action: "toggle.sites", title: "Sites", on: true }, { action: "addWebsite", title: "Add Website…", indent: true }, { action: "ownSites", title: "Sites for This Space Only", indent: true }],
+      corner: [{ action: "editTheme", title: "Edit Theme…" }, { title: "Background", under: [[picture("none", "None")], [picture("sand", "Sand"), picture("ribbons", "Ribbons"), picture("dusk", "Dusk"), picture("spaceColors", "Space Colors")], [{ action: "choosePicture", title: "Choose a Picture…" }]] }] };
+  }
   function perform(id: string) {
     const url = tabs().find((r) => r.id === here().selectedTab)?.url;
     if (id === "newBoost") { const b = { id: `b-${++made}`, name: "My Boost", host: "example.com", on: true, builtIn: false, canShare: false }; boosts.unshift(b); state.boost = { editor: editor(b) }; delete state.siteControls; }
-    else if (id === "newTab") { if (state.bar) delete state.bar; else state.bar = ask(""); }
+    else if (id === "newTab" && values["newTabOpens"] === "homePage") {
+      if (!state.home) { const r = { ...row("New Tab", ""), mark: true }; here().today.push(r); here().selectedTab = r.id; }
+      plays++;
+      state.bar = search("");
+    } else if (id === "newTab") { if (state.bar) delete state.bar; else state.bar = ask(""); }
     else if (id === "editURL") { delete state.bar; state.bar = { ...ask(url ?? "", false), rows: [], places: 0 }; }
     else if (id === "askPermission") state.permission = { n: 1, question: "Allow meet.example.com to access your camera, microphone?", message: "https://meet.example.com/ wants to use your camera and microphone", symbol: "camera.fill" };
     else if (id === "quit") state.dialog = { title: "Quit Cra?", message: "", lines: [], icon: "application", requiresInput: false, held: false, spacing: [38.5, 16, 18, 45.5], width: 450, outset: 10.5, buttons: [
@@ -291,7 +310,8 @@ export function demoHost(): Host {
         case "focusSpace": state.focusedSpace = command.id; break;
         case "moveItem": { const to = listOf(command.url), r = to && take(command.id); if (r) to.splice(command.n ?? to.length, 0, r); break; }
         case "act":
-          if (command.title === "rename") state.renaming = command.id;
+          if (command.title === "rename" || command.title === "header.rename") state.renaming = command.id;
+          else if (command.title.endsWith(".editTheme")) state.theme = theme();
           else if (command.title === "addSplitView" || command.title === "openInSplit") { if (command.title === "openInSplit") join(command.id, space.selectedTab!, false); else perform("addSplitView"); }
           else if (command.title === "separate") unsplit(command.id, true);
           else if (command.title === "separateAll") for (const c of all(space.today).find((r) => r.id === command.id)?.children.slice(1) ?? []) unsplit(c.id, true);
@@ -304,6 +324,7 @@ export function demoHost(): Host {
           if (r && command.title) r.title = command.title;
           break;
         }
+        case "spaceEngine": { const s = state.spaces.find((x) => x.id === command.id); if (s?.menu) { if (command.title) s.menu.engine = command.title; else delete s.menu.engine; } break; }
         case "switcherHover": if (state.switcher) state.switcher.selected = command.n; break;
         case "switcherPick": here().selectedTab = state.switcher?.cards[command.n]?.id ?? here().selectedTab; delete state.switcher; break;
         case "switcherCancel": delete state.switcher; break;
@@ -358,7 +379,15 @@ export function demoHost(): Host {
           }
           break;
         }
-        case "barQuery": if (state.bar) state.bar = ask(command.title, command.on); break;
+        case "barQuery": if (state.bar) state.bar = state.home ? search(command.title) : ask(command.title, command.on); break;
+        case "home":
+          if (command.title === "search") state.bar = search("");
+          else if (command.title === "type") state.bar = search(command.name!);
+          else if (command.title === "act" && command.url!.startsWith("background.")) backdrop = command.url === "background.none" ? undefined : command.url!.slice(11);
+          else if (command.title === "act" && command.url === "addWebsite") state.dialog = { title: "Add a Website", message: "It shows in the row of sites under the search.", lines: [], icon: "none", input: "", requiresInput: false, held: false, spacing: [54.5, 16, 18, 30], width: 450, outset: 10.5,
+            address: { value: "", hints: ["Optional", "example.com"], labels: ["Name", "URL"] }, buttons: [{ n: 1, title: "Cancel", key: "ESC", style: "secondary", leading: false }, { n: 0, title: "Add", key: "↩", style: "accent", leading: false }] };
+          else return;
+          break;
         case "barMove": if (state.bar) state.bar.selected = (state.bar.selected + command.n + state.bar.rows.length) % state.bar.rows.length; break;
         case "barHover": if (state.bar) state.bar.selected = command.n; break;
         case "barReturn": if (state.bar) pick(state.bar.selected); break;
@@ -421,6 +450,15 @@ export function demoHost(): Host {
         }
         case "openSettings": state.settings = settings(command.title); break;
         case "closeSettings": delete state.settings; break;
+        case "settingsSearch": {
+          const now = state.settings;
+          if (!now) return;
+          const rows = ["general", "newTabs", "privacy"].flatMap((page) => settings(page).sections.flatMap((s) => s.rows.map((r) => ({ tab: page === "newTabs" ? "tabs" : page, title: r.title, trail: [page, s.title].filter(Boolean).join(" ▸ "), detail: r.detail, page, row: r.id }))));
+          const found = command.title ? rows.filter((r) => r.title.toLowerCase().includes(command.title.toLowerCase())) : undefined;
+          if (command.n === undefined) { if (found) now.found = found; else delete now.found; }
+          else state.settings = { ...settings(found![command.n]!.page), lit: { row: found![command.n]!.row, n: ++made } };
+          break;
+        }
         case "setSetting": if (command.title === "blockLists") blockLists = listsSheet(); else values[command.title] = command.url; state.settings = settings(state.settings!.page); break;
         case "setShortcut": { const s = state.settings!.shortcuts!.find((r) => r.id === command.title)!; s.custom = true; s.keys = command.n ? [`Ctrl+${String.fromCharCode(command.n)}`] : []; break; }
         case "cancelSpace": state.makingSpace = false; break;
@@ -441,7 +479,9 @@ export function demoHost(): Host {
         }
         default: return;
       }
-      state.panes = panes();
+      state.home = homePage();
+      if (!state.home) delete state.home;
+      state.panes = state.home ? undefined : panes();
       told(structuredClone(state));
     },
   };

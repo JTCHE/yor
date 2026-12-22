@@ -262,6 +262,32 @@ void Menus() {
   Expect(Act(folder, "newFolderInside"), "a folder in the folder");
   Expect(Act(IdOf("New Folder"), "deleteFolder") && !Has("\"New Folder\"") && !Has("\"renaming\":"), "deleted");
   Expect(!Act(tab, "deleteFolder") && !Act(folder, "archive") && !Act(folder, "nonsense"), "nothing a row's menu hasn't");
+  // The space's menu (Shell+SpaceMenu.swift), from another space.
+  Expect(Send("{\"do\":\"perform\",\"title\":\"previousSpace\"}"), "to the other space");
+  const std::string second = state.substr(state.find("\"focusedSpace\":\"") + 16, 36);
+  Expect(second != here && Has("\"header\":[[\"changeIcon\",\"rename\",\"editTheme\",\"setProfile\",\"searchEngine\"],[\"newFolder\",\"liveFolders\"],[\"export\"],[\"manageSpaces\"],[\"delete\"]]"),
+         "a space's menu has the Mac's rows");
+  Expect(Act(here, "dock.rename") && Has("\"focusedSpace\":\"" + here) && Has("\"title\":\"Rename “"), "from the dock Rename Space… opens the space, and asks in a dialog");
+  Expect(!Send("{\"do\":\"dialog\",\"n\":0,\"title\":\"\"}") && Send("{\"do\":\"dialog\",\"n\":0,\"title\":\" Atelier \"}") && Has("\"title\":\"Atelier\"") && !Has("\"Travail\""), "takes a name, trimmed");
+  Expect(Act(here, "library.rename") && Send("{\"do\":\"dialog\",\"n\":0,\"title\":\"Travail\"}") && Has("\"title\":\"Travail\""), "so does a card's in the Library");
+  Expect(Act(here, "header.rename") && Has("\"renaming\":\"" + here) && Send("{\"do\":\"renameItem\",\"id\":\"" + here + "\"}"), "in its header it renames in place");
+  Expect(Has("\"usual\":\"Default (Google)\"") && !Has("\"engine\":\""), "the usual engine at first");
+  const std::string engine = "{\"do\":\"spaceEngine\",\"id\":\"" + here + "\"";
+  const size_t duck = state.find("\",\"name\":\"DuckDuckGo\"");
+  Expect(duck != std::string::npos, "with DuckDuckGo to pick");
+  const size_t from = state.rfind('"', duck - 1) + 1;
+  const std::string keyword = state.substr(from, duck - from);
+  Expect(!Send(engine + ",\"title\":\"nonsense\"}") && Send(engine + ",\"title\":\"" + keyword + "\"}") && Has("\"engine\":\"" + keyword + "\""), "the space takes it");
+  Expect(Send(engine + "}") && !Has("\"engine\":\""), "and gives it back");
+  Expect(Send("{\"do\":\"createSpace\",\"title\":\"Passing\",\"emoji\":\"\"}"), "a space of three");
+  const std::string passing = state.substr(state.find("\"focusedSpace\":\"") + 16, 36);
+  Expect(Act(passing, "header.newFolder") && Send("{\"do\":\"renameItem\",\"id\":\"" + IdOf("New Folder") + "\",\"title\":\"Gone\"}"), "with a folder");
+  Expect(!Act(passing, "header.export") && !Act(passing, "header.export", ",\"url\":\"" + passing + "\"") && Act(passing, "header.export", ",\"url\":\"" + here + "\""), "is exported into another");
+  Expect(Has("\"focusedSpace\":\"" + here) && !Has(passing) && In("pinned", "Passing") && In("pinned", "Gone"), "where it is a folder, and no longer a space");
+  Expect(Act(IdOf("Passing"), "deleteFolder") && !Has("\"Passing\""), "deleted");
+  Expect(Act(here, "header.manageSpaces") && Has("\"page\":\"spaces\"") && Send("{\"do\":\"library\",\"title\":\"show\",\"url\":\"downloads\"}") && Send("{\"do\":\"library\",\"title\":\"leave\"}"), "Manage Spaces… opens the Library");
+  Expect(!Act(here, "header.hideSpaceHeader") && !Act(here, "header.liveFolders") && !Act(here, "library.manageSpaces"), "nothing its menu hasn't");
+  Expect(Act(here, "list.editTheme") && Has("\"theme\":{") && Send("{\"do\":\"closeTheme\"}"), "Edit Theme Color… opens the editor");
   const std::string set = "{\"do\":\"setProfile\",\"id\":\"" + here + "\"";
   Expect(Send("{\"do\":\"perform\",\"title\":\"changeProfile\"}") && Has("\"profileDialog\":{\"change\":true") && Has("not synced"), "Change Profile asks");
   Expect(Send("{\"do\":\"profileDialog\",\"on\":false}") && !Has("\"profileDialog\":"), "and is called off");
@@ -342,6 +368,32 @@ void Settings() {
   const bool was = OpensAtLogin();
   Expect(login(was ? "off" : "on") && OpensAtLogin() != was && login(was ? "on" : "off") && OpensAtLogin() == was && !login("maybe"), "and has it open at login or not");
   Expect(Send("{\"do\":\"openSettings\",\"title\":\"about\"}") && Has("\"tab\":\"system\"") && Has("\"warnBeforeQuitting\""), "System has its page");
+  const auto set = [](const std::string& what, const std::string& to) { return Send("{\"do\":\"setSetting\",\"title\":\"" + what + "\",\"url\":\"" + to + "\"}"); };
+  Expect(!Has("\"newTabBelow\"") && set("newTabButtonAtTop", "off") && Has("\"newTabBelow\":true") && set("newTabButtonAtTop", "on") && !Has("\"newTabBelow\""), "the New Tab row goes under the tabs");
+  Expect(set("favoritesPerRow", "6") && Has("\"favoritesPerRow\":6,") && set("favoritesPerRow", "4") && !Has("\"favoritesPerRow\":4,"), "more favorites in a row");
+  Expect(set("spaceHeader", "never") && Has("\"headerHidden\":true") && set("spaceHeader", "always") && !Has("\"headerHidden\"") && !set("spaceHeader", "maybe"), "the space's header, or none");
+  Expect(set("sharedFavorites", "on") && set("sharedFavorites", "off") && !set("sharedFavorites", "maybe"), "favorites shared and back");
+  // A closed folder keeps its loaded tabs in sight.
+  const std::string papers = IdOf("Papers"), menu = IdOf("Menu"), page = "\"id\":\"" + menu + "\"";
+  Expect(Send("{\"do\":\"selectTab\",\"id\":\"" + IdOf("First") + "\"}"), "from another tab");
+  if (state.find("\"expanded\":true") == std::string::npos) Send("{\"do\":\"toggleFolder\",\"id\":\"" + papers + "\"}");
+  Expect(Send("{\"do\":\"toggleFolder\",\"id\":\"" + papers + "\"}") && Send("{\"do\":\"pageCommitted\"," + page + ",\"url\":\"https://example.com/menu\"}") && !Has("\"peeked\":["), "a closed folder shows none of its tabs");
+  Expect(set("showLoadedTabsInClosedFolders", "on") && Has("\"peeked\":["), "but the loaded ones when asked");
+  Expect(Send("{\"do\":\"pageGone\"," + page + "}") && !Has("\"peeked\":["), "until their page goes");
+  Expect(set("showLoadedTabsInClosedFolders", "off") && Send("{\"do\":\"toggleFolder\",\"id\":\"" + papers + "\"}") && Send("{\"do\":\"selectTab\",\"id\":\"" + menu + "\"}"), "and as it was");
+  Expect(!Has("\"besideLeaves\"") && set("libraryClickBesideCloses", "on") && Send("{\"do\":\"library\",\"title\":\"open\"}") && Has("\"besideLeaves\":true") &&
+             Send("{\"do\":\"library\",\"title\":\"leave\"}") && set("libraryClickBesideCloses", "off"), "a press beside the Library leaves it");
+  // A renamed pinned tab, once browsed away from the page it is pinned to.
+  const std::string first = IdOf("First");
+  const auto at = [&](const char* url, const char* title) { return Send("{\"do\":\"pageChanged\",\"id\":\"" + first + "\",\"url\":\"" + url + "\",\"title\":\"" + title + "\"}"); };
+  Expect(Send("{\"do\":\"renameItem\",\"id\":\"" + first + "\",\"title\":\"Mine\"}") && at("https://example.com/away", "Elsewhere there") && Has("\"title\":\"Mine\"") && !Has("\"title\":\"Elsewhere there\""), "a renamed tab keeps its name");
+  Expect(set("renamedPinnedTabsShowPage", "on") && Has("\"title\":\"Elsewhere there\"") && set("renamedPinnedTabsShowPage", "off") && Has("\"title\":\"Mine\""), "or shows the page's title away from its own");
+  Expect(at("https://example.com/a", "First") && Send("{\"do\":\"renameItem\",\"id\":\"" + first + "\",\"title\":\"\"}") && Has("\"title\":\"First\""), "until it is as it was");
+  Expect(set("loadPinnedTabsOnLaunch", "on"), "pinned tabs load at the next launch");
+  // The search over them.
+  Expect(Send("{\"do\":\"settingsSearch\",\"title\":\"favourites per\"}") && Has("\"found\":[{") && Has("\"trail\":\"Design ▸ Sidebar ▸ Favorites\""), "the search finds a row");
+  Expect(!Send("{\"do\":\"settingsSearch\",\"title\":\"favourites per\",\"n\":9}") && Send("{\"do\":\"settingsSearch\",\"title\":\"favourites per\",\"n\":0}") &&
+             Has("\"page\":\"sidebar\"") && Has("\"lit\":{\"n\":1,\"row\":\"favoritesPerRow\"}") && !Has("\"found\""), "and goes to it");
   Expect(Send("{\"do\":\"openSettings\",\"title\":\"profiles\"}") && Has("\"searchEngine\""), "an engine is a profile's own");
   const auto engine = [](const char* name, const char* keyword, const char* url, int built_in) {
     return std::string("{\"id\":1,\"name\":\"") + name + "\",\"keyword\":\"" + keyword + "\",\"url\":\"" + url +
@@ -876,7 +928,25 @@ void Windows() {
   orders.clear();
   Expect(Send("{\"do\":\"perform\",\"title\":\"newBlankWindow\"}") && NewWindow(false) == 1 && Has("\"standalone\":true") && Has("\"incognito\":false") && !Has("Second"),
          "a Blank Window has a sidebar of its own");
-  cra_shell_window_closed(window.c_str());
+  Expect(Has("\"moveTo\":[{") && states[other].find("\"moveTo\"") == std::string::npos, "whose tabs can move to a space");
+  const std::string blank = window, own = state.substr(state.find("\"focusedSpace\":\"") + 16, 36), to = state.substr(state.find("\"moveTo\":["), 200);
+  const std::string target = to.substr(to.find("\"id\":\"") + 6, 36);
+  Expect(Send("{\"do\":\"barClose\"}") && Send("{\"do\":\"openTab\",\"url\":\"https://example.com/one\",\"title\":\"Blank one\"}") &&
+             Send("{\"do\":\"openTab\",\"url\":\"https://example.com/two\",\"title\":\"Blank two\"}"), "two tabs in it");
+  const std::string shown = state.substr(state.find("\"selectedTab\":\"") + 15, 36);
+  orders.clear();
+  Expect(!Act(own, "moveTo") && !Act(own, "moveTo", ",\"url\":\"" + own + "\"") && Act(own, "moveTo", ",\"url\":\"" + target + "\""), "Move to… a space");
+  Expect(orders.find("closeWindowOnceGiven") != std::string::npos && orders.find("activateWindow") != std::string::npos && !In("today", "Blank one"), "lets them go, and closes once the page is given");
+  Expect(state.find("\"peeks\":[{\"id\":\"" + shown) != std::string::npos, "keeping it until then");
+  std::string normal;
+  for (const auto& [id, told] : states) {
+    if (id != blank && told.find("\"selectedTab\":\"" + shown) != std::string::npos) normal = id;
+  }
+  Expect(!normal.empty(), "the open one shows in a normal window");
+  cra_shell_window_closed(blank.c_str());
+  Turn(normal);
+  Expect(In("today", "Blank one") && In("today", "Blank two") && !Has("This Window"), "with the others, on top of Today");
+  Expect(Send("{\"do\":\"act\",\"id\":\"" + IdOf("Blank one") + "\",\"title\":\"archive\"}") && Send("{\"do\":\"act\",\"id\":\"" + IdOf("Blank two") + "\",\"title\":\"archive\"}"), "gone again");
   Turn(first);
   Expect(NewWindow(false) == 2 && !Has("\"bar\":{"), "a window of the engine's own is empty");
   cra_shell_window_closed(window.c_str());
@@ -1023,6 +1093,59 @@ void NewTabPage() {
   Expect(Send("{\"do\":\"openSettings\",\"title\":\"general\"}") && Has("Ctrl+Shift+D switches it too.") && opens("webPage") && Send("{\"do\":\"setSetting\",\"title\":\"newTabPageAddress\",\"url\":\"start.example/new\"}"), "Settings has what a new tab opens");
   Expect(Send("{\"do\":\"perform\",\"title\":\"newTab\"}") && Has("https://start.example/new") && !Has("\"bar\":{"), "a page of one's own, without the bar");
   Expect(Send("{\"do\":\"perform\",\"title\":\"closeTab\"}") && Send("{\"do\":\"openSettings\",\"title\":\"general\"}") && opens("commandBar") && !Has("newTabPageAddress") && Send("{\"do\":\"closeSettings\"}"), "or the bar, as ever");
+}
+
+// New tab opens > Home Page (Shell+Home.swift).
+void HomePage() {
+  const auto home = [](const std::string& title, const std::string& more = "") { return Send("{\"do\":\"home\",\"title\":\"" + title + "\"" + more + "}"); };
+  const auto act = [&](const std::string& what) { return home("act", ",\"url\":\"" + what + "\""); };
+  const auto newTab = [] { return Send("{\"do\":\"perform\",\"title\":\"newTab\"}"); };
+  const auto dialog = [](const std::string& name, const std::string& url) { return Send("{\"do\":\"dialog\",\"n\":0,\"title\":\"" + name + "\",\"url\":\"" + url + "\"}"); };
+  const std::string mark = "\"mark\":true";
+  // The tab showing the site, in the sidebar.
+  const auto shown = [] {
+    const size_t at = state.find("\"unread\":false,\"url\":\"https://github.com/\"");
+    return at == std::string::npos ? std::string() : state.substr(state.rfind("\"id\":\"", at) + 6, 36);
+  };
+  Expect(!home("search") && !Has("\"home\":{"), "no home page with the command bar");
+  Expect(Send("{\"do\":\"openSettings\",\"title\":\"general\"}") && Send("{\"do\":\"setSetting\",\"title\":\"newTabOpens\",\"url\":\"homePage\"}") && Send("{\"do\":\"closeSettings\"}") && !Has("\"home\":{"), "nor over a page");
+  Expect(Send("{\"do\":\"paneArea\",\"x\":1000,\"y\":800}") && newTab() && Has("\"home\":{") && Has(mark) && Has("\"searching\":true") && Has("\"bar\":{") && Has("\"bar\":[175,281,652,117]"), "a New Tab with its search open");
+  Expect(Has("\"rows\":[]") && Has("\"go\":{\"on\":false,\"title\":\"Go\"}") && !Has("\"greeting\":"), "nothing listed before a word");
+  Expect(Has("\"tabs\":[{"), "the other tabs are under its button");
+  Expect(Send("{\"do\":\"barEscape\"}") && !Has("\"home\":{") && !Has(mark), "Escape leaves things as they were");
+  Expect(newTab() && Send("{\"do\":\"barClose\"}") && Has("\"home\":{") && Has("\"searching\":false") && !Has("\"bar\":{"), "a click away leaves the page at rest");
+  Expect(home("type", ",\"name\":\"q\"") && Has("\"query\":\"q\"") && Has("\"searching\":true") && Has("\"on\":true,\"title\":\"") && !Has("\"rows\":[]"), "a key starts the search");
+  Expect(Send("{\"do\":\"barEscape\"}") && Has("\"home\":{"), "Escape with a word typed keeps the tab");
+  // Its foot, and its menu.
+  Expect(Send("{\"do\":\"defaultBrowser\",\"on\":false}") && Has("Cra works best as your default browser") && !Has("\"tip\":"), "it asks to be the default browser");
+  orders.clear();
+  Expect(home("dismissDefault") && !Has("Cra works best") && Has("\"tip\":{\"keys\":["), "for a week not, and a tip comes back");
+  Expect(act("toggle.greeting") && Has("\"greeting\":\"Good ") && act("toggle.greeting") && !Has("\"greeting\":\""), "the greeting");
+  Expect(!act("toggle.nonsense") && !act("background.wallpaper") && !home("nonsense"), "nothing else");
+  // Sites.
+  Expect(act("addWebsite") && Has("Add a Website") && Has("\"hints\":[\"Optional\",\"example.com\"]") && dialog("", "github.com") && Has("\"host\":\"github.com\"") && Has("\"at\":[458,432,84,86]"), "a site added shows in the middle");
+  Expect(act("addWebsite") && dialog("Docs", "docs.example/start") && Has("\"at\":[412,432,84,86],\"host\":\"github.com\"") && Has("\"at\":[504,432,84,86],\"host\":\"docs.example\",\"title\":\"Docs\",\"url\":\"https://docs.example/start\""), "another beside it");
+  Expect(act("addWebsite") && dialog("", "not a site") && !Has("not a site"), "what isn't one adds nothing");
+  Expect(home("moveSite", ",\"url\":\"docs.example\",\"n\":-1") && Has("\"at\":[412,432,84,86],\"host\":\"docs.example\"") && !home("moveSite", ",\"url\":\"docs.example\",\"n\":-1"), "moved left, as far as it goes");
+  Expect(home("reorder", ",\"url\":\"github.com,docs.example\"") && Has("\"at\":[412,432,84,86],\"host\":\"github.com\"") && !home("reorder", ",\"url\":\"github.com\""), "dragged back");
+  Expect(home("editSite", ",\"url\":\"docs.example\"") && Has("Edit “Docs”") && dialog("Manual", "docs.example/all") && Has("\"title\":\"Manual\",\"url\":\"https://docs.example/all\""), "edited in its place");
+  Expect(act("ownSites") && Has("\"on\":true,\"title\":\"Sites for This Space Only\"") && home("removeSite", ",\"url\":\"docs.example\"") && !Has("docs.example/all"), "this space's own row");
+  Expect(act("ownSites") && Has("docs.example/all"), "the shared one kept its own");
+  Expect(home("removeSite", ",\"url\":\"docs.example\"") && !Has("docs.example/all") && !home("site", ",\"url\":\"docs.example\""), "and taken off");
+  // Backgrounds.
+  Expect(act("background.dusk") && Has("\"background\":{\"colors\":[],\"kind\":\"dusk\"}") && !Has("\"veil\""), "a background");
+  Expect(home("mean", ",\"x\":0.2,\"y\":0.15,\"width\":0.3") && Has("\"light\":false") && Has("\"veil\":\"rgb(0 0 0 / "), "and its veil once measured");
+  Expect(!home("picture", ",\"path\":\"bm90IGEgcGljdHVyZQ==\"") && home("picture", ",\"path\":\"/9j/4AAQSkZJRg==\"") && Has("\"kind\":\"picture\"") && Has("Your Picture") && !Has("\"data\":"), "a picture of one's own");
+  Expect(home("wantPicture") && Has("\"data\":\"/9j/4AAQSkZJRg==\"") && home("havePicture") && !Has("\"data\":"), "told when asked for");
+  Expect(act("background.none") && !Has("\"background\":{") && Has("Your Picture"), "none, and it is kept");
+  // What it opens fills the tab; one left empty goes.
+  orders.clear();
+  Expect(home("site", ",\"url\":\"github.com\"") && !Has("\"home\":{") && Ordered("\"do\":\"navigate\"") && Ordered("https://github.com/") && !Has(mark), "a card opens in the tab");
+  Expect(newTab() && Has(mark) && Send("{\"do\":\"barClose\"}"), "another New Tab");
+  Expect(Send("{\"do\":\"selectTab\",\"id\":\"" + shown() + "\"}") && !Has(mark), "closes once left");
+  Expect(newTab() && home("site", ",\"url\":\"github.com\",\"on\":true") && Has("\"home\":{") && Send("{\"do\":\"barEscape\"}"), "or opens behind it");
+  while (!shown().empty()) Expect(Send("{\"do\":\"closeTab\",\"id\":\"" + shown() + "\"}"), "closed");
+  Expect(Send("{\"do\":\"openSettings\",\"title\":\"general\"}") && Send("{\"do\":\"setSetting\",\"title\":\"newTabOpens\",\"url\":\"commandBar\"}") && Send("{\"do\":\"closeSettings\"}") && !Has("\"home\":{"), "the bar again");
 }
 
 // Another browser's data (desktop/tests/make_home.py), each by the window's own buttons.
@@ -1313,8 +1436,12 @@ int main(int argc, char** argv) {
     Little();
     Blocking();
     NewTabPage();
+    HomePage();
     Expect(Send("{\"do\":\"closeTab\",\"id\":\"" + IdOf("Third") + "\"}"), "closes one");
     Settle();
+    const std::string only = state.substr(state.find("\"focusedSpace\":\"") + 16, 36);
+    Expect(Act(only, "header.hideSpaceHeader") && Has("\"headerHidden\":true") && Has("\"hidesDock\":true") && Has("\"header\":[[\"rename\""), "one space's name and icon can be hidden");
+    Expect(Act(only, "list.showSpaceHeader") && !Has("\"headerHidden\"") && !Has("\"hidesDock\"") && !Act(only, "header.delete"), "and shown again; it can't be deleted");
     Expect(Send("{\"do\":\"createSpace\",\"title\":\"Travail\",\"emoji\":\"\xF0\x9F\x92\xBC\"}"), "makes a space");
     Settle();
   }
@@ -1346,6 +1473,8 @@ int main(int argc, char** argv) {
     Expect(Send("{\"do\":\"openSettings\",\"title\":\"profiles\"}") && Has("\"value\":\"duckduckgo.com\""), "the engine chosen is kept");
     Expect(Send("{\"do\":\"openSettings\",\"title\":\"shortcuts\"}") && Has("\"Ctrl+Alt+Q\""), "and the shortcut");
     Expect(Send("{\"do\":\"resetShortcuts\"}") && !Has("\"Ctrl+Alt+Q\"") && Send("{\"do\":\"closeSettings\"}"), "until reset");
+    const std::string load = "{\"run\":{\"do\":\"load\",\"id\":\"" + IdOf("Menu") + "\"}}";
+    Until([&] { return orders.find(load) != std::string::npos; }, "the pinned tabs load on their own");
     Expect(Send("{\"do\":\"reopenTab\"}"), "reopens the closed tab");
     Expect(Has("example.org/other") && !Has("\"Third\""), "the last closed first");
     Expect(Key('T', 5, 0) == 1, "Ctrl+Shift+T reopens the one before");

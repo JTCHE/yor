@@ -32,7 +32,8 @@ mots de passe, cookies, historique ; par un fichier pour Firefox, Zen et les fav
 complet (animation, navigateur par défaut, ouverture à la connexion, import, favoris, thème), feuilles de confirmation (installer
 ou retirer une extension, quitter avec Ctrl+Q, téléchargements en cours, supprimer un espace, renommer un favori), police Inter
 fournie avec l'interface, Picture in Picture (en quittant l'onglet, par la commande, par site, avec les boutons d'Arc), synchro par un dossier partagé (espaces, onglets,
-réglages, raccourcis ; export et import des réglages), icônes des espaces, des onglets, des splits et des dossiers (emoji, symbole, image).
+réglages, raccourcis ; export et import des réglages), icônes des espaces, des onglets, des splits et des dossiers (emoji, symbole, image),
+page d'accueil (recherche, sites, fonds, salutation, astuces).
 
 Les dossiers dynamiques (Azure DevOps, Documents, GitHub, GitLab, Jira, RSS) ont le code, les plugins, les menus et les textes du Mac.
 `desktop/tests/livefolders_test.mjs` n'a pas encore été lancé dans le navigateur.
@@ -40,7 +41,7 @@ Les dossiers dynamiques (Azure DevOps, Documents, GitHub, GitLab, Jira, RSS) ont
 `scripts/package-linux.sh` en fait un dossier et une archive, avec un `install.sh` sans root ; `package_test` l'installe, le
 lance et l'enlève.
 
-Pas encore faits : la page d'accueil (« New tab opens » ▸ Home Page), Easels (plan :
+Pas encore faits : Easels (plan :
 [desktop-easels-plan.md](desktop-easels-plan.md)), tout Windows, mises à jour, paquets des distributions. Jamais essayé : un vrai film sur
 Netflix ou Disney+, ni la synchro avec un vrai Mac.
 
@@ -48,8 +49,11 @@ Netflix ou Disney+, ni la synchro avec un vrai Mac.
 
 ### Ce qui n'est qu'approché
 
-- Réglages : une page au-dessus de la fenêtre, pas une fenêtre à part. Les onglets sont ceux du Mac, avec les pages à gauche ; il manque encore des lignes, et
-  les onglets IA et Extensions. L'éditeur de thème est opaque.
+- Réglages : une page au-dessus de la fenêtre, pas une fenêtre à part. Les onglets sont ceux du Mac, avec les pages à gauche ; la recherche (Ctrl+F) ne trouve
+  que les lignes qui existent ici. Il manque les onglets IA et Extensions, la page Previews, et les lignes sans effet hors du Mac ou qui demandent le moteur (taille des
+  onglets, couleurs, coins, sites sombres, DNS, traduction, mémoire…). « Click beside the Library closes it » retient aussi le clic droit. L'éditeur de thème est opaque.
+- Page d'accueil : sans la lumière qui court autour de la recherche à l'arrivée, ni la dictée, ni le fond d'écran du bureau.
+  « Open a tab or file » ne propose que les onglets, et « Try It for a Week » manque : les deux demandent du C++ dans le moteur.
 - Fond : sans la transparence du bureau. Sans compositeur, la fenêtre a un bord de 4 px.
 - Téléchargements : pas d'animation d'envol, pas de glisser vers le bureau, icônes de fichier au lieu de vignettes.
 - Synchro : le Mac doit choisir le même dossier (« Use a Folder… »). L'iPhone ne lit qu'iCloud : il ne voit pas ce dossier.
@@ -100,7 +104,7 @@ Netflix ou Disney+, ni la synchro avec un vrai Mac.
   installer depuis les réglages. Pas de carte d'aperçu d'une pull request.
   `scripts/test-desktop-plugins.sh` lance sur ce moteur les tests des plugins écrits pour le Mac.
 - Moteurs de recherche : pas de lien de session Kagi.
-- Fenêtres : pas de « Move to… » dans une Blank Window, pas d'onglet détaché en le glissant dehors ; le plein écran n'est pas
+- Fenêtres : pas d'onglet détaché en le glissant dehors ; le plein écran n'est pas
   retrouvé. Sous Wayland, le bureau place les fenêtres lui-même. Les pop-ups sont ceux de Chrome.
 
 Des tests propres à macOS (CoreGraphics, ImageIO, SQLite3, JavaScriptCore, `assetutil`) sont exclus hors Mac : le code

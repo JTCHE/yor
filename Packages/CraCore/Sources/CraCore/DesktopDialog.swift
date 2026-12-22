@@ -18,6 +18,14 @@ public struct DesktopDialog: Equatable, Sendable {
     /// What an empty field shows.
     public var placeholder: String?
     public var requiresInput: Bool
+    /// A second field under it, with their labels: a site's name and address. Then nothing typed is fine.
+    public var address: Address?
+    public struct Address: Encodable, Equatable, Sendable {
+        public var value: String
+        /// Shown in the empty name and address.
+        public var hints = ["Optional", "example.com"]
+        public var labels = ["Name", "URL"]
+    }
     /// How long the default button stays off.
     public var holds: TimeInterval
     /// Space over the content, the message or box, the field and the buttons.
@@ -77,6 +85,23 @@ public struct DesktopDialog: Equatable, Sendable {
         .init(title: TabRenameDialog.title, actions: TabRenameDialog.actions, icon: .none, input: name, top: 54.5, inputSpacing: 24, buttonSpacing: 21.5)
     }
 
+    /// MainWindowController.showRenameSpaceDialog.
+    public static func renameSpace(_ name: String) -> DesktopDialog {
+        .init(title: SpaceRenameDialog.title(name), actions: SpaceRenameDialog.actions, icon: .none, input: name, requiresInput: true,
+              top: 54.5, inputSpacing: 24, buttonSpacing: 21.5)
+    }
+
+    /// RiseHomeView.siteSheet: Add Website…, and a card's Edit….
+    public static let addWebsite = website("Add a Website", "It shows in the row of sites under the search.", button: "Add", name: "", url: "")
+    public static func editWebsite(name: String, url: String) -> DesktopDialog {
+        website("Edit “\(name)”", "The card opens this address.", button: "Save", name: name, url: url)
+    }
+    private static func website(_ title: String, _ message: String, button: String, name: String, url: String) -> DesktopDialog {
+        var dialog = DesktopDialog(title: title, message: message, actions: [DialogAction(button), .cancel], icon: .none, input: name, buttonSpacing: 30)
+        dialog.address = Address(value: url)
+        return dialog
+    }
+
     /// ProfilesPane.rename.
     public static func renameProfile(_ name: String) -> DesktopDialog {
         .init(title: "Rename your Profile", message: "This won’t affect the names of any of the Spaces associated with this Profile.",
@@ -128,6 +153,7 @@ public struct DesktopDialog: Equatable, Sendable {
         public var input: String?
         public var placeholder: String?
         public var requiresInput: Bool
+        public var address: Address?
         public var held: Bool
         public var spacing: [Double]
         public var width: Double
@@ -139,7 +165,7 @@ public struct DesktopDialog: Equatable, Sendable {
     public func look(held: Bool) -> Look {
         let leading = actions.leadingOrder
         return Look(title: title, message: message, heading: heading, lines: lines.map { .init(line: $0.line, details: $0.details) }, icon: icon, picture: picture,
-                    input: input, placeholder: placeholder, requiresInput: requiresInput, held: held, spacing: [top, messageSpacing, inputSpacing, buttonSpacing], width: width, outset: buttonOutset,
+                    input: input, placeholder: placeholder, requiresInput: requiresInput, address: address, held: held, spacing: [top, messageSpacing, inputSpacing, buttonSpacing], width: width, outset: buttonOutset,
                     buttons: (leading + actions.trailingOrder).map { n in
             let button = actions.buttons[n]
             let style = switch button.role {

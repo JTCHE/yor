@@ -35,6 +35,8 @@ struct LibraryState: Encodable {
     var canClear: Bool
     var media: MediaState?
     var boosts: [DesktopBoosts.Row]?
+    /// A left press on the page beside leaves it.
+    var besideLeaves: Bool?
 }
 
 extension LibraryPage: @retroactive Encodable {}
@@ -78,7 +80,9 @@ extension Shell {
                      prompt: page.searchPrompt, query: library.query, hasFilter: library.hasFilter, filterActive: library.filterActive,
                      filter: questions.map { .init(title: page == .archive ? "Filter Archived Tabs" : "Filter Downloads…", questions: $0) },
                      days: days, more: more, empty: empty.map { .init(title: $0.title, detail: $0.detail) }, canClear: !store.archive.isEmpty,
-                     media: mediaState(files, now: now), boosts: boosts)
+                     media: mediaState(files, now: now), boosts: boosts,
+                     besideLeaves: LibraryClickBeside.leaves(setting: store.settings.libraryClickBesideCloses, libraryOpen: true, button: .left, control: false, place: .page,
+                                                             sheetOrMenuOpen: false, commandBarOpen: false, broughtCraForward: false) ? true : nil)
     }
 
     var libraryDownloads: [DownloadList.Listed] { downloads.library(query: library.query, fileExists: Self.onDisk) }

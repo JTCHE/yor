@@ -4,7 +4,7 @@ import Foundation
 /// the desktop app does is listed: a switch with no effect would be a lie.
 public enum DesktopSettings {
     public enum Page: String, CaseIterable, Codable, Sendable {
-        case sync, general, profiles, pages, commandBar, behavior, newTabs, views, shortcuts, about, privacy
+        case sync, general, profiles, addressBar, sidebar, pages, commandBar, behavior, newTabs, views, shortcuts, about, privacy
 
         /// The tab it is, or is listed in.
         public var tab: SettingsTab {
@@ -12,7 +12,7 @@ public enum DesktopSettings {
             case .sync: .sync
             case .general: .general
             case .profiles: .profiles
-            case .pages, .commandBar: .design
+            case .addressBar, .sidebar, .pages, .commandBar: .design
             case .behavior, .newTabs, .views: .tabs
             case .shortcuts: .shortcuts
             case .about: .system
@@ -23,15 +23,13 @@ public enum DesktopSettings {
         public var title: String {
             switch self {
             case .sync, .general, .profiles: tab.title
-            case .about: SettingsPage.about.title
-            case .pages: SettingsPage.pages.title
-            case .commandBar: SettingsPage.commandBar.title
-            case .behavior: SettingsPage.behavior.title
-            case .newTabs: SettingsPage.newTabs.title
-            case .views: SettingsPage.views.title
+            case .addressBar, .sidebar, .pages, .about, .commandBar, .behavior, .newTabs, .views: listed?.title ?? tab.title
             case .privacy, .shortcuts: tab.title
             }
         }
+
+        /// The Mac's page of that name, for one listed in a tab.
+        public var listed: SettingsPage? { SettingsPage(rawValue: rawValue) }
     }
 
     /// The tabs there are, in the Mac's order, each with its pages down the left; a tab that is one page lists none.
@@ -44,9 +42,10 @@ public enum DesktopSettings {
         /// What a press on the tab opens.
         public var first: Page
     }
-    public static func tabs(fullName: String = "") -> [Tab] {
+    /// `toolbar`: the address is in one. Design ▸ Address bar has nothing without.
+    public static func tabs(fullName: String = "", toolbar: Bool = false) -> [Tab] {
         SettingsTab.allCases.compactMap { tab in
-            let pages = Page.allCases.filter { $0.tab == tab }
+            let pages = Page.allCases.filter { $0.tab == tab && ($0 != .addressBar || toolbar) }
             return pages.first.map { .init(id: tab.rawValue, title: tab.title(fullName: fullName), pages: tab.pages.isEmpty ? [] : pages.map { .init(id: $0, title: $0.title) }, first: $0) }
         }
     }
@@ -95,6 +94,8 @@ public enum DesktopSettings {
         public var pictures: Bool?
         /// A field to type in, and what it shows empty.
         public var placeholder: String?
+        /// A slider's ends.
+        public var range: [Int]?
     }
 
     public struct Section: Codable, Equatable, Sendable {
@@ -149,9 +150,12 @@ public enum DesktopSettings {
                 }
                 if id == "autoPictureInPictureOnSpaceSwitch", !settings.autoPictureInPicture { return nil }
                 if id == "adBlockingLevel", !settings.blocksAdsAndTrackers { return nil }
+                if id == "sidebarCloseDirection", !settings.followSidebarOrderOnClose { return nil }
+                if id == "toolbarShowsFullURL", !SettingsGate.toolbarFullURL.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 if id == "peekInEveryTab", !SettingsGate.peekInEveryTab.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 return control(id)?.row(id, settings)
-            }, footnote: ids == ["addressBarPlacement"] ? toolbarKeys.map { "\($0) switches it too." } : nil,
+            }, footnote: ids == ["addressBarPlacement"] ? toolbarKeys.map { "\($0) switches it too." }
+                : ids == ["newTabOpens"] && settings.newTabOpens != .webPage ? "Right-click the Home Page to add your own sites." : nil,
                buttons: page == .about ? [Option(value: "moreSettings", title: "More Settings…")] : nil)
         }
     }
@@ -170,11 +174,14 @@ public enum DesktopSettings {
                          ("Browsing", ["defaultBrowser", "searchEngine"]), ("When Cra opens", ["openAtLogin", "restoreWindows", "startOnNewTab"])]
         case .about: [("Opening and quitting", ["warnBeforeQuitting"])]
         case .pages: [(nil, ["boostsEnabled"])]
+        case .addressBar: [(nil, ["toolbarShowsFullURL"])]
+        case .sidebar: [(nil, ["spaceHeader", "floatingSidebarOutline", "revealHiddenSidebarAtOnce", "libraryClickBesideCloses"]), ("Favorites", ["favoritesPerRow", "stretchLastFavoritesRow"]),
+                        ("Folders", ["folderCards", "showLoadedTabsInClosedFolders"])]
         case .commandBar: [(nil, ["commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"])]
-        case .behavior: [(nil, ["reuseExistingTabs", "followSidebarOrderOnClose", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection",
-                                "recentTabsInCurrentSpace", "resetPinnedTabsOnLaunch"]),
+        case .behavior: [(nil, ["reuseExistingTabs", "sharedFavorites", "autoArchiveToast", "followSidebarOrderOnClose", "sidebarCloseDirection", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection",
+                                "recentTabsInCurrentSpace", "resetPinnedTabsOnLaunch", "loadPinnedTabsOnLaunch", "renamedPinnedTabsShowPage"]),
                          ("Videos", ["autoPictureInPicture", "autoPictureInPictureOnSpaceSwitch"])]
-        case .newTabs: [(nil, ["newTabsAtTop", "newFoldersAtTop", "linksStayInPinnedFolders"])]
+        case .newTabs: [(nil, ["newTabsAtTop", "newFoldersAtTop", "newTabButtonAtTop", "backgroundTabsBelowCurrent", "groupCommandClickedLinks", "linksStayInPinnedFolders"])]
         case .views: [("Little Window", ["littleWindowOnOptionCommandClick", "openExternalLinksInLittleWindow", "littleWindowArchiveAfter"]),
                       ("Peek", ["peekOnShiftClick", "peekLinksToOtherSites", "peekInEveryTab", "peekExpandInSourceTab", "peekClosesOnBack"]),
                       ("Split View", ["splitMorePanes", "splitGrid", "splitStacks"])]
@@ -194,10 +201,11 @@ public enum DesktopSettings {
         var explain: ((AppSettings) -> String)?
         var write: (inout AppSettings, String) -> Bool
         var placeholder: String?
+        var range: [Int]?
 
         func row(_ id: String, _ settings: AppSettings) -> Row {
             Row(id: id, title: title, detail: explain?(settings) ?? detail, value: read(settings), options: options,
-                pictures: options?.contains { $0.detail != nil } == true ? true : nil, placeholder: placeholder)
+                pictures: options?.contains { $0.detail != nil } == true ? true : nil, placeholder: placeholder, range: range)
         }
 
         static func toggle(_ title: String, _ detail: String, _ path: WritableKeyPath<AppSettings, Bool>) -> Control {
@@ -230,6 +238,36 @@ public enum DesktopSettings {
                   { String($0.commandBarRows) }) { $0.commandBarRows = Int($1) ?? $0.commandBarRows }
         case "commandBarCurrentSpaceOnly": .toggle("Only this space’s tabs", "Find open tabs in this space only.", \.commandBarCurrentSpaceOnly)
         case "boostsEnabled": .toggle("Enable Boosts on websites you visit", "", \.boostsEnabled)
+        case "toolbarShowsFullURL": .toggle("Show full URL", "The toolbar shows the whole address, not only the site.", \.toolbarShowsFullURL)
+        case "spaceHeader":
+            .menu("Space header", "When the space’s name shows above your tabs.", SpaceHeaderChoice.allCases.map { .init(value: $0.rawValue, title: $0.title) },
+                  { SpaceHeaderChoice($0).rawValue }) { settings, value in SpaceHeaderChoice(rawValue: value).map { settings = $0.applied(to: settings) } }
+        case "floatingSidebarOutline": .toggle("Floating sidebar outline", "A thin white edge on the floating sidebar in dark mode.", \.floatingSidebarOutline)
+        case "revealHiddenSidebarAtOnce":
+            .toggle("Show the hidden sidebar without waiting", "The hidden sidebar slides out without Arc’s short pause.", \.revealHiddenSidebarAtOnce)
+        case "libraryClickBesideCloses": .toggle("Click beside the Library closes it", "Clicking the page beside the open Library closes it.", \.libraryClickBesideCloses)
+        case "favoritesPerRow":
+            Control(title: "Favorites per row", detail: "How many favorites sit side by side.", read: { String(FavoritesLayout.clampedPerRow($0.favoritesPerRow)) }, write: { settings, value in
+                guard let n = Int(value) else { return false }
+                settings.favoritesPerRow = FavoritesLayout.clampedPerRow(n)
+                return true
+            }, range: [FavoritesLayout.perRowRange.lowerBound, FavoritesLayout.perRowRange.upperBound])
+        case "stretchLastFavoritesRow": .toggle("Stretch the last row of favorites", "A short last row of favorites fills the width.", \.stretchLastFavoritesRow)
+        case "folderCards": .toggle("Open folders on cards", "An open folder sits on a colored card, as in Dia.", \.folderCards)
+        case "showLoadedTabsInClosedFolders": .toggle("Show loaded tabs in closed folders", "A closed folder keeps its loaded tabs in sight.", \.showLoadedTabsInClosedFolders)
+        // The shell moves the favorites as it turns (SidebarStore.setFavoritesShared).
+        case "sharedFavorites": .toggle("Share Favorites across Spaces", "Spaces on the same profile share their Favorites.", \.sharedFavorites)
+        case "autoArchiveToast": .toggle("Show a toast when tabs are archived", "A toast says how many tabs were archived.", \.autoArchiveToast)
+        case "sidebarCloseDirection":
+            .menu("Prefer the tab", "", [.init(value: CloseSuccessor.Direction.above.rawValue, title: "Above"), .init(value: CloseSuccessor.Direction.below.rawValue, title: "Below")],
+                  { $0.sidebarCloseDirection.rawValue }) { settings, value in CloseSuccessor.Direction(rawValue: value).map { settings.sidebarCloseDirection = $0 } }
+        case "loadPinnedTabsOnLaunch": .toggle("Load pinned tabs when Cra opens", "Pinned tabs load in the background when Cra opens.", \.loadPinnedTabsOnLaunch)
+        case "renamedPinnedTabsShowPage":
+            .toggle("Renamed pinned tabs show the page you’re on", "A renamed pinned tab shows the page’s title once you browse away.", \.renamedPinnedTabsShowPage)
+        case "newTabButtonAtTop": .toggle("New Tab button above tabs", "The + New Tab row sits at the top of the tab list.", \.newTabButtonAtTop)
+        case "backgroundTabsBelowCurrent":
+            .toggle("Open background tabs below the current tab", "Ctrl-clicked links open below the tab you’re reading.", \.backgroundTabsBelowCurrent)
+        case "groupCommandClickedLinks": .toggle("Group links you Ctrl-click", "Ctrl-clicking a link puts both tabs in a folder.", \.groupCommandClickedLinks)
         case "splitMorePanes":
             .toggle("More than four panes in a split", "Up to \(SplitPaneLimit.more) panes in a split, not Arc’s four.", \.splitMorePanes)
         case "blocksAdsAndTrackers":
@@ -283,11 +321,12 @@ public enum DesktopSettings {
         case "addressBarPlacement":
             .menu("Address bar", "", AddressBarPlacement.allCases.map { .init(value: $0.rawValue, title: $0.title, detail: $0.detail, label: "\($0.title): the address bar \($0.detail.lowercased())") },
                   { $0.addressBarPlacement.rawValue }) { settings, value in AddressBarPlacement(rawValue: value).map { settings.addressBarPlacement = $0 } }
-        // GeneralPage.swift's NewTabOpensTile. The home page isn't here yet.
+        // GeneralPage.swift's NewTabOpensTile.
         case "newTabOpens":
             .menu("New tab opens", "", [.init(value: NewTabOpens.commandBar.rawValue, title: "Command Bar", detail: "Over the page, as in Arc", label: "Command Bar: Ctrl+T opens the command bar over the page"),
+                                        .init(value: NewTabOpens.homePage.rawValue, title: "Home Page", detail: "A New Tab with search, as in Dia", label: "Home Page: Ctrl+T opens a New Tab with the home page"),
                                         .init(value: NewTabOpens.webPage.rawValue, title: "Web Page", detail: "A page or an extension’s", label: "Web Page: Ctrl+T opens a new tab with your page")],
-                  { $0.newTabOpens == .webPage ? NewTabOpens.webPage.rawValue : NewTabOpens.commandBar.rawValue }) { settings, value in NewTabOpens(rawValue: value).map { settings.newTabOpens = $0 } }
+                  { $0.newTabOpens.rawValue }) { settings, value in NewTabOpens(rawValue: value).map { settings.newTabOpens = $0 } }
         case "newTabPageAddress":
             Control(title: "Web page", detail: "Leave it empty for an extension’s new tab page.", read: \.newTabPageAddress, write: { $0.newTabPageAddress = $1; return true }, placeholder: NewTabPage.chromeNewTab)
         case "restoreWindows": .toggle("Restore windows from the last session", "Reopen every window you had open when you quit.", \.restoreWindows)

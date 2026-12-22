@@ -2,6 +2,7 @@
   import type { Command, SettingRow, SettingsState, ShortcutRow } from "./host";
   import BlockLists from "./BlockLists.svelte";
   import Icon from "./Icon.svelte";
+  import { moves } from "./motion";
   import Profiles from "./Profiles.svelte";
   import SearchEngines from "./SearchEngines.svelte";
   import SettingsArt from "./SettingsArt.svelte";
@@ -49,6 +50,36 @@
     send({ do: "setSetting", title: row.id, url });
   }
   const focus = (node: HTMLElement): void => { node.focus(); };
+
+  // The search [SettingsSearchField]: its field takes the tabs' place, and what it finds the page's.
+  let searching = $state(false);
+  let sought = $state("");
+  let selection = $state(0);
+  const found = $derived(settings.found ?? []);
+  const seek = (text: string) => { sought = text; selection = 0; send({ do: "settingsSearch", title: text }); };
+  function endSearch() { if (sought) seek(""); searching = false; }
+  function pickFound(n: number) { if (!found[n]) return; send({ do: "settingsSearch", title: sought, n }); searching = false; sought = ""; }
+  function searchKey(event: KeyboardEvent) {
+    if (event.isComposing || !["ArrowDown", "ArrowUp", "Enter", "Escape"].includes(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.key === "Escape") endSearch();
+    else if (event.key === "Enter") pickFound(Math.min(selection, found.length - 1));
+    else if (found.length) selection = Math.max(0, Math.min(found.length - 1, selection + (event.key === "ArrowDown" ? 1 : -1)));
+  }
+  /** Lit for 1.6 s, in the middle of its page. */
+  let lit = $state<string>();
+  let body = $state<HTMLElement>();
+  let last: number | undefined;
+  $effect(() => {
+    const at = settings.lit;
+    if (!at || at.n === last) return;
+    last = at.n;
+    lit = at.row;
+    body?.querySelector(`[data-row="${CSS.escape(at.row)}"]`)?.scrollIntoView?.({ block: "center", behavior: moves() ? "smooth" : "auto" });
+    const over = setTimeout(() => (lit = undefined), 1600);
+    return () => clearTimeout(over);
+  });
 </script>
 
 {#snippet cards()}
@@ -57,11 +88,11 @@
       <div class="card">
         {#each section.rows as r (r.id)}
           {#if r.pictures}
-            <div class="pictures" role="radiogroup" aria-label={r.title}>{#each r.options ?? [] as o (o.value)}
+            <div class={["pictures", { lit: lit === r.id }]} data-row={r.id} role="radiogroup" aria-label={r.title}>{#each r.options ?? [] as o (o.value)}
               <button role="radio" aria-checked={o.value === r.value} aria-label={o.label} onclick={() => send({ do: "setSetting", title: r.id, url: o.value })}><i><SettingsArt name={o.value} /></i><b>{o.title}</b><small>{o.detail}</small></button>
             {/each}</div>
           {:else}
-          <svelte:element this={r.button || r.buttons || r.note !== undefined ? "div" : "label"} class="setting">
+          <svelte:element this={r.button || r.buttons || r.note !== undefined ? "div" : "label"} class={["setting", { lit: lit === r.id }]} data-row={r.id}>
             <span><b class={{ dim: r.note !== undefined, failed: r.failed }}>{r.title}</b>{#if r.detail}<small>{r.detail}</small>{/if}</span>
             {#if r.button}<button class="plain" aria-label="{r.title}: {r.button}" disabled={r.busy} onclick={() => send({ do: "setSetting", title: r.id, url: "" })}>{r.button}</button>
             {:else if r.buttons}{#each r.buttons as b (b.value)}<button class="plain" aria-label="{r.title}: {b.title}" disabled={r.busy} onclick={() => send({ do: "setSetting", title: b.value, url: "" })}>{b.title}</button>{/each}
@@ -70,6 +101,8 @@
               <!-- A segmented picker, as on the Mac. -->
               <span class="segments" role="radiogroup" aria-label={r.title}>{#each r.options as o (o.value)}<button role="radio" aria-checked={o.value === r.value} onclick={() => send({ do: "setSetting", title: r.id, url: o.value })}>{o.title}</button>{/each}</span>
             {:else if r.placeholder !== undefined}<input class="field" value={r.value} placeholder={r.placeholder} aria-label={r.title} spellcheck="false" autocomplete="off" onchange={(e) => send({ do: "setSetting", title: r.id, url: e.currentTarget.value })} />
+            {:else if r.range}<!-- [SettingsPointsSlider] -->
+              <input type="range" min={r.range[0]} max={r.range[1]} value={r.value} aria-label={r.title} oninput={(e) => send({ do: "setSetting", title: r.id, url: e.currentTarget.value })} /><output>{r.value}</output>
             {:else if r.options}
               <select value={r.value} aria-label={r.title} disabled={r.busy} onchange={(e) => choose(e.currentTarget, r)}>{#each r.options as o (o.value)}{#if o.rule}<hr />{/if}<option value={o.value}>{o.title}</option>{/each}</select>
             {:else}<input type="checkbox" role="switch" checked={r.value === "on"} disabled={r.busy} onchange={(e) => send({ do: "setSetting", title: r.id, url: e.currentTarget.checked ? "on" : "off" })} />{/if}
@@ -84,17 +117,31 @@
 {/snippet}
 
 <!-- On the window: a field that goes leaves the keyboard to nothing. -->
-<svelte:window onkeydown={(e) => { if (e.key === "Escape" && !e.defaultPrevented) close(); }} />
+<svelte:window onkeydowncapture={(e) => { if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "f") { e.preventDefault(); e.stopPropagation(); searching = true; } }} onkeydown={(e) => { if (e.key === "Escape" && !e.defaultPrevented) close(); }} />
 <div class="veil" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) close(); }}>
   <div class="window" role="dialog" aria-label="Settings" tabindex="-1" {@attach focus}>
     <button class="shut" aria-label="Close Settings" onclick={close}><Icon name="close" size={13} line={1.7} /></button>
+    <button class={["find", { on: searching }]} title="Search Settings (Ctrl+F)" aria-label="Search Settings" onclick={() => (searching ? endSearch() : (searching = true))}><Icon name="search" size={14} line={1.5} /></button>
+    {#if searching}
+      <div class="tabs"><label class="seek"><Icon name="search" size={13} /><input value={sought} {@attach focus} oninput={(e) => seek(e.currentTarget.value)} onkeydown={searchKey} placeholder="Search every setting" aria-label="Search every setting" spellcheck="false" autocomplete="off" />
+        {#if sought}<button aria-label="Clear" onclick={(e) => { seek(""); e.currentTarget.parentElement?.querySelector("input")?.focus(); }}><Icon name="close" size={9} line={1.6} /></button>{/if}</label></div>
+    {:else}
     <div class="tabs" role="tablist">
       {#each settings.tabs as t (t.id)}
         <button role="tab" aria-label={t.title} aria-selected={t.id === settings.tab} onclick={() => go(t.first)}><svg width="21" height="24" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d={glyphs[t.id]} /></svg>{t.title}</button>
       {/each}
     </div>
-    <strong>{tab.title}</strong>
-    <div class="halves">
+    {/if}
+    <strong>{searching ? "Search Settings" : tab.title}</strong>
+    <div class="halves" bind:this={body}>
+    {#if searching}
+      {#if !sought.trim()}<p class="none">Type what you’re looking for: a setting, a switch or a tab.</p>
+      {:else if settings.found && !found.length}<p class="none">No settings match “{sought}”.</p>
+      {:else}<div class="found" role="listbox" aria-label="Search Settings">{#each found as f, i (`${f.trail} ${f.title}`)}
+        <button role="option" aria-selected={i === selection} {@attach i === selection ? (node) => node.scrollIntoView?.({ block: "nearest" }) : undefined} onclick={() => pickFound(i)}>
+          <svg width="16" height="18" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d={glyphs[f.tab]} /></svg><span>{f.title}<small>{f.trail}</small>{#if f.detail}<small>{f.detail}</small>{/if}</span></button>
+      {/each}</div>{/if}
+    {:else}
     {#if tab.pages.length}
       <nav aria-label={tab.title}>
         {#each tab.pages as p (p.id)}
@@ -142,6 +189,7 @@
         {@render cards()}
       </div>
     {/if}
+    {/if}
     </div>
     {#if settings.blockLists}<BlockLists lists={settings.blockLists} {send} />{/if}
   </div>
@@ -160,6 +208,22 @@
   .tabs svg { height: 24px; }
   .tabs [aria-selected=true] { color: var(--accent); background: light-dark(#fff, rgb(255 255 255 / 0.1)); box-shadow: inset 0 0 0 1px light-dark(#fff, rgb(255 255 255 / 0.12)), 0 2px 12px light-dark(rgb(0 0 0 / 0.12), transparent); }
   strong { position: absolute; top: 0; left: 0; right: 0; font-weight: 700; line-height: 28px; text-align: center; color: var(--dim); pointer-events: none; }
+  .find { position: absolute; right: 8px; top: 0; z-index: 1; display: grid; place-items: center; width: 28px; height: 28px; color: var(--dim); }
+  .find.on { color: var(--accent); }
+  .seek { display: flex; align-items: center; gap: 6px; box-sizing: border-box; width: 360px; height: 30px; margin-top: 8px; padding: 0 10px; border-radius: 7px; color: var(--dim); background: light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.05)); box-shadow: inset 0 0 0 1px var(--line); }
+  .seek input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: light-dark(#000, #fff); font: 13px var(--font); user-select: text; }
+  .tabs .seek button { flex: none; display: grid; place-items: center; min-width: 0; width: 14px; height: 14px; padding: 0; border-radius: 50%; color: light-dark(#fff, #282828); background: var(--dim); }
+  .none { flex: 1; margin: 40px 0 0; font-size: 13px; text-align: center; }
+  .found { flex: 1; min-width: 0; overflow-y: auto; padding: 20px 54px; }
+  .found button { display: flex; align-items: flex-start; gap: 10px; box-sizing: border-box; width: 100%; margin-bottom: 2px; padding: 7px 10px; border-radius: 5.5px; text-align: left; }
+  .found svg { flex: none; margin: 0 3px; color: var(--accent); }
+  .found small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+  .found button:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  .found [aria-selected=true] { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+  .setting, .pictures { border-radius: 5.5px; transition: background-color 0.6s ease-out; }
+  .lit { background-color: color-mix(in srgb, var(--accent) 18%, transparent); transition-duration: 0.15s; }
+  input[type=range] { width: 120px; accent-color: var(--accent); }
+  output { width: 24px; font-size: 11px; font-variant-numeric: tabular-nums; text-align: right; color: var(--dim); }
   .halves { flex: 1; min-height: 0; display: flex; }
   nav { flex: none; display: flex; flex-direction: column; gap: 2px; width: 179px; padding: 16px 10px 0; border-right: 1px solid light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.08)); }
   nav button { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 7px; color: var(--dim); }

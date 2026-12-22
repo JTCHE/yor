@@ -9,6 +9,8 @@ export interface Row {
   liveIcon?: string; subtitle?: string;
   /** Its own icon, a PNG in base64; `inked`: black, light in a dark space. */
   icon?: string; inked?: boolean;
+  /** A New Tab: the Cra mark is its icon. */
+  mark?: boolean;
   /** A split, its panes the children; `named`: it shows its own name or icon in their place. */
   split?: { vertical: boolean; named: boolean; name?: string; emoji?: string; symbol?: string; full: boolean };
   /** A folder's glyph: "folder:star" (Arc's own), an SF Symbol's name or "emoji:🌱". */
@@ -30,7 +32,11 @@ export interface Space extends IconOf {
   profile?: string;
   favoritesList: string; pinnedList: string; todayList: string; favorites: Row[]; pinned: Row[]; today: Row[];
   liveFolders?: LiveMenuRow[];
+  menu?: SpaceMenuState; headerHidden?: boolean;
 }
+/** The rows of the space's menu wherever it opens (Shell+SpaceMenu.swift), and its Search Engine: `engine`, or `usual`. */
+export interface SpaceMenuState { header: string[][]; dock: string[][]; library: string[][]; usual: string; engine?: string; engines: { keyword: string; name: string }[] }
+export interface MoveTarget extends IconOf { id: string; title: string }
 export interface Profile { id?: string; name: string }
 /** Create a new Profile, or with `change` the space's. `note`: the line under the name, its middle bold. */
 export interface ProfileDialogState { change: boolean; space?: string; note: string[] }
@@ -46,6 +52,8 @@ export interface Bar {
 export interface SettingRow { id: string; title: string; detail: string; value: string; options?: { value: string; title: string; rule?: boolean; detail?: string; label?: string }[]; button?: string;
   /** Its options are pictures; or it is a field, with what it shows empty. */
   pictures?: boolean; placeholder?: string;
+  /** A slider's ends. */
+  range?: number[];
   buttons?: { value: string; title: string }[]; busy?: boolean;
   /** A row that only tells something, and in red. */
   note?: string; failed?: boolean }
@@ -83,6 +91,8 @@ export interface LibraryState {
   page: LibraryPage; pages: { id: LibraryPage; title: string }[]; fromHidden: boolean; prompt: string; query: string; hasFilter: boolean; filterActive: boolean;
   filter?: { title: string; questions: { title: string; chips: { id: string; label: string; on: boolean }[] }[] };
   days: { day: string; rows: LibraryRow[] }[]; more: boolean; empty?: { title: string; detail?: string }; canClear: boolean; media?: MediaState; boosts?: BoostRow[];
+  /** A left press on the page beside leaves it. */
+  besideLeaves?: boolean;
 }
 export interface EnginesState {
   list: { id: string; name: string; keyword: string; address: string }[];
@@ -112,7 +122,10 @@ export interface ImportState {
 }
 /** Settings ▸ Profiles: `chosen` is the one whose cards the sections are; none: Default. */
 export interface ProfilesState { intro: string; list: { id?: string; name: string; count: string }[]; chosen?: string; canDelete: boolean; pages: { title: string; symbol: string; colour: string; url: string }[] }
+export interface FoundSetting { tab: string; title: string; trail: string; detail: string; page: string; row?: string }
 export interface SettingsState {
+  /** What the search finds, once something is typed; and the row a pick went to, lit for a moment. */
+  found?: FoundSetting[]; lit?: { row: string; n: number };
   /** Block lists ▸ Advanced…, while it is open. */
   blockLists?: BlockListsState;
   engines?: EnginesState; profiles?: ProfilesState;
@@ -138,6 +151,7 @@ export interface ShellState {
   ring?: string;
   /** Goes up as the open tab's row is to be brought into sight. */
   reveals: number;
+  home?: HomeState;
   bar?: Bar; toast?: { n: number; text: string; tab?: string }; renaming?: string; makingSpace: boolean; settings?: SettingsState; importing?: ImportState; dialog?: DialogState; switcher?: SwitcherState; theme?: ThemeEditorState; permission?: PermissionState; downloads: { progress?: number; rows?: Download[] };
   /** SVG, by live folder plugin. */
   pluginIcons?: Record<string, string>;
@@ -156,6 +170,33 @@ export interface ShellState {
   /** Goes up with each Expand: the page swells and settles. */
   pops: number;
   back: boolean; forward: boolean; loading: boolean;
+  /** Hide Space Header, with one space: its icon goes too. */
+  hidesDock?: boolean;
+  /** Folders are cards, and called groups. */
+  cards?: boolean;
+  /** Where a Blank Window's tabs can move. */
+  moveTo?: MoveTarget[];
+  /** The + New Tab row is under the tabs. */
+  newTabBelow?: boolean;
+  /** Past Arc's four; and a short last row fills the width. */
+  favoritesPerRow?: number; stretchesFavorites?: boolean;
+}
+/** The home page (Shell+Home.swift): places are x, y, width, height in the card. */
+export interface HomeRow { action?: string; title: string; on?: boolean; off?: boolean; indent?: boolean; under?: HomeRow[][] }
+export interface HomeSite { host: string; url: string; title: string; /** None: it doesn't fit. */ at?: number[] }
+export interface HomeState {
+  look: { light: boolean; card: string; veil?: string; mark: string[]; power: string; accent: string };
+  bar: number[]; sites: HomeSite[];
+  /** Goes up as the page plays in. */
+  plays: number;
+  /** The command bar is the page's own search. */
+  searching: boolean;
+  go: { title: string; on: boolean }; tabs: { id: string; title: string; url: string }[]; greeting?: string; space?: string; whatsNew?: { text: string; link: string };
+  /** The Default Browser bar; `press` and `close`: what its button and its × ask for. */
+  ask?: { text: string; button: string; press: string; close: string };
+  tip?: { keys: string[]; text: string }; menu: HomeRow[]; corner: HomeRow[];
+  /** `data`: a JPEG in base64, while asked for. */
+  background?: { kind: string; colors: string[]; file?: string; data?: string };
 }
 export interface Place { x: number; y: number; width: number; height: number }
 export interface BarItem { kind: "back" | "forward" | "reload" | "extension" | "toggleSidebar" | "sites" | "addSplit" | "options" | "close" | "none"; enabled: boolean; id?: string; onHover: boolean }
@@ -184,7 +225,10 @@ export interface Download { id: string; name: string; line: string; picture: "fi
 /** A sheet over the window (CraCore's DesktopDialog.Look); `spacing`: over the content, the message or box, the field, the buttons; `outset`: how far the buttons reach past the text. */
 export interface DialogState {
   title: string; message: string; heading?: string; lines: { line: string; details: string[] }[]; icon: "mark" | "application" | "extensionInstall" | "none"; picture?: string;
-  input?: string; placeholder?: string; requiresInput: boolean; held: boolean; spacing: [number, number, number, number]; width: number; outset: number;
+  input?: string; placeholder?: string; requiresInput: boolean;
+  /** A second field, for an address; the words shown in both while empty, and beside them. */
+  address?: { value: string; hints: string[]; labels: string[] };
+  held: boolean; spacing: [number, number, number, number]; width: number; outset: number;
   buttons: { n: number; title: string; key: string; style: "accent" | "destructive" | "secondary"; leading: boolean }[];
 }
 /** A page's request: `question` in the popover, `message` in the card; `symbol` is PermissionPrompt.symbol's. */
@@ -217,11 +261,15 @@ export type Command =
   | { do: "systemDark"; on: boolean }
   | { do: "permission"; n: number; on: boolean }
   /** The sheet's button `n`, with its field's text. */
-  | { do: "dialog"; n: number; title?: string }
+  | { do: "dialog"; n: number; title?: string; /** Its second field's. */ url?: string }
   /** A live folder's menu or buttons (Shell+LiveFolders.swift): `title` is a LiveMenuRow's action, "warning" or "status". */
   | { do: "liveFolder"; id: string; title: string; name?: string; url?: string }
+  /** `title` done on the home page (Shell+Home.swift). */
+  | { do: "home"; title: string; id?: string; url?: string; name?: string; path?: string; on?: boolean; n?: number; x?: number; y?: number; width?: number }
   /** Space `id` takes the profile `title`; none: Default. */
   | { do: "setProfile"; id: string; title?: string }
+  /** Space `id` searches with the engine whose keyword is `title`; none: the usual one. */
+  | { do: "spaceEngine"; id: string; title?: string }
   | { do: "newProfile"; title: string; ids: string[] }
   | { do: "profileDialog"; on: boolean; id?: string }
   | { do: "downloadsOpen" | "siteControls"; on: boolean }
@@ -238,6 +286,8 @@ export type Command =
   | { do: "theme"; title: string; n?: number; x?: number; y?: number; url?: string }
   | { do: "openSettings" | "resetShortcut"; title: string }
   | { do: "closeSettings" | "resetShortcuts" }
+  /** `title` is typed in Settings' search; `n`: that row of what it finds is picked. */
+  | { do: "settingsSearch"; title: string; n?: number }
   | { do: "setSetting" | "setShortcutPriority"; title: string; url: string }
   /** `n`: the key's code, `x`: its modifiers; neither leaves the command without keys. */
   | { do: "setShortcut"; title: string; n?: number; x?: number }

@@ -1,14 +1,16 @@
 <script lang="ts">
-  import type { Command } from "./host";
+  import type { Command, IconOf } from "./host";
+  import Favicon from "./Favicon.svelte";
   import Icon from "./Icon.svelte";
   import type { MenuItem } from "./menus";
   import PluginMark from "./PluginMark.svelte";
-  let { items, x, y, up = false, send, pick, close }: { items: MenuItem[]; x: number; y: number; up?: boolean; send: (c: Command) => void; pick: (icon: { id: string; at: string }) => void; /** `chosen`: by one of its rows. */ close: (chosen?: boolean) => void } = $props();
+  import SpaceIcon from "./SpaceIcon.svelte";
+  let { items, x, y, up = false, end = false, send, pick, close }: { items: MenuItem[]; x: number; y: number; up?: boolean; /** `x` is its right edge. */ end?: boolean; send: (c: Command) => void; pick: (icon: { id: string; at: string }) => void; /** `chosen`: by one of its rows. */ close: (chosen?: boolean) => void } = $props();
   /** The open submenus, outermost first. */
   let open = $state.raw<MenuItem[]>([]);
   function fit(node: HTMLElement): void {
     const box = node.getBoundingClientRect();
-    node.style.left = `${Math.max(6, Math.min(x, innerWidth - box.width - 6))}px`;
+    node.style.left = `${Math.max(6, Math.min(end ? x - box.width : x, innerWidth - box.width - 6))}px`;
     node.style.top = `${Math.max(6, Math.min(up ? y - box.height : y, innerHeight - box.height - 6))}px`;
     node.focus();
   }
@@ -29,16 +31,17 @@
   };
 </script>
 
+{#snippet mark(icon?: IconOf)}{#if icon && (icon.emoji || icon.symbol || icon.image)}<i class="space"><SpaceIcon {icon} size={13} picture={16} /></i>{/if}{/snippet}
 {#snippet rows(list: MenuItem[], depth: number)}
   {#each list as item}
     {#if item === "line"}<hr />
     {:else if item.under}
       <div class="sub" role="presentation" onpointerenter={() => (open = [...open.slice(0, depth), item])} onpointerleave={() => (open = open.slice(0, depth))}>
-        <button role="menuitem" onclick={() => (open = [...open.slice(0, depth), item])}>{#if item.mark}<PluginMark plugin={item.mark} size={16} />{/if}<span class="name">{item.title}</span><span class="turn"><Icon name="chevron" size={11} line={1.6} /></span></button>
+        <button role="menuitem" title={item.tip} onclick={() => (open = [...open.slice(0, depth), item])}>{#if item.mark}<PluginMark plugin={item.mark} size={16} />{/if}<span class="name">{item.title}</span><span class="turn"><Icon name="chevron" size={11} line={1.6} /></span></button>
         {#if open[depth] === item}<div class={["menu", "under", { long: !item.under.some((i) => i !== "line" && i.under) }]} role="menu" {@attach beside}>{@render rows(item.under, depth + 1)}</div>{/if}
       </div>
     {:else if item.note}<p>{item.title}</p>
-    {:else}<button role="menuitem" disabled={item.off} onclick={() => choose(item)}>{item.title}{#if item.on}<span class="on">✓</span>{/if}</button>{/if}
+    {:else}<button class={{ indent: item.indent }} role="menuitem" disabled={item.off} title={item.tip} onclick={() => choose(item)}>{#if item.page}<i class="space"><Favicon url={item.page} /></i>{/if}{@render mark(item.space)}{item.title}{#if item.on}<span class="on">✓</span>{/if}</button>{/if}
   {/each}
 {/snippet}
 
@@ -59,6 +62,9 @@
   button { display: flex; align-items: center; width: 100%; height: 24px; padding: 0 9px; border-radius: 5px; white-space: nowrap; }
   .name { flex: 1; }
   button > :global(.plugin) { margin-right: 6px; }
+  /* [SpaceMenuIcon] a 16 pt square. */
+  .space { display: grid; place-items: center; flex: none; width: 16px; height: 16px; margin-right: 6px; font-style: normal; }
+  .indent { padding-left: 25px; }
   .on { margin-left: auto; padding-left: 18px; }
   p { max-width: 320px; margin: 0; padding: 4px 9px; font-size: 11px; font-weight: 600; opacity: 0.5; }
   .turn { rotate: -90deg; margin-left: 18px; opacity: 0.7; }

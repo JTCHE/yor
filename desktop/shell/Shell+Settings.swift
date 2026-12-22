@@ -24,18 +24,32 @@ struct SettingsState: Encodable {
     var engines: EnginesState?
     var profiles: ProfilesState?
     var blockLists: BlockListsState?
+    /// What the search finds, once something is typed.
+    var found: [DesktopSettings.Found]?
+    /// The row a pick went to, lit for a moment: `n` is new each time.
+    var lit: Lit?
+    struct Lit: Encodable { var row: String; var n: Int }
 }
 
 extension Shell {
     var settingsState: SettingsState? {
         guard let page = settingsPage else { return nil }
-        return SettingsState(page: page, tab: page.tab.rawValue, tabs: DesktopSettings.tabs(fullName: store.settings.memberName ?? ""),
-                             sections: page == .profiles ? profileSections : DesktopSettings.sections(page, store.settings, listsInUse: page == .privacy ? BlockLists.shared.inUse : nil,
-                                                                toolbarKeys: bindings.action("toggleToolbar")?.primary.map { DesktopKeys.press(for: $0).display }, system: page == .general ? system : nil,
-                                                                browsers: page == .sync ? ImportSource.allCases.filter { !$0.kind.takesExportedFile && $0.isAvailable }.map(\.name) : [],
-                                                                sync: page == .sync ? syncState : nil), shortcuts: page == .shortcuts ? shortcutRows : nil,
+        return SettingsState(page: page, tab: page.tab.rawValue, tabs: DesktopSettings.tabs(fullName: store.settings.memberName ?? "", toolbar: store.settings.addressBarPlacement == .toolbar),
+                             sections: sections(page, store.settings), shortcuts: page == .shortcuts ? shortcutRows : nil,
                              priorities: page == .shortcuts ? ShortcutPriority.allCases.map { .init(id: $0, title: $0.title, subtitle: $0.subtitle) } : nil,
-                             engines: page == .profiles ? enginesState : nil, profiles: page == .profiles ? profilesState : nil, blockLists: blockListsState)
+                             engines: page == .profiles ? enginesState : nil, profiles: page == .profiles ? profilesState : nil, blockLists: blockListsState,
+                             found: settingsQuery.isEmpty ? nil : foundSettings, lit: settingsLit)
+    }
+
+    private func sections(_ page: DesktopSettings.Page, _ settings: AppSettings) -> [DesktopSettings.Section] {
+        page == .profiles ? profileSections : DesktopSettings.sections(page, settings, listsInUse: page == .privacy ? BlockLists.shared.inUse : nil,
+                                                                       toolbarKeys: bindings.action("toggleToolbar")?.primary.map { DesktopKeys.press(for: $0).display }, system: page == .general ? system : nil,
+                                                                       browsers: page == .sync ? ImportSource.allCases.filter { !$0.kind.takesExportedFile && $0.isAvailable }.map(\.name) : [],
+                                                                       sync: page == .sync ? syncState : nil)
+    }
+
+    private var foundSettings: [DesktopSettings.Found] {
+        DesktopSettings.search(settingsQuery, fullName: store.settings.memberName ?? "", all: { self.sections($0, DesktopSettings.unfolded(self.store.settings)) }, shown: { self.sections($0, self.store.settings) })
     }
 
     private var system: DesktopSettings.System {
@@ -77,7 +91,19 @@ extension Shell {
         case .openSettings:
             guard let page = DesktopSettings.Page(rawValue: command.title ?? DesktopSettings.Page.general.rawValue) else { return false }
             open(settings: page)
-        case .closeSettings: (settingsPage, engineProblem, engineWaiting, syncNotice) = (nil, nil, nil, nil)
+        // `title`: what is typed; with `n`, that row of what it finds is picked.
+        case .settingsSearch:
+            guard settingsPage != nil else { return false }
+            settingsQuery = command.title ?? ""
+            guard let n = command.n else { break }
+            let found = foundSettings
+            settingsQuery = ""
+            guard found.indices.contains(n) else { return false }
+            open(settings: found[n].page)
+            settingsLit = found[n].row.map { .init(row: $0, n: (settingsLit?.n ?? 0) + 1) }
+        case .closeSettings:
+            (settingsQuery, settingsLit) = ("", nil)
+            (settingsPage, engineProblem, engineWaiting, syncNotice) = (nil, nil, nil, nil)
         case .setSetting where settingsPage == .profiles: return set(profile: command)
         case .setSetting where command.title == "blockLists": showsBlockLists = true
         case .setSetting where command.title == "searchEngine": return pickEngine(command.url ?? "")
@@ -99,6 +125,10 @@ extension Shell {
         case .setSetting where command.title == DesktopSync.stop: shared.sync.disable()
         case .setSetting where command.title.flatMap(DesktopSync.Pick.init) != nil: if let what = command.title.flatMap(DesktopSync.Pick.init) { pick(what) }
         case .folderPicked: return picked(command)
+        // The favorites come together, or go back to their spaces.
+        case .setSetting where command.title == "sharedFavorites":
+            guard command.url == "on" || command.url == "off" else { return false }
+            store.setFavoritesShared(command.url == "on")
         case .setSetting:
             guard let id = command.title, let value = command.url, let changed = DesktopSettings.setting(id, to: value, in: store.settings) else { return false }
             store.settings = changed
