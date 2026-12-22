@@ -342,6 +342,8 @@ export interface ShellState {
   /** Help ▸ Essential Keyboard Shortcuts is open: its rows, with the keys there are here. */
   /** When the open tab's load began, in milliseconds since 1970. */
   loadingSince?: number;
+  /** To save power, the bar keeps still in a window behind the others. */
+  loadingStill?: boolean;
   easels?: EaselState[];
   /** A share link in the making: each picture is drawn at its size and given back. */
   easelShrink?: { n: number; pictures: { file: string; path: string; side: number }[] };

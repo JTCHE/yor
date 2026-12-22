@@ -126,3 +126,27 @@ Packages/CraCore/Sources/CraCore/DesktopWallpaper.swift	[Wallpaper][org.kde.imag
 Packages/CraCore/Sources/CraCore/DesktopWallpaper.swift	Image=	a key of the system's own file
 Packages/CraCore/Sources/CraCore/DesktopSettings.swift	GitHub Sponsors	a service's name
 Packages/CraCore/Sources/CraCore/DesktopSettings.swift	Ko-fi	a service's name
+desktop/shell/Shell+Performance.swift	perf: main thread blocked %@ ms	a log line
+desktop/shell/Shell+System.swift	a download is in progress	a log line
+desktop/shell/Shell+System.swift	a dialog is open	a log line
+desktop/shell/Shell+System.swift	a Little Window is open	a log line
+desktop/shell/Shell+System.swift	an incognito window is open	a log line
+desktop/shell/Shell+System.swift	Picture in Picture is playing	a log line
+desktop/shell/Shell+System.swift	the import is open	a log line
+desktop/shell/Shell+System.swift	a page is playing media	a log line
+desktop/shell/Updates.swift	an installed site's app is open	a log line
+desktop/shell/Updates.swift	automatic update waits: %@	a log line
+desktop/shell/Updates.swift	restarting to install the downloaded update	a log line
+Packages/CraCore/Sources/CraCore/DesktopLauncher.swift	X-Yor-Copy=true	a line of a desktop entry
+Packages/CraCore/Sources/CraCore/DesktopLauncher.swift	Exec=	a line of a desktop entry
+Packages/CraCore/Sources/CraCore/DesktopLauncher.swift	[Desktop Action space-	a line of a desktop entry
+Packages/CraCore/Sources/CraCore/DesktopLauncher.swift	Actions=	a line of a desktop entry
+Packages/CraCore/Sources/CraCore/DesktopLauncher.swift	TryExec=%@	a line of a desktop entry
+Packages/CraCore/Sources/CraCore/DesktopLauncher.swift	[Desktop Action space-%@]	a line of a desktop entry
+Packages/CraCore/Sources/CraCore/DesktopLauncher.swift	Name=%@	a line of a desktop entry
+Packages/CraCore/Sources/CraCore/DesktopLauncher.swift	Exec=%@ --%@=%@	a line of a desktop entry
+Packages/CraCore/Sources/CraCore/DesktopPerformance.swift	Yor	the app's name
+Packages/CraCore/Sources/CraCore/DesktopPerformance.swift	Yor %@, Chromium %@, up %@ min	Copy Summary’s text, in English as on the Mac
+Packages/CraCore/Sources/CraCore/DesktopPerformance.swift	Main thread: %@ freezes ≥250 ms (%@ ≥1 s, %@ ≥2 s), longest %@; p99 pass %@	Copy Summary’s text, in English as on the Mac
+Packages/CraCore/Sources/CraCore/DesktopPerformance.swift	Tabs: %@, %@ loaded, %@ asleep, %@ window%@	Copy Summary’s text, in English as on the Mac
+Packages/CraCore/Sources/CraCore/DesktopPerformance.swift	page load: median %@, p95 %@ (%@)	Copy Summary’s text, in English as on the Mac

@@ -13,7 +13,7 @@ import FoundationNetworking
 @Observable
 final class Updates {
     /// A test's releases, on this computer only, and what it says this Cra is (CRA_UPDATE_TEST).
-    private struct Test: Decodable { var feed: String; var key: String; var version: DesktopVersion; var install: DesktopUpdate.Install; var target: String }
+    private struct Test: Decodable { var feed: String; var key: String; var version: DesktopVersion; var install: DesktopUpdate.Install; var target: String; var asks: String? }
     private struct Unreachable: Error {}
 
     /// nil: a build with no version, which never updates.
@@ -23,9 +23,13 @@ final class Updates {
     @ObservationIgnored private let key: Data?
     /// What is replaced: Cra's folder, or its AppImage.
     @ObservationIgnored private let target: String
+    /// pkexec, which asks for the password.
+    @ObservationIgnored private let asks: String
     @ObservationIgnored private let file = JSONStore<DesktopUpdate.Record>("update.json")
     /// Cra restarted for an update: every window comes back.
     let restarted: Bool
+    /// By itself, while the person was away.
+    let restartedAway: Bool
 
     private(set) var phase = DesktopUpdate.Phase.idle
     private(set) var record: DesktopUpdate.Record
@@ -36,7 +40,13 @@ final class Updates {
     @ObservationIgnored var told: UpdateNotice?
     /// The file that is ready, or the folder.
     @ObservationIgnored private var staged: String?
+    @ObservationIgnored private var stagedSum: String?
     @ObservationIgnored private var restarts = false
+    @ObservationIgnored private var away = false
+    /// Cra went behind the other applications.
+    @ObservationIgnored var behindSince: Date?
+    /// The package manager has put the new one in: only a restart is left.
+    @ObservationIgnored private var isIn = false
     @ObservationIgnored private var retryAt = Date.distantPast
     /// A download the network ended is looked for again before 8 hours.
     @ObservationIgnored private var again = false
@@ -52,8 +62,10 @@ final class Updates {
         var record = file.load(or: { .init() })
         if let test, let source = DesktopUpdate.Source(test: test.feed) {
             (self.source, key, version, install, target) = (source, DesktopUpdate.key(test.key), test.version, test.install, test.target)
+            asks = test.asks ?? "/usr/bin/pkexec"
         } else {
             source = .gitHub
+            asks = "/usr/bin/pkexec"
             key = DesktopUpdate.key(updateKey)
             version = (try? String(contentsOf: beside.appendingPathComponent("version"), encoding: .utf8)).flatMap { DesktopVersion($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
             let folder = beside.deletingLastPathComponent().path
@@ -68,25 +80,33 @@ final class Updates {
             let windows = false, writable = files.isWritableFile(atPath: (target as NSString).deletingLastPathComponent)
             #endif
             install = .found(windows: windows, appImage: image != nil, marked: files.fileExists(atPath: "\(folder)/.yor-package"), uninstaller: files.fileExists(atPath: "\(folder)/uninstall.exe"),
-                             script: files.fileExists(atPath: "\(folder)/install.sh"), writable: writable, keyed: key != nil)
+                             script: files.fileExists(atPath: "\(folder)/install.sh"), writable: writable, keyed: key != nil, manager: UpdatePackages.manager(of: folder, asks: asks))
         }
         guard let version else {
-            (self.record, restarted) = (record, false)
+            (self.record, restarted, restartedAway) = (record, false, false)
             return
         }
         let start = record.starts(version)
-        (self.record, restarted, updatedTo) = (record, start.restarted, start.updatedTo)
+        (self.record, restarted, restartedAway, updatedTo) = (record, start.restarted, start.away, start.updatedTo)
         file.save(record)
-        try? files.removeItem(atPath: Self.folder)
+        Self.sweep(keeping: nil)
         if let failed = start.failed {
             phase = .failed(L10n.tr("Cra \(failed) couldn’t be installed. Quit Cra and try again, or install it yourself."), .init(version: failed, notes: []))
         }
+        watchAway()
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(test == nil ? 10 : 0))
             while let self {
                 if self.phase.readyVersion == nil, !self.phase.isBusy, self.again && self.record.mode != .off || self.record.isDue(now: Date()), Date() >= self.retryAt { await self.look(byHand: false) }
                 try? await Task.sleep(for: .seconds(300))
             }
+        }
+    }
+
+    /// All but what has come of a file: the next download goes on from there. `keeping`: that one alone.
+    private static func sweep(keeping name: String?) {
+        for each in (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? [] where !each.hasSuffix(".part") || name != nil && each != name {
+            try? FileManager.default.removeItem(atPath: "\(folder)/\(each)")
         }
     }
 
@@ -106,7 +126,7 @@ final class Updates {
     /// This version's own page.
     var notes: String { version.map(source.page) ?? "https://github.com/\(DesktopUpdate.repository)/releases" }
     var settings: DesktopSettings.Updates {
-        .init(version: version, mode: record.mode, checked: DesktopUpdate.lastCheck(record.checked, updates: version != nil, now: Date()))
+        .init(version: version, mode: record.mode, asksPassword: install.isPackage, checked: DesktopUpdate.lastCheck(record.checked, updates: version != nil, now: Date()))
     }
 
     func set(_ mode: DesktopUpdate.Mode) {
@@ -217,24 +237,32 @@ final class Updates {
             for answer in [sums, signature] where answer.status != 200 && answer.status != 404 { throw Unreachable() }
             let expected = try DesktopUpdate.expected(sums: sums.data, signature: sums.status == 200 && signature.status == 200 ? signature.data : nil, key: key, version: release.version, install: install,
                                                       verify: UpdateFiles.verify).get()
-            let folder = Self.folder, path = "\(folder)/\(name)"
-            try? FileManager.default.removeItem(atPath: folder)
+            // The version is in the part's name, for the folder's own file has none.
+            let folder = Self.folder, path = "\(folder)/\(name)", part = "\(release.version)-\(name).part"
+            Self.sweep(keeping: part)
             try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
             guard let url = source.file(name, of: release.version) else { throw Unreachable() }
-            let transfer = UpdateTransfer(to: path) { [weak self] received, expected in
-                Task { @MainActor in
-                    guard let self, mine == self.turn, case .downloading = self.phase else { return }
-                    self.phase = .downloading(release, received: received, expected: expected)
+            for wait in DesktopUpdate.resumes + [nil] {
+                let transfer = UpdateTransfer(to: "\(folder)/\(part)") { [weak self] received, expected in
+                    Task { @MainActor in
+                        guard let self, mine == self.turn, case .downloading = self.phase else { return }
+                        self.phase = .downloading(release, received: received, expected: expected)
+                    }
                 }
+                self.transfer = transfer
+                if await transfer.run(url) { break }
+                guard mine == turn else { return }
+                guard let wait else { throw Unreachable() }
+                try await Task.sleep(for: .seconds(wait))
+                guard mine == turn else { return }
             }
-            self.transfer = transfer
-            guard await transfer.run(url) else { throw Unreachable() }
             guard mine == turn else { return }
+            try FileManager.default.moveItem(atPath: "\(folder)/\(part)", toPath: path)
             phase = .preparing(release)
             let install = install, version = release.version
             let ready = try await Task.detached { try UpdateFiles.prepare(path, expected: expected, version: version, install: install, in: folder) }.value
             guard mine == turn else { return }
-            (self.transfer, staged) = (nil, ready)
+            (self.transfer, staged, stagedSum, isIn) = (nil, ready, expected, false)
             phase = .ready(release)
         } catch let refusal as DesktopUpdate.Refusal {
             fails(refusal.text)
@@ -265,18 +293,11 @@ final class Updates {
 
     /// Install and Relaunch: Cra quits as by hand, and comes back.
     private func restart(from shell: Shell) -> Bool {
-        guard case .ready(let release) = phase, staged != nil else { return false }
+        guard case .ready = phase, staged != nil else { return false }
         let shared = shell.shared
         let go = { [weak self] in
             guard let self, case .ready = self.phase else { return }
-            (self.restarts, self.phase) = (true, .installing(release))
-            shared.tellEngine("quit")
-            Task { [weak self] in
-                // A page kept Cra open.
-                try? await Task.sleep(for: .seconds(30))
-                guard let self, case .installing = self.phase else { return }
-                (self.restarts, self.phase, self.shownIn) = (false, .ready(release), nil)
-            }
+            if self.install.isPackage, !self.isIn { self.installPackage(shared) } else { self.leave(shared, away: false) }
         }
         let running = (shared.downloads.live + shared.incognitoDownloads.live).contains { $0.running }
         guard let dialog = DesktopDialog.quit(QuitPrompt.on(source: .appMenu, downloadsRunning: running, warnBeforeQuitting: false)) else {
@@ -287,11 +308,67 @@ final class Updates {
         return shell.ask(dialog) { n, _ in if n == 0 { go() } }
     }
 
+    private func leave(_ shared: Shared, away: Bool) {
+        guard let release = phase.release else { return }
+        (restarts, self.away, phase) = (true, away, .installing(release))
+        shared.tellEngine("quit")
+        Task { [weak self] in
+            // A page kept Cra open.
+            try? await Task.sleep(for: .seconds(30))
+            guard let self, case .installing = self.phase else { return }
+            (self.restarts, self.away, self.phase, self.shownIn) = (false, false, .ready(release), nil)
+        }
+    }
+
+    /// The package manager takes the package, once the system has asked for the password: Cra never sees it.
+    private func installPackage(_ shared: Shared) {
+        guard case .ready(let release) = phase, let staged, let sum = stagedSum else { return }
+        phase = .installing(release)
+        let asks = asks, kind = install, helper = Bundle.main.path(forResource: "install-package", ofType: "sh", inDirectory: ".")
+        Task { [weak self] in
+            let ended = await Task.detached { UpdatePackages.install(staged, sum: sum, kind: kind, helper: helper, asks: asks) }.value
+            guard let self, case .installing = self.phase else { return }
+            switch ended {
+            case .done:
+                self.isIn = true
+                self.leave(shared, away: false)
+            // They closed the question.
+            case .refused: self.phase = .ready(release)
+            case .failed: self.phase = .failed(L10n.tr("Your package manager couldn’t install the update."), release)
+            }
+        }
+    }
+
+    // MARK: Away
+
+    /// CRA_UPDATE_IDLE_SECONDS, a test's.
+    @ObservationIgnored private let quick = ProcessInfo.processInfo.environment["CRA_UPDATE_IDLE_SECONDS"].flatMap(TimeInterval.init)
+
+    /// SoftwareUpdater.scheduleAutoRestart: each minute an update waits, the engine is asked how long nothing was touched.
+    private func watchAway() {
+        Task { [weak self, quick] in
+            while self != nil {
+                try? await Task.sleep(for: .seconds(max(1, min(60, quick ?? 60))))
+                guard let self else { return }
+                if case .ready = self.phase, self.record.mode == .automatic, !self.install.isPackage { Shared.running?.tellEngine("idle") }
+            }
+        }
+    }
+
+    /// The engine's answer (Shell+System.swift).
+    func idle(_ seconds: Int, apps: Bool, _ shared: Shared) {
+        guard case .ready = phase, record.mode == .automatic, !install.isPackage, staged != nil,
+              DesktopUpdate.isAway(background: behindSince.map { Date().timeIntervalSince($0) } ?? 0, idle: TimeInterval(seconds), quick: quick) else { return }
+        if let why = apps ? "an installed site's app is open" : shared.staysOpen { return CraLog.note("automatic update waits: \(why)") }
+        CraLog.note("restarting to install the downloaded update")
+        leave(shared, away: true)
+    }
+
     /// Cra ends, everything saved but this. What is ready goes in once the process has: a program of its own waits for it.
     func leaves() -> (() -> Void)? {
         defer { file.flush() }
-        guard let staged, let release = phase.release else { return nil }
-        keep { ($0.installing, $0.restarts) = (release.version, restarts) }
+        guard let staged, let release = phase.release, !install.isPackage || isIn else { return nil }
+        keep { ($0.installing, $0.restarts, $0.away) = (release.version, restarts, away) }
         return { [target, install, restarts] in UpdateFiles.replace(target, with: staged, install: install, opens: restarts) }
     }
 }
@@ -325,7 +402,7 @@ enum UpdateFiles {
             throw DesktopUpdate.Refusal.damaged
         }
         switch install {
-        case .setup, .package: return path
+        case .setup, .package, .deb, .rpm, .arch: return path
         case .appImage:
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: path)
             return path
@@ -351,12 +428,13 @@ enum UpdateFiles {
         // /D= is the installer's last, with no quotes whatever is in it.
         startProgram("\"\(new.replacingOccurrences(of: "/", with: "\\"))\" /S /WAIT=\(ProcessInfo.processInfo.processIdentifier) /OPEN=\(opens ? 1 : 0) /D=\(target.replacingOccurrences(of: "/", with: "\\"))")
         #else
-        guard install == .appImage || install == .folder, let script = Bundle.main.path(forResource: "update", ofType: "sh", inDirectory: "."),
+        // A package is in already: only what opens it again is left.
+        guard install != .setup, install != .package, let script = Bundle.main.path(forResource: "update", ofType: "sh", inDirectory: "."),
               let text = try? String(contentsOfFile: script, encoding: .utf8) else { return }
         let shell = Process()
         shell.executableURL = URL(fileURLWithPath: "/bin/sh")
         // By its text: the file is in what is replaced.
-        shell.arguments = ["-c", text, "update.sh", String(ProcessInfo.processInfo.processIdentifier), new, target, opens ? "1" : "0"]
+        shell.arguments = ["-c", text, "update.sh", String(ProcessInfo.processInfo.processIdentifier), install.isPackage ? "" : new, target, opens ? "1" : "0"]
         shell.currentDirectoryURL = URL(fileURLWithPath: "/")
         shell.environment = ProcessInfo.processInfo.environment.filter { !["APPIMAGE", "APPDIR", "ARGV0", "OWD"].contains($0.key) }
         (shell.standardInput, shell.standardOutput, shell.standardError) = (FileHandle.nullDevice, FileHandle.nullDevice, FileHandle.nullDevice)
@@ -365,8 +443,39 @@ enum UpdateFiles {
     }
 }
 
-/// GitHub's answers: no cookies and nothing kept, https alone. One download, into a file.
-final class UpdateTransfer: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+/// Our packages, on Linux: which package manager has Cra, and its own program run as root through pkexec, whose window asks for the password.
+enum UpdatePackages {
+    enum End { case done, refused, failed }
+
+    /// nil: none of the three has it, or nothing can ask for the password.
+    static func manager(of folder: String, asks: String) -> DesktopUpdate.Install? {
+        #if os(Windows)
+        return nil
+        #else
+        let files = FileManager.default
+        guard files.isExecutableFile(atPath: asks), files.fileExists(atPath: "\(folder)/yor/install-package.sh") else { return nil }
+        if files.fileExists(atPath: "/var/lib/dpkg/info/yor-browser.list") { return .deb }
+        if (try? files.contentsOfDirectory(atPath: "/var/lib/pacman/local"))?.contains(where: { $0.hasPrefix("yor-browser-") }) == true { return .arch }
+        return ["/usr/bin/dnf", "/usr/bin/zypper"].contains(where: files.isExecutableFile) ? .rpm : nil
+        #endif
+    }
+
+    static func install(_ package: String, sum: String, kind: DesktopUpdate.Install, helper: String?, asks: String) -> End {
+        guard let helper else { return .failed }
+        let run = Process()
+        run.executableURL = URL(fileURLWithPath: asks)
+        run.arguments = [helper, kind.rawValue, package, sum]
+        run.currentDirectoryURL = URL(fileURLWithPath: "/")
+        (run.standardInput, run.standardOutput, run.standardError) = (FileHandle.nullDevice, FileHandle.nullDevice, FileHandle.nullDevice)
+        guard (try? run.run()) != nil else { return .failed }
+        run.waitUntilExit()
+        // pkexec's: 126 for a window closed, 127 for no right to it.
+        return run.terminationStatus == 0 ? .done : run.terminationStatus == 126 ? .refused : .failed
+    }
+}
+
+/// GitHub's answers: no cookies and nothing kept, https alone. One download, into a file, which goes on where an earlier one ended.
+final class UpdateTransfer: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     /// For the lists.
     static let small = URLSession(configuration: configuration, delegate: UpdateTransfer(to: "") { _, _ in }, delegateQueue: nil)
     private static var configuration: URLSessionConfiguration {
@@ -389,7 +498,8 @@ final class UpdateTransfer: NSObject, URLSessionDownloadDelegate, @unchecked Sen
     private let lock = NSLock()
     private var session: URLSession?
     private var done: CheckedContinuation<Bool, Never>?
-    private var moved = false, told = 0.0
+    private var file: FileHandle?
+    private var had: Int64 = 0, received: Int64 = 0, expected: Int64 = 0, told = 0.0
 
     init(to path: String, progress: @escaping @Sendable (Int64, Int64) -> Void) { (self.path, self.progress) = (path, progress) }
 
@@ -397,16 +507,36 @@ final class UpdateTransfer: NSObject, URLSessionDownloadDelegate, @unchecked Sen
         await withCheckedContinuation { done in
             let session = URLSession(configuration: Self.configuration, delegate: self, delegateQueue: nil)
             lock.withLock { (self.done, self.session) = (done, session) }
-            session.downloadTask(with: Self.request(url)).resume()
+            var request = Self.request(url)
+            had = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? NSNumber)?.int64Value ?? 0
+            if had > 0 { request.setValue("bytes=\(had)-", forHTTPHeaderField: "Range") }
+            session.dataTask(with: request).resume()
         }
     }
     func cancel() { lock.withLock { session }?.invalidateAndCancel() }
 
-    func urlSession(_: URLSession, downloadTask task: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
-        guard (task.response as? HTTPURLResponse)?.statusCode == 200 else { return }
-        moved = (try? FileManager.default.moveItem(atPath: location.path, toPath: path)) != nil
+    func urlSession(_: URLSession, dataTask _: URLSessionDataTask, didReceive response: URLResponse, completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+        guard !path.isEmpty else { return completionHandler(.allow) }
+        let http = response as? HTTPURLResponse
+        switch DesktopUpdate.resume(status: http?.statusCode ?? 0, contentRange: http?.value(forHTTPHeaderField: "Content-Range"), had: had) {
+        case .append(let total): (received, expected) = (had, total)
+        case .restart:
+            try? FileManager.default.removeItem(atPath: path)
+            guard FileManager.default.createFile(atPath: path, contents: nil) else { return completionHandler(.cancel) }
+            (received, expected) = (0, response.expectedContentLength)
+        case .fail:
+            // It doesn't go on from what there is: from nothing the next time.
+            if had > 0 { try? FileManager.default.removeItem(atPath: path) }
+            return completionHandler(.cancel)
+        }
+        file = FileHandle(forWritingAtPath: path)
+        guard let file, (try? file.seekToEnd()) != nil else { return completionHandler(.cancel) }
+        completionHandler(.allow)
     }
-    func urlSession(_: URLSession, downloadTask _: URLSessionDownloadTask, didWriteData _: Int64, totalBytesWritten received: Int64, totalBytesExpectedToWrite expected: Int64) {
+    func urlSession(_: URLSession, dataTask task: URLSessionDataTask, didReceive data: Data) {
+        guard let file else { return }
+        guard (try? file.write(contentsOf: data)) != nil else { return task.cancel() }
+        received += Int64(data.count)
         let now = ProcessInfo.processInfo.systemUptime
         guard now - told >= 0.1 || received == expected else { return }
         told = now
@@ -419,9 +549,12 @@ final class UpdateTransfer: NSObject, URLSessionDownloadDelegate, @unchecked Sen
         }
         guard let done else { return }
         session.finishTasksAndInvalidate()
-        done.resume(returning: error == nil && moved)
+        let written = file != nil && (try? file?.close()) != nil
+        done.resume(returning: error == nil && written && (expected <= 0 || received == expected))
     }
-    func urlSession(_: URLSession, task _: URLSessionTask, willPerformHTTPRedirection _: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+    func urlSession(_: URLSession, task: URLSessionTask, willPerformHTTPRedirection _: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        var request = request
+        if let range = task.originalRequest?.value(forHTTPHeaderField: "Range") { request.setValue(range, forHTTPHeaderField: "Range") }
         completionHandler(request.url?.scheme == "https" ? request : nil)
     }
 }

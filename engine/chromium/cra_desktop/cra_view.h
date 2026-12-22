@@ -261,6 +261,8 @@ class CraView : public views::WebView,
   void FollowPointer(bool on);
   void LookAtPointerEvery(int ms);
   void TellPointer(bool pressed);
+  // A finger at `at`: it touched there, or (`came_in`) moved in from the window's edge there.
+  void TellFinger(const gfx::Point& at, bool came_in);
   void RunOrder(const std::string& json);
   // Goes out over `time`, from what it is at, and then closes.
   void Fade(base::TimeTicks began, base::TimeDelta time);

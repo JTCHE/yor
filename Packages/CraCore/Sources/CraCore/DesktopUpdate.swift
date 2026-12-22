@@ -72,7 +72,9 @@ public enum DesktopUpdate {
     public enum Install: String, Codable, Sendable {
         /// Windows' installer; an AppImage; a folder of the person's own.
         case setup, appImage, folder
-        /// A package manager's, or a folder Cra can't write in: it is only told.
+        /// Our .deb, .rpm and Arch packages: the package manager puts the new one in, once the person has given their password.
+        case deb, rpm, arch
+        /// Another package manager's, or a folder Cra can't write in: it is only told.
         case package
 
         public func file(_ version: DesktopVersion) -> String? {
@@ -80,14 +82,27 @@ public enum DesktopUpdate {
             case .setup: "Yor-Setup-\(version).exe"
             case .appImage: "Yor-\(version)-x86_64.AppImage"
             case .folder: "yor-linux-x64.tar.zst"
+            case .deb: "yor-browser_\(version)_amd64.deb"
+            case .rpm: "yor-browser-\(version)-1.x86_64.rpm"
+            // Arch has no - in a version.
+            case .arch: "yor-browser-\(version.description.replacingOccurrences(of: "-", with: ""))-1-x86_64.pkg.tar.zst"
             case .package: nil
+            }
+        }
+
+        public var isPackage: Bool {
+            switch self {
+            case .deb, .rpm, .arch: true
+            case .setup, .appImage, .folder, .package: false
             }
         }
 
         /// `appImage`: the file it runs from. `marked`: a package of ours (.cra-package); `uninstaller`, `script`: with the
         /// installer's uninstall.exe, with install.sh, which a distribution's package leaves out. `writable`: the folder
         /// that holds what would be replaced takes new files. `keyed`: the build has a public key to check with.
-        public static func found(windows: Bool, appImage: Bool, marked: Bool, uninstaller: Bool, script: Bool, writable: Bool, keyed: Bool) -> Install {
+        /// `manager`: the package manager that has it, and whose own program there is to ask for the password.
+        public static func found(windows: Bool, appImage: Bool, marked: Bool, uninstaller: Bool, script: Bool, writable: Bool, keyed: Bool, manager: Install? = nil) -> Install {
+            if keyed, !windows, !appImage, marked, !script, let manager, manager.isPackage { return manager }
             guard writable, keyed else { return .package }
             if windows { return marked && uninstaller ? .setup : .package }
             if appImage { return .appImage }
@@ -186,10 +201,12 @@ public enum DesktopUpdate {
         public var installing: DesktopVersion?
         /// It restarts by itself after that.
         public var restarts: Bool
+        /// By itself, with nobody there.
+        public var away: Bool
         /// Its installation didn't work: not downloaded again by itself.
         public var failed: DesktopVersion?
 
-        public init(mode: Mode = .automatic) { (self.mode, restarts) = (mode, false) }
+        public init(mode: Mode = .automatic) { (self.mode, restarts, away) = (mode, false, false) }
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             mode = (try? c.decodeIfPresent(Mode.self, forKey: .mode)) ?? .automatic
@@ -197,6 +214,7 @@ public enum DesktopUpdate {
             ran = try? c.decodeIfPresent(DesktopVersion.self, forKey: .ran)
             installing = try? c.decodeIfPresent(DesktopVersion.self, forKey: .installing)
             restarts = (try? c.decodeIfPresent(Bool.self, forKey: .restarts)) ?? false
+            away = (try? c.decodeIfPresent(Bool.self, forKey: .away)) ?? false
             failed = try? c.decodeIfPresent(DesktopVersion.self, forKey: .failed)
         }
 
@@ -205,12 +223,13 @@ public enum DesktopUpdate {
             public var updatedTo: DesktopVersion?
             public var failed: DesktopVersion?
             public var restarted: Bool
+            public var away = false
         }
         /// Cra `version` starts.
         public mutating func starts(_ version: DesktopVersion) -> Start {
-            let start = Start(updatedTo: ran.flatMap { $0 < version ? version : nil }, failed: installing.flatMap { $0 > version ? $0 : nil }, restarted: installing != nil && restarts)
+            let start = Start(updatedTo: ran.flatMap { $0 < version ? version : nil }, failed: installing.flatMap { $0 > version ? $0 : nil }, restarted: installing != nil && restarts, away: installing != nil && restarts && away)
             failed = start.failed ?? failed.flatMap { $0 > version ? $0 : nil }
-            (ran, installing, restarts) = (version, nil, false)
+            (ran, installing, restarts, away) = (version, nil, false, false)
             return start
         }
 
@@ -222,7 +241,34 @@ public enum DesktopUpdate {
         }
 
         /// Whether it is downloaded without a click.
-        public func downloads(_ version: DesktopVersion, install: Install) -> Bool { mode == .automatic && install != .package && version != failed }
+        public func downloads(_ version: DesktopVersion, install: Install) -> Bool { mode == .automatic && install != .package && !install.isPackage && version != failed }
+    }
+
+    // MARK: Restarting by itself
+
+    /// SoftwareUpdater.considerAutoRestart: the person is away, with Cra behind the others for ten minutes and nothing touched for
+    /// two, or nothing touched for thirty. `quick`: a test's seconds, in place of them all.
+    public static func isAway(background: TimeInterval, idle: TimeInterval, quick: TimeInterval? = nil) -> Bool {
+        (background >= quick ?? 600 && idle >= quick ?? 120) || idle >= quick ?? 1800
+    }
+
+    // MARK: A download the network ended
+
+    /// Waited before each try after the first; what has come is kept, and asked for from there.
+    public static let resumes: [TimeInterval] = [2, 10, 60]
+
+    /// What the server's answer to "from `had` bytes on" does to them.
+    public enum Resume: Equatable, Sendable { case append(total: Int64), restart, fail }
+    public static func resume(status: Int, contentRange: String?, had: Int64) -> Resume {
+        switch status {
+        // "bytes 100-199/200"
+        case 206:
+            guard let range = contentRange?.split(separator: " ").last, let from = range.split(separator: "-").first.flatMap({ Int64($0) }), from == had,
+                  let total = range.split(separator: "/").last.flatMap({ Int64($0) }), total > had else { return .fail }
+            return .append(total: total)
+        case 200: return .restart
+        default: return .fail
+        }
     }
 
     /// SoftwareUpdater.lastCheckSummary.
@@ -309,7 +355,7 @@ public enum DesktopUpdate {
         case .preparing: (w.status, w.progress) = (L10n.tr("Preparing update…"), -1)
         case .ready(let r):
             w.notes = r.notes
-            w.status = L10n.tr("You have v\(version). Would you like to install v\(r.version) now?")
+            w.status = install.isPackage ? L10n.tr("v\(r.version) is ready. Your computer asks for your password to install it.") : L10n.tr("You have v\(version). Would you like to install v\(r.version) now?")
             (w.button, w.plain) = (.init(title: L10n.tr("Install and Relaunch"), action: .restart), .init(title: L10n.tr("Remind me Later"), action: .later))
         case .installing: (w.status, w.progress) = (L10n.tr("Installing update…"), -1)
         case .failed(let why, let release):

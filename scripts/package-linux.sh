@@ -14,6 +14,7 @@ mkdir -p "$TO/linux/icons"; touch "$TO/.yor-package"
 
 "$REPO/scripts/assemble-desktop-linux.sh" "$TO"
 install -m 644 "$REPO/desktop/linux/update.sh" "$TO/yor/update.sh"
+install -m 755 "$REPO/desktop/linux/install-package.sh" "$TO/yor/install-package.sh"
 rm -f "$TO/yor/version"; [ -z "${VERSION:-}" ] || echo "$VERSION" > "$TO/yor/version"
 cp "$REPO/desktop/linux/yor.desktop" "$TO/linux/"
 for size in 16 24 32 48 64 128 256; do cp "$REPO/engine/chromium/branding/desktop/$size.png" "$TO/linux/icons/$size.png"; done

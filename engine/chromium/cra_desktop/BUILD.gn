@@ -56,6 +56,8 @@ source_set("cra_desktop") {
     "extensions.h",
     "fetch.cc",
     "fetch.h",
+    "global_keys.cc",
+    "global_keys.h",
     "glass.cc",
     "glass.h",
     "growth.cc",
@@ -97,6 +99,8 @@ source_set("cra_desktop") {
     "panes.cc",
     "panes.h",
     "permission_hook.h",
+    "perf_watch.cc",
+    "perf_watch.h",
     "permission_prompt.cc",
     "permission_prompt.h",
     "picture_controls.cc",
@@ -119,6 +123,10 @@ source_set("cra_desktop") {
     "shell_library.h",
     "site_data.cc",
     "site_data.h",
+    "system_watch.cc",
+    "system_watch.h",
+    "taskbar.cc",
+    "taskbar.h",
     "tab_sleep.cc",
     "tab_sleep.h",
     "watched_pages.cc",
@@ -157,6 +165,7 @@ source_set("cra_desktop") {
     "//chrome/browser/ui/views/frame:multi_contents_view",
     "//chrome/browser/ui/views/infobars",
     "//chrome/browser/notifications",
+    "//chrome/browser/performance_manager/public/user_tuning",
     "//chrome/browser/web_applications",
     "//chrome/browser/web_applications/mojom:mojom_web_apps_enum",
     "//chrome/common:constants",
@@ -212,6 +221,7 @@ source_set("cra_desktop") {
     "//ui/accessibility",
     "//ui/aura",
     "//ui/base",
+    "//ui/base/accelerators/global_accelerator_listener",
     "//ui/base/clipboard",
     "//ui/base/idle",
     "//ui/compositor",
@@ -231,11 +241,16 @@ source_set("cra_desktop") {
   ]
   if (is_win) {
     libs = [ "dwmapi.lib" ]
-    deps += [ "//chrome/browser/webshare" ]
+    deps += [
+      "//chrome/browser/taskbar",
+      "//chrome/browser/webshare",
+    ]
   }
   if (is_linux) {
     data_deps = [ ":dictionaries" ]
     deps += [
+      "//components/dbus",
+      "//dbus",
       "//ui/gfx/x",
       "//ui/linux:linux_ui",
       "//ui/ozone",

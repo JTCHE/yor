@@ -56,10 +56,11 @@ extension Shell {
     }
 
     private func sections(_ page: DesktopSettings.Page, _ settings: AppSettings) -> [DesktopSettings.Section] {
-        page == .profiles ? profileSections : withSecureDNS(DesktopSettings.sections(page, settings, listsInUse: page == .privacy ? BlockLists.shared.inUse : nil,
+        page == .profiles ? profileSections : page == .reports ? DesktopPerformance.sections(settings, report: shared.performance.report) : withSecureDNS(DesktopSettings.sections(page, settings, listsInUse: page == .privacy ? BlockLists.shared.inUse : nil,
                                                                        toolbarKeys: bindings.action("toggleToolbar")?.primary.map { DesktopKeys.press(for: $0).display }, system: page == .general ? system : nil,
                                                                        browsers: page == .sync ? ImportSource.allCases.filter { !$0.kind.takesExportedFile && $0.isAvailable }.map(\.name) : [],
                                                                        sync: page == .sync ? syncState : nil, updates: page == .about ? shared.updates.settings : nil,
+                                                                       shortcutEverywhere: page == .views ? DesktopGlobalKey.row(settings, chords: bindings.action(DesktopGlobalKey.action)?.shortcuts ?? [], answer: shared.globalKey) : nil,
                                                                        about: page == .about ? .init(cra: shared.diagnostics, folder: AppPaths.supportDir.path) : nil))
     }
 
@@ -169,6 +170,7 @@ extension Shell {
         case .setSetting where command.title == "about":
             order("copy", text: shared.diagnostics.line)
             toast(L10n.tr("Cra version copied to clipboard"))
+        case .setSetting where command.title.flatMap(DesktopPerformance.Pick.init) != nil: if let pick = command.title.flatMap(DesktopPerformance.Pick.init) { run(performance: pick) }
         case .setSetting where command.title == "checkForUpdates": perform("checkForUpdates")
         case .setSetting where command.title == "importData": perform("importData")
         case .setSetting where command.title == "exportSpaces": save(DesktopBrand.yor.exported(SidebarExport.bookmarksHTML(store)), as: L10n.named(SidebarExport.fileName()), reveal: true)

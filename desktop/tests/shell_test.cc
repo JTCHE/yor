@@ -12,6 +12,7 @@ using useconds_t = double;
 #endif
 
 #include <cstdio>
+#include <ctime>
 #include <filesystem>
 #include <cstdlib>
 #include <fstream>
@@ -2149,6 +2150,37 @@ void Update(const std::string& what) {
     Expect(Send("{\"do\":\"update\",\"title\":\"page\"}") && Has("/tag/desktop-v0.1.0-alpha.3") && !Has("update Yor the way"), "its page opens");
     return;
   }
+  if (what == "deb") {
+    Until([] { return Has("New Yor Version Available"); }, "a package of ours is told");
+    Expect(Send("{\"do\":\"update\",\"title\":\"banner\"}") && Has("Would you like to download v0.1.0-alpha.3 now?"), "and offered");
+    for (int i = 0; i < 5; ++i) Settle();
+    Expect(!Has("An update is ready!"), "never downloaded by itself");
+    Expect(Send("{\"do\":\"update\",\"title\":\"download\"}"), "a click downloads it");
+    Until([] { return Has("Your computer asks for your password"); }, "checked, it says what comes");
+    orders.clear();
+    Expect(Send("{\"do\":\"update\",\"title\":\"restart\"}") && Has("Installing update…"), "the system asks for the password");
+    Until([] { return Has("Your computer asks for your password"); }, "its question closed, the update is still there");
+    Expect(orders.find("\"do\":\"quit\"") == std::string::npos, "and Cra too");
+    Expect(Send("{\"do\":\"update\",\"title\":\"restart\"}"), "again");
+    Until([] { return orders.find("\"do\":\"quit\"") != std::string::npos; }, "installed, Cra restarts");
+    return;
+  }
+  if (what == "away") {
+    // Its download breaks twice: 2 and 10 seconds are waited.
+    for (const time_t end = time(nullptr) + 30; !Has("An update is ready!") && time(nullptr) < end;) Settle();
+    Until([] { return Has("An update is ready!"); }, "an update waits");
+    Until([] { return orders.find("\"do\":\"idle\"") != std::string::npos; }, "the engine is asked how long nothing was touched");
+    orders.clear();
+    const auto quits = [] { return orders.find("\"do\":\"quit\"") != std::string::npos; };
+    Expect(Send("{\"do\":\"system\",\"title\":\"idle\",\"n\":0}") && !quits(), "someone is there");
+    Expect(Send("{\"do\":\"system\",\"title\":\"idle\",\"n\":60,\"on\":true}") && !quits(), "an installed site's window is open");
+    Expect(Send("{\"do\":\"openTab\",\"url\":\"https://example.com/plays\",\"title\":\"Plays\"}"), "a tab");
+    const std::string plays = IdOf("Plays");
+    Expect(Send("{\"do\":\"pageAudible\",\"id\":\"" + plays + "\",\"on\":true}") && Send("{\"do\":\"system\",\"title\":\"idle\",\"n\":60}") && !quits(), "a page plays");
+    Expect(Send("{\"do\":\"pageAudible\",\"id\":\"" + plays + "\",\"on\":false}"), "it stops");
+    Until([&] { return Send("{\"do\":\"system\",\"title\":\"idle\",\"n\":60}") && quits(); }, "nobody there, Cra restarts by itself");
+    return;
+  }
   if (what != "good") {
     Until([] { return Has("The update wasn’t installed"); }, "a refused update is told");
     Expect(Send("{\"do\":\"update\",\"title\":\"banner\"}"), "and why");
@@ -2169,6 +2201,7 @@ void Update(const std::string& what) {
 #include "container_checks.inc"
 #include "follow_checks.inc"
 #include "address_checks.inc"
+#include "system_checks.inc"
 
 int main(int argc, char** argv) {
   const std::string mode = argc > 1 ? argv[1] : "";
@@ -2184,7 +2217,7 @@ int main(int argc, char** argv) {
   }
 #endif
   const bool syncs = mode.starts_with("sync-") && argc > 2;
-  Expect(syncs || mode == "update" || mode == "sidebar" || mode == "easels" || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || mode == "sleep" || (mode == "places" && argc > 2) || mode == "onboarding" || mode == "panels" || mode == "french" || mode == "other",
+  Expect(syncs || mode == "update" || mode == "sidebar" || mode == "easels" || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || mode == "system" || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || mode == "sleep" || (mode == "places" && argc > 2) || mode == "onboarding" || mode == "panels" || mode == "french" || mode == "other",
          "usage: shell_test make|check|live|live-again|archive|import|kept|sleep|sidebar|easels|reading|places <ids>|onboarding|french|other");
   if (mode == "sidebar") std::ofstream(std::string(getenv("CRA_DATA_DIR")) + "/quick-action-scripts.json") << R"({"hop": "return 'https://example.org/hop/' + args[0];"})";
   Expect(!Send("{\"do\":\"reopenTab\"}"), "no command before the start");
@@ -2218,7 +2251,7 @@ int main(int argc, char** argv) {
     std::printf("shell_test archive: ok\n");
     return 0;
   }
-  if (syncs || mode == "sidebar" || mode == "easels" || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || mode == "import" || mode == "kept" || mode == "sleep" || mode == "places" || mode == "onboarding" || mode == "panels") {
+  if (syncs || mode == "sidebar" || mode == "easels" || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || mode == "system" || mode == "import" || mode == "kept" || mode == "sleep" || mode == "places" || mode == "onboarding" || mode == "panels") {
     if (syncs) {
       Sync(mode, argv[2]);
     } else if (mode == "sidebar") {
@@ -2231,6 +2264,8 @@ int main(int argc, char** argv) {
       Follow();
     } else if (mode == "developer") {
       DeveloperMode();
+    } else if (mode == "system") {
+      System();
     } else if (mode == "containers") {
       Containers();
     } else if (mode == "extensions") {

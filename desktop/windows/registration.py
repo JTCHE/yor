@@ -34,6 +34,11 @@ HTML_ICON, PDF_ICON = 3, 4
 # (EaselShareLink.installScheme), which are Cra's on the Mac too, and a page's in a named container (ContainerLink.scheme).
 LINKS = {"yor": "Address", "cra-boost": "Boost", "cra-easel": "Easel", "ext+container": "Container"}
 
+# What Windows starts when a notification left by a Cra that is closed is clicked: Chromium's notification_helper.exe, under the
+# COM class of chrome.exe's (toast_activator_clsid; apply-desktop.py makes it Cra's own). Without it Chromium draws its own.
+TOAST = "{635EFA70-08D6-4EC9-BD14-8A0FDE975159}"
+HELPER = "notification_helper.exe"
+
 ABOUT = "Access the Internet"
 LONG_ABOUT = ("Yor is a web browser that runs webpages and applications with lightning speed. It's fast, stable, and easy to use. "
               "Browse the web more safely with malware and phishing protection built into Yor.")
@@ -110,6 +115,8 @@ def entries(n):
     for scheme, what in LINKS.items():
         key = rf"{CLASSES}\{scheme}"
         out += [(key, "", f"URL:{n['name']} {what}"), (key, "URL Protocol", ""), (key + r"\DefaultIcon", "", f"{exe},0"), (key + OPEN, "", f'"{exe}" --single-argument %1')]
+    server = rf"{CLASSES}\CLSID\{TOAST}\LocalServer32"
+    out += [(server, "", rf'"$INSTDIR\{HELPER}"'), (server, "ServerExecutable", rf"$INSTDIR\{HELPER}")]
     # Last: Windows lists Yor once all of it is there.
     return out + [(APPLICATIONS, n["name"], can)]
 
@@ -156,9 +163,11 @@ def nsis(n):
     for scheme in LINKS:
         key = rf"{CLASSES}\{scheme}"
         ours(key, f"DeleteRegKey HKCU {quoted(key)}")
+    toast = rf"{CLASSES}\CLSID\{TOAST}"
+    out += [f"  ReadRegStr $1 HKCU {quoted(toast + chr(92) + 'LocalServer32')} 'ServerExecutable'", rf'  ${{If}} $1 == "$INSTDIR\{HELPER}"', f"    DeleteRegKey HKCU {quoted(toast)}", "  ${EndIf}"]
     alias = rf"{APP_PATHS}\{n['alias']}"
     out += [f"  ReadRegStr $1 HKCU {quoted(alias)} ''", f'  ${{If}} $1 == "{EXE}"', f"    DeleteRegKey HKCU {quoted(alias)}", "  ${EndIf}", "!macroend",
-            f"!define YOR_NAME {quoted(n['name'])}", f"!define YOR_APP_ID {quoted(n['id'])}", f"!define YOR_ABOUT {quoted(ABOUT)}", f"!define YOR_COMPANY {quoted(company())}", f"!define YOR_EXE {quoted(PROGRAM)}"]
+            f"!define YOR_NAME {quoted(n['name'])}", f"!define YOR_APP_ID {quoted(n['id'])}", f"!define YOR_TOAST {quoted(TOAST)}", f"!define YOR_ABOUT {quoted(ABOUT)}", f"!define YOR_COMPANY {quoted(company())}", f"!define YOR_EXE {quoted(PROGRAM)}"]
     return "\n".join(out) + "\n"
 
 
@@ -190,6 +199,13 @@ def differences(src):
     for name, ours in {"kHtmlDocIndex": HTML_ICON, "kPDFDocIndex": PDF_ICON}.items():
         found = re.search(rf"{name} = (\d+)", icons)
         same(name, int(found[1]) if found else None, ours)
+    modes = (src / "chrome/install_static/chromium_install_modes.h").read_text()
+    for file, theirs, ours in edits().EDITS:
+        if file == edits().MODES:
+            modes = modes.replace(theirs, ours)
+    found = re.search(r"toast_activator_clsid = \{(.*?)\}\}", modes, re.S)
+    parts = re.findall(r"0x([0-9A-Fa-f]+)", found[1]) if found else []
+    same("the notifications' class", "{%s-%s-%s-%s-%s}" % (*parts[:3], "".join(parts[3:5]), "".join(parts[5:])) if len(parts) == 11 else None, TOAST)
     # The value names written out in the code.
     for each in ("InstallInfo", "ReinstallCommand", "HideIconsCommand", "ShowIconsCommand", "IconsVisible", "Capabilities", "Startmenu", "StartMenuInternet",
                  "FileAssociations", "URLAssociations"):

@@ -106,6 +106,14 @@ class Icon(unittest.TestCase):
 class Registration(unittest.TestCase):
     names = registration.names()
 
+    def test_a_notification_clicked_once_yor_is_closed_starts_its_helper(self):
+        server = "Software\\Classes\\CLSID\\" + registration.TOAST + "\\LocalServer32"
+        found = {name: data for key, name, data in registration.entries(self.names) if key == server}
+        self.assertEqual(found, {"": '"$INSTDIR\\notification_helper.exe"', "ServerExecutable": "$INSTDIR\\notification_helper.exe"})
+        # In both: the program answers under it, and the Start menu's shortcut names it.
+        self.assertIn("{0x" + registration.TOAST[1:9] + ",", [new for *_, new in registration.edits().EDITS])
+        self.assertIn('"${YOR_TOAST}"', (registration.ROOT / "desktop/windows/yor.nsi").read_text())
+
     def test_the_names_are_yor_exes(self):
         self.assertEqual(self.names, {"name": "Yor", "id": "Yor", "html": "YorHTM", "html_about": "Yor HTML Document", "pdf": "YorPDF",
                                       "pdf_about": "Yor PDF Document", "alias": "yor.exe"})

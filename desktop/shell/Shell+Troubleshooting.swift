@@ -25,6 +25,7 @@ extension Shell {
         for url in [CraLog.file, CraLog.previousFile] {
             if let data = try? Data(contentsOf: url) { files.append((url.lastPathComponent, String(decoding: data, as: UTF8.self))) }
         }
+        if let perf = shared.performance.file { files.append(("perf.json", perf)) }
         var sites: [String]?
         if store.settings.perfHidesSiteNames {
             let urls = store.allTabs().compactMap { $0.tab?.url } + store.history.values.map(\.url) + store.archive.compactMap { $0.item.tab?.url }

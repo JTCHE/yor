@@ -19,9 +19,11 @@ public struct DesktopFloating: Equatable {
         public var over: Bool
         /// The window is the one in use.
         public var active: Bool
+        /// A finger's place, not the mouse's.
+        public var finger: Bool
 
-        public init(point: CGPoint, window: CGSize, pressed: Bool = false, over: Bool = true, active: Bool = true) {
-            (self.point, self.window, self.pressed, self.over, self.active) = (point, window, pressed, over, active)
+        public init(point: CGPoint, window: CGSize, pressed: Bool = false, over: Bool = true, active: Bool = true, finger: Bool = false) {
+            (self.point, self.window, self.pressed, self.over, self.active, self.finger) = (point, window, pressed, over, active, finger)
         }
     }
 
@@ -57,6 +59,11 @@ public struct DesktopFloating: Equatable {
     private var dwell = FloatingSidebarRevealDwell()
     private var offEdge = FloatingSidebarOffEdge()
     private var last: Look?
+    /// A finger brought it out: the mouse, wherever it rests, has no say until it moves.
+    private var mouse: Mouse?
+    private enum Mouse { case unseen, at(CGPoint) }
+    /// How near the window's edge a finger that brings it out starts: the page's own margin is too thin for one.
+    public static let fingerEdge = 24.0
 
     public init() {}
 
@@ -82,8 +89,22 @@ public struct DesktopFloating: Equatable {
     ///   - wait: none here, unlike Arc's 0.1 s on the Mac: it comes out as the pointer reaches the edge.
     public mutating func look(_ look: Look, sidebarWidth: Double, keepOut: FloatingSidebarKeepOut = .init(), mayRetract: Bool = true,
                               sheet: Bool = false, wait: TimeInterval = 0, place: Place = .init(), now: TimeInterval) {
+        if let mouse, !look.finger {
+            switch mouse {
+            case .unseen: self.mouse = .at(look.point)
+                return
+            case .at(let point) where point == look.point: return
+            case .at: self.mouse = nil
+            }
+        }
         last = look
         guard hidden else { return }
+        if look.finger {
+            // One that touches the page sends it back; it never comes out for less than a swipe.
+            if out, mayRetract, look.pressed, !place.frame(width: sidebarWidth, window: look.window).contains(look.point),
+               !keepOut.staysOut(now: Date(timeIntervalSinceReferenceDate: now)) { hide() }
+            return
+        }
         let bounds = CGRect(origin: .zero, size: look.window), width = CGFloat(sidebarWidth)
         if !out {
             guard FloatingSidebarGeometry.pointerMayReveal(capturing: false, sheetOpen: sheet) else { return rest() }
@@ -119,6 +140,13 @@ public struct DesktopFloating: Equatable {
         (byKey, revealedAt) = (true, now)
     }
 
+    /// A finger came in from the window's edge at `start`: out it comes, on its side, until one touches the page.
+    public mutating func swipedIn(from start: CGPoint, window: CGSize, sheet: Bool = false, place: Place = .init()) {
+        guard hidden, !out, !sheet, place.side.place(start, in: CGRect(origin: .zero, size: window)).x <= Self.fingerEdge else { return }
+        show()
+        mouse = .unseen
+    }
+
     /// Esc; whether it was the sidebar's.
     public mutating func escape() -> Bool {
         guard out, FloatingSidebarKeepOut.revealEnds(by: .escape, openedByKey: byKey, panelFrame: nil) else { return false }
@@ -138,12 +166,12 @@ public struct DesktopFloating: Equatable {
     }
 
     private mutating func show() {
-        (out, placed, byKey, revealedAt) = (true, false, false, nil)
+        (out, placed, byKey, revealedAt, mouse) = (true, false, false, nil, nil)
         rest()
     }
 
     private mutating func hide() {
-        (out, placed, byKey, revealedAt) = (false, false, false, nil)
+        (out, placed, byKey, revealedAt, mouse) = (false, false, false, nil, nil)
         rest()
     }
 
