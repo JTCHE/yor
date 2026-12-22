@@ -883,6 +883,20 @@ describe("the window", () => {
     document.querySelector<HTMLElement>("[aria-label='Remove the file']")!.click(); flushSync();
     expect(well.textContent).toContain("Choose .csv file or drag it here");
   });
+  it("Import says what a browser keeps to itself, and what else to do", async () => {
+    const box = () => document.querySelector<HTMLElement>("[role=dialog][aria-label=Import]")!;
+    shell.send({ do: "perform", title: "importData" });
+    shell.send({ do: "importing", title: "pick", url: "chrome" });
+    const kept = "Chrome keeps 12 passwords and 340 cookies to itself: no other app can open them.";
+    retell((s) => ({ ...s, importing: { ...s.importing!, name: "Chrome", step: "unlock", ready: true, problem: "Chrome is open and has its cookies locked. Close it, then try again." } }));
+    await vi.waitFor(() => { flushSync(); expect(box().querySelector("[role=alert]")?.textContent).toContain("Close it, then try again."); });
+    retell((s) => ({ ...s, importing: { ...s.importing!, step: "file", takes: "csv", problem: undefined, kept } }));
+    await vi.waitFor(() => { flushSync(); expect(box().querySelector(".subtitle")?.textContent).toBe(`${kept} To bring its passwords, in Chrome, open Settings ▸ Passwords ▸ ⋯ ▸ Export Passwords, then drop the file here.`); });
+    retell((s) => ({ ...s, importing: { ...s.importing!, step: "result", succeeded: true, kept } }));
+    await vi.waitFor(() => { flushSync(); expect(box().querySelector(".result p")?.textContent).toBe(`${kept} You'll sign in to those sites again in Cra.`); });
+    retell((s) => ({ ...s, importing: { ...s.importing!, step: "result", succeeded: true } }));
+    await vi.waitFor(() => { flushSync(); expect(box().querySelector(".result p")?.textContent).toContain("you'll be signed in to your sites"); });
+  });
   it("Ctrl+Tab shows the recent tabs and letting go of Ctrl picks one", () => {
     press("Tab", 9, { ctrlKey: true });
     press("Tab", 9, { ctrlKey: true });

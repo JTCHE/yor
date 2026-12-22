@@ -10,17 +10,22 @@ extension ImportSource {
     static let allCases: [ImportSource] = {
         let env = ProcessInfo.processInfo.environment, test = env["CRA_IMPORT_HOME"]
         let home = test ?? FileManager.default.homeDirectoryForCurrentUser.path
+        // What `ChromiumCrypto.keychainSecret` looks the key up by.
         #if os(Windows)
+        let account = { (_: DesktopBrowsers.Browser, folder: URL) in folder.path }
         let browsers = DesktopBrowsers.all(.windows, .init(home: home, config: (test == nil ? env["APPDATA"] : nil) ?? "\(home)/AppData/Roaming",
                                                          local: (test == nil ? env["LOCALAPPDATA"] : nil) ?? "\(home)/AppData/Local"))
         #else
+        let account = { (b: DesktopBrowsers.Browser, _: URL) in b.keyring?.lowercased() ?? "" }
         let browsers = DesktopBrowsers.all(.linux, .init(home: home, config: test == nil ? env["XDG_CONFIG_HOME"] ?? "\(home)/.config" : "\(home)/.config"))
         #endif
         return browsers.map { b in
             let folder = URL(fileURLWithPath: b.folder { FileManager.default.fileExists(atPath: $0) }, isDirectory: true)
             let kind: Kind = switch b.id { case "arc": .arc; case "firefox": .firefox; case "zen": .zen; default: .chromium }
-            return ImportSource(id: b.id, name: b.name, bundleID: "", kind: kind, dataDir: folder,
-                                keychainService: b.keyring.map { "\($0) Safe Storage" }, keychainAccount: b.keyring?.lowercased())
+            // Arc has a sidebar beside its Chromium's folder.
+            let data = kind == .arc ? folder.appendingPathComponent("User Data", isDirectory: true) : folder
+            return ImportSource(id: b.id, name: b.name, bundleID: "", kind: kind, dataDir: data,
+                                keychainService: b.keyring.map { "\($0) Safe Storage" }, keychainAccount: b.keyring == nil ? nil : account(b, data), ownFolder: folder)
         } + [ImportSource(id: ImportSourceList.bookmarksFile, name: "Bookmarks File", bundleID: "", kind: .bookmarksFile, dataDir: URL(fileURLWithPath: home, isDirectory: true))]
     }()
 }
