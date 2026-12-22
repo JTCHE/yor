@@ -1114,6 +1114,7 @@ void Blocking() {
   Expect(Send("{\"do\":\"perform\",\"title\":\"closeTab\"}"), "which closes");
 }
 
+#include "sidebar_checks.inc"
 }  // namespace
 
 // New tab opens > Web Page.
@@ -1559,8 +1560,8 @@ int main(int argc, char** argv) {
   if (mode == "protect" && argc > 2) return Protect(argv[2]);
 #endif
   const bool syncs = mode.starts_with("sync-") && argc > 2;
-  Expect(syncs || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || (mode == "places" && argc > 2) || mode == "onboarding",
-         "usage: shell_test make|check|live|live-again|archive|import|kept|places <ids>|onboarding");
+  Expect(syncs || mode == "sidebar" || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || (mode == "places" && argc > 2) || mode == "onboarding",
+         "usage: shell_test make|check|live|live-again|archive|import|kept|sidebar|places <ids>|onboarding");
   Expect(!Send("{\"do\":\"reopenTab\"}"), "no command before the start");
   Expect(cra_shell_start(&Listen, nullptr) == 1 && calls == 0, "starts, with no window yet");
   Expect(cra_shell_start(&Listen, nullptr) == 0, "starts once");
@@ -1574,9 +1575,11 @@ int main(int argc, char** argv) {
     std::printf("shell_test archive: ok\n");
     return 0;
   }
-  if (syncs || mode == "import" || mode == "kept" || mode == "places" || mode == "onboarding") {
+  if (syncs || mode == "sidebar" || mode == "import" || mode == "kept" || mode == "places" || mode == "onboarding") {
     if (syncs) {
       Sync(mode, argv[2]);
+    } else if (mode == "sidebar") {
+      Sidebar();
     } else if (mode == "import") {
       Import();
     } else if (mode == "kept") {

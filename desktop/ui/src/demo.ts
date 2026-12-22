@@ -35,6 +35,16 @@ export function demoHost(): Host {
   const second: Space = { id: "nuit", ...lists("nuit"), title: "Nuit", emoji: "🌙", palette: palette(["rgb(28 30 58)", "rgb(52 34 66)"], true),
                           favorites: [], pinned: [], today: [row("Arch Linux", "https://archlinux.org")] };
   const state: ShellState = { window: "W", incognito: false, standalone: false, elsewhere: [], focusedSpace: first.id, spaces: [first, second], sidebar: true, sidebarWidth: 328, reveals: 0, makingSpace: false, downloads: {}, pops: 0, back: false, forward: false, loading: false };
+  // http://localhost:5173/#cards: folders as cards, with their colours.
+  if (location.hash === "#cards") {
+    const swatches = { neutral: "#8E8E93", green: "#34C759", blue: "#3B82F6", purple: "#A855F7", amber: "#F5B400", rose: "#F472B6", red: "#EF4444", orange: "#F97316" };
+    Object.assign(state, { cards: true, groups: { swatches: Object.entries(swatches).map(([id, css]) => ({ id, css })), recents: [], tabs: true } });
+    const folder = first.pinned[0]!;
+    folder.tint = { id: "neutral", box: "rgb(0 0 0 / 0.07)" };
+    folder.children.push({ ...row("Inner", undefined, [row("Leaf", "https://leaf.example")]), tint: { id: "green", own: true, box: "rgb(52 199 89 / 0.25)", title: "rgb(20 120 50)" } });
+    first.pinned.push({ ...row("Shut", undefined, [row("Hidden", "https://hidden.example")]), expanded: false, count: 1, tint: { id: "rose", own: true, box: "rgb(244 114 182 / 0.25)", title: "rgb(150 30 90)" } });
+    first.today[1]!.tint = { id: "blue", own: true, box: "rgb(59 130 246)" };
+  }
   let area = { x: 900, y: 800 };
   const files = (): Download[] => [
     { id: "a", name: "Papers.zip", line: "6 minutes ago", picture: "file", path: "/d/Papers.zip", menu: [[{ action: "open", title: "Open Zip Archive" }], [{ action: "hide", title: "Hide from Cra" }]] },
@@ -122,6 +132,15 @@ export function demoHost(): Host {
     return undefined;
   }
 
+  // Rows picked with Ctrl and Shift, over Today and Pinned as they are listed.
+  let anchor: string | undefined;
+  const listed = () => { const s = here(), open = (rows: Row[]): Row[] => rows.flatMap((r) => [r, ...(r.expanded ? open(r.children) : [])]); return open([...s.pinned, ...s.today]).filter((r) => !r.split); };
+  function pickRows(ids: string[]) {
+    if (!ids.length) { delete state.picks; return; }
+    const n = ids.length, menu = (today: boolean) => n < 2 ? [] : [[{ action: "copyLinks", title: "Copy Links" }, { action: "share", title: `Share ${n} Items…` }], [{ action: "changeIcon", title: "Change Icon…", off: true }, { action: "mute", title: "Mute", off: true }],
+      [{ action: "openInSplitView", title: "Open in Split View", off: n > 4 }, { action: "duplicate", title: "Duplicate" }, { action: "moveTo", title: "Move to" }, { action: "newFolder", title: `New Folder with ${n} Items` }], [{ action: "archive", title: "Archive Tabs" }, ...(today ? [{ action: "archiveBelow", title: "Archive Tabs Below", off: true }] : [])]];
+    state.picks = { ids, today: menu(true), pinned: menu(false) };
+  }
   const here = () => state.spaces.find((s) => s.id === state.focusedSpace)!;
   const all = (rows: Row[]): Row[] => rows.flatMap((r) => [r, ...all(r.children)]);
   const tabs = () => { const s = here(); return all([...s.favorites, ...s.pinned, ...s.today]).filter((r) => !r.folder); };
@@ -301,16 +320,25 @@ export function demoHost(): Host {
       const space = here();
       switch (command.do) {
         case "openTab": open(command.url); break;
-        case "selectTab": space.selectedTab = command.id; break;
+        case "selectTab": space.selectedTab = command.id; delete state.picks; anchor = command.id; break;
         case "closeTab": close(command.id); break;
         case "pinTab": { const r = take(command.id); if (r) space.pinned.push(r); break; }
         case "unpinTab": { const r = take(command.id); if (r) space.today.unshift(r); break; }
         case "favoriteTab": { const r = take(command.id); if (r) space.favorites.push(r); break; }
         case "toggleFolder": { const r = all(space.pinned).find((f) => f.id === command.id); if (r) r.expanded = !r.expanded; break; }
         case "focusSpace": state.focusedSpace = command.id; break;
+        case "picks": {
+          const now = state.picks?.ids ?? [], rows = listed().map((r) => r.id);
+          if (command.title === "clear") { pickRows([]); anchor = space.selectedTab; }
+          else if (command.title === "pick" && command.on) { const [a, b] = [rows.indexOf(anchor ?? space.selectedTab ?? command.id!), rows.indexOf(command.id!)].sort((x, y) => x - y); pickRows(rows.slice(a, b! + 1)); }
+          else if (command.title === "pick") { const from = now.length ? now : space.selectedTab && space.selectedTab !== command.id ? [space.selectedTab] : []; anchor = command.id; pickRows(from.includes(command.id!) ? from.filter((i) => i !== command.id) : [...from, command.id!]); }
+          else if (command.title === "archive") { now.forEach(close); pickRows([]); }
+          break;
+        }
         case "moveItem": { const to = listOf(command.url), r = to && take(command.id); if (r) to.splice(command.n ?? to.length, 0, r); break; }
         case "act":
-          if (command.title === "rename" || command.title === "header.rename") state.renaming = command.id;
+          if (command.title === "middleClick") close(command.id);
+          else if (command.title === "rename" || command.title === "header.rename") state.renaming = command.id;
           else if (command.title.endsWith(".editTheme")) state.theme = theme();
           else if (command.title === "addSplitView" || command.title === "openInSplit") { if (command.title === "openInSplit") join(command.id, space.selectedTab!, false); else perform("addSplitView"); }
           else if (command.title === "separate") unsplit(command.id, true);
@@ -333,6 +361,7 @@ export function demoHost(): Host {
         case "paneAct": if (command.title === "close") unsplit(command.id, false); else if (command.title === "separate") unsplit(command.id, true); else space.selectedTab = command.id; break;
         case "key": {
           const switcher = state.switcher;
+          if (command.code === 27 && state.picks) { pickRows([]); anchor = here().selectedTab; break; }
           if (command.up) {
             if (!switcher || command.modifiers & 1) return;
             here().selectedTab = switcher.cards[switcher.selected]!.id;

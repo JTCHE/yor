@@ -43,6 +43,7 @@ extension Shell {
         switch command.do {
         case .dialog:
             dialogAddress = command.url ?? ""
+            dialogSuppressed = command.on == true
             return command.n != nil && answer(command.n, input: command.title ?? "")
         // From the engine, which shows Chromium's own dialog when this is false.
         case .installAsked:

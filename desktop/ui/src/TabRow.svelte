@@ -22,6 +22,7 @@
 <script lang="ts">
   import { onMiddle, splitHold, spot, type Spot } from "./drop";
   import Favicon from "./Favicon.svelte";
+  import { clickFolder, clickTab, hand } from "./hand.svelte";
   import FolderGlyph from "./FolderGlyph.svelte";
   import type { Command, Row } from "./host";
   import Icon from "./Icon.svelte";
@@ -31,13 +32,24 @@
   import SplitRow from "./SplitRow.svelte";
   import Self from "./TabRow.svelte";
 
-  let { row, selected, pinned, list, index, renaming, ring, send, menu, depth = 0, live = false }: {
+  let { row, selected, pinned, list, index, renaming, ring, send, menu, depth = 0, live = false, peeked = false, level = 0 }: {
     row: Row; selected?: string; pinned: boolean; list: string; index: number; renaming?: string; ring?: string;
     send: (c: Command) => void; menu: (e: MouseEvent, row: Row, pinned: boolean) => void; depth?: number;
     /** In a live folder, which fills itself: nothing goes in from outside, and its tabs make no split. */ live?: boolean;
+    /** In sight under a closed folder. */ peeked?: boolean; /** Cards deep. */ level?: number;
   } = $props();
   const lead = $derived(`calc(var(--rowLeading) + ${depth} * var(--indent))`);
   const mark = $derived(drag.over?.row === row.id && drag.id !== row.id ? (drag.over.into ? "into" : drag.over.after ? "after" : "before") : undefined);
+
+  const picked = $derived(hand.picks.includes(row.id));
+  const open = $derived(row.id === selected || !!row.split && row.children.some((c) => c.id === selected));
+  // SidebarClose.tab: a pinned tab keeps its place while it is open, away from its page or in sight under a closed folder.
+  const keeps = $derived(pinned && (open || row.away === true || peeked));
+  // TabGroupCards.header.
+  const cards = $derived(hand.cards && !row.live);
+  const ends = $derived(row.folder && !row.live && (!!row.kind || cards && !pinned));
+  const boxed = $derived(hand.cards && row.expanded);
+  const look = $derived({ selected: open && (picked || !hand.picks.length), picked: picked && !open, tinted: !row.folder && row.tint });
 
   function over(event: DragEvent) {
     if (!drag.id) return;
@@ -77,50 +89,58 @@
   }
 </script>
 
-{#if row.folder}
-  <div transition:place class={["row", "folder", mark, { ringed: ring === row.id }]} role="presentation" draggable="true" ondragstart={start} ondragend={endDrag}
+{#snippet folder()}
+  <div transition:place class={["row", "folder", mark, { ringed: ring === row.id, picked, cards: hand.cards, coloured: hand.cards && !row.expanded && row.tint && row.tint.id !== "neutral" }]} style:--box={row.tint?.box} role="presentation" draggable="true" ondragstart={start} ondragend={endDrag}
     ondragover={over} oncontextmenu={(e) => menu(e, row, pinned)}>
-    <button class="open" style:padding-left={lead} aria-expanded={row.expanded === true} onclick={() => send({ do: "toggleFolder", id: row.id })}>
-      <FolderGlyph {row} />
-      {#if renaming === row.id}<Rename id={row.id} title={row.title} {send} />{:else}<span class="title">{row.title}</span>{/if}
+    <button class="open" style:padding-left={lead} style:color={row.tint?.title} aria-expanded={row.expanded === true} onclick={(e) => clickFolder(e, row, send)}>
+      {#if row.kind !== "tabs" || hand.cards}<FolderGlyph {row} />{/if}
+      {#if renaming === row.id}<Rename id={row.id} title={row.title} {send} />{:else}<span class={["title", { header: row.kind === "tabs" && !hand.cards }]}>{row.title}</span>{#if hand.cards}<span class={["turn", { shut: !row.expanded }]}><Icon name="chevron" size={11} line={1.8} /></span>{/if}{/if}
     </button>
-    {#if row.live && renaming !== row.id}<LiveAccessory {row} {send} />{/if}
+    {#if row.live && renaming !== row.id}<LiveAccessory {row} {send} />
+    {:else if ends}{#if row.kind === "tabs"}<button class="close" aria-label={hand.cards ? "Create Group" : "Create Folder"} onclick={() => send({ do: "act", id: row.id, title: "createFolder" })}><Icon name="folderPlus" /></button>{/if}<button class="close" aria-label="Close tab group" onclick={() => send({ do: "act", id: row.id, title: "closeTabs" })}><Icon name="close" size={14} line={1.6} /></button>
+    {:else if !row.expanded && !row.live && !hand.cards && row.peeked?.length}<button class="close" aria-label="Close This Folder" onclick={() => send({ do: "act", id: row.id, title: "closeInSight" })}><Icon name="minus" size={14} line={1.6} /></button>
+    {:else if !row.expanded && !row.live && !hand.cards && row.count}<span class="tabs">{row.count}</span>{/if}
   </div>
   {#if row.expanded}
     <div in:place={{ as: "open" }} out:place={{ as: "close" }}>
       {#if row.live?.status}<button class={["status", { opens: row.live.status.url }]} style:padding-left="calc(var(--rowLeading) + {depth + 1} * var(--indent) + var(--favicon) + 11px)"
         style:--in="calc({depth + 1} * var(--indent))" tabindex={row.live.status.url ? 0 : -1} onclick={() => { if (row.live?.status?.url) send({ do: "liveFolder", id: row.id, title: "status" }); }}><span>{row.live.status.text}</span></button>{/if}
       {#each row.children as child, i (child.id)}
-        <Self row={child} {selected} {pinned} list={row.id} index={i} {renaming} {ring} {send} {menu} depth={depth + 1} live={!!row.live} />
+        <Self row={child} {selected} {pinned} list={row.id} index={i} {renaming} {ring} {send} {menu} depth={row.kind === "tabs" && !hand.cards ? depth : depth + 1} live={!!row.live} level={level + 1} />
       {/each}
     </div>
   {:else}
     <!-- FolderPeek: a closed folder keeps the open tab in sight, one level in. -->
-    {#each row.peeked ?? [] as p (p.row.id)}<Self row={p.row} {selected} {pinned} list={p.list} index={p.index} {renaming} {ring} {send} {menu} depth={depth + 1} live={!!row.live} />{/each}
+    {#each row.peeked ?? [] as p (p.row.id)}<Self row={p.row} {selected} {pinned} list={p.list} index={p.index} {renaming} {ring} {send} {menu} depth={depth + 1} live={!!row.live} peeked {level} />{/each}
   {/if}
+{/snippet}
+
+{#if row.folder}
+  <!-- [SidebarFolderCards] -->
+  {#if boxed}<div class="card" style:--box={row.tint?.box} style:--level={level} style:--depth={depth}>{@render folder()}</div>{:else}{@render folder()}{/if}
 {:else if drag.combine?.row === row.id && drag.tab}
   <!-- CombineDropPreview: the two side by side, the dragged one in a dashed box. -->
   <div class={["row", "combine", { leading: drag.combine.leading }]} role="presentation" ondragover={over}>
     {#each [row, drag.tab] as half, i (half.id)}<div class={["half", { dashed: i }]}><Favicon url={(half.split ? half.children[0] : half)?.url} /><span class="title">{half.title}</span></div>{/each}
   </div>
 {:else if row.split}
-  <div transition:place class={["row", "split", { selected: row.children.some((c) => c.id === selected), ringed: ring === row.id }, mark]} role="presentation" draggable="true" ondragstart={start}
+  <div transition:place class={["row", "split", look, { ringed: ring === row.id }, mark]} role="presentation" draggable="true" ondragstart={start}
     ondragend={endDrag} ondragover={over} oncontextmenu={(e) => menu(e, row, pinned)}>
     <SplitRow {row} {selected} {pinned} {depth} {renaming} {send} />
   </div>
 {:else}
-  <div transition:place class={["row", { selected: row.id === selected, ringed: ring === row.id }, mark]} role="presentation" draggable="true" ondragstart={start}
+  <div transition:place class={["row", look, { ringed: ring === row.id }, mark]} style:--tint={row.folder ? undefined : row.tint?.box} role="presentation" draggable="true" ondragstart={start}
     ondragend={endDrag} ondragover={over} oncontextmenu={(e) => menu(e, row, pinned)}>
     <button class="open" style:padding-left={lead} title={row.title} aria-current={row.id === selected ? "page" : undefined}
-      onclick={() => send({ do: "selectTab", id: row.id })}
-      onauxclick={(e) => { if (e.button === 1) send({ do: "closeTab", id: row.id }); }}>
+      onclick={(e) => clickTab(e, row, open, send)}
+      onauxclick={(e) => { if (e.button === 1) send({ do: "act", id: row.id, title: "middleClick" }); }}>
       <Favicon url={row.url} {row} />
       {#if renaming === row.id}<Rename id={row.id} title={row.title} {send} />{:else}<span class="lines"><span class={["title", { unread: row.unread }]}>{row.title}</span>{#if row.subtitle}<small>{row.subtitle}</small>{/if}</span>{/if}
     </button>
     {#if row.audible || row.muted}
       <button class="glyph" aria-label={row.muted ? "Unmute" : "Mute"} onclick={() => send({ do: "act", id: row.id, title: "mute" })}><Icon name={row.muted ? "muted" : "speaker"} /></button>
     {/if}
-    <button class="close" aria-label="Close {row.title}" onclick={() => send({ do: "closeTab", id: row.id })}><Icon name="close" size={14} line={1.6} /></button>
+    <button class="close" aria-label="{keeps ? "Close and Keep Pinned" : "Close"} {row.title}" onclick={() => send(pinned && !keeps ? { do: "act", id: row.id, title: "archive" } : { do: "closeTab", id: row.id })}><Icon name={keeps ? "minus" : "close"} size={14} line={1.6} /></button>
   </div>
 {/if}
 
@@ -133,6 +153,21 @@
   .row:active { scale: 0.992; }
   .row:hover { background-color: var(--hover); }
   .selected, .selected:hover { background-color: var(--selected); }
+  /* Its own colour, at Dia's strengths [TabRowView.baseFill]. */
+  .tinted { background-color: color-mix(in srgb, var(--tint) 20%, transparent); }
+  .tinted:hover { background-color: color-mix(in srgb, var(--tint) 32%, transparent); }
+  .tinted.selected, .tinted.selected:hover { background-color: color-mix(in srgb, var(--tint) 30%, var(--selected)); }
+  .picked, .picked:hover { background-color: var(--picked); }
+  .card { --pad: 4px; position: relative; margin: 0 0 6px; padding: var(--pad) var(--pad) 3px; }
+  .card::before { content: ""; position: absolute; inset: 0 0 0 calc(min(var(--level), 1) * var(--indent)); border-radius: max(4px, calc(10px - 4px * var(--level))); background: var(--box); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--boxEdge) 10%, transparent); pointer-events: none; }
+  .cards .title { flex: 0 1 auto; padding-right: 16px; font-weight: 600; }
+  .cards:hover, .coloured { background-color: var(--box); }
+  .card > .cards:hover { background-color: transparent; }
+  .turn { display: grid; flex: 1; justify-items: start; margin-left: calc(-10px - var(--tabTitleGap)); opacity: 0.7; }
+  .turn.shut > :global(*) { rotate: -90deg; }
+  .title.header { font-size: 13px; font-weight: 600; color: var(--sectionTitle); }
+  .tabs { display: none; flex: none; margin-right: 14px; font-size: 11px; font-weight: 500; color: var(--tertiary); }
+  .row:hover .tabs { display: block; }
   .open { display: flex; align-items: center; gap: var(--tabTitleGap); flex: 1; min-width: 0; height: 100%; padding-right: 8px; }
   .title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; mask-image: linear-gradient(to left, transparent, #000 16px); }
   .lines { display: flex; flex-direction: column; flex: 1; min-width: 0; text-align: left; }

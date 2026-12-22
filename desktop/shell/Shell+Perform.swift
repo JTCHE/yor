@@ -11,6 +11,7 @@ extension Shell {
         "closeWindow",
     ]
     private static let own: Set<String> = [
+        "newGroupWithTab",
         "newTab", "editURL", "newFolder", "closeTab", "reopenClosedTab", "copyURL", "copyURLMarkdown", "goBack", "toggleSidebar",
         "collapsePinned", "collapseAllFolders", "expandAllFolders", "clearArchive", "pinTab", "favoriteTab", "duplicateTab", "resetTab",
         "unloadTab", "clearToday", "nextTab", "previousTab", "nextSpace", "previousSpace", "newSpace", "renameTab", "releaseNotes",
@@ -43,6 +44,7 @@ extension Shell {
             if !isRepeat { quit() }
             return true
         }
+        if undoes(press, phase: phase) { return true }
         guard let action = bindings.actions.first(where: { a in
             offers(a.id) && (a.id != "promoteLittleWindow" || shownPeek != nil || little != nil) && (a.id != "littleWindowOpenInMenu" || little != nil) && ExitShortcut.isLookedUpByKey(a.id) && a.shortcuts.contains { DesktopKeys.press(for: $0) == press }
         }) else { return false }
@@ -93,6 +95,7 @@ extension Shell {
         case "editURL": openBar(.editURL)
         case "pictureInPicture": if let current { shared.togglePicture(current) }
         case "newTabInGroup": if let group = current.flatMap({ store.groupForNewTab(of: $0) }) { openBar(.newTab, group: group) }
+        case "newGroupWithTab": newGroupWithTab()
         case "newSpace":
             leaveLibrary()
             makingSpace = true
@@ -101,12 +104,17 @@ extension Shell {
         case "closeTab":
             switch FileMenu.closeTab(commandBarOpen: commandBar.isOpen, tabSelected: current != nil, barInPage: home.searches) {
             case .commandBar: commandBar.close()
-            case .tab: if let current { close(current, commandW: true) }
+            case .tab: if !closePicked(), let current { close(current, commandW: true) }
             case .window: order("closeWindow")
             }
         case "reopenClosedTab": _ = reopenClosed()
         case "copyURL":
-            guard let url = current.flatMap({ store.item($0)?.tab?.url }).map(CleanURL.withoutTrackers) else { break }
+            let picked = CleanURL.tabsToCopy(picked: picks, listed: store.listedTabIDs(in: space, window: window), open: current).compactMap { store.item($0)?.tab?.url }
+            if picked.count > 1 {
+                copyLinks(picked)
+                break
+            }
+            guard let url = picked.first.map(CleanURL.withoutTrackers) else { break }
             order("copy", text: url)
             toast("Copied Current URL")
         case "copyURLMarkdown":
@@ -136,7 +144,8 @@ extension Shell {
         case "pinTab":
             guard let current else { break }
             let was = store.isPinned(current)
-            store.togglePinned(current)
+            let group = group(for: current)
+            if group.count > 1 { store.togglePinned(group, following: current) } else { store.togglePinned(current) }
             if store.isPinned(current) != was {
                 toast(PinTabToast.text(pinned: !was, spaceTitle: store.spaceID(ofItem: current).flatMap(store.space)?.title ?? ""))
             }
@@ -195,7 +204,7 @@ extension Shell {
 
     /// MainWindowController.closeTab: a Today tab is archived; a pinned one keeps its row and unloads; a favorite is
     /// only deselected.
-    func close(_ id: UUID, commandW: Bool = false) {
+    func close(_ id: UUID, commandW: Bool = false, fromItsMenu: Bool = false) {
         guard store.item(id)?.isTab == true else { return }
         guard store.isPinned(id) else {
             if commandW { store.archiveTabClosedWithCommandW(id) } else { store.archiveTab(id, reason: .manual) }
@@ -203,7 +212,7 @@ extension Shell {
         }
         let window = store.activeWindowID, wasSelected = store.selectedTabID == id
         let away = store.item(id)?.tab.map { !$0.savedURL.isEmpty && $0.url != $0.savedURL } ?? false
-        switch CloseSuccessor.pinnedClose(isFavorite: store.isFavorite(id), fromItsMenu: false, audible: audible.contains(id), awayFromPinnedPage: away) {
+        switch CloseSuccessor.pinnedClose(isFavorite: store.isFavorite(id), fromItsMenu: fromItsMenu, audible: audible.contains(id), awayFromPinnedPage: away) {
         case .deselectKeepingPage, .deselectGoingHome:
             store.favoritesClosedWithCmdW.insert(id)
             if wasSelected { store.selectTab(store.closeSuccessor(ofDeselectedFavorite: id, window: window)) }

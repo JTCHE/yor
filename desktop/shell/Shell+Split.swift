@@ -44,6 +44,7 @@ struct MenuRow: Encodable {
     var action: String
     var title: String
     var on: Bool?
+    var off: Bool?
     var under: [MenuRow]?
 }
 
@@ -147,14 +148,8 @@ extension Shell {
             if let other = split.swapTarget(of: id, x: x, y: y) { store.swapSplitPanes(id, other) }
         // The tab `id` let go on the middle of the row `url`, on its left half with `on`.
         case .combine:
-            guard let id = command.id, let onto = command.url.flatMap(UUID.init), let target = store.item(onto), store.item(id)?.isTab == true, id != onto else { return false }
-            if target.isSplit {
-                guard SplitDropPicks.fit(1, into: target.children.count, limit: store.splitPaneLimit) else { return false }
-                store.addToSplit(onto, tabID: id, at: nil)
-            } else {
-                guard target.isTab, let made = store.combineIntoSplit(id, onto: onto, leading: command.on == true) else { return false }
-                store.selectTab(store.paneID(for: id, in: made) ?? id)
-            }
+            guard let id = command.id, let onto = command.url.flatMap(UUID.init), store.item(id)?.isTab == true, id != onto else { return false }
+            return combine(id, onto: onto, leading: command.on == true)
         default: return false
         }
         return true

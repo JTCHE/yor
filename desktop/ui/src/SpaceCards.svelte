@@ -25,7 +25,7 @@
   });
   const menu = (e: MouseEvent, row: Row, pinned: boolean, space: Space) => {
     e.preventDefault();
-    open(row.folder ? folderMenu(row, space, shell.spaces) : row.split ? splitMenu(row, pinned, space, shell.spaces) : tabMenu(row, pinned, space, shell.spaces), e.clientX, e.clientY);
+    open(row.folder ? folderMenu(row, pinned, space, shell) : row.split ? splitMenu(row, pinned, space, shell) : tabMenu(row, pinned, space, shell), e.clientX, e.clientY);
   };
   function hold(event: PointerEvent, id: string, from: number) {
     if (event.button) return;

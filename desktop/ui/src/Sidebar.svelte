@@ -5,11 +5,12 @@
   import Favicon from "./Favicon.svelte";
   import { favoriteGrid } from "./favorites";
   import type { Command, Download, Row, ShellState, Space } from "./host";
+  import { clickFavorite, clickHeader, hand } from "./hand.svelte";
   import Icon from "./Icon.svelte";
   import LibraryButton from "./LibraryButton.svelte";
   import Lights from "./Lights.svelte";
   import BoostSparks from "./BoostSparks.svelte";
-  import { createMenu, folderMenu, spaceMenu, splitMenu, tabMenu, type MenuItem } from "./menus";
+  import { createMenu, folderMenu, pickedMenu, spaceMenu, splitMenu, tabMenu, type MenuItem } from "./menus";
   import { moves, reveal, sidebar as sidebarSlide, sidebarMs, slide, tuck } from "./motion";
   import { fade } from "svelte/transition";
   import { marks } from "./PluginMark.svelte";
@@ -24,13 +25,17 @@
     settled: (docked: boolean) => void;
   } = $props();
   $effect.pre(() => { marks.all = shell.pluginIcons ?? {}; });
+  // With tabs picked, the open one shows as the others do unless it is one of them.
+  $effect.pre(() => { hand.picks = shell.picks?.ids ?? []; hand.canSplit = !!tab; hand.cards = !!shell.cards; });
+  const blank = () => { if (shell.picks) send({ do: "picks", title: "clear" }); };
   const perform = (title: string) => send({ do: "perform", title });
   // SidebarTopBar: under 212 pt there is no room for the toggle.
   const narrow = $derived(width < 212);
 
   function menu(event: MouseEvent, row: Row, pinned: boolean) {
     event.preventDefault();
-    open(row.folder ? folderMenu(row, space, shell.spaces) : row.split ? splitMenu(row, pinned, space, shell.spaces) : tabMenu(row, pinned, space, shell.spaces), event.clientX, event.clientY);
+    const picked = (shell.picks?.ids.length ?? 0) > 1 && shell.picks!.ids.includes(row.id);
+    open(picked ? pickedMenu(row, pinned, space, shell) : row.folder ? folderMenu(row, pinned, space, shell) : row.split ? splitMenu(row, pinned, space, shell) : tabMenu(row, pinned, space, shell), event.clientX, event.clientY);
   }
   // SidebarUIState.downloadsHoverChanged: the list opens 0.2 s into a hover of the Library button, and goes 0.07 s after the
   // pointer leaves the button, the list and the way between them. The rows stay drawn while they leave.
@@ -117,7 +122,8 @@
               <button class={{ selected: f.id === space.selectedTab, target: drag.over?.row === f.id, ringed: shell.ring === f.id }} title={f.title} aria-label={f.title} draggable="true" style:grid-column={grid.span > 1 || grid.wide > 1 ? `span ${i < grid.short ? grid.span : grid.wide}` : undefined}
                 ondragstart={() => { drag.id = f.id; drag.from = space.favoritesList; drag.tab = f; }} ondragend={endDrag}
                 ondragover={(e) => { if (!drag.id) return; e.preventDefault(); e.stopPropagation(); drag.over = { list: space.favoritesList, index: i, row: f.id, after: false }; }}
-                oncontextmenu={(e) => menu(e, f, true)} onclick={() => send({ do: "selectTab", id: f.id })}><Favicon url={f.url} row={f} /></button>
+                oncontextmenu={(e) => menu(e, f, true)} onclick={(e) => clickFavorite(e, f, send)}
+                onauxclick={(e) => { if (e.button === 1) send({ do: "act", id: f.id, title: "middleClick" }); }}><Favicon url={f.url} row={f} /></button>
             {/each}
           </div>
         {/if}
@@ -126,7 +132,7 @@
         </h1>{:else if !space.headerHidden}<h1 oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(space, shell), e.clientX, e.clientY); }}>
           <span class="emoji" data-icon="sidebar {space.id}"><SpaceIcon icon={space} size={13} /></span>
           {#if shell.renaming === space.id}<Rename id={space.id} title={space.title} {send} />{:else}
-            <button class="name" onclick={() => send(space.pinned.length ? { do: "act", id: space.id, title: "togglePinned" } : { do: "act", id: space.id, title: "rename" })}>{space.title}</button>{/if}
+            <button class="name" onclick={() => clickHeader(space, send)}>{space.title}</button>{/if}
           <button class="more" aria-label="Space menu" onclick={(e) => open(spaceMenu(space, shell), e.clientX, e.clientY)}><Icon name="more" /></button>
         </h1>{/if}
         <nav class={{ bare: space.headerHidden && !space.favorites.length }} aria-label={space.title}>
@@ -137,7 +143,7 @@
           {#if !shell.newTabBelow}{@render newTab()}{/if}
           {#each space.today as row, i (row.id)}<TabRow {row} selected={space.selectedTab} pinned={false} list={space.todayList} index={i} renaming={shell.renaming} ring={shell.ring} {send} {menu} />{/each}
           {#if shell.newTabBelow}{@render newTab()}{/if}
-          <div class="rest" role="presentation" ondragover={(e) => overEnd(e, space.todayList, "rest", space.today.length)}
+          <div class="rest" role="presentation" onpointerdown={blank} ondblclick={() => perform("newTab")} ondragover={(e) => overEnd(e, space.todayList, "rest", space.today.length)}
             oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(space, shell, "list"), e.clientX, e.clientY); }}></div>
         </nav>
       </section>
