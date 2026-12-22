@@ -15,6 +15,16 @@ describe("a call that shares a tab", () => {
     w.fire(w.row(color).querySelector(".instead")!, "click");
     expect(w.last("act")).toMatchObject({ do: "act", title: "shareInstead" });
   });
+  it("on a split's pane too", () => {
+    const pane = (id: string, sharing: "shared" | "instead") => ({ ...row(id, id.toUpperCase()), sharing });
+    w.retell((s) => inSpace(s, { selectedTab: "x", today: [row("s", "2 Tabs", { folder: false, children: [pane("x", "shared"), pane("y", "instead")], split: { vertical: false, named: false, full: false } })] }));
+    const [x, y] = [...document.querySelectorAll("nav .split .cell")];
+    expect(x!.classList.contains("shared")).toBe(true);
+    expect(y!.classList.contains("shared")).toBe(false);
+    expect(x!.querySelector(".instead")).toBeNull();
+    w.fire(y!.querySelector(".instead")!, "click");
+    expect(w.last("act")).toMatchObject({ do: "act", id: "y", title: "shareInstead" });
+  });
 });
 
 describe("tabs picked with Ctrl and Shift", () => {
