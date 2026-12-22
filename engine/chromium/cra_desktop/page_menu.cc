@@ -70,9 +70,9 @@ void BuildPageMenu(content::WebContents* contents, const content::ContextMenuPar
   }
   // Under New Window: Split View, then Little Window, which incognito has none of.
   if (std::optional<size_t> at = model->GetIndexOfCommandId(IDC_CONTENT_CONTEXT_OPENLINKNEWWINDOW)) {
-    model->InsertItemAt(*at + 1, kMenuOpenLinkSplitView, u"Open Link in Split View");
+    model->InsertItemAt(*at + 1, kMenuOpenLinkSplitView, Text("Open Link in Split View"));
     if (!contents->GetBrowserContext()->IsOffTheRecord()) {
-      model->InsertItemAt(*at + 2, kMenuOpenLinkLittleWindow, u"Open Link in Little Window");
+      model->InsertItemAt(*at + 2, kMenuOpenLinkLittleWindow, Text("Open Link in Little Window"));
     }
   }
   for (int id : {IDC_CONTENT_CONTEXT_GENERATE_QR_CODE, IDC_CONTENT_CONTEXT_OPENLINKINPROFILE, IDC_CONTENT_CONTEXT_OPENLINKSPLITVIEW,
@@ -102,13 +102,16 @@ void BuildPageMenu(content::WebContents* contents, const content::ContextMenuPar
     model->RemoveItemAt(*search);
     model->InsertItemAt(*copy, IDC_CONTENT_CONTEXT_SEARCHWEBFOR, label);
   }
-  // Google Lens's item becomes the engine's own search for the picture. Its words are English alone: in another language
+  // Google Lens's item becomes the engine's own search for the picture. In a language Cra hasn't those words in,
   // Chrome's item stays, as on the Mac.
   if (std::optional<size_t> lens = model->GetIndexOfCommandId(IDC_CONTENT_CONTEXT_SEARCHLENSFORIMAGE);
-      lens && base::StartsWith(g_browser_process->GetApplicationLocale(), "en")) {
-    if (const std::u16string engine = SearchEngine(contents); !engine.empty()) {
+      lens) {
+    std::u16string words = Text("Search %@ for Image");
+    const bool speaks = base::UTF16ToUTF8(words) != "Search %@ for Image" || base::StartsWith(g_browser_process->GetApplicationLocale(), "en");
+    if (const std::u16string engine = SearchEngine(contents); speaks && !engine.empty()) {
       model->RemoveItemAt(*lens);
-      model->InsertItemAt(*lens, IDC_CONTENT_CONTEXT_SEARCHWEBFORIMAGE, u"Search " + engine + u" for Image");
+      base::ReplaceFirstSubstringAfterOffset(&words, 0, u"%@", engine);
+      model->InsertItemAt(*lens, IDC_CONTENT_CONTEXT_SEARCHWEBFORIMAGE, words);
     }
   }
   TidySeparators(model);

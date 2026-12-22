@@ -44,9 +44,10 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
   CRA_WINDOW_BUTTONS=windows "$test_dir/shell_test" check
   CRA_DATA_DIR="$test_dir/sidebar" "$test_dir/shell_test" sidebar
   # The computer in a language Cra has, and in one it does not.
+  mkdir -p "$test_dir/package/cra" "$test_dir/package/locales"; ln -s /src/resources/* "$test_dir/package/cra"; touch "$test_dir/package/locales"/{en-US,fr,fr_FEMININE,nl}.pak
   for each in "french fr_FR.UTF-8" "other nl_NL.UTF-8"; do
     set -- $each; mkdir "$test_dir/$1"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/$1/settings.json"
-    LC_ALL="$2" LANGUAGE= CRA_DATA_DIR="$test_dir/$1" "$test_dir/shell_test" "$1"
+    LC_ALL="$2" LANGUAGE= CRA_RESOURCES="$test_dir/package/cra" CRA_DATA_DIR="$test_dir/$1" "$test_dir/shell_test" "$1"
   done
   # Tabs put to sleep, ten minutes going by in a second.
   CRA_DATA_DIR="$test_dir/sleep" CRA_SLEEP_SPEED=600 "$test_dir/shell_test" sleep

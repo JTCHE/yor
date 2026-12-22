@@ -2,9 +2,11 @@
 
 #include <array>
 #include <memory>
+#include <string>
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "cra_desktop/shell_library.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
@@ -18,11 +20,10 @@ namespace {
 struct Named {
   const char* name;
   const char* verb;
-  const char16_t* title;
 };
-constexpr std::array<Named, 3> kButtons = {{{"minimize", "minimizeWindow", u"Minimize"},
-                                            {"maximize", "zoomWindow", u"Maximize"},
-                                            {"close", "closeWindow", u"Close"}}};
+constexpr std::array<Named, 3> kButtons = {{{"minimize", "minimizeWindow"},
+                                            {"maximize", "zoomWindow"},
+                                            {"close", "closeWindow"}}};
 
 // Draws nothing.
 class Unseen : public views::Button {
@@ -46,6 +47,7 @@ END_METADATA
 }  // namespace
 
 WindowButtons::WindowButtons(views::View& parent, base::RepeatingCallback<void(const std::string&)> press, base::RepeatingClosure changed) {
+  const std::array<std::u16string, 3> titles = {Text("Minimize"), Text("Maximize"), Text("Close")};
   for (const Named& each : kButtons) {
     auto made = std::make_unique<Unseen>(views::Button::PressedCallback(), changed);
     views::Button* button = made.get();
@@ -59,7 +61,7 @@ WindowButtons::WindowButtons(views::View& parent, base::RepeatingCallback<void(c
     button->SetFocusBehavior(views::View::FocusBehavior::NEVER);
     button->SetRequestFocusOnPress(false);
     // The interface's own are read out.
-    button->GetViewAccessibility().SetName(each.title);
+    button->GetViewAccessibility().SetName(titles[buttons_.size()]);
     button->GetViewAccessibility().SetIsIgnored(true);
     button->SetVisible(false);
     buttons_.push_back(parent.AddChildView(std::move(made)));

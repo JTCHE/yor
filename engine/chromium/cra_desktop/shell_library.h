@@ -21,10 +21,17 @@ base::FilePath CraFolder();
 std::string PathToShell(const base::FilePath& path);
 base::FilePath PathFromShell(const std::string& path);
 
+// A text of Cra's own drawn by the engine, in Cra's language. scripts/l10n.py finds each `Text("…")`, so it takes a literal.
+std::u16string Text(const char* english);
+
 // On the browser's main thread only.
 class ShellLibrary {
  public:
   static ShellLibrary& Get();
+
+  // The locale Chromium is to speak, "" for its own choice. Before Start, and before Chromium reads its texts.
+  std::string Locale();
+  std::u16string TextOf(const char* english);
 
   // False when the library isn't there or doesn't start; Chrome's own window opens then.
   bool Start();
@@ -62,11 +69,16 @@ class ShellLibrary {
   ShellLibrary();
   ~ShellLibrary();
 
+  // Whether the library is there, with all it is called for.
+  bool Load();
   static void OnTold(void* context, const char* window, const char* json);
   void Tell();
   void Pump();
 
   using Listener = void (*)(void*, const char*, const char*);
+  bool loaded_ = false;
+  int (*locale_)(char*, int) = nullptr;
+  const char* (*text_)(const char*) = nullptr;
   int (*start_)(Listener, void*) = nullptr;
   int (*window_)(int, char*, double*) = nullptr;
   void (*window_closed_)(const char*) = nullptr;

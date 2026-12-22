@@ -28,6 +28,22 @@ public enum DesktopLanguage {
         return out
     }
 
+    /// The locale of Chromium's own text (page dialogs, print, permissions), so that the two speak one language: `own`, Cra's
+    /// (`L10n.language`), in the person's variety of it when the list has one. Where Cra has no translation it is the computer's
+    /// first that Chromium speaks, as on the Mac (`ChromiumLocale`). `asked` is CRA_L10N_LANGUAGE's; `paks` the names in `locales`.
+    /// Nil: Chromium's own choice.
+    public static func chromium(own: String, preferred: [String], asked: String?, paks: [String]) -> String? {
+        let available = paks.filter { $0.hasSuffix(".pak") }.map { String($0.dropLast(4)) }
+        guard !available.isEmpty else { return nil }
+        func base(_ tag: String) -> Substring { tag.prefix { $0 != "-" && $0 != "_" } }
+        if let asked, base(asked) == base(own) { return ChromiumLocale.pick(available: available, preferredLanguages: [asked]) }
+        let spoken = preferred.filter { base($0).lowercased() == base(own).lowercased() }
+        if own == "en" || own == L10nCatalog.pseudoLanguage, spoken.isEmpty {
+            return ChromiumLocale.pick(available: available, preferredLanguages: preferred)
+        }
+        return ChromiumLocale.pick(available: available, preferredLanguages: spoken + [own])
+    }
+
     /// A formatter for dates among Cra's own text: in the text's language, with the computer's own region when it speaks it.
     static func dates() -> DateFormatter {
         let formatter = DateFormatter(), language = L10n.language

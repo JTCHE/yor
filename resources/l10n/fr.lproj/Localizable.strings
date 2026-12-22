@@ -2266,3 +2266,14 @@
 /* TabSleepMemoryLevel.swift */
 "Critically low" = "Très faible";
 "Running low" = "Faible";
+
+/* page_menu.cc */
+"Open Link in Split View" = "Ouvrir le lien en écran partagé";
+"Open Link in Little Window" = "Ouvrir le lien dans une petite fenêtre";
+"Search %@ for Image" = "Rechercher l’image avec %@";
+
+/* picture_controls.cc */
+"Time" = "Position dans la vidéo";
+"Skip back 15 seconds" = "Reculer de 15 secondes";
+"Skip ahead 15 seconds" = "Avancer de 15 secondes";
+"File on your device" = "Fichier sur votre appareil";

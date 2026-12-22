@@ -2,7 +2,11 @@
 import { go, page, pages, picture, quit, real, sleep, start, test, until } from "./browser.mjs";
 
 for (const name of ["Une", "Deux"]) pages[`/${name}`] = `<title>${name}</title>${name}`;
+pages["/form"] = "<title>Form</title><form><input required></form>";
 process.env.LANG = "fr_FR.UTF-8";
+// Cra has no Turkish yet and Chromium does: the two speak the first language they share. (An engine from before
+// cra_shell_locale: CRA_TEST_LANGUAGE=fr.)
+process.env.LANGUAGE = process.env.CRA_TEST_LANGUAGE ?? "tr:fr";
 delete process.env.LC_ALL;
 
 /** Buttons and labels whose words don't fit: a row's title may end in "…", a button may not. */
@@ -22,6 +26,12 @@ await test("french_test", async () => {
     await page(`/${name}`);
   }
   await look("sidebar");
+  await real("tap Control_L+t");
+  await until("the command bar again", () => ui.eval(`!!document.querySelector(".bar input")`));
+  await go(ui, "/form");
+  const form = await page("/form");
+  const said = await form.eval(`[document.querySelector("input").validationMessage, navigator.language].join(" ")`);
+  if (!said.startsWith("Veuillez") || !said.includes(" fr")) throw new Error(`Chromium says: ${said}`);
 
   const at = await ui.eval(`(() => { const r = [...document.querySelectorAll("nav .row")].find((e) => e.textContent.includes("Une")).getBoundingClientRect(); return { x: r.x + 60, y: r.y + r.height / 2 }; })()`);
   for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await ui.send("Input.dispatchMouseEvent", { type, ...at, button: "right", clickCount: 1 });

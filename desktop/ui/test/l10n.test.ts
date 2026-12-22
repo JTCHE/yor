@@ -53,11 +53,23 @@ describe("the start", () => {
     host.listen((state) => { heard = state; });
     expect(heard && "texts" in heard).toBe(false);
   });
-  it("opens in English when they never come", async () => {
+  it("asks again when another state took the place of theirs", async () => {
     vi.useFakeTimers();
     const s = shell("fr", false), opened = translated(s.host);
     s.tell({});
-    expect(s.sent.length).toBe(1);
+    s.tell({});
+    vi.advanceTimersByTime(100);
+    expect(s.sent.length).toBe(2);
+    s.tell({ texts: { Close: "Fermer" } });
+    vi.advanceTimersByTime(3000);
+    vi.useRealTimers();
+    await opened;
+    expect(t("Close")).toBe("Fermer");
+    expect(s.sent.length).toBe(2);
+  });
+  it("opens in English when they never come", async () => {
+    vi.useFakeTimers();
+    const s = shell("fr", false), opened = translated(s.host);
     vi.advanceTimersByTime(3000);
     vi.useRealTimers();
     await opened;

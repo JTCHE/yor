@@ -1890,10 +1890,11 @@ void Texts(bool french) {
   Expect(Has("\"language\":\"fr\"") == french, "the interface is told the language, and none for English");
   Expect(Has("\"Nouvel onglet\"") == french && Has("\"New Tab\"") != french, "the menus are in it");
   Expect(!Has("\"texts\":"), "the translations aren't sent unasked");
+  Expect(cra_shell_text("Open Link in Split View") == std::string(french ? "Ouvrir le lien en écran partagé" : "Open Link in Split View") &&
+             cra_shell_text("nobody's") == std::string("nobody's"), "and what the engine draws itself is in it too");
   if (!french) return;
-  Expect(Send("{\"do\":\"texts\"}"), "the interface asks for them");
   Settle();
-  Expect(Has("\"texts\":{"), "and has them");
+  Expect(Send("{\"do\":\"texts\"}") && Has("\"texts\":{"), "the interface asks for them, and has them though nothing else changed");
   Expect(Has("\"Show Sidebar\":\"Afficher la barre latérale\"") && Has("\"%lld tabs|one\":\"%lld onglet\""), "its own and the counted ones");
   Expect(Send("{\"do\":\"openTab\",\"url\":\"https://example.com/a\",\"title\":\"First\"}") && !Has("\"texts\":"), "once");
   Expect(Send("{\"do\":\"openSettings\",\"title\":\"general\"}"), "Settings opens");
@@ -1951,6 +1952,12 @@ int main(int argc, char** argv) {
          "usage: shell_test make|check|live|live-again|archive|import|kept|sleep|sidebar|places <ids>|onboarding|french|other");
   if (mode == "sidebar") std::ofstream(std::string(getenv("CRA_DATA_DIR")) + "/quick-action-scripts.json") << R"({"hop": "return 'https://example.org/hop/' + args[0];"})";
   Expect(!Send("{\"do\":\"reopenTab\"}"), "no command before the start");
+  if (mode == "french" || mode == "other") {
+    // Before the start, as the engine asks. The locales are beside the shell's folder, as in a package.
+    char locale[32] = "", small[2] = "";
+    Expect(cra_shell_locale(locale, sizeof(locale)) == 1 && locale == std::string(mode == "french" ? "fr" : "nl"), "Chromium speaks Cra's language, or the computer's");
+    Expect(cra_shell_locale(small, sizeof(small)) == 0 && !small[0], "which has to fit");
+  }
   Expect(cra_shell_start(&Listen, nullptr) == 1 && calls == 0, "starts, with no window yet");
   Expect(cra_shell_start(&Listen, nullptr) == 0, "starts once");
   Expect(Send("{\"do\":\"fetches\",\"on\":true}") && Send("{\"do\":\"fetches\",\"on\":false}"), "the engine says before any window that it makes the requests");

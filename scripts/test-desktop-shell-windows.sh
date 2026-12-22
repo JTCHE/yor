@@ -27,6 +27,7 @@ podman run --rm --init --network none --userns=keep-id --security-opt label=disa
   run() { local data="$1"; shift; mkdir -p "/tmp/$data"; [ -f "/tmp/$data/settings.json" ] || echo "{\"hasSeenImportPrompt\": true}" > "/tmp/$data/settings.json"
     CRA_DATA_DIR="Z:/tmp/$data" CRA_TEST_CLOUD_FILES="in the cloud" CRA_TEST_DOWNLOADS_DIR="Z:/tmp/downloads" CRA_IMPORT_HOME="Z:/tmp/${HOME_OF:-none}" wine /tmp/run/shell_test.exe "$@"; }
   mkdir /tmp/downloads /tmp/shared; echo other > /tmp/downloads/other.txt; echo other > "/tmp/downloads/in the cloud.exe"
+  mkdir /tmp/locales; touch /tmp/locales/{en-US,fr,fr_FEMININE}.pak
   CRA_L10N_LANGUAGE=fr run french french
   run data make; run data check; run sidebar sidebar; CRA_SLEEP_SPEED=600 run sleep sleep
   for each in desk laptop desk-again; do

@@ -109,6 +109,21 @@ import Testing
         }
     }
 
+    @Test func chromiumSpeaksCrasLanguage() {
+        let paks = ["en-US", "en-GB", "fr", "fr_FEMININE", "de", "tr", "pt-BR", "pt-PT", "zh-CN", "zh-TW"].map { "\($0).pak" } + ["fr.pak.info"]
+        func locale(_ own: String, _ preferred: [String], asked: String? = nil) -> String? {
+            DesktopLanguage.chromium(own: own, preferred: preferred, asked: asked, paks: paks)
+        }
+        #expect(locale("fr", ["fr-FR"]) == "fr" && locale("fr", ["fr-CA", "en-US"]) == "fr")
+        #expect(locale("fr", ["tr-TR", "fr-FR"]) == "fr", "Turkish isn't shipped: both are in French")
+        #expect(locale("en", ["en-GB", "fr-FR"]) == "en-GB" && locale("en", ["en-US"]) == "en-US")
+        #expect(locale("en", ["de-DE"]) == "de", "Cra has no German: Chromium keeps the computer's, as on the Mac")
+        #expect(locale("en", []) == "en-US", "LC_ALL=C")
+        #expect(locale("fr", ["en-US"], asked: "fr") == "fr" && locale("en", ["fr-FR"], asked: "en") == "en-US")
+        #expect(locale("en", ["fr-FR"], asked: "xx") == "fr", "one Cra doesn't have says nothing")
+        #expect(DesktopLanguage.chromium(own: "fr", preferred: ["fr"], asked: nil, paks: []) == nil, "no locales beside it")
+    }
+
     @Test func aLabelInTheMiddleOfAFrenchSentenceIsSmall() {
         #expect(L10nLanguage.inline("Dossier", in: "fr") == "dossier" && L10nLanguage.inline("Écran partagé", in: "fr") == "écran partagé")
         #expect(L10nLanguage.inline("PDF", in: "fr") == "PDF", "not an abbreviation")

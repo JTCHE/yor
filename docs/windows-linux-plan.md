@@ -131,9 +131,18 @@ Le texte de Cra suit la langue de l'ordinateur, sans sélecteur, comme sur le Ma
 ligne par ligne avant qu'il parte vers le projet d'origine, dont les règles (CONTRIBUTING.md, « Translating Cra ») refusent une
 traduction automatique non relue. D'ici là il ne sert que dans nos alphas.
 
-Restent en anglais : ce que le moteur dessine lui-même (menu contextuel d'une page : « Open Link in Split View »… ; commandes de
-l'image dans l'image ; bulles des boutons de fenêtre), jusqu'à une compilation du moteur qui les prenne au shell ; les noms des
-emojis et des symboles, et les mots par lesquels on les cherche ; les noms propres des listes de filtres.
+Ce que le moteur dessine lui-même (menu contextuel d'une page, commandes de l'image dans l'image, noms des boutons de la fenêtre)
+s'écrit `Text("…")` dans `engine/chromium/cra_desktop` : le moteur demande le mot au shell (`cra_shell_text`), et `l10n.py` le ramasse.
+
+**Le texte de Chromium** (dialogues des pages, impression, noms des autorisations, menu contextuel) vient d'un fichier de `locales/`
+à côté du programme. Chromium le choisit seul au démarrage : sous Linux d'après `LANGUAGE`, `LC_ALL`, `LC_MESSAGES` et `LANG`, sous
+Windows d'après `--lang`, puis sa langue enregistrée, puis les langues d'affichage. Cra lui dit la sienne (`cra_shell_locale`,
+`DesktopLanguage.chromium`) avant que ce fichier soit lu : par `LANGUAGE` sous Linux, le temps du démarrage, et par `--lang` sous
+Windows. Dans une langue que Cra n'a pas (l'allemand), Chromium garde celle de l'ordinateur, comme sur le Mac. Les deux paquets
+portent toutes les langues de Chromium, le français compris.
+
+Restent en anglais : les noms des emojis et des symboles, et les mots par lesquels on les cherche ; les noms propres des listes de
+filtres.
 
 ## Architecture
 

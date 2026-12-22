@@ -109,6 +109,25 @@ class PlainText(unittest.TestCase):
         self.assertIn('iOS/Cra/Gone.swift no longer has "Old words"', problems[1])
 
 
+class DrawnByTheEngine(unittest.TestCase):
+    """The page menu's and the picture's words are drawn by Chromium's side of Windows and Linux."""
+
+    def test_its_words_are_collected_and_none_is_english_alone(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "engine/chromium/cra_desktop").mkdir(parents=True)
+            (root / "engine/chromium/cra_desktop/a.cc").write_text(
+                'Add(Text("Open \\"it\\""));\nAdd(u"Close");  // u"Not this"\nDraw(u"15"); frame->ExecuteJavaScript(u"go()");\nWriteText(words);\n', encoding="utf-8")
+            saved, l10n.ROOT = l10n.ROOT, folder
+            try:
+                found = [(text, marked) for _, _, text, marked in l10n.engine_text()]
+            finally:
+                l10n.ROOT = saved
+        self.assertEqual(found, [('Open "it"', True), ("Close", False)])
+        self.assertIn("Open Link in Split View", l10n.desktop_keys())
+        self.assertTrue(all(marked for *_, marked in l10n.engine_text()))
+
+
 class SpokenOnTheMac(unittest.TestCase):
     """What VoiceOver reads is text too: Settings' picture tiles read an English sentence around translated names
     (found by the Turkish translation, #2428)."""

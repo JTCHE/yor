@@ -7,11 +7,23 @@ import WinSDK
 
 /// The language Cra's own text is in: the computer's, among those `shipped-desktop.txt` lists. The files are beside this
 /// library (scripts/assemble-desktop-linux.sh), as the interface's are.
-enum DesktopTexts {
+@MainActor enum DesktopTexts {
     static func install() {
+        guard !installed else { return }
+        installed = true
         guard let folder = Bundle.main.resourceURL?.appendingPathComponent("l10n", isDirectory: true) else { return }
         L10n.install(L10nLaunch.catalog(folder: folder, platform: "desktop", preferred: preferred, environment: ProcessInfo.processInfo.environment,
                                         previewDefault: nil, list: L10nLaunch.desktopList))
+    }
+
+    private static var installed = false
+
+    /// Chromium's locale (`DesktopLanguage.chromium`), from its `locales` folder beside this library's.
+    static var chromium: String? {
+        install()
+        let locales = Bundle.main.resourceURL?.deletingLastPathComponent().appendingPathComponent("locales", isDirectory: true)
+        return DesktopLanguage.chromium(own: L10n.language, preferred: preferred, asked: ProcessInfo.processInfo.environment["CRA_L10N_LANGUAGE"],
+                                        paks: locales.flatMap { try? FileManager.default.contentsOfDirectory(atPath: $0.path) } ?? [])
     }
 
     private static var preferred: [String] {

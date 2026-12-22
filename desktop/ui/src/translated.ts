@@ -10,7 +10,8 @@ export function translated(host: Host): Promise<Host> {
   let state: ShellState | undefined, place: WindowTold | undefined;
   let told: ((s: ShellState) => void) | undefined, placed: ((w: WindowTold) => void) | undefined;
   return new Promise((done) => {
-    let settled = false, asked = false;
+    let settled = false, waits = false, asking: ReturnType<typeof setTimeout> | undefined;
+    const ask = () => { asking = undefined; if (!settled) host.send({ do: "texts" }); };
     const finish = (language?: string, texts?: Record<string, string>) => {
       if (settled) return;
       settled = true;
@@ -28,7 +29,9 @@ export function translated(host: Host): Promise<Host> {
       state = rest;
       if (!settled) {
         if (!s.language) finish(); else if (texts) finish(s.language, texts);
-        else if (!asked) { asked = true; setTimeout(finish, patience); host.send({ do: "texts" }); }
+        else if (!waits) { waits = true; setTimeout(finish, patience); ask(); }
+        // The engine tells the last state alone: one that came right after may have taken the place of theirs.
+        else asking ??= setTimeout(ask, 100);
       }
       told?.(rest);
     });

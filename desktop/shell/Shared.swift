@@ -310,9 +310,11 @@ final class Shared {
             }
         }
         for (id, state) in states {
-            guard let data = try? encoder.encode(state), data != told[id] else { continue }
+            // Asked for, they are told though nothing else changed.
+            let wantsTexts = windows[id]?.wantsTexts == true
+            guard let data = try? encoder.encode(state), data != told[id] || wantsTexts else { continue }
             told[id] = data
-            guard windows[id]?.wantsTexts == true else { tell(id, String(decoding: data, as: UTF8.self)); continue }
+            guard wantsTexts else { tell(id, String(decoding: data, as: UTF8.self)); continue }
             // With this one only: they are long, and the interface keeps them.
             windows[id]?.wantsTexts = false
             var whole = state

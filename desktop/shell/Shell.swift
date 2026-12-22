@@ -843,6 +843,32 @@ final class Shell {
     }
 }
 
+@_cdecl("cra_shell_locale")
+public func craShellLocale(_ out: UnsafeMutablePointer<CChar>?, _ size: Int32) -> Int32 {
+    MainActor.assumeIsolated {
+        guard let locale = DesktopTexts.chromium, let out, locale.utf8.count < size else { return 0 }
+        for (n, byte) in (Array(locale.utf8) + [0]).enumerated() { out[n] = CChar(bitPattern: byte) }
+        return 1
+    }
+}
+
+@MainActor private var engineText: UnsafeMutablePointer<CChar>?
+
+@_cdecl("cra_shell_text")
+public func craShellText(_ english: UnsafePointer<CChar>) -> UnsafePointer<CChar> {
+    nonisolated(unsafe) let english = english
+    nonisolated(unsafe) var told = english
+    MainActor.assumeIsolated {
+        let text = Array(L10n.lookup(String(cString: english)).utf8CString)
+        let kept = UnsafeMutablePointer<CChar>.allocate(capacity: text.count)
+        kept.initialize(from: text, count: text.count)
+        engineText?.deallocate()
+        engineText = kept
+        told = UnsafePointer(kept)
+    }
+    return told
+}
+
 @_cdecl("cra_shell_start")
 public func craShellStart(_ listener: @escaping ShellListener, _ context: UnsafeMutableRawPointer?) -> Int32 {
     nonisolated(unsafe) let context = context

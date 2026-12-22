@@ -274,6 +274,21 @@ def desktop_swift():
     return out
 
 
+ENGINE_TEXT = re.compile(r'(?:\b(Text)\(|u)"((?:[^"\\\n]|\\.)*)"')
+
+
+def engine_text():
+    """(file, line, text, whether it is marked `Text("…")`) for the words the engine draws itself on Windows and Linux."""
+    folder = "engine/chromium/cra_desktop"
+    for fn in sorted(os.listdir(os.path.join(ROOT, folder))):
+        if not fn.endswith((".cc", ".h")):
+            continue
+        for n, line in enumerate(read_text(os.path.join(ROOT, folder, fn)).split("\n"), 1):
+            for m in ENGINE_TEXT.finditer(line.split("// ")[0]):
+                if m.group(1) or re.search(r"[A-Za-z]{2}", m.group(2)) and "ExecuteJavaScript" not in line:
+                    yield f"{folder}/{fn}", n, unescape_strings(m.group(2)), bool(m.group(1))
+
+
 def desktop_keys():
     """Every key Windows and Linux show, as `keys` gives the Mac's."""
     found = OrderedDict()
@@ -307,6 +322,9 @@ def desktop_keys():
         src = read_text(os.path.join(ROOT, ui, fn))
         for m in UI_CALL.finditer(src):
             add(json.loads(f'"{m.group(2)}"'), "plural" if m.group(1) == "plural" else "text", f"{ui}/{fn}:{src.count(chr(10), 0, m.start()) + 1}")
+    for rel, line, text, marked in engine_text():
+        if marked:
+            add(text, "text", f"{rel}:{line}")
     plugins = "resources/live-folder-plugins"
     for dp, dns, fns in os.walk(os.path.join(ROOT, plugins)):
         dns.sort()
@@ -449,7 +467,8 @@ def swift_under(folders):
 
 def plain():
     """The errors for iPhone and desktop text that skips L10n, and for lines of the lists nothing needs any more."""
-    return plain_of(swift_under(PLAIN_SOURCES), ENGLISH_LIST) + plain_of(desktop_swift(), DESKTOP_ENGLISH_LIST)
+    return plain_of(swift_under(PLAIN_SOURCES), ENGLISH_LIST) + plain_of(desktop_swift(), DESKTOP_ENGLISH_LIST) + [
+        f"{rel}:{line}: u\"{text}\" is English in every language: write Text(\"…\")" for rel, line, text, marked in engine_text() if not marked]
 
 
 def plain_of(files, path):
