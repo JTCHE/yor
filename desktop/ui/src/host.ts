@@ -3,6 +3,10 @@
 export interface Row {
   id: string; title: string; url?: string; folder: boolean; children: Row[];
   expanded?: boolean; unread?: boolean; audible?: boolean; muted?: boolean; away?: boolean; renamed?: boolean;
+  /** A live folder. `icon`: its plugin's, in pluginIcons; `status`: the line in it while it is open with no tabs. */
+  live?: { icon?: string; busy?: boolean; warning?: { symbol: string; help: string }; help: string; status?: { text: string; url?: string }; menuTitle: string; menu: LiveMenuRow[][] };
+  /** A live folder's tab: its plugin, whose icon it shows; and the line under a title. */
+  liveIcon?: string; subtitle?: string;
   /** Its own icon, a PNG in base64; `inked`: black, light in a dark space. */
   icon?: string; inked?: boolean;
   /** A split, its panes the children; `named`: it shows its own name or icon in their place. */
@@ -12,6 +16,8 @@ export interface Row {
   /** What a closed folder keeps in sight, and where each one is. */
   peeked?: { row: Row; list: string; index: number }[];
 }
+/** A row of a live folder's menu, or of a space's Live Folders (CraCore's DesktopLiveFolder.Item). `note`: text alone. */
+export interface LiveMenuRow { title: string; action?: string; name?: string; value?: string; id?: string; on?: boolean; off?: boolean; note?: boolean; under?: LiveMenuRow[][] }
 export interface Palette {
   dark: boolean; ground: string; grain?: { texture: string; opacity: number; blend: "multiply" | "screen" | "hard-light" }; ink: string; secondaryInk: string; hover: string; selected: string; separator: string; pill: string;
   pillHover: string; address: string; placeholder: string; sectionTitle: string; clear: string; rowGlyph: string; rowClose: string; badge: string; emptyCard: string; addFill: string; addInk: string; railLines: string; railInside: string; folderTint: string; folderFill: string; folderBack: string; floatingDark: boolean;
@@ -23,6 +29,7 @@ export interface Space extends IconOf {
   /** Its profile's id; none: Default. */
   profile?: string;
   favoritesList: string; pinnedList: string; todayList: string; favorites: Row[]; pinned: Row[]; today: Row[];
+  liveFolders?: LiveMenuRow[];
 }
 export interface Profile { id?: string; name: string }
 /** Create a new Profile, or with `change` the space's. `note`: the line under the name, its middle bold. */
@@ -132,6 +139,8 @@ export interface ShellState {
   /** Goes up as the open tab's row is to be brought into sight. */
   reveals: number;
   bar?: Bar; toast?: { n: number; text: string; tab?: string }; renaming?: string; makingSpace: boolean; settings?: SettingsState; importing?: ImportState; dialog?: DialogState; switcher?: SwitcherState; theme?: ThemeEditorState; permission?: PermissionState; downloads: { progress?: number; rows?: Download[] };
+  /** SVG, by live folder plugin. */
+  pluginIcons?: Record<string, string>;
   profiles?: Profile[]; profileDialog?: ProfileDialogState;
   siteControls?: SiteControlsState;
   /** The panes on screen, in the panes' area; none for a page alone with no bar. */
@@ -175,7 +184,7 @@ export interface Download { id: string; name: string; line: string; picture: "fi
 /** A sheet over the window (CraCore's DesktopDialog.Look); `spacing`: over the content, the message or box, the field, the buttons; `outset`: how far the buttons reach past the text. */
 export interface DialogState {
   title: string; message: string; heading?: string; lines: { line: string; details: string[] }[]; icon: "mark" | "application" | "extensionInstall" | "none"; picture?: string;
-  input?: string; requiresInput: boolean; held: boolean; spacing: [number, number, number, number]; width: number; outset: number;
+  input?: string; placeholder?: string; requiresInput: boolean; held: boolean; spacing: [number, number, number, number]; width: number; outset: number;
   buttons: { n: number; title: string; key: string; style: "accent" | "destructive" | "secondary"; leading: boolean }[];
 }
 /** A page's request: `question` in the popover, `message` in the card; `symbol` is PermissionPrompt.symbol's. */
@@ -209,6 +218,8 @@ export type Command =
   | { do: "permission"; n: number; on: boolean }
   /** The sheet's button `n`, with its field's text. */
   | { do: "dialog"; n: number; title?: string }
+  /** A live folder's menu or buttons (Shell+LiveFolders.swift): `title` is a LiveMenuRow's action, "warning" or "status". */
+  | { do: "liveFolder"; id: string; title: string; name?: string; url?: string }
   /** Space `id` takes the profile `title`; none: Default. */
   | { do: "setProfile"; id: string; title?: string }
   | { do: "newProfile"; title: string; ids: string[] }

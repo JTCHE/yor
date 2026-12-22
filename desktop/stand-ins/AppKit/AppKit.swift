@@ -42,12 +42,32 @@ public final class NSMenuItem {
 /// An image as its file's bytes.
 public final class NSImage {
     public let data: Data
+    /// Drawn in the ink of what it is on.
+    public var isTemplate = false
     public init?(data: Data) { self.data = data }
+    public init?(contentsOf url: URL) {
+        guard let data = try? Data(contentsOf: url), !data.isEmpty else { return nil }
+        self.data = data
+    }
     /// Apple's symbols, by name: only ever asked whether there is one, for names Arc took from the same list.
     public init?(systemSymbolName name: String, accessibilityDescription: String?) {
         guard !name.isEmpty else { return nil }
         data = Data()
     }
+}
+
+/// The app in front or not, told by the shell (Shared.became).
+@MainActor
+public final class NSApplication {
+    public static let shared = NSApplication()
+    public var isActive = false
+    nonisolated public static let didBecomeActiveNotification = Notification.Name("NSApplicationDidBecomeActiveNotification")
+    nonisolated public static let didResignActiveNotification = Notification.Name("NSApplicationDidResignActiveNotification")
+}
+@MainActor public var NSApp: NSApplication? { .shared }
+
+public enum NSWindow {
+    public static let didBecomeKeyNotification = Notification.Name("NSWindowDidBecomeKeyNotification")
 }
 
 /// The Mac's installed applications: none here.

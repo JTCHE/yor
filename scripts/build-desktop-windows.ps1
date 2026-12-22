@@ -24,6 +24,22 @@ if (-not (Test-Path "$Sqlite\VERSION") -or (Get-Content "$Sqlite\VERSION" -Raw).
     [IO.File]::WriteAllText("$Sqlite\VERSION", "$Version`n")
 }
 
+# And scripts/fetch-quickjs.sh this one's.
+$Fetch = Get-Content "$Repo\scripts\fetch-quickjs.sh" -Raw
+if ($Fetch -notmatch 'VERSION=([\d.]+) SHA256="([0-9a-f]+)"') { throw "no QuickJS version in fetch-quickjs.sh" }
+$Version = $Matches[1]; $Sum = $Matches[2]; $QuickJS = "$Repo\vendor\quickjs"
+if (-not (Test-Path "$QuickJS\VERSION") -or (Get-Content "$QuickJS\VERSION" -Raw).Trim() -ne $Version) {
+    $Temp = Join-Path ([IO.Path]::GetTempPath()) "cra-quickjs-$Version"
+    New-Item -ItemType Directory -Force $Temp, "$QuickJS\include" | Out-Null
+    Invoke-WebRequest "https://github.com/quickjs-ng/quickjs/releases/download/v$Version/quickjs-amalgam.zip" -OutFile "$Temp\quickjs.zip" -UseBasicParsing
+    if ((Get-FileHash "$Temp\quickjs.zip" -Algorithm SHA256).Hash -ne $Sum) { throw "QuickJS's archive isn't the pinned one" }
+    Expand-Archive "$Temp\quickjs.zip" $Temp -Force
+    Copy-Item "$Temp\quickjs-amalgam.c" $QuickJS
+    Copy-Item "$Temp\quickjs.h" "$QuickJS\include"
+    [IO.File]::WriteAllText("$QuickJS\include\module.modulemap", "module QuickJS {`n  header `"quickjs.h`"`n  export *`n}`n")
+    [IO.File]::WriteAllText("$QuickJS\VERSION", "$Version`n")
+}
+
 $Flags = @("-c", $Config, "--scratch-path", ".build\desktop", "-Xswiftc", "-DCRA_DESKTOP", "--product", "CraShell")
 swift build @Flags; Check "swift build"
 $Bin = (swift build @Flags --show-bin-path | Select-Object -Last 1).Trim(); Check "swift build --show-bin-path"
@@ -44,7 +60,7 @@ if (-not (Test-Path "$Repo\desktop\ui\dist\index.html")) {
 
 New-Item -ItemType Directory -Force $To | Out-Null
 $Cra = "$((Resolve-Path $To).Path)\cra"
-foreach ($Old in "ui", "blocklist") { if (Test-Path "$Cra\$Old") { Remove-Item -Recurse -Force "$Cra\$Old" } }
+foreach ($Old in "ui", "blocklist", "live-folder-plugins") { if (Test-Path "$Cra\$Old") { Remove-Item -Recurse -Force "$Cra\$Old" } }
 New-Item -ItemType Directory -Force $Cra, "$Cra\blocklist\chromium" | Out-Null
 
 # What it loads of Swift's runtime, and what those load: never a Swift the person has or hasn't.
@@ -67,5 +83,7 @@ foreach ($Name in "adaway.txt", "anudeep.txt", "NOTICE.txt", "page-recovery.js",
     Copy-Item "$Repo\resources\blocklist\$Name" "$Cra\blocklist"
 }
 Copy-Item "$Repo\resources\blocklist\chromium\adshield.js" "$Cra\blocklist\chromium"
+New-Item -ItemType Directory -Force "$Cra\live-folder-plugins" | Out-Null
+foreach ($Name in "azure-devops", "documents", "github", "gitlab", "jira", "rss") { Copy-Item -Recurse "$Repo\resources\live-folder-plugins\$Name" "$Cra\live-folder-plugins" }
 Get-ChildItem $Cra | Format-Table Name, Length
 Write-Host "Cra's folder is $Cra"

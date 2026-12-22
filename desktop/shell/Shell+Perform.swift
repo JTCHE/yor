@@ -24,7 +24,7 @@ extension Shell {
 
     /// Whether this app has the command yet: one that would do nothing isn't listed and leaves its keys to the page.
     static func has(_ id: String) -> Bool {
-        engineCommands.contains(id) || own.contains(id) || splitCommands.contains(id)
+        engineCommands.contains(id) || own.contains(id) || splitCommands.contains(id) || LiveFolderPluginStore.shared.entry(forCommand: id) != nil
             || ["item", "space", "moveTabToSpace", "splitPane"].contains { id.hasPrefix($0) && Int(id.dropFirst($0.count)) != nil }
     }
 
@@ -85,6 +85,7 @@ extension Shell {
         }
         if let peek = shownPeek, perform(peek: id, on: peek, held: held) { return }
         if Self.engineCommands.contains(id) { return order(id, id: tabBefore) }
+        if addLiveFolder(command: id) { return }
         let current = tabBefore, space = store.focusedSpaceID
         switch id {
         case "newTab":

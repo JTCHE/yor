@@ -6,6 +6,7 @@
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 "$REPO/scripts/fetch-sqlite.sh"
+"$REPO/scripts/fetch-quickjs.sh"
 IMAGE=docker.io/library/swift:6.4.4-jammy
 podman image exists "$IMAGE" || podman pull "$IMAGE"
 # NETWORK=1: the real block lists' servers.
@@ -30,10 +31,12 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
   fi
   python3 desktop/tests/make_home.py "$test_dir/home"
   CRA_DATA_DIR="$test_dir/first" XDG_CONFIG_HOME="$test_dir/config" CRA_IMPORT_HOME="$test_dir/home" CRA_IMPORT_KEYRING="a secret in the keyring" "$test_dir/shell_test" onboarding
-  for each in data import; do mkdir -p "$test_dir/$each"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/$each/settings.json"; done
+  for each in data import live; do mkdir -p "$test_dir/$each"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/$each/settings.json"; done
   export XDG_CONFIG_HOME="$test_dir/config-make"
   "$test_dir/shell_test" make
   "$test_dir/shell_test" check
+  # Live folders, on feeds of that server.
+  [ -n "$NETWORK" ] || for each in live live-again; do CRA_DATA_DIR="$test_dir/live" "$test_dir/shell_test" $each; done
   # One folder, two computers.
   mkdir "$test_dir/shared"
   for each in desk laptop desk-again; do

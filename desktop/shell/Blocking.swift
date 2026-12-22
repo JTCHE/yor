@@ -24,6 +24,11 @@ struct Bundle: Sendable {
         #endif
     }()
 
+    /// Where live-folder-plugins is, as LiveFolderPluginPackage writes its own folder.
+    var resourceURL: URL? { URL(fileURLWithPath: Self.folder, isDirectory: true).resolvingSymlinksInPath().standardizedFileURL }
+    /// The Mac's plugin host is beside its program; here PluginEngine.swift runs the plugins, with no program of its own.
+    var executableURL: URL? { resourceURL?.appendingPathComponent("chrome") }
+
     func path(forResource name: String, ofType type: String, inDirectory directory: String) -> String? {
         let path = "\(Self.folder)/\(directory)/\(name).\(type)"
         return FileManager.default.fileExists(atPath: path) ? path : nil

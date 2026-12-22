@@ -34,11 +34,14 @@ ou retirer une extension, quitter avec Ctrl+Q, téléchargements en cours, suppr
 fournie avec l'interface, Picture in Picture (en quittant l'onglet, par la commande, par site, avec les boutons d'Arc), synchro par un dossier partagé (espaces, onglets,
 réglages, raccourcis ; export et import des réglages), icônes des espaces, des onglets, des splits et des dossiers (emoji, symbole, image).
 
+Les dossiers dynamiques (Azure DevOps, Documents, GitHub, GitLab, Jira, RSS) ont le code, les plugins, les menus et les textes du Mac.
+`desktop/tests/livefolders_test.mjs` n'a pas encore été lancé dans le navigateur.
+
 `scripts/package-linux.sh` en fait un dossier et une archive, avec un `install.sh` sans root ; `package_test` l'installe, le
 lance et l'enlève.
 
 Pas encore faits : la page d'accueil (« New tab opens » ▸ Home Page), Easels (plan :
-[desktop-easels-plan.md](desktop-easels-plan.md)), dossiers dynamiques, tout Windows, mises à jour, paquets des distributions. Jamais essayé : un vrai film sur
+[desktop-easels-plan.md](desktop-easels-plan.md)), tout Windows, mises à jour, paquets des distributions. Jamais essayé : un vrai film sur
 Netflix ou Disney+, ni la synchro avec un vrai Mac.
 
 `scripts/test-desktop-store.sh` lance sous Linux les tests du store écrits pour le Mac (`Tests/StoreTests.swift`), synchro comprise.
@@ -91,6 +94,11 @@ Netflix ou Disney+, ni la synchro avec un vrai Mac.
   fenêtre de Cra est recouverte. Pour un appel, c'est Chrome qui ouvre sa propre fenêtre. Les icônes sont redessinées.
 - Premier lancement : dans la fenêtre du navigateur, pas dans la sienne ; pas de ligne sur le partage des statistiques, Cra n'en
   envoyant pas ici.
+- Dossiers dynamiques : tant que le pont n'exécute pas l'ordre `fetch` (`Shell+LiveFolders.swift`), les pages sont demandées sans les
+  cookies : un flux RSS public marche, GitHub, GitLab, Jira, Azure DevOps et Documents demandent une connexion. Les plugins tournent
+  dans QuickJS, dans le navigateur : ni fichiers ni réseau, mais pas de processus isolé comme sur le Mac, donc pas de plugin à
+  installer depuis les réglages. Pas de carte d'aperçu d'une pull request.
+  `scripts/test-desktop-plugins.sh` lance sur ce moteur les tests des plugins écrits pour le Mac.
 - Moteurs de recherche : pas de lien de session Kagi.
 - Fenêtres : pas de « Move to… » dans une Blank Window, pas d'onglet détaché en le glissant dehors ; le plein écran n'est pas
   retrouvé. Sous Wayland, le bureau place les fenêtres lui-même. Les pop-ups sont ceux de Chrome.

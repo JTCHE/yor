@@ -15,6 +15,8 @@ public struct DesktopDialog: Equatable, Sendable {
     public var picture: String?
     /// The text its field opens with, all of it selected; nil without one.
     public var input: String?
+    /// What an empty field shows.
+    public var placeholder: String?
     public var requiresInput: Bool
     /// How long the default button stays off.
     public var holds: TimeInterval
@@ -28,7 +30,7 @@ public struct DesktopDialog: Equatable, Sendable {
     public var buttonOutset: Double
 
     public init(title: String, message: String = "", heading: String? = nil, lines: [ExtensionInstallAsk.Permission] = [], actions: [DialogAction] = [DialogAction("OK")],
-                icon: Icon = .mark, picture: String? = nil, input: String? = nil, requiresInput: Bool = false, holds: TimeInterval = 0,
+                icon: Icon = .mark, picture: String? = nil, input: String? = nil, placeholder: String? = nil, requiresInput: Bool = false, holds: TimeInterval = 0,
                 top: Double = 38.5, messageSpacing: Double = 16, inputSpacing: Double = 18, buttonSpacing: Double = 38,
                 width: Double = 450, buttonOutset: Double = 10.5) {
         self.title = title
@@ -39,6 +41,7 @@ public struct DesktopDialog: Equatable, Sendable {
         self.icon = icon
         self.picture = picture
         self.input = input
+        self.placeholder = placeholder
         self.requiresInput = requiresInput
         self.holds = holds
         self.top = top
@@ -123,6 +126,7 @@ public struct DesktopDialog: Equatable, Sendable {
         public var icon: Icon
         public var picture: String?
         public var input: String?
+        public var placeholder: String?
         public var requiresInput: Bool
         public var held: Bool
         public var spacing: [Double]
@@ -135,7 +139,7 @@ public struct DesktopDialog: Equatable, Sendable {
     public func look(held: Bool) -> Look {
         let leading = actions.leadingOrder
         return Look(title: title, message: message, heading: heading, lines: lines.map { .init(line: $0.line, details: $0.details) }, icon: icon, picture: picture,
-                    input: input, requiresInput: requiresInput, held: held, spacing: [top, messageSpacing, inputSpacing, buttonSpacing], width: width, outset: buttonOutset,
+                    input: input, placeholder: placeholder, requiresInput: requiresInput, held: held, spacing: [top, messageSpacing, inputSpacing, buttonSpacing], width: width, outset: buttonOutset,
                     buttons: (leading + actions.trailingOrder).map { n in
             let button = actions.buttons[n]
             let style = switch button.role {

@@ -4,6 +4,7 @@
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 "$REPO/scripts/fetch-sqlite.sh"
+"$REPO/scripts/fetch-quickjs.sh"
 mkdir -p "$REPO/build/store-tests"
 python3 "$REPO/desktop/tests/store_tests.py" "$REPO/Tests/StoreTests.swift" "$REPO/build/store-tests/StoreTests.swift"
 IMAGE=docker.io/library/swift:6.4.4-jammy

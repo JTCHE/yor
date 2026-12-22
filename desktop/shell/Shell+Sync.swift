@@ -1,3 +1,4 @@
+import AppKit
 import CraCore
 import Foundation
 
@@ -15,10 +16,19 @@ extension Shared {
     func became(active: Bool) {
         leaving?.cancel()
         leaving = nil
-        guard !active else { return sync.appBecame(active: true) }
+        guard !active else {
+            let app = NSApplication.shared, came = !app.isActive
+            app.isActive = true
+            if came { NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: nil) }
+            NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: nil)
+            return sync.appBecame(active: true)
+        }
         leaving = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .milliseconds(500))
-            if !Task.isCancelled { self?.sync.appBecame(active: false) }
+            guard !Task.isCancelled else { return }
+            NSApplication.shared.isActive = false
+            NotificationCenter.default.post(name: NSApplication.didResignActiveNotification, object: nil)
+            self?.sync.appBecame(active: false)
         }
     }
 }

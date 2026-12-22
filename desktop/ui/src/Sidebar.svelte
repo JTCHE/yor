@@ -12,6 +12,7 @@
   import { createMenu, folderMenu, spaceMenu, splitMenu, tabMenu, type MenuItem } from "./menus";
   import { moves, reveal, sidebar as sidebarSlide, sidebarMs, slide, tuck } from "./motion";
   import { fade } from "svelte/transition";
+  import { marks } from "./PluginMark.svelte";
   import Rename from "./Rename.svelte";
   import SpaceIcon from "./SpaceIcon.svelte";
   import TabRow, { drag, endDrag, land, overEnd } from "./TabRow.svelte";
@@ -22,6 +23,7 @@
     /** It stopped moving; `docked` when it came from over the page. */
     settled: (docked: boolean) => void;
   } = $props();
+  $effect.pre(() => { marks.all = shell.pluginIcons ?? {}; });
   const perform = (title: string) => send({ do: "perform", title });
   // SidebarTopBar: under 212 pt there is no room for the toggle.
   const narrow = $derived(width < 212);
@@ -110,7 +112,7 @@
             style:grid-template-columns="repeat({favoriteColumns(space.favorites.length, width - 16)}, 1fr)">
             {#each space.favorites as f, i (f.id)}
               <button class={{ selected: f.id === space.selectedTab, target: drag.over?.row === f.id, ringed: shell.ring === f.id }} title={f.title} aria-label={f.title} draggable="true"
-                ondragstart={() => { drag.id = f.id; drag.tab = f; }} ondragend={endDrag}
+                ondragstart={() => { drag.id = f.id; drag.from = space.favoritesList; drag.tab = f; }} ondragend={endDrag}
                 ondragover={(e) => { if (!drag.id) return; e.preventDefault(); e.stopPropagation(); drag.over = { list: space.favoritesList, index: i, row: f.id, after: false }; }}
                 oncontextmenu={(e) => menu(e, f, true)} onclick={() => send({ do: "selectTab", id: f.id })}><Favicon url={f.url} row={f} /></button>
             {/each}

@@ -4,7 +4,7 @@ import { addressFor, shownAddress } from "../src/address";
 import App from "../src/App.svelte";
 import { demoHost } from "../src/demo";
 import { favoriteColumns } from "../src/favorites";
-import { engineHost, type Command, type Host, type LittleState, type PeekState, type ShellState } from "../src/host";
+import { engineHost, type Command, type Host, type LittleState, type PeekState, type Row, type ShellState } from "../src/host";
 import { arc, look as boostLook, sparkAt, star } from "../src/boosts";
 import { rightAlt, shellKey } from "../src/keys";
 import { spot } from "../src/drop";
@@ -174,6 +174,108 @@ describe("the window", () => {
     flushSync();
     return told!;
   };
+
+  describe("a live folder", () => {
+    const story = (n: number): Row => ({ id: `story-${n}`, title: `Story ${n}`, url: `https://news.example/${n}`, folder: false, children: [], liveIcon: "cra.rss", ...(n === 1 ? { subtitle: "alice" } : {}) });
+    const live: NonNullable<Row["live"]> = { icon: "cra.rss", help: "Refresh · Updated just now", menuTitle: "RSS Feed", menu: [
+      [{ title: "Updated just now", note: true }, { title: "Fetch Interval", under: [[{ title: "5 minutes", action: "interval", value: "300.0" }, { title: "15 minutes", action: "interval", value: "900.0", on: true }]] }, { title: "Refresh", action: "refresh" }],
+      [{ title: "Repositories", under: [[{ title: "Where from", note: true }], [{ title: "a/b", action: "repository", name: "a/b", on: true }]] }],
+    ] };
+    const folder = (more: Partial<Row> = {}, of: Partial<NonNullable<Row["live"]>> = {}): Row => ({ id: "news", title: "The News", folder: true, expanded: true, children: [story(1), story(2)], live: { ...live, ...of }, ...more });
+    const tell = (row: Row) => retell((s) => ({ ...s, pluginIcons: { "cra.rss": "<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>" },
+      spaces: s.spaces.map((x, i) => i ? x : { ...x, pinned: [...x.pinned, row], liveFolders: [{ title: "Documents", action: "add", name: "cra.documents" }, { title: "The News", action: "delete", id: "news", on: true }, { title: "RSS Feed…", action: "add", name: "cra.rss" }] }) }));
+    const header = () => [...document.querySelectorAll<HTMLElement>("nav .row.folder")].find((e) => e.textContent!.includes("The News"))!;
+    const row = (title: string) => [...document.querySelectorAll<HTMLElement>("nav .row")].find((e) => e.querySelector(".title")?.textContent === title)!;
+    const asked = () => sent.filter((c) => ["liveFolder", "act", "moveItem", "combine"].includes(c.do));
+    const marked = () => [...document.querySelectorAll<HTMLElement>("[role=menuitem]:has(.on)")].map((e) => e.textContent!.replace("✓", "").trim());
+
+    it("shows its plugin's icon on the folder and its tabs, never as markup", () => {
+      tell(folder());
+      expect(header().querySelector(".front [data-plugin='cra.rss']")).not.toBeNull();
+      expect(row("Story 2").querySelector("[data-plugin='cra.rss']")!.getAttribute("data-icon")).toBe("sidebar story-2");
+      expect(document.querySelector("nav script")).toBeNull();
+      expect(row("Story 1").querySelector("small")!.textContent).toBe("alice");
+      expect(row("Story 2").querySelector("small")).toBeNull();
+    });
+    it("refreshes, spins meanwhile, and warns in place of both", () => {
+      tell(folder());
+      click("Refresh · Updated just now");
+      expect(asked().at(-1)).toEqual({ do: "liveFolder", id: "news", title: "refresh" });
+      tell(folder({}, { busy: true, warning: { symbol: "key", help: "Sign back in to GitHub." } }));
+      expect(header().querySelector("[role=progressbar]")).not.toBeNull();
+      expect(header().querySelectorAll("button")).toHaveLength(1);
+      tell(folder({}, { warning: { symbol: "exclamationmark.triangle", help: "Sign back in to GitHub." } }));
+      click("Sign back in to GitHub.");
+      expect(asked().at(-1)).toEqual({ do: "liveFolder", id: "news", title: "warning" });
+      expect(sent.some((c) => c.do === "toggleFolder")).toBe(false);
+    });
+    it("says why it is empty, and goes where that leads", () => {
+      tell(folder({ children: [] }, { status: { text: "Nothing new" } }));
+      const line = () => document.querySelector<HTMLElement>("nav .status")!;
+      const before = asked().length;
+      expect(line().textContent).toBe("Nothing new");
+      line().click();
+      expect(asked()).toHaveLength(before);
+      tell(folder({ children: [] }, { status: { text: "Sign back in", url: "https://github.com/login" } }));
+      line().click();
+      expect(asked().at(-1)).toEqual({ do: "liveFolder", id: "news", title: "status" });
+      tell(folder({ children: [], expanded: false }));
+      expect(line()).toBeNull();
+    });
+    it("has the Mac's menu", () => {
+      tell(folder());
+      const open = () => { header().dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); flushSync(); };
+      open();
+      expect([...document.querySelectorAll(".menu > button, .menu > .sub > button")].map((e) => e.textContent!.trim())).toEqual(
+        ["RSS Feed", "Move to", "Icon Color", "Rename…", "Copy All Links as Markdown", "Delete Live Folder"]);
+      expect(document.querySelector(".menu [data-plugin='cra.rss']")).not.toBeNull();
+      choose("RSS Feed");
+      expect(document.querySelector(".menu .menu p")!.textContent).toBe("Updated just now");
+      choose("Fetch Interval");
+      expect(marked()).toEqual(["15 minutes"]);
+      choose("5 minutes");
+      expect(asked().at(-1)).toEqual({ do: "liveFolder", id: "news", title: "interval", url: "300.0" });
+      expect(document.querySelector(".menu")).toBeNull();
+      open(); choose("RSS Feed"); choose("Repositories"); choose("a/b✓");
+      expect(asked().at(-1)).toEqual({ do: "liveFolder", id: "news", title: "repository", name: "a/b" });
+      open(); choose("Move to"); choose("🌙 Nuit");
+      expect(asked().at(-1)).toEqual({ do: "act", id: "news", title: "moveToSpace", url: "nuit" });
+      open(); choose("Delete Live Folder");
+      expect(asked().at(-1)).toEqual({ do: "liveFolder", id: "news", title: "delete" });
+      tell(folder({ children: [] })); open();
+      expect([...document.querySelectorAll<HTMLButtonElement>(".menu button")].find((e) => e.textContent!.includes("Copy All"))!.disabled).toBe(true);
+    });
+    it("is made from the space's menu, where one there asks to go", () => {
+      tell(folder());
+      menuOn("h1"); choose("Live Folders");
+      expect(marked()).toEqual(["The News"]);
+      choose("RSS Feed…");
+      expect(asked().at(-1)).toEqual({ do: "liveFolder", id: "studio", title: "add", name: "cra.rss" });
+      menuOn("h1"); choose("Live Folders"); choose("The News✓");
+      expect(asked().at(-1)).toEqual({ do: "liveFolder", id: "news", title: "delete" });
+    });
+    it("takes nothing from outside", () => {
+      tell(folder());
+      const fire = (on: Element, type: string, share = 0.1) => {
+        on.getBoundingClientRect = () => ({ x: 0, y: 0, width: 300, height: 40, right: 300, bottom: 40, left: 0, top: 0 }) as DOMRect;
+        on.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, clientY: share * 40, clientX: 10 }), { dataTransfer: null })); flushSync();
+      };
+      const drop = (from: string, on: Element, share?: number) => {
+        const before = asked().length;
+        fire(row(from), "dragstart"); fire(on, "dragover", share); fire(document.querySelector(".spaces")!, "drop"); fire(row(from), "dragend");
+        return asked().slice(before);
+      };
+      expect(drop("Hacker News", row("Story 1"))).toEqual([]);
+      expect(drop("Hacker News", header(), 0.5)).toEqual([]);
+      expect(drop("Hacker News", header())).toEqual([expect.objectContaining({ do: "moveItem", url: "studio-pinned" })]);
+      expect(drop("Story 2", row("Story 1"))).toEqual([{ do: "moveItem", id: "story-2", url: "news", n: 0 }]);
+    });
+    it("asks for its address with an example in the field", () => {
+      retell((s) => ({ ...s, dialog: { title: "Add an RSS Live Folder", message: "", lines: [], icon: "none", input: "", placeholder: "https://example.com/feed.xml", requiresInput: false, held: false, spacing: [38.5, 16, 18, 30],
+        width: 496, outset: 0, buttons: [{ n: 0, title: "Add Folder", key: "↩", style: "accent", leading: false }] } }));
+      expect(document.querySelector<HTMLInputElement>("[role=alertdialog] input")!.placeholder).toBe("https://example.com/feed.xml");
+    });
+  });
 
   it("shows a tab another window has as its dimmed picture, and asks for it", () => {
     retell((s) => ({ ...s, elsewhere: [s.spaces[0]!.selectedTab!] }));
