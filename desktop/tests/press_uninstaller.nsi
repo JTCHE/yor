@@ -1,4 +1,4 @@
-; press.exe /TICK=1|0 /SAID=<file>: a person at Cra's uninstaller, for installer_test.py: ticks "Also delete my Cra data" or not,
+; press.exe /TICK=1|0 /SAID=<file>: a person at Yor's uninstaller, for installer_test.py: ticks "Also delete my Yor data" or not,
 ; removes, writes the last page's text in the file, and finishes. Exit codes: 0; 4 no window; 5 no box; 6 the box began ticked;
 ; 7 no last page.
 Unicode true
@@ -23,7 +23,7 @@ Section
   ${GetOptions} $0 "/SAID=" $Said
   ; $1: the window; $2: its page; $3: a control.
   ${For} $9 0 100
-    FindWindow $1 "#32770" "Cra Uninstall "   ; NSIS ends it with a space.
+    FindWindow $1 "#32770" "Yor Uninstall "   ; NSIS ends it with a space.
     ${If} $1 <> 0
       ${Break}
     ${EndIf}

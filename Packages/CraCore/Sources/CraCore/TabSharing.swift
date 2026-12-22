@@ -14,8 +14,8 @@ public enum TabSharing {
     public static let shareInsteadHelp = L10n.tr("Share this tab instead")
     public static let shareInsteadSymbol = "rectangle.inset.filled.and.person.filled"
 
-    /// What a tab's row on Windows and Linux says of a call (cra_desktop/tab_sharing.cc).
-    public enum Mark: String, Codable, Equatable, Sendable { case shared, instead }
+    /// systemYellow, on Windows and Linux.
+    public static func css(dark: Bool) -> String { dark ? "#FFD60A" : "#FFCC00" }
 
     /// What a page card's ring shows.
     public enum PaneRing: Equatable, Sendable {

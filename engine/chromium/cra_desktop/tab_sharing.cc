@@ -1,37 +1,34 @@
 #include "cra_desktop/tab_sharing.h"
 
-#include <cstdint>
-#include <string>
+#include <utility>
 
 #include "base/callback_list.h"
 #include "base/functional/bind.h"
 #include "base/json/json_writer.h"
-#include "base/location.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/task/sequenced_task_runner.h"
-#include "base/values.h"
 #include "chrome/browser/ui/tab_sharing/tab_sharing_infobar_delegate.h"
 #include "chrome/browser/ui/views/tab_sharing/tab_capture_contents_border_helper.h"
 #include "components/infobars/content/content_infobar_manager.h"
 #include "components/infobars/core/infobar.h"
-#include "components/infobars/core/infobar_delegate.h"
 #include "components/infobars/core/infobar_manager.h"
-#include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/web_contents_user_data.h"
 #include "cra_desktop/cra_view.h"
+#include "cra_desktop/page_orders.h"
 #include "cra_desktop/shell_library.h"
 
 namespace cra_desktop {
 namespace {
 
-// The page's bar with that button there and enabled: Chrome puts one on every tab a call could switch to.
+// Chrome puts a bar with this button on every tab a call could switch to.
 TabSharingInfoBarDelegate* InsteadBar(content::WebContents* contents) {
-  auto* manager = contents ? infobars::ContentInfoBarManager::FromWebContents(contents) : nullptr;
-  if (!manager) {
+  infobars::ContentInfoBarManager* bars = infobars::ContentInfoBarManager::FromWebContents(contents);
+  if (!bars) {
     return nullptr;
   }
-  for (infobars::InfoBar* bar : manager->infobars()) {
+  for (infobars::InfoBar* bar : bars->infobars()) {
     infobars::InfoBarDelegate* delegate = bar->delegate();
     if (!delegate || delegate->GetIdentifier() != infobars::InfoBarDelegate::TAB_SHARING_INFOBAR_DELEGATE) {
       continue;
@@ -45,94 +42,98 @@ TabSharingInfoBarDelegate* InsteadBar(content::WebContents* contents) {
   return nullptr;
 }
 
-class Sharing : public content::WebContentsUserData<Sharing>, public infobars::InfoBarManager::Observer {
+class SharingWatch : public content::WebContentsUserData<SharingWatch>, public content::WebContentsObserver, public infobars::InfoBarManager::Observer {
  public:
-  // The helper is the tab's in its window: a page that goes to another gets a new one.
-  void Follow() {
-    auto* helper = TabCaptureContentsBorderHelper::FromWebContents(&GetWebContents());
-    const uintptr_t which = reinterpret_cast<uintptr_t>(helper);
-    if (helper && which != helper_) {
-      helper_ = which;
-      captured_ = helper->AddOnTabCaptureChangeCallback(base::BindRepeating([](Sharing* self, bool) { self->Changed(); }, base::Unretained(this)));
-    }
-    if (auto* manager = infobars::ContentInfoBarManager::FromWebContents(&GetWebContents()); manager && !bars_.IsObserving()) {
-      bars_.Observe(manager);
-    }
-    Changed();
-  }
+  ~SharingWatch() override = default;
 
-  // Once Chrome is done changing: it swaps every tab's bar while it switches the shared one.
-  void Changed() {
-    if (!telling_) {
-      telling_ = true;
-      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce(&Sharing::Tell, weak_factory_.GetWeakPtr()));
+  void Tell(bool again) {
+    // Its place in the tab strip gives a page its helper, and another one gives it a new one.
+    auto* helper = TabCaptureContentsBorderHelper::FromWebContents(web_contents());
+    if (helper != helper_) {
+      helper_ = helper;
+      // Unretained: the subscription is this one's.
+      captured_ = helper ? helper->AddOnTabCaptureChangeCallback(base::BindRepeating([](SharingWatch* watch, bool) { watch->Soon(); }, base::Unretained(this)))
+                         : base::CallbackListSubscription();
     }
-  }
-
- private:
-  friend class content::WebContentsUserData<Sharing>;
-  explicit Sharing(content::WebContents* contents) : content::WebContentsUserData<Sharing>(*contents) {}
-
-  void Tell() {
-    telling_ = false;
-    content::WebContents* contents = &GetWebContents();
-    const std::string id = CraView::TabAnywhere(contents);
-    if (id.empty()) {
+    if (infobars::ContentInfoBarManager* bars = infobars::ContentInfoBarManager::FromWebContents(web_contents()); bars && !bars_.IsObserving()) {
+      bars_.Observe(bars);
+    }
+    const std::pair<bool, bool> now(helper && helper->IsTabCapturing(), InsteadBar(web_contents()) != nullptr);
+    const std::string id = CraView::TabAnywhere(web_contents());
+    if (id.empty() || (now == told_ && !(again && (now.first || now.second)))) {
       return;
     }
-    auto* helper = TabCaptureContentsBorderHelper::FromWebContents(contents);
-    const bool shared = helper && helper->IsTabCapturing(), instead = InsteadBar(contents) != nullptr;
-    if (shared == shared_ && instead == instead_ && id == told_) {
-      return;
-    }
-    // Nothing to say of a page no call has to do with.
-    const bool first = told_ != id && !shared && !instead;
-    shared_ = shared;
-    instead_ = instead;
-    told_ = id;
-    if (!first) {
-      ShellLibrary::Get().Send(CraView::WindowOf(contents),
-                               base::WriteJson(base::DictValue().Set("do", "pageShared").Set("id", id).Set("on", shared).Set("forward", instead)).value_or("{}"));
-    }
+    told_ = now;
+    ShellLibrary::Get().Send("", base::WriteJson(base::DictValue().Set("do", "pageSharing").Set("id", id).Set("on", now.first).Set("n", now.second ? 1 : 0)).value_or(""));
+  }
+
+  // content::WebContentsObserver:
+  void DidStartLoading() override { Soon(); }
+  void OnVisibilityChanged(content::Visibility) override { Soon(); }
+  void WebContentsDestroyed() override {
+    helper_ = nullptr;
+    captured_ = {};
+    bars_.Reset();
   }
 
   // infobars::InfoBarManager::Observer:
-  void OnInfoBarAdded(infobars::InfoBar* bar) override { Changed(); }
-  void OnInfoBarRemoved(infobars::InfoBar* bar, bool animate) override { Changed(); }
-  void OnInfoBarReplaced(infobars::InfoBar* old_bar, infobars::InfoBar* new_bar) override { Changed(); }
-  void OnManagerWillBeDestroyed(infobars::InfoBarManager* manager) override { bars_.Reset(); }
+  void OnInfoBarAdded(infobars::InfoBar*) override { Soon(); }
+  void OnInfoBarRemoved(infobars::InfoBar*, bool) override { Soon(); }
+  void OnInfoBarReplaced(infobars::InfoBar*, infobars::InfoBar*) override { Soon(); }
+  void OnManagerWillBeDestroyed(infobars::InfoBarManager*) override { bars_.Reset(); }
 
-  // By its address alone: it may go first.
-  uintptr_t helper_ = 0;
+ private:
+  explicit SharingWatch(content::WebContents* contents) : content::WebContentsUserData<SharingWatch>(*contents), content::WebContentsObserver(contents) { Soon(); }
+
+  // Once Chrome is done: it swaps every tab's bar while it switches the shared one.
+  void Soon() {
+    if (!std::exchange(soon_, true)) {
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce(&SharingWatch::Now, weak_factory_.GetWeakPtr()));
+    }
+  }
+  void Now() {
+    soon_ = false;
+    if (web_contents()) {
+      Tell(false);
+    }
+  }
+
+  friend WebContentsUserData;
+  WEB_CONTENTS_USER_DATA_KEY_DECL();
+
+  // To compare only: it is the tab's, and may go first.
+  raw_ptr<TabCaptureContentsBorderHelper, DisableDanglingPtrDetection> helper_ = nullptr;
   base::CallbackListSubscription captured_;
   base::ScopedObservation<infobars::InfoBarManager, infobars::InfoBarManager::Observer> bars_{this};
-  bool shared_ = false, instead_ = false, telling_ = false;
-  std::string told_;
-  base::WeakPtrFactory<Sharing> weak_factory_{this};
-  WEB_CONTENTS_USER_DATA_KEY_DECL();
+  std::pair<bool, bool> told_;
+  bool soon_ = false;
+  base::WeakPtrFactory<SharingWatch> weak_factory_{this};
 };
 
-WEB_CONTENTS_USER_DATA_KEY_IMPL(Sharing);
+WEB_CONTENTS_USER_DATA_KEY_IMPL(SharingWatch);
 
 }  // namespace
 
-void WatchTabSharing(content::WebContents* contents) {
-  Sharing::CreateForWebContents(contents);
-  Sharing::FromWebContents(contents)->Follow();
+void WatchSharing(content::WebContents* contents) {
+  SharingWatch::CreateForWebContents(contents);
 }
 
-void TellTabSharing(content::WebContents* contents) {
-  if (auto* sharing = Sharing::FromWebContents(contents)) {
-    sharing->Changed();
+void TellSharing(content::WebContents* contents) {
+  if (SharingWatch* watch = SharingWatch::FromWebContents(contents)) {
+    watch->Tell(true);
   }
 }
 
-bool ShareTabInstead(content::WebContents* contents) {
-  TabSharingInfoBarDelegate* bar = InsteadBar(contents);
-  if (!bar) {
+bool RunSharing(content::WebContents* contents, const std::string& id, const base::DictValue& run) {
+  const std::string* token = run.FindString("title");
+  if (*run.FindString("do") != "shareInstead" || !token) {
     return false;
   }
-  bar->ShareThisTabInstead();
+  TabSharingInfoBarDelegate* bar = InsteadBar(contents);
+  if (bar) {
+    bar->ShareThisTabInstead();
+  }
+  Answer(id, *token, base::Value(bar != nullptr));
   return true;
 }
 

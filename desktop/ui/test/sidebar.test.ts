@@ -3,27 +3,19 @@ import type { ShellState } from "../src/host";
 import { renameWindow } from "../src/hand.svelte";
 import { inSpace, row, theWindow } from "./window";
 
-const crab = "Cra — A calmer way to browse", color = "OKLCH Color Picker & Converter";
+const crab = "Yor — A calmer way to browse", color = "OKLCH Color Picker & Converter";
 
 describe("a call that shares a tab", () => {
   const w = theWindow();
-  it("rings that tab, and offers the others in its place", () => {
-    w.retell((s) => ({ ...s, spaces: s.spaces.map((p) => ({ ...p, today: p.today.map((r) => (r.title === crab ? { ...r, sharing: "shared" as const } : r.title === color ? { ...r, sharing: "instead" as const } : r)) })) }));
-    expect(w.row(crab).classList.contains("shared")).toBe(true);
-    expect(w.row(crab).querySelector(".instead")).toBeNull();
-    expect(w.row(color).classList.contains("shared")).toBe(false);
-    w.fire(w.row(color).querySelector(".instead")!, "click");
-    expect(w.last("act")).toMatchObject({ do: "act", title: "shareInstead" });
-  });
-  it("on a split's pane too", () => {
-    const pane = (id: string, sharing: "shared" | "instead") => ({ ...row(id, id.toUpperCase()), sharing });
-    w.retell((s) => inSpace(s, { selectedTab: "x", today: [row("s", "2 Tabs", { folder: false, children: [pane("x", "shared"), pane("y", "instead")], split: { vertical: false, named: false, full: false } })] }));
+  it("rings its pane of a split, and offers the other in its place", () => {
+    const pane = (id: string, marks: { shared?: boolean; instead?: boolean }) => ({ ...row(id, id.toUpperCase()), ...marks });
+    w.retell((s) => inSpace(s, { selectedTab: "x", today: [row("s", "2 Tabs", { folder: false, children: [pane("x", { shared: true, instead: true }), pane("y", { instead: true })], split: { vertical: false, named: false, full: false } })] }));
     const [x, y] = [...document.querySelectorAll("nav .split .cell")];
     expect(x!.classList.contains("shared")).toBe(true);
     expect(y!.classList.contains("shared")).toBe(false);
     expect(x!.querySelector(".instead")).toBeNull();
     w.fire(y!.querySelector(".instead")!, "click");
-    expect(w.last("act")).toMatchObject({ do: "act", id: "y", title: "shareInstead" });
+    expect(w.last("shareInstead")).toEqual({ do: "shareInstead", id: "y" });
   });
 });
 

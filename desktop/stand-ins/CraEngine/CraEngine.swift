@@ -44,6 +44,8 @@ public enum CraEngineRuntime {
 open class CraBrowser {
     public let id: UUID
     public var currentURL: String
+    /// Its DevTools and the rest agents use (AgentPage.swift).
+    public let wire = BrowserWire()
     public init(id: UUID, url: String) { (self.id, currentURL) = (id, url) }
 
     /// Runs the `expression` of `params` in Cra's world; `completion` has what it gives, as text, when `params` ask for it.

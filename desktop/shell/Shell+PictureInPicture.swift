@@ -7,11 +7,11 @@ extension Shared {
     func pictureAsks() -> [DesktopPictureInPicture.Ask] {
         let now = browsers.mapValues { shell in
             let space = store.focusedSpaceID(window: shell.window)
-            return DesktopPictureInPicture.Screen(space: space, tabs: Set(store.selectedTabID(in: space, window: shell.window).map(store.paneTabIDs) ?? []))
+            return DesktopPictureInPicture.Screen(space: space, tabs: Set(store.selectedTabID(in: space, window: shell.window).map(store.paneTabIDs) ?? []), covered: shell.covered)
         }
-        let asks = pictures.shows(now, alsoOnSpaceSwitch: store.settings.autoPictureInPictureOnSpaceSwitch) { id in
-            // A call's window is Chrome's own to open.
-            guard let url = store.item(id)?.tab?.url, !capturing.contains(id) else { return false }
+        let asks = pictures.shows(now, alsoOnSpaceSwitch: store.settings.autoPictureInPictureOnSpaceSwitch, isCall: { capturing.contains($0) }) { id, covered in
+            // A quiet page behind another program is asked nothing (hasAutoPiPCandidate).
+            guard let url = store.item(id)?.tab?.url, !covered || audible.contains(id) || capturing.contains(id) else { return false }
             return store.settings.allowsAutoPictureInPicture(url: url)
         }
         for case .look(let id, true) in asks where player.entry(id) != nil {
@@ -37,7 +37,7 @@ extension Shared {
             player.pictureInPicture(id, true)
             if let next = pictures.entered(id) { run(next) }
         } else {
-            pictures.left(id)
+            pictures.left(id).forEach(run)
             player.pictureInPicture(id, false)
         }
         return true
@@ -50,6 +50,20 @@ extension Shared {
         case .request(let id, let automatic): tellEngine("pictureRequest", id: id, text: script(automatic, true))
         case .frames(let id, let automatic): tellEngine("pictureRequest", id: id, text: script(automatic, true), n: 1)
         case .exit(let id): tellEngine("pictureExit", id: id)
+        case .call(let id): tellEngine("callHidden", id: id)
+        case .callShown(let id):
+            tellEngine("callShown", id: id)
+            // Its page may open its window only now.
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(1))
+                if self?.pictures.isOnScreen(id) == true { self?.tellEngine("callShown", id: id) }
+            }
+        case .later:
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(2))
+                guard let self else { return }
+                pictures.waited().forEach(run)
+            }
         }
     }
 }

@@ -20,6 +20,7 @@
 #include "content/public/browser/web_contents.h"
 #include "cra_desktop/cra_view.h"
 #include "cra_desktop/decisions.h"
+#include "cra_desktop/picture_gesture.h"
 #include "cra_desktop/picture_hook.h"
 #include "cra_desktop/picture_layout.h"
 #include "cra_desktop/shell_library.h"
@@ -431,6 +432,7 @@ void InstallPictureControls(const base::FilePath& folder) {
   g_picture_controls = [](PictureActions actions) -> std::unique_ptr<PictureControls> { return std::make_unique<ArcControls>(std::move(actions)); };
   g_picture_frame = &FrameFor;
   g_picture_left = &Remember;
+  InstallPictureGestures();
 }
 
 }  // namespace cra_desktop

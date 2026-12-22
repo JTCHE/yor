@@ -51,9 +51,13 @@ enum AppPaths {
     /// The data folder without CRA_DATA_DIR. The dev bundle must still stay out of the signed application's profile
     /// when opened directly.
     static var defaultSupportDir: URL {
+        #if !canImport(Darwin)
+        return DataFolders.support
+        #else
         let folder = Bundle.main.bundleIdentifier == "dk.kildahl.cra.dev" ? "CraDev" : "Cra"
         return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent(folder, isDirectory: true)
+        #endif
     }
     static let supportDir: URL = {
         let base = configuredSupportDir

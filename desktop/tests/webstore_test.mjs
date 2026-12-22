@@ -23,7 +23,7 @@ test("webstore_test", async () => {
   await real(`click ${at}`);
   await sleep(4000);
   picture("question");
-  await until("Cra asks, not Chrome", () => ui.eval(`document.querySelector("[role=alertdialog] h2")?.textContent === "Add the “uBlock Origin Lite” extension to Cra?"`));
+  await until("Cra asks, not Chrome", () => ui.eval(`document.querySelector("[role=alertdialog] h2")?.textContent === "Add the “uBlock Origin Lite” extension to Yor?"`));
   await until("with the extension's icon and what it can do", () => ui.eval(`document.querySelector("[role=alertdialog] img.extension")?.naturalWidth > 0 && document.querySelectorAll("[role=alertdialog] li").length > 0`));
   await real("tap Return");
   await until("the store says it is there", () => store.eval(`[...document.querySelectorAll("button")].some((b) => /^Remove from /.test(b.innerText.trim()))`), 40000);

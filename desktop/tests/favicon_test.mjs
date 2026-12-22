@@ -75,7 +75,7 @@ test("favicon_test", async () => {
   const known = (await list()).map((t) => t.id);
   await send(ui, { do: "perform", title: "newIncognitoWindow" });
   const hidden = await until("an incognito window opens", async () => {
-    const other = (await list()).find((t) => t.url.startsWith("chrome://cra") && !known.includes(t.id));
+    const other = (await list()).find((t) => t.url.startsWith("chrome://yor") && !known.includes(t.id));
     const one = other && await Target.open(other.webSocketDebuggerUrl);
     if (await one?.eval(`!!document.querySelector(".bar input")`)) return one;
     one?.socket.close();
@@ -87,7 +87,7 @@ test("favicon_test", async () => {
   if (await ui.eval(`document.body.innerHTML.includes("secret")`)) throw new Error("another window heard of it");
   await secret.eval("window.close()").catch(() => {});
   await hidden.key("w", 87, { ctrl: true, shift: true });
-  await until("it closes", async () => (await list()).filter((t) => t.url.startsWith("chrome://cra")).length === 1);
+  await until("it closes", async () => (await list()).filter((t) => t.url.startsWith("chrome://yor")).length === 1);
 
   // Another profile's space.
   await send(ui, { do: "createSpace", title: "Work", emoji: "💼" });
@@ -117,7 +117,7 @@ test("favicon_test", async () => {
   picture("restarted");
 
   // Zen's: the made-up one is a Linux home's.
-  if (process.argv[2].endsWith("cra-in-wine")) { await quit(); return; }
+  if (process.argv[2].endsWith("yor-in-wine")) { await quit(); return; }
   await send(ui, { do: "perform", title: "importData" });
   const act = (title, more = {}) => send(ui, { do: "importing", title, ...more });
   const says = (text) => until(`"${text}"`, () => ui.eval(`document.querySelector("[role=dialog][aria-label=Import]")?.textContent.includes(${JSON.stringify(text)})`));

@@ -23,8 +23,8 @@ describe("the ⋯ menu", () => {
     const items = appMenu({ appMenu: [[{ action: "newTab", title: "New Tab", keys: "Ctrl+T" }], [
       { title: "View", under: [[{ title: "Websites will use:" }, { action: "appearanceDark", title: "Dark", on: true }], [{ action: "fullScreenWindow", title: "Enter Full Screen" }]] },
       { title: "Spaces", under: [[{ action: "space1", title: "A space with a very long name" }, { action: "deleteSpace", title: "Delete Space…", off: true }]] },
-      { title: "Help", under: [[{ title: "Cra Help", url: "https://help.test/" }]] }], [{ action: "quit", title: "Quit Cra" }]] } as unknown as ShellState);
-    expect(rows(items)).toEqual(["New Tab", "—", "View", "Spaces", "Help", "—", "Quit Cra"]);
+      { title: "Help", under: [[{ title: "Cra Help", url: "https://help.test/" }]] }], [{ action: "quit", title: "Quit Yor" }]] } as unknown as ShellState);
+    expect(rows(items)).toEqual(["New Tab", "—", "View", "Spaces", "Help", "—", "Quit Yor"]);
     const under = (n: number) => (items[n] as { under: MenuItem[] }).under as Exclude<MenuItem, "line">[];
     expect(rows(under(2))).toEqual(["Websites will use:", "Dark", "—", "Enter Full Screen"]);
     expect(under(2)[0]).toMatchObject({ note: true });

@@ -15,6 +15,11 @@ public struct DesktopPlayer: Equatable, Sendable {
         public var volume = 1.0
         /// The tab is in a call (#1054).
         public var call: PlayerCall?
+        /// What the page plays, read for the player with artwork (DesktopIsland).
+        public var media: NowPlayingMedia?
+        public var clock: NowPlayingClock?
+        /// It plays outside its document (#1188).
+        var outside = false
         public init(id: UUID, playing: Bool, hasVideo: Bool = false) { (self.id, self.playing, self.hasVideo) = (id, playing, hasVideo) }
     }
 
@@ -176,8 +181,8 @@ public struct DesktopPlayerLook: Codable, Equatable, Sendable {
     public var dark: Bool
     public var fill, ink, title, hover, placeholder, filled, empty, knob: String
 
-    public init(theme: SpaceTheme, systemDark: Bool, forcedDark: Bool? = nil, tint: NowPlayingTint = .arc) {
-        let foot = DesktopPalette.foot(theme: theme, systemDark: systemDark, forcedDark: forcedDark)
+    public init(theme: SpaceTheme, systemDark: Bool, forcedDark: Bool? = nil, tint: NowPlayingTint = .arc, translucent: Bool = false) {
+        let foot = DesktopPalette.foot(theme: theme, systemDark: systemDark, forcedDark: forcedDark, translucent: translucent)
         let hex = foot.theme.accent ?? foot.theme.colors.first
         let c = HexColor.components(hex ?? "").map { RGB($0.r, $0.g, $0.b) } ?? RGB(0.5, 0.5, 0.5)
         let (h, s, _) = SpaceTheme.hsb(c.r, c.g, c.b)

@@ -41,19 +41,20 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Rouvrir les fenêtres et onglets au démarrage | partiel | Sous Wayland, la place n'est pas retrouvée (une application n'y sait pas où elle est) | non | S |  | `Shell.swift`, `commands_test` |
 | Menu de l'application (Fichier, Édition, Présentation, Espaces, Onglets, Archive, Extensions, Fenêtre, Aide) | fait | Le bouton « ⋯ » a les huit menus du Mac, avec leurs touches et leurs cases |  |  |  | `DesktopAppMenu.swift`, `Shell+AppMenu.swift`, `commands_test` |
 | Undo, Redo, Copier, Coller, Tout sélectionner | fait | Par les touches et le menu de la page |  |  |  | moteur |
-| À propos de Cra, version copiée d'un clic | fait | La version de Cra et celle du moteur, dans Réglages ▸ Système |  |  |  | `DesktopSettings.swift`, `troubleshooting_test` |
+| Adresses `cra://` | partiel | `yor://` : tapée, `yor://settings` ouvre la page du moteur, et `chrome://` s'affiche `yor://` ; d'un autre programme, une page, `open`, `commandbar`, `dismiss` ; d'une page web, une page et après un clic. Le passage par le système est à essayer sur le moteur compilé ([yor-name.md](yor-name.md)) |  | S | L | `DesktopAddress.swift`, `address_test` |
+| À propos de Yor, version copiée d'un clic | fait | La version de Yor et celle du moteur, dans Réglages ▸ Système, avec « Basé sur Cra de Victor Kildahl » et les licences |  |  |  | `DesktopSettings.swift`, `troubleshooting_test` |
 | Aide ▸ Essential Keyboard Shortcuts | fait | Sur la fenêtre, pas dans une fenêtre à elle |  |  |  | `Essentials.svelte` |
 | Aide ▸ Dépannage (données, infos, diagnostics) | fait | Les diagnostics sont un ZIP, sans noms de sites si on le veut |  |  |  | `DesktopDiagnostics.swift`, `Shell+Troubleshooting.swift`, `troubleshooting_test` |
 | Fenêtre ▸ Stay On Top | fait | Absent du menu sous Wayland, qui ne le permet pas |  |  |  | `Shell+Commands.swift`, `cra_view.cc` |
 | Plein écran de la fenêtre | fait | Barre latérale à sa place, ou cachée et sortie du bord ; la page remplit alors l'écran |  |  |  | `cra_layout.cc`, `look_test` (pas encore lancé) |
 | Quitter : question, téléchargements en cours | fait | Fermer la dernière fenêtre pendant un téléchargement pose la question de Cra |  |  |  | `Shell+Dialog.swift`, `downloads.cc`, `quit_test` |
-| Premier lancement : animation, import, favoris, thème | partiel | Dans la fenêtre du navigateur et non la sienne ; « Try It for a Week » manque | non | S | H | `Shell+Onboarding.swift` |
+| Premier lancement : animation, import, favoris, thème | fait | Dans sa propre fenêtre ; « Try It for a Week » est sur la page d'accueil, comme sur le Mac. Windows ne laisse que la personne rendre les liens à l'autre navigateur : ses réglages s'ouvrent | non | S | H | `Shell+Onboarding.swift`, `Shell+Panel.swift` |
 | Import de Zen | en cours | Les espaces ne viennent pas | non | M |  | `ZenImporter.swift`, `Shell+Import.swift` |
 | Import d'Arc, Dia, Chrome, Edge, Firefox | partiel | Dia sous Windows sans ses espaces (fichier chiffré) ; mots de passe de Chrome sous Windows par un fichier CSV ; extensions proposées en pages du magasin | non | M | H | `DesktopBrowsers.swift` |
 | Import de Safari, Crest, Phi, Yab, Ardia | sans objet | Ces navigateurs n'existent que sur Mac |  |  |  | `Services/Import` |
 | Menu du Dock, icône dans la barre des menus | sans objet | Remplacés par la liste de la barre des tâches (partie 15) |  |  |  | `MenuBarItem.swift` |
 | Lueur qui monte au lancement | fait | Par-dessus la page aussi, une fois par fenêtre |  |  |  | `App.svelte`, `Shared.swift` |
-| Choisir l'icône de Cra | partiel | La page et l'icône du lanceur de Linux marchent ; celle des fenêtres et des raccourcis de Windows est écrite, à compiler et à essayer | oui | S | L | `AppIcons.svelte`, `Shell+AppIcon.swift`, `app_icon.cc` |
+| Choisir l'icône de Yor | partiel | Six icônes de Yor (Original, Midnight, Mono, Paper, Neon, Forest) et la sienne. La page et l'icône du lanceur de Linux marchent ; celle des fenêtres et des raccourcis de Windows est écrite, à compiler et à essayer | oui | S | L | `AppIcons.svelte`, `Shell+AppIcon.swift`, `app_icon.cc` |
 | Ombres, coins et contour de fenêtre de macOS | sans objet | C'est le bureau qui les dessine |  |  |  | `WindowRimLayer.swift` |
 
 ## 2. Barre latérale
@@ -74,7 +75,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Favori : clic du milieu, double-clic, ⌘-clic | fait |  |  |  |  | `hand.svelte.ts`, `Shell+Rows.swift` |
 | Double-clic sur le vide : nouvel onglet ; sur un nom : renommer | fait |  |  |  |  | `hand.svelte.ts` |
 | Carte au survol d'un onglet (titre, adresse, mémoire) | fait | Settings ▸ Tab card on hover, éteinte au départ comme sur Mac |  |  |  | `TabCard.svelte` |
-| Bulles d'aide d'Arc, avec le raccourci | partiel | Faites pour la barre, la Bibliothèque et les Little Windows ; celles du système en haut de la barre, dans l'adresse, la barre de la page et les réglages | non | S | B | `Tips.svelte`, `hangs.ts` |
+| Bulles d'aide d'Arc, avec le raccourci | fait | Celles du système aussi, partout où un bouton a un titre ; leurs touches s'enfoncent quand on les tient, et la bulle part quand on tape le raccourci |  |  |  | `Tips.svelte`, `hangs.ts` |
 | Pastille de messages non lus sur un favori | fait |  |  |  |  | `Shell+Previews.swift`, `FavoriteBadge` |
 | Favoris aux couleurs du site | fait | Couleur du site, Tile Color ▸, Colorful favorite outline |  |  |  | `tints.ts`, `look.test.ts` |
 | Haut-parleur, muet, onglet non lu, point d'enregistrement | fait |  |  |  |  | `TabRow.svelte`, `player_test` |
@@ -84,7 +85,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Dossiers dynamiques (GitHub, Jira, RSS…) | partiel | Un module ajouté tourne à part, sans fichiers ni réseau, sous Linux seulement ; jamais essayé avec un vrai compte | non | S | I | `Shell+LiveFolders.swift`, `Shell+Plugins.swift`, `cra_plugin_apart.c`, `livefolders_test` |
 | Onglets non chargés estompés | fait |  |  |  |  | `DesktopFade`, `look.test.ts` |
 | Barre latérale à droite | fait | Les boutons de la fenêtre restent à droite, au-dessus d'elle |  |  |  | `App.svelte`, `Shell+Floating.swift`, `look_test` (pas encore lancé) |
-| Barre flottante quand elle est cachée | partiel | Fond opaque ; sous Wayland, le pointeur hors de la fenêtre n'est pas connu | oui | M | G | `Shell+Floating.swift` |
+| Barre flottante quand elle est cachée | partiel | En verre sur la page avec « Barre translucide » ; sous Wayland, le pointeur hors de la fenêtre n'est pas connu | oui | M | G | `Shell+Floating.swift` |
 | Largeur, double-clic pour revenir, navigation au clavier | fait |  |  |  |  | `floating_test`, `Shell+KeyRing.swift` |
 | Taille des onglets, texte, barre étroite | fait |  |  |  |  | `DesktopAppearance`, `look.test.ts` |
 | Lecteur en bas de la barre | fait | Voir la partie 12 |  |  |  | `Player.svelte`, `player_test` |
@@ -115,7 +116,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Précédent et Suivant, appui long : l'historique de l'onglet | fait | Aussi au clic droit ; Ctrl-clic sur un bouton : la page dans un nouvel onglet |  |  |  | `pages.svelte.ts`, `PageOver.svelte`, `pages_test`, `taken_test` |
 | Recharger, appui long : vider le cache… | fait | Clic droit sur Recharger dans la barre de la page, comme sur Mac |  |  |  | `Shell+Address.swift`, `PaneBar.svelte` |
 | Téléchargement | fait |  |  |  |  | `Downloads.svelte`, `Shell+Downloads.swift` |
-| Bibliothèque : archives, espaces, Boosts, médias | partiel | Les Easels y sont ; Share Boost à vérifier avec l'agent Boosts | non | S | K | `Library.svelte` |
+| Bibliothèque : archives, espaces, Boosts, médias | fait | Share Boost… est dans la Bibliothèque et dans l'éditeur |  |  |  | `Library.svelte`, `boosts.ts`, `boosts_test` |
 | Services, dictée, partage de macOS dans les menus | sans objet | Fonctions de macOS |  |  |  | `AppDelegate.swift` |
 
 ## 4. Barre de commande et raccourcis
@@ -134,9 +135,9 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | New ChatGPT Message | partiel | La commande marche ; son interrupteur (Max) n'est pas dans les réglages | non | S | D | `Shell+Commands.swift` |
 | Commandes d'extensions dans la barre | fait |  |  |  |  | `ExtensionCommand`, `Shell+SiteControls.swift` |
 | Couleur du site sur la ligne choisie | fait |  |  |  |  | `DesktopScopeLook`, `CommandBar.svelte` |
-| Raccourcis modifiables, priorité page ou Cra | fait |  |  |  |  | `DesktopKeys.swift`, `settings_test` |
+| Raccourcis modifiables, priorité page ou Cra | fait | S'enregistrent sur la touche de la ligne ; celle qu'une autre commande a aussi est marquée ; la description de chaque commande et le menu « … » du Mac manquent |  |  |  | `DesktopKeys.swift`, `Settings.svelte`, `Smiley.svelte`, `settings_test` |
 | Un raccourci sur les autres claviers (AZERTY…) | partiel | Le moteur donne la lettre tapée ; jamais essayé sur Windows | non | S | H | `KeyboardLayoutCharacters.swift` |
-| Raccourci Little Window depuis une autre application | absent | Ctrl+Alt+N ne marche que dans Cra | oui | M | H | `GlobalHotkey.swift` → partie 15 |
+| Raccourci Little Window depuis une autre application | partiel | Ctrl+Alt+N, à changer ou à couper dans les réglages ; à essayer sous Windows et Wayland | oui | S | H | `global_keys.cc`, partie 15 |
 | Air Traffic Control : tel site dans tel espace | fait |  |  |  |  | `Routes.svelte`, `Shell+Routes.swift` |
 | Liens d'autres applications vers Cra | fait |  |  |  |  | `little_test` |
 | Clic sur un lien qui part dans un autre navigateur | en cours | Chrome s'est ouvert à côté | oui | S |  | `g_external_link` |
@@ -162,12 +163,12 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Certificat, cadenas, « Not Secure » | fait | Cadenas rouge dans l'adresse d'une page http ; la fiche du certificat est celle de Chrome |  |  |  | `Address.svelte`, `SiteControls.svelte`, `privacy.cc` |
 | Page Historique sans limite de temps | fait |  |  |  |  | `cra-history-no-expiry.patch` |
 | La page mesure sa vraie largeur | fait |  |  |  |  | `cra_view.cc`, `pages_test` |
-| Page d'accueil : recherche, sites, fonds, astuces | partiel | Ni la lumière à l'arrivée, ni dictée, ni fond du bureau | non | S | L | `Home.svelte` |
+| Page d'accueil : recherche, sites, fonds, astuces | partiel | Pas de dictée. Le fond du bureau est lu sous Windows, Plasma, GNOME, Cinnamon et XFCE ; les autres bureaux ne le disent pas | non | S | L | `Home.svelte`, `Wallpaper.swift` |
 | Enregistrer la page (HTML, une seule page, PDF) | fait | Par la fenêtre de Chrome : HTML seul, un seul fichier, page complète ; un PDF s'enregistre tel quel, une page en PDF passe par Imprimer |  |  |  | `Shell+Perform.swift` |
 | Imprimer | fait | Aperçu de Chrome |  |  |  | `Shell+Perform.swift` |
 | Outils de développement | fait | Ancrés avec la poignée d'Arc ; pour la page d'un autre profil, dans leur propre fenêtre |  |  |  | `devtools.cc`, `webext_edits.py`, `dialogs_test` |
-| Mode développeur par site, sa barre, ses captures | fait |  |  |  |  | `DesktopDeveloperBar.swift`, `Shell+Developer.swift`, `DeveloperBar.svelte`, `devtools.cc`, `developer_test` |
-| En-têtes modifiés, avec leur bandeau | absent | L'outil `browser_headers` des agents, et le bandeau qui le dit : rien à montrer sans MCP. À faire avec lui, lot L | oui | M | L | `BrowserHeadersService.swift`, `HeaderOverrideBanner.swift` |
+| Mode développeur par site, sa barre, ses captures | fait | Le menu des extensions a Add Extension… et Manage Extensions…, et suit la pièce de puzzle |  |  |  | `DesktopDeveloperBar.swift`, `Shell+Developer.swift`, `DeveloperBar.svelte`, `devtools.cc`, `developer_test` |
+| En-têtes modifiés, avec leur bandeau | partiel | L'outil `browser_headers` des agents et son bandeau, entier ou réduit à un trait ; le moteur reste à recompiler pour l'essayer | oui | S | L | `BrowserHeadersService.swift`, `Agents.svelte`, `agents.cc`, `agents_test` |
 
 ## 6. Ce que les pages demandent au navigateur
 
@@ -181,7 +182,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Remplir un mot de passe | fait | Par Chromium |  |  |  | moteur |
 | Menus, dates, couleurs, pipette, choix de fichiers | fait | Ceux de Chrome et du bureau |  |  |  | moteur |
 | USB, série, HID, Bluetooth | partiel | Fenêtres de Chrome, en vue, aussi pour la page d'une extension ; rien n'a été fait avec un vrai appareil | non | S | A | `webext_edits.py`, `choosers_test` |
-| Partager son écran ou un onglet | partiel | Fenêtre de Chrome (portail du bureau sous Wayland), l'anneau jaune et « Partager plutôt cet onglet » ; à essayer dans une vraie visio | non | S | C | `tab_sharing.cc`, `TabSharing.swift`, `dialogs_test` |
+| Partager son écran ou un onglet | partiel | Fenêtre de Chrome (portail du bureau sous Wayland) ; la ligne, le volet d'une vue partagée et la page en jaune, « Partager plutôt cet onglet ». À essayer dans une vraie visio | non | S | C | `tab_sharing.cc`, `Shell+Sharing.swift`, `sharing_test`, `dialogs_test` |
 | Clés de sécurité | fait | Fenêtre de Chrome ou de Windows Hello |  |  |  | moteur |
 | Passkeys du trousseau iCloud, Touch ID | sans objet | Fonctions d'Apple |  |  |  | `PasskeyAccessService.swift` |
 | Codes reçus par SMS remplis tout seuls | sans objet | Viennent de l'iPhone par macOS |  |  |  | `VerificationField.swift` |
@@ -197,14 +198,14 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 |---|---|---|---|---|---|---|
 | Split : ajouter, fermer, tourner, grille, piles, focus au clavier | fait |  |  |  |  | `Shell+Split.swift`, `split_test` |
 | Split : saisir un séparateur | fait |  |  |  |  | `Panes.svelte` |
-| Split : image d'un onglet glissé, animation d'ouverture | partiel | La ligne suit le pointeur, pas la carte : ni Windows ni Linux ne changent l'image d'un glisser en cours. Le Mac n'anime pas l'ouverture | non | S | G | `SplitPaneTransition.swift` |
+| Split : image d'un onglet glissé, animation d'ouverture | partiel | La ligne suit le pointeur, pas la carte : ni Windows ni Linux ne changent l'image d'un glisser en cours. Le Mac n'anime pas l'ouverture (`transitionDuration` vaut 0) | non | S | G | `SplitPaneTransition.swift` |
 | Split renommé : rouvrir le dernier volet utilisé | fait |  |  |  |  | `Shell+Split.swift` |
-| Peek : Maj-clic, liens d'autres sites, agrandir, fermer | fait |  |  |  |  | `Shell+Peek.swift`, `peek_test` |
-| Peek : fermer en balayant | partiel | Deux doigts vers la droite le ferment, avec les seuils du Mac ; la carte ne suit pas les doigts. À essayer sur un vrai pavé tactile | oui | S | G | `Peek.svelte`, `Shell+Peek.swift` |
+| Peek : Maj-clic, liens d'autres sites, agrandir, fermer | fait | Ctrl+Maj+T le rend avec ses pages précédentes et suivantes : à vérifier par `peek_test` sur un moteur reconstruit |  |  |  | `Shell+Peek.swift`, `page_state.cc`, `peek_test` |
+| Peek : fermer en balayant | fait | La carte et sa page suivent les doigts ; à essayer sur un vrai pavé tactile | oui | S | G | `Peek.svelte`, `Shell+Peek.swift` |
 | Peek : barre qui se cache | fait |  |  |  |  | `DesktopFloatingBar`, `Peek.svelte` |
 | Little Window : ouvrir, déplacer dans un espace, extensions | fait |  |  |  |  | `Little.svelte`, `little_test` |
 | Little Window : profil du site | fait | La page se recharge dans l'autre profil, comme sur Mac ; à essayer dans le navigateur |  |  |  | `Shell+Little.swift`, `Little.svelte` |
-| Little Window : animation, balayage, barre qui se cache | partiel | La barre se cache, le balayage recule ou avance ; il manque l'animation d'ouverture | oui | S | G | `LittleToolbarView.swift` |
+| Little Window : animation, balayage, barre qui se cache | partiel | Elle grandit depuis le pointeur sous Linux ; sous Windows c'est l'ouverture du système, qui dessine lui-même l'ombre de la fenêtre | oui | S | G | `growth.cc`, `LittleToolbarView.swift` |
 | Little Window : archivée après un temps | fait |  |  |  |  | `Shell+Little.swift` |
 
 ## 8. Espaces, profils, thèmes et synchro
@@ -213,9 +214,9 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 |---|---|---|---|---|---|---|
 | Créer, renommer, ranger, supprimer, exporter un espace | fait |  |  |  |  | `Shell+SpaceMenu.swift` |
 | Glisser les espaces en bas de la barre | fait |  |  |  |  | `Dock.svelte` |
-| Profils séparés, un par espace | fait |  |  |  |  | `profiles_test` |
-| Éditeur de thème, grain, clair et sombre | partiel | Le panneau est opaque | non | S | G | `ThemeEditor.svelte` |
-| Fenêtre translucide | absent | Le bureau ne se voit pas à travers (Mica ou Acrylic sous Windows ; flou de KDE) | oui | M | G | `SidebarBackdrop` |
+| Profils séparés, un par espace | fait | Déplacer un onglet vers un espace d'un autre profil demande d'abord |  |  |  | `Shell+ProfileMove.swift`, `profiles_test` |
+| Éditeur de thème, grain, clair et sombre | fait | La page se voit floue à travers la carte (`ThemeEditorCard`) | non | S | G | `ThemeEditor.svelte` |
+| Fenêtre translucide | fait | Le bureau se voit à travers la barre et le fond : acrylique de Windows 11 (22H2), flou de KWin sous Wayland et X11, simple transparence ailleurs sous Linux avec le réglage. Opaque sous Windows 10, qui n'a pas d'API de flou documentée, et sans carte graphique sous Windows | oui | M | G | `DesktopGlass`, `glass.cc` |
 | Verre liquide | sans objet | Matière de macOS 26 |  |  |  | `ArcGlassImage.swift` |
 | Conteneurs (cookies séparés par onglet) | fait |  |  |  |  | `DesktopContainers.swift`, `Shell+Containers.swift`, `Containers.svelte`, `containers_test` |
 | Synchro par iCloud | sans objet | iCloud n'existe pas ici ; un dossier partagé la remplace |  |  |  | `CloudKitSyncTransport.swift` |
@@ -229,7 +230,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Bouton de la Bibliothèque | en cours | Un clic en bas fait planter Cra | oui | S |  | `LibraryButton.svelte` |
 | Téléchargements, archives, espaces | fait |  |  |  |  | `library_test` |
 | Médias | en cours | L'essai n'avait pas été lancé | non | S |  | `media_test` |
-| Boosts dans la Bibliothèque | en cours | L'essai n'avait pas été lancé | non | S |  | `boosts_test` |
+| Boosts dans la Bibliothèque | fait | Interrupteur, Rename, Share Boost…, Delete ; `boosts_test` passe |  |  |  | `boosts_test` |
 | Easels | fait | La page de la Bibliothèque ; voir la partie 14 |  |  |  | `EaselGrid.svelte`, `easels_test` |
 | Téléchargement : animation, vignette, glisser le fichier dehors | fait |  |  |  |  | `DownloadFlight.svelte`, `drag_file.cc` |
 | Téléchargement : renommer, annuler le nom | fait |  |  |  |  | `DownloadRenameCard.svelte`, `Shell+Downloads.swift` |
@@ -274,33 +275,33 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 
 | Sur Mac | État | Ce qui manque | C++ | Taille | Lot | Où |
 |---|---|---|---|---|---|---|
-| Picture in Picture automatique et ses boutons | partiel | Sous Wayland, le bureau place la fenêtre ; ni lancer, ni pincer, ni fenêtre couverte ; appels dans la fenêtre de Chrome (`auto-pip-tab-hidden`) | oui | M | C | `picture_controls.cc` |
-| Lecteur : titre, pochette, pause, suivant, volume | partiel | Pas la variante avec pochette, avancement et sauts de 15 s (« Player with artwork ») | non | M | C | `DesktopPlayer.swift`, `Shell+Player.swift`, `Player.svelte`, `now_playing.cc` |
+| Picture in Picture automatique et ses boutons | partiel | Écrit, à essayer sur le moteur construit : appels (`auto-pip-tab-hidden`), fenêtre couverte ou réduite, pincer (Wayland ; Ctrl et la molette partout), lancer vers un coin à deux doigts (X11). Sous Wayland, xdg-shell ne laisse aucune application déplacer sa fenêtre : pas de lancer, et le bureau ne dit que « suspendue » (réduite, autre bureau), pas couverte. Sous Windows, la fenêtre ne reçoit que des crans de molette, sans la levée des doigts : pas de lancer | oui | M | C | `picture_controls.cc`, `picture_gesture.cc`, `covered.cc`, `picture_test` |
+| Lecteur : titre, pochette, pause, suivant, volume | partiel | « Player with artwork » y est (pochette, avancement, sauts de 15 s) ; la pochette attend le moteur construit | non | S | C | `DesktopPlayer.swift`, `Shell+Player.swift`, `Player.svelte`, `now_playing.cc` |
 | Lecteur pendant un appel : micro, caméra | fait |  |  |  |  | `PlayerCall`, `player_test` |
 | Pause All Media | fait |  |  |  |  | `Shell+Player.swift`, `now_playing.cc` |
 | Couper le son d'un onglet | fait |  |  |  |  | `Shell+Menu.swift` |
 | Vidéo plein écran dans son propre bureau | sans objet | Mission Control |  |  |  | `VideoSpaceWindow.swift` |
 | Endormir les onglets inutilisés | fait | Sauf l'original d'un onglet épinglé dont un split montre la copie : il reste en mémoire comme les autres |  |  |  | `DesktopTabSleep.swift`, `Shell+Sleep.swift`, `tab_sleep.cc`, `sleep_test` |
 | Garder des sites éveillés | fait | La même liste que chrome://settings/performance |  |  |  | `DesktopKeepActive.swift`, `KeepActive.svelte` |
-| Économie d'énergie | absent | Chromium la règle seul | oui | S | C | `PowerSource.swift` |
-| Pages d'avance pour ouvrir plus vite | absent | Tout | oui | S | L | `SparePages.swift` |
+| Économie d'énergie | fait | Celle de Chromium, avec les trois choix du Mac |  |  |  | `PowerSource.swift` → `system_watch.cc`, `system_test` (pas encore lancé) |
+| Pages d'avance pour ouvrir plus vite | sans objet | Chromium garde déjà un processus de page d'avance ; le Mac y ajoute la vue qu'il fait pour chaque page, qui n'existe pas ici |  |  |  | `SparePages.swift` |
 
 ## 13. Réglages
 
 | Sur Mac | État | Ce qui manque | C++ | Taille | Lot | Où |
 |---|---|---|---|---|---|---|
-| Fenêtre des réglages | partiel | Un panneau sur la page, pas une fenêtre | non | S | L | `Settings.svelte` |
+| Fenêtre des réglages | fait | Sa propre fenêtre, 864 × 650 | oui | S | L | `Settings.svelte`, `Shell+Panel.swift` |
 | Recherche, raccourcis, profils, moteurs, vie privée | fait |  |  |  |  | `settings_test`, `profile_settings_test` |
-| Apparence : translucide, taille, couleurs, coins, marge | partiel | Il manque la fenêtre translucide | oui | M | G | `DesignPages.swift` |
+| Apparence : translucide, taille, couleurs, coins, marge | fait | | oui | M | G | `DesignPages.swift` |
 | Sites sombres, et sites gardés clairs | fait |  |  |  |  | `DesktopDarkWebsites`, `Shell+DarkWebsites.swift`, `cra_desktop/dark_websites.cc`, `look_test` (pas encore lancé) |
 | Aperçus (dossiers, agenda, mail, Notion, GitHub) | fait |  |  |  |  | `DesktopSitePreview`, `Shell+SitePreviews.swift`, `cra_desktop/hidden_pages.cc`, `previews_test` |
-| Liens : ouvrir devant, applications, sites, Air Traffic Control | partiel | Air Traffic Control et les sites y sont ; ouvrir devant et les applications non | non | S | D | `DesktopSettings.swift` |
+| Liens : ouvrir devant, applications, sites, Air Traffic Control | fait | Une règle par application d'origine n'existe pas sur Mac non plus, et aucun système ici ne dit laquelle ouvre un lien |  |  |  | `DesktopSettings.swift`, `Shell+Routes.swift`, `system_test` (pas encore lancé) |
 | Onglets : ⌃Tab entre espaces, onglets non chargés | fait | Un clic depuis une autre application ouvre toujours l'onglet, comme partout sous Windows et Linux |  |  |  | `Shell+Switcher.swift`, `DesktopFade` |
 | Barre d'adresse : édition sur place, suggestions, Reader | fait |  |  |  |  | `DesktopSettings.swift` |
-| Système : mémoire, énergie, sons | partiel | La mémoire y est ; pas l'énergie ni les sons de Cra, qui n'ont pas d'effet ici | non | S | C | `SystemPages.swift` → `DesktopSettings.swift` |
-| Traduction, langue | partiel | Langues et correcteur oui ; traduction non | oui | M | J | `TranslatePopover.swift` |
-| Mises à jour et canal | partiel | Le canal New/Stable ; à sa place, un choix : seules, seulement prévenir, jamais | non | S | H | `SystemPages.swift`, `DesktopUpdate.swift` |
-| Mesure des performances | absent | Tout | non | M | L | `PerformancePane.swift` |
+| Système : mémoire, énergie, sons | fait | L'économie d'énergie est celle de Chromium (images et minuteurs) ; la barre de chargement se fige derrière une autre fenêtre. Les ombres des fenêtres sont au système |  |  |  | `system_watch.cc`, `Shell+System.swift`, `system_test` (pas encore lancé) |
+| Traduction, langue | fait | Langues, correcteur, langues à traduire ; pas « Translate with Google », qui enverrait le texte de la page |  |  |  | `DesktopTranslation.swift`, `Translations.svelte`, `translate_test` (pas encore lancé) |
+| Mises à jour et canal | partiel | Le canal New/Stable ; à sa place, un choix : seules, seulement prévenir, jamais. Un paquet .deb, .rpm ou Arch s'installe d'un clic, avec le mot de passe | non | S | H | `SystemPages.swift`, `DesktopUpdate.swift` |
+| Mesure des performances | fait | Sans la température, la pile d'un blocage ni l'historique de 24 h ; les chiffres restent en mémoire |  |  |  | `perf_watch.cc`, `Shell+Performance.swift`, `DesktopPerformance`, `system_test` (pas encore lancé) |
 | Retour haptique du pavé tactile | sans objet | Pavés tactiles d'Apple |  |  |  | `SidebarModel.swift` |
 | Moteur de Safari par site | sans objet | WebKit d'Apple |  |  |  | `SiteEnginesView.swift` |
 
@@ -308,17 +309,17 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 
 | Sur Mac | État | Ce qui manque | C++ | Taille | Lot | Où |
 |---|---|---|---|---|---|---|
-| Capturer une partie de la page | partiel | Manque l'éditeur (Edit) ; pas de son ; une molette sur un cadre d'un autre site ne le fait pas défiler | non | M | K | `Capture.svelte`, `Shell+Capture.swift`, `capture.cc`, `capture_test` |
+| Capturer une partie de la page | partiel | Edit, New Easel et les easels du menu, le son (synthétisé, celui du Mac étant à Apple) et son réglage y sont ; la molette sur un cadre d'un autre site attend le moteur construit | non | S | K | `Capture.svelte`, `CaptureEditor.svelte`, `Shell+Capture.swift`, `Shell+CaptureEditor.swift`, `capture_wheel.cc`, `capture_test` |
 | Capturer toute la page, en portrait | fait | Le fond d'écran n'est pas proposé comme fond du portrait |  |  |  | `Portrait.svelte`, `capture.cc`, `capture_test` |
 | Capturer une image, une fenêtre | fait | Une image par son menu ; la fenêtre par l'outil du système, Cra n'en a qu'une à prendre |  |  |  | `Capture.svelte`, `page_menu.cc` |
 | Partager une page, un dossier, un split | fait | La page par le panneau de Windows ; sous Linux, copier le lien ou l'envoyer par e-mail |  |  |  | `share.cc`, `Shell+Capture.swift` |
 | Easels : dessiner, coller, page vivante | fait |  |  |  |  | `Easel.svelte`, `Shell+Easels.swift`, `easel_live.cc`, `easels_test` |
 | Lecteur de texte (Reader) | fait | L'article est posé dans la page, sans les styles ni les scripts du site |  |  |  | `DesktopReader.swift`, `Reader.svelte`, `reader_test` |
-| Traduire une page | absent | Le Mac traduit sur le Mac, avec Apple ; rien d'équivalent ici, et la traduction de Google enverrait le texte. Piste locale à décider : l'API Translator de Chromium (paquets de langue téléchargés de Google, texte gardé sur l'ordinateur), sinon Bergamot | oui | L | J | `TranslatePopover.swift`, `translate-ui.patch` |
+| Traduire une page | fait | Sur l'ordinateur, avec le traducteur de Mozilla (Bergamot) et ses modèles, téléchargés par langue avec l'accord de la personne (25 Mo environ par sens) ; 58 langues, tout passe par l'anglais ; une sélection aussi ; le moteur reste à recompiler pour l'essayer en entier |  |  |  | `Shell+Translate.swift`, `Translator.swift`, `translator/page.js`, `cra_desktop/translator.cc`, `translate_test`, `scripts/test-desktop-translator.sh` |
 | Être prévenu quand une page change | partiel | Sans Apple Intelligence : les prix, les nombres et les mots de la phrase sont comparés par des règles, en anglais et en français ; le moteur reste à recompiler pour l'essayer | oui | S | J | `PageWatchWords.swift`, `watched_pages.cc`, `watch_test` |
 | Installer un site comme application | fait | Les applications web de Chrome, avec la fenêtre de question de Cra ; le moteur reste à recompiler pour l'essayer |  |  |  | `web_apps.cc`, `Shell+WebApps.swift`, `apps_test` |
 | Prochaine réunion, Join Meeting | fait |  |  |  |  | `Shell+SitePreviews.swift`, `SitePreview.svelte`, `previews_test` |
-| Agents : MCP, contrôle des pages, marques | absent | Tout | oui | L | L | `Services/MCP*.swift`, `AgentsPane.swift` |
+| Agents : MCP, contrôle des pages, marques | partiel | Les outils du Mac, par `yor-mcp` : une socket Unix 0600 sur Linux, un tube nommé réservé à la personne sur Windows. Un programme est reconnu à sa place sur le disque, sans signature. Une fenêtre réduite ne dessine pas toujours ses pages sous Wayland ; pas d'images animées dans les réglages, ni les icônes des agents ; le moteur reste à recompiler pour l'essayer | oui | S | L | `Services/MCP*.swift`, `Shell+Agents.swift`, `AgentsPipes.swift`, `yor_mcp.c`, `Agents.svelte`, `AgentSettings.svelte`, `agents.cc`, `agents_test` |
 | Rangement, titres, résumés, questions sur la page | sans objet | Apple Intelligence ; le projet n'accepte pas d'IA en ligne |  |  |  | `MaxPane.swift` |
 | AppleScript, Événements Apple | sans objet | Automatisation de macOS |  |  |  | `AppleScripting.swift` |
 
@@ -326,27 +327,27 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 
 | Sur Mac | État | Ce qui manque | C++ | Taille | Lot | Où |
 |---|---|---|---|---|---|---|
-| Mises à jour automatiques (Sparkle) | partiel | Le redémarrage tout seul quand la personne est absente, la reprise d'un téléchargement. Jamais essayé sur un vrai Windows ni depuis GitHub, et rien n'est installé tant que la clé publique manque ([desktop-updates.md](desktop-updates.md)) | non | L | H | `SoftwareUpdater.swift` → `Updates.swift`, `DesktopUpdate.swift` |
-| Notifications du système | partiel | Celles de Chromium ; celle de Windows, une fois Cra fermé, n'a pas été essayée | oui | S | H | `SystemNotificationCenter.swift`, `registration.py` |
-| Touches de lecture du clavier, panneau de lecture du système | partiel | Chromium parle à Windows et à MPRIS. À essayer sur un vrai bureau : lecture et piste suivante au clavier, onglet caché ; le nom affiché, qui peut être Chromium | oui | S | C | `NowPlaying.swift` |
-| Liste de la barre des tâches (menu du Dock) | partiel | Linux : New Window et Incognito. Windows : celle de Chromium, à vérifier ; ni Little Window ni espaces | oui | S | H | `cra.desktop` |
-| Avancée et pastille sur l'icône | partiel | Chromium le fait sous Windows ; à vérifier sous Linux | oui | S | H | `cra-download-dock-badge.patch` |
+| Mises à jour automatiques (Sparkle) | partiel | Redémarre seul quand la personne est absente, reprend un téléchargement coupé. Jamais essayé sur un vrai Windows ni depuis GitHub, et rien n'est installé tant que la clé publique manque ([desktop-updates.md](desktop-updates.md)) | non | S | H | `SoftwareUpdater.swift` → `Updates.swift`, `DesktopUpdate.swift` |
+| Notifications du système | partiel | L'installeur inscrit `notification_helper.exe`, qui rouvre Yor quand on clique une notification une fois Yor fermé ; à essayer sur un vrai Windows | oui | S | H | `SystemNotificationCenter.swift`, `registration.py`, `yor.nsi` |
+| Touches de lecture du clavier, panneau de lecture du système | partiel | Chromium parle à Windows et à MPRIS. À essayer sur un vrai bureau : lecture et piste suivante au clavier, onglet caché ; le nom affiché. Sous Linux le lecteur s'appelle Yor sur le bus (`mpris_test`, à lancer sur le moteur construit) ; Windows affiche le nom de l'application installée | oui | S | C | `NowPlaying.swift`, `mpris_test` |
+| Liste de la barre des tâches (menu du Dock) | partiel | New Window, New Incognito Window, New Little Window et les espaces, sous Linux et Windows ; à voir sur un vrai Windows | oui | S | H | `DesktopLauncher`, `taskbar.cc`, `yor.desktop`, `system_test` (pas encore lancé) |
+| Avancée et pastille sur l'icône | partiel | Le nombre et l'avancée, par le signal d'Unity sous Linux (KDE, Dash to Dock, Ubuntu) et la pastille de Windows ; à voir sur de vrais bureaux. GNOME sans extension n'a pas de quoi les montrer | oui | S | H | `taskbar.cc`, `DownloadBadge` |
 | Clair ou sombre du système | partiel | Suivi au travers de Chromium ; à essayer sous GNOME, KDE et Windows | non | S | H | `palette.ts` |
 | Navigateur par défaut | partiel | Marche ; Windows ouvre ses réglages. Pas de commande | non | S | H | `default_browser.cc`, `registration.py` |
-| Raccourci global | absent | RegisterHotKey sous Windows, portail GlobalShortcuts sous Linux | oui | M | H | `GlobalHotkey.swift` |
+| Raccourci global | partiel | RegisterHotKey, X11 ou le portail GlobalShortcuts ; les réglages disent quand la touche est prise ou refusée. À essayer sous Windows et Wayland | oui | S | H | `GlobalHotkey.swift` → `global_keys.cc`, `DesktopGlobalKey`, `system_test` (pas encore lancé) |
 | Imprimer | fait | Aperçu de Chrome, imprimantes du système |  |  |  | moteur |
 | Choix de l'écran à partager | partiel | Portail sous Wayland. À essayer sur un vrai bureau : un écran, une fenêtre, un onglet, et le refus | oui | S | C | moteur |
 | Correcteur d'orthographe | fait | Réglable par profil ; neuf langues sont fournies avec la version Linux, les autres viennent de Google ; Windows a son propre correcteur |  |  |  | `page_edits.py`, `cra_desktop/BUILD.gn`, `search_engines.cc` |
 | Clavier chinois, japonais, coréen | partiel | Par Chromium dans les pages ; jamais essayé dans la barre de commande | non | S | H | `BarField.svelte` |
-| Écrans à 125 %, 150 %, 200 % | partiel | L'interface suit ; les bords et images n'ont pas été contrôlés à chaque échelle | non | S | H | `App.svelte` |
+| Écrans à 125 %, 150 %, 200 % | partiel | Les dessins sont refaits aux pixels de l'écran où va la fenêtre ; à regarder sur de vrais écrans | non | S | H | `density.svelte.ts`, `scale_test` |
 | Plusieurs écrans, échelles différentes | partiel | Places gardées sauf sous Wayland ; débranchement non essayé | oui | S | H | `cra_view.cc` |
 | Pavé tactile | fait |  |  |  |  | `wheels.cc`, `swipe.ts` |
-| Écran tactile | partiel | Appui long, onglet glissé et passage d'un espace à l'autre, essayés avec un doigt simulé ; la barre cachée ne sort pas au doigt, et rien n'a été essayé sur un vrai écran | non | S | L | `touch.ts`, `App.svelte`, `access_test` |
-| Fenêtres côte à côte de Windows (Snap) | en cours | Le menu du bouton Agrandir ne sort pas ; suit les boutons de fenêtre | oui | S |  | `browser_frame_view_win.cc` |
+| Écran tactile | partiel | Appui long, onglet glissé et passage d'un espace à l'autre, essayés avec un doigt simulé ; la barre cachée sort d'un glissement depuis le bord. Rien n'a été essayé sur un vrai écran | non | S | L | `touch.ts`, `DesktopFloating`, `access_test` |
+| Fenêtres côte à côte de Windows (Snap) | partiel | Le bouton Agrandir se déclare comme celui de Chrome (HTMAXBUTTON), ce qu'attend Windows 11 pour son menu ; à voir sur un vrai Windows 11 | oui | S |  | `install.cc`, `legacy_render_widget_host_win.cc` |
 | Lecteurs d'écran (Narrateur, Orca) | partiel | Chaque bouton essayé a un nom, les avis sont annoncés ; reste à écouter avec Narrateur et Orca | non | S | L | `App.svelte`, `BarField.svelte`, `access_test` |
 | Mouvements réduits du système | fait | Seul ce qui dit une attente tourne encore |  |  |  | `app.css`, `motion.ts`, `access_test` |
 | Trousseau (GNOME, KDE, Windows) | partiel | GNOME essayé ; KDE jamais | non | S | H | `Credentials.swift` |
-| Installeur signé, paquets, magasins | partiel | L'installeur de Windows n'est pas signé : SmartScreen prévient | non | M | H | `cra.nsi`, `package-linux-distros.sh` |
+| Installeur signé, paquets, magasins | partiel | L'installeur de Windows n'est pas signé : SmartScreen prévient | non | M | H | `yor.nsi`, `package-linux-distros.sh` |
 | Textes de Chromium | partiel | Ses fenêtres disent encore « Chromium » | oui | S | H | `rebrand_strings.py` |
 
 ## Dans quel ordre
@@ -479,8 +480,8 @@ MCP, carte de membre, icône au choix, accessibilité, écran tactile, performan
 
 Celles de `KeyBindings.swift`. Une commande absente n'est ni proposée ni prise au clavier : la touche va à la page.
 
-- **fait** (133) : `newTab`, `newWindow`, `newBlankWindow`, `newIncognitoWindow`, `newLittleWindow`, `reopenClosedTab`, `editURL`, `newFolder`, `newSpace`, `newProfile`, `newBoost`, `closeWindow`, `closeTab`, `savePageAs`, `share`, `capturePage`, `captureFullPage`, `capturePortrait`, `print`, `copyURL`, `copyURLMarkdown`, `find`, `findNext`, `findPrevious`, `useSelectionForFind`, `jumpToSelection`, `toggleSidebar`, `toggleToolbar`, `appearanceAutomatic`, `appearanceLight`, `appearanceDark`, `collapsePinned`, `stop`, `exit`, `reload`, `hardReload`, `clearCache`, `clearCookies`, `clearSiteData`, `openPasswords`, `resetZoom`, `zoomIn`, `zoomOut`, `viewSource`, `devTools`, `inspectElement`, `jsConsole`, `cast`, `taskManager`, `pictureInPicture`, `addSplitView`, `addRightSplit`, `addBottomSplit`, `closeSplitPane`, `separateFromSplit`, `expandSplitPane`, `flipSplitOrientation`, `nextSplitPane`, `previousSplitPane`, `focusPaneLeft`, `focusPaneRight`, `focusPaneUp`, `focusPaneDown`, `nextSpace`, `previousSpace`, `changeProfile`, `manageSpaces`, `pinTab`, `nextTab`, `previousTab`, `revealTab`, `recentTab`, `recentTabBackward`, `recentTabAllSpaces`, `recentTabAllSpacesBackward`, `clearToday`, `favoriteTab`, `renameTab`, `duplicateTab`, `openTabInLittleWindow`, `newTabInGroup`, `resetTab`, `unloadTab`, `collapseAllFolders`, `expandAllFolders`, `manageExtensions`, `openExtensions`, `goBack`, `goForward`, `viewArchive`, `showArchive`, `clearArchive`, `openLibrary`, `viewDownloads`, `viewBoosts`, `viewMedia`, `promoteLittleWindow`, `littleWindowOpenInMenu`, `closeLittleWindows`, `settings`, `importData`, `clearBrowsingData`, `languageSettings`, `releaseNotes`, `replacePinWithCurrent`, `newDocument`, `checkForUpdates`, `newGroupWithTab`, `pauseAllMedia`, `newChatGPTMessage`, `copyURLQuote`, `pasteAndGo`, `editTheme`, `renameSpace`, `deleteSpace`, `muteTab`, `resetSpaceTabs`, `stayOnTop`, `quickActions`, `setDefaultBrowser`, `essentialShortcuts`, `installApp`, `notifyMe`, `readerMode`, `toggleDeveloperMode`, `toggleDarkWebsites`, `toggleDarkWebsiteForSite`, `joinNextMeeting`, `newEasel`, `viewEasels`, `shareCra`, `revealData`, `copyAppInfo`.
-- **absent** (2) : `connectAgent`, `rebuildArcProfiles`.
+- **fait** (133) : `newTab`, `newWindow`, `newBlankWindow`, `newIncognitoWindow`, `newLittleWindow`, `reopenClosedTab`, `editURL`, `newFolder`, `newSpace`, `newProfile`, `newBoost`, `closeWindow`, `closeTab`, `savePageAs`, `share`, `capturePage`, `captureFullPage`, `capturePortrait`, `print`, `copyURL`, `copyURLMarkdown`, `find`, `findNext`, `findPrevious`, `useSelectionForFind`, `jumpToSelection`, `toggleSidebar`, `toggleToolbar`, `appearanceAutomatic`, `appearanceLight`, `appearanceDark`, `collapsePinned`, `stop`, `exit`, `reload`, `hardReload`, `clearCache`, `clearCookies`, `clearSiteData`, `openPasswords`, `resetZoom`, `zoomIn`, `zoomOut`, `viewSource`, `devTools`, `inspectElement`, `jsConsole`, `cast`, `taskManager`, `pictureInPicture`, `addSplitView`, `addRightSplit`, `addBottomSplit`, `closeSplitPane`, `separateFromSplit`, `expandSplitPane`, `flipSplitOrientation`, `nextSplitPane`, `previousSplitPane`, `focusPaneLeft`, `focusPaneRight`, `focusPaneUp`, `focusPaneDown`, `nextSpace`, `previousSpace`, `changeProfile`, `manageSpaces`, `pinTab`, `nextTab`, `previousTab`, `revealTab`, `recentTab`, `recentTabBackward`, `recentTabAllSpaces`, `recentTabAllSpacesBackward`, `clearToday`, `favoriteTab`, `renameTab`, `duplicateTab`, `openTabInLittleWindow`, `newTabInGroup`, `resetTab`, `unloadTab`, `collapseAllFolders`, `expandAllFolders`, `manageExtensions`, `openExtensions`, `goBack`, `goForward`, `viewArchive`, `showArchive`, `clearArchive`, `openLibrary`, `viewDownloads`, `viewBoosts`, `viewMedia`, `promoteLittleWindow`, `littleWindowOpenInMenu`, `closeLittleWindows`, `settings`, `importData`, `clearBrowsingData`, `languageSettings`, `releaseNotes`, `replacePinWithCurrent`, `newDocument`, `checkForUpdates`, `newGroupWithTab`, `pauseAllMedia`, `newChatGPTMessage`, `copyURLQuote`, `pasteAndGo`, `editTheme`, `renameSpace`, `deleteSpace`, `muteTab`, `resetSpaceTabs`, `stayOnTop`, `quickActions`, `setDefaultBrowser`, `essentialShortcuts`, `installApp`, `notifyMe`, `readerMode`, `toggleDeveloperMode`, `toggleDarkWebsites`, `toggleDarkWebsiteForSite`, `joinNextMeeting`, `newEasel`, `viewEasels`, `shareCra`, `revealData`, `copyAppInfo`, `connectAgent`.
+- **absent** (2) : `rebuildArcProfiles`.
 - **sans objet** (1) : `allowAppleEventsJavaScript`.
 
 Les suites numérotées (`splitPane1`…, `item1` à `item9`, `space1`…, `moveTabToSpace1`…) et celles des dossiers dynamiques sont faites.
@@ -490,11 +491,12 @@ Les suites numérotées (`splitPane1`…, `item1` à `item9`, `space1`…, `move
 Les champs d'`AppSettings`. Le fichier garde ceux qui n'ont pas d'effet ici, pour la synchro avec un Mac. « Interne » : une
 marque de migration ou un ancien champ, sans ligne dans les réglages.
 
-- **fait** (136) : `tabColors`, `tabHoverCard`, `swipeBetweenSpaces`, `searchEngine`, `customSearchEngines`, `newTabsAtTop`, `newFoldersAtTop`, `newTabButtonAtTop`, `showToolbar`, `toolbarShowsFullURL`, `memberName`, `peekClosesOnBack`, `hasSeenImportPrompt`, `introPlayed`, `peekLinksToOtherSites`, `peekInEveryTab`, `peekExpandInSourceTab`, `peekOnShiftClick`, `littleWindowOnOptionCommandClick`, `splitMorePanes`, `splitGrid`, `splitStacks`, `splitMiddleClickAddsPane`, `groupCommandClickedLinks`, `optionShiftClickOpensTabInGroup`, `linksStayInPinnedFolders`, `folderCards`, `recentTabsInCurrentSpace`, `backgroundTabsBelowCurrent`, `autoPictureInPicture`, `autoPictureInPictureOnSpaceSwitch`, `autoPictureInPictureSites`, `adAwayEnabled`, `anudeepEnabled`, `customBlocklists`, `disabledCustomBlocklists`, `strictListsVersion`, `personalBlockFilters`, `pausedFilterHosts`, `personalFiltersEnabled`, `warnBeforeQuitting`, `autoArchiveToast`, `httpsOnly`, `websiteAppearance`, `mediaLibraryEnabled`, `mediaFolders`, `mediaHidden`, `littleWindowArchiveAfter`, `restoreWindows`, `startOnNewTab`, `newTabOpens`, `newTabPageAddress`, `homeHiddenSites`, `homePage`, `blockCookieBanners`, `boostsEnabled`, `searchSuggestions`, `commandBarCurrentSpaceOnly`, `commandBarRecentRows`, `commandBarRows`, `followSidebarOrderOnClose`, `sidebarCloseDirection`, `reuseExistingTabs`, `reopenClosedTabCurrentSpaceOnly`, `reopenClosedTabKeepsSelection`, `resetPinnedTabsOnLaunch`, `loadPinnedTabsOnLaunch`, `renamedPinnedTabsShowPage`, `showLoadedTabsInClosedFolders`, `showSpaceHeader`, `showSpaceHeaderOnSingleSpace`, `sharedFavorites`, `floatingSidebarOutline`, `favoritesPerRow`, `stretchLastFavoritesRow`, `revealHiddenSidebarAtOnce`, `libraryClickBesideCloses`, `newDocumentApps`, `profileAutoArchive`, `tabSleepTimerEnabled`, `tabSleepAfter`, `tabSleepOnMemoryPressure`, `keepActiveSites`, `nowPlayingTint`, `sidebarPlayer`, `editAddressInPlace`, `suggestionsUnderToolbarAddress`, `linkRoutes`, `showReaderButton`, `readerFont`, `readerTextSize`, `readerWidth`, `readerTheme`, `appLinks`, `notifyMe`, `developerHosts`, `disabledDefaultDeveloperHosts`, `ignoreCacheHosts`, `tabContainersEnabled`, `autoHideToolbar`, `revealToolbarAtOnce`, `autoHideLittleWindowToolbar`, `autoHidePeekToolbar`, `siteIconsOnFolders`, `tabSwitcherRingsAcrossSpaces`, `folderPreviews`, `favoriteBadgeOffHosts`, `shareThemeWithWebsites`, `favoritePreviews`, `recentPagesPreviews`, `outlookMailPreviews`, `outlookCalendarPreviews`, `notionCalendarPreviews`, `pullRequestPreviews`, `favoriteLogoOutline`, `liveCalendar`, `calendarHoverPreview`, `calendarTimeToNextMeeting`, `calendarMeetingLink`, `fadeUnloadedPinnedTabs`, `fadeUnloadedTodayTabs`, `fadeUnloadedFavorites`, `commandBarSiteColor`, `edgeToEdgeContent`, `edgeToEdgeRoundedCorners`, `pageMargin`, `darkenWebsites`, `lightWebsites`, `selectedTabGlow`, `sidebarFollowsPage`, `sidebarDensity`, `tabTextSize`, `cornerRoundness`, `narrowSidebar`, `tabSize`, `sidebarSide`.
+- **fait** (136) : `tabColors`, `translucentSidebar`, `tabHoverCard`, `swipeBetweenSpaces`, `searchEngine`, `customSearchEngines`, `newTabsAtTop`, `newFoldersAtTop`, `newTabButtonAtTop`, `showToolbar`, `toolbarShowsFullURL`, `memberName`, `peekClosesOnBack`, `hasSeenImportPrompt`, `introPlayed`, `peekLinksToOtherSites`, `peekInEveryTab`, `peekExpandInSourceTab`, `peekOnShiftClick`, `littleWindowOnOptionCommandClick`, `splitMorePanes`, `splitGrid`, `splitStacks`, `splitMiddleClickAddsPane`, `groupCommandClickedLinks`, `optionShiftClickOpensTabInGroup`, `linksStayInPinnedFolders`, `folderCards`, `recentTabsInCurrentSpace`, `backgroundTabsBelowCurrent`, `autoPictureInPicture`, `autoPictureInPictureOnSpaceSwitch`, `autoPictureInPictureSites`, `adAwayEnabled`, `anudeepEnabled`, `customBlocklists`, `disabledCustomBlocklists`, `strictListsVersion`, `personalBlockFilters`, `pausedFilterHosts`, `personalFiltersEnabled`, `warnBeforeQuitting`, `autoArchiveToast`, `httpsOnly`, `websiteAppearance`, `mediaLibraryEnabled`, `mediaFolders`, `mediaHidden`, `littleWindowArchiveAfter`, `restoreWindows`, `startOnNewTab`, `newTabOpens`, `newTabPageAddress`, `homeHiddenSites`, `homePage`, `blockCookieBanners`, `boostsEnabled`, `searchSuggestions`, `commandBarCurrentSpaceOnly`, `commandBarRecentRows`, `commandBarRows`, `followSidebarOrderOnClose`, `sidebarCloseDirection`, `reuseExistingTabs`, `reopenClosedTabCurrentSpaceOnly`, `reopenClosedTabKeepsSelection`, `resetPinnedTabsOnLaunch`, `loadPinnedTabsOnLaunch`, `renamedPinnedTabsShowPage`, `showLoadedTabsInClosedFolders`, `showSpaceHeader`, `showSpaceHeaderOnSingleSpace`, `sharedFavorites`, `floatingSidebarOutline`, `favoritesPerRow`, `stretchLastFavoritesRow`, `revealHiddenSidebarAtOnce`, `libraryClickBesideCloses`, `newDocumentApps`, `profileAutoArchive`, `tabSleepTimerEnabled`, `tabSleepAfter`, `tabSleepOnMemoryPressure`, `keepActiveSites`, `nowPlayingTint`, `sidebarPlayer`, `editAddressInPlace`, `suggestionsUnderToolbarAddress`, `linkRoutes`, `showReaderButton`, `readerFont`, `readerTextSize`, `readerWidth`, `readerTheme`, `appLinks`, `notifyMe`, `developerHosts`, `disabledDefaultDeveloperHosts`, `ignoreCacheHosts`, `tabContainersEnabled`, `autoHideToolbar`, `revealToolbarAtOnce`, `autoHideLittleWindowToolbar`, `autoHidePeekToolbar`, `siteIconsOnFolders`, `tabSwitcherRingsAcrossSpaces`, `folderPreviews`, `favoriteBadgeOffHosts`, `shareThemeWithWebsites`, `favoritePreviews`, `recentPagesPreviews`, `outlookMailPreviews`, `outlookCalendarPreviews`, `notionCalendarPreviews`, `pullRequestPreviews`, `favoriteLogoOutline`, `liveCalendar`, `calendarHoverPreview`, `calendarTimeToNextMeeting`, `calendarMeetingLink`, `fadeUnloadedPinnedTabs`, `fadeUnloadedTodayTabs`, `fadeUnloadedFavorites`, `commandBarSiteColor`, `edgeToEdgeContent`, `edgeToEdgeRoundedCorners`, `pageMargin`, `darkenWebsites`, `lightWebsites`, `selectedTabGlow`, `sidebarFollowsPage`, `sidebarDensity`, `tabTextSize`, `cornerRoundness`, `narrowSidebar`, `tabSize`, `sidebarSide`, `defaultLinkDestination`, `littleWindowShortcutEverywhere`, `openLinksInForeground`, `recentGroupColors`, `powerSavingMode`, `powerSavingOnBatteryOnly`, `powerSavingLowBatteryOnly`, `fingerprintingProtection`, `perfRecording`, `perfHidesSiteNames`.
 - **partiel** (2) : `moreFolderIcons`, `downloadLocations`.
-- **absent** (21) : `defaultLinkDestination`, `littleWindowShortcutEverywhere`, `openLinksInForeground`, `recentGroupColors`, `switchTabsFromBehind`, `powerSavingMode`, `powerSavingOnBatteryOnly`, `powerSavingLowBatteryOnly`, `translateWithGoogle`, `fingerprintingProtection`, `soundEffects`, `pageTopWindowDrag`, `adaptiveDarkSites`, `translucentSidebar`, `nowPlayingStyle`, `perfRecording`, `perfHidesSiteNames`, `chatGPTInCommandBar`, `askedToStar`.
+- **ajoutés depuis** : `soundEffects`, `nowPlayingStyle`, `sidePanelHeaderAbove`, `extensionPopupsAttachedToIcon`.
+- **absent** (21, moins les quatre du dessus) : `translateWithGoogle`, `adaptiveDarkSites`, `chatGPTInCommandBar`, `askedToStar`.
 - **interne** (10) : `autoArchiveDays`, `newTabButtonDefaultMigrated`, `showStatusBar`, `toolbarDefaultMigrated`, `littleWindowOnOptionCommandClickDefaultMigrated`, `splitStacksDefaultMigrated`, `backgroundTabsBelowCurrentDefaultMigrated`, `warnBeforeQuittingDefaultMigrated`, `autoArchiveEnabled`, `commandBarScopeMigrated`.
-- **sans objet** (25) : `chromeEngine`, `fullscreenVideosOwnSpace`, `hapticFeedbackOnReorder`, `hapticFeedbackOnSpaceSwipe`, `keepInMenuBar`, `allowAppleEventsJavaScript`, `liquidGlassCommandBar`, `liquidGlassSidebarControls`, `glassStyle`, `sidebarGlassActiveOnly`, `sidebarGlassMonochromeTint`, `sidebarGlassOpacity`, `tidyTabs`, `tidyTabTitles`, `tidyDownloads`, `tidyGroupNames`, `groupAutoColor`, `groupEmoji`, `fiveSecondPreviews`, `askOnPage`, `instantLinks`, `sendAnonymousData`, `shareUsageStats`, `crashReports`, `askedToShare`.
+- **sans objet** (25) : `chromeEngine`, `fullscreenVideosOwnSpace`, `hapticFeedbackOnReorder`, `hapticFeedbackOnSpaceSwipe`, `keepInMenuBar`, `allowAppleEventsJavaScript`, `liquidGlassCommandBar`, `liquidGlassSidebarControls`, `glassStyle`, `sidebarGlassActiveOnly`, `sidebarGlassMonochromeTint`, `sidebarGlassOpacity`, `tidyTabs`, `tidyTabTitles`, `tidyDownloads`, `tidyGroupNames`, `groupAutoColor`, `groupEmoji`, `fiveSecondPreviews`, `askOnPage`, `instantLinks`, `sendAnonymousData`, `shareUsageStats`, `crashReports`, `askedToShare`, `switchTabsFromBehind`, `pageTopWindowDrag` (ici un clic prend toujours le premier plan, et le haut de la fenêtre la déplace déjà).
 
 ## Annexe C : les patchs du moteur
 
@@ -503,7 +505,7 @@ crochets de `cra_desktop` en refont d'autres.
 
 - **repris tel quel** (41) par `mac_patches.py` : `settings-cra-owns`, `blink-xr-camera-update-uaf`, `0003-disable-autofill-download-manager`, `disable-dial-repeating-discovery`, `disable-domain-reliability`, `disable-fetching-field-trials`, `disable-fonts-googleapis-references`, `disable-intranet-redirect-detector`, `disable-mei-preload`, `disable-network-time-tracker`, `disable-profile-avatar-downloading`, `disable-untraceable-urls`, `disable-webrtc-log-uploader`, `safe_browsing-disable-incident-reporting`, `safe_browsing-disable-reporting-of-safebrowsing-over`, `safe-browsing-update-interval`, `safe-browsing-launch-update`, `blocked-popups`, `cra-history-no-expiry`, `cra-returning-page-loads-fresh`, `cra-paint-holding`, `settings-no-on-startup`, `settings-like-arc`, `cra-service-worker-bfcache-evict`, `cra-dialog-dismissal-detached-contents`, `cra-accessibility-selection-no-node`, `cra-feature-observer-after-performance-manager`, `renderer-startup-reused-process`, `tab-group-sync-closed-window`, `fingerprinting-protection`, `cra-prefs`, `cra-pip-session-gone`, `page-live-connections`, `extension-managed-by-cra`, `extension-shared-remove-hint`, `extension-shared-storage`, `extensions-manifest-v2`, `webstore-installer-own-install`, `cra-adaptive-dark-mode`, `cra-dark-site-own-theme`, `cra-dark-websites-background-threshold`.
 - **refait** (22) : `cra-downloads`, `cra-download-tabs`, `cra-download-started-animation`, `cra-keys`, `cra-boost-tint`, `cra-content-blocking`, `cra-extension-install-prompt`, `extension-popup-no-popout-wait`, `extension-install-ui-null-tab`, `cra-permissions`, `cra-session-cookies`, `cra-close-without-asking`, `cra-page-menu`, `cra-links`, `cra-page-window-bounds`, `cra-exclusive-access-notice`, `cra-link-handlers`, `cra-native-page-dialogs`, `cra-password-save-prompt`, `extension-side-panels`, `cra-web-app-folder`, `cra-fullscreen-status`.
-- **à reprendre, lot C** (1) : `auto-pip-tab-hidden`.
+- **repris depuis** : `auto-pip-tab-hidden`.
 - **lot F, fini** : pris tels quels, `cra-hidden-pages-tabs-query`, `cra-tabs-shown-index`, `cra-shown-pages-tabs-discard` ; refaits dans `webext_edits.py`, `cra-extension-dialogs-parent`, `cra-extension-page-chooser`, `cra-extension-popup-window`, `extension-tab-activate`, `extension-window-focus`. Écartés : `extension-profiles`, `extension-reload-location` et `extension-store-copies-install-type` ne servent qu'aux extensions de `--load-extension`, que Windows et Linux n'emploient pas ; `extensions-action-updates` dit par CDP ce qu'ici `ToolbarActionsModel` dit déjà.
 - **lot A, fini** : `cra-page-dialogs` refait (`page_place.cc`). Écartés : `cra-fedcm-dialog` (la page a toujours une fenêtre de Chrome) et `cra-find-bar-hosted-page` (`g_front` place déjà la recherche).
 - **lot J** : `cra-cast-dialog` et `cra-devtools` refaits, `speech-on-device` pris tel quel, jamais essayé avec un micro ; le modèle de Google n'existe pas pour Linux ARM. Reste `translate-ui`, avec la traduction.

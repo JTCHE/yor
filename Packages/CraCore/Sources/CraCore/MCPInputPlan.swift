@@ -59,6 +59,13 @@ public enum MCPInputPlan {
         return !character.unicodeScalars.contains { $0.value < 32 || $0.value == 127 } && textKey(character) != nil
     }
 
+    /// The key editing shortcuts are held with, in the bits below: ⌘ on the Mac, Ctrl elsewhere, which is what an editor on a page listens for.
+    #if canImport(Darwin)
+    public static let shortcutModifier = 4
+    #else
+    public static let shortcutModifier = 2
+    #endif
+
     /// Chromium on the Mac runs editing shortcuts as commands (NSResponder selectors), not from
     /// the key event alone, so ⌘A, ⌘Z or ⌥⌫ sent through DevTools need them spelled out.
     /// Modifier bits: Alt 1, Control 2, Meta 4, Shift 8.

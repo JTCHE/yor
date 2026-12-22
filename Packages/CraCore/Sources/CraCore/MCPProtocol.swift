@@ -666,8 +666,11 @@ public enum MCPProtocol {
         return error["message"] as? String
     }
 
+    /// true and false are numbers too in a JSON object read by Foundation.
+    public static func isBool(_ value: Any?) -> Bool { (value as? NSNumber)?.craIsBool == true }
+
     public static func error(id: Any, code: Int, message: String) -> [String: Any] {
-        ["jsonrpc": "2.0", "id": id, "error": ["code": code, "message": message]]
+        ["jsonrpc": "2.0", "id": id, "error": ["code": code, "message": MCPBrand.words(message)]]
     }
 
     public static func result(id: Any, value: Any) -> [String: Any] {
@@ -680,7 +683,7 @@ public enum MCPProtocol {
                     "isError": true,
                     "structuredContent": ["error": MCPError.payload(code: .failed)]]
         }
-        return ["content": [["type": "text", "text": text]], "isError": failed]
+        return ["content": [["type": "text", "text": failed ? MCPBrand.words(text) : text]], "isError": failed]
     }
 
     /// Appends a trailing notice to `content` (for MCP clients and plain-text CLI) and records it in

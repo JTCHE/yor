@@ -38,6 +38,9 @@
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/views/chrome_layout_provider.h"
+#include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/views/frame/browser_widget.h"
 #include "chrome/browser/ui/views/frame/contents_web_view.h"
 #include "chrome/browser/ui/views/frame/multi_contents_view.h"
 #include "chrome/common/chrome_isolated_world_ids.h"
@@ -51,6 +54,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/drop_data.h"
+#include "cra_desktop/agents.h"
 #include "cra_desktop/app_icon.h"
 #include "cra_desktop/blocking.h"
 #include "cra_desktop/capture.h"
@@ -60,6 +64,7 @@
 #include "cra_desktop/drag_file.h"
 #include "cra_desktop/easel_live.h"
 #include "cra_desktop/fetch.h"
+#include "cra_desktop/global_keys.h"
 #include "cra_desktop/hidden_pages.h"
 #include "cra_desktop/history.h"
 #include "cra_desktop/import.h"
@@ -71,7 +76,9 @@
 #include "cra_desktop/page_asks.h"
 #include "cra_desktop/page_icons.h"
 #include "cra_desktop/page_orders.h"
+#include "cra_desktop/page_state.h"
 #include "cra_desktop/page_tells.h"
+#include "cra_desktop/perf_watch.h"
 #include "cra_desktop/permission_prompt.h"
 #include "cra_desktop/share.h"
 #include "cra_desktop/shell_library.h"
@@ -81,10 +88,16 @@
 #include "cra_desktop/save_file.h"
 #include "cra_desktop/site_data.h"
 #include "cra_desktop/tab_sharing.h"
+#include "cra_desktop/system_watch.h"
+#include "cra_desktop/taskbar.h"
 #include "cra_desktop/tab_sleep.h"
+#include "cra_desktop/translator.h"
 #include "cra_desktop/watched_pages.h"
 #include "cra_desktop/web_apps.h"
+#include "content/public/browser/focused_node_details.h"
 #include "content/public/browser/navigation_entry.h"
+#include "content/public/browser/render_widget_host.h"
+#include "content/public/browser/render_widget_host_observer.h"
 #include "content/public/browser/ssl_status.h"
 #include "net/base/filename_util.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
@@ -115,6 +128,7 @@
 #include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/gfx/geometry/transform.h"
 #include "ui/views/event_monitor.h"
+#include "ui/views/focus/focus_manager.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 #include "url/url_constants.h"
@@ -317,8 +331,6 @@ bool RunOn(content::WebContents* page, std::string_view verb) {
     page->GetController().Reload(content::ReloadType::NORMAL, /*check_for_repost=*/true);
   } else if (page && verb == "stop") {
     page->Stop();
-  } else if (page && verb == "shareInstead") {
-    ShareTabInstead(page);
   } else {
     return false;
   }
@@ -367,16 +379,108 @@ class CraView::Presses : public ui::EventObserver {
  public:
   explicit Presses(CraView* view)
       : view_(view),
-        monitor_(views::EventMonitor::CreateWindowMonitor(this, view->GetWidget()->GetNativeWindow(), {ui::EventType::kMousePressed})) {}
+        monitor_(views::EventMonitor::CreateWindowMonitor(this, view->GetWidget()->GetNativeWindow(), {ui::EventType::kMousePressed, ui::EventType::kTouchPressed,
+                                                                                                           ui::EventType::kTouchMoved})) {}
 
-  void OnEvent(const ui::Event& event) override { view_->TellPointer(true); }
+  void OnEvent(const ui::Event& event) override {
+    if (!event.IsTouchEvent()) {
+      view_->TellPointer(true);
+      return;
+    }
+    // A finger, which no cursor follows on Linux.
+    gfx::Point at = event.AsTouchEvent()->root_location();
+    views::View::ConvertPointFromWidget(view_, &at);
+    if (event.type() == ui::EventType::kTouchPressed) {
+      finger_ = at;
+      view_->TellFinger(at, false);
+    } else if (finger_ && std::abs(at.x() - finger_->x()) >= kFingerIn) {
+      const bool from_left = finger_->x() < view_->width() / 2, in = from_left == (at.x() > finger_->x());
+      const int edge = from_left ? finger_->x() : view_->width() - finger_->x();
+      if (in && edge <= kFingerEdge && std::abs(at.x() - finger_->x()) > 2 * std::abs(at.y() - finger_->y())) {
+        view_->TellFinger(*finger_, true);
+      }
+      finger_.reset();
+    }
+  }
 
  private:
+  // DesktopFloating.fingerEdge, and how far one goes before it is a swipe.
+  static constexpr int kFingerEdge = 24, kFingerIn = 16;
+  std::optional<gfx::Point> finger_;
   const raw_ptr<CraView> view_;
   const std::unique_ptr<views::EventMonitor> monitor_;
 };
 
+// The keyboard in the window, whoever has it: a page hears nothing of a key let go after a shortcut of Cra's (content's
+// RenderWidgetHostImpl), so a quick Ctrl+Tab would leave the switcher open with every key. And clicks on the interface,
+// which only borrow the keyboard from the page.
+class CraView::Keyboard : public ui::EventObserver,
+                          public content::RenderWidgetHost::InputEventObserver,
+                          public content::RenderWidgetHostObserver {
+ public:
+  explicit Keyboard(CraView* view)
+      : view_(view),
+        // Every window's: one window's own come once the button has moved the keyboard.
+        monitor_(views::EventMonitor::CreateApplicationMonitor(
+            this, view->GetWidget()->GetNativeWindow(), {ui::EventType::kMousePressed, ui::EventType::kKeyReleased})) {}
+
+  // The interface's, which says when it is done with a click.
+  void Follow(content::RenderWidgetHost* host) {
+    acks_.Reset();
+    host_.Reset();
+    acks_.Observe(host);
+    host_.Observe(host);
+  }
+
+  // ui::EventObserver:
+  void OnEvent(const ui::Event& event) override {
+    views::Widget* const widget = view_->GetWidget();
+    if (!widget || !event.target() || !widget->GetNativeWindow()->Contains(static_cast<aura::Window*>(event.target()))) {
+      return;
+    }
+    if (event.type() == ui::EventType::kMousePressed) {
+      view_->LendKeys();
+      return;
+    }
+    const ui::KeyEvent& key = *event.AsKeyEvent();
+    const std::optional<int> held = LeftHeld({.code = key.key_code(), .ctrl = key.IsControlDown(), .shift = key.IsShiftDown(), .alt = key.IsAltDown()});
+    if (held) {
+      ShellLibrary::Get().Key(view_->window_, key.key_code(), *held, 3);
+    }
+  }
+
+  // content::RenderWidgetHost::InputEventObserver:
+  void OnInputEventAck(const content::RenderWidgetHost&, blink::mojom::InputEventResultSource, blink::mojom::InputEventResultState,
+                       const blink::WebInputEvent& event) override {
+    using blink::WebInputEvent;
+    // A drag ends without the button's own event: the pointer's next move, with none down, says so.
+    constexpr int kButtons = WebInputEvent::kLeftButtonDown | WebInputEvent::kMiddleButtonDown | WebInputEvent::kRightButtonDown;
+    if (event.GetType() == WebInputEvent::Type::kMouseUp ||
+        (event.GetType() == WebInputEvent::Type::kMouseMove && !(event.GetModifiers() & kButtons))) {
+      view_->GiveKeysBack();
+    }
+  }
+
+  // content::RenderWidgetHostObserver:
+  void RenderWidgetHostDestroyed(content::RenderWidgetHost*) override {
+    acks_.Reset();
+    host_.Reset();
+  }
+
+ private:
+  const raw_ptr<CraView> view_;
+  const std::unique_ptr<views::EventMonitor> monitor_;
+  base::ScopedObservation<content::RenderWidgetHost, content::RenderWidgetHost::InputEventObserver> acks_{this};
+  base::ScopedObservation<content::RenderWidgetHost, content::RenderWidgetHostObserver> host_{this};
+};
+
 namespace {
+
+// Whether what is typed goes to `contents`.
+bool HasKeys(content::WebContents* contents) {
+  content::RenderWidgetHostView* view = contents ? contents->GetRenderWidgetHostView() : nullptr;
+  return view && view->HasFocus();
+}
 
 // CrashedPage.shows(ended:)'s words, as the Mac's bridge says them.
 std::string_view EndedAs(base::TerminationStatus status) {
@@ -406,9 +510,10 @@ class CraView::Page : public content::WebContentsObserver {
   Page(CraView& view, content::WebContents* contents, std::string id)
       : content::WebContentsObserver(contents), id(std::move(id)), view_(view) {
     AddPageScripts(contents);
+    WatchLanguage(contents);
     WatchMedia(contents);
     WatchIcon(contents);
-    WatchTabSharing(contents);
+    WatchSharing(contents);
   }
 
   std::string id;      // "" until it goes somewhere
@@ -458,6 +563,12 @@ class CraView::Page : public content::WebContentsObserver {
     if (navigation->IsInPrimaryMainFrame() && navigation->HasCommitted() && !navigation->IsErrorPage()) {
       new_document_ |= !navigation->IsSameDocument();
       TellPage();
+      // A site's next view, without a load: YouTube, GitHub. A place in the same page isn't one.
+      if (navigation->IsSameDocument() && !navigation->GetURL().EqualsIgnoringRef(navigation->GetPreviousPrimaryMainFrameURL())) {
+        Repaints();
+      } else if (navigation->IsSameDocument()) {
+        pressed_corner_.Stop();
+      }
     }
     TellNav();
   }
@@ -475,11 +586,16 @@ class CraView::Page : public content::WebContentsObserver {
   void Rename(const std::string& to) {
     ShellLibrary::Get().Send("", Json(base::DictValue().Set("do", "pageGone").Set("id", id)));
     id = to;
+    TellAll();
+  }
+  // What the shell doesn't know of a page that had another id, or was no tab's.
+  void TellAll() {
     new_document_ = true;
     TellPage();
+    TellNav();
     TellMedia(web_contents());
     TellIcon(web_contents());
-    TellTabSharing(web_contents());
+    TellSharing(web_contents());
   }
   void DidStartLoading() override { TellNav(); }
   void DidStopLoading() override {
@@ -487,6 +603,9 @@ class CraView::Page : public content::WebContentsObserver {
     LookSoon();
     ReadColour();
   }
+  // The site went dark, or light.
+  void OnBackgroundColorChanged() override { Repaints(); }
+  void DidChangeThemeColor() override { Repaints(); }
   void NavigationListPruned(const content::PrunedDetails&) override { TellNav(); }
   void OnVisibilityChanged(content::Visibility visibility) override {
     if (visibility == content::Visibility::VISIBLE && colour_.empty() && !web_contents()->IsLoading()) {
@@ -497,6 +616,14 @@ class CraView::Page : public content::WebContentsObserver {
   // The keyboard may be the interface's, and a click then brings no focus event.
   void DidGetUserInteraction(const blink::WebInputEvent& event) override {
     const bool down = event.GetType() == blink::WebInputEvent::Type::kMouseDown;
+    if (event.GetType() == blink::WebInputEvent::Type::kGestureScrollBegin) {
+      // What passes in the corner now is no answer to the click before.
+      scrolled_ = base::TimeTicks::Now();
+      pressed_corner_.Stop();
+    } else if (down || (event.GetType() == blink::WebInputEvent::Type::kRawKeyDown &&
+                        !KeyScrolls(static_cast<const blink::WebKeyboardEvent&>(event).windows_key_code))) {
+      MayRepaint();
+    }
     if (down) {
       pressed = base::TimeTicks::Now();
     }
@@ -624,8 +751,8 @@ class CraView::Page : public content::WebContentsObserver {
     }
   }
 
-  // ToolbarSample: 2 x 12 pt at the page's top right corner, beside a scroll bar.
-  void ReadColour() {
+  // ToolbarSample: 2 x 12 pt at the page's top right corner, beside a scroll bar. Nothing is said of a page that loads.
+  void ReadCorner(base::OnceCallback<void(std::string)> read) {
     content::RenderWidgetHostView* view = web_contents()->GetRenderWidgetHostView();
     if (id.empty() || !view || !view->IsSurfaceAvailableForCopy()) {
       return;
@@ -636,7 +763,7 @@ class CraView::Page : public content::WebContentsObserver {
     }
     view->CopyFromSurface(gfx::Rect(right - 2, 0, 2, 12), gfx::Size(2, 12), base::Seconds(1),
                           base::BindPostTaskToCurrentDefault(base::BindOnce(
-                              [](base::WeakPtr<Page> self, const content::CopyFromSurfaceResult& result) {
+                              [](base::WeakPtr<Page> self, base::OnceCallback<void(std::string)> read, const content::CopyFromSurfaceResult& result) {
                                 if (!self || !result.has_value() || self->web_contents()->IsLoading()) {
                                   return;
                                 }
@@ -646,10 +773,44 @@ class CraView::Page : public content::WebContentsObserver {
                                     pixels.push_back(result->bitmap.getColor(x, y) & 0xFFFFFF);
                                   }
                                 }
-                                self->colour_ = MeanColour(pixels);
-                                self->TellNav();
+                                std::move(read).Run(MeanColour(pixels));
                               },
-                              weak_factory_.GetWeakPtr())));
+                              weak_factory_.GetWeakPtr(), std::move(read))));
+  }
+  void ReadColour() { ReadCorner(base::BindOnce(&Page::TakeColour, weak_factory_.GetWeakPtr())); }
+  void TakeColour(std::string colour) {
+    colour_ = std::move(colour);
+    TellNav();
+  }
+  // Arc and the Mac read the colour once a load; here the bar follows a page that changes its own (asked for on 22 December
+  // 2026). Read once it has painted, and again after a slow transition.
+  void Repaints() {
+    repaint_.Start(FROM_HERE, base::Milliseconds(250), base::BindOnce(&Page::ReadColour, base::Unretained(this)));
+    settled_.Start(FROM_HERE, base::Milliseconds(1200), base::BindOnce(&Page::ReadColour, base::Unretained(this)));
+  }
+  // A click or a key may switch a site's header alone. Only a corner that it changed counts: scrolled, the corner is whatever
+  // passes there.
+  void MayRepaint() {
+    // It may still be moving.
+    if (base::TimeTicks::Now() - scrolled_ < base::Seconds(1)) {
+      return;
+    }
+    if (!pressed_corner_.IsRunning()) {
+      corner_.clear();
+      ReadCorner(base::BindOnce([](base::WeakPtr<Page> self, std::string corner) {
+        if (self) {
+          self->corner_ = std::move(corner);
+        }
+      }, weak_factory_.GetWeakPtr()));
+    }
+    pressed_corner_.Start(FROM_HERE, base::Milliseconds(600), base::BindOnce(&Page::ReadPressed, base::Unretained(this)));
+  }
+  void ReadPressed() {
+    ReadCorner(base::BindOnce([](base::WeakPtr<Page> self, std::string corner) {
+      if (self && !self->corner_.empty() && corner != self->corner_) {
+        self->TakeColour(std::move(corner));
+      }
+    }, weak_factory_.GetWeakPtr()));
   }
 
   const raw_ref<CraView> view_;
@@ -660,7 +821,9 @@ class CraView::Page : public content::WebContentsObserver {
   std::string told_;
   std::string told_nav_;
   std::string colour_;
-  base::OneShotTimer look_;
+  std::string corner_;  // as a click or a key found it
+  base::TimeTicks scrolled_;
+  base::OneShotTimer look_, repaint_, settled_, pressed_corner_;
   base::WeakPtrFactory<Page> weak_factory_{this};
 };
 
@@ -676,10 +839,21 @@ CraView::CraView(BrowserWindowInterface* browser)
   const std::optional<base::DictValue> state = ShellState();
   const base::DictValue* little = state ? state->FindDict("little") : nullptr;
   little_ = little != nullptr;
-  minimum_ = !little ? kMinimum : little->FindBool("card").value_or(false) ? first_frame_.size() : kLittleMinimum;
+  if (const base::ListValue* grows = little ? little->FindList("grows") : nullptr) {
+    for (const base::Value& scale : *grows) {
+      grows_.push_back(static_cast<float>(scale.GetIfDouble().value_or(1)));
+    }
+  }
+  // A window that is only Settings, or the import: its size is its own.
+  fixed_ = state && state->FindString("panel");
+  if (fixed_) {
+    const gfx::Rect room = display::Screen::Get()->GetDisplayForNewWindows().work_area();
+    first_frame_.set_origin(gfx::Point(room.x() + std::max(0, (room.width() - first_frame_.width()) / 2), room.y() + std::max(0, (room.height() - first_frame_.height()) / 2)));
+  }
+  minimum_ = fixed_ ? first_frame_.size() : !little ? kMinimum : little->FindBool("card").value_or(false) ? first_frame_.size() : kLittleMinimum;
 #if BUILDFLAG(IS_WIN)
   // Windows adds its frame to the smallest size, which would then be more than the card's own.
-  if (little && minimum_ == first_frame_.size()) {
+  if ((little || fixed_) && minimum_ == first_frame_.size()) {
     minimum_ = gfx::Size(1, 1);
   }
 #endif
@@ -985,6 +1159,28 @@ void CraView::TellDownloadStarted(content::WebContents* contents) {
   }
 }
 
+// static
+content::WebContents* CraView::PageAnywhere(const std::string& id) {
+  CraView* holder = Holding(id);
+  return holder ? holder->ContentsOf(id) : nullptr;
+}
+
+// static
+std::unique_ptr<content::WebContents> CraView::GiveBack(const std::string& id) {
+  CraView* holder = Holding(id);
+  std::unique_ptr<tabs::TabModel> tab = holder ? holder->Give(id) : nullptr;
+  return tab ? tabs::TabModel::DestroyAndTakeWebContents(std::move(tab)) : nullptr;
+}
+
+// static
+aura::Window* CraView::AnyWindow() {
+  if (aura::Window* seen = SeenWindow()) {
+    return seen;
+  }
+  const auto found = std::ranges::find_if(CraWindows(), [](CraView* view) { return !view->closing_ && view->GetWidget(); });
+  return found == CraWindows().end() ? nullptr : (*found)->GetWidget()->GetNativeWindow();
+}
+
 CraView* CraView::Holding(const std::string& id) {
   const auto found = std::ranges::find_if(CraWindows(), [&](CraView* view) { return view->PageFor(id) != nullptr; });
   return found == CraWindows().end() ? nullptr : *found;
@@ -1008,7 +1204,8 @@ void CraView::OnShellOrder(const std::string& window, const std::string& json) {
     const std::optional<base::DictValue> told = base::JSONReader::ReadDict(json, base::JSON_PARSE_RFC);
     const base::DictValue* run = told ? told->FindDict("run") : nullptr;
     if (!run || !run->FindString("do") || RunBlocking(*run) || RunDefaultBrowser(*run) || RunInstallAnswer(*run) || RunImport(EngineProfile(), *run) ||
-        RunMedia(*run) || RunFetch(*run) || RunEaselLive(*run) || RunHiddenPage(*run) || RunIcons(*run) || RunAppIcon(*run) || RunAppAnswer(*run) || RunPageAnswer(*run) || RunSecureDNS(*run) || RunDarkWebsites(*run) || RunLinkHandlers(*run) || RunMemory(*run) || RunWebApps(*run) || RunWatchedPages(*run) || RunProfileExtensions(*run)) {
+        RunMedia(*run) || RunFetch(*run) || RunEaselLive(*run) || RunHiddenPage(*run) || RunAgents(*run) || RunIcons(*run) || RunAppIcon(*run) || RunAppAnswer(*run) || RunPageAnswer(*run) || RunSecureDNS(*run) || RunDarkWebsites(*run) || RunLinkHandlers(*run) || RunMemory(*run) || RunWebApps(*run) || RunWatchedPages(*run) || RunTranslator(*run) || RunProfileExtensions(*run) ||
+        RunGlobalKey(*run) || RunSystemWatch(*run) || RunTaskbar(*run) || RunPerfWatch(*run)) {
       return;
     }
     if (*run->FindString("do") == "quit") {
@@ -1024,7 +1221,7 @@ void CraView::OnShellOrder(const std::string& window, const std::string& json) {
     if (CraView* view = id ? Holding(*id) : nullptr) {
       content::WebContents* contents = view->PageFor(*id)->web_contents();
       if (!RunPicture(contents, *id, *run) && !RunPageOrder(contents, *id, *run) && !RunPlayer(contents, *id, *run) &&
-          !RunSleep(contents, *id, *run) && !RunWebAppOrder(contents, *id, *run)) {
+          !RunSharing(contents, *id, *run) && !RunSleep(contents, *id, *run) && !RunTranslation(contents, *id, *run) && !RunWebAppOrder(contents, *id, *run)) {
         RunOnPage(contents, *id, *run);
       }
     }
@@ -1067,8 +1264,25 @@ std::optional<base::DictValue> CraView::ShellState() const {
 void CraView::AddedToWidget() {
   WebView::AddedToWidget();
   widget_.Observe(GetWidget());
+  if (fixed_) {
+    GetWidget()->widget_delegate()->SetCanResize(false);
+    GetWidget()->widget_delegate()->SetCanMaximize(false);
+  }
+  if (!grows_.empty()) {
+    growth_ = Growth::Of(GetWidget(), std::exchange(grows_, {}));
+  }
+  glass_ = std::make_unique<Glass>(GetWidget(), base::BindRepeating(&CraView::TellWindow, base::Unretained(this)));
   active_ = GetWidget()->IsActive();
+  keyboard_ = std::make_unique<Keyboard>(this);
+  if (web_contents()) {
+    keyboard_->Follow(web_contents()->GetPrimaryMainFrame()->GetRenderWidgetHost());
+  }
   PutAppIcon(GetWidget());
+  covered_ = std::make_unique<Covered>(GetWidget()->GetNativeWindow(), base::BindRepeating([](CraView* view, bool covered) {
+    if (!view->closing_) {
+      view->Send(Json(base::DictValue().Set("do", "windowCovered").Set("on", covered)));
+    }
+  }, base::Unretained(this)));
   TellFrame();
 #if BUILDFLAG(IS_LINUX)
   const bool floats = ui::OzonePlatform::GetInstance()->GetPlatformProperties().supports_global_screen_coordinates;
@@ -1093,7 +1307,11 @@ bool CraView::PageFillsScreen() const {
 
 void CraView::RemovedFromWidget() {
   DropFindBars();
+  covered_.reset();
+  glass_.reset();
+  growth_.reset();
   widget_.Reset();
+  keyboard_.reset();
   frame_timer_.Stop();
   FollowPointer(false);
   WebView::RemovedFromWidget();
@@ -1161,9 +1379,15 @@ void CraView::SetInterface(Interface interface) {
   if (interface_) {
     wheels_ = std::make_unique<Wheels>(web_contents()->GetPrimaryMainFrame()->GetRenderWidgetHost(),
                                        base::BindRepeating(interface_, "onWheel"));
+    if (keyboard_) {
+      keyboard_->Follow(web_contents()->GetPrimaryMainFrame()->GetRenderWidgetHost());
+    }
     interface_.Run("onState", ShellLibrary::Get().state(window_));
     told_window_.clear();
     TellWindow();
+    if (growth_) {
+      growth_->Start();
+    }
   }
 }
 
@@ -1175,6 +1399,8 @@ void CraView::TellWindow() {
   std::string json = Json(base::DictValue()
                               .Set("active", active_)
                               .Set("maximized", GetWidget()->IsMaximized())
+                              .Set("behind", glass_ ? glass_->Behind() : "opaque")
+                              .Set("blurs", PageBlurs::Can())
                               .Set("hovered", buttons_->Hovered())
                               .Set("pressed", buttons_->Pressed()));
   if (json != told_window_) {
@@ -1209,6 +1435,13 @@ void CraView::OnInterfaceMessage(const std::string& json) {
         Relayout();
       }
     }
+  } else if (*verb == "peekTug") {
+    if (const std::vector<gfx::Rect> at = ReadRects(*command, "at"); at.size() == 1) {
+      peek_card_ = at.front();
+      peek_tug_ = static_cast<float>(command->FindDouble("x").value_or(0));
+      peek_size_ = static_cast<float>(command->FindDouble("y").value_or(1));
+      PutPages();
+    }
   } else if (*verb == "pageScale") {
     page_scale_ = gfx::Vector2dF(command->FindDouble("x").value_or(1), command->FindDouble("y").value_or(1));
     PutPages();
@@ -1220,6 +1453,21 @@ void CraView::OnInterfaceMessage(const std::string& json) {
     drags_ = ReadRects(*command, "at");
     controls_ = ReadRects(*command, "but");
     drags_over_ = command->FindBool("over").value_or(false);
+  } else if (*verb == "glass") {
+    if (glass_) {
+      ShapeGlass();
+      glass_->Show(command->FindBool("on").value_or(false), command->FindBool("dark").value_or(false));
+    }
+  } else if (*verb == "glassPanels") {
+    std::vector<float> corners;
+    if (const base::ListValue* list = command->FindList("corners")) {
+      for (const base::Value& corner : *list) {
+        corners.push_back(static_cast<float>(corner.GetIfDouble().value_or(0)));
+      }
+    }
+    page_blurs_.Show(this, ReadRects(*command, "at"), corners);
+    Stack();
+    Relayout();
   } else if (*verb == "windowButtons") {
     buttons_->Place(ReadRects(*command, "at"));
   } else if (*verb == "dropFiles") {
@@ -1342,14 +1590,13 @@ void CraView::TakePicture(Page& page) {
 bool CraView::OnKey(const input::NativeWebKeyboardEvent& event, bool unhandled) {
   key_waits_ = false;
   using blink::WebInputEvent;
-  const bool released = event.GetType() == WebInputEvent::Type::kKeyUp && !unhandled && IsModifier(event.windows_key_code);
-  if (event.GetType() != WebInputEvent::Type::kRawKeyDown && !released) {
+  if (event.GetType() != WebInputEvent::Type::kRawKeyDown) {
     return false;
   }
   // Escape leaves a page's full screen before anything of Cra's.
   if (event.windows_key_code == ui::VKEY_ESCAPE && Shown() && Shown()->IsFullscreen()) {
     // The shell counts them while the page holds the keyboard (KeyboardLockEscape).
-    return event.GetType() == WebInputEvent::Type::kRawKeyDown && !unhandled && !(event.GetModifiers() & WebInputEvent::kIsAutoRepeat) &&
+    return !unhandled && !(event.GetModifiers() & WebInputEvent::kIsAutoRepeat) &&
            ShellLibrary::Get().Send(window_, R"({"do":"fullscreenEscape"})");
   }
   const int modifiers = event.GetModifiers();
@@ -1371,11 +1618,11 @@ bool CraView::OnKey(const input::NativeWebKeyboardEvent& event, bool unhandled) 
   if (pressed == 1 && unhandled && event.windows_key_code == ui::VKEY_Z && Shown() && Shown()->IsFocusedElementEditable()) {
     return false;
   }
-  if (pressed && !released && !unhandled && event.windows_key_code == ui::VKEY_TAB && (*pressed & 3) && model_) {
+  if (pressed && !unhandled && event.windows_key_code == ui::VKEY_TAB && (*pressed & 3) && model_) {
     TakePictures();
   }
   const int in_field = Shown() && Shown()->IsFocusedElementEditable() ? 16 : 0;
-  const int taken = pressed ? ShellLibrary::Get().Key(window_, event.windows_key_code, *pressed | in_field, released ? 3 : unhandled ? 1 : 0) : 0;
+  const int taken = pressed ? ShellLibrary::Get().Key(window_, event.windows_key_code, *pressed | in_field, unhandled ? 1 : 0) : 0;
   key_waits_ = taken == 2;
   return taken == 1;
 }
@@ -1424,6 +1671,9 @@ void CraView::RunOrder(const std::string& json) {
     return;
   }
   if (*verb == "activateWindow") {
+    if (GetWidget()->IsMinimized()) {
+      GetWidget()->Restore();
+    }
     GetWidget()->Activate();
   } else if (*verb == "placeWindow" && text) {
     // The card grows into its Little Window.
@@ -1517,6 +1767,8 @@ void CraView::RunOrder(const std::string& json) {
   } else if (*verb == "sharePage" && text) {
     SharePage(Shown(), run->FindString("title") ? *run->FindString("title") : "", GURL(*text));
   } else if (RunPageOrder(ContentsOf(id), id, *run)) {
+  } else if (*verb == "peekState" && text) {
+    peek_states_[id] = {*text, run->FindInt("n").value_or(0)};
   } else if (*verb == "peekSource" && text) {
     peek_tabs_[id] = *text;
     // Once the shell is done with what opened it.
@@ -1574,13 +1826,14 @@ void CraView::RunOrder(const std::string& json) {
     const std::optional<Tabs> tabs = state ? ReadTabs(*state) : std::nullopt;
     if (tabs && tabs->urls.contains(id) && !PageFor(id)) {
       base::AutoReset<bool> showing(&showing_, true);
-      AddTab(*tabs, id);
+      // 1: nothing in it yet, for an agent that looks at its first load.
+      AddTab(*tabs, id, /*empty=*/run->FindInt("n") == 1);
     }
   } else if (!id.empty() && RunOn(ContentsOf(id), *verb)) {
   } else if (const auto command = kEngineCommands.find(*verb); command != kEngineCommands.end()) {
     // The page's own go to its browser; the window's are this one's.
-    chrome::ExecuteCommand(verb->ends_with("Window") ? browser_.get() : ShownBrowser(), command->second);
-    if (verb->contains("oom")) {
+    // At the last step, where Chrome has nothing to do, the zoom is said all the same.
+    if (!chrome::ExecuteCommand(verb->ends_with("Window") ? browser_.get() : ShownBrowser(), command->second) && verb->contains("oom")) {
       TellZoom(Shown());
     }
   } else if (*verb == "clearData" && text) {
@@ -1588,6 +1841,7 @@ void CraView::RunOrder(const std::string& json) {
       ClearSiteData(page->web_contents(), *text);
     }
   } else if (*verb == "focusInterface") {
+    lent_ = false;
     RequestFocus();
   } else if (*verb == "focusPage") {
     if (!ShowsBlank() && !overlay_ && GetWidget()->IsActive()) {
@@ -1657,7 +1911,25 @@ gfx::RoundedCornersF CraView::peek_corners() const {
   return peek_bar_ ? gfx::RoundedCornersF(0, 0, kCorner, kCorner) : gfx::RoundedCornersF(kCorner);
 }
 
+void CraView::ShapeGlass() {
+  if (!glass_ || !parent()) {
+    return;
+  }
+  const gfx::Rect window = ConvertRectToWidget(GetLocalBounds());
+  gfx::Rect page = page_bounds_.value_or(gfx::Rect());
+  page.Offset(window.OffsetFromOrigin());
+  float corner = 0;
+#if BUILDFLAG(IS_LINUX)
+  // BrowserFrameViewLinux::GetRestoredCornerRadiusDip: the frame's own, where the window stands by itself.
+  if (BrowserView* view = BrowserView::GetBrowserViewForBrowser(browser_); view && !GetWidget()->IsMaximized() && !view->browser_widget()->tiled()) {
+    corner = ChromeLayoutProvider::Get()->GetCornerRadiusMetric(views::Emphasis::kHigh);
+  }
+#endif
+  glass_->Shape(window, corner, page);
+}
+
 void CraView::PutPagesSoon() {
+  ShapeGlass();
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce(&CraView::PutPages, weak_factory_.GetWeakPtr()));
 }
 
@@ -1676,7 +1948,11 @@ void CraView::PutPages() {
     view->SetBackgroundVisible(peek || page_scale_ == kWhole);
     if (view->web_contents()) {
       aura::Window* window = view->web_contents()->GetNativeView();
-      const gfx::Transform standing = Standing(peek ? kWhole : page_scale_, centre, window->bounds().origin());
+      gfx::Transform standing = Standing(peek ? gfx::Vector2dF(peek_size_, peek_size_) : page_scale_,
+                                         peek ? gfx::RectF(ConvertRectToWidget(peek_card_)).CenterPoint() : centre, window->bounds().origin());
+      if (peek) {
+        standing.PostTranslate(peek_tug_, 0);
+      }
       if (window->transform() != standing) {
         window->SetTransform(standing);
       }
@@ -1694,9 +1970,9 @@ void CraView::PutPages() {
 }
 
 // static
-bool CraView::OpensOutside(const GURL& url) {
+bool CraView::OpensOutside(const GURL& url, bool from_page) {
   const auto found = std::ranges::find_if(CraWindows(), [](CraView* view) { return !view->closing_ && !view->browser_->GetProfile()->IsOffTheRecord(); });
-  return found != CraWindows().end() && (*found)->Send(Json(base::DictValue().Set("do", "outsideLink").Set("url", url.spec())));
+  return found != CraWindows().end() && (*found)->Send(Json(base::DictValue().Set("do", "outsideLink").Set("url", url.spec()).Set("on", from_page)));
 }
 
 // static
@@ -2029,6 +2305,13 @@ void CraView::TellPointer(bool pressed) {
   Send(now);
 }
 
+void CraView::TellFinger(const gfx::Point& at, bool came_in) {
+  if (!closing_) {
+    Send(Json(base::DictValue().Set("do", "pointer").Set("x", at.x()).Set("y", at.y()).Set("width", width()).Set("height", height())
+                  .Set("n", 1 | 2 | 4 | 8 | (came_in ? 16 : 0))));
+  }
+}
+
 void CraView::ShowShellTabs() {
   ShowTabs();
   CloseGone();
@@ -2163,7 +2446,10 @@ void CraView::ShowTabs() {
     peek_ = tabs->peek;
     peek_bounds_.reset();
     peek_seen_ = false;
+    peek_tug_ = 0;
+    peek_size_ = 1;
     std::erase_if(peek_tabs_, [&](const auto& pair) { return !tabs->urls.contains(pair.first); });
+    std::erase_if(peek_states_, [&](const auto& pair) { return !tabs->urls.contains(pair.first); });
   }
   const base::DictValue* peek = state->FindDict("peek");
   peek_bar_ = peek && peek->FindDict("bar") && !peek->FindBool("floats").value_or(false);
@@ -2255,6 +2541,48 @@ void CraView::TakeKeysOfBlank() {
   }
 }
 
+void CraView::LendKeys() {
+  views::FocusManager* focus = GetFocusManager();
+  gave_back_ = false;
+  if (!focus) {
+    return;
+  }
+  // A window behind, which the click brings to the front, keeps what had it.
+  views::View* const has = focus->GetFocusedView() ? focus->GetFocusedView() : focus->GetStoredFocusView();
+  if (has && has != this) {
+    // The page shown takes it back as such: the click may show another.
+    lender_.SetView(HasKeys(Shown()) ? nullptr : has);
+    lent_ = true;
+  }
+}
+
+void CraView::GiveKeysBack() {
+  if (closing_ || !GetWidget() ||
+      !GivesKeysBack({.lent = lent_, .interface = HasKeys(web_contents()), .active = GetWidget()->IsActive(), .overlay = overlay_,
+                      .field = web_contents()->IsFocusedElementEditable(), .blank = ShowsBlank()})) {
+    return;
+  }
+  lent_ = false;
+  gave_back_ = true;
+  // No choice of a pane: the click's own may be on its way.
+  base::AutoReset<bool> showing(&showing_, true);
+  if (views::View* const lender = lender_.view(); lender && lender->GetWidget() == GetWidget() && lender->IsDrawn()) {
+    lender->RequestFocus();
+  } else {
+    Shown()->Focus();
+  }
+}
+
+void CraView::OnFocusChangedInPage(const content::FocusedNodeDetails& details) {
+  // A field that opens from the click (the address, edited where it is) comes after the page has the keyboard again.
+  if (gave_back_ && details.editable_level != content::EditableLevel::kNotEditable && !HasKeys(web_contents()) && GetWidget() && GetWidget()->IsActive()) {
+    gave_back_ = false;
+    lent_ = true;
+    RequestFocus();
+    web_contents()->Focus();
+  }
+}
+
 void CraView::CloseGone() {
   const std::optional<base::DictValue> state = closing_ || !model_ || !blank_ ? std::nullopt : ShellState();
   const std::optional<Tabs> tabs = state ? ReadTabs(*state) : std::nullopt;
@@ -2285,23 +2613,28 @@ void CraView::CloseGone() {
   }
 }
 
-content::WebContents* CraView::AddPage(TabStripModel& model, const std::string& url, bool show, bool clicked) {
+content::WebContents* CraView::AddPage(TabStripModel& model, const std::string& url, bool show, bool clicked, const std::pair<std::string, int>* state) {
   content::WebContents::CreateParams params(model.profile());
   params.initially_hidden = !show;
   std::unique_ptr<content::WebContents> contents = content::WebContents::Create(params);
   content::WebContents* added = contents.get();
   // The strip's TabModel attaches Chrome's tab helpers, so extensions, passwords and downloads work in it.
   model.InsertWebContentsAt(model.count(), std::move(contents), show ? ADD_ACTIVE : ADD_NONE);
+  if (state && RestorePageState(added, state->first, state->second)) {
+    return added;
+  }
   content::NavigationController::LoadURLParams load{GURL(url)};
   if (clicked) {
     load.has_user_gesture = true;
     load.was_activated = blink::mojom::WasActivatedOption::kYes;
   }
-  added->GetController().LoadURLWithParams(load);
+  if (!url.empty()) {
+    added->GetController().LoadURLWithParams(load);
+  }
   return added;
 }
 
-content::WebContents* CraView::AddTab(const Tabs& tabs, const std::string& id) {
+content::WebContents* CraView::AddTab(const Tabs& tabs, const std::string& id, bool empty) {
   const std::string folder = ProfileOf(tabs, id);
   Side* side = IsOwn(folder) ? nullptr : SideFor(folder);
   if (!IsOwn(folder) && !side) {
@@ -2314,11 +2647,20 @@ content::WebContents* CraView::AddTab(const Tabs& tabs, const std::string& id) {
       return PageFor(id)->web_contents();
     }
   }
+  // One an agent hands over comes as it is.
+  if (std::unique_ptr<content::WebContents> handed = TakeAgentPage(id, strip.profile())) {
+    content::WebContents* contents = handed.get();
+    strip.InsertWebContentsAt(strip.count(), std::move(handed), ADD_NONE);
+    PageFor(contents)->id = id;
+    PageFor(contents)->TellAll();
+    return contents;
+  }
   const bool clicked = id == tabs.peek && peek_click_ == GURL(tabs.urls.at(id)) && !peek_click_.is_empty();
   if (id == tabs.peek) {
     peek_click_ = GURL();
   }
-  content::WebContents* contents = AddPage(strip, tabs.urls.at(id), /*show=*/false, clicked);
+  const auto state = peek_states_.extract(id);
+  content::WebContents* contents = AddPage(strip, empty ? "" : tabs.urls.at(id), /*show=*/false, clicked, state.empty() ? nullptr : &state.mapped());
   PageFor(contents)->id = id;
   // Its load began before it had its id, which nobody was told: the loading bar would miss it. After this state is done with.
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce([](base::WeakPtr<CraView> self, const std::string& id) {
@@ -2483,6 +2825,7 @@ void CraView::SetOverlay(bool on) {
   overlay_ = on;
   Stack();
   if (on) {
+    lent_ = false;
     RequestFocus();
   } else if (content::WebContents* shown = GetWidget()->IsActive() ? Shown() : nullptr;
              shown && shown != blank_) {
@@ -2515,6 +2858,7 @@ void CraView::Stack() {
       }
     }
   }
+  page_blurs_.Stack(this);
   // The window Views clips it with has the same bounds and is in front of the page as well.
   aura::Window* window = web_contents()->GetNativeView();
   if (window->parent() && window->parent() != GetWidget()->GetNativeWindow()) {

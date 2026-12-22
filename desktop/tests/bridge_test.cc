@@ -1,6 +1,7 @@
 // The bridge's decisions (engine/chromium/cra_desktop/decisions.h), without Chromium.
 #include "../../engine/chromium/cra_desktop/decisions.h"
 #include "../../engine/chromium/cra_desktop/picture_layout.h"
+#include "../../engine/chromium/cra_desktop/picture_throw.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -55,6 +56,7 @@ int main() {
   Expect(away.shown.empty() && PlanPages(away, {}).load.empty() && away.urls.contains("a"), "nor the tab shown, which stays a tab");
 
   Expect(MeanColour({0xFF0000, 0x0000FF}) == "#800080" && MeanColour({0x102030}) == "#102030" && MeanColour({}).empty(), "a bar's colour");
+  Expect(KeyScrolls(32) && KeyScrolls(40) && KeyScrolls(9) && !KeyScrolls('D') && !KeyScrolls(13), "keys that move a page");
 
   Expect(IsNowhere("") && IsNowhere("about:blank") && IsNowhere("chrome://newtab/") && IsNowhere("chrome://new-tab-page/"),
          "nowhere yet");
@@ -77,10 +79,26 @@ int main() {
   Expect(!ShellModifiers({.code = '2', .alt = true, .alt_graph = true}), "AltGr types");
   Expect(!ShellModifiers({.code = 'L', .ctrl = true, .meta = true}), "the desktop's own shortcuts");
 
+  Expect(LeftHeld({.code = 0x11, .ctrl = true}) == 0 && LeftHeld({.code = 0x11}) == 0, "Ctrl let go, said to be down still or not");
+  Expect(LeftHeld({.code = 0x10, .ctrl = true, .shift = true}) == 1 && LeftHeld({.code = 0x12, .ctrl = true, .alt = true}) == 1, "Shift or Alt let go with Ctrl down");
+  Expect(!LeftHeld({.code = 'T', .ctrl = true}), "another key's end is no one's");
+  constexpr Lent kClicked{.lent = true, .interface = true, .active = true};
+  Expect(GivesKeysBack(kClicked), "a click on the interface gives the page its keyboard back");
+  Expect(!GivesKeysBack({.interface = true, .active = true}), "not one the interface had already");
+  Expect(!GivesKeysBack({.lent = true, .active = true}), "nor one the page has kept");
+  Expect(!GivesKeysBack({.lent = true, .interface = true}), "nor in a window behind");
+  Expect(!GivesKeysBack({.lent = true, .interface = true, .active = true, .overlay = true}), "what opened over the page keeps it");
+  Expect(!GivesKeysBack({.lent = true, .interface = true, .active = true, .field = true}), "and so does a field");
+  Expect(!GivesKeysBack({.lent = true, .interface = true, .active = true, .blank = true}), "with no page it stays");
+
   Expect(InterfaceFile("") == "index.html" && InterfaceFile("/?x=1") == "index.html", "the interface's first file");
   Expect(InterfaceFile("assets/index-a1.js?v=2") == "assets/index-a1.js", "one of its files");
   for (const char* bad : {"../secret", "assets/../../secret", "assets//x", "C:/x", "a\\..\\b", "%2e%2e/x", "assets/", "."}) {
     Expect(InterfaceFile(bad).empty(), bad);
+  }
+  Expect(TranslatorModel("models/zh-Hans-en/model.bin.zst?1") == "zh-Hans-en/model.bin.zst", "a language's file");
+  for (const char* bad : {"worker.js", "models/", "models/a", "models/a/b/c", "models/../b", "models/.a/b", "models/a/.b", "models/a b/c", "other/a/b"}) {
+    Expect(TranslatorModel(bad).empty(), bad);
   }
   Expect(PngSize(std::string("\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x20\0\0\1\0", 24)) == std::pair(32, 256), "a PNG says its size");
   Expect(PngSize("<svg/>") == std::pair(0, 0) && PngSize(std::string("\x89PNG\r\n\x1a\n\0\0\0\rIHDR", 16)) == std::pair(0, 0), "another picture, or half of one, has none");
@@ -128,6 +146,27 @@ int main() {
   }
 #define RATE(up, rate) Expect(ScrubberRate(up) == rate, "the seek rate at " #up);
 #define FRAME(aspect, free, left, frame) Expect(near(PictureFrame(aspect, free, left), frame), "where it opens: " #aspect " " #left);
+#define THROWN(frame, speed, free, to) Expect(near(ThrownTo(frame, speed, free), to), "thrown: " #speed);
+#define REST(frame, free, to) Expect(near(RestAt(frame, free), to), "let go: " #frame);
+#define RELEASE(moves, speed)                                                                 \
+  {                                                                                          \
+    PictureFingers fingers;                                                                  \
+    int n = 0;                                                                               \
+    for (const double dx : moves) {                                                          \
+      fingers.Move(dx, 0, ++n * 0.01);                                                       \
+    }                                                                                        \
+    Expect(std::abs(fingers.Release(0.03).value_or(Speed{}).x - (speed)) < 1e-6, "lifted: " #moves); \
+  }
+#define FLIGHT(n, to_x, to_y) \
+  flight.Step(0.05);          \
+  Expect(std::abs(flight.x() - (to_x)) < 1e-6 && std::abs(flight.y() - (to_y)) < 1e-6, "it flies: " #n);
+#define PINCH(frame, ax, ay, by, min_width, min_height, max_width, max_height, free, to) \
+  {                                                                                      \
+    /* Halves round the other way with y going down: its place is a point off at most. */   \
+    const Box is = PicturePinch(frame, ax, ay).Magnify(by, min_width, min_height, max_width, max_height, free), at = to; \
+    Expect(is.x == at.x && std::abs(is.y - at.y) <= 1 && is.width == at.width && is.height == at.height, "pinched: " #frame " " #by); \
+  }
+  PictureFlight flight(100, 100, {1500, 0}, 900, 400);
 #include "picture_samples.inc"
   // Two fingers over the sidebar: down once, off once, however the pad says it; a mouse's wheel is told apart.
   bool down = false;

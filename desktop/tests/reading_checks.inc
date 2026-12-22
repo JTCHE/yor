@@ -71,7 +71,7 @@ void Watching() {
   Expect(Send("{\"do\":\"openSettings\",\"title\":\"pages\"}") && !Has("Watched Pages") && Send("{\"do\":\"setSetting\",\"title\":\"notifyMe\",\"url\":\"on\"}") && Has("Watched Pages") && Send("{\"do\":\"closeSettings\"}") && Has("\"watches\":true"), "on");
   Expect(Act(page, "notifyMe") && Has("\"notifyMe\":{\"interval\":\"daily\"") && Has("\"page\":\"Shoes\""), "a tab's menu asks what to look for");
   orders.clear();
-  Expect(Send("{\"do\":\"notifyMe\",\"title\":\"confirm\",\"text\":\"price below $300\",\"url\":\"hourly\"}") && !Has("\"notifyMe\":{") && Has("Cra will check this page every hour"), "and watches");
+  Expect(Send("{\"do\":\"notifyMe\",\"title\":\"confirm\",\"text\":\"price below $300\",\"url\":\"hourly\"}") && !Has("\"notifyMe\":{") && Has("Yor will check this page every hour"), "and watches");
   Settle();
   Expect(Ordered("\"do\":\"readPage\"") && Ordered("https://shop.test/shoes") && read("$349.99"), "read once, to compare with");
   Settle();

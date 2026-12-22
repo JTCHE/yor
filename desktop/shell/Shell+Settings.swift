@@ -10,8 +10,8 @@ struct SettingsState: Encodable {
         var keys: [String]
         var custom: Bool
         var priority: ShortcutPriority
-        /// Other commands on the same keys.
-        var conflicts: [String]
+        /// Whose its keys are too, in words.
+        var conflict: String?
     }
     struct Priority: Encodable { var id: ShortcutPriority; var title: String; var subtitle: String }
 
@@ -31,12 +31,14 @@ struct SettingsState: Encodable {
     var plugins: PluginsState?
     var containers: DesktopContainers.Page?
     var watches: WatchesState?
+    var translation: DesktopTranslation.Settings?
     var routes: RoutesState?
     var quickActions: QuickActionsState?
     var appIcon: AppIconState?
     var card: DesktopMemberCard?
     /// The banner over it: Cra isn't the default browser.
     var asksDefault: Bool?
+    var agents: AgentSettingsState?
     /// What the search finds, once something is typed.
     var found: [DesktopSettings.Found]?
     /// The row a pick went to, lit for a moment: `n` is new each time.
@@ -50,17 +52,31 @@ extension Shell {
         return SettingsState(page: page, tab: page.tab.rawValue, tabs: DesktopSettings.tabs(fullName: memberName, toolbar: store.settings.addressBarPlacement == .toolbar),
                              sections: sections(page, store.settings), shortcuts: page == .shortcuts ? shortcutRows : nil,
                              priorities: page == .shortcuts ? ShortcutPriority.allCases.map { .init(id: $0, title: $0.title, subtitle: $0.subtitle) } : nil,
-                             engines: page == .profiles ? enginesState : nil, profiles: page == .profiles ? profilesState : nil, blockLists: blockListsState, keepActive: keepActiveState, linkHandlers: linkHandlersState, apps: appsState, extensions: extensionsState, plugins: pluginsState, containers: containersPage, watches: watchesState, routes: routesState, quickActions: quickActionsState,
+                             engines: page == .profiles ? enginesState : nil, profiles: page == .profiles ? profilesState : nil, blockLists: blockListsState, keepActive: keepActiveState, linkHandlers: linkHandlersState, apps: appsState, extensions: extensionsState, plugins: pluginsState, containers: containersPage, watches: watchesState, translation: translationSettings, routes: routesState, quickActions: quickActionsState,
                              appIcon: page == .appIcon && shared.appIconTurns >= 0 ? AppIcon.state : nil,
                              card: page == .sync ? memberCard : nil, asksDefault: page == .sync && !shared.isDefaultBrowser ? true : nil,
-                             found: settingsQuery.isEmpty ? nil : foundSettings, lit: settingsLit)
+                             agents: agentSettings, found: settingsQuery.isEmpty ? nil : foundSettings, lit: settingsLit)
     }
 
     private func sections(_ page: DesktopSettings.Page, _ settings: AppSettings) -> [DesktopSettings.Section] {
-        page == .profiles ? profileSections : withSecureDNS(DesktopSettings.sections(page, settings, listsInUse: page == .privacy ? BlockLists.shared.inUse : nil,
+        page == .agents ? DesktopAgents.sections(MCPServer.shared.shownSettings, on: MCPServer.shared.enabled) : page == .profiles ? profileSections : page == .reports ? DesktopPerformance.sections(settings, report: shared.performance.report) : page == .about && translationReset ? resetSections(sectionsOf(page, settings)) : sectionsOf(page, settings)
+    }
+
+    /// The button that reset the translations' choices says so.
+    private func resetSections(_ sections: [DesktopSettings.Section]) -> [DesktopSettings.Section] {
+        sections.map { section in
+            var section = section
+            section.buttons = section.buttons?.map { $0.value == "resetTranslation" ? .init(value: $0.value, title: L10n.tr("Done")) : $0 }
+            return section
+        }
+    }
+
+    private func sectionsOf(_ page: DesktopSettings.Page, _ settings: AppSettings) -> [DesktopSettings.Section] {
+        withSecureDNS(DesktopSettings.sections(page, settings, listsInUse: page == .privacy ? BlockLists.shared.inUse : nil,
                                                                        toolbarKeys: bindings.action("toggleToolbar")?.primary.map { DesktopKeys.press(for: $0).display }, system: page == .general ? system : nil,
                                                                        browsers: page == .sync ? ImportSource.allCases.filter { !$0.kind.takesExportedFile && $0.isAvailable }.map(\.name) : [],
                                                                        sync: page == .sync ? syncState : nil, updates: page == .about ? shared.updates.settings : nil,
+                                                                       shortcutEverywhere: page == .views ? DesktopGlobalKey.row(settings, chords: bindings.action(DesktopGlobalKey.action)?.shortcuts ?? [], answer: shared.globalKey) : nil,
                                                                        about: page == .about ? .init(cra: shared.diagnostics, folder: AppPaths.supportDir.path) : nil))
     }
 
@@ -76,10 +92,18 @@ extension Shell {
     private var shortcutRows: [SettingsState.ShortcutRow] {
         let actions = bindings.actions.filter { $0.section != .help && offers($0.id) }
         let presses = actions.map { action in (action, action.shortcuts.map(DesktopKeys.press)) }
+        // Whose its keys are too: the first of them another command has (ShortcutConflicts).
+        let conflict = { (id: String, keys: [DesktopKeys.Press]) -> String? in
+            for key in keys {
+                guard let other = presses.first(where: { $0.0.id != id && $0.1.contains(key) }) else { continue }
+                return L10n.tr("\(key.display) is already in use by “\(L10n.lookup(other.0.name))”")
+            }
+            return nil
+        }
         return presses.map { action, keys in
             .init(id: action.id, name: L10n.lookup(action.name), keys: keys.map(\.display), custom: bindings.isOverridden(action.id),
                   priority: bindings.priority(of: action.id),
-                  conflicts: keys.first.map { key in presses.filter { $0.0.id != action.id && $0.1.contains(key) }.map { L10n.lookup($0.0.name) } } ?? [])
+                  conflict: conflict(action.id, keys))
         }.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
@@ -97,12 +121,13 @@ extension Shell {
         settingsPage = page
         (showsBlockLists, showsLinkHandlers, showsRoutes, showsQuickActions) = (false, false, false, false)
         closeKeepActive()
-        (showsApps, showsWatches) = (false, false)
+        (showsApps, showsWatches, showsTranslation, translationReset) = (false, false, false, false)
         (engineProblem, engineWaiting) = (nil, nil)
         if page == .profiles { choose(profile: settingsProfile) }
         // They may have changed since.
         shared.tellEngine("secureDNS")
         (sharingExtension, extensionProblem) = (nil, nil)
+        if page == .agents { MCPAgentInstaller.shared.refresh() }
         if page == .extensions { shared.listExtensions(loadedOnly: false) }
         if page == .general { shared.tellEngine("defaultBrowser") }
     }
@@ -128,6 +153,7 @@ extension Shell {
             (settingsPage, engineProblem, engineWaiting, syncNotice) = (nil, nil, nil, nil)
         case .setSetting where settingsPage == .profiles: return set(profile: command)
         case .setSetting where command.title == DesktopSecureDNS.row || command.title == DesktopSecureDNS.customRow: return pick(secureDNS: command.url ?? "", in: command.title ?? "")
+        case .setSetting where command.title.map(DesktopAgents.has) == true: return set(agent: command.title ?? "", to: command.url ?? "")
         case .setSetting where command.title == "blockLists": showsBlockLists = true
         case .setSetting where command.title == "keepActiveSites": showsKeepActive = .active
         case .setSetting where command.title == "lightWebsites": showsKeepActive = .light
@@ -137,6 +163,16 @@ extension Shell {
             showsLinkHandlers = true
             shared.tellEngine("linkHandlers")
         case .setSetting where command.title == "watchedPages": showsWatches = true
+        case .setSetting where command.title == "translation": showsTranslation = true
+        // Its button says Done for a moment (ResetTranslatedSitesButton).
+        case .setSetting where command.title == "resetTranslation":
+            shared.translator.resetChoices()
+            shared.tellTranslateMenus()
+            translationReset = true
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(2))
+                self?.translationReset = false
+            }
         case .setSetting where command.title == "installedApps":
             showsApps = true
             shared.reloadApps()
@@ -150,16 +186,23 @@ extension Shell {
         case .setSetting where command.title == "moreSettings":
             settingsPage = nil
             open(page: "chrome://settings", inProfile: nil)
+        case .setSetting where command.title == "craSite" || command.title == "credits":
+            settingsPage = nil
+            open(page: command.title == "credits" ? "chrome://credits" : DesktopLinks.cra, inProfile: nil)
+        case .setSetting where command.title == "sponsors" || command.title == "kofi":
+            settingsPage = nil
+            open(page: command.title == "kofi" ? DesktopLinks.kofi : DesktopLinks.sponsors, inProfile: nil)
         case .setSetting where command.title == "updates":
             guard let mode = command.url.flatMap(DesktopUpdate.Mode.init) else { return false }
             shared.updates.set(mode)
         case .setSetting where command.title == "about":
             order("copy", text: shared.diagnostics.line)
             toast(L10n.tr("Cra version copied to clipboard"))
+        case .setSetting where command.title.flatMap(DesktopPerformance.Pick.init) != nil: if let pick = command.title.flatMap(DesktopPerformance.Pick.init) { run(performance: pick) }
         case .setSetting where command.title == "checkForUpdates": perform("checkForUpdates")
         case .setSetting where command.title == "importData": perform("importData")
-        case .setSetting where command.title == "exportSpaces": save(SidebarExport.bookmarksHTML(store), as: SidebarExport.fileName(), reveal: true)
-        case .setSetting where command.title == "exportData": save(ArcDataExport.markdown(store.document), as: ArcDataExport.fileName, reveal: false)
+        case .setSetting where command.title == "exportSpaces": save(DesktopBrand.yor.exported(SidebarExport.bookmarksHTML(store)), as: L10n.named(SidebarExport.fileName()), reveal: true)
+        case .setSetting where command.title == "exportData": save(ArcDataExport.markdown(store.document), as: L10n.named(ArcDataExport.fileName), reveal: false)
         case .setSetting where command.title == "clearData":
             settingsPage = nil
             store.createTab(url: BrowsingDataClear.pageURL)

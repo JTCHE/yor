@@ -1,0 +1,12 @@
+[Desktop Entry]
+# Yor's name until 0.1.0-alpha.4, by which docks and the default browser of people who had it still know it. No menu shows it, and Yor
+# puts its own name in the person's settings when it starts.
+Version=1.0
+Type=Application
+Name=Yor
+Exec=/opt/yor/yor-browser %U
+Icon=yor
+StartupNotify=true
+StartupWMClass=yor
+NoDisplay=true
+Terminal=false

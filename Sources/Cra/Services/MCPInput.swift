@@ -218,7 +218,7 @@ final class MCPInput {
         if name == "page_fill" {
             let existingValue = state["value"] as? String ?? ""
             if MCPInputPlan.needsClearBeforeFill(existingValue: existingValue) {
-                try await key(key: "a", code: "KeyA", virtual: 65, modifiers: 4, commands: ["selectAll"])
+                try await key(key: "a", code: "KeyA", virtual: 65, modifiers: MCPInputPlan.shortcutModifier, commands: ["selectAll"])
                 state = try await inspect(editing: true, focused: true)
                 if kind == "field" {
                     let count = (state["value"] as? String ?? "").utf16.count
@@ -344,7 +344,7 @@ final class MCPInput {
             if name == "page_type" || name == "page_fill" {
                 try await pause(0.05)
                 if name == "page_fill" {
-                    try await key(key: "a", code: "KeyA", virtual: 65, modifiers: 4, commands: ["selectAll"])
+                    try await key(key: "a", code: "KeyA", virtual: 65, modifiers: MCPInputPlan.shortcutModifier, commands: ["selectAll"])
                     try await press("Backspace")
                 }
                 _ = try await typeText(arguments["text"] as! String)
@@ -467,7 +467,7 @@ final class MCPInput {
         // Whole notches of about 40 px (MCPAgentPresence.wheel); a watched page scrolls at a pace
         // the eye can follow, under the cursor.
         let (steps, gap) = MCPAgentPresence.wheel(dx: dx, dy: dy, watched: watching)
-        if watching { pointer?.scrolls(at: position, toward: CGVector(dx: dx, dy: dy)) }
+        if watching { pointer?.scrolls(at: position, toward: CGVector(dx: CGFloat(dx), dy: CGFloat(dy))) }
         for _ in 0..<steps {
             dispatched = true
             _ = try await call("Input.dispatchMouseEvent", ["type": "mouseWheel", "x": position.x, "y": position.y,
@@ -1004,7 +1004,7 @@ final class MCPInput {
         let typeable = (kind["result"] as? [String: Any])?["value"] as? String == "type"
         try await click(editing: typeable)
         if typeable {
-            try await key(key: "a", code: "KeyA", virtual: 65, modifiers: 4, commands: ["selectAll"])
+            try await key(key: "a", code: "KeyA", virtual: 65, modifiers: MCPInputPlan.shortcutModifier, commands: ["selectAll"])
             _ = try await typeText(wanted)
         }
         let finder = """

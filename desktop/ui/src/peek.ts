@@ -5,7 +5,7 @@ import look from "./peek.json";
 export { look };
 export interface Box { x: number; y: number; w: number; h: number }
 /** The card on its way: its frame, its opacity and its buttons'. */
-export interface Moment extends Box { opacity: number; buttons: number }
+export interface Moment extends Box { opacity: number; buttons: number; /** How far a swipe moved its buttons, which keep their size. */ aside?: { x: number; y: number } }
 
 const curve = (c: number[]) => bezier(c[0]!, c[1]!, c[2]!, c[3]!);
 const easeOut = curve(look.easeOut), closes = curve(look.close);
@@ -41,6 +41,30 @@ export const closeMs = (whole: boolean) => Math.max(whole ? look.closeToArea : l
 export function closing(card: Box, to: Box, whole: boolean, t: number): Moment {
   const p = along(t, [0, whole ? look.closeToArea : look.closeScale], closes);
   return { ...between(card, to, p, p), opacity: 1 - along(t, look.closeFade, easeOut), buttons: 1 - along(t, [0, look.closeButtons], easeOut) };
+}
+
+/** The card `tug` points to the right under two fingers, smaller with it, or bigger to the left [PeekSwipe.moment]. */
+export function pulled(card: Box, tug: number): Moment {
+  const s = 1 - look.swipe.scale * tug, w = card.w * s, h = card.h * s, dw = w - card.w;
+  return { x: card.x + card.w / 2 + tug - w / 2, y: card.y + (card.h - h) / 2, w, h, opacity: 1, buttons: 1, aside: { x: dw * (dw < 0 ? look.swipe.shrink : look.swipe.grow), y: (card.h - h) / 2 } };
+}
+const settles = curve(look.swipe.curve);
+/** The tug `t` milliseconds after the fingers let go of it. */
+export const settling = (tug: number, t: number) => tug * (1 - along(t, [0, look.swipe.settle], settles));
+/** Closed by that swipe: from where it left the card into its link. */
+export function swipedAway(held: Moment, to: Box, t: number): Moment {
+  const u = Math.min(1, Math.max(0, t / look.swipe.travel)), p = u * u * (3 - 2 * u);
+  return { ...between(held, to, p, p), opacity: 1 - along(t, [look.swipe.travel, look.swipe.away - look.swipe.travel], easeOut), buttons: held.buttons * (1 - along(t, [0, look.closeButtons], easeOut)), aside: held.aside };
+}
+/** What two fingers' travel makes of the card: nothing until they clearly go to the right. */
+export class Tug {
+  private x = 0; private y = 0; private follows?: boolean;
+  /** The tug, or nothing. */
+  move(dx: number, dy: number): number | undefined {
+    this.x += dx; this.y += dy;
+    if (this.follows === undefined && Math.max(Math.abs(this.x), Math.abs(this.y)) > look.swipe.slop) this.follows = Math.abs(this.x) > Math.abs(this.y) * look.swipe.sideways && this.x > 0;
+    return this.follows ? this.x * look.swipe.tug : undefined;
+  }
 }
 
 /** With Reduce Motion on the card fades where it is, both ways [PeekLayout.stillMoment]. */

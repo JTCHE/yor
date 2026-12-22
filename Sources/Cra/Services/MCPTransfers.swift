@@ -1,5 +1,7 @@
 import CraEngine
+#if canImport(Darwin)
 import Darwin
+#endif
 import Foundation
 
 /// Private, bounded file transfers. Upload copies stay alive while Chromium's File objects
@@ -67,7 +69,7 @@ final class MCPTransfers {
         do {
             var staged: [String] = [], bytes = 0
             for (index, path) in paths.enumerated() {
-                guard path.hasPrefix("/"), !path.contains("\0") else { throw failure("Upload paths must be absolute local file paths.", code: .invalidArgument) }
+                guard MCPUploadPath.isWhole(path), !path.contains("\0") else { throw failure("Upload paths must be absolute local file paths.", code: .invalidArgument) }
                 let fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
                 guard fd >= 0 else { throw failure("Cannot open upload file (symlinks are refused).", code: .failed) }
                 defer { Darwin.close(fd) }
@@ -163,6 +165,7 @@ final class MCPTransfers {
     nonisolated private static func failure(_ message: String, code: MCPError.Code = .failed) -> MCPCDP.Failure { MCPCDP.Failure(message: message, code: code) }
     private func failure(_ message: String, code: MCPError.Code = .failed) -> MCPCDP.Failure { Self.failure(message, code: code) }
 
+    @MainActor
     private final class Download {
         let id = UUID()
         let folder: URL

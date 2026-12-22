@@ -7,27 +7,32 @@ import Foundation
 public enum ChromePageAddress {
     public static let chromePrefix = "chrome://"
     public static let craPrefix = "cra://"
+    /// How the app writes them: the Mac's `cra://`, Windows' and Linux's `yor://`.
+    public static var shownPrefix: String { L10n.catalog.brand.map { "\($0.scheme)://" } ?? craPrefix }
 
     /// `url` as Cra shows it: a Chromium page under `cra://`, a Punycode host in Unicode where that is safe
     /// (IDNDisplay, #1148), anything else as it is.
-    public static func display(_ url: String) -> String {
+    public static func display(_ url: String, as prefix: String = shownPrefix) -> String {
         guard url.lowercased().hasPrefix(chromePrefix) else { return IDNDisplay.url(url) }
-        return craPrefix + url.dropFirst(chromePrefix.count)
+        return prefix + url.dropFirst(chromePrefix.count)
     }
 
     public static let arcPrefix = "arc://"
 
     /// Typed `cra://<page>` is the Chromium page's address, and so is Arc's `arc://<page>` (#1768): an address from Arc's
     /// history or from habit opens the same page. Anything else is left to the rest of the typed-URL rules.
-    public static func typed(_ text: String) -> String {
+    public static func typed(_ text: String, as prefix: String = shownPrefix) -> String {
         let lower = text.lowercased()
+        if lower.hasPrefix(prefix) { return chromePrefix + text.dropFirst(prefix.count) }
         if lower.hasPrefix(craPrefix) { return chromePrefix + text.dropFirst(craPrefix.count) }
         if lower.hasPrefix(arcPrefix) { return chromePrefix + text.dropFirst(arcPrefix.count) }
         return text
     }
 
     /// The command bar's query matched against shown addresses: a typed `chrome://` finds what shows as `cra://`.
-    public static func query(_ q: String) -> String {
-        q.lowercased().hasPrefix(chromePrefix) ? craPrefix + q.dropFirst(chromePrefix.count) : q
+    public static func query(_ q: String, as prefix: String = shownPrefix) -> String {
+        let lower = q.lowercased()
+        if prefix != craPrefix, lower.hasPrefix(craPrefix) { return prefix + q.dropFirst(craPrefix.count) }
+        return lower.hasPrefix(chromePrefix) ? prefix + q.dropFirst(chromePrefix.count) : q
     }
 }

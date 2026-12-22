@@ -32,6 +32,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/webui_config_map.h"
 #include "content/public/common/content_switches.h"
+#include "cra_desktop/agents.h"
 #include "cra_desktop/blocking.h"
 #include "cra_desktop/cra_layout.h"
 #include "cra_desktop/cra_view.h"
@@ -54,7 +55,9 @@
 #include "cra_desktop/protected_video.h"
 #include "cra_desktop/shell_library.h"
 #include "cra_desktop/side_panel.h"
+#include "cra_desktop/taskbar.h"
 #include "cra_desktop/tab_sleep.h"
+#include "cra_desktop/translator.h"
 #include "cra_desktop/watched_pages.h"
 #include "cra_desktop/web_apps.h"
 #include "ui/base/hit_test.h"
@@ -78,8 +81,12 @@ class CraParts : public ChromeBrowserMainExtraParts {
       ShellLibrary::Get().SetRunner(base::BindRepeating(&CraView::OnShellOrder));
       ShellLibrary::Get().SetListener(base::BindRepeating(&CraView::OnShellStates));
       content::WebUIConfigMap::GetInstance().AddWebUIConfig(std::make_unique<InterfaceUIConfig>());
+      content::WebUIConfigMap::GetInstance().AddWebUIConfig(std::make_unique<TranslatorUIConfig>());
       StartBlocking(profile);
       SetEaselLiveWindow(base::BindRepeating(&CraView::SeenWindow));
+      StartAgents({.page = base::BindRepeating(&CraView::PageAnywhere),
+                   .give = base::BindRepeating(&CraView::GiveBack),
+                   .window = base::BindRepeating(&CraView::AnyWindow)});
       // The live folders' requests are RunFetch's from here.
       ShellLibrary::Get().Send("", R"({"do":"fetches","on":true})");
       ShellLibrary::Get().Send("", R"({"do":"hiddenPage","title":"ready"})");
@@ -96,6 +103,8 @@ class CraParts : public ChromeBrowserMainExtraParts {
     }
     WatchSharedExtensions(profile);
   }
+  // Started from its icon's menu.
+  void PostBrowserStart() override { Launch(*base::CommandLine::ForCurrentProcess()); }
   void PostMainMessageLoopRun() override { ShellLibrary::Get().Stop(); }
 
  private:
@@ -175,15 +184,19 @@ std::unique_ptr<permissions::PermissionPrompt> PermissionPromptFor(content::WebC
 }
 
 #if BUILDFLAG(IS_LINUX)
-// Never Chromium's own folder: the person may use Chromium too. On Windows chrome.exe asks for it before this library is
-// loaded: chrome/install_static/user_data_dir.cc has the same (apply-desktop.py).
+// Never Chromium's own folder: the person may use Chromium too. On Windows yor.exe asks for it before this library is
+// loaded: chrome/install_static/user_data_dir.cc has the same (yor_name.py).
 base::FilePath ProfileFolder() {
   auto environment = base::Environment::Create();
   if (std::optional<std::string> data = environment->GetVar("CRA_DATA_DIR"); data && !data->empty()) {
     return base::FilePath::FromUTF8Unsafe(*data).AppendASCII("Chromium");
   }
+  // The shell's word: Cra's folder is renamed at the first start (CraCore's DesktopDataFolders).
+  if (const base::FilePath folder = ShellLibrary::Get().Profile(); !folder.empty()) {
+    return folder;
+  }
   return base::nix::GetXDGDirectory(environment.get(), base::nix::kXdgConfigHomeEnvVar, base::nix::kDotConfigDir)
-      .AppendASCII("cra")
+      .AppendASCII("yor")
       .AppendASCII("Chromium");
 }
 #endif
@@ -191,11 +204,6 @@ base::FilePath ProfileFolder() {
 }  // namespace
 
 namespace {
-
-// SharedBoost.installScheme.
-constexpr char kBoostScheme[] = "cra-boost";
-// ContainerLink's: a page in a named tab container.
-constexpr char kContainerScheme[] = "ext+container";
 
 // A clicked link of a page's own tab, before its request goes out (CraNavigationThrottle on the Mac).
 class LinkThrottle : public content::NavigationThrottle {
@@ -231,7 +239,7 @@ void Install() {
     base::Environment::Create()->SetVar(kFolderVariable, ProfileFolder().AsUTF8Unsafe());
   }
   if (auto environment = base::Environment::Create(); !environment->HasVar("CHROME_DESKTOP")) {
-    environment->SetVar("CHROME_DESKTOP", "cra.desktop");
+    environment->SetVar("CHROME_DESKTOP", "yor.desktop");
   }
 #endif
   // Chromium speaks Cra's language.
@@ -257,6 +265,10 @@ void Install() {
   g_install_prompt = &TakeInstallPrompt;
   g_hit_test = &HitTest;
   g_top_edge = &TopEdge;
+  g_clear_frame = [](const views::View* frame) {
+    const CraView* window = CraView::ShowingFor(frame);
+    return window && window->SeesThrough();
+  };
   g_navigation_throttles = [](content::NavigationThrottleRegistry& registry) {
     AddListsThrottle(registry);
     if (!CraView::TabAnywhere(registry.GetNavigationHandle().GetWebContents()).empty()) {
@@ -282,14 +294,15 @@ void Install() {
   g_block_request = &BlocksRequest;
   g_rules_let = &RulesLet;
   g_download_opens = [](content::WebContents* source, const GURL& url) { return CraView::OpensPeek(source, url, "download"); };
-  g_outside_link = &CraView::OpensOutside;
+  g_outside_link = [](const GURL& url) { return CraView::OpensOutside(url); };
+  InstallTaskbar();
   g_external_link = [](const GURL& url, bool from_page, bool user_gesture) {
-    if (!url.SchemeIs(kBoostScheme) && !url.SchemeIs(kContainerScheme)) {
+    if (!IsOwnLink(url)) {
       return false;
     }
     // A page can't ask by itself.
     if (!from_page || user_gesture) {
-      CraView::OpensOutside(url);
+      CraView::OpensOutside(url, from_page);
     }
     return true;
   };
@@ -301,6 +314,8 @@ void Install() {
   g_is_cra = [](const BrowserWindowInterface* browser) { return CraView::ShowingFor(browser) != nullptr; };
   g_page_window = &CraView::PageWindow;
   g_page_menu_built = &BuildPageMenu;
+  g_menu_comes_up = &MenuComesUp;
+  g_starts_away = &WindowsStartAway;
   g_page_menu_command = &RunPageMenu;
   g_test_copy = base::Environment::Create()->HasVar("CRA_DATA_DIR");
   InstallPageAsks();

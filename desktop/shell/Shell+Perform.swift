@@ -20,7 +20,7 @@ extension Shell {
         ReplacePinCommand.id, NewDocumentApp.commandID, "settings", "openExtensions", "clearCache", "clearCookies", "clearSiteData", "toggleToolbar",
         "revealTab", "openLibrary", "showArchive", "viewMedia", "viewBoosts", "viewEasels", "newBoost", "newEasel", "manageSpaces", "newWindow", "newIncognitoWindow", "newBlankWindow",
         "promoteLittleWindow", "littleWindowOpenInMenu", "newLittleWindow", "closeLittleWindows", OpenTabInLittleWindow.action,
-        "importData", "toggleDeveloperMode", "readerMode", "installApp", "notifyMe", "pictureInPicture", "pauseAllMedia", "newProfile", "changeProfile", "checkForUpdates", "joinNextMeeting",
+        "importData", "connectAgent", "toggleDeveloperMode", "readerMode", "installApp", "notifyMe", "pictureInPicture", "pauseAllMedia", "newProfile", "changeProfile", "checkForUpdates", "joinNextMeeting",
         "exportDiagnostics", "revealData", "copyAppInfo",
     ]
 
@@ -35,9 +35,9 @@ extension Shell {
     func offers(_ id: String) -> Bool { Self.offers(id, store: store) && (id != "stayOnTop" || shared.windowsFloat) && (id != "setDefaultBrowser" || !shared.isDefaultBrowser) }
 
     /// The command's keys on this keyboard.
-    /// What the sidebar's help shows keys for: a space of the dock, the Library, and Close on the open tab.
+    /// What the sidebar's help shows keys for: a space of the dock, the Library, Close on the open tab, and the buttons at its top.
     var tipKeys: [String: String] {
-        let ids = store.spaceOrder.indices.prefix(9).map { "space\($0 + 1)" } + ["openLibrary", "closeTab", "clearToday"]
+        let ids = store.spaceOrder.indices.prefix(9).map { "space\($0 + 1)" } + ["openLibrary", "closeTab", "clearToday", "toggleSidebar", "goBack", "goForward", "reload"]
         return Dictionary(uniqueKeysWithValues: ids.compactMap { id in shortcut(id).map { (id, $0.display) } })
     }
 
@@ -55,9 +55,10 @@ extension Shell {
             return true
         }
         if undoes(press, phase: phase) { return true }
-        guard let action = bindings.actions.first(where: { a in
+        let matching = bindings.actions.filter { a in
             offers(a.id) && (a.id != "promoteLittleWindow" || shownPeek != nil || little != nil) && (a.id != "littleWindowOpenInMenu" || little != nil) && ExitShortcut.isLookedUpByKey(a.id) && a.shortcuts.contains { DesktopKeys.press(for: $0) == press }
-        }) else { return false }
+        }
+        guard let action = SharedShortcut.pick(from: matching.map(\.id), context: sharedShortcut).flatMap({ id in matching.first { $0.id == id } }) else { return false }
         if phase == .beforePage {
             // ExtensionCommands.extensionTakesBeforePage: a command that can run keeps its key from the extensions, though the
             // page has it first.
@@ -89,6 +90,7 @@ extension Shell {
 
     /// `held`: the press's Ctrl and Alt, as cra_shell_key has them.
     func perform(_ id: String, held: Int = 0) {
+        if let panel { return perform(panel: panel, id, held: held) }
         guard offers(id), !isOnboarding && asking == nil || id == "closeWindow" else { return }
         store.recordCommandUse(id)
         if popupShown, id == "closeTab" || id == "closeWindow" { return order("closePopup") }
@@ -99,6 +101,8 @@ extension Shell {
             commandBar.close()
             return perform(capture: id)
         }
+        // MainWindowController.takeOverFromAgent: an agent at work is stopped before the page is.
+        if id == "stop", little == nil ? agents.pills.takeOver() : littlePage.flatMap({ shared.handoffs[$0.id] })?.takeOverHandoff() == true { return }
         if perform(easel: id) { return }
         if little != nil, Self.findCommands.contains(id) { return perform(find: id) }
         if little != nil, perform(little: id) { return }
@@ -198,7 +202,8 @@ extension Shell {
             guard let current else { break }
             unload(current)
         case "clearToday": store.clearToday(space, playing: audible)
-        case "settings": if settingsPage == nil { open(settings: .general) } else { settingsPage = nil }
+        case "settings": if settingsPage == nil { open(settings: .general) } else if showsSheets { settingsPage = nil } else { shared.showPanel(.settings) }
+        case "connectAgent": open(settings: .agents)
         case "importData": if importFlow == nil { (settingsPage, importFlow) = (nil, ImportFlow(shared)) }
         case "checkForUpdates":
             settingsPage = nil
@@ -218,7 +223,7 @@ extension Shell {
             order("copy", text: shared.diagnostics.info)
             toast(L10n.tr("Copied Cra Info!"))
         case "exportDiagnostics": exportDiagnostics()
-        case "releaseNotes": store.createTab(url: "https://crabrowser.app/release-notes")
+        case "releaseNotes": store.createTab(url: shared.updates.notes)
         case "languageSettings": store.createTab(url: BrowserLanguages.settingsPage)
         case "clearBrowsingData": store.createTab(url: BrowsingDataClear.pageURL)
         case "manageExtensions": store.createTab(url: "chrome://extensions")
@@ -246,8 +251,8 @@ extension Shell {
                 if n == 9, let last = tabs.last { store.selectTab(last) } else if n - 1 < tabs.count { store.selectTab(tabs[n - 1]) }
             } else if id.hasPrefix("space"), let n = Int(id.dropFirst(5)) {
                 if n - 1 < store.spaceOrder.count { store.focusSpace(store.spaceOrder[n - 1]) }
-            } else if id.hasPrefix("moveTabToSpace"), let n = Int(id.dropFirst(14)), let current, n - 1 < store.spaceOrder.count {
-                store.moveTabAndFollow(current, toSpace: store.spaceOrder[n - 1])
+            } else if id.hasPrefix("moveTabToSpace"), let n = Int(id.dropFirst(14)), n - 1 < store.spaceOrder.count {
+                moveOpenTab(toSpace: store.spaceOrder[n - 1])
             }
         }
     }

@@ -11,6 +11,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_user_data.h"
 #include "content/public/common/isolated_world_ids.h"
+#include "cra_desktop/capture_wheel.h"
 #include "cra_desktop/shell_library.h"
 
 namespace cra_desktop {
@@ -69,6 +70,11 @@ bool RunOnPage(content::WebContents* contents, const std::string& id, const base
       Tint::CreateForWebContents(contents);
       Tint::FromWebContents(contents)->Set(*text);
     }
+    return true;
+  }
+  if (verb == "captureWheel") {
+    const std::string* token = run.FindString("title");
+    WheelOnPage(contents, *text, token ? base::BindOnce(&Answer, id, *token, base::Value("true")) : base::DoNothing());
     return true;
   }
   content::RenderFrameHost* frame = contents->GetPrimaryMainFrame();

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from "./l10n";
-  import { segments } from "./home";
+  import { order, pieces } from "./mark";
   import type { Row } from "./host";
   import { icons, iconSource } from "./icons.svelte";
   import PluginMark from "./PluginMark.svelte";
@@ -20,9 +20,9 @@
   <img class={{ inked: row.inked }} src="data:image/png;base64,{row.icon}" alt="" width="16" height="16" data-icon="sidebar {of}" />
 {:else if row?.liveIcon}<b><PluginMark plugin={row.liveIcon} of={row.id} /></b>
 {:else if row?.mark}
-  <!-- HomeMark.rowImage: the Cra mark, its segments one over the other. -->
-  <svg data-icon="sidebar {of}" width="16" height="16" viewBox="4.5 7.5 48 48" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round" aria-hidden="true">
-    {#each [3, 2, 1, 0] as i (i)}<path d={segments[i]} stroke-opacity={[1, 0.8, 0.64, 0.5][i]} />{/each}</svg>
+  <!-- HomeMark.rowImage: the mark in the row's ink, its foot whole and its arms lighter. -->
+  <svg data-icon="sidebar {of}" width="16" height="16" viewBox="4 1 56 61" fill="currentColor" aria-hidden="true">
+    {#each order as i (i)}<path d={pieces[i]} fill-opacity={[1, 0.76, 0.58][i]} />{/each}</svg>
 {:else if row?.easel}
   <!-- SpaceListView.easelGlyph. -->
   <svg data-icon="sidebar {row.id}" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label={t("Easel")}>

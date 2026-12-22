@@ -9,7 +9,9 @@
   import BarField from "./BarField.svelte";
   import { icon } from "./CommandBar.svelte";
   import Favicon from "./Favicon.svelte";
-  import { cornerMenu, home, homeMenu, landed, pictureOf, segments, siteMenu, springs, tabsOrFile } from "./home";
+  import { cornerMenu, home, homeMenu, landed, pictureOf, siteMenu, springs, tabsOrFile } from "./home";
+  import { order, pieces } from "./mark";
+  import HomeLight from "./HomeLight.svelte";
   import HomeBackground from "./HomeBackground.svelte";
   import type { Bar, BarRow, Command, HomeSite, HomeState } from "./host";
   import Icon from "./Icon.svelte";
@@ -112,11 +114,13 @@
 <svelte:window onkeydown={key} onpointerdowncapture={pressed} />
 <div class={["home", { light: page.look.light, plays, slides }]} style="{vars}; --after: {after}ms" style:--power={page.look.power} style:--accent={page.look.accent} style:--l="{page.beside?.[0] ?? 0}px" style:--r="{page.beside?.[1] ?? 0}px" role="presentation" bind:clientHeight={height} bind:clientWidth={width} oncontextmenu={menu}>
   {#if page.background}<HomeBackground background={page.background} veil={page.look.veil} {send} />{/if}
+  {#if plays && !page.alone}{#key turn}<HomeLight colours={page.look.lights ?? []} dark={!page.look.light} bar={page.bar} />{/key}{/if}
   {#if y >= 74 && !page.alone}
     {#key turn}
-      <button class="mark" tabindex="-1" aria-label="Cra" style:left="{x + wide / 2 - 42}px" style:top="{y - 98}px" onclick={() => turn++}>
-        <svg width="96" height="96" viewBox="0 0 64 64" fill="none" stroke-width="12" stroke-linecap="round" aria-hidden="true">
-          {#each [3, 2, 1, 0] as i (i)}<path d={segments[i]} stroke={page.look.mark[i]} style:--turn="{1.4 + i * 0.45}rad" style:animation-delay="{50 + i * 30}ms" />{/each}
+      <button class="mark" tabindex="-1" aria-label="Yor" style:left="{x + wide / 2 - 42}px" style:top="{y - 98}px" onclick={() => turn++}>
+        <svg width="96" height="96" viewBox="0 0 64 64" aria-hidden="true">
+          <!-- The arms come in from their sides, then the foot from under them. Its tones are the space's, the foot the deepest (HomeMark.tones). -->
+          {#each order as i (i)}<path d={pieces[i]} fill={page.look.mark[[0, 1, 3][i]!]} style:--from={["0 14px", "-14px -8px", "14px -8px"][i]} style:animation-delay="{[230, 50, 90][i]}ms" />{/each}
         </svg>
       </button>
     {/key}
@@ -146,8 +150,8 @@
       </div>
     {/if}
     {#if page.ask}
-      <div class="ask in" style:--n="2"><svg width="16" height="16" viewBox="4.5 7.5 48 48" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round" aria-hidden="true">{#each segments as d (d)}<path {d} />{/each}</svg>
-        <span>{page.ask.text}</span><button class="pill" onclick={() => send(home(page.ask!.press))}>{page.ask.button}</button>
+      <div class="ask in" style:--n="2"><svg width="16" height="16" viewBox="4 1 56 61" fill="currentColor" aria-hidden="true">{#each pieces as d (d)}<path {d} />{/each}</svg>
+        <span>{page.ask.text}</span><button class="pill quiet" onclick={() => send(home(page.ask!.otherPress))}>{page.ask.other}</button><button class="pill" onclick={() => send(home(page.ask!.press))}>{page.ask.button}</button>
         <button class="shut" aria-label={t("Close")} onclick={() => send(home(page.ask!.close))}><Icon name="close" size={11} line={1.4} /></button></div>
     {:else if page.tip}
       <div class="tip in" style:--n="2">{#each page.tip.keys as k, i (i)}<kbd>{k}</kbd>{/each}<span>{page.tip.text}</span></div>
@@ -193,11 +197,10 @@
   .home { --k: 255 255 255; position: absolute; inset: 0; overflow: hidden; border-radius: inherit; color-scheme: dark; color: rgb(var(--k)); --box: rgb(25 25 25); --line: rgb(255 255 255 / 0.135); --quiet: rgb(255 255 255 / 0.53); --picked: rgb(255 255 255 / 0.14); user-select: none; }
   .home.light { --k: 0 0 0; color-scheme: light; --box: #fff; --line: rgb(0 0 0 / 0.17); --quiet: rgb(0 0 0 / 0.4); --picked: rgb(0 0 0 / 0.09); }
   .mark { position: absolute; display: block; }
-  .mark path { transform-origin: 32px 32px; }
-  .plays .mark path { animation: spin var(--swing) backwards, show 0.22s ease-out backwards; }
+  .plays .mark path { animation: join var(--swing) backwards, show 0.22s ease-out backwards; }
   .plays .in { animation: rise var(--smooth) calc(var(--after) + var(--n) * 50ms) backwards; }
   .plays .site { animation: land var(--bouncy) backwards; }
-  @keyframes spin { from { rotate: var(--turn); } }
+  @keyframes join { from { translate: var(--from); } }
   @keyframes show { from { opacity: 0; } }
   @keyframes rise { from { opacity: 0; translate: 0 8px; } }
   @keyframes land { from { opacity: 0; translate: 0 12px; scale: 0.86; } }
@@ -278,6 +281,9 @@
   .ask .shut { width: 20px; height: 20px; margin-left: 12px; color: rgb(var(--k) / 0.45); }
   .pill { flex: none; height: 28px; padding: 0 14px; border-radius: 14px; font-size: 13px; font-weight: 600; color: #000; background: #d5d5d5; }
   .light .pill { color: #fff; background: #4c4c4c; }
+  .pill.quiet, .light .pill.quiet { margin-right: 8px; box-shadow: inset 0 0 0 1px rgb(var(--k) / 0.15); font-weight: 400; color: rgb(var(--k) / 0.6); background: none; }
+  .light .pill.quiet { box-shadow: inset 0 0 0 1px rgb(var(--k) / 0.12); }
+  .pill.quiet:hover { background: rgb(var(--k) / 0.07); }
   .pill:hover { opacity: 0.9; }
   .pill:active { opacity: 0.78; }
   .tip { bottom: 22px; height: 24px; gap: 3px; font-size: 12px; color: rgb(var(--k) / 0.5); }

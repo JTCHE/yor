@@ -1,0 +1,10 @@
+COMPANY_FULLNAME=The Yor Authors
+COMPANY_SHORTNAME=The Yor Authors
+PRODUCT_FULLNAME=Yor
+PRODUCT_SHORTNAME=Yor
+PRODUCT_INSTALLER_FULLNAME=Yor Installer
+PRODUCT_INSTALLER_SHORTNAME=Yor Installer
+COPYRIGHT=Copyright @LASTCHANGE_YEAR@ The Yor Authors, Victor Kildahl and The Chromium Authors. All rights reserved.
+MAC_BUNDLE_ID=org.chromium.Chromium
+MAC_CREATOR_CODE=Cr24
+MAC_TEAM_ID=

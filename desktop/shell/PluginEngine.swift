@@ -3,7 +3,7 @@ import CraCore
 import Foundation
 import PluginEngine
 
-/// CraCore's, which the Mac runs in a process of its own, CraPluginHost: so does Linux (desktop/plugin-host), with QuickJS. Without
+/// CraCore's, which the Mac runs in a process of its own, YorPluginHost: so does Linux (desktop/plugin-host), with QuickJS. Without
 /// that program, as on Windows, the plugins that come with the browser run on the calling thread, and no other does. A script has no
 /// way to files or the network; each session request comes through here, and is held to the same rules.
 enum LiveFolderPluginProcess {

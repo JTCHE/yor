@@ -13,8 +13,8 @@
   import look from "./little.json";
   import type { MenuItem } from "./menus";
 
-  let { little, easel, caption, back, bar, float, page = $bindable(), cover, send, open }: {
-    little: LittleState; /** In place of a page. */ easel?: EaselState; /** Windows' buttons, at the right, not the Mac's circles. */ caption: boolean; back: boolean; /** The command bar is up. */ bar: boolean; /** Its strip's, when it hides until it is needed. */ float?: ShellState["floatBar"]; page?: HTMLElement;
+  let { little, easel, caption, back, bar, line = 0, float, page = $bindable(), cover, send, open }: {
+    little: LittleState; /** In place of a page. */ easel?: EaselState; /** Windows' buttons, at the right, not the Mac's circles. */ caption: boolean; back: boolean; /** The command bar is up. */ bar: boolean; /** The room of a line over the page (Agents.svelte). */ line?: number; /** Its strip's, when it hides until it is needed. */ float?: ShellState["floatBar"]; page?: HTMLElement;
     cover: (...moves: unknown[]) => Attachment<HTMLElement>; send: (c: Command) => void; open: (items: MenuItem[], x: number, y: number) => void;
   } = $props();
   const act = (title: string, url?: string) => send({ do: "little", title, ...(url ? { url } : {}) });
@@ -111,7 +111,7 @@
     </header>
   {/snippet}
   {#if !little.card && !little.floats}{@render strip()}{/if}
-  <main class={{ whole: little.floats }} bind:this={page}>{#if little.floats}<Hang bar={float} height={look.bar} {cover} {send}>{@render strip()}</Hang>{/if}{#if easel}<Easel {easel} over {send} {open} />{/if}</main>
+  <main class={{ whole: little.floats }} style:margin-top={line ? `${line}px` : undefined} bind:this={page}>{#if little.floats}<Hang bar={float} height={look.bar} {cover} {send}>{@render strip()}</Hang>{/if}{#if easel}<Easel {easel} over {send} {open} />{/if}</main>
 
   {#if tip}<div class={["tip", { end: tip.end }]} role="tooltip" style:left={tip.end ? undefined : `${tip.x}px`} style:right={tip.end ? `${look.right + right}px` : undefined} {@attach cover(tip)}>{tip.text}{#if tip.keys}<span>{#each tip.keys.split("+") as key}<kbd>{key}</kbd>{/each}</span>{/if}</div>{/if}
 

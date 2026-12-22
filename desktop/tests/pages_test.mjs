@@ -12,7 +12,7 @@ Object.assign(pages, {
 let seen = [];
 test("pages_test", async () => {
   const log = `${out}/page.log`;
-  const ui = await start("--window-size=1200,820", "--enable-logging", `--log-file=${process.argv[2].endsWith("cra-in-wine") ? `Z:${log.replaceAll("/", "\\")}` : log}`, "--vmodule=page_menu=1");
+  const ui = await start("--window-size=1200,820", "--enable-logging", `--log-file=${process.argv[2].endsWith("yor-in-wine") ? `Z:${log.replaceAll("/", "\\")}` : log}`, "--vmodule=page_menu=1");
   const at = async (x, y) => (await ui.eval(`(({ x, y }) => [screenX + x + ${x}, screenY + y + ${y}].map(Math.round).join(" "))(document.querySelector("main").getBoundingClientRect())`));
   await real("tap Control_L+t");
   await go(ui, "/one");
@@ -48,6 +48,19 @@ test("pages_test", async () => {
 
   await real("tap Control_L+plus");
   await until("the zoom is named", () => ui.eval(`document.querySelector("output")?.textContent === "110%"`));
+  await real("tap Control_L+0");
+  await until("back at its size, that is said", () => ui.eval(`document.querySelector("output")?.textContent === "100%"`));
+  await real("tap Control_L+0");
+  await sleep(300);
+  await until("asked again, too", () => ui.eval(`document.querySelector("output")?.textContent === "100%"`));
+
+  // Ctrl and the wheel.
+  await until("the toast is gone", () => ui.eval(`!document.querySelector("output")`));
+  await real("down Control_L");
+  await real(`scroll ${await at(400, 500)} 1`);
+  await until("the wheel's zoom is named", () => ui.eval(`/^\\d+%$/.test(document.querySelector("output")?.textContent ?? "") && document.querySelector("output").textContent !== "100%"`));
+  picture("zoom");
+  await real("up Control_L");
   await real("tap Control_L+0");
   await sleep(500);
 

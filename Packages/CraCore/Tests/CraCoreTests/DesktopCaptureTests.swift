@@ -55,11 +55,36 @@ import Testing
     }
 
     @Test func theMenuHasWhatThereIsHere() {
-        #expect(DesktopCapture.rows.map { $0.map(\.item) } == [[.copy, .save], [.retake]])
+        let a = CaptureMenuLayout.Destination(id: UUID(), title: "Trip"), b = CaptureMenuLayout.Destination(id: UUID(), title: "")
+        #expect(DesktopCapture.rows(easels: [a, b]).map { $0.map(\.item) } == [[.copy, .save], [.edit, .retake], [.newEasel, .easel(a.id), .easel(b.id)]])
+        #expect(DesktopCapture.rows(easels: [a, b])[2].map(\.title) == ["New Easel", "Trip", "Untitled Easel"])
+        // As the Mac's, without Messages, whose room an easel takes.
+        #expect(DesktopCapture.shown(easels: [a, b], filter: "", maxHeight: 2000) == DesktopCapture.rows(easels: [a, b]))
+        #expect(DesktopCapture.shown(easels: [a, b], filter: "message", maxHeight: 2000).isEmpty)
+    }
+
+    /// MainWindowController.captureSource and EaselFiles.captureItem.
+    @Test func aCaptureGoesOnAnEaselWithWhereItCameFrom() throws {
+        let rect = CGRect(x: 200, y: 100, width: 1600, height: 400), size = CGSize(width: 2000, height: 1200)
+        let live = try #require(DesktopCapture.source(url: "https://a.example/x", title: "A", answer: "[0, 250.5, 1000, 600]", rect: rect, of: size))
+        #expect(live.canGoLive && live.scroll == .init(0, 250.5) && live.viewport == .init(1000, 600) && live.area == .init(x: 100, y: 50, width: 800, height: 200) && live.title == "A")
+        // A page that doesn't answer keeps its address, and stays a picture.
+        for answer in ["", "null", "[1,2,3]", "[0,0,0,0]"] {
+            let plain = try #require(DesktopCapture.source(url: "https://a.example/x", title: "", answer: answer, rect: rect, of: size))
+            #expect(!plain.canGoLive && plain.url == "https://a.example/x" && plain.title == nil)
+        }
+        #expect(DesktopCapture.source(url: "chrome://settings", title: "S", answer: "[0,0,10,10]", rect: rect, of: size) == nil)
+        let card = DesktopCapture.item("p.png", width: 1600, height: 400, source: live, on: nil)
+        #expect(card.frame == .init(x: 120, y: 160, width: 640, height: 160))
+        guard case .capture(let kept) = card.kind else { Issue.record("not a capture"); return }
+        #expect(kept.image == "p.png" && kept.area == live.area)
+        let below = DesktopCapture.item("q.png", width: 300, height: 90, source: nil, on: Easel(title: "T", items: [card]))
+        #expect(below.kind == .image(file: "q.png") && below.frame == .init(x: 120, y: 360, width: 300, height: 90))
+        #expect(DesktopCapture.item("q.png", width: 300, height: 90, source: nil, on: Easel()).frame.y == 200)
     }
 
     @Test func aCaptureIsNamedAsOnTheMac() {
-        #expect(DesktopCapture.fileName(Date(timeIntervalSince1970: 0), in: TimeZone(secondsFromGMT: 0)!) == "Cra Capture 1970-01-01 at 00.00.00.png")
+        #expect(DesktopCapture.fileName(Date(timeIntervalSince1970: 0), in: TimeZone(secondsFromGMT: 0)!) == "Yor Capture 1970-01-01 at 00.00.00.png")
     }
 
     @Test func aSharedPageGoesInAMessageWhole() {

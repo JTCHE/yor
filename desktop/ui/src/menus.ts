@@ -57,8 +57,8 @@ function containers(row: Row, space: Space): MenuItem[] {
 }
 
 /** A pane's Split View Options, told by the shell. */
-export function paneMenu(pane: PaneState): MenuItem[] {
-  const item = (r: PaneMenuRow): MenuItem => ({ title: r.title, ...(r.on ? { on: true } : {}), ...(r.under ? { under: r.under.map(item) } : { run: { do: "paneAct", id: pane.id, title: r.action } }) });
+export function paneMenu(pane: Pick<PaneState, "id" | "options">, to: "paneAct" | "translate" = "paneAct"): MenuItem[] {
+  const item = (r: PaneMenuRow): MenuItem => ({ title: r.title, ...(r.on ? { on: true } : {}), ...(r.under ? { under: r.under.map(item) } : { run: { do: to, id: pane.id, title: r.action } }) });
   return pane.options.flatMap((group, i) => [...(i ? ["line" as const] : []), ...group.map(item)]);
 }
 

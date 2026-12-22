@@ -1,6 +1,6 @@
-# build-desktop-windows.ps1 [-To folder] [-Config release|debug]: Cra's `cra` folder for Windows, run on Windows
-# (docs/windows-engine.md): the shell (CraShell.dll) with the Swift libraries it needs, the interface and the block lists.
-# -To is the unpacked browser's folder, the one with chrome.exe; default: build\windows. Without its `cra` folder the
+# build-desktop-windows.ps1 [-To folder] [-Config release|debug]: Yor's `yor` folder for Windows, run on Windows
+# (docs/windows-engine.md): the shell (YorShell.dll) with the Swift libraries it needs, the interface and the block lists.
+# -To is the unpacked browser's folder, the one with yor.exe; default: build\windows. Without its `yor` folder the
 # browser is plain Chromium. Needs Swift 6.4.4, Visual Studio with the Windows SDK, and Node for the interface.
 param([string]$To = "$PSScriptRoot\..\build\windows", [string]$Config = "release")
 $ErrorActionPreference = "Stop"
@@ -40,10 +40,10 @@ if (-not (Test-Path "$QuickJS\VERSION") -or (Get-Content "$QuickJS\VERSION" -Raw
     [IO.File]::WriteAllText("$QuickJS\VERSION", "$Version`n")
 }
 
-$Flags = @("-c", $Config, "--scratch-path", ".build\desktop", "-Xswiftc", "-DCRA_DESKTOP", "--product", "CraShell")
+$Flags = @("-c", $Config, "--scratch-path", ".build\desktop", "-Xswiftc", "-DCRA_DESKTOP", "--product", "YorShell")
 swift build @Flags; Check "swift build"
 $Bin = (swift build @Flags --show-bin-path | Select-Object -Last 1).Trim(); Check "swift build --show-bin-path"
-$Dll = "$Bin\CraShell.dll"
+$Dll = "$Bin\YorShell.dll"
 
 # Every entry point of the C API, or the browser says the library is from another version.
 $VsWhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -51,7 +51,7 @@ $DumpBin = & $VsWhere -latest -prerelease -products * -find "VC\Tools\MSVC\**\bi
 if (-not $DumpBin) { throw "no dumpbin.exe: install Visual Studio's C++ tools" }
 $Exports = & $DumpBin /nologo /exports $Dll | Out-String
 $Names = [regex]::Matches((Get-Content "$Repo\desktop\include\cra_shell.h" -Raw), 'cra_shell_[a-z_]+(?=\()') | ForEach-Object Value | Sort-Object -Unique
-foreach ($Name in $Names) { if ($Exports -notmatch "(?m)\s$Name(\s|$)") { throw "CraShell.dll has no $Name" } }
+foreach ($Name in $Names) { if ($Exports -notmatch "(?m)\s$Name(\s|$)") { throw "YorShell.dll has no $Name" } }
 
 if (-not (Test-Path "$Repo\desktop\ui\dist\index.html")) {
     Push-Location "$Repo\desktop\ui"
@@ -59,9 +59,9 @@ if (-not (Test-Path "$Repo\desktop\ui\dist\index.html")) {
 }
 
 New-Item -ItemType Directory -Force $To | Out-Null
-$Cra = "$((Resolve-Path $To).Path)\cra"
-foreach ($Old in "ui", "blocklist", "live-folder-plugins", "l10n") { if (Test-Path "$Cra\$Old") { Remove-Item -Recurse -Force "$Cra\$Old" } }
-New-Item -ItemType Directory -Force $Cra, "$Cra\blocklist\chromium" | Out-Null
+$Yor = "$((Resolve-Path $To).Path)\yor"
+foreach ($Old in "ui", "blocklist", "live-folder-plugins", "l10n") { if (Test-Path "$Yor\$Old") { Remove-Item -Recurse -Force "$Yor\$Old" } }
+New-Item -ItemType Directory -Force $Yor, "$Yor\blocklist\chromium" | Out-Null
 
 # What it loads of Swift's runtime, and what those load: never a Swift the person has or hasn't.
 $Runtime = @($env:Path -split ';' | Where-Object { $_ -and (Test-Path (Join-Path $_ "swiftCore.dll")) })[0]
@@ -71,20 +71,30 @@ while ($Queue.Count) {
     $File = $Queue.Dequeue(); $Leaf = Split-Path $File -Leaf
     if ($Seen[$Leaf]) { continue }
     $Seen[$Leaf] = $true
-    Copy-Item $File $Cra -Force
+    Copy-Item $File $Yor -Force
     & $DumpBin /nologo /dependents $File | Where-Object { $_ -match '^\s+(\S+\.dll)\s*$' } | ForEach-Object {
         $Next = $_.Trim()
         foreach ($Folder in $Bin, $Runtime) { if (Test-Path "$Folder\$Next") { $Queue.Enqueue("$Folder\$Next"); break } }
     }
 }
 
-Copy-Item -Recurse "$Repo\desktop\ui\dist" "$Cra\ui"
-foreach ($Name in "adaway.txt", "anudeep.txt", "NOTICE.txt", "page-recovery.js", "procedural.js", "scriptlet-host-gate.js", "scriptlets.js") {
-    Copy-Item "$Repo\resources\blocklist\$Name" "$Cra\blocklist"
+# The program agents start (docs/mcp.md), with the C runtime inside it: Swift's own clang makes it.
+clang -O2 -fuse-ld=lld -fms-runtime-lib=static "$Repo\desktop\mcp\yor_mcp.c" -o "$Yor\yor-mcp.exe"; Check "clang yor-mcp"
+
+Copy-Item -Recurse "$Repo\desktop\ui\dist" "$Yor\ui"
+# The translator: scripts/fetch-bergamot.sh has its files, their sums and where they are.
+foreach ($File in [regex]::Matches((Get-Content "$Repo\scripts\fetch-bergamot.sh" -Raw), '(?m)^(\S+) ([0-9a-f]{64}) (https://\S+)')) {
+    $At = "$Yor\ui\translator\$($File.Groups[1].Value)"
+    Invoke-WebRequest $File.Groups[3].Value -OutFile $At -UseBasicParsing
+    if ((Get-FileHash $At -Algorithm SHA256).Hash -ne $File.Groups[2].Value) { throw "$At isn't the pinned one" }
 }
-Copy-Item "$Repo\resources\blocklist\chromium\adshield.js" "$Cra\blocklist\chromium"
-New-Item -ItemType Directory -Force "$Cra\live-folder-plugins" | Out-Null
-foreach ($Name in "azure-devops", "documents", "github", "gitlab", "jira", "rss") { Copy-Item -Recurse "$Repo\resources\live-folder-plugins\$Name" "$Cra\live-folder-plugins" }
-Copy-Item -Recurse "$Repo\resources\l10n" "$Cra\l10n"
-Get-ChildItem $Cra | Format-Table Name, Length
-Write-Host "Cra's folder is $Cra"
+Copy-Item "$Repo\resources\translation\models.json" "$Yor\ui\translator"
+foreach ($Name in "adaway.txt", "anudeep.txt", "NOTICE.txt", "page-recovery.js", "procedural.js", "scriptlet-host-gate.js", "scriptlets.js") {
+    Copy-Item "$Repo\resources\blocklist\$Name" "$Yor\blocklist"
+}
+Copy-Item "$Repo\resources\blocklist\chromium\adshield.js" "$Yor\blocklist\chromium"
+New-Item -ItemType Directory -Force "$Yor\live-folder-plugins" | Out-Null
+foreach ($Name in "azure-devops", "documents", "github", "gitlab", "jira", "rss") { Copy-Item -Recurse "$Repo\resources\live-folder-plugins\$Name" "$Yor\live-folder-plugins" }
+Copy-Item -Recurse "$Repo\resources\l10n" "$Yor\l10n"
+Get-ChildItem $Yor | Format-Table Name, Length
+Write-Host "Yor's folder is $Yor"

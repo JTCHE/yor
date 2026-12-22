@@ -7,6 +7,7 @@ DIALOGS = "components/javascript_dialogs/app_modal_dialog_manager.cc"
 UNLOAD = "chrome/browser/ui/unload_controller.cc"
 PROFILE = "chrome/browser/profiles/profile_impl.cc"
 PROGRAMS = "chrome/browser/ui/views/external_protocol_dialog.cc"
+MENUS = "chrome/browser/ui/views/tab_contents/chrome_web_contents_view_delegate_views.cc"
 MENU = "chrome/browser/renderer_context_menu/render_view_context_menu.cc"
 VIEW = "content/browser/renderer_host/render_widget_host_view_aura.cc"
 ASKS = "chrome/browser/ui/views/javascript_tab_modal_dialog_view_views.cc"
@@ -68,7 +69,11 @@ EDITS = [
      "                                                 const GURL& url) {\n"
      "  if (cra_desktop::g_target_url && cra_desktop::g_target_url(source, url)) {\n    return;\n  }\n"
      "  std::vector<StatusBubble*> status_bubbles =\n"),
-    # Cra's toast says the zoom.
+    # Cra's toast says the zoom, whatever changed it: a shortcut, Chrome's own or Ctrl and the wheel.
+    ("chrome/browser/ui/browser_commands.cc",
+     "  zoom::PageZoom::Zoom(browser->GetTabStripModel()->GetActiveWebContents(),\n                       zoom);\n}\n",
+     "  zoom::PageZoom::Zoom(browser->GetTabStripModel()->GetActiveWebContents(),\n                       zoom);\n"
+     "  if (cra_desktop::g_zoomed) {\n    cra_desktop::g_zoomed(browser->GetTabStripModel()->GetActiveWebContents());\n  }\n}\n"),
     ("chrome/browser/ui/views/frame/browser_view.cc",
      "  toolbar_button_provider()->ZoomChangedForActiveTab(can_show_bubble &&\n",
      "  can_show_bubble = can_show_bubble && !(cra_desktop::g_is_cra && cra_desktop::g_is_cra(browser_.get()));\n"
@@ -80,6 +85,13 @@ EDITS = [
      "  if (cra_desktop::g_open_app && cra_desktop::g_open_app(web_contents, url, initiating_origin, initiator_document, program_name)) {\n"
      "    return;\n  }\n\n  // Windowing system takes ownership.\n  new ExternalProtocolDialog("),
     # patches/cra-page-menu.
+    # An agent's right click is the page's alone (cra_desktop/agents.h).
+    (MENUS, '#include "chrome/browser/ui/views/tab_contents/chrome_web_contents_view_delegate_views.h"\n',
+     '#include "chrome/browser/ui/views/tab_contents/chrome_web_contents_view_delegate_views.h"\n' + INCLUDE),
+    (MENUS, "  BuildMenuAsync(render_frame_host, params,\n                 base::BindOnce(&ChromeWebContentsViewDelegateViews::ShowMenu,\n",
+     "  if (auto* page = content::WebContents::FromRenderFrameHost(&render_frame_host);\n"
+     "      cra_desktop::g_menu_comes_up && !cra_desktop::g_menu_comes_up(page)) {\n    page->NotifyContextMenuClosed(GURL());\n    return;\n  }\n"
+     "  BuildMenuAsync(render_frame_host, params,\n                 base::BindOnce(&ChromeWebContentsViewDelegateViews::ShowMenu,\n"),
     (MENU, '#include "chrome/browser/renderer_context_menu/render_view_context_menu.h"\n',
      '#include "chrome/browser/renderer_context_menu/render_view_context_menu.h"\n' + INCLUDE),
     (MENU, "        !took_simplified_page_items_path) {\n      AppendReadAnythingItem();\n    }\n  }\n}\n",
@@ -88,11 +100,15 @@ EDITS = [
     (MENU, "bool RenderViewContextMenu::IsCommandIdEnabled(int id) const {\n",
      "bool RenderViewContextMenu::IsCommandIdEnabled(int id) const {\n"
      "  if (id == cra_desktop::kMenuOpenLinkSplitView || id == cra_desktop::kMenuOpenLinkLittleWindow ||\n"
-     "      id == cra_desktop::kMenuCaptureImage) {\n    return true;\n  }\n"),
+     "      id == cra_desktop::kMenuCaptureImage || id == cra_desktop::kMenuTranslatePage || id == cra_desktop::kMenuTranslateSelection) {\n    return true;\n  }\n"),
     (MENU, "void RenderViewContextMenu::ExecuteCommand(int id, int event_flags) {\n",
      "void RenderViewContextMenu::ExecuteCommand(int id, int event_flags) {\n"
      "  if (cra_desktop::g_page_menu_command && cra_desktop::g_page_menu_command(source_web_contents_, params_, id)) {\n"
      "    command_executed_ = true;\n    return;\n  }\n"),
+    # A page's language is told by CLD3, in its own process: Chrome's newer reader waits for a model from Google that never comes.
+    ("components/translate/content/renderer/translate_agent.cc",
+     "  } else if (translate::IsTFLiteLanguageDetectionEnabled()) {\n    // Use TFLite and page contents",
+     "  } else if (translate::IsTFLiteLanguageDetectionEnabled() && translate_language_detection_model_->IsAvailable()) {\n    // Use TFLite and page contents"),
     # patches/cra-page-window-bounds: beside the sidebar, outerWidth - innerWidth looks like open DevTools to a site.
     (VIEW, '#include "content/browser/renderer_host/render_widget_host_view_aura.h"\n',
      '#include "content/browser/renderer_host/render_widget_host_view_aura.h"\n\n' + HERE),

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""installer_test.py <setup of version 1> <setup of version 2> <press.exe>: Cra's installer on a new Wine prefix (scripts/test-desktop-installer-windows.sh)."""
+"""installer_test.py <setup of version 1> <setup of version 2> <press.exe>: Yor's installer on a new Wine prefix (scripts/test-desktop-installer-windows.sh)."""
 import base64
 import hashlib
 import importlib.util
@@ -17,8 +17,8 @@ sys.dont_write_bytecode = True
 spec.loader.exec_module(registration)
 
 PREFIX = pathlib.Path(os.environ["WINEPREFIX"])
-ONE, TWO, PRESS = sys.argv[1:]
-UNINSTALL = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Cra"
+ONE, TWO, PRESS = sys.argv[1:4]
+UNINSTALL = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Yor"
 RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
 failed = 0
 
@@ -61,11 +61,11 @@ def reg(key, value, data):
 
 user = next(p for p in (PREFIX / "drive_c/users").iterdir() if p.name != "Public")
 local = user / "AppData/Local"
-home = local / "Programs/Cra"
-start = user / "AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Cra.lnk"
-desktop = user / "Desktop/Cra.lnk"
-folder = rf"C:\users\{user.name}\AppData\Local\Programs\Cra"
-exe = folder + r"\chrome.exe"
+home = local / "Programs/Yor"
+start = user / "AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Yor.lnk"
+desktop = user / "Desktop/Yor.lnk"
+folder = rf"C:\users\{user.name}\AppData\Local\Programs\Yor"
+exe = folder + r"\yor.exe"
 sid = re.search(r"\[Software\\\\Microsoft\\\\Windows NT\\\\CurrentVersion\\\\ProfileList\\\\(S-1-5-21-[\d-]+)\]", (PREFIX / "system.reg").read_text(errors="replace"))[1]
 suffix = "." + base64.b32encode(hashlib.md5(sid.encode()).digest()).decode().rstrip("=")
 names = registration.names()
@@ -81,7 +81,7 @@ def missing():
 
 
 before = registry()
-data = local / "Cra/Chromium/Default/History"
+data = local / "Yor/Chromium/Default/History"
 data.parent.mkdir(parents=True)
 data.write_text("the person's")
 for ext in (".htm",):
@@ -90,7 +90,7 @@ reg(r"Software\RegisteredApplications", "Other", r"Software\Other")
 
 # A new install while another program, as Windows' antivirus does, has the new files' folder: for a while, then for good.
 def held():
-    folder = home.parent / "Cra.cra-new"
+    folder = home.parent / "Yor.yor-new"
     folder.mkdir(parents=True, exist_ok=True)
     holder = subprocess.Popen(["wine", "cmd", "/k"], cwd=folder, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(2)
@@ -100,47 +100,47 @@ def held():
 def again():
     subprocess.run(["wineserver", "-w"])
     wine(str(home / "uninstall.exe"), "/S", f"_?={folder}")
-    for each in ("Cra", "Cra.cra-new"):
+    for each in ("Yor", "Yor.yor-new"):
         shutil.rmtree(home.parent / each, ignore_errors=True)
 
 
 holder = held()
 setup = subprocess.Popen(["wine", ONE, "/S"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 time.sleep(3)
-check("waits while another program has its new folder", setup.poll() is None and not (home / "chrome.exe").exists())
+check("waits while another program has its new folder", setup.poll() is None and not (home / "yor.exe").exists())
 holder.communicate(b"exit\r\n", timeout=20)
-check("then installs by itself", setup.wait() == 0 and (home / "chrome.exe").is_file() and (home / ".cra-package").is_file())
+check("then installs by itself", setup.wait() == 0 and (home / "yor.exe").is_file() and (home / ".yor-package").is_file())
 again()
 holder = held()
 check("installs all the same when it never lets go", subprocess.run(["wine", ONE, "/S"], stderr=subprocess.DEVNULL).returncode == 0
-      and all((home / f).is_file() for f in ("chrome.exe", "chrome.dll", "cra/CraShell.dll", "cra/ui/index.html", ".cra-package", "uninstall.exe")))
+      and all((home / f).is_file() for f in ("yor.exe", "chrome.dll", "yor/YorShell.dll", "yor/ui/index.html", ".yor-package", "uninstall.exe")))
 holder.communicate(b"exit\r\n", timeout=20)
 again()
 
 # A new install.
 check("installs", wine(ONE, "/S") == 0)
 check("the program, its mark, its uninstaller and the licences", all((home / f).is_file() for f in
-      ("chrome.exe", "chrome.dll", "cra/CraShell.dll", "cra/ui/index.html", "locales/old one.pak", ".cra-package", "uninstall.exe", "LICENSE.txt")) and any((home / "licenses").iterdir()))
-check("nothing left beside it", sorted(p.name for p in home.parent.iterdir() if p.name.startswith("Cra")) == ["Cra"])
+      ("yor.exe", "chrome.dll", "yor/YorShell.dll", "yor/ui/index.html", "locales/old one.pak", ".yor-package", "uninstall.exe", "LICENSE.txt")) and any((home / "licenses").iterdir()))
+check("nothing left beside it", sorted(p.name for p in home.parent.iterdir() if p.name.startswith("Yor")) == ["Yor"])
 wrong = missing()
 check("every name Chromium looks up", not wrong)
 for each in wrong[:5]:
     print("  ", each)
 entry = registry().get(UNINSTALL.lower(), {})
-check("in Settings > Apps", entry.get("DisplayName") == "Cra" and entry.get("DisplayVersion") == "1.0.0" and entry.get("Publisher") == "The Cra Authors"
+check("in Settings > Apps", entry.get("DisplayName") == "Yor" and entry.get("DisplayVersion") == "1.0.0" and entry.get("Publisher") == "The Yor Authors"
       and entry.get("UninstallString") == f'"{folder}\\uninstall.exe"' and entry.get("EstimatedSize", 0) > 0)
 link = start.read_bytes() if start.is_file() else b""
 # Its AppUserModelID isn't there: Wine's shortcuts have no properties (propertystore_SetValue is a stub).
-check("in the Start menu", folder.encode("utf-16le") in link and "chrome.exe".encode("utf-16le") in link)
+check("in the Start menu", folder.encode("utf-16le") in link and "yor.exe".encode("utf-16le") in link)
 check("not on the desktop unasked", not desktop.exists())
 
-# While Cra is open.
-running = subprocess.Popen(["wine", str(home / "chrome.exe"), "/k"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+# While Yor is open.
+running = subprocess.Popen(["wine", str(home / "yor.exe"), "/k"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 time.sleep(3)
 refused = subprocess.run(["wine", TWO, "/S"], stderr=subprocess.DEVNULL).returncode
-check("an open Cra isn't updated under the person", refused == 3 and (home / "locales/old one.pak").exists() and not (home / "locales/new.pak").exists())
+check("an open Yor isn't updated under the person", refused == 3 and (home / "locales/old one.pak").exists() and not (home / "locales/new.pak").exists())
 refused = subprocess.run(["wine", str(home / "uninstall.exe"), "/S", f"_?={folder}"], stderr=subprocess.DEVNULL).returncode
-check("nor removed", refused == 3 and (home / "chrome.exe").exists() and not missing())
+check("nor removed", refused == 3 and (home / "yor.exe").exists() and not missing())
 check("nor closed", running.poll() is None)
 running.communicate(b"exit\r\n", timeout=20)
 subprocess.run(["wineserver", "-w"])
@@ -148,7 +148,7 @@ subprocess.run(["wineserver", "-w"])
 # An update.
 check("updates", wine(TWO, "/S", "/DESKTOP=1") == 0)
 check("the new version alone", (home / "locales/new.pak").exists() and not (home / "locales/old one.pak").exists()
-      and sorted(p.name for p in home.parent.iterdir() if p.name.startswith("Cra")) == ["Cra"])
+      and sorted(p.name for p in home.parent.iterdir() if p.name.startswith("Yor")) == ["Yor"])
 check("its number", registry()[UNINSTALL.lower()].get("DisplayVersion") == "1.0.1" and not missing())
 check("on the desktop when asked", desktop.is_file())
 wine(TWO, "/S")
@@ -158,16 +158,16 @@ check("gone when no longer wanted", not desktop.exists())
 wine(TWO, "/S", "/DESKTOP=1")
 check("the person's data is as it was", data.read_text() == "the person's")
 
-# As Cra updates itself (desktop/shell/Updates.swift): started while it is open, in its place once it has ended, then opened.
+# As Yor updates itself (desktop/shell/Updates.swift): started while it is open, in its place once it has ended, then opened.
 def open_ones():
-    """The process of each Cra that is open."""
+    """The process of each Yor that is open."""
     listed = subprocess.run(["winedbg", "--command", "info proc"], capture_output=True, text=True).stdout
-    return {int(p, 16) for p in re.findall(r"([0-9a-f]{8})\s+\d+\s+\S*\s*'chrome\.exe'", listed)}
+    return {int(p, 16) for p in re.findall(r"([0-9a-f]{8})\s+\d+\s+\S*\s*'yor\.exe'", listed)}
 
 
 def by_itself(setup, closes=True):
-    """How it ended, and whether Cra was opened after."""
-    running = subprocess.Popen(["wine", str(home / "chrome.exe"), "/k"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    """How it ended, and whether Yor was opened after."""
+    running = subprocess.Popen(["wine", str(home / "yor.exe"), "/k"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(3)
     [pid] = open_ones()
     update = subprocess.Popen(["wine", setup, "/S", f"/WAIT={pid if closes else 0}", "/OPEN=1", f"/D={folder}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -182,19 +182,19 @@ def by_itself(setup, closes=True):
         if opened := bool(open_ones() - {pid}):
             break
         time.sleep(0.5)
-    # The Cra it opened stays open.
-    subprocess.run(["wine", "taskkill", "/f", "/im", "chrome.exe"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    # The Yor it opened stays open.
+    subprocess.run(["wine", "taskkill", "/f", "/im", "yor.exe"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     subprocess.run(["wineserver", "-w"])
     found = waits, ended, opened
     print("   waited, exit code, opened:", *found)
     return found
 
 
-check("an update of Cra's own waits for it, goes in, and opens it", by_itself(ONE) == (True, 0, True) and (home / "locales/old one.pak").exists() and not (home / "locales/new.pak").exists())
+check("an update of Yor's own waits for it, goes in, and opens it", by_itself(ONE) == (True, 0, True) and (home / "locales/old one.pak").exists() and not (home / "locales/new.pak").exists())
 check("with the desktop's shortcut as it was", desktop.is_file())
 wine(TWO, "/S")
 check("one that can't leaves the old version, and opens it", by_itself(ONE, closes=False) == (True, 3, True) and (home / "locales/new.pak").exists())
-check("the version is in its folder", (home / "cra/version").read_text().strip() == "1.0.1")
+check("the version is in its folder", (home / "yor/version").read_text().strip() == "1.0.1")
 
 # Never over something else.
 other = PREFIX / "drive_c/other"
@@ -206,12 +206,12 @@ check("not over another folder", wine(TWO, "/S", r"/D=C:\other") == 2 and [p.nam
 command = f'"{exe}" --single-argument %1'
 reg(r"Software\Classes\http\shell\open\command", "", command)
 reg(r"Software\Classes\https\shell\open\command", "", r'"C:\other\browser.exe" %1')
-reg(r"Software\Classes\.html", "", "CraHTM")
+reg(r"Software\Classes\.html", "", "YorHTM")
 reg(r"Software\Classes\.xht", "", "OtherHTM")
-reg(r"Software\Clients\StartMenuInternet", "", "Cra")
-reg(rf"Software\Classes\CraHTM{suffix}\shell\open\command", "", command)
-reg(rf"Software\Clients\StartMenuInternet\Cra{suffix}\shell\open\command", "", r'"C:\other\chrome.exe"')
-reg(RUN, "Cra", f'"{exe}"')
+reg(r"Software\Clients\StartMenuInternet", "", "Yor")
+reg(rf"Software\Classes\YorHTM{suffix}\shell\open\command", "", command)
+reg(rf"Software\Clients\StartMenuInternet\Yor{suffix}\shell\open\command", "", r'"C:\other\yor.exe"')
+reg(RUN, "Yor", f'"{exe}"')
 reg(RUN, "Other", r'"C:\other\browser.exe"')
 check("removes", wine(str(home / "uninstall.exe"), "/S") == 0)
 for _ in range(20):
@@ -222,20 +222,20 @@ subprocess.run(["wineserver", "-w"])
 check("the program and its shortcuts", not home.exists() and not start.exists() and not desktop.exists())
 check("and leaves the person's data", data.read_text() == "the person's")
 now = registry()
-left = sorted({k for k, v, _ in expected() if v in now.get(k, {})} | {k for k in now if "crahtm" in k or "crapdf" in k})
+left = sorted({k for k, v, _ in expected() if v in now.get(k, {})} | {k for k in now if "yorhtm" in k or "yorpdf" in k})
 check("nothing of it in the registry", not left and UNINSTALL.lower() not in now and r"software\classes\.webp" not in now)
 for each in left:
     print("  ", each)
-check("another Cra's names stay", rf"software\clients\startmenuinternet\cra{suffix}\shell\open\command".lower() in now)
+check("another Yor's names stay", rf"software\clients\startmenuinternet\yor{suffix}\shell\open\command".lower() in now)
 check("no longer the default", r"software\classes\http\shell\open\command" not in now and now.get(r"software\classes\.html", {}).get("") is None
       and now.get(r"software\clients\startmenuinternet", {}).get("") is None)
 check("nor at login", now[RUN.lower()] == {"Other": r'"C:\other\browser.exe"'})
 check("others' names stay", r"software\classes\https\shell\open\command" in now and now[r"software\classes\.xht"][""] == "OtherHTM"
       and "OtherHTM" in now[r"software\classes\.htm\openwithprogids"] and now[r"software\registeredapplications"] == {"Other": r"Software\Other"})
 
-# "Also delete my Cra data": only ever the person's own tick in the uninstaller's window.
-folder_of_data = local / "Cra"
-neighbour = local / "Cra Notes/mine.txt"
+# "Also delete my Yor data": only ever the person's own tick in the uninstaller's window.
+folder_of_data = local / "Yor"
+neighbour = local / "Yor Notes/mine.txt"
 neighbour.parent.mkdir()
 neighbour.write_text("mine")
 elsewhere = PREFIX / "drive_c/elsewhere"
@@ -252,7 +252,7 @@ def fill():
 
 
 def uninstall(tick, used=False):
-    """What its last page said, once Cra was installed and removed by hand. `used`: a program has the data's folder."""
+    """What its last page said, once Yor was installed and removed by hand. `used`: a program has the data's folder."""
     check("installed again", wine(ONE, "/S") == 0)
     said = PREFIX / "drive_c/said.txt"
     said.unlink(missing_ok=True)
@@ -288,12 +288,14 @@ check("ticked while a program uses it, all of it stays, and it is said", "was no
 elsewhere.mkdir()
 (elsewhere / "theirs.txt").write_text("theirs")
 for kind, name in (("/J", "junction"), ("/D", "link")):
-    wine("cmd", "/c", rf"mklink {kind} C:\users\{user.name}\AppData\Local\Cra\{name} C:\elsewhere")
+    wine("cmd", "/c", rf"mklink {kind} C:\users\{user.name}\AppData\Local\Yor\{name} C:\elsewhere")
 said = uninstall(1)
 check("ticked, the data goes, and it is said", said == "Your data is deleted too." and not folder_of_data.exists() and not home.exists() and not left_over())
 check("but not what a link in it leads to", (elsewhere / "theirs.txt").read_text() == "theirs")
 check("nor its neighbour", neighbour.read_text() == "mine")
-wine("cmd", "/c", rf"mklink /J C:\users\{user.name}\AppData\Local\Cra C:\elsewhere")
+wine("cmd", "/c", rf"mklink /J C:\users\{user.name}\AppData\Local\Yor C:\elsewhere")
 said = uninstall(1)
-check("a data folder that is a link is left alone", "is a link" in said and (elsewhere / "theirs.txt").exists() and wine("cmd", "/c", rf"dir C:\users\{user.name}\AppData\Local\Cra\theirs.txt") == 0)
+check("a data folder that is a link is left alone", "is a link" in said and (elsewhere / "theirs.txt").exists() and wine("cmd", "/c", rf"dir C:\users\{user.name}\AppData\Local\Yor\theirs.txt") == 0)
+if len(sys.argv) > 4:
+    exec(compile((pathlib.Path(__file__).parent / "takeover_checks.py").read_text(), "takeover_checks.py", "exec"))
 sys.exit(1 if failed else 0)

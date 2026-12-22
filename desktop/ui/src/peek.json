@@ -104,6 +104,23 @@
   "shadowOpacity" : 0.33,
   "shadowRadius" : 4,
   "still" : 150,
+  "swipe" : {
+    "away" : 270,
+    "curve" : [
+      0.3333,
+      0.6667,
+      0.6667,
+      1
+    ],
+    "grow" : 0.78,
+    "scale" : 0.001,
+    "settle" : 190,
+    "shrink" : 0.64,
+    "sideways" : 1.2,
+    "slop" : 6,
+    "travel" : 220,
+    "tug" : 0.06
+  },
   "verticalInset" : 12,
   "widthFraction" : 0.8
 }

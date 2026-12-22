@@ -1,12 +1,13 @@
 <!-- One thing on an easel, where it is on the canvas [EaselSheetView.draw, EaselCards]. -->
 <script lang="ts">
+  import { band as bandOf, linesOf } from "./captureEditor";
   import { look } from "./easels";
   import { t } from "./l10n";
   import Favicon from "./Favicon.svelte";
   import type { EaselItem } from "./host";
 
-  let { item, source, stroke = look.stroke, hovered = false, hidden = false }: {
-    item: EaselItem; /** Where a file of its folder is. */ source: (file: string, item: EaselItem) => string; stroke?: number; hovered?: boolean; /** Its text is being typed. */ hidden?: boolean;
+  let { item, source, stroke = look.stroke, hovered = false, hidden = false, band = false }: {
+    item: EaselItem; /** Where a file of its folder is. */ source: (file: string, item: EaselItem) => string; stroke?: number; hovered?: boolean; /** Its text is being typed. */ hidden?: boolean; /** On a capture [Easel.CaptureText]: the text has a black band, also while it is typed. */ band?: boolean;
   } = $props();
   const f = $derived(item.frame);
   /** From the frame's corner. */
@@ -18,12 +19,18 @@
     return d;
   });
   const arrow = "M4 14 14 4M6 4h8v8";
+  let words = $state<HTMLElement>(), behind = $state("");
+  $effect(() => {
+    if (!band || !words) return;
+    void [item.text, item.size, item.style, f.width];
+    behind = bandOf(linesOf(words));
+  });
   let failed = $state(false);
   $effect(() => { void item.file; failed = false; });
 </script>
 
-<div class={["item", item.kind, item.style]} data-item={item.id} style:left="{f.x}px" style:top="{f.y}px" style:width="{f.width}px" style:height="{f.height}px" style:color={item.colour} style:--fill={look.fillOpacity} style:--stroke={stroke}>
-  {#if item.kind === "text"}{#if !hidden}<p class={{ none: !item.text }} style:font-size="{item.size}px">{item.text || t(look.textPlaceholder)}</p>{/if}
+<div class={["item", item.kind, item.style, { band }]} data-item={item.id} style:left="{f.x}px" style:top="{f.y}px" style:width="{f.width}px" style:height="{f.height}px" style:color={item.colour} style:--fill={look.fillOpacity} style:--stroke={stroke}>
+  {#if item.kind === "text"}{#if band}<svg><path class="band" d={behind} /></svg><p bind:this={words} class={{ none: !item.text, typed: hidden }} style:font-size="{item.size}px">{item.text || t(look.textPlaceholder)}</p>{:else if !hidden}<p class={{ none: !item.text }} style:font-size="{item.size}px">{item.text || t(look.textPlaceholder)}</p>{/if}
   {:else if item.kind === "rectangle"}<svg><rect width={f.width} height={f.height} /></svg>
   {:else if item.kind === "ellipse"}<svg><ellipse cx={f.width / 2} cy={f.height / 2} rx={f.width / 2} ry={f.height / 2} /></svg>
   {:else if item.kind === "arrow" || item.kind === "freehand"}<svg><path d={path} /></svg>
@@ -51,6 +58,11 @@
   .item > svg path { fill: none; stroke: currentColor; stroke-width: var(--stroke); stroke-linejoin: round; stroke-linecap: round; }
   p { margin: 0; padding: 0 6px 0 2px; white-space: pre-wrap; overflow-wrap: break-word; line-height: normal; }
   p.none { opacity: 0.3; }
+  .item > svg .band { fill: #000; stroke: none; }
+  .band p { position: relative; padding: 0 7px; font-weight: 700; text-align: center; }
+  .band.wide p { font-weight: 900; }
+  .band p.none { opacity: 0.6; text-align: left; }
+  .band p.typed { visibility: hidden; }
   /* [EaselSheetView.font] The canvas has the same on its field (Easel.svelte). */
   .text { font-family: var(--font); font-weight: 500; }
   .text.serif { font-family: "New York", Georgia, "Noto Serif", "DejaVu Serif", serif; font-weight: 400; }

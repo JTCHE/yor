@@ -175,6 +175,11 @@ inline std::string MeanColour(const std::vector<uint32_t>& pixels) {
   return hex;
 }
 
+// Whether a key (a Windows virtual key code) may move a page: Tab, Space, Page Up and Down, End, Home and the arrows.
+inline bool KeyScrolls(int code) {
+  return code == 9 || (code >= 32 && code <= 40);
+}
+
 struct Key {
   int code = 0;  // Windows virtual key code: the letter or digit of the layout in use
   bool ctrl = false;
@@ -206,6 +211,28 @@ inline std::optional<int> ShellModifiers(const Key& key) {
     return std::nullopt;
   }
   return (key.ctrl ? 1 : 0) | (key.alt ? 2 : 0) | (key.shift ? 4 : 0) | (key.repeat ? 8 : 0);
+}
+
+// The modifiers left down as one is let go, as cra_shell_key takes them, or nothing for another key's.
+inline std::optional<int> LeftHeld(const Key& up) {
+  if (!IsModifier(up.code)) {
+    return std::nullopt;
+  }
+  return (up.ctrl && up.code != 0x11 ? 1 : 0) | (up.alt && up.code != 0x12 ? 2 : 0) | (up.shift && up.code != 0x10 ? 4 : 0);
+}
+
+// Whether the keyboard goes back to the page a click on the interface took it from: as on the Mac, where no button, row or
+// ground of the window has it. What opens over the page keeps it, and so does a text field.
+struct Lent {
+  bool lent = false;       // the page had it as the button went down
+  bool interface = false;  // the interface has it now
+  bool active = false;     // the window is the active one
+  bool overlay = false;    // something of the interface's is over the page
+  bool field = false;      // the interface's own field is being typed in
+  bool blank = false;      // there is no page
+};
+inline bool GivesKeysBack(const Lent& at) {
+  return at.lent && at.interface && at.active && !at.overlay && !at.field && !at.blank;
 }
 
 // The tab whose picture an address of the interface names: page/<id>.jpg; "" for any other.
@@ -262,6 +289,28 @@ inline std::string InterfaceFile(std::string_view path) {
     from = end + 1;
   }
   return path.find_first_of("\\:%") == std::string_view::npos ? std::string(path) : "";
+}
+
+// The file of a language an address of the translator names: models/fr-en/model.bin.zst is "fr-en/model.bin.zst" in the languages'
+// folder; "" for any other.
+inline std::string TranslatorModel(std::string_view path) {
+  const std::string file = InterfaceFile(path);
+  constexpr std::string_view kFolder = "models/";
+  const auto plain = [](char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '_'; };
+  if (!file.starts_with(kFolder)) {
+    return "";
+  }
+  const std::string model = file.substr(kFolder.size());
+  const size_t slash = model.find('/');
+  if (slash == std::string::npos || model.find('/', slash + 1) != std::string::npos || model.starts_with('.') || model[slash + 1] == '.') {
+    return "";
+  }
+  for (const char c : model) {
+    if (c != '/' && !plain(c)) {
+      return "";
+    }
+  }
+  return model;
 }
 
 // What Library ▸ Media shows (CraCore's MediaLibrary.extensions), as the web names it; "" for any other file.

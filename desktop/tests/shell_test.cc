@@ -5,6 +5,7 @@
 #define unsetenv(name) _putenv_s(name, "")
 #include <windows.h>
 #include <dpapi.h>
+#include <process.h>
 static void usleep(double us) { Sleep(static_cast<DWORD>(us / 1000)); }
 using useconds_t = double;
 #else
@@ -12,6 +13,7 @@ using useconds_t = double;
 #endif
 
 #include <cstdio>
+#include <ctime>
 #include <filesystem>
 #include <cstdlib>
 #include <fstream>
@@ -47,9 +49,9 @@ int Open(const char* url, const char* opener, int select, char id[37]) { return 
 // What the system itself has for the login: an entry, or on Windows a value of the Run key.
 bool OpensAtLogin() {
 #ifdef _WIN32
-  return RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", L"Cra", RRF_RT_REG_SZ, nullptr, nullptr, nullptr) == ERROR_SUCCESS;
+  return RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", L"Yor", RRF_RT_REG_SZ, nullptr, nullptr, nullptr) == ERROR_SUCCESS;
 #else
-  return std::filesystem::exists(std::string(getenv("XDG_CONFIG_HOME")) + "/autostart/cra.desktop");
+  return std::filesystem::exists(std::string(getenv("XDG_CONFIG_HOME")) + "/autostart/yor.desktop");
 #endif
 }
 
@@ -451,6 +453,8 @@ void Settings() {
   Expect(Send("{\"do\":\"openSettings\",\"title\":\"shortcuts\"}") && Has("\"Ctrl+Shift+T\""), "Shortcuts lists this keyboard's keys");
   Expect(Send("{\"do\":\"setShortcut\",\"title\":\"pinTab\",\"n\":81,\"x\":3}") && Has("\"Ctrl+Alt+Q\""), "one is recorded");
   Expect(!Send("{\"do\":\"setShortcut\",\"title\":\"pinTab\",\"n\":81,\"x\":0}"), "not a key that types");
+  Expect(!Has("\"conflict\":") && Send("{\"do\":\"setShortcut\",\"title\":\"muteTab\",\"n\":81,\"x\":3}") && Has("Ctrl+Alt+Q is already in use by \u201c"), "one another command has says whose it is");
+  Expect(Send("{\"do\":\"resetShortcut\",\"title\":\"muteTab\"}") && !Has("\"conflict\":"), "until it has its own again");
   Expect(Send("{\"do\":\"closeSettings\"}") && !Has("\"settings\":{"), "and closes");
 }
 
@@ -850,8 +854,13 @@ void Peek() {
   Expect(Key(0x1B, 0, kBefore) == 0 && Key(0x1B, 0, kAfter) == 1 && PeekIs("phase") == "\"asking\"", "one the page left closes it");
   Expect(orders.find("\"do\":\"peekLeave\",\"id\":\"" + id) != std::string::npos, "the engine is asked for its picture");
   Expect(Send(R"({"do":"peekGoes","id":")" + id + R"(","title":"{\"x\":0.1,\"y\":0.45,\"width\":0.3,\"height\":0.06}","x":0,"y":0,"width":100,"height":200})") && PeekIs("phase") == "\"leaving\"" && PeekIs("target") == "[10,90,30,12]", "back into its link");
+  Expect(orders.find("\"do\":\"tellState\",\"id\":\"" + id) < orders.find("\"do\":\"peekLeave\""), "after its back and forward list");
+  Expect(Send(R"({"do":"pageState","id":")" + id + R"(","text":"c3RhdGU=","n":1,"url":"https://third.test/c"})") && !Send(R"({"do":"pageState","id":")" + id + R"(","text":"b2xk","n":0,"url":"https://third.test/c"})"), "which it tells once");
   Expect(act("gone") && PeekId().empty() && !Has(id), "and it is gone");
+  orders.clear();
   Expect(Key('T', kCtrl | kShift, kBefore) == 1 && PeekIs("url") == "\"https://third.test/c\"" && orders.find("\"n\":1") != std::string::npos, "Ctrl+Shift+T brings it back");
+  const size_t given = orders.find("\"do\":\"peekState\",\"id\":\"" + PeekId() + "\",\"n\":1,\"text\":\"c3RhdGU=\"");
+  Expect(given != std::string::npos && given < orders.find("\"do\":\"peekSource\""), "with its back and forward list, before its page is made");
   Expect(Send(R"({"do":"closeTab","id":")" + PeekId() + "\"}") && PeekId().empty(), "a page that closes itself takes it along");
 
   // A call asks first.
@@ -1507,6 +1516,132 @@ void Blocking() {
 #include "command_checks.inc"
 #include "capture_checks.inc"
 #include "easel_checks.inc"
+#include "panel_checks.inc"
+// The orders after `from` hold `what`, once they do.
+void Ordered(const std::string& what, size_t& from, const char* why) {
+  Until([&] { return orders.find(what, from) != std::string::npos; }, why);
+  from = orders.find(what, from) + what.size();
+}
+bool Ask(const std::string& title, const std::string& more = "") { return Send("{\"do\":\"translate\",\"title\":\"" + title + "\"" + more + "}"); }
+
+// The page `id` tells what each of its frames gave, once it is asked.
+void Frames(const std::string& id, const std::string& frames, size_t& from) {
+  Ordered("\"do\":\"evaluateFrames\",\"id\":\"" + id + "\",\"text\":\"(globalThis.__craTranslate?.take(", from, "the page is asked for its texts");
+  const size_t at = orders.find("\"title\":\"", from) + 9;
+  Expect(Send("{\"do\":\"evaluated\",\"id\":\"" + id + "\",\"title\":\"" + orders.substr(at, orders.find('"', at) - at) + "\",\"text\":\"" + frames + "\"}"), "its answer is taken");
+}
+void Translator(const std::string& text) { Send("{\"do\":\"translator\",\"title\":\"said\",\"text\":\"" + text + "\"}"); }
+
+std::string GermanPage(const char* url) {
+  char id[37] = "";
+  Expect(Open(url, "", 1, id) == 1, "a tab");
+  Send("{\"do\":\"pageCommitted\",\"id\":\"" + std::string(id) + "\",\"url\":\"" + url + "\"}");
+  Expect(Send("{\"do\":\"pageLanguage\",\"id\":\"" + std::string(id) + "\",\"url\":\"" + url + "\",\"title\":\"de\"}"), "its language");
+  Settle();
+  return id;
+}
+
+// Page translation, the engine's part and the translator's played here (Shell+Translate.swift).
+void Translate() {
+  size_t from = 0;
+  const std::string page = GermanPage("https://zeitung.example/a");
+  Ordered("\"do\":\"translateMenu\",\"id\":\"" + page + "\",\"text\":\"Translate to English\"", from, "its menu has the row");
+  Expect(Has("\"line\":\"Translation Available\",\"narrow\":\"Translate\",\"page\":\"" + page + "\""), "the sidebar's line");
+  Expect(Ask("open", ",\"on\":true") && Has("\"prompt\":\"Translate this page to English?\"") && Has("\"button\":\"Translate\"") && Has("\"title\":\"Choose Another Language\"") &&
+             Has("\"title\":\"Always Translate German\"") && Has("\"title\":\"Never Translate This Site\"") && Has("\"field\":true"), "the popover, in the Mac's words");
+  Expect(Ask("press") && Has("\"prompt\":\"Download German, English?\"") && Has("1 MB from Mozilla, once.") && Has("\"asks\":true"), "nothing comes before the person knows what");
+  Expect(!std::filesystem::exists(std::string(getenv("CRA_DATA_DIR")) + "/Translation/de-en"), "and nothing did");
+  Expect(Ask("press") && Has("\"progress\":0"), "then it comes");
+  Until([] { return !Has("\"asks\":true"); }, "the languages are here");
+  Expect(std::filesystem::exists(std::string(getenv("CRA_DATA_DIR")) + "/Translation/de-en/model.json") && !std::filesystem::exists(std::string(getenv("CRA_DATA_DIR")) + "/Translation/en-de"), "one way, the one asked for");
+
+  // Two frames: neither has the script yet, then both have words.
+  Frames(page, R"({\"1\":\"new\",\"7\":\"new\"})", from);
+  Ordered("__craTranslate = {", from, "a frame gets the script");
+  Ordered("globalThis.__craTranslate.start(1,'en',false)", from, "and starts");
+  Expect(Has("\"line\":\"Translation Available\""), "not translated yet");
+  Frames(page, R"({\"1\":\"{\\\"u\\\":[[1,\\\"Guten Tag\\\"],[2,\\\"Ein <b i=\\\\\\\"0\\\\\\\">Haus</b>\\\"]],\\\"more\\\":false,\\\"out\\\":2}\",\"7\":\"{\\\"u\\\":[],\\\"more\\\":false,\\\"out\\\":0}\"})", from);
+  Ordered("\"do\":\"translatorOpen\",\"text\":", from, "the translator's page opens");
+  Expect(orders.find("translatorSay") == std::string::npos, "and is told nothing before it is there");
+  Translator(R"({\"ready\":true})");
+  Ordered("\"do\":\"translatorSay\"", from, "the texts go to it");
+  const std::string say = orders.substr(from, orders.find("{\"run\"", from) - from);
+  Expect(say.find("Guten Tag") != std::string::npos && say.find("de-en") != std::string::npos && say.find("model.deen.bin.zst") != std::string::npos, "with the models to use");
+  Translator(R"({\"n\":1,\"from\":0,\"texts\":[\"Good day\"],\"done\":false})");
+  Ordered("__craTranslate?.put(1,[[1,\\\"Good day\\\"]])", from, "the first is in the page at once");
+  Expect(Has("\"line\":\"Translated\"") && Has("\"text\":\"Translated to English\"") && Has("\"translated\":true"), "which reads translated");
+  Translator(R"({\"n\":1,\"from\":1,\"texts\":[\"A <b i=\\\"0\\\">house</b>\"],\"done\":true})");
+  Ordered("__craTranslate?.put(1,[[2,", from, "then the second");
+  Ordered("\"do\":\"translatorClose\"", from, "a while later the translator's page is gone, with its memory");
+
+  // Chromium reads the document again once it has loaded.
+  Expect(Send("{\"do\":\"pageLanguage\",\"id\":\"" + page + "\",\"url\":\"https://zeitung.example/a\",\"title\":\"de\"}") && Has("\"line\":\"Translated\""), "which ends nothing");
+  // The same document goes on at another address; another has nothing.
+  Send("{\"do\":\"pageChanged\",\"id\":\"" + page + "\",\"url\":\"https://zeitung.example/b\"}");
+  Expect(Has("\"line\":\"Translated\""), "the same document stays translated");
+  Expect(Ask("open") && Has("\"prompt\":\"Translated from German.\"") && Has("\"button\":\"Use Original\""), "its popover");
+  Expect(Ask("press") && Has("\"text\":\"Translated back to German\"") && Has("\"line\":\"Translation Available\""), "the original again");
+  Ordered("__craTranslate?.stop()", from, "the page's own words");
+
+  // The translator dies on the first words: the page says so.
+  Expect(Send("{\"do\":\"translatePage\",\"id\":\"" + page + "\"}"), "from the page's menu, with the languages here");
+  Frames(page, R"({\"1\":\"{\\\"u\\\":[[1,\\\"Guten Tag\\\"]],\\\"more\\\":false,\\\"out\\\":1}\"})", from);
+  Ordered("\"do\":\"translatorOpen\"", from, "it opens again");
+  Send(R"({"do":"translator","title":"gone"})");
+  Expect(Has("\"text\":\"Translation error (translation)\"") && Has("\"line\":\"Translation Available\""), "an error, and the page as it was");
+
+  // A file that isn't the one listed.
+  Expect(Send("{\"do\":\"pageLanguage\",\"id\":\"" + page + "\",\"url\":\"https://zeitung.example/b\",\"title\":\"fr\"}") && Ask("open") && Ask("press") && Ask("press"), "French is asked for");
+  Until([] { return Has("The languages couldn’t be downloaded. Try again later."); }, "a damaged file is refused");
+  Expect(!std::filesystem::exists(std::string(getenv("CRA_DATA_DIR")) + "/Translation/fr-en"), "and not kept");
+
+  // Another language of the menu: German through English, half of it here already.
+  Expect(Send("{\"do\":\"pageLanguage\",\"id\":\"" + page + "\",\"url\":\"https://zeitung.example/b\",\"title\":\"de\"}") && Ask("open") && Ask("to:fr") && Has("Download English, French?") && Ask("cancel") && !Has("\"popover\""), "only what is missing, and Cancel");
+
+  // Selected text.
+  const std::string selection = "{\"do\":\"translateText\",\"id\":\"" + page + "\",\"text\":\" Guten Tag \",\"x\":100,\"y\":50,\"width\":80,\"height\":20,\"screen\":[900,600]";
+  Expect(Send(selection + ",\"title\":\"de\"}") && Has("\"note\":\"Translating…\"") && Has("\"side\":\"right\",\"x\":180,\"y\":60"), "beside the selection, where the page has most room");
+  Ordered("\"do\":\"translatorOpen\"", from, "it opens for it");
+  Translator(R"({\"ready\":true})");
+  Ordered("\\\"n\\\":3", from, "its text goes");
+  Translator(R"({\"n\":3,\"from\":0,\"texts\":[\"Good day &amp; night\"],\"done\":true})");
+  Expect(Has("\"text\":\"Good day & night\"") && Ask("selection:copy") && !Has("\"selection\":{\"page\""), "the translation, which Copy takes");
+  Ordered("\"do\":\"copy\",\"text\":\"Good day & night\"", from, "to the clipboard");
+  Expect(Send(selection + ",\"title\":\"en\"}") && Has("This text is already in English.") && Ask("selection:close"), "one already in the language");
+
+  // The choices.
+  Expect(Ask("always") && Ask("open") && Has("\"on\":true,\"title\":\"Always Translate German\""), "always German");
+  Expect(Ask("close"), "closed");
+  Frames(page, R"({\"1\":\"{\\\"u\\\":[[1,\\\"Tag\\\"]],\\\"more\\\":false,\\\"out\\\":1}\"})", from);
+  Ordered("\\\"n\\\":4", from, "which translates the page at once");
+  Translator(R"({\"n\":4,\"from\":0,\"texts\":[\"Day\"],\"done\":true})");
+  Expect(Has("\"line\":\"Translated\"") && Ask("open") && Ask("press"), "and back");
+  Expect(Ask("neverSite") && !Has("\"line\":\"Translation Available\""), "this site no more");
+  Expect(Send(R"({"do":"openSettings","title":"privacy"})") && Send(R"({"do":"setSetting","title":"translation","url":""})"), "the settings' list");
+  Expect(Has("\"installed\":[{\"detail\":\"1 MB\",\"id\":\"de\",\"title\":\"German\"}]") && Has("\"always\":[{\"id\":\"de\"") && Has("\"sites\":[{\"id\":\"zeitung.example\""), "has them all");
+  Expect(Ask("list:never", ",\"text\":\"fr\",\"on\":true") && Has("\"never\":[{\"id\":\"fr\"") && !Ask("list:always", ",\"text\":\"xx\",\"on\":true"), "and takes more");
+  Expect(Ask("list:site", ",\"text\":\"zeitung.example\",\"on\":false") && Has("\"sites\":[]"), "or fewer");
+  Expect(Ask("list:close") && Send(R"({"do":"closeSettings"})"), "closed");
+}
+
+void TranslateAgain() {
+  size_t from = 0;
+  const std::string page = GermanPage("https://zeitung.example/c");
+  Ordered("\"do\":\"evaluateFrames\",\"id\":\"" + page + "\"", from, "German is translated as it opens, with the languages of the last run");
+  Frames(page, R"({\"1\":\"{\\\"u\\\":[[1,\\\"Tag\\\"]],\\\"more\\\":false,\\\"out\\\":1}\"})", from);
+  Ordered("\"do\":\"translatorOpen\"", from, "the translator opens");
+  // The page goes elsewhere meanwhile: what comes late is nothing's.
+  Send("{\"do\":\"pageCommitted\",\"id\":\"" + page + "\",\"url\":\"https://other.example/\"}");
+  Translator(R"({\"ready\":true})");
+  from = orders.size();
+  Translator(R"({\"n\":1,\"from\":0,\"texts\":[\"Day\"],\"done\":true})");
+  Settle();
+  Expect(orders.find("put(", from) == std::string::npos && !Has("\"line\":"), "nothing is left of it");
+  Expect(Send(R"({"do":"openSettings","title":"about"})") && Has("Reset Translated-site Prompts") && Send(R"({"do":"setSetting","title":"resetTranslation","url":""})") && !Has("Reset Translated-site Prompts"), "the choices go, and the button says Done");
+  Expect(Send(R"({"do":"openSettings","title":"privacy"})") && Send(R"({"do":"setSetting","title":"translation","url":""})") && Has("\"always\":[]") && Has("\"never\":[]"), "all of them");
+  Expect(Ask("list:remove", ",\"text\":\"de\"") && Has("\"installed\":[]") && !std::filesystem::exists(std::string(getenv("CRA_DATA_DIR")) + "/Translation/de-en"), "and a language");
+}
+
 }  // namespace
 
 // New tab opens > Web Page.
@@ -1539,11 +1674,20 @@ void HomePage() {
   Expect(home("type", ",\"name\":\"q\"") && Has("\"query\":\"q\"") && Has("\"searching\":true") && Has("\"on\":true,\"title\":\"") && !Has("\"rows\":[]"), "a key starts the search");
   Expect(Send("{\"do\":\"barEscape\"}") && Has("\"home\":{"), "Escape with a word typed keeps the tab");
   // Its foot, and its menu.
-  Expect(Send("{\"do\":\"defaultBrowser\",\"on\":false}") && Has("Cra works best as your default browser") && !Has("\"tip\":"), "it asks to be the default browser");
+  Expect(Send("{\"do\":\"defaultBrowser\",\"on\":false}") && Has("Yor works best as your default browser") && Has("Try It for a Week") && !Has("\"tip\":"), "it asks to be the default browser");
   orders.clear();
-  Expect(home("dismissDefault") && !Has("Cra works best") && Has("\"tip\":{\"keys\":["), "for a week not, and a tip comes back");
+  Expect(home("dismissDefault") && !Has("Yor works best") && Has("\"tip\":{\"keys\":["), "for a week not, and a tip comes back");
+#ifndef _WIN32
+  // A week's try (OtherBrowser.swift): from once Cra has the links, and back to the browser before.
+  Expect(home("tryDefault"), "a week's try");
+  Until([] { return orders.find("\"do\":\"defaultBrowser\",\"n\":1") != std::string::npos; }, "asks for the links");
+  orders.clear();
+  Expect(Send("{\"do\":\"defaultBrowser\",\"on\":true}") && home("switchBack"), "it has them, and goes back");
+  Until([] { return orders.find("\"do\":\"defaultBrowser\",\"n\":0") != std::string::npos; }, "to the browser before");
+  Expect(Send("{\"do\":\"defaultBrowser\",\"on\":false}") && !Has("Cra works best"), "then asks nothing for a week");
+#endif
   Expect(act("toggle.greeting") && Has("\"greeting\":\"Good ") && act("toggle.greeting") && !Has("\"greeting\":\""), "the greeting");
-  Expect(!act("toggle.nonsense") && !act("background.wallpaper") && !home("nonsense"), "nothing else");
+  Expect(!act("toggle.nonsense") && !home("nonsense"), "nothing else");
   // Sites.
   Expect(act("addWebsite") && Has("Add a Website") && Has("\"hints\":[\"Optional\",\"example.com\"]") && dialog("", "github.com") && Has("\"host\":\"github.com\"") && Has("\"at\":[458,432,84,86]"), "a site added shows in the middle");
   Expect(act("addWebsite") && dialog("Docs", "docs.example/start") && Has("\"at\":[412,432,84,86],\"host\":\"github.com\"") && Has("\"at\":[504,432,84,86],\"host\":\"docs.example\",\"title\":\"Docs\",\"url\":\"https://docs.example/start\""), "another beside it");
@@ -1559,6 +1703,11 @@ void HomePage() {
   Expect(home("mean", ",\"x\":0.2,\"y\":0.15,\"width\":0.3") && Has("\"light\":false") && Has("\"veil\":\"rgb(0 0 0 / "), "and its veil once measured");
   Expect(!home("picture", ",\"path\":\"bm90IGEgcGljdHVyZQ==\"") && home("picture", ",\"path\":\"/9j/4AAQSkZJRg==\"") && Has("\"kind\":\"picture\"") && Has("Your Picture") && !Has("\"data\":"), "a picture of one's own");
   Expect(home("wantPicture") && Has("\"data\":\"/9j/4AAQSkZJRg==\"") && home("havePicture") && !Has("\"data\":"), "told when asked for");
+#ifndef _WIN32
+  Until([] { return Has("Desktop Wallpaper"); }, "the desktop's own picture is offered where it can be read");
+  Expect(act("background.wallpaper") && Has("\"kind\":\"wallpaper\"") && !Has("\"data\":") && home("wantPicture") && Has("\"data\":\"/9j/") && home("havePicture"), "and shown");
+  Expect(act("background.picture"), "the other is kept");
+#endif
   Expect(act("background.none") && !Has("\"background\":{") && Has("Your Picture"), "none, and it is kept");
   // What it opens fills the tab; one left empty goes.
   orders.clear();
@@ -1635,8 +1784,8 @@ void Import() {
   // Settings > Your data.
   Expect(Send("{\"do\":\"openSettings\",\"title\":\"sync\"}") && Has("Bring tabs and passwords from Chrome, Firefox and more."), "Settings says which are here");
   orders.clear();
-  Expect(Send("{\"do\":\"setSetting\",\"title\":\"exportSpaces\",\"url\":\"\"}") && Ordered("\"do\":\"saveFile\"") && Ordered("NETSCAPE-Bookmark-file-1") && Ordered("Docs</A>") && Ordered("\"title\":\"Cra Spaces 20"), "saves the pinned tabs");
-  Expect(Send("{\"do\":\"setSetting\",\"title\":\"exportData\",\"url\":\"\"}") && Ordered("\"title\":\"Cra Data Export.md\""), "and everything as text");
+  Expect(Send("{\"do\":\"setSetting\",\"title\":\"exportSpaces\",\"url\":\"\"}") && Ordered("\"do\":\"saveFile\"") && Ordered("NETSCAPE-Bookmark-file-1") && Ordered("Docs</A>") && Ordered("\"title\":\"Yor Spaces 20"), "saves the pinned tabs");
+  Expect(Send("{\"do\":\"setSetting\",\"title\":\"exportData\",\"url\":\"\"}") && Ordered("\"title\":\"Yor Data Export.md\""), "and everything as text");
   Expect(Send("{\"do\":\"setSetting\",\"title\":\"importData\",\"url\":\"\"}") && Has("\"step\":\"source\"") && !Has("\"settings\":{") && act("close"), "or imports");
 
   // Firefox: a file for its passwords.
@@ -1907,6 +2056,38 @@ void Player() {
   Until([&] { return !Token("pauseMedia", song).empty(); }, "asks each page");
   Expect(AnswerTo("pauseMedia", song, "{\\\"session\\\":true,\\\"paused\\\":1,\\\"resisted\\\":0}") && page("pageAudible", song, ",\"on\":false"), "which pauses");
   Until([] { return Has("Paused 1 Tab"); }, "and a toast says how many");
+  // Player with artwork: what the page plays is read, and only then.
+  const auto set = [](const char* row, const char* to) { return Send(std::string("{\"do\":\"setSetting\",\"title\":\"") + row + "\",\"url\":\"" + to + "\"}"); };
+  Expect(page("pageAudible", song, ",\"on\":true") && page("pageMedia", song, ",\"state\":\"suspended\",\"on\":true") && page("pageMedia", song, ",\"state\":\"active\",\"on\":true") && Has("\"player\":{") && !Has("\"island\"") && !told("mediaSession.metadata"), "Arc's card reads nothing");
+  orders.clear();
+  Expect(set("nowPlayingStyle", "on") && Has("\"island\":true"), "Player with artwork");
+  Until([&] { return told("mediaSession.metadata"); }, "asks the page what plays");
+  const std::string aria = R"({\"title\":\"Aria\",\"artist\":\"Someone\",\"artwork\":[{\"src\":\"https://song.example/cover.png\",\"sizes\":\"128x128\"}],\"position\":30,\"duration\":120,\"rate\":1,\"paused\":false})";
+  Expect(AnswerTo("evaluate", song, aria) && Has("\"name\":\"Aria\"") && Has("\"artist\":\"Someone\"") && Has("\"duration\":120") && Has("\"action\":\"skipBack\"") && Has("\"action\":\"skipAhead\""), "its words, its time, and skips where it has no track");
+  Expect(told("\"do\":\"mediaArtwork\"") && told("https://song.example/cover.png") && AnswerTo("mediaArtwork", song, "data:image/png;base64,AA==") && Has("\"artwork\":\"data:image"), "and its picture");
+  orders.clear();
+  Expect(press(song, "skipBack") && told("(-15.0, null)") && AnswerTo("evaluate", song, "none") && told("\"text\":\"seekbackward\""), "15 seconds back, by the page's own handler when it has no element");
+  Expect(press(song, "seek", ",\"x\":60") && told("(0.0, 60.0)") && !press(song, "seek"), "and to a place");
+  Expect(set("nowPlayingStyle", "off") && !Has("\"island\""), "Arc's again");
+
+  // A window out of sight sends its video out; a call has its page's own window.
+  Expect(Send("{\"do\":\"selectTab\",\"id\":\"" + song + "\"}"), "the song in front");
+  orders.clear();
+  Expect(Send(R"({"do":"windowCovered","on":true})") && told("\"do\":\"pictureLook\""), "covered, its video is asked for");
+  Expect(page("pictureFound", song, ",\"title\":\"none\"") && Send(R"({"do":"windowCovered","on":false})"), "and back");
+  Expect(page("pageCapturing", song, ",\"on\":true"), "a call");
+  orders.clear();
+  Expect(Send("{\"do\":\"selectTab\",\"id\":\"" + quiet + "\"}") && told("\"do\":\"callHidden\"") && !told("\"do\":\"pictureLook\""), "left, is asked for its own window");
+  Expect(page("pictureFound", song, ",\"title\":\"asked\"") && Send("{\"do\":\"selectTab\",\"id\":\"" + song + "\"}") && told("\"do\":\"callShown\""), "which closes as it shows again");
+
+  // The marks of a tab a call shares.
+  Expect(Send(R"({"do":"paneArea","x":1010,"y":610})"), "the page's room");
+  Expect(page("pageSharing", song, ",\"on\":true") && Has("\"shared\":true") && Has("\"ringed\":\"" + song + "\"") && (Has("\"ring\":\"#FFCC00\"") || Has("\"ring\":\"#FFD60A\"")), "a shared tab is yellow, and so is its page");
+  Expect(!page("shareInstead", quiet, "") && page("pageSharing", quiet, ",\"on\":false,\"n\":1") && Has("\"instead\":true"), "another can take over");
+  orders.clear();
+  Expect(page("shareInstead", quiet, "") && told("\"do\":\"shareInstead\"") && AnswerTo("shareInstead", quiet, "true") && told("\"title\":"), "the call switches to it");
+  Expect(page("pageSharing", song, ",\"on\":false") && page("pageSharing", quiet, ",\"on\":false") && !Has("\"shared\":true") && !Has("\"instead\":true"), "the call ends");
+  Expect(page("pageCapturing", song, ",\"on\":false") && page("pageAudible", song, ",\"on\":false"), "all quiet");
   Expect(page("pageGone", song, "") && Act(song, "archive") && Act(quiet, "archive"), "all put away");
 }
 
@@ -1947,7 +2128,7 @@ void Dialogs() {
   const auto press = [](int n, const std::string& more = "") { return Send("{\"do\":\"dialog\",\"n\":" + std::to_string(n) + more + "}"); };
   const std::string ask = "{\"do\":\"installAsked\",\"n\":7,\"install\":{\"type\":\"install\",\"name\":\"Buoy\",\"permissions\":[{\"line\":\"Float\",\"details\":[]}],\"extras\":[]}}";
   orders.clear();
-  Expect(!press(0) && Send(ask) && Has("Add the \u201cBuoy\u201d extension to Cra?") && Has("\"held\":true"), "an install is asked in Cra's sheet");
+  Expect(!press(0) && Send(ask) && Has("Add the \u201cBuoy\u201d extension to Yor?") && Has("\"held\":true"), "an install is asked in Cra's sheet");
   Expect(!press(0) && !press(5) && Has("\"dialog\":{"), "which takes no yes at first");
   Expect(!Send(ask), "one at a time: Chromium shows its own for a second");
   Expect(Send("{\"do\":\"perform\",\"title\":\"newTab\"}") && !Has("\"bar\":{"), "and no command runs under it");
@@ -1972,10 +2153,10 @@ void Dialogs() {
   Expect(press(0, ",\"title\":\" Post \"") && In("favorites", "Post"), "with its new name");
   Expect(Send("{\"do\":\"perform\",\"title\":\"favoriteTab\"}") && Act(mail, "archive"), "and put away");
 
-  Expect(Has(R"({"action":"settings","keys":"Ctrl+,","title":"Settings…"})") && Has(R"({"action":"quit","keys":"Ctrl+Q","title":"Quit Cra"})") && Has(R"("title":"Extensions")"), "the app's menu, with its keys");
-  Expect(Send("{\"do\":\"quit\"}") && Has("\"Quit Cra?\"") && press(1), "Quit Cra asks too");
+  Expect(Has(R"({"action":"settings","keys":"Ctrl+,","title":"Settings…"})") && Has(R"({"action":"quit","keys":"Ctrl+Q","title":"Quit Yor"})") && Has(R"("title":"Extensions")"), "the app's menu, with its keys");
+  Expect(Send("{\"do\":\"quit\"}") && Has("\"Quit Yor?\"") && press(1), "Quit Cra asks too");
   orders.clear();
-  Expect(Key('Q', kCtrl, kBefore) == 1 && Has("\"Quit Cra?\"") && press(1) && orders.find("\"do\":\"quit\"") == std::string::npos, "Ctrl+Q asks");
+  Expect(Key('Q', kCtrl, kBefore) == 1 && Has("\"Quit Yor?\"") && press(1) && orders.find("\"do\":\"quit\"") == std::string::npos, "Ctrl+Q asks");
   Expect(Key('Q', kCtrl, kBefore) == 1 && Key('Q', kCtrl | kRepeat, kInterface) == 1 && Has("\"dialog\":{"), "held down it goes on asking");
   Expect(Key('Q', kCtrl, kInterface) == 1 && !Has("\"dialog\":{") && orders.find("\"do\":\"quit\"") != std::string::npos, "and again it quits");
   orders.clear();
@@ -1983,7 +2164,7 @@ void Dialogs() {
   orders.clear();
   Expect(Key('Q', kCtrl, kBefore) == 1 && !Has("\"dialog\":{") && orders.find("\"do\":\"quit\"") != std::string::npos, "nor does it");
   Expect(Send("{\"do\":\"openSettings\",\"title\":\"general\"}") && Send("{\"do\":\"setSetting\",\"title\":\"warnBeforeQuitting\",\"url\":\"on\"}"), "but for Settings");
-  Expect(Send("{\"do\":\"closeSettings\"}") && Key('Q', kCtrl, kBefore) == 1 && Has("\"Quit Cra?\"") && press(1), "which has it back");
+  Expect(Send("{\"do\":\"closeSettings\"}") && Key('Q', kCtrl, kBefore) == 1 && Has("\"Quit Yor?\"") && press(1), "which has it back");
 }
 
 // The first launch, step by step.
@@ -2045,7 +2226,7 @@ void Sync(const std::string& step, const std::string& folder) {
     Expect(Send("{\"do\":\"folderPicked\",\"title\":\"syncExport\",\"path\":\"" + folder + "\"}"), "an export");
     Until([] { return Has("Exported to "); }, "says where it went");
     Expect(Send("{\"do\":\"folderPicked\",\"title\":\"syncImport\",\"path\":\"/nowhere\"}"), "an import of nothing");
-    Until([] { return Has("The folder holds no Cra settings."); }, "says so");
+    Until([] { return Has("The folder holds no Yor settings."); }, "says so");
     Expect(Send("{\"do\":\"closeTab\",\"id\":\"" + IdOf("From the laptop") + "\"}") && !Has("laptop.example"), "a tab closed since");
     Expect(Send("{\"do\":\"folderPicked\",\"title\":\"syncImport\",\"path\":\"" + folder + "\"}"), "an import of the export");
     Until([] { return Has("Import these settings?"); }, "asks first");
@@ -2075,14 +2256,14 @@ void Texts(bool french) {
 // Updates (docs/desktop-updates.md), on releases of the test's own server signed with keys made for the run (make_update.py).
 void Update(const std::string& what) {
   if (what == "after") {
-    Expect(Has("\"title\":\"Cra updated!\""), "the new version says so");
+    Expect(Has("\"title\":\"Yor updated!\""), "the new version says so");
     Expect(Send("{\"do\":\"update\",\"title\":\"banner\"}") && Has("/tag/desktop-v0.1.0-alpha.3"), "and its card opens its page");
-    Expect(!Has("Cra updated!"), "once");
+    Expect(!Has("Yor updated!"), "once");
     Expect(Send("{\"do\":\"perform\",\"title\":\"checkForUpdates\"}") && Has("Checking for updates"), "Check for Updates… shows its window at once");
     Until([] { return Has("Your browser is up to date"); }, "nothing newer");
     Expect(Send("{\"do\":\"update\",\"title\":\"later\"}") && !Has("Your browser is up to date"), "closed");
-    Expect(Send("{\"do\":\"openSettings\",\"title\":\"about\"}") && Has("Cra 0.1.0-alpha.3") && Has("Last checked today at"), "Settings says which version and when it looked");
-    Expect(Send("{\"do\":\"setSetting\",\"title\":\"updates\",\"url\":\"off\"}") && Has("Cra looks for a version only when"), "and turns it off");
+    Expect(Send("{\"do\":\"openSettings\",\"title\":\"about\"}") && Has("Yor 0.1.0-alpha.3") && Has("Last checked today at"), "Settings says which version and when it looked");
+    Expect(Send("{\"do\":\"setSetting\",\"title\":\"updates\",\"url\":\"off\"}") && Has("Yor looks for a version only when"), "and turns it off");
     Expect(!Send("{\"do\":\"setSetting\",\"title\":\"updates\",\"url\":\"never\"}"), "to what there is");
     return;
   }
@@ -2092,16 +2273,47 @@ void Update(const std::string& what) {
     return;
   }
   if (what == "package") {
-    Until([] { return Has("New Cra Version Available"); }, "a package is told");
-    Expect(Send("{\"do\":\"update\",\"title\":\"banner\"}") && Has("update Cra the way you installed it"), "how to update");
+    Until([] { return Has("New Yor Version Available"); }, "a package is told");
+    Expect(Send("{\"do\":\"update\",\"title\":\"banner\"}") && Has("update Yor the way you installed it"), "how to update");
     Expect(!Send("{\"do\":\"update\",\"title\":\"download\"}"), "and downloads nothing");
-    Expect(Send("{\"do\":\"update\",\"title\":\"page\"}") && Has("/tag/desktop-v0.1.0-alpha.3") && !Has("update Cra the way"), "its page opens");
+    Expect(Send("{\"do\":\"update\",\"title\":\"page\"}") && Has("/tag/desktop-v0.1.0-alpha.3") && !Has("update Yor the way"), "its page opens");
+    return;
+  }
+  if (what == "deb") {
+    Until([] { return Has("New Yor Version Available"); }, "a package of ours is told");
+    Expect(Send("{\"do\":\"update\",\"title\":\"banner\"}") && Has("Would you like to download v0.1.0-alpha.3 now?"), "and offered");
+    for (int i = 0; i < 5; ++i) Settle();
+    Expect(!Has("An update is ready!"), "never downloaded by itself");
+    Expect(Send("{\"do\":\"update\",\"title\":\"download\"}"), "a click downloads it");
+    Until([] { return Has("Your computer asks for your password"); }, "checked, it says what comes");
+    orders.clear();
+    Expect(Send("{\"do\":\"update\",\"title\":\"restart\"}") && Has("Installing update…"), "the system asks for the password");
+    Until([] { return Has("Your computer asks for your password"); }, "its question closed, the update is still there");
+    Expect(orders.find("\"do\":\"quit\"") == std::string::npos, "and Cra too");
+    Expect(Send("{\"do\":\"update\",\"title\":\"restart\"}"), "again");
+    Until([] { return orders.find("\"do\":\"quit\"") != std::string::npos; }, "installed, Cra restarts");
+    return;
+  }
+  if (what == "away") {
+    // Its download breaks twice: 2 and 10 seconds are waited.
+    for (const time_t end = time(nullptr) + 30; !Has("An update is ready!") && time(nullptr) < end;) Settle();
+    Until([] { return Has("An update is ready!"); }, "an update waits");
+    Until([] { return orders.find("\"do\":\"idle\"") != std::string::npos; }, "the engine is asked how long nothing was touched");
+    orders.clear();
+    const auto quits = [] { return orders.find("\"do\":\"quit\"") != std::string::npos; };
+    Expect(Send("{\"do\":\"system\",\"title\":\"idle\",\"n\":0}") && !quits(), "someone is there");
+    Expect(Send("{\"do\":\"system\",\"title\":\"idle\",\"n\":60,\"on\":true}") && !quits(), "an installed site's window is open");
+    Expect(Send("{\"do\":\"openTab\",\"url\":\"https://example.com/plays\",\"title\":\"Plays\"}"), "a tab");
+    const std::string plays = IdOf("Plays");
+    Expect(Send("{\"do\":\"pageAudible\",\"id\":\"" + plays + "\",\"on\":true}") && Send("{\"do\":\"system\",\"title\":\"idle\",\"n\":60}") && !quits(), "a page plays");
+    Expect(Send("{\"do\":\"pageAudible\",\"id\":\"" + plays + "\",\"on\":false}"), "it stops");
+    Until([&] { return Send("{\"do\":\"system\",\"title\":\"idle\",\"n\":60}") && quits(); }, "nobody there, Cra restarts by itself");
     return;
   }
   if (what != "good") {
     Until([] { return Has("The update wasn’t installed"); }, "a refused update is told");
     Expect(Send("{\"do\":\"update\",\"title\":\"banner\"}"), "and why");
-    Expect(Has(what == "unsigned" ? "This update isn’t signed" : what == "forged" ? "signature isn’t Cra’s" : what == "old" ? "signature is another version’s" : "isn’t the file that was signed"), "the reason");
+    Expect(Has(what == "unsigned" ? "This update isn’t signed" : what == "forged" ? "signature isn’t Yor’s" : what == "old" ? "signature is another version’s" : "isn’t the file that was signed"), "the reason");
     Expect(!Send("{\"do\":\"update\",\"title\":\"restart\"}"), "it can't be installed");
     return;
   }
@@ -2115,17 +2327,30 @@ void Update(const std::string& what) {
 #include "reading_checks.inc"
 #include "extension_checks.inc"
 #include "developer_checks.inc"
+#include "agents_checks.inc"
 #include "container_checks.inc"
+#include "follow_checks.inc"
+#include "address_checks.inc"
+#include "system_checks.inc"
 
 int main(int argc, char** argv) {
   const std::string mode = argc > 1 ? argv[1] : "";
 #ifdef _WIN32
   if (mode == "protect" && argc > 2) return Protect(argv[2]);
   if (mode == "trust" && argc > 2) return Trust(argv[2]);
+  // An agent: a program of Windows' that starts yor-mcp, with its own input and output.
+  if (mode == "start" && argc > 2) return static_cast<int>(_spawnv(_P_WAIT, argv[2], argv + 2));
+#endif
+#ifndef _WIN32
+  if (mode == "moved" && argc > 2) {
+    const int left = Moved(argv[2]);
+    std::printf("shell_test moved %s: ok\n", argv[2]);
+    return left;
+  }
 #endif
   const bool syncs = mode.starts_with("sync-") && argc > 2;
-  Expect(syncs || mode == "update" || (mode == "plugins" && argc > 2) || mode == "sidebar" || mode == "easels" || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || mode == "sleep" || (mode == "places" && argc > 2) || mode == "onboarding" || mode == "french" || mode == "other",
-         "usage: shell_test make|check|live|live-again|archive|import|kept|sleep|sidebar|easels|reading|places <ids>|onboarding|french|other");
+  Expect(syncs || mode == "update" || (mode == "plugins" && argc > 2) || mode == "sidebar" || mode == "easels" || mode.starts_with("translate") || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || (mode == "agents" && argc > 2) || mode == "system" || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || mode == "sleep" || (mode == "places" && argc > 2) || mode == "onboarding" || mode == "panels" || mode == "french" || mode == "other",
+         "usage: shell_test make|check|live|live-again|archive|import|kept|sleep|sidebar|easels|translate|translate-again|reading|places <ids>|onboarding|french|other");
   if (mode == "sidebar") std::ofstream(std::string(getenv("CRA_DATA_DIR")) + "/quick-action-scripts.json") << R"({"hop": "return 'https://example.org/hop/' + args[0];"})";
   Expect(!Send("{\"do\":\"reopenTab\"}"), "no command before the start");
   if (mode == "french" || mode == "other") {
@@ -2164,29 +2389,41 @@ int main(int argc, char** argv) {
     std::printf("shell_test plugins: ok\n");
     return 0;
   }
-  if (syncs || mode == "sidebar" || mode == "easels" || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || mode == "import" || mode == "kept" || mode == "sleep" || mode == "places" || mode == "onboarding") {
+  if (syncs || mode == "sidebar" || mode == "easels" || mode.starts_with("translate") || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || mode == "agents" || mode == "system" || mode == "import" || mode == "kept" || mode == "sleep" || mode == "places" || mode == "onboarding" || mode == "panels") {
     if (syncs) {
       Sync(mode, argv[2]);
     } else if (mode == "sidebar") {
       Sidebar();
       Addresses();
       Commands();
+      OwnAddresses();
     } else if (mode == "reading") {
       Reading();
+      Follow();
     } else if (mode == "developer") {
       DeveloperMode();
+    } else if (mode == "system") {
+      System();
     } else if (mode == "containers") {
       Containers();
+    } else if (mode == "agents") {
+      Agents(argv[2]);
     } else if (mode == "extensions") {
       Extensions();
     } else if (mode == "easels") {
       Easels();
+    } else if (mode == "translate") {
+      Translate();
+    } else if (mode == "translate-again") {
+      TranslateAgain();
     } else if (mode == "import") {
       Import();
     } else if (mode == "kept") {
       Kept();
     } else if (mode == "sleep") {
       TabSleep();
+    } else if (mode == "panels") {
+      PanelWindows();
     } else if (mode == "places") {
       Places({argv + 2, argv + argc}, getenv("CRA_IMPORT_HOME"));
     } else {

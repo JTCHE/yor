@@ -7,19 +7,23 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 // The Mac's hooks, for its patches that are taken whole.
 #include "chrome/browser/cra_engine_hooks.h"
 #include "ui/base/window_open_disposition.h"
+#include "url/gurl.h"
 
 class BrowserViewLayout;
 class BrowserViewLayoutDelegate;
 class BrowserWindowInterface;
 class ChromeBrowserMainExtraParts;
 struct BrowserViewLayoutViews;
-class GURL;
 namespace aura {
 class Window;
+}
+namespace base {
+class CommandLine;
 }
 namespace content {
 struct ContextMenuParams;
@@ -57,6 +61,13 @@ class WebContentsModalDialogHost;
 
 namespace cra_desktop {
 
+// The links the system hands the app, which open in it and not in another program (desktop/windows/registration.py and
+// desktop/linux/yor.desktop register the same): yor:, a Boost's or an easel's, which are Cra's on the Mac too, and a page's in a
+// named container.
+inline bool IsOwnLink(const GURL& url) {
+  return url.SchemeIs("yor") || url.SchemeIs("cra-boost") || url.SchemeIs("cra-easel") || url.SchemeIs("ext+container");
+}
+
 // Cra's part of the browser process's start, after Chrome's own.
 inline std::unique_ptr<ChromeBrowserMainExtraParts> (*g_make_parts)() = nullptr;
 
@@ -80,6 +91,9 @@ inline bool (*g_key_waits)(BrowserWindowInterface* browser) = nullptr;
 inline int (*g_hit_test)(views::View* browser_view, const gfx::Point& point) = nullptr;
 // How many pixels at the top of a window of Cra's resize it, on its buttons and beside them (Windows). Set with g_draws_buttons.
 inline int (*g_top_edge)(bool on_button) = nullptr;
+
+// Whether the window of `frame` lets the desktop show through it (Glass): its frame then paints no ground of its own.
+inline bool (*g_clear_frame)(const views::View* frame) = nullptr;
 
 // Where an extension's popup of this window opens: `anchor`'s place, from its top right corner (under the button that was
 // pressed) or its top left. Null: Chrome's own button.
@@ -106,6 +120,21 @@ inline bool (*g_download_opens)(content::WebContents* source, const GURL& url) =
 
 // Another program opened `url` with the browser, which runs. True: Cra opened it.
 inline bool (*g_outside_link)(const GURL& url) = nullptr;
+
+// Cra was started while it runs, by its icon's menu. True: Cra did what the command line says.
+inline bool (*g_launch)(const base::CommandLine& line) = nullptr;
+
+// Rows for the menu of Cra's icon in Windows' taskbar, below Chrome's New Window and New Incognito Window: each starts Cra with the
+// switch `name`=`value`. Called on the jump list's own thread.
+struct JumpItem {
+  std::u16string title;
+  std::string name;
+  std::string value;
+};
+inline std::vector<JumpItem> (*g_jump_items)() = nullptr;
+
+// "Open Link in New Tab" in a page's menu goes to the tab (Settings > Tabs).
+inline bool g_links_in_front = false;
 
 // An address no page can show, on its way to the system's programs: `from_page` for a page's own, `user_gesture` when it was
 // clicked. True: it was Cra's.
@@ -140,6 +169,9 @@ inline void (*g_devtools_shown)(content::WebContents* frontend) = nullptr;
 // Where a new window goes; false: where Chrome puts it.
 inline bool (*g_window_place)(const BrowserWindowInterface* browser, gfx::Rect* bounds) = nullptr;
 
+// Whether a new window opens put away: an agent wanted the browser, not the person.
+inline bool (*g_starts_away)() = nullptr;
+
 // The window was asked to close, before its pages are.
 inline void (*g_window_closing)(BrowserWindowInterface* browser) = nullptr;
 
@@ -163,6 +195,9 @@ inline bool (*g_target_url)(content::WebContents* source, const GURL& url) = nul
 // A page wants another program, whose name is `program`. True: Cra asks.
 inline bool (*g_open_app)(content::WebContents* contents, const GURL& url, const std::optional<url::Origin>& origin,
                           content::WeakDocumentPtr document, const std::u16string& program) = nullptr;
+
+// A page was zoomed, by a shortcut or by Ctrl and the wheel.
+inline void (*g_zoomed)(content::WebContents* contents) = nullptr;
 
 // Whether the window is Cra's: Chrome's zoom bubble stays away.
 inline bool (*g_is_cra)(const BrowserWindowInterface* browser) = nullptr;
@@ -192,6 +227,10 @@ inline void (*g_password_prompt_closes)(content::WebContents* contents) = nullpt
 inline constexpr int kMenuOpenLinkSplitView = 56701;
 inline constexpr int kMenuOpenLinkLittleWindow = 56702;
 inline constexpr int kMenuCaptureImage = 56703;
+inline constexpr int kMenuTranslatePage = 56704;
+inline constexpr int kMenuTranslateSelection = 56705;
+// Whether it comes up at all: not for an agent's click.
+inline bool (*g_menu_comes_up)(content::WebContents* contents) = nullptr;
 inline void (*g_page_menu_built)(content::WebContents* contents, const content::ContextMenuParams& params, ui::SimpleMenuModel* model) = nullptr;
 inline bool (*g_page_menu_command)(content::WebContents* contents, const content::ContextMenuParams& params, int command) = nullptr;
 

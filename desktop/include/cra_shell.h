@@ -19,6 +19,11 @@ int cra_shell_start(CraShellListener listener, void* context);
 // speaks. Writes at most `size` bytes with the NUL and returns 1, or 0 to leave it to Chromium. May come before cra_shell_start.
 int cra_shell_locale(char* out, int size);
 
+// The engine's folder for profiles, "Chromium" in the person's own (Linux: CRA_DATA_DIR isn't looked at). Cra's folders become Yor's
+// first when they can (CraCore's DesktopDataFolders), so it comes before every other call. Writes at most `size` bytes with the NUL and
+// returns 1, or 0 when it doesn't fit, and on Windows, where yor.exe has chosen by then (yor_data_folder.h).
+int cra_shell_profile(char* out, int size);
+
 // `english`, a text of the engine's own (Text("…") in engine/chromium/cra_desktop), in Cra's language; itself when it has none.
 // Valid until the next call.
 const char* cra_shell_text(const char* english);
@@ -48,6 +53,10 @@ int cra_shell_key(const char* window, int code, int modifiers, int phase);
 
 // Runs the shell's timers and queued work that are due. Returns the seconds until the next call is needed.
 double cra_shell_pump(void);
+
+// The whole run of yor-mcp (desktop/mcp/yor_mcp.c), the program agents start, with its own words. It ends the program, or gives the
+// status to end it with. Nothing else of this file is called there.
+int cra_shell_agent(int count, const char* const* words);
 
 // Writes what is still unsaved. Call before the process ends.
 void cra_shell_stop(void);

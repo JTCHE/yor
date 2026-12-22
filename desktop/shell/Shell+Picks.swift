@@ -188,8 +188,12 @@ extension Shell {
 
     /// In the order that keeps theirs; the open tab takes the window along.
     func move(_ ids: [UUID], toSpace space: UUID) {
-        for id in PickedTabsMenu.moveOrder(ids.map { ($0, store.isPinned($0)) }) { store.moveTab(id, toSpace: space, window: window) }
-        clearPicks()
+        moving(ids, toSpace: space) { [weak self, store] in
+            guard let self else { return false }
+            for id in PickedTabsMenu.moveOrder(ids.map { ($0, store.isPinned($0)) }) { store.moveTab(id, toSpace: space, window: window) }
+            clearPicks()
+            return true
+        }
     }
 
     /// New Space… in Move to ▸: they go into it once it is made (MainWindowController.newSpaceWith).

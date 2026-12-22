@@ -6,7 +6,7 @@ import { existsProfile, go, page, pages, picture, sleep, start, test, until } fr
 
 pages["/mine"] = `<title>Mine</title><h1>Mine</h1>`;
 pages["/office"] = `<title>Office page</title><h1>Office</h1>`;
-const running = () => readdirSync("/proc").filter((pid) => { try { return /^\d+$/.test(pid) && /(^|[\\/])chrome(\.exe)?$/.test(readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0")[0]); } catch { return false; } });
+const running = () => readdirSync("/proc").filter((pid) => { try { return /^\d+$/.test(pid) && /(^|[\\/])(?:chrome|yor)(\.exe)?$/.test(readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0")[0]); } catch { return false; } });
 // What a person sees: windows of some size on the screen.
 const windows = () => {
   let ids = [];
@@ -25,7 +25,7 @@ test("crash_profiles_test", async () => {
   await go(ui, "/mine");
   await page("/mine");
   const before = windows();
-  if (before.length !== 1 || !/ - Cra$/.test(before[0].name)) throw new Error(`not one window of Cra's: ${JSON.stringify(before)}`);
+  if (before.length !== 1 || !/ - Yor$/.test(before[0].name)) throw new Error(`not one window of Cra's: ${JSON.stringify(before)}`);
   await send(ui, { do: "createSpace", title: "Work", emoji: "💼" });
   await until("a second space", () => ui.eval(`document.querySelector("h1").textContent.includes("Work")`));
   await send(ui, { do: "perform", title: "newProfile" });

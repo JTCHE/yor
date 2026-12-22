@@ -114,37 +114,49 @@ public struct DesktopCapture: Equatable, Sendable {
 
     private static func object(_ json: String) -> [String: Any]? { (try? JSONSerialization.jsonObject(with: Data(json.utf8))) as? [String: Any] }
 
-    /// The wheel over the mode scrolls what is under it on the page, as a wheel there would. All in the page's pixels.
-    public static func scrollScript(x: CGFloat, y: CGFloat, dx: CGFloat, dy: CGFloat) -> String {
-        """
-        (() => {
-          const vv = visualViewport, dpr = devicePixelRatio, k = vv.scale;
-          const px = \(Double(x)) / dpr / k + vv.offsetLeft, py = \(Double(y)) / dpr / k + vv.offsetTop;
-          const by = {left: \(Double(dx)) / dpr / k, top: \(Double(dy)) / dpr / k, behavior: 'instant'};
-          let el = document.elementFromPoint(px, py);
-          for (let i = 0; el && el.shadowRoot && i < 16; i++) {
-            const inner = el.shadowRoot.elementFromPoint(px, py);
-            if (!inner || inner === el) break;
-            el = inner;
-          }
-          const scrolls = o => o === 'auto' || o === 'scroll';
-          for (; el && el !== document.body && el !== document.documentElement; el = el.parentElement || (el.getRootNode() || {}).host) {
-            const s = getComputedStyle(el), left = el.scrollLeft, top = el.scrollTop;
-            if (!scrolls(s.overflowX) && !scrolls(s.overflowY)) continue;
-            el.scrollBy(by);
-            if (el.scrollLeft !== left || el.scrollTop !== top) return true;
-          }
-          scrollBy(by);
-          return true;
-        })()
-        """
-    }
-
     // MARK: What becomes of it
 
-    /// CaptureMenuLayout's rows that there are here: no Messages, and no easels or editor yet.
-    public static var rows: [[CaptureMenuLayout.Row]] {
-        CaptureMenuLayout.sections(easels: []).map { $0.filter { [.copy, .save, .retake].contains($0.item) } }.filter { !$0.isEmpty }
+    /// CaptureMenuLayout's rows that there are here: no Messages. Every easel: the interface shows those that fit, as `shown` does.
+    public static func rows(easels: [CaptureMenuLayout.Destination] = []) -> [[CaptureMenuLayout.Row]] {
+        var sections = CaptureMenuLayout.sections(easels: [])
+        sections[0].removeAll { $0.item == .message }
+        sections[sections.count - 1] += easels.map { .init(.easel($0.id), $0.title.isEmpty ? L10n.tr("Untitled Easel") : $0.title) }
+        return sections
+    }
+
+    /// CaptureMenuLayout.sections without Messages, whose place an easel may take.
+    static func shown(easels: [CaptureMenuLayout.Destination], filter: String, maxHeight: CGFloat) -> [[CaptureMenuLayout.Row]] {
+        let messages = CaptureMenuLayout.sections(easels: [], filter: filter).first?.contains { $0.item == .message } == true
+        return CaptureMenuLayout.sections(easels: easels, filter: filter, maxHeight: maxHeight + (messages ? CaptureMenuLayout.rowHeight : 0))
+            .map { $0.filter { $0.item != .message } }.filter { !$0.isEmpty }
+    }
+
+    // MARK: Onto an easel (MainWindowController.captureSource)
+
+    /// What the page says of its scroll and its size, as JSON.
+    public static let sourceScript = "JSON.stringify([scrollX, scrollY, innerWidth, innerHeight])"
+
+    /// Where `rect` of the picture came from, for an easel's card: with the page's `answer` it can go live. Nil: not a page of the web.
+    public static func source(url: String, title: String, answer: String, rect: CGRect, of size: CGSize) -> Easel.Capture? {
+        guard Easel.webAddress(url) != nil else { return nil }
+        var capture = Easel.Capture(url: url, title: title.isEmpty ? nil : title, image: "", captured: Date())
+        let v = ((try? JSONSerialization.jsonObject(with: Data(answer.utf8))) as? [Any])?.compactMap { ($0 as? NSNumber)?.doubleValue } ?? []
+        guard v.count == 4, v.allSatisfy(\.isFinite), v[2] > 0, v[3] > 0, size.width > 0, rect.width > 0, rect.height > 0 else { return capture }
+        let k = v[2] / Double(size.width)
+        (capture.viewport, capture.scroll) = (.init(v[2], v[3]), .init(v[0], v[1]))
+        capture.area = .init(x: Double(rect.minX) * k, y: Double(rect.minY) * k, width: Double(rect.width) * k, height: Double(rect.height) * k)
+        return capture
+    }
+
+    /// EaselFiles.captureItem: the capture kept as `file`, at its size on the page, 640 points at most: under the title of a new
+    /// easel, else below what `easel` holds.
+    public static func item(_ file: String, width: Double, height: Double, source: Easel.Capture?, on easel: Easel?) -> Easel.Item {
+        let bottom = easel.map { ($0.items.map { $0.frame.y + $0.frame.height }.max() ?? 160) + 40 } ?? 160
+        let size = source?.area.map { ($0.width, $0.height) } ?? (width, height), k = min(1, 640 / max(size.0, size.1, 1))
+        let frame = Easel.Rect(x: 120, y: bottom, width: size.0 * k, height: size.1 * k)
+        guard var capture = source else { return .init(kind: .image(file: file), frame: frame) }
+        capture.image = file
+        return .init(kind: .capture(capture), frame: frame)
     }
 
     /// PageCommands.captureFileName.
@@ -153,14 +165,16 @@ public struct DesktopCapture: Equatable, Sendable {
         f.locale = Locale(identifier: "en_US_POSIX")
         f.timeZone = zone
         f.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
-        return "Cra Capture \(f.string(from: date)).png"
+        return "Yor Capture \(f.string(from: date)).png"
     }
 
     // MARK: What the interface draws, as `desktop/ui/src/capture.json`
 
     struct Look: Encodable {
         struct Tones: Encodable { var fill, text, icon, divider, field, prompt, hover, hoverText: String }
-        struct Menu: Encodable { var width, fieldTop, fieldHeight, fieldInset, fieldGap, row, sectionGap, bottom, gap, liftedGap, margin: Double }
+        struct Menu: Encodable { var width, fieldTop, fieldHeight, fieldInset, fieldGap, row, sectionGap, bottom, gap, liftedGap, margin: Double; var easels: Int }
+        /// Edit's card and its spring (CaptureEditorLayout, CaptureEditorMotion), and a text's band (Easel.CaptureText).
+        struct Editor: Encodable { var veil, radius, inset, margin, bar, barHeight, stiffness, friction, seconds, text, padding, corner, placeholder: Double }
         struct Portrait: Encodable {
             var canvas, page, margin, frame, rim, frameRadius, pageRadius, mark, frameAlpha, rimAlpha, markAlpha, angle: Double
             var stops: [String]
@@ -171,6 +185,7 @@ public struct DesktopCapture: Equatable, Sendable {
         var light, dark: Tones
         var menu: Menu
         var portrait: Portrait
+        var editor: Editor
     }
 
     public static var json: String {
@@ -188,16 +203,21 @@ public struct DesktopCapture: Equatable, Sendable {
         func box(_ r: CGRect) -> [Double] { [r.minX, r.minY, r.width, r.height].map(Double.init) }
         func box(_ s: CGSize) -> [Double] { [s.width, s.height].map(Double.init) }
         typealias O = P.Popover
+        typealias E = CaptureEditorLayout
+        typealias T = Easel.CaptureText
         return encoded(Look(
             dragThreshold: Double(C.dragThreshold), minimum: Double(C.minimumSize), clearance: Double(C.elementClearance), ring: Double(C.lensRing), radius: Double(C.lensInnerRadius),
             light: tones(false), dark: tones(true),
             menu: .init(width: Double(M.width), fieldTop: Double(M.fieldTop), fieldHeight: Double(M.fieldHeight), fieldInset: Double(M.fieldInset), fieldGap: Double(M.fieldGap), row: Double(M.rowHeight),
-                        sectionGap: Double(M.sectionGap), bottom: Double(M.bottom), gap: Double(C.menuGap), liftedGap: Double(C.liftedMenuGap), margin: Double(C.menuMargin)),
+                        sectionGap: Double(M.sectionGap), bottom: Double(M.bottom), gap: Double(C.menuGap), liftedGap: Double(C.liftedMenuGap), margin: Double(C.menuMargin), easels: M.easelLimit),
             portrait: .init(canvas: Double(P.canvasWidth), page: Double(P.pageWidth), margin: Double(P.margin), frame: Double(P.frameWidth), rim: Double(P.rimWidth), frameRadius: Double(P.frameRadius),
                             pageRadius: Double(P.pageRadius), mark: Double(P.watermarkHeight), frameAlpha: Double(P.frameAlpha), rimAlpha: Double(P.rimAlpha), markAlpha: Double(P.watermarkAlpha), angle: P.gradientAngle,
                             stops: P.sliderStops.map(DesktopPortrait.css), size: box(O.size), button: box(O.button), preview: box(O.preview), toggle: box(O.watermarkSwitch), slider: box(O.slider),
                             previewPage: box(O.previewPage), previewRadius: Double(O.previewRadius), middle: Double(O.choiceMidY), website: Double(O.websiteDotX), dot: Double(O.dot), ring: Double(O.ring),
-                            knob: Double(O.knob), previewFrame: Double(O.previewFrame))))
+                            knob: Double(O.knob), previewFrame: Double(O.previewFrame)),
+            editor: .init(veil: Double(E.veil), radius: Double(E.cornerRadius), inset: Double(E.toolbarInset), margin: Double(E.margin), bar: Double(E.toolbarWidth), barHeight: Double(EaselToolbarLayout.height),
+                          stiffness: CaptureEditorMotion.stiffness, friction: CaptureEditorMotion.friction, seconds: CaptureEditorMotion.duration,
+                          text: T.size, padding: Double(T.padding), corner: Double(T.cornerRadius), placeholder: Double(T.placeholderOpacity))))
     }
 
     /// ContentCapture's and PortraitCapture's own answers, which the interface's tests compare its to.
@@ -207,7 +227,13 @@ public struct DesktopCapture: Equatable, Sendable {
             struct Lifted: Encodable { var image, menu, bounds, at, menuAt: [Double] }
             struct Pixels: Encodable { var rect, page, image, at: [Double] }
             struct Framed: Encodable { var page, canvas, at, mark, preview: [Double]; var aspect: Double }
-            var beside: [Beside], lifted: [Lifted], pixels: [Pixels], framed: [Framed]
+            struct Menu: Encodable { var easels: [String]; var typed: String; var room: Double; var shows: [[String]] }
+            struct Card: Encodable { var picture, page, at: [Double] }
+            /// Each corner: its place and how round it is.
+            struct Band: Encodable { var lines: [[Double]]; var outlines: [[[Double]]] }
+            var beside: [Beside], lifted: [Lifted], pixels: [Pixels], framed: [Framed], menus: [Menu], cards: [Card], bands: [Band]
+            /// How far along the card is, by the time.
+            var spring: [[Double]]
         }
         func box(_ r: CGRect) -> [Double] { [r.minX, r.minY, r.width, r.height].map(Double.init) }
         func box(_ s: CGSize) -> [Double] { [s.width, s.height].map(Double.init) }
@@ -227,7 +253,19 @@ public struct DesktopCapture: Equatable, Sendable {
             framed: framed.map {
                 let l = PortraitCapture.layout(page: $0, watermarkAspect: 7.5)
                 return .init(page: box($0), canvas: box(l.canvas), at: box(l.page), mark: l.watermark.map(box) ?? [], preview: box(PortraitCapture.Popover.pageRect(for: $0)), aspect: 7.5)
-            }))
+            },
+            menus: [("", 2000), ("", 460), ("", 300), ("e", 2000), ("ides", 2000), ("9", 60)].map { typed, room in
+                let easels = (1...10).map { CaptureMenuLayout.Destination(id: UUID(), title: "Ideas \($0)") }
+                return .init(easels: easels.map(\.title), typed: typed, room: room, shows: shown(easels: easels, filter: typed, maxHeight: room).map { $0.map(\.title) })
+            },
+            cards: [CGSize(width: 400, height: 301), CGSize(width: 1800, height: 500), CGSize(width: 30, height: 20), CGSize(width: 700, height: 2400)].map {
+                .init(picture: box($0), page: box(page.size), at: box(CaptureEditorLayout.card(pixels: $0, in: page.size)))
+            },
+            bands: [[(20, 100)], [(30, 80), (10, 120)], [(10, 120), (30, 80), (30.4, 79.4)], [(10, 60), (0, 0), (12, 50)], [(20, 60), (16, 68)]].map { (rows: [(Double, Double)]) in
+                let lines = rows.enumerated().map { CGRect(x: $1.0, y: Double($0) * 29, width: $1.1, height: 29) }
+                return .init(lines: lines.map(box), outlines: Easel.CaptureText.outlines(lines).map { $0.map { [Double($0.at.x), Double($0.at.y), Double($0.radius)] } })
+            },
+            spring: [0, 0.03, 0.09, 0.15, 0.27, 0.5].map { [$0, CaptureEditorMotion.progress(at: $0)] }))
     }
 
     private static func encoded(_ value: some Encodable) -> String {

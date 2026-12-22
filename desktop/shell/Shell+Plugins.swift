@@ -20,7 +20,7 @@ struct PluginsState: Encodable, Equatable {
 
 extension Shell {
     private var plugins: LiveFolderPluginStore { .shared }
-    static var addsPlugins: Bool { Bundle.main.executableURL.map { LiveFolderPluginProcess.runsApart($0.deletingLastPathComponent().appendingPathComponent("CraPluginHost")) } ?? false }
+    static var addsPlugins: Bool { Bundle.main.executableURL.map { LiveFolderPluginProcess.runsApart($0.deletingLastPathComponent().appendingPathComponent("YorPluginHost")) } ?? false }
 
     var pluginsState: PluginsState? {
         guard settingsPage == .extensions else { return nil }

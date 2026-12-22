@@ -119,7 +119,7 @@ extension Shell {
     var panesState: PanesState? {
         guard let split, let selected = store.selectedTabID, !homeShown || split.drop != nil else { return nil }
         let several = split.ids.count > 1
-        guard several || hasBar(store.item(selected)) || split.drop != nil else { return nil }
+        guard several || hasBar(store.item(selected)) || split.drop != nil || sharing != nil else { return nil }
         let frames = split.frames, theme = store.focusedSpace.theme.resolved(systemDark: shownDark)
         let dark = SplitPaneLook.glowSpaceIsDark(shown: theme)
         let pins = extensions.tiles.filter(\.pinned), pinned = pins.map(\.id)
@@ -137,8 +137,8 @@ extension Shell {
                          floats: floatsWindowBar && !isDeveloper(item) && !isEasel(id) ? true : nil,
                          options: several ? options(of: id) : [])
         }, pins: pins, dividers: split.dividers, pill: SplitPaneLook.pillWhite(darkSpace: dark, hovered: false), pillHover: SplitPaneLook.pillWhite(darkSpace: dark, hovered: true),
-           ring: several || replaces != nil ? DesktopPalette.hex(store.focusedSpace.theme.shadedDark) : nil,
-           ringed: replaces ?? (several ? selected : nil),
+           ring: sharing != nil ? TabSharing.css(dark: systemDark) : several || replaces != nil ? DesktopPalette.hex(store.focusedSpace.theme.shadedDark) : nil,
+           ringed: sharing ?? replaces ?? (several ? selected : nil),
            glow: SplitPaneLook.glow(panes: split.ids.count, focused: true, fullscreen: false, darkSpace: dark) != nil, region: region, replaces: replaces)
     }
 
@@ -152,7 +152,7 @@ extension Shell {
                               loading: nav.loading, pinned: pinned,
                               address: easel ? .init(host: host) : ToolbarAddressText.make(url: url, host: host, showsFullURL: store.settings.toolbarShowsFullURL),
                               colour: easel ? EaselTones(dark: shownDark).barColor : ToolbarColor.hex(reported: nav.colour, remembered: item.tab?.themeColor),
-                              reader: shared.reader.button(item.id).shown(store.settings.showReaderButton))
+                              reader: shared.reader.button(item.id).shown(store.settings.showReaderButton), translate: easel ? nil : translateButton(item.id))
     }
 
     /// PaneToolbarView.splitMenu.
@@ -201,7 +201,11 @@ extension Shell {
         case .paneDrop:
             defer { paneDrop = nil }
             guard let id = command.id, let split, let target = paneDrop else { return false }
-            return SplitDropEdit.drop(.tab(id), at: target, panes: split.ids, splitOrientation: split.data.orientation, store: store, window: nil) != nil
+            // A tab of another space, on another profile, loads its page anew here.
+            return moving([id], toSpace: store.focusedSpaceID) { [weak self] in
+                guard let self else { return false }
+                return SplitDropEdit.drop(.tab(id), at: target, panes: split.ids, splitOrientation: split.data.orientation, store: store, window: window) != nil
+            }
         // The pane `id` dragged by its bar to (`x`, `y`).
         case .paneMove:
             guard let id = command.id, let split, split.ids.contains(id), let x = command.x, let y = command.y else { return false }
@@ -261,6 +265,7 @@ extension Shell {
         case "editURL", "copyURL", "addSplitView", "toggleSidebar", "capturePage", "captureFullPage", "manageExtensions", "toggleToolbar": perform(name)
         case "sites": (siteControls, developerExtensions) = (true, false)
         case "reader": perform("readerMode")
+        case "translate": showTranslate(id, field: false)
         case "extension" where parts.count == 2: shared.publish(); order("runExtension", text: parts[1])
         case "close": closePane(id)
         case "separate": separate(id)

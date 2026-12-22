@@ -15,11 +15,11 @@ struct Bundle: Sendable {
     private static let folder: String = {
         if let set = ProcessInfo.processInfo.environment["CRA_RESOURCES"], !set.isEmpty { return set }
         #if os(Windows)
-        return WindowsModule.path(of: "CraShell.dll").map { URL(fileURLWithPath: $0).deletingLastPathComponent().path } ?? "."
+        return WindowsModule.path(of: "YorShell.dll").map { URL(fileURLWithPath: $0).deletingLastPathComponent().path } ?? "."
         #else
         // Glibc's module leaves dladdr out.
         let maps = (try? String(contentsOfFile: "/proc/self/maps", encoding: .utf8)) ?? ""
-        let name = maps.split(separator: "\n").first { $0.hasSuffix("/libCraShell.so") }.flatMap { line in line.firstIndex(of: "/").map { String(line[$0...]) } }
+        let name = maps.split(separator: "\n").first { $0.hasSuffix("/libYorShell.so") }.flatMap { line in line.firstIndex(of: "/").map { String(line[$0...]) } }
         return name.map { URL(fileURLWithPath: $0).deletingLastPathComponent().path } ?? "."
         #endif
     }()
@@ -102,6 +102,8 @@ final class WebKitBrowser: CraBrowser {}
 final class NativePage: CraBrowser {}
 enum PageEngines {
     @MainActor static func engine(of browser: CraBrowser) -> PageEngine { .chromium }
+    @MainActor static func engine(for url: String, tab: UUID?) -> PageEngine { .chromium }
+    @MainActor static func handoffTarget(from browser: CraBrowser, to url: String, method: String, tab: UUID?) -> PageEngine? { nil }
 }
 
 /// Cra's own page scripts (videos, protected media) aren't here yet.

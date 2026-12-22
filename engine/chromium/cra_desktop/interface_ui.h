@@ -1,4 +1,4 @@
-// chrome://cra: Cra's interface (desktop/ui, built), served from the "cra/ui" folder next to the program.
+// chrome://yor: Yor's interface (desktop/ui, built), served from the "yor/ui" folder next to the program.
 #ifndef CRA_DESKTOP_INTERFACE_UI_H_
 #define CRA_DESKTOP_INTERFACE_UI_H_
 
@@ -8,8 +8,8 @@
 
 namespace cra_desktop {
 
-inline constexpr char kInterfaceHost[] = "cra";
-inline constexpr char kInterfaceURL[] = "chrome://cra/";
+inline constexpr char kInterfaceHost[] = "yor";
+inline constexpr char kInterfaceURL[] = "chrome://yor/";
 
 class InterfaceUI : public content::WebUIController {
  public:

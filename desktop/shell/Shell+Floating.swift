@@ -31,7 +31,7 @@ extension Shell {
     }
 
     /// A dialog covers the window.
-    private var sheetUp: Bool { settingsPage != nil || importFlow != nil || asking != nil }
+    private var sheetUp: Bool { sheetOpen || asking != nil }
 
     /// The floating sidebar after anything changed.
     func settleFloating() {
@@ -44,17 +44,22 @@ extension Shell {
 
     func run(floating command: ShellCommand) -> Bool {
         switch command.do {
-        // `n`: 1 a button is held, 2 this window is the topmost there, 4 it is the one in use.
+        // `n`: 1 a button is held, 2 this window is the topmost there, 4 it is the one in use, 8 it is a finger, 16 it came in from an edge, there.
         case .pointer:
             guard let x = command.x, let y = command.y, let width = command.width, let height = command.height, let n = command.n else { return false }
             var now = floating
-            now.look(.init(point: CGPoint(x: x, y: y), window: CGSize(width: width, height: height), pressed: n & 1 != 0, over: n & 2 != 0, active: n & 4 != 0),
+            if n & 16 != 0 {
+                now.swipedIn(from: CGPoint(x: x, y: y), window: CGSize(width: width, height: height), sheet: sheetUp, place: floatingPlace)
+                keep(now)
+                return true
+            }
+            now.look(.init(point: CGPoint(x: x, y: y), window: CGSize(width: width, height: height), pressed: n & 1 != 0, over: n & 2 != 0, active: n & 4 != 0, finger: n & 8 != 0),
                      sidebarWidth: sidebarWidth,
                      keepOut: .init(siteControlsOpen: siteControls, addressOpen: commandBar.isOpen && commandBar.mode == .editURL,
                                     popoverOpen: sidebarHeld || folderPreviewState != nil || sitePreview != nil || themeEditor != nil || makingSpace),
                      mayRetract: presentation.mayRetract, sheet: sheetUp, place: floatingPlace, now: ProcessInfo.processInfo.systemUptime)
             keep(now)
-            lookAtToolbar(command)
+            if n & 8 == 0 { lookAtToolbar(command) }
         case .pointerAway:
             toolbarAway()
             var now = floating

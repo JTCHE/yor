@@ -1,6 +1,8 @@
 import AppKit
 import CraEngine
+#if canImport(Darwin)
 import Darwin
+#endif
 import Observation
 
 struct AgentTabEntry {
@@ -307,7 +309,7 @@ extension MCPServer {
                 }
             }
         }
-        if wasLimited != access.isLimited, UserDefaults.standard.bool(forKey: "mcpEnabled") {
+        if wasLimited != access.isLimited, Self.savedOn {
             NativeMessagingHosts.relink(into: AppPaths.chromiumCache, clock: app?.composition.clock ?? LiveScheduler.shared)
         }
     }
@@ -343,11 +345,6 @@ extension MCPServer {
     var sidebarMark: MCPAgentPresence.SidebarMark {
         get { settings.sidebarMark }
         set { settings.sidebarMark = newValue }
-    }
-
-    /// A YES/NO launch argument (-key YES), never a saved preference.
-    private static func launchArgument(_ key: String) -> Bool {
-        UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)[key] != nil && UserDefaults.standard.bool(forKey: key)
     }
 
     private nonisolated static var settingsFile: URL { AppPaths.file("mcp.json") }
@@ -391,7 +388,7 @@ extension MCPServer {
                 page.syncHeaderNetworkWatch()
             }
         }
-        setEnabled(UserDefaults.standard.bool(forKey: "mcpEnabled"))
+        setEnabled(Self.savedOn)
         // An installed `cra` and its skills follow this Cra (MCPCommandLineSetup.refresh).
         let testCopy = Self.keepsSettingToThisRun
         DispatchQueue.global(qos: .utility).async { MCPCommandLineSetup.refresh(testCopy: testCopy) }
@@ -440,24 +437,30 @@ extension MCPServer {
 
     func setEnabled(_ value: Bool) {
         stop()
-        let wasSaved = UserDefaults.standard.bool(forKey: "mcpEnabled")
+        let wasSaved = Self.savedOn
         if value { listen() }
         // The setting is saved on only while the listener runs, so a listener that fails leaves the switch, the setting and
         // Claude Code's native messaging host all off, at launch too (LocalAgentsSwitch).
         let setting = LocalAgentsSwitch.after(asked: value, listening: enabled, wasSaved: wasSaved)
-        // A copy started with -mcpEnabled or CRA_DATA_DIR changes the value for this run only, never the saved setting,
-        // which it shares with the installed Cra (LocalAgentsSwitch.keepsToThisRun).
-        if Self.keepsSettingToThisRun {
-            var arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
-            arguments["mcpEnabled"] = setting.saved
-            UserDefaults.standard.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
-        } else {
-            UserDefaults.standard.set(setting.saved, forKey: "mcpEnabled")
-        }
+        Self.save(on: setting.saved)
         // Claude Code's native messaging host is linked only while this is on (KnownNativeHosts.claudeCode), and off its
         // open connection ends too.
         if setting.relinks {
             NativeMessagingHosts.relink(into: AppPaths.chromiumCache, clock: app?.composition.clock ?? LiveScheduler.shared)
+        }
+    }
+
+    #if canImport(Darwin)
+    static var savedOn: Bool { UserDefaults.standard.bool(forKey: "mcpEnabled") }
+    /// A copy started with -mcpEnabled or CRA_DATA_DIR changes the value for this run only, never the saved setting,
+    /// which it shares with the installed Cra (LocalAgentsSwitch.keepsToThisRun).
+    private static func save(on: Bool) {
+        if keepsSettingToThisRun {
+            var arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+            arguments["mcpEnabled"] = on
+            UserDefaults.standard.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+        } else {
+            UserDefaults.standard.set(on, forKey: "mcpEnabled")
         }
     }
 
@@ -467,6 +470,18 @@ extension MCPServer {
             commandLine: UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)["mcpEnabled"] != nil,
             dataFolder: ProcessInfo.processInfo.environment["CRA_DATA_DIR"])
     }
+
+    /// A YES/NO launch argument (-key YES), never a saved preference.
+    private static func launchArgument(_ key: String) -> Bool {
+        UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)[key] != nil && UserDefaults.standard.bool(forKey: key)
+    }
+    #else
+    /// In the data folder, where the program agents start reads it (AgentsSwitch): each copy has its own.
+    static var savedOn: Bool { AgentsSwitch.isOn(in: AppPaths.supportDir) }
+    private static func save(on: Bool) { AgentsSwitch.set(on, in: AppPaths.supportDir) }
+    static let keepsSettingToThisRun = false
+    private static func launchArgument(_ key: String) -> Bool { false }
+    #endif
 
     private func listen() {
         do {
@@ -782,7 +797,7 @@ extension MCPServer {
             }
             let label = session.isEmpty ? "default" : session
             guard let seconds = (params["seconds"] as? NSNumber)?.doubleValue,
-                  CFGetTypeID(params["seconds"] as CFTypeRef) != CFBooleanGetTypeID(),
+                  !MCPProtocol.isBool(params["seconds"]),
                   seconds.isFinite, seconds > 0 else {
                 completion(MCPError.content("keepalive requires seconds > 0.", code: .invalidArgument))
                 return
@@ -1008,8 +1023,10 @@ extension MCPServer {
     }
 
     private func endCleanSession(_ owner: UUID) {
+        #if canImport(Darwin)
         let sel = #selector(CraEngineRuntime.endAgentCleanSession(_:))
         guard CraEngineRuntime.responds(to: sel) else { return }
+        #endif
         CraEngineRuntime.endAgentCleanSession(MCPCleanProfile.folderName(connection: owner))
     }
 

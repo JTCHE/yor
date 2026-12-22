@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { blursPage } from "./glass";
   import { t } from "./l10n";
   import Dock from "./Dock.svelte";
   import { shownAddress } from "./address";
@@ -19,7 +20,11 @@
   import Icon from "./Icon.svelte";
   import Navigation from "./Navigation.svelte";
   import Player from "./Player.svelte";
+  import Island from "./Island.svelte";
   import { restHeight } from "./player";
+  import AgentCards from "./AgentCards.svelte";
+  import AgentFace from "./AgentFace.svelte";
+  import { marks as atWork } from "./agents.svelte";
   import JumpButton from "./JumpButton.svelte";
   import LibraryButton from "./LibraryButton.svelte";
   import Lights from "./Lights.svelte";
@@ -37,11 +42,13 @@
   import SpaceIcon from "./SpaceIcon.svelte";
   import TabRow, { arrives, departs, drag, endDrag, land, overEnd } from "./TabRow.svelte";
 
-  let { shell, appMenuHere, space, tab, width, pager, still, send, open, settled, gone }: {
+  let { shell, appMenuHere, space, tab, width, pager, still, send, open, settled, gone, glassy = false }: {
     shell: ShellState; /** Not at the end of a page's bar. */ appMenuHere: boolean; space: Space; tab?: Row; width: number; pager: Pager; /** The Library uncovers it: it is there at once. */ still: boolean; send: (c: Command) => void;
     open: (items: MenuItem[], x: number, y: number, up?: boolean) => void;
     /** It stopped moving; `docked` when it came from over the page. */
     settled: (docked: boolean) => void;
+    /** Held out, it is a glass over the page [SidebarGlass]. */
+    glassy?: boolean;
     /** It is out of sight. */
     gone: () => void;
   } = $props();
@@ -64,6 +71,7 @@
   let library = $state<HTMLElement>();
   let list = $state<HTMLElement>();
   let room = $state(0);
+  const under = $derived(shell.player ? restHeight(shell.player.cards.length, shell.player.island) : 0);
   let hover: ReturnType<typeof setTimeout> | undefined;
   const listOpen = $derived(!!shell.downloads.rows?.length);
   $effect(() => { if (shell.downloads.rows?.length) listed = shell.downloads.rows; });
@@ -85,6 +93,9 @@
   const floats = $derived(!!shell.floating && !shell.sidebar);
   let node = $state<HTMLElement>();
   let docking = $state(false), was = false;
+  // Opaque while it slides: the page's blur stays where it is.
+  let landed = $state(false);
+  const clear = $derived(glassy && floats && landed && !docking);
   $effect.pre(() => {
     const now = floats;
     if (was && !now && shell.sidebar && node) {
@@ -134,22 +145,23 @@
 
 {#snippet newTab()}<button class={["new", { active: shell.bar && !shell.bar.push.text && (!space.selectedTab || tab), ringed: shell.ring === "newTab" }]} onclick={() => perform("newTab")}><Icon name="plus" line={1.5} />{t("New Tab")}</button>{/snippet}
 
-<aside data-pages class={{ floating: floats, docking, right }} style:width="{width}px" bind:this={node} in:enter|global out:leave|global onintroend={() => settled(false)} onoutroend={gone}
+<aside data-pages class={{ floating: floats, docking, right }} style:width="{width}px" bind:this={node} in:enter|global out:leave|global onintrostart={() => (landed = false)} onintroend={() => { landed = true; settled(false); }} onoutrostart={() => (landed = false)} {@attach blursPage(() => clear, () => shell.floating?.corner ?? 12, send)} onoutroend={gone}
   style:--edge={space.palette.floatingDark ? (shell.floating?.edge ?? 0) : 0} style:--rest="{shell.floating?.margin ?? 5}px" style:--corner="{shell.floating?.corner ?? 12}px" onpointermove={near} onpointerleave={() => hovers(false)}>
-  {#if floats || docking}<div class="ground" style:background={space.palette.ground}>
+  {#if glassy && floats}<div class="ground glass" style:background={space.palette.glass!.blurred}></div>{/if}
+  {#if floats || docking}<div class={["ground", { clear }]} style:background={space.palette.ground}>
     {#if space.palette.grain}<i style:background-image="url(./grain/{space.palette.grain.texture}.png)" style:opacity={space.palette.grain.opacity} style:mix-blend-mode={space.palette.grain.blend}></i>{/if}
   </div>{/if}
   <header data-drag class={{ caption: shell.caption, headless, topped, lowered }}>
     {#if !shell.caption}<Lights {send} />{/if}
-    {#if !narrow && !headless}<button class="toggle" data-control aria-label={t("Hide Sidebar")} onclick={() => perform("toggleSidebar")}><Icon name="sidebar" /></button>{/if}
+    {#if !narrow && !headless}<button class="toggle" data-control aria-label={t("Hide Sidebar")} title={t("Hide Sidebar") + (shell.tipKeys?.toggleSidebar ? ` (${shell.tipKeys.toggleSidebar})` : "")} onclick={() => perform("toggleSidebar")}><Icon name="sidebar" /></button>{/if}
     <span class="fill"></span>
-    {#if !shell.navigationInBar}<Navigation back={shell.back} forward={shell.forward} {send} />
+    {#if !shell.navigationInBar}<Navigation keys={shell.tipKeys} back={shell.back} forward={shell.forward} {send} />
       {#if shell.refreshMenu}<button class="refreshes" data-control aria-label={t("Refresh Options")} title={t("Refresh Options")} onclick={(e) => { const at = e.currentTarget.getBoundingClientRect(); open(refreshMenu(shell), e.detail ? e.clientX : at.x, e.detail ? e.clientY : at.bottom + 4); }}><Icon name="chevron" size={9} line={2.2} /></button>{/if}{/if}
   </header>
   {#if !shell.addressInBar}<Address {shell} {tab} {send} {open} />{/if}
 
   <div class={["column", { listing: listOpen }]} bind:this={list} bind:clientHeight={room}>
-  <div class={["spaces", { under: listOpen, moving: pager.moving }]} style:--list="{listed.length * 56 - 16}px" style:margin-bottom={shell.player ? `${restHeight(shell.player.cards.length)}px` : undefined} role="presentation" ondrop={(e) => land(e, send)} ondragovercapture={(e) => arrives(e, findRow)} ondragover={(e) => { if (drag.id) e.preventDefault(); }} ondragleave={departs}>
+  <div class={["spaces", { under: listOpen, moving: pager.moving }]} style:--list="{listed.length * 56 - 16}px" style:margin-bottom={shell.player || shell.agents?.cards.length ? `${under + (shell.agents?.cards.length ?? 0) * 38}px` : undefined} role="presentation" ondrop={(e) => land(e, send)} ondragovercapture={(e) => arrives(e, findRow)} ondragover={(e) => { if (drag.id) e.preventDefault(); }} ondragleave={departs}>
     {#each strip as { s: space, by } (space.id)}
       <section class={{ glows: shell.look?.glow }} style={[colours(space), glow(shell.look, space.palette.dark)].filter(Boolean).join("; ")} style:translate={by - pager.at ? `${(by - pager.at) * width}px` : undefined} inert={!!by}>
         {#if space.favorites.length || drag.id}
@@ -160,7 +172,7 @@
                 ondragstart={(e) => { if (e.dataTransfer) { markRow(e.dataTransfer, f.id); e.dataTransfer.effectAllowed = "copyMove"; } drag.id = f.id; drag.from = space.favoritesList; drag.tab = f; }} ondragend={endDrag}
                 ondragover={(e) => { if (!drag.id) return; e.preventDefault(); e.stopPropagation(); drag.over = { list: space.favoritesList, index: i, row: f.id, after: false }; }}
                 oncontextmenu={(e) => menu(e, f, true)} onclick={(e) => clickFavorite(e, f, send)}
-                onauxclick={(e) => { if (e.button === 1) send({ do: "act", id: f.id, title: "middleClick" }); }}><Favicon url={f.url} row={f} />{#if f.badge}<i class="dot" transition:fade={{ duration: moves() ? 300 : 0, easing: quadOut }} style:--day={f.badge[0]} style:--night={f.badge[1]}></i>{/if}{#if f.countdown}<small>{f.countdown}</small>{/if}</button>
+                onauxclick={(e) => { if (e.button === 1) send({ do: "act", id: f.id, title: "middleClick" }); }}><Favicon url={f.url} row={f} />{#if f.badge}<i class="dot" transition:fade={{ duration: moves() ? 300 : 0, easing: quadOut }} style:--day={f.badge[0]} style:--night={f.badge[1]}></i>{/if}{#if f.countdown}<small>{f.countdown}</small>{/if}{#if atWork.faces.has(f.id) || f.split && f.children.some((p) => atWork.faces.has(p.id))}<i class={["agent", atWork.mark]} role="img" aria-label={t("Agent working")}><AgentFace side={11} eyes={space.palette.dark ? "#000" : "#fff"} /></i>{/if}</button>
             {/each}
           </div>
         {/if}
@@ -187,7 +199,8 @@
       </section>
     {/each}
   </div>
-  {#if shell.player}<Player player={shell.player} {room} covered={listOpen} {send} />{/if}
+  {#if shell.agents?.cards.length && !listOpen}<AgentCards cards={shell.agents.cards} bottom={under} {send} {open} />{/if}
+  {#if shell.player?.island}<Island player={shell.player} {room} covered={listOpen} {send} />{:else if shell.player}<Player player={shell.player} {room} covered={listOpen} {send} />{/if}
   <Downloads rows={listed} shown={listOpen} {send} {open} />
   {#if shell.downloads.renamed}{#key shell.downloads.renamed.n}<DownloadRenameCard card={shell.downloads.renamed} dark={space.palette.dark} {library} {send} />{/key}{/if}
   </div>
@@ -211,6 +224,9 @@
   .floating.right { left: auto; right: var(--rest); }
   .docking { z-index: 2; }
   .ground { position: absolute; inset: 0; z-index: -1; isolation: isolate; border-radius: inherit; overflow: hidden; }
+  /* [FloatingSidebar] its cover holds 0.04 s, then goes in 0.08. */
+  .ground.clear { opacity: 0; transition: opacity 0.08s 0.04s; }
+  .ground.glass { backdrop-filter: blur(30px); }
   .ground i { position: absolute; inset: 0; background-size: 96px; }
   .floating::after { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 1px solid rgb(255 255 255 / var(--edge)); pointer-events: none; }
   /* [FocusRingLayer] */
@@ -244,6 +260,11 @@
   section { position: relative; grid-area: 1 / 1; color: var(--ink); display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0 var(--rowInset); }
   .favorites { display: grid; gap: var(--tileGap); margin-bottom: 8px; }
   .favorites.blank { height: var(--tileHeight); border-radius: var(--tileCorner); background: var(--pill); }
+  .agent { position: absolute; right: 4px; bottom: 4px; color: light-dark(#1c1c1f, #fff); }
+  .favorites button:has(.agent.glow) { animation: agent 2.4s ease-in-out infinite alternate; }
+  .favorites button:has(.agent.tint) { box-shadow: inset 0 0 0 1.5px #865fef; }
+  @keyframes agent { from { box-shadow: 0 0 0 1px rgb(65 96 255 / 0.6), 0 0 6px rgb(134 95 239 / 0.6); } to { box-shadow: 0 0 0 1px rgb(65 96 255), 0 0 12px rgb(240 167 117); } }
+  @media (prefers-reduced-motion: reduce) { .favorites button:has(.agent.glow) { animation: none; box-shadow: 0 0 0 1px rgb(65 96 255 / 0.8), 0 0 9px rgb(134 95 239 / 0.8); } }
   .favorites button { position: relative; --iconSide: var(--tileFavicon); display: grid; place-items: center; height: var(--tileHeight); border-radius: var(--tileCorner); background: var(--pill);
     transition: background 0.15s, scale 0.2s cubic-bezier(0.34, 1.7, 0.64, 1); }
   .favorites button:hover { background: var(--pillHover); }

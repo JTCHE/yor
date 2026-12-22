@@ -48,6 +48,11 @@ gains a finding fails, one that loses one is reported so the baseline can come d
   desktop-runloop-main
       RunLoop.main in desktop/: on Windows, naming it once has CoreFoundation's loop take the process's window messages
       (_CFRunLoopSetWindowsMessageQueueMask), so keys and clicks never reach Chromium. RunLoop.current is the same loop.
+  desktop-says-cra
+      Cra's name, its site or its files in a text of the Windows and Linux app, which is called Yor (docs/yor-name.md): in a string of
+      desktop/shell, CraCore's Desktop*.swift and engine/chromium/cra_desktop, or in what the installers say. Text through L10n (or
+      Text(…) in the engine) is fine, DesktopBrand changes the name there; so are logs. What really is Cra's is in
+      Tests/desktop-says-cra.tsv, with why. desktop/ui has its own (test/l10n.test.ts), Chromium's strings rebrand_strings.py.
   legacy-notifications-in-app
       NSUserNotificationCenter or NSUserNotification anywhere in Sources/Cra. macOS keeps an app on one kind of
       notification client and remembers it: once 0.1.65-0.1.67 had used UNUserNotificationCenter, it refused every
@@ -220,6 +225,45 @@ def brace_delta(line, state):
         n += (c == "{") - (c == "}")
         i += 1
     return n
+
+
+CRAS_NAME = re.compile(r"\bCra\b|crabrowser\.app|cra-browser|cra\.(?:desktop|png|ico|exe)\b|chrome://cra\b|\bcra://|/cra/|\\\\Cra\b")
+CRAS_LIST = os.path.join("Tests", "desktop-says-cra.tsv")
+
+
+def says_cra(root=ROOT):
+    """(file, line) of each text of the Windows and Linux app that names Cra; and of each line of the list nothing needs any more."""
+    with open(os.path.join(root, CRAS_LIST), encoding="utf-8") as f:
+        listed = {tuple(line.rstrip("\n").split("\t")[:2]): i for i, line in enumerate(f, 1) if line.strip() and not line.startswith("#")}
+    used, out = set(), []
+    core = "Packages/CraCore/Sources/CraCore"
+    places = [("desktop/shell", r"\.swift$"), (core, r"^Desktop.*\.swift$"), ("engine/chromium/cra_desktop", r"\.(cc|h)$"), ("desktop/windows", r"\.(nsh|nsi)$"), ("desktop/linux", ""), ("desktop/linux/packages", "")]
+    for folder, names in places:
+        for n in sorted(os.listdir(os.path.join(root, folder))):
+            rel = f"{folder}/{n}"
+            if not os.path.isfile(os.path.join(root, rel)) or not re.search(names, n):
+                continue
+            code = n.endswith((".swift", ".cc", ".h"))
+            with open(os.path.join(root, rel), encoding="utf-8") as f:
+                for i, line in enumerate(f, 1):
+                    if re.match(r"\s*(//|#|;)", line):
+                        continue
+                    if code:
+                        if re.search(r"\b(LOG(_IF)?\(|CraLog\.)", line):
+                            continue
+                        line = re.sub(r"\s//[^\"]*$", "", line)
+                        line = re.sub(r"(?:\bL10n\.(?:tr|key|plural|desktop|desktopKey|named|lookup)|\bText)\(\s*\"(?:[^\"\\]|\\.)*\"", "", line)
+                        texts = [t for t in re.findall(r'"((?:[^"\\]|\\.)*)"', line)]
+                    else:
+                        texts = [line.strip()]
+                    for text in texts:
+                        if not CRAS_NAME.search(text):
+                            continue
+                        known = [k for k in listed if k[0] == rel and (k[1] == "*" or k[1] in text)]
+                        used.update(known)
+                        if not known:
+                            out.append((rel, i))
+    return out + [(CRAS_LIST, line) for key, line in listed.items() if key not in used]
 
 
 def long_functions_with_local_types(lines, limit=LONG_FUNCTION):
@@ -463,6 +507,8 @@ def findings():
                     for i, line in enumerate(f, 1):
                         if "RunLoop.main" in code(line):
                             hit("desktop-runloop-main", os.path.relpath(full, ROOT), i)
+    for rel, i in says_cra():
+        hit("desktop-says-cra", rel, i)
     for folder in ("scripts", "Tests"):
         for n in sorted(os.listdir(os.path.join(ROOT, folder))):
             if n.endswith(".sh"):

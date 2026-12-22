@@ -2,6 +2,7 @@
 
 #include <string_view>
 
+#include "base/environment.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/native_library.h"
@@ -17,12 +18,12 @@ namespace cra_desktop {
 base::FilePath CraFolder() {
   base::FilePath folder;
 #if BUILDFLAG(IS_WIN)
-  // chrome.dll's: installed, it is in the version's folder and chrome.exe above it.
+  // chrome.dll's: installed, it is in the version's folder and yor.exe above it.
   base::PathService::Get(base::DIR_MODULE, &folder);
 #else
   base::PathService::Get(base::DIR_EXE, &folder);
 #endif
-  return folder.AppendASCII("cra");
+  return folder.AppendASCII("yor");
 }
 
 std::string PathToShell(const base::FilePath& path) {
@@ -50,6 +51,11 @@ std::string ShellLibrary::Locale() {
   return Load() && locale_(locale, sizeof(locale)) == 1 ? locale : "";
 }
 
+base::FilePath ShellLibrary::Profile() {
+  char folder[4096] = "";
+  return Load() && profile_(folder, sizeof(folder)) == 1 ? base::FilePath::FromUTF8Unsafe(folder) : base::FilePath();
+}
+
 std::u16string ShellLibrary::TextOf(const char* english) {
   return base::UTF8ToUTF16(running_ ? text_(english) : english);
 }
@@ -59,9 +65,9 @@ bool ShellLibrary::Load() {
     return true;
   }
 #if BUILDFLAG(IS_WIN)
-  const base::FilePath path = CraFolder().AppendASCII("CraShell.dll");
+  const base::FilePath path = CraFolder().AppendASCII("YorShell.dll");
 #else
-  const base::FilePath path = CraFolder().AppendASCII("libCraShell.so");
+  const base::FilePath path = CraFolder().AppendASCII("libYorShell.so");
 #endif
   base::NativeLibraryLoadError error;
   // Never unloaded: Swift's runtime can't be.
@@ -75,7 +81,7 @@ bool ShellLibrary::Load() {
         base::GetFunctionPointerFromNativeLibrary(library, name));
     return function != nullptr;
   };
-  if (!find(locale_, "cra_shell_locale") || !find(text_, "cra_shell_text") || !find(start_, "cra_shell_start") || !find(window_, "cra_shell_window") ||
+  if (!find(profile_, "cra_shell_profile") || !find(locale_, "cra_shell_locale") || !find(text_, "cra_shell_text") || !find(start_, "cra_shell_start") || !find(window_, "cra_shell_window") ||
       !find(window_closed_, "cra_shell_window_closed") || !find(send_, "cra_shell_send") || !find(open_, "cra_shell_open") ||
       !find(key_, "cra_shell_key") || !find(pump_, "cra_shell_pump") || !find(stop_, "cra_shell_stop")) {
     LOG(ERROR) << "Cra: " << path << " is from another version";
@@ -91,6 +97,11 @@ bool ShellLibrary::Start() {
   }
   if (!Load()) {
     return false;
+  }
+  // It makes Settings and the import windows of their own (CraView's `fixed_`). A test that sets 0 has them over the page.
+  auto environment = base::Environment::Create();
+  if (!environment->HasVar("CRA_PANELS")) {
+    environment->SetVar("CRA_PANELS", "1");
   }
   running_ = start_(&OnTold, this) == 1;
   if (running_) {

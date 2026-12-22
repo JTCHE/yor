@@ -9,7 +9,7 @@ CHROMIUM_TAG="${CHROMIUM_TAG:-159.0.8154.113}"
 cd "$REPO"
 id() {
   local sum
-  sum="$(git ls-files -z engine/chromium/cra_desktop engine/chromium/apply-desktop.py engine/chromium/boost_tint.py engine/chromium/mac_patches.py engine/chromium/page_edits.py engine/chromium/webext_edits.py engine/chromium/hooks/cra_engine_hooks.h $(python3 -I engine/chromium/mac_patches.py) engine/chromium/windows_icon.py Sources/CraEngine/CraContentBlocker.h Sources/CraEngine/CraSafeBrowsingUpdate.h engine/chromium/branding desktop/include | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum)"
+  sum="$(git ls-files -z engine/chromium/cra_desktop engine/chromium/apply-desktop.py engine/chromium/boost_tint.py engine/chromium/mac_patches.py engine/chromium/page_edits.py engine/chromium/webext_edits.py engine/chromium/yor_name.py engine/chromium/rebrand_strings.py engine/chromium/hooks/yor_data_folder.h engine/chromium/hooks/cra_engine_hooks.h $(python3 -I engine/chromium/mac_patches.py) engine/chromium/windows_icon.py Sources/CraEngine/CraContentBlocker.h Sources/CraEngine/CraSafeBrowsingUpdate.h engine/chromium/branding desktop/include | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum)"
   echo "$CHROMIUM_TAG-${sum:0:12}"
 }
 platform() { case "${1:-}" in linux|windows) ;; *) echo "linux or windows?" >&2; exit 2 ;; esac; }
@@ -23,25 +23,25 @@ pack() {
     python3 engine/chromium/apply-desktop.py "$from" --check || { echo "the engine is older than its sources: build it first" >&2; exit 2; }
     from="$from/out/Cra_linux_x64"; mkdir "$to/locales"
     # As Chrome's own Linux packages (chrome/installer/linux/BUILD.gn, packaging_files).
-    # Not named cra: the folder of the shell and the interface is.
-    strip -o "$to/cra-browser" "$from/chrome"
+    # Not named yor: the folder of the shell and the interface is.
+    strip -o "$to/yor-browser" "$from/chrome"
     for each in chrome_crashpad_handler libEGL.so libGLESv2.so libvk_swiftshader.so libvulkan.so.1 libqt5_shim.so libqt6_shim.so; do strip -o "$to/$each" "$from/$each"; done
     cp "$from"/{chrome_100_percent.pak,chrome_200_percent.pak,resources.pak,icudtl.dat,v8_context_snapshot.bin,vk_swiftshader_icd.json} "$to/"
     cp "$from"/locales/*.pak "$to/locales/"
     cp -r "$from/Dictionaries" "$to/"
-    chmod 755 "$to/cra-browser" "$to/chrome_crashpad_handler"
+    chmod 755 "$to/yor-browser" "$to/chrome_crashpad_handler"
   else
     from="${CHROMIUM_WIN_ROOT:-$HOME/chromium-cra-win}"
     python3 engine/chromium/apply-desktop.py "$from/src" --check || { echo "the engine is older than its sources: build it first" >&2; exit 2; }
-    [ "$from/cra-win-x64.zip" -nt "$from/src/out/Cra_win_x64/chrome.dll" ] || { echo "run scripts/build-chromium-windows.sh zip first" >&2; exit 2; }
+    [ "$from/yor-win-x64.zip" -nt "$from/src/out/Cra_win_x64/chrome.dll" ] || { echo "run scripts/build-chromium-windows.sh zip first" >&2; exit 2; }
     # Without the shell and the interface, which the release makes.
     python3 -I -c '
 import pathlib, sys, zipfile
 with zipfile.ZipFile(sys.argv[1]) as z:
     for name in z.namelist():
-        inner = name.removeprefix("Cra/")
-        if not inner.startswith("cra/"):
-            to = pathlib.Path(sys.argv[2]) / inner; to.parent.mkdir(parents=True, exist_ok=True); to.write_bytes(z.read(name))' "$from/cra-win-x64.zip" "$to"
+        inner = name.removeprefix("Yor/")
+        if not inner.startswith("yor/"):
+            to = pathlib.Path(sys.argv[2]) / inner; to.parent.mkdir(parents=True, exist_ok=True); to.write_bytes(z.read(name))' "$from/yor-win-x64.zip" "$to"
   fi
   id > "$to/ENGINE"
 }
@@ -54,7 +54,7 @@ case "${1:-}" in
     pack "$2" "$work/engine"; tag="desktop-engine-$(id)"
     tar -C "$work/engine" --zstd -cf "$work/engine-$2-x64.tar.zst" .
     gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --prerelease --latest=false --target "$(git rev-parse HEAD)" \
-      --title "Engine $(id)" --notes "Chromium $CHROMIUM_TAG with Cra's bridge, compiled, for the desktop releases. Not a browser to install: see the desktop-v releases."
+      --title "Engine $(id)" --notes "Chromium $CHROMIUM_TAG with Yor's bridge, compiled, for the desktop releases. Not a browser to install: see the desktop-v releases."
     gh release upload "$tag" "$work/engine-$2-x64.tar.zst" --clobber
     echo "$tag" ;;
   fetch)

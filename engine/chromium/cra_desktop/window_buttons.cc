@@ -72,9 +72,15 @@ WindowButtons::~WindowButtons() = default;
 
 void WindowButtons::Place(const std::vector<gfx::Rect>& places) {
   places_ = places.size() == buttons_.size() ? places : std::vector<gfx::Rect>();
+  // Settings and the import have the last alone.
+  if (places.size() == 1) {
+    places_.resize(buttons_.size());
+    places_.back() = places.front();
+  }
   for (size_t i = 0; i < buttons_.size(); ++i) {
-    buttons_[i]->SetVisible(!places_.empty());
-    buttons_[i]->SetBoundsRect(places_.empty() ? gfx::Rect() : places_[i]);
+    const gfx::Rect place = places_.empty() ? gfx::Rect() : places_[i];
+    buttons_[i]->SetVisible(!place.IsEmpty());
+    buttons_[i]->SetBoundsRect(place);
   }
 }
 

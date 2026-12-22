@@ -1,4 +1,4 @@
-// The Swift shell (desktop/include/cra_shell.h), loaded from the "cra" folder next to the program (on Windows: next to chrome.dll).
+// The Swift shell (desktop/include/cra_shell.h), loaded from the "yor" folder next to the program (on Windows: next to chrome.dll).
 #ifndef CRA_DESKTOP_SHELL_LIBRARY_H_
 #define CRA_DESKTOP_SHELL_LIBRARY_H_
 
@@ -31,6 +31,8 @@ class ShellLibrary {
 
   // The locale Chromium is to speak, "" for its own choice. Before Start, and before Chromium reads its texts.
   std::string Locale();
+  // The folder for profiles on Linux; empty: unknown (cra_shell_profile).
+  base::FilePath Profile();
   std::u16string TextOf(const char* english);
 
   // False when the library isn't there or doesn't start; Chrome's own window opens then.
@@ -78,6 +80,7 @@ class ShellLibrary {
 
   using Listener = void (*)(void*, const char*, const char*);
   bool loaded_ = false;
+  int (*profile_)(char*, int) = nullptr;
   int (*locale_)(char*, int) = nullptr;
   const char* (*text_)(const char*) = nullptr;
   int (*start_)(Listener, void*) = nullptr;

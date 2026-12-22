@@ -69,7 +69,7 @@ public enum DesktopKeys {
         }
     }
 
-    private static let codes: [Int: String] = [
+    static let codes: [Int: String] = [
         0x08: KeyChord.delete, 0x09: KeyChord.tab, 0x1B: KeyChord.escape, 0x20: KeyChord.space, 0x25: KeyChord.left, 0x26: KeyChord.up,
         0x27: KeyChord.right, 0x28: KeyChord.down, 0x2E: KeyChord.forwardDelete, 0x7B: KeyChord.f12,
         // The keypad's + and -, then the punctuation keys.

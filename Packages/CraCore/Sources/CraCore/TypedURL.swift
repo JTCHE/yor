@@ -83,7 +83,7 @@ public enum TypedURL {
     /// after "example.com") opens only if it is an address itself; nil means search it (#512).
     public static func navigation(typed: String, rowURL: String?, rowIsForTyped: Bool, typedHosts: @autoclosure () -> Set<String> = []) -> String? {
         // A history row from Arc keeps its arc:// address: it opens the Chromium page too (#1768).
-        if rowIsForTyped { return rowURL.map(ChromePageAddress.typed) ?? fromInput(typed) }
+        if rowIsForTyped { return rowURL.map { ChromePageAddress.typed($0) } ?? fromInput(typed) }
         return looksLikeURL(typed, typedHosts: typedHosts()) ? fromInput(typed) : nil
     }
 

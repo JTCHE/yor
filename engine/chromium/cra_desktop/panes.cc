@@ -1,6 +1,8 @@
 #include "cra_desktop/panes.h"
 
 #include <algorithm>
+#include <map>
+#include <string>
 #include <utility>
 
 #include "base/strings/string_number_conversions.h"
@@ -55,6 +57,15 @@ Panes::~Panes() {
 
 void Panes::Read(const base::DictValue& state) {
   std::vector<Pane> next;
+  // The line above a page whose headers an agent changes, whole or thin (bannerOf in agents.svelte.ts).
+  std::map<std::string, int> lines;
+  if (const base::ListValue* headers = state.FindList("headers")) {
+    for (const base::Value& line : *headers) {
+      if (const std::string* page = line.is_dict() ? line.GetDict().FindString("page") : nullptr) {
+        lines[*page] = line.GetDict().FindBool("small").value_or(false) ? 6 : 34;
+      }
+    }
+  }
   const base::DictValue* panes = state.FindDict("panes");
   if (const base::ListValue* list = panes ? panes->FindList("panes") : nullptr) {
     for (const base::Value& value : *list) {
@@ -68,7 +79,7 @@ void Panes::Read(const base::DictValue& state) {
       const auto at = [&](std::string_view key) { return static_cast<float>(frame->FindDouble(key).value_or(0)); };
       next.push_back({.id = *id,
                       .frame = gfx::RectF(at("x"), at("y"), at("width"), at("height")),
-                      .bar = !bar || pane->FindBool("floats").value_or(false) ? 0 : bar->FindDict("developer") ? kDeveloperBar : kBar,
+                      .bar = (!bar || pane->FindBool("floats").value_or(false) ? 0 : bar->FindDict("developer") ? kDeveloperBar : kBar) + (lines.contains(*id) ? lines[*id] : 0),
                       .empty = pane->FindBool("empty").value_or(false)});
     }
   }

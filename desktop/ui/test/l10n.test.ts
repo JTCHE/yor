@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { demoHost } from "../src/demo";
 import type { Command, Host, ShellState } from "../src/host";
-import { halves, install, lookup, plural, t } from "../src/l10n";
+import { halves, install, lookup, named, plural, t } from "../src/l10n";
 import { translated } from "../src/translated";
 
 afterEach(() => install(undefined));
@@ -87,8 +87,18 @@ describe("the start", () => {
   });
 });
 
+describe("the app's name", () => {
+  it("is Yor where the Mac's text says Cra, but for what is Cra's", () => {
+    // The shell's translations come with the name in them (L10nCatalog.texts); English is this file's own.
+    install("fr", { "Quit Cra": "Quitter Yor", "%@ in Cra": "%@ dans Yor" });
+    expect([t("Quit Cra"), t("Welcome to Cra"), t("%@ in Cra", "Cra for beginners")]).toEqual(["Quitter Yor", "Welcome to Yor", "Cra for beginners dans Yor"]);
+    for (const kept of ["Based on Cra by Victor Kildahl", "Sync with Cra for Mac", "a “Cra” folder", "Crane"]) expect(named(kept)).toBe(kept);
+    expect(named("The same list is at chrome://settings/handlers.")).toBe("The same list is at yor://settings/handlers.");
+  });
+});
+
 /** Text that is the same in every language, or that nobody reads. */
-const same = new Set(["Cra", "CRA", "CSS", "JS", "Aa", "Tab", "Ctrl", "crabrowser.app", "Control", "Shift", "Alt", "Meta", "Enter", "Escape", "Windows", "Auto", "White", "Black", "button square", "button wide", "note in", "./App.svelte"]);
+const same = new Set(["Yor", "CRA", "CSS", "JS", "Aa", "Tab", "Ctrl", "yorbrowser.com", "Control", "Shift", "Alt", "Meta", "Enter", "Escape", "Windows", "Auto", "White", "Black", "button square", "button wide", "note in", "./App.svelte"]);
 const reads = (text: string) => { const s = text.replaceAll("%@", " ").trim(); return /[A-Z][a-z]|[a-z]{2,}\s+[a-z]{2,}|^[A-Z]{2,}/.test(s) && !/^(?:[a-z0-9]+(?:[-_.:/][A-Za-z0-9]*)*|[A-Za-z0-9]*[a-z][A-Z][A-Za-z0-9]*|[a-z][\w+.-]*:\S*)$/.test(s); };
 type Node = { type: string; start: number; end: number; [key: string]: unknown };
 
@@ -122,7 +132,7 @@ function plain(file: string): string[] {
 }
 
 it("draws nothing that skips the translations", () => {
-  // demo.ts is the stand-in shell.
-  const files = readdirSync("src").filter((f) => /\.(svelte|ts)$/.test(f) && !/^(demo|virtual\.d|l10n)\.ts$/.test(f));
+  // demo.ts is the stand-in shell, homeLight.ts shaders.
+  const files = readdirSync("src").filter((f) => /\.(svelte|ts)$/.test(f) && !/^(demo|homeLight|virtual\.d|l10n)\.ts$/.test(f));
   expect(files.flatMap(plain)).toEqual([]);
 });

@@ -40,7 +40,7 @@ it("a row is past an edge only wholly", () => {
 
 describe("the sidebar", () => {
   const w = theWindow();
-  const crab = "Cra — A calmer way to browse", color = "OKLCH Color Picker & Converter";
+  const crab = "Yor — A calmer way to browse", color = "OKLCH Color Picker & Converter";
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
   const over = (on: Element) => w.fire(on, "pointermove", { clientX: 40, clientY: 40 });
@@ -88,6 +88,31 @@ describe("the sidebar", () => {
     over(w.face(color)); over(face());
     wait(500);
     expect(w.last("folderPreview")).toBeUndefined();
+  });
+  it("shows what the system's own bubbles would say, keys apart, and gives the title back", () => {
+    const back = document.querySelector<HTMLElement>("aside [aria-label=Back]")!, bubble = () => document.querySelector("[role=tooltip]");
+    w.retell((s) => ({ ...s, back: true, tipKeys: { ...s.tipKeys, goBack: "Ctrl+[" } }));
+    const now = document.querySelector<HTMLElement>("aside [aria-label=Back]")!;
+    expect(back.isConnected).toBe(false);
+    expect(now.title).toBe("Back (Ctrl+[)");
+    over(now);
+    // The system shows nothing for a control without one.
+    expect(now.hasAttribute("title")).toBe(false);
+    wait(1600);
+    expect([bubble()!.querySelector("b")!.textContent, ...[...bubble()!.querySelectorAll("kbd")].map((k) => k.textContent)]).toEqual(["Back", "Ctrl", "["]);
+    over(document.querySelector("main")!);
+    expect(now.title).toBe("Back (Ctrl+[)");
+    expect(bubble()).toBeNull();
+  });
+  it("in Settings too, though what is under it is quiet", () => {
+    w.tell({ do: "openSettings", title: "general" });
+    w.retell((s) => s);
+    const find = document.querySelector<HTMLElement>(".veil [title^='Search Settings']")!;
+    over(find);
+    wait(1600);
+    expect(document.querySelector("[role=tooltip] b")!.textContent).toBe("Search Settings");
+    over(document.querySelector("aside .new")!);
+    expect(document.querySelector("[role=tooltip]")).toBeNull();
   });
   it("goes when the pointer leaves the folder and the list", () => {
     const folder = w.now.spaces[0]!.pinned.find((r) => r.folder)!;
@@ -270,3 +295,45 @@ describe("the sidebar", () => {
 });
 
 it("the measures are CraCore's", () => { expect([measures.jump.side, measures.tip.tabMs, measures.cardMs.show]).toEqual([28, 1500, 250]); });
+
+describe("a tip's keys", () => {
+  const w = theWindow();
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+  const wait = (ms: number) => { vi.advanceTimersByTime(ms); flushSync(); };
+  const tips = () => document.querySelectorAll(".tip[role=tooltip]").length, down = () => [...document.querySelectorAll(".tip kbd")].map((k) => k.classList.contains("down"));
+  const over = (on: Element) => w.fire(on, "pointermove", { clientX: 40, clientY: 40 });
+
+  it("go down as they are held, and its shortcut sends it away until the pointer comes back", () => {
+    const tell = w.retell((s) => s), library = document.querySelector("[aria-label='Library']")!, keys = w.now.tipKeys!.openLibrary!;
+    const told = (tip: object) => tell({ ...w.now, tip: { keys, held: 0, ...tip } });
+    over(library);
+    wait(1700);
+    expect(w.last("tip")).toEqual({ do: "tip", text: keys, n: 0 });
+    expect(down()).toEqual([false, false, false]);
+    w.key("Control", 17, { ctrlKey: true });
+    expect(w.last("tipKey")).toEqual({ do: "tipKey", n: 17, x: 1, on: true });
+    told({ held: 1 });
+    expect(down()).toEqual([true, false, false]);
+    told({ held: 5 });
+    expect(down()).toEqual([true, true, false]);
+    told({ held: 5, fired: true });
+    expect(down()).toEqual([true, true, true]);
+    wait(190);
+    expect(tips()).toBe(1);
+    wait(20);
+    expect(w.last("tip")).toEqual({ do: "tip" });
+    tell({ ...w.now, tip: undefined });
+    wait(400);
+    over(library);
+    wait(3000);
+    expect(tips()).toBe(0);
+    over(document.body);
+    over(library);
+    wait(1700);
+    expect(tips()).toBe(1);
+    told({ gone: true });
+    wait(100);
+    expect(tips()).toBe(0);
+  });
+});

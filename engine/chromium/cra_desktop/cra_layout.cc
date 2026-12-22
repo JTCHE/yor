@@ -120,6 +120,10 @@ BrowserViewLayoutImpl::ProposedLayout CraLayout::CalculateProposedLayout(const B
 
   cra_->PutPagesSoon();
 
+  for (size_t i = 0; i < cra_->page_blurs().views().size(); ++i) {
+    layout.AddChild(cra_->page_blurs().views()[i], cra_->page_blurs().places()[i] + window.OffsetFromOrigin(), !fullscreen);
+  }
+
   // The rest is Chrome's own bars, and buttons it floats over the page's corner.
   for (views::View* other : views().browser_view->children()) {
     if (!layout.children.contains(other)) {

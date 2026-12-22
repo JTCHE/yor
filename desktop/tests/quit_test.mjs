@@ -2,7 +2,7 @@
 import { ended, go, list, page, pages, picture, real, sleep, start, Target, test, until } from "./browser.mjs";
 
 pages["/one"] = `<title>Page One</title><h1>One</h1>`;
-const windows = async () => (await list()).filter((t) => t.url.startsWith("chrome://cra"));
+const windows = async () => (await list()).filter((t) => t.url.startsWith("chrome://yor"));
 test("quit_test", async () => {
   let ui = await start();
   await ui.key("t", 84, { ctrl: true });
@@ -11,7 +11,7 @@ test("quit_test", async () => {
   const asks = (it = ui) => it.eval(`document.querySelector("[role=alertdialog] h2")?.textContent ?? ""`);
   await sleep(500);
   await real("down Control_L"); await real("tap q"); await real("up Control_L");
-  await until("Ctrl+Q asks over a page that has the keys", async () => (await asks()) === "Quit Cra?");
+  await until("Ctrl+Q asks over a page that has the keys", async () => (await asks()) === "Quit Yor?");
   await sleep(400);
   picture("quit");
   await until("Cra brings its own font", () => ui.eval(`document.fonts.ready.then(() => [...document.fonts].some((f) => f.family.includes("Inter Variable") && f.status === "loaded"))`));

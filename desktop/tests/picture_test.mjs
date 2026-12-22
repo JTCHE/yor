@@ -8,10 +8,13 @@ Object.assign(pages, {
   "/clip.mp4": readFileSync(new URL("tone.mp4", import.meta.url)),
   "/film": `<title>Film</title><h1>Film</h1>${player}`, "/notes": `<title>Notes</title><h1>Notes</h1>`,
   "/embed": `<title>Embed</title><h1>Embed</h1><iframe src=/player allow="autoplay; picture-in-picture" style="border:0;width:640px;height:420px"></iframe>`, "/player": player,
+  "/call": `<title>Call</title><h1>Call</h1><script>
+    window.asked = 0; navigator.mediaDevices.getUserMedia({ audio: true, video: true }).then((s) => { window.stream = s; });
+    navigator.mediaSession.setActionHandler("enterpictureinpicture", async () => { window.asked++; const w = await documentPictureInPicture.requestWindow({ width: 320, height: 240 }); w.document.body.textContent = "The call"; });</script>`,
 });
 
 test("picture_test", async () => {
-  const ui = await start("--window-size=1000,700", "--autoplay-policy=no-user-gesture-required", "--disable-audio-output");
+  const ui = await start("--window-size=1000,700", "--autoplay-policy=no-user-gesture-required", "--disable-audio-output", "--use-fake-device-for-media-stream");
   const open = async (path) => { await ui.key("t", 84, { ctrl: true }); await go(ui, path); return page(path); };
   const row = (title) => ui.eval(`[...document.querySelectorAll("nav .row")].find((e) => e.querySelector(".title")?.textContent === ${JSON.stringify(title)}).querySelector(".open").click()`);
   const on = (p, is, where = "document") => until(is ? "its video is in the window" : "its video is home", async () => (await p.eval(`!!${where}.pictureInPictureElement`)) === is);
@@ -117,6 +120,46 @@ test("picture_test", async () => {
   picture("frame");
   await row("Embed");
   await on(embed, false, inside);
+
+  // Ctrl and the wheel over the window, as a pad's pinch, make it larger; it stays in its corner.
+  await row("Film");
+  await until("on the film", async () => (await shown(ui)) === "Film");
+  await film.eval(`document.querySelector("video").play()`);
+  await plays(film);
+  await row("Notes");
+  await on(film, true);
+  await film.eval(`document.querySelector("video").requestPictureInPicture().then((p) => { window.pip = p; })`);
+  await sleep(700);
+  const was = (await size())[0];
+  await move(w / 2, h / 2);
+  await real("down Control_L");
+  await real(`scroll ${Math.round(x + w / 2)} ${Math.round(y + h / 2)} -3`);
+  await real("up Control_L");
+  await until("larger under Ctrl and the wheel", async () => (await size())[0] > was + 20);
+  picture("pinched");
+  await row("Film");
+  await on(film, false);
+
+  // Minimized, the window is out of sight: its video goes out, and comes home with it.
+  await plays(film);
+  await sleep(500);
+  await ui.eval(`document.querySelector("[aria-label=Minimize]").click()`);
+  await on(film, true);
+  // The window manager's own key brings it back.
+  await real("tap Super_L+Alt_L+Tab");
+  await on(film, false);
+
+  // A call has its page's own window, for as long as it is out of sight.
+  const call = await open("/call");
+  await until("asks for the camera", () => ui.eval(`!!document.querySelector("[role=dialog] .allow")`));
+  await ui.click("[role=dialog] .allow");
+  await until("the call has it", () => call.eval("!!window.stream"));
+  await sleep(500);
+  await row("Notes");
+  await until("the page's handler ran, and has its window", () => call.eval("window.asked === 1 && !!documentPictureInPicture.window"));
+  picture("call");
+  await row("Call");
+  await until("which closes as the call shows", () => call.eval("!documentPictureInPicture.window"));
   void notes; void list;
   await quit();
 });

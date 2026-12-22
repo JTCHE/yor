@@ -10,6 +10,7 @@
 #include "base/no_destructor.h"
 #include "base/scoped_observation.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/cra_desktop_hooks.h"
 #include "chrome/browser/external_protocol/external_protocol_handler.h"
@@ -27,6 +28,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_user_data.h"
 #include "cra_desktop/cra_view.h"
+#include "cra_desktop/page_state.h"
 #include "cra_desktop/privacy.h"
 #include "cra_desktop/shell_library.h"
 #include "url/gurl.h"
@@ -168,6 +170,7 @@ void InstallPageTells() {
     return true;
   };
   g_open_app = &AskForApp;
+  g_zoomed = &TellZoom;
   g_swipes_back = [](content::WebContents* contents, bool goes) { return Tell(contents, "swipesBack", base::DictValue().Set("on", goes)); };
 }
 
@@ -197,6 +200,13 @@ bool RunPageOrder(content::WebContents* contents, const std::string& id, const b
     }
   } else if (*verb == "tellHistory") {
     Tell(contents, "pageHistory", base::DictValue().Set("text", History(contents->GetController())));
+  } else if (*verb == "tellState") {
+    // Once the shell is done with what asked.
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce([](base::WeakPtr<content::WebContents> page) {
+      if (page) {
+        Tell(page.get(), "pageState", PageState(page.get()));
+      }
+    }, contents->GetWeakPtr()));
   } else if (*verb == "goToEntry") {
     content::NavigationController& controller = contents->GetController();
     for (int i = 0; i < controller.GetEntryCount(); ++i) {

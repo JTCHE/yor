@@ -12,11 +12,12 @@ export function addressFor(typed: string, search = "https://www.google.com/searc
   return search + encodeURIComponent(text);
 }
 
-/** An address as the toolbar shows it: its site. */
+/** An address as the toolbar shows it: its site, or Chromium's page by the app's name (ChromePageAddress). */
 export function shownAddress(url: string | undefined): string {
   if (!url) return "";
   try {
     const u = new URL(url);
+    if (u.protocol === "chrome:") return `yor://${u.host}`;
     return u.host ? u.host.replace(/^www\./, "") : url;
   } catch {
     return url;

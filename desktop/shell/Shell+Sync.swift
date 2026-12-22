@@ -17,6 +17,8 @@ extension Shared {
         leaving?.cancel()
         leaving = nil
         guard !active else {
+            if !inFront { inFront = true }
+            updates.behindSince = nil
             let app = NSApplication.shared, came = !app.isActive
             app.isActive = true
             if came { NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: nil) }
@@ -27,6 +29,8 @@ extension Shared {
             try? await Task.sleep(for: .milliseconds(500))
             guard !Task.isCancelled else { return }
             NSApplication.shared.isActive = false
+            self?.inFront = false
+            self?.updates.behindSince = Date()
             NotificationCenter.default.post(name: NSApplication.didResignActiveNotification, object: nil)
             self?.sync.appBecame(active: false)
         }

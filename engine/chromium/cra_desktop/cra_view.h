@@ -22,9 +22,12 @@
 #include "base/values.h"
 #include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
+#include "cra_desktop/covered.h"
 #include "cra_desktop/decisions.h"
 #include "cra_desktop/downloads.h"
 #include "cra_desktop/extensions.h"
+#include "cra_desktop/glass.h"
+#include "cra_desktop/growth.h"
 #include "cra_desktop/panes.h"
 #include "cra_desktop/side_panel.h"
 #include "cra_desktop/search_engines.h"
@@ -36,6 +39,7 @@
 #include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/geometry/vector2d_f.h"
 #include "ui/views/controls/webview/webview.h"
+#include "ui/views/view_tracker.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_observer.h"
 
@@ -109,6 +113,11 @@ class CraView : public views::WebView,
   // One of the windows a person can see now, or none.
   static aura::Window* SeenWindow();
 
+  // For an agent (agents.h): a tab's page, a page a window gives back, and a window, in sight if there is one.
+  static content::WebContents* PageAnywhere(const std::string& id);
+  static std::unique_ptr<content::WebContents> GiveBack(const std::string& id);
+  static aura::Window* AnyWindow();
+
   // A closing Peek's page, for the interface to move.
   static scoped_refptr<base::RefCountedMemory> PeekPicture(const std::string& id);
   // Whether the shell opens the page's link to `url` itself, in a Peek or elsewhere. `how` Chrome would: "link" in its own
@@ -117,7 +126,7 @@ class CraView : public views::WebView,
   // Whether the block lists stop the tab or window `source`'s page opens for `url`.
   static bool StopsPopup(content::WebContents* source, const GURL& url);
   // Whether the shell opens a page another program asked for.
-  static bool OpensOutside(const GURL& url);
+  static bool OpensOutside(const GURL& url, bool from_page = false);
 
   BrowserWindowInterface* browser() { return browser_; }
   bool ShowsPagesOf(const BrowserWindowInterface* browser) { return ShownBrowser() == browser; }
@@ -138,6 +147,10 @@ class CraView : public views::WebView,
   const std::optional<gfx::Rect>& page_bounds() const { return page_bounds_; }
 
   Panes& panes() { return panes_; }
+  // The parts of the interface that are glass over the page.
+  const PageBlurs& page_blurs() const { return page_blurs_; }
+  // The interface lets the desktop through: nothing else of the window's frame is drawn.
+  bool SeesThrough() const { return glass_ && glass_->on(); }
   // Chrome's own view of the active page.
   void PagesGoIn(views::WebView* view);
   // The tab whose page is the window's active one, and whether that is no page at all.
@@ -194,6 +207,9 @@ class CraView : public views::WebView,
   // The key it just didn't take is Cra's once the page has left it.
   bool key_waits() const { return key_waits_; }
 
+  // content::WebContentsObserver, of the interface:
+  void OnFocusChangedInPage(const content::FocusedNodeDetails& details) override;
+
   // views::View:
   void AddedToWidget() override;
   bool CanDragEnter(content::WebContents* source, const content::DropData& data, blink::DragOperationsMask operations_allowed) override;
@@ -219,6 +235,7 @@ class CraView : public views::WebView,
  private:
   class Page;
   class Presses;
+  class Keyboard;
   // Another profile's pages in this window: the strip of a Chrome window of that profile which is never shown. Its pages
   // are drawn in this window's panes, and its active one is the last of them shown.
   struct Side {
@@ -264,11 +281,17 @@ class CraView : public views::WebView,
   void TellWindow();
   // With no tab, the keyboard is the interface's: the blank page is out of sight.
   void TakeKeysOfBlank();
+  // A button goes down in the window: whether the keyboard is only lent to the interface it lands on.
+  void LendKeys();
+  // To the view that lent it, once the interface is done with the click.
+  void GiveKeysBack();
   void TellFrame();
   // Looks at the pointer 30 times a second while the shell follows it.
   void FollowPointer(bool on);
   void LookAtPointerEvery(int ms);
   void TellPointer(bool pressed);
+  // A finger at `at`: it touched there, or (`came_in`) moved in from the window's edge there.
+  void TellFinger(const gfx::Point& at, bool came_in);
   void RunOrder(const std::string& json);
   // Goes out over `time`, from what it is at, and then closes.
   void Fade(base::TimeTicks began, base::TimeDelta time);
@@ -287,9 +310,9 @@ class CraView : public views::WebView,
   void Take(std::unique_ptr<tabs::TabModel> tab, const std::string& id);
   bool PageIsNew(const Page& page) const;
   // `clicked`: the click that opened it counts as one in it.
-  content::WebContents* AddPage(TabStripModel& model, const std::string& url, bool show, bool clicked = false);
+  content::WebContents* AddPage(TabStripModel& model, const std::string& url, bool show, bool clicked = false, const std::pair<std::string, int>* state = nullptr);
   // The page of the shell's tab `id`, muted if the tab is; null while its profile loads.
-  content::WebContents* AddTab(const Tabs& tabs, const std::string& id);
+  content::WebContents* AddTab(const Tabs& tabs, const std::string& id, bool empty = false);
   Page* PageFor(const std::string& id);
   Page* PageFor(content::WebContents* contents);
   content::WebContents* ContentsOf(const std::string& id);
@@ -308,6 +331,8 @@ class CraView : public views::WebView,
   void TakePicture(Page& page);
   void Relayout();
   void PutPages();
+  // Tells the desktop which part of the window shows it.
+  void ShapeGlass();
   // Where the page of the Peek `id`'s tab is, in this view.
   gfx::Rect UnderPeek(const std::string& id);
   // Tells the shell what is under the Peek `id`, so that it finds the link.
@@ -351,6 +376,8 @@ class CraView : public views::WebView,
   gfx::Rect first_frame_;
   gfx::Size minimum_;
   bool little_ = false;
+  // Settings or the import in a window of its own (Shell+Panel.swift).
+  bool fixed_ = false;
   // A Little Window whose page is on its way to a tab: it closes with it gone.
   bool closes_once_given_ = false;
   // Nobody asked the shell for the window, and nothing was looked for in it yet.
@@ -359,6 +386,11 @@ class CraView : public views::WebView,
   base::RepeatingTimer pointer_timer_;
   // A click can be over between two looks.
   std::unique_ptr<Presses> presses_;
+  std::unique_ptr<Keyboard> keyboard_;
+  // What had the keyboard before a click on the interface.
+  views::ViewTracker lender_;
+  bool lent_ = false;
+  bool gave_back_ = false;
   std::string pointer_;
   // Looks left at a pointer that rests: a wait at the window's edge ends without a move.
   int looks_ = 0;
@@ -370,16 +402,28 @@ class CraView : public views::WebView,
   std::vector<gfx::Rect> controls_;
   bool drags_over_ = false;  // under what is over the page too
   std::unique_ptr<WindowButtons> buttons_;
+  std::unique_ptr<Covered> covered_;
   std::string told_window_;
+  // A Little Window's way in: its sizes, until it is made.
+  std::vector<float> grows_;
+  std::unique_ptr<Growth> growth_;
+  std::unique_ptr<Glass> glass_;
+  PageBlurs page_blurs_;
   bool active_ = false;
   bool overlay_ = false;
   // The Peek on screen: its page's place and whether that is seen, and its card has a bar.
   std::string peek_;
   std::optional<gfx::Rect> peek_bounds_;
   bool peek_seen_ = false;
+  // Two fingers have its card, `peek_card_` at rest: so far to the side, and so much of its size.
+  float peek_tug_ = 0;
+  float peek_size_ = 1;
+  gfx::Rect peek_card_;
   bool peek_bar_ = false;
   // The tab each Peek is over.
   std::map<std::string, std::string> peek_tabs_;
+  // The back and forward list a Peek brought back opens with, and its place in it (page_state.h), until its page is made.
+  std::map<std::string, std::pair<std::string, int>> peek_states_;
   // A click its page takes for its own (its videos may start).
   GURL peek_click_;
   // The one closing: what its picture and its script are waited for, and what they gave.

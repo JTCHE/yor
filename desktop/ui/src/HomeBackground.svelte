@@ -4,6 +4,7 @@
   let kept: { file: string; data: string } | undefined;
 </script>
 <script lang="ts">
+  import { density } from "./density.svelte";
   import { draw, home, mean } from "./home";
   import type { Command, HomeState } from "./host";
 
@@ -24,7 +25,7 @@
   const drawn = $derived(!background.file);
   $effect(() => {
     if (!drawn || !canvas || !width || !height) return;
-    const { kind, colors } = background, pen = canvas.getContext("2d"), scale = devicePixelRatio;
+    const { kind, colors } = background, pen = canvas.getContext("2d"), scale = density();
     if (!pen) return;
     Object.assign(canvas, { width: Math.round(width * scale), height: Math.round(height * scale) });
     pen.setTransform(scale, 0, 0, scale, 0, 0);

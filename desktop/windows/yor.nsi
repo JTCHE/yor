@@ -1,7 +1,8 @@
-; Cra's installer for Windows, for the person who runs it alone: no administrator rights, everything under their own
+; Yor's installer for Windows, for the person who runs it alone: no administrator rights, everything under their own
 ; folders and HKCU. scripts/package-windows.sh makes it. Run again to update. Command line: /S (no questions), /DESKTOP=1
-; or 0 (the desktop's shortcut), /D=folder (last, unquoted). Exit codes: 0; 1 cancelled; 2 failed; 3 Cra was open.
-; Cra's own updates (desktop/shell/Updates.swift) add /WAIT=process, to begin once it has ended, and /OPEN=1, to open Cra
+; or 0 (the desktop's shortcut), /D=folder (last, unquoted). Exit codes: 0; 1 cancelled; 2 failed; 3 Yor was open. An installed
+; Cra, as Yor was called, gives it its place (takeover.nsh).
+; Yor's own updates (desktop/shell/Updates.swift) add /WAIT=process, to begin once it has ended, and /OPEN=1, to open Yor
 ; after, the old one if it failed.
 Unicode true
 Target amd64-unicode
@@ -16,18 +17,18 @@ Target amd64-unicode
 !include Win\Propkey.nsh
 !include registration.nsh
 
-Name "${CRA_NAME}"
+Name "${YOR_NAME}"
 OutFile "${OUT}"
 RequestExecutionLevel user
 ManifestDPIAware true
 ManifestSupportedOS all
-InstallDir "$LOCALAPPDATA\Programs\${CRA_NAME}"
-!define UNINSTALL "Software\Microsoft\Windows\CurrentVersion\Uninstall\${CRA_NAME}"
+InstallDir "$LOCALAPPDATA\Programs\${YOR_NAME}"
+!define UNINSTALL "Software\Microsoft\Windows\CurrentVersion\Uninstall\${YOR_NAME}"
 !define RUN "Software\Microsoft\Windows\CurrentVersion\Run"
-; An update goes where Cra is.
+; An update goes where Yor is.
 InstallDirRegKey HKCU "${UNINSTALL}" "InstallLocation"
 ; Only a folder with it is ever replaced or removed.
-!define MARK ".cra-package"
+!define MARK ".yor-package"
 ; Seconds a folder in use is waited for before asking.
 !ifndef PATIENCE
   !define PATIENCE 45
@@ -37,15 +38,15 @@ BrandingText " "
 ShowInstDetails nevershow
 ShowUninstDetails nevershow
 VIProductVersion "${VERSION}.0"
-VIAddVersionKey ProductName "${CRA_NAME}"
-VIAddVersionKey FileDescription "${CRA_NAME} Installer"
-VIAddVersionKey CompanyName "${CRA_COMPANY}"
-VIAddVersionKey LegalCopyright "${CRA_COMPANY}"
+VIAddVersionKey ProductName "${YOR_NAME}"
+VIAddVersionKey FileDescription "${YOR_NAME} Installer"
+VIAddVersionKey CompanyName "${YOR_COMPANY}"
+VIAddVersionKey LegalCopyright "${YOR_COMPANY}"
 VIAddVersionKey FileVersion "${VERSION}"
 VIAddVersionKey ProductVersion "${VERSION}"
 
-!define MUI_ICON "${WORK}/cra.ico"
-!define MUI_UNICON "${WORK}/cra.ico"
+!define MUI_ICON "${WORK}/yor.ico"
+!define MUI_UNICON "${WORK}/yor.ico"
 !define MUI_WELCOMEFINISHPAGE_BITMAP "${WORK}/side.bmp"
 !define MUI_UNWELCOMEFINISHPAGE_BITMAP "${WORK}/side.bmp"
 !define MUI_ABORTWARNING
@@ -56,12 +57,12 @@ VIAddVersionKey ProductVersion "${VERSION}"
 !define MUI_COMPONENTSPAGE_TEXT_COMPLIST "$(PartsList)"
 !define MUI_FINISHPAGE_TITLE "$(DoneTitle)"
 !define MUI_FINISHPAGE_TEXT "$(DoneText)"
-!define MUI_FINISHPAGE_RUN "$INSTDIR\chrome.exe"
-!define MUI_FINISHPAGE_RUN_TEXT "$(OpenCra)"
+!define MUI_FINISHPAGE_RUN "$INSTDIR\${YOR_EXE}"
+!define MUI_FINISHPAGE_RUN_TEXT "$(OpenYor)"
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
-; The uninstaller's box "Also delete my Cra data", and what its last page says of the data.
+; The uninstaller's box "Also delete my Yor data", and what its last page says of the data.
 Var DataBox
 Var DeletesData
 Var DataSaid
@@ -80,10 +81,12 @@ Var DataSaid
 Var Suffix
 Var OnDesktop
 Var Opens
-; Half seconds Cra's last processes are still waited for; empty: they aren't.
+; Half seconds Yor's last processes are still waited for; empty: they aren't.
 Var Lingers
 
-; Ends, with Cra open if that was asked.
+!include "${REPO}/desktop/windows/takeover.nsh"
+
+; Ends, with Yor open if that was asked.
 !macro Leave code
   SetErrorLevel ${code}
   Call OpenIfAsked
@@ -91,9 +94,14 @@ Var Lingers
 !macroend
 Function OpenIfAsked
   ${If} $Opens == 1
-  ${AndIf} ${FileExists} "$INSTDIR\chrome.exe"
-    SetOutPath "$INSTDIR"
-    Exec '"$INSTDIR\chrome.exe"'
+    ${If} ${FileExists} "$INSTDIR\${YOR_EXE}"
+      SetOutPath "$INSTDIR"
+      Exec '"$INSTDIR\${YOR_EXE}"'
+    ${ElseIf} $Old != ""
+    ${AndIf} ${FileExists} "$Old\chrome.exe"
+      SetOutPath "$Old"
+      Exec '"$Old\chrome.exe"'
+    ${EndIf}
     SetOutPath "$TEMP"
   ${EndIf}
 FunctionEnd
@@ -112,14 +120,25 @@ FunctionEnd
   ${EndIf}
 !macroend
 
-; Asks until Cra is closed. It is never closed for the person: a page may hold something not sent yet.
+!insertmacro CloseIt ""
+!insertmacro CloseIt "un."
+
+; Asks until Yor, or the Cra it takes the place of, is closed. It closes neither without the person's word: a page may hold something
+; not sent yet.
 !macro AskToClose un
 Function ${un}AskToClose
   ${Do}
     StrCpy $0 0
-    !insertmacro InUse "$INSTDIR\chrome.exe"
+    !insertmacro InUse "$INSTDIR\${YOR_EXE}"
     !insertmacro InUse "$INSTDIR\chrome.dll"
-    !insertmacro InUse "$INSTDIR\cra\CraShell.dll"
+    !insertmacro InUse "$INSTDIR\yor\YorShell.dll"
+    !if "${un}" == ""
+      ${If} $Old != ""
+        !insertmacro InUse "$Old\chrome.exe"
+        !insertmacro InUse "$Old\chrome.dll"
+        !insertmacro InUse "$Old\cra\CraShell.dll"
+      ${EndIf}
+    !endif
     ${If} $0 == 0
       ${Break}
     ${EndIf}
@@ -128,13 +147,16 @@ Function ${un}AskToClose
       Sleep 500
       ${Continue}
     ${EndIf}
-    MessageBox MB_RETRYCANCEL|MB_ICONINFORMATION "$(CloseCra)" /SD IDCANCEL IDRETRY again
+    MessageBox MB_YESNOCANCEL|MB_ICONINFORMATION "$(CloseYor)" /SD IDCANCEL IDYES closes IDNO again
     !if "${un}" == ""
       !insertmacro Leave 3
     !else
       SetErrorLevel 3
       Quit
     !endif
+    closes:
+    Call ${un}CloseIt
+    StrCpy $Lingers 40
     again:
   ${Loop}
 FunctionEnd
@@ -205,26 +227,34 @@ FunctionEnd
 !insertmacro FindSuffix ""
 !insertmacro FindSuffix "un."
 
-; A shortcut that Windows counts as Cra's own window's: the same AppUserModelID, so a pinned Cra and its windows are one
+; A shortcut that Windows counts as Yor's own window's: the same AppUserModelID, so a pinned Yor and its windows are one
 ; button on the task bar.
 Function Shortcut
   Exch $9
   SetOutPath "$INSTDIR"   ; where the shortcut starts it
-  CreateShortcut "$9" "$INSTDIR\chrome.exe" "" "$INSTDIR\chrome.exe" 0 SW_SHOWNORMAL "" "${CRA_ABOUT}"
+  CreateShortcut "$9" "$INSTDIR\${YOR_EXE}" "" "$INSTDIR\${YOR_EXE}" 0 SW_SHOWNORMAL "" "${YOR_ABOUT}"
   SetOutPath "$TEMP"
   !insertmacro ComHlpr_CreateInProcInstance ${CLSID_ShellLink} ${IID_IPersistFile} r0 ""
   ${If} $0 P<> 0
     ${IPersistFile::Load} $0 '("$9", ${STGM_READWRITE}).r1'
     ${IUnknown::QueryInterface} $0 '("${IID_IPropertyStore}", .r1)'
     ${If} $1 P<> 0
-      System::Call 'oleaut32::SysAllocString(w "${CRA_APP_ID}$Suffix")p.r4'
+      System::Call 'oleaut32::SysAllocString(w "${YOR_APP_ID}$Suffix")p.r4'
       System::Call '*${SYSSTRUCT_PROPERTYKEY}(${PKEY_AppUserModel_ID})p.r2'
       System::Call '*(&i2 ${VT_LPWSTR}, &i6 0, p r4, p 0)p.r3'
       ${IPropertyStore::SetValue} $1 '($2, $3)'
-      ${IPropertyStore::Commit} $1 ""
       System::Call 'oleaut32::SysFreeString(pr4)'
       System::Free $2
       System::Free $3
+      ; And whom Windows starts for a notification clicked once Cra is closed (ToastActivatorCLSID, of type VT_CLSID).
+      System::Call '*(&g16 "${CRA_TOAST}")p.r4'
+      System::Call '*${SYSSTRUCT_PROPERTYKEY}("{9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3}",26)p.r2'
+      System::Call '*(&i2 72, &i6 0, p r4, p 0)p.r3'
+      ${IPropertyStore::SetValue} $1 '($2, $3)'
+      ${IPropertyStore::Commit} $1 ""
+      System::Free $2
+      System::Free $3
+      System::Free $4
       ${IUnknown::Release} $1 ""
       ${IPersistFile::Save} $0 '("$9", 1)'
     ${EndIf}
@@ -240,7 +270,12 @@ Function .onInit
     SetErrorLevel 2
     Quit
   ${EndIf}
+  Call FindCra
   ReadRegDWORD $OnDesktop HKCU "${UNINSTALL}" "DesktopShortcut"
+  ${If} $Old != ""
+  ${AndIf} $OnDesktop != 1
+    ReadRegDWORD $OnDesktop HKCU "${OLD_UNINSTALL}" "DesktopShortcut"
+  ${EndIf}
   ${GetParameters} $0
   ClearErrors
   ${GetOptions} $0 "/DESKTOP=" $1
@@ -267,84 +302,89 @@ Function .onInit
   ${AndIfNot} ${FileExists} "$INSTDIR\${MARK}"
     ${DirState} "$INSTDIR" $0
     ${If} $0 == 1
-      MessageBox MB_OK|MB_ICONSTOP "$(NotCras)" /SD IDOK
+      MessageBox MB_OK|MB_ICONSTOP "$(NotYors)" /SD IDOK
       SetErrorLevel 2
       Quit
     ${EndIf}
   ${EndIf}
 FunctionEnd
 
-Section "Cra" Main
+Section "Yor" Main
   SectionIn RO
   Call AskToClose
-  ; The new version is whole before the old one goes: an update cut short leaves a Cra that works.
-  RMDir /r "$INSTDIR.cra-new"
-  RMDir /r "$INSTDIR.cra-old"
-  SetOutPath "$INSTDIR.cra-new"
+  ; The new version is whole before the old one goes: an update cut short leaves a Yor that works.
+  RMDir /r "$INSTDIR.yor-new"
+  RMDir /r "$INSTDIR.yor-old"
+  SetOutPath "$INSTDIR.yor-new"
   ClearErrors
-  File /r "${CRA}/*"
+  File /r "${YOR}/*"
   File "/oname=${MARK}" "${WORK}/mark"
-  File "/oname=cra\version" "${WORK}/version"
+  File "/oname=yor\version" "${WORK}/version"
   File "/oname=LICENSE.txt" "${REPO}/LICENSE"
-  SetOutPath "$INSTDIR.cra-new\licenses"
+  SetOutPath "$INSTDIR.yor-new\licenses"
   File /r "${REPO}/resources/licenses/*"
-  WriteUninstaller "$INSTDIR.cra-new\uninstall.exe"
+  WriteUninstaller "$INSTDIR.yor-new\uninstall.exe"
   SetOutPath "$TEMP"
   ${If} ${Errors}
-    RMDir /r "$INSTDIR.cra-new"
+    RMDir /r "$INSTDIR.yor-new"
     MessageBox MB_OK|MB_ICONSTOP "$(NotWritten)" /SD IDOK
     !insertmacro Leave 2
   ${EndIf}
   ; Opened again meanwhile?
   Call AskToClose
+  ; The programs agents started hold files here, and start again by themselves.
+  nsExec::Exec 'taskkill /F /IM yor-mcp.exe'
+  Pop $R0
+  ClearErrors
   ; Windows' antivirus reads the new files for a while, and a folder with an open file in it can't be renamed.
   StrCpy $R0 0
   ${Do}
     ClearErrors
     ${If} ${FileExists} "$INSTDIR\${MARK}"
-      Rename "$INSTDIR" "$INSTDIR.cra-old"
+      Rename "$INSTDIR" "$INSTDIR.yor-old"
     ${Else}
       RMDir "$INSTDIR"   ; an empty one
       ClearErrors
     ${EndIf}
     ${IfNot} ${Errors}
-      Rename "$INSTDIR.cra-new" "$INSTDIR"
+      Rename "$INSTDIR.yor-new" "$INSTDIR"
       ${IfNot} ${Errors}
         ${Break}
       ${EndIf}
-      Rename "$INSTDIR.cra-old" "$INSTDIR"
+      Rename "$INSTDIR.yor-old" "$INSTDIR"
     ${EndIf}
     IntOp $R0 $R0 + 1
     ${If} $R0 < ${PATIENCE}
       Sleep 1000
       ${Continue}
     ${EndIf}
-    ; Still held. With no Cra there yet, a copy does as well: files being read can be copied.
+    ; Still held. With no Yor there yet, a copy does as well: files being read can be copied.
     ${IfNot} ${FileExists} "$INSTDIR\${MARK}"
       ClearErrors
-      CopyFiles /SILENT "$INSTDIR.cra-new\*.*" "$INSTDIR"
+      CopyFiles /SILENT "$INSTDIR.yor-new\*.*" "$INSTDIR"
       ${IfNot} ${Errors}
       ${AndIf} ${FileExists} "$INSTDIR\chrome.dll"
       ${AndIf} ${FileExists} "$INSTDIR\${MARK}"
-        RMDir /r "$INSTDIR.cra-new"
+        RMDir /r "$INSTDIR.yor-new"
         ${Break}
       ${EndIf}
     ${EndIf}
     MessageBox MB_RETRYCANCEL|MB_ICONINFORMATION "$(FolderInUse)" /SD IDCANCEL IDRETRY again
-    RMDir /r "$INSTDIR.cra-new"
+    RMDir /r "$INSTDIR.yor-new"
     !insertmacro Leave 2
     again:
   ${Loop}
-  RMDir /r "$INSTDIR.cra-old"
+  RMDir /r "$INSTDIR.yor-old"
 
   Call FindSuffix
-  !insertmacro CraRegister
-  Push "$SMPROGRAMS\${CRA_NAME}.lnk"
+  Call TakeOver
+  !insertmacro YorRegister
+  Push "$SMPROGRAMS\${YOR_NAME}.lnk"
   Call Shortcut
-  WriteRegStr HKCU "${UNINSTALL}" "DisplayName" "${CRA_NAME}"
+  WriteRegStr HKCU "${UNINSTALL}" "DisplayName" "${YOR_NAME}"
   WriteRegStr HKCU "${UNINSTALL}" "DisplayVersion" "${VERSION}"
-  WriteRegStr HKCU "${UNINSTALL}" "DisplayIcon" "$INSTDIR\chrome.exe,0"
-  WriteRegStr HKCU "${UNINSTALL}" "Publisher" "${CRA_COMPANY}"
+  WriteRegStr HKCU "${UNINSTALL}" "DisplayIcon" "$INSTDIR\${YOR_EXE},0"
+  WriteRegStr HKCU "${UNINSTALL}" "Publisher" "${YOR_COMPANY}"
   WriteRegStr HKCU "${UNINSTALL}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNINSTALL}" "UninstallString" '"$INSTDIR\uninstall.exe"'
   WriteRegStr HKCU "${UNINSTALL}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
@@ -355,13 +395,13 @@ Section "Cra" Main
   ReadRegDWORD $0 HKCU "${UNINSTALL}" "DesktopShortcut"
   ${If} $0 == 1
   ${AndIfNot} ${SectionIsSelected} 1
-    Delete "$DESKTOP\${CRA_NAME}.lnk"
+    Delete "$DESKTOP\${YOR_NAME}.lnk"
   ${EndIf}
   WriteRegDWORD HKCU "${UNINSTALL}" "DesktopShortcut" 0
 SectionEnd
 
 Section /o "$(OnDesktop)" DesktopShortcut
-  Push "$DESKTOP\${CRA_NAME}.lnk"
+  Push "$DESKTOP\${YOR_NAME}.lnk"
   Call Shortcut
   WriteRegDWORD HKCU "${UNINSTALL}" "DesktopShortcut" 1
 SectionEnd
@@ -371,18 +411,18 @@ Section
   Call OpenIfAsked
 SectionEnd
 
-; In $0's place on the stack: 1 when that command, a key under HKCU, opens the Cra being removed.
+; In $0's place on the stack: 1 when that command, a key under HKCU, opens the Yor being removed.
 Function un.Ours
   Exch $0
   Push $1
   Push $2
   ReadRegStr $1 HKCU $0 ""
   StrCpy $0 0
-  StrLen $2 "$INSTDIR\chrome.exe"
+  StrLen $2 "$INSTDIR\${YOR_EXE}"
   ${If} $1 != ""
     StrCpy $1 $1 "" 1
     StrCpy $1 $1 $2
-    ${If} $1 == "$INSTDIR\chrome.exe"
+    ${If} $1 == "$INSTDIR\${YOR_EXE}"
       StrCpy $0 1
     ${EndIf}
   ${EndIf}
@@ -391,7 +431,7 @@ Function un.Ours
   Exch $0
 FunctionEnd
 
-; "Open Cra at login", and what Chromium may have put there: every value of Run that starts this Cra.
+; "Open Yor at login", and what Chromium may have put there: every value of Run that starts this Yor.
 Function un.NoLogin
   StrCpy $0 0
   ${Do}
@@ -401,10 +441,10 @@ Function un.NoLogin
       ${Break}
     ${EndIf}
     ReadRegStr $2 HKCU "${RUN}" $1
-    StrLen $3 '"$INSTDIR\chrome.exe"'
+    StrLen $3 '"$INSTDIR\${YOR_EXE}"'
     StrCpy $2 $2 $3
     ${If} $1 != ""
-    ${AndIf} $2 == '"$INSTDIR\chrome.exe"'
+    ${AndIf} $2 == '"$INSTDIR\${YOR_EXE}"'
       DeleteRegValue HKCU "${RUN}" $1
       DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" $1
     ${Else}
@@ -470,29 +510,29 @@ Function un.DeleteTree
   Pop $1
 FunctionEnd
 
-; The person's data, $LOCALAPPDATA\Cra and nothing else, once they ticked the box.
+; The person's data, $LOCALAPPDATA\Yor and nothing else, once they ticked the box.
 Function un.DeleteData
   StrCpy $DataSaid "$(DataStays)"
   ${If} ${Silent}
   ${OrIf} $DeletesData != 1
   ${OrIf} $LOCALAPPDATA == ""
-  ${OrIfNot} ${FileExists} "$LOCALAPPDATA\Cra\*.*"
+  ${OrIfNot} ${FileExists} "$LOCALAPPDATA\Yor\*.*"
     Return
   ${EndIf}
-  System::Call 'kernel32::GetFileAttributesW(w"$LOCALAPPDATA\Cra")i.r0'
+  System::Call 'kernel32::GetFileAttributesW(w"$LOCALAPPDATA\Yor")i.r0'
   IntOp $0 $0 & 0x400
   ${If} $0 <> 0
     StrCpy $DataSaid "$(DataIsLink)"
     Return
   ${EndIf}
-  ; Another Cra, from another folder, may use it. Under another name first: Windows refuses that while a file in it is open,
+  ; Another Yor, from another folder, may use it. Under another name first: Windows refuses that while a file in it is open,
   ; so all of it goes or none.
   StrCpy $1 0
   ${Do}
     GetTempFileName $2 "$LOCALAPPDATA"
     Delete $2
     ClearErrors
-    Rename "$LOCALAPPDATA\Cra" "$2"
+    Rename "$LOCALAPPDATA\Yor" "$2"
     ${IfNot} ${Errors}
       ${Break}
     ${EndIf}
@@ -514,29 +554,32 @@ Function un.DeleteData
 FunctionEnd
 
 Section Uninstall
+  nsExec::Exec 'taskkill /F /IM yor-mcp.exe'
+  Pop $0
+  ClearErrors
   ${IfNot} ${FileExists} "$INSTDIR\${MARK}"
-    MessageBox MB_OK|MB_ICONSTOP "$(NotCrasFolder)" /SD IDOK
+    MessageBox MB_OK|MB_ICONSTOP "$(NotYorsFolder)" /SD IDOK
     SetErrorLevel 2
     Quit
   ${EndIf}
   Call un.AskToClose
   SetOutPath "$TEMP"
   Call un.FindSuffix
-  !insertmacro CraUnregister ""
-  !insertmacro CraUnregister "$Suffix"
-  !insertmacro CraUnregisterDefaults
+  !insertmacro YorUnregister ""
+  !insertmacro YorUnregister "$Suffix"
+  !insertmacro YorUnregisterDefaults
   Call un.NoLogin
   ReadRegStr $0 HKCU "${UNINSTALL}" "InstallLocation"
   ${If} $0 == $INSTDIR
-    Delete "$SMPROGRAMS\${CRA_NAME}.lnk"
+    Delete "$SMPROGRAMS\${YOR_NAME}.lnk"
     ReadRegDWORD $1 HKCU "${UNINSTALL}" "DesktopShortcut"
     ${If} $1 == 1
-      Delete "$DESKTOP\${CRA_NAME}.lnk"
+      Delete "$DESKTOP\${YOR_NAME}.lnk"
     ${EndIf}
     DeleteRegKey HKCU "${UNINSTALL}"
   ${EndIf}
   RMDir /r "$INSTDIR"
-  RMDir /r "$INSTDIR.cra-old"
+  RMDir /r "$INSTDIR.yor-old"
   Call un.DeleteData
   System::Call 'shell32::SHChangeNotify(i0x08000000, i0, p0, p0)'
 SectionEnd

@@ -97,7 +97,7 @@ bool Manages(const std::string& folder, const std::string& id) {
 class Policy : public extensions::ManagementPolicy::Provider {
  public:
   explicit Policy(std::string folder) : folder_(std::move(folder)) {}
-  std::string GetDebugPolicyProviderName() const override { return "Cra shared extensions"; }
+  std::string GetDebugPolicyProviderName() const override { return "Yor shared extensions"; }
   bool MustRemainInstalled(const Extension* extension, std::u16string* error) const override {
     if (!extension || !Manages(folder_, extension->id())) {
       return false;

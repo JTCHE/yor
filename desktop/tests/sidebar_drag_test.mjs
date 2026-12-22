@@ -3,7 +3,7 @@
 import { go, list, page, pages, picture, quit, sleep, start, Target, test, titles, until } from "./browser.mjs";
 
 for (const name of ["One", "Two", "Three", "Dropped"]) pages[`/${name}`] = `<title>${name}</title>${name}`;
-const interfaces = async () => (await list()).filter((t) => t.url.startsWith("chrome://cra"));
+const interfaces = async () => (await list()).filter((t) => t.url.startsWith("chrome://yor"));
 
 await test("sidebar_drag_test", async () => {
   const ui = await start("--window-size=1000,700"), known = (await interfaces()).map((t) => t.id);

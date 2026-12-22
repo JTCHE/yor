@@ -10,7 +10,7 @@ import Testing
     private static let ids: [String] = rows(AppSettings()).filter { $0.button == nil && $0.buttons == nil }.map(\.id)
 
     @Test func everyPageOfSwitchesHasRows() {
-        for page in DesktopSettings.Page.allCases where ![.shortcuts, .profiles, .extensions, .appIcon].contains(page) {
+        for page in DesktopSettings.Page.allCases where ![.shortcuts, .profiles, .extensions, .appIcon, .reports, .agents].contains(page) {
             // Design ▸ Address bar is there with the toolbar.
             #expect(!DesktopSettings.sections(page, DesktopSettings.unfolded(AppSettings())).flatMap(\.rows).isEmpty)
         }
@@ -49,7 +49,7 @@ import Testing
         func rows(_ settings: AppSettings, inUse: (rules: Int, lists: Int)? = nil) -> [DesktopSettings.Row] {
             DesktopSettings.sections(.privacy, settings, listsInUse: inUse).flatMap(\.rows)
         }
-        #expect(rows(AppSettings()).map(\.id) == ["blocksAdsAndTrackers", "adBlockingLevel", "blockCookieBanners", "fingerprintingProtection", "blockLists", "httpsOnly", "clearData"])
+        #expect(rows(AppSettings()).map(\.id) == ["blocksAdsAndTrackers", "adBlockingLevel", "blockCookieBanners", "fingerprintingProtection", "blockLists", "httpsOnly", "clearData", "translation"])
         let strict = try #require(DesktopSettings.setting("adBlockingLevel", to: "strict", in: AppSettings()))
         #expect(rows(strict)[1].detail == "Adds EasyList and EasyPrivacy. Catches more, breaks a page now and then.")
         let off = try #require(DesktopSettings.setting("blocksAdsAndTrackers", to: "off", in: strict))
@@ -60,7 +60,7 @@ import Testing
 
     /// SystemPages.swift's Memory: the time and the level under their switches, and what stays in memory.
     @Test func memoryFollowsItsSwitches() throws {
-        func section(_ settings: AppSettings) throws -> DesktopSettings.Section { try #require(DesktopSettings.sections(.environment, settings).first) }
+        func section(_ settings: AppSettings) throws -> DesktopSettings.Section { try #require(DesktopSettings.sections(.environment, settings).first { $0.title == "Memory" }) }
         var settings = AppSettings()
         #expect(try section(settings).rows.map(\.id) == ["tabSleepTimerEnabled", "tabSleepAfter", "tabSleepForMemory", "tabSleepMemoryLevel", "keepActiveSites"])
         #expect(try section(settings).footnote == "Tabs playing sound, recording or holding text you typed stay in memory. So do the 10 tabs you used last, unless the computer is short of memory.")
@@ -76,7 +76,7 @@ import Testing
     @Test func thePlayersColourNeedsThePlayer() {
         var settings = AppSettings()
         func ids() -> [String] { DesktopSettings.sections(.sidebar, settings)[0].rows.map(\.id) }
-        #expect(ids().suffix(2) == ["sidebarPlayer", "nowPlayingTint"])
+        #expect(ids().suffix(3) == ["sidebarPlayer", "nowPlayingTint", "nowPlayingStyle"])
         settings.sidebarPlayer = false
         #expect(ids().last == "sidebarPlayer")
     }
@@ -102,8 +102,8 @@ import Testing
     /// SettingsTab's order and names, and its pages down the left of a tab that has them.
     @Test func tabsAreTheMacs() {
         let tabs = DesktopSettings.tabs()
-        #expect(tabs.map(\.title) == ["Cra", "General", "Profiles", "Design", "Tabs & Links", "Shortcuts", "System", "Privacy", "Extensions"])
-        #expect(tabs.map { $0.pages.map(\.title) } == [[], [], [], ["Sidebar", "Pages", "App icon", "Command bar"], ["Previews", "Behavior", "New tabs", "Views", "Containers"], [], ["About", "Environment"], [], []])
+        #expect(tabs.map(\.title) == ["Cra", "General", "Profiles", "Design", "Tabs & Links", "AI", "Shortcuts", "System", "Privacy", "Extensions"])
+        #expect(tabs.map { $0.pages.map(\.title) } == [[], [], [], ["Sidebar", "Pages", "App icon", "Command bar"], ["Previews", "Behavior", "New tabs", "Views", "Containers"], ["Agents"], [], ["About", "Environment", "Performance"], [], []])
         #expect(DesktopSettings.tabs(fullName: "Ada Lovelace").first?.title == "Ada")
         #expect(DesktopSettings.tabs(toolbar: true)[3].pages.map(\.title) == ["Address bar", "Sidebar", "Pages", "App icon", "Command bar"])
         #expect(DesktopSettings.Page.allCases.allSatisfy { page in DesktopSettings.tabs(toolbar: true).contains { $0.id == page.tab.rawValue && ($0.first == page || $0.pages.contains { $0.id == page }) } })
@@ -139,7 +139,7 @@ import Testing
     /// DesignPages.swift and TabsLinksPages.swift: the rows, and the one that hangs on another.
     @Test func designAndTabsHaveTheMacsRows() throws {
         func ids(_ page: DesktopSettings.Page, _ settings: AppSettings = AppSettings()) -> [String] { DesktopSettings.sections(page, settings).flatMap(\.rows).map(\.id) }
-        #expect(ids(.sidebar) == ["spaceHeader", "sidebarFollowsPage", "sidebarSide", "floatingSidebarOutline", "libraryClickBesideCloses", "sidebarPlayer", "nowPlayingTint", "tabSize", "tabColors", "selectedTabGlow", "tabHoverCard", "swipeBetweenSpaces", "favoriteLogoOutline", "favoritesPerRow", "stretchLastFavoritesRow", "narrowSidebar",
+        #expect(ids(.sidebar) == ["spaceHeader", "translucentSidebar", "sidebarFollowsPage", "sidebarSide", "floatingSidebarOutline", "libraryClickBesideCloses", "sidebarPlayer", "nowPlayingTint", "nowPlayingStyle", "tabSize", "tabColors", "selectedTabGlow", "tabHoverCard", "swipeBetweenSpaces", "favoriteLogoOutline", "favoritesPerRow", "stretchLastFavoritesRow", "narrowSidebar",
                                   "folderCards", "showLoadedTabsInClosedFolders"])
         let never = try #require(DesktopSettings.setting("spaceHeader", to: "never", in: AppSettings()))
         #expect(!never.showSpaceHeader && SpaceHeaderChoice(never) == .never && DesktopSettings.setting("spaceHeader", to: "sometimes", in: never) == nil)
@@ -199,8 +199,7 @@ import Testing
         #expect(found("favourites per", settings).first?.row == "favoritesPerRow")
         #expect(found("reset all", settings).map(\.page) == [.shortcuts])
         #expect(found("", settings).isEmpty && found("bitcoin", settings).isEmpty)
-        // Nothing the app hasn't.
-        #expect(!found("sidebar", settings).contains { $0.title == "Translucent sidebar" })
+        #expect(found("translucent", settings).first?.row == "translucentSidebar")
     }
 
     @Test func refusesARowThereIsNot() { #expect(DesktopSettings.setting("nonsense", to: "on", in: AppSettings()) == nil) }

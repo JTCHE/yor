@@ -3,13 +3,14 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { clipType, cursor, extent, hit, home, inside, laidOut, look, magnification, menuOf, picture, pictureText, pinched, textWidth, visibleText, webAddress, zoomLevel, type Point } from "./easels";
+  import captureLook from "./capture.json";
   import EaselItem from "./EaselItem.svelte";
   import type { Command, EaselEvent, EaselItem as Item, EaselState, Place } from "./host";
   import { t } from "./l10n";
   import type { MenuItem } from "./menus";
   import { drag, endDrag } from "./TabRow.svelte";
 
-  let { easel, over = false, send, open }: { easel: EaselState; /** In a Peek or a Little Window, with no space behind it. */ over?: boolean; send: (c: Command) => void; open: (items: MenuItem[], x: number, y: number) => void } = $props();
+  let { easel, over = false, flat = false, send, open }: { easel: EaselState; /** In a Peek or a Little Window, with no space behind it. */ over?: boolean; /** Over a capture [EaselSheetView.editsImage]: as large as it, with no title, and its texts on a band. */ flat?: boolean; send: (c: Command) => void; open: (items: MenuItem[], x: number, y: number) => void } = $props();
   const board = $derived(easel.board);
   const act = (name: string, more: Omit<EaselEvent, "act"> = {}) => send({ do: "easel", id: easel.page, easel: { act: name, view: view(), ...more } });
   const source = (file: string, item: Item) => (item.kind === "capture" && item.live && easel.shots?.[item.id] ? `./easel/${item.id}.jpg?n=${easel.shots[item.id]}` : picture(easel.folder, file));
@@ -34,7 +35,7 @@
   function fit(shrink: boolean, visible = view(), always = false) {
     if (!box?.clientWidth || !box.clientHeight) return;
     wide = box.clientWidth;
-    const to = extent(home(wide), board.items.map((i) => i.frame), visible, shrink || !placed ? undefined : ext);
+    const to = flat ? { x: 0, y: 0, width: wide, height: box.clientHeight } : extent(home(wide), board.items.map((i) => i.frame), visible, shrink || !placed ? undefined : ext);
     if (!always && placed && to.x === ext.x && to.y === ext.y && to.width === ext.width && to.height === ext.height) return;
     [ext, placed] = [to, true];
     lay(visible);
@@ -57,6 +58,7 @@
 
   // View ▸ Zoom: half a level, round the middle of the view [zoomLevel]; a pinch or Ctrl and the wheel, round the pointer.
   function zoom(to: number, about: Point, at?: Point) {
+    if (flat) return;
     const from = view();
     m = Math.min(look.zoomMost, Math.max(look.zoomLeast, to));
     const width = box!.clientWidth / m, height = box!.clientHeight / m;
@@ -82,7 +84,7 @@
   // The hand.
   const point = (e: { clientX: number; clientY: number }): Point => { const r = box!.getBoundingClientRect(), v = view(); return { x: v.x + (e.clientX - r.x) / m, y: v.y + (e.clientY - r.y) / m }; };
   let held = $state(false), stroke = $state.raw<number[]>(), hand = $state.raw<Point>(), running = 0, last: PointerEvent | undefined, onLine = false;
-  const nearEdge = (p: Point) => { const d = (p.x - view().x) * m; return board.tool === "pointer" && d >= 0 && d <= look.spaceReach; };
+  const nearEdge = (p: Point) => { if (flat) return false; const d = (p.x - view().x) * m; return board.tool === "pointer" && d >= 0 && d <= look.spaceReach; };
   function down(event: PointerEvent) {
     if (event.button !== 0) return;
     box!.focus({ preventScroll: true });
@@ -90,7 +92,7 @@
     [held, last] = [true, event];
     box!.setPointerCapture?.(event.pointerId);
     if (board.tool === "freehand") stroke = [p.x, p.y];
-    act("press", { ...p, clicks: pressed(event), extend: event.ctrlKey || event.shiftKey, edge: view().x, scale: m });
+    act("press", { ...p, clicks: pressed(event), extend: event.ctrlKey || event.shiftKey, edge: view().x, scale: m, ...(flat ? placeholder() : {}) });
   }
   // A pointer's press has no count of its own.
   let presses = { at: 0, x: 0, y: 0, n: 0 };
@@ -121,7 +123,7 @@
     return x || y ? { x, y } : undefined;
   }
   function follow() {
-    const by = held && last && beyond(last);
+    const by = !flat && held && last && beyond(last);
     if (!by) { running = 0; return; }
     box!.scrollLeft += by.x / 4;
     box!.scrollTop += by.y / 4;
@@ -212,6 +214,13 @@
   }
 
   // Texts [fittedTextFrame]: measured in the fonts there are here.
+  const textPadding = $derived(flat ? 2 * captureLook.editor.padding : look.textPadding);
+  /** A new text on a capture is as wide as its placeholder. */
+  function placeholder() {
+    const { longest } = sized({ id: "", kind: "text", frame: home(0), colour: "", size: captureLook.editor.text }, t(look.textPlaceholder));
+    measure.style.width = "max-content";
+    return { longest, height: measure.offsetHeight };
+  }
   function sized(item: Item, text = item.text ?? "") {
     measure.classList.remove("serif", "wide", "mono");
     if (item.style) measure.classList.add(item.style);
@@ -219,7 +228,7 @@
     measure.style.width = "max-content";
     measure.textContent = laidOut(text);
     const longest = text ? measure.offsetWidth : 0;
-    measure.style.width = `${Math.max(1, textWidth(item, longest) - look.textPadding)}px`;
+    measure.style.width = `${Math.max(1, textWidth(item, longest) - textPadding)}px`;
     return { longest, height: measure.offsetHeight };
   }
   const asked = new Map<string, string>();
@@ -243,7 +252,7 @@
     const { longest } = sized(under), f = under.frame;
     if (!longest) return f;
     const { height } = sized(under, visibleText(under.text ?? ""));
-    return { ...f, width: Math.min(f.width, Math.ceil(longest + look.textPadding)), height: Math.min(f.height, Math.max(Math.ceil((under.size ?? 0) * 1.45), Math.ceil(height))) };
+    return { ...f, width: Math.min(f.width, Math.ceil(longest + textPadding)), height: Math.min(f.height, Math.max(Math.ceil((under.size ?? 0) * 1.45), Math.ceil(height))) };
   });
   const atEnd = (node: HTMLTextAreaElement): void => { node.focus({ preventScroll: true }); node.setSelectionRange(node.value.length, node.value.length); };
   const done = (event: KeyboardEvent) => { if (event.key === "Escape" || (event.key === "Enter" && event.currentTarget instanceof HTMLInputElement)) { event.preventDefault(); box!.focus({ preventScroll: true }); } };
@@ -265,6 +274,7 @@
     duplicate: "M4.500 2.500h7a1.500 1.500 0 0 1 1.500 1.500v7a1.500 1.500 0 0 1-1.500 1.500h-7A1.500 1.500 0 0 1 3 11V4a1.500 1.500 0 0 1 1.500-1.500ZM15.500 7.500A1.500 1.500 0 0 1 17 9v7a1.500 1.500 0 0 1-1.500 1.500h-7A1.500 1.500 0 0 1 7 16",
   };
   const keep = (e: PointerEvent | MouseEvent) => { e.preventDefault(); e.stopPropagation(); };
+  const barInset = $derived(flat ? captureLook.editor.inset : look.barInset);
   const colours = $derived(Object.entries(board.look).map(([k, v]) => `--${k}: ${v}`).join("; "));
   /** Svelte's own wheel listener can't stop the page's zoom. */
   const wheels = (node: HTMLElement) => { node.addEventListener("wheel", wheel, { passive: false }); return () => node.removeEventListener("wheel", wheel); };
@@ -272,16 +282,16 @@
 
 <svelte:document oncopy={copy} oncut={copy} onpaste={paste} />
 
-<div class={["easel", { over }]} data-easel={board.id} style={colours}>
+<div class={["easel", { over, flat }]} data-easel={board.id} style={colours}>
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
   <div class="box" bind:this={box} tabindex="0" role="application" aria-label={board.title || t("Untitled Easel")} style:cursor={shape} {@attach wheels} onscroll={scrolled} onkeydown={key} oncontextmenu={context}
     onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onpointerleave={leave} ondragover={takes} ondrop={drop}>
     <div class="canvas" bind:this={canvas}><div class="sheet" bind:this={sheet}>
-      <input class={["title", "text", board.titleStyle ?? "standard"]} style:left="{titleBox.x}px" style:top="{titleBox.y}px" style:width="{titleBox.width}px" style:height="{titleBox.height}px" style:font-size="{board.titleSize}px"
-        placeholder={t("Untitled Easel")} aria-label={t("Title")} spellcheck="false" value={board.title} onpointerdown={(e) => e.stopPropagation()} onfocus={() => act("focus")} oninput={(e) => act("title", { text: e.currentTarget.value })} onblur={() => act("finish")} onkeydown={done} />
-      {#each board.items as item (item.id)}<EaselItem {item} {source} hovered={!held && under?.id === item.id} hidden={item.id === board.typing} />{/each}
+      {#if !flat}<input class={["title", "text", board.titleStyle ?? "standard"]} style:left="{titleBox.x}px" style:top="{titleBox.y}px" style:width="{titleBox.width}px" style:height="{titleBox.height}px" style:font-size="{board.titleSize}px"
+        placeholder={t("Untitled Easel")} aria-label={t("Title")} spellcheck="false" value={board.title} onpointerdown={(e) => e.stopPropagation()} onfocus={() => act("focus")} oninput={(e) => act("title", { text: e.currentTarget.value })} onblur={() => act("finish")} onkeydown={done} />{/if}
+      {#each board.items as item (item.id)}<EaselItem {item} {source} hovered={!held && under?.id === item.id} hidden={item.id === board.typing} band={flat} />{/each}
       {#if board.preview}<EaselItem item={board.preview} {source} />{/if}
-      {#if typing}{#key typing.id}<textarea class={["text", typing.style ?? "standard"]} style={square(typing.frame, 0)} style:font-size="{typing.size}px" style:color={typing.colour} placeholder={t(look.textPlaceholder)} aria-label={t("Text")} spellcheck="false" value={typing.text}
+      {#if typing}{#key typing.id}<textarea class={["text", typing.style ?? "standard", { none: !typing.text }]} style={square(typing.frame, 0)} style:font-size="{typing.size}px" style:color={typing.colour} placeholder={t(look.textPlaceholder)} aria-label={t("Text")} spellcheck="false" value={typing.text}
         {@attach atEnd} onpointerdown={(e) => e.stopPropagation()} oninput={(e) => type(typing!, e.currentTarget.value)} onblur={() => act("finish", { item: typing?.id })} onkeydown={done}></textarea>{/key}{/if}
       {#if stroke}<svg class="mark" style:color={board.look.ink}><polyline points={stroke.join(" ")} stroke-width={look.stroke} /></svg>{/if}
       {#if outline}<i class="outline" style={square(outline, 4)}></i>{/if}
@@ -319,9 +329,9 @@
       <div class="measure text" bind:this={measure!} aria-hidden="true"></div>
     </div></div>
   </div>
-  <div class="tools" role="toolbar" aria-label={t("Easel tools")} style:left="{look.barInset}px" style:bottom="{look.barInset}px" style:width="{look.barWidth}px" style:height="{look.barHeight}px">
-    <i style:left="{look.divider}px"></i>
-    {#each look.buttons as b (b.tool)}
+  <div class="tools" role="toolbar" aria-label={t("Easel tools")} style:left="{barInset}px" style:bottom="{barInset}px" style:width="{flat ? captureLook.editor.bar : look.barWidth}px" style:height="{look.barHeight}px">
+    {#if !flat}<i style:left="{look.divider}px"></i>{/if}
+    {#each look.buttons.filter((b) => !flat || b.tool !== "duplicate") as b (b.tool)}
       <button class={{ on: b.tool === board.tool }} aria-label={t(b.name)} title={t(b.name)} aria-pressed={b.tool === "duplicate" ? undefined : b.tool === board.tool} aria-keyshortcuts={"key" in b ? b.key : undefined} style:left="{b.x}px" onpointerdown={(e) => e.preventDefault()} onmousedown={(e) => e.preventDefault()}
         onclick={() => { box?.focus({ preventScroll: true }); if (b.tool === "duplicate") act("duplicate"); else act("tool", { text: b.tool }); }}>
         <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={glyphs[b.tool]} /></svg>{#if "key" in b && b.key}<kbd>{b.key.toUpperCase()}</kbd>{/if}</button>
@@ -332,6 +342,8 @@
 <style>
   .easel { position: absolute; inset: 0; overflow: hidden; border-radius: var(--contentCornerRadius); color: var(--ink); background: var(--canvas); --blue: rgb(127 184 214); }
   .easel.over { background: var(--peek); border-radius: 0; }
+  .easel.flat { background: none; border-radius: 0; }
+  .flat .box { overflow: hidden; }
   .box { position: absolute; inset: 0; overflow: auto; outline: 0; scrollbar-width: none; touch-action: pan-x pan-y; user-select: none; }
   .canvas { position: relative; overflow: hidden; }
   .sheet { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
@@ -347,6 +359,12 @@
   .text.serif { font-family: "New York", Georgia, "Noto Serif", "DejaVu Serif", serif; font-weight: 400; }
   .text.wide { font-family: "Arial Black", var(--font); font-weight: 900; }
   .text.mono { font-family: ui-monospace, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace; font-weight: 700; }
+  /* [EaselCaptureTextField] White and bold in the middle of its band, which EaselItem draws; the placeholder at the left. */
+  .flat .text { padding: 0 7px; font-weight: 700; text-align: center; }
+  .flat .text.wide { font-weight: 900; }
+  .flat .text.measure { padding: 0; }
+  .flat textarea.none { text-align: left; }
+  .flat textarea::placeholder { opacity: 0.6; }
   .mark { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
   .mark polyline { fill: none; stroke: currentColor; stroke-linejoin: round; stroke-linecap: round; }
   .outline { border: 2px solid var(--blue); border-radius: 6px; margin: -1px; box-sizing: content-box !important; }

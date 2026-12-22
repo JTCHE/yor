@@ -18,10 +18,13 @@ struct PlayerState: Encodable {
         var volume: Double
         /// A call has these two in place of all the rest.
         var call: [Call]?
+        /// The player with artwork's.
+        var island: DesktopIsland.Card?
         /// PlayerCall's button: what it runs, its symbol, and its tip when it does something.
         struct Call: Encodable { var action: String; var symbol: String; var help: String? }
     }
     var cards: [Card]
+    var island: Bool?
     var look: DesktopPlayerLook
 }
 
@@ -30,14 +33,16 @@ extension Shell {
     var playerState: PlayerState? {
         let shown = shared.player.shown(playerOn: store.settings.sidebarPlayer).filter { (shared.holders[$0.id] ?? store.lastNormalWindowID) == window }
         guard !shown.isEmpty else { return nil }
+        let island = store.settings.nowPlayingStyle == .island
         return .init(cards: shown.compactMap { entry in
             guard let item = store.item(entry.id) else { return nil }
-            let key = item.tab?.customIconKey
-            return .init(id: entry.id, title: item.pageTitle.isEmpty ? item.displayTitle : item.pageTitle, url: item.tab?.url, profile: profileFolder(of: entry.id),
+            let key = item.tab?.customIconKey, title = item.pageTitle.isEmpty ? item.displayTitle : item.pageTitle
+            return .init(id: entry.id, title: title, url: item.tab?.url, profile: profileFolder(of: entry.id),
                          icon: key.flatMap { Self.picture(TabIcons.picture($0)) }, inked: key.map(TabCustomIcon.followsTheme) == true ? true : nil,
                          playing: entry.playing, previous: entry.hasPrevious, next: entry.hasNext, video: entry.hasVideo, volume: entry.volume,
-                         call: entry.call.map { call in PlayerCall.Button.allCases.map { .init(action: $0.rawValue, symbol: call.symbol($0), help: call.enabled($0) ? call.help($0) : nil) } })
-        }, look: DesktopPlayerLook(theme: store.focusedSpace.theme, systemDark: systemDark, forcedDark: forcedDark, tint: store.settings.nowPlayingTint))
+                         call: entry.call.map { call in PlayerCall.Button.allCases.map { .init(action: $0.rawValue, symbol: call.symbol($0), help: call.enabled($0) ? call.help($0) : nil) } },
+                         island: island ? .init(entry, tabTitle: title, artwork: shared.artworks[entry.media?.artworkURL(forPixels: DesktopIsland.pixels)]) : nil)
+        }, island: island ? true : nil, look: DesktopPlayerLook(theme: store.focusedSpace.theme, systemDark: systemDark, forcedDark: forcedDark, tint: store.settings.nowPlayingTint, translucent: store.settings.translucentSidebar))
     }
 
     /// `title` pressed on the card of the tab `id`; "volume": `x`.
@@ -50,6 +55,11 @@ extension Shell {
             shared.player.remove(id)
             shared.play(id, "pause")
         case "pictureInPicture": shared.togglePicture(id)
+        case "skipBack": shared.seek(id, by: -NowPlayingIsland.skipSeconds)
+        case "skipAhead": shared.seek(id, by: NowPlayingIsland.skipSeconds)
+        case "seek":
+            guard let x = command.x, x.isFinite, NowPlayingIsland.canSeek(entry.media) else { return false }
+            shared.seek(id, to: x)
         case "volume":
             guard let x = command.x else { return false }
             let volume = min(1, max(0, x))
@@ -103,6 +113,7 @@ extension Shared {
         case .nothing: break
         case .read:
             tellEngine("mediaControls", id: id)
+            readMedia(id)
             ask(id, "document.querySelector('video') ? 'video' : ''") { [weak self] in
                 let video = $0 == "video"
                 if let entry = self?.player.entry(id), entry.hasVideo != video { self?.player.update(id) { $0.hasVideo = video } }
@@ -139,6 +150,7 @@ extension Shared {
         (sounds[id], quiets[id]) = (nil, nil)
         if audible.contains(id) { audible.remove(id) }
         player.gone(id)
+        sharing(id, on: false, instead: false)
     }
 
     /// Before each state: which tabs are on screen in the windows.
@@ -147,6 +159,7 @@ extension Shared {
             all.formUnion(store.selectedTabID(in: store.focusedSpaceID(window: shell.window), window: shell.window).map(store.paneTabIDs) ?? [])
         }
         player.shows(shown)
+        pollMedia()
         for id in sleep.shows(shown, now: sleepNow) { tellEngine("wakePage", id: id) }
     }
 
@@ -161,8 +174,14 @@ extension Shared {
     func play(_ id: UUID, _ op: String) {
         tellEngine("mediaAction", id: id, text: op, title: awaits { [weak self] handled in
             guard let self, op == "play" || op == "pause" else { return }
-            if handled == "true" { return player.update(id) { $0.playing = op == "play" } }
-            ask(id, PageProbes.elements(op)) { [weak self] state in self?.player.update(id) { $0.playing = state == "playing" } }
+            if handled == "true" {
+                player.update(id) { $0.playing = op == "play" }
+                return readMedia(id)
+            }
+            ask(id, PageProbes.elements(op)) { [weak self] state in
+                self?.player.update(id) { $0.playing = state == "playing" }
+                self?.readMedia(id)
+            }
         })
     }
 

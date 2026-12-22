@@ -5,8 +5,8 @@ import Testing
 /// #expect takes no mutating call.
 @dynamicMemberLookup private final class Board {
     var it: DesktopEaselEditor
-    init(_ items: [Easel.Item] = []) {
-        it = .init(Easel(title: "Plans", items: items))
+    init(_ items: [Easel.Item] = [], onCapture: Bool = false) {
+        it = .init(Easel(title: "Plans", items: items), onCapture: onCapture)
         _ = run("view", width: 1000)
     }
     subscript<T>(dynamicMember path: KeyPath<DesktopEaselEditor, T>) -> T { it[keyPath: path] }
@@ -51,6 +51,38 @@ import Testing
         #expect(b.frames[1].width == Easel.placedShapeSide)
         #expect(b.run("undo") != nil && b.document.items.count == 1 && b.run("undo") != nil && b.document.items.isEmpty && b.run("undo") == nil)
         #expect(b.run("redo") != nil && b.document.items.count == 1)
+    }
+
+    /// EaselSheetView.editsImage (#2154): no title and no space handle, and texts in white on their band.
+    @Test func aCapturesEditorIsAnEaselWithItsOwnText() throws {
+        let b = Board(onCapture: true)
+        b.run("hover", 3, 200)
+        #expect(b.it.state(dark: false).space == nil && b.it.state(dark: false).capture == true && Board().it.state(dark: false).capture == nil)
+        b.run("key", text: "t")
+        b.run("press", 50, 100, longest: 250.2, height: 28)
+        let text = try #require(b.document.items.first)
+        #expect(text.frame == .init(x: 50, y: 86, width: Easel.CaptureText.boxWidth(placeholder: 250.2), height: 28) && text.fixedWidth == true && b.typing == text.id && b.tool == .pointer)
+        #expect(b.it.state(dark: false).items[0].colour == "rgb(255 255 255)" && b.it.state(dark: false).picker == nil)
+        b.run("type", text: "Here", item: text.id, longest: 60, height: 56.2)
+        #expect(b.frames[0].width == text.frame.width && b.frames[0].height == 57)
+        b.run("tool", text: "rectangle")
+        b.drag((200, 200), (300, 300))
+        #expect(b.it.state(dark: true).picker != nil)
+        // An empty box goes as the editor closes, and nothing stays picked.
+        b.run("tool", text: "text")
+        b.run("press", 10, 300, longest: 250, height: 28)
+        #expect(b.document.items.count == 3)
+        b.it.finishCapture()
+        #expect(b.document.items.count == 2 && b.picked.isEmpty && b.typing == nil)
+        #expect(b.run("undo") != nil)
+    }
+
+    /// There is no live page over a capture: a card pasted there is its picture.
+    @Test func aCardPastedOnACaptureStaysAPicture() throws {
+        let b = Board(onCapture: true)
+        _ = b.it.paste([Self.capture(true)], from: UUID())
+        guard case .capture(let c)? = b.document.items.first?.kind else { Issue.record("no card"); return }
+        #expect(c.live == nil && !c.canGoLive && c.url.hasPrefix("https://a.example/"))
     }
 
     @Test func thePencilStaysAndPicksNothing() {

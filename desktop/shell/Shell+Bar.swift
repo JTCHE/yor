@@ -158,6 +158,8 @@ extension Shell {
         if little != nil { return commit(little: s, typed: typed) }
         let query = commandBar.query
         func open(_ url: String, address: Bool = false) {
+            // yor://archive: a place of the app's, not a page.
+            if address, let place = DesktopAddress.place(typed: url) { return perform(place) }
             store.recordQuerySelection(query: query, url: url)
             if let peek = barPeek, peeks[peek] != nil { return loadPeek(url, in: peek) }
             let selected = store.selectedTab, fillsEmpty = selected?.isEmptyTab == true
@@ -207,15 +209,12 @@ extension Shell {
         case .history, .topDomain: open(s.url ?? "", address: true)
         case .command(let id): if !run(extensionCommand: id) { perform(id) }
         case .switchSpace(let id): store.focusSpace(id)
-        case .moveToSpace(let id): if let t = store.selectedTabID { store.moveTabAndFollow(t, toSpace: id) }
+        case .moveToSpace(let id): moveOpenTab(toSpace: id)
         case .revealFolder(let id):
             store.revealInSidebar(id)
             store.setExpanded(id, true)
             store.updateWindow(window) { $0.sidebarVisible = true }
-        case .moveToFolder(let id):
-            if let t = store.selectedTabID, store.moveTabToFolder(t, folder: id) {
-                toast(PinTabToast.text(folderTitle: store.item(id)?.title ?? ""))
-            }
+        case .moveToFolder(let id): moveOpenTab(toFolder: id)
         }
     }
 

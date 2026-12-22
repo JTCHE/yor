@@ -16,6 +16,7 @@ let package = Package(
     products: [
         .executable(name: "Cra", targets: ["Cra"]),
         .executable(name: "CraPluginHost", targets: ["CraPluginHost"]),
+        .executable(name: "CraPinchHelper", targets: ["CraPinchHelper"]),
         // Loaded by the Dock, not by Cra; scripts/build.sh wraps it in
         // Cra.app/Contents/PlugIns/CraDockTile.docktileplugin.
         .library(name: "CraDockTile", type: .dynamic, targets: ["CraDockTile"]),
@@ -25,6 +26,10 @@ let package = Package(
     targets: [
         .executableTarget(name: "CraPluginHost", path: "Sources/CraPluginHost",
                           linkerSettings: [.linkedFramework("JavaScriptCore")]),
+        // Takes pinches over Picture in Picture while another app is in front; scripts/pinch-helper.sh wraps it in
+        // Cra.app/Contents/Helpers/CraPinchHelper.app. It compiles its one file of CraCore through a symlink: linked
+        // with all of CraCore it was 23 MB.
+        .executableTarget(name: "CraPinchHelper", path: "Sources/CraPinchHelper"),
         // The bridge lives in Chrome's framework (engine/chromium/cra/bridge.mm); this target is its header.
         .target(
             name: "CraEngine",
@@ -74,14 +79,17 @@ let shared = ["App/CraCoreExports", "App/FeatureFlags", "Perf/Perf",
               "Services/Import/YabImporter", "Services/Import/ArdiaImporter", "Services/Import/PhiImporter", "Services/Import/CrestImporter",
               "Services/PageWatchService", "Services/PageWatchCommand", "Services/PageWatchNotifier", "Services/LiveFolderManager", "Services/LiveFolderPluginStore", "UI/Sidebar/LiveFolderViews",
               "Services/LiveCalendarClient", "Services/OutlookClient",
-              "UI/CommandBar/CommandBarController"]
+              "UI/CommandBar/CommandBarController",
+              // The agents' server (desktop/shell/Agents*.swift has what it stands on here).
+              "Services/MCPServer", "Services/MCPServer+Handoff", "Services/MCPPage", "Services/MCPInput", "Services/MCPTransfers", "Services/MCPClientChannel",
+              "Services/MCPListener", "Services/MCPConnection", "Services/BrowserHeadersService", "Services/MCPAgentInstaller", "Services/MCPCommandLineSetup"]
 // BundleDirectory holds its folders by POSIX descriptors: desktop/shell/WindowsBundleDirectory.swift is Windows'.
 #if os(Windows)
 let sharedHere = shared.filter { $0 != "Services/BundleDirectory" }
 #else
 let sharedHere = shared
 #endif
-package.products = [.library(name: "CraShell", type: .dynamic, targets: ["CraShell"]), .executable(name: "CraPluginHost", targets: ["CraPluginHost"])]
+package.products = [.library(name: "YorShell", type: .dynamic, targets: ["CraShell"]), .executable(name: "YorPluginHost", targets: ["YorPluginHost"])]
 package.targets = [
     // Modules of Apple's and the engine's names, with the little the shared files use of them.
     .target(name: "AppKit", path: "desktop/stand-ins/AppKit"),
@@ -97,7 +105,7 @@ package.targets = [
     .target(name: "QuickJS", path: "vendor/quickjs", cSettings: [.define("_GNU_SOURCE"), .unsafeFlags(["-fvisibility=hidden", "-w"])], linkerSettings: [.linkedLibrary("m", .when(platforms: [.linux]))]),
     .target(name: "PluginEngine", dependencies: ["QuickJS"], path: "desktop/plugin-engine", cSettings: [.define("_GNU_SOURCE"), .unsafeFlags(["-fvisibility=hidden"])]),
     // An installed plugin runs in this program, which gives up everything first (Linux).
-    .executableTarget(name: "CraPluginHost", dependencies: ["PluginEngine"], path: "desktop/plugin-host"),
+    .executableTarget(name: "YorPluginHost", dependencies: ["PluginEngine"], path: "desktop/plugin-host"),
     // Checks an update before it is installed (docs/desktop-updates.md).
     .target(name: "Signature", path: "desktop/signature", exclude: ["tweetnacl.inc"], cSettings: [.unsafeFlags(["-fvisibility=hidden", "-w"])]),
     .target(name: "CraShell", dependencies: [.product(name: "CraCore", package: "CraCore"), "AppKit", "SwiftUI", "CraEngine", "Compression", "CryptoKit", "IOKit", "SQLite3", "PluginEngine", "Signature"], path: ".",

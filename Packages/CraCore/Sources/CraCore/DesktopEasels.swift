@@ -77,7 +77,10 @@ public struct DesktopEaselEditor: Sendable {
     /// A whole typing session is one undo step.
     private var typed = false
 
-    public init(_ document: Easel) { self.document = document }
+    /// The capture's editor (Capture ▸ Edit, `EaselSheetView.editsImage`): no title, no space handle, and texts in white on a band.
+    public let onCapture: Bool
+
+    public init(_ document: Easel, onCapture: Bool = false) { (self.document, self.onCapture) = (document, onCapture) }
 
     public var selected: UUID? { picked.count == 1 ? picked[0] : nil }
     private func item(_ id: UUID?) -> Easel.Item? { id.flatMap { id in document.items.first { $0.id == id } } }
@@ -184,7 +187,12 @@ public struct DesktopEaselEditor: Sendable {
             shift = .init(middle.x - box.width / 2 - box.x, middle.y - box.height / 2 - box.y)
         }
         let pasted = items.map { item in
-            let copy = shift.map { Easel.copy(of: item, offset: 0).moved(by: $0) } ?? Easel.copy(of: item)
+            var copy = shift.map { Easel.copy(of: item, offset: 0).moved(by: $0) } ?? Easel.copy(of: item)
+            // A capture's editor has no live pages.
+            if onCapture, case .capture(var c) = copy.kind {
+                (c.live, c.viewport, c.area) = (nil, nil, nil)
+                copy.kind = .capture(c)
+            }
             return easel == document.id ? copy : Self.renaming(copy, &copies)
         }
         commit("Paste") { $0.items.append(contentsOf: pasted) }
@@ -236,7 +244,8 @@ public struct DesktopEaselEditor: Sendable {
         guard p.map({ $0.x.isFinite && $0.y.isFinite }) ?? true else { return nil }
         switch e.act {
         // `width`: the canvas's own at rest, which the home sheet has.
-        case "view": if let width = e.width, width.isFinite { home = Easel.home(width: max(width, 300)) }
+        case "view":
+            if onCapture { home = view } else if let width = e.width, width.isFinite { home = Easel.home(width: max(width, 300)) }
         case "press": return p.map { press($0, e) }
         case "drag": return p.map { drag($0, e, usesGuides); return [] }
         case "release": return p.map { release($0); return [] }
@@ -245,7 +254,7 @@ public struct DesktopEaselEditor: Sendable {
             endDrag()
         case "stroke": return stroke(e.points ?? [])
         // Near the left edge, where the space handle is; `leave` once away from it.
-        case "hover": spaceLine = p.flatMap { tool == .pointer && Easel.SpaceHandle.reaches(x: $0.x, edge: e.edge ?? 0, scale: e.scale ?? 1) ? $0.y : nil }
+        case "hover": spaceLine = p.flatMap { !onCapture && tool == .pointer && Easel.SpaceHandle.reaches(x: $0.x, edge: e.edge ?? 0, scale: e.scale ?? 1) ? $0.y : nil }
         case "leave": spaceLine = nil
         case "tool":
             guard let next = e.text.flatMap(Easel.Tool.init) else { return nil }
@@ -328,14 +337,14 @@ public struct DesktopEaselEditor: Sendable {
         (typing, titlePicked, typed) = (nil, false, false)
         endDrag()
         start = p
-        if tool == .pointer, Easel.SpaceHandle.reaches(x: p.x, edge: e.edge ?? -.infinity, scale: e.scale ?? 1) {
+        if tool == .pointer, !onCapture, Easel.SpaceHandle.reaches(x: p.x, edge: e.edge ?? -.infinity, scale: e.scale ?? 1) {
             (picked, spaceLine, start) = ([], nil, nil)
             spaceDrag = (p.y, document, p.y)
             return []
         }
         switch tool {
         case .text:
-            startText(at: p)
+            startText(at: p, e)
             tool = .pointer
             return []
         case .pointer: break
@@ -353,7 +362,7 @@ public struct DesktopEaselEditor: Sendable {
             return []
         }
         if Easel.startsText(clickCount: clicks, tool: tool, onItem: hit != nil, extending: false) {
-            startText(at: p)
+            startText(at: p, e)
             return []
         }
         guard let hit else {
@@ -469,8 +478,9 @@ public struct DesktopEaselEditor: Sendable {
 
     // MARK: Text
 
-    private mutating func startText(at p: Easel.Point) {
-        let item = Easel.newText(at: p)
+    /// `e`: a capture's box is as wide as its placeholder, which the interface measured.
+    private mutating func startText(at p: Easel.Point, _ e: Event) {
+        let item = onCapture ? Easel.CaptureText.newText(at: p, placeholder: max(0, e.longest ?? 0), lineHeight: e.height.flatMap { $0 > 0 ? $0 : nil } ?? Easel.textLineHeight(size: Easel.CaptureText.size)) : Easel.newText(at: p)
         commit("Add Text") { $0.items.append(item) }
         (picked, typing, start) = ([item.id], item.id, nil)
     }
@@ -481,7 +491,14 @@ public struct DesktopEaselEditor: Sendable {
     }
 
     private func fitted(_ item: Easel.Item, size: Double, longest: Double, height: Double) -> Easel.Rect {
-        .init(x: item.frame.x, y: item.frame.y, width: Easel.textBoxWidth(item, longestLine: longest), height: Easel.textHeight(wrappedHeight: height, size: size))
+        .init(x: item.frame.x, y: item.frame.y, width: Easel.textBoxWidth(item, longestLine: longest), height: onCapture ? height.rounded(.up) : Easel.textHeight(wrappedHeight: height, size: size))
+    }
+
+    /// CaptureEditorView.finish: nothing picked, and no box left empty.
+    public mutating func finishCapture() {
+        endDrag()
+        (picked, typing, titlePicked, menu) = ([], nil, false, nil)
+        document.items.removeAll { if case .text("", _) = $0.kind { true } else { false } }
     }
 
     private func measured(_ e: Event) -> (i: Int, text: String, size: Double, longest: Double, height: Double)? {
@@ -652,22 +669,31 @@ public struct DesktopEaselEditor: Sendable {
         public var look: DesktopEasels.Look
         public var menu: Menu?
         public var zoom: Zoom?
+        /// It lies over a capture.
+        public var capture: Bool?
     }
 
     public func state(dark: Bool) -> State {
         let y = spaceLine ?? spaceDrag?.now
-        return .init(id: document.id, title: document.typedTitle, titleStyle: document.titleStyle, titleSize: document.titleSize ?? 34, items: document.items.map { DesktopEasels.drawn($0, palette: document.palette, dark: dark) },
+        return .init(id: document.id, title: document.typedTitle, titleStyle: document.titleStyle, titleSize: document.titleSize ?? 34, items: document.items.map { shown($0, dark: dark) },
                      tool: tool.rawValue, picked: picked, resizes: item(selected).map { Easel.resizes($0.kind) } ?? false, titlePicked: titlePicked, typing: typing, band: band,
-                     preview: preview.map { DesktopEasels.drawn($0, palette: document.palette, dark: dark) },
+                     preview: preview.map { shown($0, dark: dark) },
                      guides: guides.map { .init(vertical: $0.axis == .vertical, at: $0.position, from: $0.from, to: $0.to) },
                      space: y.map { .init(y: $0, line: spaceLine != nil, moves: spaceLine == nil ? [] : document.movedBySpace(at: $0)) },
-                     picker: picker, look: .init(dark: dark), menu: menu, zoom: zoom)
+                     picker: picker, look: .init(dark: dark), menu: menu, zoom: zoom, capture: onCapture ? true : nil)
+    }
+
+    private func shown(_ item: Easel.Item, dark: Bool) -> Drawn {
+        var out = DesktopEasels.drawn(item, palette: document.palette, dark: dark)
+        // EaselSheetView.textColor(of:): white, on its black band.
+        if onCapture, case .text = item.kind { out.colour = "rgb(255 255 255)" }
+        return out
     }
 
     /// placeColorPicker: over the picks when each takes a colour, not while one is drawn.
     private var picker: State.Picker? {
         let items = document.items.filter { picked.contains($0.id) }
-        guard tool == .pointer, !items.isEmpty, Easel.pickerApplies(to: items.map(\.kind)), let box = Easel.bounds(of: items.map(\.frame)) else { return nil }
+        guard tool == .pointer, !items.isEmpty, !(onCapture && items.allSatisfy { if case .text = $0.kind { true } else { false } }), Easel.pickerApplies(to: items.map(\.kind)), let box = Easel.bounds(of: items.map(\.frame)) else { return nil }
         let shades = Set(items.map { $0.shade ?? ($0.color == nil ? Easel.defaultShade($0.kind) : nil) }), now = shades.count == 1 ? shades.first ?? nil : nil
         // The panel is black on either look: its dots are the light ones'.
         return .init(box: box, rows: Easel.pickerRows.map { $0.map { .init(shade: $0.rawValue, colour: DesktopEasels.colour($0, document.palette, dark: false), name: DesktopEasels.name($0), on: $0 == now ? true : nil) } })

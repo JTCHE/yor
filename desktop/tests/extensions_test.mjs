@@ -47,7 +47,7 @@ test("extensions_test", async () => {
   await ui.eval("document.querySelector('.sites').click()");
   await until("the site controls open once more", () => ui.eval(`!!${tile}`));
   await ui.eval(`${tile}.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 100, clientY: 200 }))`);
-  await until("Remove from Cra is in its menu", () => ui.eval(`(() => { const row = [...document.querySelectorAll("[role=menuitem]")].find((r) => r.textContent.includes("Remove from Cra")); row?.click(); return !!row; })()`));
+  await until("Remove from Cra is in its menu", () => ui.eval(`(() => { const row = [...document.querySelectorAll("[role=menuitem]")].find((r) => r.textContent.includes("Remove from Yor")); row?.click(); return !!row; })()`));
   await until("Cra asks", () => ui.eval(`document.querySelector("[role=alertdialog] h2")?.textContent === "Remove “Cra test”?"`));
   await sleep(400);
   picture("remove");

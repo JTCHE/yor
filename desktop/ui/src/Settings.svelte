@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from "./l10n";
   import type { Command, SettingRow, SettingsState, ShortcutRow } from "./host";
+  import AgentSettings from "./AgentSettings.svelte";
   import AppIcons from "./AppIcons.svelte";
   import BlockLists from "./BlockLists.svelte";
   import MemberCard from "./MemberCard.svelte";
@@ -9,6 +10,7 @@
   import Containers from "./Containers.svelte";
   import Extensions from "./Extensions.svelte";
   import Watches from "./Watches.svelte";
+  import Translations from "./Translations.svelte";
   import LinkHandlers from "./LinkHandlers.svelte";
   import QuickActions from "./QuickActions.svelte";
   import Routes from "./Routes.svelte";
@@ -16,15 +18,18 @@
   import { moves } from "./motion";
   import Profiles from "./Profiles.svelte";
   import SearchEngines from "./SearchEngines.svelte";
+  import Smiley from "./Smiley.svelte";
+  import { caps } from "./hangs";
   import SettingsArt from "./SettingsArt.svelte";
-  import mark from "../../../resources/brand/cra-mark@2x.png?url";
+  import mark from "../../brand/yor-mark.svg?url";
 
-  let { settings, spaces = [], send }: { settings: SettingsState; spaces?: { id: string; title: string }[]; send: (c: Command) => void } = $props();
+  let { settings, spaces = [], windowed = false, send }: { /** It has a window of its own, which it fills. */ windowed?: boolean; settings: SettingsState; spaces?: { id: string; title: string }[]; send: (c: Command) => void } = $props();
   const close = () => send({ do: "closeSettings" });
-  const go = (title: string) => { recording = false; send({ do: "openSettings", title }); };
+  const go = (title: string) => { stop(); send({ do: "openSettings", title }); };
   const tab = $derived(settings.tabs.find((t) => t.id === settings.tab) ?? settings.tabs[0]!);
   // Phosphor's, for the Mac's symbols (SettingsTab.symbol).
   const glyphs: Record<string, string> = {
+    ai: "M197.58,129.06,146,110l-19-51.62a15.92,15.92,0,0,0-29.88,0L78,110l-51.62,19a15.92,15.92,0,0,0,0,29.88L78,178l19,51.62a15.92,15.92,0,0,0,29.88,0L146,178l51.62-19a15.92,15.92,0,0,0,0-29.88ZM137,164.22a8,8,0,0,0-4.74,4.74L112,223.85,91.78,169A8,8,0,0,0,87,164.22L32.15,144,87,123.78A8,8,0,0,0,91.78,119L112,64.15,132.22,119a8,8,0,0,0,4.74,4.74L191.85,144ZM144,40a8,8,0,0,1,8-8h16V16a8,8,0,0,1,16,0V32h16a8,8,0,0,1,0,16H184V64a8,8,0,0,1-16,0V48H152A8,8,0,0,1,144,40ZM248,88a8,8,0,0,1-8,8h-8v8a8,8,0,0,1-16,0V96h-8a8,8,0,0,1,0-16h8V72a8,8,0,0,1,16,0v8h8A8,8,0,0,1,248,88Z",
     sync: "M200,112a8,8,0,0,1-8,8H152a8,8,0,0,1,0-16h40A8,8,0,0,1,200,112Zm-8,24H152a8,8,0,0,0,0,16h40a8,8,0,0,0,0-16Zm40-80V200a16,16,0,0,1-16,16H40a16,16,0,0,1-16-16V56A16,16,0,0,1,40,40H216A16,16,0,0,1,232,56ZM216,200V56H40V200H216Zm-80.26-34a8,8,0,1,1-15.5,4c-2.63-10.26-13.06-18-24.25-18s-21.61,7.74-24.25,18a8,8,0,1,1-15.5-4,39.84,39.84,0,0,1,17.19-23.34,32,32,0,1,1,45.12,0A39.76,39.76,0,0,1,135.75,166ZM96,136a16,16,0,1,0-16-16A16,16,0,0,0,96,136Z",
     general: "M40,88H73a32,32,0,0,0,62,0h81a8,8,0,0,0,0-16H135a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16Zm64-24A16,16,0,1,1,88,80,16,16,0,0,1,104,64ZM216,168H199a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16h97a32,32,0,0,0,62,0h17a8,8,0,0,0,0-16Zm-48,24a16,16,0,1,1,16-16A16,16,0,0,1,168,192Z",
     profiles: "M230.92,212c-15.23-26.33-38.7-45.21-66.09-54.16a72,72,0,1,0-73.66,0C63.78,166.78,40.31,185.66,25.08,212a8,8,0,1,0,13.85,8c18.84-32.56,52.14-52,89.07-52s70.23,19.44,89.07,52a8,8,0,1,0,13.85-8ZM72,96a56,56,0,1,1,56,56A56.06,56.06,0,0,1,72,96Z",
@@ -38,7 +43,22 @@
   let query = $state("");
   let chosen = $state<string>();
   let recording = $state(false);
+  /** The modifiers held while a chip records; none pressed yet, the big keys still show the shortcut [ShortcutRecording]. */
+  let holding = $state<string[]>();
+  const stop = () => { recording = false; holding = undefined; };
+  const pickShortcut = (id: string) => { stop(); chosen = id; };
+  /** The face comes alive the first two times the page shows [ShortcutsSmiley.Visits]. */
+  let visits = 0;
+  let alive = $state(false);
+  const listed = $derived(!!settings.shortcuts);
+  $effect(() => { if (listed) alive = moves() && ++visits <= 2; });
   const row = $derived(settings.shortcuts?.find((s) => s.id === chosen));
+  /** [ShortcutDetailCaps] */
+  const big = $derived.by(() => {
+    if (holding) return holding;
+    if (!row) return [t("Ctrl"), "☺"];
+    return row.keys.length ? caps(row.keys[0]) : ["", ""];
+  });
   const groups = $derived.by(() => {
     const words = query.toLowerCase().split(/[\s+]+/).filter(Boolean);
     const found = (settings.shortcuts ?? []).filter((s) => words.every((w) => `${s.name} ${s.keys.join(" ")}`.toLowerCase().includes(w)));
@@ -50,11 +70,17 @@
     if (!recording) return;
     event.preventDefault();
     event.stopPropagation();
-    if (["Control", "Shift", "Alt", "Meta"].includes(event.key)) return;
+    if (["Control", "Shift", "Alt", "Meta"].includes(event.key)) return hold(event);
     const held = (event.ctrlKey ? 1 : 0) | (event.altKey ? 2 : 0) | (event.shiftKey ? 4 : 0);
-    if (!held && event.key === "Escape") recording = false;
-    else if (!held && (event.key === "Backspace" || event.key === "Delete")) { recording = false; send({ do: "setShortcut", title: shortcut.id }); }
-    else if (held & 3 || event.key === "F12") { recording = false; send({ do: "setShortcut", title: shortcut.id, n: event.keyCode, x: held }); }
+    if (!held && event.key === "Escape") stop();
+    else if (!held && (event.key === "Backspace" || event.key === "Delete")) { stop(); send({ do: "setShortcut", title: shortcut.id }); }
+    else if (held & 3 || event.key === "F12") { stop(); send({ do: "setShortcut", title: shortcut.id, n: event.keyCode, x: held }); }
+  }
+  function hold(event: KeyboardEvent) {
+    if (!recording) return;
+    event.preventDefault();
+    const now = [event.ctrlKey && t("Ctrl"), event.altKey && t("Alt"), event.shiftKey && t("Shift")].filter((k) => !!k) as string[];
+    if (holding || now.length) holding = now;
   }
   /** The menu shows what is set, not a choice that only asks (Other…) or was refused. */
   function choose(menu: HTMLSelectElement, row: SettingRow) {
@@ -152,9 +178,9 @@
 
 <!-- On the window: a field that goes leaves the keyboard to nothing. -->
 <svelte:window onkeydowncapture={(e) => { if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "f") { e.preventDefault(); e.stopPropagation(); searching = true; } }} onkeydown={(e) => { if (e.key === "Escape" && !e.defaultPrevented) close(); }} />
-<div class="veil" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) close(); }}>
+<div class={["veil", { windowed }]} role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) close(); }}>
   <div class="window" role="dialog" aria-label={t("Settings")} tabindex="-1" {@attach focus}>
-    <button class="shut" aria-label={t("Close Settings")} onclick={close}><Icon name="close" size={13} line={1.7} /></button>
+    {#if !windowed}<button class="shut" aria-label={t("Close Settings")} onclick={close}><Icon name="close" size={13} line={1.7} /></button>{/if}
     <button class={["find", { on: searching }]} title={t("Search Settings (Ctrl+F)")} aria-label={t("Search Settings")} onclick={() => (searching ? endSearch() : (searching = true))}><Icon name="search" size={14} line={1.5} /></button>
     {#if searching}
       <div class="tabs"><label class="seek"><Icon name="search" size={13} /><input value={sought} {@attach focus} oninput={(e) => seek(e.currentTarget.value)} onkeydown={searchKey} placeholder={t("Search every setting")} aria-label={t("Search every setting")} spellcheck="false" autocomplete="off" />
@@ -190,19 +216,20 @@
           <div class="scroll">
             {#each groups as group (group.title)}
               <h3>{group.title}</h3>
-              {#each group.rows as s (s.id)}
-                <button class={["command", { chosen: s.id === chosen }]} onclick={() => { chosen = s.id; recording = false; }}><span>{s.name}</span><kbd>{s.keys.join("  ") || "---"}</kbd></button>
+              {#each group.rows as s (`${group.title} ${s.id}`)}
+                <div class={["line", { chosen: s.id === chosen, shared: s.conflict }]}>
+                  <button class="command" onclick={() => pickShortcut(s.id)}><span>{s.name}</span>{#if s.conflict}<svg width="13" height="13" viewBox="0 0 13 13" aria-hidden="true"><circle cx="6.5" cy="6.5" r="6.5" fill="#ff3b30" /><path d="M6.500 3v4.200M6.500 9.600v.1" stroke="#fff" stroke-width="1.6" stroke-linecap="round" /></svg>{/if}</button>
+                  <button class={["chip", { on: recording && s.id === chosen }]} aria-label={t("Change Shortcut")} title={s.conflict ?? t("Click, then press the new shortcut. Esc cancels, Backspace removes it.")}
+                    onclick={(e) => { pickShortcut(s.id); recording = true; e.currentTarget.focus(); }} onkeydown={(e) => record(e, s)} onkeyup={hold} onblur={stop}>{s.keys.join("  ") || "---"}</button>
+                </div>
               {/each}
             {/each}
           </div>
         </div>
         <div class="detail">
-          <div class="caps">{#each row ? (row.keys[0]?.split("+") ?? ["", ""]) : [t("Ctrl"), "☺"] as cap}<span class={["cap", { dim: row && !row.keys.length }]}>{cap}</span>{/each}</div>
-          <h2>{row?.name ?? t("Custom Shortcuts")}</h2>
+          <div class="caps">{#each big as cap}<span class={["cap", { dim: row && !row.keys.length && !holding }]}>{#if cap === "☺"}<Smiley plays={alive} />{:else}{cap}{/if}</span>{/each}</div>
+          <h2 class={{ up: holding && !holding.length }}>{row?.name ?? t("Custom Shortcuts")}</h2>
           {#if row}
-            <button class={["record", { on: recording }]} title={t("Click, then press the new shortcut. Esc cancels, Backspace removes it.")}
-              onclick={() => (recording = !recording)} onkeydown={(e) => record(e, row)} onkeyup={(e) => { if (recording) e.preventDefault(); }} onblur={() => (recording = false)}>{recording ? t("Press keys…") : row.keys.length ? t("Change Shortcut") : t("Record Shortcut")}</button>
-            {#if row.conflicts.length}<p class="conflict">{row.conflicts.length === 1 ? t("This shortcut conflicts with another shortcut: ") : t("This shortcut conflicts with other shortcuts: ")}{row.conflicts.join(", ")}</p>{/if}
             {#if row.keys.length}
               <hr />
               <select aria-label={t("Priority")} value={row.priority} onchange={(e) => send({ do: "setShortcutPriority", title: row.id, url: e.currentTarget.value })}>
@@ -218,6 +245,8 @@
       </div>
     {:else if settings.extensions}
       <Extensions list={settings.extensions} plugins={settings.plugins} {send} {cards} />
+    {:else if settings.agents}
+      <AgentSettings agents={settings.agents} {send} {cards} />
     {:else if settings.containers}
       <Containers page={settings.containers} {send} {cards} />
     {:else if settings.profiles}
@@ -236,6 +265,7 @@
     {/if}
     </div>
     {#if settings.apps}<Apps apps={settings.apps} {send} />{/if}
+    {#if settings.translation}<Translations translation={settings.translation} {send} />{/if}
     {#if settings.watches}<Watches watches={settings.watches} {send} />{/if}
     {#if settings.linkHandlers}<LinkHandlers sites={settings.linkHandlers} {send} />{/if}
     {#if settings.routes}<Routes routes={settings.routes} {spaces} {send} />{/if}
@@ -251,6 +281,7 @@
   .window { --line: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.1)); --dim: light-dark(rgb(0 0 0 / 0.5), rgb(255 255 255 / 0.55)); --accent: light-dark(#007aff, #0a84ff);
     position: relative; display: flex; flex-direction: column; width: min(864px, 100vw - 40px); height: min(650px, 100vh - 40px); border-radius: 12px; overflow: hidden; outline: 0; font-size: 13px;
     color: light-dark(rgb(0 0 0 / 0.85), rgb(255 255 255 / 0.85)); background: light-dark(#ececec, #282828); box-shadow: 0 24px 88px rgb(0 0 0 / 0.41), 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.2), rgb(255 255 255 / 0.2)); }
+  .windowed .window { width: 100%; height: 100%; border-radius: 0; box-shadow: none; }
   .shut { position: absolute; left: 12px; top: 10px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color: var(--dim); }
   .shut:hover { background: var(--line); }
   :global(.rightClose) .shut { left: auto; right: 12px; }
@@ -261,6 +292,7 @@
   strong { position: absolute; top: 0; left: 0; right: 0; font-weight: 700; line-height: 28px; text-align: center; color: var(--dim); pointer-events: none; }
   .find { position: absolute; right: 8px; top: 0; z-index: 1; display: grid; place-items: center; width: 28px; height: 28px; color: var(--dim); }
   :global(.rightClose) .find { right: auto; left: 8px; top: 7px; }
+  .windowed .find { z-index: 5; }
   .find.on { color: var(--accent); }
   .seek { display: flex; align-items: center; gap: 6px; box-sizing: border-box; width: 360px; height: 30px; margin-top: 8px; padding: 0 10px; border-radius: 7px; color: var(--dim); background: light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.05)); box-shadow: inset 0 0 0 1px var(--line); }
   .seek input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: light-dark(#000, #fff); font: 13px var(--font); user-select: text; }
@@ -327,26 +359,31 @@
   select:disabled, input:disabled { opacity: 0.45; }
   input[type=checkbox]:checked { background: var(--accent); }
   input[type=checkbox]:checked::after { translate: 11px 0; }
-  .shortcuts { display: flex; gap: 16px; overflow: hidden; }
+  .shortcuts { display: flex; gap: 16px; max-width: 684px; margin-inline: auto; overflow: hidden; }
   .list { display: flex; flex-direction: column; flex: none; width: 340px; max-width: 60%; overflow: hidden; border-radius: 5.5px; background: light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.05)); box-shadow: inset 0 0 0 1px var(--line); }
   .search { display: flex; align-items: center; gap: 8px; flex: none; height: 46px; padding: 0 14px; color: var(--dim); background: light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.08)); }
   .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: light-dark(#000, #fff); font: 13px var(--font); user-select: text; }
   .scroll { overflow-y: auto; }
-  .scroll h3 { margin: 0; padding: 0 16px; font-size: 13px; line-height: 28px; font-weight: 600; color: var(--dim); border-bottom: 1px solid var(--line); }
-  .command { display: flex; align-items: center; gap: 8px; width: calc(100% - 16px); height: 48px; margin: 0 8px; padding: 0 16px; border-radius: 8px; }
-  .command + .command { box-shadow: 0 -1px 0 var(--line); }
+  .scroll h3 { margin: 0; padding: 0 16px; font-size: 13px; line-height: 28px; font-weight: 600; color: var(--dim); }
+  .scroll h3:first-child { margin-bottom: 10px; border-bottom: 1px solid var(--line); }
+  .scroll h3:not(:first-child) { margin-top: 20px; }
+  .line { position: relative; isolation: isolate; display: flex; align-items: center; height: 48px; padding-right: 24px; }
+  .line + .line::before { content: ""; position: absolute; top: 0; left: 14px; right: 14px; height: 1px; background: var(--line); }
+  .line.chosen::after { content: ""; position: absolute; z-index: -1; inset: 4px 8px; border-radius: 8px; background: var(--accent); opacity: 0.09; }
+  .line.chosen.shared::after { opacity: 0.175; }
+  .command { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; height: 100%; padding: 0 8px 0 24px; text-align: left; }
+  .command svg { flex: none; }
   .command span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .command.chosen { background: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.1)); }
-  kbd { min-width: 64px; padding: 0 8px; border-radius: 5.5px; font: 500 12px/24px var(--font); text-align: center; white-space: nowrap; background: light-dark(#fff, rgb(255 255 255 / 0.08)); box-shadow: inset 0 0 0 1px var(--line); }
+  .chip { flex: none; min-width: 64px; height: 24px; padding: 0 8px; border-radius: 5.5px; font: 500 12px/24px var(--font); text-align: center; white-space: nowrap; color: light-dark(rgb(0 0 0 / 0.6), rgb(255 255 255 / 0.85)); background: light-dark(#fff, rgb(255 255 255 / 0.08)); box-shadow: inset 0 0 0 1px light-dark(transparent, rgb(255 255 255 / 0.035)); }
+  .chip:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent); }
+  .chip.on { color: var(--accent); background: rgb(255 255 255 / 0.8); box-shadow: inset 0 0 0 1px var(--accent); outline: 0; }
   .detail { display: flex; flex-direction: column; align-items: flex-start; flex: 1; min-width: 0; }
   .caps { display: flex; flex-wrap: wrap; gap: 6px; }
   .cap { display: grid; place-items: center; min-width: 48px; height: 48px; padding: 0 8px 4px; border-radius: 11px; color: var(--accent); font-size: 15px; font-weight: 700; background: linear-gradient(#fff, #e9eefb); box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--accent) 45%, #fff), inset 0 -7px 0 color-mix(in srgb, var(--accent) 45%, #fff); }
   .dim { opacity: 0.4; }
   h2 { margin: 22px 0 0; font-size: 14px; font-weight: 600; }
+  h2.up { margin-top: 10px; }
   p { margin: 8px 0 0; font-size: 12px; line-height: 1.35; color: var(--dim); }
-  .conflict { font-size: 11px; color: #ff9500; }
-  .record { width: 100%; height: 24px; margin-top: 14px; border-radius: 5.5px; font-weight: 500; text-align: center; background: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.1)); }
-  .record.on { color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
   hr { width: 100%; height: 1px; margin: 22px 0 16px; border: 0; background: var(--line); }
   .fill { flex: 1; }
   .plain { height: 24px; padding: 0 10px; border-radius: 5.5px; background: light-dark(#fff, rgb(255 255 255 / 0.14)); box-shadow: 0 0 0 0.5px var(--line); }

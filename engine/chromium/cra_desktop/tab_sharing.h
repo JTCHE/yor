@@ -1,6 +1,11 @@
-// A call that shares a tab (TabSharing.swift): which one it is, for Arc's ring round its row, and which ones it could share instead.
+// A call that shares a tab, for the yellow marks and "Share this tab instead": CraBrowser.isBeingShared, canShareInstead and
+// shareInstead (cra/bridge.mm).
 #ifndef CRA_DESKTOP_TAB_SHARING_H_
 #define CRA_DESKTOP_TAB_SHARING_H_
+
+#include <string>
+
+#include "base/values.h"
 
 namespace content {
 class WebContents;
@@ -8,14 +13,13 @@ class WebContents;
 
 namespace cra_desktop {
 
-// Tells the shell {"do":"pageShared","id":…,"on":it is shared,"forward":it can be instead} as either changes. Again for a page
-// that moved to another window.
-void WatchTabSharing(content::WebContents* contents);
-// Once the page is a tab of the shell's.
-void TellTabSharing(content::WebContents* contents);
+// Tells the shell {"do":"pageSharing","id":…,"on":a call shares it,"n":1 when the call can switch to it}.
+void WatchSharing(content::WebContents* contents);
+// Said again for a page that has its id only now.
+void TellSharing(content::WebContents* contents);
 
-// Chrome's "Share this tab instead". False: no call can.
-bool ShareTabInstead(content::WebContents* contents);
+// The shell's {"do":"shareInstead","title":a number}, whose answer is whether the call shares this tab from now on.
+bool RunSharing(content::WebContents* contents, const std::string& id, const base::DictValue& run);
 
 }  // namespace cra_desktop
 

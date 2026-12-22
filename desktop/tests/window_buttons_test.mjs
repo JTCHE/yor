@@ -5,7 +5,7 @@ import { go, page, pages, picture, quit, real, sleep, start, target, test, title
 pages["/plain"] = `<title>Plain</title><p>Plain`;
 pages["/opens"] = `<title>Opens</title><button style="width:300px;height:200px" onclick="window.open('about:blank#blocked')">Open</button>`;
 
-const wine = process.argv[2].endsWith("cra-in-wine");
+const wine = process.argv[2].endsWith("yor-in-wine");
 
 async function windowAt(scale) {
   const ui = await start(`--force-device-scale-factor=${scale}`, "--window-size=780,480", "--window-position=20,20");

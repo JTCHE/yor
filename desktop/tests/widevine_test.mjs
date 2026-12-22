@@ -24,7 +24,7 @@ test("widevine_test", async () => {
   const { out } = await import("./browser.mjs");
   const folder = `${out}/data/Chromium/WidevineCdm`;
   await until("Widevine is fetched", () => existsSync(folder) && readdirSync(folder).some((name) => /^[0-9.]+$/.test(name)), 60000);
-  await until("Cra says to restart", () => ui.eval(`document.body.textContent.includes("play once Cra restarts")`));
+  await until("Cra says to restart", () => ui.eval(`document.body.textContent.includes("play once Yor restarts")`));
   await quit();
   ui = await start();  // Linux loads it at the start
   const drm = await open(ui);
