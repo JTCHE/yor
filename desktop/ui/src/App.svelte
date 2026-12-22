@@ -339,7 +339,9 @@
   }
 
   // The page is over the interface but while something of the interface's opens over it.
-  $effect(() => { if (over) { send({ do: "overlay", on: true }); return () => send({ do: "overlay", on: false }); } });
+  // An easel in a Peek is the interface's own, over the page as well.
+  const front = $derived(over || !!peek?.easel);
+  $effect(() => { if (front) { send({ do: "overlay", on: true }); return () => send({ do: "overlay", on: false }); } });
 
   // The engine lays the real page over this box, and drags the window by the title bar.
   let toldPlaces = "";

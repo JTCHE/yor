@@ -369,7 +369,7 @@
   .picker .black { box-shadow: inset 0 0 0 1px rgb(38 38 38); }
   .picker svg { display: block; }
   .tools { position: absolute; border-radius: 12px; color: var(--glyph); background: var(--bar); }
-  .tools i { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); }
+  .tools i { position: absolute; top: 4px; bottom: 4px; width: 1px; background: var(--line); }
   .tools button { position: absolute; top: 4px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; color: inherit; }
   .tools button:hover { background: var(--hover); }
   .tools button.on { background: var(--picked); }

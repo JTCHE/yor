@@ -232,10 +232,14 @@ describe("an easel", () => {
     tell({ ...w.now, easels: [easel("k")], peek: { id: "k", url: "", title: "Trip", phase: "shown", easel: true, fill: "#000", ink: "#fff" } });
     expect(document.querySelector("[data-peek] [data-easel]")).toBeTruthy();
     expect(w.last("peekPlace")).toBeUndefined();
+    // The engine puts the interface over the page under it.
+    expect(w.last("overlay")).toEqual({ do: "overlay", on: true });
     expect([...document.querySelectorAll(".buttons button")].map((b) => b.getAttribute("aria-label"))).toEqual(["Close", "Expand"]);
     // As it leaves, the shell has let go of it.
     tell({ ...w.now, easels: undefined, peek: { ...w.now.peek!, phase: "leaving" } });
     expect(document.querySelector("[data-peek] [data-easel]")).toBeTruthy();
+    tell({ ...w.now, peek: undefined });
+    expect(w.last("overlay")).toEqual({ do: "overlay", on: false });
   });
 
   it("is made from the + menu, and shared from its row", () => {
