@@ -225,19 +225,19 @@ Section "Cra" Main
   SectionIn RO
   Call AskToClose
   ; The new version is whole before the old one goes: an update cut short leaves a Cra that works.
-  RMDir /r "$INSTDIR.new"
-  RMDir /r "$INSTDIR.old"
-  SetOutPath "$INSTDIR.new"
+  RMDir /r "$INSTDIR.cra-new"
+  RMDir /r "$INSTDIR.cra-old"
+  SetOutPath "$INSTDIR.cra-new"
   ClearErrors
   File /r "${CRA}/*"
   File "/oname=${MARK}" "${WORK}/mark"
   File "/oname=LICENSE.txt" "${REPO}/LICENSE"
-  SetOutPath "$INSTDIR.new\licenses"
+  SetOutPath "$INSTDIR.cra-new\licenses"
   File /r "${REPO}/resources/licenses/*"
-  WriteUninstaller "$INSTDIR.new\uninstall.exe"
+  WriteUninstaller "$INSTDIR.cra-new\uninstall.exe"
   SetOutPath "$TEMP"
   ${If} ${Errors}
-    RMDir /r "$INSTDIR.new"
+    RMDir /r "$INSTDIR.cra-new"
     DetailPrint "Cra could not be written to $INSTDIR."
     MessageBox MB_OK|MB_ICONSTOP "Cra could not be written to $INSTDIR. Is the disk full? Nothing was changed." /SD IDOK
     SetErrorLevel 2
@@ -248,25 +248,25 @@ Section "Cra" Main
   ${Do}
     ClearErrors
     ${If} ${FileExists} "$INSTDIR\${MARK}"
-      Rename "$INSTDIR" "$INSTDIR.old"
+      Rename "$INSTDIR" "$INSTDIR.cra-old"
     ${Else}
       RMDir "$INSTDIR"   ; an empty one
       ClearErrors
     ${EndIf}
     ${IfNot} ${Errors}
-      Rename "$INSTDIR.new" "$INSTDIR"
+      Rename "$INSTDIR.cra-new" "$INSTDIR"
       ${IfNot} ${Errors}
         ${Break}
       ${EndIf}
-      Rename "$INSTDIR.old" "$INSTDIR"
+      Rename "$INSTDIR.cra-old" "$INSTDIR"
     ${EndIf}
     MessageBox MB_RETRYCANCEL|MB_ICONINFORMATION "Another program is using Cra's folder, $INSTDIR. Close it, then choose Retry." /SD IDCANCEL IDRETRY again
-    RMDir /r "$INSTDIR.new"
+    RMDir /r "$INSTDIR.cra-new"
     SetErrorLevel 2
     Quit
     again:
   ${Loop}
-  RMDir /r "$INSTDIR.old"
+  RMDir /r "$INSTDIR.cra-old"
 
   Call FindSuffix
   !insertmacro CraRegister
@@ -366,5 +366,6 @@ Section Uninstall
     DeleteRegKey HKCU "${UNINSTALL}"
   ${EndIf}
   RMDir /r "$INSTDIR"
+  RMDir /r "$INSTDIR.cra-old"
   System::Call 'shell32::SHChangeNotify(i0x08000000, i0, p0, p0)'
 SectionEnd
