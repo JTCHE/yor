@@ -192,6 +192,28 @@ inline std::optional<int> ShellModifiers(const Key& key) {
   return (key.ctrl ? 1 : 0) | (key.alt ? 2 : 0) | (key.shift ? 4 : 0) | (key.repeat ? 8 : 0);
 }
 
+// The modifiers left down as one is let go, as cra_shell_key takes them, or nothing for another key's.
+inline std::optional<int> LeftHeld(const Key& up) {
+  if (!IsModifier(up.code)) {
+    return std::nullopt;
+  }
+  return (up.ctrl && up.code != 0x11 ? 1 : 0) | (up.alt && up.code != 0x12 ? 2 : 0) | (up.shift && up.code != 0x10 ? 4 : 0);
+}
+
+// Whether the keyboard goes back to the page a click on the interface took it from: as on the Mac, where no button, row or
+// ground of the window has it. What opens over the page keeps it, and so does a text field.
+struct Lent {
+  bool lent = false;       // the page had it as the button went down
+  bool interface = false;  // the interface has it now
+  bool active = false;     // the window is the active one
+  bool overlay = false;    // something of the interface's is over the page
+  bool field = false;      // the interface's own field is being typed in
+  bool blank = false;      // there is no page
+};
+inline bool GivesKeysBack(const Lent& at) {
+  return at.lent && at.interface && at.active && !at.overlay && !at.field && !at.blank;
+}
+
 // The tab whose picture an address of the interface names: page/<id>.jpg; "" for any other.
 // `folder` "away/": what a window showed of a page another has now, as <window>/<id>.
 // "capture/", ".png": the number of a page's picture (capture.h).

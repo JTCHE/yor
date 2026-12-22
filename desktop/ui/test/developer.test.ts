@@ -57,6 +57,7 @@ describe("The developer bar", () => {
   it("lists the profile's extensions, each with its pin", () => {
     const tile = (id: string, name: string, pinned: boolean) => ({ id, name, pinned, ringed: false, menu: [] });
     const tell = w.retell(shows({}, { developerExtensions: { profile: "Work", tiles: [tile("a", "Anchor", false), tile("b", "Buoy", true)] } }));
+    expect(w.last("overlay")).toEqual({ do: "overlay", on: true });
     const list = document.querySelector("[role=dialog][aria-label=Extensions]")!;
     expect([...list.querySelectorAll(".run")].map((e) => e.textContent!.trim())).toEqual(["Anchor", "Buoy"]);
     expect(list.querySelector(".profile")!.textContent).toBe("Work");

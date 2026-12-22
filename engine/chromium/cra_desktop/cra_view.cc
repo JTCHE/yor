@@ -83,7 +83,10 @@
 #include "cra_desktop/tab_sleep.h"
 #include "cra_desktop/watched_pages.h"
 #include "cra_desktop/web_apps.h"
+#include "content/public/browser/focused_node_details.h"
 #include "content/public/browser/navigation_entry.h"
+#include "content/public/browser/render_widget_host.h"
+#include "content/public/browser/render_widget_host_observer.h"
 #include "content/public/browser/ssl_status.h"
 #include "net/base/filename_util.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
@@ -113,6 +116,7 @@
 #include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/gfx/geometry/transform.h"
 #include "ui/views/event_monitor.h"
+#include "ui/views/focus/focus_manager.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 #include "url/url_constants.h"
@@ -365,7 +369,76 @@ class CraView::Presses : public ui::EventObserver {
   const std::unique_ptr<views::EventMonitor> monitor_;
 };
 
+// The keyboard in the window, whoever has it: a page hears nothing of a key let go after a shortcut of Cra's (content's
+// RenderWidgetHostImpl), so a quick Ctrl+Tab would leave the switcher open with every key. And clicks on the interface,
+// which only borrow the keyboard from the page.
+class CraView::Keyboard : public ui::EventObserver,
+                          public content::RenderWidgetHost::InputEventObserver,
+                          public content::RenderWidgetHostObserver {
+ public:
+  explicit Keyboard(CraView* view)
+      : view_(view),
+        // Every window's: one window's own come once the button has moved the keyboard.
+        monitor_(views::EventMonitor::CreateApplicationMonitor(
+            this, view->GetWidget()->GetNativeWindow(), {ui::EventType::kMousePressed, ui::EventType::kKeyReleased})) {}
+
+  // The interface's, which says when it is done with a click.
+  void Follow(content::RenderWidgetHost* host) {
+    acks_.Reset();
+    host_.Reset();
+    acks_.Observe(host);
+    host_.Observe(host);
+  }
+
+  // ui::EventObserver:
+  void OnEvent(const ui::Event& event) override {
+    views::Widget* const widget = view_->GetWidget();
+    if (!widget || !event.target() || !widget->GetNativeWindow()->Contains(static_cast<aura::Window*>(event.target()))) {
+      return;
+    }
+    if (event.type() == ui::EventType::kMousePressed) {
+      view_->LendKeys();
+      return;
+    }
+    const ui::KeyEvent& key = *event.AsKeyEvent();
+    const std::optional<int> held = LeftHeld({.code = key.key_code(), .ctrl = key.IsControlDown(), .shift = key.IsShiftDown(), .alt = key.IsAltDown()});
+    if (held) {
+      ShellLibrary::Get().Key(view_->window_, key.key_code(), *held, 3);
+    }
+  }
+
+  // content::RenderWidgetHost::InputEventObserver:
+  void OnInputEventAck(const content::RenderWidgetHost&, blink::mojom::InputEventResultSource, blink::mojom::InputEventResultState,
+                       const blink::WebInputEvent& event) override {
+    using blink::WebInputEvent;
+    // A drag ends without the button's own event: the pointer's next move, with none down, says so.
+    constexpr int kButtons = WebInputEvent::kLeftButtonDown | WebInputEvent::kMiddleButtonDown | WebInputEvent::kRightButtonDown;
+    if (event.GetType() == WebInputEvent::Type::kMouseUp ||
+        (event.GetType() == WebInputEvent::Type::kMouseMove && !(event.GetModifiers() & kButtons))) {
+      view_->GiveKeysBack();
+    }
+  }
+
+  // content::RenderWidgetHostObserver:
+  void RenderWidgetHostDestroyed(content::RenderWidgetHost*) override {
+    acks_.Reset();
+    host_.Reset();
+  }
+
+ private:
+  const raw_ptr<CraView> view_;
+  const std::unique_ptr<views::EventMonitor> monitor_;
+  base::ScopedObservation<content::RenderWidgetHost, content::RenderWidgetHost::InputEventObserver> acks_{this};
+  base::ScopedObservation<content::RenderWidgetHost, content::RenderWidgetHostObserver> host_{this};
+};
+
 namespace {
+
+// Whether what is typed goes to `contents`.
+bool HasKeys(content::WebContents* contents) {
+  content::RenderWidgetHostView* view = contents ? contents->GetRenderWidgetHostView() : nullptr;
+  return view && view->HasFocus();
+}
 
 // CrashedPage.shows(ended:)'s words, as the Mac's bridge says them.
 std::string_view EndedAs(base::TerminationStatus status) {
@@ -1016,6 +1089,10 @@ void CraView::AddedToWidget() {
   WebView::AddedToWidget();
   widget_.Observe(GetWidget());
   active_ = GetWidget()->IsActive();
+  keyboard_ = std::make_unique<Keyboard>(this);
+  if (web_contents()) {
+    keyboard_->Follow(web_contents()->GetPrimaryMainFrame()->GetRenderWidgetHost());
+  }
   PutAppIcon(GetWidget());
   TellFrame();
 #if BUILDFLAG(IS_LINUX)
@@ -1042,6 +1119,7 @@ bool CraView::PageFillsScreen() const {
 void CraView::RemovedFromWidget() {
   DropFindBars();
   widget_.Reset();
+  keyboard_.reset();
   frame_timer_.Stop();
   FollowPointer(false);
   WebView::RemovedFromWidget();
@@ -1109,6 +1187,9 @@ void CraView::SetInterface(Interface interface) {
   if (interface_) {
     wheels_ = std::make_unique<Wheels>(web_contents()->GetPrimaryMainFrame()->GetRenderWidgetHost(),
                                        base::BindRepeating(interface_, "onWheel"));
+    if (keyboard_) {
+      keyboard_->Follow(web_contents()->GetPrimaryMainFrame()->GetRenderWidgetHost());
+    }
     interface_.Run("onState", ShellLibrary::Get().state(window_));
     told_window_.clear();
     TellWindow();
@@ -1279,14 +1360,13 @@ void CraView::TakePicture(Page& page) {
 
 bool CraView::OnKey(const input::NativeWebKeyboardEvent& event, bool unhandled) {
   using blink::WebInputEvent;
-  const bool released = event.GetType() == WebInputEvent::Type::kKeyUp && !unhandled && IsModifier(event.windows_key_code);
-  if (event.GetType() != WebInputEvent::Type::kRawKeyDown && !released) {
+  if (event.GetType() != WebInputEvent::Type::kRawKeyDown) {
     return false;
   }
   // Escape leaves a page's full screen before anything of Cra's.
   if (event.windows_key_code == ui::VKEY_ESCAPE && Shown() && Shown()->IsFullscreen()) {
     // The shell counts them while the page holds the keyboard (KeyboardLockEscape).
-    return event.GetType() == WebInputEvent::Type::kRawKeyDown && !unhandled && !(event.GetModifiers() & WebInputEvent::kIsAutoRepeat) &&
+    return !unhandled && !(event.GetModifiers() & WebInputEvent::kIsAutoRepeat) &&
            ShellLibrary::Get().Send(window_, R"({"do":"fullscreenEscape"})");
   }
   const int modifiers = event.GetModifiers();
@@ -1308,11 +1388,11 @@ bool CraView::OnKey(const input::NativeWebKeyboardEvent& event, bool unhandled) 
   if (pressed == 1 && unhandled && event.windows_key_code == ui::VKEY_Z && Shown() && Shown()->IsFocusedElementEditable()) {
     return false;
   }
-  if (pressed && !released && !unhandled && event.windows_key_code == ui::VKEY_TAB && (*pressed & 3) && model_) {
+  if (pressed && !unhandled && event.windows_key_code == ui::VKEY_TAB && (*pressed & 3) && model_) {
     TakePictures();
   }
   const int in_field = Shown() && Shown()->IsFocusedElementEditable() ? 16 : 0;
-  return pressed && ShellLibrary::Get().Key(window_, event.windows_key_code, *pressed | in_field, released ? 3 : unhandled ? 1 : 0);
+  return pressed && ShellLibrary::Get().Key(window_, event.windows_key_code, *pressed | in_field, unhandled ? 1 : 0);
 }
 
 content::WebContents* CraView::TypedIn() {
@@ -1521,6 +1601,7 @@ void CraView::RunOrder(const std::string& json) {
       ClearSiteData(page->web_contents(), *text);
     }
   } else if (*verb == "focusInterface") {
+    lent_ = false;
     RequestFocus();
   } else if (*verb == "focusPage") {
     if (!ShowsBlank() && !overlay_ && GetWidget()->IsActive()) {
@@ -2167,6 +2248,48 @@ void CraView::TakeKeysOfBlank() {
   }
 }
 
+void CraView::LendKeys() {
+  views::FocusManager* focus = GetFocusManager();
+  gave_back_ = false;
+  if (!focus) {
+    return;
+  }
+  // A window behind, which the click brings to the front, keeps what had it.
+  views::View* const has = focus->GetFocusedView() ? focus->GetFocusedView() : focus->GetStoredFocusView();
+  if (has && has != this) {
+    // The page shown takes it back as such: the click may show another.
+    lender_.SetView(HasKeys(Shown()) ? nullptr : has);
+    lent_ = true;
+  }
+}
+
+void CraView::GiveKeysBack() {
+  if (closing_ || !GetWidget() ||
+      !GivesKeysBack({.lent = lent_, .interface = HasKeys(web_contents()), .active = GetWidget()->IsActive(), .overlay = overlay_,
+                      .field = web_contents()->IsFocusedElementEditable(), .blank = ShowsBlank()})) {
+    return;
+  }
+  lent_ = false;
+  gave_back_ = true;
+  // No choice of a pane: the click's own may be on its way.
+  base::AutoReset<bool> showing(&showing_, true);
+  if (views::View* const lender = lender_.view(); lender && lender->GetWidget() == GetWidget() && lender->IsDrawn()) {
+    lender->RequestFocus();
+  } else {
+    Shown()->Focus();
+  }
+}
+
+void CraView::OnFocusChangedInPage(const content::FocusedNodeDetails& details) {
+  // A field that opens from the click (the address, edited where it is) comes after the page has the keyboard again.
+  if (gave_back_ && details.editable_level != content::EditableLevel::kNotEditable && !HasKeys(web_contents()) && GetWidget() && GetWidget()->IsActive()) {
+    gave_back_ = false;
+    lent_ = true;
+    RequestFocus();
+    web_contents()->Focus();
+  }
+}
+
 void CraView::CloseGone() {
   const std::optional<base::DictValue> state = closing_ || !model_ || !blank_ ? std::nullopt : ShellState();
   const std::optional<Tabs> tabs = state ? ReadTabs(*state) : std::nullopt;
@@ -2395,6 +2518,7 @@ void CraView::SetOverlay(bool on) {
   overlay_ = on;
   Stack();
   if (on) {
+    lent_ = false;
     RequestFocus();
   } else if (content::WebContents* shown = GetWidget()->IsActive() ? Shown() : nullptr;
              shown && shown != blank_) {
