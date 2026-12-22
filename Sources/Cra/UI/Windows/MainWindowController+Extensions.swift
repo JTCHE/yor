@@ -163,7 +163,7 @@ extension MainWindowController {
     /// (screen x of the clicked button; nil = the extension's toolbar button or the card's right end),
     /// its top at `buttonBottomY` (nil = under the URL bar).
     /// `shownBefore`: the extension whose popup was open as the command bar came up and took its focus (#1654).
-    /// `withoutButton`: its keyboard shortcut or its command bar row ran it, so its popup opens at the window's top left,
+    /// `withoutButton`: its keyboard shortcut, its command bar row or the menu bar's Extensions menu ran it, so its popup opens at the window's top left,
     /// as Arc's does (ExtensionPopupCorner, #1703).
     func runExtensionAction(_ id: String, buttonRightX: CGFloat? = nil, buttonBottomY: CGFloat? = nil,
                             triggerFrame: NSRect? = nil, shownBefore: String? = nil, withoutButton: Bool = false) {
@@ -357,7 +357,8 @@ extension MainWindowController {
         let onScreen = (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? [])
             .compactMap { $0[kCGWindowNumber as String] as? Int }
         let over = peeks.compactMap(\.window).first.map { peek in
-            (onScreen.firstIndex(of: tabSwitcherPanel.windowNumber) ?? .max) < (onScreen.firstIndex(of: peek.windowNumber) ?? .max)
+            let switcherIdx = tabSwitcherPanelIfLoaded.flatMap { onScreen.firstIndex(of: $0.windowNumber) } ?? .max
+            return switcherIdx < (onScreen.firstIndex(of: peek.windowNumber) ?? .max)
                 ? " overPeek=1" : " overPeek=0"
         } ?? ""
         CraLog.note("tab switcher state: " + tabSwitcher.debugState + (tabSwitcher.isOpen ? over : ""))

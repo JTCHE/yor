@@ -348,7 +348,7 @@ ENGLISH_LIST = os.path.join(ROOT, "Tests", "l10n-english.tsv")
 DESKTOP_ENGLISH_LIST = os.path.join(ROOT, "Tests", "l10n-english-desktop.tsv")
 # What stands right before a literal nobody reads: names of pictures and files, launch options, logs, what a model is told.
 UNREAD = re.compile(
-    r"(?:\bL10n\.(?:tr|key|plural|desktop|desktopKey)\(\s*|\bone:\s*|\baccessibilityIdentifier\s*(?:=|\()\s*|\b(?:UI)?Image\((?:named:\s*)?|"
+    r"(?:\bL10n\.(?:tr|key|plural|desktop|desktopKey)\(\s*|\b(?:one|english):\s*|\baccessibilityIdentifier\s*(?:=|\()\s*|\b(?:UI)?Image\((?:named:\s*)?|"
     r"\b(?:systemName|systemImage|systemImageName|symbol|id|identifier|forResource|withExtension|flag|forHTTPHeaderField):\s*|"
     r"\b(?:appendingPathComponent|LaunchOptions\.value|fatalError|preconditionFailure|assertionFailure|NSLog|tracePageSwipe|"
     r"NSSelectorFromString|setLocalizedDateFormatFromTemplate|evaluateJavaScript|print)\(\s*(?:String\(format:\s*)?|"

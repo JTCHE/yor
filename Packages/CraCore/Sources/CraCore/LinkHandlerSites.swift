@@ -49,15 +49,15 @@ public enum LinkHandlerSites {
     public static func kind(of scheme: String) -> String {
         let s = scheme.lowercased()
         switch s {
-        case "mailto": return L10n.desktop("email links")
-        case "webcal": return L10n.desktop("calendar links")
-        case "tel", "callto": return L10n.desktop("phone links")
-        case "sms", "smsto", "mms": return L10n.desktop("text message links")
-        case "geo": return L10n.desktop("map links")
-        case "magnet": return L10n.desktop("magnet links")
-        case "irc", "ircs", "im", "xmpp", "matrix": return L10n.desktop("chat links")
-        case "news", "nntp", "snews": return L10n.desktop("newsgroup links")
-        case "bitcoin": return L10n.desktop("bitcoin links")
+        case "mailto": return L10n.tr("email links")
+        case "webcal": return L10n.tr("calendar links")
+        case "tel", "callto": return L10n.tr("phone links")
+        case "sms", "smsto", "mms": return L10n.tr("text message links")
+        case "geo": return L10n.tr("map links")
+        case "magnet": return L10n.tr("magnet links")
+        case "irc", "ircs", "im", "xmpp", "matrix": return L10n.tr("chat links")
+        case "news", "nntp", "snews": return L10n.tr("newsgroup links")
+        case "bitcoin": return L10n.tr("bitcoin links")
         case "ssh": return L10n.tr("SSH links")
         default:
             if s.hasPrefix("web+"), s.count > 4 { return L10n.tr("\(s.dropFirst(4)) links") }
