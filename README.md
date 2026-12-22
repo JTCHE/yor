@@ -199,16 +199,16 @@ The same sidebar, spaces and command bar, on a Chromium with Cra's own bridge. T
 
 | | Linux | Windows |
 |---|---|---|
-| State | Runs; first alpha being prepared | First alpha being prepared |
-| Spaces, pinned tabs, folders, favorites, archive, command bar | ✅ | In the first alpha |
-| Split View, Peek, Little Windows, Picture in Picture | ✅ approximate in places | In the first alpha |
-| Extensions, ad blocking, downloads, incognito windows | ✅ | In the first alpha |
-| Import from other browsers | ✅ | In the first alpha; passwords not yet |
+| State | First alpha out | First alpha out |
+| Spaces, pinned tabs, folders, favorites, archive, command bar | ✅ | ✅ in the alpha |
+| Split View, Peek, Little Windows, Picture in Picture | ✅ approximate in places | ✅ in the alpha |
+| Extensions, ad blocking, downloads, incognito windows | ✅ | ✅ in the alpha |
+| Import from other browsers | ✅ | Chrome, Edge, Dia, Firefox and Zen; Arc from the next alpha |
 | Netflix, Disney+ and other DRM streaming | Not tried yet | Not tried yet |
-| Boosts, Easels, live folders, tab containers | Not yet | Not yet |
+| Boosts, live folders, Easels, tab containers | Not yet | Not yet |
 | Automatic updates | Not yet | Not yet |
 
-Alphas will be on this fork's [releases page](https://github.com/dodolereporter/cra-windows-linux/releases), named
+Alphas are on this fork's [releases page](https://github.com/dodolereporter/cra-windows-linux/releases), named
 `desktop-v…`: `.deb`, `.rpm`, an Arch package and an AppImage for Linux, and an installer for Windows. They are for testing: expect bugs,
 and keep your other browser.
 
