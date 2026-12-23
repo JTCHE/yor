@@ -32,6 +32,8 @@ struct BlockListsState: Encodable, Equatable {
     var failure: String?
     var personalOn: Bool
     var personal: String
+    /// New each time Edit Ad Block Filters… asks for them to be typed in.
+    var edits: Int?
     var personalCount: String?
 }
 
@@ -132,7 +134,16 @@ extension Shell {
             custom: settings.customFilterAddresses.map { row($0, lists.cached[$0]?.name ?? $0, $0, removable: true) },
             canUpdate: !settings.customBlocklists.isEmpty && lists.fetching.isEmpty, problem: blockListProblem, taken: blockListsTaken,
             failure: lists.networkFailure.map { DesktopWords.onThisComputer($0) },
-            personalOn: settings.personalFiltersEnabled, personal: settings.personalBlockFilters ?? "", personalCount: lists.personalCount(settings.personalBlockFilters).summary)
+            personalOn: settings.personalFiltersEnabled, personal: AdBlockFilters.draft(of: settings.personalBlockFilters), edits: filterEdit, personalCount: lists.personalCount(settings.personalBlockFilters).summary)
+    }
+
+    /// Edit Ad Block Filters…: My filters, its editor open (SettingsNavigation.editFilters).
+    func editFilters() {
+        open(settings: .privacy)
+        settingsQuery = ""
+        showsBlockLists = true
+        filterEdits += 1
+        filterEdit = filterEdits
     }
 
     /// `title` done to the list `url`.
@@ -141,7 +152,7 @@ extension Shell {
         if action != "add" { blockListProblem = nil }
         switch action {
         case "open": showsBlockLists = true
-        case "close": showsBlockLists = false
+        case "close": (showsBlockLists, filterEdit) = (false, nil)
         case "update": store.settings.customBlocklists.forEach { BlockLists.shared.fetch($0) }
         case "turn":
             guard let list = command.url, let on = command.on else { return false }
@@ -169,8 +180,7 @@ extension Shell {
             guard let list = command.url, store.settings.customFilterAddresses.contains(list) else { return false }
             store.settings.forgetFilterList(list)
         case "personal":
-            let text = command.url ?? ""
-            store.settings.personalBlockFilters = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : text
+            store.settings.personalBlockFilters = AdBlockFilters.saved(from: command.url ?? "")
         default: return false
         }
         return true

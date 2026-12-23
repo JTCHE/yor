@@ -99,7 +99,7 @@ export interface BlockListsState {
   problem?: string;
   /** Goes up with each list added. */
   taken: number;
-  failure?: string; personalOn: boolean; personal: string; personalCount?: string;
+  failure?: string; personalOn: boolean; personal: string; /** New each time Edit Ad Block Filters… asks for them. */ edits?: number; personalCount?: string;
 }
 export interface ShortcutRow { id: string; name: string; keys: string[]; custom: boolean; priority: string; /** Whose its keys are too, in words. */ conflict?: string }
 export type LibraryPage = "media" | "downloads" | "easels" | "spaces" | "boosts" | "archive";

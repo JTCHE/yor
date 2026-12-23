@@ -1455,6 +1455,9 @@ void Blocking() {
   const size_t rules = orders.rfind("\"do\":\"networkRules\",\"id\":\"");
   Expect(rules != std::string::npos, "with their revision");
   const std::string revision = orders.substr(rules + 26, 36);
+  // Edit Ad Block Filters… opens them ready to type in.
+  Expect(Send("{\"do\":\"perform\",\"title\":\"editAdBlockFilters\"}") && Has("\"blockLists\":{") && Has("\"edits\":1") && Send("{\"do\":\"perform\",\"title\":\"editAdBlockFilters\"}") && Has("\"edits\":2"), "asked for again");
+  Expect(Send("{\"do\":\"blockLists\",\"title\":\"close\"}") && Send("{\"do\":\"blockLists\",\"title\":\"open\"}") && Has("\"blockLists\":{") && !Has("\"edits\":"), "but not by its button");
   Until([&] { return popup("https://news.example/"); }, "a pop-up the lists name is stopped");
   orders.clear();
   Expect(Send("{\"do\":\"rulesTaken\",\"id\":\"" + revision + "\",\"on\":true}"), "the engine has the rules");

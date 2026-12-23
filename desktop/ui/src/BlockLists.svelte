@@ -1,21 +1,33 @@
 <!-- Settings ▸ Privacy ▸ Block lists ▸ Advanced… (PrivacyPane.swift's BlockListsSheet, 560 × 480, over the pane). -->
 <script lang="ts">
+  import { untrack } from "svelte";
   import { t } from "./l10n";
   import type { BlockListRow, BlockListsState, Command } from "./host";
 
   let { lists, send }: { lists: BlockListsState; send: (c: Command) => void } = $props();
   const act = (title: string, more: { url?: string; on?: boolean } = {}) => send({ do: "blockLists", title, ...more });
+  // Done keeps what is typed; Escape leaves it, and Cancel drops it [BlockListsSheetState.done].
+  const save = () => { if (draft !== undefined && changed) act("personal", { url: draft }); draft = undefined; };
   const close = () => act("close");
   /** Opened or shut by hand; else as the category is. */
   let turned = $state<Record<string, boolean>>({});
   let adding = $state(false), address = $state(""), draft = $state<string>();
-  let taken: number | undefined;
+  const changed = $derived(draft?.trimEnd() !== lists.personal.trimEnd());
+  let taken: number | undefined, asked: number | undefined;
+  // Edit Ad Block Filters…: one that is open keeps its text.
+  $effect(() => {
+    if (lists.edits === undefined || lists.edits === asked) return;
+    asked = lists.edits;
+    untrack(() => { draft ??= lists.personal; });
+  });
   $effect(() => {
     if (taken !== undefined && taken !== lists.taken) { adding = false; address = ""; }
     taken = lists.taken;
   });
   const add = () => { if (address.trim()) act("add", { url: address }); };
   const focus = (node: HTMLElement): void => { node.focus(); };
+  /** On the empty line after the last filter. The sheet takes the keys as it opens, before. */
+  const write = (node: HTMLTextAreaElement): void => { queueMicrotask(() => { node.focus(); node.setSelectionRange(node.value.length, node.value.length); node.scrollIntoView?.({ block: "center" }); }); };
 </script>
 
 <svelte:window onkeydowncapture={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (adding) adding = false; else if (draft !== undefined) draft = undefined; else close(); } }} />
@@ -70,13 +82,13 @@
         <div class="row"><span class="fill"><b>{t("My filters")}</b><small>{t("One domain, network rule, exception or element filter per line.")}</small>{#if lists.personalCount}<small class="count">{lists.personalCount}</small>{/if}</span>
           <button disabled={draft !== undefined} onclick={() => (draft = lists.personal)}>{t("Edit…")}</button></div>
         {#if draft !== undefined}
-          <div class="edit"><textarea aria-label={t("Custom filters")} spellcheck="false" bind:value={draft} {@attach focus}></textarea>
+          <div class="edit"><textarea aria-label={t("Custom filters")} spellcheck="false" bind:value={draft} {@attach write}></textarea>
             <small>{t("To allow network requests on a site, enter @@||example.org^$document.")}</small>
-            <div><button onclick={() => (draft = undefined)}>{t("Cancel")}</button><button disabled={draft === lists.personal} onclick={() => { act("personal", { url: draft }); draft = undefined; }}>{t("Save Changes")}</button></div></div>
+            <div><button onclick={() => (draft = undefined)}>{t("Cancel")}</button><button disabled={!changed} onclick={save}>{t("Save Changes")}</button></div></div>
         {/if}
       </div>
     </div>
-    <footer><button class="main" onclick={close}>{t("Done")}</button></footer>
+    <footer><button class="main" onclick={() => { save(); close(); }}>{t("Done")}</button></footer>
   </div>
 </div>
 

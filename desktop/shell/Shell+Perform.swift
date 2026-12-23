@@ -21,7 +21,7 @@ extension Shell {
         "revealTab", "openLibrary", "showArchive", "viewMedia", "viewBoosts", "viewEasels", "newBoost", "newEasel", "manageSpaces", "newWindow", "newIncognitoWindow", "newBlankWindow",
         "promoteLittleWindow", "littleWindowOpenInMenu", "newLittleWindow", "closeLittleWindows", OpenTabInLittleWindow.action,
         "importData", "connectAgent", "toggleDeveloperMode", "readerMode", "installApp", "notifyMe", "pictureInPicture", "pauseAllMedia", "newProfile", "changeProfile", "checkForUpdates", "joinNextMeeting",
-        "exportDiagnostics", "revealData", "copyAppInfo",
+        "exportDiagnostics", "editAdBlockFilters", "revealData", "copyAppInfo",
     ]
 
     /// Whether this app has the command yet: one that would do nothing isn't listed and leaves its keys to the page.
@@ -217,6 +217,7 @@ extension Shell {
         case "previousTab": step(-1)
         case "recentTab", "recentTabBackward", "recentTabAllSpaces", "recentTabAllSpacesBackward": cycleTabs(id, held: held)
         case "nextSpace": stepSpace(1)
+        case "editAdBlockFilters": editFilters()
         case "previousSpace": stepSpace(-1)
         case "revealData": order("showFile", text: AppPaths.supportDir.path)
         case "copyAppInfo":

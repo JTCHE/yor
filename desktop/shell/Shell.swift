@@ -554,6 +554,9 @@ final class Shell {
     /// Two fingers over the page around a Peek.
     var peekSwipe = PeekSwipe()
     /// Two fingers across a Little Window's strip.
+    /// Which time My filters was asked for with its editor open, on the sheet that is up.
+    var filterEdit: Int?
+    var filterEdits = 0
     var littleSwipe = LittleBarSwipe()
     /// The closed folder whose tabs are listed beside it (Shell+Previews.swift), and whether its field took the page's keys.
     var folderPreview: UUID?
