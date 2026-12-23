@@ -1,10 +1,10 @@
-<!-- A picture or video of Library ▸ Media over the dimmed window (MediaPreviewWindow.swift; CraCore's MediaPreview). -->
+<!-- A picture or video of Library ▸ Media, or a picture of its downloads, over the dimmed window (MediaPreviewWindow.swift; CraCore's MediaPreview). -->
 <script lang="ts">
   import { t } from "./l10n";
   import { untrack } from "svelte";
   import type { Command, LibraryState, MediaFile } from "./host";
   import Icon from "./Icon.svelte";
-  import { closeEase, fileMenu, inPanel, look, onto, openEase, panelIn, whole, type Box, type Size } from "./media";
+  import { closeEase, fileMenu, inPanel, look, onto, openEase, panelIn, thumbnail, whole, type Box, type Size } from "./media";
   import MediaPicture from "./MediaPicture.svelte";
   import type { MenuItem } from "./menus";
   import { moves } from "./motion";
@@ -15,7 +15,9 @@
     still: boolean; send: (c: Command) => void; open: (items: MenuItem[], x: number, y: number) => void; close: () => void;
   } = $props();
   const P = look.preview, boxOf = (r: DOMRect): Box => ({ x: r.x, y: r.y, w: r.width, h: r.height });
-  const files = $derived(library?.media?.files ?? []);
+  const files = $derived((library?.page === "downloads" ? library.pictures : library?.media?.files) ?? []);
+  /** A downloaded one is anywhere: the engine draws it, as in its row, and gives the files of Media's folders alone. */
+  const source = (f: MediaFile) => (library?.page === "downloads" ? thumbnail(f, 1024) : whole(f));
   // svelte-ignore state_referenced_locally
   const first = path;
   let shown = $state(first), last = 0;
@@ -55,7 +57,7 @@
     closing = true;
     if (!sheet?.animate) return close();
     const tile = shown === first ? [...document.querySelectorAll<HTMLElement>("[data-media]")].find((e) => e.dataset.media === first) : undefined;
-    const r = tile?.getBoundingClientRect(), list = tile?.closest(".scroll")?.getBoundingClientRect(), seen = r && list && r.bottom > list.top && r.top < list.bottom;
+    const r = tile?.getBoundingClientRect(), list = tile?.closest(".scroll, .list")?.getBoundingClientRect(), seen = r && list && r.bottom > list.top && r.top < list.bottom;
     const back = moves() && seen ? onto(boxOf(r), panel, media) : undefined, ms = P.close * 1000, travel = back ? 0.8 : 1, keep = { fill: "forwards" as const };
     entrance?.cancel();
     sheet.animate([{ transform: "none", clipPath: "inset(0px)" }, { transform: back ?? (moves() ? "scale(0.96)" : "none"),
@@ -103,7 +105,7 @@
       {#key `${file.stamp} ${file.path}`}
         {#if file.video}<!-- svelte-ignore a11y_media_has_caption, a11y_autoplay --><video src={whole(file)} autoplay controls style:left="{media.x}px" style:top="{media.y}px" style:width="{media.w}px" style:height="{media.h}px"
           onloadedmetadata={(e) => ready(e.currentTarget.videoWidth, e.currentTarget.videoHeight)}></video>
-        {:else}<img class="picture" src={whole(file)} alt={file.name} draggable="false" style:left="{media.x}px" style:top="{media.y}px" style:width="{media.w}px" style:height="{media.h}px"
+        {:else}<img class="picture" src={source(file)} alt={file.name} draggable="false" style:left="{media.x}px" style:top="{media.y}px" style:width="{media.w}px" style:height="{media.h}px"
           onload={(e) => { const i = e.currentTarget as HTMLImageElement; ready(i.naturalWidth, i.naturalHeight); }} />{/if}
       {/key}
     </div>

@@ -1556,6 +1556,8 @@ describe("the window", () => {
     press("Escape", 27);
     expect(shelf()!.querySelector(".filter")!.classList).toContain("on");
     shelf()!.querySelector<HTMLElement>(".row .open")!.click();
+    expect(sent.at(-1)).toEqual({ do: "library", title: "preview", id: "old-2" }); // only the arrow restores
+    shelf()!.querySelector<HTMLElement>(".row [aria-label=Restore]")!.click();
     flushSync();
     expect(shelf()).toBeTruthy(); // it stays; the toast goes to the tab
     document.querySelector<HTMLElement>("output button")!.click();

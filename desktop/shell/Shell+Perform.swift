@@ -182,7 +182,7 @@ extension Shell {
         case "collapsePinned": store.togglePinnedCollapsed(space)
         case "collapseAllFolders": store.setAllFoldersExpanded(false, inSpace: space)
         case "expandAllFolders": store.setAllFoldersExpanded(true, inSpace: space)
-        case "clearArchive": store.clearArchive()
+        case "clearArchive": ask(.clearArchive) { [weak self] n, _ in if n == 0 { self?.store.clearArchive() } }
         case "pinTab":
             guard let current else { break }
             let was = store.isPinned(current)

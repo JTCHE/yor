@@ -225,16 +225,18 @@ extension Shell {
         }
     }
 
-    /// AppDelegate.undoClosedTab: the last group made, tidying or favorite taken off, else the tab closed last. The page has it
+    /// AppDelegate.undoClosedTab: the last group made, tidying, empty space deleted or favorite taken off, else the tab closed last. The page has it
     /// first, and keeps it where there is text (CraView::OnKey).
     func undoes(_ press: DesktopKeys.Press, phase: KeyPhase) -> Bool {
         guard phase == .afterPage || phase == .interface, press == DesktopKeys.Press(key: "z", ctrl: true),
               little == nil, !isOnboarding, asking == nil else { return false }
         if undoesInEasel() { return true }
-        if undoNewGroup() || store.undoTidy() || !incognito && store.undoRemoveFavorite(in: window, peek: closedPeek) { return true }
+        if undoNewGroup() || store.undoTidy() || undoDeleteSpace() || !incognito && store.undoRemoveFavorite(in: window, peek: closedPeek) { return true }
         store.recordCommandUse("reopenClosedTab")
         return reopenClosed(undo: true)
     }
+
+    private func undoDeleteSpace() -> Bool { !store.isStandalone(window: window) && store.undoDeleteSpace(in: window, peek: closedPeek) }
 
     private func undoNewGroup() -> Bool {
         let group = store.groupToUndo

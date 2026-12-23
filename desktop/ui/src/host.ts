@@ -103,7 +103,7 @@ export interface BlockListsState {
 }
 export interface ShortcutRow { id: string; name: string; keys: string[]; custom: boolean; priority: string; /** Whose its keys are too, in words. */ conflict?: string }
 export type LibraryPage = "media" | "downloads" | "easels" | "spaces" | "boosts" | "archive";
-export type LibraryAct = "open" | "show" | "leave" | "search" | "more" | "filter" | "chip" | "restore" | "view" | "remove" | "copyLink" | "openFolder" | "moveSpace"
+export type LibraryAct = "open" | "show" | "leave" | "search" | "more" | "filter" | "chip" | "restore" | "preview" | "view" | "remove" | "copyLink" | "openFolder" | "moveSpace"
   | "easelOpen" | "easelShare" | "easelDelete" | "mediaOn" | "mediaFolder" | "mediaOpen" | "mediaCopy" | "mediaShow" | "mediaHide";
 export interface LibraryRow { id: string; title: string; detail: string; url?: string; download?: Download; tip?: string }
 /** Library ▸ Media (Shell+Media.swift): its folders on every page, its files on its own. */
@@ -152,6 +152,8 @@ export interface LibraryState {
   page: LibraryPage; pages: { id: LibraryPage; title: string }[]; fromHidden: boolean; prompt: string; query: string; hasFilter: boolean; filterActive: boolean;
   filter?: { title: string; questions: { title: string; chips: { id: string; label: string; on: boolean }[] }[] };
   days: { day: string; rows: LibraryRow[] }[]; more: boolean; empty?: { title: string; detail?: string }; canClear: boolean; media?: MediaState; boosts?: BoostRow[]; easels?: EaselTiles;
+  /** The downloaded pictures a click previews. */
+  pictures?: MediaFile[];
   /** A left press on the page beside leaves it. */
   besideLeaves?: boolean;
 }
@@ -291,7 +293,7 @@ export interface ShellState {
   sidePanel?: SidePanelState;
   extensionLook?: { popover?: boolean; headerAbove?: boolean; x?: number; y?: number };
   home?: HomeState;
-  bar?: Bar; toast?: { n: number; text: string; tab?: string; updates?: boolean; /** Its Save button is for this picture. */ saves?: number }; capture?: CaptureState; /** A new number: a capture was taken, and is heard. */ shutter?: number; portrait?: PortraitState; /** Share… lists what to do with a link. */ shares?: string; renaming?: string; makingSpace: boolean; settings?: SettingsState; importing?: ImportState; dialog?: DialogState; switcher?: SwitcherState; theme?: ThemeEditorState; permission?: PermissionState; downloads: { progress?: number; rows?: Download[]; flight?: DownloadFlight; renamed?: DownloadRenamed }; player?: PlayerState;
+  bar?: Bar; toast?: { n: number; text: string; tab?: string; updates?: boolean; /** Its Save button is for this picture. */ saves?: number; /** Keys in a cap after the text, and the words after them. */ key?: string; after?: string }; capture?: CaptureState; /** A new number: a capture was taken, and is heard. */ shutter?: number; portrait?: PortraitState; /** Share… lists what to do with a link. */ shares?: string; renaming?: string; makingSpace: boolean; settings?: SettingsState; importing?: ImportState; dialog?: DialogState; switcher?: SwitcherState; theme?: ThemeEditorState; permission?: PermissionState; downloads: { progress?: number; rows?: Download[]; flight?: DownloadFlight; renamed?: DownloadRenamed }; player?: PlayerState;
   /** SVG, by live folder plugin. */
   pluginIcons?: Record<string, string>;
   profiles?: Profile[]; profileDialog?: ProfileDialogState;
@@ -372,7 +374,7 @@ export interface ShellState {
 export interface AppMenuRow { action?: string; title: string; url?: string; keys?: string; on?: boolean; off?: boolean; under?: AppMenuRow[][] }
 /** Where links open: "recent", "little" (in the space `little`, or "recent") or a space's id. */
 export interface RouteTarget { opens: string; little?: string }
-export interface RoutesState { routes: { id: string; match: "equals" | "contains"; text: string; to: RouteTarget }[]; usual: RouteTarget }
+export interface RoutesState { routes: { id: string; match: "equals" | "contains" | "host"; text: string; to: RouteTarget }[]; usual: RouteTarget }
 export interface QuickActionsState { rows: { alias: string; url?: string; script?: string }[]; template: string; problem?: string; /** Goes up with each one saved. */ taken: number }
 /** The engine's word on the window, and which of its buttons the pointer is on and holds: "minimize", "maximize", "close" or "". */
 export interface WheelTold { phase: "began" | "ended"; /** A touch pad, not a mouse's wheel. */ touch: boolean }
@@ -434,7 +436,7 @@ export interface AgentSettings {
 }
 export interface PeekState {
   id: string; url: string; title: string; phase: "finding" | "opening" | "shown" | "asking" | "leaving"; origin?: number[]; target?: number[];
-  hold?: { call: boolean; help: string }; press?: { control: string; n: number }; bar?: PaneBarState; floats?: boolean; easel?: boolean; fill: string; ink: string;
+  hold?: { call: boolean; help: string }; press?: { control: string; n: number }; bar?: PaneBarState; floats?: boolean; easel?: boolean; /** From the Library: no split. */ library?: boolean; fill: string; ink: string;
 }
 /** `icon` is a PNG in base64, 28 px with its badge; `menu` rows without an action only say something. */
 export interface TileMenuRow { action: string; title: string; on?: boolean; under?: TileMenuRow[][] }
@@ -450,7 +452,7 @@ export interface DownloadRenamed { n: number; old: string; new: string }
 export interface Download { id: string; name: string; line: string; picture: "file" | "badge" | "none"; progress?: number; path?: string; cloud?: boolean; stamp?: number; menu: { action: string; title: string }[][] }
 /** A sheet over the window (CraCore's DesktopDialog.Look); `spacing`: over the content, the message or box, the field, the buttons; `outset`: how far the buttons reach past the text. */
 export interface DialogState {
-  title: string; message: string; heading?: string; lines: { line: string; details: string[] }[]; icon: "mark" | "application" | "extensionInstall" | "envelope" | "passwordKey" | "site" | "none"; picture?: string;
+  title: string; message: string; heading?: string; lines: { line: string; details: string[] }[]; icon: "mark" | "application" | "extensionInstall" | "envelope" | "passwordKey" | "archive" | "site" | "none"; picture?: string;
   input?: string; placeholder?: string; requiresInput: boolean;
   /** A second field, for an address; the words shown in both while empty, and beside them. */
   address?: { value: string; hints: string[]; labels: string[] };

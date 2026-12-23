@@ -2332,6 +2332,7 @@ void Update(const std::string& what) {
 #include "follow_checks.inc"
 #include "address_checks.inc"
 #include "system_checks.inc"
+#include "library_checks.inc"
 
 int main(int argc, char** argv) {
   const std::string mode = argc > 1 ? argv[1] : "";
@@ -2349,8 +2350,8 @@ int main(int argc, char** argv) {
   }
 #endif
   const bool syncs = mode.starts_with("sync-") && argc > 2;
-  Expect(syncs || mode == "update" || (mode == "plugins" && argc > 2) || mode == "sidebar" || mode == "easels" || mode.starts_with("translate") || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || (mode == "agents" && argc > 2) || mode == "system" || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || mode == "sleep" || (mode == "places" && argc > 2) || mode == "onboarding" || mode == "panels" || mode == "french" || mode == "other",
-         "usage: shell_test make|check|live|live-again|archive|import|kept|sleep|sidebar|easels|translate|translate-again|reading|places <ids>|onboarding|french|other");
+  Expect(syncs || mode == "update" || (mode == "plugins" && argc > 2) || mode == "sidebar" || mode == "library" || mode == "easels" || mode.starts_with("translate") || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || (mode == "agents" && argc > 2) || mode == "system" || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || mode == "sleep" || (mode == "places" && argc > 2) || mode == "onboarding" || mode == "panels" || mode == "french" || mode == "other",
+         "usage: shell_test make|check|live|live-again|archive|import|kept|sleep|sidebar|library|easels|translate|translate-again|reading|places <ids>|onboarding|french|other");
   if (mode == "sidebar") std::ofstream(std::string(getenv("CRA_DATA_DIR")) + "/quick-action-scripts.json") << R"({"hop": "return 'https://example.org/hop/' + args[0];"})";
   Expect(!Send("{\"do\":\"reopenTab\"}"), "no command before the start");
   if (mode == "french" || mode == "other") {
@@ -2389,7 +2390,7 @@ int main(int argc, char** argv) {
     std::printf("shell_test plugins: ok\n");
     return 0;
   }
-  if (syncs || mode == "sidebar" || mode == "easels" || mode.starts_with("translate") || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || mode == "agents" || mode == "system" || mode == "import" || mode == "kept" || mode == "sleep" || mode == "places" || mode == "onboarding" || mode == "panels") {
+  if (syncs || mode == "sidebar" || mode == "library" || mode == "easels" || mode.starts_with("translate") || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || mode == "agents" || mode == "system" || mode == "import" || mode == "kept" || mode == "sleep" || mode == "places" || mode == "onboarding" || mode == "panels") {
     if (syncs) {
       Sync(mode, argv[2]);
     } else if (mode == "sidebar") {
@@ -2397,6 +2398,12 @@ int main(int argc, char** argv) {
       Addresses();
       Commands();
       OwnAddresses();
+    } else if (mode == "library") {
+      Previews();
+      RestoresByRoute();
+      ClearsArchive();
+      SpaceComesBack();
+      DownloadedPictures();
     } else if (mode == "reading") {
       Reading();
       Follow();

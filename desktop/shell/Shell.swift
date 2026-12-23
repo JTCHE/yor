@@ -333,6 +333,9 @@ struct ShellState: Encodable {
         var updates: Bool?
         /// Its Save button puts this picture in a file.
         var saves: Int?
+        /// The keys in a cap after the text, and the words after them (ShinyToast.keyCap).
+        var key: String?
+        var after: String?
     }
     struct SpaceRow: Encodable {
         var id: UUID
@@ -764,10 +767,10 @@ final class Shell {
         return NewWindowPlacement.of(source: frame.map(up), sourceFullScreen: false, screen: screen.map(up), defaultSize: .zero).frame.map(up)
     }
 
-    func toast(_ text: String, shows tab: UUID? = nil, updates: Bool = false, saves: Int? = nil) {
+    func toast(_ text: String, shows tab: UUID? = nil, updates: Bool = false, saves: Int? = nil, key: (keys: String, after: String)? = nil) {
         toasts += 1
         let n = toasts
-        toastText = .init(n: n, text: text, tab: tab, updates: updates ? true : nil, saves: saves)
+        toastText = .init(n: n, text: text, tab: tab, updates: updates ? true : nil, saves: saves, key: key?.keys, after: key?.after)
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(saves == nil ? Self.toastTime : Self.buttonToastTime))
             if self?.toastText?.n == n { self?.toastText = nil }

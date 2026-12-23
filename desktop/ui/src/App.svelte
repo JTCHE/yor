@@ -418,7 +418,7 @@
 
   /** The last toast, for a screen reader; emptied first, so that the same words are said again. */
   let said = $state("");
-  const news = $derived(shell?.toast ? `${shell.toast.n} ${shell.toast.text}` : "");
+  const news = $derived(shell?.toast ? `${shell.toast.n} ${[shell.toast.text, shell.toast.key, shell.toast.after].filter(Boolean).join(" ")}` : "");
   $effect(() => {
     const text = news.slice(news.indexOf(" ") + 1);
     said = "";
@@ -699,7 +699,7 @@
     <FolderPreview preview={shell.folderPreview} enabled={!!shell.folderPreviews} off={!!drag.id || !!reveal || (over && !menu)} rows={anyRow} x={right ? around - off - width : off + width} {right} height={tall} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />
     <SitePreview preview={shell.sitePreview} meeting={beside && !reveal ? shell.meeting : undefined} moved={shell} off={!!drag.id || !!reveal || !!shell.renaming || (over && !menu)} x={right ? around - off - width : off + width} {right} height={tall} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />
     {#if shell.tabCards && beside && !reveal}<TabCard off={over || !!drag.id} rows={anyRow} picks={shell.picks?.ids ?? []} renaming={shell.renaming} open={space.selectedTab} splits={!!row} blank={!!shell.standalone} x={right ? around - off - width : off + width} {right} height={tall} {cover} {send} />{/if}
-    {#if shell.toast}{#key shell.toast.n}<output aria-live="off" {@attach cover()} in:fade={{ duration: 120 }} out:fade={{ duration: 180 }}>{#if shell.toast.tab}<button onclick={() => send({ do: "library", title: "view", id: shell!.toast!.tab })}>{shell.toast.text}</button>{:else if shell.toast.updates}<button onclick={() => send({ do: "update", title: "banner" })}>{shell.toast.text}</button>{:else}{shell.toast.text}{@render keeps(shell.toast.saves)}{/if}</output>{/key}{/if}
+    {#if shell.toast}{#key shell.toast.n}<output aria-live="off" {@attach cover()} in:fade={{ duration: 120 }} out:fade={{ duration: 180 }}>{#if shell.toast.tab}<button onclick={() => send({ do: "library", title: "view", id: shell!.toast!.tab })}>{shell.toast.text}</button>{:else if shell.toast.updates}<button onclick={() => send({ do: "update", title: "banner" })}>{shell.toast.text}</button>{:else}{shell.toast.text}{#if shell.toast.key}<kbd>{shell.toast.key}</kbd>{shell.toast.after}{/if}{@render keeps(shell.toast.saves)}{/if}</output>{/key}{/if}
     {#if rising}<div class="shimmer" onanimationend={() => (rising = false)}></div>{/if}
     {#if buttoned}<WindowButtons dark={space.palette.dark} bar={right && beside ? undefined : corner?.bar} {told} {send} />{/if}
   </div>
@@ -752,6 +752,8 @@
   /* ShinyToast's button: a wash of its text. */
   .keeps { height: 26px; margin: -5px -4px -5px 10px; padding: 0 10px; border-radius: 8px; font-size: 13px; font-weight: 600; background: rgb(255 255 255 / 0.15); }
   .keeps:hover { background: rgb(255 255 255 / 0.25); }
+  /* [ShinyToast.capHeight] The keys' cap. */
+  output kbd { display: inline-block; height: 25px; margin: -5px 8px; padding: 0 8px; border-radius: 6px; font: 600 13px/25px var(--font); background: rgb(255 255 255 / 0.1); }
   .caption output.little { right: calc(8px + 3 * var(--captionWidth)); }
   output { position: absolute; z-index: 6; right: calc(22px + var(--sideRight, 0px)); top: var(--hangTop); padding: 9px 14px; border-radius: 10px; font-size: 13px; font-weight: 500; color: #fff; background: rgb(26 26 26 / 0.92); box-shadow: 0 6px 22px rgb(0 0 0 / 0.3); }
 </style>

@@ -3,7 +3,7 @@ import Foundation
 /// Arc's confirmation sheet (UI/Windows/AppDialog.swift) on Windows and Linux: what one says, and the Mac's measures for it.
 /// The interface draws it over the window in DialogPalette's colours.
 public struct DesktopDialog: Equatable, Sendable {
-    public enum Icon: String, Codable, Sendable { case mark, application, extensionInstall, envelope, passwordKey, site, none }
+    public enum Icon: String, Codable, Sendable { case mark, application, extensionInstall, envelope, passwordKey, archive, site, none }
 
     public var title: String
     public var message: String
@@ -101,6 +101,10 @@ public struct DesktopDialog: Equatable, Sendable {
         .init(title: L10n.tr("Delete your “\(title)” Space?"), message: L10n.tr("This will archive all the tabs and folders inside it."),
               actions: [DialogAction(L10n.tr("Delete"), role: .destructive), .cancel])
     }
+
+    /// AppDialog.archiveClearing.
+    public static let clearArchive = DesktopDialog(title: L10n.tr("Are you sure you’d like to Clear Archive?"), message: L10n.tr("This action is permanent."),
+                                                   actions: [DialogAction(L10n.tr("Clear Archive"), role: .destructive), .cancel], icon: .archive)
 
     /// PerformancePane.confirmClear.
     public static let clearPerformance = DesktopDialog(title: L10n.tr("Clear the performance recording?"), message: L10n.tr("This session's numbers are deleted."),

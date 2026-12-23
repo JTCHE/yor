@@ -48,7 +48,13 @@
       { title: t("Remove from Archive"), run: { do: "library", title: "remove", id: row.id } },
     ], event.clientX, event.clientY);
   }
-  const pick = (row: LibraryRow) => { if (!row.download) act("restore", { id: row.id }); else if (row.download.path) send({ do: "downloadAct", title: "open", url: row.id }); };
+  /** A click on a row: an archived tab's page is previewed, a downloaded picture grows out of it, another file opens. */
+  function pick(event: MouseEvent, row: LibraryRow) {
+    const path = row.download?.path;
+    if (!row.download) act("preview", { id: row.id });
+    else if (path && library.pictures?.some((f) => f.path === path)) show(path, (event.currentTarget as HTMLElement).querySelector(".art")!.getBoundingClientRect());
+    else if (path) send({ do: "downloadAct", title: "open", url: row.id });
+  }
   /** The last days asked past, so that a scroll asks once. */
   let asked: unknown;
   const rows = $derived(library.page === "media" ? library.media : library.days);
@@ -100,8 +106,8 @@
           {#each day.rows as row (row.id)}
             {const file = $derived(row.download)}
             <div class="row" role="presentation" title={row.tip ?? row.url} oncontextmenu={(e) => rowMenu(e, row)}>
-              <button class="open" aria-label={row.title} onclick={() => pick(row)}>
-                <span class={["art", { none: file && file.picture !== "badge" && (!file.path || bare[file.path]) }]}>
+              <button class="open" aria-label={row.title} onclick={(e) => pick(e, row)}>
+                <span data-media={file?.path} class={["art", { none: file && file.picture !== "badge" && (!file.path || bare[file.path]) }]}>
                   {#if !file}<Favicon url={row.url} />
                   {:else if file.picture === "badge"}<DownloadBadge progress={file.progress ?? 0} />
                   {:else if file.path && !bare[file.path]}<img src={icon(file)} alt="" onerror={() => (bare[file.path!] = true)} />{/if}
