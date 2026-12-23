@@ -51,10 +51,15 @@
   $effect(() => { if (off) untrack(() => { still = true; close(false); }); });
   $effect(() => () => { clearTimeout(showing); clearTimeout(closing); });
 
-  const all = $derived((preview?.tabs ?? []).flatMap(({ id, age }) => { const row = rows(id); return row ? [{ row, age }] : []; }));
+  type Listed = { id: string; opens: string; age: string; panes: Row[]; titles: string[]; name?: string; tip: string };
+  const all = $derived((preview?.tabs ?? []).flatMap(({ id, age, split }): Listed[] => {
+    const panes = (split?.panes ?? [id]).flatMap((p) => rows(p) ?? []), title = panes[0]?.title;
+    return title === undefined ? [] : [split ? { id, age, panes, opens: split.opens, titles: split.titles, name: split.name, tip: split.tip } : { id, age, panes, opens: id, titles: [title], tip: title }];
+  }));
   const shown = $derived.by(() => {
     const words = typed.toLowerCase().split(" ").filter(Boolean);
-    return all.filter(({ row }) => { const hay = `${row.title} ${row.url ?? ""}`.toLowerCase(); return words.every((w) => hay.includes(w)); });
+    // [FolderPreviewEntry.matches]
+    return all.filter(({ name, panes }) => { const hay = [name ?? "", ...panes.flatMap((p) => [p.title, p.url ?? ""])].join(" ").toLowerCase(); return words.every((w) => hay.includes(w)); });
   });
   const count = $derived(shown.length + (preview?.adds ? 1 : 0));
   const lit = $derived(Math.max(0, Math.min(chosen, count - 1)));
@@ -65,18 +70,20 @@
     if (!by && event.key !== "Enter" && event.key !== "Escape") return;
     event.preventDefault(); event.stopPropagation();
     if (event.key === "Escape") return close();
-    if (event.key === "Enter") { const row = shown[lit]?.row; if (row) pick(row.id); else if (preview!.adds) add(); return; }
+    if (event.key === "Enter") { const row = shown[lit]; if (row) pick(row.opens); else if (preview!.adds) add(); return; }
     if (!count) return;
     stays = true;
     // [FolderPreviewRows.step] Round from either end.
     chosen = (lit + by + count) % count;
     list?.children[chosen]?.scrollIntoView?.({ block: "nearest" });
   }
-  function menu(event: MouseEvent, row: Row) {
+  function menu(event: MouseEvent, row: Listed) {
     event.preventDefault(); event.stopPropagation();
     stays = true;
     const act = (title: string): Command => ({ do: "act", id: row.id, title });
-    open([{ title: t("Copy Link"), run: act("copyLink") }, { title: t("Open in Split View"), pick: () => close(false), run: act("openInSplit") },
+    const several = row.panes.length > 1;
+    open(several ? [{ title: t("Copy Links"), run: { do: "folderPreview", title: "copyLinks", id: row.id } }, { title: t("Duplicate"), run: { do: "folderPreview", title: "duplicate", id: row.id } }, "line", { title: lookup("Archive action", "Archive"), run: act("archive") }]
+      : [{ title: t("Copy Link"), run: act("copyLink") }, { title: t("Open in Split View"), pick: () => close(false), run: act("openInSplit") },
       { title: t("Duplicate"), run: { do: "folderPreview", title: "duplicate", id: row.id } }, "line", { title: lookup("Archive action", "Archive"), run: act("archive") }], event.clientX, event.clientY);
   }
   const focus = (node: HTMLElement) => { node.focus(); };
@@ -96,8 +103,8 @@
       <label style:height="{m.search}px" style:padding-left="{m.icon - 8}px"><span class="second"><Icon name="search" size={14} line={1.8} /></span>
         <input placeholder={t("Search %@…", preview.title)} aria-label={t("Search %@…", preview.title)} bind:value={typed} oninput={() => { stays = true; chosen = 0; list?.scrollTo?.(0, 0); }} onkeydown={key} {@attach focus} /></label>
       <div class="list" bind:this={list} style:padding-top="{m.inset}px" style:--pitch="{m.pitch}px" style:--row="{m.row}px" style:--rowCorner="{m.rowCorner}px" style:--side="{m.side}px" style:--text="{m.text}px">
-        {#each shown as { row, age }, i (row.id)}
-          <button class={["tab", { lit: i === lit }]} title={row.title} onclick={() => pick(row.id)} oncontextmenu={(e) => menu(e, row)}><i><Favicon url={row.url} {row} /></i><span class="words"><b>{row.title}</b><small>{age}</small></span>{#if row.unread}<em></em>{/if}</button>
+        {#each shown as row, i (row.id)}
+          <button class={["tab", { lit: i === lit }]} title={row.tip} onclick={() => pick(row.opens)} oncontextmenu={(e) => menu(e, row)}>{#each row.panes as pane (pane.id)}<i><Favicon url={pane.url} row={pane} /></i>{/each}<span class="words"><span class="titles">{#each row.titles as title, n (n)}{#if n}<u></u>{/if}<b>{title}</b>{/each}</span><small>{row.age}</small></span>{#if row.panes.some((p) => p.unread)}<em></em>{/if}</button>
         {/each}
         {#if preview.adds}<button class={["tab", { lit: lit === shown.length }]} onclick={add}><i class="second"><Icon name="plus" size={14} line={1.8} /></i><span class="words"><b>{t("New Tab")}</b></span></button>{/if}
         {#if !shown.length}<p>{t("No tabs matching that search 🤔")}</p>{/if}
@@ -118,6 +125,12 @@
   .tab { display: flex; align-items: center; width: calc(100% - 2 * var(--side)); height: var(--row); margin: 0 var(--side) calc(var(--pitch) - var(--row)); padding: 0 10px 0 8px; border-radius: var(--rowCorner); text-align: left; scroll-margin: var(--side); --iconSide: 16px; }
   .tab.lit, .tab:hover { background: var(--rowOver); }
   .tab i { display: grid; flex: none; place-items: center; width: 16px; height: 16px; margin-right: 8px; font-style: normal; }
+  /* iconPitch */
+  .tab i + i { margin-left: -4px; }
+  /* [FolderPreviewEntry.widths] A short one its own width, the rest an even share; a hairline in the gap. */
+  .titles { display: flex; }
+  .titles b { flex: 1 1 0; max-width: max-content; }
+  .titles u { flex: none; width: 1px; height: 12px; margin: 2px 6px; background: var(--line); }
   .words { display: flex; flex: 1; flex-direction: column; min-width: 0; }
   b { overflow: hidden; font-weight: 400; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
   small { font-size: 11px; line-height: 14px; color: var(--second); }

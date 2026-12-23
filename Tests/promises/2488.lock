@@ -1,3 +1,4 @@
+#2488  Packages/CraCore/Tests/CraCoreTests/DesktopFolderPreviewTests.swift::aSplitIsOneRow  cd56da21bf12
 #2488  Packages/CraCore/Tests/CraCoreTests/FolderPreviewEntryTests.swift::aNamedSplitReadsItsNameAndThreePanesTheirCount  c32aaf94c42f
 #2488  Packages/CraCore/Tests/CraCoreTests/FolderPreviewEntryTests.swift::aSplitIsOneRowWithItsPanesInOrder  7110760665cf
 #2488  Packages/CraCore/Tests/CraCoreTests/FolderPreviewEntryTests.swift::theSearchFindsASplitByEitherPaneAndItsName  96f8cd46f487

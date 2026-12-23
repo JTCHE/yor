@@ -80,7 +80,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Haut-parleur, muet, onglet non lu, point d'enregistrement | fait |  |  |  |  | `TabRow.svelte`, `player_test` |
 | Bouton « aller à l'onglet ouvert » quand la liste défile | fait |  |  |  |  | `JumpButton.svelte` |
 | Cartes de dossier (groupes façon Dia) | fait |  |  |  |  | `Shell+Rows.swift`, `TabRow.svelte` |
-| Aperçu d'un dossier au survol | fait | La carte est opaque, là où le Mac floute la page |  |  |  | `FolderPreview.svelte`, `Shell+Previews.swift` |
+| Aperçu d'un dossier au survol | fait | La carte est opaque, là où le Mac floute la page ; un split y est une seule ligne, ses icônes côte à côte |  |  |  | `FolderPreview.svelte`, `Shell+Previews.swift` |
 | Dossiers dynamiques (GitHub, Jira, RSS…) | partiel | Un module ajouté tourne à part, sans fichiers ni réseau, sous Linux seulement ; jamais essayé avec un vrai compte | non | S | I | `Shell+LiveFolders.swift`, `Shell+Plugins.swift`, `cra_plugin_apart.c`, `livefolders_test` |
 | Onglets non chargés estompés | fait |  |  |  |  | `DesktopFade`, `look.test.ts` |
 | Barre latérale à droite | fait | Les boutons de la fenêtre restent à droite, au-dessus d'elle |  |  |  | `App.svelte`, `Shell+Floating.swift`, `look_test` (pas encore lancé) |

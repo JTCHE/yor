@@ -5,7 +5,7 @@ import Foundation
 extension Shell {
     var folderPreviewState: DesktopFolderPreview? {
         guard let id = folderPreview, let folder = store.item(id) else { return nil }
-        return DesktopFolderPreview(folder: folder, expanded: store.isExpanded(id), items: store.tabs(under: id), cards: store.settings.folderCards)
+        return DesktopFolderPreview(folder: folder, expanded: store.isExpanded(id), items: store.tabs(under: id), cards: store.settings.folderCards, split: store.splitContaining)
     }
 
     func run(folderPreview command: ShellCommand) -> Bool {
@@ -22,9 +22,13 @@ extension Shell {
             if before == nil { previewTookKeys = command.on == true }
             order("focusInterface")
         case "duplicate":
-            guard let id = command.id, let copy = store.duplicateTab(id) else { return false }
+            guard let id = command.id, let copy = store.item(id)?.isSplit == true ? store.duplicateSplit(id, window: window) : store.duplicateTab(id) else { return false }
             closeFolderPreview()
-            store.selectTab(copy.id)
+            if let shown = copy.isSplit ? copy.split?.focusTabID ?? copy.children.first : copy.id { store.selectTab(shown) }
+        // A split's, one address a line.
+        case "copyLinks":
+            guard let id = command.id, let split = store.item(id), split.isSplit else { return false }
+            order("copy", text: CleanURL.links(split.children.compactMap { store.item($0)?.tab?.url }.filter { !$0.isEmpty }))
         case "close": closeFolderPreview(keys: command.on != false)
         default: return false
         }

@@ -22,6 +22,17 @@ struct DesktopFolderPreviewTests {
         #expect(DesktopFolderPreview(folder: old, expanded: false, items: [new], cards: false) == nil)
     }
 
+    @Test(.bug("https://github.com/crabrowser/cra/issues/2488")) func aSplitIsOneRow() throws {
+        let folder = SidebarItem.folder("Pond", parent: nil), mail = tab("Mail", 60), docs = tab("Docs", 7200), chat = tab("Chat", 0)
+        var pair = SidebarItem(id: UUID(), parentID: folder.id, title: nil, children: [docs.id, chat.id], isUnread: false, createdAt: now, data: .split(.init()))
+        let shown = { DesktopFolderPreview(folder: folder, expanded: false, items: [mail, docs, chat], cards: false, now: now) { [docs.id, chat.id].contains($0) ? pair : nil } }
+        let rows = try #require(shown())
+        #expect(rows.tabs.map(\.id) == [pair.id, mail.id] && rows.height == 143 && rows.tabs[1].split == nil && rows.tabs[0].age == "Just now")
+        #expect(rows.tabs[0].split == .init(panes: [docs.id, chat.id], titles: ["Docs", "Chat"], name: nil, tip: "Docs\nChat", opens: docs.id))
+        pair.title = "Work"
+        #expect(shown()?.tabs[0].split?.titles == ["Work"])
+    }
+
     /// PageTint: the page's colour exactly, light or dark whatever View ▸ Appearance says, and the space's own without one.
     @Test func theSidebarFollowsThePage() {
         let space = SpaceTheme(colors: ["#7AA982"], intensity: 0.6, noise: 0, appearance: "auto")

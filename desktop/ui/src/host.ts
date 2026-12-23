@@ -272,7 +272,7 @@ export interface ShellState {
   /** The row the keyboard is on, or "newTab". */
   ring?: string;
   /** A closed folder's tabs, beside its row [DesktopFolderPreview]; and whether Settings has them. */
-  folderPreview?: { id: string; title: string; tabs: { id: string; age: string }[]; adds: boolean; height: number };
+  folderPreview?: { id: string; title: string; tabs: { id: string; age: string; /** One row for all its panes [FolderPreviewEntry]. */ split?: { panes: string[]; titles: string[]; name?: string; tip: string; opens: string } }[]; adds: boolean; height: number };
   folderPreviews?: boolean;
   /** The card beside a favorite or a pinned tab [DesktopSitePreview]. */
   sitePreview?: { id: string; kind: "mails" | "pages" | "day" | "empty" | "signIn" | "pull"; beside: boolean; height?: number; text?: string; leaf?: boolean; url?: string;
@@ -658,7 +658,7 @@ export type Command =
   /** `hover`: the pointer is on the row `id`; `open`: `url` in it; `join`: beside it; `refresh` and `off`: the gear's. */
   | { do: "sitePreview"; title: "hover" | "open" | "join" | "refresh" | "off" | "close"; id?: string; url?: string }
   | { do: "meeting"; title: "join" | "dismiss" }
-  | { do: "folderPreview"; title: "open" | "duplicate" | "close"; id?: string; on?: boolean }
+  | { do: "folderPreview"; title: "open" | "duplicate" | "copyLinks" | "close"; id?: string; on?: boolean }
   | { do: "closeWindow" | "minimizeWindow" | "zoomWindow" | "fullScreenWindow" };
 
 export interface Host {

@@ -211,6 +211,13 @@ void Groups() {
   orders.clear();
   Expect(preview("close", "") && !Has("\"folderPreview\":{") && Ordered("focusPage"), "which go back to the page");
   Expect(preview("open", pond) && preview("duplicate", newt) && !Has("\"folderPreview\":{") && Selected() != newt, "a tab of it is duplicated, and shown");
+  // A split in it is one row (#2488).
+  const std::string heron = Tab("Heron");
+  Expect(Do("combine", heron, Quoted("url", newt) + ",\"on\":false") && preview("open", pond) && Has("\"split\":{\"opens\":\"") && Has("\"tip\":\""), "a split in it is one row");
+  const size_t listed = state.find("\"id\":\"", state.find("\"tabs\":[{", state.find("\"folderPreview\":{")));
+  const std::string duo = state.substr(listed + 6, 36);
+  Expect(Has("\"height\":143,\"id\":\"" + pond) && preview("copyLinks", duo) && Copied("side.test/Heron"), "its addresses are copied");
+  Expect(preview("duplicate", duo) && !Has("\"folderPreview\":{") && Selected() != heron && Selected() != newt, "all of it is duplicated, and shown");
   Expect(set("folderPreviews", "off") && !preview("open", pond) && !Has("\"folderPreviews\":") && set("folderPreviews", "on"), "or Settings has them off");
 
   // A favorite with something unread.
