@@ -737,6 +737,12 @@ void SiteControls() {
   Expect(Send(R"({"do":"pageChanged","id":")" + tab + R"(","on":true,"x":0,"y":0})") && Send(R"({"do":"siteControls","on":true})") && Has("\"secure\":true"), "a page's connection is secure");
   Expect(Send(R"({"do":"pageChanged","id":")" + tab + R"(","on":true,"x":1,"y":0})") && Has("\"secure\":false"), "or not");
   Expect(Send(R"({"do":"siteAct","title":"allSiteSettings"})") && Has("\"peek\":{") && Has("chrome://settings/content/siteDetails?site="), "its settings open over the page");
+  const auto bars = [&](const char* row) { return Send(R"({"do":"paneAct","id":")" + tab + R"(","title":")" + row + "\"}"); };
+  const auto placed = [](const char* to) { return Send(std::string(R"({"do":"setSetting","title":"addressBarPlacement","url":")") + to + "\"}"); };
+  Expect(placed("toolbar"), "with its bar over the page");
+  Expect(Has(R"({"action":"autoHide","title":"Automatically Hide Toolbar"})") && bars("autoHide") && Has(R"({"action":"autoHide","on":true,"title":"Automatically Hide Toolbar"})") && bars("autoHide"), "its address's menu hides the bar by itself");
+  Expect(Has("\"title\":\"Show Full URL\"") && bars("fullURL") && Has("\"title\":\"Hide Full URL\"") && bars("fullURL") && Has("\"title\":\"Show Full URL\""), "and shows it whole");
+  Expect(placed("sidebar"), "and back in the sidebar");
   Expect(Send(R"({"do":"perform","title":"closeTab"})") && !Has("\"peek\":{") && Selected() == tab && Send(R"({"do":"siteControls","on":true})"), "which stays");
   Expect(Send(R"({"do":"siteAct","title":"clearCookies"})") && orders.find("Storage.clearDataForOrigin") != std::string::npos && orders.find("https://") != std::string::npos, "clears the site's cookies");
   // Its bar goes with the last tab: the pinned are at the window's top then.

@@ -41,11 +41,8 @@ export function addressMenu(row: Row): MenuItem[] {
   const does = (title: string, action: string): MenuItem => ({ title, run: { do: "perform", title: action } });
   return [does(t("Copy URL"), "copyURL"), ...(/^https?:/.test(row.url ?? "") ? [does(t("Share…"), "share")] : []), does(t("Capture…"), "capturePage"), does(t("Capture Full Page"), "captureFullPage"), "line", does(t("Show as Toolbar"), "toggleToolbar")];
 }
-/** The bar's address (PaneToolbarView.addressMenu). */
-export function barMenu(pane: PaneState): MenuItem[] {
-  const does = (title: string, action: string): MenuItem => ({ title, run: { do: "paneAct", id: pane.id, title: action } });
-  return [does(t("Copy URL"), "copyURL"), does(t("Capture…"), "capturePage"), does(t("Capture Full Page"), "captureFullPage"), "line", does(t("Manage Extensions…"), "manageExtensions"), "line", does(t("Hide Toolbar"), "toggleToolbar")];
-}
+/** The bar's address (PaneToolbarView.addressMenu), told by the shell. */
+export const barMenu = (pane: PaneState): MenuItem[] => paneMenu({ id: pane.id, options: pane.addressMenu ?? [] });
 /** Share…'s, on Linux, which has no panel for it. */
 export const shareMenu = (): MenuItem[] => [{ title: t("Copy Link"), run: { do: "share", title: "copy" } }, { title: t("Email Link…"), run: { do: "share", title: "mail" } }];
 /** SidebarMenus.containerItems: none, the space's with their dots, ✓ on the tab's own, then a new one. */
