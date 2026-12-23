@@ -202,7 +202,7 @@
   /* [containerBar] 3 wide at the fill's start, half its height. */
   .container { position: absolute; left: 3px; top: 25%; width: 3px; height: 50%; border-radius: 1.5px; pointer-events: none; }
   .row:hover { background-color: var(--hover); }
-  .selected, .selected:hover { background-color: var(--openTab, var(--selected)); }
+  .selected, .selected:hover { background-color: var(--selected); }
   /* [SelectedTabLook] a hairline that fades from top to bottom, and a glow round it. */
   .lit { position: absolute; inset: 0; border-radius: var(--tabFillCorner); box-shadow: var(--lit); pointer-events: none; }
   .lit::before { content: ""; position: absolute; inset: 0; padding: 0.5px; border-radius: inherit; background: linear-gradient(var(--litTop, transparent), var(--litBottom, transparent)); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }

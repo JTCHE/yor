@@ -3,6 +3,22 @@
 <!-- Cra's counted text in French: a draft, as Localizable.strings beside it says. French counts 0 and 1 as one. -->
 <plist version="1.0">
 <dict>
+	<key>%lld tabs haven’t been touched in a while</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld onglet n’a pas servi depuis un moment</string>
+			<key>other</key>
+			<string>%lld onglets n’ont pas servi depuis un moment</string>
+		</dict>
+	</dict>
 	<key>%lld Spaces</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>

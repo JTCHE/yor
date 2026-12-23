@@ -511,7 +511,7 @@ struct ShellState: Encodable {
 
 /// Something for the engine to do now, told as {"run": …}: never part of the state, which can be told twice.
 struct EngineOrder: Encodable {
-    struct Run: Encodable { var `do`: String; var id: UUID?; var text: String?; var title: String?; var n: Int?; var profile: String? }
+    struct Run: Encodable { var `do`: String; var id: UUID?; var text: String?; var title: String?; var n: Int?; var profile: String?; var json: String? }
     var run: Run
 }
 

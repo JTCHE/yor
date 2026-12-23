@@ -6,5 +6,5 @@ export const variables = (look?: Look) => Object.entries(look?.css ?? {}).map(([
 /** [SelectedTabLook] the open tab lit, in a space's own light. */
 export function glow(look: Look | undefined, dark: boolean): string {
   const lit = look?.glow?.[dark ? "dark" : "light"];
-  return lit ? `--openTab: ${lit.fill}; --litTop: ${lit.top}; --litBottom: ${lit.bottom}; --lit: 0 ${lit.drop}px ${lit.blur}px ${lit.glow}` : "";
+  return lit ? `--litTop: ${lit.top}; --litBottom: ${lit.bottom}; --lit: 0 ${lit.drop}px ${lit.blur}px ${lit.glow}` : "";
 }

@@ -116,4 +116,14 @@ import Testing
         for _ in 0..<193 { _ = try session.request(#"{"url": "https://a.b/"}"#) }
         #expect(throws: LiveFolderPluginError.self) { try session.request(#"{"url": "https://a.b/"}"#) }
     }
+
+    /// Only to an address the manifest names, and only JSON (#1918).
+    @Test func sessionPostsAreHeldToTheManifest() throws {
+        var session = LiveFolderPluginSession(origins: [try LiveFolderSessionOrigin("https://a.b")], posts: ["https://a.b/list"])
+        #expect(try session.request(#"{"url": "https://a.b/list", "json": "{\"n\": 1}"}"#).json == #"{"n": 1}"#)
+        for refused in [#"{"url": "https://a.b/other", "json": "{}"}"#, #"{"url": "https://a.b/list", "json": "{"}"#,
+                        #"{"url": "https://a.b/list", "json": "{}", "headers": {"Content-Type": "text/html"}}"#] {
+            #expect(throws: LiveFolderPluginError.self) { try session.request(refused) }
+        }
+    }
 }

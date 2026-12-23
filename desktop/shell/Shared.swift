@@ -229,8 +229,8 @@ final class Shared {
     }
 
     /// For the engine itself, whatever windows it has.
-    func tellEngine(_ verb: String, id: UUID? = nil, text: String? = nil, title: String? = nil, n: Int? = nil, profile: String? = nil) {
-        guard let data = try? encoder.encode(EngineOrder(run: .init(do: verb, id: id, text: text, title: title, n: n, profile: profile))) else { return }
+    func tellEngine(_ verb: String, id: UUID? = nil, text: String? = nil, title: String? = nil, n: Int? = nil, profile: String? = nil, json: String? = nil) {
+        guard let data = try? encoder.encode(EngineOrder(run: .init(do: verb, id: id, text: text, title: title, n: n, profile: profile, json: json))) else { return }
         tell(nil, String(decoding: data, as: UTF8.self))
     }
 
@@ -283,7 +283,7 @@ final class Shared {
         }
         if barComing.remove(session.id) != nil { shell.within { shell.openBar(.newTab) } }
         shell.launches = LaunchShimmer.plays(launching: first || launching.remove(session.id) != nil, onboarding: shell.importFlow != nil,
-                                             enteringFullScreen: store.window(session.id).fullScreen, reduceMotion: false)
+                                             enteringFullScreen: store.window(session.id).fullScreen, reduceMotion: false, showLaunchAnimation: store.settings.showLaunchAnimation)
         if first, !incognito { loadPinnedTabs(in: session.id) }
         // The last run's others.
         if first, !incognito {

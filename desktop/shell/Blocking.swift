@@ -100,6 +100,10 @@ final class WebKitContentBlocking {
 }
 final class WebKitBrowser: CraBrowser {}
 final class NativePage: CraBrowser {}
+/// Its one use here: the name a page's profile has in a file.
+enum WebKitStores {
+    static func profileKey(_ path: String?) -> String { path.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "Default" }
+}
 enum PageEngines {
     @MainActor static func engine(of browser: CraBrowser) -> PageEngine { .chromium }
     @MainActor static func engine(for url: String, tab: UUID?) -> PageEngine { .chromium }
@@ -115,6 +119,7 @@ enum PageScript {
 @MainActor
 enum BrowserManager {
     static var boostFor: ((_ url: String, _ engineTints: Bool) -> (css: String, js: String, tint: String?)?)?
+    static var boostSizeFor: ((_ url: String) -> Double?)?
     static func jsonObjectString(_ object: [String: Any]) -> String {
         String(decoding: (try? JSONSerialization.data(withJSONObject: object)) ?? Data("{}".utf8), as: UTF8.self)
     }

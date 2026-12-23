@@ -56,7 +56,7 @@ export interface Look {
   css?: Record<string, number>; margin: number; corner: number; /** The page fills the window. */ fills?: boolean; narrow?: boolean;
   glow?: Record<"light" | "dark", GlowLook>; /** The open favorite's rim has its logo's colours. */ logoOutline?: boolean; right?: boolean;
 }
-export interface GlowLook { fill: string; top: string; bottom: string; glow: string; blur: number; drop: number }
+export interface GlowLook { top: string; bottom: string; glow: string; blur: number; drop: number }
 export interface Swatch { id: string; css: string }
 /** Rows picked with Ctrl and Shift, and their menu from a row of Today or of Pinned. */
 export interface PicksState { ids: string[]; today: PickedRow[][]; pinned: PickedRow[][] }
@@ -74,7 +74,7 @@ export interface Profile { id?: string; name: string }
 export interface ProfileDialogState { change: boolean; space?: string; note: string[] }
 export interface BarRow {
   id: string; kind: "command" | "search" | "page" | "tab" | "space"; title: string; detail: string; url?: string; symbol?: string;
-  trailing?: string; pill?: string; emoji?: string; /** An extension's, a PNG in base64. */ icon?: string; arrow: boolean; deletable: boolean;
+  trailing?: string; pill?: string; /** What a language says after the pill. */ tail?: string; emoji?: string; /** An extension's, a PNG in base64. */ icon?: string; arrow: boolean; deletable: boolean;
 }
 export interface Bar {
   placeholder: string; query: string; push: { version: number; text: string; selected: boolean; /** Where the caret goes, when not at its end. */ caret?: number };

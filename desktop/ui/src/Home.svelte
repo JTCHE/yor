@@ -178,7 +178,7 @@
             onpointermove={(e) => { if (i !== bar.selected) send({ do: "barHover", n: i, x: e.screenX, y: e.screenY }); }}
             onpointerdown={(e) => e.preventDefault()} onclick={() => send({ do: "barPick", n: i })} onkeydown={() => {}}>
             <span class="glyph">{#if row.url && row.kind !== "search"}<Favicon url={row.url} asks />{:else}<Icon name={row.pill ? "arrow" : row.kind === "search" ? "search" : icon(row)} />{/if}</span>
-            <span class="title">{row.title}{#if row.pill}{` ${row.emoji} ${row.pill}`}{/if}{#if accessory(row)}<i>{` — ${accessory(row)}`}</i>{/if}</span>
+            <span class="title">{row.title}{#if row.pill}{` ${row.emoji} ${row.pill}${row.tail ? ` ${row.tail}` : ""}`}{/if}{#if accessory(row)}<i>{` — ${accessory(row)}`}</i>{/if}</span>
             {#if row.trailing && row.kind !== "tab"}<span class="end">{row.trailing}</span>{/if}
             {#if row.deletable}<button class="forget" title={t("Remove from History")} aria-label={t("Remove from History")} onclick={(e) => { e.stopPropagation(); send({ do: "barDelete", n: i }); }}><Icon name="close" size={10} line={1.3} /></button>{/if}
           </div>

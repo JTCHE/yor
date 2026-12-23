@@ -346,10 +346,10 @@ describe("the window", () => {
       expect(document.querySelector("[role=menu]")).toBeNull();
     });
     it("sets what a row is of apart from its title", () => {
-      const rows = [{ id: "one", kind: "tab" as const, title: "One", trailing: "Personal", detail: "one.example" }, { id: "go", kind: "tab" as const, title: "Go to", emoji: "🌙", pill: "Nuit" }];
+      const rows = [{ id: "one", kind: "tab" as const, title: "One", trailing: "Personal", detail: "one.example" }, { id: "go", kind: "tab" as const, title: "Go to", emoji: "🌙", pill: "Nuit" }, { id: "after", kind: "tab" as const, title: "", emoji: "🌙", pill: "Gece", tail: "Alanına Odaklan" }];
       const titles = () => [...document.querySelectorAll(".bar .row .title")].map((e) => e.textContent);
       retell((s) => ({ ...s, bar: { ...s.bar!, rows } as ShellState["bar"] }));
-      expect(titles()).toEqual(["One — Personal", "Go to 🌙 Nuit"]);
+      expect(titles()).toEqual(["One — Personal", "Go to 🌙 Nuit", " 🌙 Gece Alanına Odaklan"]);
     });
     it("lists what is found in the bar, and its cards step back", () => {
       type("arch");

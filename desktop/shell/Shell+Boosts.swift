@@ -28,8 +28,8 @@ extension Shared {
             guard let self, store.settings.boostsEnabled else { return nil }
             return DesktopBoosts.page(url, BoostStore.shared.boosts, engineTints: true)
         }
-        BoostStore.changed = { [weak self] host in
-            for page in self.map({ Array($0.pages.values) }) ?? [] { page.style.reapplyBoost(to: page.browser, host: host) }
+        BoostStore.changed = { [weak self] host, scripts in
+            for page in self.map({ Array($0.pages.values) }) ?? [] { page.style.reapplyBoost(to: page.browser, host: host, scripts: scripts) }
         }
         watch({ $0.store.settings.boostsEnabled }, last: store.settings.boostsEnabled) { [weak self] _ in
             for page in self.map({ Array($0.pages.values) }) ?? [] { page.style.applyBoost(to: page.browser) }

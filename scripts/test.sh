@@ -144,6 +144,7 @@ if [ "${1:-}" != core ]; then
   suite "Emoji label" scripts/test-emoji-label.sh
   suite "Sidebar names on whole pixels (#2374)" scripts/test-sidebar-label.sh
   suite "Resize handle cursor (#994)" scripts/test-resize-handle-cursor.sh
+  suite "Sidebar blur layer (#2459)" scripts/test-behind-window-capture.sh
   suite "Theme noise" scripts/test-theme-noise.sh
   suite "Chromium window corners" scripts/test-chromium-window-corners.sh
   suite "Tooltip cover (#770)" scripts/test-tooltip-cover.sh
@@ -157,6 +158,7 @@ if [ "${1:-}" != core ]; then
   suite "MCP peer" scripts/test-mcp-peer.sh
   suite "MCP bridge in an agent's sandbox (crash-mcp-bridge-sandboxed-launch)" scripts/test-mcp-bridge-launch.sh
   suite "MCP agent row" scripts/test-mcp-agent-row.sh
+  suite "MCP REPL host" scripts/test-mcp-repl-host.sh
   suite "Agent cursor leaves with its tab (#2213)" scripts/test-agent-cursor.sh
   suite "Release download" python3 Tests/test_release_download.py
   suite "Sponsors" python3 Tests/test_sponsors.py
