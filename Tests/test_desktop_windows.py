@@ -190,6 +190,12 @@ class MacPatches(unittest.TestCase):
         patch = "Why.\n\n--- a/x.cc\n+++ b/x.cc\n@@ -1,3 +1,4 @@ void F()\n one\n-two\n+2\n+2.5\n three\n@@ -9 +10 @@\n-nine\n+9\n"
         self.assertEqual(self.patches.hunks(patch), [("x.cc", "one\ntwo\nthree\n", "one\n2\n2.5\nthree\n"), ("x.cc", "nine\n", "9\n")])
 
+    def test_chrome_never_shows_the_window_kept_for_another_profile(self):
+        """A link of the History page asks Chrome for its window: Yor's comes to the front in its place."""
+        text = (ROOT / "engine/chromium/apply-desktop.py").read_text(encoding="utf-8")
+        for method in ("Activate", "Show", "ShowInactive"):
+            self.assertRegex(text, rf'"void BrowserView::{method}\(\) {{\\n"\s+"  if \(BrowserWindowInterface\* front = [^\n]+\n\s+"    GetBrowserViewForBrowser\(front\)->{method}\(\);\\n    return;')
+
     def test_a_new_file_has_no_text_before(self):
         self.assertEqual(self.patches.hunks("--- /dev/null\n+++ b/x.cc\n@@ -0,0 +1 @@\n+one\n"), [("x.cc", "", "one\n")])
 
