@@ -25,6 +25,7 @@
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/platform_util.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/cra_desktop_hooks.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
@@ -110,6 +111,7 @@
 #include "ui/aura/env.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_targeter.h"
+#include "ui/aura/window_tree_host_platform.h"
 #include "ui/compositor/layer.h"
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
@@ -138,7 +140,9 @@
 #endif
 
 #if BUILDFLAG(IS_LINUX)
+#include "chrome/browser/shell_integration_linux.h"
 #include "ui/ozone/public/ozone_platform.h"
+#include "ui/platform_window/platform_window.h"
 #endif
 
 namespace cra_desktop {
@@ -1210,6 +1214,10 @@ void CraView::OnShellOrder(const std::string& window, const std::string& json) {
         RunGlobalKey(*run) || RunSystemWatch(*run) || RunTaskbar(*run) || RunPerfWatch(*run)) {
       return;
     }
+    if (*run->FindString("do") == "smallWindowNames") {
+      g_small_windows_named = true;
+      return;
+    }
     if (*run->FindString("do") == "quit") {
       // Cra has asked, also about downloads: Chrome would ask again.
       base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce([] {
@@ -1266,6 +1274,13 @@ std::optional<base::DictValue> CraView::ShellState() const {
 void CraView::AddedToWidget() {
   WebView::AddedToWidget();
   widget_.Observe(GetWidget());
+#if BUILDFLAG(IS_LINUX)
+  // The window was made, and named as any other, before it was known to be a Little Window; it isn't on the screen yet.
+  if (const char* name = g_window_name(browser_)) {
+    auto* host = static_cast<aura::WindowTreeHostPlatform*>(GetWidget()->GetNativeWindow()->GetHost());
+    host->platform_window()->SetWindowClass(name, shell_integration_linux::GetProgramClassClass(), name);
+  }
+#endif
   if (fixed_) {
     GetWidget()->widget_delegate()->SetCanResize(false);
     GetWidget()->widget_delegate()->SetCanMaximize(false);
@@ -1362,7 +1377,13 @@ void CraView::TellFrame() {
           }
           return;
         }
-        const gfx::Rect at = widget->GetRestoredBounds();
+        gfx::Rect at = widget->GetRestoredBounds();
+#if BUILDFLAG(IS_LINUX)
+        // Where the desktop is asked for a size it is one without the shadow, whatever state it says the window is in.
+        if (g_small_windows_named && self->little_ && !ui::OzonePlatform::GetInstance()->GetPlatformProperties().supports_global_screen_coordinates) {
+          at = self->GetBoundsInScreen();
+        }
+#endif
         const gfx::Rect room = display::Screen::Get()->GetDisplayNearestWindow(widget->GetNativeWindow()).work_area();
         self->Send(Json(base::DictValue()
                             .Set("do", "windowFrame")

@@ -333,6 +333,10 @@ void Install() {
     }
     return view != nullptr;
   };
+  g_window_name = [](const BrowserWindowInterface* browser) -> const char* {
+    CraView* view = g_small_windows_named ? CraView::ForBrowser(browser) : nullptr;
+    return !view ? nullptr : view->little() ? "yor-little" : view->fixed() ? "yor-settings" : nullptr;
+  };
   g_window_place = [](const BrowserWindowInterface* browser, gfx::Rect* bounds) {
     CraView* view = CraView::ForBrowser(browser);
     if (!view || view->first_frame().IsEmpty()) {

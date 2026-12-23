@@ -526,6 +526,8 @@ final class Shell {
     static let toastTime: TimeInterval = 2.5
     /// One with a button (ShinyToast.visibleFor).
     static let buttonToastTime: TimeInterval = 4.85
+    /// One about nothing the person did just now, which they may not be looking at.
+    static let newsToastTime: TimeInterval = 15
 
     @ObservationIgnored let shared: Shared
     @ObservationIgnored let window: UUID
@@ -706,6 +708,12 @@ final class Shell {
     @ObservationIgnored var littleMade: CGSize?
     /// It has been the window in use.
     @ObservationIgnored var littleSeen = false
+    /// On a desktop that lays windows out itself (Tiling.swift): the part of the screen it was put in, where and when. Which came
+    /// first: a number.
+    @ObservationIgnored var tiledIn: CGRect?
+    @ObservationIgnored var tiledAt: CGRect?
+    @ObservationIgnored var tiledSince = Date.distantFuture
+    @ObservationIgnored var littleOrder = 0
 
     init(_ shared: Shared, window: UUID, little start: Shared.LittleStart? = nil) {
         (little, littlePage, littleMade) = (start?.little, start?.page, start?.place.size)
@@ -767,12 +775,12 @@ final class Shell {
         return NewWindowPlacement.of(source: frame.map(up), sourceFullScreen: false, screen: screen.map(up), defaultSize: .zero).frame.map(up)
     }
 
-    func toast(_ text: String, shows tab: UUID? = nil, updates: Bool = false, saves: Int? = nil, key: (keys: String, after: String)? = nil) {
+    func toast(_ text: String, shows tab: UUID? = nil, updates: Bool = false, saves: Int? = nil, key: (keys: String, after: String)? = nil, stays: TimeInterval? = nil) {
         toasts += 1
         let n = toasts
         toastText = .init(n: n, text: text, tab: tab, updates: updates ? true : nil, saves: saves, key: key?.keys, after: key?.after)
         Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(saves == nil ? Self.toastTime : Self.buttonToastTime))
+            try? await Task.sleep(for: .seconds(stays ?? (saves == nil ? Self.toastTime : Self.buttonToastTime)))
             if self?.toastText?.n == n { self?.toastText = nil }
         }
     }
@@ -1036,7 +1044,7 @@ final class Shell {
             guard let id = command.id, let on = command.on else { return false }
             ChromiumFilterLists.answered(id, applied: on)
         // The module came while Cra runs, and Linux loads it as Cra starts.
-        case .videosReady: toast(L10n.tr("Netflix and other protected videos play once Cra restarts"))
+        case .videosReady: toast(L10n.tr("Netflix and other protected videos play once Cra restarts"), stays: Self.newsToastTime)
         case .pageCommitted:
             guard let id = command.id, let url = command.url else { return false }
             shared.committed(id, url: url)
@@ -1195,6 +1203,9 @@ public func craShellStart(_ listener: @escaping ShellListener, _ context: Unsafe
         // Deleted profiles' folders, before Chromium opens them.
         ProfileCleanup.run()
         Shared.running = Shared { window, json in (window?.uuidString ?? "").withCString { window in json.withCString { listener(context, window, $0) } } }
+        #if os(Linux)
+        Shared.running?.startTiling()
+        #endif
         // First: the others order the engine by what it sets.
         Shared.running?.startBlocking()
         Shared.running?.startSleep()

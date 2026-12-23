@@ -135,6 +135,7 @@ class CraView : public views::WebView,
   const gfx::Rect& first_frame() const { return first_frame_; }
   // A Little Window: its page fills it, square as the window's corners are.
   bool little() const { return little_; }
+  bool fixed() const { return fixed_; }
   // The least the window can be.
   const gfx::Size& minimum() const { return minimum_; }
   // The window has the whole screen, and no page of it took it for itself.

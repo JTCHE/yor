@@ -171,6 +171,12 @@ final class Shared {
     @ObservationIgnored private var coming: [UUID] = []
     @ObservationIgnored var littlesComing: [UUID: LittleStart] = [:]
     @ObservationIgnored var littlesWatched = false
+    @ObservationIgnored private var littlesMade = 0
+    /// The desktop gives each window its place, and the part of it that can be asked for another.
+    @ObservationIgnored var tiles = false
+    #if os(Linux)
+    @ObservationIgnored var tiling: Tiling?
+    #endif
     @ObservationIgnored private var littlePlaces: [UUID: CGRect] = [:]
     /// Of those, the ones that open with the command bar up.
     @ObservationIgnored private var barComing: Set<UUID> = []
@@ -244,6 +250,8 @@ final class Shared {
            panelsComing[next] == nil, let start = littlesComing.removeValue(forKey: next) {
             coming.removeAll { $0 == next }
             let shell = Shell(self, window: next, little: start)
+            littlesMade += 1
+            shell.littleOrder = littlesMade
             windows[next] = shell
             littlePlaces[next] = start.place
             if start.page == nil { shell.within { shell.openLittleBar() } }
