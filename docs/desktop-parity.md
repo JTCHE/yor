@@ -189,7 +189,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Partager depuis une page (navigator.share) | fait | Windows a son panneau ; sous Linux une feuille copie le texte ou l'envoie par e-mail, pas les fichiers |  |  |  | `page_asks.cc`, `DesktopPageAsk.swift`, `dialogs_test` |
 | Plein écran et pointeur : l'avis | fait | Le message de Cra ; Échap deux fois si la page tient aussi le clavier |  |  |  | `DesktopPageTaken.swift`, `Shell+Page.swift`, `taken_test` |
 | Déposer un fichier dans une page | fait |  |  |  |  | moteur |
-| Films protégés (Widevine) | partiel | Le module est là ; jamais essayé avec un vrai film | non | S | H | `widevine_test` |
+| Films protégés (Widevine) | partiel | Netflix marche sur un vrai PC sous Linux ; Disney+ et Windows jamais essayés. Sous Linux, le module ne sert qu’au démarrage qui suit son arrivée, et Yor le dit | non | S | H | `widevine_test` |
 
 ## 7. Split View, Peek et Little Window
 

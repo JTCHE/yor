@@ -523,6 +523,8 @@ final class Shell {
     static let toastTime: TimeInterval = 2.5
     /// One with a button (ShinyToast.visibleFor).
     static let buttonToastTime: TimeInterval = 4.85
+    /// One about nothing the person did just now, which they may not be looking at.
+    static let newsToastTime: TimeInterval = 15
 
     @ObservationIgnored let shared: Shared
     @ObservationIgnored let window: UUID
@@ -764,12 +766,12 @@ final class Shell {
         return NewWindowPlacement.of(source: frame.map(up), sourceFullScreen: false, screen: screen.map(up), defaultSize: .zero).frame.map(up)
     }
 
-    func toast(_ text: String, shows tab: UUID? = nil, updates: Bool = false, saves: Int? = nil) {
+    func toast(_ text: String, shows tab: UUID? = nil, updates: Bool = false, saves: Int? = nil, stays: TimeInterval? = nil) {
         toasts += 1
         let n = toasts
         toastText = .init(n: n, text: text, tab: tab, updates: updates ? true : nil, saves: saves)
         Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(saves == nil ? Self.toastTime : Self.buttonToastTime))
+            try? await Task.sleep(for: .seconds(stays ?? (saves == nil ? Self.toastTime : Self.buttonToastTime)))
             if self?.toastText?.n == n { self?.toastText = nil }
         }
     }
@@ -1033,7 +1035,7 @@ final class Shell {
             guard let id = command.id, let on = command.on else { return false }
             ChromiumFilterLists.answered(id, applied: on)
         // The module came while Cra runs, and Linux loads it as Cra starts.
-        case .videosReady: toast(L10n.tr("Netflix and other protected videos play once Cra restarts"))
+        case .videosReady: toast(L10n.tr("Netflix and other protected videos play once Cra restarts"), stays: Self.newsToastTime)
         case .pageCommitted:
             guard let id = command.id, let url = command.url else { return false }
             shared.committed(id, url: url)
