@@ -16,7 +16,8 @@ test("taken_test", async () => {
   const ui = await start("--window-size=1200,820");
   const at = async (x, y, over = "main") => ui.eval(`(({ x, y }) => [screenX + x + ${x}, screenY + y + ${y}].map(Math.round).join(" "))(document.querySelector("${over}").getBoundingClientRect())`);
   const open = async (path) => { await real("tap Control_L+t"); await go(ui, path); const p = await page(path); await sleep(500); return p; };
-  const says = (text) => ui.eval(`document.querySelector("output")?.textContent === ${JSON.stringify(text)}`);
+  // A key is drawn as one: the spaces around it are its margins.
+  const says = (text) => ui.eval(`document.querySelector("output")?.textContent.replaceAll(" ", "") === ${JSON.stringify(text.replaceAll(" ", ""))}`);
   const current = () => ui.eval(`document.querySelector("[aria-current=page]")?.textContent.trim() ?? ""`);
   const allow = `(() => { const b = [...document.querySelectorAll("button")].find((e) => e.textContent.trim() === "Allow"); b?.click(); return !!b; })()`;
   const full = (p) => p.eval("!!document.fullscreenElement");

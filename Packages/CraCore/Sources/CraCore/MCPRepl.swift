@@ -66,7 +66,7 @@ public enum MCPReplPolicy {
 
     fileprivate static func isTrueBoolean(_ value: Any?) -> Bool {
         guard let number = value as? NSNumber else { return false }
-        return CFGetTypeID(number) == CFBooleanGetTypeID() && number.boolValue
+        return number.craIsBool && number.boolValue
     }
 }
 
@@ -127,7 +127,7 @@ public enum MCPReplLimits {
     public static func responseTimeout(arguments: [String: Any]) -> Double {
         let requested: Int?
         if let number = arguments["timeoutMs"] as? NSNumber,
-           CFGetTypeID(number) != CFBooleanGetTypeID(),
+           !number.craIsBool,
            number.doubleValue.isFinite {
             let clampedDouble = min(Double(maxTimeoutMs), max(Double(minTimeoutMs), number.doubleValue))
             requested = Int(clampedDouble.rounded(.towardZero))
@@ -150,7 +150,7 @@ public enum MCPReplJSON {
             return nil
         }
         if let number = value as? NSNumber {
-            if CFGetTypeID(number) == CFBooleanGetTypeID() {
+            if number.craIsBool {
                 return nil
             }
             return number.doubleValue.isFinite ? nil : .invalidType
@@ -764,7 +764,7 @@ public struct MCPReplImageStore: Sendable {
             return true
         }
         if let number = dict["base64Bytes"] as? NSNumber,
-           CFGetTypeID(number) != CFBooleanGetTypeID() {
+           !number.craIsBool {
             let value = number.doubleValue
             if value.isFinite && value.rounded(.towardZero) == value {
                 return true

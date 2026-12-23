@@ -175,7 +175,6 @@ desktop/shell/AgentsPipes.swift	Windows didn't say who is signed in.	the doctor 
 desktop/shell/Shell+Agents.swift	Yor	the app's name
 desktop/shell/Shell+Agents.swift	its window	a log line
 desktop/shell/Shell+Agents.swift	Default	a profile's folder
-desktop/shell/Shell+Page.swift	Esc	a key's name
 Packages/CraCore/Sources/CraCore/DesktopTiling.swift	SWAYSOCK	a variable of Sway's
 Packages/CraCore/Sources/CraCore/DesktopTiling.swift	for_window [app_id=\"^yor-(little|picture|settings)$\"] floating enable, border none	an order to the desktop
 Packages/CraCore/Sources/CraCore/DesktopTiling.swift	for_window [app_id=\"^yor-picture$\"] sticky enable	an order to the desktop
