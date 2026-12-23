@@ -128,3 +128,66 @@ void SwitcherCloses() {
   Key(0x11, 0, 3);
   Expect(Send("{\"do\":\"focusSpace\",\"id\":\"" + home + "\"}"), "home again");
 }
+
+std::string Setting(const std::string& id, const std::string& value) { return R"({"do":"setSetting","title":")" + id + R"(","url":")" + value + "\"}"; }
+
+// A plain click on a pinned tab opens its saved page in Today, with its setting on; and a folder's Open All in New Tabs (#2420).
+void PinnedInToday() {
+  const std::string home = Space();
+  Expect(Send(R"({"do":"createSpace","title":"Pins","emoji":"📌"})"), "a space of its own");
+  const std::string pin = Tab("Pin"), front = Tab("Ahead");
+  Expect(Send("{\"do\":\"pinTab\"" + Of(pin) + "}") && Send("{\"do\":\"selectTab\"" + Of(front) + "}"), "pinned");
+  const auto click = [&] { return Send("{\"do\":\"selectTab\",\"title\":\"row\"" + Of(pin) + "}"); };
+  Expect(click() && Selected() == pin && !Has("\"opensInToday\":true"), "off, a click shows it");
+  Expect(Send(Setting("openPinnedTabsInToday", "on")) && Has("\"opensInToday\":true"), "on");
+  Expect(Send("{\"do\":\"pageChanged\"" + Of(pin) + ",\"url\":\"https://side.test/away\",\"title\":\"Away\"}"), "gone elsewhere");
+  Expect(click() && Selected() != pin && In("today", "https://side.test/Pin") && In("pinned", "https://side.test/away"), "a copy of its saved page, the pin as it was");
+  const std::string copy = Selected();
+  Expect(click() && Selected() != pin && Selected() != copy, "another each time");
+  Expect(Send("{\"do\":\"selectTab\"" + Of(pin) + "}") && Selected() == pin, "what isn't a click on its row shows it");
+  Expect(Send(Setting("openPinnedTabsInToday", "off")), "off again");
+  Expect(Act(pin, "newFolderWith"), "in a folder");
+  const size_t at = state.find("\"renaming\":\"");
+  Expect(at != std::string::npos, "which waits for its name");
+  const std::string folder = state.substr(at + 12, 36);
+  Expect(Act(folder, "openAll") && Selected() != pin && In("today", "https://side.test/Pin"), "its tabs open in Today, whatever the setting");
+  Expect(Act(pin, "archive") && !Act(folder, "openAll") && Has("\"openAll\""), "none in it, nothing to open");
+  Expect(Send("{\"do\":\"focusSpace\"" + Of(home) + "}"), "home again");
+}
+
+// Past searches of a site under the one typed (#2478).
+void PastSearches() {
+  const auto search = [](const std::string& words) {
+    orders.clear();
+    Expect(Perform("newTab") && Send(R"({"do":"barQuery","title":"youtube.com","on":true})"), "a site");
+    Settle();
+    Expect(Send(R"({"do":"barTab"})") && Has("\"scope\":\"YouTube\""), "Tab searches it");
+    orders.clear();
+    Expect(Send(R"({"do":"barQuery","title":")" + words + R"(","on":true})"), "typed");
+    Settle();
+    const size_t at = orders.rfind("\"do\":\"searchHistory\",\"id\":\"");
+    return at == std::string::npos ? std::string() : orders.substr(at + 27, 36);
+  };
+  Expect(search("cat").empty(), "off, the engine isn't asked");
+  Send(R"({"do":"barClose"})");
+  Expect(Send(Setting("siteSearchHistory", "on")), "on");
+  const std::string asked = search("cat");
+  Expect(!asked.empty(), "it is");
+  Expect(Send("{\"do\":\"historyFound\"" + Of(asked) + R"(,"rows":[{"url":"https://www.youtube.com/results?search_query=cats+playing","title":"cats playing - YouTube","visitCount":1,"typedCount":0,"lastVisit":1790000000.5}]})"), "and answers");
+  Settle();
+  Expect(Has("\"title\":\"cats playing\"") && Has("\"id\":\"past:cats playing\"") && Has("\"symbol\":\"clock\""), "the search made before is a row, with a clock");
+  Send(R"({"do":"barClose"})");
+  Send(Setting("siteSearchHistory", "off"));
+}
+
+// Settings ▸ Profiles says which of its spaces search with another engine (#2481).
+void SpaceSearches() {
+  const auto engine = [](const std::string& name, const std::string& host, int n) {
+    return R"({"id":1,"name":")" + name + R"(","keyword":")" + host + R"(","url":"https://)" + host + R"(/search?q={searchTerms}","suggest":"","icon":"","prepopulated":)" + std::to_string(n) + R"(,"replaceable":true,"active":1,"starter":0,"guid":"g-)" + host + "\"}";
+  };
+  Expect(Send(R"({"do":"searchEngines","on":false,"back":false,"title":"google.com","engines":[)" + engine("Google", "google.com", 1) + "," + engine("DuckDuckGo", "duckduckgo.com", 92) + "]}"), "two engines");
+  Expect(Send(R"({"do":"openSettings","title":"profiles"})") && !Has("searches with"), "every space on the profile's");
+  Expect(Send(R"({"do":"spaceEngine","title":"duckduckgo.com")" + Of(Space()) + "}") && Has("searches with DuckDuckGo"), "one on its own");
+  Expect(Send(Setting("spaceEngine:" + Space(), "")) && !Has("searches with"), "Reset gives it the profile's");
+  Expect(!Send(Setting("spaceEngine:nowhere", "")) && Send(R"({"do":"closeSettings"})"), "no other");
+}

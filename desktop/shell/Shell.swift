@@ -254,6 +254,8 @@ struct ShellState: Encodable {
         var container: DesktopContainers.Entry?
         /// A pinned tab away from its pinned page; not a live folder's, whose page is its item's.
         var away = false
+        /// A plain click opens its saved page in Today (PinnedTabOpening): never a second one to rename it, nor its icon back to its page.
+        var opensInToday: Bool?
         /// Its own name, not its page's.
         var renamed: Bool?
         /// A live folder; or on a tab of one, its plugin, whose icon it shows, and the line under its title.
@@ -854,6 +856,7 @@ final class Shell {
             }
             if isEasel($0.id) { (row.url, row.easel) = (nil, true) }
             if $0.isTab, $0.title != nil { row.renamed = true }
+            if store.pinnedTodayURL($0.id) != nil { row.opensInToday = true }
             if RenamedTabTitle.showsPage(enabled: store.settings.renamedPinnedTabsShowPage, renamed: $0.title != nil, pinned: store.isPinned($0.id), navigatedAway: row.away), let url = $0.tab?.url {
                 row.title = TidyTitleRules.arc.tidy($0.pageTitle, url: url)
             }
@@ -1141,7 +1144,8 @@ final class Shell {
 
     private func run(_ command: ShellCommand, tab id: UUID) -> Bool {
         switch command.do {
-        // `on`: Chromium went there itself, as "back to tab" does.
+        // `on`: Chromium went there itself, as "back to tab" does. `title`: "row", a plain click on its row (SpaceListView.clickTab).
+        case .selectTab where command.title == "row" && store.openPinnedTabInToday(id, window: window): clearPicks()
         case .selectTab:
             if command.on != true { clearPicks(anchor: id) }
             switcherRing = nil

@@ -2405,6 +2405,9 @@ int main(int argc, char** argv) {
       SpaceComesBack();
       DownloadedPictures();
       SwitcherCloses();
+      PinnedInToday();
+      PastSearches();
+      SpaceSearches();
     } else if (mode == "reading") {
       Reading();
       Follow();

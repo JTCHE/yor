@@ -176,3 +176,4 @@ desktop/shell/Shell+Agents.swift	Yor	the app's name
 desktop/shell/Shell+Agents.swift	its window	a log line
 desktop/shell/Shell+Agents.swift	Default	a profile's folder
 desktop/shell/Shell+Dialog.swift	Ctrl+Z	a key, as its keyboard has it
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	*	what window managers are told, and the names of their sockets

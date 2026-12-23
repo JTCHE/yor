@@ -3044,3 +3044,11 @@
 "to undo." = "pour annuler.";
 "Are you sure you’d like to Clear Archive?" = "Voulez-vous vraiment vider les archives ?";
 "This action is permanent." = "Cette action est définitive.";
+
+"Past searches in site search" = "Recherches passées dans la recherche sur un site";
+"List what you searched for on the site before." = "Affiche ce que vous avez déjà cherché sur le site.";
+"Open pinned tabs in Today" = "Ouvrir les onglets épinglés dans Aujourd’hui";
+"Clicking a pinned tab opens its saved page in a new Today tab. The pin stays unchanged." = "Un clic sur un onglet épinglé ouvre sa page enregistrée dans un nouvel onglet d’Aujourd’hui. L’épingle ne change pas.";
+"Show launch animation" = "Afficher l’animation au lancement";
+"%@ searches with %@" = "%1$@ cherche avec %2$@";
+"Open All in New Tabs" = "Tout ouvrir dans de nouveaux onglets";
