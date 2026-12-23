@@ -29,7 +29,7 @@ export interface Row {
   /** What its menu can't do; a Tidy Tabs group or one of links; a page is loaded for it; a closed folder's tabs. */
   off?: string[]; kind?: "tabs" | "links"; awake?: boolean; count?: number; /** Not loaded, and those are faded. */ faded?: boolean; /** A favorite's Tile Color. */ tile?: string;
   /** A folder's glyph: "folder:star" (Arc's own), an SF Symbol's name or "emoji:🌱". */
-  look?: { icon?: string; alone?: boolean; style?: "white" | "black"; logo?: { id?: string; url?: string; icon?: string; inked?: boolean; profile?: string; empty?: boolean }; picks?: "logo" | "folder" | "picked" };
+  look?: { icon?: string; alone?: boolean; style?: "white" | "black"; logo?: { id?: string; url?: string; icon?: string; inked?: boolean; profile?: string; empty?: boolean }; picks?: "logo" | "folder" | "picked"; /** More folder icons: its icon picker has emoji, and whether what it picks takes the folder's place. */ replaces?: boolean };
   /** What a closed folder keeps in sight, and where each one is. */
   peeked?: { row: Row; list: string; index: number }[];
 }

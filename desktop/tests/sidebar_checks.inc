@@ -206,6 +206,20 @@ void Groups() {
   Expect(Act(made, "separateTabs") && In("today", "Owl") && !Has(made), "and its tabs without it");
   Expect(set("folderCards", "off") && !Has("\"cards\":true"), "flat again");
 
+  // More folder icons.
+  Expect(Send(R"({"do":"perform","title":"newFolder"})"), "a folder");
+  const std::string box = IdOf("New Folder");
+  Expect(!Do("tintIcon", box, ",\"on\":true") && !Has("\"replaces\":"), "Arc's folder keeps its icon on it");
+  Expect(set("moreFolderIcons", "on") && Has("\"replaces\":false") && Do("setIcon", box, Quoted("title", "emoji:\xF0\x9F\x8D\x95")) && Has("\"icon\":\"emoji:\xF0\x9F\x8D\x95\""), "or an emoji");
+  Expect(Do("tintIcon", box, ",\"on\":true") && Has("\"alone\":true") && Has("\"replaces\":true"), "in its place");
+  Expect(set("moreFolderIcons", "off") && !Has("\"alone\":true") && !Has("\"icon\":\"emoji:"), "until the setting is off");
+
+  // Create Today headers manually.
+  Expect(Do("selectTab", newt) && Pick("Owl") && Has("New Folder with 2 Items") && !Has("New Header with"), "picked tabs make a folder");
+  Expect(set("manualTabHeaders", "on") && Has("\"action\":\"newHeader\",\"title\":\"New Header with 2 Items\""), "or a header");
+  Expect(Picks("newHeader", "Owl") && Has("New Tab Header") && !Send(R"({"do":"dialog","n":0,"title":" "})") && Send(R"({"do":"dialog","n":0,"title":"Birds"})"), "which needs a name");
+  Expect(In("today", "Birds") && Picked() == 0 && set("manualTabHeaders", "off"), "and stands over them");
+
   // A closed folder's tabs beside it.
   Expect(Act(newt, "newFolderWith"), "a folder");
   const size_t named = state.find("\"renaming\":\"");

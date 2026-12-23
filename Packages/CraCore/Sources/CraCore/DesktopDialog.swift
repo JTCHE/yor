@@ -116,6 +116,11 @@ public struct DesktopDialog: Equatable, Sendable {
         .init(title: TabRenameDialog.title, actions: TabRenameDialog.actions, icon: .none, input: name, top: 54.5, inputSpacing: 24, buttonSpacing: 21.5)
     }
 
+    /// SidebarMenus.picked: the header made of the picked tabs.
+    public static var newHeader: DesktopDialog {
+        .init(title: L10n.tr("New Tab Header"), actions: [DialogAction(L10n.tr("Create")), .cancel], input: "", placeholder: L10n.tr("Header name"), requiresInput: true)
+    }
+
     /// A download's Rename…: its name without its ending, which stays.
     public static func renameFile(_ name: String) -> DesktopDialog {
         .init(title: L10n.tr("Rename “\(name)”"), actions: TabRenameDialog.actions, icon: .none, input: (name as NSString).deletingPathExtension, requiresInput: true,

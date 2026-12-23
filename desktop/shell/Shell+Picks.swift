@@ -69,9 +69,14 @@ extension Shell {
             case "newFolder": !facts.cards || store.newGroupPlace(with: ids) != nil
             default: PickedTabsMenu.isEnabled(row, for: facts)
             }
-            return MenuRow(action: row, title: PickedTabsMenu.title(row, for: facts), off: on ? nil : true)
+            let its = MenuRow(action: row, title: PickedTabsMenu.title(row, for: facts), off: on ? nil : true)
+            // On cards a group is what a header is.
+            guard row == "newFolder", !facts.cards, store.tabsForNewHeader(ids) != nil else { return [its] }
+            return [its, MenuRow(action: Self.newHeader, title: L10n.plural("New Header with %lld Items", one: "New Header with %lld Item", ids.count))]
         } }
     }
+
+    private static let newHeader = "newHeader"
 
     /// A picked folder's tabs too (#1972).
     private func links(of ids: [UUID]) -> [String] {
@@ -98,6 +103,12 @@ extension Shell {
         let ids = group(for: id)
         guard picks.count > 1, picks.contains(id) else { return false }
         let facts = facts(ofPicked: ids, inToday: !store.isPinned(id))
+        if name == Self.newHeader {
+            guard !facts.cards, store.tabsForNewHeader(ids) != nil else { return false }
+            return ask(.newHeader) { [weak self] n, name in
+                if n == 0, self?.store.createTabHeader(named: name, with: ids) != nil { self?.clearPicks() }
+            }
+        }
         guard PickedTabsMenu.shows(name, for: facts), PickedTabsMenu.isEnabled(name, for: facts) else { return false }
         return act(name, onPicked: ids, facts, to: command.url.flatMap(UUID.init))
     }

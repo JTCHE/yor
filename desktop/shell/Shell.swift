@@ -307,6 +307,8 @@ struct ShellState: Encodable {
             var picks: String?
         }
         struct Logo: Encodable {
+            /// More folder icons: Change Icon… has emoji, and whether the icon takes the folder's place.
+            var replaces: Bool?
             /// The tab whose icon it is; nil for an empty group's slot, and for a picked one.
             var id: UUID?
             var url: String?
