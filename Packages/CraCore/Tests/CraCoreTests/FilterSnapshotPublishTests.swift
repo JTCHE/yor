@@ -7,6 +7,11 @@ import Testing
 
 @Suite("FilterSnapshotPublish")
 struct FilterSnapshotPublishTests {
+    /// The file's number on its disk: a file written anew has another. Windows has no lstat.
+    private static func fileNumber(_ file: URL) throws -> UInt64 {
+        try #require(FileManager.default.attributesOfItem(atPath: file.path)[.systemFileNumber] as? NSNumber).uint64Value
+    }
+
     private static func makeTempDir() throws -> URL {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("cra-filter-publish-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -84,19 +89,14 @@ struct FilterSnapshotPublishTests {
 
         let rulesURL = dir.appendingPathComponent("rules.json")
         let revisionURL = dir.appendingPathComponent("revision.json")
-        var rulesStatBefore = stat(), revStatBefore = stat()
-        #expect(lstat(rulesURL.path, &rulesStatBefore) == 0)
-        #expect(lstat(revisionURL.path, &revStatBefore) == 0)
+        let rulesNumberBefore = try Self.fileNumber(rulesURL), revisionNumberBefore = try Self.fileNumber(revisionURL)
 
         let second = try FilterSnapshotPublish.writeIfNeeded(rules: rules, siteExceptions: [], in: dir, sha256: Self.sha256)
         #expect(second.action == .reuse)
         #expect(second.revision == first.revision)
 
-        var rulesStatAfter = stat(), revStatAfter = stat()
-        #expect(lstat(rulesURL.path, &rulesStatAfter) == 0)
-        #expect(lstat(revisionURL.path, &revStatAfter) == 0)
-        #expect(rulesStatBefore.st_ino == rulesStatAfter.st_ino)
-        #expect(revStatBefore.st_ino == revStatAfter.st_ino)
+        #expect(try Self.fileNumber(rulesURL) == rulesNumberBefore)
+        #expect(try Self.fileNumber(revisionURL) == revisionNumberBefore)
 
         // If rules.json is deleted, publishing again writes it back.
         try FileManager.default.removeItem(at: rulesURL)
