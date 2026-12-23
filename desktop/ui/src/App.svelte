@@ -435,6 +435,9 @@
   const front = $derived(over || !!peek?.easel || rising);
   // Asked again as a panel opens while the band rises: the order is also what gives the interface the keys.
   $effect(() => { void over; if (front) { send({ do: "overlay", on: true }); return () => send({ do: "overlay", on: false }); } });
+  // A crashed page has no process to take a key: every shortcut would be lost. After the overlay above, which gives it the keys as it goes.
+  const dead = $derived(shell?.page?.crashes?.map((c) => c.page).join() ?? "");
+  $effect(() => { if (dead && !front) send({ do: "takeKeys", on: true }); });
 
   // The engine lays the real page over this box, and drags the window by the title bar.
   let toldPlaces = "";

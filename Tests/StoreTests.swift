@@ -277,6 +277,7 @@ enum StoreTests {
             { supersededSavesReleaseTheirSnapshots() },
             { lazyJSONStoreEvaluatesOnlyWhenTimerFires() },
             { savesWithinAWindowJoinTheFirst() },
+            { changesThatKeepComingAreSaved() },
             { unchangedSavesLeaveTheFileAlone() },
             { browsingWritesHistoryOncePerWindow() },
             { closedTabsDoNotRewriteTheArchive() },
@@ -3601,10 +3602,22 @@ enum StoreTests {
         expect(loaded == ["fallback"] && FileManager.default.fileExists(atPath: AppPaths.file("broken.json.corrupt").path),
                "a corrupt file is set aside and the fallback used")
         expect(CraLog.faultCount == before + 1, "and the log has a fault for it")
+        for cut in [Data(), Data("[\"half".utf8), Data(count: 40)] {
+            let file = JSONStore<[String]>("cut.json")
+            file.saveNow(["first"])
+            file.saveNow(["first", "second"])
+            try? cut.write(to: file.url)
+            expect(JSONStore<[String]>("cut.json").load(or: { ["fallback"] }) == ["first"], "a file cut short gives the version before it")
+            expect(JSONStore<[String]>("cut.json").load(or: { ["fallback"] }) == ["first"], "which is in its place again")
+            expect((try? Data(contentsOf: file.url.appendingPathExtension("corrupt"))) == cut, "and the last one cut short is the one kept aside")
+            file.remove()
+            waitForPersistenceWrites()
+        }
+        let faults = CraLog.faultCount
         expect(!JSONStore<[Double]>("nan.json").saveNow([.nan]), "saveNow reports an encoding failure")
-        expect(CraLog.faultCount == before + 2, "a value JSON can't hold is a fault, not a silent skip")
+        expect(CraLog.faultCount == faults + 1, "a value JSON can't hold is a fault, not a silent skip")
         expect(!JSONStore<[String]>("missing-folder/x.json").saveNow(["x"]), "saveNow reports a write failure")
-        expect(CraLog.faultCount == before + 3, "a write that fails is a fault")
+        expect(CraLog.faultCount == faults + 2, "a write that fails is a fault")
     }
 
     /// Open in Cra has written the pictures, but a directory at the document's path blocks the final write.
@@ -12117,6 +12130,23 @@ enum StoreTests {
         owner = nil
         store.flush()
         expect(store.load(or: { Snapshot() }).version == 2, "a discarded owner leaves the last good file alone")
+    }
+
+    /// A page whose title ticks: each change starts the save's delay over, and it is written all the same.
+    private static func changesThatKeepComingAreSaved() {
+        let store = JSONStore<[Int]>("ticks-\(UUID().uuidString).json")
+        defer { store.remove(); waitForPersistenceWrites() }
+        var value = 0, made = 0
+        let end = Date().addingTimeInterval(0.8)
+        while Date() < end {
+            value += 1
+            store.save(delay: 0.3, atMost: 0.5) { made += 1; return [value] }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+        }
+        waitForPersistenceWrites()
+        expect(made == 1 && !store.load(or: { [] }).isEmpty, "written once though the changes never stopped (\(made))")
+        store.flush()
+        expect(store.load(or: { [] }) == [value], "and the last one reaches the disk")
     }
 
     /// `saveWithin`: changes that keep coming join the wait the first one started, and never put the write off.

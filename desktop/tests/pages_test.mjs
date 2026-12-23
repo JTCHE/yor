@@ -109,6 +109,18 @@ test("pages_test", async () => {
   await until("the card of a crash", () => ui.eval(`document.querySelector(".crash")?.textContent.includes("Tab crashed.")`));
   await sleep(300);
   picture("crash");
+  // A page without a process takes no key: the window's shortcuts work all the same, again once the bar over it is gone, and after.
+  const bar = (there) => until(there ? "Ctrl+T opens the bar" : "Escape closes it", async () => (await ui.eval(`!!document.querySelector(".bar input")`)) === there, 3000);
+  for (const _ of [1, 2]) {
+    await real("tap Control_L+t");
+    await bar(true);
+    await real("tap Escape");
+    await bar(false);
+  }
   await ui.eval(`document.querySelector(".crash button").click()`);
   await until("the page is back", () => ui.eval(`!document.querySelector(".crash")`));
+  await sleep(500);
+  await real("tap Control_L+t");
+  await bar(true);
+  await real("tap Escape");
 });

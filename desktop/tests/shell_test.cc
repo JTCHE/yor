@@ -1034,8 +1034,12 @@ void Pages() {
   Expect(ended("normal exit") && !Has("\"crashes\""), "one Chromium ended itself has none");
   Expect(ended("crashed") && Has("\"crashes\":[{") && Has("Error code: 11"), "a crash has the card");
   orders.clear();
+  Expect(Send(R"({"do":"takeKeys","on":true})") && orders.find("focusInterface") != std::string::npos, "and leaves the keys to the window, a page without a process takes none");
+  orders.clear();
   Expect(Send(R"({"do":"page","title":"crashReload","id":")" + source + "\"}") && orders.find(R"("do":"reload")") != std::string::npos, "its link loads the page");
-  Expect(ended("") && !Has("\"crashes\"") && !Send(R"({"do":"page","title":"crashReload","id":")" + source + "\"}"), "and it goes");
+  orders.clear();
+  Expect(ended("") && orders.find("focusPage") != std::string::npos, "they go back to it once it has one");
+  Expect(!Send(R"({"do":"takeKeys","on":true})") && !Has("\"crashes\"") && !Send(R"({"do":"page","title":"crashReload","id":")" + source + "\"}"), "and it goes");
 
   // A pinned tab's sign-in window: the page it made is the Peek's, and answers it.
   Expect(Send(R"({"do":"pinTab","id":")" + source + "\"}"), "pinned");

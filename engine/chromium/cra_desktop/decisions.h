@@ -395,6 +395,24 @@ inline int PointerLooks(int ms) {
   return 330 / ms;
 }
 
+// The interface loads again when its process ended by itself, as short of memory: without it the window has no sidebar, no bar and
+// no keys. Not without end, if it ends each time.
+class InterfaceReturns {
+ public:
+  // `now` in seconds. Whether to load it again.
+  bool Again(double now) {
+    std::erase_if(at_, [&](double then) { return now - then > 60; });
+    if (at_.size() >= 3) {
+      return false;
+    }
+    at_.push_back(now);
+    return true;
+  }
+
+ private:
+  std::vector<double> at_;
+};
+
 }  // namespace cra_desktop
 
 #endif  // CRA_DESKTOP_DECISIONS_H_

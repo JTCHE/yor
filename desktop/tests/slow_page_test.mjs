@@ -14,6 +14,7 @@ const slow = createServer(async (q, r) => {
     r.writeHead(302, { location: `http://localhost:${port}/results/${n}` });
     return r.end();
   }
+  if (kind === "never") return;
   if (kind !== "results") { r.writeHead(404); return r.end(); }
   await sleep(500);
   r.writeHead(200, { "content-type": "text/html" });
@@ -74,5 +75,13 @@ test("slow_page_test", async () => {
   await sleep(500);
   await real("tap Control_L+s");
   await shows(3);
+  // Stopped before anything came: the loading bar goes with the load.
+  await real("tap Control_L+t");
+  await type(`http://127.0.0.1:${slow.address().port}/never`);
+  await until("the loading bar runs", () => ui.eval(`!!document.querySelector(".loading:not([data-phase=hidden])")`));
+  await sleep(1000);
+  await real("tap Escape");
+  await until("Escape ends it", () => ui.eval(`!!document.querySelector(".loading[data-phase=hidden]")`), 3000);
+  slow.closeAllConnections();
   await quit();
 });

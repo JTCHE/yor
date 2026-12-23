@@ -149,14 +149,14 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Barre au-dessus de la page, avec les extensions épinglées | fait |  |  |  |  | `PaneBar.svelte` |
 | Modifier l'adresse sur place, avec suggestions | fait | Le panneau d'Arc sur l'adresse, la saisie sur place et les suggestions sous la barre ; pas la barre de développeur |  |  |  | `Shell+Address.swift`, `AddressEdit.svelte`, `commands_test` |
 | Cacher la barre jusqu'à ce qu'on en ait besoin | fait |  |  |  |  | `DesktopFloatingBar`, `Shell+Toolbar.swift`, `Hang.svelte`, `look_test` (pas encore lancé) |
-| Barre de chargement | fait |  |  |  |  | `LoadingBar.svelte`, `DesktopLoadingLook.swift` |
+| Barre de chargement | fait | Elle part avec un chargement arrêté avant que rien ne vienne |  |  |  | `LoadingBar.svelte`, `DesktopLoadingLook.swift` |
 | Adresse d'un lien survolé | fait |  |  |  |  | `DesktopPageTurn.swift`, `PageOver.svelte`, `pages_test` |
 | Chercher dans la page | fait | Avec « Use Selection to Find » et « Jump to Selection » |  |  |  | `PageOver.svelte`, `cra_view.cc`, `pages_test` |
 | Zoom, avec son avis | fait |  |  |  |  | `cra_view.cc`, `pages_test` |
 | Balayer à deux doigts pour revenir | fait | Celui de Chromium, avec sa flèche ; ferme aussi l'onglet venu d'un lien et la Little Window. Jamais essayé sur un vrai pavé tactile |  |  |  | `page_edits.py`, `page_tells.cc`, `Shell+Page.swift` |
 | Précédent, sur un onglet ouvert par un lien : le ferme et revient | fait |  |  |  |  | `Shell+Page.swift`, `shell_test` |
 | « Quitter le site ? » en fermant un onglet, un Peek, en quittant | fait | Onglet, onglet épinglé, Peek, archivage : la question vient avant que l'onglet parte ; fenêtre et sortie : celle de Chrome |  |  |  | `DesktopPageLeaves.swift`, `cra_view.cc`, `leave_test` |
-| Page qui ne répond plus ; page plantée | fait | La page plantée a la carte d'Arc ; celle qui ne répond plus a la fenêtre de Chrome et n'empêche pas de fermer son onglet |  |  |  | `PageOver.svelte`, `Shell+Page.swift`, `pages_test`, `leave_test` |
+| Page qui ne répond plus ; page plantée | fait | La page plantée a la carte d'Arc ; celle qui ne répond plus a la fenêtre de Chrome et n'empêche pas de fermer son onglet. Les raccourcis marchent sur une page plantée. L'interface elle-même se recharge si son processus s'arrête (moteur à reconstruire) |  |  |  | `PageOver.svelte`, `Shell+Page.swift`, `pages_test`, `leave_test`, `interface_gone_test` |
 | Pop-ups bloqués : avis, et ouvrir | fait | Un bouton dans l'adresse : ouvrir, tout ouvrir, toujours permettre |  |  |  | `Popups.svelte`, `page_tells.cc`, `pages_test` |
 | Pop-ups demandés par une page (connexion) | fait | Un onglet, ou un Peek depuis un onglet épinglé ; la page qui l'a ouvert reçoit sa réponse |  |  |  | `Shell+Links.swift`, `page_edits.py`, `taken_test` |
 | Certificat, cadenas, « Not Secure » | fait | Cadenas rouge dans l'adresse d'une page http ; la fiche du certificat est celle de Chrome |  |  |  | `Address.svelte`, `SiteControls.svelte`, `privacy.cc` |
