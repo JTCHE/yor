@@ -13,7 +13,7 @@ import FoundationNetworking
 @Observable
 final class Updates {
     /// A test's releases, on this computer only, and what it says this Cra is (CRA_UPDATE_TEST).
-    private struct Test: Decodable { var feed: String; var key: String; var version: DesktopVersion; var install: DesktopUpdate.Install; var target: String; var asks: String? }
+    private struct Test: Decodable { var feed: String; var key: String; var version: DesktopVersion; var install: DesktopUpdate.Install; var target: String; var asks: String?; var root: String? }
     private struct Unreachable: Error {}
 
     /// nil: a build with no version, which never updates.
@@ -61,8 +61,10 @@ final class Updates {
         let test = ProcessInfo.processInfo.environment["CRA_UPDATE_TEST"].flatMap { try? JSONDecoder().decode(Test.self, from: Data($0.utf8)) }
         var record = file.load(or: { .init() })
         if let test, let source = DesktopUpdate.Source(test: test.feed) {
-            (self.source, key, version, install, target) = (source, DesktopUpdate.key(test.key), test.version, test.install, test.target)
             asks = test.asks ?? "/usr/bin/pkexec"
+            // `root`: a made-up computer, where who has the package is found.
+            let install = test.root.map { [asks] in UpdatePackages.manager(of: test.target, asks: asks, root: $0) ?? .package } ?? test.install
+            (self.source, key, version, self.install, target) = (source, DesktopUpdate.key(test.key), test.version, install, test.target)
         } else {
             source = .gitHub
             asks = "/usr/bin/pkexec"
@@ -126,7 +128,7 @@ final class Updates {
     /// This version's own page.
     var notes: String { version.map(source.page) ?? "https://github.com/\(DesktopUpdate.repository)/releases" }
     var settings: DesktopSettings.Updates {
-        .init(version: version, mode: record.mode, asksPassword: install.isPackage, checked: DesktopUpdate.lastCheck(record.checked, updates: version != nil, now: Date()))
+        .init(version: version, mode: record.mode, install: install, checked: DesktopUpdate.lastCheck(record.checked, updates: version != nil, now: Date()))
     }
 
     func set(_ mode: DesktopUpdate.Mode) {
@@ -447,16 +449,22 @@ enum UpdateFiles {
 enum UpdatePackages {
     enum End { case done, refused, failed }
 
-    /// nil: none of the three has it, or nothing can ask for the password.
-    static func manager(of folder: String, asks: String) -> DesktopUpdate.Install? {
+    /// nil: none of the three has it, a repository brings its next version, or nothing can ask for the password.
+    static func manager(of folder: String, asks: String, root: String = "") -> DesktopUpdate.Install? {
         #if os(Windows)
         return nil
         #else
         let files = FileManager.default
+        // The AUR's package leaves that program out.
         guard files.isExecutableFile(atPath: asks), files.fileExists(atPath: "\(folder)/yor/install-package.sh") else { return nil }
-        if files.fileExists(atPath: "/var/lib/dpkg/info/yor-browser.list") { return .deb }
-        if (try? files.contentsOfDirectory(atPath: "/var/lib/pacman/local"))?.contains(where: { $0.hasPrefix("yor-browser-") }) == true { return .arch }
-        return ["/usr/bin/dnf", "/usr/bin/zypper"].contains(where: files.isExecutableFile) ? .rpm : nil
+        // The last ones are what `dnf config-manager setopt` writes, over the others.
+        let folders = ["/etc/apt/sources.list.d", "/etc/yum.repos.d", "/etc/zypp/repos.d", "/etc/dnf/repos.override.d"]
+        let repositories = ["/etc/apt/sources.list"] + folders.flatMap { folder in
+            ((try? files.contentsOfDirectory(atPath: root + folder)) ?? []).filter { [".list", ".sources", ".repo"].contains(where: $0.hasSuffix) }.sorted().map { "\(folder)/\($0)" }
+        }
+        return DesktopUpdate.manager(dpkg: files.fileExists(atPath: "\(root)/var/lib/dpkg/info/yor-browser.list"), pacman: (try? files.contentsOfDirectory(atPath: "\(root)/var/lib/pacman/local")) ?? [],
+                                     rpm: ["/usr/bin/dnf", "/usr/bin/zypper"].contains { files.isExecutableFile(atPath: root + $0) },
+                                     repositories: repositories.compactMap { try? String(contentsOfFile: root + $0, encoding: .utf8) })
         #endif
     }
 

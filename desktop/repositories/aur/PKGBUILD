@@ -1,0 +1,24 @@
+# Maintainer: @MAINTAINER@
+pkgname=yor-browser-bin
+_version=@VERSION@
+pkgver=${_version/-/}
+pkgrel=1
+pkgdesc="Web browser with its tabs in a sidebar, spaces and split view, based on Chromium"
+arch=(x86_64)
+url="https://github.com/yorbrowser/yor"
+license=(MIT BSD-3-Clause)
+depends=(alsa-lib at-spi2-core ca-certificates cairo curl dbus expat glib2 glibc gtk3 hicolor-icon-theme libcups libgcc libstdc++ libx11 libxcb
+         libxcomposite libxdamage libxext libxfixes libxkbcommon libxrandr mesa nspr nss pango systemd-libs ttf-liberation xdg-utils)
+optdepends=('libsecret: passwords protected by the desktop'"'"'s keyring')
+provides=("yor-browser=$pkgver")
+conflicts=(yor-browser cra-browser)
+options=(!strip !debug)
+source=("$url/releases/download/desktop-v$_version/yor-browser-$pkgver-1-x86_64.pkg.tar.zst")
+sha256sums=('@SHA256@')
+
+package() {
+  cp -a opt usr "$pkgdir"
+  # Yor installs its own updates with it. Here pacman has them from this package, and Yor only says that they are out.
+  rm "$pkgdir/opt/yor/yor/install-package.sh"
+  install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" opt/yor/LICENSE opt/yor/licenses/*
+}

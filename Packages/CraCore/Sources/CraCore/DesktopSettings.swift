@@ -78,12 +78,14 @@ public enum DesktopSettings {
     public struct Updates: Sendable {
         public var version: DesktopVersion?
         public var mode: DesktopUpdate.Mode
-        /// A package manager installs them.
-        public var asksPassword: Bool
+        public var install: DesktopUpdate.Install
         /// DesktopUpdate.lastCheck.
         public var checked: String
-        public init(version: DesktopVersion?, mode: DesktopUpdate.Mode, asksPassword: Bool = false, checked: String) { (self.version, self.mode, self.asksPassword, self.checked) = (version, mode, asksPassword, checked) }
-        var detail: String { asksPassword && mode == .automatic ? L10n.tr("Yor says when a version is out. Your computer asks for your password to install it.") : mode.detail }
+        public init(version: DesktopVersion?, mode: DesktopUpdate.Mode, install: DesktopUpdate.Install = .setup, checked: String) { (self.version, self.mode, self.install, self.checked) = (version, mode, install, checked) }
+        var detail: String {
+            if install.isPackage, mode == .automatic { return L10n.tr("Yor says when a version is out. Your computer asks for your password to install it.") }
+            return install == .package && mode != .off ? L10n.tr("Yor says when a version is out. You update it the way you installed it.") : mode.detail
+        }
     }
 
     public struct Option: Codable, Equatable, Sendable {
