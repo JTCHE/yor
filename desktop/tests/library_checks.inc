@@ -210,3 +210,16 @@ void PinShortcuts() {
   Expect(Send(R"({"do":"openSettings","title":"shortcuts"})") && Has("\"gone\":true") && keys("muteTab", 'E', 3) && Has("Remove this shortcut from Unavailable Tabs"), "though they are kept for it");
   Expect(Send("{\"do\":\"resetShortcut\",\"title\":\"" + action + "\"}") && !Has("\"gone\":true") && Send(R"({"do":"closeSettings"})"), "until they are removed");
 }
+
+// Another tab in the same space closes the open bar, however it came there; another space keeps it.
+void BarOverTabs() {
+  const std::string back = Tab("Under"), front = Tab("Over");
+  Expect(Send(R"({"do":"perform","title":"newTab"})") && Has("\"bar\":{"), "the bar over a tab");
+  char id[37];
+  Expect(Open("https://side.test/elsewhere", front.c_str(), 0, id) != 0 && Has("\"bar\":{"), "stays over a tab opened behind");
+  Expect(Open("https://side.test/another", front.c_str(), 1, id) != 0, "a page in front");
+  Until([] { return !Has("\"bar\":{"); }, "closes it");
+  Expect(Selected() == id, "and is shown");
+  const std::string here = Space();
+  Expect(Send(R"({"do":"createSpace","title":"Elsewhere"})") && !Tab("There").empty() && Send(R"({"do":"perform","title":"newTab"})") && Send("{\"do\":\"focusSpace\"" + Of(here) + "}") && Has("\"bar\":{") && Send(R"({"do":"barEscape"})"), "another space keeps it");
+}

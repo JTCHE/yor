@@ -217,6 +217,7 @@ extension Shell {
         case "clearToday": store.clearToday(space, playing: audible)
         case "settings": if settingsPage == nil { open(settings: .general) } else if showsSheets { settingsPage = nil } else { shared.showPanel(.settings) }
         case "connectAgent": open(settings: .agents)
+        case "editAdBlockFilters": editFilters()
         case "importData": if importFlow == nil { (settingsPage, importFlow) = (nil, ImportFlow(shared)) }
         case "checkForUpdates":
             settingsPage = nil
@@ -230,7 +231,6 @@ extension Shell {
         case "previousTab": step(-1)
         case "recentTab", "recentTabBackward", "recentTabAllSpaces", "recentTabAllSpacesBackward": cycleTabs(id, held: held)
         case "nextSpace": stepSpace(1)
-        case "editAdBlockFilters": editFilters()
         case "previousSpace": stepSpace(-1)
         case "revealData": order("showFile", text: AppPaths.supportDir.path)
         case "copyAppInfo":

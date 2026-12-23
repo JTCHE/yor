@@ -534,6 +534,8 @@ final class Shell {
     @ObservationIgnored let shared: Shared
     @ObservationIgnored let window: UUID
     @ObservationIgnored let commandBar: CommandBarController
+    /// What the window showed under its open bar when it was last told, and which opening that was (settleBar).
+    @ObservationIgnored var underBar: (shown: CommandBarClosing.Shown, opening: Int)?
     @ObservationIgnored var useBoth = UseBothPresses()
     /// Where it is, from the screen's top left, and the room on its screen.
     @ObservationIgnored var frame: CGRect?
@@ -545,20 +547,20 @@ final class Shell {
     var hand = SidebarHand()
     var settingsPage: DesktopSettings.Page?
     var settingsQuery = ""
-    var settingsLit: SettingsState.Lit?
-    /// The one on the right of Settings ▸ Profiles; nil: Default.
     /// Settings ▸ Shortcuts: why the last keys recorded weren't taken.
     var shortcutNote: SettingsState.ShortcutNote?
+    var settingsLit: SettingsState.Lit?
+    /// The one on the right of Settings ▸ Profiles; nil: Default.
     var settingsProfile: UUID?
     var syncNotice: String?
     var showsBlockLists = false
+    /// Which time My filters was asked for with its editor open, on the sheet that is up.
+    var filterEdit: Int?
+    var filterEdits = 0
     var showsKeepActive: DesktopKeepActive.List?
     /// Two fingers over the page around a Peek.
     var peekSwipe = PeekSwipe()
     /// Two fingers across a Little Window's strip.
-    /// Which time My filters was asked for with its editor open, on the sheet that is up.
-    var filterEdit: Int?
-    var filterEdits = 0
     var littleSwipe = LittleBarSwipe()
     /// The closed folder whose tabs are listed beside it (Shell+Previews.swift), and whether its field took the page's keys.
     var folderPreview: UUID?
@@ -628,12 +630,12 @@ final class Shell {
     var downloadsMoment = DownloadsMoment()
     var capture: DesktopCapture?
     var captureEditor: CaptureEditor?
+    /// The capture's file in Library ▸ Media, once Save to Library has put it there.
+    var capturedFile: URL?
     /// The window is out of sight.
     var covered = false
     /// How many captures were heard.
     var shutters = 0
-    /// The capture's file in Library ▸ Media, once Save to Library has put it there.
-    var capturedFile: URL?
     var portrait: DesktopPortrait?
     var shares: Sharing?
     @ObservationIgnored var captureSettles = 0

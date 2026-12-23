@@ -1164,6 +1164,7 @@ void Split() {
   Expect(Key(0xBB, kCtrl | kAlt | kShift, kBefore) + Key(0xBB, kCtrl | kAlt | kShift, kAfter) == 1, "Add Split View's keys");
   Expect(Has("\"panes\":{") && Has("\"empty\":true") && Has("\"bar\":{") && Has("Search or Enter URL"), "an empty pane, and the bar to fill it");
   const std::string empty = Selected();
+  Expect(Has("\"pane\":\"" + empty + "\""), "which opens over it");
   Expect(empty != page && Has("\"width\":500,\"x\":0") && Has("\"width\":500,\"x\":510"), "two halves with Arc's gap");
   Expect(Send(R"({"do":"barEscape"})") && !Has("\"panes\":{") && Selected() == page, "Esc takes the pane away");
 
@@ -1172,6 +1173,7 @@ void Split() {
   const std::string two = Selected();
   Expect(In("today", "2 Tabs") && Has("split.test/two") && !Has("\"empty\":true") && two != page, "fills it");
   Expect(Has("\"navigationInBar\":true") && !Has("\"addressInBar\""), "a split's panes have the arrows, the sidebar keeps the address");
+  Expect(Send(R"({"do":"perform","title":"newTab"})") && Has("\"bar\":{") && !Has("\"pane\":\"") && Send(R"({"do":"barEscape"})"), "a new tab's bar is the window's");
   Expect(Send(R"({"do":"pageNav","id":")" + two + R"(","back":true,"forward":false,"on":true,"colour":"#101010"})") &&
              Has("\"back\":true") && Has("\"loading\":true") && Has("\"fill\":\"#101010\""), "its bar knows its page");
   Expect(!Has("rgb(16 16 16)") && Send(R"({"do":"openSettings","title":"sidebar"})") && Send(R"({"do":"setSetting","title":"sidebarFollowsPage","url":"on"})") && Has("rgb(16 16 16)") && Send(R"({"do":"setSetting","title":"sidebarFollowsPage","url":"off"})") && !Has("rgb(16 16 16)") && Send(R"({"do":"closeSettings"})"), "the sidebar takes the page's colour, when asked");
@@ -1421,8 +1423,6 @@ void Little() {
   Turn(first);
   Expect(Send("{\"do\":\"closeTab\",\"id\":\"" + IdOf("Small") + "\"}"), "which closes");
 
-  // A card left goes; a link from outside has its own window, archived as it closes.
-  Expect(Send("{\"do\":\"perform\",\"title\":\"newLittleWindow\"}") && NewWindow(false) == 1 && Send("{\"do\":\"activateWindow\"}"), "another card");
   // Ctrl+Y: an empty one grows into History (#2320).
   Expect(Send("{\"do\":\"perform\",\"title\":\"newLittleWindow\"}") && NewWindow(false) == 1 && Send("{\"do\":\"activateWindow\"}"), "a card for History");
   Expect(Send("{\"do\":\"perform\",\"title\":\"viewArchive\"}") && Has("chrome://history") && Has("\"card\":false") && !Has("\"bar\":{"), "it opens in the card, now a whole window");
@@ -1430,6 +1430,8 @@ void Little() {
   Turn(first);
   Expect(!Has("chrome://history"), "and not in the browser window");
 
+  // A card left goes; a link from outside has its own window, archived as it closes.
+  Expect(Send("{\"do\":\"perform\",\"title\":\"newLittleWindow\"}") && NewWindow(false) == 1 && Send("{\"do\":\"activateWindow\"}"), "another card");
   orders.clear();
   Expect(Send("{\"do\":\"pointerAway\"}") && Ordered("\"do\":\"fadeWindow\"") && Ordered("\"n\":190"), "fades out once it isn't in use");
   cra_shell_window_closed(window.c_str());
@@ -1453,6 +1455,9 @@ void Blocking() {
   Until([] { return Has("In use: "); }, "the built-in lists are in use");
   Expect(!popup("https://news.example/"), "no pop-up is stopped yet");
 
+  // Edit Ad Block Filters… opens them ready to type in.
+  Expect(Send("{\"do\":\"perform\",\"title\":\"editAdBlockFilters\"}") && Has("\"blockLists\":{") && Has("\"edits\":1") && Send("{\"do\":\"perform\",\"title\":\"editAdBlockFilters\"}") && Has("\"edits\":2"), "asked for again");
+  Expect(Send("{\"do\":\"blockLists\",\"title\":\"close\"}") && Send("{\"do\":\"blockLists\",\"title\":\"open\"}") && Has("\"blockLists\":{") && !Has("\"edits\":"), "but not by its button");
   // My filters: a domain, a hidden element, a pop-up and a scriptlet.
   orders.clear();
   Expect(Send("{\"do\":\"setSetting\",\"title\":\"blockLists\",\"url\":\"\"}") && Has("\"name\":\"AdAway\"") && Has("\"title\":\"Ad blocking\""), "Advanced… opens the lists");
@@ -1462,9 +1467,6 @@ void Blocking() {
   const size_t rules = orders.rfind("\"do\":\"networkRules\",\"id\":\"");
   Expect(rules != std::string::npos, "with their revision");
   const std::string revision = orders.substr(rules + 26, 36);
-  // Edit Ad Block Filters… opens them ready to type in.
-  Expect(Send("{\"do\":\"perform\",\"title\":\"editAdBlockFilters\"}") && Has("\"blockLists\":{") && Has("\"edits\":1") && Send("{\"do\":\"perform\",\"title\":\"editAdBlockFilters\"}") && Has("\"edits\":2"), "asked for again");
-  Expect(Send("{\"do\":\"blockLists\",\"title\":\"close\"}") && Send("{\"do\":\"blockLists\",\"title\":\"open\"}") && Has("\"blockLists\":{") && !Has("\"edits\":"), "but not by its button");
   Until([&] { return popup("https://news.example/"); }, "a pop-up the lists name is stopped");
   orders.clear();
   Expect(Send("{\"do\":\"rulesTaken\",\"id\":\"" + revision + "\",\"on\":true}"), "the engine has the rules");
@@ -2425,9 +2427,10 @@ int main(int argc, char** argv) {
       DownloadedPictures();
       SwitcherCloses();
       PinnedInToday();
+      PinShortcuts();
+      BarOverTabs();
       PastSearches();
       SpaceSearches();
-      PinShortcuts();
     } else if (mode == "reading") {
       Reading();
       Follow();

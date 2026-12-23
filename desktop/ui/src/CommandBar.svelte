@@ -6,6 +6,7 @@
   import { t } from "./l10n";
   import look from "./address.json";
   import BarField from "./BarField.svelte";
+  import { overPane } from "./barPlace";
   import DevGlyph, { type DevGlyphName } from "./DevGlyph.svelte";
   import Favicon from "./Favicon.svelte";
   import { moves } from "./motion";
@@ -28,7 +29,14 @@
     at = { left: anchor.x, top: anchor.y, width: Math.max(0, Math.min(Math.min(Math.max(text, s.fieldMin), s.fieldMax) + s.chrome, innerWidth - anchor.x - s.margin)), field: s.input };
   };
   const panel = $derived(look[bar.over ?? "sidebar"]);
-  let list = $state<HTMLElement>(), panelBox = $state<HTMLElement>();
+  let list = $state<HTMLElement>(), panelBox = $state<HTMLElement>(), wide = $state(0), tall = $state(0);
+  /** Over the pane of a split whose address it is. */
+  let paned = $state<{ left: number; top: number }>();
+  $effect(() => {
+    const pane = bar.pane && document.querySelector(`[data-pane="${bar.pane}"]`)?.getBoundingClientRect();
+    paned = pane && panelBox ? overPane(pane, { width: wide, height: tall }, panelBox.offsetWidth) : undefined;
+  });
+  const left = $derived(at?.left ?? paned?.left), top = $derived(at?.top ?? paned?.top);
   // [CommandBarView.scopeChanged] Into a scope and out of it the bar dips, and a site's colour washes over it.
   let turns = $state(0), wash = $state.raw<{ color: string }>();
   let was = !!(() => bar)().scope;
@@ -45,10 +53,11 @@
   $effect(() => { list?.children[bar.selected]?.scrollIntoView?.({ block: "nearest" }); });
 </script>
 
+<svelte:window bind:innerWidth={wide} bind:innerHeight={tall} />
 <div class="veil" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) send({ do: "barClose" }); }}>
-  {#if wash}{#key wash}<i class={["glow", little, at && `at ${bar.over}`]} style:left={at && `${at.left}px`} style:top={at && `${at.top}px`} style:width={at && `${at.width}px`} style:height="{panelBox?.offsetHeight ?? 0}px" style:--wash={wash.color}></i>{/key}{/if}
-  <div class={["bar", little, at && `at ${bar.over}`, { developer: at?.developer, dips: turns % 2 === 1, again: turns > 0 && turns % 2 === 0 }]} bind:this={panelBox} {@attach hang} role="dialog" aria-label={t("Command Bar")} style:color-scheme={dark ? "dark" : undefined} style:--selection={bar.selection} style:--fieldSelection={bar.fieldSelection} style:--places={bar.places} style:background-color={bar.scopeLook?.fill} style:--pill={bar.scopeLook?.pill}
-    style:left={at && `${at.left}px`} style:top={at && `${at.top}px`} style:width={at && `${at.width}px`} style:--field={at && `${at.field}px`} style:--text={at?.text !== undefined ? `${at.text}px` : undefined} style:--rowsTop="{panel.top}px" style:--rowsEnd="{panel.bottom}px" style:--round="{panel.corner}px">
+  {#if wash}{#key wash}<i class={["glow", little, at && `at ${bar.over}`, { paned }]} style:left={left === undefined ? undefined : `${left}px`} style:top={top === undefined ? undefined : `${top}px`} style:width={at && `${at.width}px`} style:height="{panelBox?.offsetHeight ?? 0}px" style:--wash={wash.color}></i>{/key}{/if}
+  <div class={["bar", little, at && `at ${bar.over}`, { paned, developer: at?.developer, dips: turns % 2 === 1, again: turns > 0 && turns % 2 === 0 }]} bind:this={panelBox} {@attach hang} role="dialog" aria-label={t("Command Bar")} style:color-scheme={dark ? "dark" : undefined} style:--selection={bar.selection} style:--fieldSelection={bar.fieldSelection} style:--places={bar.places} style:background-color={bar.scopeLook?.fill} style:--pill={bar.scopeLook?.pill}
+    style:left={left === undefined ? undefined : `${left}px`} style:top={top === undefined ? undefined : `${top}px`} style:width={at && `${at.width}px`} style:--field={at && `${at.field}px`} style:--text={at?.text !== undefined ? `${at.text}px` : undefined} style:--rowsTop="{panel.top}px" style:--rowsEnd="{panel.bottom}px" style:--round="{panel.corner}px">
     {#if wash}{#key wash}<i class="wash" style:--wash={wash.color}></i>{/key}{/if}
     <div class="field">
       <span class={["lead", at?.developer]}>{#if at?.developer}<DevGlyph name={at.developer} size={14} />{:else}<Icon name="search" size={18} line={1.8} />{/if}</span>
@@ -89,6 +98,7 @@
          color: light-dark(rgb(0 0 0 / 0.85), #d6d6d6); --dim: light-dark(rgb(0 0 0 / 0.4), #757575); --faint: light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.05));
          background: light-dark(rgb(255 255 255 / 0.94), rgb(26 26 26 / 0.85)); backdrop-filter: blur(30px); box-shadow: 0 24px 88px rgb(0 0 0 / 0.41), 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.15), rgb(255 255 255 / 0.18)); }
   /* An address's: [SidebarAddressPanel], and across the page under its bar [DeveloperBarPanel]. */
+  .bar.paned, .glow.paned { translate: none; }
   .bar.at { translate: none; border-radius: var(--round); }
   .bar.toolbar { border-radius: var(--contentCornerRadius) var(--contentCornerRadius) var(--round) var(--round); }
   .field { display: flex; align-items: center; gap: 10px; height: var(--barFieldHeight); padding: 0 22px 0 52px; }
