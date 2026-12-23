@@ -39,6 +39,7 @@
   import { fade } from "svelte/transition";
   import { marks } from "./PluginMark.svelte";
   import Rename from "./Rename.svelte";
+  import PermissionGlyph from "./PermissionGlyph.svelte";
   import SpaceIcon from "./SpaceIcon.svelte";
   import TabRow, { arrives, departs, drag, endDrag, land, overEnd } from "./TabRow.svelte";
 
@@ -134,6 +135,17 @@
       open ? tileStyle(tintOf(f.icon ? `data:image/png;base64,${f.icon}` : iconSource(f.url, f)), dark, shell.look?.logoOutline) : ""].filter(Boolean).join("; ") || undefined;
   }
   // The spaces a swipe or a change of space goes over, each `by` from the open one.
+  /** The favorites take a tab, and a split as one tile; one dragged over the space's name brings their closed card back [FavoritesEmptyCardDrop]. */
+  const canFavorite = $derived.by(() => { const row = drag.id ? drag.tab ?? findRow(drag.id) : undefined; return !!row && !row.folder; });
+  let overName = $state(false);
+  $effect.pre(() => { if (!drag.id) overName = false; });
+  /** [NewTabRowView] Ctrl alone over the New Tab row offers what is on the clipboard. The page may have the keys: the pointer says it too. */
+  let overNewTab = false, offers = false;
+  function pastes(e: PointerEvent | KeyboardEvent, over = overNewTab) {
+    overNewTab = over;
+    const on = over && e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey;
+    if (on !== offers) send({ do: "newTabPaste", on: (offers = on) });
+  }
   const here = $derived(shell.spaces.findIndex((s) => s.id === space.id));
   const strip = $derived(shell.spaces.map((s, i) => ({ s, by: i - here })).filter(({ by }) => by >= pager.from && by <= pager.to || !by));
   /** [SpaceSettleFavorites] favorites that every space on the way shows stay where they are. */
@@ -143,7 +155,10 @@
   });
 </script>
 
-{#snippet newTab()}<button class={["new", { active: shell.bar && !shell.bar.push.text && (!space.selectedTab || tab), ringed: shell.ring === "newTab" }]} onclick={() => perform("newTab")}><Icon name="plus" line={1.5} />{t("New Tab")}</button>{/snippet}
+<svelte:window onkeydown={(e) => pastes(e)} onkeyup={(e) => pastes(e)} />
+
+{#snippet newTab()}<button class={["new", { active: shell.bar && !shell.bar.push.text && (!space.selectedTab || tab), ringed: shell.ring === "newTab" }]} onpointerenter={(e) => pastes(e, true)} onpointermove={(e) => pastes(e, true)} onpointerleave={(e) => pastes(e, false)}
+  onclick={(e) => (shell.newTabPaste && e.ctrlKey ? send({ do: "newTabPaste" }) : perform("newTab"))}>{#if shell.newTabPaste}<PermissionGlyph name="doc.on.clipboard" /><span>{shell.newTabPaste.title}<small>{shell.newTabPaste.text}</small></span>{:else}<Icon name="plus" line={1.5} />{t("New Tab")}{/if}</button>{/snippet}
 
 <aside data-pages class={{ floating: floats, docking, right }} style:width="{width}px" bind:this={node} in:enter|global out:leave|global onintrostart={() => (landed = false)} onintroend={() => { landed = true; settled(false); }} onoutrostart={() => (landed = false)} {@attach blursPage(() => clear, () => shell.floating?.corner ?? 12, send)} onoutroend={gone}
   style:--edge={space.palette.floatingDark ? (shell.floating?.edge ?? 0) : 0} style:--rest="{shell.floating?.margin ?? 5}px" style:--corner="{shell.floating?.corner ?? 12}px" onpointermove={near} onpointerleave={() => hovers(false)}>
@@ -312,6 +327,8 @@
          border-radius: calc(var(--tabFillCorner) + var(--rowFillInset)); background-clip: padding-box; transition: background 0.1s; }
   .new:hover { background-color: var(--hover); }
   .new.active { background-color: var(--selected); color: var(--ink); }
+  .new small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 13px; font-weight: 400; color: var(--tertiary); }
+  .new span { flex: 1; min-width: 0; text-align: left; line-height: 16px; }
   .rest { flex: 1 0 24px; }
   /* [SpaceDockView] 36 pt, 6 pt from the bottom. */
   footer { display: flex; align-items: center; flex: none; height: 36px; margin: 8px 8px 6px; }

@@ -102,7 +102,7 @@ struct ShellCommand: Decodable {
         case engineVersion
         /// Shell+Commands.swift. From the engine: the window is there, `on` when one can stay over others, and the clipboard's `text`, `on` with the
         /// keys in a field. Then Essential Keyboard Shortcuts' window, closed or with `title` "all".
-        case windowMade, clipboard, essentials, address
+        case windowMade, clipboard, newTabPaste, essentials, address
         /// Shell+Routes.swift.
         case routes, quickActions
         /// Shell+AppIcon.swift.
@@ -455,6 +455,9 @@ struct ShellState: Encodable {
     var swipeOff: Bool?
     /// Settings ▸ Tab card on hover.
     var tabCards: Bool?
+    /// Ctrl is held over the New Tab row: "Paste and Go", and the text.
+    var newTabPaste: NewTabPaste?
+    struct NewTabPaste: Encodable { var title: String; var text: String }
     /// The keys help shows, by command, as menus write them.
     var tipKeys: [String: String]?
     var tip: DesktopTip?
@@ -654,6 +657,10 @@ final class Shell {
     /// The page whose developer bar the suggestions are over.
     @ObservationIgnored var barDeveloper: UUID?
     var paneArea: CGSize?
+    /// Shell+Commands.
+    @ObservationIgnored var clipboardUses: [ClipboardUse] = []
+    @ObservationIgnored var peeksClipboard = false
+    var newTabPaste: ShellState.NewTabPaste?
     /// An extension's popup has the keys: Close Tab closes it (ExtensionPopupWindow.closes(forCloseCommandIn:)).
     @ObservationIgnored var popupShown = false
     /// The key just asked about is a command's, once the page has left it.
@@ -800,7 +807,7 @@ final class Shell {
            theme: themeEditor.map { DesktopThemeEditorLook($0.editor, systemDark: shownDark) }, forcedDark: forcedDark, permission: permissionState, downloads: downloadsState, siteControls: siteControlsState, developerExtensions: developerExtensionsState, notifyMe: notifyMeState, translate: translateState, watches: store.settings.notifyMe && !incognito ? true : nil,
            panes: panesState, loosePins: loosePins, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url, profile: profileFolder(of: $0.source)) } + littleLeaving, importing: showsSheets ? importFlow?.state(systemDark: systemDark) : nil, dialog: elsewhere ? nil : asking.map { $0.dialog.look(held: $0.held) }, profiles: profileRows, profileDialog: elsewhere ? nil : profileDialogState, pops: pops, home: homeState, easels: easelStates, easelShrink: store.activeWindowID == window ? shared.easelShrink : nil, slide: slide, boost: boostState, boosted: isBoosted ? true : nil, page: pageExtras, back: goesBack(shownPage, nav), forward: nav.forward, loading: nav.loading,
            hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, moveTo: moveTargets,
-           newTabBelow: store.settings.newTabButtonAtTop ? nil : true, look: appearance, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
+           newTabBelow: store.settings.newTabButtonAtTop ? nil : true, newTabPaste: newTabPaste, look: appearance, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
             stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, swipeOff: store.settings.swipeBetweenSpaces ? nil : true, tabCards: store.settings.tabHoverCard ? true : nil, tipKeys: tipKeys, tip: tip, picks: picksState, extensionLook: DesktopExtensionLook(store.settings, offset: shared.extensionLook.offset ?? .init()), sidePanel: sidePanel, sidePanels: sidePanelPages, groups: groupsState, player: playerState, fullScreen: store.window(window).fullScreen ? true : nil, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true, refreshMenu: top.refreshMenu ? true : nil,
            appMenu: appMenu, reloadMenu: reloadMenu, editAddress: editAddress, update: updateWindow, updateCard: incognito ? nil : shared.updates.banner, essentials: essentials, capture: captureState, shutter: shutters == 0 ? nil : shutters, portrait: portraitState, shares: sharesState, shareCra: elsewhere ? nil : shareCraState, launches: launches ? true : nil, loadingSince: store.selectedTabID.flatMap { pageNavs[$0]?.since }, loadingStill: LoadingIndicator.animates(isKey: false, isMain: inFront, powerSaving: shared.savesPower) ? nil : true, agents: agents.pills.state, headers: headerBanners, icons: shared.icons.turns)
     }
@@ -1111,6 +1118,7 @@ final class Shell {
             ringKey(key)
         case .library: return run(library: command)
         case .boost: return run(boost: command)
+        case .newTabPaste: return run(newTabPaste: command)
         case .searchEngines, .engine: return run(engines: command)
         case .ringEnd: keyRing = nil
         case .folderPreview: return run(folderPreview: command)

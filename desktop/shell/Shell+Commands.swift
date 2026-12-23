@@ -67,8 +67,42 @@ extension Shell {
         order("stayOnTop", n: staysOnTop ? 1 : 0)
     }
 
+    /// Why the clipboard is read; the engine answers in the order it was asked.
+    enum ClipboardUse { case go, peek, open }
+
+    private func readClipboard(for use: ClipboardUse, pressed: Bool = false) {
+        clipboardUses.append(use)
+        order("readClipboard", n: pressed ? 1 : 0)
+    }
+
+    /// NewTabRowView: Ctrl held over the New Tab row shows what a click would open; `on` nil is that click.
+    func run(newTabPaste command: ShellCommand) -> Bool {
+        switch command.on {
+        case true?:
+            guard !peeksClipboard else { return true }
+            peeksClipboard = true
+            readClipboard(for: .peek)
+        case false?: (peeksClipboard, newTabPaste) = (false, nil)
+        case nil:
+            guard newTabPaste != nil else { return false }
+            (peeksClipboard, newTabPaste) = (false, nil)
+            readClipboard(for: .open)
+        }
+        return true
+    }
+
     /// AppDelegate.pasteAndGo. `on`: a field has the keys.
     func paste(_ command: ShellCommand) {
+        switch clipboardUses.isEmpty ? .go : clipboardUses.removeFirst() {
+        case .go: break
+        case .peek:
+            guard peeksClipboard else { return }
+            newTabPaste = PasteAndGo.line(command.text).map { .init(title: store.isAddress($0, profile: typingProfile) ? L10n.tr("Paste and Go") : L10n.tr("Paste and Search"), text: $0) }
+            return
+        case .open:
+            if let text = PasteAndGo.line(command.text) { openTyped(text) }
+            return
+        }
         switch PasteAndGo.outcome(typing: command.on == true, clipboard: command.text) {
         case .paste: order("paste")
         case .open(let text):

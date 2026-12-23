@@ -328,6 +328,8 @@ export interface ShellState {
   /** The + New Tab row is under the tabs. */
   newTabBelow?: boolean;
   look?: Look;
+  /** Ctrl is held over the New Tab row: what a click opens. */
+  newTabPaste?: { title: string; text: string };
   /** Past Arc's four; and a short last row fills the width. */
   favoritesPerRow?: number; stretchesFavorites?: boolean;
   /** Settings ▸ Swipe between spaces is off. */
@@ -560,6 +562,8 @@ export type Command =
   | { do: "systemDark"; on: boolean }
   | { do: "permission"; n: number; on: boolean }
   /** The sheet's button `n`, with its field's text. */
+  | { do: "newTabPaste"; on?: boolean }
+  | { do: "barNotice"; title: "show" | "dismiss" | "settings" | "learnMore" }
   | { do: "dialog"; n: number; title?: string; /** Its second field's. */ url?: string; /** Its "Never show me this again.". */ on?: boolean }
   /** A live folder's menu or buttons (Shell+LiveFolders.swift): `title` is a LiveMenuRow's action, "warning" or "status". */
   | { do: "liveFolder"; id: string; title: string; name?: string; url?: string }

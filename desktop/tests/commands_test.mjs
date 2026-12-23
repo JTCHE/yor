@@ -60,6 +60,15 @@ test("commands_test", async () => {
   await real("tap Escape");
   await until("Escape closes that", async () => !(await has(".bar")));
 
+  // Ctrl held over the New Tab row says what a click opens.
+  await real("move 700 400");
+  await real("down Control_L");
+  await real(`move ${await at("section:not([inert]) .new")}`);
+  await until("Paste and Go on the New Tab row", () => ui.eval(`document.querySelector("section:not([inert]) .new")?.textContent.startsWith("Paste and Go")`));
+  picture("paste");
+  await real("up Control_L");
+  await real("move 700 400");
+  await until("until Ctrl is let go", () => ui.eval(`document.querySelector("section:not([inert]) .new")?.textContent.trim() === "New Tab"`));
   await set("editAddressInPlace", "on");
   await sleep(300);
   await real(`click ${await at("[data-address]")}`);
