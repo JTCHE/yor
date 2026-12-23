@@ -241,6 +241,8 @@ class Frame : public PopupFrame {
   }
   void Added() override {
     if (look_.popover) {
+      // One too wide to be centred moves along its arrow, which Chromium does on Windows alone.
+      popup_->set_adjust_if_offscreen(true);
       popup_->GetBubbleFrameView()->SetDisplayVisibleArrow(true);
     } else {
       popup_->SetBackgroundColor(Ground(IsDark(*popup_)));
@@ -257,7 +259,15 @@ class Frame : public PopupFrame {
     if (look_.popover) {
       return opens;
     }
-    return Inside(opens + offset_);
+#if BUILDFLAG(IS_LINUX)
+    // On Wayland, where the screen's edge isn't known (Inside), the window's is the one a popup is sure to be seen within.
+    if (!ui::OzonePlatform::GetInstance()->GetPlatformProperties().supports_global_screen_coordinates && popup_->anchor_widget()) {
+      const int left = popup_->anchor_widget()->GetWindowBoundsInScreen().x() + kScreenMargin;
+      const int seen = opens_.x() + popup_->GetBubbleFrameView()->GetInsets().left();
+      opens_.Offset(std::max(0, left - seen), 0);
+    }
+#endif
+    return Inside(opens_ + offset_);
   }
 
  private:

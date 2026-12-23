@@ -116,6 +116,14 @@ test("extension_windows_test", async () => {
   const half = await changed([button + 40, card, 200, 300]);
   if (!half || Math.abs(half[0] + half[2] - button - 120) > 14) throw new Error(`the bubble's right edge is at ${half}, its button's middle at ${button}`);
   console.log("ok: it is centred under its button, with no title bar");
+  // One too wide for that is whole all the same.
+  await its.eval("document.body.style.width = '700px'");
+  await until("a wide one is as wide as it asks", async () => (await its.eval("innerWidth")) >= 700);
+  await sleep(500);
+  picture("wide-popover");
+  const [from, to] = await its.eval("[screenX, screenX + innerWidth]"), [left, right] = await ui.eval("[screenX, screenX + outerWidth]");
+  if (from < left - 4 || to > right + 4) throw new Error(`it is from ${from} to ${to}, the window from ${left} to ${right}`);
+  console.log("ok: and within the window, its frame counted");
   await real("tap Escape");
   await gone("Escape closes the one that points at its button");
   await send({ do: "setSetting", title: "extensionPopupsAttachedToIcon", url: "off" });

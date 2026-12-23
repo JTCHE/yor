@@ -30,12 +30,12 @@ test("extensions_test", async () => {
   picture("popup");
   await until("and sees the tab Cra shows", async () => (await popup.eval("document.querySelector('#tab').textContent")) === "Page One");
 
-  // One wider than the sidebar is whole, and still under its button.
+  // One wider than the sidebar is whole, on the screen.
   await popup.eval("document.body.style.width = '460px'");
   await until("a wide popup is as wide as it asks", async () => (await popup.eval("innerWidth")) >= 460);
   await sleep(500);
-  const edge = await popup.eval("screenX"), within = await ui.eval("[screenX, screenX + outerWidth]");
-  if (edge < within[0] || edge + 460 > within[1]) throw new Error(`a wide popup leaves the window: ${edge}, ${within}`);
+  const edge = await popup.eval("screenX"), wide = await ui.eval("screen.width");
+  if (edge < 0 || edge + 460 > wide) throw new Error(`a wide popup leaves the screen: ${edge}, ${wide}`);
   picture("wide-popup");
 
   // Ctrl+E rings the first, and letting go of Ctrl opens it.

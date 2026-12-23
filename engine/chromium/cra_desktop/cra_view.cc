@@ -1883,12 +1883,8 @@ views::View* CraView::PopupAnchor(bool* from_right) {
   const bool clicked = ShownExtensions().TakeClicked();
   const gfx::Rect pressed = std::exchange(pressed_, gfx::Rect());
   const gfx::Rect button = clicked && !pressed.IsEmpty() ? pressed : sites_;
-  const bool hangs = (clicked || extension_look_.popover) && !button.IsEmpty();
-  // Its right edge on the button's, as on the Mac, whose popup may leave the window: here Chromium cuts it there. So where the
-  // widest one (ExtensionPopup::kMaxSize) might, it grows towards the side with more room.
-  constexpr int kWidest = 800;
-  *from_right = hangs && (button.right() >= kWidest || button.right() >= width() - button.x());
-  popup_anchor_->SetBoundsRect(hangs ? button : gfx::Rect(40, 9, 1, 1));
+  *from_right = (clicked || extension_look_.popover) && !button.IsEmpty();
+  popup_anchor_->SetBoundsRect(*from_right ? button : gfx::Rect(40, 9, 1, 1));
   return popup_anchor_;
 }
 
