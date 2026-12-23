@@ -313,6 +313,14 @@ void Look() {
   Expect(Send("{\"do\":\"siteControls\",\"on\":false}") && pointer(600, 301), "until it closes");
   Until([] { return Has("\"out\":false"); }, "then it goes");
   Expect(set("revealToolbarAtOnce", "off") && set("autoHideToolbar", "off") && !Has("\"floatBar\":") && !Has("\"floats\":true") && set("addressBarPlacement", "sidebar"), "in its place again");
+  // "Hide the title bar until you need it": a pointer that rests at the top brings it out, and one that passes doesn't.
+  Expect(set("autoHideTitleBar", "on") && Has("\"hidesTitle\":true") && Has("\"floatBar\":{\"ms\":[160,120],\"out\":false,\"title\":true}") && Has("\"tracks\":true"), "the title bar hides");
+  Expect(Send("{\"do\":\"barArea\",\"x\":328,\"y\":10,\"width\":862,\"height\":780,\"n\":32}") && pointer(600, 12) && pointer(600, 300) && Has("\"out\":false"), "a quick pass at the top leaves it away");
+  pointer(600, 12);
+  Until([] { return Has("\"out\":true"); }, "a rest there brings it out");
+  pointer(600, 300);
+  Until([] { return Has("\"out\":false"); }, "and it goes with the pointer");
+  Expect(set("addressBarPlacement", "toolbar") && !Has("\"hidesTitle\"") && set("addressBarPlacement", "sidebar") && set("autoHideTitleBar", "off") && !Has("\"floatBar\":"), "a toolbar keeps the window's buttons");
   Do("closeTab", tern);
   const std::string emu = IdOf("Emu");
   Expect(Act(emu, "tile:#FF453A") && Has("\"tile\":\"#FF453A\"") && Act(emu, "tile:") && !Has("\"tile\":\"#FF453A\""), "a favorite's own colour, and back");

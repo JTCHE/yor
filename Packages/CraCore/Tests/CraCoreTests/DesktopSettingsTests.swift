@@ -168,6 +168,7 @@ import Testing
         #expect(edge.edgeToEdgeContent && pages(edge).starts(with: ["pageEdges", "edgeToEdgeRoundedCorners"]))
         let back = try #require(DesktopSettings.setting("pageEdges", to: "4", in: edge))
         #expect(!back.edgeToEdgeContent && back.pageMargin == 4)
+        #expect(pages(AppSettings()).contains("autoHideTitleBar") && DesktopSettings.setting("autoHideTitleBar", to: "on", in: AppSettings())?.autoHideTitleBar == true)
         // The toolbar's own, once there is one [SettingsGate.toolbarAutoHide].
         var bar = try #require(DesktopSettings.setting("addressBarPlacement", to: "toolbar", in: AppSettings()))
         #expect(pages(bar).contains("autoHideToolbar") && !pages(bar).contains("revealToolbarAtOnce"))
