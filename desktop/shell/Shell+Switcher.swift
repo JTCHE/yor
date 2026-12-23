@@ -3,7 +3,21 @@ import Foundation
 
 /// What the interface draws of the tab switcher.
 struct SwitcherState: Encodable, Equatable {
-    struct Card: Encodable, Equatable { var id: UUID; var title: String; var url: String?; var space: String? }
+    struct Card: Encodable, Equatable {
+        var id: UUID
+        var title: String
+        var url: String?
+        /// Its own icon, as a row's (ShellState.Row).
+        var icon: String?
+        var inked: Bool?
+        var space: Space?
+        /// A split's, in place of its title.
+        var panes: [Pane]?
+    }
+    /// The tab's space, when the switcher spans them all.
+    struct Space: Encodable, Equatable { var title: String; var emoji: String; var symbol: String?; var image: String?; var tinted: Bool? }
+    /// A pane's picture inside the card's frame (SwitcherSplitLayout).
+    struct Pane: Encodable, Equatable { var id: UUID; var url: String?; var icon: String?; var inked: Bool?; var x: Double; var width: Double }
     var cards: [Card]
     var selected: Int
     var dark: Bool
@@ -15,6 +29,7 @@ struct SwitcherState: Encodable, Equatable {
 struct Switcher {
     /// TabSwitcherMetrics: how many cards.
     static let maxItems = 5
+    static let thumbnail = CGSize(width: 158, height: 105)
 
     var tabs: [UUID]
     var selected: Int
@@ -34,10 +49,30 @@ extension Shell {
         let dark = theme.isDark
         return SwitcherState(cards: switcher.tabs.compactMap { id in
             store.item(id).map { item in
-                .init(id: id, title: item.displayTitle, url: item.tab?.url,
-                      space: switcher.labelsSpaces ? store.spaceID(ofItem: id).flatMap(store.space).map { "\($0.emoji) \($0.title)" } : nil)
+                let (icon, inked) = Self.ownIcon(item)
+                return .init(id: id, title: item.displayTitle, url: item.tab?.url, icon: icon, inked: inked,
+                             space: switcher.labelsSpaces ? store.spaceID(ofItem: id).flatMap(store.space).map {
+                                 .init(title: $0.title, emoji: $0.emoji, symbol: $0.symbol, image: Self.picture($0.iconImage), tinted: $0.tintsIconImage ? true : nil)
+                             } : nil, panes: panes(onCardOf: id))
             }
         }, selected: switcher.selected, dark: dark, highlight: SwitcherHighlight(accent: theme.accentSource(systemDark: shownDark), dark: dark).css)
+    }
+
+    private static func ownIcon(_ item: SidebarItem) -> (String?, Bool?) {
+        guard let key = item.tab?.customIconKey, let picture = picture(TabIcons.picture(key)) else { return (nil, nil) }
+        return (picture, TabCustomIcon.followsTheme(key: key) ? true : nil)
+    }
+
+    private func panes(onCardOf id: UUID) -> [SwitcherState.Pane]? {
+        guard let split = store.splitContaining(id) else { return nil }
+        let factors = SplitPaneLayout.normalizedFactors(ids: split.children, stored: split.split?.widthFactors ?? [:])
+        let frames = SwitcherSplitLayout.paneFrames(in: Switcher.thumbnail, widths: split.children.map { factors[$0] ?? 0 })
+        return zip(split.children, frames).compactMap { id, frame in
+            store.item(id).map { item in
+                let (icon, inked) = Self.ownIcon(item)
+                return .init(id: id, url: item.tab?.url, icon: icon, inked: inked, x: frame.minX, width: frame.width)
+            }
+        }
     }
 
     /// `held`: the modifiers of the press, none from a menu or the command bar, which switch straight away.

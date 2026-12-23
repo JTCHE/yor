@@ -1184,6 +1184,11 @@ void Split() {
              Send(R"({"do":"barReturn"})"), "a page typed for it");
   const std::string two = Selected();
   Expect(In("today", "2 Tabs") && Has("split.test/two") && !Has("\"empty\":true") && two != page, "fills it");
+  Expect(Key(0x09, kCtrl, kBefore) == 1, "the tab switcher");
+  for (int i = 0; i < 20 && !Has("\"switcher\":{"); ++i) Settle();
+  Expect(Has("\"panes\":[{\"id\":\"" + page + "\",\"url\":\"https://split.test/one\",\"width\":73,\"x\":4},{\"id\":\"" + two) && Has("\"width\":73,\"x\":81"), "has a split's pages side by side on one card");
+  Key(0x1B, kCtrl, kBefore);
+  Key(0x11, 0, 3);
   Expect(Has("\"navigationInBar\":true") && !Has("\"addressInBar\""), "a split's panes have the arrows, the sidebar keeps the address");
   Expect(Send(R"({"do":"pageNav","id":")" + two + R"(","back":true,"forward":false,"on":true,"colour":"#101010"})") &&
              Has("\"back\":true") && Has("\"loading\":true") && Has("\"fill\":\"#101010\""), "its bar knows its page");

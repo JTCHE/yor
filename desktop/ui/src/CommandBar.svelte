@@ -73,7 +73,7 @@
             onpointermove={(e) => { if (i !== bar.selected) send({ do: "barHover", n: i, x: e.screenX, y: e.screenY }); }}
             onpointerdown={(e) => e.preventDefault()} onclick={() => send({ do: "barPick", n: i })} onkeydown={() => {}}>
             <span class={["tile", { command: row.kind === "command", framed: row.kind === "command" || row.pill, white: row.kind === "tab" || row.kind === "page" }]}>
-              {#if row.pill}<Icon name="arrow" />{:else if row.icon}<img src="data:image/png;base64,{row.icon}" alt="" width="28" height="28" />{:else if row.url && row.kind !== "search"}<Favicon url={row.url} asks />{:else}<RowGlyph symbol={row.symbol} />{/if}
+              {#if row.pill}<Icon name="arrow" />{:else if row.icon}<img src="data:image/png;base64,{row.icon}" alt="" width="28" height="28" />{:else if row.url && row.kind !== "search"}<Favicon url={row.url} asks ink={i === bar.selected ? "currentColor" : undefined} />{:else}<RowGlyph symbol={row.symbol} />{/if}
             </span>
             {#if row.title}<span class="title">{row.title}{#if row.detail}<i>{` — ${row.detail}`}</i>{/if}</span>{/if}
             {#if row.pill}<span class="pill">{#if row.space}<SpaceIcon icon={row.space} size={11} />{/if}{row.pill}</span>{/if}
@@ -100,7 +100,7 @@
 <style>
   .veil { position: absolute; inset: 0; z-index: 4; }
   /* CommandBarView: the top is 168.5 pt over the window's middle; dark (26,26,26) at 0.85, light white at 0.94. */
-  .bar { position: absolute; left: 50%; top: max(20px, calc(50% - 168.5px)); width: min(var(--commandBarWidth), 100vw - 80px); translate: -50% 0; border-radius: 12px; overflow: hidden;
+  .bar { --darkGlyph: none; --lightGlyph: none; position: absolute; left: 50%; top: max(20px, calc(50% - 168.5px)); width: min(var(--commandBarWidth), 100vw - 80px); translate: -50% 0; border-radius: 12px; overflow: hidden;
          color: light-dark(rgb(0 0 0 / 0.85), #d6d6d6); --dim: light-dark(rgb(0 0 0 / 0.4), #757575); --faint: light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.05));
          background: light-dark(rgb(255 255 255 / 0.94), rgb(26 26 26 / 0.85)); backdrop-filter: blur(30px); box-shadow: 0 24px 88px rgb(0 0 0 / 0.41), 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.15), rgb(255 255 255 / 0.18)); }
   /* An address's: [SidebarAddressPanel], and across the page under its bar [DeveloperBarPanel]. */

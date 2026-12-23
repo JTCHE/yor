@@ -10,6 +10,7 @@
   import { leading } from "./CommandBar.svelte";
   import RowGlyph from "./RowGlyph.svelte";
   import SpaceIcon from "./SpaceIcon.svelte";
+  import { toneIn, type Tone } from "./tone";
   import Favicon from "./Favicon.svelte";
   import { cornerMenu, home, homeMenu, landed, pictureOf, siteMenu, springs, tabsOrFile } from "./home";
   import { order, pieces } from "./mark";
@@ -109,6 +110,7 @@
       if (order.join() !== cards.map((s) => s.host).join()) send(home("reorder", { url: [...order, ...page.sites.filter((s) => !s.at).map((s) => s.host)].join() })); else drag = undefined;
     };
   }
+  const looks = $state<Record<string, Tone>>({});
   let missing = $state<Record<string, number>>({});
   const vars = Object.entries(springs).map(([name, value]) => `--${name}: ${value}`).join("; ");
 </script>
@@ -136,7 +138,7 @@
         onpointerdown={(e) => grab(e, site)} oncontextmenu={(e) => { e.preventDefault(); e.stopPropagation(); open(siteMenu(site, page), e.clientX, e.clientY); }}>
         <button class="card" title={site.host} aria-label={site.title} onclick={(e) => { if (!dragged) send(home("site", { url: site.host, on: e.ctrlKey })); }} onauxclick={(e) => { if (e.button === 1) send(home("site", { url: site.host, on: true })); }}>
           <span class="square">
-            {#if window.craEngine && missing[site.host] !== (icons.turns[site.host] ?? 0)}<img src={iconSource(site.url, undefined, 64)} alt="" width="28" height="28" draggable="false" onerror={() => (missing[site.host] = icons.turns[site.host] ?? 0)} />
+            {#if window.craEngine && missing[site.host] !== (icons.turns[site.host] ?? 0)}<img src={iconSource(site.url, undefined, 64)} alt="" width="28" height="28" draggable="false" class={looks[site.host]} onload={(e) => (looks[site.host] = toneIn(e.currentTarget as HTMLImageElement))} onerror={() => (missing[site.host] = icons.turns[site.host] ?? 0)} />
             {:else}<b>{[...site.title][0]?.toUpperCase() ?? "•"}</b>{/if}
           </span>
           <span class="name">{site.title}</span>
@@ -196,8 +198,8 @@
 </div>
 
 <style>
-  .home { --k: 255 255 255; position: absolute; inset: 0; overflow: hidden; border-radius: inherit; color-scheme: dark; color: rgb(var(--k)); --box: rgb(25 25 25); --line: rgb(255 255 255 / 0.135); --quiet: rgb(255 255 255 / 0.53); --picked: rgb(255 255 255 / 0.14); user-select: none; }
-  .home.light { --k: 0 0 0; color-scheme: light; --box: #fff; --line: rgb(0 0 0 / 0.17); --quiet: rgb(0 0 0 / 0.4); --picked: rgb(0 0 0 / 0.09); }
+  .home { --darkGlyph: none; --lightGlyph: none; --k: 255 255 255; position: absolute; inset: 0; overflow: hidden; border-radius: inherit; color-scheme: dark; color: rgb(var(--k)); --box: rgb(25 25 25); --line: rgb(255 255 255 / 0.135); --quiet: rgb(255 255 255 / 0.53); --picked: rgb(255 255 255 / 0.14); user-select: none; }
+  .home.light { --lightGlyph: brightness(0) opacity(0.8); --k: 0 0 0; color-scheme: light; --box: #fff; --line: rgb(0 0 0 / 0.17); --quiet: rgb(0 0 0 / 0.4); --picked: rgb(0 0 0 / 0.09); }
   .mark { position: absolute; display: block; }
   .plays .mark path { animation: join var(--swing) backwards, show 0.22s ease-out backwards; }
   .plays .in { animation: rise var(--smooth) calc(var(--after) + var(--n) * 50ms) backwards; }
@@ -266,6 +268,7 @@
   .site.held .square { scale: 1.08; translate: none; box-shadow: 0 3px 16px rgb(0 0 0 / 0.45); }
   .light .site.held .square { box-shadow: 0 3px 16px rgb(0 0 0 / 0.2); }
   .square img { border-radius: 4px; }
+  .square img.light { filter: var(--lightGlyph); }
   .square b { font-size: 20px; font-weight: 600; color: rgb(var(--k) / 0.45); }
   .name { position: absolute; left: 0; right: 0; top: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: 11.5px; line-height: 14px; font-weight: 500; color: rgb(var(--k) / 0.6); }
   .site:is(:hover, .held) .name { color: rgb(var(--k) / 0.85); }
