@@ -41,7 +41,7 @@
       {#each routes.routes as r (r.id)}
         <div class="route" role="group" aria-label={r.text || t("Route")}>
           <div><i><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M6.7 9.3 9.3 6.7M7 5l1.5-1.5a2.8 2.8 0 0 1 4 4L11 9M9 11l-1.5 1.5a2.8 2.8 0 0 1-4-4L5 7" /></svg>{t("URL")}</i>
-            <select class="match" aria-label={t("Match")} value={r.match} onchange={(e) => act("match", r.id, e.currentTarget.value)}><option value="equals">{t("Is equal to")}</option><option value="contains">{t("Contains")}</option></select>
+            <select class="match" aria-label={t("Match")} value={r.match} onchange={(e) => act("match", r.id, e.currentTarget.value)}><option value="equals">{t("Is equal to")}</option><option value="contains">{t("Contains")}</option><option value="host">{t("Host equals")}</option></select>
             <input aria-label={t("URL")} placeholder="yorbrowser.com" value={r.text} oninput={(e) => act("text", r.id, e.currentTarget.value)} spellcheck="false" />
             <button class="remove" aria-label={t("Remove")} title={t("Remove")} onclick={() => act("remove", r.id)}><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6.5" fill="currentColor" /><path d="M4 7h6" stroke="light-dark(#fff, #282828)" stroke-width="1.4" stroke-linecap="round" /></svg></button></div>
           <div class="where"><i><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v5a2 2 0 0 0 2 2h8M10 7l3 3-3 3" /></svg>{t("Open in")}</i>{@render target(r.to, r.id)}</div>
