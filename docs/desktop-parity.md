@@ -75,6 +75,10 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Double-clic sur le vide : nouvel onglet ; sur un nom : renommer | fait |  |  |  |  | `hand.svelte.ts` |
 | Carte au survol d'un onglet (titre, adresse, mémoire) | fait | Settings ▸ Tab card on hover, éteinte au départ comme sur Mac |  |  |  | `TabCard.svelte` |
 | Bulles d'aide d'Arc, avec le raccourci | fait | Celles du système aussi, partout où un bouton a un titre ; leurs touches s'enfoncent quand on les tient, et la bulle part quand on tape le raccourci |  |  |  | `Tips.svelte`, `hangs.ts` |
+| Lignes, nom de l'espace, trait au-dessus du jour, glyphes : mesures et mouvements du Mac | partiel | Restent la pastille de Peek sur une ligne, la carte vide des favoris, la ligne glissée à 40 % |  | S |  | `sidebar-look.test.ts`, `bar-glyphs.test.ts`, `small-looks.test.ts` |
+| Messages (Copied Current URL…) : la pilule brillante d'Arc, aux couleurs de l'espace | partiel | Le bouton Partager et « Edit the shortcut » dans le message | non | S |  | `Toast.svelte`, `toast.test.ts` |
+| Menu du + : celui d'Arc, avec ses six lignes | fait |  |  |  |  | `CreateMenu.svelte`, `create-menu.test.ts` |
+| Menus : le raccourci à droite de chaque commande | fait | La barre d'une page a aussi Show Full URL et Automatically Hide Toolbar |  |  |  | `menus.ts`, `menu-keys.test.ts` |
 | Pastille de messages non lus sur un favori | fait |  |  |  |  | `Shell+Previews.swift`, `FavoriteBadge` |
 | Favoris aux couleurs du site | fait | Couleur du site, Tile Color ▸, Colorful favorite outline |  |  |  | `tints.ts`, `look.test.ts` |
 | Haut-parleur, muet, onglet non lu, point d'enregistrement | fait |  |  |  |  | `TabRow.svelte`, `player_test` |
@@ -123,6 +127,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Sur Mac | État | Ce qui manque | C++ | Taille | Lot | Où |
 |---|---|---|---|---|---|---|
 | Onglets, historique, archives, recherche, commandes, espaces, dossiers | fait |  |  |  |  | `Shell+Bar.swift`, `search_test` |
+| Symbole de chaque commande, glyphe devant le texte, « Tab or Space » | partiel | Le badge et la bannière de confidentialité | non | S |  | `RowGlyph.svelte`, `command-look.test.ts` |
 | Recherche dans un site (Tab), un espace, les onglets | fait |  |  |  |  | `SuggestionEngine.swift` |
 | Ouvrir en arrière-plan ou à côté depuis la barre | fait |  |  |  |  | `BarField.svelte` |
 | Les commandes du Mac qui manquaient | partiel | 13 restent (annexe A), chacune attend sa fonction | non | M | | `KeyBindings.swift` → `Shell+Perform.swift` |

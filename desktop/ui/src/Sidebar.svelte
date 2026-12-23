@@ -163,7 +163,7 @@
   </div>{/if}
   <header data-drag class={{ caption: shell.caption, headless, topped, lowered }}>
     {#if !shell.caption}<Lights {send} />{/if}
-    {#if !narrow && !headless}<button class="toggle" data-control aria-label={t("Hide Sidebar")} title={t("Hide Sidebar") + (shell.tipKeys?.toggleSidebar ? ` (${shell.tipKeys.toggleSidebar})` : "")} onclick={() => perform("toggleSidebar")}><BarGlyph name="sidebar" /></button>{/if}
+    {#if !narrow && !headless}<button class="toggle presses" data-control aria-label={t("Hide Sidebar")} title={t("Hide Sidebar") + (shell.tipKeys?.toggleSidebar ? ` (${shell.tipKeys.toggleSidebar})` : "")} onclick={() => perform("toggleSidebar")}><BarGlyph name="sidebar" /></button>{/if}
     <span class="fill"></span>
     {#if !shell.navigationInBar}<Navigation keys={shell.tipKeys} back={shell.back} forward={shell.forward} {send} />
       {#if shell.refreshMenu}<button class="refreshes" data-control aria-label={t("Refresh Options")} title={t("Refresh Options")} onclick={(e) => { const at = e.currentTarget.getBoundingClientRect(); open(refreshMenu(shell), e.detail ? e.clientX : at.x, e.detail ? e.clientY : at.bottom + 4); }}><Icon name="chevron" size={9} line={2.2} /></button>{/if}{/if}
@@ -253,14 +253,15 @@
   header.lowered { height: calc(var(--captionHeight) + 44px); padding: calc(var(--captionHeight) + 4px) 6px 0; }
   header.headless.topped { height: calc(var(--captionHeight) + 4px); padding: 0; }
   .right .toggle :global(svg) { scale: -1 1; }
-  header .toggle, .refreshes { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: var(--secondary); transition: background 0.15s; }
+  header .toggle, .refreshes { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; transition: background 0.15s; }
+  header .toggle:not(:active), .refreshes { color: var(--secondary); }
   header .refreshes { width: 14px; margin-left: -4px; border-radius: 5px; }
   .toggle { position: absolute; left: 77px; }
   /* Without the circles the row starts where they did. */
   .caption { padding: 4px 0 0 6px; }
-  .caption .toggle { position: static; margin-right: 2px; }
+  .caption .toggle { position: relative; left: 0; margin-right: 2px; }
   .caption .fill { order: 1; }
-  header .toggle:hover, .refreshes:hover, .side:hover { background: var(--hover); }
+  .refreshes:hover, .side:hover { background: var(--hover); }
   .column { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
   .spaces { display: grid; flex: 1; min-height: 0; overflow: hidden; }
   /* The tabs go from 3 px above the first download, and come back over the 170 px above that. */

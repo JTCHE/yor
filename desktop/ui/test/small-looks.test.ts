@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { core, css, mac, number } from "./mac";
 
 describe("Settings ▸ Shortcuts [ShortcutKeyCap]", () => {
@@ -24,5 +25,21 @@ describe("under the pointer, as the Mac measured Arc", () => {
   });
   it("the theme editor's Auto, Light and Dark [toggleHoverGlyphScale]", () => {
     expect(css("ThemeEditor.svelte", ".appearance button:not(.on):hover svg")).toBe(`scale: ${number(core("SpaceStyleControls"), "toggleHoverGlyphScale")};`);
+  });
+});
+
+describe("the sidebar's buttons and names", () => {
+  const app = readFileSync("src/app.css", "utf8"), of = (selector: string) => app.split("\n").find((l) => l.startsWith(`${selector} {`)) ?? "";
+  it("give while they are held, Back and Forward the way they point [SidebarButtonPress]", () => {
+    const press = core("SidebarButtonPress");
+    expect(of(".presses:active::before")).toContain(`scale: ${number(press, "fillScale")};`);
+    expect(of(".presses:active")).toContain(`rgb(0 0 0 / ${number(press, "heldGlyphOpacity")})`);
+    expect(of(".presses::before")).toContain(`scale ${number(press, "duration")}s`);
+    expect(of(".presses.back:active > svg")).toContain(`translate: ${press.match(/case \.back: (-?[\d.]+)/)![1]}px 0`);
+    expect(of(".presses.forward:active > svg")).toContain(`translate: ${press.match(/case \.forward: ([\d.]+)/)![1]}px 0`);
+  });
+  it("a name being changed is selected in the row's own ink", () => {
+    expect(mac("Sidebar/List/SidebarRowViews")).toContain("[.backgroundColor: ink.withAlphaComponent(0.2), .foregroundColor: ink]");
+    expect(css("Rename.svelte", "input::selection")).toBe("color: inherit; background: color-mix(in srgb, currentColor 20%, transparent);");
   });
 });
