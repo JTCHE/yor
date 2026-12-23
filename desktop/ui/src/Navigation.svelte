@@ -1,6 +1,6 @@
 <!-- Back, Forward and Reload: at the sidebar's top, and at the window's while the sidebar is hidden and no page's bar has them. -->
 <script lang="ts">
-  import Icon from "./Icon.svelte";
+  import BarGlyph from "./BarGlyph.svelte";
   import { t } from "./l10n";
   import type { Command } from "./host";
   import { histories } from "./pages.svelte";
@@ -10,10 +10,10 @@
 </script>
 
 <div class={["nav", { top: toggle }]} data-control>
-  {#if toggle}<button aria-label={t("Show Sidebar")} title={says(t("Show Sidebar"), "toggleSidebar")} onclick={() => perform("toggleSidebar")}><Icon name="sidebar" /></button>{/if}
-  <button aria-label={t("Back")} title={says(t("Back"), "goBack")} disabled={!back} {@attach histories(false)} onclick={() => perform("goBack")}><Icon name="back" /></button>
-  <button aria-label={t("Forward")} title={says(t("Forward"), "goForward")} disabled={!forward} {@attach histories(true)} onclick={() => perform("goForward")}><Icon name="forward" /></button>
-  <button aria-label={t("Reload")} title={says(t("Reload"), "reload")} onclick={() => perform("reload")}><Icon name="reload" /></button>
+  {#if toggle}<button aria-label={t("Show Sidebar")} title={says(t("Show Sidebar"), "toggleSidebar")} onclick={() => perform("toggleSidebar")}><BarGlyph name="sidebar" /></button>{/if}
+  <button aria-label={t("Back")} title={says(t("Go Back"), "goBack")} disabled={!back} {@attach histories(false)} onclick={() => perform("goBack")}><BarGlyph name="back" size={15.5} /></button>
+  <button aria-label={t("Forward")} title={says(t("Go Forward"), "goForward")} disabled={!forward} {@attach histories(true)} onclick={() => perform("goForward")}><BarGlyph name="forward" size={15.5} /></button>
+  <button aria-label={t("Reload")} title={says(t("Refresh"), "reload")} onclick={() => perform("reload")}><BarGlyph name="reload" size={14.75} /></button>
 </div>
 
 <style>

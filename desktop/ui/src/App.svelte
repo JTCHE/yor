@@ -669,7 +669,7 @@
     {/if}
     {#if peek}
       <div class="dismiss" style:left="{Math.max(peekLook.dismissInset, peekArea.x)}px" style:inset-block="{peekArea.y + peekLook.dismissInset}px {peekLook.dismissInset}px" style:right="{Math.max(peekLook.dismissInset, right && beside && shell.sidebar ? column : 0)}px" role="presentation" onclick={() => send({ do: "peek", id: peek.id, title: "background" })}></div>
-      {#key peek.id}<Peek bind:this={peekOver} {peek} easel={peekEasel} area={peekArea} card={peekCard} lands={(there) => (peekLanded = there)} moved={(at) => (peekAt = at)} {veil} float={shell.floatBar} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}
+      {#key peek.id}<Peek bind:this={peekOver} {peek} keys={shell.tipKeys} easel={peekEasel} area={peekArea} card={peekCard} lands={(there) => (peekLanded = there)} moved={(at) => (peekAt = at)} {veil} float={shell.floatBar} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}
     {/if}
     {#if shell.boost}{#key shell.boost.editor.id}<BoostEditor above={shell.caption ? buttonsEnd + 6 : 0} editor={shell.boost.editor} width={around} height={tall} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />{/key}{/if}
     <PageOver extras={shell.page} {spot} {cover} {send} />

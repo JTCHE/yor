@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t } from "./l10n";
+  import BarGlyph, { type BarGlyphName } from "./BarGlyph.svelte";
   import AddressEdit from "./AddressEdit.svelte";
   import type { BarItem, Command, PaneState, ShellState, Tile } from "./host";
   import Icon, { type IconName } from "./Icon.svelte";
@@ -11,7 +12,8 @@
   import Popups from "./Popups.svelte";
   import { layBar } from "./toolbar";
 
-  let { pane, shell, room = 0, past = 0, lead = 0, width, several, icons, send, open }: {
+  let { pane, shell, room = 0, past = 0, lead = 0, width, several, icons, send, open, size = 14, keys = shell?.tipKeys }: {
+    /** Its arrows' [SF point size]. */ size?: number; keys?: Record<string, string>;
     pane: PaneState; shell?: ShellState; /** What Windows' buttons and the app's menu take of its end; what they leave moves the window. */ room?: number; /** How much of its end is out of the window. */ past?: number; /** And how much of its start, beside a Library on the right. */ lead?: number; width: number; several: boolean; icons: Record<string, Tile>; send: (c: Command) => void;
     open: (items: MenuItem[], x: number, y: number, end?: boolean) => void;
   } = $props();
@@ -37,8 +39,15 @@
     return () => clearTimeout(wait);
   });
   const names = { back: t("Go Back"), forward: t("Go Forward"), extension: "", toggleSidebar: t("Show Sidebar"), sites: t("Site Control Center"), translate: t("Translation Options"), reader: "", addSplit: t("Add Split View"), options: t("Split View Options"), close: t("Close this Split Pane"), none: "", reload: "" };
-  const glyphs: Partial<Record<BarItem["kind"], IconName>> = { back: "back", forward: "forward", reload: "reload", extension: "sites", toggleSidebar: "sidebar", sites: "sites", translate: "translate", reader: "reader", addSplit: "addSplit", options: "options", close: "close", none: "more" };
+  const glyphs: Partial<Record<BarItem["kind"], IconName>> = { translate: "translate", reader: "reader", none: "more" };
+  const drawn: Partial<Record<BarItem["kind"], BarGlyphName>> = { back: "back", forward: "forward", extension: "sites", toggleSidebar: "sidebar", sites: "sites", addSplit: "split", options: "split", close: "close" };
+  const commands: Partial<Record<BarItem["kind"], string>> = { back: "goBack", forward: "goForward", reload: "reload", toggleSidebar: "toggleSidebar", addSplit: "addSplitView", close: "closeSplitPane" };
   const name = (i: BarItem) => (i.kind === "reload" ? (stops ? t("Stop") : t("Reload")) : i.kind === "reader" ? (i.on ? t("Hide Reader") : t("Show Reader")) : i.kind === "extension" ? icons[i.id!]?.name ?? t("Extension") : names[i.kind as keyof typeof names]);
+  /** The Mac's words, with the shortcut. */
+  const says = (i: BarItem) => {
+    const text = i.kind === "reload" && !stops ? t("Refresh") : i.kind === "sites" ? t("Extensions") : name(i), key = keys?.[commands[i.kind] ?? ""];
+    return key ? `${text} (${key})` : text;
+  };
   // The same tab's, as long as it may be.
   let edits = $state(false);
   const editing = $derived(edits && pane.edit !== undefined);
@@ -75,13 +84,13 @@
 </script>
 
 <header data-bar={pane.focused || undefined} class={{ empty: pane.empty }} role="toolbar" tabindex="-1" aria-label={pane.title} onpointerenter={() => (hovered = true)} onpointerleave={() => (hovered = false)}
-  style:background-color={bar.fill} style:--barInk={bar.ink} style:--barDim={bar.dim} style:--barHover={bar.hover} style:--rule={bar.rule}>
+  style:background-color={bar.fill} style:--barInk={bar.ink} style:--barDim={bar.dim} style:--barHover={bar.hover} style:--urlHover={bar.addressHover ?? bar.hover} style:--rule={bar.rule}>
   <div class="group left" style:left={lead ? `${lead + 2.5}px` : undefined}>
     {#each left as item (item.kind)}
-      <button class="nav" data-control {@attach item.kind === "back" || item.kind === "forward" ? histories(item.kind === "forward", pane.id) : undefined} disabled={!item.enabled} aria-label={name(item)} title={name(item)} onclick={(e) => press(item, e)} oncontextmenu={(e) => more(item, e)}>
+      <button class="nav" data-control {@attach item.kind === "back" || item.kind === "forward" ? histories(item.kind === "forward", pane.id) : undefined} disabled={!item.enabled} aria-label={name(item)} title={says(item)} onclick={(e) => press(item, e)} oncontextmenu={(e) => more(item, e)}>
         {#if item.kind === "reload"}
-          {#key stops}<span class="glyph" in:swap out:swap><Icon name={stops ? "close" : "reload"} size={14} line={1.4} /></span>{/key}
-        {:else}<Icon name={glyphs[item.kind]!} size={pane.empty ? 15.5 : 14} line={1.4} />{/if}
+          {#key stops}<span class="glyph" in:swap out:swap><BarGlyph name={stops ? "close" : "reload"} {size} /></span>{/key}
+        {:else}<BarGlyph name={drawn[item.kind]!} size={item.kind === "toggleSidebar" ? 14 : pane.empty ? 15.5 : size} />{/if}
       </button>
     {/each}
   </div>
@@ -91,7 +100,7 @@
     <div class="address editing" data-control style:left="{lead + left.length * 37 + 4}px" style:right="{room + past + right.length * 36 + 8}px"><AddressEdit id={pane.id} url={pane.edit!} ends={() => (edits = false)} {send} /></div>
   {:else}
     <div class="address" role="presentation" data-control style:left="{lead + laid.x}px" style:width="{laid.width}px" oncontextmenu={(e) => { e.preventDefault(); open(barMenu(pane), e.clientX, e.clientY); }}>
-      {#if laid.copy}<button class="copy" aria-label={t("Copy URL")} title={t("Copy URL")} onclick={() => act("copyURL")}><Icon name="link" size={12} line={1.3} /></button>{/if}
+      {#if laid.copy}<button class="copy" aria-label={t("Copy URL")} title={t("Copy URL")} onclick={() => act("copyURL")}><BarGlyph name="link" /></button>{/if}
       <button class={["url", { copy: laid.copy }]} aria-label={t("Address")} onclick={edit}><span>{bar.lead}<b>{bar.host}</b>{bar.path}</span></button>
     </div>
   {/if}
@@ -101,9 +110,10 @@
   <div class="group right" style:right={room ? `${room + past}px` : undefined}>
     <Popups id={pane.id} {open} />
     {#each right as item (item.kind + (item.id ?? ""))}
-      <button class={[item.kind]} data-control data-bar-sites={(item.kind === "sites" && pane.focused) || undefined} data-translate={item.kind === "translate" ? pane.id : undefined} aria-label={name(item)} title={name(item)} onclick={(e) => press(item, e)} oncontextmenu={(e) => its(item, e)}>
+      <button class={[item.kind]} data-control data-bar-sites={(item.kind === "sites" && pane.focused) || undefined} data-translate={item.kind === "translate" ? pane.id : undefined} aria-label={name(item)} title={says(item)} onclick={(e) => press(item, e)} oncontextmenu={(e) => its(item, e)}>
         {#if item.kind === "extension" && icons[item.id!]?.icon}<img src="data:image/png;base64,{icons[item.id!]!.icon}" alt="" width="28" height="28" />
-        {:else}<Icon name={glyphs[item.kind]!} size={item.kind === "close" ? 14 : 15} line={1.3} filled={item.on} />{/if}
+        {:else if drawn[item.kind]}<BarGlyph name={drawn[item.kind]!} />
+        {:else}<Icon name={glyphs[item.kind]!} size={item.kind === "translate" ? 18 : 17} line={1.3} filled={item.on} />{/if}
       </button>
     {/each}
   </div>
@@ -120,8 +130,11 @@
   .room button { position: absolute; top: 3px; right: 140px; display: grid; place-items: center; width: 32px; height: 26px; border-radius: 7px; transition: background 0.15s; }
   .group button { position: relative; display: grid; place-items: center; flex: none; width: 32px; height: 26px; border-radius: 7px; transition: background 0.15s; }
   .group .nav { width: 37px; }
-  .group button:not(:disabled):hover, .room button:hover, .copy:hover, .url:hover { background: var(--barHover); }
-  .nav:disabled { opacity: 0.35; }
+  .group button:not(:disabled):hover, .room button:hover, .copy:hover { background: var(--barHover); }
+  .url:hover { background: var(--urlHover); }
+  /* [ToolbarGlyphButton.disabledAlpha] */
+  .nav:disabled { opacity: 0.45; }
+  .empty .nav:disabled { opacity: 0.4; }
   /* Chrome's own button, 28 px: the extension's icon is the 16 px in its middle, its badge over the foot. */
   .extension img { margin: -1px 0; }
   .glyph { position: absolute; display: grid; }
