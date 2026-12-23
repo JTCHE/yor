@@ -180,6 +180,7 @@ test("extension_windows_test", async () => {
   await until("its popup or its panel opens there", async () => (await panel()) || (await popped()));
   if (!(await panel())) {
     // That profile's own setting: a click still opens the popup.
+    await sleep(700);   // its page is there before its window is
     await real("tap Escape");
     await gone("the popup is put away");
     for (const t of (await (await fetch("http://127.0.0.1:9333/json/list")).json()).filter((t) => t.url.endsWith(`${id}/worker.js`))) {
