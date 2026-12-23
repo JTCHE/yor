@@ -3,6 +3,7 @@
   import { t } from "./l10n";
   import type { Command, LibraryState, MediaFile, MediaState } from "./host";
   import { fileMenu, icon, inTile, look, overhang, tileSide, type Size } from "./media";
+  import Icon from "./Icon.svelte";
   import MediaPicture from "./MediaPicture.svelte";
   import type { MenuItem } from "./menus";
 
@@ -11,7 +12,7 @@
     show: (path: string, from: DOMRect) => void; scrolled: (event: Event) => void;
   } = $props();
   const G = look.grid;
-  let width = $state(304);
+  let width = $state(304), high = $state(600);
   const side = $derived(tileSide(width)), room = $derived(overhang(side));
   /** Each picture's own size once it is there, and those the engine couldn't draw: its icon, then nothing. */
   const sizes = $state<Record<string, Size>>({}), bare = $state<Record<string, number>>({});
@@ -21,15 +22,24 @@
 </script>
 
 {#if !media.enabled}
-  <div class={["card", { dark }]}>
-    <svg class="photos" width="35" height="29" viewBox="0 0 35 29" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
-      <path d="m7 21.2-1.8.3a2.6 2.6 0 0 1-3-2.200L1.3 7.400a2.6 2.6 0 0 1 2.2-3l16.8-2.500a2.6 2.6 0 0 1 3 2.200l.2 1.3" />
-      <rect x="10.2" y="8.8" width="22.8" height="18.2" rx="2.9" /><circle cx="16" cy="14.3" r="1.9" fill="currentColor" stroke="none" /><path d="m11 24 5.8-5.2 3.2 2.8 5.3-5.2 7 6.4" /></svg>
-    <strong>{t("Your Media in the Library")}</strong>
-    <p>{t("Quickly grab screenshots, images, and videos from your computer by showing them in the Cra Library!")}</p>
-    <button onclick={() => send({ do: "library", title: "mediaOn", on: true })}>{t("Show Media")}</button>
-    <small><svg width="7" height="9" viewBox="0 0 7 9" aria-hidden="true"><path d="M1.5 4V2.600a2 2 0 0 1 4 0V4" fill="none" stroke="currentColor" /><rect y="3.8" width="7" height="5.2" rx="1.2" fill="currentColor" /></svg>
-      <span>{t("Media never leaves your computer and is not viewable by anyone but you.")}</span></small>
+  <div class={["welcome", { dark }]} bind:clientHeight={high}>
+    <div class="rows" aria-hidden="true">
+      <b>{t("Today")}</b>{#each { length: 5 } as _, i (i)}<i></i>{/each}
+      <b>{t("Yesterday")}</b>{#each { length: Math.max(0, Math.trunc(high / 60) - 5) } as _, i (i)}<i></i>{/each}
+    </div>
+    <div class="card">
+      <button class="shut" aria-label={t("Close")} onclick={() => send({ do: "library", title: "leave" })}><Icon name="close" size={13} line={2} /></button>
+      <svg class="photos" width="43" height="36" viewBox="0 0 43 36" fill="none" stroke="url(#photos)" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+        <defs><linearGradient id="photos" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="43" y2="36"><stop stop-color="rgb(178 135 204)" /><stop offset="1" stop-color="rgb(122 120 232)" /></linearGradient></defs>
+        <path d="M7.200 28 5.900 28.200Q4.500 28.200 4.200 26.800L1.700 10.500Q1.500 8 4 7.400L28 1.900Q31 1.400 31.800 4.200L32.400 7" />
+        <rect x="11.600" y="10.600" width="29.800" height="23.800" rx="3.200" /><circle cx="21.300" cy="18.600" r="3.300" fill="url(#photos)" stroke="none" />
+        <path d="M13 33V29.500L19 24.500 22.500 27 31.500 20 40 27V33Z" fill="url(#photos)" stroke="none" /></svg>
+      <strong>{t("Your Media in the Library")}</strong>
+      <p>{t("Quickly grab screenshots, images, and videos from your computer by showing them in the Cra Library!")}</p>
+      <button class="show" onclick={() => send({ do: "library", title: "mediaOn", on: true })}>{t("Show Media")}</button>
+      <small><svg width="11" height="13" viewBox="0 0 11 13" aria-hidden="true"><path d="M5.500.6Q7.500 2 10.400 2.200V6.500Q10.400 10.800 5.500 12.400.6 10.800.6 6.500V2.200Q3.500 2 5.500.6Z" fill="none" stroke="currentColor" /><path d="M4.300 6V5a1.200 1.200 0 0 1 2.400 0V6" fill="none" stroke="currentColor" stroke-width=".8" /><rect x="3.300" y="5.700" width="4.400" height="3.500" rx=".7" fill="currentColor" /></svg>
+        <span>{t("Media never leaves your computer and is not viewable by anyone but you.")}</span></small>
+    </div>
   </div>
 {:else}
   <div class="scroll" bind:clientWidth={width} onscroll={scrolled} style:margin-top="{14 - room}px" style:margin-left="-{G.viewportOffset}px">
@@ -66,16 +76,23 @@
   .picture { position: absolute; }
   .picture img { display: block; width: 100%; height: 100%; }
   .play { position: absolute; left: calc(50% - 12px); top: calc(50% - 12px); filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.35)); }
-  /* [MediaOptInCard] */
-  .card { position: absolute; left: 50%; top: max(56px, calc(50% - 115px)); translate: -50% 0; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 8px; width: 222px; padding: 16px;
-    border-radius: 12px; text-align: center; color: rgb(0 0 0 / 0.85); background: #fff; box-shadow: 0 3px 20px rgb(0 0 0 / 0.15); }
-  .card.dark { color: rgb(255 255 255 / 0.85); background: rgb(46 46 46); }
-  .photos { margin-top: 4px; color: rgb(140 120 237); }
-  .card strong { font-size: 13px; line-height: 16px; font-weight: 600; }
-  .card p { margin: 0; font-size: 11.500px; line-height: 14px; opacity: 0.8; }
-  .card button { width: 100%; height: 32px; margin-top: 4px; border-radius: 8px; font-size: 13px; font-weight: 500; text-align: center; color: #fff; background: linear-gradient(to right, rgb(217 140 204), rgb(102 107 242)); }
-  .card small { display: flex; align-items: flex-start; gap: 4px; font-size: 10px; line-height: 13px; text-align: left; opacity: 0.6; }
-  .card small svg { flex: none; margin-top: 1px; }
+  /* [MediaOptInCard, MediaWelcomeLook] A preview's rows, never the person's files, and the card over them. */
+  .welcome { --w: 0 0 0; position: relative; flex: 1; min-height: 0; overflow: auto; scrollbar-width: none; display: flex; }
+  .welcome.dark { --w: 255 255 255; }
+  .rows { position: absolute; left: 11px; right: 11px; top: 0; height: 100%; overflow: hidden; pointer-events: none; }
+  .rows b { display: block; height: 27px; font-size: 12px; line-height: 15px; font-weight: 600; color: rgb(var(--w) / 0.38); }
+  .rows i { display: block; height: 48px; margin-bottom: 12px; border-radius: 12px; background: rgb(var(--w) / 0.05); }
+  .card { position: relative; flex: none; margin: auto; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; width: 249px; padding: 31px 13.5px 14px; border-radius: 16px; color: rgb(var(--w) / 0.85);
+    background: linear-gradient(to bottom right, rgb(224 145 186 / 0.08), rgb(66 102 250 / 0.08)), #fff; box-shadow: -9px -12px 22px rgb(245 140 163 / 0.5), 10px 13px 21px rgb(56 94 255 / 0.56), inset 0 0 0 0.5px rgb(145 124 218 / 0.5); }
+  .dark .card { background: linear-gradient(to bottom right, rgb(224 145 186 / 0.08), rgb(66 102 250 / 0.08)), rgb(18 18 18); }
+  .photos { flex: none; }
+  .card strong { margin-top: 10px; font-size: 13px; line-height: 16px; font-weight: 700; }
+  .card p { margin: 8px 0 0; font-size: 12.5px; line-height: 17px; letter-spacing: -0.2px; text-align: left; }
+  .show { width: 100%; height: 41px; margin-top: 11px; border-radius: 8px; font-size: 14px; text-align: center; color: #fff; background: linear-gradient(to bottom right, rgb(224 145 186), rgb(66 102 250));
+    box-shadow: 0 2px 5px rgb(0 0 255 / 0.18), inset 0 0 0 1px rgb(255 255 255 / 0.2); }
+  .card small { display: flex; align-items: flex-start; gap: 6px; margin: 11px -2px 0; font-size: 11px; line-height: 14px; text-align: left; color: rgb(var(--w) / 0.425); }
+  .card small svg { flex: none; }
+  .shut { position: absolute; right: 14px; top: 14px; display: grid; place-items: center; width: 28px; height: 28px; }
   .none { position: absolute; left: 16px; right: 16px; top: calc(50% - 39px); display: flex; flex-direction: column; align-items: center; pointer-events: none; color: rgb(var(--i) / 0.25);
     animation: rise 0.36s linear(0, 0.109 8%, 0.339 16%, 0.587 24%, 0.796 32%, 0.943 40%, 1.044 50%, 1.076 60%, 1.068 70%, 1.046 80%, 1.023 90%, 1.007), show 0.14s cubic-bezier(0.33, 0, 0.3, 1); }
   .none strong { margin-top: 12px; font-size: 17px; line-height: 21px; font-weight: 600; color: rgb(var(--i) / 0.9); }
