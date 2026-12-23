@@ -70,7 +70,7 @@
     if (target === s.id) return;
     leave();
     target = s.id;
-    if (s.id !== space.id) opens = setTimeout(() => { if (target === s.id) send({ do: "focusSpace", id: s.id }); }, 500);
+    if (s.id !== space.id) opens = setTimeout(() => { if (target === s.id) send({ do: "focusSpace", id: s.id }); }, 200);
   }
   function leave() { clearTimeout(opens); target = undefined; }
   function drop(event: DragEvent, s: Space) {
