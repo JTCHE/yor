@@ -5,6 +5,7 @@
   import AddressEdit from "./AddressEdit.svelte";
   import BoostSparks from "./BoostSparks.svelte";
   import type { Command, Row, ShellState } from "./host";
+  import CopyLink from "./CopyLink.svelte";
   import BarGlyph from "./BarGlyph.svelte";
   import Icon from "./Icon.svelte";
   import { addressMenu, type MenuItem } from "./menus";
@@ -14,7 +15,9 @@
   /** The line under the address while the page can be translated, or is. */
   const translate = $derived(tab?.url && !shell.ring && !shell.peek && shell.translate?.page === tab.id && shell.translate.line ? shell.translate : undefined);
   /** The tab whose address is edited in place. */
-  let edits = $state<string>();
+  let edits = $state<string>(), copied = $state(0);
+  const whose = $derived(tab?.id);
+  $effect.pre(() => { void whose; copied = 0; });
   const editing = $derived(shell.editAddress !== undefined && !!tab && edits === tab.id);
   function press() {
     if (shell.editAddress !== undefined && tab?.url) edits = tab.id;
@@ -33,7 +36,7 @@
   {#if tab?.url && !shell.ring}
     <Popups id={shell.peek?.id ?? tab.id} {open} />
     <span class="link" role="button" tabindex="-1" aria-label={t("Copy Link")} title={t("Copy Link")} onkeydown={() => {}}
-      onclick={(e) => { e.stopPropagation(); perform("copyURL"); }}><BarGlyph name="link" size={16.3} /></span>
+      onclick={(e) => { e.stopPropagation(); copied++; perform("copyURL"); }}><CopyLink n={copied} drawn={16.3} /></span>
     <span class="sites" data-sites role="button" tabindex="-1" aria-label={t("Site Control Center")} title={t("Site Control Center")} onkeydown={() => {}}
       onclick={(e) => { e.stopPropagation(); send({ do: "siteControls", on: true }); }}>{#if shell.boosted}<BoostSparks button />{:else}<BarGlyph name="sites" />{/if}</span>
     {#if shell.page?.reader !== undefined}<span class="sites" role="button" tabindex="-1" aria-label={shell.page.reader ? t("Hide Reader") : t("Show Reader")} title={shell.page.reader ? t("Hide Reader") : t("Show Reader")} onkeydown={() => {}}

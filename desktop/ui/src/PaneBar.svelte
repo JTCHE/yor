@@ -1,6 +1,8 @@
 <script lang="ts">
   import { t } from "./l10n";
   import BarGlyph, { type BarGlyphName } from "./BarGlyph.svelte";
+  import CopyLink from "./CopyLink.svelte";
+  import { tip } from "./hangs";
   import AddressEdit from "./AddressEdit.svelte";
   import type { BarItem, Command, PaneState, ShellState, Tile } from "./host";
   import ExtensionIcon from "./ExtensionIcon.svelte";
@@ -19,7 +21,9 @@
     open: (items: MenuItem[], x: number, y: number, end?: boolean) => void;
   } = $props();
   const bar = $derived(pane.bar!);
-  let hovered = $state(false);
+  let hovered = $state(false), copied = $state(0);
+  const whose = $derived(pane.id);
+  $effect.pre(() => { void whose; copied = 0; });
   const act = (title: string) => send({ do: "paneAct", id: pane.id, title });
 
   const ruler = document.createElement("canvas").getContext("2d");
@@ -96,13 +100,13 @@
     {/each}
   </div>
   {#if pane.empty}
-    <button class="placeholder" data-control style:left="calc(50% - {(past - lead) / 2}px)" onclick={() => act("editURL")}>{t("Search or Enter URL…")}</button>
+    <button class="placeholder" data-control style:left="calc(50% + {((left.length ? 1 + left.length * 37 : 0) + lead - (room || 5) - past - right.length * 36) / 2}px)" onclick={() => act("editURL")}>{t("Search or Enter URL…")}</button>
   {:else if editing}
     <div class="address editing" data-control style:left="{lead + left.length * 37 + 4}px" style:right="{room + past + right.length * 36 + 8}px"><AddressEdit id={pane.id} url={pane.edit!} ends={() => (edits = false)} {send} /></div>
   {:else}
     <div class="address" role="presentation" data-control style:left="{lead + laid.x}px" style:width="{laid.width}px" oncontextmenu={(e) => { e.preventDefault(); open(barMenu(pane), e.clientX, e.clientY); }}>
-      {#if laid.copy}<button class="copy" aria-label={t("Copy URL")} title={t("Copy URL")} onclick={() => act("copyURL")}><BarGlyph name="link" /></button>{/if}
-      <button class={["url", { copy: laid.copy }]} aria-label={t("Address")} onclick={edit}><span>{bar.lead}<b>{bar.host}</b>{bar.path}</span></button>
+      {#if laid.copy}<button class="copy" aria-label={t("Copy URL")} title={t("Copy URL")} onclick={() => { copied++; act("copyURL"); }}><CopyLink n={copied} /></button>{/if}
+      <button class={["url", { copy: laid.copy }]} aria-label={t("Address")} {@attach tip(() => ({ text: pane.url ?? "", at: "pointer" }))} onclick={edit}><span>{bar.lead}<b>{bar.host}</b>{bar.path}</span></button>
     </div>
   {/if}
   {#if room}<div class="room" data-drag style:width="{room}px" style:right="{past}px">
@@ -132,7 +136,7 @@
   .group button { position: relative; display: grid; place-items: center; flex: none; width: 32px; height: 26px; border-radius: 7px; transition: background 0.15s; }
   .group .nav { width: 37px; }
   .group button:not(:disabled):hover, .room button:hover, .copy:hover { background: var(--barHover); }
-  .url:hover { background: var(--urlHover); }
+  .url:hover::before { background: var(--urlHover); }
   /* [ToolbarGlyphButton.disabledAlpha] */
   .nav:disabled { opacity: 0.45; }
   .empty .nav:disabled { opacity: 0.4; }
@@ -143,9 +147,11 @@
   .right button:not(.close, .options):not(:last-child) { margin-right: 4px; }
   .address { position: absolute; top: 2px; height: 28px; display: flex; color: var(--barDim); font-size: 13px; font-weight: 500; }
   .editing { align-items: center; padding: 0 7px; border-radius: 7px; background: var(--barHover); color: var(--barInk); }
-  .copy { position: absolute; left: -4px; top: 2px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; }
-  .url { flex: 1; min-width: 0; height: 28px; padding: 0 7px; border-radius: 7px; overflow: hidden; white-space: nowrap; text-align: left; }
-  .url.copy { position: static; display: block; width: auto; margin-left: 20px; }
+  .copy { position: absolute; left: -4px; top: 2px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; transition: background 0.15s; }
+  /* PaneAddressButton.addressFill: 24 high in a button of 28. */
+  .url { position: relative; z-index: 0; flex: 1; min-width: 0; height: 28px; padding: 0 7px; border-radius: 7px; overflow: hidden; white-space: nowrap; text-align: left; }
+  .url::before { content: ""; position: absolute; z-index: -1; inset: 2px 0; border-radius: 7px; transition: background 0.15s; }
+  .url.copy { display: block; width: auto; margin-left: 20px; }
   .url span { display: block; overflow: hidden; text-overflow: ellipsis; }
   b { font-weight: inherit; color: var(--barInk); }
   .placeholder { position: absolute; top: 2px; translate: -50% 0; height: 28px; font-size: 13px; font-weight: 500; color: var(--placeholder); white-space: nowrap; }

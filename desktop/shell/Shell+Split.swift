@@ -13,6 +13,8 @@ struct PanesState: Encodable {
         var empty: Bool
         /// The interface draws it: no page of the engine's.
         var easel: Bool?
+        /// Its whole address, for its tip.
+        var url: String?
         /// Its whole address, when a click edits it in place.
         var edit: String?
         /// Its address's own menu.
@@ -135,7 +137,7 @@ extension Shell {
         }
         return PanesState(panes: split.ids.compactMap { id in
             guard let item = store.item(id), let frame = frames[id] else { return nil }
-            return .init(id: id, title: item.displayTitle, frame: frame, focused: id == selected, empty: item.isEmptyTab || isEasel(id), easel: isEasel(id) ? true : nil, edit: isEasel(id) ? nil : editAddress(of: item), addressMenu: isEasel(id) ? nil : addressMenu(of: item, inSplit: several),
+            return .init(id: id, title: item.displayTitle, frame: frame, focused: id == selected, empty: item.isEmptyTab || isEasel(id), easel: isEasel(id) ? true : nil, url: isEasel(id) ? nil : item.tab?.url, edit: isEasel(id) ? nil : editAddress(of: item), addressMenu: isEasel(id) ? nil : addressMenu(of: item, inSplit: several),
                          bar: several || hasBar(item) ? bar(of: item, focused: id == selected, inSplit: several, pinned: pinned) : nil,
                          floats: floatsWindowBar && !isDeveloper(item) && !isEasel(id) ? true : nil,
                          options: several ? options(of: id) : [])
