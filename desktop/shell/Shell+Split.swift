@@ -20,6 +20,8 @@ struct PanesState: Encodable {
         var floats: Bool?
         /// Its Split View Options.
         var options: [[MenuRow]]
+        /// What its address' menu switches.
+        var menu: [MenuRow]?
     }
     struct Region: Encodable { var frame: DesktopSplit.Frame; var label: String? }
     var panes: [Pane]
@@ -135,7 +137,7 @@ extension Shell {
             return .init(id: id, title: item.displayTitle, frame: frame, focused: id == selected, empty: item.isEmptyTab || isEasel(id), easel: isEasel(id) ? true : nil, edit: isEasel(id) ? nil : editAddress(of: item),
                          bar: several || hasBar(item) ? bar(of: item, focused: id == selected, inSplit: several, pinned: pinned) : nil,
                          floats: floatsWindowBar && !isDeveloper(item) && !isEasel(id) ? true : nil,
-                         options: several ? options(of: id) : [])
+                         options: several ? options(of: id) : [], menu: isDeveloper(item) || isEasel(id) ? nil : barMenu(alone: !several))
         }, pins: pins, dividers: split.dividers, pill: SplitPaneLook.pillWhite(darkSpace: dark, hovered: false), pillHover: SplitPaneLook.pillWhite(darkSpace: dark, hovered: true),
            ring: sharing != nil ? TabSharing.css(dark: systemDark) : several || replaces != nil ? DesktopPalette.hex(store.focusedSpace.theme.shadedDark) : nil,
            ringed: sharing ?? replaces ?? (several ? selected : nil),
@@ -153,6 +155,13 @@ extension Shell {
                               address: easel ? .init(host: host) : ToolbarAddressText.make(url: url, host: host, showsFullURL: store.settings.toolbarShowsFullURL),
                               colour: easel ? EaselTones(dark: shownDark).barColor : ToolbarColor.hex(reported: nav.colour, remembered: item.tab?.themeColor),
                               reader: shared.reader.button(item.id).shown(store.settings.showReaderButton), translate: easel ? nil : translateButton(item.id))
+    }
+
+    /// What PaneToolbarView.addressMenu offers of a page's own bar: a split pane's never hides.
+    private func barMenu(alone: Bool) -> [MenuRow] {
+        let full = store.settings.toolbarShowsFullURL
+        return [.init(action: "fullURL", title: full ? L10n.tr("Hide Full URL") : L10n.tr("Show Full URL"))]
+            + (alone ? [.init(action: "autoHide", title: L10n.tr("Automatically Hide Toolbar"), on: store.settings.autoHideToolbar)] : [])
     }
 
     /// PaneToolbarView.splitMenu.
@@ -262,6 +271,8 @@ extension Shell {
         case "focus": break
         case "goBack", "goForward", "stop": order(name, id: id)
         case "reload": order(refreshesWithoutCache(id) ? "hardReload" : name, id: id)
+        case "fullURL": store.settings.toolbarShowsFullURL.toggle()
+        case "autoHide": store.settings.autoHideToolbar.toggle()
         case "editURL", "copyURL", "addSplitView", "toggleSidebar", "capturePage", "captureFullPage", "manageExtensions", "toggleToolbar": perform(name)
         case "sites": (siteControls, developerExtensions) = (true, false)
         case "reader": perform("readerMode")

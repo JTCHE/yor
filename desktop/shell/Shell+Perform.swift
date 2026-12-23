@@ -39,6 +39,8 @@ extension Shell {
     var tipKeys: [String: String] {
         let ids = store.spaceOrder.indices.prefix(9).map { "space\($0 + 1)" } + ["openLibrary", "closeTab", "clearToday", "toggleSidebar", "goBack", "goForward", "reload"]
             + ["newSpace", "newFolder", "newEasel", "newBoost", "addSplitView", "newTab"]
+            // The sidebar's and the address' menus.
+            + ["copyURL", "renameTab", "cast", "notifyMe", "duplicateTab", "unloadTab", "muteTab", "newGroupWithTab", "newTabInGroup", "flipSplitOrientation", "manageSpaces", "capturePage", "captureFullPage", "toggleToolbar"]
         return Dictionary(uniqueKeysWithValues: ids.compactMap { id in shortcut(id).map { (id, $0.display) } })
     }
 

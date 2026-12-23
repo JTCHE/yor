@@ -1226,6 +1226,9 @@ void Split() {
              Has("split.test/four") && Has("\"panes\":{"), "a link's Open Link in Split View");
   Expect(Send(R"({"do":"perform","title":"closeSplitPane"})") && !Has("\"panes\":{") && Selected() == page, "Close this Split Pane");
   Expect(Send(R"({"do":"perform","title":"toggleToolbar"})") && Count("\"focused\":") == 1 && Has("\"kind\":\"addSplit\""), "a page alone has its bar when asked");
+  Expect(Has("\"title\":\"Show Full URL\"") && Send(R"({"do":"paneAct","id":")" + Selected() + R"(","title":"fullURL"})") && Has("\"title\":\"Hide Full URL\"") && Send(R"({"do":"paneAct","id":")" + Selected() + R"(","title":"fullURL"})"), "its address' menu shows the whole of it");
+  Expect(Send(R"({"do":"paneAct","id":")" + Selected() + R"(","title":"autoHide"})") && Has("\"floats\":true") && Send(R"({"do":"paneAct","id":")" + Selected() + R"(","title":"autoHide"})") && !Has("\"floats\":true"), "and hides it until it is needed");
+  Expect(Has("\"copyURL\":\"") && Has("\"toggleToolbar\":\""), "with the keys of its commands");
   Expect(Has("\"navigationInBar\":true") && Has("\"addressInBar\":true"), "which has the address and the arrows in the sidebar's place");
   Expect(Send(R"({"do":"perform","title":"toggleToolbar"})") && !Has("\"panes\":{") && !Has("\"navigationInBar\"") && !Has("\"addressInBar\""), "and none by default");
   {
