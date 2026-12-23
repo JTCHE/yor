@@ -189,13 +189,25 @@ final class JSONStore<T: Codable>: @unchecked Sendable {
     }
 
     func load(or fallback: () -> T) -> T {
-        guard let data = try? Data(contentsOf: url) else { return fallback() }
-        do { return try Perf.time(.jsonLoad) { try decoder.decode(T.self, from: data) } } catch {
-            // Corrupt file: keep it aside for forensics and start fresh.
+        guard FileManager.default.fileExists(atPath: url.path) else { return fallback() }
+        do { return try read(url) } catch {
+            // Kept aside: a computer that lost power can leave it empty or cut short.
             CraLog.fault("\(url.lastPathComponent) unreadable, set aside as .corrupt: \(error)")
-            try? FileManager.default.moveItem(at: url, to: url.appendingPathExtension("corrupt"))
-            return fallback()
+            let aside = url.appendingPathExtension("corrupt")
+            try? FileManager.default.removeItem(at: aside)
+            try? FileManager.default.moveItem(at: url, to: aside)
+            // The version before it, a save older, is better than nothing.
+            guard let before = try? read(url.appendingPathExtension("bak")) else { return fallback() }
+            CraLog.note("\(url.lastPathComponent) read from its .bak")
+            // Back in place: the next save would otherwise be the only good copy.
+            try? FileManager.default.copyItem(at: url.appendingPathExtension("bak"), to: url)
+            return before
         }
+    }
+
+    private func read(_ file: URL) throws -> T {
+        let data = try Data(contentsOf: file)
+        return try Perf.time(.jsonLoad) { try decoder.decode(T.self, from: data) }
     }
 
     func save(_ value: T, delay: TimeInterval = 0.4) {

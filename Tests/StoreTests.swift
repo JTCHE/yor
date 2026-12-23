@@ -3425,10 +3425,22 @@ enum StoreTests {
         expect(loaded == ["fallback"] && FileManager.default.fileExists(atPath: AppPaths.file("broken.json.corrupt").path),
                "a corrupt file is set aside and the fallback used")
         expect(CraLog.faultCount == before + 1, "and the log has a fault for it")
+        for cut in [Data(), Data("[\"half".utf8), Data(count: 40)] {
+            let file = JSONStore<[String]>("cut.json")
+            file.saveNow(["first"])
+            file.saveNow(["first", "second"])
+            try? cut.write(to: file.url)
+            expect(JSONStore<[String]>("cut.json").load(or: { ["fallback"] }) == ["first"], "a file cut short gives the version before it")
+            expect(JSONStore<[String]>("cut.json").load(or: { ["fallback"] }) == ["first"], "which is in its place again")
+            expect((try? Data(contentsOf: file.url.appendingPathExtension("corrupt"))) == cut, "and the last one cut short is the one kept aside")
+            file.remove()
+            waitForPersistenceWrites()
+        }
+        let faults = CraLog.faultCount
         expect(!JSONStore<[Double]>("nan.json").saveNow([.nan]), "saveNow reports an encoding failure")
-        expect(CraLog.faultCount == before + 2, "a value JSON can't hold is a fault, not a silent skip")
+        expect(CraLog.faultCount == faults + 1, "a value JSON can't hold is a fault, not a silent skip")
         expect(!JSONStore<[String]>("missing-folder/x.json").saveNow(["x"]), "saveNow reports a write failure")
-        expect(CraLog.faultCount == before + 3, "a write that fails is a fault")
+        expect(CraLog.faultCount == faults + 2, "a write that fails is a fault")
     }
 
     /// Open in Cra has written the pictures, but a directory at the document's path blocks the final write.
