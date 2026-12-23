@@ -205,7 +205,7 @@ extension Shared {
             if !targets.isEmpty { try? await Task.sleep(for: .seconds(MediaPause.checkDelay)) }
             var report = MediaPause.Report<UUID>()
             for id in targets { report.add(id, MediaPause.outcome(answer: answers[id], playingBefore: before[id] == true, playingAfter: sounds[id]?.playing == true)) }
-            (windows[window] ?? current)?.toast(report.toast, shows: report.keptPlaying.first { store.item($0)?.isTab == true })
+            (windows[window] ?? current)?.toast(report.toast, shows: report.keptPlaying.first { store.item($0)?.isTab == true }, button: true)
         }
     }
 }

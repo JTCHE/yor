@@ -37,7 +37,7 @@ it("a page previewed from the archive joins no split", () => {
 });
 
 it("a notice may name keys, in a cap", () => {
-  w.retell((s) => ({ ...s, toast: { n: 7, text: "Space deleted! Use", key: "Ctrl+Z", after: "to undo." } }));
+  w.retell((s) => ({ ...s, toast: { n: 7, text: "Space deleted! Use Ctrl+Z to undo.", keys: "Ctrl+Z" } }));
   expect(document.querySelector("output kbd")!.textContent).toBe("Ctrl+Z");
   expect(document.querySelector("output")!.textContent).toBe("Space deleted! UseCtrl+Zto undo.");
 });

@@ -16,6 +16,7 @@ public enum DesktopShortcuts {
 
     static let table: [String: String] = [
         "newTab": L10n.key("Create a new tab."),
+        "editAdBlockFilters": L10n.key("Open your own ad block filters, ready to type in."),
         "newWindow": L10n.key("Open a new window."),
         "newIncognitoWindow": L10n.key("Open a window that keeps no history, cookies or tabs once closed."),
         "newLittleWindow": L10n.key("Open a small, disposable window for a quick look."),

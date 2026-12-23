@@ -219,7 +219,7 @@
     {/if}
     {#if settings.shortcuts}
       <div class="body keyed">
-      <div class="basics"><span>{t("Start with the basics")}</span><button onclick={() => send({ do: "perform", title: "essentialShortcuts" })}>{t("Learn the Essential Shortcuts")}</button></div>
+      <div class="basics"><span>{t("Start with the basics")}</span><button onclick={() => send({ do: "perform", title: "essentialShortcuts" })}><Icon name="command" size={14} />{t("Learn the Essential Shortcuts")}</button></div>
       <div class="shortcuts">
         <div class="list">
           {#if settings.pinShortcuts}<div class="which" role="radiogroup" aria-label={t("Shortcut Type")}>
@@ -251,7 +251,7 @@
           </div>
         </div>
         <div class="detail">
-          <div class="caps">{#each big as cap}<span class={["cap", { dim: (row ?? pin) && !(row ?? pin)!.keys.length && !holding }]}>{#if cap === "☺"}<Smiley plays={alive} />{:else}{cap}{/if}</span>{/each}</div>
+          <div class="caps">{#each big as cap}<span class={["cap", { long: cap.length > 2, dim: (row ?? pin) && !(row ?? pin)!.keys.length && !holding }]}>{#if cap === "☺"}<Smiley plays={alive} />{:else}{cap}{/if}</span>{/each}</div>
           <h2 class={{ up: holding && !holding.length }}>{row?.name ?? pin?.name ?? (ofTabs ? t("Pinned Tabs & Favorites") : t("Custom Shortcuts"))}</h2>
           {#if ofTabs}
             {#if pin?.detail}<p>{pin.detail}</p>{/if}
@@ -402,7 +402,7 @@
   .keyed { display: flex; flex-direction: column; gap: 30px; overflow: hidden; }
   /* ShortcutsPane.basics. */
   .basics { display: flex; align-items: center; gap: 8px; flex: none; align-self: center; height: 36px; padding: 0 12px; border-radius: 6px; color: var(--dim); font-size: 13px; background: light-dark(rgb(0 0 0 / 0.14), rgb(255 255 255 / 0.14)); }
-  .basics button { height: 24px; padding: 0 10px; border-radius: 5.5px; color: #fff; font-weight: 500; background: var(--accent); }
+  .basics button { display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 5.5px; color: #fff; font-weight: 500; background: var(--accent); }
   .shortcuts { display: flex; flex: 1; gap: 16px; width: 100%; max-width: 684px; min-height: 0; margin-inline: auto; }
   .ends { display: flex; align-items: center; gap: 6px; }
   .ends .dots { display: grid; place-items: center; box-sizing: border-box; width: 24px; height: 24px; padding: 0; border-radius: 50%; background: light-dark(rgb(0 0 0 / 0.14), rgb(255 255 255 / 0.14)); box-shadow: none; }
@@ -411,7 +411,7 @@
   .ends .ticks [role=menu] button { padding-left: 9px; white-space: nowrap; }
   .ends .ticks [role=menu] button:disabled { opacity: 0.4; background: none; color: inherit; }
   .list { display: flex; flex-direction: column; flex: none; width: 340px; max-width: 60%; overflow: hidden; border-radius: 5.5px; background: light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.05)); box-shadow: inset 0 0 0 1px var(--line); }
-  .search { display: flex; align-items: center; gap: 8px; flex: none; height: 46px; padding: 0 14px; color: var(--dim); background: light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.08)); }
+  .search { display: flex; align-items: center; gap: 8px; flex: none; height: 46px; padding: 0 14px; color: var(--dim); background: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.08)); }
   .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: light-dark(#000, #fff); font: 13px var(--font); user-select: text; }
   .scroll { overflow-y: auto; }
   .which { display: flex; flex: none; margin: 10px; padding: 2px; border-radius: 6px; background: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.08)); }
@@ -424,7 +424,7 @@
   .scroll h3:first-child { margin-bottom: 10px; border-bottom: 1px solid var(--line); }
   .scroll h3:not(:first-child) { margin-top: 20px; }
   .line { position: relative; isolation: isolate; display: flex; align-items: center; height: 48px; padding-right: 24px; }
-  .line + .line::before { content: ""; position: absolute; top: 0; left: 14px; right: 14px; height: 1px; background: var(--line); }
+  .line + .line::before { content: ""; position: absolute; top: 0; left: 24px; right: 24px; height: 1px; background: var(--line); }
   .line.chosen::after { content: ""; position: absolute; z-index: -1; inset: 4px 8px; border-radius: 8px; background: var(--accent); opacity: 0.09; }
   .line.chosen.shared::after { opacity: 0.175; }
   .command { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; height: 100%; padding: 0 8px 0 24px; text-align: left; }
@@ -435,7 +435,10 @@
   .chip.on { color: var(--accent); background: rgb(255 255 255 / 0.8); box-shadow: inset 0 0 0 1px var(--accent); outline: 0; }
   .detail { display: flex; flex-direction: column; align-items: flex-start; flex: 1; min-width: 0; }
   .caps { display: flex; flex-wrap: wrap; gap: 6px; }
-  .cap { display: grid; place-items: center; min-width: 48px; height: 48px; padding: 0 8px 4px; border-radius: 11px; color: var(--accent); font-size: 15px; font-weight: 700; background: linear-gradient(#fff, #e9eefb); box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--accent) 45%, #fff), inset 0 -7px 0 color-mix(in srgb, var(--accent) 45%, #fff); }
+  /* [ShortcutKeyCap, ShortcutKeyCapColors] The accent's rim, and a cap from it 85 to 67 % of the way to white. */
+  .cap { position: relative; isolation: isolate; box-sizing: border-box; display: grid; place-items: center; min-width: 64px; height: 64px; padding: 0 10px 4px; border-radius: 12px; color: var(--accent); font-size: 30px; font-weight: 700; background: var(--accent); }
+  .cap::before { content: ""; position: absolute; z-index: -1; inset: 4px 4px 8px; border-radius: 9px; background: linear-gradient(color-mix(in srgb, #fff 85%, var(--accent)), color-mix(in srgb, #fff 67%, var(--accent))); }
+  .long { font-size: 20px; }
   .dim { opacity: 0.4; }
   h2 { margin: 22px 0 0; font-size: 14px; font-weight: 600; }
   h2.up { margin-top: 10px; }

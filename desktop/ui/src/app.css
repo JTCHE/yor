@@ -8,3 +8,14 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; } :not(.spinner), ::before, ::after { animation: none !important; } }
 /* A finger scrolls lists up and down; across, it goes from space to space (App's `finger`). */
 [data-pages], [data-pages] * { touch-action: pan-y; }
+
+/* [SidebarButtonPress] The fill under the glyph gives while the button is held, and the glyph is nearly opaque. */
+.presses { position: relative; isolation: isolate; }
+.presses::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; transition: background 0.15s, scale 0.15s ease-out; }
+.presses:hover::before { background: var(--hover); }
+.presses:active::before { scale: 0.93; }
+.presses:active { color: light-dark(rgb(0 0 0 / 0.92), rgb(255 255 255 / 0.92)); }
+.presses > svg { transition: translate 0.15s ease-out; }
+.presses.back:active > svg { translate: -2.8px 0; }
+.presses.forward:active > svg { translate: 2.8px 0; }
+.presses:disabled { pointer-events: none; }

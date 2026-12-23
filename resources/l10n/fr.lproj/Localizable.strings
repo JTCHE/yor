@@ -140,6 +140,7 @@
 
 /* DesktopAppMenu.swift */
 "New Tab" = "Nouvel onglet";
+"New Split" = "Nouvel écran partagé";
 "New Window" = "Nouvelle fenêtre";
 "New Incognito Window" = "Nouvelle fenêtre privée";
 "Library" = "Bibliothèque";
@@ -3169,6 +3170,7 @@
 "Bring tabs, spaces and more over from another browser." = "Reprendre les onglets, les espaces et le reste d’un autre navigateur.";
 "Let Claude, Codex, Cursor or another AI agent on this computer use Cra." = "Laisser Claude, Codex, Cursor ou un autre agent d’IA de cet ordinateur utiliser Cra.";
 "Delete history, cookies and cached files with Chrome’s dialog." = "Supprimer l’historique, les cookies et les fichiers en cache avec la page de Chromium.";
+"Open your own ad block filters, ready to type in." = "Ouvrir vos propres filtres de blocage, prêts à être modifiés.";
 "Choose the languages websites show their pages in, for this space’s profile." = "Choisir les langues dans lesquelles les sites affichent leurs pages, pour le profil de cet espace.";
 "Look for a newer version of Cra." = "Chercher une version plus récente de Cra.";
 "Start with the basics" = "Commencez par l’essentiel";

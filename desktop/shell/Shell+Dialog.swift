@@ -64,7 +64,7 @@ extension Shell {
         let count = { (id: UUID) in self.store.item(id)?.children.count ?? 0 }
         guard SpaceDeletion.asksFirst(pinned: count(space.pinnedContainerID), today: count(space.todayContainerID), favorites: count(space.favoritesContainerID),
                                       sharedFavorites: store.settings.sharedFavorites) else {
-            if store.deleteEmptySpace(space.id) { toast(L10n.tr("Space deleted! Use"), key: ("Ctrl+Z", L10n.tr("to undo."))) }
+            if store.deleteEmptySpace(space.id) { toast([L10n.tr("Space deleted! Use"), "Ctrl+Z", L10n.tr("to undo.")].joined(separator: " "), keys: "Ctrl+Z") }
             return
         }
         ask(.deleteSpace(space.title)) { [weak self] n, _ in if n == 0 { self?.store.deleteSpace(space.id) } }

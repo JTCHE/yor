@@ -7,6 +7,7 @@
   import BoostList from "./BoostList.svelte";
   import type { Command, LibraryAct, LibraryPage, LibraryRow, LibraryState, ShellState } from "./host";
   import EaselGrid from "./EaselGrid.svelte";
+  import BarGlyph from "./BarGlyph.svelte";
   import Icon from "./Icon.svelte";
   import { column, rail } from "./library";
   import Media from "./Media.svelte";
@@ -75,7 +76,7 @@
         <b class={{ gone: !col.labels }} style:top="{col.label - 0.5}px">{page.title}</b>
       </button>
     {/each}
-    <button class="back" data-control aria-label={t("Exit the Library")} {@attach tip(() => ({ text: t("Exit the Library"), keys: t("Esc") }))} onclick={() => act("leave")}><Icon name="back" line={1.6} /></button>
+    <button class="back" data-control aria-label={t("Exit the Library")} {@attach tip(() => ({ text: t("Exit the Library"), keys: t("Esc") }))} onclick={() => act("leave")}><BarGlyph name="back" size={16} /></button>
     <button class="back gift" data-control aria-label={t("Share Cra with a friend")} {@attach tip(() => ({ text: t("Share Cra with a friend") }))} onclick={() => send({ do: "shareCra", title: "open" })}><Icon name="gift" line={1.5} /></button>
   </div>
   <div class="page">

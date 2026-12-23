@@ -45,7 +45,7 @@ export function theWindow() {
     },
     items: (menu: Element) => [...menu.children].map((e) => {
       if (e.tagName === "HR") return "—";
-      const b = e.matches(".sub") ? e.querySelector("button")! : e, name = b.matches(".colours") ? "◉" : b.textContent!.trim();
+      const b = e.matches(".sub") ? e.querySelector("button")! : e, name = b.matches(".colours") ? "◉" : b.textContent!.slice(0, -(b.querySelector(".keys")?.textContent!.length ?? 0) || undefined).trim();
       return `${(b as HTMLButtonElement).disabled ? `(${name})` : name}${e.matches(".sub") ? " ▸" : ""}`;
     }),
     choose(...titles: string[]) {

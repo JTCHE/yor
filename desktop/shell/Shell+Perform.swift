@@ -38,6 +38,9 @@ extension Shell {
     /// What the sidebar's help shows keys for: a space of the dock, the Library, Close on the open tab, and the buttons at its top.
     var tipKeys: [String: String] {
         let ids = store.spaceOrder.indices.prefix(9).map { "space\($0 + 1)" } + ["openLibrary", "closeTab", "clearToday", "toggleSidebar", "goBack", "goForward", "reload"]
+            + ["newSpace", "newFolder", "newEasel", "newBoost", "addSplitView", "newTab"]
+            // The sidebar's and the address' menus.
+            + ["copyURL", "renameTab", "cast", "notifyMe", "duplicateTab", "unloadTab", "muteTab", "newGroupWithTab", "newTabInGroup", "flipSplitOrientation", "manageSpaces", "capturePage", "captureFullPage", "toggleToolbar"]
         return Dictionary(uniqueKeysWithValues: ids.compactMap { id in shortcut(id).map { (id, $0.display) } })
     }
 
@@ -97,7 +100,7 @@ extension Shell {
             try? await Task.sleep(for: .seconds(UseBothPresses.offerAfter))
             guard let self, self.useBoth.pageKept(action.id, pressedAt: pressedAt, now: ProcessInfo.processInfo.systemUptime,
                                                  offerTime: Self.toastTime) else { return }
-            self.toast("\(press.display) \(UseBothPresses.againText(L10n.lookup(action.name)))")
+            self.toast("\(press.display) \(UseBothPresses.againText(L10n.lookup(action.name)))", keys: press.display)
         }
     }
 

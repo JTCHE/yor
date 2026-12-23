@@ -93,7 +93,7 @@
   header.dark:hover { background: rgb(255 255 255 / 0.1); }
   .emoji { position: absolute; left: 18px; translate: -50% 0; font-size: 14.5px; }
   .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: text; }
-  .brush, .move, .more { position: absolute; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; color: var(--rowGlyph); }
+  .brush, .move, .more { position: absolute; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; color: var(--rowGlyph); }
   .brush { right: 4px; top: 4px; color: color-mix(in srgb, var(--ink) 30%, transparent); }
   .brush:hover { color: color-mix(in srgb, var(--ink) 82%, transparent); }
   .brush:hover, .move:hover, .more:hover { background: var(--hover); }

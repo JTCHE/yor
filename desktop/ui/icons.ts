@@ -43,7 +43,7 @@ export function picker() {
 }
 
 // Names the two sets have another word for.
-const words: Record<string, string> = { ellipsis: "dots-three", person: "user", bubble: "chat-circle", message: "chat-circle", doc: "file", document: "file", photo: "image", gearshape: "gear", bolt: "lightning", speaker: "speaker-high",
+const words: Record<string, string> = { ellipsis: "dots-three", cursorarrow: "cursor", person: "user", bubble: "chat-circle", message: "chat-circle", doc: "file", document: "file", photo: "image", gearshape: "gear", bolt: "lightning", speaker: "speaker-high",
   mic: "microphone", pawprint: "paw-print", checkmark: "check", xmark: "x", flame: "fire", cart: "shopping-cart", creditcard: "credit-card", video: "video-camera", figure: "person-simple", safari: "compass", character: "text-aa",
   iphone: "device-mobile", ipad: "device-tablet", applewatch: "watch", macbook: "laptop", music: "music-note", lightbulb: "lightbulb", location: "navigation-arrow", tray: "tray", wrench: "wrench", exclamationmark: "warning",
   questionmark: "question", externaldrive: "hard-drive", button: "square", app: "app-window", light: "lightbulb", die: "dice-five", fuelpump: "gas-pump", steeringwheel: "steering-wheel", suv: "car", convertible: "car", text: "text-align-left",

@@ -116,6 +116,7 @@ extension Shell {
         case "editPinned": return editPinnedURL(id)
         case "separateFavorite": return separateFavorite(id)
         case "removeFavorite" where store.isFavorite(id): store.removeFavorite(id)
+        case "separatePinned": return separatePinned(id)
         case "backToPinned" where item.tab != nil:
             store.selectTab(id)
             reset(id)
@@ -204,6 +205,15 @@ extension Shell {
             guard item.isFolder, store.settings.folderCards else { return false }
             store.setGroupColor(GroupColor.clicked(colour, own: item.groupColor), for: item.id)
         }
+        return true
+    }
+
+    /// MainWindowController.separatePinnedTab: the page it is on in a new tab of Today, and it goes back to its own, open.
+    private func separatePinned(_ id: UUID) -> Bool {
+        guard let tab = store.item(id)?.tab, store.isPinned(id), tab.liveItemURL == nil, tab.url != tab.savedURL else { return false }
+        _ = store.createTab(url: tab.url, title: tab.savedTitle, in: store.spaceID(ofItem: id), select: false, index: 0, window: window)
+        reset(id)
+        store.selectTab(id)
         return true
     }
 

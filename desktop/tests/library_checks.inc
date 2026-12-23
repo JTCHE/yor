@@ -69,7 +69,7 @@ void SpaceComesBack() {
   Expect(Send(R"({"do":"createSpace","title":"Empty","emoji":"🌵"})") && Has("\"title\":\"Empty\""), "an empty space");
   const std::string empty = Space();
   Expect(Perform("deleteSpace") && !Has("\"dialog\":{") && !Has("\"id\":\"" + empty + "\""), "goes without a question");
-  Expect(Has("\"text\":\"Space deleted! Use\"") && Has("\"key\":\"Ctrl+Z\"") && Has("\"after\":\"to undo.\""), "a notice says how to have it back");
+  Expect(Has("\"text\":\"Space deleted! Use Ctrl+Z to undo.\"") && Has("\"keys\":\"Ctrl+Z\""), "a notice says how to have it back");
   Expect(Key('Z', 1, 2) == 1 && Space() == empty && Has("\"title\":\"Empty\"") && Has("🌵"), "Ctrl+Z does");
   Expect(Perform("deleteSpace") && Space() != empty, "gone again");
   const std::string after = Tab("After");

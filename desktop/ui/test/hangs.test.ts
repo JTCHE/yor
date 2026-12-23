@@ -113,14 +113,14 @@ describe("the sidebar", () => {
     w.retell((s) => ({ ...s, back: true, tipKeys: { ...s.tipKeys, goBack: "Ctrl+[" } }));
     const now = document.querySelector<HTMLElement>("aside [aria-label=Back]")!;
     expect(back.isConnected).toBe(false);
-    expect(now.title).toBe("Back (Ctrl+[)");
+    expect(now.title).toBe("Go Back (Ctrl+[)");
     over(now);
     // The system shows nothing for a control without one.
     expect(now.hasAttribute("title")).toBe(false);
     wait(1600);
-    expect([bubble()!.querySelector("b")!.textContent, ...[...bubble()!.querySelectorAll("kbd")].map((k) => k.textContent)]).toEqual(["Back", "Ctrl", "["]);
+    expect([bubble()!.querySelector("b")!.textContent, ...[...bubble()!.querySelectorAll("kbd")].map((k) => k.textContent)]).toEqual(["Go Back", "Ctrl", "["]);
     over(document.querySelector("main")!);
-    expect(now.title).toBe("Back (Ctrl+[)");
+    expect(now.title).toBe("Go Back (Ctrl+[)");
     expect(bubble()).toBeNull();
   });
   it("in Settings too, though what is under it is quiet", () => {
