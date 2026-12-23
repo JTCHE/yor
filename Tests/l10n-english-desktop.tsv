@@ -172,3 +172,4 @@ desktop/shell/AgentsPipes.swift	Windows didn't say who is signed in.	the doctor 
 desktop/shell/Shell+Agents.swift	Yor	the app's name
 desktop/shell/Shell+Agents.swift	its window	a log line
 desktop/shell/Shell+Agents.swift	Default	a profile's folder
+desktop/shell/Shell+Page.swift	Esc	a key's name

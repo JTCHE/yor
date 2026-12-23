@@ -995,7 +995,7 @@ describe("the window", () => {
   });
   it("makes a space from the + menu", async () => {
     click("Create");
-    choose("New Space…");
+    choose("New Space");
     type("Travail", document.querySelector<HTMLInputElement>("form input")!);
     document.querySelector("form")!.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true }));
     flushSync();
@@ -1823,7 +1823,7 @@ describe("the window", () => {
     expect(document.querySelector("[role=menu]")).toBeNull();
   });
   it("New Boost is in the + menu and the open tab's, for a website", () => {
-    const boost = () => [...document.querySelectorAll<HTMLButtonElement>("[role=menuitem]")].find((b) => b.textContent!.trim() === "New Boost")!;
+    const boost = () => [...document.querySelectorAll<HTMLButtonElement>("[role=menuitem]")].find((b) => b.textContent!.trim().startsWith("New Boost"))!;
     click("Create");
     expect(boost().disabled).toBe(false);
     choose("New Boost");

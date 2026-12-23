@@ -258,7 +258,7 @@ void TornOff() {
 
 void Hung() {
   Expect(!Has("\"tabCards\":") && Send("{\"do\":\"setSetting\",\"title\":\"tabHoverCard\",\"url\":\"on\"}") && Has("\"tabCards\":true"), "a tab's card, with the setting");
-  Expect(Has("\"tipKeys\":{") && Has("\"closeTab\":\"Ctrl+W\"") && Has("\"openLibrary\":\"Ctrl+Shift+L\"") && Has("\"space1\":") && Has("\"clearToday\":\""), "the keys help shows");
+  Expect(Has("\"tipKeys\":{") && Has("\"closeTab\":\"Ctrl+W\"") && Has("\"newTab\":\"Ctrl+T\"") && Has("\"openLibrary\":\"Ctrl+Shift+L\"") && Has("\"space1\":") && Has("\"clearToday\":\""), "the keys help shows");
   Expect(!Has("\"swipeOff\":") && Send("{\"do\":\"setSetting\",\"title\":\"swipeBetweenSpaces\",\"url\":\"off\"}") && Has("\"swipeOff\":true"), "no swipe between spaces");
 }
 

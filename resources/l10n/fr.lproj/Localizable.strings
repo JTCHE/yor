@@ -140,6 +140,7 @@
 
 /* DesktopAppMenu.swift */
 "New Tab" = "Nouvel onglet";
+"New Split" = "Nouvel écran partagé";
 "New Window" = "Nouvelle fenêtre";
 "New Incognito Window" = "Nouvelle fenêtre privée";
 "Library" = "Bibliothèque";

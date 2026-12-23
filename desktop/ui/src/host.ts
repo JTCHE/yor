@@ -37,7 +37,7 @@ export interface Row {
 export interface LiveMenuRow { title: string; action?: string; name?: string; value?: string; id?: string; on?: boolean; off?: boolean; note?: boolean; under?: LiveMenuRow[][] }
 export interface Palette {
   dark: boolean; ground: string; grain?: { texture: string; opacity: number; blend: "multiply" | "screen" | "hard-light" }; /** Where the desktop shows through [DesktopGlass]. */ glass?: { blurred: string; sharp?: string; resting: string }; ink: string; secondaryInk: string; hover: string; selected: string; separator: string; pill: string;
-  pillHover: string; address: string; placeholder: string; sectionTitle: string; clear: string; rowGlyph: string; rowClose: string; badge: string; emptyCard: string; tipFill: string; tipEdge: string; tipTitle: string; tipCap: string; tipGlyph: string; tipCapEdge: string; addFill: string; addInk: string; railLines: string; railInside: string; folderTint: string; folderFill: string; folderBack: string; floatingDark: boolean;
+  pillHover: string; address: string; placeholder: string; sectionTitle: string; /** [ArcMenuTones] the + menu's, light or dark as the window. */ menu?: { fill: string; hover: string; separator: string; shortcut: string; disabled: string; ink: string }; /** [ToastTones] */ toast?: { fill: string; top: string; bottom: string; ink: string }; clear: string; rowGlyph: string; rowClose: string; badge: string; emptyCard: string; tipFill: string; tipEdge: string; tipTitle: string; tipCap: string; tipGlyph: string; tipCapEdge: string; addFill: string; addInk: string; railLines: string; railInside: string; folderTint: string; folderFill: string; folderBack: string; floatingDark: boolean;
 }
 /** SpaceIcon: `symbol` is an SF Symbol's name, `image` a PNG in base64, `tinted` in the theme's ink. */
 export interface IconOf { emoji: string; symbol?: string; image?: string; tinted?: boolean }
@@ -291,7 +291,7 @@ export interface ShellState {
   sidePanel?: SidePanelState;
   extensionLook?: { popover?: boolean; headerAbove?: boolean; x?: number; y?: number };
   home?: HomeState;
-  bar?: Bar; toast?: { n: number; text: string; tab?: string; updates?: boolean; /** Its Save button is for this picture. */ saves?: number }; capture?: CaptureState; /** A new number: a capture was taken, and is heard. */ shutter?: number; portrait?: PortraitState; /** Share… lists what to do with a link. */ shares?: string; renaming?: string; makingSpace: boolean; settings?: SettingsState; importing?: ImportState; dialog?: DialogState; switcher?: SwitcherState; theme?: ThemeEditorState; permission?: PermissionState; downloads: { progress?: number; rows?: Download[]; flight?: DownloadFlight; renamed?: DownloadRenamed }; player?: PlayerState;
+  bar?: Bar; toast?: { n: number; text: string; tab?: string; updates?: boolean; /** Its Save button is for this picture. */ saves?: number; /** The key in its text, drawn as a cap. */ keys?: string; /** A button shows the tab. */ show?: boolean }; capture?: CaptureState; /** A new number: a capture was taken, and is heard. */ shutter?: number; portrait?: PortraitState; /** Share… lists what to do with a link. */ shares?: string; renaming?: string; makingSpace: boolean; settings?: SettingsState; importing?: ImportState; dialog?: DialogState; switcher?: SwitcherState; theme?: ThemeEditorState; permission?: PermissionState; downloads: { progress?: number; rows?: Download[]; flight?: DownloadFlight; renamed?: DownloadRenamed }; player?: PlayerState;
   /** SVG, by live folder plugin. */
   pluginIcons?: Record<string, string>;
   profiles?: Profile[]; profileDialog?: ProfileDialogState;
@@ -336,6 +336,8 @@ export interface ShellState {
   tabCards?: boolean;
   /** The keys help shows, by command: "space1", "openLibrary", "closeTab". */
   tipKeys?: Record<string, string>;
+  /** The open tab's split takes no more. */
+  splitFull?: boolean;
   /** The tooltip with keys that shows (CraCore's DesktopTip): the modifiers held, its shortcut typed, another key pressed. */
   tip?: { keys: string; held: number; fired?: boolean; gone?: boolean };
   picks?: PicksState;
@@ -484,6 +486,8 @@ export interface ReaderChoice { id: string; title: string; on: boolean; dot?: st
 export interface ReaderLook { ink: string; dark: boolean; menu?: { fonts: ReaderChoice[]; widths: ReaderChoice[]; themes: ReaderChoice[]; size: string; shrinks: boolean; grows: boolean } }
 export type Command =
   | { do: "texts" }
+  /** The pointer keeps a toast that does something. */
+  | { do: "toastHeld"; on: boolean }
   /** A Peek's card is `at`, pulled `x` to the side and `y` times its size. */
   | { do: "peekTug"; x: number; y: number; at: number[][] }
   /** The interface draws see-through over a dark glass or a pale one; its parts that are glass over the page (glass.cc). */

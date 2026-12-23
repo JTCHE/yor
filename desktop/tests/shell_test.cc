@@ -12,6 +12,7 @@ using useconds_t = double;
 #include <unistd.h>
 #endif
 
+#include <chrono>
 #include <cstdio>
 #include <ctime>
 #include <filesystem>
@@ -19,6 +20,7 @@ using useconds_t = double;
 #include <fstream>
 #include <map>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "../include/cra_shell.h"
@@ -1201,6 +1203,9 @@ void Split() {
   Expect(!Send(R"({"do":"paneDrop","id":")" + three + R"("})"), "nothing lands outside");
   Expect(Send(R"({"do":"paneDrag","id":")" + three + R"(","x":1000,"y":300})") && Send(R"({"do":"paneDrop","id":")" + three + R"("})") &&
              In("today", "3 Tabs") && Selected() == three && !Has("\"region\":{"), "dropped, it is a pane");
+  Expect(!Has("\"splitFull\":true") && Send(R"({"do":"openLinkInSplit","url":"https://split.test/full","id":")" + three + R"("})") && In("today", "4 Tabs") && Has("\"splitFull\":true"),
+         "with four it is full, for the + menu's New Split");
+  Expect(Send(R"({"do":"perform","title":"closeSplitPane"})") && In("today", "3 Tabs") && !Has("\"splitFull\":true") && Send(R"({"do":"selectTab","id":")" + three + R"("})"), "and with three again not");
   Expect(Send(R"({"do":"perform","title":"separateFromSplit"})") && In("today", "2 Tabs") && In("today", "Three"), "and a tab again");
 
   // On a row's middle, and out through its menu.
@@ -2056,6 +2061,9 @@ void Player() {
   Until([&] { return !Token("pauseMedia", song).empty(); }, "asks each page");
   Expect(AnswerTo("pauseMedia", song, "{\\\"session\\\":true,\\\"paused\\\":1,\\\"resisted\\\":0}") && page("pageAudible", song, ",\"on\":false"), "which pauses");
   Until([] { return Has("Paused 1 Tab"); }, "and a toast says how many");
+  Expect(Send("{\"do\":\"toastHeld\",\"on\":true}") && Has("Paused 1 Tab"), "which the pointer on it keeps");
+  std::this_thread::sleep_for(std::chrono::milliseconds(5200));
+  Expect(Send("{\"do\":\"toastHeld\",\"on\":false}") && Has("Paused 1 Tab"), "past its time");
   // Player with artwork: what the page plays is read, and only then.
   const auto set = [](const char* row, const char* to) { return Send(std::string("{\"do\":\"setSetting\",\"title\":\"") + row + "\",\"url\":\"" + to + "\"}"); };
   Expect(page("pageAudible", song, ",\"on\":true") && page("pageMedia", song, ",\"state\":\"suspended\",\"on\":true") && page("pageMedia", song, ",\"state\":\"active\",\"on\":true") && Has("\"player\":{") && !Has("\"island\"") && !told("mediaSession.metadata"), "Arc's card reads nothing");

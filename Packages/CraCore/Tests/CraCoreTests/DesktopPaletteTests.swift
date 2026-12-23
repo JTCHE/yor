@@ -27,6 +27,26 @@ import Testing
         #expect(DesktopPalette(theme: theme(["#F25E6B"]), systemDark: false, forcedDark: true).tipFill == night.tipFill)
     }
 
+    /// ShinyToast.colors: the shown half's colours, whichever the window's appearance.
+    @Test func aMessageOverThePageHasTheMacsColours() {
+        for colors in [["#F8D558"], ["#102030", "#304050"]] {
+            let tones = ToastTones(colors: colors), toast = DesktopPalette(theme: theme(colors), systemDark: false).toast
+            #expect(toast.fill == DesktopPalette.css(tones.fill).dropLast() + " / 0.8)")
+            #expect(toast.ink == (tones.dark ? "rgb(255 255 255)" : "rgb(0 0 0)"))
+            #expect(toast.top == (tones.dark ? "rgb(0 0 0 / 0.2)" : "rgb(255 255 255 / 0.4)"))
+            #expect(toast.bottom == (tones.dark ? "rgb(0 0 0 / 0.4)" : "rgb(255 255 255 / 0.2)"))
+        }
+    }
+
+    /// SidebarView.creationMenuColors: in the window's appearance, whatever the theme's is (#822).
+    @Test func thePlusMenuFollowsTheWindowNotTheTheme() {
+        for dark in [false, true] {
+            let tones = ArcMenuTones(theme: theme(["#F25E6B"]), dark: dark), menu = DesktopPalette(theme: theme(["#F25E6B"]), systemDark: dark).menu
+            #expect([menu.fill, menu.hover, menu.separator, menu.shortcut, menu.disabled] == [tones.fill, tones.hover, tones.separator, tones.shortcut, tones.disabled].map(DesktopPalette.css))
+            #expect(menu.ink == (dark ? "rgb(255 255 255)" : "rgb(0 0 0)"))
+        }
+    }
+
     @Test func anIncognitoWindowsEmptyCardIsNeverLight() {
         let light = theme(["#F8D558"])
         #expect(DesktopPalette(theme: light, systemDark: false, incognito: true).emptyCard

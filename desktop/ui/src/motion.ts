@@ -61,6 +61,17 @@ export function bounce(node: HTMLElement): void {
   node.animate(Array.from({ length: steps + 1 }, (_, i) => ({ scale: i === steps ? 1 : 0.9 + 0.1 * springAt([119, 21.8, 0], (i / steps) * (ms / 1000)) })), { duration: ms });
 }
 
+/** [ShinyToast.springIn] from 0.4 of its size, a frame or two after it is asked for. */
+export function pop(_: Element): TransitionConfig {
+  if (!moves()) return { duration: 150, css: (t) => `opacity: ${t}` };
+  const ms = 450;
+  return { delay: 30, duration: ms, easing: (t) => t, css: (t) => `scale: ${t >= 1 ? 1 : 0.4 + 0.6 * springAt([440, 28, 0], (t * ms) / 1000)}` };
+}
+/** And going: back to 0.4 while it fades. */
+export const shrink = (_: Element): TransitionConfig => ({ duration: moves() ? 80 : 0, easing: bezier(0.25, 0.1, 0.25, 1), css: (t) => `scale: ${0.4 + 0.6 * t}; opacity: ${t}` });
+/** [ShinyToast.pulse] */
+export const pulse = (node: HTMLElement) => node.animate([{ scale: 1, easing: "ease-out" }, { scale: 1.044, offset: 0.2, easing: "ease-in-out" }, { scale: 1 }], { duration: 210 });
+
 const drawnAt = (node: Element) => { const m = getComputedStyle(node).transform; return m && m !== "none" ? new DOMMatrixReadOnly(m).m41 : undefined; };
 
 /** As far as it goes to be out of the window, past the side it is on. */

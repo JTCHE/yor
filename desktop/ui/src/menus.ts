@@ -1,5 +1,6 @@
 // The sidebar's menus, in the Mac's order and words (SidebarMenus.swift). What isn't here yet has no row.
 import { t } from "./l10n";
+import type { CreateMarkName } from "./CreateMark.svelte";
 import type { IconName } from "./Icon.svelte";
 import type { AppMenuRow, Command, Download, IconOf, LiveMenuRow, PaneMenuRow, PaneState, Row, ShellState, Space, Swatch, Tile, TileMenuRow } from "./host";
 
@@ -237,9 +238,13 @@ function openRow(space: Space, rows: Row[] = [...space.favorites, ...space.pinne
   return undefined;
 }
 
-export const createMenu = (space: Space, alone = false): MenuItem[] => [
-  ...(alone ? [] : [{ title: t("New Space…"), run: { do: "perform", title: "newSpace" } } as MenuItem]), { title: t("New Folder"), run: act(space.id, "newFolder") },
-  { title: t("New Easel"), run: { do: "perform", title: "newEasel" } },
-  { title: t("New Boost"), off: !/^https?:/.test(openRow(space)?.url ?? ""), run: { do: "perform", title: "newBoost" } },
-  { title: t("New Tab…"), run: { do: "perform", title: "newTab" } },
+/** A row of the + menu [SidebarView.toggleCreationMenu]; `id` is its command. */
+export interface Making { id: string; title: string; mark: CreateMarkName; off?: boolean }
+export const createMenu = (space: Space, shell: Pick<ShellState, "standalone" | "cards" | "splitFull">): Making[] => [
+  { id: "newSpace", title: t("New Space"), mark: "space", off: shell.standalone },
+  { id: "newFolder", title: shell.cards ? t("New Group") : t("New Folder"), mark: shell.cards ? "group" : "folder", off: !!shell.cards && shell.standalone },
+  { id: "newEasel", title: t("New Easel"), mark: "easel" },
+  { id: "newBoost", title: t("New Boost"), mark: "boost", off: !/^https?:/.test(openRow(space)?.url ?? "") },
+  { id: "addSplitView", title: t("New Split"), mark: "split", off: !space.selectedTab || shell.splitFull },
+  { id: "newTab", title: t("New Tab"), mark: "tab" },
 ];

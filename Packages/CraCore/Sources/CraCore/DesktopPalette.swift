@@ -30,6 +30,16 @@ public struct DesktopPalette: Codable, Equatable, Sendable {
     public var placeholder: String
     /// The space's name over its rows.
     public var sectionTitle: String
+    /// A message over the page (`ToastTones`): its colour before the white under it, the sheen on it and its words.
+    public struct Toast: Codable, Equatable, Sendable {
+        public var fill, top, bottom, ink: String
+    }
+    public var toast: Toast
+    /// The + menu (`ArcMenuTones`), light or dark with the window and not the theme.
+    public struct Menu: Codable, Equatable, Sendable {
+        public var fill, hover, separator, shortcut, disabled, ink: String
+    }
+    public var menu: Menu
     /// "Clear" on the line above Today.
     public var clear: String
     /// A row's speaker and its ✕.
@@ -71,6 +81,11 @@ public struct DesktopPalette: Codable, Equatable, Sendable {
         let tip = TooltipTones(theme: theme, darkAppearance: shownDark)
         (tipFill, tipEdge, tipTitle) = (Self.css(tip.fill), Self.css(tip.fill.mixed(with: .white, 0.1)), Self.css(tip.title))
         (tipCap, tipGlyph, tipCapEdge) = (Self.css(tip.badge), Self.css(tip.ink), Self.css(tip.badge.mixed(with: tip.ink, 0.5)))
+        let arc = ArcMenuTones(theme: theme, dark: shownDark)
+        menu = Menu(fill: Self.css(arc.fill), hover: Self.css(arc.hover), separator: Self.css(arc.separator), shortcut: Self.css(arc.shortcut), disabled: Self.css(arc.disabled), ink: Self.css(arc.ink))
+        let told = ToastTones(colors: theme.colors), sheen = told.dark ? "0 0 0" : "255 255 255"
+        toast = Toast(fill: Self.css(told.fill).replacingOccurrences(of: ")", with: " / \(ToastTones.fillOpacity))"),
+                      top: "rgb(\(sheen) / \(told.sheenTop))", bottom: "rgb(\(sheen) / \(told.sheenBottom))", ink: Self.css(told.text))
         let shown = Ground(theme: theme, dark: dark, lightMaterial: lightMaterial, systemDark: systemDark, arcGround: arcGround, translucent: translucent)
         glass = shown.glass(theme, dark: dark, lightMaterial: lightMaterial, systemDark: systemDark, translucent: translucent, fades: fades)
         ground = translucent ? glass?.resting ?? shown.css : shown.css
