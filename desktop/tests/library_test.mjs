@@ -5,6 +5,7 @@ import { page, pages, picture, quit, real, site, sleep, start, test, until } fro
 pages["/one"] = "<title>First page</title><body style='background:#cde'><h1>One</h1>";
 pages["/two"] = "<title>Second page</title><body style='background:#edc'><h1>Two</h1>";
 pages["/get"] = "<title>Get</title><a id=a download='notes.txt' href='data:text/plain,hello'>Get</a>";
+pages["/fetch"] = "<title>Fetch</title><a id=a download='more.txt' href='data:text/plain,more'>Get</a>";
 
 test("library_test", async () => {
   const ui = await start("--window-size=1200,820");
@@ -53,7 +54,14 @@ test("library_test", async () => {
   await sleep(400);
   picture("archive");
   await ui.eval(`${shelf}.querySelector(".row .open").click()`);
-  await until("a click restores it", () => ui.eval(`!!document.querySelector("output button")`));
+  await until("a click previews it, as a Peek", () => ui.eval(`!!document.querySelector(".peek, [data-peek]")`));
+  await sleep(700);
+  picture("previewed");
+  await real("tap Control_L+w");
+  await until("which closes", () => ui.eval(`!document.querySelector(".peek, [data-peek]")`));
+  if (!(await ui.eval(`!!${shelf}`))) { await real("tap Control_L+Shift_L+l"); await still(); }
+  await ui.eval(`${shelf}.querySelector(".row .act[aria-label=Restore]").click()`);
+  await until("its arrow restores it", () => ui.eval(`!!document.querySelector("output button")`));
   await sleep(300);
   picture("restored");
   await ui.eval(`document.querySelector("output button").click()`);
@@ -79,5 +87,13 @@ test("library_test", async () => {
   picture("from-hidden");
   await real("tap Escape");
   await until("and it is hidden again", () => ui.eval(`!document.querySelector("aside")`));
+
+  // A download with nowhere to land gets a Library button over the page's corner (#2320).
+  const again = await open("/fetch");
+  await again.eval("document.getElementById('a').click()");
+  await until("a button comes in for the download", () => ui.eval(`!!document.querySelector(".landing .badge")`));
+  await sleep(300);
+  picture("landing");
+  await until("and leaves", () => ui.eval(`!document.querySelector(".landing")`));
   await quit();
 });

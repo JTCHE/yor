@@ -71,7 +71,7 @@ extension Shell {
         let cards = everywhere ? store.recentCardsInAllSpaces(limit: .max) : store.recentCards(in: store.focusedSpaceID, limit: .max)
         return cards.filter { card in
             card.panes.contains {
-                RecentTabOrder.listsPane(selected: $0 == store.selectedTabID, pinned: store.isPinned($0), loaded: hasPage($0),
+                RecentTabOrder.listsPane(selected: $0 == store.selectedTabID, pinned: store.isPinned($0), loaded: store.hasPage($0),
                                          closedWithCmdW: store.favoritesClosedWithCmdW.contains($0), closing: closing.contains($0))
             }
         }.prefix(Switcher.maxItems).map(\.opens)

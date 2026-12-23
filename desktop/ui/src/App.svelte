@@ -746,7 +746,7 @@
   .loose { position: absolute; z-index: 1; top: 3px; display: flex; gap: 4px; }
   .loose button { display: grid; place-items: center; width: 32px; height: 26px; border-radius: 7px; color: var(--secondary); transition: background 0.15s; }
   .loose button:hover { background: var(--hover); }
-  .loose img { margin: -1px 0; }
+  .loose button > :global(img) { margin: -1px 0; }
   main { position: relative; flex: 1; min-width: 0; margin: var(--pageTop) var(--contentInset) var(--contentInset) 0; border-radius: var(--contentCornerRadius); box-shadow: 0 2px 6px rgb(0 0 0 / 0.25); }
   main.alone { margin-left: var(--contentInset); }
   .right main { order: 1; margin-inline: var(--contentInset) 0; }
