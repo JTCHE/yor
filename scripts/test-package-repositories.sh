@@ -1,8 +1,9 @@
 #!/bin/bash
-# test-package-repositories.sh <older version> <its folder> <newer version> <its folder> [debian] [ubuntu] [fedora] [opensuse]: the
+# test-package-repositories.sh <older version> <its folder> <newer version> <its folder> [debian] [debian12] [ubuntu] [ubuntu22] [fedora] [opensuse]: the
 # repositories of scripts/package-repositories.sh, made of two published releases downloaded already and signed with a key made for the
 # run, served by their own Dockerfile. In a container of each distribution: Yor installed by apt, dnf or zypper, updated to the newer
-# release, and refused when the lists or the package aren't those signed. A second server stands for GitHub; GITHUB=1: GitHub itself.
+# release, and refused when the lists or the package aren't those signed. A second server stands for GitHub; GITHUB=1: GitHub itself, without the
+# refusals.
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 [ $# -ge 4 ] || { sed -n '2,5p' "$0" >&2; exit 2; }
@@ -50,7 +51,9 @@ inside() { podman exec "$POD-$1" bash -euo pipefail -c "$2"; }
 for each in "$@"; do
   case "$each" in
     debian) image=debian:trixie-slim kind=apt ;;
+    debian12) image=debian:bookworm-slim kind=apt ;;
     ubuntu) image=ubuntu:24.04 kind=apt ;;
+    ubuntu22) image=ubuntu:22.04 kind=apt ;;
     fedora) image=fedora:latest kind=dnf ;;
     opensuse) image=opensuse/tumbleweed:latest kind=zypper ;;
     *) fail "no $each" ;;
@@ -62,10 +65,10 @@ for each in "$@"; do
       update='apt-get update -q 2>&1 && DEBIAN_FRONTEND=noninteractive apt-get upgrade -yq 2>&1'
       installed='dpkg-query -W -f "\${Version}" yor-browser' remove='apt-get purge -yq yor-browser && apt-get clean' ;;
     dnf) add='curl -fsSo /etc/yum.repos.d/yor.repo http://localhost:8080/rpm/yor.repo'
-      install='dnf install -y yor-browser 2>&1' update='dnf upgrade --refresh -y yor-browser 2>&1'
+      install='dnf install --refresh -y yor-browser 2>&1' update='dnf upgrade --refresh -y yor-browser 2>&1'
       installed='rpm -q --qf "%{VERSION}" yor-browser' remove='dnf remove -y yor-browser && dnf clean all' ;;
     zypper) add='curl -fsSo /etc/zypp/repos.d/yor.repo http://localhost:8080/rpm/yor.repo'
-      install='zypper --non-interactive --gpg-auto-import-keys install -y yor-browser 2>&1' update='zypper --non-interactive refresh 2>&1 && zypper --non-interactive update -y yor-browser 2>&1'
+      install='zypper --non-interactive --gpg-auto-import-keys refresh --force 2>&1 && zypper --non-interactive install -y yor-browser 2>&1' update='zypper --non-interactive refresh 2>&1 && zypper --non-interactive update -y yor-browser 2>&1'
       installed='rpm -q --qf "%{VERSION}" yor-browser' remove='zypper --non-interactive remove yor-browser && zypper clean --all' ;;
   esac
   must() { inside "$each" "$1" > "$WORK/log" 2>&1 || { tail -40 "$WORK/log"; fail "$each: $2"; }; }
@@ -80,6 +83,7 @@ for each in "$@"; do
   # The program is what the release has.
   must '[ "$(cat /opt/yor/yor/version)" = '"$NEW"' ] && ! ldd /opt/yor/yor-browser | grep "not found"' "the installed files"
   echo "ok: $each installs $OLD, then updates to $NEW"
+  [ -z "${GITHUB:-}" ] || { podman rm -f -t 0 "$POD-$each" > /dev/null; continue; }
   must "$remove" "does not remove"
   serve "$WORK/new" "$WORK/tampered"
   if inside "$each" "$install" > "$WORK/log" 2>&1 || inside "$each" "$installed" 2>/dev/null | grep -q "^[0-9]"; then tail -20 "$WORK/log"; fail "$each installed a package that isn't the signed list's"; fi

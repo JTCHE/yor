@@ -6,6 +6,7 @@ PackageLocale: en-US
 Publisher: The Yor Authors
 PublisherUrl: https://yorbrowser.com
 PublisherSupportUrl: https://github.com/yorbrowser/yor/issues
+PrivacyUrl: https://yorbrowser.com/privacy
 PackageName: Yor
 PackageUrl: https://yorbrowser.com
 License: MIT

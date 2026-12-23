@@ -111,7 +111,7 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
     }
     for each in folder appImage package deb; do mkdir "$test_dir/update-$each"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/update-$each/settings.json"; done
     updates package good 0.1.0-alpha.2 package /nowhere
-    # Our .deb, on a computer whose apt has our repository: told as well, and nothing more. Switched off, it is Yor's to update.
+    # Our .deb, on a computer whose apt has our repository: told as well, and nothing more. Switched off, Yor updates it itself.
     mkdir -p "$test_dir/computer/etc/apt/sources.list.d" "$test_dir/computer/var/lib/dpkg/info" "$test_dir/packaged/yor"
     touch "$test_dir/computer/var/lib/dpkg/info/yor-browser.list" "$test_dir/packaged/yor/install-package.sh"
     repository() {  # <Enabled> <what>
