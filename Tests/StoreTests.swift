@@ -270,6 +270,7 @@ enum StoreTests {
             { supersededSavesReleaseTheirSnapshots() },
             { lazyJSONStoreEvaluatesOnlyWhenTimerFires() },
             { savesWithinAWindowJoinTheFirst() },
+            { changesThatKeepComingAreSaved() },
             { unchangedSavesLeaveTheFileAlone() },
             { browsingWritesHistoryOncePerWindow() },
             { closedTabsDoNotRewriteTheArchive() },
@@ -11868,6 +11869,23 @@ enum StoreTests {
         owner = nil
         store.flush()
         expect(store.load(or: { Snapshot() }).version == 2, "a discarded owner leaves the last good file alone")
+    }
+
+    /// A page whose title ticks: each change starts the save's delay over, and it is written all the same.
+    private static func changesThatKeepComingAreSaved() {
+        let store = JSONStore<[Int]>("ticks-\(UUID().uuidString).json")
+        defer { store.remove(); waitForPersistenceWrites() }
+        var value = 0, made = 0
+        let end = Date().addingTimeInterval(0.8)
+        while Date() < end {
+            value += 1
+            store.save(delay: 0.3, atMost: 0.5) { made += 1; return [value] }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+        }
+        waitForPersistenceWrites()
+        expect(made == 1 && !store.load(or: { [] }).isEmpty, "written once though the changes never stopped (\(made))")
+        store.flush()
+        expect(store.load(or: { [] }) == [value], "and the last one reaches the disk")
     }
 
     /// `saveWithin`: changes that keep coming join the wait the first one started, and never put the write off.
