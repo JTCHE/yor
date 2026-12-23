@@ -244,6 +244,15 @@ EDITS = mac_patches.edits() + glass_edits.edits() + [
      "void BrowserView::Activate() {\n"
      "  if (BrowserWindowInterface* front = cra_desktop::g_front ? cra_desktop::g_front(browser_.get()) : nullptr) {\n"
      "    GetBrowserViewForBrowser(front)->Activate();\n    return;\n  }\n"),
+    # Chrome shows the window it opened a link in: a link of the History page would bring out the one kept for another profile.
+    (FRAME + "browser_view.cc", "void BrowserView::Show() {\n",
+     "void BrowserView::Show() {\n"
+     "  if (BrowserWindowInterface* front = cra_desktop::g_front ? cra_desktop::g_front(browser_.get()) : nullptr) {\n"
+     "    GetBrowserViewForBrowser(front)->Show();\n    return;\n  }\n"),
+    (FRAME + "browser_view.cc", "void BrowserView::ShowInactive() {\n",
+     "void BrowserView::ShowInactive() {\n"
+     "  if (BrowserWindowInterface* front = cra_desktop::g_front ? cra_desktop::g_front(browser_.get()) : nullptr) {\n"
+     "    GetBrowserViewForBrowser(front)->ShowInactive();\n    return;\n  }\n"),
     # Cra's windows: where each was, and their pages go to another as one closes.
     (FRAME + "browser_view.cc", "  chrome::GetSavedWindowBoundsAndShowState(browser_.get(), bounds, show_state);\n",
      "  chrome::GetSavedWindowBoundsAndShowState(browser_.get(), bounds, show_state);\n"

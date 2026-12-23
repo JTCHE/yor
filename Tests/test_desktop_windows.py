@@ -238,6 +238,12 @@ class MacPatches(unittest.TestCase):
         self.assertIn("border-radius: 12px", (ROOT / "desktop/ui/src/SiteControls.svelte").read_text())
         self.assertRegex(text, r'extension_popup\.cc", .*set_use_round_corners\(true\);.*set_corner_radius\(12\);')
 
+    def test_chrome_never_shows_the_window_kept_for_another_profile(self):
+        """A link of the History page asks Chrome for its window: Yor's comes to the front in its place."""
+        text = (ROOT / "engine/chromium/apply-desktop.py").read_text(encoding="utf-8")
+        for method in ("Activate", "Show", "ShowInactive"):
+            self.assertRegex(text, rf'"void BrowserView::{method}\(\) {{\\n"\s+"  if \(BrowserWindowInterface\* front = [^\n]+\n\s+"    GetBrowserViewForBrowser\(front\)->{method}\(\);\\n    return;')
+
 
 if __name__ == "__main__":
     unittest.main()
