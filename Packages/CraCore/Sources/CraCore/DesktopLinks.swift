@@ -9,6 +9,8 @@ public enum DesktopLinks {
     public static let releases = repository + "/releases"
     /// Share Yor with a Friend: the site's page for those who leave Arc, as the Mac's.
     public static let share = site + "/move-from-arc"
+    /// What leaves the computer: the command bar's "here".
+    public static let privacy = repository + "#privacy"
     public static let cra = "https://crabrowser.app"
     public static let discord = "https://discord.gg/dT5fgt6yVk"
     /// Gifts to whoever makes Yor: the site's page, and the two places it leads to.

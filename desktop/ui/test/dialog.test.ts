@@ -12,3 +12,21 @@ it("has the space's name in bold, and keeps from asking again", () => {
   w.fire(card.querySelector(".accent")!, "click");
   expect(w.last("dialog")).toEqual({ do: "dialog", n: 0, on: true });
 });
+
+it("hides what is typed where it is a secret", () => {
+  const ask = (secret?: boolean) => w.retell((s) => ({ ...s, dialog: { title: "Kagi Private Session Link", message: "", lines: [], icon: "none", input: "", secret, requiresInput: true, held: false, spacing: [38.5, 16, 18, 30], width: 450, outset: 10.5, buttons: [] } }));
+  const field = () => document.querySelector<HTMLInputElement>("[role=alertdialog] input")!;
+  ask(true);
+  expect(field().type).toBe("password");
+  ask();
+  expect(field().type).toBe("text");
+});
+
+it("Kagi's key is beside the engine, and presses alone", () => {
+  w.tell({ do: "openSettings", title: "profiles" });
+  w.retell((s) => ({ ...s, settings: { ...s.settings!, sections: [{ rows: [{ id: "searchEngine", title: "Search engine", detail: "", value: "kagi.com", options: [{ value: "kagi.com", title: "Kagi" }], key: { value: "kagiLink", title: "Add a Kagi private session link…", on: false } }] }] } }));
+  const key = document.querySelector<HTMLElement>("[data-row=searchEngine] .key")!;
+  expect([key.title, key.closest("label")]).toEqual(["Add a Kagi private session link…", null]);
+  key.click();
+  expect(w.last("setSetting")).toEqual({ do: "setSetting", title: "kagiLink", url: "" });
+});

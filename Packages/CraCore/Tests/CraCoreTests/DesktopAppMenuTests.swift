@@ -7,13 +7,16 @@ import Testing
     }
 
     @Test func theAppsOwnCommandsAreInItsMenu() {
-        #expect(DesktopAppMenu.groups.map { $0.map { $0.title ?? $0.action } } == [["New Tab", "New Window", "New Incognito Window"], ["Library", "Extensions", "Settings…"], ["shareCra", "importData", "connectAgent", "checkForUpdates"],
+        #expect(DesktopAppMenu.groups.map { $0.map { $0.title ?? $0.action } } == [["New Tab", "New Window", "New Incognito Window"], ["Library", "Extensions", "Settings…"], ["shareCra", "setDefaultBrowser", "clearBrowsingData", "importData", "connectAgent", "checkForUpdates"],
                                                                          ["File", "Edit", "View", "Spaces", "Tabs", "Archive", "Window", "Help"], ["Quit Cra"]])
     }
 
     @Test func theMacsMenusAreUnderIt() {
         #expect(menu("File") == FileMenu.sections && menu("Tabs") == TabsMenu.sections)
-        #expect(menu("Edit") == [["copyURL", "copyURLMarkdown", "copyURLQuote", "pasteAndGo"], ["Find"]])
+        #expect(menu("Edit") == [["Undo", "Redo"], ["Cut", "Copy", "copyURL", "copyURLMarkdown", "copyURLQuote", "pasteAndGo", "Paste", "Paste and Match Style", "Delete", "Select All"], ["Find"]])
+        #expect(menu("Extensions") == [["Add Extension…", "Manage Extensions…"]])
+        #expect(menu("Window").dropFirst().first == ["openLibrary", "viewDownloads", "viewEasels", "viewMedia", "viewBoosts"])
+        #expect(menu("Help").last == ["About Cra"])
         #expect(menu("Window").first == ["stayOnTop", "Minimize Window", "Zoom"])
         #expect(menu("Help").first?.prefix(3) == ["essentialShortcuts", "Cra Help", "Release Notes"])
     }
@@ -21,7 +24,7 @@ import Testing
     @Test func whatTheAppDoesNotHaveIsLeftOutWithItsMenu() {
         let shown = DesktopAppMenu.shown { ["newTab", "print", "viewSource"].contains($0) }
         #expect(menu("File", shown) == [["newTab"], ["print"]])
-        #expect(menu("Edit", shown).isEmpty && !shown.joined().contains { $0.title == "Edit" || $0.title == "Library" })
+        #expect(menu("Edit", shown).first == ["Undo", "Redo"] && !shown.joined().contains { $0.title == "Library" })
         #expect(menu("View", shown).first == ["Appearance"] && menu("View", shown).dropFirst() == [["Developer"], ["Enter Full Screen"]])
         #expect(shown.last?.first?.action == DesktopAppMenu.quit)
     }

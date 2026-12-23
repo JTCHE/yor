@@ -88,6 +88,13 @@ void PageCommands() {
   orders.clear();
   Expect(Key('V', kCtrl | kAlt, kBefore) == 1 && orders.find("\"do\":\"readClipboard\"") != std::string::npos && orders.find("\"n\":1") != std::string::npos, "Paste and Go reads the clipboard");
   Expect(Key('V', kCtrl | kAlt | 16, kBefore) == 0 && Key('V', kCtrl | kAlt | 16, kAfter) == 1, "but a page's own field has the keys first");
+  // The engine answers each.
+  Clipboard("", false); Clipboard("", false);
+  orders.clear();
+  Expect(Send(R"({"do":"newTabPaste","on":true})") && Ordered("readClipboard") && Clipboard("https://row.test/a", false) && Has(R"("newTabPaste":{"text":"https://row.test/a","title":"Paste and Go"})"), "Ctrl over New Tab says what is on the clipboard");
+  Expect(Send(R"({"do":"newTabPaste","on":false})") && !Has("\"newTabPaste\":") && !Send(R"({"do":"newTabPaste"})"), "until it is let go");
+  Expect(Send(R"({"do":"newTabPaste","on":true})") && Clipboard("crab  row", false) && Has(R"("text":"crab row","title":"Paste and Search")") && !Has("https://row.test/a") && Send(R"({"do":"newTabPaste"})") && Clipboard("https://row.test/b", false) && Has("https://row.test/b") && !Has("\"newTabPaste\":"), "and a click opens it");
+  Expect(Perform("closeTab"), "put away");
   orders.clear();
   Expect(Clipboard("https://pasted.test/a\\n", false) && Has("https://pasted.test/a\""), "an address opens as a new tab");
   Expect(Clipboard("crab cakes", false) && (Has("crab%20cakes") || Has("crab+cakes")), "other words are searched");
@@ -233,4 +240,17 @@ void Commands() {
   Expect(Perform("editURL") && !Has("\"over\":") && Send(R"({"do":"barClose"})"), "Ctrl+L's is still in the middle");
   Expect(set("editAddressInPlace", "off") && Has("\"reloadMenu\":[[{\"action\":\"reload\"") && Has("Clear Cookies and Refresh"), "Refresh's menu");
   Expect(Send(R"({"do":"closeTab","id":")" + typed + "\"}"), "closed");
+}
+
+// Settings ▸ Profiles: the private session link beside Kagi.
+void KagiLink() {
+  const auto kagi = [&](const std::string& pasted, int n) { return Send(R"({"do":"setSetting","title":"kagiLink","url":""})") && Has("\"secret\":true") && Send(R"({"do":"dialog","n":)" + std::to_string(n) + R"(,"title":")" + pasted + "\"}"); };
+  Expect(Send(R"({"do":"openSettings","title":"profiles"})"), "Settings");
+  Expect(!Has("\"kagiLink\"") && !Send(R"({"do":"setSetting","title":"kagiLink","url":""})"), "only Kagi has a session link");
+  Expect(Send(R"({"do":"searchEngines","on":false,"back":true,"title":"kagi.com","engines":[{"id":1,"name":"Kagi","keyword":"kagi.com","url":"https://kagi.com/search?q={searchTerms}","suggest":"","icon":"","prepopulated":0,"replaceable":true,"active":1,"starter":0,"guid":"k"}]})") && Has(R"("key":{"on":false,"title":"Add a Kagi private session link…","value":"kagiLink"})"), "a key beside it");
+  Expect(kagi("https://example.org/?token=abcdefgh1234", 0) && Has("That isn't a Kagi session link") && Send(R"({"do":"dialog","n":0})"), "another address isn't one");
+  Expect(kagi("https://kagi.com/search?token=abcdefgh1234", 0) && Has("••••1234") && !Has("abcdefgh1234"), "the link is kept, and shows its end alone");
+  Expect(Send(R"({"do":"clipboard","text":"crab cakes","on":false})") && Has("token=abcdefgh1234&q=crab") && Send(R"({"do":"perform","title":"closeTab"})"), "searches carry it");
+  Expect(kagi("", 2) && !Has("••••1234") && Has("Add a Kagi private session link"), "and it is taken off");
+  Expect(Send(R"({"do":"closeSettings"})"), "and closes");
 }

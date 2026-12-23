@@ -1,4 +1,5 @@
 import { flushSync, mount, unmount } from "svelte";
+import { inkOf } from "../src/extensionIcons.svelte";
 import { afterEach, describe, expect, it } from "vitest";
 import Address from "../src/Address.svelte";
 import CommandBar from "../src/CommandBar.svelte";
@@ -34,6 +35,32 @@ describe("the ⋯ menu", () => {
     expect(under(3)[1]).toMatchObject({ off: true });
     expect(under(4)[0]!.run).toEqual({ do: "openTab", url: "https://help.test/" });
     expect((items.at(-1) as { run: Command }).run).toEqual({ do: "quit" });
+  });
+  it("runs an extension with its icon, pins it, and edits the page", () => {
+    const items = appMenu({ appMenu: [[{ title: "Extensions", under: [[{ action: "run", title: "Buoy", extension: "b", icon: "AAAA" }, { action: "run", title: "Coral", extension: "c" }],
+      [{ title: "Pin Extensions…", under: [[{ action: "pin", title: "Buoy", extension: "b", on: true }]] }]] }, { action: "undo", title: "Undo" }, { action: "about", title: "About Yor" }]] } as unknown as ShellState) as any[];
+    expect(items[0].under[0]).toEqual({ title: "Buoy", space: { emoji: "", image: "AAAA" }, run: { do: "extensionAct", title: "run", url: "b" } });
+    expect(items[0].under[1]).toMatchObject({ glyph: "puzzle" });
+    expect(items[0].under[3].under[0]).toEqual({ title: "Buoy", space: { emoji: "", image: "AAAA" }, on: true, run: { do: "extensionAct", title: "pin", url: "b" } });
+    expect(items.slice(1).map((i) => i.run)).toEqual([{ do: "menuAct", title: "undo" }, { do: "menuAct", title: "about" }]);
+  });
+});
+
+describe("Toolbar Icons", () => {
+  it("offers its own, one ink, a symbol or a picture", () => {
+    const choices = (action: string, title: string, on?: boolean) => ({ action, title, extension: "b", ...(on ? { on } : {}) });
+    const items = appMenu({ appMenu: [[{ title: "Toolbar Icons", symbols: ["key", "star"], under: [[{ title: "Buoy", extension: "b", under: [[choices("icon:original", "Original Icon"), choices("icon:monochrome", "Monochrome", true)],
+      [{ title: "Symbol", extension: "b", symbol: "star", on: true }, choices("icon:choose", "Choose Image…")]] }]] }]] } as unknown as ShellState) as any[];
+    const [original, mono, , symbol, choose] = items[0].under[0].under;
+    expect([original.run, mono.on]).toEqual([{ do: "extensionAct", title: "icon:original", url: "b" }, true]);
+    expect(symbol.under.map((s: any) => [s.title, s.space.symbol, !!s.on, s.run.title])).toEqual([["key", "key", false, "icon:symbol:key"], ["star", "star", true, "icon:symbol:star"]]);
+    expect([!!choose.pick, choose.run]).toEqual([true, undefined]);
+  });
+  it("keeps what stands out from a plate, the dark on nothing, and a plain shape whole", () => {
+    const dot = (r: number, g: number, b: number, a = 255) => [r, g, b, a], many = (n: number, d: number[]) => Array.from({ length: n }, () => d).flat();
+    expect([...inkOf([...many(8, dot(20, 60, 200)), ...many(2, dot(255, 255, 255))])]).toEqual([...many(8, [0]), 255, 255]);
+    expect([...inkOf([...many(2, dot(0, 0, 0)), ...many(2, dot(255, 255, 255)), ...many(2, dot(255, 0, 0)), ...many(2, dot(0, 0, 0, 0))])]).toEqual([255, 255, 0, 0, 255, 255, 0, 0]);
+    expect([...inkOf([...many(4, dot(255, 255, 255)), ...many(4, dot(0, 0, 0, 0))])]).toEqual([255, 255, 255, 255, 0, 0, 0, 0]);
   });
 });
 
@@ -139,6 +166,27 @@ describe("the address edited in place", () => {
     show(PaneBar, { pane: pane({ focused: true }), shell: shell({ reloadMenu: [[{ action: "reload", title: "Reload", keys: "Ctrl+R", on: true }], [{ action: "clearCookies", title: "Clear Cookies and Refresh" }]] }), width: 900, several: false, icons: {}, open: (i: MenuItem[]) => (items = i) });
     by("Reload").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
     expect(items).toMatchObject([{ title: "Reload", on: true, run: { do: "perform", title: "reload" } }, "line", { title: "Clear Cookies and Refresh" }]);
+  });
+  it("the bar's address has its own menu, from the shell", () => {
+    let items: MenuItem[] = [];
+    const addressMenu = [[{ action: "copyURL", title: "Copy URL", keys: "Ctrl+Shift+C" }], [{ action: "fullURL", title: "Show Full URL" }, { action: "autoHide", title: "Automatically Hide Toolbar", on: true }]];
+    show(PaneBar, { pane: pane({ focused: true, addressMenu }), shell: shell(), width: 900, several: false, icons: {}, open: (i: MenuItem[]) => (items = i) });
+    by("Address").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    expect(items).toEqual([{ title: "Copy URL", keys: "Ctrl+Shift+C", run: { do: "paneAct", id: "p1", title: "copyURL" } }, "line", { title: "Show Full URL", run: { do: "paneAct", id: "p1", title: "fullURL" } },
+      { title: "Automatically Hide Toolbar", on: true, run: { do: "paneAct", id: "p1", title: "autoHide" } }]);
+  });
+  it("the command bar says what it asks the search engine, until told not to", () => {
+    const bar = (notice: Bar["notice"]) => ({ placeholder: "", query: "", push: { version: 1, text: "", selected: false }, previewVersion: 0, selected: 0, rows: [], places: 1, selection: "#000", fieldSelection: "#000", notice }) as Bar;
+    show(CommandBar, { bar: bar({ badge: "rgb(1 2 3)" }) });
+    expect(document.querySelector(".notice")).toBeNull();
+    by("Search suggestions").click();
+    expect(sent).toEqual([{ do: "barNotice", title: "show" }]);
+    void unmount(shown!);
+    show(CommandBar, { bar: bar({ fill: "rgb(48 47 99)", outline: "rgb(99 98 174)" }) });
+    expect(document.querySelector(".notice p")!.textContent).toBe("We talk to your search engine to help us suggest results.Learn more about your data on Yor here.");
+    press("here"); press("Search Settings…"); press("Dismiss");
+    expect(sent).toEqual(["learnMore", "settings", "dismiss"].map((title) => ({ do: "barNotice", title })));
+    expect(document.querySelector("[aria-label='Search suggestions']")).toBeNull();
   });
   it("the command bar hangs from the address it was opened on", () => {
     const at = document.createElement("div");

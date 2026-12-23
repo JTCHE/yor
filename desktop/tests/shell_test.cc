@@ -228,6 +228,10 @@ void CommandBar() {
   Expect(Send("{\"do\":\"barQuery\",\"title\":\"import\"}") && Has("\"title\":\"Import from Another Browser…\""), "the import, by its name");
   Expect(state.find("\"action\":\"importData\"", state.find("\"appMenu\":")) != std::string::npos, "and in the menu of the ⋯ button");
   Expect(Send("{\"do\":\"barQuery\",\"title\":\"easel\"}") && Has("\"title\":\"New Easel\""), "and New Easel");
+  const auto notice = [](const char* what) { return Send(std::string(R"({"do":"barNotice","title":")") + what + "\"}"); };
+  Expect(Has("\"notice\":{\"badge\":") && notice("show") && Has("\"notice\":{\"fill\":") && !notice("show"), "the (i) says what the search engine is asked");
+  Expect(notice("settings") && Has("\"page\":\"profiles\"") && !Has("\"bar\":{") && Send("{\"do\":\"closeSettings\"}"), "and where to change it");
+  Expect(Key('T', kCtrl, kBefore) == 1 && notice("show") && notice("dismiss") && !Has("\"notice\":{"), "and never again once dismissed");
   Expect(Send("{\"do\":\"barQuery\",\"title\":\"example.org/typed\"}") && Send("{\"do\":\"barReturn\"}"), "an address, and Return");
   Expect(!Has("\"bar\":{") && Has("\"url\":\"https://example.org/typed\"") , "opens it and closes the bar");
   Expect(Send("{\"do\":\"perform\",\"title\":\"editURL\"}") && Has("\"text\":\"https://example.org/typed\""), "Ctrl+L has the address");
@@ -451,6 +455,7 @@ void Settings() {
   Expect(!Send("{\"do\":\"setSetting\",\"title\":\"searchEngine\",\"url\":\"altavista\"}"), "of those there are");
   Profiles(engines);
   Expect(Send("{\"do\":\"openSettings\",\"title\":\"shortcuts\"}") && Has("\"Ctrl+Shift+T\""), "Shortcuts lists this keyboard's keys");
+  Expect(Has("\"detail\":\"Bring back the tab you closed last.\""), "and says what each command does");
   Expect(Send("{\"do\":\"setShortcut\",\"title\":\"pinTab\",\"n\":81,\"x\":3}") && Has("\"Ctrl+Alt+Q\""), "one is recorded");
   Expect(!Send("{\"do\":\"setShortcut\",\"title\":\"pinTab\",\"n\":81,\"x\":0}"), "not a key that types");
   Expect(!Has("\"conflict\":") && Send("{\"do\":\"setShortcut\",\"title\":\"muteTab\",\"n\":81,\"x\":3}") && Has("Ctrl+Alt+Q is already in use by \u201c"), "one another command has says whose it is");
@@ -716,8 +721,8 @@ void Boosts() {
 }
 
 void SiteControls() {
-  Expect(Send(R"({"do":"extensions","extensions":[{"id":"b","name":"Buoy","icon":"AAAA","options":false,"fromWebStore":true},{"id":"a","name":"Anchor","options":true,"fromWebStore":false}]})") && !Has("Buoy"), "extensions wait for the Site Control Center");
-  Expect(Send(R"({"do":"siteControls","on":true})") && state.find("Anchor") < state.find("Buoy"), "which lists them by name");
+  Expect(Send(R"({"do":"extensions","extensions":[{"id":"b","name":"Buoy","icon":"AAAA","options":false,"fromWebStore":true},{"id":"a","name":"Anchor","options":true,"fromWebStore":false}]})") && !Has("\"siteControls\""), "extensions wait for the Site Control Center");
+  Expect(Send(R"({"do":"siteControls","on":true})") && state.find("Anchor", state.find("\"siteControls\"")) < state.find("Buoy", state.find("\"siteControls\"")), "which lists them by name");
   Expect(Send(R"({"do":"extensionAct","title":"pin","url":"b"})") && state.find("\"name\":\"Buoy\"") < state.find("\"name\":\"Anchor\""), "the pinned first");
   orders.clear();
   Expect(Send(R"({"do":"extensionAct","title":"run","url":"a"})") && orders == R"({"run":{"do":"runExtension","text":"a"}})" && !Has("siteControls"), "a click runs one");
@@ -732,6 +737,12 @@ void SiteControls() {
   const std::string tab = Selected();
   Expect(Send(R"({"do":"pageChanged","id":")" + tab + R"(","on":true,"x":0,"y":0})") && Send(R"({"do":"siteControls","on":true})") && Has("\"secure\":true"), "a page's connection is secure");
   Expect(Send(R"({"do":"pageChanged","id":")" + tab + R"(","on":true,"x":1,"y":0})") && Has("\"secure\":false"), "or not");
+  const auto bars = [&](const char* row) { return Send(R"({"do":"paneAct","id":")" + tab + R"(","title":")" + row + "\"}"); };
+  const auto placed = [](const char* to) { return Send(std::string(R"({"do":"setSetting","title":"addressBarPlacement","url":")") + to + "\"}"); };
+  Expect(placed("toolbar"), "with its bar over the page");
+  Expect(Has(R"({"action":"autoHide","title":"Automatically Hide Toolbar"})") && bars("autoHide") && Has(R"({"action":"autoHide","on":true,"title":"Automatically Hide Toolbar"})") && bars("autoHide"), "its address's menu hides the bar by itself");
+  Expect(Has("\"title\":\"Show Full URL\"") && bars("fullURL") && Has("\"title\":\"Hide Full URL\"") && bars("fullURL") && Has("\"title\":\"Show Full URL\""), "and shows it whole");
+  Expect(placed("sidebar"), "and back in the sidebar");
   Expect(Send(R"({"do":"siteAct","title":"allSiteSettings"})") && Has("\"peek\":{") && Has("chrome://settings/content/siteDetails?site="), "its settings open over the page");
   Expect(Send(R"({"do":"perform","title":"closeTab"})") && !Has("\"peek\":{") && Selected() == tab && Send(R"({"do":"siteControls","on":true})"), "which stays");
   Expect(Send(R"({"do":"siteAct","title":"clearCookies"})") && orders.find("Storage.clearDataForOrigin") != std::string::npos && orders.find("https://") != std::string::npos, "clears the site's cookies");
@@ -740,7 +751,7 @@ void SiteControls() {
   const auto bar = [](const char* to) { return Send(std::string(R"({"do":"setSetting","title":"addressBarPlacement","url":")") + to + "\"}"); };
   Expect(NewWindow(false) == 2 && !Has("\"selectedTab\":\""), "a window with no tab");
   Expect(Send(R"({"do":"extensions","extensions":[{"id":"b","name":"Buoy","icon":"AAAA","options":false,"fromWebStore":true},{"id":"a","name":"Anchor","options":true,"fromWebStore":false}]})") && bar("sidebar") && !Has("\"loosePins\":["), "its address in the sidebar, as the extensions");
-  Expect(bar("toolbar") && Has("\"loosePins\":[") && Has("\"name\":\"Buoy\"") && !Has("Anchor"), "above the page, the pinned are at the window's top");
+  Expect(bar("toolbar") && Has("\"loosePins\":[") && Has("\"name\":\"Buoy\"") && !Has("\"name\":\"Anchor\""), "above the page, the pinned are at the window's top");
   cra_shell_window_closed(window.c_str());
   Turn(first);
   Expect(bar("sidebar"), "as it was");
@@ -2406,6 +2417,7 @@ int main(int argc, char** argv) {
       Addresses();
       Commands();
       OwnAddresses();
+      KagiLink();
     } else if (mode == "reading") {
       Reading();
       Follow();

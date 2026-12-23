@@ -18,6 +18,8 @@ public struct DesktopDialog: Equatable, Sendable {
     /// What an empty field shows.
     public var placeholder: String?
     public var requiresInput: Bool
+    /// What is typed isn't shown.
+    public var secret: Bool?
     /// A second field under it, with their labels: a site's name and address. Then nothing typed is fine.
     public var address: Address?
     public struct Address: Encodable, Equatable, Sendable {
@@ -114,6 +116,11 @@ public struct DesktopDialog: Equatable, Sendable {
         .init(title: TabRenameDialog.title, actions: TabRenameDialog.actions, icon: .none, input: name, top: 54.5, inputSpacing: 24, buttonSpacing: 21.5)
     }
 
+    /// SidebarMenus.picked: the header made of the picked tabs.
+    public static var newHeader: DesktopDialog {
+        .init(title: L10n.tr("New Tab Header"), actions: [DialogAction(L10n.tr("Create")), .cancel], input: "", placeholder: L10n.tr("Header name"), requiresInput: true)
+    }
+
     /// A download's Rename…: its name without its ending, which stays.
     public static func renameFile(_ name: String) -> DesktopDialog {
         .init(title: L10n.tr("Rename “\(name)”"), actions: TabRenameDialog.actions, icon: .none, input: (name as NSString).deletingPathExtension, requiresInput: true,
@@ -170,6 +177,19 @@ public struct DesktopDialog: Equatable, Sendable {
         return dialog
     }
 
+    /// SearchEnginePicker.askForKagiLink; its third button is there once a link is.
+    public static func kagiLink(_ token: String?) -> DesktopDialog {
+        var dialog = DesktopDialog(title: L10n.tr("Kagi Private Session Link"),
+                                   message: L10n.tr("Paste the private session link from Kagi's Account settings. Searches from this profile, its incognito spaces included, then use your Kagi account without signing in. Anyone with the link can search as you."),
+                                   actions: [DialogAction(L10n.tr("Save")), .cancel] + (token == nil ? [] : [DialogAction(L10n.tr("Remove"), role: .secondary)]), icon: .none, input: "",
+                                   placeholder: token.map { L10n.tr("Set (\(KagiSessionLink.masked($0)))") } ?? "https://kagi.com/search?token=…", requiresInput: true, buttonSpacing: 30)
+        dialog.secret = true
+        return dialog
+    }
+    public static var notKagiLink: DesktopDialog {
+        .init(title: L10n.tr("That isn't a Kagi session link"), message: L10n.tr("Copy the private session link from kagi.com ▸ Settings ▸ Account and paste it whole."))
+    }
+
     /// ProfilesPane.rename.
     public static func renameProfile(_ name: String) -> DesktopDialog {
         .init(title: L10n.tr("Rename your Profile"), message: L10n.tr("This won’t affect the names of any of the Spaces associated with this Profile."),
@@ -221,6 +241,7 @@ public struct DesktopDialog: Equatable, Sendable {
         public var input: String?
         public var placeholder: String?
         public var requiresInput: Bool
+        public var secret: Bool?
         public var address: Address?
         public var held: Bool
         public var spacing: [Double]
@@ -236,7 +257,7 @@ public struct DesktopDialog: Equatable, Sendable {
     public func look(held: Bool) -> Look {
         let leading = actions.leadingOrder
         return Look(title: title, message: message, heading: heading, lines: lines.map { .init(line: $0.line, details: $0.details) }, icon: icon, picture: picture,
-                    input: input, placeholder: placeholder, requiresInput: requiresInput, address: address, held: held, spacing: [top, messageSpacing, inputSpacing, buttonSpacing], width: width, outset: buttonOutset, inset: inset, suppression: suppression, strong: strong,
+                    input: input, placeholder: placeholder, requiresInput: requiresInput, secret: secret, address: address, held: held, spacing: [top, messageSpacing, inputSpacing, buttonSpacing], width: width, outset: buttonOutset, inset: inset, suppression: suppression, strong: strong,
                     buttons: (leading + actions.trailingOrder).map { n in
             let button = actions.buttons[n]
             let style = switch button.role {

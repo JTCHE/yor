@@ -117,6 +117,7 @@ extension Shell {
                 for other in shared.windows.values where other !== self { other.extensions.pins = extensions.pins }
                 return true
             }
+            if action.hasPrefix(DesktopExtensionIcon.action) { return change(iconOf: id, action, picture: command.path) }
             siteControls = false
             switch action {
             case "run": order("runExtension", text: id)

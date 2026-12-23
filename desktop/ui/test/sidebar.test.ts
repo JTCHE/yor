@@ -1,3 +1,4 @@
+import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { ShellState } from "../src/host";
 import { renameWindow } from "../src/hand.svelte";
@@ -126,6 +127,25 @@ describe("a click on a row", () => {
     expect(w.last("closeTab")).toEqual({ do: "closeTab", id: "b" });
     x("Shut").click();
     expect(w.last("act")).toEqual({ do: "act", id: "f", title: "closeInSight" });
+  });
+});
+
+describe("the New Tab row", () => {
+  const w = theWindow();
+  it("offers the clipboard while Ctrl is held over it", () => {
+    const row = () => document.querySelector<HTMLElement>("section:not([inert]) .new")!, over = (type: string, ctrlKey: boolean) => { row().dispatchEvent(new PointerEvent(type, { ctrlKey, bubbles: true })); flushSync(); };
+    // `retell` makes the window anew.
+    const tell = w.retell((s) => s);
+    over("pointerenter", false);
+    expect(w.last("newTabPaste")).toBeUndefined();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Control", ctrlKey: true }));
+    expect(w.last("newTabPaste")).toEqual({ do: "newTabPaste", on: true });
+    tell({ ...w.now, newTabPaste: { title: "Paste and Go", text: "https://row.test/" } });
+    expect(row().textContent).toBe("Paste and Gohttps://row.test/");
+    row().dispatchEvent(new MouseEvent("click", { ctrlKey: true, bubbles: true }));
+    expect(w.last("newTabPaste")).toEqual({ do: "newTabPaste" });
+    over("pointerleave", true);
+    expect(w.last("newTabPaste")).toEqual({ do: "newTabPaste", on: false });
   });
 });
 

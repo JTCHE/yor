@@ -85,7 +85,7 @@ extension Shell {
 
     var profileSections: [DesktopSettings.Section] {
         let kept = shared.kept[chosenFolder]
-        return DesktopProfiles.sections(store.settings, .init(id: chosenProfile, engines: engineChoice, languages: kept?.languages ?? [], checksSpelling: kept?.checksSpelling ?? true,
+        return DesktopProfiles.sections(store.settings, .init(id: chosenProfile, engines: engineChoice, key: kagiKey, languages: kept?.languages ?? [], checksSpelling: kept?.checksSpelling ?? true,
                                                               hasSpace: !store.spaces(usingProfile: chosenProfile).isEmpty,
                                                               folder: store.settings.downloadLocation(profileID: chosenProfile).folder(or: DownloadsFolder.current)))
     }
@@ -128,6 +128,7 @@ extension Shell {
         let profile = chosenProfile, folder = chosenFolder
         switch id {
         case "searchEngine": return pickEngine(value)
+        case "kagiLink": return askForKagiLink()
         case "searchSettings", "languages":
             guard let url = DesktopProfiles.page(id), id != "languages" || !store.spaces(usingProfile: profile).isEmpty else { return false }
             settingsPage = nil

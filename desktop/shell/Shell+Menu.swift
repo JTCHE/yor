@@ -88,6 +88,7 @@ extension Shell {
         case "rename": renaming = space.id
         case "newFolder": renaming = store.newFolder(inSpace: space.id)?.id
         case "clearToday": store.clearToday(space.id, playing: audible)
+        case "closeFavoritesCard": store.dismissFavoritesEmptyState(space.favoritesContainerID)
         case "togglePinned": store.togglePinnedCollapsed(space.id)
         case "delete":
             guard store.orderedSpaces.count > 1 else { return false }

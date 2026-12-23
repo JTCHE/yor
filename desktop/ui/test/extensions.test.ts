@@ -88,6 +88,12 @@ describe("An extension's popup and side panel", () => {
   const w = theWindow();
   const panel = { key: "window", name: "Buoy", width: 360, pages: 300 };
   it("a pinned extension says where its button is, then runs", () => {
+    w.retell((s) => ({ ...s, panes: undefined, extensionIcons: { b: { symbol: "star" } }, loosePins: [{ id: "b", name: "Buoy", icon: "AAAA", pinned: true, ringed: false, menu: [] }] }));
+    expect([!!document.querySelector(".loose svg"), document.querySelector(".loose img")]).toEqual([true, null]);
+    w.retell((s) => ({ ...s, extensionIcons: { b: { image: "BBBB" } } }));
+    expect(document.querySelector<HTMLImageElement>(".loose img")!.src).toContain("BBBB");
+    w.retell((s) => ({ ...s, extensionIcons: undefined }));
+    expect(document.querySelector<HTMLImageElement>(".loose img")!.width).toBe(28);
     w.retell((s) => ({ ...s, panes: undefined, loosePins: [{ id: "b", name: "Buoy", pinned: true, ringed: false, menu: [] }] }));
     w.sent.length = 0;
     w.fire(document.querySelector(".loose button")!, "click");

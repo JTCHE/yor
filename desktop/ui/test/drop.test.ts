@@ -51,6 +51,31 @@ describe("the sidebar", () => {
       expect(w.last("moveItem")).toEqual({ do: "moveItem", id: expect.any(String), url: today(), n: expect.any(Number), ...("ctrlKey" in held || "altKey" in held ? { on: true } : {}) });
     }
   });
+  it("says where the favorites go while there are none, and takes the first", () => {
+    const card = () => document.querySelector<HTMLElement>("section:not([inert]) .card"), space = () => w.now.spaces[0]!;
+    const tell = (favoritesCard?: boolean) => w.retell((s) => ({ ...s, spaces: s.spaces.map((x, i) => (i ? x : { ...x, favorites: [], favoritesCard })) }));
+    tell(true);
+    expect(card()!.textContent).toContain("Drag to add Favorites");
+    card()!.querySelector("button")!.click(); flushSync();
+    expect(w.last("act")).toEqual({ do: "act", id: space().id, title: "closeFavoritesCard" });
+    w.fire(w.row(color), "dragstart", {}, { dataTransfer: carrying({}) });
+    expect([card()!.classList.contains("dragging"), !!card()!.querySelector("button")]).toEqual([true, false]);
+    w.fire(card()!, "dragover", {}, { dataTransfer: carrying({}) });
+    expect(card()!.classList.contains("over")).toBe(true);
+    w.fire(card()!, "drop", {}, { dataTransfer: carrying({}) });
+    expect(w.last("moveItem")).toMatchObject({ url: space().favoritesList, n: 0 });
+    // Closed, it comes back for a tab over the space's name, not for a folder.
+    tell();
+    expect(card()).toBeNull();
+    const name = document.querySelector("section:not([inert]) h1")!;
+    for (const [title, back] of [["Launch", false], [color, true]] as const) {
+      w.fire(w.row(title), "dragstart", {}, { dataTransfer: carrying({}) });
+      w.fire(name, "dragover", {}, { dataTransfer: carrying({}) });
+      expect(!!card(), title).toBe(back);
+      w.fire(w.row(title), "dragend", {}, { dataTransfer: carrying({}) });
+    }
+    expect(card()).toBeNull();
+  });
   it("takes a tab of another window", () => {
     const id = w.now.spaces[1]!.today[0]!.id, data = carrying({ [`application/x-cra-row.${id.toLowerCase()}`]: "", "text/uri-list": "https://a.example/" });
     // The demo's ids are not all in capitals, as the shell's are.

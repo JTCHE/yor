@@ -166,6 +166,25 @@ describe("Settings ▸ Design", () => {
     as({});
     expect(icon().classList.contains("folder")).toBe(true);
   });
+  it("offers a folder emoji with More folder icons, and its place", () => {
+    const [folder] = w.now.spaces[0]!.pinned.filter((r) => r.folder);
+    const as = (look: object) => w.retell((s) => ({ ...s, spaces: s.spaces.map((sp) => ({ ...sp, pinned: sp.pinned.map((r) => (r.id === folder!.id ? { ...r, look } : r)) })) }) as ShellState);
+    as({});
+    w.menu(w.row(folder!.title));
+    w.choose("Change Icon…");
+    expect([!!document.querySelector(".popover .look"), !!document.querySelector(".popover .tabs")]).toEqual([false, false]);
+    document.querySelector(".popover")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); flushSync();
+    as({ replaces: false });
+    w.menu(w.row(folder!.title));
+    w.choose("Change Icon…");
+    const picker = document.querySelector(".popover.group")!, place = () => [...picker.querySelectorAll<HTMLElement>(".look [role=radio]")];
+    expect([...picker.querySelectorAll(".top [role=radio]")].map((b) => b.textContent)).toEqual(["Emoji", "Icon"]);
+    expect(place().map((b) => [b.textContent, b.getAttribute("aria-checked")])).toEqual([["Inside Folder", "true"], ["Replace Folder", "false"]]);
+    place()[1]!.click(); flushSync();
+    expect([w.last("tintIcon"), !!document.querySelector(".popover")]).toEqual([{ do: "tintIcon", id: folder!.id, on: true }, true]);
+    picker.querySelector<HTMLElement>("[data-emoji]")!.click(); flushSync();
+    expect(w.last("setIcon")).toEqual({ do: "setIcon", id: folder!.id, title: `emoji:${picker.querySelector("[data-emoji]")!.getAttribute("data-emoji")}` });
+  });
   it("has the page's profile in a Little Window's address, and its menu", () => {
     const little = { id: "P", url: "http://a.test/", card: false, host: "a.test", insecure: true, space: "Space", chevron: false, tones: { light: false }, extensions: [], extensionsOpen: false };
     const tell = w.retell((s) => ({ ...s, little }) as unknown as ShellState);

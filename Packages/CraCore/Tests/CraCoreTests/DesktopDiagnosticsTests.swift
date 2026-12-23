@@ -19,7 +19,7 @@ import Testing
     }
 
     @Test func troubleshootingIsTheMacs() {
-        let help = DesktopAppMenu.groups.joined().first { $0.title == "Help" }?.under.last?.first
+        let help = DesktopAppMenu.groups.joined().first { $0.title == "Help" }?.under.joined().first { $0.title == "Troubleshooting" }
         #expect(help?.title == "Troubleshooting" && help?.under.map { $0.map(\.action) } == [["exportDiagnostics"], ["taskManager", "revealData", "copyAppInfo"]])
     }
 

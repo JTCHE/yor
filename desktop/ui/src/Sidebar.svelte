@@ -17,6 +17,7 @@
   import type { Command, Download, Row, ShellState, Space } from "./host";
   import { clickFavorite, clickHeader, hand } from "./hand.svelte";
   import { tip } from "./hangs";
+  import FavoritesCard from "./FavoritesCard.svelte";
   import Icon from "./Icon.svelte";
   import Navigation from "./Navigation.svelte";
   import Player from "./Player.svelte";
@@ -38,6 +39,7 @@
   import { quadOut } from "svelte/easing";
   import { fade } from "svelte/transition";
   import { marks } from "./PluginMark.svelte";
+  import PermissionGlyph from "./PermissionGlyph.svelte";
   import Rename from "./Rename.svelte";
   import SpaceIcon from "./SpaceIcon.svelte";
   import TabRow, { arrives, departs, drag, endDrag, land, overEnd } from "./TabRow.svelte";
@@ -133,6 +135,17 @@
     return [own ? `--tile: ${own}; --shade: ${dark ? "rgb(255 255 255 / 0.12)" : "rgb(0 0 0 / 0.07)"}` : "",
       open ? tileStyle(tintOf(f.icon ? `data:image/png;base64,${f.icon}` : iconSource(f.url, f)), dark, shell.look?.logoOutline) : ""].filter(Boolean).join("; ") || undefined;
   }
+  /** The favorites take a tab, and a split as one tile; one dragged over the space's name brings their closed card back [FavoritesEmptyCardDrop]. */
+  const canFavorite = $derived.by(() => { const row = drag.id ? drag.tab ?? findRow(drag.id) : undefined; return !!row && !row.folder; });
+  let overName = $state(false);
+  $effect.pre(() => { if (!drag.id) overName = false; });
+  /** [NewTabRowView] Ctrl alone over the New Tab row offers what is on the clipboard. The page may have the keys: the pointer says it too. */
+  let overNewTab = false, offers = false;
+  function pastes(e: PointerEvent | KeyboardEvent, over = overNewTab) {
+    overNewTab = over;
+    const on = over && e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey;
+    if (on !== offers) send({ do: "newTabPaste", on: (offers = on) });
+  }
   // The spaces a swipe or a change of space goes over, each `by` from the open one.
   const here = $derived(shell.spaces.findIndex((s) => s.id === space.id));
   const strip = $derived(shell.spaces.map((s, i) => ({ s, by: i - here })).filter(({ by }) => by >= pager.from && by <= pager.to || !by));
@@ -143,7 +156,10 @@
   });
 </script>
 
-{#snippet newTab()}<button class={["new", { active: shell.bar && !shell.bar.push.text && (!space.selectedTab || tab), ringed: shell.ring === "newTab" }]} onclick={() => perform("newTab")}><Icon name="plus" line={1.5} />{t("New Tab")}</button>{/snippet}
+<svelte:window onkeydown={(e) => pastes(e)} onkeyup={(e) => pastes(e)} />
+
+{#snippet newTab()}<button class={["new", { active: shell.bar && !shell.bar.push.text && (!space.selectedTab || tab), ringed: shell.ring === "newTab" }]} onpointerenter={(e) => pastes(e, true)} onpointermove={(e) => pastes(e, true)} onpointerleave={(e) => pastes(e, false)}
+  onclick={(e) => (shell.newTabPaste && e.ctrlKey ? send({ do: "newTabPaste" }) : perform("newTab"))}>{#if shell.newTabPaste}<PermissionGlyph name="doc.on.clipboard" /><span>{shell.newTabPaste.title}<small>{shell.newTabPaste.text}</small></span>{:else}<Icon name="plus" line={1.5} />{t("New Tab")}{/if}</button>{/snippet}
 
 <aside data-pages class={{ floating: floats, docking, right }} style:width="{width}px" bind:this={node} in:enter|global out:leave|global onintrostart={() => (landed = false)} onintroend={() => { landed = true; settled(false); }} onoutrostart={() => (landed = false)} {@attach blursPage(() => clear, () => shell.floating?.corner ?? 12, send)} onoutroend={gone}
   style:--edge={space.palette.floatingDark ? (shell.floating?.edge ?? 0) : 0} style:--rest="{shell.floating?.margin ?? 5}px" style:--corner="{shell.floating?.corner ?? 12}px" onpointermove={near} onpointerleave={() => hovers(false)}>
@@ -164,8 +180,10 @@
   <div class={["spaces", { under: listOpen, moving: pager.moving }]} style:--list="{listed.length * 56 - 16}px" style:margin-bottom={shell.player || shell.agents?.cards.length ? `${under + (shell.agents?.cards.length ?? 0) * 38}px` : undefined} role="presentation" ondrop={(e) => land(e, send)} ondragovercapture={(e) => arrives(e, findRow)} ondragover={(e) => { if (drag.id) e.preventDefault(); }} ondragleave={departs}>
     {#each strip as { s: space, by } (space.id)}
       <section class={{ glows: shell.look?.glow }} style={[colours(space), glow(shell.look, space.palette.dark)].filter(Boolean).join("; ")} style:translate={by - pager.at ? `${(by - pager.at) * width}px` : undefined} inert={!!by}>
-        {#if space.favorites.length || drag.id}
-          <div class={["favorites", { blank: !space.favorites.length, gone: holds && by }]} style:translate={holds ? `${pager.at * width}px` : undefined} role="presentation" ondragover={(e) => overEnd(e, space.favoritesList, "favorites", space.favorites.length)}
+        {#if !space.favorites.length && (space.favoritesCard || !shell.standalone && (overName || space.headerHidden && canFavorite))}
+          <FavoritesCard dragging={canFavorite} dark={space.palette.dark} width={width - 16} over={drag.over?.row === "favorites"} close={() => send({ do: "act", id: space.id, title: "closeFavoritesCard" })} drag={(e) => { if (canFavorite) overEnd(e, space.favoritesList, "favorites", 0); }} />
+        {:else if space.favorites.length}
+          <div class={["favorites", { gone: holds && by }]} style:translate={holds ? `${pager.at * width}px` : undefined} role="presentation" ondragover={(e) => overEnd(e, space.favoritesList, "favorites", space.favorites.length)}
             style={tiles(space)}>
             {#each space.favorites as f, i (f.id)}
               <button style={tile(f, space)} class={{ selected: f.id === space.selectedTab, painted: f.tile, faded: f.faded, target: drag.over?.row === f.id, ringed: (shell.ring ?? shell.switcherRing) === f.id }} {@attach tip(() => (f.previews && f.id !== space.selectedTab ? { text: "", site: f.id } : { text: f.title, at: "pointer" }))} data-tile={f.id} aria-label={f.title} draggable="true" style:grid-column={spans(space, i)}
@@ -178,7 +196,7 @@
         {/if}
         {#if shell.moveTo}<h1 class="blank" oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(space, shell), e.clientX, e.clientY); }}>
           <span class="name">{space.title}</span><button class="moveTo" onclick={(e) => open(spaceMenu(space, shell), e.clientX, e.clientY)}>{t("Move to…")}</button>
-        </h1>{:else if !space.headerHidden}<h1 oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(space, shell), e.clientX, e.clientY); }}>
+        </h1>{:else if !space.headerHidden}<h1 ondragover={() => { if (canFavorite) overName = true; }} oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(space, shell), e.clientX, e.clientY); }}>
           <span class="emoji" data-icon="sidebar {space.id}"><SpaceIcon icon={space} size={13} /></span>
           {#if shell.renaming === space.id}<Rename id={space.id} title={space.title} {send} />{:else}
             <button class="name" onclick={() => clickHeader(space, send)}>{space.title}</button>{/if}
@@ -259,7 +277,6 @@
   /* Its own colours: the space left keeps them while it slides away. */
   section { position: relative; grid-area: 1 / 1; color: var(--ink); display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0 var(--rowInset); }
   .favorites { display: grid; gap: var(--tileGap); margin-bottom: 8px; }
-  .favorites.blank { height: var(--tileHeight); border-radius: var(--tileCorner); background: var(--pill); }
   .agent { position: absolute; right: 4px; bottom: 4px; color: light-dark(#1c1c1f, #fff); }
   .favorites button:has(.agent.glow) { animation: agent 2.4s ease-in-out infinite alternate; }
   .favorites button:has(.agent.tint) { box-shadow: inset 0 0 0 1.5px #865fef; }
@@ -310,6 +327,9 @@
   .line button:hover { color: var(--ink); }
   .new { display: flex; align-items: center; gap: 10px; width: 100%; height: var(--rowHeight); padding: 0 var(--rowLeading); margin-bottom: var(--rowSpacing); color: var(--secondary); border: solid transparent; border-width: var(--rowFillInset) 0;
          border-radius: calc(var(--tabFillCorner) + var(--rowFillInset)); background-clip: padding-box; transition: background 0.1s; }
+  .new small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 13px; font-weight: 400; color: var(--tertiary); }
+  .new :global([data-name]) { margin: 0 1px; }
+  .new span { flex: 1; min-width: 0; text-align: left; line-height: 16px; }
   .new:hover { background-color: var(--hover); }
   .new.active { background-color: var(--selected); color: var(--ink); }
   .rest { flex: 1 0 24px; }
