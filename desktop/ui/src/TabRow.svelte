@@ -1,8 +1,8 @@
 <script lang="ts" module>
   /** The row being dragged, and where it would land. */
-  export const drag = $state<{ id?: string; /** The list it comes from. */ from?: string; /** A tab, with a page of its own. */ tab?: Row; /** From another program, or a page. */ outside?: boolean; /** From another window of Cra. */ far?: boolean; over?: Spot & { row: string; after: boolean }; combine?: { row: string; leading: boolean } }>({});
+  export const drag = $state<{ id?: string; /** The list it comes from. */ from?: string; /** A tab, with a page of its own. */ tab?: Row; /** From another program, or a page. */ outside?: boolean; /** From another window of Cra. */ far?: boolean; /** Its row is dimmed once the pointer carries its picture. */ lifted?: boolean; over?: Spot & { row: string; after: boolean }; combine?: { row: string; leading: boolean } }>({});
   let hold: ReturnType<typeof setTimeout> | undefined, resting: string | undefined;
-  export const endDrag = () => { clearTimeout(hold); resting = undefined; drag.id = drag.from = drag.tab = drag.over = drag.combine = drag.outside = drag.far = undefined; };
+  export const endDrag = () => { clearTimeout(hold); resting = undefined; drag.id = drag.from = drag.tab = drag.over = drag.combine = drag.outside = drag.far = drag.lifted = undefined; };
   /** The row let go over a list. */
   export function land(event: DragEvent, send: (c: Command) => void) {
     event.preventDefault();
@@ -46,6 +46,7 @@
   import { dropped, isOutside, markRow, onMiddle, rowFrom, splitHold, spot, type Spot } from "./drop";
   import AgentFace from "./AgentFace.svelte";
   import { marks as atWork } from "./agentPages.svelte";
+  import SpaceIcon from "./SpaceIcon.svelte";
   import Favicon from "./Favicon.svelte";
   import { clickFolder, clickTab, hand } from "./hand.svelte";
   import FolderGlyph from "./FolderGlyph.svelte";
@@ -71,6 +72,7 @@
   const mark = $derived(drag.over?.row === row.id && drag.id !== row.id ? (drag.over.into ? "into" : drag.over.after ? "after" : "before") : undefined);
 
   const picked = $derived(hand.picks.includes(row.id));
+  const dim = $derived(drag.lifted && (drag.id === row.id || (picked && hand.picks.includes(drag.id!))));
   const open = $derived(row.id === selected || !!row.split && row.children.some((c) => c.id === selected));
   // SidebarClose.tab: a pinned tab keeps its place while it is open, away from its page or in sight under a closed folder.
   const keeps = $derived(pinned && (open || row.away === true || peeked));
@@ -145,6 +147,8 @@
   function start(event: DragEvent) {
     drag.id = row.id;
     drag.from = list;
+    // After the picture is taken: Chromium draws it from the row as it is when this returns.
+    setTimeout(() => { if (drag.id === row.id) drag.lifted = true; });
     if (!row.folder && !row.split) drag.tab = row;
     const data = event.dataTransfer;
     if (!data) return;
@@ -162,7 +166,7 @@
 </script>
 
 {#snippet folder()}
-  <div transition:place class={["row", "folder", mark, { faded: row.faded, ringed: ring === row.id, picked, cards: hand.cards, coloured: hand.cards && !row.expanded && row.tint && row.tint.id !== "neutral" }]} style:--box={row.tint?.box} style:margin-left={lead} role="presentation" draggable="true" ondragstart={start} ondragend={endDrag}
+  <div transition:place class={["row", "folder", mark, { faded: row.faded, dim, ringed: ring === row.id, picked, cards: hand.cards, coloured: hand.cards && !row.expanded && row.tint && row.tint.id !== "neutral" }]} style:--box={row.tint?.box} style:margin-left={lead} role="presentation" draggable="true" ondragstart={start} ondragend={endDrag}
     ondragover={over} oncontextmenu={(e) => menu(e, row, pinned)}>
     <button class="open" style:color={row.tint?.title} aria-expanded={row.expanded === true} onclick={(e) => clickFolder(e, row, send)}
       {@attach tip(() => ({ text: "", folder: !row.expanded && renaming !== row.id && row.count ? row.id : undefined }))}>
@@ -175,6 +179,7 @@
     {:else if ends}{#if row.kind === "tabs"}<button class="close wide" aria-label={hand.cards ? t("Create Group") : t("Create Folder")} onclick={() => send({ do: "act", id: row.id, title: "createFolder" })}><Icon name="folderPlus" /></button>{/if}<button class="close wide" aria-label={t("Close tab group")} {@attach tip(() => ({ text: t("Close tab group") }))} onclick={() => send({ do: "act", id: row.id, title: "closeTabs" })}><CloseMark /></button>
     {:else if !row.expanded && !row.live && !hand.cards && row.peeked?.length}<button class="close sight" aria-label={t("Close This Folder")} {@attach tip(() => ({ text: t("Close This Folder") }))} onclick={() => send({ do: "act", id: row.id, title: "closeInSight" })}><CloseMark minus /></button>
     {:else if !row.expanded && !row.live && !hand.cards && row.count}<span class="tabs">{row.count}</span>{/if}
+    {#if mark === "into"}<span class="drop"><b><SpaceIcon icon={{ emoji: "", symbol: "folder" }} size={10} />{t("Move to Folder")}</b></span>{/if}
   </div>
   {#if row.expanded}
     <div in:place={{ as: "open" }} out:place={{ as: "close" }}>
@@ -199,13 +204,13 @@
     {#each [row, drag.tab] as half, i (half.id)}<div class={["half", { dashed: i }]}><Favicon url={(half.split ? half.children[0] : half)?.url} /><span class="title">{half.title}</span></div>{/each}
   </div>
 {:else if row.split}
-  <div transition:place class={["row", "split", look, { ringed: ring === row.id }, mark]} style:margin-left={lead} role="presentation" draggable="true" ondragstart={start}
+  <div transition:place class={["row", "split", look, { dim, ringed: ring === row.id }, mark]} style:margin-left={lead} role="presentation" draggable="true" ondragstart={start}
     ondragend={endDrag} ondragover={over} oncontextmenu={(e) => menu(e, row, pinned)}>
     {#if look.selected}<i class="lit"></i>{/if}
     <SplitRow {row} {selected} {pinned} {renaming} {send} />
   </div>
 {:else}
-  <div transition:place class={["row", look, { ringed: ring === row.id, faded: row.faded, shared: row.shared, away, over: over36, trails }, mark, atWork.faces.has(row.id) && atWork.mark && `agent-${atWork.mark}`]} style:--tint={row.folder ? undefined : row.tint?.box} style:margin-left={lead} role="presentation" onpointermove={points} onpointerleave={() => (onIcon = false)} draggable="true" ondragstart={start}
+  <div transition:place class={["row", look, { dim, ringed: ring === row.id, faded: row.faded, shared: row.shared, away, over: over36, trails }, mark, atWork.faces.has(row.id) && atWork.mark && `agent-${atWork.mark}`]} style:--tint={row.folder ? undefined : row.tint?.box} style:margin-left={lead} role="presentation" onpointermove={points} onpointerleave={() => (onIcon = false)} draggable="true" ondragstart={start}
     ondragend={ended} ondragover={over} oncontextmenu={(e) => menu(e, row, pinned)} {@attach tip(() => (row.previews && row.id !== selected && renaming !== row.id ? { text: "", site: row.id } : { text: renaming === row.id ? "" : row.title, at: "pointer", tab: row, pinned }))}>
     {#if look.selected}<i class="lit"></i>{/if}
     {#if away}<i class="region"></i>{/if}
@@ -301,9 +306,12 @@
   /* [TabSharing.ringWidth] */
   .shared::after { content: ""; position: absolute; inset: 0; border: 2px solid light-dark(#ffcc00, #ffd60a); border-radius: var(--tabFillCorner); pointer-events: none; }
   .close:hover, .sound:hover { background: var(--hover); }
-  .before::before, .after::after { content: ""; position: absolute; left: 8px; right: 8px; height: 2px; border-radius: 1px; background: var(--ink); opacity: 0.6; }
-  .before::before { top: -3px; }
-  .after::after { bottom: -4px; }
+  /* SidebarListMetrics: Arc's insertion line, a ring 2 px before the icon and a line that ends 3 px in. */
+  .before::before, .after::after { content: ""; position: absolute; z-index: 1; left: calc(var(--rowLeading) - 2px); right: 3px; height: 8px; pointer-events: none; opacity: 0.92;
+    background: radial-gradient(circle at 4px 4px, transparent 1.75px, var(--ink) 2.25px, var(--ink) 3.75px, transparent 4.25px) 0 0 / 8px 8px no-repeat, linear-gradient(var(--ink), var(--ink)) 8px 3px / calc(100% - 8px) 2px no-repeat; }
+  .before::before { top: calc(-4px - var(--rowSpacing) / 2); }
+  .after::after { bottom: calc(-4px - var(--rowSpacing) / 2); }
+  .dim > :global(*) { opacity: 0.4; }
   .combine, .combine:hover { gap: 1px; padding: 0; background-color: var(--selected); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 35%, transparent), 0 2px 6px rgb(0 0 0 / 0.1); border-width: 0; border-radius: 12px; animation: grow 0.34s cubic-bezier(0.34, 1.36, 0.64, 1); }
   .agent { flex: none; display: grid; place-items: center; width: 16px; height: 16px; margin-right: 10px; color: light-dark(#1c1c1f, #fff); --agentEyes: light-dark(#fff, #1c1c1f); }
   .agent-glow { border-radius: 10px; animation: agent 2.4s ease-in-out infinite alternate; }
@@ -320,5 +328,7 @@
   .dashed::before { content: ""; position: absolute; inset: 4px; border: 1.25px dashed color-mix(in srgb, var(--ink) 45%, transparent); border-radius: 9px; background: var(--hover); z-index: -1; }
   @keyframes grow { from { scale: 0.97; } }
   @keyframes open { from { flex-grow: 0.001; opacity: 0; } }
-  .into { background-color: var(--selected); }
+  /* DropBadgeView: what a folder does with the row over it. */
+  .drop { position: absolute; inset: 0; box-sizing: border-box; border: 1.5px solid color-mix(in srgb, var(--ink) 30%, transparent); border-radius: inherit; pointer-events: none; }
+  .drop b { position: absolute; right: 6.5px; top: calc(50% - 11px); display: flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 11px; background: light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.14)); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); font-size: 11px; font-weight: 600; white-space: nowrap; }
 </style>

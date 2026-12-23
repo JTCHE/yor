@@ -16,3 +16,11 @@ export function favoriteGrid(count: number, width: number, most = 4, stretch = f
   const height = dense ? { height: Math.min(tall, Math.floor((width - (columns - 1) * gap) / columns)) } : {};
   return stretch && left && count > 0 ? { tracks: columns * left, gap, ...height, span: left, short: count - left, wide: columns } : { tracks: columns, gap, ...height, span: 1, short: count, wide: 1 };
 }
+
+/** FavoritesLayout.slot(at:): the place among `count` a tile dragged over the grid would land in, a gap going to the nearer side. */
+export function slotAt(x: number, y: number, width: number, count: number, grid: ReturnType<typeof favoriteGrid>, tall = 47): number {
+  const columns = grid.tracks / grid.span, rows = Math.ceil(count / columns), clamp = (v: number, most: number) => Math.min(Math.max(Math.floor(v), 0), most);
+  const row = clamp((y + grid.gap / 2) / ((grid.height ?? tall) + grid.gap), rows - 1), across = row * columns < grid.short ? columns : grid.tracks / grid.wide;
+  const column = clamp((x + grid.gap / 2) / ((width - (across - 1) * grid.gap) / across + grid.gap), columns - 1);
+  return Math.min(row * columns + column, count - 1);
+}

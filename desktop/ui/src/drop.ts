@@ -1,4 +1,6 @@
 // Where a dragged row lands: over the top or bottom part of a row it goes beside it, over a folder's middle inside it.
+import type { Row, Space } from "./host";
+
 export interface Spot { list: string; index: number; into?: boolean }
 
 /** Resting this long on a row's middle makes a split of the two (CraCore's SidebarSplitHold). */
@@ -29,4 +31,12 @@ export function dropped(data: DataTransfer): { url?: string; name?: string; text
   }
   if ([...data.types].includes("Files")) return "files";
   return text ? { text } : undefined;
+}
+
+/** SpaceListView.dropSection: the part of `space` a row from the list `from` goes to in `to`, when it isn't its own. */
+export function changes(space: Pick<Space, "pinned" | "pinnedList">, from?: string, to?: string): "pinned" | "today" | undefined {
+  if (!to) return;
+  const within = (rows: Row[], list: string): boolean => rows.some((r) => r.id === list || within(r.children, list));
+  const part = (list?: string) => (list && (list === space.pinnedList || within(space.pinned, list)) ? "pinned" : "today");
+  return part(to) === part(from) ? undefined : part(to);
 }
