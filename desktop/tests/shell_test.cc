@@ -2279,6 +2279,11 @@ void Update(const std::string& what) {
     Expect(Send("{\"do\":\"update\",\"title\":\"page\"}") && Has("/tag/desktop-v0.1.0-alpha.3") && !Has("update Yor the way"), "its page opens");
     return;
   }
+  if (what == "offered") {
+    Until([] { return Has("New Yor Version Available"); }, "our package with no repository is told");
+    Expect(Send("{\"do\":\"update\",\"title\":\"banner\"}") && Has("Would you like to download v0.1.0-alpha.3 now?"), "and offered, for nothing else updates it");
+    return;
+  }
   if (what == "deb") {
     Until([] { return Has("New Yor Version Available"); }, "a package of ours is told");
     Expect(Send("{\"do\":\"update\",\"title\":\"banner\"}") && Has("Would you like to download v0.1.0-alpha.3 now?"), "and offered");

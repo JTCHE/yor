@@ -2,7 +2,7 @@
 # package-windows.sh [folder or zip] [output folder]: Cra's installer for Windows, made on Linux with NSIS
 # (desktop/windows/yor.nsi): <output>/yor-setup-x64.exe, default build/windows. It takes what
 # scripts/build-chromium-windows.sh zip makes, or that folder unpacked. VERSION, 0.1.0 or 0.1.0-alpha.1: what it says it is,
-# and updates from; without one it never updates (docs/desktop-updates.md). Settings > Apps shows its three numbers.
+# and updates from; without one it never updates (docs/desktop-updates.md). Settings > Apps shows it, and winget compares it.
 # FAST=1 compresses less, for a try. The installer isn't signed: SmartScreen warns about it.
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
@@ -31,5 +31,5 @@ echo "$VERSION" > "$WORK/mark"; echo "$FULL" > "$WORK/version"
 rm -f "$OUT/yor-setup-x64.exe"
 podman run --rm --init --network none --userns=keep-id --security-opt label=disable -e HOME=/tmp -v "$REPO":/repo:ro -v "$FROM":/yor:ro \
   -v "$WORK":/work:ro -v "$OUT":/out "$IMAGE" makensis -V2 -WX ${FAST:+-X"SetCompress off"} -DREPO=/repo -DYOR=/yor -DWORK=/work \
-  -DOUT=/out/yor-setup-x64.exe -DVERSION="$VERSION" ${PATIENCE:+-DPATIENCE="$PATIENCE"} -DSIZE="$(du -sk --apparent-size "$FROM" | cut -f1)" /repo/desktop/windows/yor.nsi
+  -DOUT=/out/yor-setup-x64.exe -DVERSION="$VERSION" -DFULL="${FULL:-$VERSION}" ${PATIENCE:+-DPATIENCE="$PATIENCE"} -DSIZE="$(du -sk --apparent-size "$FROM" | cut -f1)" /repo/desktop/windows/yor.nsi
 ls -lh "$OUT/yor-setup-x64.exe"

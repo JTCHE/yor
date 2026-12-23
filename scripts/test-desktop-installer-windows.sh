@@ -12,7 +12,7 @@ IMAGE=cra-wine-screen:2
 podman image exists "$IMAGE" || { echo "run scripts/test-desktop-browser-windows.sh first: it makes the image with Wine and a screen" >&2; exit 2; }
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 SHOTS="${1:-$WORK/shots}"; mkdir -p "$SHOTS"; SHOTS="$(cd "$SHOTS" && pwd)"
-IMAGE="$IMAGE" "$REPO/scripts/made-up-setups-windows.sh" "$WORK" 1.0.0 1.0.1
+IMAGE="$IMAGE" "$REPO/scripts/made-up-setups-windows.sh" "$WORK" 1.0.0-beta.1 1.0.1
 # The Cra that people have: alpha 4's installer, from its own sources (docs/yor-name.md).
 ALPHA4=c0b9fcd0e
 mkdir "$WORK/alpha4"; git -C "$REPO" archive "$ALPHA4" LICENSE desktop/windows engine/chromium resources/licenses scripts | tar -xC "$WORK/alpha4"

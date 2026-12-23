@@ -2798,6 +2798,7 @@
 "Page process %@" = "Processus d’une page : %@";
 "Performance" = "Performances";
 "Yor says when a version is out. Your computer asks for your password to install it." = "Yor prévient quand une version est sortie. Votre ordinateur demande votre mot de passe pour l’installer.";
+"Yor says when a version is out. You update it the way you installed it." = "Yor prévient quand une version est sortie. Vous le mettez à jour comme vous l’avez installé.";
 "Power" = "Énergie";
 "Pages draw fewer frames and do less in the background, like Arc’s Battery Saver." = "Les pages dessinent moins d’images et en font moins en arrière-plan, comme l’économiseur de batterie d’Arc.";
 "Switch to links opened in new tabs" = "Afficher les liens ouverts dans un nouvel onglet";

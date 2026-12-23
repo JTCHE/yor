@@ -300,7 +300,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Barre d'adresse : édition sur place, suggestions, Reader | fait |  |  |  |  | `DesktopSettings.swift` |
 | Système : mémoire, énergie, sons | fait | L'économie d'énergie est celle de Chromium (images et minuteurs) ; la barre de chargement se fige derrière une autre fenêtre. Les ombres des fenêtres sont au système |  |  |  | `system_watch.cc`, `Shell+System.swift`, `system_test` (pas encore lancé) |
 | Traduction, langue | fait | Langues, correcteur, langues à traduire ; pas « Translate with Google », qui enverrait le texte de la page |  |  |  | `DesktopTranslation.swift`, `Translations.svelte`, `translate_test` (pas encore lancé) |
-| Mises à jour et canal | partiel | Le canal New/Stable ; à sa place, un choix : seules, seulement prévenir, jamais. Un paquet .deb, .rpm ou Arch s'installe d'un clic, avec le mot de passe | non | S | H | `SystemPages.swift`, `DesktopUpdate.swift` |
+| Mises à jour et canal | partiel | Le canal New/Stable ; à sa place, un choix : seules, seulement prévenir, jamais. Un paquet .deb, .rpm ou Arch s'installe d'un clic, avec le mot de passe ; venu d'un dépôt ou de l'AUR, il est seulement annoncé | non | S | H | `SystemPages.swift`, `DesktopUpdate.swift` |
 | Mesure des performances | fait | Sans la température, la pile d'un blocage ni l'historique de 24 h ; les chiffres restent en mémoire |  |  |  | `perf_watch.cc`, `Shell+Performance.swift`, `DesktopPerformance`, `system_test` (pas encore lancé) |
 | Retour haptique du pavé tactile | sans objet | Pavés tactiles d'Apple |  |  |  | `SidebarModel.swift` |
 | Moteur de Safari par site | sans objet | WebKit d'Apple |  |  |  | `SiteEnginesView.swift` |
@@ -347,7 +347,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Lecteurs d'écran (Narrateur, Orca) | partiel | Chaque bouton essayé a un nom, les avis sont annoncés ; reste à écouter avec Narrateur et Orca | non | S | L | `App.svelte`, `BarField.svelte`, `access_test` |
 | Mouvements réduits du système | fait | Seul ce qui dit une attente tourne encore |  |  |  | `app.css`, `motion.ts`, `access_test` |
 | Trousseau (GNOME, KDE, Windows) | partiel | GNOME essayé ; KDE jamais | non | S | H | `Credentials.swift` |
-| Installeur signé, paquets, magasins | partiel | L'installeur de Windows n'est pas signé : SmartScreen prévient | non | M | H | `yor.nsi`, `package-linux-distros.sh` |
+| Installeur signé, paquets, magasins | partiel | L'installeur de Windows n'est pas signé : SmartScreen prévient. Dépôts apt et dnf, AUR et winget préparés et essayés en conteneur (winget : seulement son schéma), rien n'est publié ([package-repositories.md](package-repositories.md)) | non | M | H | `yor.nsi`, `package-linux-distros.sh` |
 | Textes de Chromium | partiel | Ses fenêtres disent encore « Chromium » | oui | S | H | `rebrand_strings.py` |
 
 ## Dans quel ordre
