@@ -135,8 +135,13 @@
   .accent kbd { color: #ededff; border-color: #6b71fe; background: var(--accentBadge); }
   .destructive kbd { color: #fff; border-color: #fa624c; background: #f74c31; }
   /* Navy on the dark card; on the light one its own colours, faded. */
-  .off.accent { color: light-dark(#fff, #5b5c7f); border-color: light-dark(#5b61fd, transparent); background-color: light-dark(#3239fb, #1c1d4c); box-shadow: 0 1.500px 0 light-dark(#3438b2, #1d2259); }
-  .off kbd, .off.accent kbd { color: light-dark(#ededff, #5f6193); border-color: light-dark(#6b71fe, transparent); background: light-dark(#464dfb, #222469); }
-  @media (prefers-color-scheme: light) { .off { opacity: 0.4; } }
+  .off:is(.accent, .destructive) { color: light-dark(#fff, #5b5c7f); border-color: light-dark(#5b61fd, transparent); background-color: light-dark(#3239fb, #1c1d4c); box-shadow: 0 1.500px 0 light-dark(#3438b2, #1d2259); }
+  .off:is(.accent, .destructive) kbd { color: light-dark(#ededff, #5f6193); border-color: light-dark(#6b71fe, transparent); background: light-dark(#464dfb, #222469); }
+  /* The red one keeps its own on the light card. */
+  @media (prefers-color-scheme: light) {
+    .off.destructive { color: #fff; border-color: var(--destructiveFill); background-color: var(--destructiveFill); box-shadow: 0 1.500px 0 var(--destructiveLip); }
+    .off.destructive kbd { color: #fff; border-color: #fa624c; background: #f74c31; }
+  }
+  @media (prefers-color-scheme: light) { .off:not(.secondary) { opacity: 0.4; } }
   @media (prefers-reduced-motion: reduce) { .veil, .card { animation: none; } }
 </style>

@@ -1684,6 +1684,8 @@ describe("the window", () => {
     at("pointerup", 460);
     expect(sent).toContainEqual({ do: "library", title: "moveSpace", id: "studio", n: 1 });
     expect(named()[0]).toBe("Nuit");
+    cards()[0]!.querySelector<HTMLElement>("[aria-label='Clear Today']")!.click();
+    expect(sent).toContainEqual({ do: "act", id: expect.any(String), title: "clearToday" });
   });
   const boostMenuOn = (on: Element) => { on.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); flushSync(); return [...document.querySelectorAll("[role=menu] > *")].map((e) => e.tagName === "HR" ? "—" : e.textContent!.trim()); };
   it("lists the Library's Boosts: visits, turns, renames, shares and deletes them", () => {

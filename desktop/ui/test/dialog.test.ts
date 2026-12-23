@@ -1,6 +1,7 @@
 // The sheet that asks before tabs move to another profile (ProfileMoveDialog).
 import { expect, it } from "vitest";
 import { theWindow } from "./window";
+import { css, mac } from "./mac";
 
 const w = theWindow();
 it("has the space's name in bold, and keeps from asking again", () => {
@@ -29,4 +30,9 @@ it("Kagi's key is beside the engine, and presses alone", () => {
   expect([key.title, key.closest("label")]).toEqual(["Add a Kagi private session link…", null]);
   key.click();
   expect(w.last("setSetting")).toEqual({ do: "setSetting", title: "kagiLink", url: "" });
+});
+
+it("greys the red button as the blue one on the dark sheet, and only fades it on the light one", () => {
+  const dark = [...mac("Windows/DialogComponents").matchAll(/enabled \? "#3B3C8F" : "(#\w+)"/g)][0]![1]!.toLowerCase();
+  expect(css("Dialog.svelte", ".off:is(.accent, .destructive)")).toContain(`background-color: light-dark(#3239fb, ${dark})`);
 });

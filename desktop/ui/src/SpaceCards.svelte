@@ -68,7 +68,7 @@
       </header>
       <nav aria-label={space.title}>
         {#each space.pinned as row, i (row.id)}<TabRow {row} selected={space.selectedTab} pinned list={space.pinnedList} index={i} renaming={shell.renaming} {send} menu={(e, r, p) => menu(e, r, p, space)} />{/each}
-        <div class={["line", { target: drag.over?.row === `line-${space.id}` }]} role="presentation" ondragover={(e) => overEnd(e, space.pinnedList, `line-${space.id}`, space.pinned.length)}><hr /></div>
+        <div class={["line", { target: drag.over?.row === `line-${space.id}` }]} role="presentation" ondragover={(e) => overEnd(e, space.pinnedList, `line-${space.id}`, space.pinned.length)}><hr />{#if space.today.length}<button aria-label={t("Clear Today")} {@attach tip(() => ({ text: t("Clear Today tabs"), keys: shell.tipKeys?.clearToday }))} onclick={() => send({ do: "act", id: space.id, title: "clearToday" })}>{t("Clear")}</button>{/if}</div>
         {#each space.today as row, i (row.id)}<TabRow {row} selected={space.selectedTab} pinned={false} list={space.todayList} index={i} renaming={shell.renaming} {send} menu={(e, r, p) => menu(e, r, p, space)} />{/each}
         <div class="rest" role="presentation" ondragover={(e) => overEnd(e, space.todayList, `rest-${space.id}`, space.today.length)}></div>
       </nav>
@@ -104,6 +104,10 @@
   nav > :global(*) { flex-shrink: 0; }
   .line { display: flex; align-items: center; height: var(--rowHeight); padding: 0 18px; }
   hr { flex: 1; height: 1px; margin: 0; border: 0; background: var(--separator); }
+  .line button { display: none; margin-left: 10px; font-size: 10px; font-weight: 700; line-height: 14px; white-space: nowrap; color: var(--clear); }
+  .card:hover .line button { display: block; }
+  .line button:hover { color: var(--ink); }
+  .line button:active { color: color-mix(in srgb, var(--ink) 82%, transparent); }
   .line.target hr { height: 2px; background: var(--ink); }
   .rest { flex: 1 0 24px; }
   .plus { position: absolute; top: calc(50% - 15px); display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--addFill); color: var(--addInk); }
