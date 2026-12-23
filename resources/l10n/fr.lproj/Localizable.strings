@@ -890,7 +890,6 @@
 "%@ %@" = "%@ %@";
 
 /* CommandBarSpaceRow.swift */
-"Focus on" = "Aller à";
 
 /* CustomBlocklists.swift */
 "%@ domains" = "%@ domaines";
@@ -1837,10 +1836,6 @@
 "Google Docs" = "Google Docs";
 "Google Sheets" = "Google Sheets";
 "Google Slides" = "Google Slides";
-"Not signed in to Google Drive" = "Non connecté à Google Drive";
-"Google Drive asked to wait" = "Google Drive demande de patienter";
-"Failed to update: unexpected Google Drive page" = "Échec de la mise à jour : page Google Drive inattendue";
-"Failed to update: Google Drive can’t be reached" = "Échec de la mise à jour : Google Drive est injoignable";
 "Sign In to Google…" = "Se connecter à Google…";
 "Sign back in to Google Drive." = "Reconnectez-vous à Google Drive.";
 "Google Docs, Sheets and Slides you open will show up here automatically" = "Les fichiers Google Docs, Sheets et Slides que vous ouvrez apparaîtront ici automatiquement";
@@ -3016,3 +3011,32 @@
 "Started by %@." = "Lancé par %@.";
 "Signed as %@." = "Signé %@.";
 "You can take this back in Settings ▸ AI ▸ Agents." = "Vous pouvez revenir dessus dans Réglages ▸ IA ▸ Agents.";
+
+"Switch to Pinned Tab" = "Aller à l’onglet épinglé";
+"Edit Ad Block Filters…" = "Modifier les filtres antipub…";
+"Allow local agents to control Cra is on now." = "Autoriser les agents locaux à contrôler Cra est maintenant activé.";
+"Saved to Library" = "Enregistrée dans la bibliothèque";
+"Save to Library" = "Enregistrer dans la bibliothèque";
+"or" = "ou";
+"Tab key" = "Tab";
+"Space key" = "Espace";
+"Focus on %@" = "Aller à %@";
+"Host equals" = "L’hôte est";
+"Cra Captures" = "Captures de Cra";
+"Once a day" = "Une fois par jour";
+"Once a week" = "Une fois par semaine";
+"Cra can archive them for you. You can always reopen them from the Archive menu." = "Cra peut les archiver pour vous. Vous pourrez toujours les rouvrir depuis le menu Archives.";
+"Pinned Tabs" = "Onglets épinglés";
+"Unavailable Tabs" = "Onglets indisponibles";
+"Unavailable Tab" = "Onglet indisponible";
+"Favorites, Pinned and Today" = "Favoris, Épinglés et Aujourd’hui";
+"Edge to edge" = "Bord à bord";
+"Use %@’s “%@” in %@ and %@?" = "Utiliser l’extension « %2$@ » de %1$@ dans %3$@ et %4$@ ?";
+"Notion" = "Notion";
+"Asked to wait before updating again" = "Patientez avant la prochaine mise à jour";
+"Failed to update: unexpected answer" = "Échec de la mise à jour : réponse inattendue";
+"Failed to update: no connection" = "Échec de la mise à jour : pas de connexion";
+"Sign In to Notion…" = "Se connecter à Notion…";
+"Sign in to Notion." = "Connectez-vous à Notion.";
+"Notion pages you open will show up here automatically" = "Les pages Notion que vous ouvrez apparaîtront ici";
+"We’re having trouble connecting to Notion; click here to open it." = "Connexion à Notion difficile ; cliquez ici pour l’ouvrir.";

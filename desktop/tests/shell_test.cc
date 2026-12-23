@@ -595,7 +595,7 @@ void Media() {
   const auto of = [&](const std::string& path) { return ",\"url\":\"" + path + "\""; };
   Expect(Send("{\"do\":\"perform\",\"title\":\"viewMedia\"}") && Has("\"page\":\"media\"") && Has("\"enabled\":false") && !Has("Sunset") && !Has("\"empty\":{"), "View Media shows its page, which reads nothing yet");
   Expect(!act("mediaCopy", of(picture)), "nor gives anything");
-  for (const char* other : {"documents", "desktop", "screenshots"}) Expect(act("mediaFolder", ",\"url\":\"" + std::string(other) + "\""), "a folder is unticked");
+  for (const char* other : {"documents", "desktop", "screenshots", "captures"}) Expect(act("mediaFolder", ",\"url\":\"" + std::string(other) + "\""), "a folder is unticked");
   Expect(!act("mediaFolder", ",\"url\":\"music\""), "none there isn't");
   Expect(Has(R"({"id":"desktop","on":false,"title":"Desktop"})") && Has(R"({"id":"downloads","on":true,"title":"Downloads"})"), "the menu's ticks");
   Expect(act("mediaOn", ",\"on\":true") && Has("\"enabled\":true"), "Show Media");

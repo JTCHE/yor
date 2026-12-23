@@ -3,7 +3,7 @@ import Foundation
 
 /// Settings ▸ Behavior ▸ Air Traffic Control… (AirTrafficControlView.swift) and Command bar ▸ Quick Actions (QuickActionsView.swift).
 struct RoutesState: Encodable {
-    struct Route: Encodable { var id: UUID; var match: LinkMatchStyle; var text: String; var to: Target }
+    struct Route: Encodable { var id: UUID; var match: String; var text: String; var to: Target }
     /// Where links open: "recent", "little" or a space's id; `little`: the space of the Little Window, "recent" or its id.
     struct Target: Encodable { var opens: String; var little: String? }
     var routes: [Route]
@@ -23,7 +23,7 @@ struct QuickActionsState: Encodable {
 extension Shell {
     var routesState: RoutesState? {
         guard settingsPage == .behavior, showsRoutes else { return nil }
-        return .init(routes: store.settings.linkRoutes.map { .init(id: $0.id, match: $0.match, text: $0.text, to: target($0.destination)) }, usual: target(store.settings.defaultLinkDestination))
+        return .init(routes: store.settings.linkRoutes.map { .init(id: $0.id, match: $0.match.rawValue, text: $0.text, to: target($0.destination)) }, usual: target(store.settings.defaultLinkDestination))
     }
 
     /// A route to a deleted space opens in the most recent one, and says so.

@@ -307,12 +307,12 @@ public enum TabSleepThreshold: String, Codable, CaseIterable, Identifiable {
     }
     public var label: String {
         switch self {
-        case .fifteenMinutes: return L10n.desktop("15 minutes")
-        case .thirtyMinutes: return L10n.desktop("30 minutes")
-        case .oneHour: return L10n.desktop("1 hour")
-        case .twoHours: return L10n.desktop("2 hours")
-        case .fourHours: return L10n.desktop("4 hours")
-        case .eightHours: return L10n.desktop("8 hours")
+        case .fifteenMinutes: return L10n.tr("15 minutes")
+        case .thirtyMinutes: return L10n.tr("30 minutes")
+        case .oneHour: return L10n.tr("1 hour")
+        case .twoHours: return L10n.tr("2 hours")
+        case .fourHours: return L10n.tr("4 hours")
+        case .eightHours: return L10n.tr("8 hours")
         }
     }
 }

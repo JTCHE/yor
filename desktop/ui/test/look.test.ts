@@ -55,10 +55,10 @@ describe("Settings ▸ Design", () => {
     expect(document.querySelector("main")!.classList.contains("fills")).toBe(true);
   });
   it("lights the open tab, in the space's own light", () => {
-    const lit = (fill: string) => ({ fill, top: "#fff", bottom: "#000", glow: "#0003", blur: 30, drop: 0.5 });
+    const lit = (top: string) => ({ top, bottom: "#000", glow: "#0003", blur: 30, drop: 0.5 });
     look({ glow: { light: lit("#ffffffb3"), dark: lit("#12121280") } });
     const section = document.querySelector<HTMLElement>("section.glows")!, dark = w.now.spaces.find((s) => s.id === w.now.focusedSpace)!.palette.dark;
-    expect(section.style.getPropertyValue("--openTab")).toBe(dark ? "#12121280" : "#ffffffb3");
+    expect(section.style.getPropertyValue("--litTop")).toBe(dark ? "#12121280" : "#ffffffb3");
     expect(section.style.getPropertyValue("--lit")).toBe("0 0.5px 30px #0003");
     expect(section.querySelectorAll(".row.selected > .lit").length).toBe(1);
   });

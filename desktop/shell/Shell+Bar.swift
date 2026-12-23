@@ -17,6 +17,8 @@ struct BarState: Encodable {
         var trailing: String?
         /// The space "Focus on" goes to, in a pill.
         var pill: String?
+        /// What a language says after it.
+        var tail: String?
         var emoji: String?
         /// An extension's own, a PNG in base64.
         var icon: String?
@@ -78,8 +80,9 @@ extension Shell {
         }
         var trailing = s.tabID == nil ? s.pillName == nil ? s.trailing : nil : space?.title ?? L10n.tr("Switch to Tab")
         if case .command(let id) = s.kind { trailing = shortcut(id)?.display }
-        return BarState.Row(id: s.id, kind: kind, title: s.pillName == nil ? s.title : CommandBarSpaceRow.lead, detail: detail, url: s.url,
-                            symbol: s.symbol, trailing: trailing, pill: s.pillName, emoji: s.pillName == nil ? nil : space?.emoji, icon: icon(ofCommand: s.kind),
+        let words = s.pillName == nil ? nil : CommandBarSpaceRow.words
+        return BarState.Row(id: s.id, kind: kind, title: words?.lead ?? s.title, detail: detail, url: s.url,
+                            symbol: s.symbol, trailing: trailing, pill: s.pillName, tail: words.flatMap { $0.tail.isEmpty ? nil : $0.tail }, emoji: s.pillName == nil ? nil : space?.emoji, icon: icon(ofCommand: s.kind),
                             arrow: s.tabID != nil || s.id == "askChatGPT", deletable: deletable && s.tabID == nil)
     }
 

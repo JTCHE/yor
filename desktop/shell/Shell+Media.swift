@@ -13,6 +13,7 @@ final class MediaScanner {
         switch folder {
         case .documents: return DesktopFolders.url(.documents)
         case .desktop: return DesktopFolders.url(.desktop)
+        case .captures: return AppPaths.supportDir.appendingPathComponent("Captures", isDirectory: true)
         case .downloads: return DownloadsFolder.current
         case .screenshots:
             let named = ScreenshotFeed.folder(environment: ProcessInfo.processInfo.environment, system: nil)

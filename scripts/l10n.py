@@ -29,6 +29,7 @@ import plistlib
 import re
 import sys
 from collections import OrderedDict
+from itertools import chain
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 L10N = os.path.join(ROOT, "resources", "l10n")
@@ -371,10 +372,14 @@ def desktop_keys():
     return found
 
 
-# MARK: iPhone text that skips L10n
+# MARK: Text that skips L10n
 
-# Every literal in these that reads like words goes through L10n, or is listed with its reason in ENGLISH_LIST.
-PLAIN_SOURCES = ["Packages/CraCore/Sources/CraCore/Mobile", "iOS/Cra", "iOS/CraShare", "iOS/CraWidgets"]
+# Every literal in these folders and files that reads like words goes through L10n, or is listed with its reason in
+# ENGLISH_LIST: the whole iPhone app, and the Mac's Performance page (#2486).
+PLAIN_SOURCES = ["Packages/CraCore/Sources/CraCore/Mobile", "iOS/Cra", "iOS/CraShare", "iOS/CraWidgets",
+                 "Packages/CraCore/Sources/CraCore/Perf/PerfInsights.swift",
+                 "Packages/CraCore/Sources/CraCore/Perf/PerfPageText.swift",
+                 "Sources/Cra/Perf/PerformancePane.swift"]
 ENGLISH_LIST = os.path.join(ROOT, "Tests", "l10n-english.tsv")
 DESKTOP_ENGLISH_LIST = os.path.join(ROOT, "Tests", "l10n-english-desktop.tsv")
 # What stands right before a literal nobody reads: names of pictures and files, launch options, logs, what a model is told.
@@ -442,10 +447,13 @@ def literals(code, base=0):
         i = e
 
 
-def plain_in(source):
-    """[(line, text)]: what a person reads in this Swift that doesn't go through L10n."""
+def plain_in(source, only=None):
+    """[(line, text)]: what a person reads in this Swift that doesn't go through L10n. With `only`, just the literals
+    it matches what stands before."""
     code, out = strip_comments(source), []
     for offset, literal, before in literals(code):
+        if only and not only.search(before):
+            continue
         line = source.count("\n", 0, offset) + 1
         bare = literal
         for a, b in reversed(interpolations(literal)):
@@ -487,18 +495,56 @@ def english_list(path=ENGLISH_LIST):
     return out, errors
 
 
-def swift_under(folders):
-    for folder in folders:
-        for dp, dns, fns in os.walk(os.path.join(ROOT, folder)):
+def plain_files():
+    """The Swift files PLAIN_SOURCES names, in its order. A file that is gone fails when it's read."""
+    for source in PLAIN_SOURCES:
+        base = os.path.join(ROOT, source)
+        if source.endswith(".swift"):
+            yield base
+            continue
+        for dp, dns, fns in os.walk(base):
             dns.sort()
-            for fn in sorted(fns):
-                if fn.endswith(".swift"):
-                    yield os.path.relpath(os.path.join(dp, fn), ROOT)
+            yield from (os.path.join(dp, fn) for fn in sorted(fns) if fn.endswith(".swift"))
+
+
+# The rest of the Mac app holds thousands of lines for the log and for agents, so there only what is put on screen where
+# it's written is checked: a view's or a control's text, a tooltip, a toast, an alert, a window's title, VoiceOver's label.
+MAC_APP = "Sources/Cra"
+SHOWN = re.compile(
+    r"(?:(?<![\w.])(?:Text|Button|Toggle|Picker|Label|Menu|TextField|SecureField|Link|DialogAction|NSMenuItem|NSButton)\(\s*"
+    r"(?:(?:title|checkboxWithTitle|radioButtonWithTitle):\s*)?|"
+    r"\bNSTextField\((?:labelWithString|wrappingLabelWithString|string):\s*|\bAppDialog\(title:\s*|"
+    r"\b(?:showToast|help|navigationTitle|accessibility(?:Label|Hint|Value)|setAccessibility(?:Label|Help))\(\s*|"
+    r"\b(?:addButton|addItem)\(withTitle:\s*|"
+    r"\b(?:toolTip|stringValue|placeholderString|messageText|informativeText|prompt|title|subtitle|message)\s*=(?!=)\s*|"
+    r"\b(?:toast|message|informativeText|tooltip|placeholder|prompt):\s*)(?:[^\n]*\?(?:[^\n]*:)?\s*)?$")
+# What an agent is told, scripted commands' readouts, and the page of Cra's own measures (cra://design).
+NOT_SHOWN = re.compile(r"/(?:MCP(?!AgentInstaller)\w*(?:\+\w+)?|BrowserHeadersService|AppDelegate\+DebugURL\d*|DesignGalleryWindow)\.swift$")
+
+# The same in every language.
+NAMES = {"Cra", "CRA", "Chromium", "CSS", "JS"}
+
+
+def shown_in(source):
+    """[(line, text)]: the text of `plain_in` that this Swift puts on screen right there."""
+    return [(line, text) for line, text in plain_in(source, only=SHOWN) if text not in NAMES]
+
+
+def mac_files():
+    """The Mac app's files only checked for what they show: not those PLAIN_SOURCES has whole."""
+    whole = {os.path.join(ROOT, s) for s in PLAIN_SOURCES}
+    for dp, dns, fns in os.walk(os.path.join(ROOT, MAC_APP)):
+        dns.sort()
+        for path in (os.path.join(dp, fn) for fn in sorted(fns) if fn.endswith(".swift")):
+            if path not in whole and not NOT_SHOWN.search(path):
+                yield path
 
 
 def plain():
-    """The errors for iPhone and desktop text that skips L10n, and for lines of the lists nothing needs any more."""
-    return plain_of(swift_under(PLAIN_SOURCES), ENGLISH_LIST) + plain_of(desktop_swift(), DESKTOP_ENGLISH_LIST) + [
+    """The errors for text in PLAIN_SOURCES, the Mac app and the desktop that skips L10n, and for lines of the lists nothing needs any more."""
+    apple = chain(((p, plain_in) for p in plain_files()), ((p, shown_in) for p in mac_files()))
+    desktop = ((os.path.join(ROOT, rel), plain_in) for rel in desktop_swift())
+    return plain_of(apple, ENGLISH_LIST) + plain_of(desktop, DESKTOP_ENGLISH_LIST) + [
         f"{rel}:{line}: u\"{text}\" is English in every language: write Text(\"…\")" for rel, line, text, marked in engine_text() if not marked]
 
 
@@ -506,8 +552,9 @@ def plain_of(files, path):
     allowed, errors = english_list(path)
     name = os.path.relpath(path, ROOT)
     used = set()
-    for rel in files:
-        for line, text in plain_in(read_text(os.path.join(ROOT, rel))):
+    for file, texts in files:
+        rel = os.path.relpath(file, ROOT)
+        for line, text in texts(read_text(file)):
             shown = escape_strings(text)
             entry = (rel, shown) if (rel, shown) in allowed else (rel, "*")
             if entry in allowed:
@@ -881,7 +928,7 @@ def main(argv):
         check()
     elif cmd == "plain":
         problems = plain()
-        print("\n".join(problems) or "l10n: every iPhone and desktop text goes through L10n")
+        print("\n".join(problems) or "l10n: every checked text goes through L10n")
         sys.exit(1 if problems else 0)
     elif cmd == "status":
         status(argv[2] if len(argv) > 2 else None)

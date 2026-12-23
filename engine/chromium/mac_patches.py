@@ -26,6 +26,7 @@ WHOLE = [
     "cra-service-worker-bfcache-evict", "cra-dialog-dismissal-detached-contents",
     "cra-accessibility-selection-no-node", "cra-feature-observer-after-performance-manager", "renderer-startup-reused-process",
     "tab-group-sync-closed-window", "cra-pip-session-gone",
+    "cra-shared-worker-attach-ended",
     # A page with a WebSocket open isn't frozen, which would close it.
     "page-live-connections",
     # Settings ▸ Privacy ▸ Fingerprinting protection.
