@@ -389,6 +389,11 @@ EDITS = mac_patches.edits() + glass_edits.edits() + [
      "    return false;\n  }\n\n"
      "  // Only extensions enabled in incognito should have access to requests in an\n  // incognito context.\n"),
     # The network rules' extension (blocking.cc).
+    # Google's own extensions for its AI (Gemini in Chrome, AI Mode and its side panel): built in, and running in every profile for
+    # Google's sites to talk to.
+    ("chrome/browser/extensions/component_loader.cc",
+     "  AddAimEligibilityExtension();\n  AddNewTabPageExtension();\n  AddGlicExtension();\n  AddContextualTasksExtension();\n",
+     "  AddNewTabPageExtension();\n"),
     ("chrome/browser/extensions/component_extensions_allowlist/allowlist.cc", "      extension_misc::kAimEligibilityExtensionId,\n",
      "      \"nddccjlgchhhajchaphmkffkclfmcemb\",\n      \"odcdicfndfbhfiebokaibmfckicgofip\",\n      extension_misc::kAimEligibilityExtensionId,\n"),
     # Scripts before a document's own (blocking.cc), as Android's web views have them.
