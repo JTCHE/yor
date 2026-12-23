@@ -93,13 +93,13 @@ test("picture_test", async () => {
   await command();
   await on(film, false);
 
-  // The site's own switch.
+  // The site's own switch, which a page without https has only with a choice of its own (showsAutoPictureInPicture).
   await ui.eval(`document.querySelector("[aria-label='Site Control Center']").click()`);
   const flip = `document.querySelector("[role=switch][aria-label^='Automatic Picture-In-Picture']")`;
-  await until("the site's switch says Allowed", () => ui.eval(`${flip}?.getAttribute("aria-label").endsWith("Allowed")`));
+  await until("its card is open, without it", () => ui.eval(`!!document.querySelector("[role=switch][aria-label^='Ad Blocking']") && !${flip}`));
+  await ui.eval(`craEngine.send(JSON.stringify({ do: "siteAct", title: "autoPictureInPicture" }))`);
+  await until("blocked, it says so", () => ui.eval(`${flip}?.getAttribute("aria-label").endsWith("Blocked")`));
   picture("switch");
-  await ui.eval(`${flip}.click()`);
-  await until("then Blocked", () => ui.eval(`${flip}?.getAttribute("aria-label").endsWith("Blocked")`));
   await real("tap Escape");
   await row("Notes");
   await sleep(1000);
@@ -108,6 +108,7 @@ test("picture_test", async () => {
   await ui.eval(`document.querySelector("[aria-label='Site Control Center']").click()`);
   await until("the switch again", () => ui.eval(`!!${flip}`));
   await ui.eval(`${flip}.click()`);
+  await until("allowed again, it goes", () => ui.eval(`!${flip}`));
   await real("tap Escape");
   await ui.eval(`document.querySelector(".veil")?.click()`);
 
