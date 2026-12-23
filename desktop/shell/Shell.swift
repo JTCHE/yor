@@ -547,6 +547,8 @@ final class Shell {
     var settingsQuery = ""
     var settingsLit: SettingsState.Lit?
     /// The one on the right of Settings ▸ Profiles; nil: Default.
+    /// Settings ▸ Shortcuts: why the last keys recorded weren't taken.
+    var shortcutNote: SettingsState.ShortcutNote?
     var settingsProfile: UUID?
     var syncNotice: String?
     var showsBlockLists = false

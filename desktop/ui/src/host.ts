@@ -101,6 +101,8 @@ export interface BlockListsState {
   taken: number;
   failure?: string; personalOn: boolean; personal: string; /** New each time Edit Ad Block Filters… asks for them. */ edits?: number; personalCount?: string;
 }
+/** A pinned tab or favorite that can have keys of its own; `gone`: it is no longer pinned. */
+export interface PinShortcut { id: string; name: string; detail: string; keys: string[]; gone: boolean }
 export interface ShortcutRow { id: string; name: string; keys: string[]; custom: boolean; priority: string; /** Whose its keys are too, in words. */ conflict?: string }
 export type LibraryPage = "media" | "downloads" | "easels" | "spaces" | "boosts" | "archive";
 export type LibraryAct = "open" | "show" | "leave" | "search" | "more" | "filter" | "chip" | "restore" | "preview" | "view" | "remove" | "copyLink" | "openFolder" | "moveSpace"
@@ -243,7 +245,8 @@ export interface SettingsState { agents?: AgentSettings;
   engines?: EnginesState; profiles?: ProfilesState;
   page: string; tab: string; tabs: { id: string; title: string; first: string; pages: { id: string; title: string }[] }[];
   sections: { title?: string; rows: SettingRow[]; footnote?: string; buttons?: { value: string; title: string }[] }[];
-  shortcuts?: ShortcutRow[]; priorities?: { id: string; title: string; subtitle: string }[];
+  shortcuts?: ShortcutRow[]; /** `current`: the tab in front, when it is one of them. */ pinShortcuts?: { groups: { title: string; rows: PinShortcut[] }[]; current?: string };
+  /** Why the keys recorded for `id` weren't taken. */ shortcutNote?: { id: string; text: string }; priorities?: { id: string; title: string; subtitle: string }[];
 }
 export interface ThemeEditorState {
   light: boolean; knobs: { colour: string; x: number; y: number }[]; hex: string; canAdd: boolean; canRemove: boolean; appearance: string; page: number; pages: string[][][];

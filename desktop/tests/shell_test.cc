@@ -2427,6 +2427,7 @@ int main(int argc, char** argv) {
       PinnedInToday();
       PastSearches();
       SpaceSearches();
+      PinShortcuts();
     } else if (mode == "reading") {
       Reading();
       Follow();

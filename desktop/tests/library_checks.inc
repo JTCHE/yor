@@ -191,3 +191,22 @@ void SpaceSearches() {
   Expect(Send(Setting("spaceEngine:" + Space(), "")) && !Has("searches with"), "Reset gives it the profile's");
   Expect(!Send(Setting("spaceEngine:nowhere", "")) && Send(R"({"do":"closeSettings"})"), "no other");
 }
+
+// A pinned tab's own keys show it from any space, and are nobody else's.
+void PinShortcuts() {
+  Expect(Send(R"({"do":"createSpace","title":"Jumps"})"), "a space with a pin");
+  const std::string home = Space(), pin = Tab("Jump"), action = "pinnedTab:" + pin;
+  Expect(Send("{\"do\":\"pinTab\"" + Of(pin) + "}") && Send(R"({"do":"createSpace","title":"Far"})") && Space() != home, "and another in front");
+  const auto keys = [&](const std::string& id, int code, int held) { return Send("{\"do\":\"setShortcut\",\"title\":\"" + id + "\",\"n\":" + std::to_string(code) + ",\"x\":" + std::to_string(held) + "}"); };
+  Expect(Send(R"({"do":"openSettings","title":"shortcuts"})") && Has("\"pinShortcuts\":{") && Has("\"id\":\"" + action + "\"") && Has("Jumps \u00b7 side.test"), "Settings lists it, with its space and site");
+  Expect(keys(action, 'T', 1) && Has("already uses this shortcut."), "a command's keys stay its own");
+  Expect(keys(action, 'E', 2) && Has("Include Ctrl in your shortcut."), "and Alt alone won't do");
+  Expect(keys(action, 'E', 3) && Has("\"Ctrl+Alt+E\"") && !Has("\"shortcutNote\":"), "these are free");
+  Expect(keys("muteTab", 'E', 3) && Has("\u201cJump\u201d already uses this shortcut."), "until now");
+  Expect(!keys("pinnedTab:" + home, 'K', 3), "a space is no tab");
+  Expect(Send(R"({"do":"closeSettings"})") && Send(R"({"do":"perform","title":"newTab"})") && Has("\"bar\":{"), "with the bar open");
+  Expect(Key('E', kCtrl | kAlt, kBefore) && Space() == home && Selected() == pin && !Has("\"bar\":{"), "its keys show it, in its space");
+  Expect(Send("{\"do\":\"unpinTab\"" + Of(pin) + "}") && !Key('E', kCtrl | kAlt, kBefore), "one no longer pinned has none");
+  Expect(Send(R"({"do":"openSettings","title":"shortcuts"})") && Has("\"gone\":true") && keys("muteTab", 'E', 3) && Has("Remove this shortcut from Unavailable Tabs"), "though they are kept for it");
+  Expect(Send("{\"do\":\"resetShortcut\",\"title\":\"" + action + "\"}") && !Has("\"gone\":true") && Send(R"({"do":"closeSettings"})"), "until they are removed");
+}
