@@ -10,6 +10,7 @@ banner and the words are the Mac's (`SoftwareUpdater`, `UpdaterWindow`, `UpdateB
 | `.AppImage` | The file is replaced, under the name it has |
 | `yor-linux-x64.tar.zst`, unpacked or installed by its `install.sh` | The folder is replaced. Needs `tar` and `zstd` |
 | `.deb`, `.rpm`, `.pkg.tar.zst` | Cra says that a version is out, and downloads nothing by itself. A click downloads the package, another installs it: `pkexec` asks for the person's password, then `cra/install-package.sh` copies the package where only root writes, checks its SHA-256 again and gives it to `apt-get`, `dnf` or `zypper`, or `pacman`. Closed, the question changes nothing. Needs `pkexec`; without it, the next line |
+| One of those three, from our apt or dnf repository or the AUR | Yor only says that a version is out, and downloads nothing: the package manager brings it ([package-repositories.md](package-repositories.md)) |
 | Another package, or a folder Yor can't write in | Yor only says that a version is out, and opens its page |
 | A build with no version (`yor/version`) | "Development builds don’t update." |
 
