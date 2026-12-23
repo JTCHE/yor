@@ -317,6 +317,31 @@ describe("Settings ▸ Design", () => {
     expect(["h2", "small", ".empty", ".foot"].map((e) => sheet.querySelector(e)!.textContent)).toEqual(["Sites kept light", "sub", "none yet", "foot"]);
     tell({ ...w.now, settings: undefined });
   });
+  it("hides the title bar until it is needed", () => {
+    const tell = w.retell((s) => ({ ...s, caption: true, sidebar: false, sidebarWidth: 264, hidesTitle: true, floatBar: { out: false, ms: [160, 120], title: true } }));
+    // The page has its room, and what was in it is away.
+    expect(win().style.getPropertyValue("--pageTop")).toBe("10px");
+    expect(document.querySelector("[data-caption]")).toBeNull();
+    expect(document.querySelector(".nav.top")).toBeNull();
+    expect(w.last("barArea")).toMatchObject({ n: 32 });
+    tell({ ...w.now, floatBar: { out: true, ms: [160, 120], title: true } });
+    expect(document.querySelectorAll(".titleBar .hang [data-caption]").length).toBe(3);
+    expect(document.querySelectorAll(".titleBar .hang .nav.top").length).toBe(1);
+    expect(document.querySelector<HTMLElement>(".titleBar")!.style.left).toBe("0px");
+    expect(win().style.getPropertyValue("--pageTop")).toBe("10px");
+    expect((w.last("notice") as { at: number[][] }).at.length).toBe(1);
+    // Beside the sidebar, which has the buttons of its own.
+    tell({ ...w.now, sidebar: true });
+    expect(document.querySelector<HTMLElement>(".titleBar")!.style.left).toBe("264px");
+    expect(document.querySelector(".titleBar .nav.top")).toBeNull();
+    tell({ ...w.now, floatBar: { out: false, ms: [160, 120], title: true } });
+    expect(document.querySelector(".hang")).toBeNull();
+    // A sidebar at the right has the window's buttons over it.
+    tell({ ...w.now, look: { margin: 10, corner: 6, right: true } });
+    expect(document.querySelectorAll("[data-caption]").length).toBe(3);
+    tell({ ...w.now, look: undefined, hidesTitle: undefined, floatBar: undefined });
+    expect(win().style.getPropertyValue("--pageTop")).toBe("32px");
+  });
   it("hides the page's bar until it is needed", () => {
     const bar = { left: [], right: [], lead: "", host: "one.test", path: "", loading: false };
     const panes = (s: ShellState, floats: boolean) => ({ ...s, caption: true, addressInBar: true, navigationInBar: true,

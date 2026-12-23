@@ -60,6 +60,46 @@ import Testing
         #expect(DesktopFloatingBar.slide(atOnce: false) == [160, 120] && DesktopFloatingBar.slide(atOnce: true) == [60, 80])
     }
 
+    @Test func theTitleBarHidesOverAPageWithNoToolbar() throws {
+        var on = AppSettings()
+        let page = DesktopFloatingBar.Shown(url: "https://a.test/", titled: true)
+        #expect(!on.autoHideTitleBar && !DesktopFloatingBar.hidesTitle(on, page) && DesktopFloatingBar.kind(on, page) == nil)
+        on.autoHideTitleBar = true
+        #expect(try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(on)).autoHideTitleBar)
+        #expect(DesktopFloatingBar.hidesTitle(on, page) && DesktopFloatingBar.kind(on, page) == .title)
+        #expect(DesktopFloatingBar.kind(on, .init(url: "https://a.test/")) == nil, "the window has no buttons of its own")
+        #expect(DesktopFloatingBar.kind(on, .init(titled: true)) == nil, "a tab with no page keeps it")
+        #expect(DesktopFloatingBar.kind(on, .init(url: "https://a.test/", pageFullscreen: true, titled: true)) == nil)
+        #expect(DesktopFloatingBar.kind(on, .init(littleCard: false, url: "https://a.test/", titled: true)) == nil)
+        let peek = DesktopFloatingBar.Shown(peek: true, url: "https://a.test/", titled: true)
+        #expect(DesktopFloatingBar.kind(on, peek) == .title)
+        on.autoHidePeekToolbar = true
+        #expect(DesktopFloatingBar.kind(on, peek) == .peek && DesktopFloatingBar.hidesTitle(on, peek), "the page under it stays where it is")
+        on.showToolbar = true
+        #expect(!DesktopFloatingBar.hidesTitle(on, page), "the toolbar has the window's buttons")
+        on.autoHideToolbar = true
+        #expect(DesktopFloatingBar.kind(on, page) == .window)
+    }
+
+    @Test func aQuickPassAtTheTopLeavesTheTitleBarAway() {
+        let full = CGRect(x: 1, y: 1, width: 1198, height: 798)
+        var bar = hidden(atOnce: true, .title)
+        bar.look(look(600, 2), card: full, barHeight: 32, held: false, now: 1)
+        bar.look(look(600, 2), card: full, barHeight: 32, held: false, now: 1.25)
+        #expect(!bar.out, "a toolbar would be out by now")
+        bar.look(look(600, 60), card: full, barHeight: 32, held: false, now: 1.28)
+        bar.look(look(600, 2), card: full, barHeight: 32, held: false, now: 1.4)
+        bar.look(look(600, 2), card: full, barHeight: 32, held: false, now: 1.6)
+        #expect(!bar.out, "each pass waits anew")
+        bar.look(look(600, 2), card: full, barHeight: 32, held: false, now: 1.71)
+        #expect(bar.out)
+        bar.look(look(1190, 0), card: full, barHeight: 32, held: false, now: 5)
+        #expect(bar.out, "the pointer is on its buttons")
+        bar.look(look(600, 200), card: full, barHeight: 32, held: false, now: 6)
+        bar.look(look(600, 200), card: full, barHeight: 32, held: false, now: 6.4)
+        #expect(!bar.out)
+    }
+
     @Test func whatHangsFromItBringsItOutAndAnotherAppSendsItAway() {
         var bar = hidden()
         bar.bringOut()
