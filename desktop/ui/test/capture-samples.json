@@ -645,6 +645,7 @@
       "room" : 2000,
       "shows" : [
         [
+          "Save to Library",
           "Copy",
           "Save..."
         ],
@@ -682,6 +683,7 @@
       "room" : 460,
       "shows" : [
         [
+          "Save to Library",
           "Copy",
           "Save..."
         ],
@@ -693,8 +695,7 @@
           "New Easel",
           "Ideas 1",
           "Ideas 2",
-          "Ideas 3",
-          "Ideas 4"
+          "Ideas 3"
         ]
       ],
       "typed" : ""
@@ -715,6 +716,7 @@
       "room" : 300,
       "shows" : [
         [
+          "Save to Library",
           "Copy",
           "Save..."
         ],
@@ -744,6 +746,7 @@
       "room" : 2000,
       "shows" : [
         [
+          "Save to Library",
           "Save..."
         ],
         [

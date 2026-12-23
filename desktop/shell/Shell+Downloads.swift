@@ -56,6 +56,7 @@ extension Shared {
         for shell in windows.values where shell.downloadsNow != nil {
             files += DesktopDownloads.pictures(shell.downloads.listed(fileExists: Shell.onDisk)).filter { FilesOnDisk.shared.state($0) == .here && !files.contains($0) }
         }
+        for shell in windows.values where shell.library.page == .downloads { files += shell.libraryPictures.map(\.path).filter { !files.contains($0) } }
         files.sort()
         guard files != downloadPicturesTold, let list = try? encoder.encode(files) else { return }
         downloadPicturesTold = files
@@ -219,7 +220,7 @@ extension Shell {
         if tells { downloadsMoment.renamed = (downloadsMoment.next(), files) }
     }
 
-    private func act(_ action: String, on row: DownloadList.Listed) -> Bool {
+    func act(_ action: String, on row: DownloadList.Listed) -> Bool {
         switch (row, action) {
         case (.finished(let e), "open"): open(file: e.path)
         case (.finished(let e), "copy"): order("copyFile", text: e.path)

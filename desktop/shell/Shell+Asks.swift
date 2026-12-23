@@ -18,6 +18,7 @@ extension Shell {
             guard let id = command.id, let n = command.n, shared.pageAsks[id] == nil,
                   let ask = DesktopPageAsk(n: n, kind: Int(command.x ?? 0), title: command.title ?? "", message: command.text ?? "", prompt: command.url ?? "") else { return false }
             shared.pageAsks[id] = ask
+            switcherAsks(on: id)
         case .pageAskGone:
             guard let id = command.id, shared.pageAsks[id]?.n == command.n else { return false }
             shared.pageAsks[id] = nil

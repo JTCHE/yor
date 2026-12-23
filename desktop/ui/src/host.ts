@@ -11,7 +11,7 @@ export interface Row {
   /** The container its page is in. */
   container?: Container;
   id: string; title: string; url?: string; folder: boolean; children: Row[];
-  expanded?: boolean; unread?: boolean; /** A call shares it, or can switch to it [TabSharing]. */ shared?: boolean; instead?: boolean; /** A favorite's dot, in light and in dark; and whether its site's is on. */ badge?: [string, string]; badges?: boolean; /** Its site has a card on hover. */ previews?: boolean; /** To a Calendar favorite's next meeting; and its Live Calendar menu. */ countdown?: string; calendar?: { on: boolean; status: string; hover: boolean; countdown: boolean; link: { id: string; title: string; on?: boolean }[] }; audible?: boolean; muted?: boolean; /** Its page uses the camera or microphone. */ recording?: boolean; /** A call shares it, or can instead of the one it shares. */ sharing?: "shared" | "instead"; away?: boolean; /** Where a pinned tab away from its page goes back to. */ home?: string; renamed?: boolean;
+  expanded?: boolean; unread?: boolean; /** A call shares it, or can switch to it [TabSharing]. */ shared?: boolean; instead?: boolean; /** A favorite's dot, in light and in dark; and whether its site's is on. */ badge?: [string, string]; badges?: boolean; /** Its site has a card on hover. */ previews?: boolean; /** To a Calendar favorite's next meeting; and its Live Calendar menu. */ countdown?: string; calendar?: { on: boolean; status: string; hover: boolean; countdown: boolean; link: { id: string; title: string; on?: boolean }[] }; audible?: boolean; muted?: boolean; /** Its page uses the camera or microphone. */ recording?: boolean; /** A call shares it, or can instead of the one it shares. */ sharing?: "shared" | "instead"; away?: boolean; /** Where a pinned tab away from its page goes back to. */ home?: string; /** A plain click opens a copy of its saved page [PinnedTabOpening]. */ opensInToday?: boolean; renamed?: boolean;
   /** A live folder. `icon`: its plugin's, in pluginIcons; `status`: the line in it while it is open with no tabs. */
   live?: { icon?: string; busy?: boolean; warning?: { symbol: string; help: string }; help: string; status?: { text: string; url?: string }; menuTitle: string; menu: LiveMenuRow[][] };
   /** A live folder's tab: its plugin, whose icon it shows; and the line under a title. */
@@ -80,7 +80,7 @@ export interface Bar {
   placeholder: string; query: string; push: { version: number; text: string; selected: boolean; /** Where the caret goes, when not at its end. */ caret?: number };
   preview?: string; previewVersion: number; completion?: string; selected: number; rows: BarRow[]; places: number;
   /** It hangs from an address: the sidebar's (SidebarAddressPanel) or the toolbar's (ToolbarAddressPanel). */
-  over?: "sidebar" | "toolbar"; scope?: string; /** [DesktopScopeLook] */ scopeLook?: { pill: string; highlight?: string; fill?: string }; hint?: string; /** The keys that take it, as their caps say. */ hintTab?: string; hintSpace?: string; /** The glyph before the text; none: the row's (CommandBarGlyph). */ lead?: string; /** Or this page's icon. */ leadURL?: string; selection: string; fieldSelection: string;
+  over?: "sidebar" | "toolbar"; /** The pane of a split whose address it is, whose middle it opens over. */ pane?: string; scope?: string; /** [DesktopScopeLook] */ scopeLook?: { pill: string; highlight?: string; fill?: string }; hint?: string; /** The keys that take it, as their caps say. */ hintTab?: string; hintSpace?: string; /** The glyph before the text; none: the row's (CommandBarGlyph). */ lead?: string; /** Or this page's icon. */ leadURL?: string; selection: string; fieldSelection: string;
   /** The (i) at the field's end, or what it opened, whose buttons are `fill` in `outline`. */ notice?: { badge?: string; fill?: string; outline?: string };
 }
 export interface SettingRow { id: string; title: string; detail: string; value: string; options?: { value: string; title: string; rule?: boolean; detail?: string; label?: string }[]; button?: string; /** A key before its control; `on`: filled. */ key?: { value: string; title: string; on: boolean };
@@ -100,11 +100,13 @@ export interface BlockListsState {
   problem?: string;
   /** Goes up with each list added. */
   taken: number;
-  failure?: string; personalOn: boolean; personal: string; personalCount?: string;
+  failure?: string; personalOn: boolean; personal: string; /** New each time Edit Ad Block Filters… asks for them. */ edits?: number; personalCount?: string;
 }
+/** A pinned tab or favorite that can have keys of its own; `gone`: it is no longer pinned. */
+export interface PinShortcut { id: string; name: string; detail: string; keys: string[]; gone: boolean }
 export interface ShortcutRow { id: string; name: string; /** What it does. */ detail: string; keys: string[]; custom: boolean; priority: string; /** Whose its keys are too, in words. */ conflict?: string }
 export type LibraryPage = "media" | "downloads" | "easels" | "spaces" | "boosts" | "archive";
-export type LibraryAct = "open" | "show" | "leave" | "search" | "more" | "filter" | "chip" | "restore" | "view" | "remove" | "copyLink" | "openFolder" | "moveSpace"
+export type LibraryAct = "open" | "show" | "leave" | "search" | "more" | "filter" | "chip" | "restore" | "preview" | "view" | "remove" | "copyLink" | "openFolder" | "moveSpace"
   | "easelOpen" | "easelShare" | "easelDelete" | "mediaOn" | "mediaFolder" | "mediaOpen" | "mediaCopy" | "mediaShow" | "mediaHide";
 export interface LibraryRow { id: string; title: string; detail: string; url?: string; download?: Download; tip?: string }
 /** Library ▸ Media (Shell+Media.swift): its folders on every page, its files on its own. */
@@ -153,6 +155,8 @@ export interface LibraryState {
   page: LibraryPage; pages: { id: LibraryPage; title: string }[]; fromHidden: boolean; prompt: string; query: string; hasFilter: boolean; filterActive: boolean;
   filter?: { title: string; questions: { title: string; chips: { id: string; label: string; on: boolean }[] }[] };
   days: { day: string; rows: LibraryRow[] }[]; more: boolean; empty?: { title: string; detail?: string }; canClear: boolean; media?: MediaState; boosts?: BoostRow[]; easels?: EaselTiles;
+  /** The downloaded pictures a click previews. */
+  pictures?: MediaFile[];
   /** A left press on the page beside leaves it. */
   besideLeaves?: boolean;
 }
@@ -242,7 +246,8 @@ export interface SettingsState { agents?: AgentSettings;
   engines?: EnginesState; profiles?: ProfilesState;
   page: string; tab: string; tabs: { id: string; title: string; first: string; pages: { id: string; title: string }[] }[];
   sections: { title?: string; rows: SettingRow[]; footnote?: string; buttons?: { value: string; title: string }[] }[];
-  shortcuts?: ShortcutRow[]; priorities?: { id: string; title: string; subtitle: string }[];
+  shortcuts?: ShortcutRow[]; /** `current`: the tab in front, when it is one of them. */ pinShortcuts?: { groups: { title: string; rows: PinShortcut[] }[]; current?: string };
+  /** Why the keys recorded for `id` weren't taken. */ shortcutNote?: { id: string; text: string }; priorities?: { id: string; title: string; subtitle: string }[];
 }
 export interface ThemeEditorState {
   light: boolean; knobs: { colour: string; x: number; y: number }[]; hex: string; canAdd: boolean; canRemove: boolean; appearance: string; page: number; pages: string[][][];
@@ -271,7 +276,7 @@ export interface ShellState {
   /** The row the keyboard is on, or "newTab". */
   ring?: string;
   /** A closed folder's tabs, beside its row [DesktopFolderPreview]; and whether Settings has them. */
-  folderPreview?: { id: string; title: string; tabs: { id: string; age: string }[]; adds: boolean; height: number };
+  folderPreview?: { id: string; title: string; tabs: { id: string; age: string; /** One row for all its panes [FolderPreviewEntry]. */ split?: { panes: string[]; titles: string[]; name?: string; tip: string; opens: string } }[]; adds: boolean; height: number };
   folderPreviews?: boolean;
   /** The card beside a favorite or a pinned tab [DesktopSitePreview]. */
   sitePreview?: { id: string; kind: "mails" | "pages" | "day" | "empty" | "signIn" | "pull"; beside: boolean; height?: number; text?: string; leaf?: boolean; url?: string;
@@ -380,7 +385,7 @@ export interface AppMenuRow { action?: string; title: string; url?: string; keys
 export interface ExtensionLook { mono?: boolean; symbol?: string; image?: string }
 /** Where links open: "recent", "little" (in the space `little`, or "recent") or a space's id. */
 export interface RouteTarget { opens: string; little?: string }
-export interface RoutesState { routes: { id: string; match: "equals" | "contains"; text: string; to: RouteTarget }[]; usual: RouteTarget }
+export interface RoutesState { routes: { id: string; match: "equals" | "contains" | "host"; text: string; to: RouteTarget }[]; usual: RouteTarget }
 export interface QuickActionsState { rows: { alias: string; url?: string; script?: string }[]; template: string; problem?: string; /** Goes up with each one saved. */ taken: number }
 /** The engine's word on the window, and which of its buttons the pointer is on and holds: "minimize", "maximize", "close" or "". */
 export interface WheelTold { phase: "began" | "ended"; /** A touch pad, not a mouse's wheel. */ touch: boolean }
@@ -442,14 +447,14 @@ export interface AgentSettings {
 }
 export interface PeekState {
   id: string; url: string; title: string; phase: "finding" | "opening" | "shown" | "asking" | "leaving"; origin?: number[]; target?: number[];
-  hold?: { call: boolean; help: string }; press?: { control: string; n: number }; bar?: PaneBarState; floats?: boolean; easel?: boolean; fill: string; ink: string;
+  hold?: { call: boolean; help: string }; press?: { control: string; n: number }; bar?: PaneBarState; floats?: boolean; easel?: boolean; /** From the Library: no split. */ library?: boolean; fill: string; ink: string;
 }
 /** `icon` is a PNG in base64, 28 px with its badge; `menu` rows without an action only say something. */
 export interface TileMenuRow { action: string; title: string; on?: boolean; under?: TileMenuRow[][] }
 export interface Tile { id: string; name: string; icon?: string; pinned: boolean; ringed: boolean; menu: TileMenuRow[][] }
 export interface SiteControlsState { tiles: Tile[]; more: { action: string; title: string }[][]; settings: { id: string; title: string; detail: string; on: boolean }[]; canBoost: boolean; boosts: BoostRow[]; secure: boolean; certificate?: boolean; accent?: string; captureKeys?: string }
 /** Shell+Capture.swift. Places are [x, y, width, height] in the picture's pixels. */
-export interface CaptureState { page: string; n: number; shot: number; size: [number, number]; element?: number[]; lift?: number[]; rows: { action: string; title: string }[][]; dark: boolean; /** Edit is open: what is drawn over the capture. */ editor?: EaselState }
+export interface CaptureState { page: string; n: number; shot: number; size: [number, number]; element?: number[]; lift?: number[]; rows: { action: string; title: string }[][]; dark: boolean; /** Save to Library has it: what is drawn on it goes there too. */ kept?: boolean; /** Edit is open: what is drawn over the capture. */ editor?: EaselState }
 export interface PortraitState { page: string; n: number; shot: number; size: [number, number]; look: { website: boolean; position: number; mark: boolean; leading: string; trailing: string; site: string; light: boolean } }
 /** Thrown from (`x`, `y`) at the Library button. */
 export interface DownloadFlight { n: number; x: number; y: number }
@@ -458,7 +463,7 @@ export interface DownloadRenamed { n: number; old: string; new: string }
 export interface Download { id: string; name: string; line: string; picture: "file" | "badge" | "none"; progress?: number; path?: string; cloud?: boolean; stamp?: number; menu: { action: string; title: string }[][] }
 /** A sheet over the window (CraCore's DesktopDialog.Look); `spacing`: over the content, the message or box, the field, the buttons; `outset`: how far the buttons reach past the text. */
 export interface DialogState {
-  title: string; message: string; heading?: string; lines: { line: string; details: string[] }[]; icon: "mark" | "application" | "extensionInstall" | "envelope" | "passwordKey" | "site" | "none"; picture?: string;
+  title: string; message: string; heading?: string; lines: { line: string; details: string[] }[]; icon: "mark" | "application" | "extensionInstall" | "envelope" | "passwordKey" | "archive" | "site" | "none"; picture?: string;
   input?: string; placeholder?: string; requiresInput: boolean; /** What is typed isn't shown. */ secret?: boolean;
   /** A second field, for an address; the words shown in both while empty, and beside them. */
   address?: { value: string; hints: string[]; labels: string[] };
@@ -508,6 +513,7 @@ export type Command =
   | { do: "update"; title: string }
   /** Settings ▸ Profiles: choose, rename, delete or page, of the profile `id` (none: Default). */
   | { do: "profile"; title: string; id?: string; url?: string }
+  | { do: "selectTab"; id: string; title?: "row" }
   | { do: "selectTab" | "closeTab" | "pinTab" | "unpinTab" | "favoriteTab" | "focusSpace" | "toggleFolder"; id: string }
   | { do: "createSpace"; title: string; emoji: string }
   /** One of `emoji`, `title` (a symbol) and `path` (a picture, tinted when `on`), or none of them. */
@@ -670,7 +676,7 @@ export type Command =
   /** `hover`: the pointer is on the row `id`; `open`: `url` in it; `join`: beside it; `refresh` and `off`: the gear's. */
   | { do: "sitePreview"; title: "hover" | "open" | "join" | "refresh" | "off" | "close"; id?: string; url?: string }
   | { do: "meeting"; title: "join" | "dismiss" }
-  | { do: "folderPreview"; title: "open" | "duplicate" | "close"; id?: string; on?: boolean }
+  | { do: "folderPreview"; title: "open" | "duplicate" | "copyLinks" | "close"; id?: string; on?: boolean }
   | { do: "closeWindow" | "minimizeWindow" | "zoomWindow" | "fullScreenWindow" };
 
 export interface Host {

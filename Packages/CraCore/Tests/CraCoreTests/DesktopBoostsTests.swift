@@ -39,6 +39,14 @@ import Testing
         #expect(settings.contains("\"\(DesktopSettings.sections(.pages, AppSettings()).flatMap(\.rows)[0].title)\""))
     }
 
+    @Test(.bug("https://github.com/crabrowser/cra/issues/2320")) func oneThatIsOffShowsWhileItsEditorIsOpen() throws {
+        var off = Boost(host: "a.example")
+        (off.css, off.js, off.enabled) = ("p { color: red }", "one()", false)
+        #expect(DesktopBoosts.page("https://a.example/", [off], engineTints: true) == nil)
+        let page = try #require(DesktopBoosts.page("https://a.example/", [off], previewing: off.id, engineTints: true))
+        #expect(page.css.hasSuffix("p { color: red }") && page.js.isEmpty)
+    }
+
     @Test func aPageGetsEveryBoostOnForItsSite() throws {
         var a = Boost(host: "a.example"), off = Boost(host: "a.example")
         (a.css, a.js, a.strength, off.css, off.enabled) = ("p { color: red }", "one()", 0.5, "no", false)

@@ -13,7 +13,9 @@ const swift = (path: string) => readFileSync(here(`../../${path}`), "utf8").repl
 export type Glyph = [string, string];
 /** `rows`: name, its categories, its search words, best to browse first. */
 export type More = { symbols: Record<string, string>; near: Record<string, string>; glyphs: Record<string, Glyph>; categories: [id: string, title: string, icon: string][]; rows: [string, string[], string[]][] };
-export type Emoji = { id: string; glyph: Glyph; entries: [emoji: string, name: string][] };
+/** `keywords`: what else people call it; `tones`: it comes in the five skin tones too. */
+export type Entry = [emoji: string, name: string, keywords: string, tones?: 1];
+export type Emoji = { id: string; glyph: Glyph; entries: Entry[] };
 
 // Phosphor has no tortoise.
 const own: Record<string, Glyph> = { tortoise: ["0 0 256 256", `<path d="M28 168c0-58 38-96 84-96s80 34 84 78c10 0 16-4 16-14v-14a20 20 0 0 1 40 0v14c0 26-16 40-40 40h-8l10 26a10 10 0 0 1-9 14h-21a10 10 0 0 1-9-6l-12-30H88l-12 30a10 10 0 0 1-9 6H46a10 10 0 0 1-9-14l8-22a18 18 0 0 1-17-12Z"/>`] };
@@ -81,7 +83,7 @@ export function more(): More {
 export function emoji(): Emoji[] {
   const bar: Record<string, string> = { smileys: "smiley", nature: "sun", food: "coffee", activities: "medal", travel: "truck", objects: "gift", symbols: "heart", flags: "flag" };
   return [...swift("Packages/CraCore/Sources/CraCore/EmojiCatalog+Data.swift").matchAll(/\("(\w+)", """\n([\s\S]*?)\n"""\)/g)].map((m) => ({
-    id: m[1]!, glyph: glyph(`${bar[m[1]!]}|regular`), entries: m[2]!.split("\n").map((l): [string, string] => { const at = l.indexOf(" "); return [l.slice(0, at), l.slice(at + 1).split("|")[0]!]; }) }));
+    id: m[1]!, glyph: glyph(`${bar[m[1]!]}|regular`), entries: m[2]!.split("\n").map((l): Entry => { const at = l.indexOf(" "), [name, keywords, toned] = l.slice(at + 1).split("|"); return toned === undefined ? [l.slice(0, at), name!, keywords ?? ""] : [l.slice(0, at), name!, keywords ?? "", 1]; }) }));
 }
 
 export function icons(): Plugin {

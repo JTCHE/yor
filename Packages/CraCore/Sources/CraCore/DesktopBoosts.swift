@@ -33,11 +33,12 @@ public enum DesktopBoosts {
 
     // MARK: The page
 
-    /// What a page at `url` gets (AppDelegate's `boostFor`). `engineTints`: the engine draws the tint, so the stylesheet leaves it out.
-    public static func page(_ url: String, _ boosts: [Boost], engineTints: Bool) -> (css: String, js: String, tint: String?)? {
-        let boosts = Boost.applying(to: url, from: boosts)
-        guard !boosts.isEmpty else { return nil }
-        return (boosts.map { stylesheet($0, engineTints: engineTints) }.joined(separator: "\n"), boosts.map(\.js).filter { !$0.isEmpty }.joined(separator: ";\n"),
+    /// What a page at `url` gets (Boost.onPage): `previewing`, open in the editor, shows its look while it is off, and runs
+    /// nothing. `engineTints`: the engine draws the tint, so the stylesheet leaves it out.
+    public static func page(_ url: String, _ all: [Boost], previewing: UUID? = nil, engineTints: Bool) -> (css: String, js: String, tint: String?)? {
+        let boosts = Boost.showing(on: url, from: all, previewing: previewing), on = Boost.applying(to: url, from: all)
+        guard !boosts.isEmpty || !on.isEmpty else { return nil }
+        return (boosts.map { stylesheet($0, engineTints: engineTints) }.joined(separator: "\n"), on.map(\.js).filter { !$0.isEmpty }.joined(separator: ";\n"),
                 engineTints ? boosts.compactMap { $0.tint?.engineString }.last : nil)
     }
 
@@ -142,6 +143,8 @@ public enum DesktopBoosts {
 /// The Boost editor's state (BoostEditorModel): the boost, its steps back, and what its panel shows.
 public struct DesktopBoostEditor: Equatable, Sendable {
     static let sizes = [0.8, 0.9, 1, 1.1, 1.25, 1.5]
+    /// BoostEditor.sizeLabel, said when Shuffle picked another size.
+    public var sizeLabel: String { "\(Int((boost.textScale * 100).rounded()))%" }
 
     public private(set) var boost: Boost
     public private(set) var history: [Boost] = []

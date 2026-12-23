@@ -39,6 +39,16 @@ import Testing
         #expect(DesktopProfiles.setting(id, to: "nonsense", in: AppSettings(), profile: nil, others: []) == nil)
     }
 
+    /// SpaceEngineRows, under the engine.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/2481")) func aSpaceThatSearchesElsewhereIsSaid() throws {
+        var chosen = Self.chosen(nil)
+        let space = UUID()
+        chosen.elsewhere = [.init(id: space, space: "Work", engine: "Startpage")]
+        let rows = try #require(DesktopProfiles.sections(AppSettings(), chosen).first?.rows)
+        #expect(rows.map(\.title).prefix(3) == ["Search engine", "Work searches with Startpage", "Manage search"] && rows[1].button == "Reset")
+        #expect(DesktopProfiles.resetsEngine(rows[1].id) == space && DesktopProfiles.resetsEngine("searchEngine") == nil)
+    }
+
     /// Default's timer moves no other's, though they followed it.
     @Test func defaultsTimerIsItsOwn() throws {
         let before = try Self.row("autoArchive", AppSettings(), Self.chosen(Self.work)).value

@@ -11,6 +11,7 @@ test("settings_test", async () => {
   const beside = await page("/beside");
   await beside.eval("window.presses = 0; addEventListener('mousedown', () => presses++, true)");
 
+  await real("tap Control_L+d");
   await real("tap Control_L+comma");
   await until("Settings opens", () => ui.eval(`!!document.querySelector("[aria-label=Settings]")`));
   await real("tap Control_L+f");
@@ -24,6 +25,15 @@ test("settings_test", async () => {
   await sleep(300);
   picture("lit");
   await ui.eval(`document.querySelector("[data-row=libraryClickBesideCloses] input").click()`);
+  // A pinned tab's own shortcut (Settings ▸ Shortcuts ▸ Pinned Tabs & Favorites).
+  await ui.eval(`[...document.querySelectorAll("[aria-label=Settings] [role=tab]")].find((e) => /Shortcuts/.test(e.ariaLabel ?? e.textContent)).click()`);
+  await until("the pinned tabs' list is beside the commands'", () => ui.eval(`(() => { const b = document.querySelectorAll(".which [role=radio]")[1]; b?.click(); return !!b; })()`));
+  await until("with the tab in it", () => ui.eval(`document.querySelector(".line .command")?.textContent.includes("Beside")`));
+  await ui.click(".line .chip");
+  await real("tap Control_L+Alt_L+e");
+  await until("its keys are taken", () => ui.eval(`/Ctrl.*Alt.*E/.test(document.querySelector(".line .chip").textContent)`));
+  await sleep(300);
+  picture("pin-shortcut");
   await real("tap Escape");
   await until("Settings closes", () => ui.eval(`!document.querySelector("[aria-label=Settings]")`));
 

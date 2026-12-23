@@ -85,7 +85,7 @@ extension Shell {
 
     var profileSections: [DesktopSettings.Section] {
         let kept = shared.kept[chosenFolder]
-        return DesktopProfiles.sections(store.settings, .init(id: chosenProfile, engines: engineChoice, key: kagiKey, languages: kept?.languages ?? [], checksSpelling: kept?.checksSpelling ?? true,
+        return DesktopProfiles.sections(store.settings, .init(id: chosenProfile, engines: engineChoice, key: kagiKey, elsewhere: spacesElsewhere, languages: kept?.languages ?? [], checksSpelling: kept?.checksSpelling ?? true,
                                                               hasSpace: !store.spaces(usingProfile: chosenProfile).isEmpty,
                                                               folder: store.settings.downloadLocation(profileID: chosenProfile).folder(or: DownloadsFolder.current)))
     }
@@ -140,6 +140,9 @@ extension Shell {
             shared.order("setSpellCheck", text: value, title: folder, in: window)
         case "downloadLocation" where value == "other":
             shared.order("pickFolder", text: L10n.tr("Choose where \(store.profileName(profile)) saves downloaded files."), title: "downloads \(DownloadLocation.key(profileID: profile))", in: window)
+        case _ where DesktopProfiles.resetsEngine(id) != nil:
+            guard let space = DesktopProfiles.resetsEngine(id), store.space(space) != nil else { return false }
+            store.setSearchEngine(nil, forSpace: space)
         default:
             guard let changed = DesktopProfiles.setting(id, to: value, in: store.settings, profile: profile, others: store.profiles.map(\.id)) else { return false }
             store.settings = changed

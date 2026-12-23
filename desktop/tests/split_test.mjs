@@ -51,6 +51,13 @@ test("split_test", async () => {
   await until("the bars take the pages' colours", () => ui.eval(`[...document.querySelectorAll("[data-pane] header")].map((e) => getComputedStyle(e).backgroundColor).join() === "rgb(32, 64, 96),rgb(160, 48, 32)"`));
   await sleep(300);
   picture("two-panes");
+  // The address's bar is over the pane it edits (#2320): to the right of the window's middle here.
+  await real("tap Control_L+l");
+  await until("Ctrl+L opens over the pane on the right", () => ui.eval(`(() => { const b = document.querySelector(".bar.paned")?.getBoundingClientRect(); return !!b && b.x + b.width / 2 > innerWidth / 2 + 20 && b.right <= innerWidth - 79; })()`));
+  await sleep(300);
+  picture("address-over-pane");
+  await real("tap Escape");
+  await until("Escape closes it", () => ui.eval(`!document.querySelector(".bar input")`));
 
   await real(`click ${await inPane(left, "Left", "#hit")}`);
   await until("one click in the other pane gives it the focus and presses its button", async () => (await focused()) === "Left" && (await left.eval("window.hits")) === 1);

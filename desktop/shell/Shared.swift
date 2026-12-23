@@ -432,6 +432,7 @@ final class Shared {
                         shell.trimSidePanels()
                         shell.settlePicks()
                         shell.settleHome(active: id == active)
+                        shell.settleBar()
                         if let tab = store.selectedTabID(in: store.focusedSpaceID(window: id), window: id) { shown.formUnion([tab] + store.paneTabIDs(for: tab)) }
                         shell.settleFloating()
                         shell.settleSync()

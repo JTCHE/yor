@@ -286,15 +286,15 @@ public enum DesktopSettings {
                          (L10n.tr("Browsing"), ["defaultBrowser", "searchEngine"]), (L10n.tr("When Cra opens"), ["openAtLogin", "restoreWindows", "startOnNewTab"])]
         case .about: [(nil, ["about"]), (nil, ["support"]), (nil, ["credits"]), (L10n.tr("Updates"), ["updates", "checkForUpdates"]), (L10n.tr("Opening and quitting"), ["warnBeforeQuitting"])]
         // Without what has no effect here: the trackpad's and the engine's.
-        case .environment: [(nil, ["soundEffects"]), (L10n.tr("Memory"), ["tabSleepTimerEnabled", "tabSleepAfter", "tabSleepForMemory", "tabSleepMemoryLevel", "keepActiveSites"]), (L10n.tr("Power"), ["powerSavingMode"])]
+        case .environment: [(nil, ["soundEffects", "showLaunchAnimation"]), (L10n.tr("Memory"), ["tabSleepTimerEnabled", "tabSleepAfter", "tabSleepForMemory", "tabSleepMemoryLevel", "keepActiveSites"]), (L10n.tr("Power"), ["powerSavingMode"])]
         case .pages: [(nil, ["pageEdges", "edgeToEdgeRoundedCorners", "autoHideToolbar", "revealToolbarAtOnce", "darkenWebsites", "lightWebsites"]), (nil, ["shareThemeWithWebsites", "boostsEnabled", "showReaderButton", "notifyMe", "watchedPages"])]
         case .addressBar: [(nil, ["editAddressInPlace", "suggestionsUnderToolbarAddress", "toolbarShowsFullURL"])]
         case .sidebar: [(nil, ["spaceHeader", "translucentSidebar", "sidebarFollowsPage", "sidebarSide", "floatingSidebarOutline", "libraryClickBesideCloses", "sidebarPlayer", "nowPlayingTint", "nowPlayingStyle"]), (L10n.tr("Tabs"), ["tabSize", "tabColors", "selectedTabGlow", "tabHoverCard", "swipeBetweenSpaces"]),
                         (L10n.tr("Favorites"), ["favoriteLogoOutline", "favoritesPerRow", "stretchLastFavoritesRow", "narrowSidebar"]),
                         (L10n.tr("Folders"), ["folderCards", "siteIconsOnFolders", "showLoadedTabsInClosedFolders", "moreFolderIcons"])]
-        case .commandBar: [(nil, ["commandBarSiteColor", "commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"]), (nil, ["quickActions"])]
+        case .commandBar: [(nil, ["commandBarSiteColor", "siteSearchHistory", "commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"]), (nil, ["quickActions"])]
         case .previews: [(nil, ["folderPreviews", "calendarHoverPreview", "favoritePreviews", "outlookCalendarPreviews", "outlookMailPreviews", "recentPagesPreviews", "notionCalendarPreviews", "pullRequestPreviews"])]
-        case .behavior: [(nil, ["reuseExistingTabs", "manualTabHeaders", "sharedFavorites", "autoArchiveToast", "followSidebarOrderOnClose", "sidebarCloseDirection", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection",
+        case .behavior: [(nil, ["reuseExistingTabs", "manualTabHeaders", "sharedFavorites", "openPinnedTabsInToday", "autoArchiveToast", "followSidebarOrderOnClose", "sidebarCloseDirection", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection",
                                 "recentTabsInCurrentSpace", "tabSwitcherRingsAcrossSpaces", "fadeUnloadedTabs", "resetPinnedTabsOnLaunch", "loadPinnedTabsOnLaunch", "renamedPinnedTabsShowPage"]),
                          (L10n.tr("Links"), ["routes", "linkHandlers", "installedApps", "appLinks"]),
                          (L10n.tr("Videos"), ["autoPictureInPicture", "autoPictureInPictureOnSpaceSwitch"])]
@@ -368,6 +368,10 @@ public enum DesktopSettings {
         switch id {
         case "commandBarSiteColor":
             .toggle(L10n.tr("Fill the command bar with the site’s color"), L10n.tr("Site searches, like YouTube’s, take the site’s color."), \.commandBarSiteColor)
+        case "siteSearchHistory":
+            .toggle(L10n.tr("Past searches in site search"), L10n.tr("List what you searched for on the site before."), \.siteSearchHistory)
+        case "openPinnedTabsInToday":
+            .toggle(L10n.tr("Open pinned tabs in Today"), L10n.tr("Clicking a pinned tab opens its saved page in a new Today tab. The pin stays unchanged."), \.openPinnedTabsInToday)
         case "commandBarRecentRows":
             .menu(L10n.tr("Recent tabs"), L10n.tr("Recent tabs listed before you type."), numbers(CommandBarRowWindow.recentRowChoices) + [Option(value: "0", title: L10n.tr("None"))],
                   { String($0.commandBarRecentRows) }) { $0.commandBarRecentRows = Int($1) ?? $0.commandBarRecentRows }
@@ -417,6 +421,7 @@ public enum DesktopSettings {
                 return true
             }
         // SystemPages.swift's: the sound of a capture.
+        case "showLaunchAnimation": .toggle(L10n.tr("Show launch animation"), "", \.showLaunchAnimation)
         case "soundEffects": .toggle(L10n.tr("Play Yor sound effects"), "", \.soundEffects)
         // SystemPages.swift's Memory.
         case "tabSleepTimerEnabled":

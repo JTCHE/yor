@@ -47,12 +47,13 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
   export XDG_DATA_HOME="$test_dir/share"
   CRA_DATA_DIR="$test_dir/first" XDG_CONFIG_HOME="$test_dir/config" CRA_IMPORT_HOME="$test_dir/home" CRA_IMPORT_KEYRING="a secret in the keyring" "$test_dir/shell_test" onboarding
   CRA_PANELS=1 CRA_DATA_DIR="$test_dir/panels" XDG_CONFIG_HOME="$test_dir/config-panels" CRA_IMPORT_HOME="$test_dir/home" CRA_IMPORT_KEYRING="" "$test_dir/shell_test" panels
-  for each in data import live kept sidebar reading extensions plugins developer containers sleep easels translate; do mkdir -p "$test_dir/$each"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/$each/settings.json"; done
+  for each in data import live kept sidebar library reading extensions plugins developer containers sleep easels translate; do mkdir -p "$test_dir/$each"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/$each/settings.json"; done
   export XDG_CONFIG_HOME="$test_dir/config-make"
   mkdir -p "$test_dir/translation/ui"; ln -s /src/resources/* "$test_dir/translation"; ln -s /src/desktop/ui/public/translator "$test_dir/translation/ui/translator"
   "$test_dir/shell_test" make
   CRA_WINDOW_BUTTONS=circles "$test_dir/shell_test" check
   CRA_DATA_DIR="$test_dir/sidebar" "$test_dir/shell_test" sidebar
+  CRA_DATA_DIR="$test_dir/library" "$test_dir/shell_test" library
   CRA_DATA_DIR="$test_dir/reading" "$test_dir/shell_test" reading
   hosts="$test_dir/config-hosts"; mkdir -p "$hosts"/{google-chrome,chromium}/NativeMessagingHosts
   for each in com.locker com.openai.codexextension com.anthropic.claude_code_browser_extension; do echo "{\"description\": \"from Chrome\"}" > "$hosts/google-chrome/NativeMessagingHosts/$each.json"; done

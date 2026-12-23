@@ -114,7 +114,7 @@ function plain(file: string): string[] {
     if (node.type === "CallExpression") {
       const name = at(node.callee as Node);
       if (/^(t|halves|plural|lookup)$/.test(name)) { walk((node.arguments as Node[]).slice(1).filter((a) => a.type !== "Literal")); return; }
-      if (/(querySelector|closest|matches|getContext|includes|animate|Error)(All)?$/.test(name)) return;
+      if (/(querySelector|closest|matches|getContext|includes|animate|normalize|Error)(All)?$/.test(name)) return;
     }
     if (node.type === "Attribute" && !["title", "aria-label", "placeholder", "alt", "label", "tip"].includes(node.name as string) && (node.name === "class" || Array.isArray(node.value))) return;
     const text = node.type === "Text" ? node.data as string : node.type === "Literal" && typeof node.value === "string" ? node.value

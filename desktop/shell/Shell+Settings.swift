@@ -15,6 +15,20 @@ struct SettingsState: Encodable {
         /// Whose its keys are too, in words.
         var conflict: String?
     }
+    /// The pinned tabs and favorites that can have keys of their own (PinnedTabShortcut).
+    struct PinShortcuts: Encodable {
+        struct Row: Encodable {
+            var id, name, detail: String
+            var keys: [String]
+            /// It is no longer pinned: its keys can only be removed.
+            var gone: Bool
+        }
+        struct Group: Encodable { var title: String; var rows: [Row] }
+        var groups: [Group]
+        /// The tab in front, when it is one of them: chosen as the list opens.
+        var current: String?
+    }
+    struct ShortcutNote: Encodable { var id: String; var text: String }
     struct Priority: Encodable { var id: ShortcutPriority; var title: String; var subtitle: String }
 
     var page: DesktopSettings.Page
@@ -23,6 +37,9 @@ struct SettingsState: Encodable {
     var sections: [DesktopSettings.Section]
     var shortcuts: [ShortcutRow]?
     var priorities: [Priority]?
+    var pinShortcuts: PinShortcuts?
+    /// Why the keys recorded for `id` weren't taken.
+    var shortcutNote: ShortcutNote?
     var engines: EnginesState?
     var profiles: ProfilesState?
     var blockLists: BlockListsState?
@@ -54,6 +71,7 @@ extension Shell {
         return SettingsState(page: page, tab: page.tab.rawValue, tabs: DesktopSettings.tabs(fullName: memberName, toolbar: store.settings.addressBarPlacement == .toolbar),
                              sections: sections(page, store.settings), shortcuts: page == .shortcuts ? shortcutRows : nil,
                              priorities: page == .shortcuts ? ShortcutPriority.allCases.map { .init(id: $0, title: $0.title, subtitle: $0.subtitle) } : nil,
+                             pinShortcuts: page == .shortcuts ? pinShortcuts : nil, shortcutNote: page == .shortcuts ? shortcutNote : nil,
                              engines: page == .profiles ? enginesState : nil, profiles: page == .profiles ? profilesState : nil, blockLists: blockListsState, keepActive: keepActiveState, linkHandlers: linkHandlersState, apps: appsState, extensions: extensionsState, plugins: pluginsState, containers: containersPage, watches: watchesState, translation: translationSettings, routes: routesState, quickActions: quickActionsState,
                              appIcon: page == .appIcon && shared.appIconTurns >= 0 ? AppIcon.state : nil,
                              card: page == .sync ? memberCard : nil, asksDefault: page == .sync && !shared.isDefaultBrowser ? true : nil,
@@ -90,6 +108,45 @@ extension Shell {
         .init(isDefaultBrowser: shared.isDefaultBrowser, opensAtLogin: shared.loginTurns >= 0 && LoginItem.isOn, engine: engineChoice, defaultProfile: store.profiles.isEmpty ? nil : store.profileName(nil))
     }
 
+    private var pinShortcuts: SettingsState.PinShortcuts {
+        let assigned = Dictionary(uniqueKeysWithValues: bindings.tabActions.map { ($0.id, $0.shortcuts) })
+        let all = PinnedTabShortcut.targets(in: store.orderedSpaces, assigned: assigned, tabs: store.tabs(under:))
+        let groups = PinnedTabShortcut.Kind.allCases.compactMap { kind -> SettingsState.PinShortcuts.Group? in
+            let rows = all.filter { $0.kind == kind }.map {
+                SettingsState.PinShortcuts.Row(id: $0.id, name: $0.title, detail: $0.subtitle, keys: $0.shortcuts.map { DesktopKeys.press(for: $0).display }, gone: kind == .unavailable)
+            }
+            return rows.isEmpty ? nil : .init(title: kind.title, rows: rows)
+        }
+        let current = store.selectedTabID.map(PinnedTabShortcut.actionID)
+        return .init(groups: groups, current: all.contains { $0.id == current } ? current : nil)
+    }
+
+    private var pinKeys: [(id: UUID, keys: [DesktopKeys.Press])] {
+        bindings.tabActions.compactMap { a in PinnedTabShortcut.tabID(for: a.id).map { ($0, a.shortcuts.map { DesktopKeys.press(for: $0) }) } }
+    }
+    /// A tab that still has its keys, by name.
+    private func pinTitle(_ id: UUID) -> String? {
+        guard let item = store.item(id), store.isPinned(id), PinnedTabShortcut.accepts(item) else { return nil }
+        return item.displayTitle
+    }
+
+    /// ShortcutRecorder.record for the command or the pinned tab `id`; a refusal is said in its place.
+    private func record(_ press: DesktopKeys.Press?, for id: String) -> Bool {
+        shortcutNote = nil
+        guard let tab = PinnedTabShortcut.tabID(for: id) else {
+            guard let press, let chord = DesktopKeys.chord(for: press) else { return false }
+            if let note = DesktopPinShortcuts.refusal(press, tabs: pinKeys, title: pinTitle) { shortcutNote = .init(id: id, text: note) } else { bindings.setShortcuts([chord], for: id) }
+            return true
+        }
+        guard let press else { return false }
+        let commands = bindings.actions.filter { offers($0.id) }.map { (name: L10n.lookup($0.name), keys: $0.shortcuts.map { DesktopKeys.press(for: $0) }) }
+        switch DesktopPinShortcuts.record(press, for: tab, commands: commands, tabs: pinKeys, title: pinTitle) {
+        case .success(let chord): bindings.setShortcuts([chord], for: id)
+        case .failure(let refused): shortcutNote = .init(id: id, text: refused.note)
+        }
+        return true
+    }
+
     /// ShortcutsPane's list: every command this app has, by name.
     private var shortcutRows: [SettingsState.ShortcutRow] {
         let actions = bindings.actions.filter { $0.section != .help && offers($0.id) }
@@ -122,6 +179,8 @@ extension Shell {
 
     func open(settings page: DesktopSettings.Page) {
         settingsPage = page
+        filterEdit = nil
+        shortcutNote = nil
         (showsBlockLists, showsLinkHandlers, showsRoutes, showsQuickActions) = (false, false, false, false)
         closeKeepActive()
         (showsApps, showsWatches, showsTranslation, translationReset) = (false, false, false, false)
@@ -224,20 +283,20 @@ extension Shell {
             store.settings = changed
         // `n`: the key's code, `x`: its modifiers, as cra_shell_key takes them; no key leaves the command without one.
         case .setShortcut:
-            guard let id = command.title, offers(id) else { return false }
+            guard let id = command.title, offers(id) || PinnedTabShortcut.tabID(for: id).map({ pinTitle($0) != nil || bindings.action(id) != nil }) == true else { return false }
             guard let code = command.n else {
+                shortcutNote = nil
                 bindings.setShortcuts([], for: id)
                 break
             }
             let held = Int(command.x ?? 0)
-            guard let chord = DesktopKeys.Press(code: code, ctrl: held & 1 != 0, alt: held & 2 != 0, shift: held & 4 != 0).flatMap(DesktopKeys.chord)
-            else { return false }
-            bindings.setShortcuts([chord], for: id)
+            return record(DesktopKeys.Press(code: code, ctrl: held & 1 != 0, alt: held & 2 != 0, shift: held & 4 != 0), for: id)
         case .setShortcutPriority:
             guard let id = command.title, let priority = command.url.flatMap(ShortcutPriority.init(rawValue:)) else { return false }
             bindings.setPriority(priority, for: id)
         case .resetShortcut:
             guard let id = command.title else { return false }
+            shortcutNote = nil
             bindings.resetShortcuts(for: id)
         case .resetShortcuts: bindings.resetOverrides()
         default: return false

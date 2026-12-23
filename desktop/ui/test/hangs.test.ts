@@ -89,6 +89,25 @@ describe("the sidebar", () => {
     wait(500);
     expect(w.last("folderPreview")).toBeUndefined();
   });
+  it("lists a Split View as one row, with its icons side by side (#2488)", () => {
+    const at = w.now.spaces[0]!.pinned.find((r) => r.folder && r.children.some((c) => !c.folder))!;
+    const [a, b] = [{ ...w.now.spaces[0]!.today[0]!, id: "pa", title: "Docs", url: "https://docs.test/" }, { ...w.now.spaces[0]!.today[0]!, id: "pb", title: "Chat", url: "https://chat.test/", unread: true }];
+    const split = { ...a, id: "duo", title: "Docs", split: { vertical: false, named: false, full: false }, children: [a, b] };
+    const row = { id: "duo", age: "Just now", split: { panes: ["pa", "pb"], titles: ["Docs", "Chat"], tip: "Docs\nChat", opens: "pb" } };
+    const tell = w.retell((s) => ({ ...s, spaces: s.spaces.map((sp) => ({ ...sp, pinned: sp.pinned.map((r) => (r.id === at.id ? { ...r, expanded: false, children: [split] } : r)) })) }));
+    tell({ ...w.now, folderPreview: { id: at.id, title: at.title, tabs: [row], adds: false, height: 98 } });
+    const box = document.querySelector<HTMLElement>(".folderPreview")!, tab = () => box.querySelector<HTMLElement>(".tab");
+    expect([box.querySelectorAll(".tab").length, tab()!.querySelectorAll("i").length, [...tab()!.querySelectorAll("b")].map((n) => n.textContent), tab()!.title, tab()!.querySelectorAll("em").length]).toEqual([1, 2, ["Docs", "Chat"], "Docs\nChat", 1]);
+    const field = box.querySelector("input")!, find = (text: string) => { field.value = text; field.dispatchEvent(new Event("input", { bubbles: true })); flushSync(); return !!tab(); };
+    expect(["chat docs", "chat.test", "mail"].map(find)).toEqual([true, true, false]);
+    find("");
+    expect(w.menu(tab()!)).toEqual(["Copy Links", "Duplicate", "—", "Archive"]);
+    w.choose("Copy Links");
+    expect(w.last("folderPreview")).toEqual({ do: "folderPreview", title: "copyLinks", id: "duo" });
+    w.fire(tab()!, "click");
+    expect(w.last("selectTab")).toEqual({ do: "selectTab", id: "pb" });
+    tell({ ...w.now, folderPreview: undefined });
+  });
   it("shows what the system's own bubbles would say, keys apart, and gives the title back", () => {
     const back = document.querySelector<HTMLElement>("aside [aria-label=Back]")!, bubble = () => document.querySelector("[role=tooltip]");
     w.retell((s) => ({ ...s, back: true, tipKeys: { ...s.tipKeys, goBack: "Ctrl+[" } }));

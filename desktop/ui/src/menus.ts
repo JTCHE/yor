@@ -207,7 +207,10 @@ export function liveFolderMenu(row: Row, space: Space, shell: Shown): MenuItem[]
 export function folderMenu(row: Row, pinned: boolean, space: Space, shell: Shown): MenuItem[] {
   if (row.live) return liveFolderMenu(row, space, shell);
   const does = (title: string, name: string): MenuItem => ({ title, off: row.off?.includes(name) ?? false, run: act(row.id, name) });
+  // SidebarMenus.openPinnedFolderItem.
+  const all: MenuItem[] = pinned ? [does(t("Open All in New Tabs"), "openAll"), "line"] : [];
   if (!shell.cards) return row.kind === "tabs" ? [does(t("Remove header"), "removeHeader")] : [
+    ...all,
     { title: t("Change Icon…"), icon: { id: row.id, at: "sidebar" } }, does(t("Rename…"), "rename"), does(t("New Folder Inside"), "newFolderInside"), iconColor(row), "line",
     does(t("Share Folder…"), "share"), does(t("Duplicate"), "duplicate"), ...moves(row.id, shell.spaces, space.id, shell.standalone), "line",
     does(t("Delete Folder (archives tabs)"), "removeGroup"),
@@ -215,7 +218,7 @@ export function folderMenu(row: Row, pinned: boolean, space: Space, shell: Shown
   // TabGroupEdits.menu.
   const tidy = row.kind === "tabs";
   return keyed([
-    ...(shell.groups ? [colours(row, shell), "line" as const] : []), ...(tidy ? [] : [does(t("Rename…"), "rename"), { title: t("Change Icon…"), icon: { id: row.id, at: "sidebar" as const } }, "line" as const]),
+    ...all, ...(shell.groups ? [colours(row, shell), "line" as const] : []), ...(tidy ? [] : [does(t("Rename…"), "rename"), { title: t("Change Icon…"), icon: { id: row.id, at: "sidebar" as const } }, "line" as const]),
     does(pinned ? t("Unpin") : t("Pin"), "pinGroup"), "line", does(t("New Tab in Group"), "newTabInGroup"), ...(tidy ? [] : [does(t("New Group"), "newGroupInside")]), "line",
     does(t("Separate Tabs"), "separateTabs"), does(t("Duplicate"), "duplicate"), "line",
     does(t("Copy All Links"), "copyAllLinks"), does(t("Share Group…"), "share"), ...(tidy ? [] : moves(row.id, shell.spaces, space.id, shell.standalone)), "line",

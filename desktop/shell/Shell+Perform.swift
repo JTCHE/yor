@@ -21,7 +21,7 @@ extension Shell {
         "revealTab", "openLibrary", "showArchive", "viewMedia", "viewBoosts", "viewEasels", "newBoost", "newEasel", "manageSpaces", "newWindow", "newIncognitoWindow", "newBlankWindow",
         "promoteLittleWindow", "littleWindowOpenInMenu", "newLittleWindow", "closeLittleWindows", OpenTabInLittleWindow.action,
         "importData", "connectAgent", "toggleDeveloperMode", "readerMode", "installApp", "notifyMe", "pictureInPicture", "pauseAllMedia", "newProfile", "changeProfile", "checkForUpdates", "joinNextMeeting",
-        "exportDiagnostics", "revealData", "copyAppInfo",
+        "exportDiagnostics", "editAdBlockFilters", "revealData", "copyAppInfo",
     ]
 
     /// Whether this app has the command yet: one that would do nothing isn't listed and leaves its keys to the page.
@@ -61,7 +61,7 @@ extension Shell {
         let matching = bindings.actions.filter { a in
             offers(a.id) && (a.id != "promoteLittleWindow" || shownPeek != nil || little != nil) && (a.id != "littleWindowOpenInMenu" || little != nil) && ExitShortcut.isLookedUpByKey(a.id) && a.shortcuts.contains { DesktopKeys.press(for: $0) == press }
         }
-        guard let action = SharedShortcut.pick(from: matching.map(\.id), context: sharedShortcut).flatMap({ id in matching.first { $0.id == id } }) else { return false }
+        guard let action = SharedShortcut.pick(from: matching.map(\.id), context: sharedShortcut).flatMap({ id in matching.first { $0.id == id } }) else { return jumps(press, phase: phase) }
         if phase == .beforePage {
             // ExtensionCommands.extensionTakesBeforePage: a command that can run keeps its key from the extensions, though the
             // page has it first.
@@ -78,6 +78,19 @@ extension Shell {
         pressed = true
         defer { pressed = false }
         perform(action.id, held: (press.ctrl ? 1 : 0) | (press.alt ? 2 : 0))
+        return true
+    }
+
+    /// A pinned tab's own keys show it from any space, over the bar too (AppDelegate.perform, KeyBindingRegistry.action).
+    private func jumps(_ press: DesktopKeys.Press, phase: KeyPhase) -> Bool {
+        guard let action = bindings.tabActions.first(where: { $0.shortcuts.contains { DesktopKeys.press(for: $0) == press } }),
+              let tab = PinnedTabShortcut.tabID(for: action.id), phase != .beforePage || bindings.priority(of: action.id).takesBeforePage(),
+              little == nil, panel == nil, !isOnboarding, asking == nil, !store.isStandalone(window: window),
+              let item = store.item(tab), PinnedTabShortcut.accepts(item), store.isPinned(tab),
+              let space = store.spaceID(ofItem: tab, window: window), store.space(space) != nil, !store.isStandalone(space: space) else { return false }
+        endCapture()
+        if commandBar.isOpen { commandBar.close() }
+        store.selectTab(tab, window: window)
         return true
     }
 
@@ -185,7 +198,7 @@ extension Shell {
         case "collapsePinned": store.togglePinnedCollapsed(space)
         case "collapseAllFolders": store.setAllFoldersExpanded(false, inSpace: space)
         case "expandAllFolders": store.setAllFoldersExpanded(true, inSpace: space)
-        case "clearArchive": store.clearArchive()
+        case "clearArchive": ask(.clearArchive) { [weak self] n, _ in if n == 0 { self?.store.clearArchive() } }
         case "pinTab":
             guard let current else { break }
             let was = store.isPinned(current)
@@ -207,6 +220,7 @@ extension Shell {
         case "clearToday": store.clearToday(space, playing: audible)
         case "settings": if settingsPage == nil { open(settings: .general) } else if showsSheets { settingsPage = nil } else { shared.showPanel(.settings) }
         case "connectAgent": open(settings: .agents)
+        case "editAdBlockFilters": editFilters()
         case "importData": if importFlow == nil { (settingsPage, importFlow) = (nil, ImportFlow(shared)) }
         case "checkForUpdates":
             settingsPage = nil

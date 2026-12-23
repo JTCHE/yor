@@ -85,6 +85,7 @@ describe("Air Traffic Control", () => {
     expect(sent.filter((c) => "title" in c && c.title === "match")).toEqual([{ do: "routes", title: "match", id: "r1", url: "equals" }]);
     expect(sent).toContainEqual({ do: "routes", title: "text", id: "r1", url: "mail.test/in" });
     expect(sent.at(-1)).toEqual({ do: "routes", title: "opens", id: "r1", url: "s1" });
+    expect([...by<HTMLSelectElement>("Match").options].map((o) => [o.value, o.text])).toEqual([["equals", "Is equal to"], ["contains", "Contains"], ["host", "Host equals"]]);
     by("Remove").click(); press("New Route");
     expect(sent.slice(-2)).toEqual([{ do: "routes", title: "remove", id: "r1" }, { do: "routes", title: "add" }]);
   });

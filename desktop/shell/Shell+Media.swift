@@ -28,12 +28,14 @@ final class MediaScanner {
         var folders: [MediaLibrary.Folder]
         var query: String
         var hidden: Set<String>
-        /// The archive and the downloads: the Mac's page reads again as either changes.
+        /// The archive, the downloads and the captures kept: the Mac's page reads again as one changes.
         var turn: Int
     }
     @ObservationIgnored private var scans = MediaLibrary.Scans<Request, UUID>()
     @ObservationIgnored private var asked: [UUID: Request] = [:]
     private(set) var generation = 0
+    /// A capture came into its folder, or left it.
+    var turn = 0
 
     /// Reads for `page` what it isn't already reading or showing.
     func want(_ request: Request, for page: UUID) {
@@ -77,6 +79,11 @@ struct MediaState: Encodable {
         var stamp: Int
         /// No picture of it, only its kind's icon: reading it would bring it down.
         var cloud: Bool?
+
+        init(_ file: MediaLibrary.File, now: Date) {
+            (path, name, video) = (file.path, file.name, MediaLibrary.isVideo(file.path))
+            (age, stamp, cloud) = (MediaPreview.age(file.date, now: now), Int(file.date.timeIntervalSince1970), file.isAway ? true : nil)
+        }
     }
     var enabled: Bool
     var folders: [DesktopMedia.Folder]
@@ -109,7 +116,7 @@ extension Shell {
 
     func mediaState(_ files: [MediaLibrary.File], now: Date) -> MediaState {
         .init(enabled: store.settings.mediaLibraryEnabled, folders: DesktopMedia.folders(store.settings),
-              files: files.map { .init(path: $0.path, name: $0.name, video: MediaLibrary.isVideo($0.path), age: MediaPreview.age($0.date, now: now), stamp: Int($0.date.timeIntervalSince1970), cloud: $0.isAway ? true : nil) },
+              files: files.map { .init($0, now: now) },
               pictureMenu: DesktopMedia.menu(isVideo: false, windows: Self.onWindows), videoMenu: DesktopMedia.menu(isVideo: true, windows: Self.onWindows))
     }
 
@@ -117,7 +124,7 @@ extension Shell {
     func settleMedia() {
         guard library.page == .media, store.settings.mediaLibraryEnabled else { return MediaScanner.shared.forget(window) }
         MediaScanner.shared.want(.init(folders: store.settings.mediaFolders, query: library.query, hidden: Set(store.settings.mediaHidden),
-                                       turn: store.archive.count &+ downloads.entries.count), for: window)
+                                       turn: store.archive.count &+ downloads.entries.count &+ MediaScanner.shared.turn), for: window)
     }
 
     /// The Library's commands on Media; nil: not one of them.
@@ -129,7 +136,11 @@ extension Shell {
             guard let folder = command.url.flatMap(MediaLibrary.Folder.init) else { return false }
             DesktopMedia.toggle(folder, in: &store.settings)
         case "mediaOpen", "mediaCopy", "mediaShow", "mediaHide":
-            // Only what the page shows.
+            // Only what the page shows. The preview's menu on a downloaded picture does what its row's does.
+            if library.page == .downloads {
+                guard let path = command.url, libraryPictures.contains(where: { $0.path == path }), let row = libraryDownloads.first(where: { $0.path == path }) else { return false }
+                return act(["mediaOpen": "open", "mediaCopy": "copy", "mediaShow": "showInFinder"][command.title] ?? "hide", on: row)
+            }
             guard let path = command.url, mediaFiles?.contains(where: { $0.path == path }) == true else { return false }
             switch command.title {
             case "mediaOpen": order("openFile", text: path)

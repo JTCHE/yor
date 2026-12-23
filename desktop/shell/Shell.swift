@@ -260,6 +260,8 @@ struct ShellState: Encodable {
         var away = false
         /// Where it goes back to.
         var home: String?
+        /// A plain click opens its saved page in Today (PinnedTabOpening): never a second one to rename it, nor its icon back to its page.
+        var opensInToday: Bool?
         /// Its own name, not its page's.
         var renamed: Bool?
         /// A live folder; or on a tab of one, its plugin, whose icon it shows, and the line under its title.
@@ -550,6 +552,8 @@ final class Shell {
     @ObservationIgnored let shared: Shared
     @ObservationIgnored let window: UUID
     @ObservationIgnored let commandBar: CommandBarController
+    /// What the window showed under its open bar when it was last told, and which opening that was (settleBar).
+    @ObservationIgnored var underBar: (shown: CommandBarClosing.Shown, opening: Int)?
     @ObservationIgnored var useBoth = UseBothPresses()
     /// Where it is, from the screen's top left, and the room on its screen.
     @ObservationIgnored var frame: CGRect?
@@ -561,11 +565,16 @@ final class Shell {
     var hand = SidebarHand()
     var settingsPage: DesktopSettings.Page?
     var settingsQuery = ""
+    /// Settings ▸ Shortcuts: why the last keys recorded weren't taken.
+    var shortcutNote: SettingsState.ShortcutNote?
     var settingsLit: SettingsState.Lit?
     /// The one on the right of Settings ▸ Profiles; nil: Default.
     var settingsProfile: UUID?
     var syncNotice: String?
     var showsBlockLists = false
+    /// Which time My filters was asked for with its editor open, on the sheet that is up.
+    var filterEdit: Int?
+    var filterEdits = 0
     var showsKeepActive: DesktopKeepActive.List?
     /// Two fingers over the page around a Peek.
     var peekSwipe = PeekSwipe()
@@ -639,6 +648,8 @@ final class Shell {
     var downloadsMoment = DownloadsMoment()
     var capture: DesktopCapture?
     var captureEditor: CaptureEditor?
+    /// The capture's file in Library ▸ Media, once Save to Library has put it there.
+    var capturedFile: URL?
     /// The window is out of sight.
     var covered = false
     /// How many captures were heard.
@@ -893,6 +904,7 @@ final class Shell {
             }
             if isEasel($0.id) { (row.url, row.easel) = (nil, true) }
             if $0.isTab, $0.title != nil { row.renamed = true }
+            if store.pinnedTodayURL($0.id) != nil { row.opensInToday = true }
             if RenamedTabTitle.showsPage(enabled: store.settings.renamedPinnedTabsShowPage, renamed: $0.title != nil, pinned: store.isPinned($0.id), navigatedAway: row.away), let url = $0.tab?.url {
                 row.title = TidyTitleRules.arc.tidy($0.pageTitle, url: url)
             }
@@ -1187,7 +1199,8 @@ final class Shell {
 
     private func run(_ command: ShellCommand, tab id: UUID) -> Bool {
         switch command.do {
-        // `on`: Chromium went there itself, as "back to tab" does.
+        // `on`: Chromium went there itself, as "back to tab" does. `title`: "row", a plain click on its row (SpaceListView.clickTab).
+        case .selectTab where command.title == "row" && store.openPinnedTabInToday(id, window: window): clearPicks()
         case .selectTab:
             if command.on != true { clearPicks(anchor: id) }
             switcherRing = nil

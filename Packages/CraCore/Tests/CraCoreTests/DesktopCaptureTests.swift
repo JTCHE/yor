@@ -56,7 +56,7 @@ import Testing
 
     @Test func theMenuHasWhatThereIsHere() {
         let a = CaptureMenuLayout.Destination(id: UUID(), title: "Trip"), b = CaptureMenuLayout.Destination(id: UUID(), title: "")
-        #expect(DesktopCapture.rows(easels: [a, b]).map { $0.map(\.item) } == [[.copy, .save], [.edit, .retake], [.newEasel, .easel(a.id), .easel(b.id)]])
+        #expect(DesktopCapture.rows(easels: [a, b]).map { $0.map(\.item) } == [[.library, .copy, .save], [.edit, .retake], [.newEasel, .easel(a.id), .easel(b.id)]])
         #expect(DesktopCapture.rows(easels: [a, b])[2].map(\.title) == ["New Easel", "Trip", "Untitled Easel"])
         // As the Mac's, without Messages, whose room an easel takes.
         #expect(DesktopCapture.shown(easels: [a, b], filter: "", maxHeight: 2000) == DesktopCapture.rows(easels: [a, b]))
@@ -85,6 +85,15 @@ import Testing
 
     @Test func aCaptureIsNamedAsOnTheMac() {
         #expect(DesktopCapture.fileName(Date(timeIntervalSince1970: 0), in: TimeZone(secondsFromGMT: 0)!) == "Yor Capture 1970-01-01 at 00.00.00.png")
+    }
+
+    /// Save to Library's row says it is there, and no capture goes over another (#2154).
+    @Test(.bug("https://github.com/crabrowser/cra/issues/2154"))
+    func oneKeptInTheLibrarySaysSo() {
+        #expect(DesktopCapture.rows()[0].map(\.title) == ["Save to Library", "Copy", "Save..."])
+        #expect(DesktopCapture.rows(inLibrary: true)[0].map(\.title) == ["Saved to Library", "Copy", "Save..."])
+        #expect(DesktopCapture.free("Yor Capture.png") { _ in false } == "Yor Capture.png")
+        #expect(DesktopCapture.free("Yor Capture.png") { ["Yor Capture.png", "Yor Capture 2.png"].contains($0) } == "Yor Capture 3.png")
     }
 
     @Test func aSharedPageGoesInAMessageWhole() {

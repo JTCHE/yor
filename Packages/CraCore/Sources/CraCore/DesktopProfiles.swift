@@ -6,10 +6,17 @@ public enum DesktopProfiles {
     public static var intro: String { L10n.tr("Profiles help keep your data separate across Spaces — like history, logins, cookies, and extensions. You can use any Profile across one or more Spaces.") }
     public static let searchPage = "chrome://settings/searchEngines"
 
+    /// Before a space's id, the row that says which engine it searches with.
+    static let spaceEngine = "spaceEngine:"
+    /// The space whose own engine a press on the row `id` takes off.
+    public static func resetsEngine(_ id: String) -> UUID? { id.hasPrefix(spaceEngine) ? UUID(uuidString: String(id.dropFirst(spaceEngine.count))) : nil }
+
     public struct Chosen: Sendable {
         /// Nil: Default.
         public var id: UUID?
         public var engines: (choices: [DesktopSettings.Option], value: String)
+        /// Its spaces that search with another engine (SpaceEngineRows, #2481).
+        public var elsewhere: [SpaceSearchElsewhere]
         /// Kagi's session link.
         public var key: DesktopSettings.Key?
         /// Chromium's, in order (BrowserLanguages).
@@ -20,8 +27,8 @@ public enum DesktopProfiles {
         /// Where its downloads go now.
         public var folder: URL
 
-        public init(id: UUID?, engines: (choices: [DesktopSettings.Option], value: String), key: DesktopSettings.Key? = nil, languages: [String] = [], checksSpelling: Bool = true, hasSpace: Bool, folder: URL) {
-            (self.id, self.engines, self.key, self.languages, self.checksSpelling, self.hasSpace, self.folder) = (id, engines, key, languages, checksSpelling, hasSpace, folder)
+        public init(id: UUID?, engines: (choices: [DesktopSettings.Option], value: String), key: DesktopSettings.Key? = nil, elsewhere: [SpaceSearchElsewhere] = [], languages: [String] = [], checksSpelling: Bool = true, hasSpace: Bool, folder: URL) {
+            (self.id, self.engines, self.key, self.elsewhere, self.languages, self.checksSpelling, self.hasSpace, self.folder) = (id, engines, key, elsewhere, languages, checksSpelling, hasSpace, folder)
         }
     }
 
@@ -59,6 +66,9 @@ public enum DesktopProfiles {
         return [
             .init(title: nil, rows: [
                 Row(id: "searchEngine", title: L10n.tr("Search engine"), detail: "", value: chosen.engines.value, options: chosen.engines.choices, key: chosen.key),
+            ] + chosen.elsewhere.map {
+                Row(id: "\(spaceEngine)\($0.id)", title: L10n.tr("\($0.space) searches with \($0.engine)"), detail: "", value: "", button: L10n.tr("Reset"))
+            } + [
                 Row(id: "searchSettings", title: L10n.tr("Manage search"), detail: "", value: "", button: L10n.tr("Search Settings…")),
                 Row(id: "searchSuggestions", title: L10n.tr("Include search engine suggestions"), detail: "", value: settings.searchSuggestions ? "on" : "off"),
             ]),

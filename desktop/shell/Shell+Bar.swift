@@ -53,6 +53,8 @@ struct BarState: Encodable {
     var leadURL: String?
     /// The selected row's fill, and the field's selected text's.
     var over: Shell.BarOver?
+    /// The pane of a split whose address it is, or the empty one it fills: it opens over that pane's middle.
+    var pane: UUID?
     var selection: String
     var fieldSelection: String
     /// The (i) at the field's end, and what it opens at the foot: "We talk to your search engine…" (SearchSuggestionsNotice).
@@ -73,10 +75,28 @@ extension Shell {
                         push: .init(version: bar.fieldTextVersion, text: bar.fieldText, selected: bar.fieldTextSelected, caret: bar.fieldTextCaret),
                         preview: bar.previewText, previewVersion: bar.previewVersion, completion: bar.result.inlineCompletion,
                         selected: bar.selectedIndex, rows: bar.result.items.enumerated().map { row($1, deletable: bar.canDelete(row: $0)) },
-                        places: bar.rowPlaces, scope: bar.scope?.name, scopeLook: scoped, hint: bar.offeredScopeHint?.text, hintTab: bar.offeredScopeHint == nil ? nil : CommandBarScopeHint.tabKey, hintSpace: bar.offeredScopeHint?.showsSpace == true ? CommandBarScopeHint.spaceKey : nil, lead: lead.symbol, leadURL: lead.url, over: barOver,
+                        places: bar.rowPlaces, scope: bar.scope?.name, scopeLook: scoped, hint: bar.offeredScopeHint?.text, hintTab: bar.offeredScopeHint == nil ? nil : CommandBarScopeHint.tabKey, hintSpace: bar.offeredScopeHint?.showsSpace == true ? CommandBarScopeHint.spaceKey : nil, lead: lead.symbol, leadURL: lead.url, over: barOver, pane: barPane,
                         selection: scoped?.highlight ?? tones.selection.css, fieldSelection: scoped?.highlight ?? ArcThemeData.Color(tones.fieldSelection).css,
                         notice: bar.showsNoticeBanner ? .init(fill: DesktopPalette.css(tones.noticeButtonFill), outline: DesktopPalette.css(tones.noticeButtonOutline))
                             : bar.showsNoticeBadge && !isDeveloper(barOver == .toolbar ? store.selectedTab : nil) ? .init(badge: DesktopPalette.css(tones.badge)) : nil)
+    }
+
+    /// MainWindowController.closeCommandBarOverAnotherTab: another tab in front in the same space, however it came there, closes the bar.
+    func settleBar() {
+        guard commandBar.isOpen else { return underBar = nil }
+        let space = store.focusedSpaceID(window: window), now = CommandBarClosing.Shown(space: space, tab: store.selectedTabID(in: space, window: window))
+        if let before = underBar, before.opening == commandBar.openings, CommandBarClosing.closesBar(shownBefore: before.shown, now: now) {
+            underBar = nil
+            return commandBar.close()
+        }
+        underBar = (now, commandBar.openings)
+    }
+
+    /// MainWindowController.commandBarPaneOnScreen: none for a new tab's bar, and without a split.
+    private var barPane: UUID? {
+        guard little == nil, barOver == nil, commandBar.mode == .editURL || barEmptyPane != nil,
+              let tab = store.selectedTabID, store.splitContaining(tab) != nil else { return nil }
+        return tab
     }
 
     /// `CommandBarView`'s leading glyph. The interface has the icons: an address without one shows a globe there.
@@ -304,6 +324,8 @@ extension Shell {
         store.recordQuerySelection(query: commandBar.query, url: url)
         if let existing = store.reusableTab(for: url, in: store.focusedSpaceID, fresh: true) {
             store.selectTab(existing)
+            // The bar's own pick, which it stays open over.
+            underBar = nil
             return true
         }
         let tab = store.createTab(url: url, select: false, fresh: true)

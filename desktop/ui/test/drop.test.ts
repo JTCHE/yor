@@ -151,7 +151,8 @@ describe("the dock", () => {
     w.fire(w.row(here!.today[0]!.title), "dragstart", {}, { dataTransfer: data });
     vi.useFakeTimers();
     w.fire(cell(1), "dragover", {}, { dataTransfer: data });
-    vi.advanceTimersByTime(490);
+    // SpaceDock.dragSwitchDelay (#2320, item 24).
+    vi.advanceTimersByTime(190);
     expect(w.last("focusSpace")).toBeUndefined();
     vi.advanceTimersByTime(20);
     vi.useRealTimers();

@@ -29,6 +29,11 @@ extension Shell {
         (choices.map { .init(value: $0.keyword, title: $0.name) }, currentEngine.keyword)
     }
 
+    /// SpaceEngineRows.rows.
+    var spacesElsewhere: [SpaceSearchElsewhere] {
+        SpaceSearchElsewhere.list(store.spaces(usingProfile: enginesProfile), default: currentEngine, among: searching.keywords(profilePath: path, custom: store.settings.customSearchEngines))
+    }
+
     var enginesState: EnginesState {
         .init(list: store.settings.customSearchEngines.map { .init(id: $0.id, name: $0.name, keyword: $0.keyword, address: $0.address) }, problem: engineProblem,
               hint: CustomSearchEngine.Problem.noQuery.message, taken: enginesTaken,

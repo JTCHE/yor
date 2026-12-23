@@ -1563,6 +1563,8 @@ describe("the window", () => {
     press("Escape", 27);
     expect(shelf()!.querySelector(".filter")!.classList).toContain("on");
     shelf()!.querySelector<HTMLElement>(".row .open")!.click();
+    expect(sent.at(-1)).toEqual({ do: "library", title: "preview", id: "old-2" }); // only the arrow restores
+    shelf()!.querySelector<HTMLElement>(".row [aria-label=Restore]")!.click();
     flushSync();
     expect(shelf()).toBeTruthy(); // it stays; the toast goes to the tab
     document.querySelector<HTMLElement>("output button")!.click();
@@ -2330,6 +2332,18 @@ describe("Windows' own buttons, and one address", () => {
     expect([has("[aria-label='Recent tabs'] [role=option]"), has("[role=option].selected")]).toEqual([2, 1]);
     // TabSwitcherMetrics. No style sheet here: its own text.
     for (const rule of [".panel { display: flex; padding: 16px 15px;", "flex: 0 1 182px; min-width: 0; width: 182px; height: 158px;", "left: 12px; right: 12px; top: 12px; height: 105px;"]) expect(switcherText).toContain(rule);
+  });
+  it("a card moved under a resting pointer by Ctrl+W isn't picked until it moves (#2473)", () => {
+    open({});
+    const look = (...ids: string[]) => alter({ switcher: { cards: ids.map((id) => ({ id, title: id })), selected: 0, dark: true, highlight: "red" } });
+    const move = (x: number) => { document.querySelectorAll("[role=option]")[1]!.dispatchEvent(new MouseEvent("pointermove", { bubbles: true, screenX: x, screenY: 5 })); flushSync(); return sent.at(-1); };
+    look("a", "b", "c");
+    move(5);
+    expect(move(6)).toEqual({ do: "switcherHover", n: 1 });
+    look("b", "c");
+    sent.length = 0;
+    expect(move(6)).toBeUndefined();
+    expect(move(7)).toEqual({ do: "switcherHover", n: 1 });
   });
   it("the Library's names fade as the window gets too short for them, and the icons ease to the middle", () => {
     open({});

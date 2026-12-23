@@ -29,4 +29,16 @@ import Testing
         #expect(DesktopKeys.Press(code: 0x7B, ctrl: false, alt: false, shift: false)?.display == "F12")
         #expect(DesktopKeys.Press(code: 0xE8, ctrl: true, alt: false, shift: false) == nil)
     }
+
+    /// Ctrl+W with Ctrl+Tab's switcher open, and with Ctrl+Alt+Tab's, whatever Close Tab's own keys are.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/2473"))
+    func closeTabInTheSwitcher() {
+        let usual = [DesktopKeys.Press(key: "w", ctrl: true)], own = [DesktopKeys.Press(key: "k", alt: true)]
+        #expect(DesktopKeys.closesCard(.init(key: "w", ctrl: true), holding: true, false, presses: usual))
+        #expect(DesktopKeys.closesCard(.init(key: "w", ctrl: true, alt: true), holding: true, true, presses: usual))
+        #expect(!DesktopKeys.closesCard(.init(key: "w", ctrl: true, shift: true), holding: true, false, presses: usual))
+        #expect(!DesktopKeys.closesCard(.init(key: "w", ctrl: true, alt: true), holding: true, false, presses: usual))
+        #expect(DesktopKeys.closesCard(.init(key: "k", ctrl: true, alt: true), holding: true, false, presses: own))
+        #expect(!DesktopKeys.closesCard(.init(key: "w", ctrl: true), holding: true, false, presses: own))
+    }
 }

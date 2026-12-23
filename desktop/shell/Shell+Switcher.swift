@@ -37,6 +37,10 @@ struct Switcher {
     /// Bits of cra_shell_key's modifiers; letting one go switches.
     var hold: Int
     var shown = false
+    /// Every space's tabs are its cards.
+    var everywhere = false
+    /// Whose pages Close Tab here asked to go: off its cards at once (MainWindowController.closingFromSwitcher).
+    var closing: Set<UUID> = []
 
     mutating func move(_ delta: Int) { selected = ((selected + delta) % tabs.count + tabs.count) % tabs.count }
 }
@@ -84,10 +88,10 @@ extension Shell {
             return
         }
         let everywhere = TabSwitcherScope.allSpaces(action: action, inCurrentSpace: store.settings.recentTabsInCurrentSpace)
-        let tabs = everywhere ? store.recentTabsInAllSpaces(limit: Switcher.maxItems) : store.recentTabs(in: store.focusedSpaceID, limit: Switcher.maxItems)
+        let tabs = openRecentTabs(everywhere: everywhere)
         guard !tabs.isEmpty else { return }
         let first = delta > 0 ? (tabs[0] == store.selectedTabID ? 1 % tabs.count : 0) : tabs.count - 1
-        switcher = Switcher(tabs: tabs, selected: first, labelsSpaces: TabSwitcherScope.labelsSpaces(action: action), hold: held & 3)
+        switcher = Switcher(tabs: tabs, selected: first, labelsSpaces: TabSwitcherScope.labelsSpaces(action: action), hold: held & 3, everywhere: everywhere)
         guard held & 3 != 0 else { return commitSwitcher() }
         switcherOpenings += 1
         let opening = switcherOpenings
@@ -95,6 +99,41 @@ extension Shell {
             try? await Task.sleep(for: .seconds(TabSwitcherReveal.wait(pressedAt: pressed, now: ProcessInfo.processInfo.systemUptime)))
             if let self, self.switcherOpenings == opening { self.switcher?.shown = true }
         }
+    }
+
+    /// MainWindowController.openRecentCards: a pinned tab whose page isn't loaded isn't open, nor a favorite closed with Ctrl+W.
+    private func openRecentTabs(everywhere: Bool, closing: Set<UUID> = []) -> [UUID] {
+        let cards = everywhere ? store.recentCardsInAllSpaces(limit: .max) : store.recentCards(in: store.focusedSpaceID, limit: .max)
+        return cards.filter { card in
+            card.panes.contains {
+                RecentTabOrder.listsPane(selected: $0 == store.selectedTabID, pinned: store.isPinned($0), loaded: store.hasPage($0),
+                                         closedWithCmdW: store.favoritesClosedWithCmdW.contains($0), closing: closing.contains($0))
+            }
+        }.prefix(Switcher.maxItems).map(\.opens)
+    }
+
+    /// MainWindowController.closeSwitcherCard, then TabSwitcher.closeSelected: the cards after it move up and the next recent
+    /// tab fills the row.
+    private func closeSwitcherCard() {
+        guard let open = switcher, open.tabs.indices.contains(open.selected) else { return }
+        let card = open.tabs[open.selected], panes = store.paneTabIDs(for: card)
+        let closing = open.closing.union(panes)
+        // One pane of a pinned split closes them all. The one the card goes to is last, so closing a split on screen doesn't
+        // hop through its panes.
+        let tabs = store.isPinned(card) ? [card] : panes.filter { $0 != card } + [card]
+        switcher?.closing = closing
+        // One Ctrl+Shift+T brings all a split's tabs back.
+        if tabs.count > 1 { store.keepClosedPicks(tabs, front: store.selectedTabID.flatMap { tabs.contains($0) ? $0 : nil }) }
+        for tab in tabs { close(tab, commandW: true) }
+        let left = openRecentTabs(everywhere: open.everywhere, closing: closing)
+        guard let next = TabSwitcherKeys.selection(afterClosing: open.selected, count: left.count) else { return switcher = nil }
+        switcher?.tabs = left
+        switcher?.selected = next
+    }
+
+    /// "Leave site?" is up on a page it closes: it goes, so as not to be in front of the question.
+    func switcherAsks(on page: UUID) {
+        if switcher?.closing.contains(page) == true { switcher = nil }
     }
 
     func commitSwitcher(at index: Int? = nil) {
@@ -114,6 +153,12 @@ extension Shell {
             Self.switcherDeltas[action.id] != nil && action.shortcuts.contains { DesktopKeys.press(for: $0) == press }
         }), let delta = Self.switcherDeltas[own.id] {
             switcher?.move(delta)
+            return
+        }
+        if let press, let hold = switcher?.hold,
+           DesktopKeys.closesCard(press, holding: hold & 1 != 0, hold & 2 != 0, presses: bindings.action("closeTab")?.shortcuts.map { DesktopKeys.press(for: $0) } ?? []) {
+            // Held down, it closes one tab, not a row of them.
+            if modifiers & 8 == 0 { closeSwitcherCard() }
             return
         }
         // The Mac's codes for the same keys.

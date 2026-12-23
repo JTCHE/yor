@@ -8,6 +8,13 @@
   const opened = Date.now();
   // A panel that opens under a resting pointer keeps its keyboard selection until the pointer moves.
   let from: { x: number; y: number } | undefined;
+  // Ctrl+W moved the cards under it: the same again (#2473).
+  let listed = "";
+  $effect.pre(() => {
+    const cards = switcher.cards.map((c) => c.id).join();
+    if (cards !== listed) from = undefined;
+    listed = cards;
+  });
   function hover(event: PointerEvent, n: number) {
     from ??= { x: event.screenX, y: event.screenY };
     if (from.x === event.screenX && from.y === event.screenY) return;

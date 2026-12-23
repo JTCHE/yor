@@ -63,6 +63,10 @@
         <!-- [PasswordKeyTile] -->
         <svg class="password" width="62" height="62" viewBox="0 0 62 62" aria-hidden="true"><rect width="62" height="62" rx="13" fill="#2a2e47" /><path fill="#fff" fill-rule="evenodd" d="M31 14.500a9.500 9.500 0 0 0-3.800 18.200v10.600l3.800 4.200 4.900-4.700-3-3 3-3-2.300-2.700 1.200-1.400A9.500 9.500 0 0 0 31 14.500Zm0 4.300a2.400 2.400 0 1 1 0 4.800 2.400 2.400 0 0 1 0-4.800Z" /></svg>
       {/if}
+      {#if dialog.icon === "archive"}
+        <!-- [DialogIconTile] its archive box, 28 × 26. -->
+        <svg class="password" width="62" height="62" viewBox="0 0 62 62" fill="none" stroke="#fff" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="62" height="62" rx="13" fill="#2a2e47" stroke="none" /><path d="M18.200 19.200h25.600v6.400H18.200ZM20.200 25.600v14a3.200 3.200 0 0 0 3.200 3.200h15.200a3.200 3.200 0 0 0 3.200-3.200v-14M27.300 31.400h7.400" /></svg>
+      {/if}
       <h2 class={dialog.icon}>{@render marked(dialog.title)}</h2>
       {#if dialog.message}<p style:margin-top="{message}px">{@render marked(dialog.message)}</p>{/if}
       {#if dialog.suppression}<label class="never"><input type="checkbox" bind:checked={suppressed} /><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{#if suppressed}<path d="M3.750 8.250 6.750 11.500 12 4.500" />{/if}</svg>{dialog.suppression}</label>{/if}

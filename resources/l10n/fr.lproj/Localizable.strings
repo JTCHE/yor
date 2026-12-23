@@ -3042,8 +3042,35 @@
 "Sign in to Notion." = "Connectez-vous à Notion.";
 "Notion pages you open will show up here automatically" = "Les pages Notion que vous ouvrez apparaîtront ici";
 "We’re having trouble connecting to Notion; click here to open it." = "Connexion à Notion difficile ; cliquez ici pour l’ouvrir.";
-"Pin Extensions…" = "Épingler des extensions…";
+"Space deleted! Use" = "Espace supprimé ! Faites";
+"to undo." = "pour annuler.";
+"Are you sure you’d like to Clear Archive?" = "Voulez-vous vraiment vider les archives ?";
+"This action is permanent." = "Cette action est définitive.";
+
+"Past searches in site search" = "Recherches passées dans la recherche sur un site";
+"List what you searched for on the site before." = "Affiche ce que vous avez déjà cherché sur le site.";
+"Open pinned tabs in Today" = "Ouvrir les onglets épinglés dans Aujourd’hui";
+"Clicking a pinned tab opens its saved page in a new Today tab. The pin stays unchanged." = "Un clic sur un onglet épinglé ouvre sa page enregistrée dans un nouvel onglet d’Aujourd’hui. L’épingle ne change pas.";
+"Show launch animation" = "Afficher l’animation au lancement";
+"%@ searches with %@" = "%1$@ cherche avec %2$@";
+"Open All in New Tabs" = "Tout ouvrir dans de nouveaux onglets";
+"Blocked" = "Bloqué";
 "Redo" = "Rétablir";
+"Include Ctrl in your shortcut." = "Utilisez Ctrl dans votre raccourci.";
+"Remove this shortcut from Unavailable Tabs to use it here." = "Retirez ce raccourci des onglets indisponibles pour l’utiliser ici.";
+"“%@” already uses this shortcut." = "« %@ » utilise déjà ce raccourci.";
+"Shortcut Type" = "Type de raccourci";
+"Commands" = "Commandes";
+"Pinned Tabs & Favorites" = "Onglets épinglés et favoris";
+"Search tabs, spaces or shortcuts" = "Rechercher un onglet, un espace ou un raccourci";
+"No matching tabs" = "Aucun onglet correspondant";
+"Pin a tab or add a favorite to give it a shortcut." = "Épinglez un onglet ou ajoutez un favori pour lui donner un raccourci.";
+"Choose a pinned tab or favorite to switch to it from any space in Cra." = "Choisissez un onglet épinglé ou un favori pour y aller depuis n’importe quel espace de Cra.";
+"This shortcut is inactive. Restore the original pin or remove its shortcut to reuse these keys." = "Ce raccourci est inactif. Remettez l’onglet épinglé d’origine ou retirez son raccourci pour réutiliser ces touches.";
+"Jump to this tab from any space. Record a shortcut with Ctrl." = "Allez à cet onglet depuis n’importe quel espace. Enregistrez un raccourci avec Ctrl.";
+"Remove Shortcut" = "Retirer le raccourci";
+
+"Pin Extensions…" = "Épingler des extensions…";
 "Paste and Match Style" = "Coller et adapter le style";
 "About Cra" = "À propos de Cra";
 
@@ -3150,7 +3177,6 @@
 "Look for a newer version of Cra." = "Chercher une version plus récente de Cra.";
 "Start with the basics" = "Commencez par l’essentiel";
 "Learn the Essential Shortcuts" = "Découvrir les raccourcis essentiels";
-"Remove Shortcut" = "Supprimer le raccourci";
 "Extension Shortcuts…" = "Raccourcis des extensions…";
 
 "New Tab Header" = "Nouvel en-tête";

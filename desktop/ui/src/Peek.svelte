@@ -138,7 +138,7 @@
       {#snippet held()}<Icon name={peek.hold?.call ? "hangUp" : "close"} size={16} line={1.9} />{/snippet}
     </PeekButton>
     <PeekButton label={t("Expand")} tip={t("Expand (Ctrl+O)")} pressed={peek.press?.control === "expand" ? peek.press.n : 0} act={(e) => act("expand", e.ctrlKey)}><Icon name="expand" size={16} line={1.8} /></PeekButton>
-    {#if !peek.easel}<PeekButton label={t("Add To Split")} tip={t("Add To Split")} pressed={0} act={() => act("split")}><Icon name="addSplit" size={16} line={1.7} /></PeekButton>{/if}
+    {#if !peek.easel && !peek.library}<PeekButton label={t("Add To Split")} tip={t("Add To Split")} pressed={0} act={() => act("split")}><Icon name="addSplit" size={16} line={1.7} /></PeekButton>{/if}
   </div>
 {/if}
 

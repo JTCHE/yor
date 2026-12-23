@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from "./l10n";
-  import type { Command, SettingRow, SettingsState, ShortcutRow } from "./host";
+  import type { Command, PinShortcut, SettingRow, SettingsState, ShortcutRow } from "./host";
   import AgentSettings from "./AgentSettings.svelte";
   import AppIcons from "./AppIcons.svelte";
   import BlockLists from "./BlockLists.svelte";
@@ -53,20 +53,27 @@
   const listed = $derived(!!settings.shortcuts);
   $effect(() => { if (listed) alive = moves() && ++visits <= 2; });
   const row = $derived(settings.shortcuts?.find((s) => s.id === chosen));
+  /** The list of the pinned tabs and favorites, in place of the commands'. */
+  let ofTabs = $state(false);
+  const pins = $derived(settings.pinShortcuts?.groups ?? []), pin = $derived(pins.flatMap((g) => g.rows).find((s) => s.id === chosen));
+  function list(tabs: boolean) { stop(); query = ""; ofTabs = tabs; chosen = tabs ? settings.pinShortcuts?.current : undefined; }
+  const pinsShown = $derived(pins.map((g) => ({ ...g, rows: g.rows.filter((s) => matches(`${s.name} ${s.detail}`, s.keys)) })).filter((g) => g.rows.length));
+  const note = $derived(settings.shortcutNote?.id === chosen ? settings.shortcutNote?.text : undefined);
   /** [ShortcutDetailCaps] */
   const big = $derived.by(() => {
     if (holding) return holding;
-    if (!row) return [t("Ctrl"), "☺"];
-    return row.keys.length ? caps(row.keys[0]) : ["", ""];
+    const one = row ?? pin;
+    if (!one) return [t("Ctrl"), "☺"];
+    return one.keys.length ? caps(one.keys[0]) : ["", ""];
   });
+  const matches = (name: string, keys: string[]) => query.toLowerCase().split(/[\s+]+/).filter(Boolean).every((w) => `${name} ${keys.join(" ")}`.toLowerCase().includes(w));
   const groups = $derived.by(() => {
-    const words = query.toLowerCase().split(/[\s+]+/).filter(Boolean);
-    const found = (settings.shortcuts ?? []).filter((s) => words.every((w) => `${s.name} ${s.keys.join(" ")}`.toLowerCase().includes(w)));
+    const found = (settings.shortcuts ?? []).filter((s) => matches(s.name, s.keys));
     return [{ title: t("Customized Shortcuts"), rows: found.filter((s) => s.custom) }, { title: t("Default Shortcuts"), rows: found.filter((s) => !s.custom) }].filter((g) => g.rows.length);
   });
 
   /** ShortcutRecorder: Esc cancels, Backspace and Delete leave the command without keys. */
-  function record(event: KeyboardEvent, shortcut: ShortcutRow) {
+  function record(event: KeyboardEvent, shortcut: ShortcutRow | PinShortcut) {
     if (!recording) return;
     event.preventDefault();
     event.stopPropagation();
@@ -215,9 +222,23 @@
       <div class="basics"><span>{t("Start with the basics")}</span><button onclick={() => send({ do: "perform", title: "essentialShortcuts" })}><Icon name="command" size={14} />{t("Learn the Essential Shortcuts")}</button></div>
       <div class="shortcuts">
         <div class="list">
-          <label class="search"><Icon name="search" size={13} /><input bind:value={query} spellcheck="false" aria-label={t("Search shortcuts")} placeholder={t("Type a feature name or shortcut (like “Ctrl E”)")} /></label>
+          {#if settings.pinShortcuts}<div class="which" role="radiogroup" aria-label={t("Shortcut Type")}>
+            <button role="radio" aria-checked={!ofTabs} onclick={() => list(false)}>{t("Commands")}</button><button role="radio" aria-checked={ofTabs} onclick={() => list(true)}>{t("Pinned Tabs & Favorites")}</button>
+          </div>{/if}
+          <label class="search"><Icon name="search" size={13} /><input bind:value={query} spellcheck="false" aria-label={t("Search shortcuts")} placeholder={ofTabs ? t("Search tabs, spaces or shortcuts") : t("Type a feature name or shortcut (like “Ctrl E”)")} /></label>
           <div class="scroll">
-            {#each groups as group (group.title)}
+            {#if ofTabs}
+              {#each pinsShown as group (group.title)}
+                <h3>{group.title}</h3>
+                {#each group.rows as s (s.id)}
+                  <div class={["line", { chosen: s.id === chosen }]}>
+                    <button class="command" onclick={() => pickShortcut(s.id)}><span>{s.name}{#if s.detail}<small>{s.detail}</small>{/if}</span></button>
+                    <button class={["chip", { on: recording && s.id === chosen }]} disabled={s.gone} aria-label={t("Change Shortcut")} title={t("Click, then press the new shortcut. Esc cancels, Backspace removes it.")}
+                      onclick={(e) => { pickShortcut(s.id); recording = true; e.currentTarget.focus(); }} onkeydown={(e) => record(e, s)} onkeyup={hold} onblur={stop}>{s.keys.join("  ") || "---"}</button>
+                  </div>
+                {/each}
+              {:else}<p class="none">{pins.length ? t("No matching tabs") : t("Pin a tab or add a favorite to give it a shortcut.")}</p>{/each}
+            {:else}{#each groups as group (group.title)}
               <h3>{group.title}</h3>
               {#each group.rows as s (`${group.title} ${s.id}`)}
                 <div class={["line", { chosen: s.id === chosen, shared: s.conflict }]}>
@@ -226,13 +247,16 @@
                     onclick={(e) => { pickShortcut(s.id); recording = true; e.currentTarget.focus(); }} onkeydown={(e) => record(e, s)} onkeyup={hold} onblur={stop}>{s.keys.join("  ") || "---"}</button>
                 </div>
               {/each}
-            {/each}
+            {/each}{/if}
           </div>
         </div>
         <div class="detail">
-          <div class="caps">{#each big as cap}<span class={["cap", { long: cap.length > 2, dim: row && !row.keys.length && !holding }]}>{#if cap === "☺"}<Smiley plays={alive} />{:else}{cap}{/if}</span>{/each}</div>
-          <h2 class={{ up: holding && !holding.length }}>{row?.name ?? t("Custom Shortcuts")}</h2>
-          {#if row}
+          <div class="caps">{#each big as cap}<span class={["cap", { long: cap.length > 2, dim: (row ?? pin) && !(row ?? pin)!.keys.length && !holding }]}>{#if cap === "☺"}<Smiley plays={alive} />{:else}{cap}{/if}</span>{/each}</div>
+          <h2 class={{ up: holding && !holding.length }}>{row?.name ?? pin?.name ?? (ofTabs ? t("Pinned Tabs & Favorites") : t("Custom Shortcuts"))}</h2>
+          {#if ofTabs}
+            {#if pin?.detail}<p>{pin.detail}</p>{/if}
+            <p>{!pin ? t("Choose a pinned tab or favorite to switch to it from any space in Cra.") : pin.gone ? t("This shortcut is inactive. Restore the original pin or remove its shortcut to reuse these keys.") : t("Jump to this tab from any space. Record a shortcut with Ctrl.")}</p>
+          {:else if row}
             <p>{row.detail}</p>
             {#if row.keys.length}
               <hr />
@@ -242,9 +266,11 @@
               <p>{settings.priorities?.find((p) => p.id === row.priority)?.subtitle}</p>
             {/if}
           {:else}<p>{t("Change shortcuts for your favorite actions, and even choose whether Cra or a website takes priority.")}</p>{/if}
+          {#if note}<p class="note" role="alert">{note}</p>{/if}
           <span class="fill"></span>
           <span class="ends">
-            {#if row}<button class="plain" disabled={!row.custom} onclick={() => send({ do: "resetShortcut", title: row.id })}>{t("Reset Shortcut to Default")}</button>
+            {#if ofTabs}{#if pin?.keys.length}<button class="plain" onclick={() => send({ do: "resetShortcut", title: pin.id })}>{t("Remove Shortcut")}</button>{/if}
+            {:else if row}<button class="plain" disabled={!row.custom} onclick={() => send({ do: "resetShortcut", title: row.id })}>{t("Reset Shortcut to Default")}</button>
             {:else}<button class="plain" disabled={!settings.shortcuts.some((s) => s.custom)} onclick={() => send({ do: "resetShortcuts" })}>{t("Reset All Shortcuts")}</button>{/if}
             <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
             <details class="ticks" onfocusout={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) e.currentTarget.open = false; }} onkeydown={(e) => { if (e.key === "Escape" && e.currentTarget.open) { e.preventDefault(); e.currentTarget.open = false; e.currentTarget.querySelector("summary")!.focus(); } }}
@@ -388,6 +414,12 @@
   .search { display: flex; align-items: center; gap: 8px; flex: none; height: 46px; padding: 0 14px; color: var(--dim); background: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.08)); }
   .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: light-dark(#000, #fff); font: 13px var(--font); user-select: text; }
   .scroll { overflow-y: auto; }
+  .which { display: flex; flex: none; margin: 10px; padding: 2px; border-radius: 6px; background: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.08)); }
+  .which button { flex: 1; min-width: 0; height: 20px; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 5px; font-size: 12px; text-align: center; }
+  .which button[aria-checked=true] { background: light-dark(#fff, rgb(255 255 255 / 0.2)); box-shadow: 0 0.5px 2px rgb(0 0 0 / 0.2); }
+  small { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 11px; color: var(--dim); }
+  .none { margin: 0; padding: 24px; font-size: 13px; text-align: center; }
+  .note { color: light-dark(rgb(201 92 0), rgb(255 159 10)); }
   .scroll h3 { margin: 0; padding: 0 16px; font-size: 13px; line-height: 28px; font-weight: 600; color: var(--dim); }
   .scroll h3:first-child { margin-bottom: 10px; border-bottom: 1px solid var(--line); }
   .scroll h3:not(:first-child) { margin-top: 20px; }

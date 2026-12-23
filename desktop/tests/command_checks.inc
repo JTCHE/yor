@@ -167,6 +167,7 @@ void Routes() {
   Expect(Do("routes", id, Quoted("title", "text") + Quoted("url", "side.test/routed")) && Do("routes", id, Quoted("title", "opens") + Quoted("url", space)) && Has("\"opens\":\"" + space + "\""), "sends a site to a space");
   Expect(!Do("routes", id, Quoted("title", "opens") + Quoted("url", first)) && !Do("routes", first, Quoted("title", "remove")) && !Do("routes", id, Quoted("title", "match") + Quoted("url", "near")), "not to one there isn't");
   Expect(Do("routes", id, Quoted("title", "match") + Quoted("url", "equals")) && Has("\"match\":\"equals\""), "Is equal to");
+  Expect(Do("routes", id, Quoted("title", "match") + Quoted("url", "host")) && Has("\"match\":\"host\""), "Host equals");
   Expect(Send(R"({"do":"routes","title":"opens","url":"little"})") && Has(R"("usual":{"little":"recent","opens":"little"})"), "the rest to a Little Window");
   Expect(Send("{\"do\":\"routes\",\"title\":\"little\",\"url\":\"" + space + "\"}") && Has("\"usual\":{\"little\":\"" + space + "\""), "in that space");
   Expect(Send(R"({"do":"routes","title":"opens","url":"recent"})") && Send(R"({"do":"routes","title":"close"})") && !Has("\"routes\":{"), "closed");
