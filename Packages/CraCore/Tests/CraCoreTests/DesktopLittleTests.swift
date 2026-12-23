@@ -110,11 +110,13 @@ import CoreGraphics
     }
 
     @Test func theOpenInMenuListsTheTargetFirstOrLastAsTheMacDoes() {
-        let spaces = ["A", "B", "C"].map {
+        var spaces = ["A", "B", "C"].map {
             Space(id: UUID(), title: $0, emoji: "", theme: SpaceTheme.presets[0], favoritesContainerID: UUID(), pinnedContainerID: UUID(), todayContainerID: UUID(),
                   createdAt: now)
         }
-        let rows = DesktopLittle.rows(spaces, target: spaces[1].id, dark: true)
+        spaces[2].symbol = "star"
+        let rows = DesktopLittle.rows(spaces, target: spaces[1].id, dark: true) { $0.title == "A" ? "png" : nil }
+        #expect(rows.first { $0.title == "C" }?.symbol == "star" && rows.first { $0.title == "A" }?.image == "png")
         #expect(rows.map(\.id) == LittleMoveMenu.order(spaces.map(\.id), target: spaces[1].id))
         #expect(rows.allSatisfy { $0.fill.hasPrefix("#") && !$0.ink.isEmpty })
     }

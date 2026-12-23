@@ -13,7 +13,7 @@ export const home = (title: string, more: Partial<Extract<Command, { do: "home" 
 
 /** The page's rows, told by the shell. */
 export const homeMenu = (rows: HomeRow[], choosePicture: () => void): MenuItem[] => rows.map((r): MenuItem => ({
-  title: r.title, on: r.on, off: r.off, indent: r.indent,
+  title: r.title, ...(r.symbol ? { space: { emoji: "", symbol: r.symbol } } : {}), on: r.on, off: r.off, indent: r.indent,
   ...(r.under ? { under: r.under.flatMap((g, i) => [...(i ? ["line" as const] : []), ...homeMenu(g, choosePicture)]) }
     : r.action === "choosePicture" ? { pick: choosePicture } : { run: home("act", { url: r.action }) }) }));
 

@@ -126,9 +126,11 @@ public enum DesktopHome {
         /// Under the row before it (NSMenuItem.indentationLevel).
         public var indent: Bool?
         public var under: [[Row]]?
+        /// Beside its title.
+        public var symbol: String?
 
-        init(_ action: String?, _ title: String, on: Bool = false, off: Bool = false, indent: Bool = false, under: [[Row]]? = nil) {
-            (self.action, self.title, self.under) = (action, title, under)
+        init(_ action: String?, _ title: String, symbol: String? = nil, on: Bool = false, off: Bool = false, indent: Bool = false, under: [[Row]]? = nil) {
+            (self.action, self.title, self.symbol, self.under) = (action, title, symbol, under)
             (self.on, self.off, self.indent) = (on ? true : nil, off ? true : nil, indent ? true : nil)
         }
     }
@@ -151,9 +153,11 @@ public enum DesktopHome {
         guard !isPrivate else { return [] }
         let ticked = background?.ticked ?? .none
         func row(_ kind: HomeBackground.Kind) -> Row { Row("background.\(kind.rawValue)", kind.title, on: kind == ticked) }
-        let drawn = backgrounds(wallpaper: wallpaper).filter { $0 != .none } + (background?.hasPicture == true ? [.picture] : [])
-        return [Row("editTheme", L10n.tr("Edit Theme…")),
-                Row(nil, L10n.tr("Background"), under: [[row(.none)], drawn.map(row), [Row("choosePicture", L10n.tr("Choose a Picture…"))]])]
+        let drawn = backgrounds(wallpaper: false).filter { $0 != .none }, own: [HomeBackground.Kind] = (wallpaper ? [.wallpaper] : []) + (background?.hasPicture == true ? [.picture] : [])
+        // The Mac's own wallpaper has a line over it; without one, the person's picture goes on from the drawn ones.
+        let groups = wallpaper ? [drawn, own] : [drawn + own]
+        return [Row("editTheme", L10n.tr("Edit Theme…"), symbol: "paintbrush.pointed"),
+                Row(nil, L10n.tr("Background"), symbol: "photo", under: [[row(.none)]] + groups.map { $0.map(row) } + [[Row("choosePicture", L10n.tr("Choose a Picture…"))]])]
     }
 
     /// What a press in that menu does.

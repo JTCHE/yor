@@ -53,7 +53,7 @@ extension Shell {
         return LittleState(id: littlePage?.id, url: url, card: little.isCard, host: LittleAddress.host(of: url), insecure: LittleAddress.isInsecure(url),
                            space: space.title, keys: shortcut("promoteLittleWindow")?.display, chevron: LittleMoveMenu.showsChevron(spaces: store.spaceOrder.count),
                            tones: little.tones(space: space.theme),
-                           menu: little.menuOpen ? DesktopLittle.rows(store.orderedSpaces, target: space.id, dark: shownDark) : nil,
+                           menu: little.menuOpen ? DesktopLittle.rows(store.orderedSpaces, target: space.id, dark: shownDark) { Self.picture($0.iconImage) } : nil,
                            extensions: extensions.tiles, extensionsOpen: little.extensionsOpen,
                            download: live.map { downloadRow(.live($0), now: Date()) },
                            backKeys: shortcut("goBack")?.display, copyKeys: shortcut("copyURL")?.display, grows: little.isCard ? nil : DesktopLittle.growth, floats: floatsKind == .little ? true : nil,
