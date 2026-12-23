@@ -138,7 +138,7 @@ def files(rev, suffixes=(".swift", ".scenario")):
         for base in SOURCES:
             for path in sorted((ROOT / base).rglob("*")):
                 if path.suffix in suffixes and path.is_file() and ".build" not in path.parts:
-                    yield path.relative_to(ROOT).as_posix(), path.read_text()
+                    yield path.relative_to(ROOT).as_posix(), path.read_text(encoding="utf-8")
         return
     names = git("ls-tree", "-r", "--name-only", rev, "--", *SOURCES).splitlines()
     for name in sorted(names):
@@ -161,7 +161,7 @@ def xctest(rel: str, s: str, fn) -> bool:
 
 
 def git(*args):
-    return subprocess.run(["git", "-C", str(ROOT), *args], check=True, capture_output=True, text=True).stdout
+    return subprocess.run(["git", "-C", str(ROOT), *args], check=True, capture_output=True, text=True, encoding="utf-8").stdout
 
 
 def promises(rev=None):
@@ -224,8 +224,8 @@ def lock_text(rev=None) -> str:
     """Every lock line, from Tests/promises/ or (a commit from before it) Tests/promises.lock."""
     if rev is None:
         if LOCK_DIR.is_dir():
-            return "".join(f.read_text() for f in sorted(LOCK_DIR.glob("*.lock")))
-        return LEGACY_LOCK.read_text() if LEGACY_LOCK.exists() else ""
+            return "".join(f.read_text(encoding="utf-8") for f in sorted(LOCK_DIR.glob("*.lock")))
+        return LEGACY_LOCK.read_text(encoding="utf-8") if LEGACY_LOCK.exists() else ""
     folder = LOCK_DIR.relative_to(ROOT).as_posix()
     names = [n for n in git("ls-tree", "-r", "--name-only", rev, "--", folder + "/").splitlines() if n.endswith(".lock")]
     if names:
@@ -256,14 +256,14 @@ def write_lock(current):
         path = lock_file(issue)
         keep.add(path.name)
         text = "\n".join(lines) + "\n"
-        if not path.exists() or path.read_text() != text:
-            path.write_text(text)
+        if not path.exists() or path.read_text(encoding="utf-8") != text:
+            path.write_text(text, encoding="utf-8", newline="\n")
     for path in LOCK_DIR.glob("*.lock"):
         if path.name not in keep:
             path.unlink()
     readme = LOCK_DIR / "README.md"
-    if not readme.exists() or readme.read_text() != README:
-        readme.write_text(README)
+    if not readme.exists() or readme.read_text(encoding="utf-8") != README:
+        readme.write_text(README, encoding="utf-8", newline="\n")
     if LEGACY_LOCK.exists():
         LEGACY_LOCK.unlink()
 

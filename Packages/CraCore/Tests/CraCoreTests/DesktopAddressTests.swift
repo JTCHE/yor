@@ -49,7 +49,7 @@ struct DesktopAddressTests {
 
     @Test func noLinkOfItsOwnIsTheMacs() {
         for link in DesktopLinks.help.compactMap(\.url) + [DesktopLinks.share, DesktopLinks.releases] {
-            #expect(link.hasPrefix("https://yorbrowser.com/") || link.hasPrefix("https://github.com/yorbrowser/yor") || link == "https://discord.gg/dT5fgt6yVk", "\(link)")
+            #expect(link.hasPrefix("https://yorbrowser.com/") || link.hasPrefix("https://github.com/JTCHE/yor") || link == "https://discord.gg/dT5fgt6yVk", "\(link)")
         }
     }
 

@@ -16,6 +16,7 @@ import mac_patches  # noqa: E402
 import page_edits  # noqa: E402
 import webext_edits  # noqa: E402
 import rebrand_strings  # noqa: E402
+import sovereign_edits  # noqa: E402
 import windows_icon  # noqa: E402
 import yor_name  # noqa: E402
 
@@ -512,7 +513,7 @@ EDITS = mac_patches.edits() + glass_edits.edits() + [
      '        "//chrome/browser:chrome_process_singleton",\n        "//chrome/browser:process_singleton",\n        "//cra_desktop",\n'),
     ("chrome/BUILD.gn", '      "//chrome/browser/win/isolated_browser:isolated_browser_support",\n      "//chrome/chrome_elf",\n',
      '      "//chrome/browser/win/isolated_browser:isolated_browser_support",\n      "//chrome/chrome_elf",\n      "//cra_desktop",\n'),
-] + yor_name.EDITS + boost_tint.edits() + page_edits.EDITS + webext_edits.EDITS
+] + yor_name.EDITS + boost_tint.edits() + page_edits.EDITS + webext_edits.EDITS + sovereign_edits.EDITS
 
 
 def chromes(src: pathlib.Path, name: str) -> str:

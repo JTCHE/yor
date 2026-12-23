@@ -45,7 +45,7 @@
   "perfRecording" : true,
   "personalFiltersEnabled" : true,
   "searchEngine" : "bing",
-  "searchSuggestions" : true,
+  "searchSuggestions" : false,
   "showSpaceHeaderOnSingleSpace" : true,
   "showStatusBar" : true,
   "showToolbar" : true,

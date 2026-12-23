@@ -35,7 +35,7 @@
   "perfRecording" : true,
   "personalFiltersEnabled" : true,
   "searchEngine" : "google",
-  "searchSuggestions" : true,
+  "searchSuggestions" : false,
   "showSpaceHeaderOnSingleSpace" : true,
   "showStatusBar" : true,
   "showToolbar" : false,
