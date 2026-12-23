@@ -67,6 +67,7 @@ void ExtensionSettings() {
   orders.clear();
   Expect(Send("{\"do\":\"extensionList\",\"title\":\"addFile\"}") && Ordered("\"do\":\"pickCrx\",\"profile\":\"Default\"") && Lists("pickCrx", "Default", "Not a package") && Has("\"problem\":\"Not a package\""), "one that can't be added says why");
   Expect(Send("{\"do\":\"extensionList\",\"title\":\"manager\"}") && !Has("\"settings\":{") && Has("chrome://extensions"), "and Chromium's own page");
+  Expect(Send(R"({"do":"openSettings","title":"shortcuts"})") && Send(R"({"do":"setSetting","title":"extensionShortcuts","url":""})") && !Has("\"settings\":{") && Has("chrome://extensions/shortcuts"), "as their shortcuts are");
 }
 
 // The programs' manifests that test-desktop-shell.sh put in the other browsers' folders, before the shell started.
@@ -121,7 +122,7 @@ void Plugins(const std::string& zips) {
   Until([] { return Has("Add \u201cTides\u201d?"); }, "asked again");
   Expect(Send(R"({"do":"dialog","n":0})"), "added");
   Until([] { return Has(R"("id":"test.tides","name":"Tides","on":true,"own":false)"); }, "it is there");
-  Expect(!Has("Unsupported plugin ZIP"), "with nothing wrong");
+  Until([] { return !Has("Unsupported plugin ZIP"); }, "with nothing wrong");
   Expect(!Send(R"({"do":"plugins","title":"remove","url":"cra.rss"})"), "those that come with it stay");
   Expect(Send(R"({"do":"plugins","title":"turn","url":"test.tides","on":false})"), "turned off");
   Until([] { return Has(R"("id":"test.tides","name":"Tides","on":false)"); }, "it is off");

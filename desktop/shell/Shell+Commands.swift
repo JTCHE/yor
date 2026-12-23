@@ -15,7 +15,7 @@ extension Shell {
         case "copyURLQuote":
             if let page = shownPage { copyQuote(from: page, url: shownURL) }
         // The engine tells the clipboard, and whether a field has the keys; from a menu or the bar none has.
-        case "pasteAndGo": order("readClipboard", n: pressed ? 1 : 0)
+        case "pasteAndGo": readClipboard(for: .go, pressed: pressed)
         case "editTheme": if !standalone { openTheme(of: store.focusedSpace) }
         case "renameSpace": if !standalone { rename(space: store.focusedSpace) }
         case "deleteSpace":

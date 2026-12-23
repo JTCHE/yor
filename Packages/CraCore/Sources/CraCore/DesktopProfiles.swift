@@ -58,7 +58,7 @@ public enum DesktopProfiles {
         let languages = BrowserLanguages.summary(chosen.languages)
         return [
             .init(title: nil, rows: [
-                Row(id: "searchEngine", title: L10n.tr("Search engine"), detail: "", value: chosen.engines.value, options: chosen.engines.choices),
+                Row(id: "searchEngine", title: L10n.tr("Search engine"), detail: "", value: chosen.engines.value, options: chosen.engines.choices, key: chosen.key),
                 Row(id: "searchSettings", title: L10n.tr("Manage search"), detail: "", value: "", button: L10n.tr("Search Settings…")),
                 Row(id: "searchSuggestions", title: L10n.tr("Include search engine suggestions"), detail: "", value: settings.searchSuggestions ? "on" : "off"),
             ]),

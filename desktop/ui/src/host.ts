@@ -102,7 +102,7 @@ export interface BlockListsState {
   taken: number;
   failure?: string; personalOn: boolean; personal: string; personalCount?: string;
 }
-export interface ShortcutRow { id: string; name: string; keys: string[]; custom: boolean; priority: string; /** Whose its keys are too, in words. */ conflict?: string }
+export interface ShortcutRow { id: string; name: string; /** What it does. */ detail: string; keys: string[]; custom: boolean; priority: string; /** Whose its keys are too, in words. */ conflict?: string }
 export type LibraryPage = "media" | "downloads" | "easels" | "spaces" | "boosts" | "archive";
 export type LibraryAct = "open" | "show" | "leave" | "search" | "more" | "filter" | "chip" | "restore" | "view" | "remove" | "copyLink" | "openFolder" | "moveSpace"
   | "easelOpen" | "easelShare" | "easelDelete" | "mediaOn" | "mediaFolder" | "mediaOpen" | "mediaCopy" | "mediaShow" | "mediaHide";
@@ -328,9 +328,9 @@ export interface ShellState {
   moveTo?: MoveTarget[];
   /** The + New Tab row is under the tabs. */
   newTabBelow?: boolean;
-  look?: Look;
   /** Ctrl is held over the New Tab row: what a click opens. */
   newTabPaste?: { title: string; text: string };
+  look?: Look;
   /** Past Arc's four; and a short last row fills the width. */
   favoritesPerRow?: number; stretchesFavorites?: boolean;
   /** Settings ▸ Swipe between spaces is off. */
@@ -353,8 +353,8 @@ export interface ShellState {
   /** The bar above the page has the address, or ← → ↻, in the sidebar's place. */
   addressInBar?: boolean; navigationInBar?: boolean; /** The ⌄ after ↻: a Developer Mode site's. */ refreshMenu?: boolean;
   /** The "⋯" button's (CraCore's DesktopAppMenu). */
-  appMenu?: AppMenuRow[][];
   extensionIcons?: Record<string, ExtensionLook>;
+  appMenu?: AppMenuRow[][];
   reloadMenu?: AppMenuRow[][];
   /** The open tab's whole address, when a click on it in the sidebar edits it in place. */
   editAddress?: string;
@@ -581,7 +581,7 @@ export type Command =
   | { do: "profileDialog"; on: boolean; id?: string }
   | { do: "downloadsOpen" | "siteControls"; on: boolean }
   /** `title` done to the extension `url`, or to the shown page (Shell+SiteControls.swift). */
-  | { do: "extensionAct"; title: string; url: string }
+  | { do: "extensionAct"; title: string; url: string; path?: string }
   | { do: "siteAct"; title: string }
   /** `title` done in the capture mode `n`: point (at `x`, `y`; `on`: Alt), out, wheel (by `width`, `height`), retake, close; taken; edit, and edited once it is done; newEasel or easel:<id>, with
       the capture in base64 and where it was in the picture; keep: the picture `n` in a file. */
@@ -647,6 +647,8 @@ export type Command =
   /** To the engine: where minimise, maximise and close are; nothing without Windows' own. */
   | { do: "windowButtons"; at: number[][] }
   | { do: "quit" }
+  /** The "⋯" menu's own: About, and the Edit menu's. */
+  | { do: "menuAct"; title: string }
   /** This window is the one in use: it gets its pages back. */
   | { do: "activateWindow" }
   /** A menu hangs from the sidebar. */

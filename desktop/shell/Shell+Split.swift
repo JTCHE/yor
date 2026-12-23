@@ -56,6 +56,7 @@ struct MenuRow: Encodable {
     var on: Bool?
     var off: Bool?
     var under: [MenuRow]?
+    var keys: String?
 }
 
 /// What the engine says of a loaded page besides its address and title.
@@ -157,7 +158,6 @@ extension Shell {
                               reader: shared.reader.button(item.id).shown(store.settings.showReaderButton), translate: easel ? nil : translateButton(item.id))
     }
 
-    /// PaneToolbarView.splitMenu.
     /// PaneToolbarView.addressMenu.
     private func addressMenu(of item: SidebarItem, inSplit: Bool) -> [[MenuRow]]? {
         guard item.tab?.url != nil, !item.isEmptyTab else { return nil }
@@ -170,6 +170,7 @@ extension Shell {
                 [.init(action: "manageExtensions", title: L10n.tr("Manage Extensions…"))], last + [.init(action: "toggleToolbar", title: L10n.tr("Hide Toolbar"), keys: shortcut("toggleToolbar")?.display)]]
     }
 
+    /// PaneToolbarView.splitMenu.
     private func options(of id: UUID) -> [[MenuRow]] {
         guard let split = store.splitContaining(id) else { return [] }
         let n = split.children.count
@@ -277,9 +278,9 @@ extension Shell {
         case "goBack", "goForward", "stop": order(name, id: id)
         case "reload": order(refreshesWithoutCache(id) ? "hardReload" : name, id: id)
         case "editURL", "copyURL", "addSplitView", "toggleSidebar", "capturePage", "captureFullPage", "manageExtensions", "toggleToolbar": perform(name)
-        case "sites": (siteControls, developerExtensions) = (true, false)
         case "fullURL": store.settings.toolbarShowsFullURL.toggle()
         case "autoHide": store.settings.autoHideToolbar.toggle()
+        case "sites": (siteControls, developerExtensions) = (true, false)
         case "reader": perform("readerMode")
         case "translate": showTranslate(id, field: false)
         case "extension" where parts.count == 2: shared.publish(); order("runExtension", text: parts[1])

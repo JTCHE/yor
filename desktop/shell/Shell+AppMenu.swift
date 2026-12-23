@@ -31,6 +31,9 @@ extension Shell {
                 var under = rows(item.under, facts)
                 // SpacesMenu's list, before its last row.
                 if item.title == L10n.tr("Spaces"), !under.isEmpty, !facts.isStandalone { under.insert(spaceRows, at: under.count - 1) }
+                if item.title == L10n.tr("Extensions"), !under.isEmpty { under = extensionRows(around: under) }
+                // The Mac's first line, which only says something.
+                if item.title == L10n.tr("Help"), !under.isEmpty, let version = shared.engineVersion { under.insert([AppMenuRow(title: EngineVersion.label(chromium: version))], at: 0) }
                 return row(item, facts, under: under)
             }
         }
@@ -42,17 +45,14 @@ extension Shell {
         if id == "fullScreenWindow", store.window(window).fullScreen { title = L10n.tr("Exit Full Screen") }
         if id == "readerMode", readPage != nil { title = L10n.tr("Hide Reader") }
         if id == "toggleDeveloperMode" { title = store.settings.isDeveloperMode(url: shownURL) ? L10n.tr("Turn off Developer Mode for this Site") : L10n.tr("Turn on Developer Mode for this Site") }
-        let dimmed = state?.enabled == false || Self.ofSpaces.contains(id) && facts.isStandalone || Self.ofPage.contains(id) && shownPage == nil || id == "toggleDarkWebsiteForSite" && !offersDarkSite
+        let dimmed = state?.enabled == false || Self.ofSpaces.contains(id) && facts.isStandalone || (Self.ofPage.contains(id) || DesktopAppMenu.edits(id)) && shownPage == nil || id == "toggleDarkWebsiteForSite" && !offersDarkSite
             || id == "goBack" && !navigation.back || id == "goForward" && !navigation.forward
         let checked = id == store.settings.websiteAppearance.actionID || id == "stayOnTop" && staysOnTop || id == "toggleDarkWebsites" && store.settings.darkenWebsites
             || id == "toggleDarkWebsiteForSite" && offersDarkSite && store.settings.darkensSite(url: shownURL)
-        return AppMenuRow(action: id.isEmpty ? nil : id, title: title, url: item.url, keys: (id == DesktopAppMenu.quit ? quitKeys : shortcut(id))?.display,
+        return AppMenuRow(action: id.isEmpty ? nil : id, title: title, url: item.url, keys: (DesktopAppMenu.editing.first { $0.action == id }?.keys ?? (id == DesktopAppMenu.quit ? quitKeys : shortcut(id)))?.display,
                           on: checked ? true : nil, off: dimmed ? true : nil, under: under.isEmpty ? nil : under)
     }
 
-    private var navigation: PageNav { shownPage.flatMap { pageNavs[$0] } ?? PageNav() }
-
-    private var spaceRows: [AppMenuRow] {
     func run(menu action: String) -> Bool {
         guard !isOnboarding, asking == nil else { return false }
         if action == DesktopAppMenu.about {
@@ -80,6 +80,9 @@ extension Shell {
         return [all.map { AppMenuRow(action: "run", title: $0.name, extension: $0.id, icon: $0.icon) }, own.flatMap { $0 } + [pins, icons]]
     }
 
+    private var navigation: PageNav { shownPage.flatMap { pageNavs[$0] } ?? PageNav() }
+
+    private var spaceRows: [AppMenuRow] {
         store.orderedSpaces.enumerated().map { n, space in
             AppMenuRow(action: "space\(n + 1)", title: space.title, keys: shortcut("space\(n + 1)")?.display, on: space.id == store.focusedSpaceID ? true : nil)
         }

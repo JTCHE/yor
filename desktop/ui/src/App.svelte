@@ -283,6 +283,7 @@
   });
   pageOver.send = send;
   icons.send = send;
+  extensionLooks.send = send;
 
   const space = $derived(shell?.spaces.find((s) => s.id === shell?.focusedSpace));
   const ground = $derived(JSON.stringify([space?.palette.ground, space?.palette.grain, space?.palette.glass]));

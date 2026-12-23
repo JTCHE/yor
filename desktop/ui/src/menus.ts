@@ -56,7 +56,7 @@ function containers(row: Row, space: Space): MenuItem[] {
 
 /** A pane's Split View Options, told by the shell. */
 export function paneMenu(pane: Pick<PaneState, "id" | "options">, to: "paneAct" | "translate" = "paneAct"): MenuItem[] {
-  const item = (r: PaneMenuRow): MenuItem => ({ title: r.title, ...(r.on ? { on: true } : {}), ...(r.under ? { under: r.under.map(item) } : { run: { do: to, id: pane.id, title: r.action } }) });
+  const item = (r: PaneMenuRow): MenuItem => ({ title: r.title, ...(r.keys ? { keys: r.keys } : {}), ...(r.on ? { on: true } : {}), ...(r.under ? { under: r.under.map(item) } : { run: { do: to, id: pane.id, title: r.action } }) });
   return pane.options.flatMap((group, i) => [...(i ? ["line" as const] : []), ...group.map(item)]);
 }
 
@@ -78,7 +78,7 @@ function appRow(m: AppMenuRow, icons: Icons, symbols?: string[]): MenuItem {
   if (m.url) return { title: m.title, run: { do: "openTab", url: m.url } };
   if (!m.action) return { title: m.title, note: true };
   return { ...(/^space\d/.test(m.action) ? named(m.title) : { title: m.title }), ...(m.keys ? { keys: m.keys } : {}), ...(m.on ? { on: true } : {}), ...(m.off ? { off: true } : {}),
-    run: m.action === "quit" ? { do: "quit" } : ofWindow(m.action) ? { do: m.action } : { do: "perform", title: m.action } };
+    run: m.action === "quit" ? { do: "quit" } : ofWindow(m.action) ? { do: m.action } : ofMenu.includes(m.action) ? { do: "menuAct", title: m.action } : { do: "perform", title: m.action } };
 }
 /** An extension's own menu or the site controls' "…", told by the shell. */
 export const tileMenu = (groups: TileMenuRow[][], run: (action: string) => Command): MenuItem[] => groups.flatMap((group, i) => [...(i ? ["line" as const] : []),

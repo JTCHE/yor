@@ -62,7 +62,7 @@ extension Shell {
     /// SidebarMenus.picked. "moveTo" is the interface's: it has the spaces.
     private func menu(ofPicked ids: [UUID], inToday: Bool) -> [[MenuRow]] {
         let facts = facts(ofPicked: ids, inToday: inToday)
-        return PickedTabsMenu.shown(for: facts).map { $0.map { row in
+        return PickedTabsMenu.shown(for: facts).map { $0.flatMap { row -> [MenuRow] in
             let on = switch row {
             case "copyLinks": !links(of: ids).isEmpty
             case "share": link(toPicked: ids) != nil

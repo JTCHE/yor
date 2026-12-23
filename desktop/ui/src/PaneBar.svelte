@@ -124,7 +124,7 @@
   .group button:not(:disabled):hover, .room button:hover, .copy:hover, .url:hover { background: var(--barHover); }
   .nav:disabled { opacity: 0.35; }
   /* Chrome's own button, 28 px: the extension's icon is the 16 px in its middle, its badge over the foot. */
-  .extension img { margin: -1px 0; }
+  .extension > :global(*) { margin: -1px 0; }
   .glyph { position: absolute; display: grid; }
   /* Boxes stand 4 px apart; options and close edge to edge. */
   .right button:not(.close, .options):not(:last-child) { margin-right: 4px; }

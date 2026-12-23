@@ -6,7 +6,7 @@ public struct DesktopExtensions: Sendable {
     /// The one profile's folder, which PinnedExtensions keeps its pins by.
     public static let profile = "Default"
     public static let webStore = "https://chromewebstore.google.com/category/extensions"
-    public static let managePage = "chrome://extensions"
+    public static let managePage = "chrome://extensions", shortcutsPage = "chrome://extensions/shortcuts"
 
     /// An extension that is turned on, as the engine tells it.
     public struct Report: Codable, Equatable, Sendable {

@@ -115,7 +115,7 @@ void Drops() {
 }
 
 void Favourites() {
-  const std::string emu = Tab("Emu");
+  const std::string emu = Tab("Emu"), nest = state.substr(state.find("\"focusedSpace\":\"") + 16, 36);
   Expect(Do("favoriteTab", emu) && In("favorites", "Emu"), "a favorite");
   Expect(Do("pageChanged", emu, Quoted("url", "https://side.test/away")) && Has("\"away\":true"), "goes elsewhere");
   Expect(Act(emu, "separateFavorite") && Has("https://side.test/away") && In("favorites", "Emu") && Selected() == emu && !Has("\"away\":true"), "Ctrl leaves that page in Today, and it is back on its own");

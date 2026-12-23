@@ -190,16 +190,16 @@ public struct DesktopDialog: Equatable, Sendable {
         .init(title: L10n.tr("That isn't a Kagi session link"), message: L10n.tr("Copy the private session link from kagi.com ▸ Settings ▸ Account and paste it whole."))
     }
 
-
-    /// ProfilesPane.delete.
-    public static func deleteProfile(_ name: String) -> DesktopDialog {
-        .init(title: L10n.tr("Delete “\(name)”?"), message: L10n.tr("Deleting this Profile will permanently remove any cookies, history, preferences, and logins that belong to it."),
-              actions: [DialogAction(L10n.tr("Delete Profile"), role: .destructive), .cancel])
     /// ProfilesPane.rename.
     public static func renameProfile(_ name: String) -> DesktopDialog {
         .init(title: L10n.tr("Rename your Profile"), message: L10n.tr("This won’t affect the names of any of the Spaces associated with this Profile."),
               actions: [DialogAction(L10n.tr("Save")), .cancel], icon: .none, input: name, requiresInput: true, buttonSpacing: 30, width: 496, buttonOutset: 0)
     }
+
+    /// ProfilesPane.delete.
+    public static func deleteProfile(_ name: String) -> DesktopDialog {
+        .init(title: L10n.tr("Delete “\(name)”?"), message: L10n.tr("Deleting this Profile will permanently remove any cookies, history, preferences, and logins that belong to it."),
+              actions: [DialogAction(L10n.tr("Delete Profile"), role: .destructive), .cancel])
     }
 
     /// What quitting asks first (AppDelegate.confirmQuit, confirmQuitCancellingDownloads); nil when it asks nothing.
@@ -241,12 +241,12 @@ public struct DesktopDialog: Equatable, Sendable {
         public var input: String?
         public var placeholder: String?
         public var requiresInput: Bool
+        public var secret: Bool?
         public var address: Address?
         public var held: Bool
         public var spacing: [Double]
         public var width: Double
         public var outset: Double
-        public var secret: Bool?
         public var inset: Double
         public var suppression: String?
         public var strong: String?
