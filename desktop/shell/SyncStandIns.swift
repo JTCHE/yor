@@ -62,6 +62,7 @@ enum Darwin {
         return sent < 0 && errno == ENOTSOCK ? Glibc.write(fd, bytes, count) : sent
     }
     typealias stat = Glibc.stat
+    static func poll(_ files: UnsafeMutablePointer<pollfd>, _ count: Int, _ timeout: Int32) -> Int32 { Glibc.poll(files, nfds_t(count), timeout) }
     static func read(_ fd: Int32, _ bytes: UnsafeMutableRawPointer?, _ count: Int) -> Int { Glibc.read(fd, bytes, count) }
 }
 

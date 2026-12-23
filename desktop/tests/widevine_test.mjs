@@ -1,6 +1,6 @@
 // Netflix and Disney+ need Widevine: Chromium's component updater fetches it from Google once (so this test is the one with
 // a network: NETWORK=1), and a page then gets a licence request out of it.
-import { go, page, pages, picture, quit, start, test, until } from "./browser.mjs";
+import { go, page, pages, picture, quit, sleep, start, test, until } from "./browser.mjs";
 
 pages["/drm"] = `<title>DRM</title><script>
   async function ask() {
@@ -32,5 +32,23 @@ test("widevine_test", async () => {
   if (type !== "license-request" && type !== "individualization-request" || size < 2) throw new Error(`${type}, ${size} bytes`);
   console.log(`   ${type}, ${size} bytes`);
   picture("drm");
+  await quit();
+
+  // The profile's folder has moved since, as Cra's became Yor's: Chromium's note of where Widevine is names the old one.
+  const { readFileSync, writeFileSync } = await import("node:fs");
+  const note = `${folder}/latest-component-updated-widevine-cdm`, was = JSON.parse(readFileSync(note, "utf8"));
+  writeFileSync(note, JSON.stringify({ ...was, Path: was.Path.replace("/Chromium/", "/Before/") }));
+  ui = await start();
+  const moved = await open(ui);
+  await until("and in a folder that has moved, at the first start", () => moved.eval("ask().then(([type]) => type, (e) => { throw new Error(e.message); })"));
+  await quit();
+
+  // Fetched, and not loaded by this start: said again, not only as it comes.
+  writeFileSync(note, "{}");
+  ui = await start();
+  const says = () => ui.eval(`document.body.textContent.includes("play once Yor restarts")`);
+  await until("Cra says to restart, whenever that is what is missing", says);
+  await sleep(6000);
+  if (!(await says())) throw new Error("the notice is gone before anyone could read it");
   await quit();
 });

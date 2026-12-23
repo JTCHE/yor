@@ -382,7 +382,7 @@ Section "Yor" Main
   Push "$SMPROGRAMS\${YOR_NAME}.lnk"
   Call Shortcut
   WriteRegStr HKCU "${UNINSTALL}" "DisplayName" "${YOR_NAME}"
-  WriteRegStr HKCU "${UNINSTALL}" "DisplayVersion" "${VERSION}"
+  WriteRegStr HKCU "${UNINSTALL}" "DisplayVersion" "${FULL}"
   WriteRegStr HKCU "${UNINSTALL}" "DisplayIcon" "$INSTDIR\${YOR_EXE},0"
   WriteRegStr HKCU "${UNINSTALL}" "Publisher" "${YOR_COMPANY}"
   WriteRegStr HKCU "${UNINSTALL}" "InstallLocation" "$INSTDIR"

@@ -7,7 +7,7 @@
   };
 </script>
 <script lang="ts">
-  import { t } from "./l10n";
+  import { halves, t } from "./l10n";
   import look from "./address.json";
   import BarField from "./BarField.svelte";
   import DevGlyph, { type DevGlyphName } from "./DevGlyph.svelte";
@@ -37,6 +37,7 @@
   const panel = $derived(look[bar.over ?? "sidebar"]);
   let list = $state<HTMLElement>(), panelBox = $state<HTMLElement>();
   // [CommandBarView.scopeChanged] Into a scope and out of it the bar dips, and a site's colour washes over it.
+  const more = halves("Learn more about your data on Cra %@.");
   let turns = $state(0), wash = $state.raw<{ color: string }>();
   let was = !!(() => bar)().scope;
   $effect(() => {
@@ -61,7 +62,8 @@
       <span class={["lead", at?.developer]}>{#if at?.developer}<DevGlyph name={at.developer} size={14} />{:else if lead.url}<Favicon url={lead.url} />{:else if (lead.symbol ?? "globe") === "magnifyingglass"}<Icon name="search" size={16.5} line={1.4} />{:else}<RowGlyph symbol={lead.symbol} size={14} />{/if}</span>
       {#if bar.scope}<span class="scope">{bar.scope}</span>{/if}
       <BarField {bar} {send} />
-      {#if bar.hint}<span class="hint">{bar.hint}<kbd>{t("Tab")}</kbd>{#if bar.hintSpace}{t("or")}<kbd>{t("Space")}</kbd>{/if}</span>{/if}
+      {#if bar.hint}<span class="hint">{bar.hint}<kbd>{bar.hintTab}</kbd>{#if bar.hintSpace}{t("or")}<kbd>{bar.hintSpace}</kbd>{/if}</span>{/if}
+      {#if bar.notice?.badge}<button class="info" style:background={bar.notice.badge} aria-label={t("Search suggestions")} onclick={() => send({ do: "barNotice", title: "show" })}><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.300" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.700" /><path d="M8 7.200v3.700M8 4.900v.01" stroke-width="1.700" /></svg></button>{/if}
       {#if little}<button class="shut" aria-label={t("Close")} onclick={() => send({ do: "barClose" })}><Icon name="close" size={14} line={1.8} /></button>{/if}
     </div>
     {#if bar.rows.length}
@@ -73,8 +75,9 @@
             <span class={["tile", { command: row.kind === "command", framed: row.kind === "command" || row.pill, white: row.kind === "tab" || row.kind === "page" }]}>
               {#if row.pill}<Icon name="arrow" />{:else if row.icon}<img src="data:image/png;base64,{row.icon}" alt="" width="28" height="28" />{:else if row.url && row.kind !== "search"}<Favicon url={row.url} asks />{:else}<RowGlyph symbol={row.symbol} />{/if}
             </span>
-            <span class="title">{row.title}{#if row.detail}<i>{` — ${row.detail}`}</i>{/if}</span>
+            {#if row.title}<span class="title">{row.title}{#if row.detail}<i>{` — ${row.detail}`}</i>{/if}</span>{/if}
             {#if row.pill}<span class="pill">{#if row.space}<SpaceIcon icon={row.space} size={11} />{/if}{row.pill}</span>{/if}
+            {#if row.tail}<span class="title">{row.tail}</span>{/if}
             <span class="space"></span>
             {#if row.trailing}<span class="end">{#if row.space && !row.pill}<SpaceIcon icon={row.space} size={13} />{/if}{row.trailing}</span>{/if}
             {#if row.arrow}<span class="tile framed go"><Icon name="arrow" /></span>{/if}
@@ -85,6 +88,12 @@
         {/each}
       </div>
     {/if}
+    {#if bar.notice?.fill}<div class="notice" role="group" aria-label={t("We talk to your search engine to help us suggest results.")} style:--button={bar.notice.fill} style:--rim={bar.notice.outline}>
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.200" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.900" /><path d="M8 7.200v3.800M8 4.800v.01" stroke-width="1.500" /></svg>
+      <p><strong>{t("We talk to your search engine to help us suggest results.")}</strong><small>{more[0]}<button role="link" onclick={() => send({ do: "barNotice", title: "learnMore" })}>{t("here")}</button>{more[1]}</small></p>
+      <button class="does" onclick={() => send({ do: "barNotice", title: "settings" })}>{t("Search Settings…")}</button>
+      <button class="does" onclick={() => send({ do: "barNotice", title: "dismiss" })}>{t("Dismiss")}</button>
+    </div>{/if}
   </div>
 </div>
 
@@ -154,6 +163,17 @@
   .card .rows::before { left: 12px; right: 12px; background: #2c2b32; }
   .shut { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: var(--dim); background: var(--faint); }
   .card .shut { color: #9c9a9e; background: #28262d; }
+  /* SearchSuggestionsNotice: a 24 px disc, and a black strip in the last row's place, 60 px to the bar's edge. */
+  .info { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-right: -1px; border-radius: 12px; color: light-dark(rgb(0 0 0 / 0.47), rgb(255 255 255 / 0.55)); }
+  .rows:has(+ .notice) { height: calc((var(--places) - 1) * (var(--barRowHeight) + var(--barRowGap)) + 8px); padding-bottom: 0; }
+  .notice { display: flex; align-items: center; gap: 10px; box-sizing: border-box; height: 60px; padding: 0 10px 0 17.500px; color: rgb(115 115 115); background: #000; }
+  .notice > svg { flex: none; margin-right: 6px; }
+  .notice p { flex: 1; min-width: 0; margin: 0; }
+  .notice strong, .notice small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .notice strong { font-size: 13px; line-height: 16px; color: rgb(237 237 237); }
+  .notice small { margin-top: 1px; font-size: 12px; line-height: 15px; color: rgb(126 126 126); }
+  .notice small button { display: inline; text-decoration: underline; font: inherit; color: inherit; }
+  .does { flex: none; height: 37px; padding: 0 12px; border: 1px solid var(--rim); border-radius: 5px; background: var(--button); color: rgb(235 235 239); font-size: 13px; font-weight: 500; }
   /* A command's keeps its faint fill, white on the row's colour. */
   .selected .command { background: light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.05)); }
   button.tile { color: rgb(255 255 255 / 0.6); transition: background 0.1s; }

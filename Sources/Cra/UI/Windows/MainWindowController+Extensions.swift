@@ -295,7 +295,10 @@ extension MainWindowController {
         guard let window, commandPanel.isVisible else { return "closed" }
         let p = commandPanel.frame, w = window.frame
         func f(_ v: CGFloat) -> String { String(format: "%.1f", Double(v)) }
-        return "top \(f(w.maxY - p.maxY)) below the window's top, \(f(p.maxY - w.midY)) above its middle, height \(f(p.height))"
+        let pane = focusedPaneFrameOnScreen ?? w
+        return "top \(f(w.maxY - p.maxY)) below the window's top, \(f(p.maxY - w.midY)) above its middle, height \(f(p.height)); "
+            + "\(f(p.maxY - pane.midY)) above the pane's middle, \(f(p.midX - pane.midX)) right of the pane's middle, "
+            + "\(f(p.midX - w.midX)) right of the window's middle, \(f(w.maxX - p.maxX)) inside the window's right edge"
     }
     /// cra://debug?commandBarShown (#805): which of the open bar's rows are in view.
     var debugCommandBarShown: String { commandHost?.debugShown ?? "none" }
@@ -342,12 +345,16 @@ extension MainWindowController {
         tabSwitcher.isDark = dark
         tabSwitcher.highlight = theme.switcherHighlight(dark: dark)
         tabSwitcher.palette = theme.palette
-        let items = tabSwitcherItems(allSpaces: allSpaces, labelsSpaces: TabSwitcherScope.labelsSpaces(action: action))
+        let make: () -> [TabSwitcher.Item] = { [weak self] in
+            self?.tabSwitcherItems(allSpaces: allSpaces, labelsSpaces: TabSwitcherScope.labelsSpaces(action: action)) ?? []
+        }
+        closingFromSwitcher = []
+        let items = make()
         // The cards, for a scenario: a tab by its title, a split as its panes' titles (#554).
         let cards = items.map { $0.panes.isEmpty ? $0.title : "split(" + $0.panes.map(\.title).joined(separator: " | ") + ")" }
         CraLog.note("tab switcher: \(items.count) cards: \(cards.joined(separator: ", "))")
         CraLog.note("tab switcher previews: \(items.filter { $0.snapshot != nil }.count)/\(items.count)")
-        tabSwitcher.debugOpen(items, held: held)
+        tabSwitcher.debugOpen(items, held: held, items: make)
     }
 
     /// `cra://debug?switcher=state`: the open switcher's selected card (#696).
@@ -947,6 +954,7 @@ extension MainWindowController {
             },
             toggleDevTools: { [weak self] in self?.browsers.runDevTools(.toggle) },
             devToolsOpen: { [weak self] in self?.browsers.visibleTabHasDevTools ?? false },
+            toast: { [weak self] in self?.showToast($0) },
             shelfMetrics: { [weak self] in (self?.zapCard?.bottomBarHeight ?? 0, self?.zapCard?.webArea.frame.height ?? 0) })
     }
 

@@ -1,6 +1,7 @@
 // The sidebar's menus, in the Mac's order and words (SidebarMenus.swift). What isn't here yet has no row.
 import { t } from "./l10n";
 import type { CreateMarkName } from "./CreateMark.svelte";
+import { chooseIcon } from "./extensionIcons.svelte";
 import type { IconName } from "./Icon.svelte";
 import type { AppMenuRow, Command, Download, IconOf, LiveMenuRow, PaneMenuRow, PaneState, Row, ShellState, Space, Swatch, Tile, TileMenuRow } from "./host";
 
@@ -46,12 +47,8 @@ export function addressMenu(row: Row, keys?: Record<string, string>): MenuItem[]
   const does = (title: string, action: string): MenuItem => ({ title, ...(keys?.[action] ? { keys: keys[action] } : {}), run: { do: "perform", title: action } });
   return [does(t("Copy URL"), "copyURL"), ...(/^https?:/.test(row.url ?? "") ? [does(t("Share…"), "share")] : []), does(t("Capture…"), "capturePage"), does(t("Capture Full Page"), "captureFullPage"), "line", does(t("Show as Toolbar"), "toggleToolbar")];
 }
-/** The bar's address (PaneToolbarView.addressMenu). */
-export function barMenu(pane: PaneState, keys?: Record<string, string>): MenuItem[] {
-  const does = (title: string, action: string, on?: boolean): MenuItem => ({ title, ...(keys?.[action] ? { keys: keys[action] } : {}), ...(on ? { on } : {}), run: { do: "paneAct", id: pane.id, title: action } });
-  return [does(t("Copy URL"), "copyURL"), does(t("Capture…"), "capturePage"), does(t("Capture Full Page"), "captureFullPage"), "line", does(t("Manage Extensions…"), "manageExtensions"), "line",
-    ...(pane.menu ?? []).map((r) => does(r.title, r.action, r.on)), does(t("Hide Toolbar"), "toggleToolbar")];
-}
+/** The bar's address (PaneToolbarView.addressMenu), told by the shell. */
+export const barMenu = (pane: PaneState): MenuItem[] => paneMenu({ id: pane.id, options: pane.addressMenu ?? [] });
 /** Share…'s, on Linux, which has no panel for it. */
 export const shareMenu = (): MenuItem[] => [{ title: t("Copy Link"), run: { do: "share", title: "copy" } }, { title: t("Email Link…"), run: { do: "share", title: "mail" } }];
 /** SidebarMenus.containerItems: none, the space's with their dots, ✓ on the tab's own, then a new one. */
@@ -65,24 +62,38 @@ function containers(row: Row, space: Space): MenuItem[] {
 
 /** A pane's Split View Options, told by the shell. */
 export function paneMenu(pane: Pick<PaneState, "id" | "options">, to: "paneAct" | "translate" = "paneAct"): MenuItem[] {
-  const item = (r: PaneMenuRow): MenuItem => ({ title: r.title, ...(r.on ? { on: true } : {}), ...(r.under ? { under: r.under.map(item) } : { run: { do: to, id: pane.id, title: r.action } }) });
+  const item = (r: PaneMenuRow): MenuItem => ({ title: r.title, ...(r.keys ? { keys: r.keys } : {}), ...(r.on ? { on: true } : {}), ...(r.under ? { under: r.under.map(item) } : { run: { do: to, id: pane.id, title: r.action } }) });
   return pane.options.flatMap((group, i) => [...(i ? ["line" as const] : []), ...group.map(item)]);
 }
 
 /** The "⋯" button's, told by the shell. */
 const ofWindow = (action: string): action is "minimizeWindow" | "zoomWindow" | "fullScreenWindow" => ["minimizeWindow", "zoomWindow", "fullScreenWindow"].includes(action);
-const appRows = (groups: AppMenuRow[][]): MenuItem[] => groups.flatMap((group, i) => [...(i ? ["line" as const] : []), ...group.map(appRow)]);
-function appRow(m: AppMenuRow): MenuItem {
-  if (m.under) return { title: m.title, under: appRows(m.under) };
+const ofMenu = ["about", "undo", "redo", "cut", "copy", "paste", "pasteAndMatchStyle", "delete", "selectAll"];
+type Icons = Record<string, string | undefined>;
+const iconsIn = (groups: AppMenuRow[][]): Icons => Object.fromEntries(groups.flat().flatMap((m) => [...(m.extension && m.icon ? [[m.extension, m.icon]] : []), ...(m.under ? Object.entries(iconsIn(m.under)) : [])]));
+const appRows = (groups: AppMenuRow[][], icons: Icons = iconsIn(groups), symbols?: string[]): MenuItem[] => groups.flatMap((group, i) => [...(i ? ["line" as const] : []), ...group.map((m) => appRow(m, icons, symbols))]);
+/** A row of an extension's Icon ▸: a picture is chosen here, and a symbol shows beside its name. */
+const iconRow = (id: string, m: { action: string; title: string; on?: boolean }): MenuItem => ({ title: m.title, ...(m.on ? { on: true } : {}),
+  ...(m.action.startsWith("icon:symbol:") ? { space: { emoji: "", symbol: m.action.slice(12) } } : {}), ...(m.action === "icon:choose" ? { pick: () => void chooseIcon(id) } : { run: { do: "extensionAct", title: m.action, url: id } }) });
+function appRow(m: AppMenuRow, icons: Icons, symbols?: string[]): MenuItem {
+  const image = m.extension && icons[m.extension], face = image ? { space: { emoji: "", image } } : { glyph: "puzzle" as const };
+  if (m.symbol !== undefined) return { title: m.title, ...(m.on ? { on: true } : {}), under: (symbols ?? []).map((s) => iconRow(m.extension!, { action: `icon:symbol:${s}`, title: s, on: s === m.symbol })) };
+  if (m.under) return { title: m.title, ...(m.extension ? face : {}), under: appRows(m.under, icons, m.symbols ?? symbols) };
+  if (m.extension && m.action?.startsWith("icon:")) return iconRow(m.extension, { ...m, action: m.action });
+  if (m.extension) return { title: m.title, ...face, ...(m.on ? { on: true } : {}), run: { do: "extensionAct", title: m.action!, url: m.extension } };
   if (m.url) return { title: m.title, run: { do: "openTab", url: m.url } };
   if (!m.action) return { title: m.title, note: true };
   return { ...(/^space\d/.test(m.action) ? named(m.title) : { title: m.title }), ...(m.keys ? { keys: m.keys } : {}), ...(m.on ? { on: true } : {}), ...(m.off ? { off: true } : {}),
-    run: m.action === "quit" ? { do: "quit" } : ofWindow(m.action) ? { do: m.action } : { do: "perform", title: m.action } };
+    run: m.action === "quit" ? { do: "quit" } : ofWindow(m.action) ? { do: m.action } : ofMenu.includes(m.action) ? { do: "menuAct", title: m.action } : { do: "perform", title: m.action } };
 }
 /** An extension's own menu or the site controls' "…", told by the shell. */
 export const tileMenu = (groups: TileMenuRow[][], run: (action: string) => Command): MenuItem[] => groups.flatMap((group, i) => [...(i ? ["line" as const] : []),
   ...group.map((m): MenuItem => ({ title: m.title, ...(m.on ? { on: true } : {}), ...(m.under ? { under: tileMenu(m.under, run) } : { off: !m.action, run: run(m.action) }) }))]);
-export const extensionMenu = (tile: Tile): MenuItem[] => tileMenu(tile.menu, (title) => ({ do: "extensionAct", title, url: tile.id }));
+export const extensionMenu = (tile: Tile): MenuItem[] => {
+  const shown = (groups: TileMenuRow[][]): MenuItem[] => groups.flatMap((group, i) => [...(i ? ["line" as const] : []), ...group.flatMap((m): MenuItem[] =>
+    m.action.startsWith("icon:") ? [iconRow(tile.id, m)] : m.under?.some((g) => g.some((r) => r.action.startsWith("icon:"))) ? [{ title: m.title, ...(m.on ? { on: true } : {}), under: shown(m.under) }] : tileMenu([[m]], (title) => ({ do: "extensionAct", title, url: tile.id })))]);
+  return shown(tile.menu);
+};
 /** Refresh's own menu, told by the shell. */
 export const reloadMenu = (shell: ShellState): MenuItem[] => appRows(shell.reloadMenu ?? []);
 /** The same after the sidebar's refresh on a Developer Mode site, which keeps to the way picked. */

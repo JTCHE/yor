@@ -116,19 +116,20 @@ public struct DesktopCapture: Equatable, Sendable {
 
     // MARK: What becomes of it
 
+    private static let notHere: [CaptureMenuLayout.Item] = [.library, .message]
     /// CaptureMenuLayout's rows that there are here: no Messages. Every easel: the interface shows those that fit, as `shown` does.
     public static func rows(easels: [CaptureMenuLayout.Destination] = []) -> [[CaptureMenuLayout.Row]] {
         var sections = CaptureMenuLayout.sections(easels: [])
-        sections[0].removeAll { $0.item == .message }
+        sections[0].removeAll { notHere.contains($0.item) }
         sections[sections.count - 1] += easels.map { .init(.easel($0.id), $0.title.isEmpty ? L10n.tr("Untitled Easel") : $0.title) }
         return sections
     }
 
-    /// CaptureMenuLayout.sections without Messages, whose place an easel may take.
+    /// CaptureMenuLayout.sections without those, whose place an easel may take.
     static func shown(easels: [CaptureMenuLayout.Destination], filter: String, maxHeight: CGFloat) -> [[CaptureMenuLayout.Row]] {
-        let messages = CaptureMenuLayout.sections(easels: [], filter: filter).first?.contains { $0.item == .message } == true
-        return CaptureMenuLayout.sections(easels: easels, filter: filter, maxHeight: maxHeight + (messages ? CaptureMenuLayout.rowHeight : 0))
-            .map { $0.filter { $0.item != .message } }.filter { !$0.isEmpty }
+        let left = CaptureMenuLayout.sections(easels: [], filter: filter).first?.count { notHere.contains($0.item) } ?? 0
+        return CaptureMenuLayout.sections(easels: easels, filter: filter, maxHeight: maxHeight + CGFloat(left) * CaptureMenuLayout.rowHeight)
+            .map { $0.filter { !notHere.contains($0.item) } }.filter { !$0.isEmpty }
     }
 
     // MARK: Onto an easel (MainWindowController.captureSource)

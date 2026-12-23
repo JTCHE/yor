@@ -37,7 +37,15 @@ public final class NSEvent {
     }
 }
 
+/// The Mac's menu bar, which there is none of here.
+public final class NSMenu {
+    public var items: [NSMenuItem] = []
+    public init() {}
+}
+
 public final class NSMenuItem {
+    public var title = ""
+    public var submenu: NSMenu?
     public var keyEquivalent = ""
     public var keyEquivalentModifierMask: NSEvent.ModifierFlags = []
     public init() {}
@@ -77,7 +85,7 @@ public struct NSScreen {
     public static let main: NSScreen? = nil
 }
 
-public enum NSWindow {
+public final class NSWindow {
     public static let didBecomeKeyNotification = Notification.Name("NSWindowDidBecomeKeyNotification")
 }
 

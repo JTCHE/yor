@@ -11,7 +11,7 @@ public struct DesktopAppearance: Encodable, Equatable, Sendable {
     /// The open tab lit [SelectedTabLook], on a light space and on a dark one.
     public struct Glow: Encodable, Equatable, Sendable {
         public struct Look: Encodable, Equatable, Sendable {
-            public var fill: String, top: String, bottom: String, glow: String
+            public var top: String, bottom: String, glow: String
             /// The shadow's blur in CSS, twice its σ, and how far down it falls.
             public var blur: Double, drop: Double
         }
@@ -21,7 +21,7 @@ public struct DesktopAppearance: Encodable, Equatable, Sendable {
         init?(_ mode: SelectedTabGlow) {
             guard let light = SelectedTabLook.look(mode, dark: false), let dark = SelectedTabLook.look(mode, dark: true) else { return nil }
             func css(_ look: SelectedTabLook) -> Look {
-                Look(fill: look.fill.css, top: look.hairlineTop.css, bottom: look.hairlineBottom.css, glow: look.glow.css, blur: 2 * look.glowRadius, drop: look.glowDrop)
+                Look(top: look.hairlineTop.css, bottom: look.hairlineBottom.css, glow: look.glow.css, blur: 2 * look.glowRadius, drop: look.glowDrop)
             }
             (self.light, self.dark) = (css(light), css(dark))
         }

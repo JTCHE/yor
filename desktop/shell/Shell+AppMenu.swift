@@ -11,6 +11,12 @@ struct AppMenuRow: Encodable {
     var on: Bool?
     var off: Bool?
     var under: [[AppMenuRow]]?
+    /// The extension a row is for: `action` is done to it. Its icon, a PNG in base64, once for all its rows.
+    var `extension`: String?
+    var icon: String?
+    /// An extension's Symbol ▸, and the one it has; what is under it is said once, on the row over them all.
+    var symbol: String?
+    var symbols: [String]?
 }
 
 extension Shell {
@@ -25,6 +31,9 @@ extension Shell {
                 var under = rows(item.under, facts)
                 // SpacesMenu's list, before its last row.
                 if item.title == L10n.tr("Spaces"), !under.isEmpty, !facts.isStandalone { under.insert(spaceRows, at: under.count - 1) }
+                if item.title == L10n.tr("Extensions"), !under.isEmpty { under = extensionRows(around: under) }
+                // The Mac's first line, which only says something.
+                if item.title == L10n.tr("Help"), !under.isEmpty, let version = shared.engineVersion { under.insert([AppMenuRow(title: EngineVersion.label(chromium: version))], at: 0) }
                 return row(item, facts, under: under)
             }
         }
@@ -36,12 +45,39 @@ extension Shell {
         if id == "fullScreenWindow", store.window(window).fullScreen { title = L10n.tr("Exit Full Screen") }
         if id == "readerMode", readPage != nil { title = L10n.tr("Hide Reader") }
         if id == "toggleDeveloperMode" { title = store.settings.isDeveloperMode(url: shownURL) ? L10n.tr("Turn off Developer Mode for this Site") : L10n.tr("Turn on Developer Mode for this Site") }
-        let dimmed = state?.enabled == false || Self.ofSpaces.contains(id) && facts.isStandalone || Self.ofPage.contains(id) && shownPage == nil || id == "toggleDarkWebsiteForSite" && !offersDarkSite
+        let dimmed = state?.enabled == false || Self.ofSpaces.contains(id) && facts.isStandalone || (Self.ofPage.contains(id) || DesktopAppMenu.edits(id)) && shownPage == nil || id == "toggleDarkWebsiteForSite" && !offersDarkSite
             || id == "goBack" && !navigation.back || id == "goForward" && !navigation.forward
         let checked = id == store.settings.websiteAppearance.actionID || id == "stayOnTop" && staysOnTop || id == "toggleDarkWebsites" && store.settings.darkenWebsites
             || id == "toggleDarkWebsiteForSite" && offersDarkSite && store.settings.darkensSite(url: shownURL)
-        return AppMenuRow(action: id.isEmpty ? nil : id, title: title, url: item.url, keys: (id == DesktopAppMenu.quit ? quitKeys : shortcut(id))?.display,
+        return AppMenuRow(action: id.isEmpty ? nil : id, title: title, url: item.url, keys: (DesktopAppMenu.editing.first { $0.action == id }?.keys ?? (id == DesktopAppMenu.quit ? quitKeys : shortcut(id)))?.display,
                           on: checked ? true : nil, off: dimmed ? true : nil, under: under.isEmpty ? nil : under)
+    }
+
+    func run(menu action: String) -> Bool {
+        guard !isOnboarding, asking == nil else { return false }
+        if action == DesktopAppMenu.about {
+            open(settings: .about)
+            return true
+        }
+        guard DesktopAppMenu.edits(action), let page = shownPage else { return false }
+        // 1: an easel is the interface's to type in.
+        order("editPage", id: page, text: action, n: isEasel(page) ? 1 : nil)
+        return true
+    }
+
+    /// ExtensionsMenu: each extension, in plain order of their names, then the menu's own rows and what is pinned.
+    private func extensionRows(around own: [[AppMenuRow]]) -> [[AppMenuRow]] {
+        let all = extensions.reports.sorted { $0.name < $1.name }
+        guard !all.isEmpty else { return own }
+        let pinned = Set(extensions.tiles.filter(\.pinned).map(\.id))
+        let pins = AppMenuRow(title: L10n.tr("Pin Extensions…"), under: [all.map { AppMenuRow(action: "pin", title: $0.name, on: pinned.contains($0.id) ? true : nil, extension: $0.id) }])
+        let icons = AppMenuRow(title: L10n.tr("Toolbar Icons"), under: [all.map { row in
+            let icon = extensions.icons[row.id] ?? .init()
+            return AppMenuRow(title: row.name, under: icon.menu.map { $0.map { item in
+                AppMenuRow(action: item.under == nil ? item.action : nil, title: item.title, on: item.on, extension: row.id, symbol: item.under == nil ? nil : icon.symbol ?? "")
+            } }, extension: row.id)
+        }], symbols: DesktopExtensionIcon.symbols)
+        return [all.map { AppMenuRow(action: "run", title: $0.name, extension: $0.id, icon: $0.icon) }, own.flatMap { $0 } + [pins, icons]]
     }
 
     private var navigation: PageNav { shownPage.flatMap { pageNavs[$0] } ?? PageNav() }

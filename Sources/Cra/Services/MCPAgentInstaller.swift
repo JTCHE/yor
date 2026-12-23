@@ -54,7 +54,7 @@ extension MCPAgentInstaller {
         guard !server.enabled else { return }
         server.setEnabled(true)
         if server.enabled {
-            say(L10n.tr("\(message) Allow local agents to control Cra is on now."))
+            say(message + " " + L10n.tr("Allow local agents to control Cra is on now."))
         } else {
             let why = server.listening.failure ?? L10n.tr("Off")
             say(L10n.tr("Cra is added to \(agent.name), but it couldn’t start listening for agents: \(why)"), error: true)
@@ -70,8 +70,9 @@ extension MCPAgentInstaller {
             for file in targets(agent) {
                 try edit(file) { try MCPAgentSetup.adding(entry, to: $0, format: file.format) }
             }
-            let prompt = MCPServer.shared.approvesAgents ? [] : [L10n.tr("Cra asks before it’s used the first time.")]
-            say(([L10n.tr("Cra is added to \(agent.name)."), L10n.lookup(agent.afterAdding)] + prompt).joined(separator: " "))
+            var sentences = [L10n.tr("Cra is added to \(agent.name)."), L10n.lookup(agent.afterAdding)]
+            if !MCPServer.shared.approvesAgents { sentences.append(L10n.tr("Cra asks before it’s used the first time.")) }
+            say(sentences.joined(separator: " "))
             added = true
         } catch let failure as Failure {
             say(L10n.tr("Cra couldn’t change \(failure.path), so it left the file as it was. Copy the configuration and add it by hand."), error: true)

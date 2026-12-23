@@ -46,8 +46,8 @@ import Testing
 
     @Test func theOpenTabGlowsAsOnTheMac() throws {
         let full = try #require(look { $0.selectedTabGlow = .full }?.glow), soft = try #require(look { $0.selectedTabGlow = .soft }?.glow)
-        #expect(full.dark.fill == "#12121280" && full.dark.blur == 30 && full.light.blur == 25 && full.dark.drop == 0.5)
-        #expect(soft.dark.blur == 18 && soft.dark.glow != full.dark.glow && soft.dark.fill == full.dark.fill)
+        #expect(full.dark.blur == 30 && full.light.blur == 25 && full.dark.drop == 0.5)
+        #expect(soft.dark.blur == 18 && soft.dark.glow != full.dark.glow && soft.dark.top == full.dark.top)
     }
 
     @Test func fadesWhatIsAskedAndNotLoaded() {

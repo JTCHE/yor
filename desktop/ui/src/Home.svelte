@@ -170,7 +170,7 @@
       {#if bar}
         {#if bar.scope}<span class="scope">{bar.scope}</span>{/if}
         <BarField {bar} placeholder={bar.scope ? bar.placeholder : t("Search or enter address")} {send} />
-        {#if bar.hint}<span class="hint">{bar.hint}<kbd>{t("Tab")}</kbd>{#if bar.hintSpace}{t("or")}<kbd>{t("Space")}</kbd>{/if}</span>{/if}
+        {#if bar.hint}<span class="hint">{bar.hint}<kbd>{bar.hintTab}</kbd>{#if bar.hintSpace}{t("or")}<kbd>{bar.hintSpace}</kbd>{/if}</span>{/if}
       {:else}<span class="rest">{t("Search or enter address")}</span>{/if}
     </div>
     {#if bar && rows}
@@ -180,7 +180,7 @@
             onpointermove={(e) => { if (i !== bar.selected) send({ do: "barHover", n: i, x: e.screenX, y: e.screenY }); }}
             onpointerdown={(e) => e.preventDefault()} onclick={() => send({ do: "barPick", n: i })} onkeydown={() => {}}>
             <span class="glyph">{#if row.url && row.kind !== "search"}<Favicon url={row.url} asks />{:else if row.pill}<Icon name="arrow" />{:else}<RowGlyph symbol={row.kind === "search" ? "magnifyingglass" : row.symbol} />{/if}</span>
-            <span class="title">{row.title}{#if row.pill}{" "}{#if row.space}<em class="of"><SpaceIcon icon={row.space} size={11} /></em>{/if}{` ${row.pill}`}{/if}{#if accessory(row)}<i>{` — ${accessory(row)}`}</i>{/if}</span>
+            <span class="title">{row.title}{#if row.pill}{" "}{#if row.space}<em class="of"><SpaceIcon icon={row.space} size={11} /></em>{/if}{` ${row.pill}${row.tail ? ` ${row.tail}` : ""}`}{/if}{#if accessory(row)}<i>{` — ${accessory(row)}`}</i>{/if}</span>
             {#if row.trailing && row.kind !== "tab"}<span class="end">{row.trailing}</span>{/if}
             {#if row.deletable}<button class="forget" title={t("Remove from History")} aria-label={t("Remove from History")} onclick={(e) => { e.stopPropagation(); send({ do: "barDelete", n: i }); }}><Icon name="close" size={10} line={1.3} /></button>{/if}
           </div>

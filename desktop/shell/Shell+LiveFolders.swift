@@ -30,8 +30,8 @@ extension ShellState {
 
 extension Shared {
     func startLiveFolders() {
-        CraEngineRuntime.fetches = { url, headers, profile, done in
-            MainActor.assumeIsolated { Shared.running?.fetch(url, headers: headers ?? [:], profile: profile, done) ?? done(0, url, "") }
+        CraEngineRuntime.fetches = { url, json, headers, profile, done in
+            MainActor.assumeIsolated { Shared.running?.fetch(url, json: json, headers: headers ?? [:], profile: profile, done) ?? done(0, url, "") }
         }
         LiveFolderManager.shared.start(store: store)
         liveFolderTurns()
@@ -56,14 +56,14 @@ extension Shared {
 
     // MARK: The network
 
-    /// A plugin's GET, with the profile's own cookies once the engine can make it (`fetches`), and until then as nobody.
-    func fetch(_ url: String, headers: [String: String], profile: String?, _ done: @escaping @Sendable (Int, String, String) -> Void) {
+    /// A plugin's GET, or its POST of `json`, with the profile's own cookies once the engine can make it (`fetches`), and until then as nobody.
+    func fetch(_ url: String, json: String? = nil, headers: [String: String], profile: String?, _ done: @escaping @Sendable (Int, String, String) -> Void) {
         // "\r\n" is one Character: the Mac's look for either lets it by.
         guard let address = URL(string: url), !headers.contains(where: { ($0.key + $0.value).utf8.contains { $0 < 32 } }) else { return done(0, url, "") }
-        guard engineFetches else { return PlainFetch.get(address, headers: headers, done) }
+        guard engineFetches else { return PlainFetch.get(address, json: json, headers: headers, done) }
         let id = UUID(), fields = (try? encoder.encode(headers)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
         fetching[id] = { done($0, $1, $2) }
-        tellEngine("fetch", id: id, text: url, title: fields, profile: profile.map { URL(fileURLWithPath: $0).lastPathComponent })
+        tellEngine("fetch", id: id, text: url, title: fields, profile: profile.map { URL(fileURLWithPath: $0).lastPathComponent }, json: json)
         Task { @MainActor [weak self] in
             // The engine gives up after 20 s and says so; one that doesn't answer mustn't keep the plugin.
             try? await Task.sleep(for: .seconds(30))
@@ -83,7 +83,7 @@ extension Shared {
     }
 }
 
-/// A GET with no cookies, its redirects told and not followed, within the engine's own limits (cra/fetch.mm).
+/// A GET, or a POST of JSON, with no cookies, its redirects told and not followed, within the engine's own limits (cra/fetch.mm).
 private final class PlainFetch: NSObject, URLSessionTaskDelegate, Sendable {
     private static let session = {
         let configuration = URLSessionConfiguration.ephemeral
@@ -94,9 +94,13 @@ private final class PlainFetch: NSObject, URLSessionTaskDelegate, Sendable {
         return URLSession(configuration: configuration, delegate: PlainFetch(), delegateQueue: nil)
     }()
 
-    static func get(_ url: URL, headers: [String: String], _ done: @escaping @Sendable (Int, String, String) -> Void) {
+    static func get(_ url: URL, json: String?, headers: [String: String], _ done: @escaping @Sendable (Int, String, String) -> Void) {
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
+        if let json {
+            (request.httpMethod, request.httpBody) = ("POST", Data(json.utf8))
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
         session.dataTask(with: request) { data, response, _ in
             guard let response = response as? HTTPURLResponse, let data, data.count <= 4 * 1024 * 1024 else { return done(0, url.absoluteString, "") }
             let next = (300..<400).contains(response.statusCode) ? response.value(forHTTPHeaderField: "Location").flatMap { URL(string: $0, relativeTo: url) } : nil

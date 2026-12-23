@@ -28,8 +28,8 @@ enum LiveFolderPluginProcess {
         let fetch: (LiveFolderPluginRequest) throws -> LiveFolderPluginResponse
         /// Why the plugin was stopped.
         var stopped: Error?
-        init(origins: [LiveFolderSessionOrigin], fetch: @escaping (LiveFolderPluginRequest) throws -> LiveFolderPluginResponse) {
-            (session, self.fetch) = (LiveFolderPluginSession(origins: origins), fetch)
+        init(origins: [LiveFolderSessionOrigin], posts: [String], fetch: @escaping (LiveFolderPluginRequest) throws -> LiveFolderPluginResponse) {
+            (session, self.fetch) = (LiveFolderPluginSession(origins: origins, posts: posts), fetch)
         }
         func answer(_ request: String) -> UnsafeMutablePointer<CChar>? {
             do {
@@ -46,12 +46,12 @@ enum LiveFolderPluginProcess {
         }
     }
 
-    static func invoke(executable: URL, script: String, method: String, input: Data, origins: [LiveFolderSessionOrigin], timeout: TimeInterval = 30,
+    static func invoke(executable: URL, script: String, method: String, input: Data, origins: [LiveFolderSessionOrigin], posts: [String] = [], timeout: TimeInterval = 30,
                        fetch: (LiveFolderPluginRequest) throws -> LiveFolderPluginResponse) throws -> Data {
         let apart = runsApart(executable)
         guard apart || method == "run" || own.contains(script) else { throw LiveFolderPluginError.executionFailed(L10n.tr("Added plugins don’t run on this system")) }
         return try withoutActuallyEscaping(fetch) { fetch in
-            let call = Call(origins: origins, fetch: fetch)
+            let call = Call(origins: origins, posts: posts, fetch: fetch)
             var text: UnsafeMutablePointer<CChar>?, state: UnsafeMutablePointer<CChar>?
             let answers: CraPluginFetch = { context, request in
                 guard let context, let request else { return nil }

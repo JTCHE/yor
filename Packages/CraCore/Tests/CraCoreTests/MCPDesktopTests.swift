@@ -5,9 +5,8 @@ import Testing
 /// Agents on Windows and Linux: the words, their settings' places, the command, pictures and the settings page.
 @Suite(.serialized) struct MCPDesktopTests {
     private func asYor<T>(_ body: () throws -> T) rethrows -> T {
-        MCPBrand.name = "Yor"
-        defer { MCPBrand.name = "Cra" }
-        return try body()
+        // For this test alone: the suites beside it read Cra's own words.
+        try MCPBrand.$here.withValue("Yor", operation: body)
     }
 
     @Test func agentsAreToldOfYor() {

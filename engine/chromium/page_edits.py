@@ -18,6 +18,8 @@ DELEGATE = "chrome/browser/ui/browser_web_contents_delegate/browser_web_contents
 OS_LINKS = "chrome/browser/custom_handlers/chrome_protocol_handler_registry_delegate.cc"
 TAKEN = "chrome/browser/ui/exclusive_access/exclusive_access_manager.cc"
 SWIPE = "content/browser/web_contents/aura/gesture_nav_simple.cc"
+WIDEVINE = "chrome/common/media/cdm_registration"
+WIDEVINE_NOTE = "chrome/common/media/component_widevine_cdm_hint_file_linux.cc"
 SPELLING = "chrome/browser/spellchecker/spellcheck_hunspell_dictionary.cc"
 
 EDITS = [
@@ -243,4 +245,16 @@ EDITS = [
      "gfx::Rect RenderWidgetHostViewAura::GetBoundsInScreenWithoutTransform() {\n"
      "  if (gfx::Rect column; widget_type_ == WidgetType::kFrame && cra_desktop::g_page_window &&\n"
      "                        cra_desktop::g_page_window(window_, &column)) {\n    return column;\n  }\n"),
+    # Widevine, which Linux loads as it starts or not at all. Chromium's note of where it is holds a whole path, and the profile's
+    # folder may have moved since, as Cra's became Yor's: it is beside the note then too.
+    (WIDEVINE_NOTE, "  const base::FilePath path(*path_str);\n",
+     "  base::FilePath path(*path_str);\n"
+     "  if (base::FilePath note; !path.empty() && !base::PathExists(path) &&\n"
+     "                           base::PathService::Get(chrome::FILE_COMPONENT_WIDEVINE_CDM_HINT, &note)) {\n"
+     "    path = note.DirName().Append(path.BaseName());\n  }\n"),
+    # And whether this start found it (cra_desktop/protected_video.cc).
+    (WIDEVINE + ".h", "// Register CdmInfo for Content Decryption Modules (CDM) supported.\n",
+     "// Cra's: whether this process found one as it started.\ninline bool g_cra_found_cdm = false;\n\n"
+     "// Register CdmInfo for Content Decryption Modules (CDM) supported.\n"),
+    (WIDEVINE + ".cc", "  AddWidevine(cdms);\n#endif\n", "  AddWidevine(cdms);\n  g_cra_found_cdm = !cdms->empty();\n#endif\n"),
 ]

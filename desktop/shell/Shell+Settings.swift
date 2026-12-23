@@ -6,6 +6,8 @@ struct SettingsState: Encodable {
     struct ShortcutRow: Encodable {
         var id: String
         var name: String
+        /// What it does [ShortcutDescriptions].
+        var detail: String
         /// As this keyboard writes them: "Ctrl+Shift+T".
         var keys: [String]
         var custom: Bool
@@ -101,7 +103,8 @@ extension Shell {
             return nil
         }
         return presses.map { action, keys in
-            .init(id: action.id, name: L10n.lookup(action.name), keys: keys.map(\.display), custom: bindings.isOverridden(action.id),
+            .init(id: action.id, name: L10n.lookup(action.name),
+                  detail: LiveFolderPluginStore.shared.entry(forCommand: action.id)?.package.manifest.command?.description ?? DesktopShortcuts.description(of: action.id, name: action.name), keys: keys.map(\.display), custom: bindings.isOverridden(action.id),
                   priority: bindings.priority(of: action.id),
                   conflict: conflict(action.id, keys))
         }.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
@@ -186,6 +189,9 @@ extension Shell {
         case .setSetting where command.title == "moreSettings":
             settingsPage = nil
             open(page: "chrome://settings", inProfile: nil)
+        case .setSetting where command.title == "extensionShortcuts":
+            settingsPage = nil
+            open(page: DesktopExtensions.shortcutsPage, inProfile: nil)
         case .setSetting where command.title == "craSite" || command.title == "credits":
             settingsPage = nil
             open(page: command.title == "credits" ? "chrome://credits" : DesktopLinks.cra, inProfile: nil)

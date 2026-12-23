@@ -36,7 +36,7 @@ describe("the command bar's look [CommandBarView]", () => {
     expect(css("CommandBar.svelte", ".selected .white, .selected .go, .selected .framed:not(.command)")).toContain("#fff");
   });
   it("offers Space beside Tab where it takes the hint, in the Mac's caps", () => {
-    w.retell((s) => ({ ...s, bar: bar({ hint: "Search YouTube", hintSpace: true }) }));
+    w.retell((s) => ({ ...s, bar: bar({ hint: "Search YouTube", hintTab: "Tab", hintSpace: "Space" }) }));
     expect([...document.querySelectorAll(".hint kbd")].map((k) => k.textContent)).toEqual(["Tab", "Space"]);
     const hint = core("CommandBarScopeHint"), cap = css("CommandBar.svelte", "kbd");
     expect(cap).toContain(`height: ${number(hint, "keycapHeight")}px; padding: 0 ${number(hint, "keycapPaddingX")}px; border-radius: ${number(hint, "keycapCornerRadius")}px`);

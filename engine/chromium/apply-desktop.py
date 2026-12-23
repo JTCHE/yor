@@ -418,6 +418,21 @@ EDITS = mac_patches.edits() + glass_edits.edits() + [
      "  raw_ptr<PlaybackImageButton> play_pause_controls_view_ = nullptr;\n  raw_ptr<cra_desktop::PictureControls> cra_controls_ = nullptr;\n"),
     (PICTURE + ".cc", '#include "chrome/browser/ui/views/overlay/video_overlay_window_views.h"\n',
      '#include "chrome/browser/ui/views/overlay/video_overlay_window_views.h"\n#include "cra_desktop/picture_hook.h"\n'),
+    # Its window had no name on Linux; on a desktop that lays windows out itself it has its own.
+    (PICTURE + ".cc", '#include "build/build_config.h"\n',
+     '#include "build/build_config.h"\n#include "chrome/browser/cra_desktop_hooks.h"\n#if BUILDFLAG(IS_LINUX)\n'
+     '#include "chrome/browser/shell_integration_linux.h"\n#endif\n'),
+    (PICTURE + ".cc", "  overlay_window->Init(std::move(params));\n",
+     "#if BUILDFLAG(IS_LINUX)\n  params.wm_class_name = cra_desktop::g_small_windows_named ? cra_desktop::kPictureWindowName : shell_integration_linux::GetProgramClassName();\n"
+     "  params.wm_class_class = shell_integration_linux::GetProgramClassClass();\n"
+     "  params.wayland_app_id = cra_desktop::g_small_windows_named ? cra_desktop::kPictureWindowName : params.wm_class_class;\n#endif\n"
+     "  overlay_window->Init(std::move(params));\n"),
+    # So has a Little Window.
+    (FRAME + "browser_native_widget_aura_linux.cc", '#include "chrome/browser/profiles/profile.h"\n',
+     '#include "chrome/browser/cra_desktop_hooks.h"\n#include "chrome/browser/profiles/profile.h"\n'),
+    (FRAME + "browser_native_widget_aura_linux.cc", "  return window_class;\n",
+     "  if (const char* name = cra_desktop::g_window_name ? cra_desktop::g_window_name(&browser) : nullptr) {\n"
+     "    window_class.wm_class_name = window_class.wayland_app_id = name;\n  }\n  return window_class;\n"),
     (PICTURE + ".cc", "      min_size_(kMinWindowSize),\n", "      min_size_(cra_desktop::g_picture_controls ? gfx::Size(224, 126) : kMinWindowSize),\n"),
     # PictureInPictureGesture.grip.
     (PICTURE + ".cc", "gfx::Insets(kOverlayBorderThickness)", "gfx::Insets(cra_desktop::g_picture_controls ? 8 : kOverlayBorderThickness)"),

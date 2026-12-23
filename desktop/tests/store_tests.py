@@ -18,6 +18,7 @@ SKIPPED = {
     "iconFilesAreDecodedSmall": "the interface decodes icons",
     "importedTabsKeepTheirOwnIcons": "it draws its icons with AppKit",
     "zenFaviconSize": "the interface decodes icons",
+    "safeStoragePrepareDefersKeychainLookup": "the Keychain is the Mac's",
 }
 # The importers read these browsers' files all the same, but they aren't offered: each is on the Mac alone.
 MAC_ALONE = {"crestImport": 2, "phiImport": 2, "yabImport": 4, "pinPickerReadsTheImportsIconStores": 1, "importBringsTypedAddresses": 1}
@@ -39,6 +40,9 @@ def body(name, new):
 
 for name, why in SKIPPED.items():
     body(name, f'        print("not on Linux: {name}: {why}")')
+# Chromium keeps the pages' icons here, and their files are its own to clean up: the keys are looked at, the files not.
+source, cuts = re.subn(r"(history section, port, and host keys are included\"\)\n).*?(\n    \}\n)", r"\1\2", source, count=1, flags=re.S)
+assert cuts == 1, "referencedFaviconKeysIncludesHistoryAndPinnedSavedURLOnPrune"
 body("squarePNG", "        squarePNGHeader(side)")
 body("peakFootprint", "        0")
 replace("""        expect(ExtensionImporter.disabledIDs(inProfile: profile).contains("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")

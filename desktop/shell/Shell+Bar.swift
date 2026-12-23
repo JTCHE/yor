@@ -18,6 +18,8 @@ struct BarState: Encodable {
         var trailing: String?
         /// The space "Focus on" goes to, in a pill.
         var pill: String?
+        /// What a language says after it.
+        var tail: String?
         /// The space the row is in or goes to, before its name.
         var space: Icon?
         /// An extension's own, a PNG in base64.
@@ -42,8 +44,10 @@ struct BarState: Encodable {
     var scopeLook: DesktopScopeLook?
     /// "Search YouTube", with Tab.
     var hint: String?
+    /// Its keys, as their caps say.
+    var hintTab: String?
     /// Space takes the hint too.
-    var hintSpace: Bool?
+    var hintSpace: String?
     /// What is before the text (`CommandBarGlyph`): the page's icon while its address is untouched, a magnifier, or none: the row's.
     var lead: String?
     var leadURL: String?
@@ -51,6 +55,9 @@ struct BarState: Encodable {
     var over: Shell.BarOver?
     var selection: String
     var fieldSelection: String
+    /// The (i) at the field's end, and what it opens at the foot: "We talk to your search engine…" (SearchSuggestionsNotice).
+    struct Notice: Encodable { var badge: String?; var fill: String?; var outline: String? }
+    var notice: Notice?
 }
 
 extension Shell {
@@ -66,8 +73,10 @@ extension Shell {
                         push: .init(version: bar.fieldTextVersion, text: bar.fieldText, selected: bar.fieldTextSelected, caret: bar.fieldTextCaret),
                         preview: bar.previewText, previewVersion: bar.previewVersion, completion: bar.result.inlineCompletion,
                         selected: bar.selectedIndex, rows: bar.result.items.enumerated().map { row($1, deletable: bar.canDelete(row: $0)) },
-                        places: bar.rowPlaces, scope: bar.scope?.name, scopeLook: scoped, hint: bar.offeredScopeHint?.text, hintSpace: bar.offeredScopeHint?.showsSpace == true ? true : nil, lead: lead.symbol, leadURL: lead.url, over: barOver,
-                        selection: scoped?.highlight ?? tones.selection.css, fieldSelection: scoped?.highlight ?? ArcThemeData.Color(tones.fieldSelection).css)
+                        places: bar.rowPlaces, scope: bar.scope?.name, scopeLook: scoped, hint: bar.offeredScopeHint?.text, hintTab: bar.offeredScopeHint == nil ? nil : CommandBarScopeHint.tabKey, hintSpace: bar.offeredScopeHint?.showsSpace == true ? CommandBarScopeHint.spaceKey : nil, lead: lead.symbol, leadURL: lead.url, over: barOver,
+                        selection: scoped?.highlight ?? tones.selection.css, fieldSelection: scoped?.highlight ?? ArcThemeData.Color(tones.fieldSelection).css,
+                        notice: bar.showsNoticeBanner ? .init(fill: DesktopPalette.css(tones.noticeButtonFill), outline: DesktopPalette.css(tones.noticeButtonOutline))
+                            : bar.showsNoticeBadge && !isDeveloper(barOver == .toolbar ? store.selectedTab : nil) ? .init(badge: DesktopPalette.css(tones.badge)) : nil)
     }
 
     /// `CommandBarView`'s leading glyph. The interface has the icons: an address without one shows a globe there.
@@ -103,14 +112,17 @@ extension Shell {
         }
         var trailing = s.tabID == nil ? s.pillName == nil ? s.trailing : nil : named?.title ?? L10n.tr("Switch to Tab")
         if case .command(let id) = s.kind { trailing = shortcut(id)?.display }
-        return BarState.Row(id: s.id, kind: kind, title: s.pillName == nil ? s.title : CommandBarSpaceRow.lead, detail: detail, url: s.url,
-                            symbol: s.symbol, trailing: trailing, pill: s.pillName, space: named.map { .init(emoji: $0.emoji, symbol: $0.symbol, image: Self.picture($0.iconImage), tinted: $0.tintsIconImage ? true : nil) }, icon: icon(ofCommand: s.kind),
+        let words = s.pillName == nil ? nil : CommandBarSpaceRow.words
+        return BarState.Row(id: s.id, kind: kind, title: words?.lead ?? s.title, detail: detail, url: s.url,
+                            symbol: s.symbol, trailing: trailing, pill: s.pillName, tail: words.flatMap { $0.tail.isEmpty ? nil : $0.tail }, space: named.map { .init(emoji: $0.emoji, symbol: $0.symbol, image: Self.picture($0.iconImage), tinted: $0.tintsIconImage ? true : nil) }, icon: icon(ofCommand: s.kind),
                             arrow: s.tabID != nil || s.id == "askChatGPT", deletable: deletable && s.tabID == nil)
     }
 
     func makeBar() {
         commandBar.onCommit = { [weak self] in self?.commit($0, typed: $1, mode: $2) }
         commandBar.currentPageURL = { [weak self] in self.flatMap { $0.shownURL.isEmpty ? nil : $0.shownURL } }
+        commandBar.onNoticeSettings = { [weak self] in self?.open(settings: .profiles) }
+        commandBar.onNoticeLearnMore = { [weak self] in self?.store.createTab(url: DesktopLinks.privacy) }
         commandBar.onClose = { [weak self] in self?.barClosed() }
         commandBar.onOpenInSplit = { [weak self] in self?.openInSplit($0, typed: $1) ?? false }
         commandBar.onOpenInBackground = { [weak self] in self?.openInBackground($0, typed: $1) ?? false }
@@ -167,6 +179,14 @@ extension Shell {
         case .barEscape: if bar.scope != nil { bar.cancelScope() } else { bar.escape() }
         case .barDelete: return bar.delete(row: command.n)
         case .barClose: bar.close()
+        case .barNotice:
+            switch command.title {
+            case "show" where bar.showsNoticeBadge: bar.showNotice()
+            case "dismiss": bar.dismissNotice()
+            case "settings": bar.openNoticeSettings()
+            case "learnMore": bar.openNoticeLearnMore()
+            default: return false
+            }
         default: return false
         }
         return true

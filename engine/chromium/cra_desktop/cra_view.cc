@@ -25,6 +25,7 @@
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/platform_util.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/cra_desktop_hooks.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
@@ -110,6 +111,7 @@
 #include "ui/aura/env.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_targeter.h"
+#include "ui/aura/window_tree_host_platform.h"
 #include "ui/compositor/layer.h"
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
@@ -138,7 +140,9 @@
 #endif
 
 #if BUILDFLAG(IS_LINUX)
+#include "chrome/browser/shell_integration_linux.h"
 #include "ui/ozone/public/ozone_platform.h"
+#include "ui/platform_window/platform_window.h"
 #endif
 
 namespace cra_desktop {
@@ -1210,6 +1214,10 @@ void CraView::OnShellOrder(const std::string& window, const std::string& json) {
         RunGlobalKey(*run) || RunSystemWatch(*run) || RunTaskbar(*run) || RunPerfWatch(*run)) {
       return;
     }
+    if (*run->FindString("do") == "smallWindowNames") {
+      g_small_windows_named = true;
+      return;
+    }
     if (*run->FindString("do") == "quit") {
       // Cra has asked, also about downloads: Chrome would ask again.
       base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce([] {
@@ -1266,6 +1274,13 @@ std::optional<base::DictValue> CraView::ShellState() const {
 void CraView::AddedToWidget() {
   WebView::AddedToWidget();
   widget_.Observe(GetWidget());
+#if BUILDFLAG(IS_LINUX)
+  // The window was made, and named as any other, before it was known to be a Little Window; it isn't on the screen yet.
+  if (const char* name = g_window_name(browser_)) {
+    auto* host = static_cast<aura::WindowTreeHostPlatform*>(GetWidget()->GetNativeWindow()->GetHost());
+    host->platform_window()->SetWindowClass(name, shell_integration_linux::GetProgramClassClass(), name);
+  }
+#endif
   if (fixed_) {
     GetWidget()->widget_delegate()->SetCanResize(false);
     GetWidget()->widget_delegate()->SetCanMaximize(false);
@@ -1362,7 +1377,13 @@ void CraView::TellFrame() {
           }
           return;
         }
-        const gfx::Rect at = widget->GetRestoredBounds();
+        gfx::Rect at = widget->GetRestoredBounds();
+#if BUILDFLAG(IS_LINUX)
+        // Where the desktop is asked for a size it is one without the shadow, whatever state it says the window is in.
+        if (g_small_windows_named && self->little_ && !ui::OzonePlatform::GetInstance()->GetPlatformProperties().supports_global_screen_coordinates) {
+          at = self->GetBoundsInScreen();
+        }
+#endif
         const gfx::Rect room = display::Screen::Get()->GetDisplayNearestWindow(widget->GetNativeWindow()).work_area();
         self->Send(Json(base::DictValue()
                             .Set("do", "windowFrame")
@@ -1706,6 +1727,23 @@ void CraView::RunOrder(const std::string& json) {
     // 1: on an easel, which the interface draws; it reads the clipboard as the paste comes.
     if (content::WebContents* typed = run->FindInt("n") == 1 ? web_contents() : TypedIn()) {
       typed->Paste();
+    }
+  } else if (*verb == "editPage" && text) {
+    // The Edit menu's: the menu had the keyboard, so the page has it back first.
+    static constexpr auto kEdits = base::MakeFixedFlatMap<std::string_view, void (content::WebContents::*)()>({
+        {"copy", &content::WebContents::Copy},
+        {"cut", &content::WebContents::Cut},
+        {"delete", &content::WebContents::Delete},
+        {"paste", &content::WebContents::Paste},
+        {"pasteAndMatchStyle", &content::WebContents::PasteAndMatchStyle},
+        {"redo", &content::WebContents::Redo},
+        {"selectAll", &content::WebContents::SelectAll},
+        {"undo", &content::WebContents::Undo},
+    });
+    content::WebContents* page = run->FindInt("n") == 1 ? web_contents() : Shown();
+    if (const auto edit = kEdits.find(*text); page && edit != kEdits.end()) {
+      page->Focus();
+      (page->*edit->second)();
     }
   } else if (*verb == "fillScreen") {
     // Once Chrome has shown the window.
@@ -2583,6 +2621,24 @@ void CraView::OnFocusChangedInPage(const content::FocusedNodeDetails& details) {
     RequestFocus();
     web_contents()->Focus();
   }
+}
+
+void CraView::PrimaryMainFrameRenderProcessGone(base::TerminationStatus status) {
+  if (closing_ || browser_shutdown::HasShutdownStarted() || !returns_.Again(base::TimeTicks::Now().since_origin().InSecondsF())) {
+    return;
+  }
+  LOG(ERROR) << "the interface's process ended (" << EndedAs(status) << "): it loads again";
+  // What was open over the page went with it.
+  SetNotice({});
+  SetOverlay(false);
+  // Not from within the news of it.
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce(
+                                                                          [](base::WeakPtr<CraView> self) {
+                                                                            if (self && !self->closing_) {
+                                                                              self->web_contents()->GetController().Reload(content::ReloadType::NORMAL, false);
+                                                                            }
+                                                                          },
+                                                                          weak_factory_.GetWeakPtr()));
 }
 
 void CraView::CloseGone() {

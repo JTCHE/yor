@@ -80,8 +80,8 @@ export function more(): More {
 /** EmojiCatalog, with its bar's glyphs. */
 export function emoji(): Emoji[] {
   const bar: Record<string, string> = { smileys: "smiley", nature: "sun", food: "coffee", activities: "medal", travel: "truck", objects: "gift", symbols: "heart", flags: "flag" };
-  return [...swift("Sources/Cra/UI/Sidebar/EmojiCatalog+Data.swift").matchAll(/\("(\w+)", """\n([\s\S]*?)\n"""\)/g)].map((m) => ({
-    id: m[1]!, glyph: glyph(`${bar[m[1]!]}|regular`), entries: m[2]!.split("\n").map((l): [string, string] => { const at = l.indexOf(" "); return [l.slice(0, at), l.slice(at + 1)]; }) }));
+  return [...swift("Packages/CraCore/Sources/CraCore/EmojiCatalog+Data.swift").matchAll(/\("(\w+)", """\n([\s\S]*?)\n"""\)/g)].map((m) => ({
+    id: m[1]!, glyph: glyph(`${bar[m[1]!]}|regular`), entries: m[2]!.split("\n").map((l): [string, string] => { const at = l.indexOf(" "); return [l.slice(0, at), l.slice(at + 1).split("|")[0]!]; }) }));
 }
 
 export function icons(): Plugin {

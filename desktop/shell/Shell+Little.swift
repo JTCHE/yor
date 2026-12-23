@@ -90,7 +90,7 @@ extension Shell {
             frame = now
             if let s = command.screen, s.count == 4 { screen = CGRect(x: s[0], y: s[1], width: s[2], height: s[3]) }
             // Only a size the person gave it is kept, not the one it was made with.
-            if !little.isCard, let before, before.size != now.size, now.size != littleMade { store.prefs.littleWindowSize = DesktopLittle.saved(now.size) }
+            if !little.isCard, let before, before.size != now.size, now.size != littleMade, !shared.tiles || Date().timeIntervalSince(tiledSince) > 2 { store.prefs.littleWindowSize = DesktopLittle.saved(now.size) }
         case .activateWindow: self.little?.became(key: true, at: Date())
         case .pointerAway:
             self.little?.became(key: false, at: Date())
@@ -268,7 +268,7 @@ extension Shell {
         littleProfile = store.profileID(space: littleTarget)
         littlePage = PeekPage(id: UUID(), url: url, profile: shared.folder(ofProfile: littleProfile))
         let size = DesktopLittle.size(saved: store.prefs.littleWindowSize)
-        guard let card = frame, let room = screen, let place = little?.expand(from: card, to: size, screen: room) else {
+        guard let card = tiledAt ?? frame, let room = tiledIn ?? screen, let place = little?.expand(from: card, to: size, screen: room) else {
             _ = little?.expand(from: .zero, to: size, screen: CGRect(origin: .zero, size: size))
             return putLittle(CGRect(origin: frame?.origin ?? .zero, size: size))
         }
@@ -277,6 +277,12 @@ extension Shell {
 
     private func putLittle(_ place: CGRect) {
         littleMade = place.size
+        if tiledIn != nil {
+            (tiledAt, tiledSince) = (place, Date())
+            #if os(Linux)
+            shared.tiling?.move(window, to: place)
+            #endif
+        }
         order("placeWindow", text: [place.minX, place.minY, place.width, place.height].map { String(Int($0.rounded())) }.joined(separator: " "))
     }
 

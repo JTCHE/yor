@@ -132,15 +132,22 @@ void Folded() {
 }
 
 void Favourites() {
-  const std::string emu = Tab("Emu");
+  const std::string emu = Tab("Emu"), nest = state.substr(state.find("\"focusedSpace\":\"") + 16, 36);
   Expect(Do("favoriteTab", emu) && In("favorites", "Emu"), "a favorite");
   Expect(Do("pageChanged", emu, Quoted("url", "https://side.test/away")) && Has("\"away\":true"), "goes elsewhere");
   Expect(Act(emu, "separateFavorite") && Has("https://side.test/away") && In("favorites", "Emu") && Selected() == emu && !Has("\"away\":true"), "Ctrl leaves that page in Today, and it is back on its own");
   Do("pageChanged", emu, Quoted("url", "https://side.test/again"));
   Expect(Act(emu, "backToPinned") && !Has("\"away\":true") && Selected() == emu, "two clicks go back too");
   Expect(Act(emu, "middleClick") && In("favorites", "Emu") && Selected() != emu, "the middle button closes it, and it stays");
-  Expect(Act(emu, "removeFavorite") && !In("favorites", "Emu"), "taken off");
+  // The other spaces have theirs.
+  const auto cards = [] { int n = 0; for (size_t at = 0; (at = state.find("\"favoritesCard\":true", at)) != std::string::npos; ++at) ++n; return n; };
+  const int others = cards();
+  Expect(Act(emu, "removeFavorite") && !In("favorites", "Emu") && cards() == others + 1, "taken off, and a card says where they go");
   Expect(Key('Z', kCtrl, kInterface) == 1 && In("favorites", "Emu"), "Ctrl+Z puts it back");
+  Expect(Act(emu, "removeFavorite") && Act(nest, "closeFavoritesCard") && cards() == others, "the card closes");
+  Expect(Key('Z', kCtrl, kInterface) == 1 && In("favorites", "Emu"), "the favorite comes back");
+  Expect(Act(emu, "removeFavorite") && cards() == others, "and it stays closed");
+  Expect(Key('Z', kCtrl, kInterface) == 1 && In("favorites", "Emu"), "put back");
 }
 
 // The card beside a favorite, with the engine's part played here.
@@ -215,6 +222,20 @@ void Groups() {
   Send("{\"do\":\"barClose\"}");
   Expect(Act(made, "separateTabs") && In("today", "Owl") && !Has(made), "and its tabs without it");
   Expect(set("folderCards", "off") && !Has("\"cards\":true"), "flat again");
+
+  // More folder icons.
+  Expect(Send(R"({"do":"perform","title":"newFolder"})"), "a folder");
+  const std::string box = IdOf("New Folder");
+  Expect(!Do("tintIcon", box, ",\"on\":true") && !Has("\"replaces\":"), "Arc's folder keeps its icon on it");
+  Expect(set("moreFolderIcons", "on") && Has("\"replaces\":false") && Do("setIcon", box, Quoted("title", "emoji:\xF0\x9F\x8D\x95")) && Has("\"icon\":\"emoji:\xF0\x9F\x8D\x95\""), "or an emoji");
+  Expect(Do("tintIcon", box, ",\"on\":true") && Has("\"alone\":true") && Has("\"replaces\":true"), "in its place");
+  Expect(set("moreFolderIcons", "off") && !Has("\"alone\":true") && !Has("\"icon\":\"emoji:"), "until the setting is off");
+
+  // Create Today headers manually.
+  Expect(Do("selectTab", newt) && Pick("Owl") && Has("New Folder with 2 Items") && !Has("New Header with"), "picked tabs make a folder");
+  Expect(set("manualTabHeaders", "on") && Has("\"action\":\"newHeader\",\"title\":\"New Header with 2 Items\""), "or a header");
+  Expect(Picks("newHeader", "Owl") && Has("New Tab Header") && !Send(R"({"do":"dialog","n":0,"title":" "})") && Send(R"({"do":"dialog","n":0,"title":"Birds"})"), "which needs a name");
+  Expect(In("today", "Birds") && Picked() == 0 && set("manualTabHeaders", "off"), "and stands over them");
 
   // A closed folder's tabs beside it.
   Expect(Act(newt, "newFolderWith"), "a folder");

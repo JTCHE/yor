@@ -7,7 +7,7 @@ const palette = (stops: string[], dark = false): Palette => {
   const tone = (light: number, night: number) => (dark ? `rgb(255 255 255 / ${night})` : `rgb(0 0 0 / ${light})`);
   const ink = dark ? tone(0, 0.92) : "rgb(32 26 50)";
   return { dark, ground: `linear-gradient(135deg, ${stops[0]} 0%, ${stops[1]} 76%)`, grain: { texture: "grain", opacity: 0.02, blend: dark ? "hard-light" : "multiply" }, ink, secondaryInk: tone(0.5, 0.6), hover: tone(0.045, 0.07), selected: dark ? tone(0, 0.13) : "rgb(255 255 255 / 0.74)",
-    separator: tone(0.09, 0.12), tipFill: "rgb(9 6 30)", tipEdge: "rgb(34 31 53)", tipTitle: "rgb(221 219 236)", tipCap: "rgb(211 208 232)", tipGlyph: "rgb(32 26 98)", tipCapEdge: "rgb(121 117 165)", pill: tone(0.045, 0.095), pillHover: tone(0.09, 0.145), address: dark ? tone(0, 0.65) : ink, placeholder: tone(0.38, 0.3),
+    separator: tone(0.09, 0.12), cardInk: dark ? "rgb(255 255 255 / 0.92)" : "rgb(83 79 118)", cardStar: dark ? "rgb(132 128 170)" : "rgb(214 211 246)", cardEdge: dark ? "rgb(132 128 170)" : "rgb(83 79 118)", tipFill: "rgb(9 6 30)", tipEdge: "rgb(34 31 53)", tipTitle: "rgb(221 219 236)", tipCap: "rgb(211 208 232)", tipGlyph: "rgb(32 26 98)", tipCapEdge: "rgb(121 117 165)", pill: tone(0.045, 0.095), pillHover: tone(0.09, 0.145), address: dark ? tone(0, 0.65) : ink, placeholder: tone(0.38, 0.3),
     sectionTitle: tone(0.46, 0.45), toast: dark ? { fill: "rgb(66 62 110 / 0.8)", top: "rgb(0 0 0 / 0.2)", bottom: "rgb(0 0 0 / 0.4)", ink: "rgb(255 255 255)" } : { fill: "rgb(222 214 250 / 0.8)", top: "rgb(255 255 255 / 0.4)", bottom: "rgb(255 255 255 / 0.2)", ink: "rgb(0 0 0)" }, clear: tone(0.38, 0.3), rowGlyph: tone(0.59, 0.55), rowClose: tone(0.59, 0.6), badge: dark ? "rgb(140 120 220 / 0.6)" : "rgb(203 206 255)", addFill: dark ? "rgb(0 0 0)" : "rgb(203 206 255)", addInk: dark ? tone(0, 0.94) : ink, railLines: dark ? "rgb(235 230 255)" : ink, railInside: dark ? "rgb(40 36 66)" : "rgb(220 222 255)", folderTint: dark ? "rgb(222 220 230)" : ink, folderFill: dark ? "rgb(66 62 82)" : "rgb(220 222 255)", folderBack: dark ? "rgb(66 62 82)" : "rgb(126 122 180)", emptyCard: `rgb(255 255 255 / ${dark ? 0.1 : 0.65})`, floatingDark: dark };
 };
 const theme = (): ThemeEditorState => ({
@@ -210,7 +210,7 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
       engines: { list: [{ id: "dict", name: "Dictionary", keyword: "dict", address: "https://dict.example/?q=%s" }], hint: "Put %s where the search words go", taken: 0 } } : {}),
     ...(page === "shortcuts" ? {
       shortcuts: [["closeTab", "Close Tab", "Ctrl+W"], ["newTab", "New Tab…", "Ctrl+T"], ["pinTab", "Pin Tab", "Ctrl+D"], ["reopenClosedTab", "Reopen Closed Tab", "Ctrl+Shift+T"]]
-        .map(([id, name, key]) => ({ id: id!, name: name!, keys: [key!], custom: false, priority: "preferCra" })),
+        .map(([id, name, key]) => ({ id: id!, name: name!, detail: `${name}.`, keys: [key!], custom: false, priority: "preferCra" })),
       priorities: [{ id: "preferCra", title: "Prefer Yor", subtitle: "Yor always gets this shortcut." }, { id: "preferWebsites", title: "Prefer websites", subtitle: "Websites get this shortcut first." }],
     } : {}),
   });

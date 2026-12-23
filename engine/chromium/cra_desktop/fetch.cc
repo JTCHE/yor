@@ -41,9 +41,9 @@ namespace {
 constexpr net::NetworkTrafficAnnotationTag kTraffic = net::DefineNetworkTrafficAnnotation("cra_fetch", R"(
     semantics {
       sender: "Cra"
-      description: "A page Cra reads for the user with their own session, as a tab of theirs would: a live folder's list (GitHub pull requests and issues)."
+      description: "A page Cra reads for the user with their own session, as a tab of theirs would: a live folder's list (GitHub pull requests and issues, Notion pages)."
       trigger: "A live folder the user made refreshes."
-      data: "The user's cookies for the site."
+      data: "The user's cookies for the site, and for a POST what the list asks for (a Notion workspace's id)."
       destination: WEBSITE
     }
     policy {
@@ -70,14 +70,15 @@ void Answer(const std::string& id, int status, const std::string& url, std::stri
                                    .value_or("{}"));
 }
 
-void Fetch(const std::string& id, const GURL& url, const base::DictValue& headers, Profile* profile) {
+// A POST of `json` when there is one, else a GET.
+void Fetch(const std::string& id, const GURL& url, const base::DictValue& headers, const std::optional<std::string>& json, Profile* profile) {
   if (!profile) {
     Answer(id, 0, url.spec(), "");
     return;
   }
   auto request = std::make_unique<network::ResourceRequest>();
   request->url = url;
-  request->method = "GET";
+  request->method = json ? "POST" : "GET";
   // Sent like the site's own page: its stored cookies, the site as its own first party.
   request->site_for_cookies = net::SiteForCookies::FromUrl(url);
   request->request_initiator = url::Origin::Create(url);
@@ -94,6 +95,9 @@ void Fetch(const std::string& id, const GURL& url, const base::DictValue& header
   // A 4xx or 5xx is an answer: a plugin reads GitHub's 401, 403 and 429 to ask for a sign-in or wait.
   loader->SetAllowHttpErrorResults(true);
   loader->SetTimeoutDuration(base::Seconds(20));
+  if (json) {
+    loader->AttachStringForUpload(*json, "application/json");
+  }
   InFlight().insert(std::move(owned));
   loader->DownloadToString(profile->GetDefaultStoragePartition()->GetURLLoaderFactoryForBrowserProcess().get(),
                            base::BindOnce(
@@ -130,25 +134,28 @@ bool RunFetch(const base::DictValue& run) {
   const GURL url(*text);
   const std::string* title = run.FindString("title");
   base::DictValue headers = (title ? base::JSONReader::ReadDict(*title, base::JSON_PARSE_RFC) : std::nullopt).value_or(base::DictValue());
+  const std::string* posted = run.FindString("json");
+  const std::optional<std::string> json = posted ? std::make_optional(*posted) : std::nullopt;
   const std::string* folder = run.FindString("profile");
   if (!url.SchemeIsHTTPOrHTTPS() || (folder && !IsProfileFolder(*folder))) {
     Answer(*id, 0, *text, "");
     return true;
   }
   if (!folder || *folder == "Default") {
-    Fetch(*id, url, headers, EngineProfile());
+    Fetch(*id, url, headers, json, EngineProfile());
     return true;
   }
   // Loaded if it isn't yet.
   ProfileManager* profiles = g_browser_process->profile_manager();
   const base::FilePath path = profiles->user_data_dir().AppendASCII(*folder);
   if (Profile* open = profiles->GetProfileByPath(path)) {
-    Fetch(*id, url, headers, open);
+    Fetch(*id, url, headers, json, open);
     return true;
   }
   profiles->CreateProfileAsync(path, base::BindOnce(
-                                         [](const std::string& id, const GURL& url, const base::DictValue& headers, Profile* profile) { Fetch(id, url, headers, profile); },
-                                         *id, url, std::move(headers)));
+                                         [](const std::string& id, const GURL& url, const base::DictValue& headers, const std::optional<std::string>& json,
+                                            Profile* profile) { Fetch(id, url, headers, json, profile); },
+                                         *id, url, std::move(headers), json));
   return true;
 }
 

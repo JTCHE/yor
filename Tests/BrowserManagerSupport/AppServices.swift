@@ -227,6 +227,8 @@ enum LinkTabPlacement { typealias Slot = SidebarStore.LinkSlot }
     }
     /// The error page's title a tab's row shows while it shows one (SidebarItem.errorPageTitle), never saved.
     var errorPageTitles: [UUID: String] = [:]
+    func setMuted(_ id: UUID, _ muted: Bool) { items[id]?.tab?.muted = muted }
+
     func updateTab(_ id: UUID, url: String? = nil, title: String? = nil, errorPage: Bool = false) {
         if let url { items[id]?.tab?.url = url }
         guard let title else { return }
@@ -420,4 +422,11 @@ enum WebKitStores {
         done()
     }
     static func clear(_ clear: BrowsingDataClear.WebKitClear, profilePath: String?) {}
+    static func profileKey(_ profilePath: String?) -> String { profilePath ?? "Default" }
+}
+
+/// The extensions a page that won't load may wait for (extension-busy-stalls-pages.scenario runs the real one).
+@MainActor
+enum ExtensionPulseCheck {
+    static func checkForStalledPage(_ browser: CraBrowser) {}
 }

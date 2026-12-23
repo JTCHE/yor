@@ -3,6 +3,7 @@
   import BarGlyph, { type BarGlyphName } from "./BarGlyph.svelte";
   import AddressEdit from "./AddressEdit.svelte";
   import type { BarItem, Command, PaneState, ShellState, Tile } from "./host";
+  import ExtensionIcon from "./ExtensionIcon.svelte";
   import Icon, { type IconName } from "./Icon.svelte";
   import type { MenuItem } from "./menus";
   import { appMenu, barMenu, extensionMenu, paneMenu, reloadMenu } from "./menus";
@@ -99,7 +100,7 @@
   {:else if editing}
     <div class="address editing" data-control style:left="{lead + left.length * 37 + 4}px" style:right="{room + past + right.length * 36 + 8}px"><AddressEdit id={pane.id} url={pane.edit!} ends={() => (edits = false)} {send} /></div>
   {:else}
-    <div class="address" role="presentation" data-control style:left="{lead + laid.x}px" style:width="{laid.width}px" oncontextmenu={(e) => { e.preventDefault(); open(barMenu(pane, keys), e.clientX, e.clientY); }}>
+    <div class="address" role="presentation" data-control style:left="{lead + laid.x}px" style:width="{laid.width}px" oncontextmenu={(e) => { e.preventDefault(); open(barMenu(pane), e.clientX, e.clientY); }}>
       {#if laid.copy}<button class="copy" aria-label={t("Copy URL")} title={t("Copy URL")} onclick={() => act("copyURL")}><BarGlyph name="link" /></button>{/if}
       <button class={["url", { copy: laid.copy }]} aria-label={t("Address")} onclick={edit}><span>{bar.lead}<b>{bar.host}</b>{bar.path}</span></button>
     </div>
@@ -111,7 +112,7 @@
     <Popups id={pane.id} {open} />
     {#each right as item (item.kind + (item.id ?? ""))}
       <button class={[item.kind]} data-control data-bar-sites={(item.kind === "sites" && pane.focused) || undefined} data-translate={item.kind === "translate" ? pane.id : undefined} aria-label={name(item)} title={says(item)} onclick={(e) => press(item, e)} oncontextmenu={(e) => its(item, e)}>
-        {#if item.kind === "extension" && icons[item.id!]?.icon}<img src="data:image/png;base64,{icons[item.id!]!.icon}" alt="" width="28" height="28" />
+        {#if item.kind === "extension" && icons[item.id!]?.icon}<ExtensionIcon id={item.id!} icon={icons[item.id!]!.icon!} />
         {:else if drawn[item.kind]}<BarGlyph name={drawn[item.kind]!} />
         {:else}<Icon name={glyphs[item.kind]!} size={item.kind === "translate" ? 18 : 17} line={1.3} filled={item.on} />{/if}
       </button>
@@ -136,7 +137,7 @@
   .nav:disabled { opacity: 0.45; }
   .empty .nav:disabled { opacity: 0.4; }
   /* Chrome's own button, 28 px: the extension's icon is the 16 px in its middle, its badge over the foot. */
-  .extension img { margin: -1px 0; }
+  .extension > :global(*) { margin: -1px 0; }
   .glyph { position: absolute; display: grid; }
   /* Boxes stand 4 px apart; options and close edge to edge. */
   .right button:not(.close, .options):not(:last-child) { margin-right: 4px; }

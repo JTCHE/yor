@@ -17,6 +17,7 @@ final class Shared {
     @ObservationIgnored var archived = AutoArchiveNotice()
     @ObservationIgnored let downloadsFile = JSONStore<[DownloadList.Entry]>("downloads.json")
     @ObservationIgnored let pinsFile = JSONStore<PinnedExtensions>("pinned-extensions.json")
+    @ObservationIgnored let extensionIconsFile = JSONStore<[String: DesktopExtensionIcon]>("extension-icons.json")
     @ObservationIgnored let lookFile = JSONStore<DesktopExtensionLook.Kept>("extension-look.json")
     @ObservationIgnored let sharedFile = JSONStore<SharedExtensions>("shared-extensions.json")
     @ObservationIgnored let containerFile = JSONStore<ContainerExtensions>("container-extensions.json")
@@ -171,6 +172,12 @@ final class Shared {
     @ObservationIgnored private var coming: [UUID] = []
     @ObservationIgnored var littlesComing: [UUID: LittleStart] = [:]
     @ObservationIgnored var littlesWatched = false
+    @ObservationIgnored private var littlesMade = 0
+    /// The desktop gives each window its place, and the part of it that can be asked for another.
+    @ObservationIgnored var tiles = false
+    #if os(Linux)
+    @ObservationIgnored var tiling: Tiling?
+    #endif
     @ObservationIgnored private var littlePlaces: [UUID: CGRect] = [:]
     /// Of those, the ones that open with the command bar up.
     @ObservationIgnored private var barComing: Set<UUID> = []
@@ -229,8 +236,8 @@ final class Shared {
     }
 
     /// For the engine itself, whatever windows it has.
-    func tellEngine(_ verb: String, id: UUID? = nil, text: String? = nil, title: String? = nil, n: Int? = nil, profile: String? = nil) {
-        guard let data = try? encoder.encode(EngineOrder(run: .init(do: verb, id: id, text: text, title: title, n: n, profile: profile))) else { return }
+    func tellEngine(_ verb: String, id: UUID? = nil, text: String? = nil, title: String? = nil, n: Int? = nil, profile: String? = nil, json: String? = nil) {
+        guard let data = try? encoder.encode(EngineOrder(run: .init(do: verb, id: id, text: text, title: title, n: n, profile: profile, json: json))) else { return }
         tell(nil, String(decoding: data, as: UTF8.self))
     }
 
@@ -244,6 +251,8 @@ final class Shared {
            panelsComing[next] == nil, let start = littlesComing.removeValue(forKey: next) {
             coming.removeAll { $0 == next }
             let shell = Shell(self, window: next, little: start)
+            littlesMade += 1
+            shell.littleOrder = littlesMade
             windows[next] = shell
             littlePlaces[next] = start.place
             if start.page == nil { shell.within { shell.openLittleBar() } }
@@ -283,7 +292,7 @@ final class Shared {
         }
         if barComing.remove(session.id) != nil { shell.within { shell.openBar(.newTab) } }
         shell.launches = LaunchShimmer.plays(launching: first || launching.remove(session.id) != nil, onboarding: shell.importFlow != nil,
-                                             enteringFullScreen: store.window(session.id).fullScreen, reduceMotion: false)
+                                             enteringFullScreen: store.window(session.id).fullScreen, reduceMotion: false, showLaunchAnimation: store.settings.showLaunchAnimation)
         if first, !incognito { loadPinnedTabs(in: session.id) }
         // The last run's others.
         if first, !incognito {

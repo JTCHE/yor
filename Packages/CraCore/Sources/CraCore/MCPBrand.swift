@@ -4,7 +4,13 @@ import Foundation
 /// They say "Cra" in the code; the Windows and Linux shell and its helper set "Yor" as they start. What a page or a tab says is
 /// never changed.
 public enum MCPBrand {
-    nonisolated(unsafe) public static var name = "Cra"
+    public static var name: String {
+        get { here ?? installed }
+        set { installed = newValue }
+    }
+    nonisolated(unsafe) private static var installed = "Cra"
+    /// The name for one task alone: a test's.
+    @TaskLocal static var here: String?
 
     /// The server's name in an agent's settings, and the command's.
     public static func command(dev: Bool) -> String { name.lowercased() + (dev ? "-dev" : "") }

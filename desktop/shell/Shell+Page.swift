@@ -144,7 +144,10 @@ extension Shell {
         // `text`: how its process ended, nothing once it has one again; `n`: the error code.
         case .pageEnded:
             guard let id = command.id else { return false }
+            let was = shared.crashed[id]
             shared.crashed[id] = CrashedPage.shows(ended: command.text ?? "") ? command.n ?? 0 : nil
+            // It has a process again, and the keys the interface had meanwhile (takeKeys).
+            if was != nil, shared.crashed[id] == nil, id == shownPage, inFront { order("focusPage") }
         case .pagePopups:
             guard let id = command.id, let told = command.text.flatMap({ try? JSONDecoder().decode(PopupList.self, from: Data($0.utf8)) }) else { return false }
             var list = shared.popups[id] ?? BlockedPopups()

@@ -52,7 +52,7 @@ extension Shell {
         case .edit: "edit"
         case .newEasel: "newEasel"
         case .easel(let id): "easel:\(id.uuidString)"
-        case .message: ""
+        case .message, .library: ""
         }
     }
 

@@ -6,6 +6,8 @@ import Darwin
 public struct LiveFolderPluginRequest: Codable, Sendable {
     public let url: String
     public let headers: [String: String]?
+    /// Posted as application/json, to an address the manifest's `sessionPosts` names. Nil is a GET.
+    public let json: String?
 }
 
 public struct LiveFolderPluginResponse: Codable, Sendable {
@@ -23,9 +25,14 @@ public struct LiveFolderPluginResponse: Codable, Sendable {
 /// What Cra holds a plugin's session requests to, whatever runs its script: the Mac's host below, or the desktop shell's engine.
 public struct LiveFolderPluginSession {
     private let origins: [LiveFolderSessionOrigin]
+    private let posts: [String]
     private var requests = 0
 
-    public init(origins: [LiveFolderSessionOrigin]) { self.origins = origins }
+    /// `posts` are the addresses the manifest's `sessionPosts` lets it post JSON to.
+    public init(origins: [LiveFolderSessionOrigin], posts: [String] = []) {
+        self.origins = origins
+        self.posts = posts
+    }
 
     /// The request the script asked for as `json`; throws for one it may not make, which ends the call.
     public mutating func request(_ json: String?) throws -> LiveFolderPluginRequest {
@@ -35,7 +42,14 @@ public struct LiveFolderPluginSession {
         guard let url = URL(string: request.url), origins.contains(where: { $0.permits(url) }) else {
             throw failure("Plugin requested an origin without permission")
         }
-        let blockedHeaders = Set(["cookie", "authorization", "proxy-authorization", "host", "origin", "referer"])
+        if let json = request.json {
+            guard posts.contains(request.url) else { throw failure("Plugin posted to an address without permission") }
+            guard json.utf8.count <= 64 * 1024, (try? JSONSerialization.jsonObject(with: Data(json.utf8))) != nil else {
+                throw failure("Plugin posted something that isn't JSON, or too much of it")
+            }
+        }
+        var blockedHeaders = Set(["cookie", "authorization", "proxy-authorization", "host", "origin", "referer"])
+        if request.json != nil { blockedHeaders.insert("content-type") }
         guard (request.headers ?? [:]).allSatisfy({ key, value in
             !blockedHeaders.contains(key.lowercased()) && !key.contains("\r") && !key.contains("\n")
                 && !value.contains("\r") && !value.contains("\n")
@@ -59,7 +73,7 @@ public struct LiveFolderPluginSession {
 #if os(macOS)
 public enum LiveFolderPluginProcess {
     public static func invoke(executable: URL, script: String, method: String, input: Data,
-                              origins: [LiveFolderSessionOrigin], timeout: TimeInterval = 30,
+                              origins: [LiveFolderSessionOrigin], posts: [String] = [], timeout: TimeInterval = 30,
                               fetch: (LiveFolderPluginRequest) throws -> LiveFolderPluginResponse) throws -> Data {
         let process = Process()
         let incoming = Pipe(), outgoing = Pipe()
@@ -87,7 +101,7 @@ public enum LiveFolderPluginProcess {
         }
         try incoming.fileHandleForWriting.write(contentsOf: invocation + Data([10]))
         var buffer = Data()
-        var session = LiveFolderPluginSession(origins: origins)
+        var session = LiveFolderPluginSession(origins: origins, posts: posts)
         while true {
             while !buffer.contains(10) {
                 var bytes = [UInt8](repeating: 0, count: 4096)
