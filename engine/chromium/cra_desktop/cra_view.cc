@@ -1707,6 +1707,23 @@ void CraView::RunOrder(const std::string& json) {
     if (content::WebContents* typed = run->FindInt("n") == 1 ? web_contents() : TypedIn()) {
       typed->Paste();
     }
+  } else if (*verb == "editPage" && text) {
+    // The Edit menu's: the menu had the keyboard, so the page has it back first.
+    static constexpr auto kEdits = base::MakeFixedFlatMap<std::string_view, void (content::WebContents::*)()>({
+        {"copy", &content::WebContents::Copy},
+        {"cut", &content::WebContents::Cut},
+        {"delete", &content::WebContents::Delete},
+        {"paste", &content::WebContents::Paste},
+        {"pasteAndMatchStyle", &content::WebContents::PasteAndMatchStyle},
+        {"redo", &content::WebContents::Redo},
+        {"selectAll", &content::WebContents::SelectAll},
+        {"undo", &content::WebContents::Undo},
+    });
+    content::WebContents* page = run->FindInt("n") == 1 ? web_contents() : Shown();
+    if (const auto edit = kEdits.find(*text); page && edit != kEdits.end()) {
+      page->Focus();
+      (page->*edit->second)();
+    }
   } else if (*verb == "fillScreen") {
     // Once Chrome has shown the window.
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce(

@@ -50,16 +50,16 @@ test("commands_test", async () => {
   await one.eval(`field.value = new URL("/Two", location).href; field.select()`);
   await real("tap Control_L+c");
   await sleep(300);
+  // The "⋯" menu's Edit: the page keeps what is chosen while the menu has the keyboard.
+  const edit = (title) => ui.eval(`craEngine.send(JSON.stringify({ do: "menuAct", title: ${JSON.stringify(title)} }))`);
+  await edit("delete");
+  await until("Edit ▸ Delete", () => one.eval(`field.value === ""`));
+  await edit("undo");
+  await until("Edit ▸ Undo", () => one.eval(`field.value.endsWith("/Two")`));
+  await edit("selectAll");
+  await until("Edit ▸ Select All", () => one.eval(`field.selectionEnd - field.selectionStart === field.value.length`));
   await perform("pasteAndGo");
   await page("/Two");
-
-  await real(`click ${await at("[data-address]")}`);
-  await until("the address's panel is over it", () => ui.eval(`(() => { const p = document.querySelector(".bar.sidebar")?.getBoundingClientRect(), a = document.querySelector("[data-address]").getBoundingClientRect(); return !!p && Math.abs(p.x - a.x) < 1 && Math.abs(p.y - a.y) < 1 && p.width >= 350; })()`));
-  await sleep(300);
-  picture("panel");
-  await real("tap Escape");
-  await until("Escape closes that", async () => !(await has(".bar")));
-
   // Ctrl held over the New Tab row says what a click opens.
   await real("move 700 400");
   await real("down Control_L");
@@ -69,6 +69,14 @@ test("commands_test", async () => {
   await real("up Control_L");
   await real("move 700 400");
   await until("until Ctrl is let go", () => ui.eval(`document.querySelector("section:not([inert]) .new")?.textContent.trim() === "New Tab"`));
+
+  await real(`click ${await at("[data-address]")}`);
+  await until("the address's panel is over it", () => ui.eval(`(() => { const p = document.querySelector(".bar.sidebar")?.getBoundingClientRect(), a = document.querySelector("[data-address]").getBoundingClientRect(); return !!p && Math.abs(p.x - a.x) < 1 && Math.abs(p.y - a.y) < 1 && p.width >= 350; })()`));
+  await sleep(300);
+  picture("panel");
+  await real("tap Escape");
+  await until("Escape closes that", async () => !(await has(".bar")));
+
   await set("editAddressInPlace", "on");
   await sleep(300);
   await real(`click ${await at("[data-address]")}`);
