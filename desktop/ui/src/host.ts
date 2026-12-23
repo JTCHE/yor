@@ -74,13 +74,13 @@ export interface Profile { id?: string; name: string }
 export interface ProfileDialogState { change: boolean; space?: string; note: string[] }
 export interface BarRow {
   id: string; kind: "command" | "search" | "page" | "tab" | "space"; title: string; detail: string; url?: string; symbol?: string;
-  trailing?: string; pill?: string; emoji?: string; /** An extension's, a PNG in base64. */ icon?: string; arrow: boolean; deletable: boolean;
+  trailing?: string; pill?: string; /** The space it is in or goes to. */ space?: IconOf; /** An extension's, a PNG in base64. */ icon?: string; arrow: boolean; deletable: boolean;
 }
 export interface Bar {
   placeholder: string; query: string; push: { version: number; text: string; selected: boolean; /** Where the caret goes, when not at its end. */ caret?: number };
   preview?: string; previewVersion: number; completion?: string; selected: number; rows: BarRow[]; places: number;
   /** It hangs from an address: the sidebar's (SidebarAddressPanel) or the toolbar's (ToolbarAddressPanel). */
-  over?: "sidebar" | "toolbar"; scope?: string; /** [DesktopScopeLook] */ scopeLook?: { pill: string; highlight?: string; fill?: string }; hint?: string; selection: string; fieldSelection: string;
+  over?: "sidebar" | "toolbar"; scope?: string; /** [DesktopScopeLook] */ scopeLook?: { pill: string; highlight?: string; fill?: string }; hint?: string; /** Space takes it too. */ hintSpace?: boolean; /** The glyph before the text; none: the row's (CommandBarGlyph). */ lead?: string; /** Or this page's icon. */ leadURL?: string; selection: string; fieldSelection: string;
 }
 export interface SettingRow { id: string; title: string; detail: string; value: string; options?: { value: string; title: string; rule?: boolean; detail?: string; label?: string }[]; button?: string;
   /** Its options are pictures; or it is a field, with what it shows empty. */

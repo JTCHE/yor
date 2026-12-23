@@ -225,14 +225,14 @@ void CommandBar() {
 
   Expect(Key('T', kCtrl, kBefore) == 1, "opens");
   Expect(Send("{\"do\":\"barQuery\",\"title\":\"fir\"}"), "types");
-  Expect(Has("\"title\":\"First\",\"trailing\":\"Personal\""), "an open tab is offered, with its space");
+  Expect(Has("\"title\":\"First\",\"trailing\":\"Switch to Tab\""), "an open tab of this space is offered");
   Expect(Send("{\"do\":\"barQuery\",\"title\":\"pin\"}") && Has("\"trailing\":\"Ctrl+D\""), "a command, with this keyboard's keys");
   Expect(Send("{\"do\":\"barQuery\",\"title\":\"import\"}") && Has("\"title\":\"Import from Another Browser…\""), "the import, by its name");
   Expect(state.find("\"action\":\"importData\"", state.find("\"appMenu\":")) != std::string::npos, "and in the menu of the ⋯ button");
   Expect(Send("{\"do\":\"barQuery\",\"title\":\"easel\"}") && Has("\"title\":\"New Easel\""), "and New Easel");
   Expect(Send("{\"do\":\"barQuery\",\"title\":\"example.org/typed\"}") && Send("{\"do\":\"barReturn\"}"), "an address, and Return");
   Expect(!Has("\"bar\":{") && Has("\"url\":\"https://example.org/typed\"") , "opens it and closes the bar");
-  Expect(Send("{\"do\":\"perform\",\"title\":\"editURL\"}") && Has("\"text\":\"https://example.org/typed\""), "Ctrl+L has the address");
+  Expect(Send("{\"do\":\"perform\",\"title\":\"editURL\"}") && Has("\"text\":\"https://example.org/typed\"") && Has("\"leadURL\":\"https://example.org/typed\""), "Ctrl+L has the address, its icon before it");
   orders.clear();
   Expect(Send("{\"do\":\"barQuery\",\"title\":\"example.org/other\"}") && Send("{\"do\":\"barReturn\"}") &&
              orders.find("\"do\":\"navigate\"") != std::string::npos && orders.find("example.org/other") != std::string::npos,
@@ -242,6 +242,11 @@ void CommandBar() {
   Expect(Key('S', kCtrl, kInterface) == 1 && Has("\"sidebar\":false"), "Ctrl+S hides the sidebar");
   Expect(Key('S', kCtrl, kAfter) == 1 && Has("\"sidebar\":true"), "and shows it");
   Expect(Key('2', kAlt, kAfter) == 1, "Alt+2 is the second space");
+  Expect(Send("{\"do\":\"openSettings\"}") && Send("{\"do\":\"setSetting\",\"title\":\"commandBarCurrentSpaceOnly\",\"url\":\"off\"}") && Send("{\"do\":\"closeSettings\"}"), "Search only the current space's tabs is off");
+  Expect(Key('T', kCtrl, kBefore) == 1 && Has("\"lead\":\"magnifyingglass\"") && Send("{\"do\":\"barQuery\",\"title\":\"sec\"}") && Has("\"title\":\"Second\",\"trailing\":\"Personal\"") && Has("\"space\":{\"emoji\":") && !Has("\"lead\":"),
+         "from there the tab is offered with its space");
+  Expect(Send("{\"do\":\"barClose\"}"), "closed again");
+  Expect(Send("{\"do\":\"openSettings\"}") && Send("{\"do\":\"setSetting\",\"title\":\"commandBarCurrentSpaceOnly\",\"url\":\"on\"}") && Send("{\"do\":\"closeSettings\"}"), "and on again");
   Expect(Key('2', kAlt | kShift, kBefore) == 0 || Has("\"spaces\""), "Alt+Shift+2 moves a tab when there is one");
 }
 

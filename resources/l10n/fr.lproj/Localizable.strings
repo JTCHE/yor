@@ -238,6 +238,12 @@
 "Alt" = "Alt";
 "Shift" = "Maj";
 "Tab" = "Tab";
+"or" = "ou";
+"Start with the basics" = "Commencez par l’essentiel";
+"Learn the Essential Shortcuts" = "Découvrir les raccourcis essentiels";
+"Show Full URL" = "Afficher l’URL complète";
+"Hide Full URL" = "Masquer l’URL complète";
+"Automatically Hide Toolbar" = "Masquer automatiquement la barre d’outils";
 "Left" = "Gauche";
 "Right" = "Droite";
 "Up" = "Haut";

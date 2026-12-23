@@ -343,7 +343,7 @@ describe("the window", () => {
       expect(document.querySelector("[role=menu]")).toBeNull();
     });
     it("sets what a row is of apart from its title", () => {
-      const rows = [{ id: "one", kind: "tab" as const, title: "One", trailing: "Personal", detail: "one.example" }, { id: "go", kind: "tab" as const, title: "Go to", emoji: "🌙", pill: "Nuit" }];
+      const rows = [{ id: "one", kind: "tab" as const, title: "One", trailing: "Personal", detail: "one.example" }, { id: "go", kind: "tab" as const, title: "Go to", space: { emoji: "🌙" }, pill: "Nuit" }];
       const titles = () => [...document.querySelectorAll(".bar .row .title")].map((e) => e.textContent);
       retell((s) => ({ ...s, bar: { ...s.bar!, rows } as ShellState["bar"] }));
       expect(titles()).toEqual(["One — Personal", "Go to 🌙 Nuit"]);

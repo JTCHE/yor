@@ -7,7 +7,9 @@
   import { t } from "./l10n";
   import { untrack } from "svelte";
   import BarField from "./BarField.svelte";
-  import { icon } from "./CommandBar.svelte";
+  import { leading } from "./CommandBar.svelte";
+  import RowGlyph from "./RowGlyph.svelte";
+  import SpaceIcon from "./SpaceIcon.svelte";
   import Favicon from "./Favicon.svelte";
   import { cornerMenu, home, homeMenu, landed, pictureOf, siteMenu, springs, tabsOrFile } from "./home";
   import { order, pieces } from "./mark";
@@ -50,7 +52,7 @@
   $effect(() => { list?.children[bar?.selected ?? 0]?.scrollIntoView?.({ block: "nearest" }); });
 
   /** CommandBarGlyph: what Return runs, before the text. */
-  const shown = $derived.by((): BarRow | undefined => (!bar || (!bar.query.trim() && bar.preview === undefined) ? undefined : bar.preview === undefined ? bar.rows[0] : bar.rows[bar.selected]));
+  const lead = $derived(bar && (bar.query.trim() || bar.preview !== undefined || bar.scope) ? leading(bar) : { url: undefined, symbol: "magnifyingglass" });
   const accessory = (r: BarRow) => (r.kind === "tab" ? r.trailing : r.detail);
 
   /** Typed at once after the first key, which the search opens with. */
@@ -164,11 +166,11 @@
   <div class="bar" role="search" aria-label={t("Search or enter address")} bind:this={box} style:left="{x}px" style:top="{y}px" style:width="{wide}px" style:height="{tall}px"
     style:--fieldSelection={bar?.fieldSelection} style:--selection={bar?.scope ? bar.selection : undefined}>
     <div class="field" role="presentation" onclick={() => { if (!bar) send(home("search")); }}>
-      <span class="lead">{#if shown?.url && shown.kind !== "search"}<Favicon url={shown.url} />{:else}<Icon name={shown && shown.kind !== "search" ? icon(shown) : "search"} size={18} line={1.8} />{/if}</span>
+      <span class="lead">{#if lead.url}<Favicon url={lead.url} />{:else if (lead.symbol ?? "globe") === "magnifyingglass"}<Icon name="search" size={16.5} line={1.4} />{:else}<RowGlyph symbol={lead.symbol} size={14} />{/if}</span>
       {#if bar}
         {#if bar.scope}<span class="scope">{bar.scope}</span>{/if}
         <BarField {bar} placeholder={bar.scope ? bar.placeholder : t("Search or enter address")} {send} />
-        {#if bar.hint}<span class="hint">{bar.hint}<kbd>Tab</kbd></span>{/if}
+        {#if bar.hint}<span class="hint">{bar.hint}<kbd>{t("Tab")}</kbd>{#if bar.hintSpace}{t("or")}<kbd>{t("Space")}</kbd>{/if}</span>{/if}
       {:else}<span class="rest">{t("Search or enter address")}</span>{/if}
     </div>
     {#if bar && rows}
@@ -177,8 +179,8 @@
           <div class={["row", { selected: i === bar.selected }]} id="suggestion-{i}" role="option" tabindex="-1" aria-selected={i === bar.selected}
             onpointermove={(e) => { if (i !== bar.selected) send({ do: "barHover", n: i, x: e.screenX, y: e.screenY }); }}
             onpointerdown={(e) => e.preventDefault()} onclick={() => send({ do: "barPick", n: i })} onkeydown={() => {}}>
-            <span class="glyph">{#if row.url && row.kind !== "search"}<Favicon url={row.url} asks />{:else}<Icon name={row.pill ? "arrow" : row.kind === "search" ? "search" : icon(row)} />{/if}</span>
-            <span class="title">{row.title}{#if row.pill}{` ${row.emoji} ${row.pill}`}{/if}{#if accessory(row)}<i>{` — ${accessory(row)}`}</i>{/if}</span>
+            <span class="glyph">{#if row.url && row.kind !== "search"}<Favicon url={row.url} asks />{:else if row.pill}<Icon name="arrow" />{:else}<RowGlyph symbol={row.kind === "search" ? "magnifyingglass" : row.symbol} />{/if}</span>
+            <span class="title">{row.title}{#if row.pill}{" "}{#if row.space}<em class="of"><SpaceIcon icon={row.space} size={11} /></em>{/if}{` ${row.pill}`}{/if}{#if accessory(row)}<i>{` — ${accessory(row)}`}</i>{/if}</span>
             {#if row.trailing && row.kind !== "tab"}<span class="end">{row.trailing}</span>{/if}
             {#if row.deletable}<button class="forget" title={t("Remove from History")} aria-label={t("Remove from History")} onclick={(e) => { e.stopPropagation(); send({ do: "barDelete", n: i }); }}><Icon name="close" size={10} line={1.3} /></button>{/if}
           </div>
@@ -296,4 +298,5 @@
   .light .corner:hover { background: rgb(0 0 0 / 0.09); }
   .light .corner:active { background: rgb(0 0 0 / 0.14); }
   @media (prefers-reduced-motion: reduce) { .site, .square, .note, .slides :is(.bar, .mark) { transition: none; } }
+  .of { display: inline-block; vertical-align: -2px; font-style: normal; }
 </style>

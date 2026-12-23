@@ -4,6 +4,7 @@ import Foundation
 
 /// The command bar as the interface draws it: the Mac's CommandBarController, told as JSON.
 struct BarState: Encodable {
+    struct Icon: Encodable { var emoji: String; var symbol: String?; var image: String?; var tinted: Bool? }
     struct Row: Encodable {
         var id: String
         /// command, search, page, tab, space
@@ -17,7 +18,8 @@ struct BarState: Encodable {
         var trailing: String?
         /// The space "Focus on" goes to, in a pill.
         var pill: String?
-        var emoji: String?
+        /// The space the row is in or goes to, before its name.
+        var space: Icon?
         /// An extension's own, a PNG in base64.
         var icon: String?
         var arrow: Bool
@@ -40,6 +42,11 @@ struct BarState: Encodable {
     var scopeLook: DesktopScopeLook?
     /// "Search YouTube", with Tab.
     var hint: String?
+    /// Space takes the hint too.
+    var hintSpace: Bool?
+    /// What is before the text (`CommandBarGlyph`): the page's icon while its address is untouched, a magnifier, or none: the row's.
+    var lead: String?
+    var leadURL: String?
     /// The selected row's fill, and the field's selected text's.
     var over: Shell.BarOver?
     var selection: String
@@ -54,12 +61,24 @@ extension Shell {
         let tones = CommandBarTones(theme: bar.theme ?? store.focusedSpace.theme.resolved(systemDark: shownDark), dark: dark)
         let site: SiteSearch? = if case .site(let site)? = bar.scope { site } else { nil }
         let scoped = bar.scope.map { _ in DesktopScopeLook(siteColor: site?.color, isSite: site != nil, tones: tones, fills: store.settings.commandBarSiteColor, dark: dark) }
+        let lead = barLead
         return BarState(placeholder: bar.placeholder, query: bar.query,
                         push: .init(version: bar.fieldTextVersion, text: bar.fieldText, selected: bar.fieldTextSelected, caret: bar.fieldTextCaret),
                         preview: bar.previewText, previewVersion: bar.previewVersion, completion: bar.result.inlineCompletion,
                         selected: bar.selectedIndex, rows: bar.result.items.enumerated().map { row($1, deletable: bar.canDelete(row: $0)) },
-                        places: bar.rowPlaces, scope: bar.scope?.name, scopeLook: scoped, hint: bar.offeredScopeHint?.text, over: barOver,
+                        places: bar.rowPlaces, scope: bar.scope?.name, scopeLook: scoped, hint: bar.offeredScopeHint?.text, hintSpace: bar.offeredScopeHint?.showsSpace == true ? true : nil, lead: lead.symbol, leadURL: lead.url, over: barOver,
                         selection: scoped?.highlight ?? tones.selection.css, fieldSelection: scoped?.highlight ?? ArcThemeData.Color(tones.fieldSelection).css)
+    }
+
+    /// `CommandBarView`'s leading glyph. The interface has the icons: an address without one shows a globe there.
+    private var barLead: (symbol: String?, url: String?) {
+        let bar = commandBar, typed = bar.query.trimmingCharacters(in: .whitespaces)
+        let previewing = bar.previewText != nil && bar.result.items.indices.contains(bar.selectedIndex)
+        if let scope = bar.scope, scope != .actions { return ("magnifyingglass", nil) }
+        if !previewing, typed.isEmpty || typed == bar.openedPrefill {
+            return bar.mode == .editURL && bar.scope == nil && bar.openedPrefill != nil ? (nil, bar.openedPrefill) : ("magnifyingglass", nil)
+        }
+        return bar.result.items.isEmpty ? ("magnifyingglass", nil) : (nil, nil)
     }
 
     /// CommandBarRowView.show's words.
@@ -76,10 +95,16 @@ extension Shell {
             let human = s.url.map(SuggestionEngine.humanURL) ?? ""
             if human.lowercased() != s.title.lowercased() { detail = human }
         }
-        var trailing = s.tabID == nil ? s.pillName == nil ? s.trailing : nil : space?.title ?? L10n.tr("Switch to Tab")
+        // The space of a tab in another one, of a folder and of an archived tab; "Switch to Tab" for one of this space.
+        let named: Space? = switch s.kind {
+        case .switchSpace, .moveToSpace: space
+        case .switchToTab where s.spaceID != commandBar.focusedSpaceID, .moveToFolder, .archived where barOver != .sidebar: space
+        default: nil
+        }
+        var trailing = s.tabID == nil ? s.pillName == nil ? s.trailing : nil : named?.title ?? L10n.tr("Switch to Tab")
         if case .command(let id) = s.kind { trailing = shortcut(id)?.display }
         return BarState.Row(id: s.id, kind: kind, title: s.pillName == nil ? s.title : CommandBarSpaceRow.lead, detail: detail, url: s.url,
-                            symbol: s.symbol, trailing: trailing, pill: s.pillName, emoji: s.pillName == nil ? nil : space?.emoji, icon: icon(ofCommand: s.kind),
+                            symbol: s.symbol, trailing: trailing, pill: s.pillName, space: named.map { .init(emoji: $0.emoji, symbol: $0.symbol, image: Self.picture($0.iconImage), tinted: $0.tintsIconImage ? true : nil) }, icon: icon(ofCommand: s.kind),
                             arrow: s.tabID != nil || s.id == "askChatGPT", deletable: deletable && s.tabID == nil)
     }
 
