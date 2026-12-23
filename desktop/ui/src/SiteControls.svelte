@@ -104,7 +104,7 @@
   .actions button:hover { scale: 1.02; background: linear-gradient(light-dark(#fff, #3c3c3c), light-dark(#f2f2f2, #272727)); }
   section { margin-top: 11px; }
   h2 { display: flex; justify-content: space-between; height: 17px; margin: 0 0 10px; font-size: 14px; line-height: 17px; font-weight: 700; color: light-dark(#2a2a2c, #d4d4d5); }
-  h2 button { font-size: 12px; line-height: 17px; font-weight: 600; color: var(--quiet); opacity: 0; transition: opacity 0.1s; }
+  h2 button { font-size: 12px; line-height: 17px; font-weight: 600; color: light-dark(rgb(0 0 0 / 0.55), rgb(255 255 255 / 0.45)); opacity: 0; transition: opacity 0.1s; }
   section:hover h2 button, h2 button:focus-visible { opacity: 1; }
   .cell { position: relative; height: 32px; }
   .tile { display: grid; place-items: center; width: 48px; height: 32px; border-radius: 7px; background: light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.07)); }
@@ -113,9 +113,9 @@
   .cell:last-child svg { color: inherit; }
   .ringed::after { content: ""; position: absolute; inset: -1px; border: 2px solid var(--accent); border-radius: 8px; pointer-events: none; }
   /* 14 px off the tile's corner, ringed in the panel's colour. */
-  .pin { position: absolute; left: 37px; top: 21px; z-index: 1; display: none; width: 14px; height: 14px; border-radius: 50%; background: light-dark(#8e8e93, #7f7e85); box-shadow: inset 0 0 0 1px var(--surface); color: var(--surface); }
-  .pinned .pin { display: block; background: var(--accent); }
-  .cell:hover .pin, .pin:focus-visible { display: block; }
+  .pin { position: absolute; left: 37px; top: 21px; z-index: 1; visibility: hidden; opacity: 0; width: 14px; height: 14px; border-radius: 50%; background: light-dark(rgb(0 0 0 / 0.28), rgb(255 255 255 / 0.28)); transition: opacity 0.1s ease-in-out, visibility 0.1s; box-shadow: inset 0 0 0 1px var(--surface); color: var(--surface); }
+  .pinned .pin { visibility: visible; opacity: 1; background: var(--accent); }
+  .cell:hover .pin, .pin:focus-visible { visibility: visible; opacity: 1; }
   .pin svg { display: block; }
   /* SiteSettingRow: a 32 px circle, then 17 + 16 px of text 8 px after it; rows 43 px apart. */
   .settings { margin-top: 15px; }
@@ -123,25 +123,31 @@
   .switch + .switch { margin-top: 10px; }
   .boost { position: relative; }
   .boost + .boost { margin-top: 10px; }
-  .boost:hover { opacity: 0.85; }
   .boost i { position: relative; }
   .brush { margin: 1px 0 0 1px; height: 14px; }
   .sparks { position: absolute; left: 7px; top: 7px; height: 18px; }
   .sparkle { position: absolute; left: 6px; top: 6.500px; }
   .new .sparkle { left: 15px; top: 7px; }
   .boost .text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .edit { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 36px; height: 33px; padding-left: 9px; rotate: none; color: var(--quiet); opacity: 0; }
+  .edit { position: absolute; right: 0; top: 4.5px; display: grid; place-items: center; width: 27px; height: 24px; border-radius: 6px; opacity: 0; }
+  .edit:hover { background: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.09)); }
   .edit :global(svg) { rotate: -90deg; }
   .boost:hover .edit, .edit:focus-visible { opacity: 1; }
-  .switch:hover { opacity: 0.85; }
-  .boost .switch:hover { opacity: 1; }
-  .switch i { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; color: var(--glyphOff); background: var(--inactive); }
+  .switch i { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; color: var(--glyphOff); background: var(--inactive); transition: scale 0.1s ease-out; }
+  /* [SiteControlCenterMotion.circleScale] The row doesn't dim. */
+  .switch:hover i, .boost:hover i { scale: 1.025; }
   .switch.on i { color: var(--glyphOn); background: var(--accent); }
   .switch > span { font-size: 14px; line-height: 17px; font-weight: 600; }
   .switch small { display: block; font-size: 13px; line-height: 16px; font-weight: 400; color: var(--quiet); }
-  hr { height: 1px; margin: 13px 0 12px; border: 0; background: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.1)); }
+  hr { height: 1px; margin: 13px 0 12px; border: 0; background: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.18)); }
   footer { display: flex; justify-content: space-between; }
   .secure { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: 8px; font-size: 14px; font-weight: 600; background: light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.04)); }
   .more { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.04)); }
+  .more:hover, button.secure:hover { scale: 1.02; }
+  .more:active, button.secure:active { scale: 0.975; transition: scale 0.1s ease-out; }
+  button.secure:hover { background: light-dark(rgb(10 10 10 / 0.05), rgb(255 255 255 / 0.08)); }
   .more:hover { background: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.08)); }
+  /* [footerPressedOpacity] */
+  .more:active { background: light-dark(rgb(0 0 0 / 0.17), rgb(255 255 255 / 0.13)); }
+  button.secure:active { background: light-dark(rgb(0 0 0 / 0.14), rgb(255 255 255 / 0.13)); }
 </style>

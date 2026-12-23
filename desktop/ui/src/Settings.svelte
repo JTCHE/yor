@@ -211,6 +211,7 @@
     {/if}
     {#if settings.shortcuts}
       <div class="body shortcuts">
+        <div class="basics">{t("Start with the basics")}<button onclick={() => send({ do: "perform", title: "essentialShortcuts" })}><Icon name="command" size={14} />{t("Learn the Essential Shortcuts")}</button></div>
         <div class="list">
           <label class="search"><Icon name="search" size={13} /><input bind:value={query} spellcheck="false" aria-label={t("Search shortcuts")} placeholder={t("Type a feature name or shortcut (like “Ctrl E”)")} /></label>
           <div class="scroll">
@@ -227,7 +228,7 @@
           </div>
         </div>
         <div class="detail">
-          <div class="caps">{#each big as cap}<span class={["cap", { dim: row && !row.keys.length && !holding }]}>{#if cap === "☺"}<Smiley plays={alive} />{:else}{cap}{/if}</span>{/each}</div>
+          <div class="caps">{#each big as cap}<span class={["cap", { long: cap.length > 2, dim: row && !row.keys.length && !holding }]}>{#if cap === "☺"}<Smiley plays={alive} />{:else}{cap}{/if}</span>{/each}</div>
           <h2 class={{ up: holding && !holding.length }}>{row?.name ?? t("Custom Shortcuts")}</h2>
           {#if row}
             {#if row.keys.length}
@@ -359,16 +360,19 @@
   select:disabled, input:disabled { opacity: 0.45; }
   input[type=checkbox]:checked { background: var(--accent); }
   input[type=checkbox]:checked::after { translate: 11px 0; }
-  .shortcuts { display: flex; gap: 16px; max-width: 684px; margin-inline: auto; overflow: hidden; }
+  .shortcuts { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 0 16px; max-width: 684px; margin-inline: auto; overflow: hidden; }
+  .basics { display: flex; align-items: center; gap: 8px; height: 36px; margin: 0 auto 30px; padding: 0 12px; border-radius: 6px; color: var(--dim); font-size: 13px; background: light-dark(rgb(0 0 0 / 0.14), rgb(255 255 255 / 0.14)); }
+  .basics button { display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 5.5px; font-weight: 500; color: #fff; background: var(--accent); }
+  .shortcuts .list, .shortcuts .detail { height: calc(100% - 66px); }
   .list { display: flex; flex-direction: column; flex: none; width: 340px; max-width: 60%; overflow: hidden; border-radius: 5.5px; background: light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.05)); box-shadow: inset 0 0 0 1px var(--line); }
-  .search { display: flex; align-items: center; gap: 8px; flex: none; height: 46px; padding: 0 14px; color: var(--dim); background: light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.08)); }
+  .search { display: flex; align-items: center; gap: 8px; flex: none; height: 46px; padding: 0 14px; color: var(--dim); background: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.08)); }
   .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: light-dark(#000, #fff); font: 13px var(--font); user-select: text; }
   .scroll { overflow-y: auto; }
   .scroll h3 { margin: 0; padding: 0 16px; font-size: 13px; line-height: 28px; font-weight: 600; color: var(--dim); }
   .scroll h3:first-child { margin-bottom: 10px; border-bottom: 1px solid var(--line); }
   .scroll h3:not(:first-child) { margin-top: 20px; }
   .line { position: relative; isolation: isolate; display: flex; align-items: center; height: 48px; padding-right: 24px; }
-  .line + .line::before { content: ""; position: absolute; top: 0; left: 14px; right: 14px; height: 1px; background: var(--line); }
+  .line + .line::before { content: ""; position: absolute; top: 0; left: 24px; right: 24px; height: 1px; background: var(--line); }
   .line.chosen::after { content: ""; position: absolute; z-index: -1; inset: 4px 8px; border-radius: 8px; background: var(--accent); opacity: 0.09; }
   .line.chosen.shared::after { opacity: 0.175; }
   .command { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; height: 100%; padding: 0 8px 0 24px; text-align: left; }
@@ -379,7 +383,10 @@
   .chip.on { color: var(--accent); background: rgb(255 255 255 / 0.8); box-shadow: inset 0 0 0 1px var(--accent); outline: 0; }
   .detail { display: flex; flex-direction: column; align-items: flex-start; flex: 1; min-width: 0; }
   .caps { display: flex; flex-wrap: wrap; gap: 6px; }
-  .cap { display: grid; place-items: center; min-width: 48px; height: 48px; padding: 0 8px 4px; border-radius: 11px; color: var(--accent); font-size: 15px; font-weight: 700; background: linear-gradient(#fff, #e9eefb); box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--accent) 45%, #fff), inset 0 -7px 0 color-mix(in srgb, var(--accent) 45%, #fff); }
+  /* [ShortcutKeyCap, ShortcutKeyCapColors] The accent's rim, and a cap from it 85 to 67 % of the way to white. */
+  .cap { position: relative; isolation: isolate; box-sizing: border-box; display: grid; place-items: center; min-width: 64px; height: 64px; padding: 0 10px 4px; border-radius: 12px; color: var(--accent); font-size: 30px; font-weight: 700; background: var(--accent); }
+  .cap::before { content: ""; position: absolute; z-index: -1; inset: 4px 4px 8px; border-radius: 9px; background: linear-gradient(color-mix(in srgb, #fff 85%, var(--accent)), color-mix(in srgb, #fff 67%, var(--accent))); }
+  .long { font-size: 20px; }
   .dim { opacity: 0.4; }
   h2 { margin: 22px 0 0; font-size: 14px; font-weight: 600; }
   h2.up { margin-top: 10px; }
