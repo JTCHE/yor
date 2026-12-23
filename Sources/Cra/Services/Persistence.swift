@@ -160,6 +160,8 @@ final class JSONStore<T: Codable>: @unchecked Sendable {
     private var pendingDue: DispatchTime?
     /// Delay of the waiting `pending` save so only a longer delay keeps an earlier deadline. Read and set under `lock`.
     private var pendingDelay: TimeInterval?
+    /// When the first change `pending` holds came. Read and set under `lock`.
+    private var pendingSince: DispatchTime?
     /// What this store last wrote and the file it left, so the same bytes are not written again. On `persistenceQueue`.
     private(set) var written: WrittenFile?
     private let encoder: JSONEncoder
@@ -187,19 +189,36 @@ final class JSONStore<T: Codable>: @unchecked Sendable {
         pending = nil
         pendingDue = nil
         pendingDelay = nil
+        pendingSince = nil
         lock.unlock()
         old?.work.cancel()
     }
 
     func load(or fallback: () -> T) -> T {
-        guard let data = try? Data(contentsOf: url) else { return fallback() }
-        do { return try Perf.time(.jsonLoad) { try decoder.decode(T.self, from: data) } } catch {
-            // Corrupt file: keep it aside for forensics and start fresh.
+        guard FileManager.default.fileExists(atPath: url.path) else { return fallback() }
+        do { return try read(url) } catch {
+            // Kept aside: a computer that lost power can leave it empty or cut short.
             CraLog.fault("\(url.lastPathComponent) unreadable, set aside as .corrupt: \(error)")
-            try? FileManager.default.moveItem(at: url, to: url.appendingPathExtension("corrupt"))
-            return fallback()
+            let aside = url.appendingPathExtension("corrupt")
+            try? FileManager.default.removeItem(at: aside)
+            try? FileManager.default.moveItem(at: url, to: aside)
+            // The version before it, a save older, is better than nothing.
+            guard let before = try? read(url.appendingPathExtension("bak")) else { return fallback() }
+            CraLog.note("\(url.lastPathComponent) read from its .bak")
+            // Back in place: the next save would otherwise be the only good copy.
+            try? FileManager.default.copyItem(at: url.appendingPathExtension("bak"), to: url)
+            return before
         }
     }
+
+    private func read(_ file: URL) throws -> T {
+        let data = try Data(contentsOf: file)
+        return try Perf.time(.jsonLoad) { try decoder.decode(T.self, from: data) }
+    }
+
+    /// A save starts its delay over at each change, but no change waits longer than this: a page whose title ticks every
+    /// second would keep the sidebar from ever being written.
+    static var longestWait: TimeInterval { 10 }
 
     func save(_ value: T, delay: TimeInterval = 0.4) {
         schedule(on: persistenceQueue, delay: delay) { .eager(work: $0, value: value) }
@@ -208,8 +227,8 @@ final class JSONStore<T: Codable>: @unchecked Sendable {
     /// Defers building the snapshot until the debounce timer fires (or `flush()`), so rapid
     /// updates never allocate throwaway snapshots on the caller's thread. Runs `make` on the main queue and
     /// encodes/writes on `persistenceQueue`. A snapshot whose owner is gone skips the write.
-    func save(delay: TimeInterval = 0.4, make: @escaping () -> T?) {
-        schedule(on: .main, delay: delay) { .lazy(work: $0, make: make) }
+    func save(delay: TimeInterval = 0.4, atMost: TimeInterval = longestWait, make: @escaping () -> T?) {
+        schedule(on: .main, delay: delay, atMost: atMost) { .lazy(work: $0, make: make) }
     }
 
     /// For a big file that changes at every page or tab switch: the first change starts the wait and the later ones join
@@ -224,15 +243,15 @@ final class JSONStore<T: Codable>: @unchecked Sendable {
         let left = due.map { max(0, Double(Int64(bitPattern: $0.uptimeNanoseconds &- DispatchTime.now().uptimeNanoseconds)) / 1e9) }
         // A waiting lazy save builds its snapshot when it fires, this change included.
         if waits, let left, left <= window { return }
-        schedule(on: .main, delay: min(window, left ?? window), keepEarlierDue: true) { .lazy(work: $0, make: make) }
+        schedule(on: .main, delay: min(window, left ?? window), keepEarlierDue: true, atMost: .infinity) { .lazy(work: $0, make: make) }
     }
 
     /// Eager variant of `saveWithin(_:make:)`: updates the pending payload without pushing back an earlier deadline.
     func saveWithin(_ window: TimeInterval, _ value: T) {
-        schedule(on: persistenceQueue, delay: window, keepEarlierDue: true) { .eager(work: $0, value: value) }
+        schedule(on: persistenceQueue, delay: window, keepEarlierDue: true, atMost: .infinity) { .eager(work: $0, value: value) }
     }
 
-    private func schedule(on queue: DispatchQueue, delay: TimeInterval, keepEarlierDue: Bool = false,
+    private func schedule(on queue: DispatchQueue, delay: TimeInterval, keepEarlierDue: Bool = false, atMost: TimeInterval = longestWait,
                           snapshot: (DispatchWorkItem) -> Pending) {
         // Only pending owns the snapshot. A cancelled timer can stay queued until its deadline.
         weak var scheduled: DispatchWorkItem?
@@ -246,6 +265,7 @@ final class JSONStore<T: Codable>: @unchecked Sendable {
             self.pending = nil
             self.pendingDue = nil
             self.pendingDelay = nil
+            self.pendingSince = nil
             self.lock.unlock()
             switch current {
             case .eager(_, let value):
@@ -256,10 +276,10 @@ final class JSONStore<T: Codable>: @unchecked Sendable {
             }
         }
         scheduled = item
-        let requested = DispatchTime.now() + delay
+        let now = DispatchTime.now(), requested = now + delay
         lock.lock()
-        let old = pending
-        let due: DispatchTime
+        let old = pending, since = pendingSince ?? now
+        var due: DispatchTime
         let effectiveDelay: TimeInterval
         // Keep the earlier deadline only when asking for a longer delay (or joining a window) so short bursts still coalesce.
         if let oldDue = pendingDue, let oldDelay = pendingDelay,
@@ -270,8 +290,10 @@ final class JSONStore<T: Codable>: @unchecked Sendable {
             due = requested
             effectiveDelay = delay
         }
+        if atMost.isFinite { due = min(due, max(now, since + atMost)) }
         pending = snapshot(item)
         pendingDue = due
+        pendingSince = since
         pendingDelay = effectiveDelay
         lock.unlock()
         old?.work.cancel()
@@ -306,6 +328,7 @@ final class JSONStore<T: Codable>: @unchecked Sendable {
         pending = nil
         pendingDue = nil
         pendingDelay = nil
+        pendingSince = nil
         lock.unlock()
         current.work.cancel()
         let value: T
@@ -328,6 +351,7 @@ final class JSONStore<T: Codable>: @unchecked Sendable {
         pending = nil
         pendingDue = nil
         pendingDelay = nil
+        pendingSince = nil
         lock.unlock()
         current.work.cancel()
         let value: T
@@ -355,6 +379,7 @@ final class JSONStore<T: Codable>: @unchecked Sendable {
         pending = nil
         pendingDue = nil
         pendingDelay = nil
+        pendingSince = nil
         lock.unlock()
         current?.work.cancel()
         let value: T?

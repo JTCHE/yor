@@ -1087,8 +1087,13 @@ describe("the window", () => {
     tab("Shortcuts");
     const line = [...document.querySelectorAll<HTMLElement>(".line")].find((e) => e.textContent!.includes("Pin Tab"))!, caps = () => [...document.querySelectorAll(".caps .cap")].map((e) => e.textContent);
     expect([caps()[0], !!document.querySelector(".caps .face")]).toEqual(["Ctrl", true]);
+    [...document.querySelectorAll("button")].find((b) => b.textContent === "Learn the Essential Shortcuts")!.click();
+    expect(sent.at(-1)).toEqual({ do: "perform", title: "essentialShortcuts" });
+    const more = (title: string) => [...document.querySelectorAll<HTMLButtonElement>(".ends [role=menuitem]")].find((b) => b.textContent === title)!;
+    expect(more("Remove Shortcut").disabled).toBe(true);
     line.querySelector<HTMLElement>(".command")!.click();
     flushSync();
+    expect(document.querySelector(".detail p")!.textContent).toBe("Pin Tab.");
     const record = line.querySelector<HTMLElement>(".chip")!, up = (key: string, init: KeyboardEventInit = {}) => { record.dispatchEvent(new KeyboardEvent("keyup", { key, bubbles: true, cancelable: true, ...init })); flushSync(); };
     expect([caps(), record.textContent, record.classList.contains("on")]).toEqual([["Ctrl", "D"], "Ctrl+D", false]);
     record.click();
@@ -1108,6 +1113,11 @@ describe("the window", () => {
     flushSync();
     press("t", 84, { ctrlKey: true }, record);
     expect(sent.at(-1)).toEqual({ do: "setShortcut", title: "pinTab", n: 84, x: 1 });
+    more("Extension Shortcuts…").click();
+    expect(sent.at(-1)).toEqual({ do: "setSetting", title: "extensionShortcuts", url: "" });
+    more("Remove Shortcut").click();
+    flushSync();
+    expect([sent.at(-1), more("Remove Shortcut").disabled]).toEqual([{ do: "setShortcut", title: "pinTab" }, true]);
     expect(document.querySelector(".bar")).toBeNull();
     press("Escape", 27, {}, document.querySelector("[role=dialog]")!);
     expect(document.querySelector("[role=dialog]")).toBeNull();

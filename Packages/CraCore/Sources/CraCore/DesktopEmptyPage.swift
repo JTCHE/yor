@@ -13,10 +13,10 @@ public enum DesktopEmptyPage {
     }
 
     /// "true" once the page shows something. A page of frames draws in them, a file of another kind has a viewer of its own, and one out
-    /// of sight draws nothing until it is seen.
+    /// of sight draws nothing until it is seen. Still on about:blank, nothing came: the load was stopped, or had no page to give.
     public static let drawn = """
         document.contentType!=='text/html'||document.visibilityState!=='visible'||performance.getEntriesByName('first-contentful-paint').length>0\
-        ||[...document.querySelectorAll('iframe,frame,embed,object,video')].some(e=>{const r=e.getBoundingClientRect();return r.width>200&&r.height>150})
+        ||[...document.querySelectorAll('iframe,frame,embed,object,video')].some(e=>{const r=e.getBoundingClientRect();return r.width>200&&r.height>150})||location.href==='about:blank'
         """
 
     /// After an answer (nil: none came), `waited` seconds after the load ended.

@@ -1728,6 +1728,23 @@ void CraView::RunOrder(const std::string& json) {
     if (content::WebContents* typed = run->FindInt("n") == 1 ? web_contents() : TypedIn()) {
       typed->Paste();
     }
+  } else if (*verb == "editPage" && text) {
+    // The Edit menu's: the menu had the keyboard, so the page has it back first.
+    static constexpr auto kEdits = base::MakeFixedFlatMap<std::string_view, void (content::WebContents::*)()>({
+        {"copy", &content::WebContents::Copy},
+        {"cut", &content::WebContents::Cut},
+        {"delete", &content::WebContents::Delete},
+        {"paste", &content::WebContents::Paste},
+        {"pasteAndMatchStyle", &content::WebContents::PasteAndMatchStyle},
+        {"redo", &content::WebContents::Redo},
+        {"selectAll", &content::WebContents::SelectAll},
+        {"undo", &content::WebContents::Undo},
+    });
+    content::WebContents* page = run->FindInt("n") == 1 ? web_contents() : Shown();
+    if (const auto edit = kEdits.find(*text); page && edit != kEdits.end()) {
+      page->Focus();
+      (page->*edit->second)();
+    }
   } else if (*verb == "fillScreen") {
     // Once Chrome has shown the window.
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce(
@@ -2604,6 +2621,24 @@ void CraView::OnFocusChangedInPage(const content::FocusedNodeDetails& details) {
     RequestFocus();
     web_contents()->Focus();
   }
+}
+
+void CraView::PrimaryMainFrameRenderProcessGone(base::TerminationStatus status) {
+  if (closing_ || browser_shutdown::HasShutdownStarted() || !returns_.Again(base::TimeTicks::Now().since_origin().InSecondsF())) {
+    return;
+  }
+  LOG(ERROR) << "the interface's process ended (" << EndedAs(status) << "): it loads again";
+  // What was open over the page went with it.
+  SetNotice({});
+  SetOverlay(false);
+  // Not from within the news of it.
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce(
+                                                                          [](base::WeakPtr<CraView> self) {
+                                                                            if (self && !self->closing_) {
+                                                                              self->web_contents()->GetController().Reload(content::ReloadType::NORMAL, false);
+                                                                            }
+                                                                          },
+                                                                          weak_factory_.GetWeakPtr()));
 }
 
 void CraView::CloseGone() {

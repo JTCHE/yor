@@ -9,10 +9,12 @@
   import { folderSuggestions, found, more, search, suggestions, titleOf, type Scope } from "./symbols";
   import { all as everyEmoji, catalog as emoji, isShown, search as searchEmoji, tones } from "./emoji";
 
-  let { id, icon, kind, group, x, y, up, send, close }: { id: string; icon: IconOf; kind: "space" | "split" | "folder" | "tab"; /** A group's on cards, and what it shows [GroupLookPicker]. */ group?: "logo" | "folder" | "picked"; /** Where its arrow points. */ x: number; y: number; up: boolean; send: (c: Command) => void; close: () => void } = $props();
+  let { id, icon, kind, group, replaces, x, y, up, send, close }: { id: string; icon: IconOf; kind: "space" | "split" | "folder" | "tab"; /** A group's on cards, and what it shows [GroupLookPicker]. */ group?: "logo" | "folder" | "picked"; /** A folder's with More folder icons, and whether its icon takes its place [FolderIconPlacePicker]. */ replaces?: boolean; /** Where its arrow points. */ x: number; y: number; up: boolean; send: (c: Command) => void; close: () => void } = $props();
   const first = (() => icon)();
-  let tab = $state((() => kind)() === "folder" ? 1 : first.image ? 2 : first.symbol ? 1 : 0);
+  const plain = $derived(kind === "folder" && replaces === undefined);
+  let tab = $state((() => plain)() ? 1 : first.image ? 2 : first.symbol ? 1 : 0);
   const offered = (() => kind)() === "folder" ? folderSuggestions : suggestions;
+  const pictures = $derived(kind !== "split" && kind !== "folder");
   let query = $state(""), symbolQuery = $state("");
   let all = $state.raw<More>();
   let scope = $state<Scope>("suggested");
@@ -42,6 +44,7 @@
   }
   function pick(icon: Partial<IconOf>) {
     if (kind === "tab") { pickForTab(icon); return; }
+    if (kind === "folder" && icon.emoji) icon = { symbol: `emoji:${icon.emoji}` };
      send({ do: "setIcon", id, ...(icon.emoji ? { emoji: icon.emoji } : {}), ...(icon.symbol ? { title: icon.symbol } : {}), ...(icon.image ? { path: icon.image, on: icon.tinted } : {}) }); close(); }
   async function take(file?: File) {
     if (!file) return;
@@ -71,10 +74,10 @@
 
 <svelte:window onkeydowncapture={key} />
 <div class="veil" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) close(); }}>
-  <div class={["popover", { up, group }]} role="dialog" aria-label={t("Space icon")} style:left="{LEFT}px" style:top={up ? undefined : `${y + 11}px`} style:bottom={up ? `${innerHeight - y + 11}px` : undefined} style:--arrow="{x - LEFT}px">
+  <div class={["popover", { up, group: group || replaces !== undefined }]} role="dialog" aria-label={t("Space icon")} style:left="{LEFT}px" style:top={up ? undefined : `${y + 11}px`} style:bottom={up ? `${innerHeight - y + 11}px` : undefined} style:--arrow="{x - LEFT}px">
     <div class="top">
-      {#if kind === "folder"}<b>{t("Icon")}</b>{:else}<div class="tabs" role="radiogroup" aria-label={t("Kind")} style:width={kind !== "split" ? "160px" : "108px"}>
-        {#each kind !== "split" ? [t("Emoji"), t("Icon"), t("Image")] : [t("Emoji"), t("Icon")] as name, i (name)}<button role="radio" aria-checked={tab === i} onclick={() => (tab = i)}>{name}</button>{/each}
+      {#if plain}<b>{t("Icon")}</b>{:else}<div class="tabs" role="radiogroup" aria-label={t("Kind")} style:width={pictures ? "160px" : "108px"}>
+        {#each pictures ? [t("Emoji"), t("Icon"), t("Image")] : [t("Emoji"), t("Icon")] as name, i (name)}<button role="radio" aria-checked={tab === i} onclick={() => (tab = i)}>{name}</button>{/each}
       </div>{/if}
       {#if kind !== "folder" || icon.symbol || icon.emoji}<button class="bin" title={t("Remove Icon")} aria-label={t("Remove Icon")} onclick={() => pick({})}><Icon name="trash" size={16} /></button>{/if}
     </div>
@@ -111,6 +114,9 @@
     {/if}
     {#if group}<div class="look"><div class="tabs" role="radiogroup" aria-label={t("Icon")}>
       {#each [["logo", t("Tab's Logo")], ["folder", t("Folder")]] as [look, name] (look)}<button role="radio" aria-checked={group === look} onclick={() => { send({ do: "setIcon", id, title: look }); close(); }}>{name}</button>{/each}
+    </div></div>
+    {:else if replaces !== undefined}<div class="look"><div class="tabs" role="radiogroup" aria-label={t("Icon")}>
+      {#each [[false, t("Inside Folder")], [true, t("Replace Folder")]] as const as [on, name] (name)}<button role="radio" aria-checked={replaces === on} onclick={() => send({ do: "tintIcon", id, on })}>{name}</button>{/each}
     </div></div>{/if}
   </div>
   {#if strip}<div class="tones" role="group" aria-label={everyEmoji.find(([e]) => e === strip!.of)?.[1]} style:left="{Math.max(8, Math.min(strip.x - 99, innerWidth - 206))}px" style:top="{strip.y + 8}px" style:--arrow="{strip.x - Math.max(8, Math.min(strip.x - 99, innerWidth - 206))}px">

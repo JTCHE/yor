@@ -79,7 +79,7 @@
     {#if dialog.address}
       <label style:margin-top="{input}px"><span>{dialog.address.labels[0]}</span><input bind:value={text} placeholder={dialog.address.hints[0]} spellcheck="false" autocomplete="off" {@attach dialog.address.value ? focus : () => {}} /></label>
       <label style:margin-top="8px"><span>{dialog.address.labels[1]}</span><input bind:value={address} placeholder={dialog.address.hints[1]} spellcheck="false" autocomplete="off" {@attach dialog.address.value ? () => {} : focus} /></label>
-    {:else if named}<input bind:value={text} aria-label={dialog.title} placeholder={dialog.placeholder} style:margin-top="{input}px" spellcheck="false" autocomplete="off" {@attach focus} />{/if}
+    {:else if named}<input type={dialog.secret ? "password" : null} bind:value={text} aria-label={dialog.title} placeholder={dialog.placeholder} style:margin-top="{input}px" spellcheck="false" autocomplete="off" {@attach focus} />{/if}
     <footer style:margin="{buttons}px {-dialog.outset}px 0">{@render row(true)}<i></i>{@render row(false)}</footer>
   </div>
 </div>
@@ -115,7 +115,7 @@
   li { position: relative; margin-top: 4px; padding-left: 17px; overflow-wrap: anywhere; }
   li::before { content: "•"; position: absolute; left: 7px; }
   small { display: block; margin-top: 2px; font-size: 12px; line-height: 15px; }
-  input:not([type]) { box-sizing: border-box; width: 100%; height: 37px; padding: 0 12px; border: 1px solid var(--fieldEdge); border-radius: 6px; outline: 0; font: 14px var(--font); color: var(--fieldText); background: var(--fieldFill); user-select: text; }
+  input:not([type="checkbox"]) { box-sizing: border-box; width: 100%; height: 37px; padding: 0 12px; border: 1px solid var(--fieldEdge); border-radius: 6px; outline: 0; font: 14px var(--font); color: var(--fieldText); background: var(--fieldFill); user-select: text; }
   /* DialogInputContainer: its text at 0.45. */
   input::placeholder { color: color-mix(in srgb, var(--fieldText) 45%, transparent); opacity: 1; }
   label span { flex: none; width: 56px; text-align: right; }

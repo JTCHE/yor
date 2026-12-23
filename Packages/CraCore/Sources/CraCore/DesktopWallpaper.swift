@@ -11,15 +11,20 @@ public enum DesktopWallpaper {
     /// Windows' own copy of the picture, a JPEG or PNG whatever it was made from.
     public static func windows(appData: String) -> String { appData + #"\Microsoft\Windows\Themes\TranscodedWallpaper"# }
 
-    public enum Source: Equatable, Sendable { case plasma, settings(schema: String, dark: String?), xfce }
+    public enum Source: Equatable, Sendable { case plasma, settings(schema: String, key: String = "picture-uri", dark: String? = nil), xfce, lxqt, lxde, cosmic }
     /// Who keeps it, by XDG_CURRENT_DESKTOP.
     public static func source(desktop: String) -> Source? {
         for name in desktop.lowercased().split(separator: ":") {
             switch name {
             case "kde": return .plasma
             case "gnome", "unity", "budgie", "pantheon": return .settings(schema: "org.gnome.desktop.background", dark: "picture-uri-dark")
-            case "x-cinnamon", "cinnamon": return .settings(schema: "org.cinnamon.desktop.background", dark: nil)
+            case "x-cinnamon", "cinnamon": return .settings(schema: "org.cinnamon.desktop.background")
+            case "mate", "ukui": return .settings(schema: "org.mate.background", key: "picture-filename")
+            case "deepin", "dde": return .settings(schema: "com.deepin.wrap.gnome.desktop.background")
             case "xfce": return .xfce
+            case "lxqt": return .lxqt
+            case "lxde": return .lxde
+            case "cosmic": return .cosmic
             default: continue
             }
         }
@@ -59,6 +64,26 @@ public enum DesktopWallpaper {
         xml.components(separatedBy: "name=\"last-image\"").dropFirst().lazy.compactMap { rest in
             rest.components(separatedBy: "value=\"").dropFirst().first?.components(separatedBy: "\"").first.flatMap(path)
         }.first
+    }
+
+    /// PCManFM draws LXQt's desktop (`pcmanfm-qt/lxqt/settings.conf`) and LXDE's (`pcmanfm/LXDE/desktop-items-0.conf`), each under a
+    /// spelling of its own; a mode with no picture keeps the last one's name.
+    public static func pcmanfm(_ config: String) -> String? {
+        var values: [String: String] = [:]
+        for line in config.split(whereSeparator: \.isNewline) {
+            let parts = line.split(separator: "=", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+            if parts.count == 2, values[parts[0].lowercased()] == nil { values[parts[0].lowercased()] = parts[1] }
+        }
+        let mode = (values["wallpapermode"] ?? values["wallpaper_mode"] ?? "").lowercased()
+        return ["none", "color"].contains(mode) ? nil : values["wallpaper"].flatMap(path)
+    }
+
+    /// COSMIC's `com.system76.CosmicBackground/v1/all`, in RON: `source: Path("/usr/share/…")`, a colour in its place without one.
+    public static func cosmic(_ config: String) -> String? {
+        config.components(separatedBy: "source:").dropFirst().first.flatMap { rest in
+            let parts = rest.components(separatedBy: "\"")
+            return parts.count > 1 && parts[0].trimmingCharacters(in: .whitespacesAndNewlines) == "Path(" ? path(parts[1]) : nil
+        }
     }
 
     public static func isShown(_ path: String) -> Bool { path.hasSuffix("TranscodedWallpaper") || kinds.contains((path as NSString).pathExtension.lowercased()) }

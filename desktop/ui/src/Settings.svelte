@@ -152,8 +152,9 @@
             <div class={["about", { lit: lit === r.id }]} data-row={r.id}><img src={mark} alt="" width="48" height="48" />
               <span><button title={r.button} aria-label="{r.title}: {r.button}" onclick={() => send({ do: "setSetting", title: r.id, url: "" })}>{r.title}</button><span>{r.detail}</span><small>{r.note}</small></span></div>
           {:else}
-          <svelte:element this={r.button || r.buttons || r.lines || r.ticks || r.note !== undefined ? "div" : "label"} class={["setting", { lit: lit === r.id }]} data-row={r.id}>
+          <svelte:element this={r.button || r.buttons || r.key || r.lines || r.ticks || r.note !== undefined ? "div" : "label"} class={["setting", { lit: lit === r.id }]} data-row={r.id}>
             <span><b class={{ dim: r.note !== undefined, failed: r.failed }}>{r.title}</b>{#if r.detail}<small>{r.detail}</small>{/if}</span>
+            {#if r.key}<button class="plain key" aria-label={r.key.title} title={r.key.title} aria-pressed={r.key.on} onclick={() => send({ do: "setSetting", title: r.key!.value, url: "" })}><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width={r.key.on ? 2.2 : 1.3} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="4.800" cy="8" r="2.900" /><path d="M7.700 8h6.600v2.700M11.400 8v2.200" /></svg></button>{/if}
             {#if r.button}<button class="plain" aria-label="{r.title}: {r.button}" disabled={r.busy} onclick={() => send({ do: "setSetting", title: r.id, url: "" })}>{r.button}</button>
             {:else if r.buttons}{#each r.buttons as b (b.value)}<button class="plain" aria-label="{r.title}: {b.title}" disabled={r.busy} onclick={() => send({ do: "setSetting", title: b.value, url: "" })}>{b.title}</button>{/each}
             {:else if r.note !== undefined}<em>{r.note}</em>
@@ -217,7 +218,9 @@
       </nav>
     {/if}
     {#if settings.shortcuts}
-      <div class="body shortcuts">
+      <div class="body keyed">
+      <div class="basics"><span>{t("Start with the basics")}</span><button onclick={() => send({ do: "perform", title: "essentialShortcuts" })}>{t("Learn the Essential Shortcuts")}</button></div>
+      <div class="shortcuts">
         <div class="list">
           {#if settings.pinShortcuts}<div class="which" role="radiogroup" aria-label={t("Shortcut Type")}>
             <button role="radio" aria-checked={!ofTabs} onclick={() => list(false)}>{t("Commands")}</button><button role="radio" aria-checked={ofTabs} onclick={() => list(true)}>{t("Pinned Tabs & Favorites")}</button>
@@ -254,6 +257,7 @@
             {#if pin?.detail}<p>{pin.detail}</p>{/if}
             <p>{!pin ? t("Choose a pinned tab or favorite to switch to it from any space in Cra.") : pin.gone ? t("This shortcut is inactive. Restore the original pin or remove its shortcut to reuse these keys.") : t("Jump to this tab from any space. Record a shortcut with Ctrl.")}</p>
           {:else if row}
+            <p>{row.detail}</p>
             {#if row.keys.length}
               <hr />
               <select aria-label={t("Priority")} value={row.priority} onchange={(e) => send({ do: "setShortcutPriority", title: row.id, url: e.currentTarget.value })}>
@@ -264,10 +268,20 @@
           {:else}<p>{t("Change shortcuts for your favorite actions, and even choose whether Cra or a website takes priority.")}</p>{/if}
           {#if note}<p class="note" role="alert">{note}</p>{/if}
           <span class="fill"></span>
-          {#if ofTabs}{#if pin?.keys.length}<button class="plain" onclick={() => send({ do: "resetShortcut", title: pin.id })}>{t("Remove Shortcut")}</button>{/if}
-          {:else if row}<button class="plain" disabled={!row.custom} onclick={() => send({ do: "resetShortcut", title: row.id })}>{t("Reset Shortcut to Default")}</button>
-          {:else}<button class="plain" disabled={!settings.shortcuts.some((s) => s.custom)} onclick={() => send({ do: "resetShortcuts" })}>{t("Reset All Shortcuts")}</button>{/if}
+          <span class="ends">
+            {#if ofTabs}{#if pin?.keys.length}<button class="plain" onclick={() => send({ do: "resetShortcut", title: pin.id })}>{t("Remove Shortcut")}</button>{/if}
+            {:else if row}<button class="plain" disabled={!row.custom} onclick={() => send({ do: "resetShortcut", title: row.id })}>{t("Reset Shortcut to Default")}</button>
+            {:else}<button class="plain" disabled={!settings.shortcuts.some((s) => s.custom)} onclick={() => send({ do: "resetShortcuts" })}>{t("Reset All Shortcuts")}</button>{/if}
+            <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+            <details class="ticks" onfocusout={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) e.currentTarget.open = false; }} onkeydown={(e) => { if (e.key === "Escape" && e.currentTarget.open) { e.preventDefault(); e.currentTarget.open = false; e.currentTarget.querySelector("summary")!.focus(); } }}
+              onclick={(e) => { if ((e.target as HTMLElement).closest("[role=menuitem]")) e.currentTarget.open = false; }}>
+              <summary class="dots" aria-label={t("More")}><Icon name="more" size={13} line={1.6} /></summary>
+              <div role="menu"><button role="menuitem" disabled={!row?.keys.length} onclick={() => send({ do: "setShortcut", title: row!.id })}>{t("Remove Shortcut")}</button><hr />
+                <button role="menuitem" onclick={() => send({ do: "resetShortcuts" })}>{t("Reset All Shortcuts")}</button><button role="menuitem" onclick={() => send({ do: "setSetting", title: "extensionShortcuts", url: "" })}>{t("Extension Shortcuts…")}</button></div>
+            </details>
+          </span>
         </div>
+      </div>
       </div>
     {:else if settings.extensions}
       <Extensions list={settings.extensions} plugins={settings.plugins} {send} {cards} />
@@ -385,7 +399,17 @@
   select:disabled, input:disabled { opacity: 0.45; }
   input[type=checkbox]:checked { background: var(--accent); }
   input[type=checkbox]:checked::after { translate: 11px 0; }
-  .shortcuts { display: flex; gap: 16px; max-width: 684px; margin-inline: auto; overflow: hidden; }
+  .keyed { display: flex; flex-direction: column; gap: 30px; overflow: hidden; }
+  /* ShortcutsPane.basics. */
+  .basics { display: flex; align-items: center; gap: 8px; flex: none; align-self: center; height: 36px; padding: 0 12px; border-radius: 6px; color: var(--dim); font-size: 13px; background: light-dark(rgb(0 0 0 / 0.14), rgb(255 255 255 / 0.14)); }
+  .basics button { height: 24px; padding: 0 10px; border-radius: 5.5px; color: #fff; font-weight: 500; background: var(--accent); }
+  .shortcuts { display: flex; flex: 1; gap: 16px; width: 100%; max-width: 684px; min-height: 0; margin-inline: auto; }
+  .ends { display: flex; align-items: center; gap: 6px; }
+  .ends .dots { display: grid; place-items: center; box-sizing: border-box; width: 24px; height: 24px; padding: 0; border-radius: 50%; background: light-dark(rgb(0 0 0 / 0.14), rgb(255 255 255 / 0.14)); box-shadow: none; }
+  .ends .dots::after { content: none; }
+  .ends .ticks [role=menu] { top: auto; bottom: calc(100% + 4px); }
+  .ends .ticks [role=menu] button { padding-left: 9px; white-space: nowrap; }
+  .ends .ticks [role=menu] button:disabled { opacity: 0.4; background: none; color: inherit; }
   .list { display: flex; flex-direction: column; flex: none; width: 340px; max-width: 60%; overflow: hidden; border-radius: 5.5px; background: light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.05)); box-shadow: inset 0 0 0 1px var(--line); }
   .search { display: flex; align-items: center; gap: 8px; flex: none; height: 46px; padding: 0 14px; color: var(--dim); background: light-dark(rgb(0 0 0 / 0.07), rgb(255 255 255 / 0.08)); }
   .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: light-dark(#000, #fff); font: 13px var(--font); user-select: text; }
@@ -431,5 +455,6 @@
   .setting .field { box-sizing: border-box; width: 200px; height: 24px; padding: 0 7px; border: 0; border-radius: 5.5px; outline: 0; font: 13px var(--font); color: inherit; background: light-dark(#fff, rgb(255 255 255 / 0.08)); box-shadow: inset 0 0 0 1px var(--line); user-select: text; }
   .setting .field:focus { box-shadow: inset 0 0 0 1px var(--line), 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent); }
   .more { margin: -6px 0 20px; }
+  .key { display: grid; place-items: center; width: 28px; padding: 0; }
   .plain:disabled { opacity: 0.45; }
 </style>

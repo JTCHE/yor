@@ -435,5 +435,21 @@
 			<string>Nouveau dossier avec %lld éléments</string>
 		</dict>
 	</dict>
+	<key>New Header with %lld Items</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@count@</string>
+		<key>count</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Nouvel en-tête avec %lld élément</string>
+			<key>other</key>
+			<string>Nouvel en-tête avec %lld éléments</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

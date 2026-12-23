@@ -176,4 +176,23 @@ desktop/shell/Shell+Agents.swift	Yor	the app's name
 desktop/shell/Shell+Agents.swift	its window	a log line
 desktop/shell/Shell+Agents.swift	Default	a profile's folder
 desktop/shell/Shell+Dialog.swift	Ctrl+Z	a key, as its keyboard has it
-Packages/CraCore/Sources/CraCore/DesktopTiling.swift	*	what window managers are told, and the names of their sockets
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	SWAYSOCK	a variable of Sway's
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	for_window [app_id=\"^yor-(little|picture|settings)$\"] floating enable, border none	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	for_window [app_id=\"^yor-picture$\"] sticky enable	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	eval hl.window_rule({match={class='^yor-(little|picture|settings)$'},float=true})	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	eval hl.window_rule({match={class='^yor-picture$'},pin=true,no_initial_focus=true})	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	keyword windowrulev2 float,class:^(yor-little|yor-picture|yor-settings)$	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	keyword windowrulev2 pin,class:^(yor-picture)$	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	keyword windowrulev2 noinitialfocus,class:^(yor-picture)$	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	keyword windowrule match:class ^(yor-little|yor-picture|yor-settings)$, float on	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	keyword windowrule match:class ^(yor-picture)$, pin on	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	keyword windowrule match:class ^(yor-picture)$, no_initial_focus on	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	[con_id=%@] floating enable, border none%@	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	, sticky enable	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	[con_id=%@] resize set width %@ px height %@ px, move absolute position %@ px %@ px	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	dispatch hl.dsp.window.float({action='on',%@})	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	dispatch setfloating address:%@	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	dispatch hl.dsp.window.resize({x=%@,y=%@,%@})	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	dispatch resizewindowpixel exact %@ %@,address:%@	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	dispatch hl.dsp.window.move({x=%@,y=%@,%@})	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	dispatch movewindowpixel exact %@ %@,address:%@	an order to the desktop

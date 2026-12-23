@@ -127,7 +127,7 @@ check("every name Chromium looks up", not wrong)
 for each in wrong[:5]:
     print("  ", each)
 entry = registry().get(UNINSTALL.lower(), {})
-check("in Settings > Apps", entry.get("DisplayName") == "Yor" and entry.get("DisplayVersion") == "1.0.0" and entry.get("Publisher") == "The Yor Authors"
+check("in Settings > Apps", entry.get("DisplayName") == "Yor" and entry.get("DisplayVersion") == "1.0.0-beta.1" and entry.get("Publisher") == "The Yor Authors"
       and entry.get("UninstallString") == f'"{folder}\\uninstall.exe"' and entry.get("EstimatedSize", 0) > 0)
 link = start.read_bytes() if start.is_file() else b""
 # Its AppUserModelID isn't there: Wine's shortcuts have no properties (propertystore_SetValue is a stub).

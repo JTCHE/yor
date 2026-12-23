@@ -29,7 +29,7 @@ export interface Row {
   /** What its menu can't do; a Tidy Tabs group or one of links; a page is loaded for it; a closed folder's tabs. */
   off?: string[]; kind?: "tabs" | "links"; awake?: boolean; count?: number; /** Not loaded, and those are faded. */ faded?: boolean; /** A favorite's Tile Color. */ tile?: string;
   /** A folder's glyph: "folder:star" (Arc's own), an SF Symbol's name or "emoji:🌱". */
-  look?: { icon?: string; alone?: boolean; style?: "white" | "black"; logo?: { id?: string; url?: string; icon?: string; inked?: boolean; profile?: string; empty?: boolean }; picks?: "logo" | "folder" | "picked" };
+  look?: { icon?: string; alone?: boolean; style?: "white" | "black"; logo?: { id?: string; url?: string; icon?: string; inked?: boolean; profile?: string; empty?: boolean }; picks?: "logo" | "folder" | "picked"; /** More folder icons: its icon picker has emoji, and whether what it picks takes the folder's place. */ replaces?: boolean };
   /** What a closed folder keeps in sight, and where each one is. */
   peeked?: { row: Row; list: string; index: number }[];
 }
@@ -37,7 +37,7 @@ export interface Row {
 export interface LiveMenuRow { title: string; action?: string; name?: string; value?: string; id?: string; on?: boolean; off?: boolean; note?: boolean; under?: LiveMenuRow[][] }
 export interface Palette {
   dark: boolean; ground: string; grain?: { texture: string; opacity: number; blend: "multiply" | "screen" | "hard-light" }; /** Where the desktop shows through [DesktopGlass]. */ glass?: { blurred: string; sharp?: string; resting: string }; ink: string; secondaryInk: string; hover: string; selected: string; separator: string; pill: string;
-  pillHover: string; address: string; placeholder: string; sectionTitle: string; clear: string; rowGlyph: string; rowClose: string; badge: string; emptyCard: string; tipFill: string; tipEdge: string; tipTitle: string; tipCap: string; tipGlyph: string; tipCapEdge: string; addFill: string; addInk: string; railLines: string; railInside: string; folderTint: string; folderFill: string; folderBack: string; floatingDark: boolean;
+  pillHover: string; address: string; placeholder: string; sectionTitle: string; clear: string; rowGlyph: string; rowClose: string; badge: string; emptyCard: string; cardInk: string; cardStar: string; cardEdge: string; tipFill: string; tipEdge: string; tipTitle: string; tipCap: string; tipGlyph: string; tipCapEdge: string; addFill: string; addInk: string; railLines: string; railInside: string; folderTint: string; folderFill: string; folderBack: string; floatingDark: boolean;
 }
 /** SpaceIcon: `symbol` is an SF Symbol's name, `image` a PNG in base64, `tinted` in the theme's ink. */
 export interface IconOf { emoji: string; symbol?: string; image?: string; tinted?: boolean }
@@ -45,7 +45,7 @@ export interface Space extends IconOf {
   id: string; title: string; palette: Palette; selectedTab?: string;
   /** Its profile's id; none: Default. */
   profile?: string;
-  favoritesList: string; pinnedList: string; todayList: string; favorites: Row[]; pinned: Row[]; today: Row[];
+  favoritesList: string; pinnedList: string; todayList: string; favorites: Row[]; /** "Drag to add Favorites" stands where they go. */ favoritesCard?: boolean; pinned: Row[]; today: Row[];
   liveFolders?: LiveMenuRow[];
   menu?: SpaceMenuState; containers?: Containers; headerHidden?: boolean;
   /** Where Move to Folder ▸ goes. */
@@ -81,8 +81,9 @@ export interface Bar {
   preview?: string; previewVersion: number; completion?: string; selected: number; rows: BarRow[]; places: number;
   /** It hangs from an address: the sidebar's (SidebarAddressPanel) or the toolbar's (ToolbarAddressPanel). */
   over?: "sidebar" | "toolbar"; /** The pane of a split whose address it is, whose middle it opens over. */ pane?: string; scope?: string; /** [DesktopScopeLook] */ scopeLook?: { pill: string; highlight?: string; fill?: string }; hint?: string; selection: string; fieldSelection: string;
+  /** The (i) at the field's end, or what it opened, whose buttons are `fill` in `outline`. */ notice?: { badge?: string; fill?: string; outline?: string };
 }
-export interface SettingRow { id: string; title: string; detail: string; value: string; options?: { value: string; title: string; rule?: boolean; detail?: string; label?: string }[]; button?: string;
+export interface SettingRow { id: string; title: string; detail: string; value: string; options?: { value: string; title: string; rule?: boolean; detail?: string; label?: string }[]; button?: string; /** A key before its control; `on`: filled. */ key?: { value: string; title: string; on: boolean };
   /** Its options are pictures; or it is a field, with what it shows empty. */
   pictures?: boolean; placeholder?: string;
   /** A slider's ends, its step and what follows its number; several under each other. */
@@ -103,7 +104,7 @@ export interface BlockListsState {
 }
 /** A pinned tab or favorite that can have keys of its own; `gone`: it is no longer pinned. */
 export interface PinShortcut { id: string; name: string; detail: string; keys: string[]; gone: boolean }
-export interface ShortcutRow { id: string; name: string; keys: string[]; custom: boolean; priority: string; /** Whose its keys are too, in words. */ conflict?: string }
+export interface ShortcutRow { id: string; name: string; /** What it does. */ detail: string; keys: string[]; custom: boolean; priority: string; /** Whose its keys are too, in words. */ conflict?: string }
 export type LibraryPage = "media" | "downloads" | "easels" | "spaces" | "boosts" | "archive";
 export type LibraryAct = "open" | "show" | "leave" | "search" | "more" | "filter" | "chip" | "restore" | "preview" | "view" | "remove" | "copyLink" | "openFolder" | "moveSpace"
   | "easelOpen" | "easelShare" | "easelDelete" | "mediaOn" | "mediaFolder" | "mediaOpen" | "mediaCopy" | "mediaShow" | "mediaHide";
@@ -332,6 +333,8 @@ export interface ShellState {
   moveTo?: MoveTarget[];
   /** The + New Tab row is under the tabs. */
   newTabBelow?: boolean;
+  /** Ctrl is held over the New Tab row: what a click opens. */
+  newTabPaste?: { title: string; text: string };
   look?: Look;
   /** Past Arc's four; and a short last row fills the width. */
   favoritesPerRow?: number; stretchesFavorites?: boolean;
@@ -355,6 +358,7 @@ export interface ShellState {
   /** The bar above the page has the address, or ← → ↻, in the sidebar's place. */
   addressInBar?: boolean; navigationInBar?: boolean; /** The ⌄ after ↻: a Developer Mode site's. */ refreshMenu?: boolean;
   /** The "⋯" button's (CraCore's DesktopAppMenu). */
+  extensionIcons?: Record<string, ExtensionLook>;
   appMenu?: AppMenuRow[][];
   reloadMenu?: AppMenuRow[][];
   /** The open tab's whole address, when a click on it in the sidebar edits it in place. */
@@ -374,7 +378,9 @@ export interface ShellState {
   launches?: boolean;
 }
 /** A row of the "⋯" menu; without an action a menu, a page to open or a line that only says something. */
-export interface AppMenuRow { action?: string; title: string; url?: string; keys?: string; on?: boolean; off?: boolean; under?: AppMenuRow[][] }
+export interface AppMenuRow { action?: string; title: string; url?: string; keys?: string; on?: boolean; off?: boolean; under?: AppMenuRow[][]; /** The extension it is for, whose icon comes once. */ extension?: string; icon?: string; /** An extension's Symbol ▸, and the one it has. */ symbol?: string; /** What is under those. */ symbols?: string[] }
+/** A pinned extension's button as the person wants it (DesktopExtensionIcon). */
+export interface ExtensionLook { mono?: boolean; symbol?: string; image?: string }
 /** Where links open: "recent", "little" (in the space `little`, or "recent") or a space's id. */
 export interface RouteTarget { opens: string; little?: string }
 export interface RoutesState { routes: { id: string; match: "equals" | "contains" | "host"; text: string; to: RouteTarget }[]; usual: RouteTarget }
@@ -409,8 +415,8 @@ export interface HomeState {
 export interface Place { x: number; y: number; width: number; height: number }
 export interface BarItem { kind: "back" | "forward" | "reload" | "extension" | "toggleSidebar" | "sites" | "translate" | "reader" | "addSplit" | "options" | "close" | "none" | "copyURL" | "divider" | "capturePortrait" | "capturePage" | "jsConsole" | "networkPanel" | "inspectElement" | "extensions"; enabled: boolean; id?: string; onHover: boolean; /** Reader is open; the page is translated. */ on?: boolean }
 export interface PaneBarState { left: BarItem[]; right: BarItem[]; lead: string; host: string; path: string; loading: boolean; fill?: string; ink?: string; dim?: string; hover?: string; rule?: string; /** Arc's, over a Developer Mode site; `typed`: what it reads was typed there and left. */ developer?: { address: string; typed?: boolean; glyph: "lock" | "info" | "insecure"; divider: string; selection: string } }
-export interface PaneMenuRow { action: string; title: string; on?: boolean; under?: PaneMenuRow[] }
-export interface PaneState { id: string; title: string; frame: Place; focused: boolean; empty: boolean; easel?: boolean; /** Its whole address, when a click edits it in place. */ edit?: string; bar?: PaneBarState; /** Its bar hides until it is needed (`floatBar`), and the page has its room. */ floats?: boolean; options: PaneMenuRow[][] }
+export interface PaneMenuRow { action: string; title: string; keys?: string; on?: boolean; under?: PaneMenuRow[] }
+export interface PaneState { id: string; title: string; frame: Place; focused: boolean; empty: boolean; easel?: boolean; /** Its whole address, when a click edits it in place. */ edit?: string; /** Its address's own menu. */ addressMenu?: PaneMenuRow[][]; bar?: PaneBarState; /** Its bar hides until it is needed (`floatBar`), and the page has its room. */ floats?: boolean; options: PaneMenuRow[][] }
 export interface PanesState {
   panes: PaneState[]; pins: Tile[]; dividers: { frame: Place; sideways: boolean }[]; /** How far past its gap a divider is grabbed. */ grab?: number; pill: number; pillHover: number; ring?: string; ringed?: string; glow: boolean;
   region?: { frame: Place; label?: string }; replaces?: string;
@@ -456,7 +462,7 @@ export interface Download { id: string; name: string; line: string; picture: "fi
 /** A sheet over the window (CraCore's DesktopDialog.Look); `spacing`: over the content, the message or box, the field, the buttons; `outset`: how far the buttons reach past the text. */
 export interface DialogState {
   title: string; message: string; heading?: string; lines: { line: string; details: string[] }[]; icon: "mark" | "application" | "extensionInstall" | "envelope" | "passwordKey" | "archive" | "site" | "none"; picture?: string;
-  input?: string; placeholder?: string; requiresInput: boolean;
+  input?: string; placeholder?: string; requiresInput: boolean; /** What is typed isn't shown. */ secret?: boolean;
   /** A second field, for an address; the words shown in both while empty, and beside them. */
   address?: { value: string; hints: string[]; labels: string[] };
   held: boolean; spacing: [number, number, number, number]; width: number; outset: number; inset?: number; suppression?: string;
@@ -544,7 +550,8 @@ export type Command =
   /** Done on the easel in the page `id`; "shrunk": a picture of `easelShrink`, for no page. */
   | { do: "easel"; id?: string; easel: EaselEvent }
   | { do: "renameItem"; id: string; title?: string; on?: boolean }
-  | { do: "takeKeys" }
+  /** `on`: only if the page in front has crashed. */
+  | { do: "takeKeys"; on?: boolean }
   /** `url` is the list's or the folder's id. */
   | { do: "moveItem"; id: string; url: string; n?: number; /** With Alt held: a copy. */ on?: boolean }
   /** A link, text or file let go in the list `id`. */
@@ -562,6 +569,8 @@ export type Command =
   | { do: "barMove" | "barPick" | "barDelete"; n: number }
   | { do: "barHover"; n: number; x: number; y: number }
   | { do: "barReturn"; on: boolean; title?: "split" }
+  | { do: "newTabPaste"; on?: boolean }
+  | { do: "barNotice"; title: "show" | "dismiss" | "settings" | "learnMore" }
   | { do: "barTab" | "barLeaveScope" | "barEscape" | "barClose" | "barScrolled" }
   | { do: "systemDark"; on: boolean }
   | { do: "permission"; n: number; on: boolean }
@@ -579,7 +588,7 @@ export type Command =
   | { do: "profileDialog"; on: boolean; id?: string }
   | { do: "downloadsOpen" | "siteControls"; on: boolean }
   /** `title` done to the extension `url`, or to the shown page (Shell+SiteControls.swift). */
-  | { do: "extensionAct"; title: string; url: string }
+  | { do: "extensionAct"; title: string; url: string; path?: string }
   | { do: "siteAct"; title: string }
   /** `title` done in the capture mode `n`: point (at `x`, `y`; `on`: Alt), out, wheel (by `width`, `height`), retake, close; taken; edit, and edited once it is done; newEasel or easel:<id>, with
       the capture in base64 and where it was in the picture; keep: the picture `n` in a file. */
@@ -645,6 +654,8 @@ export type Command =
   /** To the engine: where minimise, maximise and close are; nothing without Windows' own. */
   | { do: "windowButtons"; at: number[][] }
   | { do: "quit" }
+  /** The "⋯" menu's own: About, and the Edit menu's. */
+  | { do: "menuAct"; title: string }
   /** This window is the one in use: it gets its pages back. */
   | { do: "activateWindow" }
   /** A menu hangs from the sidebar. */
