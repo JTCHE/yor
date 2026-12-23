@@ -114,6 +114,23 @@ void Drops() {
   Expect(Act(IdOf("3 Tabs"), "separateAll"), "apart");
 }
 
+// A pinned tab away from its page: its icon takes it back, or leaves that page in Today with Ctrl.
+void PinnedElsewhere() {
+  const std::string yak = Tab("Yak");
+  Expect(Do("moveItem", yak, Quoted("url", ListOf("pinned"))) && In("pinned", "Yak") && !Has("\"home\":"), "pinned, on its page");
+  Expect(!Act(yak, "separatePinned"), "with nothing to leave");
+  Expect(Do("pageChanged", yak, Quoted("url", "https://side.test/elsewhere")) && Has("\"home\":\""), "away, it says where it goes back to");
+  Expect(Act(yak, "separatePinned") && Has("https://side.test/elsewhere") && In("pinned", "Yak") && Selected() == yak && !Has("\"away\":true"), "Ctrl leaves that page in Today, and it is back on its own");
+  Act(yak, "archive");
+}
+
+// Its pinned tabs folded under a space's name.
+void Folded() {
+  const std::string space = Space();
+  Expect(!Has("\"folded\":true") && Act(space, "togglePinned") && Has("\"folded\":true"), "folded, the space says so");
+  Expect(Act(space, "togglePinned") && !Has("\"folded\":true"), "and no more once unfolded");
+}
+
 void Favourites() {
   const std::string emu = Tab("Emu");
   Expect(Do("favoriteTab", emu) && In("favorites", "Emu"), "a favorite");
@@ -278,6 +295,8 @@ void Sidebar() {
   PickedTabs();
   RowMenus();
   Drops();
+  PinnedElsewhere();
+  Folded();
   Favourites();
   SitePreviews();
   Groups();

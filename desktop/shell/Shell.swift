@@ -256,6 +256,8 @@ struct ShellState: Encodable {
         var away = false
         /// Its own name, not its page's.
         var renamed: Bool?
+        /// Where it goes back to.
+        var home: String?
         /// A live folder; or on a tab of one, its plugin, whose icon it shows, and the line under its title.
         var live: Live?
         var liveIcon: String?
@@ -366,6 +368,8 @@ struct ShellState: Encodable {
     var incognito: Bool
     /// Its only space is its own: an incognito or Blank Window.
     var standalone: Bool
+        /// Its pinned tabs are folded under its name.
+        var folded: Bool?
     /// Tabs on screen here whose page another window has.
     var elsewhere: [UUID]
     var focusedSpace: UUID
@@ -793,7 +797,7 @@ final class Shell {
                                 favoritesList: space.favoritesContainerID, pinnedList: space.pinnedContainerID,
                                 todayList: space.todayContainerID,
                                 favorites: rows(space.favoritesContainerID), pinned: rows(space.pinnedContainerID),
-                                today: rows(space.todayContainerID), liveFolders: liveFolderKinds(in: space.id), menu: menu(of: space), containers: containerMenu(of: space), headerHidden: store.hidesSpaceHeader(space.id) ? true : nil, places: places(in: space))
+                                today: rows(space.todayContainerID), liveFolders: liveFolderKinds(in: space.id), menu: menu(of: space), containers: containerMenu(of: space), headerHidden: store.hidesSpaceHeader(space.id) ? true : nil, folded: store.isPinnedCollapsed(space.id) && !store.children(of: space.pinnedContainerID).isEmpty ? true : nil, places: places(in: space))
         }, pluginIcons: pluginIcons, sidebar: sidebarVisible || library.page != nil, sidebarWidth: sidebarWidth, floating: floatingState, tracks: floating.tracks || floatBar != nil, floatBar: floatBar, ring: ringState, folderPreview: folderPreviewState, folderPreviews: store.settings.folderPreviews ? true : nil, sitePreview: sitePreviewState, meeting: meetingState, switcherRing: switcherRing, reveals: reveals,
            bar: barState, toast: elsewhere ? nil : toastText,
            renaming: renaming.flatMap { store.item($0) == nil && store.space($0) == nil ? nil : $0 }, makingSpace: makingSpace, switcher: switcherState, settings: showsSheets ? settingsState : nil,
@@ -851,6 +855,7 @@ final class Shell {
             row.container = store.container(ofItem: $0.id).map(DesktopContainers.Entry.init)
             if $0.isTab, shared.capturing.contains($0.id) { row.recording = true }
             if $0.isTab { (row.shared, row.instead) = (shared.sharedTabs.contains($0.id) ? true : nil, shared.insteadTabs.contains($0.id) ? true : nil) }
+            if row.away { row.home = $0.tab?.savedURL }
             row.live = live($0)
             row.tint = tint(of: $0)
             row.off = dimmed($0)

@@ -11,7 +11,7 @@ export interface Row {
   /** The container its page is in. */
   container?: Container;
   id: string; title: string; url?: string; folder: boolean; children: Row[];
-  expanded?: boolean; unread?: boolean; /** A call shares it, or can switch to it [TabSharing]. */ shared?: boolean; instead?: boolean; /** A favorite's dot, in light and in dark; and whether its site's is on. */ badge?: [string, string]; badges?: boolean; /** Its site has a card on hover. */ previews?: boolean; /** To a Calendar favorite's next meeting; and its Live Calendar menu. */ countdown?: string; calendar?: { on: boolean; status: string; hover: boolean; countdown: boolean; link: { id: string; title: string; on?: boolean }[] }; audible?: boolean; muted?: boolean; /** Its page uses the camera or microphone. */ recording?: boolean; /** A call shares it, or can instead of the one it shares. */ sharing?: "shared" | "instead"; away?: boolean; renamed?: boolean;
+  expanded?: boolean; unread?: boolean; /** A call shares it, or can switch to it [TabSharing]. */ shared?: boolean; instead?: boolean; /** A favorite's dot, in light and in dark; and whether its site's is on. */ badge?: [string, string]; badges?: boolean; /** Its site has a card on hover. */ previews?: boolean; /** To a Calendar favorite's next meeting; and its Live Calendar menu. */ countdown?: string; calendar?: { on: boolean; status: string; hover: boolean; countdown: boolean; link: { id: string; title: string; on?: boolean }[] }; audible?: boolean; muted?: boolean; /** Its page uses the camera or microphone. */ recording?: boolean; /** A call shares it, or can instead of the one it shares. */ sharing?: "shared" | "instead"; away?: boolean; /** Where a pinned tab away from its page goes back to. */ home?: string; renamed?: boolean;
   /** A live folder. `icon`: its plugin's, in pluginIcons; `status`: the line in it while it is open with no tabs. */
   live?: { icon?: string; busy?: boolean; warning?: { symbol: string; help: string }; help: string; status?: { text: string; url?: string }; menuTitle: string; menu: LiveMenuRow[][] };
   /** A live folder's tab: its plugin, whose icon it shows; and the line under a title. */
@@ -47,7 +47,7 @@ export interface Space extends IconOf {
   profile?: string;
   favoritesList: string; pinnedList: string; todayList: string; favorites: Row[]; pinned: Row[]; today: Row[];
   liveFolders?: LiveMenuRow[];
-  menu?: SpaceMenuState; containers?: Containers; headerHidden?: boolean;
+  menu?: SpaceMenuState; containers?: Containers; headerHidden?: boolean; /** Its pinned tabs are folded under its name. */ folded?: boolean;
   /** Where Move to Folder ▸ goes. */
   places?: { id: string; title: string; depth: number }[];
 }
