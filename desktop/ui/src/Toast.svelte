@@ -18,7 +18,7 @@
 
 {#snippet words()}<span class="words">{#if cut >= 0}{toast.text.slice(0, cut).trimEnd()}<kbd>{toast.keys}</kbd>{toast.text.slice(cut + toast.keys!.length).trimStart()}{:else}{toast.text}{/if}</span>{/snippet}
 
-<output class={{ little }} aria-live="off" {@attach cover?.(toast.n)}>
+<output class={{ little, does }} aria-live="off" {@attach cover?.(toast.n)}>
   <div class="pill" role="presentation" onpointerenter={() => held(true)} onpointerleave={() => held(false)} bind:this={pill} style:--fill={tones?.fill} style:--sheenTop={tones?.top} style:--sheenBottom={tones?.bottom} style:--ink={little ? "#fff" : tones?.ink} in:pop|global out:shrink|global>
     {#if toast.show && toast.tab}{@render words()}<button class="keeps" onclick={tab}>{t("Show")}</button>
     {:else if toast.tab}<button class="whole" onclick={tab}>{@render words()}</button>
@@ -30,6 +30,8 @@
 <style>
   /* [ToastPlacement] 8 under the page's top and 9 in from its side. */
   output { position: absolute; z-index: 6; right: calc(var(--contentInset) + 9px + var(--sideRight, 0px)); top: calc(var(--hangTop) - 4px); max-width: calc(100% - 38px); }
+  /* One with nothing to press lets the pointer through to what it is over, a Peek's buttons too. */
+  output:not(.does) { pointer-events: none; }
   output.little { right: 9px; top: 8px; }
   :global(.caption) output.little { right: calc(9px + 3 * var(--captionWidth)); }
   .pill { display: flex; align-items: center; box-sizing: border-box; height: 42px; padding: 0 12px; border-radius: 12px; font-size: 14px; font-weight: 600; white-space: nowrap; color: var(--ink); transform-origin: top;

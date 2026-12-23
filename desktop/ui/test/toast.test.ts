@@ -37,6 +37,13 @@ describe("a message over the page [ShinyToast]", () => {
       expect(w.last("toastHeld")).toEqual({ do: "toastHeld", on });
     }
   });
+  it("one with nothing to press lets the pointer through, to a Peek's buttons under it [ignoresMouseEvents]", () => {
+    w.retell((s) => ({ ...s, toast: { n: 1, text: "Copied" } }));
+    expect(document.querySelector("output")!.classList.contains("does")).toBe(false);
+    expect(css("Toast.svelte", "output:not(.does)")).toBe("pointer-events: none;");
+    w.retell((s) => ({ ...s, toast: { n: 2, text: "Paused 1 Tab", tab: "x", show: true } }));
+    expect(document.querySelector("output")!.classList.contains("does")).toBe(true);
+  });
   it("the next one takes its place", () => {
     const tell = w.retell((s) => ({ ...s, toast: { n: 1, text: "Paused 1 Tab" } })), pill = out().querySelector(".pill");
     tell({ ...w.now, toast: { n: 2, text: "Copied" } });
