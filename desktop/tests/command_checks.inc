@@ -234,3 +234,16 @@ void Commands() {
   Expect(set("editAddressInPlace", "off") && Has("\"reloadMenu\":[[{\"action\":\"reload\"") && Has("Clear Cookies and Refresh"), "Refresh's menu");
   Expect(Send(R"({"do":"closeTab","id":")" + typed + "\"}"), "closed");
 }
+
+// Settings ▸ Profiles: the private session link beside Kagi.
+void KagiLink() {
+  const auto kagi = [&](const std::string& pasted, int n) { return Send(R"({"do":"setSetting","title":"kagiLink","url":""})") && Has("\"secret\":true") && Send(R"({"do":"dialog","n":)" + std::to_string(n) + R"(,"title":")" + pasted + "\"}"); };
+  Expect(Send(R"({"do":"openSettings","title":"profiles"})"), "Settings");
+  Expect(!Has("\"kagiLink\"") && !Send(R"({"do":"setSetting","title":"kagiLink","url":""})"), "only Kagi has a session link");
+  Expect(Send(R"({"do":"searchEngines","on":false,"back":true,"title":"kagi.com","engines":[{"id":1,"name":"Kagi","keyword":"kagi.com","url":"https://kagi.com/search?q={searchTerms}","suggest":"","icon":"","prepopulated":0,"replaceable":true,"active":1,"starter":0,"guid":"k"}]})") && Has(R"("key":{"on":false,"title":"Add a Kagi private session link…","value":"kagiLink"})"), "a key beside it");
+  Expect(kagi("https://example.org/?token=abcdefgh1234", 0) && Has("That isn't a Kagi session link") && Send(R"({"do":"dialog","n":0})"), "another address isn't one");
+  Expect(kagi("https://kagi.com/search?token=abcdefgh1234", 0) && Has("••••1234") && !Has("abcdefgh1234"), "the link is kept, and shows its end alone");
+  Expect(Send(R"({"do":"clipboard","text":"crab cakes","on":false})") && Has("token=abcdefgh1234&q=crab") && Send(R"({"do":"perform","title":"closeTab"})"), "searches carry it");
+  Expect(kagi("", 2) && !Has("••••1234") && Has("Add a Kagi private session link"), "and it is taken off");
+  Expect(Send(R"({"do":"closeSettings"})"), "and closes");
+}

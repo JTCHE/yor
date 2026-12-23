@@ -10,6 +10,8 @@ public enum DesktopProfiles {
         /// Nil: Default.
         public var id: UUID?
         public var engines: (choices: [DesktopSettings.Option], value: String)
+        /// Kagi's session link.
+        public var key: DesktopSettings.Key?
         /// Chromium's, in order (BrowserLanguages).
         public var languages: [String]
         public var checksSpelling: Bool
@@ -18,8 +20,8 @@ public enum DesktopProfiles {
         /// Where its downloads go now.
         public var folder: URL
 
-        public init(id: UUID?, engines: (choices: [DesktopSettings.Option], value: String), languages: [String] = [], checksSpelling: Bool = true, hasSpace: Bool, folder: URL) {
-            (self.id, self.engines, self.languages, self.checksSpelling, self.hasSpace, self.folder) = (id, engines, languages, checksSpelling, hasSpace, folder)
+        public init(id: UUID?, engines: (choices: [DesktopSettings.Option], value: String), key: DesktopSettings.Key? = nil, languages: [String] = [], checksSpelling: Bool = true, hasSpace: Bool, folder: URL) {
+            (self.id, self.engines, self.key, self.languages, self.checksSpelling, self.hasSpace, self.folder) = (id, engines, key, languages, checksSpelling, hasSpace, folder)
         }
     }
 

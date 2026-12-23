@@ -82,7 +82,7 @@ export interface Bar {
   /** It hangs from an address: the sidebar's (SidebarAddressPanel) or the toolbar's (ToolbarAddressPanel). */
   over?: "sidebar" | "toolbar"; scope?: string; /** [DesktopScopeLook] */ scopeLook?: { pill: string; highlight?: string; fill?: string }; hint?: string; selection: string; fieldSelection: string;
 }
-export interface SettingRow { id: string; title: string; detail: string; value: string; options?: { value: string; title: string; rule?: boolean; detail?: string; label?: string }[]; button?: string;
+export interface SettingRow { id: string; title: string; detail: string; value: string; options?: { value: string; title: string; rule?: boolean; detail?: string; label?: string }[]; button?: string; /** A key before its control; `on`: filled. */ key?: { value: string; title: string; on: boolean };
   /** Its options are pictures; or it is a field, with what it shows empty. */
   pictures?: boolean; placeholder?: string;
   /** A slider's ends, its step and what follows its number; several under each other. */
@@ -451,7 +451,7 @@ export interface Download { id: string; name: string; line: string; picture: "fi
 /** A sheet over the window (CraCore's DesktopDialog.Look); `spacing`: over the content, the message or box, the field, the buttons; `outset`: how far the buttons reach past the text. */
 export interface DialogState {
   title: string; message: string; heading?: string; lines: { line: string; details: string[] }[]; icon: "mark" | "application" | "extensionInstall" | "envelope" | "passwordKey" | "site" | "none"; picture?: string;
-  input?: string; placeholder?: string; requiresInput: boolean;
+  input?: string; placeholder?: string; requiresInput: boolean; /** What is typed isn't shown. */ secret?: boolean;
   /** A second field, for an address; the words shown in both while empty, and beside them. */
   address?: { value: string; hints: string[]; labels: string[] };
   held: boolean; spacing: [number, number, number, number]; width: number; outset: number; inset?: number; suppression?: string;

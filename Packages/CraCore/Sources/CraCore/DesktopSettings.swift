@@ -107,6 +107,8 @@ public enum DesktopSettings {
         public var value: String
         public var options: [Option]?
         public var button: String?
+        /// A key before its control (SearchEnginePicker's, for Kagi).
+        public var key: Key?
         /// Several, each with what it sends.
         public var buttons: [Option]?
         /// It takes no change or press for now.
@@ -126,6 +128,14 @@ public enum DesktopSettings {
         public var ticks: Bool?
         /// Several sliders under each other, each a row of its own.
         public var lines: [Row]?
+    }
+
+    /// `on`: filled.
+    public struct Key: Codable, Equatable, Sendable {
+        public var value: String
+        public var title: String
+        public var on: Bool
+        public init(value: String, title: String, on: Bool) { (self.value, self.title, self.on) = (value, title, on) }
     }
 
     public struct Section: Codable, Equatable, Sendable {

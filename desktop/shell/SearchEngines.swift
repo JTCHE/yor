@@ -71,8 +71,34 @@ final class SearchEngines {
         if !asked { load(folder) }
     }
     func watchKeywords(profilePath: String?, onChange: @escaping @MainActor () -> Void) -> DispatchSourceFileSystemObject? { nil }
-    func defaultEngine(profilePath: String?, legacy: SearchEngine) -> ChromiumSearchEngine { of(profilePath).current ?? ChromiumSearchEngine(legacy) }
-    func withKagiSession(_ engine: ChromiumSearchEngine, profilePath: String?) -> ChromiumSearchEngine { engine }
+    func defaultEngine(profilePath: String?, legacy: SearchEngine) -> ChromiumSearchEngine {
+        withKagiSession(of(profilePath).current ?? ChromiumSearchEngine(legacy), profilePath: profilePath)
+    }
+
+    /// Kagi's private session link, in a file of its own in the profile's folder as on the Mac. Chrome's own row stays without it.
+    func withKagiSession(_ engine: ChromiumSearchEngine, profilePath: String?) -> ChromiumSearchEngine {
+        guard KagiSessionLink.offers(engine) else { return engine }
+        let folder = Self.folder(profilePath), saved = kagi[folder] ?? KagiSessionLink.saved(fromFile: try? Data(contentsOf: Self.kagiFile(folder)))
+        // Read while a view is being told: that asks for no new look.
+        if kagi[folder] == nil { kagi[folder] = .some(saved) }
+        return KagiSessionLink.searching(engine, saved: saved)
+    }
+    @ObservationIgnored private var kagi: [String: String?] = [:]
+    private static func kagiFile(_ folder: String) -> URL { AppPaths.chromiumCache.appendingPathComponent("\(folder)/\(KagiSessionLink.fileName)") }
+
+    func setKagi(_ token: String?, profilePath: String?) {
+        let folder = Self.folder(profilePath), file = Self.kagiFile(folder)
+        kagi[folder] = .some(token)
+        // The views that show the engine look again.
+        known[folder, default: Known()].asked = known[folder]?.asked ?? false
+        guard let token else {
+            try? FileManager.default.removeItem(at: file)
+            return
+        }
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        _ = FileManager.default.createFile(atPath: file.path, contents: KagiSessionLink.fileContents(token), attributes: [.posixPermissions: 0o600])
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+    }
     func spaceTriggers(profilePath: String?) -> Bool { of(profilePath).spaceTriggers }
 }
 #endif

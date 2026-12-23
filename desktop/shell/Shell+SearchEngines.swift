@@ -35,6 +35,24 @@ extension Shell {
               blocked: engineWaiting.flatMap { waiting in searching.of(path).controller.map { .init(name: $0.name, engine: waiting.name) } })
     }
 
+    /// SearchEnginePicker's key beside Kagi: what it says, and whether a link is set.
+    var kagiKey: DesktopSettings.Key? {
+        guard KagiSessionLink.offers(currentEngine) else { return nil }
+        let token = KagiSessionLink.token(of: currentEngine)
+        return .init(value: "kagiLink", title: token.map { L10n.tr("Kagi private session link \(KagiSessionLink.masked($0))") } ?? L10n.tr("Add a Kagi private session link…"), on: token != nil)
+    }
+
+    func askForKagiLink() -> Bool {
+        guard KagiSessionLink.offers(currentEngine) else { return false }
+        let path = path
+        return ask(.kagiLink(KagiSessionLink.token(of: currentEngine))) { [weak self] n, pasted in
+            if n == 2 { return SearchEngines.shared.setKagi(nil, profilePath: path) }
+            guard n == 0, let self else { return }
+            guard let token = KagiSessionLink.token(in: pasted) else { _ = self.ask(.notKagiLink) { _, _ in }; return }
+            SearchEngines.shared.setKagi(token, profilePath: path)
+        }
+    }
+
     func pickEngine(_ keyword: String) -> Bool {
         guard let engine = choices.first(where: { $0.keyword == keyword }) else { return false }
         if let controller = searching.of(path).controller, ExtensionSearchControl.mustTurnOff(controller: controller.id, current: currentEngine.keyword, picked: keyword) {

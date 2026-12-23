@@ -2408,6 +2408,7 @@ int main(int argc, char** argv) {
       Containers();
     } else if (mode == "agents") {
       Agents(argv[2]);
+      KagiLink();
     } else if (mode == "extensions") {
       Extensions();
     } else if (mode == "easels") {

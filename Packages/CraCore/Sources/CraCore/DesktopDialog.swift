@@ -18,6 +18,8 @@ public struct DesktopDialog: Equatable, Sendable {
     /// What an empty field shows.
     public var placeholder: String?
     public var requiresInput: Bool
+    /// What is typed isn't shown.
+    public var secret: Bool?
     /// A second field under it, with their labels: a site's name and address. Then nothing typed is fine.
     public var address: Address?
     public struct Address: Encodable, Equatable, Sendable {
@@ -175,6 +177,19 @@ public struct DesktopDialog: Equatable, Sendable {
         .init(title: L10n.tr("Rename your Profile"), message: L10n.tr("This won’t affect the names of any of the Spaces associated with this Profile."),
               actions: [DialogAction(L10n.tr("Save")), .cancel], icon: .none, input: name, requiresInput: true, buttonSpacing: 30, width: 496, buttonOutset: 0)
     }
+    /// SearchEnginePicker.askForKagiLink; its third button is there once a link is.
+    public static func kagiLink(_ token: String?) -> DesktopDialog {
+        var dialog = DesktopDialog(title: L10n.tr("Kagi Private Session Link"),
+                                   message: L10n.tr("Paste the private session link from Kagi's Account settings. Searches from this profile, its incognito spaces included, then use your Kagi account without signing in. Anyone with the link can search as you."),
+                                   actions: [DialogAction(L10n.tr("Save")), .cancel] + (token == nil ? [] : [DialogAction(L10n.tr("Remove"), role: .secondary)]), icon: .none, input: "",
+                                   placeholder: token.map { L10n.tr("Set (\(KagiSessionLink.masked($0)))") } ?? "https://kagi.com/search?token=…", requiresInput: true, buttonSpacing: 30)
+        dialog.secret = true
+        return dialog
+    }
+    public static var notKagiLink: DesktopDialog {
+        .init(title: L10n.tr("That isn't a Kagi session link"), message: L10n.tr("Copy the private session link from kagi.com ▸ Settings ▸ Account and paste it whole."))
+    }
+
 
     /// ProfilesPane.delete.
     public static func deleteProfile(_ name: String) -> DesktopDialog {
@@ -226,6 +241,7 @@ public struct DesktopDialog: Equatable, Sendable {
         public var spacing: [Double]
         public var width: Double
         public var outset: Double
+        public var secret: Bool?
         public var inset: Double
         public var suppression: String?
         public var strong: String?
@@ -236,7 +252,7 @@ public struct DesktopDialog: Equatable, Sendable {
     public func look(held: Bool) -> Look {
         let leading = actions.leadingOrder
         return Look(title: title, message: message, heading: heading, lines: lines.map { .init(line: $0.line, details: $0.details) }, icon: icon, picture: picture,
-                    input: input, placeholder: placeholder, requiresInput: requiresInput, address: address, held: held, spacing: [top, messageSpacing, inputSpacing, buttonSpacing], width: width, outset: buttonOutset, inset: inset, suppression: suppression, strong: strong,
+                    input: input, placeholder: placeholder, requiresInput: requiresInput, secret: secret, address: address, held: held, spacing: [top, messageSpacing, inputSpacing, buttonSpacing], width: width, outset: buttonOutset, inset: inset, suppression: suppression, strong: strong,
                     buttons: (leading + actions.trailingOrder).map { n in
             let button = actions.buttons[n]
             let style = switch button.role {

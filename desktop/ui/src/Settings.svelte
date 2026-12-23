@@ -145,8 +145,9 @@
             <div class={["about", { lit: lit === r.id }]} data-row={r.id}><img src={mark} alt="" width="48" height="48" />
               <span><button title={r.button} aria-label="{r.title}: {r.button}" onclick={() => send({ do: "setSetting", title: r.id, url: "" })}>{r.title}</button><span>{r.detail}</span><small>{r.note}</small></span></div>
           {:else}
-          <svelte:element this={r.button || r.buttons || r.lines || r.ticks || r.note !== undefined ? "div" : "label"} class={["setting", { lit: lit === r.id }]} data-row={r.id}>
+          <svelte:element this={r.button || r.buttons || r.key || r.lines || r.ticks || r.note !== undefined ? "div" : "label"} class={["setting", { lit: lit === r.id }]} data-row={r.id}>
             <span><b class={{ dim: r.note !== undefined, failed: r.failed }}>{r.title}</b>{#if r.detail}<small>{r.detail}</small>{/if}</span>
+            {#if r.key}<button class="plain key" aria-label={r.key.title} title={r.key.title} aria-pressed={r.key.on} onclick={() => send({ do: "setSetting", title: r.key!.value, url: "" })}><svg width="14" height="14" viewBox="0 0 16 16" fill={r.key.on ? "currentColor" : "none"} stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" fill-rule="evenodd" aria-hidden="true"><path d="M8 1.500a3.800 3.800 0 0 0-1.300 7.370V13L8 14.500l1.700-1.700-1.100-1.100 1.100-1.100-.7-.7V8.870A3.800 3.800 0 0 0 8 1.500ZM8 3.300a1 1 0 1 1 0 2 1 1 0 0 1 0-2Z" /></svg></button>{/if}
             {#if r.button}<button class="plain" aria-label="{r.title}: {r.button}" disabled={r.busy} onclick={() => send({ do: "setSetting", title: r.id, url: "" })}>{r.button}</button>
             {:else if r.buttons}{#each r.buttons as b (b.value)}<button class="plain" aria-label="{r.title}: {b.title}" disabled={r.busy} onclick={() => send({ do: "setSetting", title: b.value, url: "" })}>{b.title}</button>{/each}
             {:else if r.note !== undefined}<em>{r.note}</em>
@@ -401,3 +402,4 @@
   .more { margin: -6px 0 20px; }
   .plain:disabled { opacity: 0.45; }
 </style>
+  .key { display: grid; place-items: center; width: 28px; padding: 0; }
