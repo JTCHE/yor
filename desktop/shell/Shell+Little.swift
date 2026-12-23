@@ -157,6 +157,15 @@ extension Shell {
             if let page = littlePage { order("clearData", id: page.id, text: id == "clearCache" ? "cache" : id == "clearCookies" ? "cookies" : "siteData") }
         case "pictureInPicture": if let page = littlePage { shared.togglePicture(page.id) }
         case _ where Self.engineCommands.contains(id): if let page = littlePage { order(id, id: page.id) }
+        // An empty one grows into History (#2320).
+        case HistoryPage.action:
+            switch HistoryPage.inLittleWindow(showing: littlePage?.url) {
+            case .opens:
+                commandBar.close()
+                loadLittle(HistoryPage.url)
+            case .stays: break
+            case .browserWindow: shared.perform(id, inBrowserFrom: self)
+            }
         case "promoteLittleWindow": promote(to: nil)
         case "littleWindowOpenInMenu":
             guard littlePage != nil, LittleMoveMenu.showsChevron(spaces: store.spaceOrder.count) else { break }

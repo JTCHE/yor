@@ -1423,6 +1423,13 @@ void Little() {
 
   // A card left goes; a link from outside has its own window, archived as it closes.
   Expect(Send("{\"do\":\"perform\",\"title\":\"newLittleWindow\"}") && NewWindow(false) == 1 && Send("{\"do\":\"activateWindow\"}"), "another card");
+  // Ctrl+Y: an empty one grows into History (#2320).
+  Expect(Send("{\"do\":\"perform\",\"title\":\"newLittleWindow\"}") && NewWindow(false) == 1 && Send("{\"do\":\"activateWindow\"}"), "a card for History");
+  Expect(Send("{\"do\":\"perform\",\"title\":\"viewArchive\"}") && Has("chrome://history") && Has("\"card\":false") && !Has("\"bar\":{"), "it opens in the card, now a whole window");
+  cra_shell_window_closed(window.c_str());
+  Turn(first);
+  Expect(!Has("chrome://history"), "and not in the browser window");
+
   orders.clear();
   Expect(Send("{\"do\":\"pointerAway\"}") && Ordered("\"do\":\"fadeWindow\"") && Ordered("\"n\":190"), "fades out once it isn't in use");
   cra_shell_window_closed(window.c_str());
