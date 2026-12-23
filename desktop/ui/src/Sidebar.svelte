@@ -328,6 +328,7 @@
   .new { display: flex; align-items: center; gap: 10px; width: 100%; height: var(--rowHeight); padding: 0 var(--rowLeading); margin-bottom: var(--rowSpacing); color: var(--secondary); border: solid transparent; border-width: var(--rowFillInset) 0;
          border-radius: calc(var(--tabFillCorner) + var(--rowFillInset)); background-clip: padding-box; transition: background 0.1s; }
   .new small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 13px; font-weight: 400; color: var(--tertiary); }
+  .new :global([data-name]) { margin: 0 1px; }
   .new span { flex: 1; min-width: 0; text-align: left; line-height: 16px; }
   .new:hover { background-color: var(--hover); }
   .new.active { background-color: var(--selected); color: var(--ink); }
