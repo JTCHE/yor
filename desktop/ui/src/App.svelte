@@ -65,6 +65,7 @@
   import ThemeEditor from "./ThemeEditor.svelte";
   import Update from "./Update.svelte";
   import DownloadFlight from "./DownloadFlight.svelte";
+  import DownloadLanding from "./DownloadLanding.svelte";
   import Tips from "./Tips.svelte";
   import ZapShelf from "./ZapShelf.svelte";
   import Sidebar from "./Sidebar.svelte";
@@ -99,6 +100,14 @@
   let going: "docks" | "tucks" | undefined;
   let moved = $state(0);
   const beside = $derived(!!shell?.sidebar || !!shell?.floating);
+  /** The page's frame while a download lands over it [DownloadLandingButton.target]: with the sidebar's own button out of sight, but not on a page in full screen. */
+  let landing = $state.raw<DOMRect>(), flown = 0;
+  $effect(() => {
+    const n = shell?.downloads.flight?.n, hidden = !beside && !shell?.library && !full;
+    untrack(() => { if (!hidden) landing = undefined; else if (n && n !== flown) landing ??= page?.getBoundingClientRect(); });
+    if (n) flown = n;
+  });
+  $effect(() => { void around; void tall; untrack(() => { if (landing) landing = page?.getBoundingClientRect(); }); });
   // The Library [LibrarySwipe]: it slides in over the tabs, which stay put and recede; the sidebar goes to its width, and
   // the page follows its edge without being laid out again [LibraryWidth.page].
   let library = $state.raw<LibraryState>();
@@ -694,6 +703,7 @@
     {#if shell.profileDialog}<ProfileDialog asked={shell.profileDialog} spaces={shell.spaces} profiles={shell.profiles ?? []} {send} />{/if}
     {#if shell.dialog}{#key shell.dialog.title}<Dialog dialog={shell.dialog} {send} />{/key}{/if}
     {#if shell.downloads.flight && beside && !reveal}{#key shell.downloads.flight.n}<DownloadFlight flight={shell.downloads.flight} {cover} />{/key}{/if}
+    {#if landing && page}<DownloadLanding flight={shell.downloads.flight} page={landing} {right} {cover} {send} gone={() => (landing = undefined)} />{/if}
     <Tips off={over || !!drag.id} keys={shell.tip} {send} cards={!!shell.tabCards} edge={reveal ? column : beside ? width + off : 0} {right} width={around} height={tall} {cover} />
     <!-- Its row's menu, and its own, are not in its way. -->
     <FolderPreview preview={shell.folderPreview} enabled={!!shell.folderPreviews} off={!!drag.id || !!reveal || (over && !menu)} rows={anyRow} x={right ? around - off - width : off + width} {right} height={tall} {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />

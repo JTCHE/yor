@@ -232,7 +232,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Médias | fait |  |  |  |  | `media_test` |
 | Boosts dans la Bibliothèque | fait | Interrupteur, Rename, Share Boost…, Delete ; `boosts_test` passe |  |  |  | `boosts_test` |
 | Easels | fait | La page de la Bibliothèque ; voir la partie 14 |  |  |  | `EaselGrid.svelte`, `easels_test` |
-| Téléchargement : animation, vignette, glisser le fichier dehors | fait |  |  |  |  | `DownloadFlight.svelte`, `drag_file.cc` |
+| Téléchargement : animation, vignette, glisser le fichier dehors | fait | Barre latérale cachée : un bouton de la Bibliothèque vient sur la page le recevoir |  |  |  | `DownloadFlight.svelte`, `drag_file.cc` |
 | Téléchargement : renommer, annuler le nom | fait |  |  |  |  | `DownloadRenameCard.svelte`, `Shell+Downloads.swift` |
 | Noms de téléchargement remis au propre | sans objet | Fait par Apple Intelligence |  |  |  | `TidyDownloadsService.swift` |
 | Captures d'écran récentes dans la liste | fait |  |  |  |  | `DesktopDownloads.swift`, `Shell+Downloads.swift` |
