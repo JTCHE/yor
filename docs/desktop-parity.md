@@ -216,6 +216,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Profils séparés, un par espace | fait | Déplacer un onglet vers un espace d'un autre profil demande d'abord |  |  |  | `Shell+ProfileMove.swift`, `profiles_test` |
 | Éditeur de thème, grain, clair et sombre | fait | La page se voit floue à travers la carte (`ThemeEditorCard`) | non | S | G | `ThemeEditor.svelte` |
 | Fenêtre translucide | fait | Le bureau se voit à travers la barre et le fond : acrylique de Windows 11 (22H2), flou de KWin sous Wayland et X11, simple transparence ailleurs sous Linux avec le réglage. Opaque sous Windows 10, qui n'a pas d'API de flou documentée, et sans carte graphique sous Windows | oui | M | G | `DesktopGlass`, `glass.cc` |
+| Bureaux en mosaïque (Sway, i3, Hyprland) | fait | Little Window, Picture in Picture et les réglages flottent à leur place, demandé au bureau par sa socket ; ailleurs (niri, river…) ils ont leurs propres noms, `yor-little`, `yor-picture` et `yor-settings`, pour les règles de la personne. D'après les cas relevés par Sylvain Reynaud | non |  |  | `DesktopTiling`, `Tiling.swift`, `tiling_test` (`scripts/test-desktop-tiling.sh`) |
 | Verre liquide | sans objet | Matière de macOS 26 |  |  |  | `ArcGlassImage.swift` |
 | Conteneurs (cookies séparés par onglet) | fait |  |  |  |  | `DesktopContainers.swift`, `Shell+Containers.swift`, `Containers.svelte`, `containers_test` |
 | Synchro par iCloud | sans objet | iCloud n'existe pas ici ; un dossier partagé la remplace |  |  |  | `CloudKitSyncTransport.swift` |

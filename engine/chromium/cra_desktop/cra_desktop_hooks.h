@@ -166,6 +166,13 @@ inline aura::Window* (*g_window_in_sight)(aura::Window* window) = nullptr;
 // Developer tools have loaded, and can be docked beside their page.
 inline void (*g_devtools_shown)(content::WebContents* frontend) = nullptr;
 
+// On a Linux desktop that lays windows out itself: its small windows have names of their own, for its rules to know them by
+// (CraCore's DesktopTiling).
+inline bool g_small_windows_named = false;
+inline constexpr char kPictureWindowName[] = "yor-picture";
+// A browser window's own, null for the program's.
+inline const char* (*g_window_name)(const BrowserWindowInterface* browser) = nullptr;
+
 // Where a new window goes; false: where Chrome puts it.
 inline bool (*g_window_place)(const BrowserWindowInterface* browser, gfx::Rect* bounds) = nullptr;
 

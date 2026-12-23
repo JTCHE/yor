@@ -705,6 +705,12 @@ final class Shell {
     @ObservationIgnored var littleMade: CGSize?
     /// It has been the window in use.
     @ObservationIgnored var littleSeen = false
+    /// On a desktop that lays windows out itself (Tiling.swift): the part of the screen it was put in, where and when. Which came
+    /// first: a number.
+    @ObservationIgnored var tiledIn: CGRect?
+    @ObservationIgnored var tiledAt: CGRect?
+    @ObservationIgnored var tiledSince = Date.distantFuture
+    @ObservationIgnored var littleOrder = 0
 
     init(_ shared: Shared, window: UUID, little start: Shared.LittleStart? = nil) {
         (little, littlePage, littleMade) = (start?.little, start?.page, start?.place.size)
@@ -1194,6 +1200,9 @@ public func craShellStart(_ listener: @escaping ShellListener, _ context: Unsafe
         // Deleted profiles' folders, before Chromium opens them.
         ProfileCleanup.run()
         Shared.running = Shared { window, json in (window?.uuidString ?? "").withCString { window in json.withCString { listener(context, window, $0) } } }
+        #if os(Linux)
+        Shared.running?.startTiling()
+        #endif
         // First: the others order the engine by what it sets.
         Shared.running?.startBlocking()
         Shared.running?.startSleep()

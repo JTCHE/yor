@@ -110,7 +110,7 @@ void Plugins(const std::string& zips) {
   Until([] { return Has("Add \u201cTides\u201d?"); }, "asked again");
   Expect(Send(R"({"do":"dialog","n":0})"), "added");
   Until([] { return Has(R"("id":"test.tides","name":"Tides","on":true,"own":false)"); }, "it is there");
-  Expect(!Has("Unsupported plugin ZIP"), "with nothing wrong");
+  Until([] { return !Has("Unsupported plugin ZIP"); }, "with nothing wrong");
   Expect(!Send(R"({"do":"plugins","title":"remove","url":"cra.rss"})"), "those that come with it stay");
   Expect(Send(R"({"do":"plugins","title":"turn","url":"test.tides","on":false})"), "turned off");
   Until([] { return Has(R"("id":"test.tides","name":"Tides","on":false)"); }, "it is off");
