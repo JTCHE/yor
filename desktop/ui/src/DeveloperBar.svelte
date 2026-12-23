@@ -4,6 +4,7 @@
   import { t } from "./l10n";
   import type { BarItem, Command, PaneState, ShellState, Tile } from "./host";
   import DevGlyph, { type DevGlyphName } from "./DevGlyph.svelte";
+  import ExtensionIcon from "./ExtensionIcon.svelte";
   import Icon from "./Icon.svelte";
   import { appMenu, extensionMenu, paneMenu, type MenuItem } from "./menus";
   import Popups from "./Popups.svelte";
@@ -56,7 +57,7 @@
 {#snippet button(item: BarItem)}
   {#if item.kind === "divider"}<i class="rule"></i>
   {:else}<button class={["tool", item.kind]} data-control data-bar-extensions={(item.kind === "extensions" && pane.focused) || undefined} aria-label={name(item)} title={item.kind === "extension" ? undefined : name(item)} onclick={(e) => press(item, e)} oncontextmenu={(e) => its(item, e)}>
-    {#if item.kind === "extension"}{#if icons[item.id!]?.icon}<img src="data:image/png;base64,{icons[item.id!]!.icon}" alt="" width="28" height="28" />{:else}<DevGlyph name="extensions" />{/if}
+    {#if item.kind === "extension"}{#if icons[item.id!]?.icon}<ExtensionIcon id={item.id!} icon={icons[item.id!]!.icon!} />{:else}<DevGlyph name="extensions" />{/if}
     {:else if item.kind === "addSplit" || item.kind === "options" || item.kind === "close" || item.kind === "reader"}<Icon name={item.kind} size={14} line={1.3} filled={item.on} />
     {:else if item.kind === "toggleSidebar"}<Icon name="sidebar" size={15.5} line={1.4} />
     {:else}<DevGlyph name={item.kind as DevGlyphName} />{/if}

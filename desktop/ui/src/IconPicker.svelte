@@ -9,7 +9,7 @@
   import { folderSuggestions, found, more, search, suggestions, titleOf, type Scope } from "./symbols";
   import emoji from "virtual:emoji";
 
-  let { id, icon, kind, group, x, y, up, send, close }: { id: string; icon: IconOf; kind: "space" | "split" | "folder" | "tab"; /** A group's on cards, and what it shows [GroupLookPicker]. */ group?: "logo" | "folder" | "picked"; /** Where its arrow points. */ x: number; y: number; up: boolean; send: (c: Command) => void; close: () => void } = $props();
+  let { id, icon, kind, group, replaces, x, y, up, send, close }: { id: string; icon: IconOf; kind: "space" | "split" | "folder" | "tab"; /** A group's on cards, and what it shows [GroupLookPicker]. */ group?: "logo" | "folder" | "picked"; /** A folder's with More folder icons, and whether its icon takes its place [FolderIconPlacePicker]. */ replaces?: boolean; /** Where its arrow points. */ x: number; y: number; up: boolean; send: (c: Command) => void; close: () => void } = $props();
   const first = (() => icon)();
   let tab = $state((() => kind)() === "folder" ? 1 : first.image ? 2 : first.symbol ? 1 : 0);
   const offered = (() => kind)() === "folder" ? folderSuggestions : suggestions;

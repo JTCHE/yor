@@ -1,4 +1,5 @@
 import { flushSync, mount, unmount } from "svelte";
+import { inkOf } from "../src/extensionIcons.svelte";
 import { afterEach, describe, expect, it } from "vitest";
 import Address from "../src/Address.svelte";
 import CommandBar from "../src/CommandBar.svelte";
@@ -34,6 +35,32 @@ describe("the ⋯ menu", () => {
     expect(under(3)[1]).toMatchObject({ off: true });
     expect(under(4)[0]!.run).toEqual({ do: "openTab", url: "https://help.test/" });
     expect((items.at(-1) as { run: Command }).run).toEqual({ do: "quit" });
+  });
+  it("runs an extension with its icon, pins it, and edits the page", () => {
+    const items = appMenu({ appMenu: [[{ title: "Extensions", under: [[{ action: "run", title: "Buoy", extension: "b", icon: "AAAA" }, { action: "run", title: "Coral", extension: "c" }],
+      [{ title: "Pin Extensions…", under: [[{ action: "pin", title: "Buoy", extension: "b", on: true }]] }]] }, { action: "undo", title: "Undo" }, { action: "about", title: "About Yor" }]] } as unknown as ShellState) as any[];
+    expect(items[0].under[0]).toEqual({ title: "Buoy", space: { emoji: "", image: "AAAA" }, run: { do: "extensionAct", title: "run", url: "b" } });
+    expect(items[0].under[1]).toMatchObject({ glyph: "puzzle" });
+    expect(items[0].under[3].under[0]).toEqual({ title: "Buoy", space: { emoji: "", image: "AAAA" }, on: true, run: { do: "extensionAct", title: "pin", url: "b" } });
+    expect(items.slice(1).map((i) => i.run)).toEqual([{ do: "menuAct", title: "undo" }, { do: "menuAct", title: "about" }]);
+  });
+});
+
+describe("Toolbar Icons", () => {
+  it("offers its own, one ink, a symbol or a picture", () => {
+    const choices = (action: string, title: string, on?: boolean) => ({ action, title, extension: "b", ...(on ? { on } : {}) });
+    const items = appMenu({ appMenu: [[{ title: "Toolbar Icons", symbols: ["key", "star"], under: [[{ title: "Buoy", extension: "b", under: [[choices("icon:original", "Original Icon"), choices("icon:monochrome", "Monochrome", true)],
+      [{ title: "Symbol", extension: "b", symbol: "star", on: true }, choices("icon:choose", "Choose Image…")]] }]] }]] } as unknown as ShellState) as any[];
+    const [original, mono, , symbol, choose] = items[0].under[0].under;
+    expect([original.run, mono.on]).toEqual([{ do: "extensionAct", title: "icon:original", url: "b" }, true]);
+    expect(symbol.under.map((s: any) => [s.title, s.space.symbol, !!s.on, s.run.title])).toEqual([["key", "key", false, "icon:symbol:key"], ["star", "star", true, "icon:symbol:star"]]);
+    expect([!!choose.pick, choose.run]).toEqual([true, undefined]);
+  });
+  it("keeps what stands out from a plate, the dark on nothing, and a plain shape whole", () => {
+    const dot = (r: number, g: number, b: number, a = 255) => [r, g, b, a], many = (n: number, d: number[]) => Array.from({ length: n }, () => d).flat();
+    expect([...inkOf([...many(8, dot(20, 60, 200)), ...many(2, dot(255, 255, 255))])]).toEqual([...many(8, [0]), 255, 255]);
+    expect([...inkOf([...many(2, dot(0, 0, 0)), ...many(2, dot(255, 255, 255)), ...many(2, dot(255, 0, 0)), ...many(2, dot(0, 0, 0, 0))])]).toEqual([255, 255, 0, 0, 255, 255, 0, 0]);
+    expect([...inkOf([...many(4, dot(255, 255, 255)), ...many(4, dot(0, 0, 0, 0))])]).toEqual([255, 255, 255, 255, 0, 0, 0, 0]);
   });
 });
 

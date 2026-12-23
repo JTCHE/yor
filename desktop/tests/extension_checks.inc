@@ -17,6 +17,17 @@ void ExtensionMenus() {
   orders.clear();
   Expect(Send(R"({"do":"extensionAct","title":"item:sday","url":"b"})") && Ordered(R"("do":"extensionItem","text":"b","title":"sday")"), "a row of its own is run");
   Expect(Send(R"({"do":"extensionAct","title":"access:onClick","url":"b"})") && Ordered(R"("do":"extensionAccess","text":"b","title":"onClick")"), "and the access is Chromium's");
+  Expect(Has(R"("extension":"b","icon":"AAAA","title":"Buoy")") && !Has(R"("action":"pin","extension":"b","on":true)"), "the \u22ef menu lists it");
+  Expect(Send(R"({"do":"extensionAct","title":"pin","url":"b"})") && Has(R"("action":"pin","extension":"b","on":true)") && Send(R"({"do":"extensionAct","title":"pin","url":"b"})"), "and pins it");
+  const auto icon = [](const std::string& action, const std::string& more = "") { return Send("{\"do\":\"extensionAct\",\"url\":\"b\",\"title\":\"icon:" + action + "\"" + more + "}"); };
+  Expect(Has(R"("title":"Toolbar Icons")") && !Has("\"extensionIcons\":") && icon("monochrome") && Has(R"("extensionIcons":{"b":{"mono":true}})"), "Toolbar Icons: in one ink");
+  Expect(icon("symbol:key") && Has(R"("extensionIcons":{"b":{"mono":true,"symbol":"key"}})") && Has(R"("symbol":"key")") && !icon("symbol:trash"), "or a symbol");
+  Expect(!icon("image", R"(,"path":"AAAA")") && icon("image", R"(,"path":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")") && Has(R"("extensionIcons":{"b":{"image":"iVBOR)"), "or a picture of one's own");
+  Expect(icon("original") && !Has("\"extensionIcons\":"), "or its own again");
+  orders.clear();
+  Expect(Send(R"({"do":"menuAct","title":"undo"})") && Ordered(R"("do":"editPage","id":")") && Ordered(R"("text":"undo")") && !Send(R"({"do":"menuAct","title":"format"})"), "its Edit menu is the page's");
+  Expect(Send(R"({"do":"menuAct","title":"about"})") && Has(R"("page":"about")") && Send(R"({"do":"closeSettings"})"), "and About is Settings'");
+  Expect(Send(R"({"do":"engineVersion","title":"158.0.1.2"})") && Has(R"("title":"Chromium 158.0.1.2")"), "Help says the engine's version");
   orders.clear();
   Expect(Send("{\"do\":\"perform\",\"title\":\"newTab\"}") && Send("{\"do\":\"barQuery\",\"title\":\"buo\"}") && Has("\"title\":\"Extension: Buoy\"") && Has("\"icon\":\"AAAA\""), "the command bar lists it, with its icon");
   const size_t rows = state.find("\"rows\":["), its = state.find("Extension: Buoy");

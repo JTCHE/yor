@@ -353,6 +353,7 @@ export interface ShellState {
   addressInBar?: boolean; navigationInBar?: boolean; /** The ⌄ after ↻: a Developer Mode site's. */ refreshMenu?: boolean;
   /** The "⋯" button's (CraCore's DesktopAppMenu). */
   appMenu?: AppMenuRow[][];
+  extensionIcons?: Record<string, ExtensionLook>;
   reloadMenu?: AppMenuRow[][];
   /** The open tab's whole address, when a click on it in the sidebar edits it in place. */
   editAddress?: string;
@@ -371,7 +372,9 @@ export interface ShellState {
   launches?: boolean;
 }
 /** A row of the "⋯" menu; without an action a menu, a page to open or a line that only says something. */
-export interface AppMenuRow { action?: string; title: string; url?: string; keys?: string; on?: boolean; off?: boolean; under?: AppMenuRow[][] }
+export interface AppMenuRow { action?: string; title: string; url?: string; keys?: string; on?: boolean; off?: boolean; under?: AppMenuRow[][]; /** The extension it is for, whose icon comes once. */ extension?: string; icon?: string; /** An extension's Symbol ▸, and the one it has. */ symbol?: string; /** What is under those. */ symbols?: string[] }
+/** A pinned extension's button as the person wants it (DesktopExtensionIcon). */
+export interface ExtensionLook { mono?: boolean; symbol?: string; image?: string }
 /** Where links open: "recent", "little" (in the space `little`, or "recent") or a space's id. */
 export interface RouteTarget { opens: string; little?: string }
 export interface RoutesState { routes: { id: string; match: "equals" | "contains"; text: string; to: RouteTarget }[]; usual: RouteTarget }

@@ -1,5 +1,6 @@
 // The sidebar's menus, in the Mac's order and words (SidebarMenus.swift). What isn't here yet has no row.
 import { t } from "./l10n";
+import { chooseIcon } from "./extensionIcons.svelte";
 import type { IconName } from "./Icon.svelte";
 import type { AppMenuRow, Command, Download, IconOf, LiveMenuRow, PaneMenuRow, PaneState, Row, ShellState, Space, Swatch, Tile, TileMenuRow } from "./host";
 
@@ -64,9 +65,19 @@ export function paneMenu(pane: Pick<PaneState, "id" | "options">, to: "paneAct" 
 
 /** The "⋯" button's, told by the shell. */
 const ofWindow = (action: string): action is "minimizeWindow" | "zoomWindow" | "fullScreenWindow" => ["minimizeWindow", "zoomWindow", "fullScreenWindow"].includes(action);
-const appRows = (groups: AppMenuRow[][]): MenuItem[] => groups.flatMap((group, i) => [...(i ? ["line" as const] : []), ...group.map(appRow)]);
-function appRow(m: AppMenuRow): MenuItem {
-  if (m.under) return { title: m.title, under: appRows(m.under) };
+const ofMenu = ["about", "undo", "redo", "cut", "copy", "paste", "pasteAndMatchStyle", "delete", "selectAll"];
+type Icons = Record<string, string | undefined>;
+const iconsIn = (groups: AppMenuRow[][]): Icons => Object.fromEntries(groups.flat().flatMap((m) => [...(m.extension && m.icon ? [[m.extension, m.icon]] : []), ...(m.under ? Object.entries(iconsIn(m.under)) : [])]));
+const appRows = (groups: AppMenuRow[][], icons: Icons = iconsIn(groups), symbols?: string[]): MenuItem[] => groups.flatMap((group, i) => [...(i ? ["line" as const] : []), ...group.map((m) => appRow(m, icons, symbols))]);
+/** A row of an extension's Icon ▸: a picture is chosen here, and a symbol shows beside its name. */
+const iconRow = (id: string, m: { action: string; title: string; on?: boolean }): MenuItem => ({ title: m.title, ...(m.on ? { on: true } : {}),
+  ...(m.action.startsWith("icon:symbol:") ? { space: { emoji: "", symbol: m.action.slice(12) } } : {}), ...(m.action === "icon:choose" ? { pick: () => void chooseIcon(id) } : { run: { do: "extensionAct", title: m.action, url: id } }) });
+function appRow(m: AppMenuRow, icons: Icons, symbols?: string[]): MenuItem {
+  const image = m.extension && icons[m.extension], face = image ? { space: { emoji: "", image } } : { glyph: "puzzle" as const };
+  if (m.symbol !== undefined) return { title: m.title, ...(m.on ? { on: true } : {}), under: (symbols ?? []).map((s) => iconRow(m.extension!, { action: `icon:symbol:${s}`, title: s, on: s === m.symbol })) };
+  if (m.under) return { title: m.title, ...(m.extension ? face : {}), under: appRows(m.under, icons, m.symbols ?? symbols) };
+  if (m.extension && m.action?.startsWith("icon:")) return iconRow(m.extension, { ...m, action: m.action });
+  if (m.extension) return { title: m.title, ...face, ...(m.on ? { on: true } : {}), run: { do: "extensionAct", title: m.action!, url: m.extension } };
   if (m.url) return { title: m.title, run: { do: "openTab", url: m.url } };
   if (!m.action) return { title: m.title, note: true };
   return { ...(/^space\d/.test(m.action) ? named(m.title) : { title: m.title }), ...(m.keys ? { keys: m.keys } : {}), ...(m.on ? { on: true } : {}), ...(m.off ? { off: true } : {}),
@@ -75,7 +86,11 @@ function appRow(m: AppMenuRow): MenuItem {
 /** An extension's own menu or the site controls' "…", told by the shell. */
 export const tileMenu = (groups: TileMenuRow[][], run: (action: string) => Command): MenuItem[] => groups.flatMap((group, i) => [...(i ? ["line" as const] : []),
   ...group.map((m): MenuItem => ({ title: m.title, ...(m.on ? { on: true } : {}), ...(m.under ? { under: tileMenu(m.under, run) } : { off: !m.action, run: run(m.action) }) }))]);
-export const extensionMenu = (tile: Tile): MenuItem[] => tileMenu(tile.menu, (title) => ({ do: "extensionAct", title, url: tile.id }));
+export const extensionMenu = (tile: Tile): MenuItem[] => {
+  const shown = (groups: TileMenuRow[][]): MenuItem[] => groups.flatMap((group, i) => [...(i ? ["line" as const] : []), ...group.flatMap((m): MenuItem[] =>
+    m.action.startsWith("icon:") ? [iconRow(tile.id, m)] : m.under?.some((g) => g.some((r) => r.action.startsWith("icon:"))) ? [{ title: m.title, ...(m.on ? { on: true } : {}), under: shown(m.under) }] : tileMenu([[m]], (title) => ({ do: "extensionAct", title, url: tile.id })))]);
+  return shown(tile.menu);
+};
 /** Refresh's own menu, told by the shell. */
 export const reloadMenu = (shell: ShellState): MenuItem[] => appRows(shell.reloadMenu ?? []);
 /** The same after the sidebar's refresh on a Developer Mode site, which keeps to the way picked. */

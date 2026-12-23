@@ -17,6 +17,7 @@ final class Shared {
     @ObservationIgnored var archived = AutoArchiveNotice()
     @ObservationIgnored let downloadsFile = JSONStore<[DownloadList.Entry]>("downloads.json")
     @ObservationIgnored let pinsFile = JSONStore<PinnedExtensions>("pinned-extensions.json")
+    @ObservationIgnored let extensionIconsFile = JSONStore<[String: DesktopExtensionIcon]>("extension-icons.json")
     @ObservationIgnored let lookFile = JSONStore<DesktopExtensionLook.Kept>("extension-look.json")
     @ObservationIgnored let sharedFile = JSONStore<SharedExtensions>("shared-extensions.json")
     @ObservationIgnored let containerFile = JSONStore<ContainerExtensions>("container-extensions.json")

@@ -78,6 +78,8 @@ public struct DesktopExtensions: Sendable {
 
     public var reports: [Report] = []
     public var pins: PinnedExtensions
+    /// Toolbar Icons ▸, by extension.
+    public var icons: [String: DesktopExtensionIcon] = [:]
     /// While the shortcut's modifier is held since it opened the Site Control Center.
     public var picker: ExtensionPicker?
 
@@ -94,7 +96,7 @@ public struct DesktopExtensions: Sendable {
         let ringed = picked
         return ordered.map {
             let pinned = pins.isPinned($0.id, inProfile: Self.profile)
-            return Tile(id: $0.id, name: $0.name, icon: $0.icon, pinned: pinned, ringed: $0.id == ringed, menu: Self.menu(for: $0, pinned: pinned))
+            return Tile(id: $0.id, name: $0.name, icon: $0.icon, pinned: pinned, ringed: $0.id == ringed, menu: Self.menu(for: $0, pinned: pinned, icon: icons[$0.id] ?? .init()))
         }
     }
 
@@ -123,8 +125,8 @@ public struct DesktopExtensions: Sendable {
         return .init(action: "", title: access.title, under: choices)
     }
 
-    /// ExtensionActionMenu's rows, but for the Mac's icon choices.
-    static func menu(for it: Report, pinned: Bool) -> [[MenuItem]] {
+    /// ExtensionActionMenu's rows.
+    static func menu(for it: Report, pinned: Bool, icon: DesktopExtensionIcon = .init()) -> [[MenuItem]] {
         var groups: [[MenuItem]] = [[]]
         for row in ExtensionActionMenu.rows(name: it.name, hasOptions: it.options, fromWebStore: it.fromWebStore, pinned: pinned) {
             let action: String
@@ -139,7 +141,9 @@ public struct DesktopExtensions: Sendable {
             case .siteAccess:
                 if let access = it.access?.line { groups.insert([line(access)], at: groups.count - 1) }
                 continue
-            case .icon: continue
+            case .icon:
+                groups[groups.count - 1].append(.init(action: "", title: row.title, under: icon.menu))
+                continue
             case .name(_, let opens): action = opens ? "store" : ""
             case .options: action = "options"
             case .remove: action = "remove"

@@ -59,6 +59,8 @@
   import Settings from "./Settings.svelte";
   import SidePanel from "./SidePanel.svelte";
   import { panelWidth } from "./sidePanel";
+  import { extensionLooks } from "./extensionIcons.svelte";
+  import ExtensionIcon from "./ExtensionIcon.svelte";
   import FolderPreview from "./FolderPreview.svelte";
   import SitePreview from "./SitePreview.svelte";
   import TabCard from "./TabCard.svelte";
@@ -81,13 +83,13 @@
     const box = document.querySelector(`[data-icon="${at} ${id}"]`)?.getBoundingClientRect();
     if (box) picking = { id, x: box.x + box.width / 2, y: at === "dock" ? box.y : box.bottom, up: at === "dock" };
   }
-  const picked = $derived.by((): { icon: IconOf; kind: "space" | "split" | "folder" | "tab"; group?: "logo" | "folder" | "picked" } | undefined => {
+  const picked = $derived.by((): { icon: IconOf; kind: "space" | "split" | "folder" | "tab"; group?: "logo" | "folder" | "picked"; replaces?: boolean } | undefined => {
     const space = picking && shell?.spaces.find((s) => s.id === picking!.id);
     if (space) return { icon: space, kind: "space" };
     const all = (rows: Row[]): Row[] => rows.flatMap((r) => [r, ...all(r.children)]);
     const row = picking && shell && all(shell.spaces.flatMap((s) => [...s.favorites, ...s.pinned, ...s.today])).find((r) => r.id === picking!.id), split = row?.split;
     if (row?.look?.picks) return { icon: { emoji: "" }, kind: "tab", group: row.look.picks };
-    if (row?.folder) return { icon: row.look?.icon?.startsWith("emoji:") ? { emoji: row.look.icon.slice(6) } : { emoji: "", symbol: row.look?.icon }, kind: "folder" };
+    if (row?.folder) return { icon: row.look?.icon?.startsWith("emoji:") ? { emoji: row.look.icon.slice(6) } : { emoji: "", symbol: row.look?.icon }, kind: "folder", replaces: row.look?.replaces };
     if (row && !split) return { icon: { emoji: "" }, kind: "tab" };
     return split ? { icon: { emoji: split.emoji ?? "", symbol: split.symbol }, kind: "split" } : undefined;
   });
@@ -276,6 +278,7 @@
     if (shell && !shell.sidebar !== !state.sidebar && !shell.floating && !state.floating && !shell.library && !state.library && !reveal && moves()) pass();
     shell = state;
     icons.turns = state.icons ?? {};
+    extensionLooks.all = state.extensionIcons ?? {};
     pageOver.popups = state.page?.popups ?? [];
   });
   pageOver.send = send;
@@ -642,7 +645,7 @@
     {#if hiddenTops}<Navigation toggle keys={shell.tipKeys} back={shell.back} forward={shell.forward} {send} />{/if}
     {#if loose.length}<div class="loose" data-control style:right={capped ? `${column + 6}px` : buttoned ? "calc(6px + 3 * var(--captionWidth))" : "6px"}>
       {#each loose as pin, i (pin.id)}<button data-bar-sites={i === loose.length - 1 || undefined} aria-label={pin.name} title={pin.name} onclick={(e) => pressPin(e.currentTarget, { do: "extensionAct", url: pin.id, title: "run" }, send)}>
-        {#if pin.icon}<img src="data:image/png;base64,{pin.icon}" alt="" width="28" height="28" />{:else}<span>{pin.name.slice(0, 1)}</span>{/if}</button>{/each}
+        {#if pin.icon}<ExtensionIcon id={pin.id} icon={pin.icon} />{:else}<span>{pin.name.slice(0, 1)}</span>{/if}</button>{/each}
     </div>{/if}
     {#if out}<div class="out" style:width="{width + 5}px" {@attach cover(width)}></div>{/if}
     {#if beside && !reveal}<div class={["handle", { floating: off }]} style:left={off && !right ? `${off + width - 6}px` : undefined} style:right={off && right ? `${off + width - 6}px` : undefined} role="separator" aria-orientation="vertical" onpointerdown={resize}

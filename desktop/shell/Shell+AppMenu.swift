@@ -11,6 +11,12 @@ struct AppMenuRow: Encodable {
     var on: Bool?
     var off: Bool?
     var under: [[AppMenuRow]]?
+    /// The extension a row is for: `action` is done to it. Its icon, a PNG in base64, once for all its rows.
+    var `extension`: String?
+    var icon: String?
+    /// An extension's Symbol ▸, and the one it has; what is under it is said once, on the row over them all.
+    var symbol: String?
+    var symbols: [String]?
 }
 
 extension Shell {
@@ -47,6 +53,33 @@ extension Shell {
     private var navigation: PageNav { shownPage.flatMap { pageNavs[$0] } ?? PageNav() }
 
     private var spaceRows: [AppMenuRow] {
+    func run(menu action: String) -> Bool {
+        guard !isOnboarding, asking == nil else { return false }
+        if action == DesktopAppMenu.about {
+            open(settings: .about)
+            return true
+        }
+        guard DesktopAppMenu.edits(action), let page = shownPage else { return false }
+        // 1: an easel is the interface's to type in.
+        order("editPage", id: page, text: action, n: isEasel(page) ? 1 : nil)
+        return true
+    }
+
+    /// ExtensionsMenu: each extension, in plain order of their names, then the menu's own rows and what is pinned.
+    private func extensionRows(around own: [[AppMenuRow]]) -> [[AppMenuRow]] {
+        let all = extensions.reports.sorted { $0.name < $1.name }
+        guard !all.isEmpty else { return own }
+        let pinned = Set(extensions.tiles.filter(\.pinned).map(\.id))
+        let pins = AppMenuRow(title: L10n.tr("Pin Extensions…"), under: [all.map { AppMenuRow(action: "pin", title: $0.name, on: pinned.contains($0.id) ? true : nil, extension: $0.id) }])
+        let icons = AppMenuRow(title: L10n.tr("Toolbar Icons"), under: [all.map { row in
+            let icon = extensions.icons[row.id] ?? .init()
+            return AppMenuRow(title: row.name, under: icon.menu.map { $0.map { item in
+                AppMenuRow(action: item.under == nil ? item.action : nil, title: item.title, on: item.on, extension: row.id, symbol: item.under == nil ? nil : icon.symbol ?? "")
+            } }, extension: row.id)
+        }], symbols: DesktopExtensionIcon.symbols)
+        return [all.map { AppMenuRow(action: "run", title: $0.name, extension: $0.id, icon: $0.icon) }, own.flatMap { $0 } + [pins, icons]]
+    }
+
         store.orderedSpaces.enumerated().map { n, space in
             AppMenuRow(action: "space\(n + 1)", title: space.title, keys: shortcut("space\(n + 1)")?.display, on: space.id == store.focusedSpaceID ? true : nil)
         }

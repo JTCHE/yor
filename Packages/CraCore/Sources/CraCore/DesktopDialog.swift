@@ -172,11 +172,6 @@ public struct DesktopDialog: Equatable, Sendable {
         return dialog
     }
 
-    /// ProfilesPane.rename.
-    public static func renameProfile(_ name: String) -> DesktopDialog {
-        .init(title: L10n.tr("Rename your Profile"), message: L10n.tr("This won’t affect the names of any of the Spaces associated with this Profile."),
-              actions: [DialogAction(L10n.tr("Save")), .cancel], icon: .none, input: name, requiresInput: true, buttonSpacing: 30, width: 496, buttonOutset: 0)
-    }
     /// SearchEnginePicker.askForKagiLink; its third button is there once a link is.
     public static func kagiLink(_ token: String?) -> DesktopDialog {
         var dialog = DesktopDialog(title: L10n.tr("Kagi Private Session Link"),
@@ -195,6 +190,11 @@ public struct DesktopDialog: Equatable, Sendable {
     public static func deleteProfile(_ name: String) -> DesktopDialog {
         .init(title: L10n.tr("Delete “\(name)”?"), message: L10n.tr("Deleting this Profile will permanently remove any cookies, history, preferences, and logins that belong to it."),
               actions: [DialogAction(L10n.tr("Delete Profile"), role: .destructive), .cancel])
+    /// ProfilesPane.rename.
+    public static func renameProfile(_ name: String) -> DesktopDialog {
+        .init(title: L10n.tr("Rename your Profile"), message: L10n.tr("This won’t affect the names of any of the Spaces associated with this Profile."),
+              actions: [DialogAction(L10n.tr("Save")), .cancel], icon: .none, input: name, requiresInput: true, buttonSpacing: 30, width: 496, buttonOutset: 0)
+    }
     }
 
     /// What quitting asks first (AppDelegate.confirmQuit, confirmQuitCancellingDownloads); nil when it asks nothing.
