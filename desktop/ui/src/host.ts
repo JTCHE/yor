@@ -538,7 +538,8 @@ export type Command =
   /** Done on the easel in the page `id`; "shrunk": a picture of `easelShrink`, for no page. */
   | { do: "easel"; id?: string; easel: EaselEvent }
   | { do: "renameItem"; id: string; title?: string; on?: boolean }
-  | { do: "takeKeys" }
+  /** `on`: only if the page in front has crashed. */
+  | { do: "takeKeys"; on?: boolean }
   /** `url` is the list's or the folder's id. */
   | { do: "moveItem"; id: string; url: string; n?: number; /** With Alt held: a copy. */ on?: boolean }
   /** A link, text or file let go in the list `id`. */

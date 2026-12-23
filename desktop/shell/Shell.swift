@@ -977,7 +977,10 @@ final class Shell {
         case .act:
             guard let id = command.id, let name = command.title else { return false }
             return act(name, on: id, to: command.url.flatMap(UUID.init))
-        case .takeKeys: order("focusInterface")
+        case .takeKeys:
+            // A window behind would come to the front with the keys.
+            if command.on == true { guard inFront, let page = shownPage, shared.crashed[page] != nil else { return false } }
+            order("focusInterface")
         case .renameItem:
             renaming = nil
             if command.on == true { order("focusPage") }
