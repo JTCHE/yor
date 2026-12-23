@@ -27,8 +27,9 @@
   const leave = (after: number) => { clearTimeout(leaving); leaving = setTimeout(() => { if (hovering) leave(500); else slide(false, gone); }, after); };
   const landed = () => { badged = true; leave(look.stays); };
   onMount(() => { slide(true); return () => clearTimeout(leaving); });
-  // Another on its way keeps the button.
-  $effect.pre(() => { if (flight) clearTimeout(leaving); });
+  // Another on its way keeps the button; the same one told again does not.
+  const n = $derived(flight?.n);
+  $effect.pre(() => { if (n) clearTimeout(leaving); });
   const centre = $derived({ x: right ? page.right - look.inset - look.size + look.badgeX : page.left + look.inset + look.size - look.badgeX, y: page.bottom - look.inset - look.size + look.badgeY });
 </script>
 

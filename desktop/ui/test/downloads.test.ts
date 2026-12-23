@@ -64,6 +64,14 @@ it("with the sidebar hidden, a button comes in for it to land on, and leaves 2 s
     button()!.dispatchEvent(new MouseEvent("pointerleave"));
     pass(landing.stays);
     expect(button()).toBeNull();
+    // Told again meanwhile, the same flight is no other download.
+    downloads({ flight: { ...flight, n: 2 } });
+    const again = hidden({ downloads: { flight: { ...flight, n: 2 } } });
+    pass(landing.stays / 2);
+    again({ ...w.now, downloads: { flight: { ...flight, n: 2 } } });
+    pass(landing.stays / 2);
+    expect(button()).toBeNull();
+    flight.n = 3;
     hidden();
     button()!.querySelector("button")!.click();
     flushSync();
