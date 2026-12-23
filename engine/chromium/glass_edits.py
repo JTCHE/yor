@@ -25,6 +25,10 @@ def edits() -> list[tuple[str, str, str]]:
         # The line along the top edge stays.
         (FRAME + "browser_frame_view_win.cc", "  canvas->DrawRect(gfx::RectF(0, 0, width() * scale, y), flags);\n",
          f"  canvas->DrawRect(gfx::RectF(0, 0, width() * scale, y), flags);\n  if ({CLEAR}) {{\n    return;\n  }}\n"),
+        # Chrome's own windows on Windows are never see-through, since it draws all of their frame. apply-desktop.py has the hooks' header there.
+        (FRAME + "browser_desktop_window_tree_host_win.cc", "  CHECK(browser_view_);\n  return false;\n",
+         "  CHECK(browser_view_);\n  return views::DesktopWindowTreeHostWin::ShouldWindowContentsBeTransparent() &&\n"
+         "         cra_desktop::g_is_cra && cra_desktop::g_is_cra(browser_view_->browser());\n"),
         ("third_party/wayland-protocols/BUILD.gn", 'wayland_protocol("org_kde_kwin_idle") {\n',
          'wayland_protocol("org_kde_kwin_blur") {\n  sources = [ "kde/src/src/protocols/blur.xml" ]\n}\n\n'
          'wayland_protocol("org_kde_kwin_idle") {\n'),

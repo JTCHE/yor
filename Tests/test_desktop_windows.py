@@ -244,6 +244,13 @@ class MacPatches(unittest.TestCase):
         for method in ("Activate", "Show", "ShowInactive"):
             self.assertRegex(text, rf'"void BrowserView::{method}\(\) {{\\n"\s+"  if \(BrowserWindowInterface\* front = [^\n]+\n\s+"    GetBrowserViewForBrowser\(front\)->{method}\(\);\\n    return;')
 
+    def test_yors_windows_can_be_see_through(self):
+        """Else "Translucent sidebar" does nothing: Chrome's own windows on Windows are always opaque."""
+        edits = {file: new for file, _, new in load("glass_edits", "engine/chromium/glass_edits.py").edits()}
+        window = edits["chrome/browser/ui/views/frame/browser_desktop_window_tree_host_win.cc"]
+        self.assertIn("return views::DesktopWindowTreeHostWin::ShouldWindowContentsBeTransparent()", window)
+        self.assertIn("cra_desktop::g_is_cra(browser_view_->browser())", window)
+
 
 if __name__ == "__main__":
     unittest.main()
