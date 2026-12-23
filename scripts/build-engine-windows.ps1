@@ -57,7 +57,7 @@ solutions = [{
   "url": "https://chromium.googlesource.com/chromium/src.git",
   "managed": False,
   "custom_deps": {},
-  "custom_vars": {},
+  "custom_vars": {"checkout_pgo_profiles": True},
 }]
 target_os = ["win"]
 "@)
@@ -70,7 +70,7 @@ target_os = ["win"]
     }
     git fetch --depth=1 --no-tags origin "+refs/tags/${Tag}:refs/tags/$Tag"
     Check "the tag"
-    git -c advice.detachedHead=false checkout -q $Tag
+    git -c advice.detachedHead=false checkout -q -f $Tag
     Check "the checkout"
     $Commit = (git rev-parse HEAD).Trim()
     Set-Location $Root
@@ -97,7 +97,10 @@ function Invoke-Build {
     python "$Repository\engine\chromium\apply-desktop.py" $Source --check
     Check "the bridge is older than this repository's: run -Step bridge first; its check"
     Set-Location $Source
-    $Count = if ($Jobs -gt 0) { $Jobs } else { [Math]::Max(1, [Environment]::ProcessorCount - 4) }
+    # Four processors and the memory other programs hold stay theirs: a compile takes about 1.3 GB.
+    $Memory = [Math]::Floor((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1363149)
+    $Count = if ($Jobs -gt 0) { $Jobs } else { [Math]::Max(1, [Math]::Min($Memory, [Environment]::ProcessorCount - 4)) }
+    (Get-Process -Id $PID).PriorityClass = "BelowNormal"
     cmd /c "autoninja -j $Count -C $Output chrome"
     Check "the build"
 }

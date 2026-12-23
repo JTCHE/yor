@@ -1,3 +1,4 @@
+#if !os(Windows)
 import CraCore
 import Foundation
 import Testing
@@ -113,3 +114,4 @@ struct DesktopDataFoldersTests {
         #expect(Folders.launcher("Exec=/usr/bin/firefox %u", program: "/opt/yor/yor-browser", exists: { _ in false }) == nil)
     }
 }
+#endif
