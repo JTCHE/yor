@@ -28,12 +28,14 @@ final class MediaScanner {
         var folders: [MediaLibrary.Folder]
         var query: String
         var hidden: Set<String>
-        /// The archive and the downloads: the Mac's page reads again as either changes.
+        /// The archive, the downloads and the captures kept: the Mac's page reads again as one changes.
         var turn: Int
     }
     @ObservationIgnored private var scans = MediaLibrary.Scans<Request, UUID>()
     @ObservationIgnored private var asked: [UUID: Request] = [:]
     private(set) var generation = 0
+    /// A capture came into its folder, or left it.
+    var turn = 0
 
     /// Reads for `page` what it isn't already reading or showing.
     func want(_ request: Request, for page: UUID) {
@@ -122,7 +124,7 @@ extension Shell {
     func settleMedia() {
         guard library.page == .media, store.settings.mediaLibraryEnabled else { return MediaScanner.shared.forget(window) }
         MediaScanner.shared.want(.init(folders: store.settings.mediaFolders, query: library.query, hidden: Set(store.settings.mediaHidden),
-                                       turn: store.archive.count &+ downloads.entries.count), for: window)
+                                       turn: store.archive.count &+ downloads.entries.count &+ MediaScanner.shared.turn), for: window)
     }
 
     /// The Library's commands on Media; nil: not one of them.

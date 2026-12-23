@@ -24,7 +24,7 @@ describe("the places are CraCore's", () => {
   });
   it("the easels in the menu, as many as there is room for", () => {
     for (const m of samples.menus) {
-      const rows = [[{ action: "copy", title: "Copy" }, { action: "save", title: "Save..." }], [{ action: "edit", title: "Edit" }, { action: "retake", title: "Retake" }], [{ action: "newEasel", title: "New Easel" }, ...m.easels.map((title, i) => ({ action: `easel:${i}`, title }))]];
+      const rows = [[{ action: "library", title: "Save to Library" }, { action: "copy", title: "Copy" }, { action: "save", title: "Save..." }], [{ action: "edit", title: "Edit" }, { action: "retake", title: "Retake" }], [{ action: "newEasel", title: "New Easel" }, ...m.easels.map((title, i) => ({ action: `easel:${i}`, title }))]];
       expect(sections(rows, m.typed, m.room).map((g) => g.map((r) => r.title))).toEqual(m.shows);
     }
   });
@@ -182,6 +182,19 @@ describe("over the page", () => {
     vi.unstubAllGlobals();
   });
 
+  it("Save to Library gives the picture, and what Edit draws after that goes there too (#2154)", async () => {
+    const rows = [[{ action: "library", title: "Save to Library" }], [{ action: "edit", title: "Edit" }]], tell = await open({ rows });
+    press("pointerdown", 200, 150);
+    press("pointermove", 400, 250);
+    press("pointerup", 400, 250);
+    const row = () => root().querySelector<HTMLElement>(".actions button")!, circle = row().querySelector("path")!.getAttribute("d");
+    row().click();
+    flushSync();
+    expect(said("library")).toEqual([{ do: "capture", title: "library", n: 7, text: "QUJD" }]);
+    tell({ ...w.now, capture: mode(w.now, { rows: [[{ action: "library", title: "Saved to Library" }], rows[1]!], kept: true }) });
+    expect(row().textContent!.trim()).toBe("Saved to Library");
+    expect(row().querySelector("path")!.getAttribute("d")).not.toBe(circle);
+  });
   it("scrolls the page under it, and closes with a press elsewhere", async () => {
     await open();
     const turn = new WheelEvent("wheel", { bubbles: true, cancelable: true, clientX: 110, clientY: 60, deltaY: 3, deltaMode: 1 });

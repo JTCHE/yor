@@ -630,6 +630,8 @@ final class Shell {
     var covered = false
     /// How many captures were heard.
     var shutters = 0
+    /// The capture's file in Library ▸ Media, once Save to Library has put it there.
+    var capturedFile: URL?
     var portrait: DesktopPortrait?
     var shares: Sharing?
     @ObservationIgnored var captureSettles = 0

@@ -15,6 +15,8 @@ struct CaptureState: Encodable {
     var element, lift: [Double]?
     var rows: [[Row]]
     var dark: Bool
+    /// Save to Library has kept it: what is drawn on it goes there too.
+    var kept: Bool
     /// Edit: what is drawn over the capture, as an easel's.
     var editor: EaselState?
 }
@@ -34,8 +36,8 @@ extension Shell {
         guard let capture, capture.page == shownPage, let shot = capture.shot else { return nil }
         return .init(page: capture.page, n: capture.turn, shot: shot, size: [Double(capture.size.width), Double(capture.size.height)],
                      element: capture.element.map(Self.box), lift: capture.lift.map(Self.box),
-                     rows: DesktopCapture.rows(easels: shared.easelList.map { .init(id: $0.id, title: $0.isUntitled ? "" : $0.title) }).map { $0.map { .init(action: Self.name($0.item), title: $0.title) } },
-                     dark: shownDark, editor: captureEditorState)
+                     rows: DesktopCapture.rows(easels: shared.easelList.map { .init(id: $0.id, title: $0.isUntitled ? "" : $0.title) }, inLibrary: capturedFile != nil).map { $0.map { .init(action: Self.name($0.item), title: $0.title) } },
+                     dark: shownDark, kept: capturedFile != nil, editor: captureEditorState)
     }
 
     var portraitState: PortraitState? {
@@ -52,7 +54,8 @@ extension Shell {
         case .edit: "edit"
         case .newEasel: "newEasel"
         case .easel(let id): "easel:\(id.uuidString)"
-        case .message, .library: ""
+        case .library: "library"
+        case .message: ""
         }
     }
 
@@ -95,6 +98,7 @@ extension Shell {
     func endCapture() {
         guard let old = capture else { return }
         capture = nil
+        capturedFile = nil
         dropCaptureEditor()
         for n in [old.shot, old.turn] { if let n { order("dropCapture", n: n) } }
         if old.shot != nil, old.page == shownPage { order("focusPage") }

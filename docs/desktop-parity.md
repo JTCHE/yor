@@ -309,7 +309,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 
 | Sur Mac | État | Ce qui manque | C++ | Taille | Lot | Où |
 |---|---|---|---|---|---|---|
-| Capturer une partie de la page | partiel | Edit, New Easel et les easels du menu, le son (synthétisé, celui du Mac étant à Apple) et son réglage y sont ; la molette sur un cadre d'un autre site attend le moteur construit | non | S | K | `Capture.svelte`, `CaptureEditor.svelte`, `Shell+Capture.swift`, `Shell+CaptureEditor.swift`, `capture_wheel.cc`, `capture_test` |
+| Capturer une partie de la page | partiel | Save to Library, Edit, New Easel et les easels du menu, le son (synthétisé, celui du Mac étant à Apple) et son réglage y sont ; la molette sur un cadre d'un autre site attend le moteur construit | non | S | K | `Capture.svelte`, `CaptureEditor.svelte`, `Shell+Capture.swift`, `Shell+CaptureEditor.swift`, `capture_wheel.cc`, `capture_test` |
 | Capturer toute la page, en portrait | fait | Le fond d'écran n'est pas proposé comme fond du portrait |  |  |  | `Portrait.svelte`, `capture.cc`, `capture_test` |
 | Capturer une image, une fenêtre | fait | Une image par son menu ; la fenêtre par l'outil du système, Cra n'en a qu'une à prendre |  |  |  | `Capture.svelte`, `page_menu.cc` |
 | Partager une page, un dossier, un split | fait | La page par le panneau de Windows ; sous Linux, copier le lien ou l'envoyer par e-mail |  |  |  | `share.cc`, `Shell+Capture.swift` |

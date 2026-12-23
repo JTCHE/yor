@@ -30,7 +30,9 @@ extension Shell {
         // A new capture: nothing edited on it yet.
         case "taken":
             dropCaptureEditor()
+            capturedFile = nil
             shutter()
+        case "library": return keepInLibrary(command.text)
         case "edit":
             if captureEditor == nil {
                 let easel = Easel(title: "")
@@ -42,6 +44,8 @@ extension Shell {
             guard captureEditor?.open == true else { return false }
             captureEditor?.easel.editor.finishCapture()
             captureEditor?.open = false
+            // One in the Library is the one on screen.
+            if let file = capturedFile, let png = command.text.flatMap({ Data(base64Encoded: $0) }), PictureSize(png) != nil { try? png.write(to: file, options: .atomic) }
         case "newEasel": return toEasel(nil, command, from: page)
         case let title? where title.hasPrefix("easel:"):
             guard let id = UUID(uuidString: String(title.dropFirst(6))), shared.easelList.contains(where: { $0.id == id }) else { return false }
@@ -60,6 +64,32 @@ extension Shell {
 
     /// CaptureSound.play: the interface makes the sound.
     func shutter() { if store.settings.soundEffects { shutters += 1 } }
+
+    /// MainWindowController.keepInLibrary: in Library ▸ Media (LibraryCaptures), and out of it at a second click. The menu stays.
+    private func keepInLibrary(_ text: String?) -> Bool {
+        let disk = FileManager.default
+        if let file = capturedFile {
+            try? disk.removeItem(at: file)
+            guard !disk.fileExists(atPath: file.path) else { return false }
+            capturedFile = nil
+        } else {
+            guard let png = text.flatMap({ Data(base64Encoded: $0) }), PictureSize(png) != nil, let folder = MediaScanner.url(.captures) else { return false }
+            let file = folder.appendingPathComponent(DesktopCapture.free(DesktopCapture.fileName(Date())) { disk.fileExists(atPath: folder.appendingPathComponent($0).path) })
+            do {
+                try disk.createDirectory(at: folder, withIntermediateDirectories: true)
+                try png.write(to: file, options: .atomic)
+            } catch {
+                toast(L10n.tr("Failed to Save Capture"))
+                return true
+            }
+            capturedFile = file
+        }
+        // Media shows them, and an open one reads its folders again.
+        let folders = MediaLibrary.showingCaptures(store.settings.mediaFolders)
+        if folders != store.settings.mediaFolders { store.settings.mediaFolders = folders }
+        MediaScanner.shared.turn &+= 1
+        return true
+    }
 
     /// The capture `text`, which was at `x`, `y`, `width` by `height` in the page's picture.
     private func toEasel(_ id: UUID?, _ command: ShellCommand, from page: UUID) -> Bool {

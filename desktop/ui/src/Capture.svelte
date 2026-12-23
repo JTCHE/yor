@@ -152,6 +152,7 @@
     if (!taken) return;
     const image = taken.drawn ?? taken.image;
     if (action === "copy" || action === "save") send({ do: "captureDrawn", title: action, n, text: png(image) });
+    else if (action === "library") does(action, { text: png(image) });
     // Where it was on the page goes with it: an easel shows that part live.
     else if (action === "newEasel" || isEasel(action)) { const r = scaled(taken.rect, k); does(action, { text: png(image), x: r.x, y: r.y, width: r.w, height: r.h }); } else does(action);
   }
@@ -159,7 +160,7 @@
   function edited(drawn?: HTMLCanvasElement) {
     if (!taken) return;
     taken = { ...taken, drawn, url: drawn || taken.lifted ? (drawn ?? taken.image).toDataURL("image/png") : "" };
-    does("edited");
+    does("edited", capture.kept ? { text: png(drawn ?? taken.image) } : {});
     field?.focus();
   }
   function key(e: KeyboardEvent) {
@@ -190,10 +191,12 @@
   });
   const cursor = $derived(taken ? "default" : element && !drag ? cursors.camera : cursors.cross);
   const drawn: Record<string, string> = {
+    library: "M8 2.300a5.700 5.700 0 1 0 0 11.400 5.700 5.700 0 0 0 0-11.400Z",
     retake: "M3.200 5.300a5.500 5.500 0 1 1-.6 4M3 2v3.500h3.500", newEasel: "M8 2.500v11M2.500 8h11", easel: "M1.800 6.800C3.800 3.200 6.600 2 6.600 4.400c0 2.800-4 5.600-2.400 6.800s4.800-6 6.800-5.200-2.800 4.800-1.200 5.600 2.800-.8 4-2.400",
     edit: "M14.300 8A6.300 6.300 0 1 1 8 1.700M7 11.200l-1.900.500.500-1.900 6.300-6.300 1.400 1.400Z",
   };
   const icons: Record<string, string> = {
+    kept: "M8 1.500a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13ZM11.900 6.300l-4.700 4.900a.700.700 0 0 1-1 0L4.100 9.100a.700.700 0 0 1 1-1l1.600 1.600 4.200-4.400a.700.700 0 0 1 1 1Z",
     copy: "M5.200 1.500h5.300l3 3v5.700a1.300 1.300 0 0 1-1.300 1.300h-7a1.300 1.300 0 0 1-1.300-1.300V2.800a1.300 1.300 0 0 1 1.300-1.300ZM2.700 4.500v7a1.300 1.300 0 0 0 1.300 1.300h6.500v.4a1.300 1.300 0 0 1-1.300 1.300H2.800a1.300 1.300 0 0 1-1.300-1.300V5.800a1.300 1.300 0 0 1 1.200-1.300Z",
     save: "M7.300 1h1.400v7.300l2-2 1 1L8 11 4.300 7.300l1-1 2 2ZM3.300 5H5.500v1.400L3 7.300l5 5 5-5-2.500-.9V5h2.200A1.300 1.300 0 0 1 14 6.300v7a1.300 1.300 0 0 1-1.300 1.300H3.300A1.300 1.300 0 0 1 2 13.300v-7A1.300 1.300 0 0 1 3.300 5Z",
   };
@@ -222,7 +225,7 @@
           {#each group as row (row.action)}
             {const i = $derived(flat.indexOf(row))}
             <button role="menuitem" class={{ picked: i === picked }} style:height="{m.row}px" onpointerenter={() => (picked = i)} onpointerleave={() => { if (picked === i) picked = -1; }} onclick={() => choose(row.action)}>
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">{#if icons[row.action]}<path d={icons[row.action]} />{:else}<path d={drawn[isEasel(row.action) ? "easel" : row.action]} fill="none" stroke="currentColor" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round" />{/if}</svg>{row.title}</button>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">{#if icons[row.action === "library" && capture.kept ? "kept" : row.action]}<path fill-rule="evenodd" d={icons[row.action === "library" ? "kept" : row.action]} />{:else}<path d={drawn[isEasel(row.action) ? "easel" : row.action]} fill="none" stroke="currentColor" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round" />{/if}</svg>{row.title}</button>
           {/each}
         {/each}
       </div>
