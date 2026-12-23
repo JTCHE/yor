@@ -693,6 +693,15 @@ void Boosts() {
   const std::string boost = state.substr(at + 31, 36);
   orders.clear();
   Expect(act("toggle", of(boost)) && Has("\"id\":\"" + boost + "\",\"name\":\"Calm\",\"on\":false") && !Has("\"boosted\":true") && ordered("replaceSync([\\\"\\\"]"), "turned off, the page is as it was");
+  // Off, its look shows while its editor is open; its script doesn't run (#2320).
+  orders.clear();
+  Expect(act("edit", of(boost)) && Has("\"boost\":{\"editor\":{") && ordered("h1 { color: teal }") && !ordered("evaluateInPage"), "previewed");
+  bool sized = false;
+  for (int i = 0; i < 200 && !sized; ++i) sized = act("shuffle") && Has("\"text\":\"150%\"");
+  Expect(sized && Has("\"id\":\"" + boost), "Shuffle says the size it picked");
+  while (act("undo")) {}
+  orders.clear();
+  Expect(act("close") && ordered("replaceSync([\\\"\\\"]"), "and gone with it");
   Expect(act("toggle", of(boost)) && act("rename", of(boost) + text(" Warm ")) && Has("\"name\":\"Warm\"") && act("rename", of(boost) + text(" ")) && Has("\"name\":\"Warm\""), "on, and renamed in place");
   Expect(act("visit", of(boost)) && !Has("\"library\":{") && Has("https://boosted.example/"), "a click opens the site");
   const size_t chosen = state.rfind("\"selectedTab\":\"", state.find("\"title\":\"Travail\"", state.find("\"spaces\":[")));
@@ -1991,7 +2000,7 @@ void Pictures() {
   Expect(page("selectTab", film, "\"on\":true") && told("\"do\":\"pictureExit\"") && page("pictureInPicture", film, "\"on\":false"), "and home with its tab");
   orders.clear();
   Expect(Send("{\"do\":\"siteControls\",\"on\":true}") && Has("\"Automatic Picture-In-Picture\"") && Has("\"Allowed\""), "the site's own switch");
-  Expect(Send("{\"do\":\"siteAct\",\"title\":\"autoPictureInPicture\"}") && Has("\"Disabled\"") && Send("{\"do\":\"siteControls\",\"on\":false}"), "turned off");
+  Expect(Send("{\"do\":\"siteAct\",\"title\":\"autoPictureInPicture\"}") && Has("\"Blocked\"") && Send("{\"do\":\"siteControls\",\"on\":false}"), "turned off");
   Expect(page("selectTab", notes, "\"on\":true") && !told("pictureLook"), "leaves it in its page");
   Expect(page("selectTab", film, "\"on\":true") && Send("{\"do\":\"perform\",\"title\":\"pictureInPicture\"}") && told("\"do\":\"pictureLook\""), "the command asks all the same");
   Expect(page("pictureInPicture", film, "\"on\":true") && page("selectTab", notes, "\"on\":true"), "and its window");

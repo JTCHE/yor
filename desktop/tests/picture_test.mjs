@@ -99,7 +99,7 @@ test("picture_test", async () => {
   await until("the site's switch says Allowed", () => ui.eval(`${flip}?.getAttribute("aria-label").endsWith("Allowed")`));
   picture("switch");
   await ui.eval(`${flip}.click()`);
-  await until("then Disabled", () => ui.eval(`${flip}?.getAttribute("aria-label").endsWith("Disabled")`));
+  await until("then Blocked", () => ui.eval(`${flip}?.getAttribute("aria-label").endsWith("Blocked")`));
   await real("tap Escape");
   await row("Notes");
   await sleep(1000);

@@ -34,8 +34,10 @@ extension Shell {
         let pictures = store.settings.allowsAutoPictureInPicture(url: shownURL)
         let developer = store.settings.isDeveloperMode(url: shownURL)
         var rows: [SiteControlsState.Setting] = [.init(id: "developerMode", title: L10n.tr("Developer Mode"), detail: developer ? L10n.tr("On") : L10n.tr("Off"), on: developer),
-                .init(id: "blocking", title: L10n.tr("Ad Blocking"), detail: blocks ? L10n.tr("On") : L10n.tr("Off · Reload page"), on: blocks),
-                .init(id: "autoPictureInPicture", title: L10n.tr("Automatic Picture-In-Picture"), detail: pictures ? L10n.tr("Allowed") : L10n.tr("Disabled"), on: pictures)]
+                .init(id: "blocking", title: L10n.tr("Ad Blocking"), detail: blocks ? L10n.tr("On") : L10n.tr("Off · Reload page"), on: blocks)]
+        if store.settings.showsAutoPictureInPicture(url: shownURL) {
+            rows.append(.init(id: "autoPictureInPicture", title: L10n.tr("Automatic Picture-In-Picture"), detail: pictures ? L10n.tr("Allowed") : L10n.tr("Blocked"), on: pictures))
+        }
         if offersDarkSite {
             let dark = store.settings.darkensSite(url: shownURL)
             rows.append(.init(id: "darkWebsite", title: L10n.tr("Dark Website"), detail: dark ? L10n.tr("On") : L10n.tr("Off"), on: dark))
