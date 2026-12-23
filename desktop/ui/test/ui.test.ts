@@ -15,7 +15,8 @@ import { layBar } from "../src/toolbar";
 import type { BarItem } from "../src/host";
 import { icon as mediaIcon, inPanel, inTile, look as mediaLook, onto, overhang, panelIn, tileSide } from "../src/media";
 import { cardSlot, cardsWidth, column, GlyphMotion, libraryWidth, pageWidth, rail } from "../src/library";
-import { bezier, sidebarEase, springAt } from "../src/motion";
+import { css } from "./mac";
+import { bezier, springAt } from "../src/motion";
 import { type Box, buttonsBeside, cardIn, closing, look, type Moment, opening, popAt, pulled, settling, springEase, standing, stands, still, swipedAway, Tug } from "../src/peek";
 import { under } from "../src/hangs";
 import { frame as introAt } from "../src/intro";
@@ -146,10 +147,6 @@ describe("the engine", () => {
 });
 
 describe("motion", () => {
-  it("covers Arc's share of the way after each frame at 60 Hz", () => {
-    const after = [1, 2, 3, 4].map((frame) => sidebarEase(frame / 60 / 0.085));
-    [0.42, 0.71, 0.87, 0.96].forEach((arc, i) => expect(Math.abs(after[i]! - arc)).toBeLessThan(0.06));
-  });
   it("starts and ends in place", () => {
     for (const ease of [bezier(0.25, 0.1, 0.25, 1)]) { expect(ease(0)).toBe(0); expect(ease(1)).toBe(1); }
   });
@@ -346,7 +343,7 @@ describe("the window", () => {
       expect(document.querySelector("[role=menu]")).toBeNull();
     });
     it("sets what a row is of apart from its title", () => {
-      const rows = [{ id: "one", kind: "tab" as const, title: "One", trailing: "Personal", detail: "one.example" }, { id: "go", kind: "tab" as const, title: "Go to", emoji: "🌙", pill: "Nuit" }, { id: "after", kind: "tab" as const, title: "", emoji: "🌙", pill: "Gece", tail: "Alanına Odaklan" }];
+      const rows = [{ id: "one", kind: "tab" as const, title: "One", trailing: "Personal", detail: "one.example" }, { id: "go", kind: "tab" as const, title: "Go to", space: { emoji: "🌙" }, pill: "Nuit" }, { id: "after", kind: "tab" as const, title: "", space: { emoji: "🌙" }, pill: "Gece", tail: "Alanına Odaklan" }];
       const titles = () => [...document.querySelectorAll(".bar .row .title")].map((e) => e.textContent);
       retell((s) => ({ ...s, bar: { ...s.bar!, rows } as ShellState["bar"] }));
       expect(titles()).toEqual(["One — Personal", "Go to 🌙 Nuit", " 🌙 Gece Alanına Odaklan"]);
@@ -998,7 +995,7 @@ describe("the window", () => {
   });
   it("makes a space from the + menu", async () => {
     click("Create");
-    choose("New Space…");
+    choose("New Space");
     type("Travail", document.querySelector<HTMLInputElement>("form input")!);
     document.querySelector("form")!.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true }));
     flushSync();
@@ -1836,7 +1833,7 @@ describe("the window", () => {
     expect(document.querySelector("[role=menu]")).toBeNull();
   });
   it("New Boost is in the + menu and the open tab's, for a website", () => {
-    const boost = () => [...document.querySelectorAll<HTMLButtonElement>("[role=menuitem]")].find((b) => b.textContent!.trim() === "New Boost")!;
+    const boost = () => [...document.querySelectorAll<HTMLButtonElement>("[role=menuitem]")].find((b) => b.textContent!.trim().startsWith("New Boost"))!;
     click("Create");
     expect(boost().disabled).toBe(false);
     choose("New Boost");
@@ -2358,10 +2355,10 @@ describe("Windows' own buttons, and one address", () => {
     const now = shown().spaces[0]!, [first, ...rest] = now.today;
     expect(has(".recording")).toBe(0);
     alter({ spaces: [{ ...now, today: [{ ...first!, recording: true }, ...rest] }, ...shown().spaces.slice(1)] });
-    const dot = document.querySelector<HTMLElement>(".recording")!, lead = dot.style.left;
+    const dot = document.querySelector<HTMLElement>(".recording")!;
     expect([has(".recording"), under(dot, (t) => !!t.text)?.tip.text]).toEqual([1, "This tab is using your camera or microphone"]);
     expect(dot.parentElement!.querySelector<HTMLElement>(".open")!.style.paddingLeft).toMatch(/ \+ 14px\)$/);
-    expect(lead).toContain("--rowLeading");
+    expect(css("TabRow.svelte", ".recording")).toContain("left: var(--rowLeading)");
   });
   it("under the downloads the cards stay folded", () => {
     open({});

@@ -13,8 +13,8 @@ export function bezier(x1: number, y1: number, x2: number, y2: number): (t: numb
   };
 }
 
-export const sidebarMs = 85; // [SidebarMotion.duration]
-export const sidebarEase = bezier(0.3, 0.7, 0.5, 1); // [SidebarMotion.curve]
+export const sidebarMs = 260; // [SidebarMotion.duration]
+export const sidebarCurve = [0.32, 0.72, 0, 1] as const, sidebarEase = bezier(...sidebarCurve); // [SidebarMotion.curve]
 export const spaceMs = 275; // [LibrarySwipe.response] 0.205 s, to its end
 
 /** SpaceListView.motion: rows, a folder opening (Arc 1.177) and one closing. */
@@ -38,6 +38,11 @@ export function place(node: Element, { as = "row" }: { as?: keyof typeof rowMoti
   };
 }
 
+/** The line under a tab's name coming in or going, the name making room [PinnedIconClick.hoverSubtitleSlide]. */
+export function line(node: Element): TransitionConfig {
+  return { duration: moves() ? 100 : 0, easing: bezier(0, 0, 0.58, 1), css: (t) => `height: ${t * node.scrollHeight}px; opacity: ${t}` };
+}
+
 /** One glyph taking another's place (refresh and stop). */
 export function swap(_: Element): TransitionConfig {
   return { duration: moves() ? 150 : 0, easing: bezier(0, 0, 0.58, 1), css: (t) => `opacity: ${t}; scale: ${0.7 + 0.3 * t}` };
@@ -48,6 +53,24 @@ export function springAt([k, c, v]: number[], t: number): number {
   const a = c! / 2, w = Math.sqrt(Math.max(1e-6, k! - a * a)), b = (a - v!) / w;
   return 1 - Math.exp(-a * t) * (Math.cos(w * t) + b * Math.sin(w * t));
 }
+
+/** Arc's bounce when a close button keeps its row: down to 90 % at once, and back without going past [SidebarRowView.bounce]. */
+export function bounce(node: HTMLElement): void {
+  if (!moves()) return;
+  const ms = 500, steps = 20;
+  node.animate(Array.from({ length: steps + 1 }, (_, i) => ({ scale: i === steps ? 1 : 0.9 + 0.1 * springAt([119, 21.8, 0], (i / steps) * (ms / 1000)) })), { duration: ms });
+}
+
+/** [ShinyToast.springIn] from 0.4 of its size, a frame or two after it is asked for. */
+export function pop(_: Element): TransitionConfig {
+  if (!moves()) return { duration: 150, css: (t) => `opacity: ${t}` };
+  const ms = 450;
+  return { delay: 30, duration: ms, easing: (t) => t, css: (t) => `scale: ${t >= 1 ? 1 : 0.4 + 0.6 * springAt([440, 28, 0], (t * ms) / 1000)}` };
+}
+/** And going: back to 0.4 while it fades. */
+export const shrink = (_: Element): TransitionConfig => ({ duration: moves() ? 80 : 0, easing: bezier(0.25, 0.1, 0.25, 1), css: (t) => `scale: ${0.4 + 0.6 * t}; opacity: ${t}` });
+/** [ShinyToast.pulse] */
+export const pulse = (node: HTMLElement) => node.animate([{ scale: 1, easing: "ease-out" }, { scale: 1.044, offset: 0.2, easing: "ease-in-out" }, { scale: 1 }], { duration: 210 });
 
 const drawnAt = (node: Element) => { const m = getComputedStyle(node).transform; return m && m !== "none" ? new DOMMatrixReadOnly(m).m41 : undefined; };
 

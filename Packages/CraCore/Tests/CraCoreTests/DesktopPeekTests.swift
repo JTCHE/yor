@@ -123,6 +123,10 @@ import CoreGraphics
         let bar = DesktopPaneBar(peek: "https://www.other.example/page", human: "other.example/page", back: true, forward: false, loading: false, colour: nil)
         #expect(bar.left.map(\.kind) == ["back", "forward", "reload"] && bar.left.map(\.enabled) == [true, false, true] && bar.right.isEmpty)
         #expect(bar.host == "other.example" && bar.path == "/page" && bar.fill == "#FFFFFF" && bar.ink == "rgb(0 0 0 / 0.8)" && bar.rule == nil)
+        // On a light bar white didn't show (#694).
+        #expect(bar.hover == "rgb(0 0 0 / 0.05)" && bar.addressHover == "rgb(0 0 0 / 0.05)")
+        let dark = DesktopPaneBar(peek: "https://other.example/", human: "other.example", back: true, forward: false, loading: false, colour: "#101010")
+        #expect(dark.hover == "rgb(255 255 255 / 0.1)" && dark.addressHover == "rgb(255 255 255 / 0.08)")
     }
 
     @Test func peekInEveryTabIsListedWhileItDoesSomething() {

@@ -181,7 +181,7 @@
   .appearance button:hover, .appearance .on { background: rgb(var(--i) / 0.12); }
   .appearance .on { color: rgb(var(--i) / 0.8); }
   .appearance svg { transition: scale 0.12s ease-out; }
-  .appearance button:not(.on):hover svg { scale: 1.18; }
+  .appearance button:not(.on):hover svg { scale: 1.06; }
   .sun { transform-origin: 8.5px 8.5px; }
   .on .sun { animation: turn 8s linear infinite; }
   .on .star { animation: twinkle 1.5s infinite; }

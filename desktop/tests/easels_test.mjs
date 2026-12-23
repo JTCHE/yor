@@ -42,8 +42,8 @@ test("easels_test", async () => {
   const create = () => ui.eval(`document.querySelector("button[aria-label=Create]").getBoundingClientRect().x`);
   await until("the + is still", async () => { const x = await create(); await sleep(250); return x === await create(); });
   await ui.click(`button[aria-label=Create]`);
-  await until("the + menu has New Easel", () => ui.eval(`[...document.querySelectorAll("[role=menuitem]")].some((b) => b.textContent.trim() === "New Easel")`));
-  await ui.eval(`[...document.querySelectorAll("[role=menuitem]")].find((b) => b.textContent.trim() === "New Easel").click()`);
+  await until("the + menu has New Easel", () => ui.eval(`[...document.querySelectorAll("[role=menuitem]")].some((b) => b.textContent.trim().startsWith("New Easel"))`));
+  await ui.eval(`[...document.querySelectorAll("[role=menuitem]")].find((b) => b.textContent.trim().startsWith("New Easel")).click()`);
   await until("an easel opens in the page's place", () => ui.eval(`${canvas}?.getBoundingClientRect().width > 400`));
   await sleep(500);
   picture("new");

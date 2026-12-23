@@ -22,4 +22,6 @@
 
 <style>
   input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; user-select: text; }
+  /* [SidebarRowViews] The row's ink stays, on a fifth of it. */
+  input::selection { color: inherit; background: color-mix(in srgb, currentColor 20%, transparent); }
 </style>

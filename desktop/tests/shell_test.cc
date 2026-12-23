@@ -12,6 +12,7 @@ using useconds_t = double;
 #include <unistd.h>
 #endif
 
+#include <chrono>
 #include <cstdio>
 #include <ctime>
 #include <filesystem>
@@ -19,6 +20,7 @@ using useconds_t = double;
 #include <fstream>
 #include <map>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "../include/cra_shell.h"
@@ -223,7 +225,7 @@ void CommandBar() {
 
   Expect(Key('T', kCtrl, kBefore) == 1, "opens");
   Expect(Send("{\"do\":\"barQuery\",\"title\":\"fir\"}"), "types");
-  Expect(Has("\"title\":\"First\",\"trailing\":\"Personal\""), "an open tab is offered, with its space");
+  Expect(Has("\"title\":\"First\",\"trailing\":\"Switch to Tab\""), "an open tab of this space is offered");
   Expect(Send("{\"do\":\"barQuery\",\"title\":\"pin\"}") && Has("\"trailing\":\"Ctrl+D\""), "a command, with this keyboard's keys");
   Expect(Send("{\"do\":\"barQuery\",\"title\":\"import\"}") && Has("\"title\":\"Import from Another Browser…\""), "the import, by its name");
   Expect(state.find("\"action\":\"importData\"", state.find("\"appMenu\":")) != std::string::npos, "and in the menu of the ⋯ button");
@@ -234,7 +236,7 @@ void CommandBar() {
   Expect(Key('T', kCtrl, kBefore) == 1 && notice("show") && notice("dismiss") && !Has("\"notice\":{"), "and never again once dismissed");
   Expect(Send("{\"do\":\"barQuery\",\"title\":\"example.org/typed\"}") && Send("{\"do\":\"barReturn\"}"), "an address, and Return");
   Expect(!Has("\"bar\":{") && Has("\"url\":\"https://example.org/typed\"") , "opens it and closes the bar");
-  Expect(Send("{\"do\":\"perform\",\"title\":\"editURL\"}") && Has("\"text\":\"https://example.org/typed\""), "Ctrl+L has the address");
+  Expect(Send("{\"do\":\"perform\",\"title\":\"editURL\"}") && Has("\"text\":\"https://example.org/typed\"") && Has("\"leadURL\":\"https://example.org/typed\""), "Ctrl+L has the address, its icon before it");
   orders.clear();
   Expect(Send("{\"do\":\"barQuery\",\"title\":\"example.org/other\"}") && Send("{\"do\":\"barReturn\"}") &&
              orders.find("\"do\":\"navigate\"") != std::string::npos && orders.find("example.org/other") != std::string::npos,
@@ -244,6 +246,11 @@ void CommandBar() {
   Expect(Key('S', kCtrl, kInterface) == 1 && Has("\"sidebar\":false"), "Ctrl+S hides the sidebar");
   Expect(Key('S', kCtrl, kAfter) == 1 && Has("\"sidebar\":true"), "and shows it");
   Expect(Key('2', kAlt, kAfter) == 1, "Alt+2 is the second space");
+  Expect(Send("{\"do\":\"openSettings\"}") && Send("{\"do\":\"setSetting\",\"title\":\"commandBarCurrentSpaceOnly\",\"url\":\"off\"}") && Send("{\"do\":\"closeSettings\"}"), "Search only the current space's tabs is off");
+  Expect(Key('T', kCtrl, kBefore) == 1 && Has("\"lead\":\"magnifyingglass\"") && Send("{\"do\":\"barQuery\",\"title\":\"sec\"}") && Has("\"title\":\"Second\",\"trailing\":\"Personal\"") && Has("\"space\":{\"emoji\":") && !Has("\"lead\":"),
+         "from there the tab is offered with its space");
+  Expect(Send("{\"do\":\"barClose\"}"), "closed again");
+  Expect(Send("{\"do\":\"openSettings\"}") && Send("{\"do\":\"setSetting\",\"title\":\"commandBarCurrentSpaceOnly\",\"url\":\"on\"}") && Send("{\"do\":\"closeSettings\"}"), "and on again");
   Expect(Key('2', kAlt | kShift, kBefore) == 0 || Has("\"spaces\""), "Alt+Shift+2 moves a tab when there is one");
 }
 
@@ -1216,6 +1223,9 @@ void Split() {
   Expect(!Send(R"({"do":"paneDrop","id":")" + three + R"("})"), "nothing lands outside");
   Expect(Send(R"({"do":"paneDrag","id":")" + three + R"(","x":1000,"y":300})") && Send(R"({"do":"paneDrop","id":")" + three + R"("})") &&
              In("today", "3 Tabs") && Selected() == three && !Has("\"region\":{"), "dropped, it is a pane");
+  Expect(!Has("\"splitFull\":true") && Send(R"({"do":"openLinkInSplit","url":"https://split.test/full","id":")" + three + R"("})") && In("today", "4 Tabs") && Has("\"splitFull\":true"),
+         "with four it is full, for the + menu's New Split");
+  Expect(Send(R"({"do":"perform","title":"closeSplitPane"})") && In("today", "3 Tabs") && !Has("\"splitFull\":true") && Send(R"({"do":"selectTab","id":")" + three + R"("})"), "and with three again not");
   Expect(Send(R"({"do":"perform","title":"separateFromSplit"})") && In("today", "2 Tabs") && In("today", "Three"), "and a tab again");
 
   // On a row's middle, and out through its menu.
@@ -1231,6 +1241,7 @@ void Split() {
              Has("split.test/four") && Has("\"panes\":{"), "a link's Open Link in Split View");
   Expect(Send(R"({"do":"perform","title":"closeSplitPane"})") && !Has("\"panes\":{") && Selected() == page, "Close this Split Pane");
   Expect(Send(R"({"do":"perform","title":"toggleToolbar"})") && Count("\"focused\":") == 1 && Has("\"kind\":\"addSplit\""), "a page alone has its bar when asked");
+  Expect(Has("\"copyURL\":\"") && Has("\"toggleToolbar\":\""), "with the keys of its commands");
   Expect(Has("\"navigationInBar\":true") && Has("\"addressInBar\":true"), "which has the address and the arrows in the sidebar's place");
   Expect(Send(R"({"do":"perform","title":"toggleToolbar"})") && !Has("\"panes\":{") && !Has("\"navigationInBar\"") && !Has("\"addressInBar\""), "and none by default");
   {
@@ -2071,6 +2082,9 @@ void Player() {
   Until([&] { return !Token("pauseMedia", song).empty(); }, "asks each page");
   Expect(AnswerTo("pauseMedia", song, "{\\\"session\\\":true,\\\"paused\\\":1,\\\"resisted\\\":0}") && page("pageAudible", song, ",\"on\":false"), "which pauses");
   Until([] { return Has("Paused 1 Tab"); }, "and a toast says how many");
+  Expect(Send("{\"do\":\"toastHeld\",\"on\":true}") && Has("Paused 1 Tab"), "which the pointer on it keeps");
+  std::this_thread::sleep_for(std::chrono::milliseconds(5200));
+  Expect(Send("{\"do\":\"toastHeld\",\"on\":false}") && Has("Paused 1 Tab"), "past its time");
   // Player with artwork: what the page plays is read, and only then.
   const auto set = [](const char* row, const char* to) { return Send(std::string("{\"do\":\"setSetting\",\"title\":\"") + row + "\",\"url\":\"" + to + "\"}"); };
   Expect(page("pageAudible", song, ",\"on\":true") && page("pageMedia", song, ",\"state\":\"suspended\",\"on\":true") && page("pageMedia", song, ",\"state\":\"active\",\"on\":true") && Has("\"player\":{") && !Has("\"island\"") && !told("mediaSession.metadata"), "Arc's card reads nothing");

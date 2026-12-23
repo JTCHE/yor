@@ -172,6 +172,8 @@ public struct DesktopPaneBar: Codable, Equatable, Sendable {
     /// CSS colours, nil on an empty pane, which shows the window through its bar.
     public var fill: String?
     public var ink, dim, hover: String?
+    /// Under the pointer on the address.
+    public var addressHover: String?
     public var rule: String?
     /// Over a Developer Mode site (DesktopDeveloperBar.swift).
     public var developer: Developer?
@@ -198,13 +200,15 @@ public struct DesktopPaneBar: Codable, Equatable, Sendable {
         (lead, host, path) = (address.lead, address.host, address.path)
         // PaneToolbarView.build's inks on the page's colour.
         let light = ToolbarColor.isLight(hex: colour)
-        let css = { (f: ToolbarColor.Fill) in "rgb(\(f.white == 0 ? "0 0 0" : "255 255 255") / \(f.alpha))" }
         fill = colour ?? "#FFFFFF"
         ink = light ? "rgb(0 0 0 / 0.6)" : "#E4E0D4"
         dim = light ? "rgb(0 0 0 / 0.55)" : "rgb(240 230 204 / 0.9)"
-        hover = css(ToolbarColor.hover(light: light))
-        rule = ToolbarColor.cardRule(light: light).map(css)
+        hover = Self.css(ToolbarColor.hover(light: light))
+        addressHover = Self.css(ToolbarColor.addressHover(light: light))
+        rule = ToolbarColor.cardRule(light: light).map(Self.css)
     }
+
+    private static func css(_ f: ToolbarColor.Fill) -> String { "rgb(\(f.white == 0 ? "0 0 0" : "255 255 255") / \(f.alpha))" }
 
     /// A Peek card's (PeekBarView): back, forward and refresh, and the address in the middle.
     /// `human`: the address as the command bar shortens it.
@@ -215,7 +219,6 @@ public struct DesktopPaneBar: Codable, Equatable, Sendable {
         right = []
         ink = light ? "rgb(0 0 0 / 0.8)" : "#E4E0D4"
         dim = light ? "rgb(0 0 0 / 0.6)" : "rgb(240 230 204 / 0.9)"
-        hover = "rgb(255 255 255 / 0.1)"
         rule = nil
     }
 }

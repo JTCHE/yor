@@ -92,7 +92,7 @@
     <header data-drag onwheel={(e) => { if (fingers) send({ do: "little", title: "swipe", x: -e.deltaX, y: -e.deltaY }); }} style:height="{look.bar}px" style:padding-right={right ? `${right + look.right}px` : undefined}>
       {#if !caption}<div class="lights"><Lights {send} /></div>{/if}
       {#if back}<button class="icon back" data-control style:left="{look.back - shift}px" aria-label={t("Go Back")} onpointerenter={(e) => hover(e, t("Go Back"), little.backKeys)} onpointerleave={unhover}
-        onclick={() => act("goBack")}><Icon name="back" size={15} line={1.6} /></button>{/if}
+        onclick={() => act("goBack")}><svg width="6" height="10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.200 0.800 0.900 5l4.300 4.200" /></svg></button>{/if}
       <div class="pill" data-control style:margin-left="{pillLeft}px" title={little.url} role="presentation" onclick={() => act("editURL")}>
         {#snippet padlock()}<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" role="img" aria-label={t("Not secure")}><rect x="1.500" y="6.300" width="8" height="6" rx="1.300" /><path d="M7.500 6.200V4a2.300 2.300 0 0 1 4.600 0v1.300" /></svg>{/snippet}
         {#if little.profile}

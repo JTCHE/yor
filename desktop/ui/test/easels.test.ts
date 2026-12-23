@@ -246,7 +246,7 @@ describe("an easel", () => {
     on();
     document.querySelector<HTMLElement>("button[aria-label=Create]")!.click();
     flushSync();
-    expect(w.items(document.querySelector(".menu")!).slice(1, 4)).toEqual(["New Folder", "New Easel", "(New Boost)"]);
+    expect([...document.querySelectorAll<HTMLButtonElement>(".create button")].slice(1, 4).map((b) => [b.querySelector(".name")!.textContent, b.disabled])).toEqual([["New Folder", false], ["New Easel", false], ["New Boost", true]]);
     w.choose("New Easel");
     expect(w.last("perform")).toEqual({ do: "perform", title: "newEasel" });
     expect(w.menu(w.row("Trip")).slice(0, 2)).toEqual(["Copy Link", "Share Easel…"]);

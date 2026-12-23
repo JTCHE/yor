@@ -186,7 +186,7 @@ extension Shell {
         case .fullscreenEscape:
             guard let id = shownPage, let outcome = shared.taken[id]?.pressesEscape(at: ProcessInfo.processInfo.systemUptime, offerTime: Self.toastTime) else { return false }
             guard outcome == .exitFullscreen else {
-                toast(DesktopPageTaken.again)
+                toast(DesktopPageTaken.again, keys: "Esc")
                 return false
             }
             order("exitFullscreen", id: id)
