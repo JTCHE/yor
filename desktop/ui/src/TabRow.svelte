@@ -45,7 +45,7 @@
   import { t } from "./l10n";
   import { dropped, isOutside, markRow, onMiddle, rowFrom, splitHold, spot, type Spot } from "./drop";
   import AgentFace from "./AgentFace.svelte";
-  import { marks as atWork } from "./agents.svelte";
+  import { marks as atWork } from "./agentPages.svelte";
   import Favicon from "./Favicon.svelte";
   import { clickFolder, clickTab, hand } from "./hand.svelte";
   import FolderGlyph from "./FolderGlyph.svelte";

@@ -6,7 +6,7 @@
   import { spaceIdle, tip } from "./hangs";
   import type { Command, Row, ShellState, Space } from "./host";
   import AgentFace from "./AgentFace.svelte";
-  import { marks as atWork } from "./agents.svelte";
+  import { marks as atWork } from "./agentPages.svelte";
   import SpaceIcon from "./SpaceIcon.svelte";
   import { drag, endDrag } from "./TabRow.svelte";
 

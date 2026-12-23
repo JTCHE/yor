@@ -103,6 +103,17 @@ class Icon(unittest.TestCase):
             self.assertEqual(tuple(reversed(data[start:start + 3])), tuple(rgba[(y * width + x) * 4:][:3]))
 
 
+class Names(unittest.TestCase):
+    def test_windows_tells_the_interfaces_files_apart(self):
+        """There Agents.svelte is also agents.svelte: an import of agents.svelte.ts, written without its .ts, took the other."""
+        source, seen = ROOT / "desktop/ui/src", {}
+        for file in sorted(source.rglob("*")):
+            if file.is_file():
+                name = str(file.relative_to(source)).removesuffix(".ts").lower()
+                self.assertNotIn(name, seen, f"{file.name} and {seen.get(name)}")
+                seen[name] = file.name
+
+
 class Registration(unittest.TestCase):
     names = registration.names()
 

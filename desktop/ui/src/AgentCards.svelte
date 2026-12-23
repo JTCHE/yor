@@ -3,7 +3,7 @@
 <script lang="ts">
   import { fade } from "svelte/transition";
   import AgentFace from "./AgentFace.svelte";
-  import { around } from "./agents.svelte";
+  import { around } from "./agentPages.svelte";
   import type { AgentCard, Command } from "./host";
   import { t } from "./l10n";
   import type { MenuItem } from "./menus";

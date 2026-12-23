@@ -4,7 +4,7 @@
   import { untrack } from "svelte";
   import { fade } from "svelte/transition";
   import Agents from "./Agents.svelte";
-  import { bannerHeight, bannerOf, mark as markAgents } from "./agents.svelte";
+  import { bannerHeight, bannerOf, mark as markAgents } from "./agentPages.svelte";
   import BoostEditor from "./BoostEditor.svelte";
   import { boost, look as boostLook, pickMenu } from "./boosts";
   import CommandBar from "./CommandBar.svelte";

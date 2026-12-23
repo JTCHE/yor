@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bannerOf, tier } from "../src/agents.svelte";
+import { bannerOf, tier } from "../src/agentPages.svelte";
 import type { AgentsState, SettingsState, ShellState } from "../src/host";
 import { theWindow } from "./window";
 

@@ -4,7 +4,7 @@
   import { cubicIn } from "svelte/easing";
   import type { Attachment } from "svelte/attachments";
   import AgentFace from "./AgentFace.svelte";
-  import { around, bannerHeight, bannerOf, tier } from "./agents.svelte";
+  import { around, bannerHeight, bannerOf, tier } from "./agentPages.svelte";
   import type { AgentCursor, AgentPill, AgentsState, Command, HandoffBanner, HeaderBanner } from "./host";
   import Icon from "./Icon.svelte";
   import { t } from "./l10n";

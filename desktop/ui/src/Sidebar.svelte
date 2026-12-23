@@ -24,7 +24,7 @@
   import { restHeight } from "./player";
   import AgentCards from "./AgentCards.svelte";
   import AgentFace from "./AgentFace.svelte";
-  import { marks as atWork } from "./agents.svelte";
+  import { marks as atWork } from "./agentPages.svelte";
   import JumpButton from "./JumpButton.svelte";
   import LibraryButton from "./LibraryButton.svelte";
   import Lights from "./Lights.svelte";
