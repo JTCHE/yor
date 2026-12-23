@@ -2585,6 +2585,24 @@ void CraView::OnFocusChangedInPage(const content::FocusedNodeDetails& details) {
   }
 }
 
+void CraView::PrimaryMainFrameRenderProcessGone(base::TerminationStatus status) {
+  if (closing_ || browser_shutdown::HasShutdownStarted() || !returns_.Again(base::TimeTicks::Now().since_origin().InSecondsF())) {
+    return;
+  }
+  LOG(ERROR) << "the interface's process ended (" << EndedAs(status) << "): it loads again";
+  // What was open over the page went with it.
+  SetNotice({});
+  SetOverlay(false);
+  // Not from within the news of it.
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce(
+                                                                          [](base::WeakPtr<CraView> self) {
+                                                                            if (self && !self->closing_) {
+                                                                              self->web_contents()->GetController().Reload(content::ReloadType::NORMAL, false);
+                                                                            }
+                                                                          },
+                                                                          weak_factory_.GetWeakPtr()));
+}
+
 void CraView::CloseGone() {
   const std::optional<base::DictValue> state = closing_ || !model_ || !blank_ ? std::nullopt : ShellState();
   const std::optional<Tabs> tabs = state ? ReadTabs(*state) : std::nullopt;

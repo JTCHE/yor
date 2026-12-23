@@ -209,6 +209,7 @@ class CraView : public views::WebView,
 
   // content::WebContentsObserver, of the interface:
   void OnFocusChangedInPage(const content::FocusedNodeDetails& details) override;
+  void PrimaryMainFrameRenderProcessGone(base::TerminationStatus status) override;
 
   // views::View:
   void AddedToWidget() override;
@@ -435,6 +436,7 @@ class CraView : public views::WebView,
   gfx::Vector2dF page_scale_{1, 1};
   base::ScopedObservation<MediaStreamCaptureIndicator, MediaStreamCaptureIndicator::Observer> captures_{this};
   std::vector<gfx::Rect> notice_;
+  InterfaceReturns returns_;
   // The strip is being changed to match the shell.
   bool showing_ = false;
   // A page goes to another window as it is.

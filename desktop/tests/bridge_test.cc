@@ -179,5 +179,9 @@ int main() {
   Expect(WaitForLists({}, 0) == kListsWaitMs && WaitForLists({}, 1000) == kListsWaitMs - 1000 && WaitForLists({}, kListsWaitMs) == 0, "until the shell has said, but no longer than that");
   Expect(WaitForLists({.on = false}, 0) == 0 && WaitForLists({.on = true}, 0) > 0, "not with blocking off");
   Expect(WaitForLists({.on = true, .domains = true}, 0) > 0 && WaitForLists({.on = true, .rules = true}, 0) > 0 && WaitForLists({.on = true, .domains = true, .rules = true}, 0) == 0, "for the domains and the rules");
+  // The interface loads again when its process ends, but not without end.
+  InterfaceReturns returns;
+  Expect(returns.Again(0) && returns.Again(1) && returns.Again(2) && !returns.Again(3), "three times in a minute");
+  Expect(returns.Again(100), "and again later");
   std::printf("bridge_test: ok\n");
 }
