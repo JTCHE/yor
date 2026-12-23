@@ -5,7 +5,9 @@ import Testing
     @Test func eachDesktopsOwn() {
         #expect(DesktopWallpaper.source(desktop: "KDE") == .plasma && DesktopWallpaper.source(desktop: "XFCE") == .xfce)
         #expect(DesktopWallpaper.source(desktop: "ubuntu:GNOME") == .settings(schema: "org.gnome.desktop.background", dark: "picture-uri-dark"))
-        #expect(DesktopWallpaper.source(desktop: "X-Cinnamon") == .settings(schema: "org.cinnamon.desktop.background", dark: nil))
+        #expect(DesktopWallpaper.source(desktop: "X-Cinnamon") == .settings(schema: "org.cinnamon.desktop.background"))
+        #expect(DesktopWallpaper.source(desktop: "MATE") == .settings(schema: "org.mate.background", key: "picture-filename"))
+        #expect(DesktopWallpaper.source(desktop: "LXQt") == .lxqt && DesktopWallpaper.source(desktop: "LXDE") == .lxde && DesktopWallpaper.source(desktop: "COSMIC") == .cosmic)
         #expect(DesktopWallpaper.source(desktop: "Hyprland") == nil && DesktopWallpaper.source(desktop: "") == nil)
     }
 
@@ -23,6 +25,11 @@ import Testing
         #expect(DesktopWallpaper.plasma(plasma) == "/usr/share/wallpapers/Next/" && DesktopWallpaper.plasma("[General]\nImage=/x.png") == nil)
         #expect(DesktopWallpaper.xfce(#"<property name="last-image" type="string" value="/usr/share/x.jpg"/>"#) == "/usr/share/x.jpg")
         #expect(DesktopWallpaper.xfce("<channel/>") == nil)
+        #expect(DesktopWallpaper.pcmanfm("[Desktop]\nWallpaper=/usr/share/lxqt/a.png\nWallpaperMode=stretch\n") == "/usr/share/lxqt/a.png")
+        #expect(DesktopWallpaper.pcmanfm("[*]\nwallpaper_mode=crop\nwallpaper=/etc/alternatives/b.jpg\n") == "/etc/alternatives/b.jpg")
+        #expect(DesktopWallpaper.pcmanfm("[*]\nwallpaper_mode=color\nwallpaper=/a.jpg") == nil && DesktopWallpaper.pcmanfm("Wallpaper=\n") == nil)
+        #expect(DesktopWallpaper.cosmic("(\n    output: \"all\",\n    source: Path(\"/usr/share/backgrounds/cosmic/orion.jpg\"),\n    filter_by_theme: true,\n)") == "/usr/share/backgrounds/cosmic/orion.jpg")
+        #expect(DesktopWallpaper.cosmic("(output: \"all\", source: Color(Single((0.1, 0.2, 0.3))))") == nil)
     }
 
     @Test func theSizeForTheScreen() {
