@@ -98,7 +98,9 @@ function Invoke-Build {
     Check "the bridge is older than this repository's: run -Step bridge first; its check"
     Set-Location $Source
     # Four processors and the memory other programs hold stay theirs: a compile takes about 1.3 GB.
-    $Memory = [Math]::Floor((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1363149)
+    [GC]::Collect()
+    $State = [GC]::GetGCMemoryInfo()
+    $Memory = [Math]::Floor(($State.TotalAvailableMemoryBytes - $State.MemoryLoadBytes) / 1.3GB)
     $Count = if ($Jobs -gt 0) { $Jobs } else { [Math]::Max(1, [Math]::Min($Memory, [Environment]::ProcessorCount - 4)) }
     (Get-Process -Id $PID).PriorityClass = "BelowNormal"
     cmd /c "autoninja -j $Count -C $Output chrome"
