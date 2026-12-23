@@ -88,7 +88,7 @@
   .photos { flex: none; }
   .card strong { margin-top: 10px; font-size: 13px; line-height: 16px; font-weight: 700; }
   .card p { margin: 8px 0 0; font-size: 12.5px; line-height: 17px; letter-spacing: -0.2px; text-align: left; }
-  .show { width: 100%; height: 41px; margin-top: 11px; border-radius: 8px; font-size: 14px; text-align: center; color: #fff; background: linear-gradient(to bottom right, rgb(224 145 186), rgb(66 102 250));
+  .show { width: 100%; height: 41px; margin-top: 11px; border-radius: 8px; font-size: 14px; text-align: center; color: #fff; background: linear-gradient(100deg, rgb(224 145 186), rgb(66 102 250));
     box-shadow: 0 2px 5px rgb(0 0 255 / 0.18), inset 0 0 0 1px rgb(255 255 255 / 0.2); }
   .card small { display: flex; align-items: flex-start; gap: 6px; margin: 11px -2px 0; font-size: 11px; line-height: 14px; text-align: left; color: rgb(var(--w) / 0.425); }
   .card small svg { flex: none; }

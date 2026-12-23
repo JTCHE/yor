@@ -23,6 +23,7 @@ describe("under the pointer, as the Mac measured Arc", () => {
     expect(of(".more:active, button.secure:active")).toContain(`scale: ${number(m, "footerPressedScale")};`);
     expect(of(".pin")).toContain(`rgb(0 0 0 / ${number(m, "badgeOpacity")}), rgb(255 255 255 / ${number(m, "badgeOpacity")})`);
   });
+  it("a setting's name keeps to its line", () => expect(css("SiteControls.svelte", ".switch > span")).toContain("text-overflow: ellipsis; white-space: nowrap;"));
   it("the theme editor's Auto, Light and Dark [toggleHoverGlyphScale]", () => {
     expect(css("ThemeEditor.svelte", ".appearance button:not(.on):hover svg")).toBe(`scale: ${number(core("SpaceStyleControls"), "toggleHoverGlyphScale")};`);
   });

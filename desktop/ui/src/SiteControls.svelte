@@ -137,8 +137,8 @@
   /* [SiteControlCenterMotion.circleScale] The row doesn't dim. */
   .switch:hover i, .boost:hover i { scale: 1.025; }
   .switch.on i { color: var(--glyphOn); background: var(--accent); }
-  .switch > span { font-size: 14px; line-height: 17px; font-weight: 600; }
-  .switch small { display: block; font-size: 13px; line-height: 16px; font-weight: 400; color: var(--quiet); }
+  .switch > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; line-height: 17px; font-weight: 600; }
+  .switch small { overflow: hidden; text-overflow: ellipsis; display: block; font-size: 13px; line-height: 16px; font-weight: 400; color: var(--quiet); }
   hr { height: 1px; margin: 13px 0 12px; border: 0; background: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.18)); }
   footer { display: flex; justify-content: space-between; }
   .secure { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: 8px; font-size: 14px; font-weight: 600; background: light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.04)); }
