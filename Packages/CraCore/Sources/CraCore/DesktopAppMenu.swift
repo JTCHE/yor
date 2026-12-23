@@ -21,16 +21,25 @@ public enum DesktopAppMenu {
     public static let quit = "quit"
     /// The engine's, for its window.
     public static let window = ["fullScreenWindow", "minimizeWindow", "zoomWindow"]
+    /// The Edit menu's own, which the engine runs on the shown page: what AppKit gives the Mac's (std), and the keys Chromium has for each.
+    public static let editing: [(action: String, title: String, keys: DesktopKeys.Press?)] = [
+        ("undo", L10n.tr("Undo"), .init(key: "z", ctrl: true)), ("redo", L10n.tr("Redo"), .init(key: "z", ctrl: true, shift: true)), ("cut", L10n.tr("Cut"), .init(key: "x", ctrl: true)), ("copy", L10n.tr("Copy"), .init(key: "c", ctrl: true)),
+        ("paste", L10n.tr("Paste"), .init(key: "v", ctrl: true)), ("pasteAndMatchStyle", L10n.tr("Paste and Match Style"), .init(key: "v", ctrl: true, shift: true)), ("delete", L10n.tr("Delete"), nil),
+        ("selectAll", L10n.tr("Select All"), .init(key: "a", ctrl: true)),
+    ]
+    public static func edits(_ action: String) -> Bool { editing.contains { $0.action == action } }
+    /// Settings ▸ About, for the Mac's About panel.
+    public static let about = "about"
 
     private static func rows(_ sections: [[String]]) -> [[Item]] { sections.map { $0.map { Item(action: $0) } } }
 
     public static let groups: [[Item]] = [
         [.init(action: "newTab", title: L10n.tr("New Tab")), .init(action: "newWindow", title: L10n.tr("New Window")),
          .init(action: "newIncognitoWindow", title: L10n.tr("New Incognito Window"))],
-        [.init(action: "openLibrary", title: L10n.tr("Library")), .init(action: "manageExtensions", title: L10n.tr("Extensions")),
+        [.init(action: "openLibrary", title: L10n.tr("Library")), .init(title: L10n.tr("Extensions"), under: extensions),
          .init(action: "settings", title: L10n.tr("Settings…"))],
-        // The Mac has them in its app menu (AppMenu).
-        [.init(action: "shareCra"), .init(action: "importData"), .init(action: "connectAgent"), .init(action: "checkForUpdates")],
+        // The Mac has them in its app menu.
+        AppMenu.sections.joined().filter { $0 != "settings" }.map { .init(action: $0) },
         [.init(title: L10n.tr("File"), under: rows(FileMenu.sections)), .init(title: L10n.lookup(L10n.key("Edit menu"), english: "Edit"), under: edit), .init(title: L10n.tr("View"), under: view),
          .init(title: L10n.tr("Spaces"), under: rows([["newSpace", "editTheme", "renameSpace", "changeProfile", "deleteSpace"], ["nextSpace", "previousSpace"], ["manageSpaces"]])),
          .init(title: L10n.tr("Tabs"), under: rows(TabsMenu.sections)),
@@ -39,8 +48,12 @@ public enum DesktopAppMenu {
         [.init(action: quit, title: L10n.tr("Quit Cra"))],
     ]
 
+    /// ExtensionsMenu's last rows; the shell puts the extensions before them and Pin Extensions… after.
+    private static let extensions: [[Item]] = [[.init(title: L10n.tr("Add Extension…"), url: DesktopExtensions.webStore), .init(action: "manageExtensions", title: L10n.tr("Manage Extensions…"))]]
+    private static func edits(_ actions: String...) -> [Item] { editing.filter { actions.contains($0.action) }.map { .init(action: $0.action, title: $0.title) } }
     private static let edit: [[Item]] = [
-        rows([["copyURL", "copyURLMarkdown", "copyURLQuote", "pasteAndGo"]])[0],
+        edits("undo", "redo"),
+        edits("cut", "copy") + rows([["copyURL", "copyURLMarkdown", "copyURLQuote", "pasteAndGo"]])[0] + edits("paste", "pasteAndMatchStyle", "delete", "selectAll"),
         [.init(title: L10n.tr("Find"), under: rows([["find", "findNext", "findPrevious", "useSelectionForFind", "jumpToSelection"]]))],
     ]
     private static let view: [[Item]] = [
@@ -55,10 +68,12 @@ public enum DesktopAppMenu {
     ]
     private static let windowMenu: [[Item]] = [
         [.init(action: "stayOnTop"), .init(action: "minimizeWindow", title: L10n.tr("Minimize Window")), .init(action: "zoomWindow", title: L10n.tr("Zoom"))],
-    ] + rows([["openLibrary", "viewDownloads", "viewMedia", "viewBoosts"], ["littleWindowOpenInMenu", "closeLittleWindows"]])
+    ] + rows([["openLibrary", "viewDownloads", "viewEasels", "viewMedia", "viewBoosts"], ["littleWindowOpenInMenu", "closeLittleWindows"]])
     private static let help: [[Item]] = [
         [.init(action: "essentialShortcuts")] + DesktopLinks.help.map { $0.url == nil ? .init(action: "releaseNotes", title: $0.title) : .init(title: $0.title, url: $0.url) },
         [.init(title: L10n.tr("Troubleshooting"), under: [[.init(action: "exportDiagnostics", title: L10n.tr("Export Diagnostics…"))]] + rows([["taskManager", "revealData", "copyAppInfo"]]))],
+        // In Help, as Windows' and Linux's programs have it.
+        [.init(action: about, title: L10n.tr("About Cra"))],
     ]
 
     /// The groups without the commands this app doesn't have, nor a menu or a group left empty.
@@ -71,7 +86,7 @@ public enum DesktopAppMenu {
                     let under = trimmed(item.under, has)
                     return under.isEmpty ? nil : Item(title: item.title, under: under)
                 }
-                return item.action.isEmpty || item.action == quit || window.contains(item.action) || has(item.action) ? item : nil
+                return item.action.isEmpty || item.action == quit || item.action == about || edits(item.action) || window.contains(item.action) || has(item.action) ? item : nil
             }
         }.filter { !$0.isEmpty }
     }

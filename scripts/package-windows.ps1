@@ -43,7 +43,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 $Size = [int]((Get-ChildItem $Browser -Recurse -File | Measure-Object Length -Sum).Sum / 1KB)
 docker run --rm --init --network none -v "${Repository}:/repo:ro" -v "${Browser}:/yor:ro" -v "$Work\installer:/work:ro" -v "${To}:/out" $Image `
-    makensis -V2 -WX -DREPO=/repo -DYOR=/yor -DWORK=/work "-DOUT=/out/yor-setup-x64.exe" "-DVERSION=$Version" "-DSIZE=$Size" /repo/desktop/windows/yor.nsi
+    makensis -V2 -WX -DREPO=/repo -DYOR=/yor -DWORK=/work "-DOUT=/out/yor-setup-x64.exe" "-DVERSION=$Version" "-DFULL=$Version" "-DSIZE=$Size" /repo/desktop/windows/yor.nsi
 Check "makensis"
 trash $Work
 Get-FileHash "$To\yor-setup-x64.exe" -Algorithm SHA256 | Format-List

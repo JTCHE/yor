@@ -26,10 +26,10 @@ extension Shared {
         CraEngineRuntime.asks = { [weak self] id, script, done in MainActor.assumeIsolated { self?.await(script, on: id, done) } }
         BrowserManager.boostFor = { [weak self] url, _ in
             guard let self, store.settings.boostsEnabled else { return nil }
-            return DesktopBoosts.page(url, BoostStore.shared.boosts, engineTints: true)
+            return DesktopBoosts.page(url, BoostStore.shared.boosts, previewing: BoostStore.shared.previewing, engineTints: true)
         }
-        BoostStore.changed = { [weak self] host in
-            for page in self.map({ Array($0.pages.values) }) ?? [] { page.style.reapplyBoost(to: page.browser, host: host) }
+        BoostStore.changed = { [weak self] host, scripts in
+            for page in self.map({ Array($0.pages.values) }) ?? [] { page.style.reapplyBoost(to: page.browser, host: host, scripts: scripts) }
         }
         watch({ $0.store.settings.boostsEnabled }, last: store.settings.boostsEnabled) { [weak self] _ in
             for page in self.map({ Array($0.pages.values) }) ?? [] { page.style.applyBoost(to: page.browser) }
@@ -96,6 +96,7 @@ extension Shell {
         // Opening the same boost again isn't closing it.
         closeBoost(finished: boost?.boost.id != next.id)
         boost = DesktopBoostEditor(next)
+        BoostStore.shared.editorOpened(next.id)
     }
 
     func closeBoost(finished: Bool = true) {
@@ -112,7 +113,7 @@ extension Shell {
         let was = now.boost
         guard edit(&now) else { return false }
         boost = now
-        if now.boost != was { BoostStore.shared.update(now.boost) }
+        if now.boost != was { BoostStore.shared.edit(now.boost) }
         return true
     }
 
@@ -183,6 +184,10 @@ extension Shell {
             guard let action = command.url.flatMap(BoostPicker.Action.init), action.isEnabled(for: pick) else { return true }
             let selector = action.selector(for: pick)
             if action == .zapRelated { editBoost { $0.zap([selector]); return true } } else { order("copy", text: selector) }
+        // Arc says the size it picked (#2320).
+        case "shuffle":
+            guard editBoost({ $0.edit(action) }), let boost else { return false }
+            if boost.boost.textScale != now.boost.textScale { toast(boost.sizeLabel) }
         default:
             return editBoost { $0.edit(action, text: command.url, n: command.n, x: command.x, y: command.y) }
         }

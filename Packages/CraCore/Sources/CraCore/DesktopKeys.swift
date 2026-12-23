@@ -27,6 +27,13 @@ public enum DesktopKeys {
         }
     }
 
+    /// TabSwitcherKeys.closes on Windows' and Linux's keys: whether `press` is one of Close Tab's (`presses`) while Ctrl, or
+    /// Ctrl and Alt, hold the switcher open, which count on neither side.
+    public static func closesCard(_ press: Press, holding ctrl: Bool, _ alt: Bool, presses: [Press]) -> Bool {
+        func bare(_ p: Press) -> Press { Press(key: p.key, ctrl: p.ctrl && !ctrl, alt: p.alt && !alt, shift: p.shift) }
+        return presses.contains { bare($0) == bare(press) }
+    }
+
     /// The press that types the Mac's `chord` here.
     public static func press(for chord: KeyChord) -> Press {
         let keys = chord.keys.intersection([.shift, .control, .option, .command])

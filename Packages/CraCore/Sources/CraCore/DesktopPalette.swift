@@ -30,6 +30,16 @@ public struct DesktopPalette: Codable, Equatable, Sendable {
     public var placeholder: String
     /// The space's name over its rows.
     public var sectionTitle: String
+    /// A message over the page (`ToastTones`): its colour before the white under it, the sheen on it and its words.
+    public struct Toast: Codable, Equatable, Sendable {
+        public var fill, top, bottom, ink: String
+    }
+    public var toast: Toast
+    /// The + menu (`ArcMenuTones`), light or dark with the window and not the theme.
+    public struct Menu: Codable, Equatable, Sendable {
+        public var fill, hover, separator, shortcut, disabled, ink: String
+    }
+    public var menu: Menu
     /// "Clear" on the line above Today.
     public var clear: String
     /// A row's speaker and its ✕.
@@ -43,6 +53,8 @@ public struct DesktopPalette: Codable, Equatable, Sendable {
     public var addFill, addInk, railLines, railInside: String
     /// A folder's glyph: its outline, its front and its back.
     public var folderTint, folderFill, folderBack: String
+    /// The empty Favorites card's badge and the star in it, and its edge under a drag (`Theme.toolbarColor`).
+    public var cardInk, cardStar, cardEdge: String
     /// A help bubble in the space's colours, light or dark with the window and not the theme (`TooltipTones`): its edge, and
     /// its keys' caps with their glyphs and undersides.
     public var tipFill, tipEdge, tipTitle, tipCap, tipGlyph, tipCapEdge: String
@@ -71,6 +83,11 @@ public struct DesktopPalette: Codable, Equatable, Sendable {
         let tip = TooltipTones(theme: theme, darkAppearance: shownDark)
         (tipFill, tipEdge, tipTitle) = (Self.css(tip.fill), Self.css(tip.fill.mixed(with: .white, 0.1)), Self.css(tip.title))
         (tipCap, tipGlyph, tipCapEdge) = (Self.css(tip.badge), Self.css(tip.ink), Self.css(tip.badge.mixed(with: tip.ink, 0.5)))
+        let arc = ArcMenuTones(theme: theme, dark: shownDark)
+        menu = Menu(fill: Self.css(arc.fill), hover: Self.css(arc.hover), separator: Self.css(arc.separator), shortcut: Self.css(arc.shortcut), disabled: Self.css(arc.disabled), ink: Self.css(arc.ink))
+        let told = ToastTones(colors: theme.colors), sheen = told.dark ? "0 0 0" : "255 255 255"
+        toast = Toast(fill: Self.css(told.fill).replacingOccurrences(of: ")", with: " / \(ToastTones.fillOpacity))"),
+                      top: "rgb(\(sheen) / \(told.sheenTop))", bottom: "rgb(\(sheen) / \(told.sheenBottom))", ink: Self.css(told.text))
         let shown = Ground(theme: theme, dark: dark, lightMaterial: lightMaterial, systemDark: systemDark, arcGround: arcGround, translucent: translucent)
         glass = shown.glass(theme, dark: dark, lightMaterial: lightMaterial, systemDark: systemDark, translucent: translucent, fades: fades)
         ground = translucent ? glass?.resting ?? shown.css : shown.css
@@ -110,6 +127,8 @@ public struct DesktopPalette: Codable, Equatable, Sendable {
             let tones = wide.map { FolderTones(themeRGB: $0, dark: false) } ?? folder
             (folderTint, folderFill, folderBack) = (Self.css(tones.outline), Self.css(tones.front), Self.css(tones.back))
         }
+        let bar = Self.toolbar(HexColor.components(accent).map { RGB($0.r, $0.g, $0.b) } ?? RGB(0.5, 0.5, 0.5), dark: dark)
+        (cardInk, cardStar, cardEdge) = (dark ? ink : Self.css(bar), dark ? Self.css(bar) : folderFill, Self.css(bar))
         let rail = LibraryRailTile.iconColors(theme: theme, dark: dark)
         (railLines, railInside) = (Self.css(rail.lines), Self.css(rail.inside))
         let light = IncognitoLook.cardLight(theme.appearance, systemDark: systemDark, forcedDark: forcedDark, incognito: incognito)
@@ -123,6 +142,13 @@ public struct DesktopPalette: Codable, Equatable, Sendable {
         let dark = translucent ? !light : theme.isDark
         let last = Ground(theme: theme, dark: dark, lightMaterial: light, systemDark: systemDark, translucent: translucent).base.last
         return (last.map { RGB($0.r, $0.g, $0.b) } ?? RGB(0.5, 0.5, 0.5), dark, theme)
+    }
+
+    /// SpaceTheme.toolbarColor: less saturated on a dark theme, deep on a light one.
+    static func toolbar(_ c: RGB, dark: Bool) -> RGB {
+        let (h, s, v) = SpaceTheme.hsb(c.r, c.g, c.b)
+        let o = SpaceTheme.rgb(h: h, s: dark ? s * 0.6 : min(1, s + 0.1), v: v * (dark ? 0.8 : 0.46))
+        return RGB(o.0, o.1, o.2)
     }
 
     static func css(_ tone: SidebarTones.Tone) -> String { "rgb(\(tone.white ? "255 255 255" : "0 0 0") / \(tone.alpha))" }

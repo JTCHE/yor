@@ -73,6 +73,36 @@ import Testing
         #expect(DesktopUpdate.window(.ready(release), version: v("0.1.0"), install: .arch).status.contains("password"))
     }
 
+    /// Installed from packages.yorbrowser.com or the AUR, apt, dnf or the AUR's own tools bring the next version: Yor only says that it is out.
+    @Test func aPackageOfARepositoryIsLeftToIt() {
+        func manager(dpkg: Bool = false, pacman: [String] = [], rpm: Bool = false, _ files: String...) -> DesktopUpdate.Install? {
+            DesktopUpdate.manager(dpkg: dpkg, pacman: pacman, rpm: rpm, repositories: files)
+        }
+        let source = "Types: deb\nURIs: https://packages.yorbrowser.com/apt\nSuites: stable\nComponents: main\nSigned-By:\n -----BEGIN PGP PUBLIC KEY BLOCK-----\n .\n mDMEZ\n"
+        #expect(manager(dpkg: true) == .deb)
+        #expect(manager(dpkg: true, source) == nil)
+        #expect(manager(dpkg: true, "Types: deb\nURIs: https://deb.debian.org/debian\nSuites: trixie\n", source) == nil)
+        #expect(manager(dpkg: true, "deb [signed-by=/etc/apt/keyrings/yor.asc] https://packages.yorbrowser.com/apt stable main\n") == nil)
+        // Switched off, written about, or another's.
+        #expect(manager(dpkg: true, "Enabled: no\n" + source) == .deb)
+        #expect(manager(dpkg: true, "Enabled: no\n" + source + "\n" + source) == nil)
+        #expect(manager(dpkg: true, "# deb https://packages.yorbrowser.com/apt stable main\n") == .deb)
+        #expect(manager(dpkg: true, "deb https://example.com/packages.yorbrowser.com/apt stable main\n", "deb https://packages.yorbrowser.com.example.com/apt stable main\n") == .deb)
+
+        let repo = "[yor]\nname=Yor\nbaseurl=https://packages.yorbrowser.com/rpm\nenabled=1\n"
+        #expect(manager(rpm: true) == .rpm)
+        #expect(manager(rpm: true, "[fedora]\nmetalink=https://mirrors.fedoraproject.org/x\n", repo) == nil)
+        #expect(manager(rpm: true, repo.replacingOccurrences(of: "enabled=1\n", with: "")) == nil)
+        #expect(manager(rpm: true, repo.replacingOccurrences(of: "enabled=1", with: "enabled = 0")) == .rpm)
+        // What `dnf config-manager setopt yor.enabled=0` writes, in a file of its own.
+        #expect(manager(rpm: true, repo, "[yor]\nenabled=0\n") == .rpm)
+        #expect(manager(rpm: true, repo, "[other]\nenabled=0\n") == nil)
+
+        #expect(manager(pacman: ["yay-12.0-1", "yor-browser-0.1.0beta.3-1"]) == .arch)
+        #expect(manager(pacman: ["yor-browser-bin-0.1.0beta.3-1"]) == nil && manager(pacman: ["yor-1.0-1"]) == nil)
+        #expect(manager() == nil)
+    }
+
     // MARK: Signatures. The Ed25519 itself is tested where it is (desktop/tests/signature_test.c); here, who is asked and when.
 
     private let key = Data(repeating: 7, count: 32), signature = Data(repeating: 1, count: 64), sum = String(repeating: "a", count: 64)
@@ -229,5 +259,10 @@ import Testing
         #expect(shown[0].value == "tell" && shown[0].options?.map(\.value) == ["automatic", "tell", "off"])
         #expect(shown[1].title == "Cra 0.1.0-alpha.3" && shown[1].detail == "Not checked yet." && shown[1].busy == nil)
         #expect(rows(.init(version: nil, mode: .automatic, checked: "")).last?.busy == true)
+        // It never says that it downloads what it doesn't.
+        let version = v("0.1.0"), told = "Yor says when a version is out. You update it the way you installed it."
+        #expect(rows(.init(version: version, mode: .automatic, install: .package, checked: ""))[0].detail == told && rows(.init(version: version, mode: .tell, install: .package, checked: ""))[0].detail == told)
+        #expect(rows(.init(version: version, mode: .automatic, install: .deb, checked: ""))[0].detail.contains("password"))
+        for mode in DesktopUpdate.Mode.allCases { #expect(rows(.init(version: version, mode: mode, install: .setup, checked: ""))[0].detail == mode.detail) }
     }
 }

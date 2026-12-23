@@ -76,6 +76,18 @@ void Captures() {
   Expect(Capture("edited") && !Has("\"editor\":{") && !act("undo") && Capture("edit") && Has("\"kind\":\"arrow\"") && !Has("\"kind\":\"text\"") && Has(board), "Edit again goes on, without the box left empty");
   Expect(files() == 0 && Capture("taken") && !std::filesystem::exists(easels / board) && Capture("edit") && !Has("\"kind\":\"arrow\""), "another capture starts clean");
 
+  // Save to Library: in Media's folder of captures until its row is clicked again, with what is drawn on it since (#2154).
+  const std::filesystem::path captures = std::filesystem::path(getenv("CRA_DATA_DIR")) / "Captures";
+  const auto kept = [&] { size_t n = 0; if (std::filesystem::exists(captures)) for ([[maybe_unused]] const auto& each : std::filesystem::directory_iterator(captures)) ++n; return n; };
+  const auto weight = [&] { return std::filesystem::file_size(std::filesystem::directory_iterator(captures)->path()); };
+  Expect(Capture("edited") && Has("\"title\":\"Save to Library\"") && !Capture("library") && Capture("library", ",\"text\":\"" + kPixel + "\""), "Save to Library takes the picture");
+  Expect(kept() == 1 && Has("\"kept\":true") && Has("\"title\":\"Saved to Library\"") && Has("\"capture\":{"), "and its row says so, still there");
+  // The same picture with two bytes more after its end.
+  const auto light = weight();
+  Expect(Capture("edit") && Capture("edited", ",\"text\":\"" + kPixel.substr(0, kPixel.size() - 4) + "ggAA\"") && kept() == 1 && weight() == light + 2, "what is drawn on it goes there too");
+  Expect(Capture("library") && kept() == 0 && Has("\"title\":\"Save to Library\""), "a second click takes it out");
+  Expect(Capture("library", ",\"text\":\"" + kPixel + "\"") && Capture("taken") && kept() == 1 && Has("\"title\":\"Save to Library\""), "another capture is not there yet");
+
   // Onto an easel: a new one with the part of the page it was, then that one again.
   const std::string where = ",\"text\":\"" + kPixel + "\",\"x\":200,\"y\":100,\"width\":1600,\"height\":400";
   Expect(!Capture("newEasel") && Capture("newEasel", where) && !Has("\"capture\":{") && orders.find("scrollX") != std::string::npos, "New Easel asks the page where it is");

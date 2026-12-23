@@ -12,6 +12,7 @@ using useconds_t = double;
 #include <unistd.h>
 #endif
 
+#include <chrono>
 #include <cstdio>
 #include <ctime>
 #include <filesystem>
@@ -19,6 +20,7 @@ using useconds_t = double;
 #include <fstream>
 #include <map>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "../include/cra_shell.h"
@@ -223,14 +225,18 @@ void CommandBar() {
 
   Expect(Key('T', kCtrl, kBefore) == 1, "opens");
   Expect(Send("{\"do\":\"barQuery\",\"title\":\"fir\"}"), "types");
-  Expect(Has("\"title\":\"First\",\"trailing\":\"Personal\""), "an open tab is offered, with its space");
+  Expect(Has("\"title\":\"First\",\"trailing\":\"Switch to Tab\""), "an open tab of this space is offered");
   Expect(Send("{\"do\":\"barQuery\",\"title\":\"pin\"}") && Has("\"trailing\":\"Ctrl+D\""), "a command, with this keyboard's keys");
   Expect(Send("{\"do\":\"barQuery\",\"title\":\"import\"}") && Has("\"title\":\"Import from Another Browser…\""), "the import, by its name");
   Expect(state.find("\"action\":\"importData\"", state.find("\"appMenu\":")) != std::string::npos, "and in the menu of the ⋯ button");
   Expect(Send("{\"do\":\"barQuery\",\"title\":\"easel\"}") && Has("\"title\":\"New Easel\""), "and New Easel");
+  const auto notice = [](const char* what) { return Send(std::string(R"({"do":"barNotice","title":")") + what + "\"}"); };
+  Expect(Has("\"notice\":{\"badge\":") && notice("show") && Has("\"notice\":{\"fill\":") && !notice("show"), "the (i) says what the search engine is asked");
+  Expect(notice("settings") && Has("\"page\":\"profiles\"") && !Has("\"bar\":{") && Send("{\"do\":\"closeSettings\"}"), "and where to change it");
+  Expect(Key('T', kCtrl, kBefore) == 1 && notice("show") && notice("dismiss") && !Has("\"notice\":{"), "and never again once dismissed");
   Expect(Send("{\"do\":\"barQuery\",\"title\":\"example.org/typed\"}") && Send("{\"do\":\"barReturn\"}"), "an address, and Return");
   Expect(!Has("\"bar\":{") && Has("\"url\":\"https://example.org/typed\"") , "opens it and closes the bar");
-  Expect(Send("{\"do\":\"perform\",\"title\":\"editURL\"}") && Has("\"text\":\"https://example.org/typed\""), "Ctrl+L has the address");
+  Expect(Send("{\"do\":\"perform\",\"title\":\"editURL\"}") && Has("\"text\":\"https://example.org/typed\"") && Has("\"leadURL\":\"https://example.org/typed\""), "Ctrl+L has the address, its icon before it");
   orders.clear();
   Expect(Send("{\"do\":\"barQuery\",\"title\":\"example.org/other\"}") && Send("{\"do\":\"barReturn\"}") &&
              orders.find("\"do\":\"navigate\"") != std::string::npos && orders.find("example.org/other") != std::string::npos,
@@ -240,6 +246,11 @@ void CommandBar() {
   Expect(Key('S', kCtrl, kInterface) == 1 && Has("\"sidebar\":false"), "Ctrl+S hides the sidebar");
   Expect(Key('S', kCtrl, kAfter) == 1 && Has("\"sidebar\":true"), "and shows it");
   Expect(Key('2', kAlt, kAfter) == 1, "Alt+2 is the second space");
+  Expect(Send("{\"do\":\"openSettings\"}") && Send("{\"do\":\"setSetting\",\"title\":\"commandBarCurrentSpaceOnly\",\"url\":\"off\"}") && Send("{\"do\":\"closeSettings\"}"), "Search only the current space's tabs is off");
+  Expect(Key('T', kCtrl, kBefore) == 1 && Has("\"lead\":\"magnifyingglass\"") && Send("{\"do\":\"barQuery\",\"title\":\"sec\"}") && Has("\"title\":\"Second\",\"trailing\":\"Personal\"") && Has("\"space\":{\"emoji\":") && !Has("\"lead\":"),
+         "from there the tab is offered with its space");
+  Expect(Send("{\"do\":\"barClose\"}"), "closed again");
+  Expect(Send("{\"do\":\"openSettings\"}") && Send("{\"do\":\"setSetting\",\"title\":\"commandBarCurrentSpaceOnly\",\"url\":\"on\"}") && Send("{\"do\":\"closeSettings\"}"), "and on again");
   Expect(Key('2', kAlt | kShift, kBefore) == 0 || Has("\"spaces\""), "Alt+Shift+2 moves a tab when there is one");
 }
 
@@ -451,6 +462,7 @@ void Settings() {
   Expect(!Send("{\"do\":\"setSetting\",\"title\":\"searchEngine\",\"url\":\"altavista\"}"), "of those there are");
   Profiles(engines);
   Expect(Send("{\"do\":\"openSettings\",\"title\":\"shortcuts\"}") && Has("\"Ctrl+Shift+T\""), "Shortcuts lists this keyboard's keys");
+  Expect(Has("\"detail\":\"Bring back the tab you closed last.\""), "and says what each command does");
   Expect(Send("{\"do\":\"setShortcut\",\"title\":\"pinTab\",\"n\":81,\"x\":3}") && Has("\"Ctrl+Alt+Q\""), "one is recorded");
   Expect(!Send("{\"do\":\"setShortcut\",\"title\":\"pinTab\",\"n\":81,\"x\":0}"), "not a key that types");
   Expect(!Has("\"conflict\":") && Send("{\"do\":\"setShortcut\",\"title\":\"muteTab\",\"n\":81,\"x\":3}") && Has("Ctrl+Alt+Q is already in use by \u201c"), "one another command has says whose it is");
@@ -595,7 +607,7 @@ void Media() {
   const auto of = [&](const std::string& path) { return ",\"url\":\"" + path + "\""; };
   Expect(Send("{\"do\":\"perform\",\"title\":\"viewMedia\"}") && Has("\"page\":\"media\"") && Has("\"enabled\":false") && !Has("Sunset") && !Has("\"empty\":{"), "View Media shows its page, which reads nothing yet");
   Expect(!act("mediaCopy", of(picture)), "nor gives anything");
-  for (const char* other : {"documents", "desktop", "screenshots"}) Expect(act("mediaFolder", ",\"url\":\"" + std::string(other) + "\""), "a folder is unticked");
+  for (const char* other : {"documents", "desktop", "screenshots", "captures"}) Expect(act("mediaFolder", ",\"url\":\"" + std::string(other) + "\""), "a folder is unticked");
   Expect(!act("mediaFolder", ",\"url\":\"music\""), "none there isn't");
   Expect(Has(R"({"id":"desktop","on":false,"title":"Desktop"})") && Has(R"({"id":"downloads","on":true,"title":"Downloads"})"), "the menu's ticks");
   Expect(act("mediaOn", ",\"on\":true") && Has("\"enabled\":true"), "Show Media");
@@ -693,6 +705,15 @@ void Boosts() {
   const std::string boost = state.substr(at + 31, 36);
   orders.clear();
   Expect(act("toggle", of(boost)) && Has("\"id\":\"" + boost + "\",\"name\":\"Calm\",\"on\":false") && !Has("\"boosted\":true") && ordered("replaceSync([\\\"\\\"]"), "turned off, the page is as it was");
+  // Off, its look shows while its editor is open; its script doesn't run (#2320).
+  orders.clear();
+  Expect(act("edit", of(boost)) && Has("\"boost\":{\"editor\":{") && ordered("h1 { color: teal }") && !ordered("evaluateInPage"), "previewed");
+  bool sized = false;
+  for (int i = 0; i < 200 && !sized; ++i) sized = act("shuffle") && Has("\"text\":\"150%\"");
+  Expect(sized && Has("\"id\":\"" + boost), "Shuffle says the size it picked");
+  while (act("undo")) {}
+  orders.clear();
+  Expect(act("close") && ordered("replaceSync([\\\"\\\"]"), "and gone with it");
   Expect(act("toggle", of(boost)) && act("rename", of(boost) + text(" Warm ")) && Has("\"name\":\"Warm\"") && act("rename", of(boost) + text(" ")) && Has("\"name\":\"Warm\""), "on, and renamed in place");
   Expect(act("visit", of(boost)) && !Has("\"library\":{") && Has("https://boosted.example/"), "a click opens the site");
   const size_t chosen = state.rfind("\"selectedTab\":\"", state.find("\"title\":\"Travail\"", state.find("\"spaces\":[")));
@@ -716,8 +737,8 @@ void Boosts() {
 }
 
 void SiteControls() {
-  Expect(Send(R"({"do":"extensions","extensions":[{"id":"b","name":"Buoy","icon":"AAAA","options":false,"fromWebStore":true},{"id":"a","name":"Anchor","options":true,"fromWebStore":false}]})") && !Has("Buoy"), "extensions wait for the Site Control Center");
-  Expect(Send(R"({"do":"siteControls","on":true})") && state.find("Anchor") < state.find("Buoy"), "which lists them by name");
+  Expect(Send(R"({"do":"extensions","extensions":[{"id":"b","name":"Buoy","icon":"AAAA","options":false,"fromWebStore":true},{"id":"a","name":"Anchor","options":true,"fromWebStore":false}]})") && !Has("\"siteControls\""), "extensions wait for the Site Control Center");
+  Expect(Send(R"({"do":"siteControls","on":true})") && state.find("Anchor", state.find("\"siteControls\"")) < state.find("Buoy", state.find("\"siteControls\"")), "which lists them by name");
   Expect(Send(R"({"do":"extensionAct","title":"pin","url":"b"})") && state.find("\"name\":\"Buoy\"") < state.find("\"name\":\"Anchor\""), "the pinned first");
   orders.clear();
   Expect(Send(R"({"do":"extensionAct","title":"run","url":"a"})") && orders == R"({"run":{"do":"runExtension","text":"a"}})" && !Has("siteControls"), "a click runs one");
@@ -732,6 +753,12 @@ void SiteControls() {
   const std::string tab = Selected();
   Expect(Send(R"({"do":"pageChanged","id":")" + tab + R"(","on":true,"x":0,"y":0})") && Send(R"({"do":"siteControls","on":true})") && Has("\"secure\":true"), "a page's connection is secure");
   Expect(Send(R"({"do":"pageChanged","id":")" + tab + R"(","on":true,"x":1,"y":0})") && Has("\"secure\":false"), "or not");
+  const auto bars = [&](const char* row) { return Send(R"({"do":"paneAct","id":")" + tab + R"(","title":")" + row + "\"}"); };
+  const auto placed = [](const char* to) { return Send(std::string(R"({"do":"setSetting","title":"addressBarPlacement","url":")") + to + "\"}"); };
+  Expect(placed("toolbar"), "with its bar over the page");
+  Expect(Has(R"({"action":"autoHide","title":"Automatically Hide Toolbar"})") && bars("autoHide") && Has(R"({"action":"autoHide","on":true,"title":"Automatically Hide Toolbar"})") && bars("autoHide"), "its address's menu hides the bar by itself");
+  Expect(Has("\"title\":\"Show Full URL\"") && bars("fullURL") && Has("\"title\":\"Hide Full URL\"") && bars("fullURL") && Has("\"title\":\"Show Full URL\""), "and shows it whole");
+  Expect(placed("sidebar"), "and back in the sidebar");
   Expect(Send(R"({"do":"siteAct","title":"allSiteSettings"})") && Has("\"peek\":{") && Has("chrome://settings/content/siteDetails?site="), "its settings open over the page");
   Expect(Send(R"({"do":"perform","title":"closeTab"})") && !Has("\"peek\":{") && Selected() == tab && Send(R"({"do":"siteControls","on":true})"), "which stays");
   Expect(Send(R"({"do":"siteAct","title":"clearCookies"})") && orders.find("Storage.clearDataForOrigin") != std::string::npos && orders.find("https://") != std::string::npos, "clears the site's cookies");
@@ -740,7 +767,7 @@ void SiteControls() {
   const auto bar = [](const char* to) { return Send(std::string(R"({"do":"setSetting","title":"addressBarPlacement","url":")") + to + "\"}"); };
   Expect(NewWindow(false) == 2 && !Has("\"selectedTab\":\""), "a window with no tab");
   Expect(Send(R"({"do":"extensions","extensions":[{"id":"b","name":"Buoy","icon":"AAAA","options":false,"fromWebStore":true},{"id":"a","name":"Anchor","options":true,"fromWebStore":false}]})") && bar("sidebar") && !Has("\"loosePins\":["), "its address in the sidebar, as the extensions");
-  Expect(bar("toolbar") && Has("\"loosePins\":[") && Has("\"name\":\"Buoy\"") && !Has("Anchor"), "above the page, the pinned are at the window's top");
+  Expect(bar("toolbar") && Has("\"loosePins\":[") && Has("\"name\":\"Buoy\"") && !Has("\"name\":\"Anchor\""), "above the page, the pinned are at the window's top");
   cra_shell_window_closed(window.c_str());
   Turn(first);
   Expect(bar("sidebar"), "as it was");
@@ -756,7 +783,7 @@ void Switcher() {
   Expect(Key(0x09, kCtrl, kBefore) == 1, "and again");
   for (int i = 0; i < 20 && !Has("\"switcher\":{"); ++i) Settle();  // TabSwitcherReveal: 0.13 s
   Expect(Has("\"switcher\":{\"cards\":["), "held, the cards show");
-  Expect(Key('W', kCtrl, kBefore) == 1 && Selected() == second, "every key is its own meanwhile");
+  Expect(Key('T', kCtrl, kBefore) == 1 && Selected() == second && !Has("\"bar\":{"), "every key is its own meanwhile");
   Expect(Key(0x09, kCtrl | kShift, kBefore) == 1 && Key(0x1B, kCtrl, kBefore) == 1 && !Has("\"switcher\":{"), "Esc closes it");
   Key(0x11, 0, 3);
   Expect(Selected() == second, "where it was");
@@ -1034,8 +1061,12 @@ void Pages() {
   Expect(ended("normal exit") && !Has("\"crashes\""), "one Chromium ended itself has none");
   Expect(ended("crashed") && Has("\"crashes\":[{") && Has("Error code: 11"), "a crash has the card");
   orders.clear();
+  Expect(Send(R"({"do":"takeKeys","on":true})") && orders.find("focusInterface") != std::string::npos, "and leaves the keys to the window, a page without a process takes none");
+  orders.clear();
   Expect(Send(R"({"do":"page","title":"crashReload","id":")" + source + "\"}") && orders.find(R"("do":"reload")") != std::string::npos, "its link loads the page");
-  Expect(ended("") && !Has("\"crashes\"") && !Send(R"({"do":"page","title":"crashReload","id":")" + source + "\"}"), "and it goes");
+  orders.clear();
+  Expect(ended("") && orders.find("focusPage") != std::string::npos, "they go back to it once it has one");
+  Expect(!Send(R"({"do":"takeKeys","on":true})") && !Has("\"crashes\"") && !Send(R"({"do":"page","title":"crashReload","id":")" + source + "\"}"), "and it goes");
 
   // A pinned tab's sign-in window: the page it made is the Peek's, and answers it.
   Expect(Send(R"({"do":"pinTab","id":")" + source + "\"}"), "pinned");
@@ -1155,6 +1186,7 @@ void Split() {
   Expect(Key(0xBB, kCtrl | kAlt | kShift, kBefore) + Key(0xBB, kCtrl | kAlt | kShift, kAfter) == 1, "Add Split View's keys");
   Expect(Has("\"panes\":{") && Has("\"empty\":true") && Has("\"bar\":{") && Has("Search or Enter URL"), "an empty pane, and the bar to fill it");
   const std::string empty = Selected();
+  Expect(Has("\"pane\":\"" + empty + "\""), "which opens over it");
   Expect(empty != page && Has("\"width\":500,\"x\":0") && Has("\"width\":500,\"x\":510"), "two halves with Arc's gap");
   Expect(Send(R"({"do":"barEscape"})") && !Has("\"panes\":{") && Selected() == page, "Esc takes the pane away");
 
@@ -1162,7 +1194,13 @@ void Split() {
              Send(R"({"do":"barReturn"})"), "a page typed for it");
   const std::string two = Selected();
   Expect(In("today", "2 Tabs") && Has("split.test/two") && !Has("\"empty\":true") && two != page, "fills it");
+  Expect(Key(0x09, kCtrl, kBefore) == 1, "the tab switcher");
+  for (int i = 0; i < 20 && !Has("\"switcher\":{"); ++i) Settle();
+  Expect(Has("\"panes\":[{\"id\":\"" + page + "\",\"url\":\"https://split.test/one\",\"width\":73,\"x\":4},{\"id\":\"" + two) && Has("\"width\":73,\"x\":81"), "has a split's pages side by side on one card");
+  Key(0x1B, kCtrl, kBefore);
+  Key(0x11, 0, 3);
   Expect(Has("\"navigationInBar\":true") && !Has("\"addressInBar\""), "a split's panes have the arrows, the sidebar keeps the address");
+  Expect(Send(R"({"do":"perform","title":"newTab"})") && Has("\"bar\":{") && !Has("\"pane\":\"") && Send(R"({"do":"barEscape"})"), "a new tab's bar is the window's");
   Expect(Send(R"({"do":"pageNav","id":")" + two + R"(","back":true,"forward":false,"on":true,"colour":"#101010"})") &&
              Has("\"back\":true") && Has("\"loading\":true") && Has("\"fill\":\"#101010\""), "its bar knows its page");
   Expect(!Has("rgb(16 16 16)") && Send(R"({"do":"openSettings","title":"sidebar"})") && Send(R"({"do":"setSetting","title":"sidebarFollowsPage","url":"on"})") && Has("rgb(16 16 16)") && Send(R"({"do":"setSetting","title":"sidebarFollowsPage","url":"off"})") && !Has("rgb(16 16 16)") && Send(R"({"do":"closeSettings"})"), "the sidebar takes the page's colour, when asked");
@@ -1201,6 +1239,9 @@ void Split() {
   Expect(!Send(R"({"do":"paneDrop","id":")" + three + R"("})"), "nothing lands outside");
   Expect(Send(R"({"do":"paneDrag","id":")" + three + R"(","x":1000,"y":300})") && Send(R"({"do":"paneDrop","id":")" + three + R"("})") &&
              In("today", "3 Tabs") && Selected() == three && !Has("\"region\":{"), "dropped, it is a pane");
+  Expect(!Has("\"splitFull\":true") && Send(R"({"do":"openLinkInSplit","url":"https://split.test/full","id":")" + three + R"("})") && In("today", "4 Tabs") && Has("\"splitFull\":true"),
+         "with four it is full, for the + menu's New Split");
+  Expect(Send(R"({"do":"perform","title":"closeSplitPane"})") && In("today", "3 Tabs") && !Has("\"splitFull\":true") && Send(R"({"do":"selectTab","id":")" + three + R"("})"), "and with three again not");
   Expect(Send(R"({"do":"perform","title":"separateFromSplit"})") && In("today", "2 Tabs") && In("today", "Three"), "and a tab again");
 
   // On a row's middle, and out through its menu.
@@ -1216,6 +1257,7 @@ void Split() {
              Has("split.test/four") && Has("\"panes\":{"), "a link's Open Link in Split View");
   Expect(Send(R"({"do":"perform","title":"closeSplitPane"})") && !Has("\"panes\":{") && Selected() == page, "Close this Split Pane");
   Expect(Send(R"({"do":"perform","title":"toggleToolbar"})") && Count("\"focused\":") == 1 && Has("\"kind\":\"addSplit\""), "a page alone has its bar when asked");
+  Expect(Has("\"copyURL\":\"") && Has("\"toggleToolbar\":\""), "with the keys of its commands");
   Expect(Has("\"navigationInBar\":true") && Has("\"addressInBar\":true"), "which has the address and the arrows in the sidebar's place");
   Expect(Send(R"({"do":"perform","title":"toggleToolbar"})") && !Has("\"panes\":{") && !Has("\"navigationInBar\"") && !Has("\"addressInBar\""), "and none by default");
   {
@@ -1412,6 +1454,13 @@ void Little() {
   Turn(first);
   Expect(Send("{\"do\":\"closeTab\",\"id\":\"" + IdOf("Small") + "\"}"), "which closes");
 
+  // Ctrl+Y: an empty one grows into History (#2320).
+  Expect(Send("{\"do\":\"perform\",\"title\":\"newLittleWindow\"}") && NewWindow(false) == 1 && Send("{\"do\":\"activateWindow\"}"), "a card for History");
+  Expect(Send("{\"do\":\"perform\",\"title\":\"viewArchive\"}") && Has("chrome://history") && Has("\"card\":false") && !Has("\"bar\":{"), "it opens in the card, now a whole window");
+  cra_shell_window_closed(window.c_str());
+  Turn(first);
+  Expect(!Has("chrome://history"), "and not in the browser window");
+
   // A card left goes; a link from outside has its own window, archived as it closes.
   Expect(Send("{\"do\":\"perform\",\"title\":\"newLittleWindow\"}") && NewWindow(false) == 1 && Send("{\"do\":\"activateWindow\"}"), "another card");
   orders.clear();
@@ -1437,6 +1486,9 @@ void Blocking() {
   Until([] { return Has("In use: "); }, "the built-in lists are in use");
   Expect(!popup("https://news.example/"), "no pop-up is stopped yet");
 
+  // Edit Ad Block Filters… opens them ready to type in.
+  Expect(Send("{\"do\":\"perform\",\"title\":\"editAdBlockFilters\"}") && Has("\"blockLists\":{") && Has("\"edits\":1") && Send("{\"do\":\"perform\",\"title\":\"editAdBlockFilters\"}") && Has("\"edits\":2"), "asked for again");
+  Expect(Send("{\"do\":\"blockLists\",\"title\":\"close\"}") && Send("{\"do\":\"blockLists\",\"title\":\"open\"}") && Has("\"blockLists\":{") && !Has("\"edits\":"), "but not by its button");
   // My filters: a domain, a hidden element, a pop-up and a scriptlet.
   orders.clear();
   Expect(Send("{\"do\":\"setSetting\",\"title\":\"blockLists\",\"url\":\"\"}") && Has("\"name\":\"AdAway\"") && Has("\"title\":\"Ad blocking\""), "Advanced… opens the lists");
@@ -1991,7 +2043,7 @@ void Pictures() {
   Expect(page("selectTab", film, "\"on\":true") && told("\"do\":\"pictureExit\"") && page("pictureInPicture", film, "\"on\":false"), "and home with its tab");
   orders.clear();
   Expect(Send("{\"do\":\"siteControls\",\"on\":true}") && Has("\"Automatic Picture-In-Picture\"") && Has("\"Allowed\""), "the site's own switch");
-  Expect(Send("{\"do\":\"siteAct\",\"title\":\"autoPictureInPicture\"}") && Has("\"Disabled\"") && Send("{\"do\":\"siteControls\",\"on\":false}"), "turned off");
+  Expect(Send("{\"do\":\"siteAct\",\"title\":\"autoPictureInPicture\"}") && Has("\"Blocked\"") && Send("{\"do\":\"siteControls\",\"on\":false}"), "turned off");
   Expect(page("selectTab", notes, "\"on\":true") && !told("pictureLook"), "leaves it in its page");
   Expect(page("selectTab", film, "\"on\":true") && Send("{\"do\":\"perform\",\"title\":\"pictureInPicture\"}") && told("\"do\":\"pictureLook\""), "the command asks all the same");
   Expect(page("pictureInPicture", film, "\"on\":true") && page("selectTab", notes, "\"on\":true"), "and its window");
@@ -2056,6 +2108,9 @@ void Player() {
   Until([&] { return !Token("pauseMedia", song).empty(); }, "asks each page");
   Expect(AnswerTo("pauseMedia", song, "{\\\"session\\\":true,\\\"paused\\\":1,\\\"resisted\\\":0}") && page("pageAudible", song, ",\"on\":false"), "which pauses");
   Until([] { return Has("Paused 1 Tab"); }, "and a toast says how many");
+  Expect(Send("{\"do\":\"toastHeld\",\"on\":true}") && Has("Paused 1 Tab"), "which the pointer on it keeps");
+  std::this_thread::sleep_for(std::chrono::milliseconds(5200));
+  Expect(Send("{\"do\":\"toastHeld\",\"on\":false}") && Has("Paused 1 Tab"), "past its time");
   // Player with artwork: what the page plays is read, and only then.
   const auto set = [](const char* row, const char* to) { return Send(std::string("{\"do\":\"setSetting\",\"title\":\"") + row + "\",\"url\":\"" + to + "\"}"); };
   Expect(page("pageAudible", song, ",\"on\":true") && page("pageMedia", song, ",\"state\":\"suspended\",\"on\":true") && page("pageMedia", song, ",\"state\":\"active\",\"on\":true") && Has("\"player\":{") && !Has("\"island\"") && !told("mediaSession.metadata"), "Arc's card reads nothing");
@@ -2279,6 +2334,11 @@ void Update(const std::string& what) {
     Expect(Send("{\"do\":\"update\",\"title\":\"page\"}") && Has("/tag/desktop-v0.1.0-alpha.3") && !Has("update Yor the way"), "its page opens");
     return;
   }
+  if (what == "offered") {
+    Until([] { return Has("New Yor Version Available"); }, "our package with no repository is told");
+    Expect(Send("{\"do\":\"update\",\"title\":\"banner\"}") && Has("Would you like to download v0.1.0-alpha.3 now?"), "and offered, for nothing else updates it");
+    return;
+  }
   if (what == "deb") {
     Until([] { return Has("New Yor Version Available"); }, "a package of ours is told");
     Expect(Send("{\"do\":\"update\",\"title\":\"banner\"}") && Has("Would you like to download v0.1.0-alpha.3 now?"), "and offered");
@@ -2332,6 +2392,7 @@ void Update(const std::string& what) {
 #include "follow_checks.inc"
 #include "address_checks.inc"
 #include "system_checks.inc"
+#include "library_checks.inc"
 
 int main(int argc, char** argv) {
   const std::string mode = argc > 1 ? argv[1] : "";
@@ -2349,8 +2410,8 @@ int main(int argc, char** argv) {
   }
 #endif
   const bool syncs = mode.starts_with("sync-") && argc > 2;
-  Expect(syncs || mode == "update" || (mode == "plugins" && argc > 2) || mode == "sidebar" || mode == "easels" || mode.starts_with("translate") || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || (mode == "agents" && argc > 2) || mode == "system" || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || mode == "sleep" || (mode == "places" && argc > 2) || mode == "onboarding" || mode == "panels" || mode == "french" || mode == "other",
-         "usage: shell_test make|check|live|live-again|archive|import|kept|sleep|sidebar|easels|translate|translate-again|reading|places <ids>|onboarding|french|other");
+  Expect(syncs || mode == "update" || (mode == "plugins" && argc > 2) || mode == "sidebar" || mode == "library" || mode == "easels" || mode.starts_with("translate") || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || (mode == "agents" && argc > 2) || mode == "system" || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || mode == "sleep" || (mode == "places" && argc > 2) || mode == "onboarding" || mode == "panels" || mode == "french" || mode == "other",
+         "usage: shell_test make|check|live|live-again|archive|import|kept|sleep|sidebar|library|easels|translate|translate-again|reading|places <ids>|onboarding|french|other");
   if (mode == "sidebar") std::ofstream(std::string(getenv("CRA_DATA_DIR")) + "/quick-action-scripts.json") << R"({"hop": "return 'https://example.org/hop/' + args[0];"})";
   Expect(!Send("{\"do\":\"reopenTab\"}"), "no command before the start");
   if (mode == "french" || mode == "other") {
@@ -2389,7 +2450,7 @@ int main(int argc, char** argv) {
     std::printf("shell_test plugins: ok\n");
     return 0;
   }
-  if (syncs || mode == "sidebar" || mode == "easels" || mode.starts_with("translate") || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || mode == "agents" || mode == "system" || mode == "import" || mode == "kept" || mode == "sleep" || mode == "places" || mode == "onboarding" || mode == "panels") {
+  if (syncs || mode == "sidebar" || mode == "library" || mode == "easels" || mode.starts_with("translate") || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || mode == "agents" || mode == "system" || mode == "import" || mode == "kept" || mode == "sleep" || mode == "places" || mode == "onboarding" || mode == "panels") {
     if (syncs) {
       Sync(mode, argv[2]);
     } else if (mode == "sidebar") {
@@ -2397,6 +2458,19 @@ int main(int argc, char** argv) {
       Addresses();
       Commands();
       OwnAddresses();
+      KagiLink();
+    } else if (mode == "library") {
+      Previews();
+      RestoresByRoute();
+      ClearsArchive();
+      SpaceComesBack();
+      DownloadedPictures();
+      SwitcherCloses();
+      PinnedInToday();
+      PinShortcuts();
+      BarOverTabs();
+      PastSearches();
+      SpaceSearches();
     } else if (mode == "reading") {
       Reading();
       Follow();

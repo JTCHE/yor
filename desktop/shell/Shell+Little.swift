@@ -53,7 +53,7 @@ extension Shell {
         return LittleState(id: littlePage?.id, url: url, card: little.isCard, host: LittleAddress.host(of: url), insecure: LittleAddress.isInsecure(url),
                            space: space.title, keys: shortcut("promoteLittleWindow")?.display, chevron: LittleMoveMenu.showsChevron(spaces: store.spaceOrder.count),
                            tones: little.tones(space: space.theme),
-                           menu: little.menuOpen ? DesktopLittle.rows(store.orderedSpaces, target: space.id, dark: shownDark) : nil,
+                           menu: little.menuOpen ? DesktopLittle.rows(store.orderedSpaces, target: space.id, dark: shownDark) { Self.picture($0.iconImage) } : nil,
                            extensions: extensions.tiles, extensionsOpen: little.extensionsOpen,
                            download: live.map { downloadRow(.live($0), now: Date()) },
                            backKeys: shortcut("goBack")?.display, copyKeys: shortcut("copyURL")?.display, grows: little.isCard ? nil : DesktopLittle.growth, floats: floatsKind == .little ? true : nil,
@@ -90,7 +90,7 @@ extension Shell {
             frame = now
             if let s = command.screen, s.count == 4 { screen = CGRect(x: s[0], y: s[1], width: s[2], height: s[3]) }
             // Only a size the person gave it is kept, not the one it was made with.
-            if !little.isCard, let before, before.size != now.size, now.size != littleMade { store.prefs.littleWindowSize = DesktopLittle.saved(now.size) }
+            if !little.isCard, let before, before.size != now.size, now.size != littleMade, !shared.tiles || Date().timeIntervalSince(tiledSince) > 2 { store.prefs.littleWindowSize = DesktopLittle.saved(now.size) }
         case .activateWindow: self.little?.became(key: true, at: Date())
         case .pointerAway:
             self.little?.became(key: false, at: Date())
@@ -157,6 +157,15 @@ extension Shell {
             if let page = littlePage { order("clearData", id: page.id, text: id == "clearCache" ? "cache" : id == "clearCookies" ? "cookies" : "siteData") }
         case "pictureInPicture": if let page = littlePage { shared.togglePicture(page.id) }
         case _ where Self.engineCommands.contains(id): if let page = littlePage { order(id, id: page.id) }
+        // An empty one grows into History (#2320).
+        case HistoryPage.action:
+            switch HistoryPage.inLittleWindow(showing: littlePage?.url) {
+            case .opens:
+                commandBar.close()
+                loadLittle(HistoryPage.url)
+            case .stays: break
+            case .browserWindow: shared.perform(id, inBrowserFrom: self)
+            }
         case "promoteLittleWindow": promote(to: nil)
         case "littleWindowOpenInMenu":
             guard littlePage != nil, LittleMoveMenu.showsChevron(spaces: store.spaceOrder.count) else { break }
@@ -268,7 +277,7 @@ extension Shell {
         littleProfile = store.profileID(space: littleTarget)
         littlePage = PeekPage(id: UUID(), url: url, profile: shared.folder(ofProfile: littleProfile))
         let size = DesktopLittle.size(saved: store.prefs.littleWindowSize)
-        guard let card = frame, let room = screen, let place = little?.expand(from: card, to: size, screen: room) else {
+        guard let card = tiledAt ?? frame, let room = tiledIn ?? screen, let place = little?.expand(from: card, to: size, screen: room) else {
             _ = little?.expand(from: .zero, to: size, screen: CGRect(origin: .zero, size: size))
             return putLittle(CGRect(origin: frame?.origin ?? .zero, size: size))
         }
@@ -277,6 +286,12 @@ extension Shell {
 
     private func putLittle(_ place: CGRect) {
         littleMade = place.size
+        if tiledIn != nil {
+            (tiledAt, tiledSince) = (place, Date())
+            #if os(Linux)
+            shared.tiling?.move(window, to: place)
+            #endif
+        }
         order("placeWindow", text: [place.minX, place.minY, place.width, place.height].map { String(Int($0.rounded())) }.joined(separator: " "))
     }
 

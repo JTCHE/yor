@@ -4,8 +4,9 @@
   import { t } from "./l10n";
   import type { BarItem, Command, PaneState, ShellState, Tile } from "./host";
   import DevGlyph, { type DevGlyphName } from "./DevGlyph.svelte";
+  import ExtensionIcon from "./ExtensionIcon.svelte";
   import Icon from "./Icon.svelte";
-  import { appMenu, extensionMenu, paneMenu, type MenuItem } from "./menus";
+  import { appMenu, barMenu, extensionMenu, paneMenu, type MenuItem } from "./menus";
   import Popups from "./Popups.svelte";
   import { developerTools } from "./toolbar";
 
@@ -56,7 +57,7 @@
 {#snippet button(item: BarItem)}
   {#if item.kind === "divider"}<i class="rule"></i>
   {:else}<button class={["tool", item.kind]} data-control data-bar-extensions={(item.kind === "extensions" && pane.focused) || undefined} aria-label={name(item)} title={item.kind === "extension" ? undefined : name(item)} onclick={(e) => press(item, e)} oncontextmenu={(e) => its(item, e)}>
-    {#if item.kind === "extension"}{#if icons[item.id!]?.icon}<img src="data:image/png;base64,{icons[item.id!]!.icon}" alt="" width="28" height="28" />{:else}<DevGlyph name="extensions" />{/if}
+    {#if item.kind === "extension"}{#if icons[item.id!]?.icon}<ExtensionIcon id={item.id!} icon={icons[item.id!]!.icon!} />{:else}<DevGlyph name="extensions" />{/if}
     {:else if item.kind === "addSplit" || item.kind === "options" || item.kind === "close" || item.kind === "reader"}<Icon name={item.kind} size={14} line={1.3} filled={item.on} />
     {:else if item.kind === "toggleSidebar"}<Icon name="sidebar" size={15.5} line={1.4} />
     {:else}<DevGlyph name={item.kind as DevGlyphName} />{/if}
@@ -68,7 +69,7 @@
   {#each shows(bar.left) as item (item.kind)}{@render button(item)}{/each}
   <button class={["site", developer.glyph]} data-control data-glyph={developer.glyph} data-bar-sites={pane.focused || undefined} aria-label={t("Site Control Center")} onclick={() => act("sites")}><DevGlyph name={developer.glyph} size={14} /></button>
   {#if edits}<input data-control {@attach take} oninput={typed} onkeydown={key} onblur={() => (edits = undefined)} aria-label={t("Edit address")} spellcheck="false" autocomplete="off" />
-  {:else}<button class="url" data-control aria-label={t("Address")} onclick={edit}><span>{developer.address}</span></button>{/if}
+  {:else}<button class="url" data-control aria-label={t("Address")} onclick={edit} oncontextmenu={(e) => { e.preventDefault(); open(barMenu(pane), e.clientX, e.clientY); }}><span>{developer.address}</span></button>{/if}
   {#each laid.tools as item, i (i)}{@render button(item)}{/each}
   {#if laid.rest.length}<i class="rule end"></i>{/if}
   <Popups id={pane.id} {open} />
@@ -96,7 +97,7 @@
   .rule { flex: none; width: 1px; height: 20px; margin: 0 8px; background: var(--divider); }
   .copyURL + .rule { margin: 0 13.5px; }
   .rule.end { margin: 0 7.5px; }
-  .extension img { margin: -1px 0; }
+  .extension > :global(*) { margin: -1px 0; }
   .room { position: absolute; top: 0; height: 100%; }
   .room button { position: absolute; top: 6px; right: 140px; }
 </style>

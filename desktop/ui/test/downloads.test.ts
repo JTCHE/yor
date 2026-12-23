@@ -1,6 +1,6 @@
 import { flushSync } from "svelte";
 import { expect, it, vi } from "vitest";
-import { thrown } from "../src/flight";
+import { landing, thrown } from "../src/flight";
 import type { Command, ShellState } from "../src/host";
 import { theWindow } from "./window";
 
@@ -43,4 +43,45 @@ it("a download is thrown at the Library button, 90 px over the higher end", () =
   expect(path.at(top).y).toBeCloseTo(110, 6);
   expect(path.at(top).size).toBeCloseTo(48, 6);
   [end.x - 30, end.y - 900, end.size - 10, end.turn].forEach((v) => expect(v).toBeCloseTo(0, 6));
+});
+
+it("with the sidebar hidden, a button comes in for it to land on, and leaves 2 s later unless the pointer is on it", () => {
+  vi.useFakeTimers();
+  try {
+    const flight = { n: 1, x: 40, y: 50 }, button = () => document.querySelector<HTMLElement>(".landing"), pass = (ms: number) => { vi.advanceTimersByTime(ms); flushSync(); };
+    downloads({ flight });
+    expect(button()).toBeNull();
+    const hidden = (more: Partial<ShellState> = {}) => w.retell((s) => ({ ...s, sidebar: false, floating: undefined, library: undefined, downloads: { flight }, ...more }) as ShellState);
+    const tell = hidden();
+    expect(button()!.style.width).toBe("46px");
+    expect(button()!.querySelector("button")!.getAttribute("aria-label")).toBe("View Library");
+    // Nothing flies here: it lands at once, with its badge.
+    expect(button()!.querySelector(".badge")).not.toBeNull();
+    button()!.dispatchEvent(new MouseEvent("pointerenter"));
+    tell({ ...w.now, downloads: {} });
+    pass(5000);
+    expect(button()).not.toBeNull();
+    button()!.dispatchEvent(new MouseEvent("pointerleave"));
+    pass(landing.stays);
+    expect(button()).toBeNull();
+    // Told again meanwhile, the same flight is no other download.
+    downloads({ flight: { ...flight, n: 2 } });
+    const again = hidden({ downloads: { flight: { ...flight, n: 2 } } });
+    pass(landing.stays / 2);
+    again({ ...w.now, downloads: { flight: { ...flight, n: 2 } } });
+    pass(landing.stays / 2);
+    expect(button()).toBeNull();
+    flight.n = 3;
+    hidden();
+    button()!.querySelector("button")!.click();
+    flushSync();
+    expect(w.last("library")).toEqual({ do: "library", title: "show", url: "downloads" });
+    expect(button()).toBeNull();
+    hidden({ page: { ...w.now.page, full: true } } as Partial<ShellState>);
+    expect(button()).toBeNull();
+  } finally { vi.useRealTimers(); }
+});
+
+it("over a landing button it stops at the badge's size", () => {
+  expect(thrown({ x: 900, y: 200 }, { x: 30, y: 900 }, landing.badge).at(1).size).toBeCloseTo(21, 6);
 });

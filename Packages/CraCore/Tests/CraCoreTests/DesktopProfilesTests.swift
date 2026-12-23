@@ -20,6 +20,13 @@ import Testing
         #expect(["1 Space", "0 Spaces", "2 Spaces"] == [1, 0, 2].map(DesktopProfiles.count))
     }
 
+    @Test func kagisLinkIsTypedUnseen() {
+        #expect(DesktopDialog.kagiLink(nil).look(held: false).secret == true && DesktopDialog.kagiLink(nil).actions.buttons.count == 2)
+        let set = DesktopDialog.kagiLink("abcdefgh1234").look(held: false)
+        #expect(set.placeholder == "Set (••••1234)" && set.input == "" && set.buttons.contains { $0.n == 2 && $0.title == "Remove" })
+        #expect(DesktopDialog.kagiLink("abcdefgh1234").takes(2, input: "", held: false) && !DesktopDialog.kagiLink("abcdefgh1234").takes(0, input: "", held: false))
+    }
+
     /// Every value a row offers is what that profile's row shows once set, and no other's.
     @Test(arguments: ["searchSuggestions", "autoArchive", "newDocuments", "downloadLocation"]) func setsEveryValue(id: String) throws {
         let offered = try Self.row(id, AppSettings(), Self.chosen(Self.work)).options?.map(\.value) ?? ["on", "off"]
@@ -30,6 +37,16 @@ import Testing
             if id != "searchSuggestions" { #expect(try Self.row(id, set, Self.chosen(Self.home)) == Self.row(id, AppSettings(), Self.chosen(Self.home))) }
         }
         #expect(DesktopProfiles.setting(id, to: "nonsense", in: AppSettings(), profile: nil, others: []) == nil)
+    }
+
+    /// SpaceEngineRows, under the engine.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/2481")) func aSpaceThatSearchesElsewhereIsSaid() throws {
+        var chosen = Self.chosen(nil)
+        let space = UUID()
+        chosen.elsewhere = [.init(id: space, space: "Work", engine: "Startpage")]
+        let rows = try #require(DesktopProfiles.sections(AppSettings(), chosen).first?.rows)
+        #expect(rows.map(\.title).prefix(3) == ["Search engine", "Work searches with Startpage", "Manage search"] && rows[1].button == "Reset")
+        #expect(DesktopProfiles.resetsEngine(rows[1].id) == space && DesktopProfiles.resetsEngine("searchEngine") == nil)
     }
 
     /// Default's timer moves no other's, though they followed it.

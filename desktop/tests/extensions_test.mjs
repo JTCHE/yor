@@ -1,5 +1,5 @@
 // A Chrome extension: its script in a page, its worker, and its popup over Cra's window.
-import { go, page, pages, picture, quit, real, sleep, start, target, test, until } from "./browser.mjs";
+import { go, list, page, pages, picture, quit, real, sleep, start, target, test, until } from "./browser.mjs";
 
 pages["/one"] = `<title>Page One</title><h1>One</h1>`;
 pages["/two"] = `<title>Page Two</title><h1>Two</h1>`;
@@ -11,6 +11,11 @@ test("extensions_test", async () => {
   await go(ui, "/one");
   const one = await page("/one");
   await until("its script runs in the page", async () => (await one.eval("document.documentElement.dataset.extension")) === "here");
+  // Google's extensions for its AI aren't there (component_loader.cc): Gemini's worker runs from the start in plain Chromium.
+  await sleep(1500);
+  const others = (await list()).map((t) => t.url).filter((u) => /^chrome-extension:/.test(u) && !/\/worker\.js$/.test(u));
+  if (others.some((u) => u.includes("admccjkmockfdflocgggjfgdacdodkdf"))) throw new Error(`Google's extension runs: ${others}`);
+  console.log("ok: no extension of Google's AI runs");
   const worker = await until("its worker runs", () => target((url) => url.endsWith("/worker.js")));
   await worker.eval("chrome.action.setBadgeText({ text: '7' })");
   await ui.eval("document.querySelector('.sites').click()");
@@ -24,6 +29,14 @@ test("extensions_test", async () => {
   await sleep(700);
   picture("popup");
   await until("and sees the tab Cra shows", async () => (await popup.eval("document.querySelector('#tab').textContent")) === "Page One");
+
+  // One wider than the sidebar is whole, on the screen.
+  await popup.eval("document.body.style.width = '460px'");
+  await until("a wide popup is as wide as it asks", async () => (await popup.eval("innerWidth")) >= 460);
+  await sleep(500);
+  const edge = await popup.eval("screenX"), wide = await ui.eval("screen.width");
+  if (edge < 0 || edge + 460 > wide) throw new Error(`a wide popup leaves the screen: ${edge}, ${wide}`);
+  picture("wide-popup");
 
   // Ctrl+E rings the first, and letting go of Ctrl opens it.
   await real("tap Escape");

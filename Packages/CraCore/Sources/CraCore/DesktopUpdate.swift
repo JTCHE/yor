@@ -110,6 +110,50 @@ public enum DesktopUpdate {
         }
     }
 
+    /// Where apt and dnf find Yor (docs/package-repositories.md).
+    public static let packages = "packages.yorbrowser.com"
+
+    /// Which of our packages Yor updates itself, with the person's password: `dpkg`, dpkg has one; `pacman`, the names of its local
+    /// database; `rpm`, there is a program for them. nil when none has it, or when a repository brings the next one: the AUR's
+    /// package has another name, and apt's and dnf's settings, the text of `repositories`, have ours.
+    public static func manager(dpkg: Bool, pacman: [String], rpm: Bool, repositories: [String]) -> Install? {
+        if pacman.contains(where: { $0.range(of: "^yor-browser-[0-9]", options: .regularExpression) != nil }) { return .arch }
+        guard dpkg || rpm, !knowsRepository(repositories) else { return nil }
+        return dpkg ? .deb : .rpm
+    }
+
+    /// Whether one of these files has our repository, switched on: apt's .list and .sources, dnf's and zypper's .repo. A later file
+    /// changes the .repo sections of an earlier one, as dnf's own changes do.
+    private static func knowsRepository(_ files: [String]) -> Bool {
+        var sections: [String: (ours: Bool, on: Bool)] = [:]
+        for text in files {
+            var section: String?, stanza = (ours: false, on: true)
+            for line in text.split(separator: "\n", omittingEmptySubsequences: false).map({ $0.trimmingCharacters(in: .whitespaces) }) + [""] {
+                if line.hasPrefix("#") { continue }
+                if line.hasPrefix("["), line.hasSuffix("]") { section = String(line.dropFirst().dropLast()) }
+                let ours = line.contains("https://\(packages)/")
+                if line.hasPrefix("deb "), ours { return true }
+                if line.isEmpty {
+                    if section == nil, stanza.ours, stanza.on { return true }
+                    stanza = (false, true)
+                }
+                guard let mark = line.firstIndex(where: { $0 == ":" || $0 == "=" }) else { continue }
+                let name = line[..<mark].trimmingCharacters(in: .whitespaces).lowercased(), value = line[line.index(after: mark)...].trimmingCharacters(in: .whitespaces).lowercased()
+                let off = ["0", "no", "false", "off"].contains(value)
+                if let section {
+                    var kept = sections[section] ?? (false, true)
+                    if name == "baseurl" { kept.ours = ours }
+                    if name == "enabled" { kept.on = !off }
+                    sections[section] = kept
+                } else {
+                    if name == "uris", ours { stanza.ours = true }
+                    if name == "enabled" { stanza.on = !off }
+                }
+            }
+        }
+        return sections.values.contains { $0.ours && $0.on }
+    }
+
     // MARK: What GitHub has
 
     public struct Release: Equatable, Sendable {

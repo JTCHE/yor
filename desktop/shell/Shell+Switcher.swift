@@ -3,7 +3,21 @@ import Foundation
 
 /// What the interface draws of the tab switcher.
 struct SwitcherState: Encodable, Equatable {
-    struct Card: Encodable, Equatable { var id: UUID; var title: String; var url: String?; var space: String? }
+    struct Card: Encodable, Equatable {
+        var id: UUID
+        var title: String
+        var url: String?
+        /// Its own icon, as a row's (ShellState.Row).
+        var icon: String?
+        var inked: Bool?
+        var space: Space?
+        /// A split's, in place of its title.
+        var panes: [Pane]?
+    }
+    /// The tab's space, when the switcher spans them all.
+    struct Space: Encodable, Equatable { var title: String; var emoji: String; var symbol: String?; var image: String?; var tinted: Bool? }
+    /// A pane's picture inside the card's frame (SwitcherSplitLayout).
+    struct Pane: Encodable, Equatable { var id: UUID; var url: String?; var icon: String?; var inked: Bool?; var x: Double; var width: Double }
     var cards: [Card]
     var selected: Int
     var dark: Bool
@@ -15,6 +29,7 @@ struct SwitcherState: Encodable, Equatable {
 struct Switcher {
     /// TabSwitcherMetrics: how many cards.
     static let maxItems = 5
+    static let thumbnail = CGSize(width: 158, height: 105)
 
     var tabs: [UUID]
     var selected: Int
@@ -22,6 +37,10 @@ struct Switcher {
     /// Bits of cra_shell_key's modifiers; letting one go switches.
     var hold: Int
     var shown = false
+    /// Every space's tabs are its cards.
+    var everywhere = false
+    /// Whose pages Close Tab here asked to go: off its cards at once (MainWindowController.closingFromSwitcher).
+    var closing: Set<UUID> = []
 
     mutating func move(_ delta: Int) { selected = ((selected + delta) % tabs.count + tabs.count) % tabs.count }
 }
@@ -34,10 +53,30 @@ extension Shell {
         let dark = theme.isDark
         return SwitcherState(cards: switcher.tabs.compactMap { id in
             store.item(id).map { item in
-                .init(id: id, title: item.displayTitle, url: item.tab?.url,
-                      space: switcher.labelsSpaces ? store.spaceID(ofItem: id).flatMap(store.space).map { "\($0.emoji) \($0.title)" } : nil)
+                let (icon, inked) = Self.ownIcon(item)
+                return .init(id: id, title: item.displayTitle, url: item.tab?.url, icon: icon, inked: inked,
+                             space: switcher.labelsSpaces ? store.spaceID(ofItem: id).flatMap(store.space).map {
+                                 .init(title: $0.title, emoji: $0.emoji, symbol: $0.symbol, image: Self.picture($0.iconImage), tinted: $0.tintsIconImage ? true : nil)
+                             } : nil, panes: panes(onCardOf: id))
             }
         }, selected: switcher.selected, dark: dark, highlight: SwitcherHighlight(accent: theme.accentSource(systemDark: shownDark), dark: dark).css)
+    }
+
+    private static func ownIcon(_ item: SidebarItem) -> (String?, Bool?) {
+        guard let key = item.tab?.customIconKey, let picture = picture(TabIcons.picture(key)) else { return (nil, nil) }
+        return (picture, TabCustomIcon.followsTheme(key: key) ? true : nil)
+    }
+
+    private func panes(onCardOf id: UUID) -> [SwitcherState.Pane]? {
+        guard let split = store.splitContaining(id) else { return nil }
+        let factors = SplitPaneLayout.normalizedFactors(ids: split.children, stored: split.split?.widthFactors ?? [:])
+        let frames = SwitcherSplitLayout.paneFrames(in: Switcher.thumbnail, widths: split.children.map { factors[$0] ?? 0 })
+        return zip(split.children, frames).compactMap { id, frame in
+            store.item(id).map { item in
+                let (icon, inked) = Self.ownIcon(item)
+                return .init(id: id, url: item.tab?.url, icon: icon, inked: inked, x: frame.minX, width: frame.width)
+            }
+        }
     }
 
     /// `held`: the modifiers of the press, none from a menu or the command bar, which switch straight away.
@@ -49,10 +88,10 @@ extension Shell {
             return
         }
         let everywhere = TabSwitcherScope.allSpaces(action: action, inCurrentSpace: store.settings.recentTabsInCurrentSpace)
-        let tabs = everywhere ? store.recentTabsInAllSpaces(limit: Switcher.maxItems) : store.recentTabs(in: store.focusedSpaceID, limit: Switcher.maxItems)
+        let tabs = openRecentTabs(everywhere: everywhere)
         guard !tabs.isEmpty else { return }
         let first = delta > 0 ? (tabs[0] == store.selectedTabID ? 1 % tabs.count : 0) : tabs.count - 1
-        switcher = Switcher(tabs: tabs, selected: first, labelsSpaces: TabSwitcherScope.labelsSpaces(action: action), hold: held & 3)
+        switcher = Switcher(tabs: tabs, selected: first, labelsSpaces: TabSwitcherScope.labelsSpaces(action: action), hold: held & 3, everywhere: everywhere)
         guard held & 3 != 0 else { return commitSwitcher() }
         switcherOpenings += 1
         let opening = switcherOpenings
@@ -60,6 +99,41 @@ extension Shell {
             try? await Task.sleep(for: .seconds(TabSwitcherReveal.wait(pressedAt: pressed, now: ProcessInfo.processInfo.systemUptime)))
             if let self, self.switcherOpenings == opening { self.switcher?.shown = true }
         }
+    }
+
+    /// MainWindowController.openRecentCards: a pinned tab whose page isn't loaded isn't open, nor a favorite closed with Ctrl+W.
+    private func openRecentTabs(everywhere: Bool, closing: Set<UUID> = []) -> [UUID] {
+        let cards = everywhere ? store.recentCardsInAllSpaces(limit: .max) : store.recentCards(in: store.focusedSpaceID, limit: .max)
+        return cards.filter { card in
+            card.panes.contains {
+                RecentTabOrder.listsPane(selected: $0 == store.selectedTabID, pinned: store.isPinned($0), loaded: store.hasPage($0),
+                                         closedWithCmdW: store.favoritesClosedWithCmdW.contains($0), closing: closing.contains($0))
+            }
+        }.prefix(Switcher.maxItems).map(\.opens)
+    }
+
+    /// MainWindowController.closeSwitcherCard, then TabSwitcher.closeSelected: the cards after it move up and the next recent
+    /// tab fills the row.
+    private func closeSwitcherCard() {
+        guard let open = switcher, open.tabs.indices.contains(open.selected) else { return }
+        let card = open.tabs[open.selected], panes = store.paneTabIDs(for: card)
+        let closing = open.closing.union(panes)
+        // One pane of a pinned split closes them all. The one the card goes to is last, so closing a split on screen doesn't
+        // hop through its panes.
+        let tabs = store.isPinned(card) ? [card] : panes.filter { $0 != card } + [card]
+        switcher?.closing = closing
+        // One Ctrl+Shift+T brings all a split's tabs back.
+        if tabs.count > 1 { store.keepClosedPicks(tabs, front: store.selectedTabID.flatMap { tabs.contains($0) ? $0 : nil }) }
+        for tab in tabs { close(tab, commandW: true) }
+        let left = openRecentTabs(everywhere: open.everywhere, closing: closing)
+        guard let next = TabSwitcherKeys.selection(afterClosing: open.selected, count: left.count) else { return switcher = nil }
+        switcher?.tabs = left
+        switcher?.selected = next
+    }
+
+    /// "Leave site?" is up on a page it closes: it goes, so as not to be in front of the question.
+    func switcherAsks(on page: UUID) {
+        if switcher?.closing.contains(page) == true { switcher = nil }
     }
 
     func commitSwitcher(at index: Int? = nil) {
@@ -79,6 +153,12 @@ extension Shell {
             Self.switcherDeltas[action.id] != nil && action.shortcuts.contains { DesktopKeys.press(for: $0) == press }
         }), let delta = Self.switcherDeltas[own.id] {
             switcher?.move(delta)
+            return
+        }
+        if let press, let hold = switcher?.hold,
+           DesktopKeys.closesCard(press, holding: hold & 1 != 0, hold & 2 != 0, presses: bindings.action("closeTab")?.shortcuts.map { DesktopKeys.press(for: $0) } ?? []) {
+            // Held down, it closes one tab, not a row of them.
+            if modifiers & 8 == 0 { closeSwitcherCard() }
             return
         }
         // The Mac's codes for the same keys.

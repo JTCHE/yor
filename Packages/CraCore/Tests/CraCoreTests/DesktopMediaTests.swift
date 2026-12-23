@@ -19,10 +19,10 @@ import Testing
 
     @Test func foldersAreTickedOneByOne() {
         var settings = AppSettings()
-        #expect(DesktopMedia.folders(settings).map(\.title) == ["Documents", "Desktop", "Screenshots", "Downloads"])
+        #expect(DesktopMedia.folders(settings).map(\.title) == ["Documents", "Desktop", "Screenshots", "Cra Captures", "Downloads"])
         #expect(DesktopMedia.folders(settings).allSatisfy { $0.on })
         DesktopMedia.toggle(.desktop, in: &settings)
-        #expect(DesktopMedia.folders(settings).map(\.on) == [true, false, true, true])
+        #expect(DesktopMedia.folders(settings).map(\.on) == [true, false, true, true, true])
         DesktopMedia.toggle(.desktop, in: &settings)
         #expect(DesktopMedia.folders(settings).allSatisfy { $0.on })
     }

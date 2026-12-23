@@ -2,6 +2,7 @@
 # scripts/l10n.py check fails on any other text there that skips L10n, and on a line here nothing needs.
 desktop/shell/Blocking.swift	YorShell.dll	this library's file
 desktop/shell/Blocking.swift	/libYorShell.so	this library's file
+desktop/shell/Blocking.swift	Default	Chromium's folder for the default profile
 desktop/shell/Credentials.swift	*	names of other browsers' files and keyring entries, and a log line
 desktop/shell/ImportSources.swift	*	paths and keyring entries
 desktop/shell/SearchEngines.swift	Default	Chromium's folder for the default profile
@@ -9,6 +10,7 @@ desktop/shell/Shell+Blocking.swift	Anudeep’s Blacklist	the list's own name
 desktop/shell/Shell+Boosts.swift	(()=>{try{return String(%@)}catch{return ''}})()	a script for the page
 desktop/shell/Shell+Boosts.swift	Promise.resolve(%@).then(v=>{%@=String(v)})	a script for the page
 desktop/shell/Shell+Downloads.swift	Download	an action's name
+desktop/shell/Shell+LiveFolders.swift	POST	the request's method
 desktop/shell/Shell+Floating.swift	Ctrl+S	the keys as a keyboard has them, when the command has none
 desktop/shell/Shell+KeyRing.swift	Enter	a key's name to the page
 desktop/shell/Shell+KeyRing.swift	Escape	a key's name to the page
@@ -164,6 +166,7 @@ Packages/CraCore/Sources/CraCore/DesktopPerformance.swift	page load: median %@, 
 desktop/shell/AgentsLaunch.swift	APPIMAGE	an environment variable
 desktop/shell/AgentsLaunch.swift	Yor	the app's name
 desktop/shell/AgentsPage.swift	The page is gone.	an agent's error, in English as every tool's
+desktop/shell/AgentsRepl.swift	browser_repl isn't available on this system.	an agent's error, in English as every tool's
 desktop/shell/AgentsPage.swift	Page.captureScreenshot	a DevTools method
 desktop/shell/AgentsPills.swift	Ctrl	a key's name
 desktop/shell/AgentsPills.swift	mcp pill shows: %@	a log line
@@ -172,3 +175,24 @@ desktop/shell/AgentsPipes.swift	Windows didn't say who is signed in.	the doctor 
 desktop/shell/Shell+Agents.swift	Yor	the app's name
 desktop/shell/Shell+Agents.swift	its window	a log line
 desktop/shell/Shell+Agents.swift	Default	a profile's folder
+desktop/shell/Shell+Dialog.swift	Ctrl+Z	a key, as its keyboard has it
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	SWAYSOCK	a variable of Sway's
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	for_window [app_id=\"^yor-(little|picture|settings)$\"] floating enable, border none	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	for_window [app_id=\"^yor-picture$\"] sticky enable	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	eval hl.window_rule({match={class='^yor-(little|picture|settings)$'},float=true})	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	eval hl.window_rule({match={class='^yor-picture$'},pin=true,no_initial_focus=true})	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	keyword windowrulev2 float,class:^(yor-little|yor-picture|yor-settings)$	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	keyword windowrulev2 pin,class:^(yor-picture)$	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	keyword windowrulev2 noinitialfocus,class:^(yor-picture)$	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	keyword windowrule match:class ^(yor-little|yor-picture|yor-settings)$, float on	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	keyword windowrule match:class ^(yor-picture)$, pin on	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	keyword windowrule match:class ^(yor-picture)$, no_initial_focus on	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	[con_id=%@] floating enable, border none%@	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	, sticky enable	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	[con_id=%@] resize set width %@ px height %@ px, move absolute position %@ px %@ px	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	dispatch hl.dsp.window.float({action='on',%@})	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	dispatch setfloating address:%@	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	dispatch hl.dsp.window.resize({x=%@,y=%@,%@})	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	dispatch resizewindowpixel exact %@ %@,address:%@	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	dispatch hl.dsp.window.move({x=%@,y=%@,%@})	an order to the desktop
+Packages/CraCore/Sources/CraCore/DesktopTiling.swift	dispatch movewindowpixel exact %@ %@,address:%@	an order to the desktop

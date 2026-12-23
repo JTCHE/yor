@@ -7,7 +7,10 @@
   import { t } from "./l10n";
   import { untrack } from "svelte";
   import BarField from "./BarField.svelte";
-  import { icon } from "./CommandBar.svelte";
+  import { leading } from "./CommandBar.svelte";
+  import RowGlyph from "./RowGlyph.svelte";
+  import SpaceIcon from "./SpaceIcon.svelte";
+  import { toneIn, type Tone } from "./tone";
   import Favicon from "./Favicon.svelte";
   import { cornerMenu, home, homeMenu, landed, pictureOf, siteMenu, springs, tabsOrFile } from "./home";
   import { order, pieces } from "./mark";
@@ -50,7 +53,7 @@
   $effect(() => { list?.children[bar?.selected ?? 0]?.scrollIntoView?.({ block: "nearest" }); });
 
   /** CommandBarGlyph: what Return runs, before the text. */
-  const shown = $derived.by((): BarRow | undefined => (!bar || (!bar.query.trim() && bar.preview === undefined) ? undefined : bar.preview === undefined ? bar.rows[0] : bar.rows[bar.selected]));
+  const lead = $derived(bar && (bar.query.trim() || bar.preview !== undefined || bar.scope) ? leading(bar) : { url: undefined, symbol: "magnifyingglass" });
   const accessory = (r: BarRow) => (r.kind === "tab" ? r.trailing : r.detail);
 
   /** Typed at once after the first key, which the search opens with. */
@@ -107,6 +110,7 @@
       if (order.join() !== cards.map((s) => s.host).join()) send(home("reorder", { url: [...order, ...page.sites.filter((s) => !s.at).map((s) => s.host)].join() })); else drag = undefined;
     };
   }
+  const looks = $state<Record<string, Tone>>({});
   let missing = $state<Record<string, number>>({});
   const vars = Object.entries(springs).map(([name, value]) => `--${name}: ${value}`).join("; ");
 </script>
@@ -134,7 +138,7 @@
         onpointerdown={(e) => grab(e, site)} oncontextmenu={(e) => { e.preventDefault(); e.stopPropagation(); open(siteMenu(site, page), e.clientX, e.clientY); }}>
         <button class="card" title={site.host} aria-label={site.title} onclick={(e) => { if (!dragged) send(home("site", { url: site.host, on: e.ctrlKey })); }} onauxclick={(e) => { if (e.button === 1) send(home("site", { url: site.host, on: true })); }}>
           <span class="square">
-            {#if window.craEngine && missing[site.host] !== (icons.turns[site.host] ?? 0)}<img src={iconSource(site.url, undefined, 64)} alt="" width="28" height="28" draggable="false" onerror={() => (missing[site.host] = icons.turns[site.host] ?? 0)} />
+            {#if window.craEngine && missing[site.host] !== (icons.turns[site.host] ?? 0)}<img src={iconSource(site.url, undefined, 64)} alt="" width="28" height="28" draggable="false" class={looks[site.host]} onload={(e) => (looks[site.host] = toneIn(e.currentTarget as HTMLImageElement))} onerror={() => (missing[site.host] = icons.turns[site.host] ?? 0)} />
             {:else}<b>{[...site.title][0]?.toUpperCase() ?? "•"}</b>{/if}
           </span>
           <span class="name">{site.title}</span>
@@ -164,11 +168,11 @@
   <div class="bar" role="search" aria-label={t("Search or enter address")} bind:this={box} style:left="{x}px" style:top="{y}px" style:width="{wide}px" style:height="{tall}px"
     style:--fieldSelection={bar?.fieldSelection} style:--selection={bar?.scope ? bar.selection : undefined}>
     <div class="field" role="presentation" onclick={() => { if (!bar) send(home("search")); }}>
-      <span class="lead">{#if shown?.url && shown.kind !== "search"}<Favicon url={shown.url} />{:else}<Icon name={shown && shown.kind !== "search" ? icon(shown) : "search"} size={18} line={1.8} />{/if}</span>
+      <span class="lead">{#if lead.url}<Favicon url={lead.url} />{:else if (lead.symbol ?? "globe") === "magnifyingglass"}<Icon name="search" size={16.5} line={1.4} />{:else}<RowGlyph symbol={lead.symbol} size={14} />{/if}</span>
       {#if bar}
         {#if bar.scope}<span class="scope">{bar.scope}</span>{/if}
         <BarField {bar} placeholder={bar.scope ? bar.placeholder : t("Search or enter address")} {send} />
-        {#if bar.hint}<span class="hint">{bar.hint}<kbd>Tab</kbd></span>{/if}
+        {#if bar.hint}<span class="hint">{bar.hint}<kbd>{bar.hintTab}</kbd>{#if bar.hintSpace}{t("or")}<kbd>{bar.hintSpace}</kbd>{/if}</span>{/if}
       {:else}<span class="rest">{t("Search or enter address")}</span>{/if}
     </div>
     {#if bar && rows}
@@ -177,8 +181,8 @@
           <div class={["row", { selected: i === bar.selected }]} id="suggestion-{i}" role="option" tabindex="-1" aria-selected={i === bar.selected}
             onpointermove={(e) => { if (i !== bar.selected) send({ do: "barHover", n: i, x: e.screenX, y: e.screenY }); }}
             onpointerdown={(e) => e.preventDefault()} onclick={() => send({ do: "barPick", n: i })} onkeydown={() => {}}>
-            <span class="glyph">{#if row.url && row.kind !== "search"}<Favicon url={row.url} asks />{:else}<Icon name={row.pill ? "arrow" : row.kind === "search" ? "search" : icon(row)} />{/if}</span>
-            <span class="title">{row.title}{#if row.pill}{` ${row.emoji} ${row.pill}`}{/if}{#if accessory(row)}<i>{` — ${accessory(row)}`}</i>{/if}</span>
+            <span class="glyph">{#if row.url && row.kind !== "search"}<Favicon url={row.url} asks />{:else if row.pill}<Icon name="arrow" />{:else}<RowGlyph symbol={row.kind === "search" ? "magnifyingglass" : row.symbol} />{/if}</span>
+            <span class="title">{row.title}{#if row.pill}{" "}{#if row.space}<em class="of"><SpaceIcon icon={row.space} size={11} /></em>{/if}{` ${row.pill}${row.tail ? ` ${row.tail}` : ""}`}{/if}{#if accessory(row)}<i>{` — ${accessory(row)}`}</i>{/if}</span>
             {#if row.trailing && row.kind !== "tab"}<span class="end">{row.trailing}</span>{/if}
             {#if row.deletable}<button class="forget" title={t("Remove from History")} aria-label={t("Remove from History")} onclick={(e) => { e.stopPropagation(); send({ do: "barDelete", n: i }); }}><Icon name="close" size={10} line={1.3} /></button>{/if}
           </div>
@@ -194,8 +198,8 @@
 </div>
 
 <style>
-  .home { --k: 255 255 255; position: absolute; inset: 0; overflow: hidden; border-radius: inherit; color-scheme: dark; color: rgb(var(--k)); --box: rgb(25 25 25); --line: rgb(255 255 255 / 0.135); --quiet: rgb(255 255 255 / 0.53); --picked: rgb(255 255 255 / 0.14); user-select: none; }
-  .home.light { --k: 0 0 0; color-scheme: light; --box: #fff; --line: rgb(0 0 0 / 0.17); --quiet: rgb(0 0 0 / 0.4); --picked: rgb(0 0 0 / 0.09); }
+  .home { --darkGlyph: none; --lightGlyph: none; --k: 255 255 255; position: absolute; inset: 0; overflow: hidden; border-radius: inherit; color-scheme: dark; color: rgb(var(--k)); --box: rgb(25 25 25); --line: rgb(255 255 255 / 0.135); --quiet: rgb(255 255 255 / 0.53); --picked: rgb(255 255 255 / 0.14); user-select: none; }
+  .home.light { --lightGlyph: brightness(0) opacity(0.8); --k: 0 0 0; color-scheme: light; --box: #fff; --line: rgb(0 0 0 / 0.17); --quiet: rgb(0 0 0 / 0.4); --picked: rgb(0 0 0 / 0.09); }
   .mark { position: absolute; display: block; }
   .plays .mark path { animation: join var(--swing) backwards, show 0.22s ease-out backwards; }
   .plays .in { animation: rise var(--smooth) calc(var(--after) + var(--n) * 50ms) backwards; }
@@ -264,6 +268,7 @@
   .site.held .square { scale: 1.08; translate: none; box-shadow: 0 3px 16px rgb(0 0 0 / 0.45); }
   .light .site.held .square { box-shadow: 0 3px 16px rgb(0 0 0 / 0.2); }
   .square img { border-radius: 4px; }
+  .square img.light { filter: var(--lightGlyph); }
   .square b { font-size: 20px; font-weight: 600; color: rgb(var(--k) / 0.45); }
   .name { position: absolute; left: 0; right: 0; top: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: 11.5px; line-height: 14px; font-weight: 500; color: rgb(var(--k) / 0.6); }
   .site:is(:hover, .held) .name { color: rgb(var(--k) / 0.85); }
@@ -296,4 +301,5 @@
   .light .corner:hover { background: rgb(0 0 0 / 0.09); }
   .light .corner:active { background: rgb(0 0 0 / 0.14); }
   @media (prefers-reduced-motion: reduce) { .site, .square, .note, .slides :is(.bar, .mark) { transition: none; } }
+  .of { display: inline-block; vertical-align: -2px; font-style: normal; }
 </style>

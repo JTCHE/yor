@@ -181,7 +181,7 @@
   .appearance button:hover, .appearance .on { background: rgb(var(--i) / 0.12); }
   .appearance .on { color: rgb(var(--i) / 0.8); }
   .appearance svg { transition: scale 0.12s ease-out; }
-  .appearance button:not(.on):hover svg { scale: 1.18; }
+  .appearance button:not(.on):hover svg { scale: 1.06; }
   .sun { transform-origin: 8.5px 8.5px; }
   .on .sun { animation: turn 8s linear infinite; }
   .on .star { animation: twinkle 1.5s infinite; }
@@ -198,7 +198,8 @@
   .arrow { width: 36px; height: 30px; display: grid; place-items: center; }
   .arrow span { display: grid; }
   .arrow:disabled { color: rgb(var(--i) / 0.2); }
-  .row { box-sizing: content-box; width: 260px; padding: 3px; margin: -3px; overflow: hidden; }
+  /* The swatches sliding in and out fade beside the arrows [SpaceColorPresets.edgeFade]: from 6 px outside the row, over 8. */
+  .row { box-sizing: content-box; width: 260px; padding: 3px 6px; margin: -3px -6px; overflow: hidden; mask-image: linear-gradient(to right, transparent, #000 8px, #000 calc(100% - 8px), transparent); }
   /* A critically damped spring of 0.2 s (SpaceColorPresets.pageSlideResponse). */
   .row > div { display: flex; gap: 5.5px; transition: translate 0.27s linear(0, 0.129 10%, 0.351 20%, 0.557 30%, 0.715 40%, 0.823 50%, 0.893 60%, 0.937 70%, 0.964 80%, 0.98 90%, 1); }
   .swatch { flex: none; width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgb(0 0 0 / 0.1); }

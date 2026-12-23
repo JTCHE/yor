@@ -63,6 +63,10 @@
         <!-- [PasswordKeyTile] -->
         <svg class="password" width="62" height="62" viewBox="0 0 62 62" aria-hidden="true"><rect width="62" height="62" rx="13" fill="#2a2e47" /><path fill="#fff" fill-rule="evenodd" d="M31 14.500a9.500 9.500 0 0 0-3.800 18.200v10.600l3.800 4.200 4.900-4.700-3-3 3-3-2.300-2.700 1.200-1.400A9.500 9.500 0 0 0 31 14.500Zm0 4.300a2.400 2.400 0 1 1 0 4.800 2.400 2.400 0 0 1 0-4.800Z" /></svg>
       {/if}
+      {#if dialog.icon === "archive"}
+        <!-- [DialogIconTile] its archive box, 28 × 26. -->
+        <svg class="password" width="62" height="62" viewBox="0 0 62 62" fill="none" stroke="#fff" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="62" height="62" rx="13" fill="#2a2e47" stroke="none" /><path d="M18.200 19.200h25.600v6.400H18.200ZM20.200 25.600v14a3.200 3.200 0 0 0 3.200 3.200h15.200a3.200 3.200 0 0 0 3.200-3.200v-14M27.300 31.400h7.400" /></svg>
+      {/if}
       <h2 class={dialog.icon}>{@render marked(dialog.title)}</h2>
       {#if dialog.message}<p style:margin-top="{message}px">{@render marked(dialog.message)}</p>{/if}
       {#if dialog.suppression}<label class="never"><input type="checkbox" bind:checked={suppressed} /><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{#if suppressed}<path d="M3.750 8.250 6.750 11.500 12 4.500" />{/if}</svg>{dialog.suppression}</label>{/if}
@@ -75,7 +79,7 @@
     {#if dialog.address}
       <label style:margin-top="{input}px"><span>{dialog.address.labels[0]}</span><input bind:value={text} placeholder={dialog.address.hints[0]} spellcheck="false" autocomplete="off" {@attach dialog.address.value ? focus : () => {}} /></label>
       <label style:margin-top="8px"><span>{dialog.address.labels[1]}</span><input bind:value={address} placeholder={dialog.address.hints[1]} spellcheck="false" autocomplete="off" {@attach dialog.address.value ? () => {} : focus} /></label>
-    {:else if named}<input bind:value={text} aria-label={dialog.title} placeholder={dialog.placeholder} style:margin-top="{input}px" spellcheck="false" autocomplete="off" {@attach focus} />{/if}
+    {:else if named}<input type={dialog.secret ? "password" : null} bind:value={text} aria-label={dialog.title} placeholder={dialog.placeholder} style:margin-top="{input}px" spellcheck="false" autocomplete="off" {@attach focus} />{/if}
     <footer style:margin="{buttons}px {-dialog.outset}px 0">{@render row(true)}<i></i>{@render row(false)}</footer>
   </div>
 </div>
@@ -111,7 +115,7 @@
   li { position: relative; margin-top: 4px; padding-left: 17px; overflow-wrap: anywhere; }
   li::before { content: "•"; position: absolute; left: 7px; }
   small { display: block; margin-top: 2px; font-size: 12px; line-height: 15px; }
-  input:not([type]) { box-sizing: border-box; width: 100%; height: 37px; padding: 0 12px; border: 1px solid var(--fieldEdge); border-radius: 6px; outline: 0; font: 14px var(--font); color: var(--fieldText); background: var(--fieldFill); user-select: text; }
+  input:not([type="checkbox"]) { box-sizing: border-box; width: 100%; height: 37px; padding: 0 12px; border: 1px solid var(--fieldEdge); border-radius: 6px; outline: 0; font: 14px var(--font); color: var(--fieldText); background: var(--fieldFill); user-select: text; }
   /* DialogInputContainer: its text at 0.45. */
   input::placeholder { color: color-mix(in srgb, var(--fieldText) 45%, transparent); opacity: 1; }
   label span { flex: none; width: 56px; text-align: right; }
@@ -135,8 +139,13 @@
   .accent kbd { color: #ededff; border-color: #6b71fe; background: var(--accentBadge); }
   .destructive kbd { color: #fff; border-color: #fa624c; background: #f74c31; }
   /* Navy on the dark card; on the light one its own colours, faded. */
-  .off.accent { color: light-dark(#fff, #5b5c7f); border-color: light-dark(#5b61fd, transparent); background-color: light-dark(#3239fb, #1c1d4c); box-shadow: 0 1.500px 0 light-dark(#3438b2, #1d2259); }
-  .off kbd, .off.accent kbd { color: light-dark(#ededff, #5f6193); border-color: light-dark(#6b71fe, transparent); background: light-dark(#464dfb, #222469); }
-  @media (prefers-color-scheme: light) { .off { opacity: 0.4; } }
+  .off:is(.accent, .destructive) { color: light-dark(#fff, #5b5c7f); border-color: light-dark(#5b61fd, transparent); background-color: light-dark(#3239fb, #1c1d4c); box-shadow: 0 1.500px 0 light-dark(#3438b2, #1d2259); }
+  .off:is(.accent, .destructive) kbd { color: light-dark(#ededff, #5f6193); border-color: light-dark(#6b71fe, transparent); background: light-dark(#464dfb, #222469); }
+  /* The red one keeps its own on the light card. */
+  @media (prefers-color-scheme: light) {
+    .off.destructive { color: #fff; border-color: var(--destructiveFill); background-color: var(--destructiveFill); box-shadow: 0 1.500px 0 var(--destructiveLip); }
+    .off.destructive kbd { color: #fff; border-color: #fa624c; background: #f74c31; }
+  }
+  @media (prefers-color-scheme: light) { .off:not(.secondary) { opacity: 0.4; } }
   @media (prefers-reduced-motion: reduce) { .veil, .card { animation: none; } }
 </style>

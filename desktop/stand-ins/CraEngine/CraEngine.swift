@@ -17,14 +17,19 @@ public enum CraEngineRuntime {
 
     /// Runs a script on a page and gives back its answer.
     nonisolated(unsafe) public static var asks: ((_ page: UUID, _ script: String, _ done: @escaping (String) -> Void) -> Void)?
-    /// A live folder plugin's GET, its redirects not followed. Set by the shell (Shell+LiveFolders.swift). Called on the main thread.
-    nonisolated(unsafe) public static var fetches: ((_ url: String, _ headers: [String: String]?, _ profilePath: String?,
+    /// A live folder plugin's GET, or a POST of `json`, its redirects not followed. Set by the shell (Shell+LiveFolders.swift). Called on the main thread.
+    nonisolated(unsafe) public static var fetches: ((_ url: String, _ json: String?, _ headers: [String: String]?, _ profilePath: String?,
                                                      _ done: @escaping @Sendable (Int, String, String) -> Void) -> Void)?
     /// `completion` gets the status (0: it failed), where it ended or is sent on to, the MIME type, left empty, and the text.
     public static func fetchPluginURL(_ url: String, headers: [String: String]?, profilePath: String?,
                                       completion: @escaping @Sendable (Int, String, String, String) -> Void) {
         guard let fetches else { return completion(0, url, "", "") }
-        fetches(url, headers, profilePath) { completion($0, $1, "", $2) }
+        fetches(url, nil, headers, profilePath) { completion($0, $1, "", $2) }
+    }
+    public static func postPluginURL(_ url: String, json: String, headers: [String: String]?, profilePath: String?,
+                                     completion: @escaping @Sendable (Int, String, String, String) -> Void) {
+        guard let fetches else { return completion(0, url, "", "") }
+        fetches(url, json, headers, profilePath) { completion($0, $1, "", $2) }
     }
 
     // The parts of the bridge the shared files look for before they use them.
@@ -60,6 +65,13 @@ open class CraBrowser {
         guard tint != nil || tinted else { return }
         tinted = tint != nil
         CraEngineRuntime.orders?("boostTint", tint ?? "", id, nil)
+    }
+    /// The zoom of the page's site: what the engine last said of it, and another for all its pages.
+    public var zoom = 0.0
+    public func zoomLevel() -> Double { zoom }
+    public func setZoomLevel(_ level: Double) {
+        zoom = level
+        CraEngineRuntime.orders?("zoomSite", "\(level)", id, nil)
     }
     /// In the page's own world.
     public func executeJavaScript(_ script: String) { CraEngineRuntime.orders?("evaluateInPage", script, id, nil) }

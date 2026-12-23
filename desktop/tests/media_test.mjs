@@ -28,7 +28,7 @@ test("media_test", async () => {
   await until("Media asks first", () => ui.eval(`${shelf}.textContent.includes("Your Media in the Library")`));
   await sleep(500);
   picture("asks");
-  await ui.eval(`${shelf}.querySelector(".card button").click()`);
+  await ui.eval(`${shelf}.querySelector(".show").click()`);
   await until("the folders' pictures and videos come", async () => (await names()) === "red.png,tone.mp4");
   await until("a picture drawn from its file", () => ui.eval(`(${shelf}.querySelector("[title='red.png'] .picture img")?.src.includes("/media/thumb.png") && ${shelf}.querySelector("[title='red.png'] .picture img").naturalWidth > 0)`));
   await until("a video by its first frame", () => ui.eval(`${shelf}.querySelector("[title='tone.mp4'] .picture video")?.videoWidth > 0`));

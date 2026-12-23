@@ -13,7 +13,9 @@ const swift = (path: string) => readFileSync(here(`../../${path}`), "utf8").repl
 export type Glyph = [string, string];
 /** `rows`: name, its categories, its search words, best to browse first. */
 export type More = { symbols: Record<string, string>; near: Record<string, string>; glyphs: Record<string, Glyph>; categories: [id: string, title: string, icon: string][]; rows: [string, string[], string[]][] };
-export type Emoji = { id: string; glyph: Glyph; entries: [emoji: string, name: string][] };
+/** `keywords`: what else people call it; `tones`: it comes in the five skin tones too. */
+export type Entry = [emoji: string, name: string, keywords: string, tones?: 1];
+export type Emoji = { id: string; glyph: Glyph; entries: Entry[] };
 
 // Phosphor has no tortoise.
 const own: Record<string, Glyph> = { tortoise: ["0 0 256 256", `<path d="M28 168c0-58 38-96 84-96s80 34 84 78c10 0 16-4 16-14v-14a20 20 0 0 1 40 0v14c0 26-16 40-40 40h-8l10 26a10 10 0 0 1-9 14h-21a10 10 0 0 1-9-6l-12-30H88l-12 30a10 10 0 0 1-9 6H46a10 10 0 0 1-9-14l8-22a18 18 0 0 1-17-12Z"/>`] };
@@ -41,7 +43,7 @@ export function picker() {
 }
 
 // Names the two sets have another word for.
-const words: Record<string, string> = { ellipsis: "dots-three", person: "user", bubble: "chat-circle", message: "chat-circle", doc: "file", document: "file", photo: "image", gearshape: "gear", bolt: "lightning", speaker: "speaker-high",
+const words: Record<string, string> = { ellipsis: "dots-three", cursorarrow: "cursor", person: "user", bubble: "chat-circle", message: "chat-circle", doc: "file", document: "file", photo: "image", gearshape: "gear", bolt: "lightning", speaker: "speaker-high",
   mic: "microphone", pawprint: "paw-print", checkmark: "check", xmark: "x", flame: "fire", cart: "shopping-cart", creditcard: "credit-card", video: "video-camera", figure: "person-simple", safari: "compass", character: "text-aa",
   iphone: "device-mobile", ipad: "device-tablet", applewatch: "watch", macbook: "laptop", music: "music-note", lightbulb: "lightbulb", location: "navigation-arrow", tray: "tray", wrench: "wrench", exclamationmark: "warning",
   questionmark: "question", externaldrive: "hard-drive", button: "square", app: "app-window", light: "lightbulb", die: "dice-five", fuelpump: "gas-pump", steeringwheel: "steering-wheel", suv: "car", convertible: "car", text: "text-align-left",
@@ -80,8 +82,8 @@ export function more(): More {
 /** EmojiCatalog, with its bar's glyphs. */
 export function emoji(): Emoji[] {
   const bar: Record<string, string> = { smileys: "smiley", nature: "sun", food: "coffee", activities: "medal", travel: "truck", objects: "gift", symbols: "heart", flags: "flag" };
-  return [...swift("Sources/Cra/UI/Sidebar/EmojiCatalog+Data.swift").matchAll(/\("(\w+)", """\n([\s\S]*?)\n"""\)/g)].map((m) => ({
-    id: m[1]!, glyph: glyph(`${bar[m[1]!]}|regular`), entries: m[2]!.split("\n").map((l): [string, string] => { const at = l.indexOf(" "); return [l.slice(0, at), l.slice(at + 1)]; }) }));
+  return [...swift("Packages/CraCore/Sources/CraCore/EmojiCatalog+Data.swift").matchAll(/\("(\w+)", """\n([\s\S]*?)\n"""\)/g)].map((m) => ({
+    id: m[1]!, glyph: glyph(`${bar[m[1]!]}|regular`), entries: m[2]!.split("\n").map((l): Entry => { const at = l.indexOf(" "), [name, keywords, toned] = l.slice(at + 1).split("|"); return toned === undefined ? [l.slice(0, at), name!, keywords ?? ""] : [l.slice(0, at), name!, keywords ?? "", 1]; }) }));
 }
 
 export function icons(): Plugin {

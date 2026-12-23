@@ -62,8 +62,8 @@ test("dialogs_test", async () => {
   await over("a passkey is asked over the page", await inner(), () => asks.click("#passkey"));
   await sleep(300);
   picture("passkey");
-  await real("tap Escape");
-  await until("and turned down", () => asks.eval(`said.passkey !== "asked"`));
+  // It takes no key until a moment after it shows.
+  await until("and turned down", async () => { await real("tap Escape"); await sleep(400); return asks.eval(`said.passkey !== "asked"`); });
 
   // What a page shares, where the system has no panel.
   await until("files can't be shared", async () => { await asks.click("#files"); return asks.eval(`said.files === "false"`); });

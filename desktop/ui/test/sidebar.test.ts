@@ -1,3 +1,4 @@
+import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import type { ShellState } from "../src/host";
 import { renameWindow } from "../src/hand.svelte";
@@ -83,6 +84,17 @@ describe("a click on a row", () => {
     w.fire(w.face(crab), "click", { detail: 2 });
     expect(w.last("act")).toEqual({ do: "act", id: open, title: "rename" });
   });
+  it("on a pinned tab that opens in Today, asks for a copy each time (#2420)", () => {
+    const id = w.now.spaces[0]!.today[0]!.id, tell = w.retell((s) => ({ ...s, spaces: s.spaces.map((sp) => ({ ...sp, today: sp.today.map((r) => (r.id === id ? { ...r, opensInToday: true } : r)) })) }));
+    w.fire(w.face(crab), "click", { detail: 2 });
+    expect(w.last("selectTab")).toEqual({ do: "selectTab", id, title: "row" });
+    w.fire(w.face(crab), "click", { ctrlKey: true, detail: 1 });
+    expect(w.last("picks")).toEqual({ do: "picks", id, title: "pick", on: false });
+    w.sent.length = 0;
+    w.fire(w.face(crab), "click", { altKey: true, detail: 1 });
+    expect(w.last("selectTab")).toEqual({ do: "selectTab", id });
+    tell({ ...w.now, spaces: w.now.spaces.map((sp) => ({ ...sp, today: sp.today.map((r) => ({ ...r, opensInToday: undefined })) })) });
+  });
   it("a folder opens and closes; two quick ones on its name undo that and rename it", () => {
     const now = vi.spyOn(performance, "now"), id = w.now.spaces[0]!.pinned[0]!.id, name = () => w.row("Launch").querySelector(".title")!;
     const does = () => w.sent.filter((c) => ["toggleFolder", "act"].includes(c.do)).map((c) => ("title" in c ? c.title : c.do));
@@ -129,6 +141,25 @@ describe("a click on a row", () => {
   });
 });
 
+describe("the New Tab row", () => {
+  const w = theWindow();
+  it("offers the clipboard while Ctrl is held over it", () => {
+    const row = () => document.querySelector<HTMLElement>("section:not([inert]) .new")!, over = (type: string, ctrlKey: boolean) => { row().dispatchEvent(new PointerEvent(type, { ctrlKey, bubbles: true })); flushSync(); };
+    // `retell` makes the window anew.
+    const tell = w.retell((s) => s);
+    over("pointerenter", false);
+    expect(w.last("newTabPaste")).toBeUndefined();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Control", ctrlKey: true }));
+    expect(w.last("newTabPaste")).toEqual({ do: "newTabPaste", on: true });
+    tell({ ...w.now, newTabPaste: { title: "Paste and Go", text: "https://row.test/" } });
+    expect(row().textContent).toBe("Paste and Gohttps://row.test/");
+    row().dispatchEvent(new MouseEvent("click", { ctrlKey: true, bubbles: true }));
+    expect(w.last("newTabPaste")).toEqual({ do: "newTabPaste" });
+    over("pointerleave", true);
+    expect(w.last("newTabPaste")).toEqual({ do: "newTabPaste", on: false });
+  });
+});
+
 describe("the rows' menus", () => {
   const w = theWindow();
   const places = [{ id: "f", title: "Shelf", depth: 0 }, { id: "g", title: "Inner", depth: 1 }];
@@ -166,7 +197,7 @@ describe("the rows' menus", () => {
   });
   it("a folder, and Tidy Tabs' header", () => {
     tell();
-    expect(w.menu(w.row("Shelf"))).toEqual(["Change Icon…", "Rename…", "New Folder Inside", "Icon Color ▸", "—", "Share Folder…", "Duplicate", "Move to ▸", "—", "Delete Folder (archives tabs)"]);
+    expect(w.menu(w.row("Shelf"))).toEqual(["Open All in New Tabs", "—", "Change Icon…", "Rename…", "New Folder Inside", "Icon Color ▸", "—", "Share Folder…", "Duplicate", "Move to ▸", "—", "Delete Folder (archives tabs)"]);
     expect(w.menu(w.row("Tidied"))).toEqual(["Remove header"]);
     const before = w.sent.length;
     w.fire(w.face("Tidied"), "click", { detail: 1 });
@@ -176,7 +207,7 @@ describe("the rows' menus", () => {
   });
   it("on cards, a group's are Dia's, with its colours", () => {
     tell({ cards: true, groups: { swatches, recents: [{ id: "#102030", css: "#102030" }], tabs: true } });
-    expect(w.menu(w.row("Shelf"))).toEqual(["◉", "—", "Rename…", "Change Icon…", "—", "Unpin", "—", "New Tab in Group", "New Group", "—", "Separate Tabs", "Duplicate", "—", "Copy All Links", "Share Group…", "Move to ▸", "—", "Delete"]);
+    expect(w.menu(w.row("Shelf"))).toEqual(["Open All in New Tabs", "—", "◉", "—", "Rename…", "Change Icon…", "—", "Unpin", "—", "New Tab in Group", "New Group", "—", "Separate Tabs", "Duplicate", "—", "Copy All Links", "Share Group…", "Move to ▸", "—", "Delete"]);
     document.querySelector<HTMLElement>("[aria-label=Green]")!.click();
     expect(w.last("act")).toEqual({ do: "act", id: "f", title: "colour:green" });
     expect(w.menu(w.row("Tidied"))).toEqual(["◉", "—", "Pin", "—", "New Tab in Group", "—", "Separate Tabs", "Duplicate", "—", "Copy All Links", "Share Group…", "—", "Close"]);

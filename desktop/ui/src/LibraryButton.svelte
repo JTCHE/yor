@@ -6,7 +6,7 @@
   import { GlyphMotion, rail, sheet } from "./library";
   import { moves } from "./motion";
 
-  let { keys, node = $bindable(), dark, press, children }: { keys?: string; node?: HTMLElement; dark: boolean; press: () => void; children?: Snippet } = $props();
+  let { keys, node = $bindable(), dark, label, press, children }: { keys?: string; /** Not the sidebar's: what it says. */ label?: string; node?: HTMLElement; dark: boolean; press: () => void; children?: Snippet } = $props();
   const G = rail.glyph, SIDE = 32, BOX = { left: -6, right: 6, top: -1 };
   let canvas = $state<HTMLCanvasElement>();
   let held = $state(false);
@@ -87,7 +87,7 @@
 </script>
 
 <svelte:window onpointerup={() => (held = false)} />
-<button bind:this={node} data-library aria-label={t("Library")} {@attach tip(() => ({ text: t("View Library"), keys, at: "trailing" }))} onclick={press} onpointerenter={() => hover(true)} onpointerleave={() => hover(false)} onpointerdown={() => (held = true)}>
+<button bind:this={node} data-library={label ? undefined : ""} aria-label={label ?? t("Library")} {@attach tip(() => ({ text: t("View Library"), keys, at: "trailing" }))} onclick={press} onpointerenter={() => hover(true)} onpointerleave={() => hover(false)} onpointerdown={() => (held = true)}>
   <canvas bind:this={canvas}></canvas>{@render children?.()}
 </button>
 

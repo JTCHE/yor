@@ -20,7 +20,9 @@ test("troubleshooting_test", async () => {
   await until("and its tile says so", () => ui.eval(`document.querySelector("[aria-label='Neon app icon']").getAttribute("aria-checked") === "true"`));
   picture("neon");
   await ui.click("[role=radio][aria-label='Original app icon']");
-  if (!wine) await until("the program's own takes them away", () => !existsSync(launcher(48)));
+  // One unpacked for this person alone (install.sh) has its icons there: its own comes back.
+  const own = process.argv[2].replace(/[^/]*$/, "linux/icons/48.png"), unpacked = existsSync(process.argv[2].replace(/[^/]*$/, "install.sh"));
+  if (!wine) await until("the program's own takes them away", () => unpacked ? readFileSync(launcher(48)).equals(readFileSync(own)) : !existsSync(launcher(48)));
 
   await tell({ do: "openSettings", title: "about" });
   await until("About has Cra and its folder", () => ui.eval(`document.querySelector("[data-row=about] small")?.textContent.length > 3`));

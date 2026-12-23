@@ -108,7 +108,7 @@ public func craShellAgent(_ count: Int32, _ words: UnsafePointer<UnsafePointer<C
     let first = words.dropFirst().first
     if first == "--mcp" {
         switch MCPCommandLine.bridgeLaunch(arguments: words) {
-        case .connect(let path): MCPConnection.bridge(path: path)
+        case .connect(let path, let replOnly): MCPConnection.bridge(path: path, replOnly: replOnly)
         case .usage: return complain("Usage: yor-mcp --mcp <socket-path>")
         case .notBridge: break
         }

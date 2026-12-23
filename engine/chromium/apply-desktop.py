@@ -16,7 +16,6 @@ import mac_patches  # noqa: E402
 import page_edits  # noqa: E402
 import webext_edits  # noqa: E402
 import rebrand_strings  # noqa: E402
-import sovereign_edits  # noqa: E402
 import windows_icon  # noqa: E402
 import yor_name  # noqa: E402
 
@@ -390,6 +389,11 @@ EDITS = mac_patches.edits() + glass_edits.edits() + [
      "    return false;\n  }\n\n"
      "  // Only extensions enabled in incognito should have access to requests in an\n  // incognito context.\n"),
     # The network rules' extension (blocking.cc).
+    # Google's own extensions for its AI (Gemini in Chrome, AI Mode and its side panel): built in, and running in every profile for
+    # Google's sites to talk to.
+    ("chrome/browser/extensions/component_loader.cc",
+     "  AddAimEligibilityExtension();\n  AddNewTabPageExtension();\n  AddGlicExtension();\n  AddContextualTasksExtension();\n",
+     "  AddNewTabPageExtension();\n"),
     ("chrome/browser/extensions/component_extensions_allowlist/allowlist.cc", "      extension_misc::kAimEligibilityExtensionId,\n",
      "      \"nddccjlgchhhajchaphmkffkclfmcemb\",\n      \"odcdicfndfbhfiebokaibmfckicgofip\",\n      extension_misc::kAimEligibilityExtensionId,\n"),
     # Scripts before a document's own (blocking.cc), as Android's web views have them.
@@ -414,6 +418,21 @@ EDITS = mac_patches.edits() + glass_edits.edits() + [
      "  raw_ptr<PlaybackImageButton> play_pause_controls_view_ = nullptr;\n  raw_ptr<cra_desktop::PictureControls> cra_controls_ = nullptr;\n"),
     (PICTURE + ".cc", '#include "chrome/browser/ui/views/overlay/video_overlay_window_views.h"\n',
      '#include "chrome/browser/ui/views/overlay/video_overlay_window_views.h"\n#include "cra_desktop/picture_hook.h"\n'),
+    # Its window had no name on Linux; on a desktop that lays windows out itself it has its own.
+    (PICTURE + ".cc", '#include "build/build_config.h"\n',
+     '#include "build/build_config.h"\n#include "chrome/browser/cra_desktop_hooks.h"\n#if BUILDFLAG(IS_LINUX)\n'
+     '#include "chrome/browser/shell_integration_linux.h"\n#endif\n'),
+    (PICTURE + ".cc", "  overlay_window->Init(std::move(params));\n",
+     "#if BUILDFLAG(IS_LINUX)\n  params.wm_class_name = cra_desktop::g_small_windows_named ? cra_desktop::kPictureWindowName : shell_integration_linux::GetProgramClassName();\n"
+     "  params.wm_class_class = shell_integration_linux::GetProgramClassClass();\n"
+     "  params.wayland_app_id = cra_desktop::g_small_windows_named ? cra_desktop::kPictureWindowName : params.wm_class_class;\n#endif\n"
+     "  overlay_window->Init(std::move(params));\n"),
+    # So has a Little Window.
+    (FRAME + "browser_native_widget_aura_linux.cc", '#include "chrome/browser/profiles/profile.h"\n',
+     '#include "chrome/browser/cra_desktop_hooks.h"\n#include "chrome/browser/profiles/profile.h"\n'),
+    (FRAME + "browser_native_widget_aura_linux.cc", "  return window_class;\n",
+     "  if (const char* name = cra_desktop::g_window_name ? cra_desktop::g_window_name(&browser) : nullptr) {\n"
+     "    window_class.wm_class_name = window_class.wayland_app_id = name;\n  }\n  return window_class;\n"),
     (PICTURE + ".cc", "      min_size_(kMinWindowSize),\n", "      min_size_(cra_desktop::g_picture_controls ? gfx::Size(224, 126) : kMinWindowSize),\n"),
     # PictureInPictureGesture.grip.
     (PICTURE + ".cc", "gfx::Insets(kOverlayBorderThickness)", "gfx::Insets(cra_desktop::g_picture_controls ? 8 : kOverlayBorderThickness)"),
@@ -513,7 +532,7 @@ EDITS = mac_patches.edits() + glass_edits.edits() + [
      '        "//chrome/browser:chrome_process_singleton",\n        "//chrome/browser:process_singleton",\n        "//cra_desktop",\n'),
     ("chrome/BUILD.gn", '      "//chrome/browser/win/isolated_browser:isolated_browser_support",\n      "//chrome/chrome_elf",\n',
      '      "//chrome/browser/win/isolated_browser:isolated_browser_support",\n      "//chrome/chrome_elf",\n      "//cra_desktop",\n'),
-] + yor_name.EDITS + boost_tint.edits() + page_edits.EDITS + webext_edits.EDITS + sovereign_edits.EDITS
+] + yor_name.EDITS + boost_tint.edits() + page_edits.EDITS + webext_edits.EDITS
 
 
 def chromes(src: pathlib.Path, name: str) -> str:

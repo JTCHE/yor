@@ -19,7 +19,7 @@ test("icon_test", async () => {
   picture("emoji");
   await until("its arrow is under the icon", () => ui.eval(`(() => { const p = document.querySelector("[aria-label='Space icon']").getBoundingClientRect(), i = document.querySelector("h1 .emoji").getBoundingClientRect(); return p.width === 272 && p.height === 272 && p.y >= i.bottom; })()`));
   await ui.send("Input.insertText", { text: "rocket" });
-  await until("a search finds one", () => ui.eval(`document.querySelectorAll("[aria-label='Space icon'] .grid button").length === 1`));
+  await until("a search has it first, then who flies one", () => ui.eval(`(() => { const all = [...document.querySelectorAll("[aria-label='Space icon'] .grid button")].map((e) => e.textContent.trim()); return all[0] === "🚀" && all.length < 9; })()`));
   await ui.click("[aria-label='Space icon'] .grid button");
   await shut();
   await until("the space has it", () => ui.eval(`document.querySelector("h1 .emoji").textContent === "🚀"`));

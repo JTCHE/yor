@@ -21,7 +21,7 @@ extension Shell {
         "revealTab", "openLibrary", "showArchive", "viewMedia", "viewBoosts", "viewEasels", "newBoost", "newEasel", "manageSpaces", "newWindow", "newIncognitoWindow", "newBlankWindow",
         "promoteLittleWindow", "littleWindowOpenInMenu", "newLittleWindow", "closeLittleWindows", OpenTabInLittleWindow.action,
         "importData", "connectAgent", "toggleDeveloperMode", "readerMode", "installApp", "notifyMe", "pictureInPicture", "pauseAllMedia", "newProfile", "changeProfile", "checkForUpdates", "joinNextMeeting",
-        "exportDiagnostics", "revealData", "copyAppInfo",
+        "exportDiagnostics", "editAdBlockFilters", "revealData", "copyAppInfo",
     ]
 
     /// Whether this app has the command yet: one that would do nothing isn't listed and leaves its keys to the page.
@@ -38,6 +38,9 @@ extension Shell {
     /// What the sidebar's help shows keys for: a space of the dock, the Library, Close on the open tab, and the buttons at its top.
     var tipKeys: [String: String] {
         let ids = store.spaceOrder.indices.prefix(9).map { "space\($0 + 1)" } + ["openLibrary", "closeTab", "clearToday", "toggleSidebar", "goBack", "goForward", "reload"]
+            + ["newSpace", "newFolder", "newEasel", "newBoost", "addSplitView", "newTab"]
+            // The sidebar's and the address' menus.
+            + ["copyURL", "renameTab", "cast", "notifyMe", "duplicateTab", "unloadTab", "muteTab", "newGroupWithTab", "newTabInGroup", "flipSplitOrientation", "manageSpaces", "capturePage", "captureFullPage", "toggleToolbar"]
         return Dictionary(uniqueKeysWithValues: ids.compactMap { id in shortcut(id).map { (id, $0.display) } })
     }
 
@@ -58,7 +61,7 @@ extension Shell {
         let matching = bindings.actions.filter { a in
             offers(a.id) && (a.id != "promoteLittleWindow" || shownPeek != nil || little != nil) && (a.id != "littleWindowOpenInMenu" || little != nil) && ExitShortcut.isLookedUpByKey(a.id) && a.shortcuts.contains { DesktopKeys.press(for: $0) == press }
         }
-        guard let action = SharedShortcut.pick(from: matching.map(\.id), context: sharedShortcut).flatMap({ id in matching.first { $0.id == id } }) else { return false }
+        guard let action = SharedShortcut.pick(from: matching.map(\.id), context: sharedShortcut).flatMap({ id in matching.first { $0.id == id } }) else { return jumps(press, phase: phase) }
         if phase == .beforePage {
             // ExtensionCommands.extensionTakesBeforePage: a command that can run keeps its key from the extensions, though the
             // page has it first.
@@ -78,13 +81,26 @@ extension Shell {
         return true
     }
 
+    /// A pinned tab's own keys show it from any space, over the bar too (AppDelegate.perform, KeyBindingRegistry.action).
+    private func jumps(_ press: DesktopKeys.Press, phase: KeyPhase) -> Bool {
+        guard let action = bindings.tabActions.first(where: { $0.shortcuts.contains { DesktopKeys.press(for: $0) == press } }),
+              let tab = PinnedTabShortcut.tabID(for: action.id), phase != .beforePage || bindings.priority(of: action.id).takesBeforePage(),
+              little == nil, panel == nil, !isOnboarding, asking == nil, !store.isStandalone(window: window),
+              let item = store.item(tab), PinnedTabShortcut.accepts(item), store.isPinned(tab),
+              let space = store.spaceID(ofItem: tab, window: window), store.space(space) != nil, !store.isStandalone(space: space) else { return false }
+        endCapture()
+        if commandBar.isOpen { commandBar.close() }
+        store.selectTab(tab, window: window)
+        return true
+    }
+
     /// The page kept the first press of a Use Both shortcut: a toast says the next one is Cra's.
     private func offerAgain(_ action: KeyAction, _ press: DesktopKeys.Press, pressedAt: TimeInterval) {
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(UseBothPresses.offerAfter))
             guard let self, self.useBoth.pageKept(action.id, pressedAt: pressedAt, now: ProcessInfo.processInfo.systemUptime,
                                                  offerTime: Self.toastTime) else { return }
-            self.toast("\(press.display) \(UseBothPresses.againText(L10n.lookup(action.name)))")
+            self.toast("\(press.display) \(UseBothPresses.againText(L10n.lookup(action.name)))", keys: press.display)
         }
     }
 
@@ -182,7 +198,7 @@ extension Shell {
         case "collapsePinned": store.togglePinnedCollapsed(space)
         case "collapseAllFolders": store.setAllFoldersExpanded(false, inSpace: space)
         case "expandAllFolders": store.setAllFoldersExpanded(true, inSpace: space)
-        case "clearArchive": store.clearArchive()
+        case "clearArchive": ask(.clearArchive) { [weak self] n, _ in if n == 0 { self?.store.clearArchive() } }
         case "pinTab":
             guard let current else { break }
             let was = store.isPinned(current)
@@ -204,6 +220,7 @@ extension Shell {
         case "clearToday": store.clearToday(space, playing: audible)
         case "settings": if settingsPage == nil { open(settings: .general) } else if showsSheets { settingsPage = nil } else { shared.showPanel(.settings) }
         case "connectAgent": open(settings: .agents)
+        case "editAdBlockFilters": editFilters()
         case "importData": if importFlow == nil { (settingsPage, importFlow) = (nil, ImportFlow(shared)) }
         case "checkForUpdates":
             settingsPage = nil

@@ -174,12 +174,16 @@ public struct DesktopLittle: Equatable, Sendable {
     public struct SpaceRow: Codable, Equatable, Sendable {
         public var id: UUID
         public var title, emoji, fill, ink: String
+        /// In place of its emoji: a symbol's name, or a picture in base64, in the tile's ink when `tinted`.
+        public var symbol, image: String?
+        public var tinted: Bool?
     }
 
-    public static func rows(_ spaces: [Space], target: UUID, dark: Bool) -> [SpaceRow] {
+    public static func rows(_ spaces: [Space], target: UUID, dark: Bool, picture: (Space) -> String? = { _ in nil }) -> [SpaceRow] {
         LittleMoveMenu.order(spaces.map(\.id), target: target).compactMap { id -> Space? in spaces.first { $0.id == id } }.map { (space: Space) -> SpaceRow in
             let shown = space.theme.resolved(systemDark: dark), fill = shown.accent ?? shown.colors.first ?? "#888888"
-            return SpaceRow(id: space.id, title: space.title, emoji: space.emoji, fill: fill, ink: DesktopPalette.css(LittleMoveMenu.iconColor(onTile: fill)))
+            return SpaceRow(id: space.id, title: space.title, emoji: space.emoji, fill: fill, ink: DesktopPalette.css(LittleMoveMenu.iconColor(onTile: fill)),
+                            symbol: space.symbol, image: picture(space), tinted: space.tintsIconImage ? true : nil)
         }
     }
 

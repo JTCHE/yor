@@ -114,16 +114,40 @@ void Drops() {
   Expect(Act(IdOf("3 Tabs"), "separateAll"), "apart");
 }
 
+// A pinned tab away from its page: its icon takes it back, or leaves that page in Today with Ctrl.
+void PinnedElsewhere() {
+  const std::string yak = Tab("Yak");
+  Expect(Do("moveItem", yak, Quoted("url", ListOf("pinned"))) && In("pinned", "Yak") && !Has("\"home\":"), "pinned, on its page");
+  Expect(!Act(yak, "separatePinned"), "with nothing to leave");
+  Expect(Do("pageChanged", yak, Quoted("url", "https://side.test/elsewhere")) && Has("\"home\":\""), "away, it says where it goes back to");
+  Expect(Act(yak, "separatePinned") && Has("https://side.test/elsewhere") && In("pinned", "Yak") && Selected() == yak && !Has("\"away\":true"), "Ctrl leaves that page in Today, and it is back on its own");
+  Act(yak, "archive");
+}
+
+// Its pinned tabs folded under a space's name.
+void Folded() {
+  const std::string space = Space();
+  Expect(!Has("\"folded\":true") && Act(space, "togglePinned") && Has("\"folded\":true"), "folded, the space says so");
+  Expect(Act(space, "togglePinned") && !Has("\"folded\":true"), "and no more once unfolded");
+}
+
 void Favourites() {
-  const std::string emu = Tab("Emu");
+  const std::string emu = Tab("Emu"), nest = state.substr(state.find("\"focusedSpace\":\"") + 16, 36);
   Expect(Do("favoriteTab", emu) && In("favorites", "Emu"), "a favorite");
   Expect(Do("pageChanged", emu, Quoted("url", "https://side.test/away")) && Has("\"away\":true"), "goes elsewhere");
   Expect(Act(emu, "separateFavorite") && Has("https://side.test/away") && In("favorites", "Emu") && Selected() == emu && !Has("\"away\":true"), "Ctrl leaves that page in Today, and it is back on its own");
   Do("pageChanged", emu, Quoted("url", "https://side.test/again"));
   Expect(Act(emu, "backToPinned") && !Has("\"away\":true") && Selected() == emu, "two clicks go back too");
   Expect(Act(emu, "middleClick") && In("favorites", "Emu") && Selected() != emu, "the middle button closes it, and it stays");
-  Expect(Act(emu, "removeFavorite") && !In("favorites", "Emu"), "taken off");
+  // The other spaces have theirs.
+  const auto cards = [] { int n = 0; for (size_t at = 0; (at = state.find("\"favoritesCard\":true", at)) != std::string::npos; ++at) ++n; return n; };
+  const int others = cards();
+  Expect(Act(emu, "removeFavorite") && !In("favorites", "Emu") && cards() == others + 1, "taken off, and a card says where they go");
   Expect(Key('Z', kCtrl, kInterface) == 1 && In("favorites", "Emu"), "Ctrl+Z puts it back");
+  Expect(Act(emu, "removeFavorite") && Act(nest, "closeFavoritesCard") && cards() == others, "the card closes");
+  Expect(Key('Z', kCtrl, kInterface) == 1 && In("favorites", "Emu"), "the favorite comes back");
+  Expect(Act(emu, "removeFavorite") && cards() == others, "and it stays closed");
+  Expect(Key('Z', kCtrl, kInterface) == 1 && In("favorites", "Emu"), "put back");
 }
 
 // The card beside a favorite, with the engine's part played here.
@@ -199,6 +223,20 @@ void Groups() {
   Expect(Act(made, "separateTabs") && In("today", "Owl") && !Has(made), "and its tabs without it");
   Expect(set("folderCards", "off") && !Has("\"cards\":true"), "flat again");
 
+  // More folder icons.
+  Expect(Send(R"({"do":"perform","title":"newFolder"})"), "a folder");
+  const std::string box = IdOf("New Folder");
+  Expect(!Do("tintIcon", box, ",\"on\":true") && !Has("\"replaces\":"), "Arc's folder keeps its icon on it");
+  Expect(set("moreFolderIcons", "on") && Has("\"replaces\":false") && Do("setIcon", box, Quoted("title", "emoji:\xF0\x9F\x8D\x95")) && Has("\"icon\":\"emoji:\xF0\x9F\x8D\x95\""), "or an emoji");
+  Expect(Do("tintIcon", box, ",\"on\":true") && Has("\"alone\":true") && Has("\"replaces\":true"), "in its place");
+  Expect(set("moreFolderIcons", "off") && !Has("\"alone\":true") && !Has("\"icon\":\"emoji:"), "until the setting is off");
+
+  // Create Today headers manually.
+  Expect(Do("selectTab", newt) && Pick("Owl") && Has("New Folder with 2 Items") && !Has("New Header with"), "picked tabs make a folder");
+  Expect(set("manualTabHeaders", "on") && Has("\"action\":\"newHeader\",\"title\":\"New Header with 2 Items\""), "or a header");
+  Expect(Picks("newHeader", "Owl") && Has("New Tab Header") && !Send(R"({"do":"dialog","n":0,"title":" "})") && Send(R"({"do":"dialog","n":0,"title":"Birds"})"), "which needs a name");
+  Expect(In("today", "Birds") && Picked() == 0 && set("manualTabHeaders", "off"), "and stands over them");
+
   // A closed folder's tabs beside it.
   Expect(Act(newt, "newFolderWith"), "a folder");
   const size_t named = state.find("\"renaming\":\"");
@@ -211,6 +249,13 @@ void Groups() {
   orders.clear();
   Expect(preview("close", "") && !Has("\"folderPreview\":{") && Ordered("focusPage"), "which go back to the page");
   Expect(preview("open", pond) && preview("duplicate", newt) && !Has("\"folderPreview\":{") && Selected() != newt, "a tab of it is duplicated, and shown");
+  // A split in it is one row (#2488).
+  const std::string heron = Tab("Heron");
+  Expect(Do("combine", heron, Quoted("url", newt) + ",\"on\":false") && preview("open", pond) && Has("\"split\":{\"opens\":\"") && Has("\"tip\":\""), "a split in it is one row");
+  const size_t listed = state.find("\"id\":\"", state.find("\"tabs\":[{", state.find("\"folderPreview\":{")));
+  const std::string duo = state.substr(listed + 6, 36);
+  Expect(Has("\"height\":143,\"id\":\"" + pond) && preview("copyLinks", duo) && Copied("side.test/Heron"), "its addresses are copied");
+  Expect(preview("duplicate", duo) && !Has("\"folderPreview\":{") && Selected() != heron && Selected() != newt, "all of it is duplicated, and shown");
   Expect(set("folderPreviews", "off") && !preview("open", pond) && !Has("\"folderPreviews\":") && set("folderPreviews", "on"), "or Settings has them off");
 
   // A favorite with something unread.
@@ -241,7 +286,7 @@ void TornOff() {
 
 void Hung() {
   Expect(!Has("\"tabCards\":") && Send("{\"do\":\"setSetting\",\"title\":\"tabHoverCard\",\"url\":\"on\"}") && Has("\"tabCards\":true"), "a tab's card, with the setting");
-  Expect(Has("\"tipKeys\":{") && Has("\"closeTab\":\"Ctrl+W\"") && Has("\"openLibrary\":\"Ctrl+Shift+L\"") && Has("\"space1\":") && Has("\"clearToday\":\""), "the keys help shows");
+  Expect(Has("\"tipKeys\":{") && Has("\"closeTab\":\"Ctrl+W\"") && Has("\"newTab\":\"Ctrl+T\"") && Has("\"openLibrary\":\"Ctrl+Shift+L\"") && Has("\"space1\":") && Has("\"clearToday\":\""), "the keys help shows");
   Expect(!Has("\"swipeOff\":") && Send("{\"do\":\"setSetting\",\"title\":\"swipeBetweenSpaces\",\"url\":\"off\"}") && Has("\"swipeOff\":true"), "no swipe between spaces");
 }
 
@@ -278,6 +323,8 @@ void Sidebar() {
   PickedTabs();
   RowMenus();
   Drops();
+  PinnedElsewhere();
+  Folded();
   Favourites();
   SitePreviews();
   Groups();

@@ -9,6 +9,7 @@
   import type { Command, EaselState, LittleState, ShellState } from "./host";
   import Hang from "./Hang.svelte";
   import Icon from "./Icon.svelte";
+  import SpaceIcon from "./SpaceIcon.svelte";
   import Lights from "./Lights.svelte";
   import look from "./little.json";
   import type { MenuItem } from "./menus";
@@ -92,7 +93,7 @@
     <header data-drag onwheel={(e) => { if (fingers) send({ do: "little", title: "swipe", x: -e.deltaX, y: -e.deltaY }); }} style:height="{look.bar}px" style:padding-right={right ? `${right + look.right}px` : undefined}>
       {#if !caption}<div class="lights"><Lights {send} /></div>{/if}
       {#if back}<button class="icon back" data-control style:left="{look.back - shift}px" aria-label={t("Go Back")} onpointerenter={(e) => hover(e, t("Go Back"), little.backKeys)} onpointerleave={unhover}
-        onclick={() => act("goBack")}><Icon name="back" size={15} line={1.6} /></button>{/if}
+        onclick={() => act("goBack")}><svg width="6" height="10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.200 0.800 0.900 5l4.300 4.200" /></svg></button>{/if}
       <div class="pill" data-control style:margin-left="{pillLeft}px" title={little.url} role="presentation" onclick={() => act("editURL")}>
         {#snippet padlock()}<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" role="img" aria-label={t("Not secure")}><rect x="1.500" y="6.300" width="8" height="6" rx="1.300" /><path d="M7.500 6.200V4a2.300 2.300 0 0 1 4.600 0v1.300" /></svg>{/snippet}
         {#if little.profile}
@@ -119,7 +120,7 @@
   {#if little.menu}
     <div class="menu" role="dialog" aria-label={t("Open in")} style:width="{look.menuWidth}px" style:top="{look.menuTop}px" style:right="{look.menuRight + right}px" style:border-radius="{look.menuCorner}px">
       <div class="head" style:height="{look.menuHeader}px">
-        <span class="glass"><Icon name="search" size={15} line={1.6} /></span>
+        <span class="glass"><Icon name="search" size={13} line={1.4} /></span>
         <input {@attach focus} bind:value={asked} oninput={() => (selected = 0)} placeholder={t("Search Spaces...")} aria-label={t("Search Spaces")} spellcheck="false" autocomplete="off" style:left="{look.menuTextX}px"
           onkeydown={(e) => step(e, rows.length, (n) => act("openIn", rows[n]!.id))} />
         <i></i><button aria-label={t("Close")} onclick={() => act("closeMenus")}><Icon name="chevron" size={13} line={1.8} /></button>
@@ -128,7 +129,7 @@
         <div class="spaces" role="listbox" aria-label={t("Spaces")} bind:this={list} style:max-height="{look.menuList}px">
           {#each rows as row, i (row.id)}
             <button role="option" aria-selected={i === selected} class={{ selected: i === selected }} style:height="{look.menuRow}px" style:padding-left="{look.menuTileX}px" onpointermove={() => (selected = i)} onclick={() => act("openIn", row.id)}>
-              <span class="tile" style:width="{look.menuTile}px" style:height="{look.menuTile}px" style:border-radius="{look.menuTileRadius}px" style:background={row.fill} style:color={row.ink}>{row.emoji}</span><span class="name">{row.title}</span></button>
+              <span class="tile" style:width="{look.menuTile}px" style:height="{look.menuTile}px" style:border-radius="{look.menuTileRadius}px" style:background={row.fill} style:color={row.ink}>{#if row.image || row.symbol}<SpaceIcon icon={row} size={11} />{:else}{row.emoji}{/if}</span><span class="name">{row.title}</span></button>
           {/each}
         </div>
       {:else}<p style:height="{look.menuNone}px">{t("No results")}</p>{/if}
@@ -196,7 +197,7 @@
   .tip kbd { min-width: 20px; height: 20px; padding: 0 5px; border-radius: 5px; text-align: center; font: 600 12px/20px var(--font); color: rgb(40 46 252); background: rgb(211 212 253); }
 
   .veil { position: absolute; inset: 0; z-index: 3; }
-  .menu { position: absolute; z-index: 4; overflow: hidden; border: 0.5px solid var(--buttonBorder); background: var(--button); box-shadow: 0 2px 12px rgb(0 0 0 / 0.25); }
+  .menu { position: absolute; z-index: 4; overflow: hidden; border: 0.5px solid var(--buttonBorder); background: var(--button); box-shadow: 0 2px 10px rgb(0 0 0 / 0.2); }
   .head { position: relative; }
   .glass { position: absolute; left: 16px; top: 0; bottom: 0; display: grid; place-items: center; width: 14px; color: var(--menuGlyph); }
   .head input { position: absolute; top: 0; right: 46px; width: calc(100% - 92px); height: 100%; padding: 0; border: 0; outline: 0; background: none; font: 400 13px var(--font); color: rgb(255 255 255 / 0.9); }

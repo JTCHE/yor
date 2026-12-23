@@ -29,10 +29,33 @@ extension Shell {
         (choices.map { .init(value: $0.keyword, title: $0.name) }, currentEngine.keyword)
     }
 
+    /// SpaceEngineRows.rows.
+    var spacesElsewhere: [SpaceSearchElsewhere] {
+        SpaceSearchElsewhere.list(store.spaces(usingProfile: enginesProfile), default: currentEngine, among: searching.keywords(profilePath: path, custom: store.settings.customSearchEngines))
+    }
+
     var enginesState: EnginesState {
         .init(list: store.settings.customSearchEngines.map { .init(id: $0.id, name: $0.name, keyword: $0.keyword, address: $0.address) }, problem: engineProblem,
               hint: CustomSearchEngine.Problem.noQuery.message, taken: enginesTaken,
               blocked: engineWaiting.flatMap { waiting in searching.of(path).controller.map { .init(name: $0.name, engine: waiting.name) } })
+    }
+
+    /// SearchEnginePicker's key beside Kagi: what it says, and whether a link is set.
+    var kagiKey: DesktopSettings.Key? {
+        guard KagiSessionLink.offers(currentEngine) else { return nil }
+        let token = KagiSessionLink.token(of: currentEngine)
+        return .init(value: "kagiLink", title: token.map { L10n.tr("Kagi private session link \(KagiSessionLink.masked($0))") } ?? L10n.tr("Add a Kagi private session link…"), on: token != nil)
+    }
+
+    func askForKagiLink() -> Bool {
+        guard KagiSessionLink.offers(currentEngine) else { return false }
+        let path = path
+        return ask(.kagiLink(KagiSessionLink.token(of: currentEngine))) { [weak self] n, pasted in
+            if n == 2 { return SearchEngines.shared.setKagi(nil, profilePath: path) }
+            guard n == 0, let self else { return }
+            guard let token = KagiSessionLink.token(in: pasted) else { _ = self.ask(.notKagiLink) { _, _ in }; return }
+            SearchEngines.shared.setKagi(token, profilePath: path)
+        }
     }
 
     func pickEngine(_ keyword: String) -> Bool {

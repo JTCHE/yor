@@ -145,6 +145,13 @@ class Registration(unittest.TestCase):
             self.assertIn(f"DeleteRegKey HKCU 'Software\\Classes\\{scheme}'", registration.nsis(self.names))
             self.assertIn(f"x-scheme-handler/{scheme};", (ROOT / "desktop/linux/yor.desktop").read_text())
 
+    def test_linux_has_no_type_to_add_to_the_launcher(self):
+        """xdg-settings, asked for the default browser, adds a missing one at the end of the file, in the last action's group, and
+        takes the others there: Yor was then offered for no link."""
+        types = next(l for l in (ROOT / "desktop/linux/yor.desktop").read_text().splitlines() if l.startswith("MimeType="))
+        for name in ("text/html", *(f"x-scheme-handler/{each}" for each in ("http", "https", "about", "unknown"))):
+            self.assertIn(name, types.removeprefix("MimeType=").split(";"))
+
     def test_one_whose_default_browser_was_cra_opens_yor(self):
         found = {(key, value): data for key, value, data in registration.cras()}
         for each in ("CraHTM", "CraPDF"):

@@ -103,7 +103,7 @@
   .pane { border-radius: var(--contentCornerRadius); box-shadow: 0 0.8px 7.2px rgb(0 0 0 / 0.26); }
   .pane.empty { background: var(--emptyCard); box-shadow: none; }
   .away { position: absolute; inset: 0; border-radius: var(--contentCornerRadius); }
-  .glow { border-radius: var(--contentCornerRadius); box-shadow: 0 0 16px rgb(255 255 255 / 0.5); }
+  .glow { border-radius: var(--contentCornerRadius); box-shadow: 0 0 13px rgb(255 255 255 / 0.46); }
   .ring { position: absolute; inset: 0; border: 2px solid; border-radius: var(--contentCornerRadius); pointer-events: none; }
   .divider { display: grid; place-items: center; touch-action: none; cursor: row-resize; }
   .divider.sideways { cursor: col-resize; }

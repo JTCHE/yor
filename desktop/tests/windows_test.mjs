@@ -54,7 +54,7 @@ test("windows_test", async () => {
   await sleep(400);
   picture("elsewhere");
   writeFileSync(`${out}/elsewhere-card.png`, Buffer.from((await first.send("Page.captureScreenshot")).data, "base64")); // it is behind the other
-  await real(`click ${x + 8} ${y + 300}`);
+  await real(`click ${x + 8} ${y + 480}`);  // under the rows
   await until("a click in the first brings it back", async () => !(await elsewhere(first)) && (await elsewhere(second)));
   await until("live", async () => (await one.eval(`window.mine === 7 && document.visibilityState === "visible"`)));
   await sleep(400);

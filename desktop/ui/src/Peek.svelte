@@ -14,8 +14,8 @@
 
   /** Arc's Peek (LittleWindowController+Peek): a card over the page, whose own page is the engine's, under a hole in the interface.
       While the card moves the interface draws it: `lands` says when the hole is there, `veil` when the page behind stands back. */
-  let { peek, easel, area, card, float, cover, lands, veil, moved, send, open }: {
-    peek: PeekState; /** Drawn here: it has no page of the engine's. */ easel?: EaselState; area: Box; card: Box; float?: ShellState["floatBar"]; cover: (...moves: unknown[]) => Attachment<HTMLElement>; lands: (there: boolean) => void; /** Where a swipe has the card; none: its place. */ moved: (at?: Box) => void; veil: (on: boolean, moving: boolean) => void;
+  let { peek, keys, easel, area, card, float, cover, lands, veil, moved, send, open }: {
+    keys?: Record<string, string>; peek: PeekState; /** Drawn here: it has no page of the engine's. */ easel?: EaselState; area: Box; card: Box; float?: ShellState["floatBar"]; cover: (...moves: unknown[]) => Attachment<HTMLElement>; lands: (there: boolean) => void; /** Where a swipe has the card; none: its place. */ moved: (at?: Box) => void; veil: (on: boolean, moving: boolean) => void;
     send: (c: Command) => void; open: (items: MenuItem[], x: number, y: number) => void;
   } = $props();
   const id = untrack(() => peek.id);
@@ -125,7 +125,7 @@
   <div class="card" data-peek={phase} style:left="{at.x}px" style:top="{at.y}px" style:width="{at.w}px" style:height="{at.h}px" style:opacity={at.opacity}
     style:box-shadow="0 0 {2 * look.shadowRadius}px rgb(0 0 0 / {look.shadowOpacity})" role="dialog" aria-label={peek.title || t("Peek")}>
     <div class="cut"><div class="content" style:width="{card.w}px" style:height="{card.h}px" style:transform={s === 1 ? undefined : `scale(${s})`}>
-      {#snippet strip()}<PaneBar {pane} width={card.w} several={false} icons={{}} {open} send={(c) => { if (c.do === "paneAct") act(c.title); }} />{/snippet}
+      {#snippet strip()}<PaneBar {pane} size={15} {keys} width={card.w} several={false} icons={{}} {open} send={(c) => { if (c.do === "paneAct") act(c.title); }} />{/snippet}
       {#if peek.bar && !peek.floats}{@render strip()}{:else if peek.bar && landed}<Hang bar={float} height={look.bar} {cover} {send}>{@render strip()}</Hang>{/if}
       {#if peek.easel}<div class="page">{#if kept}<Easel easel={kept} over {send} {open} />{/if}</div>
       {:else if !landed}<div class="page" style:background={peek.bar?.fill ?? "#fff"}>{#if picture}<img src="./peek/{id}.jpg" alt="" />{/if}</div>{/if}
@@ -138,7 +138,7 @@
       {#snippet held()}<Icon name={peek.hold?.call ? "hangUp" : "close"} size={16} line={1.9} />{/snippet}
     </PeekButton>
     <PeekButton label={t("Expand")} tip={t("Expand (Ctrl+O)")} pressed={peek.press?.control === "expand" ? peek.press.n : 0} act={(e) => act("expand", e.ctrlKey)}><Icon name="expand" size={16} line={1.8} /></PeekButton>
-    {#if !peek.easel}<PeekButton label={t("Add To Split")} tip={t("Add To Split")} pressed={0} act={() => act("split")}><Icon name="addSplit" size={16} line={1.7} /></PeekButton>{/if}
+    {#if !peek.easel && !peek.library}<PeekButton label={t("Add To Split")} tip={t("Add To Split")} pressed={0} act={() => act("split")}><Icon name="addSplit" size={16} line={1.7} /></PeekButton>{/if}
   </div>
 {/if}
 

@@ -47,12 +47,13 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
   export XDG_DATA_HOME="$test_dir/share"
   CRA_DATA_DIR="$test_dir/first" XDG_CONFIG_HOME="$test_dir/config" CRA_IMPORT_HOME="$test_dir/home" CRA_IMPORT_KEYRING="a secret in the keyring" "$test_dir/shell_test" onboarding
   CRA_PANELS=1 CRA_DATA_DIR="$test_dir/panels" XDG_CONFIG_HOME="$test_dir/config-panels" CRA_IMPORT_HOME="$test_dir/home" CRA_IMPORT_KEYRING="" "$test_dir/shell_test" panels
-  for each in data import live kept sidebar reading extensions plugins developer containers sleep easels translate; do mkdir -p "$test_dir/$each"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/$each/settings.json"; done
+  for each in data import live kept sidebar library reading extensions plugins developer containers sleep easels translate; do mkdir -p "$test_dir/$each"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/$each/settings.json"; done
   export XDG_CONFIG_HOME="$test_dir/config-make"
   mkdir -p "$test_dir/translation/ui"; ln -s /src/resources/* "$test_dir/translation"; ln -s /src/desktop/ui/public/translator "$test_dir/translation/ui/translator"
   "$test_dir/shell_test" make
   CRA_WINDOW_BUTTONS=circles "$test_dir/shell_test" check
   CRA_DATA_DIR="$test_dir/sidebar" "$test_dir/shell_test" sidebar
+  CRA_DATA_DIR="$test_dir/library" "$test_dir/shell_test" library
   CRA_DATA_DIR="$test_dir/reading" "$test_dir/shell_test" reading
   hosts="$test_dir/config-hosts"; mkdir -p "$hosts"/{google-chrome,chromium}/NativeMessagingHosts
   for each in com.locker com.openai.codexextension com.anthropic.claude_code_browser_extension; do echo "{\"description\": \"from Chrome\"}" > "$hosts/google-chrome/NativeMessagingHosts/$each.json"; done
@@ -111,6 +112,15 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
     }
     for each in folder appImage package deb; do mkdir "$test_dir/update-$each"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/update-$each/settings.json"; done
     updates package good 0.1.0-alpha.2 package /nowhere
+    # Our .deb, on a computer whose apt has our repository: told as well, and nothing more. Switched off, Yor updates it itself.
+    mkdir -p "$test_dir/computer/etc/apt/sources.list.d" "$test_dir/computer/var/lib/dpkg/info" "$test_dir/packaged/yor"
+    touch "$test_dir/computer/var/lib/dpkg/info/yor-browser.list" "$test_dir/packaged/yor/install-package.sh"
+    repository() {  # <Enabled> <what>
+      printf "Enabled: %s\nTypes: deb\nURIs: https://packages.yorbrowser.com/apt\nSuites: stable\nComponents: main\n" "$1" > "$test_dir/computer/etc/apt/sources.list.d/yor.sources"
+      rm -rf "$test_dir/update-repository"; mkdir "$test_dir/update-repository"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/update-repository/settings.json"
+      CRA_DATA_DIR="$test_dir/update-repository" CRA_RESOURCES="$test_dir/resources" CRA_UPDATE_TEST="{\"feed\":\"https://localhost:8099/updates-good\",\"key\":\"$(cat "$UPDATES/key.pub")\",\"version\":\"0.1.0-alpha.2\",\"install\":\"deb\",\"target\":\"$test_dir/packaged\",\"asks\":\"$UPDATES/asks\",\"root\":\"$test_dir/computer\"}" "$test_dir/shell_test" update "$2"
+    }
+    repository yes package; repository no offered
     # What root runs, on managers that only say what they were given: a copy of the package, and only the one of the list.
     mkdir -p "$test_dir/managers"; for each in apt-get dnf pacman; do printf "#!/bin/sh\necho \"\${0##*/} \$*\"; for last; do :; done; cat \"\$last\"\n" > "$test_dir/managers/$each"; done; chmod 755 "$test_dir"/managers/*
     sed "s|^PATH=|PATH=$test_dir/managers:|" desktop/linux/install-package.sh > "$test_dir/install-package.sh"

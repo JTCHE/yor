@@ -6,6 +6,19 @@ public struct DesktopFolderPreview: Encodable, Equatable, Sendable {
         public var id: UUID
         /// "15 hours ago".
         public var age: String
+        /// A split, one row for all its panes (FolderPreviewEntry, #2488).
+        public var split: Split?
+
+        public init(id: UUID, age: String, split: Split? = nil) { (self.id, self.age, self.split) = (id, age, split) }
+    }
+    public struct Split: Encodable, Equatable, Sendable {
+        public var panes: [UUID]
+        /// Its name, its two pages' titles, or how many tabs.
+        public var titles: [String]
+        public var name: String?
+        public var tip: String
+        /// The pane a click shows.
+        public var opens: UUID
     }
     public var id: UUID
     public var title: String
@@ -14,13 +27,19 @@ public struct DesktopFolderPreview: Encodable, Equatable, Sendable {
     public var adds: Bool
     public var height: Double
 
-    /// `items`: SidebarStore.tabs(under:). Nil when it has none to show, or is open.
-    public init?(folder: SidebarItem, expanded: Bool, items: [SidebarItem], cards: Bool, now: Date = Date()) {
+    /// `items`: SidebarStore.tabs(under:); `split`: the one a tab is a pane of. Nil when it has none to show, or is open.
+    public init?(folder: SidebarItem, expanded: Bool, items: [SidebarItem], cards: Bool, now: Date = Date(), split: (UUID) -> SidebarItem? = { _ in nil }) {
         guard folder.isFolder, !expanded, !items.isEmpty else { return nil }
         let group: TabGroupCards.Group = folder.isLiveFolder ? .liveFolder : folder.isTabGroup ? .tidyTabs : folder.isLinkGroup ? .linkGroup : .folder
         id = folder.id
         title = folder.title ?? TabGroupEdits.containerName(cards: cards)
-        tabs = items.map { ($0.id, $0.tab?.timeLastActiveAt ?? $0.createdAt) }.sorted { $0.1 > $1.1 }.map { .init(id: $0.0, age: Self.age(of: $0.1, now: now)) }
+        tabs = FolderPreviewEntry.rows(items.map { tab in
+            (.init(id: tab.id, title: tab.displayTitle, url: tab.tab?.url ?? "", lastVisit: tab.tab?.timeLastActiveAt ?? tab.createdAt, unread: tab.isUnread),
+             split(tab.id).map { .init(id: $0.id, name: $0.title, focus: $0.split?.focusTabID) })
+        }).map { row in
+            Tab(id: row.id, age: Self.age(of: row.lastVisit, now: now),
+                split: row.isSplit ? Split(panes: row.panes.map(\.id), titles: row.titles, name: row.name, tip: row.tip, opens: row.opens) : nil)
+        }
         adds = TabGroupCards.previewAddsTab(group, cards: cards)
         height = min(Look.searchHeight + 1 + Double(FolderPreviewRows.listInset) + Double(tabs.count + (adds ? 1 : 0)) * Double(FolderPreviewRows.rowPitch), Look.maxHeight)
     }

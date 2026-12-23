@@ -1,7 +1,8 @@
 // What is dragged onto the sidebar, off it, and along its dock.
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
-import { theWindow } from "./window";
+import { css, mac, number } from "./mac";
+import { inSpace, row, theWindow } from "./window";
 
 /** What a drag carries, as each side of it reads it. */
 function carrying(data: Record<string, string>) {
@@ -51,6 +52,43 @@ describe("the sidebar", () => {
       expect(w.last("moveItem")).toEqual({ do: "moveItem", id: expect.any(String), url: today(), n: expect.any(Number), ...("ctrlKey" in held || "altKey" in held ? { on: true } : {}) });
     }
   });
+  it("shades the other list while a row would go to it, not its own", () => {
+    const over = (from: string, to: string) => {
+      const data = carrying({});
+      w.fire(w.row(from), "dragstart", {}, { dataTransfer: data });
+      w.fire(box(w.row(to)), "dragover", { clientY: 4, clientX: 50 }, { dataTransfer: data });
+      const parts = [...document.querySelectorAll<HTMLElement>("section:not([inert]) .band")].map((e) => e.dataset.part);
+      w.fire(w.row(from), "dragend", {}, { dataTransfer: data });
+      return parts;
+    };
+    expect(over(color, crab)).toEqual([]);
+    expect(over(color, "Launch")).toEqual(["pinned"]);
+  });
+  it("says where the favorites go while there are none, and takes the first", () => {
+    const card = () => document.querySelector<HTMLElement>("section:not([inert]) .card"), space = () => w.now.spaces[0]!;
+    const tell = (favoritesCard?: boolean) => w.retell((s) => ({ ...s, spaces: s.spaces.map((x, i) => (i ? x : { ...x, favorites: [], favoritesCard })) }));
+    tell(true);
+    expect(card()!.textContent).toContain("Drag to add Favorites");
+    card()!.querySelector("button")!.click(); flushSync();
+    expect(w.last("act")).toEqual({ do: "act", id: space().id, title: "closeFavoritesCard" });
+    w.fire(w.row(color), "dragstart", {}, { dataTransfer: carrying({}) });
+    expect([card()!.classList.contains("dragging"), !!card()!.querySelector("button")]).toEqual([true, false]);
+    w.fire(card()!, "dragover", {}, { dataTransfer: carrying({}) });
+    expect(card()!.classList.contains("over")).toBe(true);
+    w.fire(card()!, "drop", {}, { dataTransfer: carrying({}) });
+    expect(w.last("moveItem")).toMatchObject({ url: space().favoritesList, n: 0 });
+    // Closed, it comes back for a tab over the space's name, not for a folder.
+    tell();
+    expect(card()).toBeNull();
+    const name = document.querySelector("section:not([inert]) h1")!;
+    for (const [title, back] of [["Launch", false], [color, true]] as const) {
+      w.fire(w.row(title), "dragstart", {}, { dataTransfer: carrying({}) });
+      w.fire(name, "dragover", {}, { dataTransfer: carrying({}) });
+      expect(!!card(), title).toBe(back);
+      w.fire(w.row(title), "dragend", {}, { dataTransfer: carrying({}) });
+    }
+    expect(card()).toBeNull();
+  });
   it("takes a tab of another window", () => {
     const id = w.now.spaces[1]!.today[0]!.id, data = carrying({ [`application/x-cra-row.${id.toLowerCase()}`]: "", "text/uri-list": "https://a.example/" });
     // The demo's ids are not all in capitals, as the shell's are.
@@ -71,6 +109,38 @@ describe("the sidebar", () => {
     w.fire(w.row("Launch"), "dragend", {}, { dataTransfer: carrying({}) });
     expect(w.last("tearOff")).toBeUndefined();
   });
+  it("dims the row the pointer carries, draws Arc's ring and line where it lands, and says what a folder does with it [SidebarListMetrics, DropBadgeView]", async () => {
+    w.fire(w.row(color), "dragstart", {}, { dataTransfer: carrying({}) });
+    expect(w.row(color).classList.contains("dim"), "its picture is taken first").toBe(false);
+    await new Promise((r) => setTimeout(r));
+    flushSync();
+    expect(w.row(color).classList.contains("dim")).toBe(true);
+    w.fire(box(w.row("Launch")), "dragover", { clientY: 20 }, { dataTransfer: carrying({}) });
+    expect(w.row("Launch").querySelector(".drop")?.textContent).toBe("Move to Folder");
+    w.fire(w.row(color), "dragend", {}, { dataTransfer: carrying({}) });
+    expect([w.row(color).classList.contains("dim"), !!w.row("Launch").querySelector(".drop")]).toEqual([false, false]);
+    const list = mac("Sidebar/List/SpaceListView"), line = css("TabRow.svelte", ".before::before, .after::after");
+    expect(line).toContain(`left: calc(var(--rowLeading) - ${number(list, "dropLead")}px); right: ${number(list, "dropTrail")}px; height: ${number(list, "dropRing")}px;`);
+    expect(line).toContain(`opacity: ${number(list, "dropLineAlpha")};`);
+  });
+  it("opens a slot among the favorites under what is dragged over them [SpaceColumnView.dropSlot]", () => {
+    const four = ["a", "b", "c"].map((id) => row(id, id));
+    w.retell((s) => inSpace(s, { favorites: four }));
+    const grid = document.querySelector<HTMLElement>(".favorites")!, order = () => [...grid.children].map((e) => (e as HTMLElement).style.order), title = w.now.spaces[0]!.today[0]!.title;
+    grid.getBoundingClientRect = () => ({ x: 0, y: 0, width: 300, height: 47 }) as DOMRect;
+    w.fire(w.row(title), "dragstart", {}, { dataTransfer: carrying({}) });
+    w.fire(grid, "dragover", { clientX: 100, clientY: 20 }, { dataTransfer: carrying({}) });
+    expect(order()).toEqual(["0", "2", "3", "1"]);
+    w.fire(grid, "drop", {}, { dataTransfer: carrying({}) });
+    expect(w.last("moveItem")).toMatchObject({ url: w.now.spaces[0]!.favoritesList, n: 1 });
+    expect(order()).toEqual(["", "", ""]);
+    // A favorite waits in the slot unseen, which stays as it leaves the tiles.
+    w.fire(grid.children[0]!, "dragstart", {}, { dataTransfer: carrying({}) });
+    w.fire(grid, "dragover", { clientX: 290, clientY: 20 }, { dataTransfer: carrying({}) });
+    w.fire(grid, "dragleave", {}, { dataTransfer: carrying({}) });
+    expect([order(), grid.children[0]!.classList.contains("waits")]).toEqual([["2", "0", "1"], true]);
+    w.fire(grid.children[0]!, "dragend", {}, { dataTransfer: carrying({}) });
+  });
 });
 
 describe("the dock", () => {
@@ -81,7 +151,8 @@ describe("the dock", () => {
     w.fire(w.row(here!.today[0]!.title), "dragstart", {}, { dataTransfer: data });
     vi.useFakeTimers();
     w.fire(cell(1), "dragover", {}, { dataTransfer: data });
-    vi.advanceTimersByTime(490);
+    // SpaceDock.dragSwitchDelay (#2320, item 24).
+    vi.advanceTimersByTime(190);
     expect(w.last("focusSpace")).toBeUndefined();
     vi.advanceTimersByTime(20);
     vi.useRealTimers();

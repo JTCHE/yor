@@ -13,8 +13,12 @@ struct PanesState: Encodable {
         var empty: Bool
         /// The interface draws it: no page of the engine's.
         var easel: Bool?
+        /// Its whole address, for its tip.
+        var url: String?
         /// Its whole address, when a click edits it in place.
         var edit: String?
+        /// Its address's own menu.
+        var addressMenu: [[MenuRow]]?
         var bar: DesktopPaneBar?
         /// It hides until it is needed, and the page has its room.
         var floats: Bool?
@@ -54,6 +58,7 @@ struct MenuRow: Encodable {
     var on: Bool?
     var off: Bool?
     var under: [MenuRow]?
+    var keys: String?
 }
 
 /// What the engine says of a loaded page besides its address and title.
@@ -132,7 +137,7 @@ extension Shell {
         }
         return PanesState(panes: split.ids.compactMap { id in
             guard let item = store.item(id), let frame = frames[id] else { return nil }
-            return .init(id: id, title: item.displayTitle, frame: frame, focused: id == selected, empty: item.isEmptyTab || isEasel(id), easel: isEasel(id) ? true : nil, edit: isEasel(id) ? nil : editAddress(of: item),
+            return .init(id: id, title: item.displayTitle, frame: frame, focused: id == selected, empty: item.isEmptyTab || isEasel(id), easel: isEasel(id) ? true : nil, url: isEasel(id) ? nil : item.tab?.url, edit: isEasel(id) ? nil : editAddress(of: item), addressMenu: isEasel(id) ? nil : addressMenu(of: item, inSplit: several),
                          bar: several || hasBar(item) ? bar(of: item, focused: id == selected, inSplit: several, pinned: pinned) : nil,
                          floats: floatsWindowBar && !isDeveloper(item) && !isEasel(id) ? true : nil,
                          options: several ? options(of: id) : [])
@@ -153,6 +158,18 @@ extension Shell {
                               address: easel ? .init(host: host) : ToolbarAddressText.make(url: url, host: host, showsFullURL: store.settings.toolbarShowsFullURL),
                               colour: easel ? EaselTones(dark: shownDark).barColor : ToolbarColor.hex(reported: nav.colour, remembered: item.tab?.themeColor),
                               reader: shared.reader.button(item.id).shown(store.settings.showReaderButton), translate: easel ? nil : translateButton(item.id))
+    }
+
+    /// PaneToolbarView.addressMenu.
+    private func addressMenu(of item: SidebarItem, inSplit: Bool) -> [[MenuRow]]? {
+        guard item.tab?.url != nil, !item.isEmptyTab else { return nil }
+        let normal = !isDeveloper(item)
+        var last: [MenuRow] = []
+        if normal { last.append(.init(action: "fullURL", title: store.settings.toolbarShowsFullURL ? L10n.tr("Hide Full URL") : L10n.tr("Show Full URL"))) }
+        // The page's own bar, not a split pane's or the developer one: those never hide.
+        if normal, !inSplit { last.append(.init(action: "autoHide", title: L10n.tr("Automatically Hide Toolbar"), on: store.settings.autoHideToolbar ? true : nil)) }
+        return [[.init(action: "copyURL", title: L10n.tr("Copy URL"), keys: shortcut("copyURL")?.display), .init(action: "capturePage", title: L10n.tr("Capture…"), keys: shortcut("capturePage")?.display), .init(action: "captureFullPage", title: L10n.tr("Capture Full Page"), keys: shortcut("captureFullPage")?.display)],
+                [.init(action: "manageExtensions", title: L10n.tr("Manage Extensions…"))], last + [.init(action: "toggleToolbar", title: L10n.tr("Hide Toolbar"), keys: shortcut("toggleToolbar")?.display)]]
     }
 
     /// PaneToolbarView.splitMenu.
@@ -263,6 +280,8 @@ extension Shell {
         case "goBack", "goForward", "stop": order(name, id: id)
         case "reload": order(refreshesWithoutCache(id) ? "hardReload" : name, id: id)
         case "editURL", "copyURL", "addSplitView", "toggleSidebar", "capturePage", "captureFullPage", "manageExtensions", "toggleToolbar": perform(name)
+        case "fullURL": store.settings.toolbarShowsFullURL.toggle()
+        case "autoHide": store.settings.autoHideToolbar.toggle()
         case "sites": (siteControls, developerExtensions) = (true, false)
         case "reader": perform("readerMode")
         case "translate": showTranslate(id, field: false)

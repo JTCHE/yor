@@ -7,6 +7,7 @@
   import BoostList from "./BoostList.svelte";
   import type { Command, LibraryAct, LibraryPage, LibraryRow, LibraryState, ShellState } from "./host";
   import EaselGrid from "./EaselGrid.svelte";
+  import BarGlyph from "./BarGlyph.svelte";
   import Icon from "./Icon.svelte";
   import { column, rail } from "./library";
   import Media from "./Media.svelte";
@@ -48,7 +49,13 @@
       { title: t("Remove from Archive"), run: { do: "library", title: "remove", id: row.id } },
     ], event.clientX, event.clientY);
   }
-  const pick = (row: LibraryRow) => { if (!row.download) act("restore", { id: row.id }); else if (row.download.path) send({ do: "downloadAct", title: "open", url: row.id }); };
+  /** A click on a row: an archived tab's page is previewed, a downloaded picture grows out of it, another file opens. */
+  function pick(event: MouseEvent, row: LibraryRow) {
+    const path = row.download?.path;
+    if (!row.download) act("preview", { id: row.id });
+    else if (path && library.pictures?.some((f) => f.path === path)) show(path, (event.currentTarget as HTMLElement).querySelector(".art")!.getBoundingClientRect());
+    else if (path) send({ do: "downloadAct", title: "open", url: row.id });
+  }
   /** The last days asked past, so that a scroll asks once. */
   let asked: unknown;
   const rows = $derived(library.page === "media" ? library.media : library.days);
@@ -69,7 +76,7 @@
         <b class={{ gone: !col.labels }} style:top="{col.label - 0.5}px">{page.title}</b>
       </button>
     {/each}
-    <button class="back" data-control aria-label={t("Exit the Library")} {@attach tip(() => ({ text: t("Exit the Library"), keys: t("Esc") }))} onclick={() => act("leave")}><Icon name="back" line={1.6} /></button>
+    <button class="back" data-control aria-label={t("Exit the Library")} {@attach tip(() => ({ text: t("Exit the Library"), keys: t("Esc") }))} onclick={() => act("leave")}><BarGlyph name="back" size={16} /></button>
     <button class="back gift" data-control aria-label={t("Share Cra with a friend")} {@attach tip(() => ({ text: t("Share Cra with a friend") }))} onclick={() => send({ do: "shareCra", title: "open" })}><Icon name="gift" line={1.5} /></button>
   </div>
   <div class="page">
@@ -100,8 +107,8 @@
           {#each day.rows as row (row.id)}
             {const file = $derived(row.download)}
             <div class="row" role="presentation" title={row.tip ?? row.url} oncontextmenu={(e) => rowMenu(e, row)}>
-              <button class="open" aria-label={row.title} onclick={() => pick(row)}>
-                <span class={["art", { none: file && file.picture !== "badge" && (!file.path || bare[file.path]) }]}>
+              <button class="open" aria-label={row.title} onclick={(e) => pick(e, row)}>
+                <span data-media={file?.path} class={["art", { none: file && file.picture !== "badge" && (!file.path || bare[file.path]) }]}>
                   {#if !file}<Favicon url={row.url} />
                   {:else if file.picture === "badge"}<DownloadBadge progress={file.progress ?? 0} />
                   {:else if file.path && !bare[file.path]}<img src={icon(file)} alt="" onerror={() => (bare[file.path!] = true)} />{/if}

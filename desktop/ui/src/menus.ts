@@ -1,5 +1,7 @@
 // The sidebar's menus, in the Mac's order and words (SidebarMenus.swift). What isn't here yet has no row.
 import { t } from "./l10n";
+import type { CreateMarkName } from "./CreateMark.svelte";
+import { chooseIcon } from "./extensionIcons.svelte";
 import type { IconName } from "./Icon.svelte";
 import type { AppMenuRow, Command, Download, IconOf, LiveMenuRow, PaneMenuRow, PaneState, Row, ShellState, Space, Swatch, Tile, TileMenuRow } from "./host";
 
@@ -15,6 +17,11 @@ const spaceRow = (s: IconOf & { title: string }, run: Command, off = false): Exc
 /** SidebarMenus.moveToItems: every space, ✓ on its own, then a new one with it. */
 const moves = (id: string, spaces: Space[], here: string, off = false): MenuItem[] => off ? [] : [{ title: t("Move to"), under: [
   ...spaces.map((s) => ({ ...spaceRow(s, act(id, "moveToSpace", s.id)), ...(s.id === here ? { on: true, run: undefined, pick: () => {} } : {}) })), "line", { title: t("New Space…"), run: act(id, "newSpaceWith") }] }];
+/** MenuItems.add(_:action:): a command's row has its shortcut at the right, by what it does here and the command it is. */
+const keyed = (items: MenuItem[], keys: Record<string, string> | undefined, commands: Record<string, string>): MenuItem[] => items.map((item) => {
+  const id = item !== "line" && item.run && "title" in item.run && !item.under ? commands[(item.run as { title?: string }).title?.replace(/^(header|list|dock|library)\./, "") ?? ""] : undefined;
+  return id && keys?.[id] ? { ...(item as Exclude<MenuItem, "line">), keys: keys[id] } : item;
+});
 type Shown = Pick<ShellState, "spaces"> & Partial<ShellState>;
 /** The list a row is in, and the group in it whose tab it is. */
 function parentOf(id: string, space: Space): string | undefined {
@@ -36,15 +43,12 @@ function places(row: Row, space: Space, shell: Shown): MenuItem[] {
 }
 
 /** The sidebar address's (SidebarView.addressMenu). */
-export function addressMenu(row: Row): MenuItem[] {
-  const does = (title: string, action: string): MenuItem => ({ title, run: { do: "perform", title: action } });
+export function addressMenu(row: Row, keys?: Record<string, string>): MenuItem[] {
+  const does = (title: string, action: string): MenuItem => ({ title, ...(keys?.[action] ? { keys: keys[action] } : {}), run: { do: "perform", title: action } });
   return [does(t("Copy URL"), "copyURL"), ...(/^https?:/.test(row.url ?? "") ? [does(t("Share…"), "share")] : []), does(t("Capture…"), "capturePage"), does(t("Capture Full Page"), "captureFullPage"), "line", does(t("Show as Toolbar"), "toggleToolbar")];
 }
-/** The bar's address (PaneToolbarView.addressMenu). */
-export function barMenu(pane: PaneState): MenuItem[] {
-  const does = (title: string, action: string): MenuItem => ({ title, run: { do: "paneAct", id: pane.id, title: action } });
-  return [does(t("Copy URL"), "copyURL"), does(t("Capture…"), "capturePage"), does(t("Capture Full Page"), "captureFullPage"), "line", does(t("Manage Extensions…"), "manageExtensions"), "line", does(t("Hide Toolbar"), "toggleToolbar")];
-}
+/** The bar's address (PaneToolbarView.addressMenu), told by the shell. */
+export const barMenu = (pane: PaneState): MenuItem[] => paneMenu({ id: pane.id, options: pane.addressMenu ?? [] });
 /** Share…'s, on Linux, which has no panel for it. */
 export const shareMenu = (): MenuItem[] => [{ title: t("Copy Link"), run: { do: "share", title: "copy" } }, { title: t("Email Link…"), run: { do: "share", title: "mail" } }];
 /** SidebarMenus.containerItems: none, the space's with their dots, ✓ on the tab's own, then a new one. */
@@ -58,24 +62,38 @@ function containers(row: Row, space: Space): MenuItem[] {
 
 /** A pane's Split View Options, told by the shell. */
 export function paneMenu(pane: Pick<PaneState, "id" | "options">, to: "paneAct" | "translate" = "paneAct"): MenuItem[] {
-  const item = (r: PaneMenuRow): MenuItem => ({ title: r.title, ...(r.on ? { on: true } : {}), ...(r.under ? { under: r.under.map(item) } : { run: { do: to, id: pane.id, title: r.action } }) });
+  const item = (r: PaneMenuRow): MenuItem => ({ title: r.title, ...(r.keys ? { keys: r.keys } : {}), ...(r.on ? { on: true } : {}), ...(r.under ? { under: r.under.map(item) } : { run: { do: to, id: pane.id, title: r.action } }) });
   return pane.options.flatMap((group, i) => [...(i ? ["line" as const] : []), ...group.map(item)]);
 }
 
 /** The "⋯" button's, told by the shell. */
 const ofWindow = (action: string): action is "minimizeWindow" | "zoomWindow" | "fullScreenWindow" => ["minimizeWindow", "zoomWindow", "fullScreenWindow"].includes(action);
-const appRows = (groups: AppMenuRow[][]): MenuItem[] => groups.flatMap((group, i) => [...(i ? ["line" as const] : []), ...group.map(appRow)]);
-function appRow(m: AppMenuRow): MenuItem {
-  if (m.under) return { title: m.title, under: appRows(m.under) };
+const ofMenu = ["about", "undo", "redo", "cut", "copy", "paste", "pasteAndMatchStyle", "delete", "selectAll"];
+type Icons = Record<string, string | undefined>;
+const iconsIn = (groups: AppMenuRow[][]): Icons => Object.fromEntries(groups.flat().flatMap((m) => [...(m.extension && m.icon ? [[m.extension, m.icon]] : []), ...(m.under ? Object.entries(iconsIn(m.under)) : [])]));
+const appRows = (groups: AppMenuRow[][], icons: Icons = iconsIn(groups), symbols?: string[]): MenuItem[] => groups.flatMap((group, i) => [...(i ? ["line" as const] : []), ...group.map((m) => appRow(m, icons, symbols))]);
+/** A row of an extension's Icon ▸: a picture is chosen here, and a symbol shows beside its name. */
+const iconRow = (id: string, m: { action: string; title: string; on?: boolean }): MenuItem => ({ title: m.title, ...(m.on ? { on: true } : {}),
+  ...(m.action.startsWith("icon:symbol:") ? { space: { emoji: "", symbol: m.action.slice(12) } } : {}), ...(m.action === "icon:choose" ? { pick: () => void chooseIcon(id) } : { run: { do: "extensionAct", title: m.action, url: id } }) });
+function appRow(m: AppMenuRow, icons: Icons, symbols?: string[]): MenuItem {
+  const image = m.extension && icons[m.extension], face = image ? { space: { emoji: "", image } } : { glyph: "puzzle" as const };
+  if (m.symbol !== undefined) return { title: m.title, ...(m.on ? { on: true } : {}), under: (symbols ?? []).map((s) => iconRow(m.extension!, { action: `icon:symbol:${s}`, title: s, on: s === m.symbol })) };
+  if (m.under) return { title: m.title, ...(m.extension ? face : {}), under: appRows(m.under, icons, m.symbols ?? symbols) };
+  if (m.extension && m.action?.startsWith("icon:")) return iconRow(m.extension, { ...m, action: m.action });
+  if (m.extension) return { title: m.title, ...face, ...(m.on ? { on: true } : {}), run: { do: "extensionAct", title: m.action!, url: m.extension } };
   if (m.url) return { title: m.title, run: { do: "openTab", url: m.url } };
   if (!m.action) return { title: m.title, note: true };
   return { ...(/^space\d/.test(m.action) ? named(m.title) : { title: m.title }), ...(m.keys ? { keys: m.keys } : {}), ...(m.on ? { on: true } : {}), ...(m.off ? { off: true } : {}),
-    run: m.action === "quit" ? { do: "quit" } : ofWindow(m.action) ? { do: m.action } : { do: "perform", title: m.action } };
+    run: m.action === "quit" ? { do: "quit" } : ofWindow(m.action) ? { do: m.action } : ofMenu.includes(m.action) ? { do: "menuAct", title: m.action } : { do: "perform", title: m.action } };
 }
 /** An extension's own menu or the site controls' "…", told by the shell. */
 export const tileMenu = (groups: TileMenuRow[][], run: (action: string) => Command): MenuItem[] => groups.flatMap((group, i) => [...(i ? ["line" as const] : []),
   ...group.map((m): MenuItem => ({ title: m.title, ...(m.on ? { on: true } : {}), ...(m.under ? { under: tileMenu(m.under, run) } : { off: !m.action, run: run(m.action) }) }))]);
-export const extensionMenu = (tile: Tile): MenuItem[] => tileMenu(tile.menu, (title) => ({ do: "extensionAct", title, url: tile.id }));
+export const extensionMenu = (tile: Tile): MenuItem[] => {
+  const shown = (groups: TileMenuRow[][]): MenuItem[] => groups.flatMap((group, i) => [...(i ? ["line" as const] : []), ...group.flatMap((m): MenuItem[] =>
+    m.action.startsWith("icon:") ? [iconRow(tile.id, m)] : m.under?.some((g) => g.some((r) => r.action.startsWith("icon:"))) ? [{ title: m.title, ...(m.on ? { on: true } : {}), under: shown(m.under) }] : tileMenu([[m]], (title) => ({ do: "extensionAct", title, url: tile.id })))]);
+  return shown(tile.menu);
+};
 /** Refresh's own menu, told by the shell. */
 export const reloadMenu = (shell: ShellState): MenuItem[] => appRows(shell.reloadMenu ?? []);
 /** The same after the sidebar's refresh on a Developer Mode site, which keeps to the way picked. */
@@ -89,7 +107,7 @@ export const downloadMenu = (row: Download): MenuItem[] => row.menu.flatMap((gro
 /** SidebarMenus.split. */
 export function splitMenu(row: Row, pinned: boolean, space: Space, shell: Shown): MenuItem[] {
   const open = row.children.some((c) => c.id === space.selectedTab), near = around(row, space);
-  return [
+  return keyed([
     { title: t("Share Split View…"), run: act(row.id, "share") }, "line",
     { title: t("Separate All Tabs"), run: act(row.id, "separateAll") },
     { title: t("Add Tab…"), off: !open || row.split!.full, run: act(row.id, "addSplitView") },
@@ -106,7 +124,7 @@ export function splitMenu(row: Row, pinned: boolean, space: Space, shell: Shown)
     { title: t("Duplicate"), run: act(row.id, "duplicate") }, ...moves(row.id, shell.spaces, space.id, shell.standalone), "line",
     { title: t("Archive Item"), run: act(row.id, "archive") },
     ...(pinned ? (open ? [{ title: t("Close"), run: act(row.id, "close") }] : []) : archives(row.id, near)),
-  ];
+  ], shell.tipKeys, { addSplitView: "addSplitView", flip: "flipSplitOrientation" });
 }
 /** Arc's, and its two under Option, which the desktops have no use for: all in sight. */
 const archives = (id: string, near: { above: boolean; below: boolean }): MenuItem[] => [
@@ -128,7 +146,7 @@ export function tabMenu(row: Row, pinned: boolean, space: Space, shell: Shown): 
     { title: t("Default"), dot: "", on: !row.tile, run: act(row.id, "tile:") }, ...painted.map(([title, hex]): MenuItem => ({ title, dot: hex, on: row.tile === hex, run: act(row.id, `tile:${hex}`) })),
     ...(own ? [{ title: t("Custom"), dot: row.tile, on: true, run: act(row.id, `tile:${row.tile}`) }] : []), { title: t("Other Color…"), colour: { id: row.id, act: "tile", value: row.tile } }, "line",
     { title: t("Use This Color for All Favorites"), run: act(row.id, "tileForAll") }] };
-  return [
+  return keyed([
     ...(favorite && row.calendar ? [{ title: t("Live Calendar"), under: !row.calendar.on ? [{ title: t("Enable Live Calendar"), run: act(row.id, "calendar:on") }] : [
       { title: row.calendar.status, off: true }, { title: t("Refresh"), run: act(row.id, "calendar:refresh") }, "line",
       { title: t("Show Hover Preview"), on: row.calendar.hover, run: act(row.id, "calendar:hover") }, { title: t("Show Time to Next Meeting"), on: row.calendar.countdown, run: act(row.id, "calendar:countdown") },
@@ -152,7 +170,7 @@ export function tabMenu(row: Row, pinned: boolean, space: Space, shell: Shown): 
     { title: t("Unload Tab"), off: !row.awake, run: act(row.id, "unload") },
     ...(favorite ? [...(open || row.awake ? [{ title: t("Close Tab"), run: act(row.id, "close") }] : []), { title: t("Remove Favorite"), run: act(row.id, "removeFavorite") }]
       : pinned ? [{ title: t("Remove Pin"), run: act(row.id, "archive") }] : [{ title: t("Archive Tab"), run: act(row.id, "archive") }, ...archives(row.id, around(row, space))]),
-  ];
+  ], shell.tipKeys, { copyLink: "copyURL", rename: "renameTab", cast: "cast", notifyMe: "notifyMe", addSplitView: "addSplitView", duplicate: "duplicateTab", unload: "unloadTab", mute: "muteTab", newGroupWith: "newGroupWithTab", ...(pinned || favorite ? {} : { archive: "closeTab" }), ...(favorite ? { close: "closeTab" } : {}) });
 }
 
 /** SidebarMenus.picked, told by the shell; the spaces of its Move to ▸ are the interface's. */
@@ -189,24 +207,27 @@ export function liveFolderMenu(row: Row, space: Space, shell: Shown): MenuItem[]
 export function folderMenu(row: Row, pinned: boolean, space: Space, shell: Shown): MenuItem[] {
   if (row.live) return liveFolderMenu(row, space, shell);
   const does = (title: string, name: string): MenuItem => ({ title, off: row.off?.includes(name) ?? false, run: act(row.id, name) });
+  // SidebarMenus.openPinnedFolderItem.
+  const all: MenuItem[] = pinned ? [does(t("Open All in New Tabs"), "openAll"), "line"] : [];
   if (!shell.cards) return row.kind === "tabs" ? [does(t("Remove header"), "removeHeader")] : [
+    ...all,
     { title: t("Change Icon…"), icon: { id: row.id, at: "sidebar" } }, does(t("Rename…"), "rename"), does(t("New Folder Inside"), "newFolderInside"), iconColor(row), "line",
     does(t("Share Folder…"), "share"), does(t("Duplicate"), "duplicate"), ...moves(row.id, shell.spaces, space.id, shell.standalone), "line",
     does(t("Delete Folder (archives tabs)"), "removeGroup"),
   ];
   // TabGroupEdits.menu.
   const tidy = row.kind === "tabs";
-  return [
-    ...(shell.groups ? [colours(row, shell), "line" as const] : []), ...(tidy ? [] : [does(t("Rename…"), "rename"), { title: t("Change Icon…"), icon: { id: row.id, at: "sidebar" as const } }, "line" as const]),
+  return keyed([
+    ...all, ...(shell.groups ? [colours(row, shell), "line" as const] : []), ...(tidy ? [] : [does(t("Rename…"), "rename"), { title: t("Change Icon…"), icon: { id: row.id, at: "sidebar" as const } }, "line" as const]),
     does(pinned ? t("Unpin") : t("Pin"), "pinGroup"), "line", does(t("New Tab in Group"), "newTabInGroup"), ...(tidy ? [] : [does(t("New Group"), "newGroupInside")]), "line",
     does(t("Separate Tabs"), "separateTabs"), does(t("Duplicate"), "duplicate"), "line",
     does(t("Copy All Links"), "copyAllLinks"), does(t("Share Group…"), "share"), ...(tidy ? [] : moves(row.id, shell.spaces, space.id, shell.standalone)), "line",
     does(pinned ? t("Delete") : t("Close"), "removeGroup"),
-  ];
+  ], shell.tipKeys, { newTabInGroup: "newTabInGroup" });
 }
 
 /** SpaceMenu.add, the rows told by the shell (SpaceMenuLayout). `at`: "list" is the empty part under the tabs. In a Blank Window it is "Move to…"'s. */
-export function spaceMenu(space: Space, shell: Pick<ShellState, "spaces" | "profiles" | "cards" | "standalone" | "moveTo">, at: "header" | "list" | "dock" | "library" = "header"): MenuItem[] {
+export function spaceMenu(space: Space, shell: Pick<ShellState, "spaces" | "profiles" | "cards" | "standalone" | "moveTo" | "tipKeys">, at: "header" | "list" | "dock" | "library" = "header"): MenuItem[] {
   if (shell.moveTo) return shell.moveTo.map((s) => spaceRow(s, act(space.id, "moveTo", s.id)));
   const menu = space.menu, press = (item: string, url?: string) => act(space.id, `${at}.${item}`, url);
   if (!menu) return [];
@@ -228,7 +249,7 @@ export function spaceMenu(space: Space, shell: Pick<ShellState, "spaces" | "prof
     showSpaceHeader: () => ({ title: t("Show Space Header"), run: press("showSpaceHeader") }),
     delete: () => ({ title: t("Delete Space"), off: shell.spaces.length < 2, run: press("delete") }),
   };
-  return (at === "dock" || at === "library" ? menu[at] : menu.header).flatMap((group, i) => [...(i ? ["line" as const] : []), ...group.flatMap((r) => rows[r]?.() ?? [])]);
+  return keyed((at === "dock" || at === "library" ? menu[at] : menu.header).flatMap((group, i) => [...(i ? ["line" as const] : []), ...group.flatMap((r) => rows[r]?.() ?? [])]), shell.tipKeys, { newFolder: "newFolder", manageSpaces: "manageSpaces" });
 }
 
 /** The space's open tab, in whatever holds it. */
@@ -237,9 +258,13 @@ function openRow(space: Space, rows: Row[] = [...space.favorites, ...space.pinne
   return undefined;
 }
 
-export const createMenu = (space: Space, alone = false): MenuItem[] => [
-  ...(alone ? [] : [{ title: t("New Space…"), run: { do: "perform", title: "newSpace" } } as MenuItem]), { title: t("New Folder"), run: act(space.id, "newFolder") },
-  { title: t("New Easel"), run: { do: "perform", title: "newEasel" } },
-  { title: t("New Boost"), off: !/^https?:/.test(openRow(space)?.url ?? ""), run: { do: "perform", title: "newBoost" } },
-  { title: t("New Tab…"), run: { do: "perform", title: "newTab" } },
+/** A row of the + menu [SidebarView.toggleCreationMenu]; `id` is its command. */
+export interface Making { id: string; title: string; mark: CreateMarkName; off?: boolean }
+export const createMenu = (space: Space, shell: Pick<ShellState, "standalone" | "cards" | "splitFull">): Making[] => [
+  { id: "newSpace", title: t("New Space"), mark: "space", off: shell.standalone },
+  { id: "newFolder", title: shell.cards ? t("New Group") : t("New Folder"), mark: shell.cards ? "group" : "folder", off: !!shell.cards && shell.standalone },
+  { id: "newEasel", title: t("New Easel"), mark: "easel" },
+  { id: "newBoost", title: t("New Boost"), mark: "boost", off: !/^https?:/.test(openRow(space)?.url ?? "") },
+  { id: "addSplitView", title: t("New Split"), mark: "split", off: !space.selectedTab || shell.splitFull },
+  { id: "newTab", title: t("New Tab"), mark: "tab" },
 ];

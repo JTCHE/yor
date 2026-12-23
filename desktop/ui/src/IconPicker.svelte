@@ -7,12 +7,14 @@
   import { colours, drawn, normalized } from "./picture";
   import SpaceIcon from "./SpaceIcon.svelte";
   import { folderSuggestions, found, more, search, suggestions, titleOf, type Scope } from "./symbols";
-  import emoji from "virtual:emoji";
+  import { all as everyEmoji, catalog as emoji, isShown, search as searchEmoji, tones } from "./emoji";
 
-  let { id, icon, kind, group, x, y, up, send, close }: { id: string; icon: IconOf; kind: "space" | "split" | "folder" | "tab"; /** A group's on cards, and what it shows [GroupLookPicker]. */ group?: "logo" | "folder" | "picked"; /** Where its arrow points. */ x: number; y: number; up: boolean; send: (c: Command) => void; close: () => void } = $props();
+  let { id, icon, kind, group, replaces, x, y, up, send, close }: { id: string; icon: IconOf; kind: "space" | "split" | "folder" | "tab"; /** A group's on cards, and what it shows [GroupLookPicker]. */ group?: "logo" | "folder" | "picked"; /** A folder's with More folder icons, and whether its icon takes its place [FolderIconPlacePicker]. */ replaces?: boolean; /** Where its arrow points. */ x: number; y: number; up: boolean; send: (c: Command) => void; close: () => void } = $props();
   const first = (() => icon)();
-  let tab = $state((() => kind)() === "folder" ? 1 : first.image ? 2 : first.symbol ? 1 : 0);
+  const plain = $derived(kind === "folder" && replaces === undefined);
+  let tab = $state((() => plain)() ? 1 : first.image ? 2 : first.symbol ? 1 : 0);
   const offered = (() => kind)() === "folder" ? folderSuggestions : suggestions;
+  const pictures = $derived(kind !== "split" && kind !== "folder");
   let query = $state(""), symbolQuery = $state("");
   let all = $state.raw<More>();
   let scope = $state<Scope>("suggested");
@@ -21,8 +23,15 @@
     all = m;
     if (first.symbol && !offered.includes(first.symbol) && m.rows.some(([n]) => n === first.symbol)) scope = "all";
   });
-  const words = $derived(query.toLowerCase().split(" ").filter(Boolean));
-  const emojis = $derived(emoji.flatMap((c) => c.entries).filter(([, name]) => words.every((w) => name.includes(w))));
+  const emojis = $derived(query.trim() ? searchEmoji(query) : everyEmoji);
+  /** The skin tones open under an emoji, `x` and `y` its cell's middle and foot in the window. */
+  let strip = $state.raw<{ of: string; tones: string[]; x: number; y: number }>();
+  $effect(() => { void tab; void query; strip = undefined; });
+  /** An emoji that comes in skin tones opens them, any other is picked. */
+  function pickEmoji(event: MouseEvent, entry: (typeof everyEmoji)[number]) {
+    const offered = tones(entry), at = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    if (offered.length) strip = { of: entry[0], tones: offered, x: at.x + at.width / 2, y: at.bottom }; else pick({ emoji: entry[0] });
+  }
   const symbols = $derived(all ? search(all, symbolQuery, scope, offered) : offered);
   const scopeIcon = $derived(scope === "suggested" ? "star.fill" : all?.categories.find(([c]) => c === scope)?.[2] ?? "square.grid.2x2.fill");
   const LEFT = $derived(Math.max(8, Math.min(x - 136, innerWidth - 280)));
@@ -35,6 +44,7 @@
   }
   function pick(icon: Partial<IconOf>) {
     if (kind === "tab") { pickForTab(icon); return; }
+    if (kind === "folder" && icon.emoji) icon = { symbol: `emoji:${icon.emoji}` };
      send({ do: "setIcon", id, ...(icon.emoji ? { emoji: icon.emoji } : {}), ...(icon.symbol ? { title: icon.symbol } : {}), ...(icon.image ? { path: icon.image, on: icon.tinted } : {}) }); close(); }
   async function take(file?: File) {
     if (!file) return;
@@ -58,23 +68,23 @@
     if (e.key !== "Escape" || e.isComposing || e.repeat) return;
     e.preventDefault();
     e.stopPropagation();
-    if (tab === 0 && query) query = ""; else if (tab === 1 && symbolQuery) symbolQuery = ""; else close();
+    if (strip) strip = undefined; else if (tab === 0 && query) query = ""; else if (tab === 1 && symbolQuery) symbolQuery = ""; else close();
   }
 </script>
 
 <svelte:window onkeydowncapture={key} />
 <div class="veil" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) close(); }}>
-  <div class={["popover", { up, group }]} role="dialog" aria-label={t("Space icon")} style:left="{LEFT}px" style:top={up ? undefined : `${y + 11}px`} style:bottom={up ? `${innerHeight - y + 11}px` : undefined} style:--arrow="{x - LEFT}px">
+  <div class={["popover", { up, group: group || replaces !== undefined }]} role="dialog" aria-label={t("Space icon")} style:left="{LEFT}px" style:top={up ? undefined : `${y + 11}px`} style:bottom={up ? `${innerHeight - y + 11}px` : undefined} style:--arrow="{x - LEFT}px">
     <div class="top">
-      {#if kind === "folder"}<b>{t("Icon")}</b>{:else}<div class="tabs" role="radiogroup" aria-label={t("Kind")} style:width={kind !== "split" ? "160px" : "108px"}>
-        {#each kind !== "split" ? [t("Emoji"), t("Icon"), t("Image")] : [t("Emoji"), t("Icon")] as name, i (name)}<button role="radio" aria-checked={tab === i} onclick={() => (tab = i)}>{name}</button>{/each}
+      {#if plain}<b>{t("Icon")}</b>{:else}<div class="tabs" role="radiogroup" aria-label={t("Kind")} style:width={pictures ? "160px" : "108px"}>
+        {#each pictures ? [t("Emoji"), t("Icon"), t("Image")] : [t("Emoji"), t("Icon")] as name, i (name)}<button role="radio" aria-checked={tab === i} onclick={() => (tab = i)}>{name}</button>{/each}
       </div>{/if}
       {#if kind !== "folder" || icon.symbol || icon.emoji}<button class="bin" title={t("Remove Icon")} aria-label={t("Remove Icon")} onclick={() => pick({})}><Icon name="trash" size={16} /></button>{/if}
     </div>
     {#if tab === 0}
       <label class="search"><Icon name="search" size={13} /><input {@attach focus} bind:value={query} spellcheck="false" placeholder={t("Search")} aria-label={t("Search emoji")} /></label>
-      <div class="grid emoji" bind:this={grid}>
-        {#each emojis as [e, name] (e)}<button class={{ current: e === icon.emoji }} title={name} aria-label={name} data-emoji={e} onclick={() => pick({ emoji: e })}><span>{e}</span></button>{/each}
+      <div class="grid emoji" bind:this={grid} onscroll={() => (strip = undefined)}>
+        {#each emojis as entry (entry[0])}{const [e, name] = $derived(entry)}<button class={{ current: isShown(entry, icon.emoji) }} title={name} aria-label={name} data-emoji={e} onclick={(event) => pickEmoji(event, entry)}><span>{e}</span></button>{/each}
       </div>
       <div class="bar">
         {#each emoji as c (c.id)}<button aria-label={c.id} onclick={() => { query = ""; queueMicrotask(() => show(grid?.querySelector(`[data-emoji="${c.entries[0]![0]}"]`))); }}><svg width="15" height="15" viewBox={c.glyph[0]} fill="currentColor" aria-hidden="true">{@html c.glyph[1]}</svg></button>{/each}
@@ -104,8 +114,14 @@
     {/if}
     {#if group}<div class="look"><div class="tabs" role="radiogroup" aria-label={t("Icon")}>
       {#each [["logo", t("Tab's Logo")], ["folder", t("Folder")]] as [look, name] (look)}<button role="radio" aria-checked={group === look} onclick={() => { send({ do: "setIcon", id, title: look }); close(); }}>{name}</button>{/each}
+    </div></div>
+    {:else if replaces !== undefined}<div class="look"><div class="tabs" role="radiogroup" aria-label={t("Icon")}>
+      {#each [[false, t("Inside Folder")], [true, t("Replace Folder")]] as const as [on, name] (name)}<button role="radio" aria-checked={replaces === on} onclick={() => send({ do: "tintIcon", id, on })}>{name}</button>{/each}
     </div></div>{/if}
   </div>
+  {#if strip}<div class="tones" role="group" aria-label={everyEmoji.find(([e]) => e === strip!.of)?.[1]} style:left="{Math.max(8, Math.min(strip.x - 99, innerWidth - 206))}px" style:top="{strip.y + 8}px" style:--arrow="{strip.x - Math.max(8, Math.min(strip.x - 99, innerWidth - 206))}px">
+    {#each strip.tones as tone (tone)}<button class={{ current: tone === icon.emoji }} aria-label={tone} onclick={() => pick({ emoji: tone })}><span>{tone}</span></button>{/each}
+  </div>{/if}
 </div>
 
 <style>
@@ -143,6 +159,14 @@
   .emoji button:hover span { background: color-mix(in srgb, var(--fill) 8%, transparent); }
   .grid .current span, .grid .current:hover span { background: color-mix(in srgb, var(--fill) 16%, transparent); }
   .grid p { grid-column: 1 / -1; margin: 60px 0; text-align: center; color: var(--soft); }
+  /* [EmojiToneStrip] 198 × 37, six cells 32 wide, in a popover under the emoji. */
+  .tones { --body: light-dark(#f3f3f3, #2c2c2e); --edge: light-dark(rgb(0 0 0 / 0.18), rgb(255 255 255 / 0.2)); --fill: light-dark(#000, #fff); position: absolute; display: flex; box-sizing: border-box; width: 198px; height: 37px; padding: 0 3px; border-radius: 10px; background: var(--body);
+    filter: drop-shadow(0 0 0.5px var(--edge)) drop-shadow(0 4px 10px rgb(0 0 0 / 0.25)); animation: in 0.12s ease-out; }
+  .tones::before { content: ""; position: absolute; left: calc(var(--arrow) - 8px); bottom: 100%; width: 16px; height: 8px; background: var(--body); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+  .tones button { display: grid; place-items: center; width: 32px; height: 37px; }
+  .tones span { display: grid; place-items: center; width: 27.5px; height: 27.5px; border-radius: 5px; font-size: 21px; line-height: 1; }
+  .tones button:hover span { background: color-mix(in srgb, var(--fill) 8%, transparent); }
+  .tones .current span, .tones .current:hover span { background: color-mix(in srgb, var(--fill) 16%, transparent); }
   .bar { display: flex; flex: none; margin: 0 11px; padding-bottom: 4px; border-top: 1px solid color-mix(in srgb, var(--fill) 10%, transparent); }
   .bar button { display: grid; place-items: center; width: 31px; height: 30px; color: var(--soft); }
   .image { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; flex: 1; padding-top: 6px; }
@@ -154,5 +178,5 @@
   .image label { display: flex; align-items: center; gap: 6px; font-size: 12px; }
   .image p { margin: 0; padding: 0 16px; font-size: 11px; text-align: center; color: var(--soft); }
   .image .failed { color: light-dark(#ff3b30, #ff453a); }
-  @media (prefers-reduced-motion: reduce) { .popover { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .popover, .tones { animation: none; } }
 </style>

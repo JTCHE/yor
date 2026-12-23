@@ -55,10 +55,10 @@ describe("Settings ▸ Design", () => {
     expect(document.querySelector("main")!.classList.contains("fills")).toBe(true);
   });
   it("lights the open tab, in the space's own light", () => {
-    const lit = (fill: string) => ({ fill, top: "#fff", bottom: "#000", glow: "#0003", blur: 30, drop: 0.5 });
+    const lit = (top: string) => ({ top, bottom: "#000", glow: "#0003", blur: 30, drop: 0.5 });
     look({ glow: { light: lit("#ffffffb3"), dark: lit("#12121280") } });
     const section = document.querySelector<HTMLElement>("section.glows")!, dark = w.now.spaces.find((s) => s.id === w.now.focusedSpace)!.palette.dark;
-    expect(section.style.getPropertyValue("--openTab")).toBe(dark ? "#12121280" : "#ffffffb3");
+    expect(section.style.getPropertyValue("--litTop")).toBe(dark ? "#12121280" : "#ffffffb3");
     expect(section.style.getPropertyValue("--lit")).toBe("0 0.5px 30px #0003");
     expect(section.querySelectorAll(".row.selected > .lit").length).toBe(1);
   });
@@ -166,6 +166,25 @@ describe("Settings ▸ Design", () => {
     as({});
     expect(icon().classList.contains("folder")).toBe(true);
   });
+  it("offers a folder emoji with More folder icons, and its place", () => {
+    const [folder] = w.now.spaces[0]!.pinned.filter((r) => r.folder);
+    const as = (look: object) => w.retell((s) => ({ ...s, spaces: s.spaces.map((sp) => ({ ...sp, pinned: sp.pinned.map((r) => (r.id === folder!.id ? { ...r, look } : r)) })) }) as ShellState);
+    as({});
+    w.menu(w.row(folder!.title));
+    w.choose("Change Icon…");
+    expect([!!document.querySelector(".popover .look"), !!document.querySelector(".popover .tabs")]).toEqual([false, false]);
+    document.querySelector(".popover")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); flushSync();
+    as({ replaces: false });
+    w.menu(w.row(folder!.title));
+    w.choose("Change Icon…");
+    const picker = document.querySelector(".popover.group")!, place = () => [...picker.querySelectorAll<HTMLElement>(".look [role=radio]")];
+    expect([...picker.querySelectorAll(".top [role=radio]")].map((b) => b.textContent)).toEqual(["Emoji", "Icon"]);
+    expect(place().map((b) => [b.textContent, b.getAttribute("aria-checked")])).toEqual([["Inside Folder", "true"], ["Replace Folder", "false"]]);
+    place()[1]!.click(); flushSync();
+    expect([w.last("tintIcon"), !!document.querySelector(".popover")]).toEqual([{ do: "tintIcon", id: folder!.id, on: true }, true]);
+    picker.querySelector<HTMLElement>("[data-emoji]")!.click(); flushSync();
+    expect(w.last("setIcon")).toEqual({ do: "setIcon", id: folder!.id, title: `emoji:${picker.querySelector("[data-emoji]")!.getAttribute("data-emoji")}` });
+  });
   it("has the page's profile in a Little Window's address, and its menu", () => {
     const little = { id: "P", url: "http://a.test/", card: false, host: "a.test", insecure: true, space: "Space", chevron: false, tones: { light: false }, extensions: [], extensionsOpen: false };
     const tell = w.retell((s) => ({ ...s, little }) as unknown as ShellState);
@@ -222,6 +241,54 @@ describe("Settings ▸ Design", () => {
     expect(document.querySelectorAll("aside .ringed").length).toBe(1);
     tell({ ...w.now, switcherRing: undefined });
     expect(document.querySelectorAll("aside .ringed").length).toBe(0);
+  });
+  it("Edit Ad Block Filters… opens the person's own filters, which Done keeps and Cancel drops", () => {
+    w.tell({ do: "openSettings", title: "privacy" });
+    w.tell({ do: "setSetting", title: "blockLists", url: "" });
+    const lists = w.now.settings!.blockLists!, edited = (edits: number) => ({ ...w.now, settings: { ...w.now.settings!, blockLists: { ...lists, personal: "||ads.example^\n", edits } } }) as ShellState;
+    const tell = w.retell(() => edited(1)), box = () => document.querySelector<HTMLTextAreaElement>("[aria-label='Custom filters']")!;
+    const type = () => { box().value = "||ads.example^\n||more.example^"; box().dispatchEvent(new Event("input", { bubbles: true })); flushSync(); };
+    const push = (title: string) => { [...document.querySelectorAll<HTMLElement>("[aria-label='Block lists'] button")].find((b) => b.textContent === title)!.click(); flushSync(); };
+    expect(box().value).toBe("||ads.example^\n");
+    type();
+    push("Cancel");
+    expect([box(), w.last("blockLists")]).toEqual([null, undefined]);
+    tell(edited(2));
+    type();
+    push("Done");
+    expect(w.sent.slice(-2)).toEqual([{ do: "blockLists", title: "personal", url: "||ads.example^\n||more.example^" }, { do: "blockLists", title: "close" }]);
+  });
+  it("Settings lists the pinned tabs that can have keys, and says why some weren't taken", () => {
+    w.tell({ do: "openSettings", title: "shortcuts" });
+    const pin = { id: "pinnedTab:A", name: "Mail", detail: "Home · mail.example", keys: ["Ctrl+Alt+M"], gone: false }, gone = { id: "pinnedTab:B", name: "Unavailable Tab", detail: "", keys: ["Ctrl+Alt+N"], gone: true };
+    const settings = (more: object = {}) => ({ ...w.now.settings!, pinShortcuts: { groups: [{ title: "Favorites", rows: [pin] }, { title: "Unavailable Tabs", rows: [gone] }], current: pin.id }, ...more });
+    const tell = w.retell((s) => ({ ...s, settings: settings() }) as ShellState);
+    const radio = (n: number) => { document.querySelectorAll<HTMLElement>("[aria-label='Shortcut Type'] button")[n]!.click(); flushSync(); };
+    const names = () => [...document.querySelectorAll(".list .command")].map((e) => e.textContent), detail = () => document.querySelector(".detail")!.textContent!;
+    expect(names()).not.toContain("MailHome · mail.example");
+    radio(1);
+    expect(names()).toEqual(["MailHome · mail.example", "Unavailable Tab"]);
+    expect(detail()).toContain("Jump to this tab from any space.");
+    expect([...document.querySelectorAll<HTMLButtonElement>(".chip")].map((c) => c.disabled)).toEqual([false, true]);
+    const chip = document.querySelector<HTMLElement>(".chip")!;
+    chip.click();
+    flushSync();
+    w.key("t", 84, { ctrlKey: true }, chip);
+    expect(w.last("setShortcut")).toEqual({ do: "setShortcut", title: pin.id, n: 84, x: 1 });
+    tell({ ...w.now, settings: settings({ shortcutNote: { id: pin.id, text: "“New Tab…” already uses this shortcut." } }) } as ShellState);
+    expect(document.querySelector(".detail [role=alert]")!.textContent).toContain("already uses");
+    const search = document.querySelector<HTMLInputElement>(".list input")!;
+    search.value = "unavail";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    flushSync();
+    expect(names()).toEqual(["Unavailable Tab"]);
+    document.querySelectorAll<HTMLElement>(".list .command")[0]!.click();
+    flushSync();
+    expect([detail().includes("inactive"), document.querySelector(".detail [role=alert]")]).toEqual([true, null]);
+    [...document.querySelectorAll<HTMLElement>(".detail button")].find((b) => b.textContent === "Remove Shortcut")!.click();
+    expect(w.last("resetShortcut")).toEqual({ do: "resetShortcut", title: gone.id });
+    radio(0);
+    expect(names()).not.toContain("Unavailable Tab");
   });
   it("draws a site's search in its colour", () => {
     window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList;

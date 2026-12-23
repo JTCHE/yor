@@ -7,6 +7,7 @@ export const hand = $state<{ picks: string[]; canSplit: boolean; cards: boolean;
 
 export function clickTab(e: MouseEvent, row: Row, open: boolean, send: Send): void {
   if (e.ctrlKey || e.shiftKey) return send({ do: "picks", id: row.id, title: "pick", on: e.shiftKey });
+  if (row.opensInToday && !e.altKey) return send({ do: "selectTab", id: row.id, title: "row" });
   if (e.detail === 2) return send({ do: "act", id: row.id, title: "rename" });
   if (e.altKey && !open && hand.canSplit) return send({ do: "act", id: row.id, title: "openInSplit" });
   send({ do: "selectTab", id: row.id });

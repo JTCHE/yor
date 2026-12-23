@@ -22,8 +22,16 @@ enum Wallpaper {
         switch DesktopWallpaper.source(desktop: env["XDG_CURRENT_DESKTOP"] ?? "") {
         case .plasma: return read("plasma-org.kde.plasma.desktop-appletsrc").flatMap(DesktopWallpaper.plasma).flatMap { whole($0, dark: dark, screen) }
         case .xfce: return read("xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml").flatMap(DesktopWallpaper.xfce)
-        case .settings(let schema, let darkKey):
-            return (dark ? darkKey.flatMap { ask(schema, $0) } : nil) ?? ask(schema, "picture-uri")
+        case .lxqt: return read("pcmanfm-qt/lxqt/settings.conf").flatMap(DesktopWallpaper.pcmanfm)
+        case .lxde: return read("pcmanfm/LXDE/desktop-items-0.conf").flatMap(DesktopWallpaper.pcmanfm)
+        // Each screen's own, once they differ.
+        case .cosmic:
+            let folder = "cosmic/com.system76.CosmicBackground/v1/"
+            return read(folder + "same-on-all")?.contains("false") == true ? nil : read(folder + "all").flatMap(DesktopWallpaper.cosmic)
+        case .settings(let schema, let key, let darkKey):
+            // A plain colour keeps the last picture's name.
+            guard !(ask(schema, "picture-options") ?? "").contains("none") else { return nil }
+            return (dark ? darkKey.flatMap { ask(schema, $0) } : nil).flatMap(DesktopWallpaper.path) ?? ask(schema, key).flatMap(DesktopWallpaper.path)
         case nil: return nil
         }
     }
@@ -48,7 +56,7 @@ enum Wallpaper {
         guard (try? run.run()) != nil else { return nil }
         let data = out.fileHandleForReading.readDataToEndOfFile()
         run.waitUntilExit()
-        return run.terminationStatus == 0 ? DesktopWallpaper.path(String(decoding: data, as: UTF8.self)) : nil
+        return run.terminationStatus == 0 ? String(decoding: data, as: UTF8.self) : nil
     }
     #else
     private static func path(dark: Bool, screen: CGSize) -> String? { ProcessInfo.processInfo.environment["APPDATA"].map(DesktopWallpaper.windows) }

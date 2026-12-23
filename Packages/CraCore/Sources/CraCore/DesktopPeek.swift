@@ -26,6 +26,8 @@ public struct DesktopPeeks: Equatable, Sendable {
         public var title = ""
         /// Shift+Ctrl+T brought it back: it grows from the pointer.
         public var reopened: Bool
+        /// A page of the Library's archive: only Close and Expand are beside it, and it goes to the space on screen.
+        public var fromLibrary = false
         public fileprivate(set) var phase = Phase.finding
         /// Where it grew from; nil for the whole area.
         public fileprivate(set) var origin: CGRect?

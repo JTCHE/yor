@@ -6,13 +6,15 @@ import { go, page, pages, picture, quit, sleep, start, test, until } from "./bro
 
 pages["/one"] = `<title>One</title><style>body{margin:0;background:#ffe9c4!important}</style><h1>One</h1>`;
 const run = (program, ...args) => execFileSync(program, args, { encoding: "utf8" });
+/** The desktop in one colour. */
+const paint = (colour) => run("python3", fileURLToPath(new URL("ground.py", import.meta.url)), colour);
 const BLUR = "_KDE_NET_WM_BLUR_BEHIND_REGION";
 const near = (a, b, by) => a.every((v, i) => Math.abs(v - b[i]) <= by);
 
 test("glass_test", async () => {
   const composer = spawn("xcompmgr", ["-n"], { stdio: "inherit" });
   try {
-    run("xsetroot", "-solid", "#ff0000");
+    paint("ff0000");
     await sleep(500);
     const ui = await start("--window-size=1000,700", "--window-position=100,50");
     await ui.key("t", 84, { ctrl: true });
@@ -28,7 +30,7 @@ test("glass_test", async () => {
     /** What each shows over red, then over blue. */
     const over = async () => {
       const seen = [];
-      for (const colour of ["#ff0000", "#0000ff"]) { run("xsetroot", "-solid", colour); await sleep(400); seen.push(see()); }
+      for (const colour of ["ff0000", "0000ff"]) { paint(colour); await sleep(400); seen.push(see()); }
       return seen;
     };
     const window = () => run("xprop", "-root", "_NET_ACTIVE_WINDOW").match(/0x[0-9a-f]+/)[0];

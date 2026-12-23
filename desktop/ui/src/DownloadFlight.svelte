@@ -7,17 +7,18 @@
   import type { DownloadFlight } from "./host";
   import { moves } from "./motion";
 
-  let { flight, cover }: { flight: DownloadFlight; cover: (...moves: unknown[]) => Attachment<HTMLElement> } = $props();
+  let { flight, cover, to, size, landed }: { flight: DownloadFlight; cover: (...moves: unknown[]) => Attachment<HTMLElement>; /** In the Library button's place, and its diameter there. */ to?: { x: number; y: number }; size?: number; landed?: () => void } = $props();
   let node = $state<HTMLElement>();
   let flies = $state(moves());
   onMount(() => {
-    const bin = document.querySelector("[data-library]")?.getBoundingClientRect();
-    if (!flies || !bin || !node) { flies = false; return; }
-    const path = thrown(flight, { x: bin.x + bin.width / 2, y: bin.y + bin.height / 2 }), from = performance.now();
+    const bin = to ? undefined : document.querySelector("[data-library]")?.getBoundingClientRect();
+    const at = to ?? (bin && { x: bin.x + bin.width / 2, y: bin.y + bin.height / 2 });
+    if (!flies || !at || !node) { flies = false; landed?.(); return; }
+    const path = thrown(flight, at, size), from = performance.now();
     let frame = 0;
     const step = () => {
       const p = (performance.now() - from) / 1000 / path.duration;
-      if (p >= 1 || !node) { flies = false; return; }
+      if (p >= 1 || !node) { flies = false; landed?.(); return; }
       const it = path.at(p);
       node.style.opacity = `${it.opacity}`;
       node.style.transform = `translate(${it.x - look.top / 2}px, ${it.y - look.top / 2}px) scale(${it.size / look.top}) rotate(${it.turn}deg)`;

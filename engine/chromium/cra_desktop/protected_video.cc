@@ -13,6 +13,7 @@
 #include "base/version.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/common/media/cdm_registration.h"
 #include "components/component_updater/component_updater_service.h"
 #include "cra_desktop/shell_library.h"
 
@@ -43,7 +44,8 @@ void Look(std::optional<base::TimeTicks> asked) {
   const std::optional<bool> installed = Installed(updater);
   if (installed.value_or(false)) {
 #if BUILDFLAG(IS_LINUX)
-    if (asked) {
+    // Come since the start, now or in an earlier run whose notice went unseen: this one plays nothing protected.
+    if (!g_cra_found_cdm) {
       ShellLibrary::Get().Send("", R"({"do":"videosReady"})");
     }
 #endif

@@ -9,7 +9,7 @@ CHROMIUM_TAG="${CHROMIUM_TAG:-159.0.8154.113}"
 cd "$REPO"
 id() {
   local sum
-  sum="$(git ls-files -z engine/chromium/cra_desktop engine/chromium/apply-desktop.py engine/chromium/boost_tint.py engine/chromium/glass_edits.py engine/chromium/mac_patches.py engine/chromium/page_edits.py engine/chromium/webext_edits.py engine/chromium/sovereign_edits.py engine/chromium/yor_name.py engine/chromium/rebrand_strings.py engine/chromium/hooks/yor_data_folder.h engine/chromium/hooks/cra_engine_hooks.h $(python3 -I engine/chromium/mac_patches.py) engine/chromium/windows_icon.py Sources/CraEngine/CraContentBlocker.h Sources/CraEngine/CraSafeBrowsingUpdate.h engine/chromium/branding desktop/include | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum)"
+  sum="$(git ls-files -z engine/chromium/cra_desktop engine/chromium/apply-desktop.py engine/chromium/boost_tint.py engine/chromium/glass_edits.py engine/chromium/mac_patches.py engine/chromium/page_edits.py engine/chromium/webext_edits.py engine/chromium/yor_name.py engine/chromium/rebrand_strings.py engine/chromium/hooks/yor_data_folder.h engine/chromium/hooks/cra_engine_hooks.h $(python3 -I engine/chromium/mac_patches.py) engine/chromium/windows_icon.py Sources/CraEngine/CraContentBlocker.h Sources/CraEngine/CraSafeBrowsingUpdate.h engine/chromium/branding desktop/include | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum)"
   echo "$CHROMIUM_TAG-${sum:0:12}"
 }
 platform() { case "${1:-}" in linux|windows) ;; *) echo "linux or windows?" >&2; exit 2 ;; esac; }

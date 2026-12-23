@@ -116,6 +116,7 @@ extension Shell {
         case "editPinned": return editPinnedURL(id)
         case "separateFavorite": return separateFavorite(id)
         case "removeFavorite" where store.isFavorite(id): store.removeFavorite(id)
+        case "separatePinned": return separatePinned(id)
         case "backToPinned" where item.tab != nil:
             store.selectTab(id)
             reset(id)
@@ -161,6 +162,9 @@ extension Shell {
         switch name {
         case "share": share(FolderShareLink.url(for: FolderShareLink.folder(group) { store.children(of: $0) }), kind: TabGroupEdits.containerName(cards: cards))
         case "pinGroup": if pinned { store.unpinGroup(id) } else { store.pinGroup(id) }
+        case "openAll":
+            guard !PinnedTabOpening.folderTabs(id, item: { store.item($0) }).isEmpty else { return false }
+            store.openPinnedFolderInToday(id, window: window)
         case "newTabInGroup": openBar(.newTab, group: id)
         case "newGroupInside":
             guard let made = store.newGroup(inside: id) else { return false }
@@ -204,6 +208,15 @@ extension Shell {
         return true
     }
 
+    /// MainWindowController.separatePinnedTab: the page it is on in a new tab of Today, and it goes back to its own, open.
+    private func separatePinned(_ id: UUID) -> Bool {
+        guard let tab = store.item(id)?.tab, store.isPinned(id), tab.liveItemURL == nil, tab.url != tab.savedURL else { return false }
+        _ = store.createTab(url: tab.url, title: tab.savedTitle, in: store.spaceID(ofItem: id), select: false, index: 0, window: window)
+        reset(id)
+        store.selectTab(id)
+        return true
+    }
+
     /// MainWindowController.separateFavorite: its page in a new tab of Today, and it stays, open.
     private func separateFavorite(_ id: UUID) -> Bool {
         guard let tab = store.item(id)?.tab, store.isFavorite(id) else { return false }
@@ -225,16 +238,18 @@ extension Shell {
         }
     }
 
-    /// AppDelegate.undoClosedTab: the last group made, tidying or favorite taken off, else the tab closed last. The page has it
+    /// AppDelegate.undoClosedTab: the last group made, tidying, empty space deleted or favorite taken off, else the tab closed last. The page has it
     /// first, and keeps it where there is text (CraView::OnKey).
     func undoes(_ press: DesktopKeys.Press, phase: KeyPhase) -> Bool {
         guard phase == .afterPage || phase == .interface, press == DesktopKeys.Press(key: "z", ctrl: true),
               little == nil, !isOnboarding, asking == nil else { return false }
         if undoesInEasel() { return true }
-        if undoNewGroup() || store.undoTidy() || !incognito && store.undoRemoveFavorite(in: window, peek: closedPeek) { return true }
+        if undoNewGroup() || store.undoTidy() || undoDeleteSpace() || !incognito && store.undoRemoveFavorite(in: window, peek: closedPeek) { return true }
         store.recordCommandUse("reopenClosedTab")
         return reopenClosed(undo: true)
     }
+
+    private func undoDeleteSpace() -> Bool { !store.isStandalone(window: window) && store.undoDeleteSpace(in: window, peek: closedPeek) }
 
     private func undoNewGroup() -> Bool {
         let group = store.groupToUndo
@@ -300,8 +315,10 @@ extension Shell {
 
     /// The rows of its menu that can't act (SidebarMenus' `enabled`).
     func dimmed(_ item: SidebarItem) -> [String]? {
-        guard item.isFolder, store.settings.folderCards, !item.isLiveFolder else { return nil }
+        guard item.isFolder, !item.isLiveFolder else { return nil }
         var off: [String] = []
+        if store.isPinned(item.id), PinnedTabOpening.folderTabs(item.id, item: { store.item($0) }).isEmpty { off.append("openAll") }
+        guard store.settings.folderCards else { return off.isEmpty ? nil : off }
         if store.isPinned(item.id) ? !TabGroupEdits.canUnpin(item.id, item: { store.item($0) }) : store.isBlank(space: store.spaceID(ofItem: item.id)) { off.append("pinGroup") }
         if store.newGroupPlace(inside: item.id) == nil { off.append("newGroupInside") }
         return off.isEmpty ? nil : off

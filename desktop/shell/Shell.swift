@@ -17,6 +17,8 @@ struct ShellCommand: Decodable {
         /// The card beside a favorite or a pinned tab, and a meeting's (Shell+SitePreviews.swift); from the engine: its hidden pages.
         case sitePreview, meeting, hiddenPage
         case quit
+        /// The "⋯" menu's own rows (`title`): About, and the Edit menu's.
+        case menuAct
         /// The interface wants the translations (l10n.ts).
         case texts
         /// Space `id` searches with the engine whose keyword is `title`; none: the usual one (Shell+SpaceMenu.swift).
@@ -37,7 +39,7 @@ struct ShellCommand: Decodable {
         /// A row's menu, by `title` (Shell+Menu.swift).
         case act
         /// The command bar (Shell+Bar.swift).
-        case barQuery, barMove, barHover, barScrolled, barPick, barReturn, barTab, barLeaveScope, barEscape, barDelete, barClose
+        case barQuery, barMove, barHover, barScrolled, barPick, barReturn, barTab, barLeaveScope, barEscape, barDelete, barClose, barNotice
         /// Edit Theme Color… (Shell+Theme.swift): `theme` does `title` to the open editor.
         case openTheme, closeTheme, theme
         /// From the engine: what it found for searchHistory (Shell+History.swift).
@@ -102,7 +104,7 @@ struct ShellCommand: Decodable {
         case engineVersion
         /// Shell+Commands.swift. From the engine: the window is there, `on` when one can stay over others, and the clipboard's `text`, `on` with the
         /// keys in a field. Then Essential Keyboard Shortcuts' window, closed or with `title` "all".
-        case windowMade, clipboard, essentials, address
+        case windowMade, clipboard, newTabPaste, essentials, address
         /// Shell+Routes.swift.
         case routes, quickActions
         /// Shell+AppIcon.swift.
@@ -168,6 +170,8 @@ struct ShellCommand: Decodable {
         case capture, portrait, captured, captureDrawn, captureKept, captureImage, share
         /// From the engine (Shell+Sleep.swift): how short of memory the computer is, and the sites Chrome keeps active.
         case memory, keepsActive
+        /// The pointer is `on` the toast, or left it.
+        case toastHeld
         /// Shell+Agents.swift: `title` pressed on an agent's pill, card or banner, or in its settings. From the engine: what a page an
         /// agent drives says.
         case agents, agentPage
@@ -254,6 +258,10 @@ struct ShellState: Encodable {
         var container: DesktopContainers.Entry?
         /// A pinned tab away from its pinned page; not a live folder's, whose page is its item's.
         var away = false
+        /// Where it goes back to.
+        var home: String?
+        /// A plain click opens its saved page in Today (PinnedTabOpening): never a second one to rename it, nor its icon back to its page.
+        var opensInToday: Bool?
         /// Its own name, not its page's.
         var renamed: Bool?
         /// A live folder; or on a tab of one, its plugin, whose icon it shows, and the line under its title.
@@ -305,6 +313,8 @@ struct ShellState: Encodable {
             var logo: Logo?
             /// Change Icon… is a tab's there: "logo", "folder", or "picked".
             var picks: String?
+            /// More folder icons: Change Icon… has emoji, and whether the icon takes the folder's place.
+            var replaces: Bool?
         }
         struct Logo: Encodable {
             /// The tab whose icon it is; nil for an empty group's slot, and for a picked one.
@@ -333,6 +343,10 @@ struct ShellState: Encodable {
         var updates: Bool?
         /// Its Save button puts this picture in a file.
         var saves: Int?
+        /// The shortcut in its text, drawn as a key.
+        var keys: String?
+        /// A Show button goes to `tab`, instead of a click anywhere.
+        var show: Bool?
     }
     struct SpaceRow: Encodable {
         var id: UUID
@@ -352,6 +366,8 @@ struct ShellState: Encodable {
         var pinnedList: UUID
         var todayList: UUID
         var favorites: [Row]
+        /// "Drag to add Favorites" stands where they go, until it is closed (FavoritesEmptyCardDrop).
+        var favoritesCard: Bool?
         var pinned: [Row]
         var today: [Row]
         /// Live Folders ▸ in its menu.
@@ -360,6 +376,8 @@ struct ShellState: Encodable {
         var menu: SpaceMenuState?
         var containers: DesktopContainers.Menu?
         var headerHidden: Bool?
+        /// Its pinned tabs are folded under its name.
+        var folded: Bool?
         var places: [SpaceMenuState.Place] = []
     }
     var window: UUID
@@ -411,6 +429,8 @@ struct ShellState: Encodable {
     var panes: PanesState?
     /// With no tab there is no page's bar: the pinned extensions, for the window's top.
     var loosePins: [DesktopExtensions.Tile]?
+    /// Toolbar Icons ▸, for the extensions that don't show their own.
+    var extensionIcons: [String: ExtensionIconLook]?
     var library: LibraryState?
     /// The Peek on screen, and every one the window keeps the page of.
     var peek: PeekState?
@@ -443,10 +463,15 @@ struct ShellState: Encodable {
     var hidesDock: Bool?
     /// Folders are cards, and called groups.
     var cards: Bool?
+    /// The open tab's split takes no more pages.
+    var splitFull: Bool?
     /// Where a Blank Window's tabs can move.
     var moveTo: [SpaceMenuState.Target]?
     /// The + New Tab row is under the tabs.
     var newTabBelow: Bool?
+    /// Ctrl is held over the New Tab row: "Paste and Go", and the text.
+    var newTabPaste: NewTabPaste?
+    struct NewTabPaste: Encodable { var title: String; var text: String }
     /// Settings ▸ Design, where it isn't Arc's.
     var look: DesktopAppearance?
     /// Settings ▸ Favorites per row, past Arc's four, and Stretch the last row of favorites.
@@ -511,7 +536,7 @@ struct ShellState: Encodable {
 
 /// Something for the engine to do now, told as {"run": …}: never part of the state, which can be told twice.
 struct EngineOrder: Encodable {
-    struct Run: Encodable { var `do`: String; var id: UUID?; var text: String?; var title: String?; var n: Int?; var profile: String? }
+    struct Run: Encodable { var `do`: String; var id: UUID?; var text: String?; var title: String?; var n: Int?; var profile: String?; var json: String? }
     var run: Run
 }
 
@@ -519,14 +544,16 @@ struct EngineOrder: Encodable {
 @MainActor
 @Observable
 final class Shell {
-    /// How long a toast stays.
-    static let toastTime: TimeInterval = 2.5
-    /// One with a button (ShinyToast.visibleFor).
-    static let buttonToastTime: TimeInterval = 4.85
+    /// How long a toast stays (ShinyToast.visibleFor).
+    static let toastTime: TimeInterval = 4.85
+    /// One about nothing the person did just now, which they may not be looking at.
+    static let newsToastTime: TimeInterval = 15
 
     @ObservationIgnored let shared: Shared
     @ObservationIgnored let window: UUID
     @ObservationIgnored let commandBar: CommandBarController
+    /// What the window showed under its open bar when it was last told, and which opening that was (settleBar).
+    @ObservationIgnored var underBar: (shown: CommandBarClosing.Shown, opening: Int)?
     @ObservationIgnored var useBoth = UseBothPresses()
     /// Where it is, from the screen's top left, and the room on its screen.
     @ObservationIgnored var frame: CGRect?
@@ -538,11 +565,16 @@ final class Shell {
     var hand = SidebarHand()
     var settingsPage: DesktopSettings.Page?
     var settingsQuery = ""
+    /// Settings ▸ Shortcuts: why the last keys recorded weren't taken.
+    var shortcutNote: SettingsState.ShortcutNote?
     var settingsLit: SettingsState.Lit?
     /// The one on the right of Settings ▸ Profiles; nil: Default.
     var settingsProfile: UUID?
     var syncNotice: String?
     var showsBlockLists = false
+    /// Which time My filters was asked for with its editor open, on the sheet that is up.
+    var filterEdit: Int?
+    var filterEdits = 0
     var showsKeepActive: DesktopKeepActive.List?
     /// Two fingers over the page around a Peek.
     var peekSwipe = PeekSwipe()
@@ -616,6 +648,8 @@ final class Shell {
     var downloadsMoment = DownloadsMoment()
     var capture: DesktopCapture?
     var captureEditor: CaptureEditor?
+    /// The capture's file in Library ▸ Media, once Save to Library has put it there.
+    var capturedFile: URL?
     /// The window is out of sight.
     var covered = false
     /// How many captures were heard.
@@ -646,6 +680,10 @@ final class Shell {
     /// The closing Peek whose back and forward list was asked for, and when it closed.
     @ObservationIgnored var peekLeft: (id: UUID, at: Date)?
     var extensions = DesktopExtensions()
+    /// Shell+Commands.
+    @ObservationIgnored var clipboardUses: [ClipboardUse] = []
+    @ObservationIgnored var peeksClipboard = false
+    var newTabPaste: ShellState.NewTabPaste?
     var siteControls = false { didSet { if !siteControls { developerExtensions = false } } }
     /// It is the developer bar's list of extensions that is open.
     var developerExtensions = false
@@ -686,6 +724,8 @@ final class Shell {
     var enginesTaken = 0
     var reveals = 0
     var toastText: ShellState.Toast?
+    @ObservationIgnored var toastHide: Task<Void, Never>?
+    @ObservationIgnored var toastStays = Shell.toastTime
     @ObservationIgnored private var toasts = 0
     /// This window shows what another has open.
     var panel: PanelWindow?
@@ -703,6 +743,12 @@ final class Shell {
     @ObservationIgnored var littleMade: CGSize?
     /// It has been the window in use.
     @ObservationIgnored var littleSeen = false
+    /// On a desktop that lays windows out itself (Tiling.swift): the part of the screen it was put in, where and when. Which came
+    /// first: a number.
+    @ObservationIgnored var tiledIn: CGRect?
+    @ObservationIgnored var tiledAt: CGRect?
+    @ObservationIgnored var tiledSince = Date.distantFuture
+    @ObservationIgnored var littleOrder = 0
 
     init(_ shared: Shared, window: UUID, little start: Shared.LittleStart? = nil) {
         (little, littlePage, littleMade) = (start?.little, start?.page, start?.place.size)
@@ -713,6 +759,7 @@ final class Shell {
         commandBar = CommandBarController(engine: shared.suggestions, store: shared.store)
         // Another window has what was just pinned; the file, a moment later.
         extensions = DesktopExtensions(pins: shared.windows.values.first?.extensions.pins ?? shared.pinsFile.load(or: { .init() }))
+        extensions.icons = shared.windows.values.first?.extensions.icons ?? shared.extensionIconsFile.load(or: { [:] })
         makeBar()
     }
 
@@ -764,13 +811,21 @@ final class Shell {
         return NewWindowPlacement.of(source: frame.map(up), sourceFullScreen: false, screen: screen.map(up), defaultSize: .zero).frame.map(up)
     }
 
-    func toast(_ text: String, shows tab: UUID? = nil, updates: Bool = false, saves: Int? = nil) {
+    func toast(_ text: String, shows tab: UUID? = nil, updates: Bool = false, saves: Int? = nil, keys: String? = nil, button: Bool = false, stays: TimeInterval = Shell.toastTime) {
         toasts += 1
-        let n = toasts
-        toastText = .init(n: n, text: text, tab: tab, updates: updates ? true : nil, saves: saves)
-        Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(saves == nil ? Self.toastTime : Self.buttonToastTime))
-            if self?.toastText?.n == n { self?.toastText = nil }
+        toastStays = stays
+        toastText = .init(n: toasts, text: text, tab: tab, updates: updates ? true : nil, saves: saves, keys: keys, show: button && tab != nil ? true : nil)
+        hideToast()
+    }
+
+    /// Its time starts, again when the pointer leaves it; `held`: the pointer is on it (ShinyToast.hovered).
+    func hideToast(held: Bool = false) {
+        toastHide?.cancel()
+        toastHide = nil
+        guard !held, toastText != nil else { return }
+        toastHide = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(self?.toastStays ?? Self.toastTime))
+            if !Task.isCancelled { self?.toastText = nil }
         }
     }
 
@@ -792,15 +847,15 @@ final class Shell {
                                 selectedTab: store.selectedTabID(in: space.id),
                                 favoritesList: space.favoritesContainerID, pinnedList: space.pinnedContainerID,
                                 todayList: space.todayContainerID,
-                                favorites: rows(space.favoritesContainerID), pinned: rows(space.pinnedContainerID),
-                                today: rows(space.todayContainerID), liveFolders: liveFolderKinds(in: space.id), menu: menu(of: space), containers: containerMenu(of: space), headerHidden: store.hidesSpaceHeader(space.id) ? true : nil, places: places(in: space))
+                                favorites: rows(space.favoritesContainerID), favoritesCard: favoritesCard(space), pinned: rows(space.pinnedContainerID),
+                                today: rows(space.todayContainerID), liveFolders: liveFolderKinds(in: space.id), menu: menu(of: space), containers: containerMenu(of: space), headerHidden: store.hidesSpaceHeader(space.id) ? true : nil, folded: store.isPinnedCollapsed(space.id) && !store.children(of: space.pinnedContainerID).isEmpty ? true : nil, places: places(in: space))
         }, pluginIcons: pluginIcons, sidebar: sidebarVisible || library.page != nil, sidebarWidth: sidebarWidth, floating: floatingState, tracks: floating.tracks || floatBar != nil, floatBar: floatBar, ring: ringState, folderPreview: folderPreviewState, folderPreviews: store.settings.folderPreviews ? true : nil, sitePreview: sitePreviewState, meeting: meetingState, switcherRing: switcherRing, reveals: reveals,
            bar: barState, toast: elsewhere ? nil : toastText,
            renaming: renaming.flatMap { store.item($0) == nil && store.space($0) == nil ? nil : $0 }, makingSpace: makingSpace, switcher: switcherState, settings: showsSheets ? settingsState : nil,
            theme: themeEditor.map { DesktopThemeEditorLook($0.editor, systemDark: shownDark) }, forcedDark: forcedDark, permission: permissionState, downloads: downloadsState, siteControls: siteControlsState, developerExtensions: developerExtensionsState, notifyMe: notifyMeState, translate: translateState, watches: store.settings.notifyMe && !incognito ? true : nil,
-           panes: panesState, loosePins: loosePins, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url, profile: profileFolder(of: $0.source)) } + littleLeaving, importing: showsSheets ? importFlow?.state(systemDark: systemDark) : nil, dialog: elsewhere ? nil : asking.map { $0.dialog.look(held: $0.held) }, profiles: profileRows, profileDialog: elsewhere ? nil : profileDialogState, pops: pops, home: homeState, easels: easelStates, easelShrink: store.activeWindowID == window ? shared.easelShrink : nil, slide: slide, boost: boostState, boosted: isBoosted ? true : nil, page: pageExtras, back: goesBack(shownPage, nav), forward: nav.forward, loading: nav.loading,
-           hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, moveTo: moveTargets,
-           newTabBelow: store.settings.newTabButtonAtTop ? nil : true, look: appearance, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
+           panes: panesState, loosePins: loosePins, extensionIcons: extensionIcons, library: libraryState, peek: peekState, peeks: peeks.all.map { .init(id: $0.id, url: $0.url, profile: profileFolder(of: $0.source)) } + littleLeaving, importing: showsSheets ? importFlow?.state(systemDark: systemDark) : nil, dialog: elsewhere ? nil : asking.map { $0.dialog.look(held: $0.held) }, profiles: profileRows, profileDialog: elsewhere ? nil : profileDialogState, pops: pops, home: homeState, easels: easelStates, easelShrink: store.activeWindowID == window ? shared.easelShrink : nil, slide: slide, boost: boostState, boosted: isBoosted ? true : nil, page: pageExtras, back: goesBack(shownPage, nav), forward: nav.forward, loading: nav.loading,
+           hidesDock: store.hidesSpaceIcons(store.focusedSpaceID) ? true : nil, cards: store.settings.folderCards ? true : nil, splitFull: store.selectedTabID.map { store.paneTabIDs(for: $0).count >= store.splitPaneLimit } == true ? true : nil, moveTo: moveTargets,
+           newTabBelow: store.settings.newTabButtonAtTop ? nil : true, newTabPaste: newTabPaste, look: appearance, favoritesPerRow: store.settings.favoritesPerRow > FavoritesLayout.arcPerRow ? store.settings.favoritesPerRow : nil,
             stretchesFavorites: store.settings.stretchLastFavoritesRow ? true : nil, swipeOff: store.settings.swipeBetweenSpaces ? nil : true, tabCards: store.settings.tabHoverCard ? true : nil, tipKeys: tipKeys, tip: tip, picks: picksState, extensionLook: DesktopExtensionLook(store.settings, offset: shared.extensionLook.offset ?? .init()), sidePanel: sidePanel, sidePanels: sidePanelPages, groups: groupsState, player: playerState, fullScreen: store.window(window).fullScreen ? true : nil, addressInBar: top.address ? nil : true, navigationInBar: top.navigation ? nil : true, refreshMenu: top.refreshMenu ? true : nil,
            appMenu: appMenu, reloadMenu: reloadMenu, editAddress: editAddress, update: updateWindow, updateCard: incognito ? nil : shared.updates.banner, essentials: essentials, capture: captureState, shutter: shutters == 0 ? nil : shutters, portrait: portraitState, shares: sharesState, shareCra: elsewhere ? nil : shareCraState, launches: launches ? true : nil, loadingSince: store.selectedTabID.flatMap { pageNavs[$0]?.since }, loadingStill: LoadingIndicator.animates(isKey: false, isMain: inFront, powerSaving: shared.savesPower) ? nil : true, agents: agents.pills.state, headers: headerBanners, icons: shared.icons.turns)
     }
@@ -814,6 +869,11 @@ final class Shell {
                   favorites: [], pinned: [], today: []),
         ], sidebar: false, sidebarWidth: 0, tracks: floatBar != nil, floatBar: floatBar, reveals: 0, bar: barState, toast: toastText, makingSpace: false, forcedDark: forcedDark, permission: permissionState,
            downloads: .init(), translate: translateState, peeks: littlePages, little: little, dialog: asking.map { $0.dialog.look(held: $0.held) }, pops: 0, easels: easelStates, page: pageExtras, back: nav.back, forward: nav.forward, loading: nav.loading, capture: captureState, shutter: shutters == 0 ? nil : shutters, portrait: portraitState, shares: sharesState, headers: headerBanners, handoff: littlePage.flatMap { shared.handoffs[$0.id]?.banner }, icons: shared.icons.turns)
+    }
+
+    private func favoritesCard(_ space: Space) -> Bool? {
+        FavoritesEmptyCardDrop.shows(hasFavorites: !store.children(of: space.favoritesContainerID).isEmpty, standalone: incognito || store.isStandalone(window: window),
+                                     closed: store.isFavoritesEmptyStateDismissed(space.favoritesContainerID), draggedOverName: false) ? true : nil
     }
 
     /// Settings ▸ Design, in this window as it is.
@@ -837,12 +897,14 @@ final class Shell {
                                      children: $0.isFolder || $0.isSplit ? rows($0.id) : [], expanded: $0.isFolder && store.isExpanded($0.id),
                                      unread: $0.isUnread, audible: audible.contains($0.id), muted: $0.tab?.muted == true,
                                      away: store.isPinned($0.id) && $0.tab.map { $0.liveItemURL == nil && !$0.savedURL.isEmpty && $0.url != $0.savedURL } == true)
+            if row.away { row.home = $0.tab?.savedURL }
             if let key = $0.tab?.customIconKey, let picture = Self.picture(TabIcons.picture(key)) {
                 row.icon = picture
                 row.inked = TabCustomIcon.followsTheme(key: key) ? true : nil
             }
             if isEasel($0.id) { (row.url, row.easel) = (nil, true) }
             if $0.isTab, $0.title != nil { row.renamed = true }
+            if store.pinnedTodayURL($0.id) != nil { row.opensInToday = true }
             if RenamedTabTitle.showsPage(enabled: store.settings.renamedPinnedTabsShowPage, renamed: $0.title != nil, pinned: store.isPinned($0.id), navigatedAway: row.away), let url = $0.tab?.url {
                 row.title = TidyTitleRules.arc.tidy($0.pageTitle, url: url)
             }
@@ -874,7 +936,8 @@ final class Shell {
             }
             if $0.isFolder {
                 let look = FolderIconLook.drawn($0, enabled: store.settings.moreFolderIcons)
-                row.look = .init(icon: look.pick?.pickerID, alone: look.replacesFolder ? true : nil, style: $0.folderIcon, logo: logo(of: $0), picks: iconPicks($0))
+                row.look = .init(icon: look.pick?.pickerID, alone: look.replacesFolder ? true : nil, style: $0.folderIcon, logo: logo(of: $0), picks: iconPicks($0),
+                                 replaces: store.settings.moreFolderIcons && !$0.isLiveFolder && !$0.isTabGroup ? $0.folderIconReplaces == true : nil)
                 if !row.expanded {
                     let folder = $0.id
                     if store.settings.showLoadedTabsInClosedFolders { _ = shared.loadedTurns }
@@ -927,7 +990,7 @@ final class Shell {
         case .perform:
             guard let id = command.title, offers(id) else { return false }
             perform(id)
-        case .barQuery, .barMove, .barHover, .barScrolled, .barPick, .barReturn, .barTab, .barLeaveScope, .barEscape, .barDelete, .barClose:
+        case .barQuery, .barMove, .barHover, .barScrolled, .barPick, .barReturn, .barTab, .barLeaveScope, .barEscape, .barDelete, .barClose, .barNotice:
             return run(bar: command)
         case .switcherHover:
             guard let n = command.n, switcher?.tabs.indices.contains(n) == true else { return false }
@@ -941,6 +1004,7 @@ final class Shell {
         case .quit:
             guard !isOnboarding else { return false }
             quit()
+        case .menuAct: return run(menu: command.title ?? "")
         case .spaceEngine: return command.id.map { setEngine(command.title, ofSpace: $0) } ?? false
         case .setProfile, .newProfile, .profileDialog, .profile, .profileSettings: return run(profiles: command)
         case .openTheme, .closeTheme, .theme: return run(theme: command)
@@ -977,7 +1041,10 @@ final class Shell {
         case .act:
             guard let id = command.id, let name = command.title else { return false }
             return act(name, on: id, to: command.url.flatMap(UUID.init))
-        case .takeKeys: order("focusInterface")
+        case .takeKeys:
+            // A window behind would come to the front with the keys.
+            if command.on == true { guard inFront, let page = shownPage, shared.crashed[page] != nil else { return false } }
+            order("focusInterface")
         case .renameItem:
             renaming = nil
             if command.on == true { order("focusPage") }
@@ -1033,7 +1100,7 @@ final class Shell {
             guard let id = command.id, let on = command.on else { return false }
             ChromiumFilterLists.answered(id, applied: on)
         // The module came while Cra runs, and Linux loads it as Cra starts.
-        case .videosReady: toast(L10n.tr("Netflix and other protected videos play once Cra restarts"))
+        case .videosReady: toast(L10n.tr("Netflix and other protected videos play once Cra restarts"), stays: Self.newsToastTime)
         case .pageCommitted:
             guard let id = command.id, let url = command.url else { return false }
             shared.committed(id, url: url)
@@ -1057,6 +1124,7 @@ final class Shell {
         case .blockLists: return run(blockLists: command)
         case .player: return run(player: command)
         case .keepActive: return run(keepActive: command)
+        case .toastHeld: hideToast(held: command.on == true)
         case .pageMedia, .pageControls, .pictureMinimized, .memory, .keepsActive, .system, .launcher, .pageIcon, .iconsTaken, .iconPage, .iconFetched, .iconWanted: return false
         case .capture, .portrait, .captured, .captureDrawn, .captureKept, .captureImage: return run(capture: command)
         case .share: return run(share: command)
@@ -1095,6 +1163,7 @@ final class Shell {
                 order("fillScreen")
             }
         case .clipboard: paste(command)
+        case .newTabPaste: return run(newTabPaste: command)
         case .essentials:
             showsEssentials = false
             if command.title == "all" { open(settings: .shortcuts) } else { order("focusPage") }
@@ -1130,7 +1199,8 @@ final class Shell {
 
     private func run(_ command: ShellCommand, tab id: UUID) -> Bool {
         switch command.do {
-        // `on`: Chromium went there itself, as "back to tab" does.
+        // `on`: Chromium went there itself, as "back to tab" does. `title`: "row", a plain click on its row (SpaceListView.clickTab).
+        case .selectTab where command.title == "row" && store.openPinnedTabInToday(id, window: window): clearPicks()
         case .selectTab:
             if command.on != true { clearPicks(anchor: id) }
             switcherRing = nil
@@ -1192,6 +1262,9 @@ public func craShellStart(_ listener: @escaping ShellListener, _ context: Unsafe
         // Deleted profiles' folders, before Chromium opens them.
         ProfileCleanup.run()
         Shared.running = Shared { window, json in (window?.uuidString ?? "").withCString { window in json.withCString { listener(context, window, $0) } } }
+        #if os(Linux)
+        Shared.running?.startTiling()
+        #endif
         // First: the others order the engine by what it sets.
         Shared.running?.startBlocking()
         Shared.running?.startSleep()

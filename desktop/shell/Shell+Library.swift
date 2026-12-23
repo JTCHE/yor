@@ -32,6 +32,8 @@ struct LibraryState: Encodable {
     /// There are rows past these.
     var more: Bool
     var empty: Empty?
+    /// Those of the downloads a click previews, in their order.
+    var pictures: [MediaState.File]?
     var canClear: Bool
     var media: MediaState?
     var boosts: [DesktopBoosts.Row]?
@@ -81,10 +83,15 @@ extension Shell {
         return .init(page: page, pages: DesktopLibrary.offered(incognito: incognito).map { .init(id: $0, title: $0.title) }, fromHidden: !sidebarVisible,
                      prompt: page.searchPrompt, query: library.query, hasFilter: library.hasFilter, filterActive: library.filterActive,
                      filter: questions.map { .init(title: page == .archive ? L10n.tr("Filter Archived Tabs") : L10n.tr("Filter Downloads…"), questions: $0) },
-                     days: days, more: more, empty: empty.map { .init(title: $0.title, detail: $0.detail) }, canClear: !store.archive.isEmpty,
+                     days: days, more: more, empty: empty.map { .init(title: $0.title, detail: $0.detail) }, pictures: page == .downloads ? libraryPictures.map { MediaState.File($0, now: now) } : nil, canClear: !store.archive.isEmpty,
                      media: mediaState(files, now: now), boosts: boosts, easels: easels,
                      besideLeaves: LibraryClickBeside.leaves(setting: store.settings.libraryClickBesideCloses, libraryOpen: true, button: .left, control: false, place: .page,
                                                              sheetOrMenuOpen: false, commandBarOpen: false, broughtCraForward: false) ? true : nil)
+    }
+
+    /// The pictures among the rows told. One in a cloud's care opens in its app, as its row's picture isn't read either.
+    var libraryPictures: [MediaLibrary.File] {
+        DownloadPreview.pictures(in: Array(libraryDownloads.filter(library.shows).prefix(library.room))).filter { FilesOnDisk.shared.state($0.path) == .here }
     }
 
     var libraryDownloads: [DownloadList.Listed] { downloads.library(query: library.query, fileExists: Self.onDisk) }
@@ -124,8 +131,17 @@ extension Shell {
             guard let chip = command.url else { return false }
             library.pick(chip)
         case "restore":
-            guard let id = command.id, let tab = store.restoreArchived(id, select: false) else { return false }
-            toast(TabRestoredToast.text(spaceTitle: store.spaceID(ofItem: tab.id).flatMap(store.space)?.title ?? ""), shows: tab.id)
+            guard let id = command.id else { return false }
+            return restore(archived: id)
+        // MainWindowController.sidebarActions.previewArchived. A tab with no page to show is restored.
+        case "preview":
+            guard let id = command.id, let archived = store.archive.first(where: { $0.id == id }) else { return false }
+            guard let url = archived.previewURL else { return restore(archived: id) }
+            // A Peek is over a tab: with none on screen the page has one of its own.
+            if let tab = store.selectedTabID { openPeek(url, from: tab, fromLibrary: true) } else {
+                store.createTab(url: url, title: archived.item.displayTitle, select: true, window: window)
+                leaveLibrary()
+            }
         // The toast's click.
         case "view":
             guard let id = command.id, store.item(id)?.isTab == true else { return false }
@@ -144,6 +160,24 @@ extension Shell {
             store.moveSpace(id, to: n)
         default: return false
         }
+        return true
+    }
+
+    /// MainWindowController.sidebarActions.restoreArchived: to the place Air Traffic Control names, else where it was closed.
+    private func restore(archived id: UUID) -> Bool {
+        var routed: UUID?
+        if let url = store.archive.first(where: { $0.id == id })?.previewURL {
+            switch store.settings.destination(forRestoredURL: url) {
+            case .space(let space)?: routed = space
+            case .littleWindow(let space)?:
+                shared.openLittle(url, space: space.flatMap { store.space($0) != nil && !store.isIncognito(space: $0) ? $0 : nil }, from: self)
+                store.removeFromArchive(id)
+                return true
+            case .mostRecentSpace?, nil: break
+            }
+        }
+        guard let tab = store.restoreArchived(id, select: false, into: routed) else { return false }
+        toast(TabRestoredToast.text(spaceTitle: store.spaceID(ofItem: tab.id).flatMap(store.space)?.title ?? ""), shows: tab.id)
         return true
     }
 }

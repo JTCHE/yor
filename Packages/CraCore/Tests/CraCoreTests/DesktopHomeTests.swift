@@ -77,7 +77,9 @@ struct DesktopHomeTests {
         #expect(DesktopHome.corner(kept, isPrivate: false)[1].under?[1].filter { $0.on == true }.map(\.title) == ["Dusk"])
         #expect(DesktopHome.corner(kept, isPrivate: true).isEmpty)
         // The desktop's own picture is the last of them, where it can be read.
-        #expect(DesktopHome.corner(nil, isPrivate: false, wallpaper: true)[1].under?[1].map(\.title).last == "Desktop Wallpaper")
+        #expect(DesktopHome.corner(nil, isPrivate: false, wallpaper: true)[1].under?[2].map(\.title) == ["Desktop Wallpaper"])
+        #expect(DesktopHome.corner(kept, isPrivate: false, wallpaper: true)[1].under?[2].map(\.title) == ["Desktop Wallpaper", "Your Picture"])
+        #expect(rows.map(\.symbol) == ["paintbrush.pointed", "photo"])
     }
 
     /// Every row's action is one, but the picture's, which the interface chooses.

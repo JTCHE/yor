@@ -78,12 +78,14 @@ public enum DesktopSettings {
     public struct Updates: Sendable {
         public var version: DesktopVersion?
         public var mode: DesktopUpdate.Mode
-        /// A package manager installs them.
-        public var asksPassword: Bool
+        public var install: DesktopUpdate.Install
         /// DesktopUpdate.lastCheck.
         public var checked: String
-        public init(version: DesktopVersion?, mode: DesktopUpdate.Mode, asksPassword: Bool = false, checked: String) { (self.version, self.mode, self.asksPassword, self.checked) = (version, mode, asksPassword, checked) }
-        var detail: String { asksPassword && mode == .automatic ? L10n.tr("Yor says when a version is out. Your computer asks for your password to install it.") : mode.detail }
+        public init(version: DesktopVersion?, mode: DesktopUpdate.Mode, install: DesktopUpdate.Install = .setup, checked: String) { (self.version, self.mode, self.install, self.checked) = (version, mode, install, checked) }
+        var detail: String {
+            if install.isPackage, mode == .automatic { return L10n.tr("Yor says when a version is out. Your computer asks for your password to install it.") }
+            return install == .package && mode != .off ? L10n.tr("Yor says when a version is out. You update it the way you installed it.") : mode.detail
+        }
     }
 
     public struct Option: Codable, Equatable, Sendable {
@@ -107,6 +109,8 @@ public enum DesktopSettings {
         public var value: String
         public var options: [Option]?
         public var button: String?
+        /// A key before its control (SearchEnginePicker's, for Kagi).
+        public var key: Key?
         /// Several, each with what it sends.
         public var buttons: [Option]?
         /// It takes no change or press for now.
@@ -126,6 +130,14 @@ public enum DesktopSettings {
         public var ticks: Bool?
         /// Several sliders under each other, each a row of its own.
         public var lines: [Row]?
+    }
+
+    /// `on`: filled.
+    public struct Key: Codable, Equatable, Sendable {
+        public var value: String
+        public var title: String
+        public var on: Bool
+        public init(value: String, title: String, on: Bool) { (self.value, self.title, self.on) = (value, title, on) }
     }
 
     public struct Section: Codable, Equatable, Sendable {
@@ -274,15 +286,15 @@ public enum DesktopSettings {
                          (L10n.tr("Browsing"), ["defaultBrowser", "searchEngine"]), (L10n.tr("When Cra opens"), ["openAtLogin", "restoreWindows", "startOnNewTab"])]
         case .about: [(nil, ["about"]), (nil, ["support"]), (nil, ["credits"]), (L10n.tr("Updates"), ["updates", "checkForUpdates"]), (L10n.tr("Opening and quitting"), ["warnBeforeQuitting"])]
         // Without what has no effect here: the trackpad's and the engine's.
-        case .environment: [(nil, ["soundEffects"]), (L10n.tr("Memory"), ["tabSleepTimerEnabled", "tabSleepAfter", "tabSleepForMemory", "tabSleepMemoryLevel", "keepActiveSites"]), (L10n.tr("Power"), ["powerSavingMode"])]
+        case .environment: [(nil, ["soundEffects", "showLaunchAnimation"]), (L10n.tr("Memory"), ["tabSleepTimerEnabled", "tabSleepAfter", "tabSleepForMemory", "tabSleepMemoryLevel", "keepActiveSites"]), (L10n.tr("Power"), ["powerSavingMode"])]
         case .pages: [(nil, ["pageEdges", "edgeToEdgeRoundedCorners", "autoHideToolbar", "revealToolbarAtOnce", "darkenWebsites", "lightWebsites"]), (nil, ["shareThemeWithWebsites", "boostsEnabled", "showReaderButton", "notifyMe", "watchedPages"])]
         case .addressBar: [(nil, ["editAddressInPlace", "suggestionsUnderToolbarAddress", "toolbarShowsFullURL"])]
         case .sidebar: [(nil, ["spaceHeader", "translucentSidebar", "sidebarFollowsPage", "sidebarSide", "floatingSidebarOutline", "libraryClickBesideCloses", "sidebarPlayer", "nowPlayingTint", "nowPlayingStyle"]), (L10n.tr("Tabs"), ["tabSize", "tabColors", "selectedTabGlow", "tabHoverCard", "swipeBetweenSpaces"]),
                         (L10n.tr("Favorites"), ["favoriteLogoOutline", "favoritesPerRow", "stretchLastFavoritesRow", "narrowSidebar"]),
-                        (L10n.tr("Folders"), ["folderCards", "siteIconsOnFolders", "showLoadedTabsInClosedFolders"])]
-        case .commandBar: [(nil, ["commandBarSiteColor", "commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"]), (nil, ["quickActions"])]
+                        (L10n.tr("Folders"), ["folderCards", "siteIconsOnFolders", "showLoadedTabsInClosedFolders", "moreFolderIcons"])]
+        case .commandBar: [(nil, ["commandBarSiteColor", "siteSearchHistory", "commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"]), (nil, ["quickActions"])]
         case .previews: [(nil, ["folderPreviews", "calendarHoverPreview", "favoritePreviews", "outlookCalendarPreviews", "outlookMailPreviews", "recentPagesPreviews", "notionCalendarPreviews", "pullRequestPreviews"])]
-        case .behavior: [(nil, ["reuseExistingTabs", "sharedFavorites", "autoArchiveToast", "followSidebarOrderOnClose", "sidebarCloseDirection", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection",
+        case .behavior: [(nil, ["reuseExistingTabs", "manualTabHeaders", "sharedFavorites", "openPinnedTabsInToday", "autoArchiveToast", "followSidebarOrderOnClose", "sidebarCloseDirection", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection",
                                 "recentTabsInCurrentSpace", "tabSwitcherRingsAcrossSpaces", "fadeUnloadedTabs", "resetPinnedTabsOnLaunch", "loadPinnedTabsOnLaunch", "renamedPinnedTabsShowPage"]),
                          (L10n.tr("Links"), ["routes", "linkHandlers", "installedApps", "appLinks"]),
                          (L10n.tr("Videos"), ["autoPictureInPicture", "autoPictureInPictureOnSpaceSwitch"])]
@@ -356,6 +368,10 @@ public enum DesktopSettings {
         switch id {
         case "commandBarSiteColor":
             .toggle(L10n.tr("Fill the command bar with the site’s color"), L10n.tr("Site searches, like YouTube’s, take the site’s color."), \.commandBarSiteColor)
+        case "siteSearchHistory":
+            .toggle(L10n.tr("Past searches in site search"), L10n.tr("List what you searched for on the site before."), \.siteSearchHistory)
+        case "openPinnedTabsInToday":
+            .toggle(L10n.tr("Open pinned tabs in Today"), L10n.tr("Clicking a pinned tab opens its saved page in a new Today tab. The pin stays unchanged."), \.openPinnedTabsInToday)
         case "commandBarRecentRows":
             .menu(L10n.tr("Recent tabs"), L10n.tr("Recent tabs listed before you type."), numbers(CommandBarRowWindow.recentRowChoices) + [Option(value: "0", title: L10n.tr("None"))],
                   { String($0.commandBarRecentRows) }) { $0.commandBarRecentRows = Int($1) ?? $0.commandBarRecentRows }
@@ -405,6 +421,7 @@ public enum DesktopSettings {
                 return true
             }
         // SystemPages.swift's: the sound of a capture.
+        case "showLaunchAnimation": .toggle(L10n.tr("Show launch animation"), "", \.showLaunchAnimation)
         case "soundEffects": .toggle(L10n.tr("Play Yor sound effects"), "", \.soundEffects)
         // SystemPages.swift's Memory.
         case "tabSleepTimerEnabled":
@@ -451,6 +468,9 @@ public enum DesktopSettings {
         case "tabColors": .toggle(L10n.tr("Tab colors"), L10n.tr("Right-click a tab ▸ Tab Color tints its row."), \.tabColors)
         case "swipeBetweenSpaces": .toggle(L10n.tr("Swipe between spaces in the sidebar"), L10n.tr("Two fingers across the sidebar go from space to space."), \.swipeBetweenSpaces)
         case "siteIconsOnFolders": .toggle(L10n.tr("Site icons on folders"), L10n.tr("A folder shows its first tab’s site icon."), \.siteIconsOnFolders)
+        // Without the Mac's suggestions, which are Apple's own AI.
+        case "moreFolderIcons": .toggle(L10n.tr("More folder icons"), L10n.tr("Change Icon… offers emoji, and an icon can take the folder’s place."), \.moreFolderIcons)
+        case "manualTabHeaders": .toggle(L10n.tr("Create Today headers manually"), L10n.tr("Right-click selected Today tabs ▸ New Header names a group."), \.manualTabHeaders)
         case "folderCards": .toggle(L10n.tr("Open folders on cards"), L10n.tr("An open folder sits on a colored card, as in Dia."), \.folderCards)
         case "showLoadedTabsInClosedFolders": .toggle(L10n.tr("Show loaded tabs in closed folders"), L10n.tr("A closed folder keeps its loaded tabs in sight."), \.showLoadedTabsInClosedFolders)
         // The shell moves the favorites as it turns (SidebarStore.setFavoritesShared).
