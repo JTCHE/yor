@@ -1,9 +1,10 @@
 // The surfaces drawn as the Mac's, measured in a real window in light and in dark: the + menu, a message, a tab's menu with
 // its keys, the command bar and Settings' big keys.
-import { go, pages, picture, sleep, start, test, until } from "./browser.mjs";
+import { go, page, pages, picture, real, sleep, start, test, until } from "./browser.mjs";
 
 pages["/one"] = `<title>One</title><meta name="color-scheme" content="light dark"><h1>One</h1>`;
 pages["/two"] = `<title>Two</title><meta name="color-scheme" content="light dark"><h1>Two</h1>`;
+pages["/three"] = `<title>Three</title><meta name="color-scheme" content="light dark"><h1>Three</h1>`;
 
 test("surfaces_test", async () => {
   const ui = await start();
@@ -43,5 +44,32 @@ test("surfaces_test", async () => {
     await sleep(400);
     picture(`${scheme}-shortcuts`);
     await send({ do: "closeSettings" });
+    // A space's card in the Library, with Clear.
+    await send({ do: "library", title: "show", url: "spaces" });
+    await until("the Library has the space's card", () => ui.eval(`!!document.querySelector(".card nav")`));
+    await sleep(600);
+    const [x, y] = await ui.eval(`(() => { const r = document.querySelector(".card nav").getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+    await ui.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+    await until("a space's card has Clear under the pointer", async () => /^[1-9]/.test(await size(".card .line button")));
+    await sleep(400);
+    picture(`${scheme}-card`);
+    await send({ do: "library", title: "leave" });
+    await until("the Library goes", () => ui.eval(`!document.querySelector(".card nav")`));
+  }
+  // Two pages side by side are one card of the tab switcher.
+  await send({ do: "perform", title: "addSplitView" });
+  await go(ui, "/three");
+  for (const scheme of ["light", "dark"]) {
+    await send({ do: "perform", title: scheme === "dark" ? "appearanceDark" : "appearanceLight" });
+    await until(`the window is ${scheme}`, () => ui.eval(`matchMedia("(prefers-color-scheme: ${scheme})").matches`));
+    await page("/three");
+    await real("down Control_L");
+    await real("tap Tab");
+    await until("the switcher shows a split's pages on one card", () => ui.eval(`document.querySelectorAll("[role=option] .pane").length === 2`));
+    await sleep(400);
+    picture(`${scheme}-switcher`);
+    await real("tap Escape");
+    await real("up Control_L");
+    await until("Esc closes it", () => ui.eval(`!document.querySelector("[role=option]")`));
   }
 });
