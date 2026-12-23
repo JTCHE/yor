@@ -22,11 +22,20 @@ Le même relevé, compté dans les sources :
 | Quoi | Total | Fait | Partiel | Absent | Sans objet ou interne |
 |---|---|---|---|---|---|
 | Commandes (annexe A) | 136 | 134 | 0 | 0 | 2 |
-| Réglages enregistrés (annexe B) | 198 | 157 | 0 | 4 | 37 |
+| Réglages enregistrés (annexe B) | 202 | 160 | 0 | 4 | 38 |
 | Patchs du moteur du Mac (annexe C) | 119 | 60 | 0 | 21 à reprendre, 6 à trier | 32 |
 
 Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses essais ; L, plusieurs écrans ou un nouveau morceau du moteur.
 « Lot » renvoie aux lots de travail, à la fin.
+
+Repris de la dernière fusion de Cra (moteur -16), il reste, hors des tableaux :
+
+- **Size d'un Boost** : le Mac en fait le zoom du site ; ici c'est encore le zoom CSS. Demande un ordre au moteur. (S, C++)
+- **Barre latérale fixe sous un thème de l'éditeur, système sombre** : le Mac garde le gris clair d'Arc (`dockedOnDarkGrey`, #2363), ici le gris foncé sert à la barre fixe comme à la flottante. (S)
+- **« Ask to clean up tabs »** : la carte des vieux onglets (`OldTabsCard`), éteinte par défaut sur Mac. (M)
+- **Separate From Pinned Tab** : la commande et la page gardée vivante. (M)
+- **Une extension qui ne répond plus** : le Mac l'éteint et la rallume (`ExtensionPulse`, #1766) ; rien ici. (M, C++)
+- **Recherche des réglages** : ouvrir la feuille des listes de blocage sur la ligne trouvée. (S)
 
 ## 1. Fenêtre, démarrage et menus
 
@@ -507,7 +516,7 @@ marque de migration ou un ancien champ, sans ligne dans les réglages.
 Sous Windows et Linux, `mac_patches.py` applique tels quels ceux de `engine/chromium/patches` qui conviennent ; `apply-desktop.py` et les
 crochets de `cra_desktop` en refont d'autres.
 
-- **repris tel quel** (42) par `mac_patches.py` : `settings-cra-owns`, `blink-xr-camera-update-uaf`, `0003-disable-autofill-download-manager`, `disable-dial-repeating-discovery`, `disable-domain-reliability`, `disable-fetching-field-trials`, `disable-fonts-googleapis-references`, `disable-intranet-redirect-detector`, `disable-mei-preload`, `disable-network-time-tracker`, `disable-profile-avatar-downloading`, `disable-untraceable-urls`, `disable-webrtc-log-uploader`, `safe_browsing-disable-incident-reporting`, `safe_browsing-disable-reporting-of-safebrowsing-over`, `safe-browsing-update-interval`, `safe-browsing-launch-update`, `blocked-popups`, `cra-history-no-expiry`, `cra-returning-page-loads-fresh`, `cra-paint-holding`, `settings-no-on-startup`, `settings-like-arc`, `cra-service-worker-bfcache-evict`, `cra-dialog-dismissal-detached-contents`, `cra-accessibility-selection-no-node`, `cra-feature-observer-after-performance-manager`, `renderer-startup-reused-process`, `tab-group-sync-closed-window`, `fingerprinting-protection`, `cra-prefs`, `cra-pip-session-gone`, `page-live-connections`, `extension-managed-by-cra`, `extension-shared-remove-hint`, `extension-shared-storage`, `extensions-manifest-v2`, `webstore-installer-own-install`, `cra-adaptive-dark-mode`, `cra-dark-site-own-theme`, `cra-dark-websites-background-threshold`, `cra-shared-worker-attach-ended` (pas encore compilé).
+- **repris tel quel** (42) par `mac_patches.py` : `settings-cra-owns`, `blink-xr-camera-update-uaf`, `0003-disable-autofill-download-manager`, `disable-dial-repeating-discovery`, `disable-domain-reliability`, `disable-fetching-field-trials`, `disable-fonts-googleapis-references`, `disable-intranet-redirect-detector`, `disable-mei-preload`, `disable-network-time-tracker`, `disable-profile-avatar-downloading`, `disable-untraceable-urls`, `disable-webrtc-log-uploader`, `safe_browsing-disable-incident-reporting`, `safe_browsing-disable-reporting-of-safebrowsing-over`, `safe-browsing-update-interval`, `safe-browsing-launch-update`, `blocked-popups`, `cra-history-no-expiry`, `cra-returning-page-loads-fresh`, `cra-paint-holding`, `settings-no-on-startup`, `settings-like-arc`, `cra-service-worker-bfcache-evict`, `cra-dialog-dismissal-detached-contents`, `cra-accessibility-selection-no-node`, `cra-feature-observer-after-performance-manager`, `renderer-startup-reused-process`, `tab-group-sync-closed-window`, `fingerprinting-protection`, `cra-prefs`, `cra-pip-session-gone`, `page-live-connections`, `extension-managed-by-cra`, `extension-shared-remove-hint`, `extension-shared-storage`, `extensions-manifest-v2`, `webstore-installer-own-install`, `cra-adaptive-dark-mode`, `cra-dark-site-own-theme`, `cra-dark-websites-background-threshold`, `cra-shared-worker-attach-ended` (compilé sous Linux ; Windows reste à compiler).
 - **refait** (22) : `cra-downloads`, `cra-download-tabs`, `cra-download-started-animation`, `cra-keys`, `cra-boost-tint`, `cra-content-blocking`, `cra-extension-install-prompt`, `extension-popup-no-popout-wait`, `extension-install-ui-null-tab`, `cra-permissions`, `cra-session-cookies`, `cra-close-without-asking`, `cra-page-menu`, `cra-links`, `cra-page-window-bounds`, `cra-exclusive-access-notice`, `cra-link-handlers`, `cra-native-page-dialogs`, `cra-password-save-prompt`, `extension-side-panels`, `cra-web-app-folder`, `cra-fullscreen-status`.
 - **repris depuis** : `auto-pip-tab-hidden`.
 - **lot F, fini** : pris tels quels, `cra-hidden-pages-tabs-query`, `cra-tabs-shown-index`, `cra-shown-pages-tabs-discard` ; refaits dans `webext_edits.py`, `cra-extension-dialogs-parent`, `cra-extension-page-chooser`, `cra-extension-popup-window`, `extension-tab-activate`, `extension-window-focus`. Écartés : `extension-profiles`, `extension-reload-location` et `extension-store-copies-install-type` ne servent qu'aux extensions de `--load-extension`, que Windows et Linux n'emploient pas ; `extensions-action-updates` dit par CDP ce qu'ici `ToolbarActionsModel` dit déjà.
