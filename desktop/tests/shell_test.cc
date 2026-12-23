@@ -756,7 +756,7 @@ void Switcher() {
   Expect(Key(0x09, kCtrl, kBefore) == 1, "and again");
   for (int i = 0; i < 20 && !Has("\"switcher\":{"); ++i) Settle();  // TabSwitcherReveal: 0.13 s
   Expect(Has("\"switcher\":{\"cards\":["), "held, the cards show");
-  Expect(Key('W', kCtrl, kBefore) == 1 && Selected() == second, "every key is its own meanwhile");
+  Expect(Key('T', kCtrl, kBefore) == 1 && Selected() == second && !Has("\"bar\":{"), "every key is its own meanwhile");
   Expect(Key(0x09, kCtrl | kShift, kBefore) == 1 && Key(0x1B, kCtrl, kBefore) == 1 && !Has("\"switcher\":{"), "Esc closes it");
   Key(0x11, 0, 3);
   Expect(Selected() == second, "where it was");
@@ -2404,6 +2404,7 @@ int main(int argc, char** argv) {
       ClearsArchive();
       SpaceComesBack();
       DownloadedPictures();
+      SwitcherCloses();
     } else if (mode == "reading") {
       Reading();
       Follow();

@@ -100,3 +100,31 @@ void DownloadedPictures() {
   Expect(InLibrary("mediaHide", cat) && !Has("Cat.png") && Has("Dog.jpg") && std::filesystem::exists(folder + "/Cat.png"), "Hide from Yor takes it off the list, not the disk");
   Expect(InLibrary("leave"), "done");
 }
+
+// Ctrl+W with Ctrl+Tab's cards up closes the highlighted card's tab, and they stay (#2473).
+void SwitcherCloses() {
+  const std::string home = Space();
+  Expect(Send(R"({"do":"createSpace","title":"Cards","emoji":"🃏"})"), "a space of its own");
+  const std::string one = Tab("One"), two = Tab("Two"), three = Tab("Three"), four = Tab("Four");
+  for (const auto& tab : {one, two, three, four}) Expect(Send("{\"do\":\"selectTab\",\"id\":\"" + tab + "\"}"), "each seen");
+  const auto cards = [] { const size_t at = state.find("\"switcher\":{\"cards\":["); return at == std::string::npos ? "" : state.substr(at, state.find("]", at) - at); };
+  const auto at = [](int n) { return Has("\"selected\":" + std::to_string(n) + "}") || Has("\"selected\":" + std::to_string(n) + ","); };
+  Expect(Key(0x09, 1, 0) == 1, "held");
+  Until([&] { return !cards().empty(); }, "the cards show");
+  Expect(cards().find(four) < cards().find(three) && cards().find(three) < cards().find(two) && at(1), "the latest first, the one before highlighted");
+  orders.clear();
+  Expect(Key('W', 1, 0) == 1 && cards().find(three) == std::string::npos && at(1), "its card is gone, the next in its place");
+  Expect(Key('W', 1 | 8, 0) == 1 && cards().find(two) != std::string::npos, "one a press");
+  // Its page may still be asked.
+  if (orders.find("\"do\":\"leavePage\"") != std::string::npos) Expect(Send("{\"do\":\"pageAnswered\",\"id\":\"" + three + "\",\"on\":true}"), "lets go");
+  Expect(!In("today", "Three") && In("today", "Two"), "closed");
+  Key(0x11, 0, 3);
+  Expect(!Has("\"switcher\":{") && Selected() == two, "letting go goes to the card highlighted then");
+  Expect(Perform("reopenClosedTab") && In("today", "Three"), "and Ctrl+Shift+T brings the closed one back");
+  Expect(Key(0x09, 1, 0) == 1, "again");
+  Until([&] { return !cards().empty(); }, "the cards again");
+  for (int i = 0; i < 30 && !cards().empty(); ++i) Key('W', 1, 0);
+  Expect(cards().empty(), "with the last one closed it goes");
+  Key(0x11, 0, 3);
+  Expect(Send("{\"do\":\"focusSpace\",\"id\":\"" + home + "\"}"), "home again");
+}

@@ -2324,6 +2324,18 @@ describe("Windows' own buttons, and one address", () => {
     // TabSwitcherMetrics. No style sheet here: its own text.
     for (const rule of [".panel { display: flex; padding: 16px 15px;", "flex: 0 1 182px; min-width: 0; width: 182px; height: 158px;", "left: 12px; right: 12px; top: 12px; height: 105px;"]) expect(switcherText).toContain(rule);
   });
+  it("a card moved under a resting pointer by Ctrl+W isn't picked until it moves (#2473)", () => {
+    open({});
+    const look = (...ids: string[]) => alter({ switcher: { cards: ids.map((id) => ({ id, title: id })), selected: 0, dark: true, highlight: "red" } });
+    const move = (x: number) => { document.querySelectorAll("[role=option]")[1]!.dispatchEvent(new MouseEvent("pointermove", { bubbles: true, screenX: x, screenY: 5 })); flushSync(); return sent.at(-1); };
+    look("a", "b", "c");
+    move(5);
+    expect(move(6)).toEqual({ do: "switcherHover", n: 1 });
+    look("b", "c");
+    sent.length = 0;
+    expect(move(6)).toBeUndefined();
+    expect(move(7)).toEqual({ do: "switcherHover", n: 1 });
+  });
   it("the Library's names fade as the window gets too short for them, and the icons ease to the middle", () => {
     open({});
     const moved: [Keyframe[], KeyframeAnimationOptions][] = [], real = Element.prototype.animate;
