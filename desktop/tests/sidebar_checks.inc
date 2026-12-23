@@ -122,8 +122,15 @@ void Favourites() {
   Do("pageChanged", emu, Quoted("url", "https://side.test/again"));
   Expect(Act(emu, "backToPinned") && !Has("\"away\":true") && Selected() == emu, "two clicks go back too");
   Expect(Act(emu, "middleClick") && In("favorites", "Emu") && Selected() != emu, "the middle button closes it, and it stays");
-  Expect(Act(emu, "removeFavorite") && !In("favorites", "Emu"), "taken off");
+  // The other spaces have theirs.
+  const auto cards = [] { int n = 0; for (size_t at = 0; (at = state.find("\"favoritesCard\":true", at)) != std::string::npos; ++at) ++n; return n; };
+  const int others = cards();
+  Expect(Act(emu, "removeFavorite") && !In("favorites", "Emu") && cards() == others + 1, "taken off, and a card says where they go");
   Expect(Key('Z', kCtrl, kInterface) == 1 && In("favorites", "Emu"), "Ctrl+Z puts it back");
+  Expect(Act(emu, "removeFavorite") && Act(nest, "closeFavoritesCard") && cards() == others, "the card closes");
+  Expect(Key('Z', kCtrl, kInterface) == 1 && In("favorites", "Emu"), "the favorite comes back");
+  Expect(Act(emu, "removeFavorite") && cards() == others, "and it stays closed");
+  Expect(Key('Z', kCtrl, kInterface) == 1 && In("favorites", "Emu"), "put back");
 }
 
 // The card beside a favorite, with the engine's part played here.

@@ -18,6 +18,13 @@ import Testing
         #expect(!light.dark && light.ink.hasPrefix("rgb(") && !light.ink.contains("255 255 255"))
     }
 
+    /// Theme.swift's toolbarColor, and which of the inks FavoritesEmptyCard gives its badge and its star.
+    @Test func theEmptyFavoritesCardHasItsInks() {
+        let light = DesktopPalette(theme: theme(["#808080"]), systemDark: false), dark = DesktopPalette(theme: theme(["#FF0000"], 1, "dark"), systemDark: false)
+        #expect(light.cardInk == "rgb(59 53 53)" && light.cardEdge == light.cardInk && light.cardStar == light.folderFill)
+        #expect(dark.cardInk == dark.ink && dark.cardStar == "rgb(204 82 82)" && dark.cardEdge == dark.cardStar)
+    }
+
     /// ArcTooltip.swift: in the window's appearance, whatever the theme's is (GitHub #1100).
     @Test func helpBubblesFollowTheWindowNotTheTheme() {
         let day = DesktopPalette(theme: theme(["#F25E6B"]), systemDark: false), night = DesktopPalette(theme: theme(["#F25E6B"]), systemDark: true)

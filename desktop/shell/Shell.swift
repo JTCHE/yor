@@ -356,6 +356,8 @@ struct ShellState: Encodable {
         var today: [Row]
         /// Live Folders ▸ in its menu.
         var liveFolders: [DesktopLiveFolder.Item]?
+        /// "Drag to add Favorites" stands where they go, until it is closed (FavoritesEmptyCardDrop).
+        var favoritesCard: Bool?
         /// Shell+SpaceMenu.swift.
         var menu: SpaceMenuState?
         var containers: DesktopContainers.Menu?
@@ -799,7 +801,7 @@ final class Shell {
                                 selectedTab: store.selectedTabID(in: space.id),
                                 favoritesList: space.favoritesContainerID, pinnedList: space.pinnedContainerID,
                                 todayList: space.todayContainerID,
-                                favorites: rows(space.favoritesContainerID), pinned: rows(space.pinnedContainerID),
+                                favorites: rows(space.favoritesContainerID), favoritesCard: favoritesCard(space), pinned: rows(space.pinnedContainerID),
                                 today: rows(space.todayContainerID), liveFolders: liveFolderKinds(in: space.id), menu: menu(of: space), containers: containerMenu(of: space), headerHidden: store.hidesSpaceHeader(space.id) ? true : nil, places: places(in: space))
         }, pluginIcons: pluginIcons, sidebar: sidebarVisible || library.page != nil, sidebarWidth: sidebarWidth, floating: floatingState, tracks: floating.tracks || floatBar != nil, floatBar: floatBar, ring: ringState, folderPreview: folderPreviewState, folderPreviews: store.settings.folderPreviews ? true : nil, sitePreview: sitePreviewState, meeting: meetingState, switcherRing: switcherRing, reveals: reveals,
            bar: barState, toast: elsewhere ? nil : toastText,
@@ -830,6 +832,11 @@ final class Shell {
         guard DesktopFade.isOn(store.settings), item.isTab || item.isFolder else { return false }
         _ = shared.loadedTurns
         let open = Set(store.spaces.keys.compactMap { store.selectedTabID(in: $0) }), pinned = store.isPinned(item.id)
+    private func favoritesCard(_ space: Space) -> Bool? {
+        FavoritesEmptyCardDrop.shows(hasFavorites: !store.children(of: space.favoritesContainerID).isEmpty, standalone: incognito || store.isStandalone(window: window),
+                                     closed: store.isFavoritesEmptyStateDismissed(space.favoritesContainerID), draggedOverName: false) ? true : nil
+    }
+
         if item.isFolder { return DesktopFade.folder(store.settings, pinned: pinned, tabs: store.tabs(under: item.id).map { (store.hasPage($0.id), open.contains($0.id)) }) }
         return DesktopFade.tab(store.settings, favorite: store.isFavorite(item.id), pinned: pinned, awake: store.hasPage(item.id), open: open.contains(item.id))
     }

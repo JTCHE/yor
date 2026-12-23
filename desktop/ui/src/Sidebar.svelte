@@ -17,6 +17,7 @@
   import type { Command, Download, Row, ShellState, Space } from "./host";
   import { clickFavorite, clickHeader, hand } from "./hand.svelte";
   import { tip } from "./hangs";
+  import FavoritesCard from "./FavoritesCard.svelte";
   import Icon from "./Icon.svelte";
   import Navigation from "./Navigation.svelte";
   import Player from "./Player.svelte";
@@ -179,8 +180,10 @@
   <div class={["spaces", { under: listOpen, moving: pager.moving }]} style:--list="{listed.length * 56 - 16}px" style:margin-bottom={shell.player || shell.agents?.cards.length ? `${under + (shell.agents?.cards.length ?? 0) * 38}px` : undefined} role="presentation" ondrop={(e) => land(e, send)} ondragovercapture={(e) => arrives(e, findRow)} ondragover={(e) => { if (drag.id) e.preventDefault(); }} ondragleave={departs}>
     {#each strip as { s: space, by } (space.id)}
       <section class={{ glows: shell.look?.glow }} style={[colours(space), glow(shell.look, space.palette.dark)].filter(Boolean).join("; ")} style:translate={by - pager.at ? `${(by - pager.at) * width}px` : undefined} inert={!!by}>
-        {#if space.favorites.length || drag.id}
-          <div class={["favorites", { blank: !space.favorites.length, gone: holds && by }]} style:translate={holds ? `${pager.at * width}px` : undefined} role="presentation" ondragover={(e) => overEnd(e, space.favoritesList, "favorites", space.favorites.length)}
+        {#if !space.favorites.length && (space.favoritesCard || !shell.standalone && (overName || space.headerHidden && canFavorite))}
+          <FavoritesCard dragging={canFavorite} dark={space.palette.dark} width={width - 16} over={drag.over?.row === "favorites"} close={() => send({ do: "act", id: space.id, title: "closeFavoritesCard" })} drag={(e) => { if (canFavorite) overEnd(e, space.favoritesList, "favorites", 0); }} />
+        {:else if space.favorites.length}
+          <div class={["favorites", { gone: holds && by }]} style:translate={holds ? `${pager.at * width}px` : undefined} role="presentation" ondragover={(e) => overEnd(e, space.favoritesList, "favorites", space.favorites.length)}
             style={tiles(space)}>
             {#each space.favorites as f, i (f.id)}
               <button style={tile(f, space)} class={{ selected: f.id === space.selectedTab, painted: f.tile, faded: f.faded, target: drag.over?.row === f.id, ringed: (shell.ring ?? shell.switcherRing) === f.id }} {@attach tip(() => (f.previews && f.id !== space.selectedTab ? { text: "", site: f.id } : { text: f.title, at: "pointer" }))} data-tile={f.id} aria-label={f.title} draggable="true" style:grid-column={spans(space, i)}
@@ -193,7 +196,7 @@
         {/if}
         {#if shell.moveTo}<h1 class="blank" oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(space, shell), e.clientX, e.clientY); }}>
           <span class="name">{space.title}</span><button class="moveTo" onclick={(e) => open(spaceMenu(space, shell), e.clientX, e.clientY)}>{t("Move to…")}</button>
-        </h1>{:else if !space.headerHidden}<h1 oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(space, shell), e.clientX, e.clientY); }}>
+        </h1>{:else if !space.headerHidden}<h1 ondragover={() => { if (canFavorite) overName = true; }} oncontextmenu={(e) => { e.preventDefault(); open(spaceMenu(space, shell), e.clientX, e.clientY); }}>
           <span class="emoji" data-icon="sidebar {space.id}"><SpaceIcon icon={space} size={13} /></span>
           {#if shell.renaming === space.id}<Rename id={space.id} title={space.title} {send} />{:else}
             <button class="name" onclick={() => clickHeader(space, send)}>{space.title}</button>{/if}
@@ -274,7 +277,6 @@
   /* Its own colours: the space left keeps them while it slides away. */
   section { position: relative; grid-area: 1 / 1; color: var(--ink); display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0 var(--rowInset); }
   .favorites { display: grid; gap: var(--tileGap); margin-bottom: 8px; }
-  .favorites.blank { height: var(--tileHeight); border-radius: var(--tileCorner); background: var(--pill); }
   .agent { position: absolute; right: 4px; bottom: 4px; color: light-dark(#1c1c1f, #fff); }
   .favorites button:has(.agent.glow) { animation: agent 2.4s ease-in-out infinite alternate; }
   .favorites button:has(.agent.tint) { box-shadow: inset 0 0 0 1.5px #865fef; }
