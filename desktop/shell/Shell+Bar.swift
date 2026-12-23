@@ -44,6 +44,9 @@ struct BarState: Encodable {
     var over: Shell.BarOver?
     var selection: String
     var fieldSelection: String
+    /// The (i) at the field's end, and what it opens at the foot: "We talk to your search engine…" (SearchSuggestionsNotice).
+    struct Notice: Encodable { var badge: String?; var fill: String?; var outline: String? }
+    var notice: Notice?
 }
 
 extension Shell {
@@ -59,7 +62,9 @@ extension Shell {
                         preview: bar.previewText, previewVersion: bar.previewVersion, completion: bar.result.inlineCompletion,
                         selected: bar.selectedIndex, rows: bar.result.items.enumerated().map { row($1, deletable: bar.canDelete(row: $0)) },
                         places: bar.rowPlaces, scope: bar.scope?.name, scopeLook: scoped, hint: bar.offeredScopeHint?.text, over: barOver,
-                        selection: scoped?.highlight ?? tones.selection.css, fieldSelection: scoped?.highlight ?? ArcThemeData.Color(tones.fieldSelection).css)
+                        selection: scoped?.highlight ?? tones.selection.css, fieldSelection: scoped?.highlight ?? ArcThemeData.Color(tones.fieldSelection).css,
+                        notice: bar.showsNoticeBanner ? .init(fill: DesktopPalette.css(tones.noticeButtonFill), outline: DesktopPalette.css(tones.noticeButtonOutline))
+                            : bar.showsNoticeBadge && !isDeveloper(barOver == .toolbar ? store.selectedTab : nil) ? .init(badge: DesktopPalette.css(tones.badge)) : nil)
     }
 
     /// CommandBarRowView.show's words.
@@ -86,6 +91,8 @@ extension Shell {
     func makeBar() {
         commandBar.onCommit = { [weak self] in self?.commit($0, typed: $1, mode: $2) }
         commandBar.currentPageURL = { [weak self] in self.flatMap { $0.shownURL.isEmpty ? nil : $0.shownURL } }
+        commandBar.onNoticeSettings = { [weak self] in self?.open(settings: .profiles) }
+        commandBar.onNoticeLearnMore = { [weak self] in self?.store.createTab(url: DesktopLinks.privacy) }
         commandBar.onClose = { [weak self] in self?.barClosed() }
         commandBar.onOpenInSplit = { [weak self] in self?.openInSplit($0, typed: $1) ?? false }
         commandBar.onOpenInBackground = { [weak self] in self?.openInBackground($0, typed: $1) ?? false }
@@ -142,6 +149,14 @@ extension Shell {
         case .barEscape: if bar.scope != nil { bar.cancelScope() } else { bar.escape() }
         case .barDelete: return bar.delete(row: command.n)
         case .barClose: bar.close()
+        case .barNotice:
+            switch command.title {
+            case "show" where bar.showsNoticeBadge: bar.showNotice()
+            case "dismiss": bar.dismissNotice()
+            case "settings": bar.openNoticeSettings()
+            case "learnMore": bar.openNoticeLearnMore()
+            default: return false
+            }
         default: return false
         }
         return true

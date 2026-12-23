@@ -167,6 +167,27 @@ describe("the address edited in place", () => {
     by("Reload").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
     expect(items).toMatchObject([{ title: "Reload", on: true, run: { do: "perform", title: "reload" } }, "line", { title: "Clear Cookies and Refresh" }]);
   });
+  it("the bar's address has its own menu, from the shell", () => {
+    let items: MenuItem[] = [];
+    const addressMenu = [[{ action: "copyURL", title: "Copy URL", keys: "Ctrl+Shift+C" }], [{ action: "fullURL", title: "Show Full URL" }, { action: "autoHide", title: "Automatically Hide Toolbar", on: true }]];
+    show(PaneBar, { pane: pane({ focused: true, addressMenu }), shell: shell(), width: 900, several: false, icons: {}, open: (i: MenuItem[]) => (items = i) });
+    by("Address").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    expect(items).toEqual([{ title: "Copy URL", keys: "Ctrl+Shift+C", run: { do: "paneAct", id: "p1", title: "copyURL" } }, "line", { title: "Show Full URL", run: { do: "paneAct", id: "p1", title: "fullURL" } },
+      { title: "Automatically Hide Toolbar", on: true, run: { do: "paneAct", id: "p1", title: "autoHide" } }]);
+  });
+  it("the command bar says what it asks the search engine, until told not to", () => {
+    const bar = (notice: Bar["notice"]) => ({ placeholder: "", query: "", push: { version: 1, text: "", selected: false }, previewVersion: 0, selected: 0, rows: [], places: 1, selection: "#000", fieldSelection: "#000", notice }) as Bar;
+    show(CommandBar, { bar: bar({ badge: "rgb(1 2 3)" }) });
+    expect(document.querySelector(".notice")).toBeNull();
+    by("Search suggestions").click();
+    expect(sent).toEqual([{ do: "barNotice", title: "show" }]);
+    void unmount(shown!);
+    show(CommandBar, { bar: bar({ fill: "rgb(48 47 99)", outline: "rgb(99 98 174)" }) });
+    expect(document.querySelector(".notice p")!.textContent).toBe("We talk to your search engine to help us suggest results.Learn more about your data on Yor here.");
+    press("here"); press("Search Settings…"); press("Dismiss");
+    expect(sent).toEqual(["learnMore", "settings", "dismiss"].map((title) => ({ do: "barNotice", title })));
+    expect(document.querySelector("[aria-label='Search suggestions']")).toBeNull();
+  });
   it("the command bar hangs from the address it was opened on", () => {
     const at = document.createElement("div");
     at.dataset.address = "";

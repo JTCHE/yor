@@ -37,7 +37,7 @@ struct ShellCommand: Decodable {
         /// A row's menu, by `title` (Shell+Menu.swift).
         case act
         /// The command bar (Shell+Bar.swift).
-        case barQuery, barMove, barHover, barScrolled, barPick, barReturn, barTab, barLeaveScope, barEscape, barDelete, barClose
+        case barQuery, barMove, barHover, barScrolled, barPick, barReturn, barTab, barLeaveScope, barEscape, barDelete, barClose, barNotice
         /// Edit Theme Color… (Shell+Theme.swift): `theme` does `title` to the open editor.
         case openTheme, closeTheme, theme
         /// From the engine: what it found for searchHistory (Shell+History.swift).
@@ -945,7 +945,7 @@ final class Shell {
         case .perform:
             guard let id = command.title, offers(id) else { return false }
             perform(id)
-        case .barQuery, .barMove, .barHover, .barScrolled, .barPick, .barReturn, .barTab, .barLeaveScope, .barEscape, .barDelete, .barClose:
+        case .barQuery, .barMove, .barHover, .barScrolled, .barPick, .barReturn, .barTab, .barLeaveScope, .barEscape, .barDelete, .barClose, .barNotice:
             return run(bar: command)
         case .switcherHover:
             guard let n = command.n, switcher?.tabs.indices.contains(n) == true else { return false }

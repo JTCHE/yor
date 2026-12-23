@@ -228,6 +228,10 @@ void CommandBar() {
   Expect(Send("{\"do\":\"barQuery\",\"title\":\"import\"}") && Has("\"title\":\"Import from Another Browser…\""), "the import, by its name");
   Expect(state.find("\"action\":\"importData\"", state.find("\"appMenu\":")) != std::string::npos, "and in the menu of the ⋯ button");
   Expect(Send("{\"do\":\"barQuery\",\"title\":\"easel\"}") && Has("\"title\":\"New Easel\""), "and New Easel");
+  const auto notice = [](const char* what) { return Send(std::string(R"({"do":"barNotice","title":")") + what + "\"}"); };
+  Expect(Has("\"notice\":{\"badge\":") && notice("show") && Has("\"notice\":{\"fill\":") && !notice("show"), "the (i) says what the search engine is asked");
+  Expect(notice("settings") && Has("\"page\":\"profiles\"") && !Has("\"bar\":{") && Send("{\"do\":\"closeSettings\"}"), "and where to change it");
+  Expect(Key('T', kCtrl, kBefore) == 1 && notice("show") && notice("dismiss") && !Has("\"notice\":{"), "and never again once dismissed");
   Expect(Send("{\"do\":\"barQuery\",\"title\":\"example.org/typed\"}") && Send("{\"do\":\"barReturn\"}"), "an address, and Return");
   Expect(!Has("\"bar\":{") && Has("\"url\":\"https://example.org/typed\"") , "opens it and closes the bar");
   Expect(Send("{\"do\":\"perform\",\"title\":\"editURL\"}") && Has("\"text\":\"https://example.org/typed\""), "Ctrl+L has the address");

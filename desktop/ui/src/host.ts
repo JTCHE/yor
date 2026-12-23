@@ -81,6 +81,7 @@ export interface Bar {
   preview?: string; previewVersion: number; completion?: string; selected: number; rows: BarRow[]; places: number;
   /** It hangs from an address: the sidebar's (SidebarAddressPanel) or the toolbar's (ToolbarAddressPanel). */
   over?: "sidebar" | "toolbar"; scope?: string; /** [DesktopScopeLook] */ scopeLook?: { pill: string; highlight?: string; fill?: string }; hint?: string; selection: string; fieldSelection: string;
+  /** The (i) at the field's end, or what it opened, whose buttons are `fill` in `outline`. */ notice?: { badge?: string; fill?: string; outline?: string };
 }
 export interface SettingRow { id: string; title: string; detail: string; value: string; options?: { value: string; title: string; rule?: boolean; detail?: string; label?: string }[]; button?: string; /** A key before its control; `on`: filled. */ key?: { value: string; title: string; on: boolean };
   /** Its options are pictures; or it is a field, with what it shows empty. */
@@ -561,12 +562,12 @@ export type Command =
   | { do: "barMove" | "barPick" | "barDelete"; n: number }
   | { do: "barHover"; n: number; x: number; y: number }
   | { do: "barReturn"; on: boolean; title?: "split" }
+  | { do: "newTabPaste"; on?: boolean }
+  | { do: "barNotice"; title: "show" | "dismiss" | "settings" | "learnMore" }
   | { do: "barTab" | "barLeaveScope" | "barEscape" | "barClose" | "barScrolled" }
   | { do: "systemDark"; on: boolean }
   | { do: "permission"; n: number; on: boolean }
   /** The sheet's button `n`, with its field's text. */
-  | { do: "newTabPaste"; on?: boolean }
-  | { do: "barNotice"; title: "show" | "dismiss" | "settings" | "learnMore" }
   | { do: "dialog"; n: number; title?: string; /** Its second field's. */ url?: string; /** Its "Never show me this again.". */ on?: boolean }
   /** A live folder's menu or buttons (Shell+LiveFolders.swift): `title` is a LiveMenuRow's action, "warning" or "status". */
   | { do: "liveFolder"; id: string; title: string; name?: string; url?: string }
