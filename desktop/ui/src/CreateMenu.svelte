@@ -3,9 +3,9 @@
   export const size = [210, 296], tops = [8, 48, 105, 145, 202, 242], lines = [96, 193];
   const clamp = (v: number, low: number, high: number) => Math.max(Math.min(v, high), low);
   /** [SidebarCreationMenuLayout.place] over the +, inside the window, its tail on the +. */
-  export function hung(middle: number, top: number, width: number) {
-    const x = clamp(middle - 194, 6, width - size[0]! - 6);
-    return { x, y: Math.max(4, top - 10 - size[1]!), tail: clamp(middle - x - 3.5, 18, size[0]! - 18) };
+  export function hung(middle: number, top: number, width: number, wide = size[0]!) {
+    const x = clamp(middle - (wide - 16), 6, width - wide - 6);
+    return { x, y: Math.max(4, top - 10 - size[1]!), tail: clamp(middle - x - 3.5, 18, wide - 18) };
   }
 </script>
 <script lang="ts">
@@ -16,7 +16,10 @@
   import type { Making } from "./menus";
   import { bezier, moves } from "./motion";
   let { rows, middle, top, tones, keys = {}, width, send, close }: { rows: Making[]; /** The +'s. */ middle: number; top: number; tones?: Palette["menu"]; keys?: Record<string, string>; width: number; send: (c: Command) => void; close: () => void } = $props();
-  const at = $derived(hung(middle, top, width));
+  /** "Ctrl+Alt+Shift+E" is longer than ⌥⌘E: wider than the Mac's when a name and its keys need it. */
+  let wide = $state(size[0]!);
+  const fit = (menu: HTMLElement) => { wide = Math.max(size[0]!, ...[...menu.querySelectorAll("button")].map((b) => 38 + 21 + [...b.children].reduce((sum, e) => sum + e.clientWidth, 0))); };
+  const at = $derived(hung(middle, top, width, wide));
   const usable = $derived(rows.flatMap((r, i) => (r.off ? [] : [i])));
   // Return makes a tab: the last row is picked as it opens.
   let picked = $state<number | undefined>(untrack(() => rows.findLastIndex((r) => !r.off)));
@@ -37,8 +40,8 @@
 </script>
 
 <div class="veil" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) close(); }} oncontextmenu={(e) => { e.preventDefault(); if (e.target === e.currentTarget) close(); }}>
-  <div class="menu create" role="menu" tabindex="-1" {@attach (node: HTMLElement) => node.focus()} onkeydown={key} onpointerleave={() => (picked = undefined)} in:grow|global out:go|global
-    style:left="{at.x}px" style:top="{at.y}px" style:width="{size[0]}px" style:height="{size[1]}px" style:transform-origin="{at.tail}px 100%"
+  <div class="menu create" role="menu" tabindex="-1" {@attach (node: HTMLElement) => { untrack(() => fit(node)); node.focus(); }} onkeydown={key} onpointerleave={() => (picked = undefined)} in:grow|global out:go|global
+    style:left="{at.x}px" style:top="{at.y}px" style:width="{wide}px" style:height="{size[1]}px" style:transform-origin="{at.tail}px 100%"
     style:--fill={tones?.fill} style:--over={tones?.hover} style:--line={tones?.separator} style:--keys={tones?.shortcut} style:--off={tones?.disabled} style:--ink={tones?.ink}>
     <i class="card"></i><svg class="tail" width="12" height="7" style:left="{at.tail - 6}px" aria-hidden="true"><path d="M0 0L6 7L12 0Z" fill="var(--fill)" /></svg>
     {#each lines as y}<hr style:top="{y}px" />{/each}
@@ -58,5 +61,6 @@
   .name { margin-left: 9px; font-size: 13px; font-weight: 600; }
   button.picked { background: var(--over); }
   button:disabled, button:disabled kbd { color: var(--off); }
+  .name, kbd { flex: none; }
   kbd { margin-left: auto; font: inherit; font-size: 12px; font-weight: 500; color: var(--keys); }
 </style>

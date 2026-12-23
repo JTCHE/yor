@@ -45,7 +45,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Aide ▸ Essential Keyboard Shortcuts | fait | Sur la fenêtre, pas dans une fenêtre à elle |  |  |  | `Essentials.svelte` |
 | Aide ▸ Dépannage (données, infos, diagnostics) | fait | Les diagnostics sont un ZIP, sans noms de sites si on le veut |  |  |  | `DesktopDiagnostics.swift`, `Shell+Troubleshooting.swift`, `troubleshooting_test` |
 | Fenêtre ▸ Stay On Top | fait | Absent du menu sous Wayland, qui ne le permet pas |  |  |  | `Shell+Commands.swift`, `cra_view.cc` |
-| Plein écran de la fenêtre | fait | Barre latérale à sa place, ou cachée et sortie du bord ; la page remplit alors l'écran |  |  |  | `cra_layout.cc`, `look_test` (pas encore lancé) |
+| Plein écran de la fenêtre | fait | Barre latérale à sa place, ou cachée et sortie du bord ; la page remplit alors l'écran |  |  |  | `cra_layout.cc`, `look_test` |
 | Quitter : question, téléchargements en cours | fait | Fermer la dernière fenêtre pendant un téléchargement pose la question de Cra |  |  |  | `Shell+Dialog.swift`, `downloads.cc`, `quit_test` |
 | Premier lancement : animation, import, favoris, thème | fait | Dans sa propre fenêtre ; « Try It for a Week » est sur la page d'accueil, comme sur le Mac. Windows ne laisse que la personne rendre les liens à l'autre navigateur : ses réglages s'ouvrent | non | S | H | `Shell+Onboarding.swift`, `Shell+Panel.swift` |
 | Import de Zen | fait |  |  |  |  | `ZenImporter.swift`, `Shell+Import.swift` |
@@ -87,7 +87,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Aperçu d'un dossier au survol | fait | La carte est opaque, là où le Mac floute la page |  |  |  | `FolderPreview.svelte`, `Shell+Previews.swift` |
 | Dossiers dynamiques (GitHub, Jira, RSS…) | partiel | Un module ajouté tourne à part, sans fichiers ni réseau, sous Linux seulement ; jamais essayé avec un vrai compte | non | S | I | `Shell+LiveFolders.swift`, `Shell+Plugins.swift`, `cra_plugin_apart.c`, `livefolders_test` |
 | Onglets non chargés estompés | fait |  |  |  |  | `DesktopFade`, `look.test.ts` |
-| Barre latérale à droite | fait | Les boutons de la fenêtre restent à droite, au-dessus d'elle |  |  |  | `App.svelte`, `Shell+Floating.swift`, `look_test` (pas encore lancé) |
+| Barre latérale à droite | fait | Les boutons de la fenêtre restent à droite, au-dessus d'elle |  |  |  | `App.svelte`, `Shell+Floating.swift`, `look_test` |
 | Barre flottante quand elle est cachée | partiel | En verre sur la page avec « Barre translucide » ; sous Wayland, le pointeur hors de la fenêtre n'est pas connu | oui | M | G | `Shell+Floating.swift` |
 | Largeur, double-clic pour revenir, navigation au clavier | fait |  |  |  |  | `floating_test`, `Shell+KeyRing.swift` |
 | Taille des onglets, texte, barre étroite | fait |  |  |  |  | `DesktopAppearance`, `look.test.ts` |
@@ -153,7 +153,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 |---|---|---|---|---|---|---|
 | Barre au-dessus de la page, avec les extensions épinglées | fait |  |  |  |  | `PaneBar.svelte` |
 | Modifier l'adresse sur place, avec suggestions | fait | Le panneau d'Arc sur l'adresse, la saisie sur place et les suggestions sous la barre ; pas la barre de développeur |  |  |  | `Shell+Address.swift`, `AddressEdit.svelte`, `commands_test` |
-| Cacher la barre jusqu'à ce qu'on en ait besoin | fait |  |  |  |  | `DesktopFloatingBar`, `Shell+Toolbar.swift`, `Hang.svelte`, `look_test` (pas encore lancé) |
+| Cacher la barre jusqu'à ce qu'on en ait besoin | fait |  |  |  |  | `DesktopFloatingBar`, `Shell+Toolbar.swift`, `Hang.svelte`, `look_test` |
 | Barre de chargement | fait |  |  |  |  | `LoadingBar.svelte`, `DesktopLoadingLook.swift` |
 | Adresse d'un lien survolé | fait |  |  |  |  | `DesktopPageTurn.swift`, `PageOver.svelte`, `pages_test` |
 | Chercher dans la page | fait | Avec « Use Selection to Find » et « Jump to Selection » |  |  |  | `PageOver.svelte`, `cra_view.cc`, `pages_test` |
@@ -297,7 +297,7 @@ Tailles : S, une ligne, un menu ou un petit geste ; M, un sujet entier avec ses 
 | Fenêtre des réglages | fait | Sa propre fenêtre, 864 × 650 | oui | S | L | `Settings.svelte`, `Shell+Panel.swift` |
 | Recherche, raccourcis, profils, moteurs, vie privée | fait |  |  |  |  | `settings_test`, `profile_settings_test` |
 | Apparence : translucide, taille, couleurs, coins, marge | fait | | oui | M | G | `DesignPages.swift` |
-| Sites sombres, et sites gardés clairs | fait |  |  |  |  | `DesktopDarkWebsites`, `Shell+DarkWebsites.swift`, `cra_desktop/dark_websites.cc`, `look_test` (pas encore lancé) |
+| Sites sombres, et sites gardés clairs | fait |  |  |  |  | `DesktopDarkWebsites`, `Shell+DarkWebsites.swift`, `cra_desktop/dark_websites.cc`, `look_test` |
 | Aperçus (dossiers, agenda, mail, Notion, GitHub) | fait |  |  |  |  | `DesktopSitePreview`, `Shell+SitePreviews.swift`, `cra_desktop/hidden_pages.cc`, `previews_test` |
 | Liens : ouvrir devant, applications, sites, Air Traffic Control | fait | Une règle par application d'origine n'existe pas sur Mac non plus, et aucun système ici ne dit laquelle ouvre un lien |  |  |  | `DesktopSettings.swift`, `Shell+Routes.swift`, `system_test` (pas encore lancé) |
 | Onglets : ⌃Tab entre espaces, onglets non chargés | fait | Un clic depuis une autre application ouvre toujours l'onglet, comme partout sous Windows et Linux |  |  |  | `Shell+Switcher.swift`, `DesktopFade` |

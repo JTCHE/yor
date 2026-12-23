@@ -54,3 +54,9 @@ describe("the + menu [SidebarCreationMenu]", () => {
     expect(w.sent.filter((c) => c.do === "perform")).toEqual([]);
   });
 });
+
+it("is as wide as its longest name and keys, its tail still on the +", () => {
+  expect(hung(270, 700, 1200)).toMatchObject({ x: 76 });
+  const wide = hung(270, 700, 1200, 260);
+  expect([wide.x, wide.x + wide.tail]).toEqual([26, 266.5]);
+});
