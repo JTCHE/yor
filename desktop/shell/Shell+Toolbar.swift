@@ -7,15 +7,19 @@ extension Shell {
         var out: Bool
         /// Its slide in and out, in milliseconds.
         var ms: [Double]
+        /// It is the title bar, and not a page's.
+        var title: Bool?
     }
 
     private var barShown: DesktopFloatingBar.Shown {
         let tab = store.selectedTabID.flatMap { store.item($0) }, page = shownPage
         return .init(littleCard: little?.isCard, peek: shownPeek != nil, url: tab?.isEmptyTab == false && !homeShown ? tab?.tab?.url : nil,
-                     panes: tab.map { store.paneTabIDs(for: $0.id).count } ?? 1, pageFullscreen: page.flatMap { shared.taken[$0]?.hasScreen } == true)
+                     panes: tab.map { store.paneTabIDs(for: $0.id).count } ?? 1, pageFullscreen: page.flatMap { shared.taken[$0]?.hasScreen } == true,
+                     titled: ShellState.windowButtons == .windows && !store.window(window).fullScreen)
     }
 
     var floatsKind: DesktopFloatingBar.Kind? { DesktopFloatingBar.kind(store.settings, barShown) }
+    var hidesTitle: Bool { DesktopFloatingBar.hidesTitle(store.settings, barShown) }
     /// The page's own, under a Peek as well: it has not moved.
     var floatsWindowBar: Bool {
         var shown = barShown
@@ -25,7 +29,7 @@ extension Shell {
 
     var floatBar: FloatBar? {
         _ = toolbarTurn
-        return floatsKind.map { kind in FloatBar(out: toolbar.out, ms: DesktopFloatingBar.slide(atOnce: kind == .window && store.settings.revealToolbarAtOnce)) }
+        return floatsKind.map { kind in FloatBar(out: toolbar.out, ms: DesktopFloatingBar.slide(atOnce: kind == .window && store.settings.revealToolbarAtOnce), title: kind == .title ? true : nil) }
     }
 
     /// What hangs from the bar, or edits the address in it.

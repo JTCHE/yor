@@ -398,6 +398,8 @@ struct ShellState: Encodable {
     var tracks: Bool
     /// The bar that floats over the page, out or not (Shell+Toolbar.swift).
     var floatBar: Shell.FloatBar?
+    /// The page has the title bar's room.
+    var hidesTitle: Bool?
     /// The row the keyboard is on: its id, or "newTab".
     var ring: String?
     var folderPreview: DesktopFolderPreview?
@@ -849,7 +851,7 @@ final class Shell {
                                 todayList: space.todayContainerID,
                                 favorites: rows(space.favoritesContainerID), favoritesCard: favoritesCard(space), pinned: rows(space.pinnedContainerID),
                                 today: rows(space.todayContainerID), liveFolders: liveFolderKinds(in: space.id), menu: menu(of: space), containers: containerMenu(of: space), headerHidden: store.hidesSpaceHeader(space.id) ? true : nil, folded: store.isPinnedCollapsed(space.id) && !store.children(of: space.pinnedContainerID).isEmpty ? true : nil, places: places(in: space))
-        }, pluginIcons: pluginIcons, sidebar: sidebarVisible || library.page != nil, sidebarWidth: sidebarWidth, floating: floatingState, tracks: floating.tracks || floatBar != nil, floatBar: floatBar, ring: ringState, folderPreview: folderPreviewState, folderPreviews: store.settings.folderPreviews ? true : nil, sitePreview: sitePreviewState, meeting: meetingState, switcherRing: switcherRing, reveals: reveals,
+        }, pluginIcons: pluginIcons, sidebar: sidebarVisible || library.page != nil, sidebarWidth: sidebarWidth, floating: floatingState, tracks: floating.tracks || floatBar != nil, floatBar: floatBar, hidesTitle: hidesTitle ? true : nil, ring: ringState, folderPreview: folderPreviewState, folderPreviews: store.settings.folderPreviews ? true : nil, sitePreview: sitePreviewState, meeting: meetingState, switcherRing: switcherRing, reveals: reveals,
            bar: barState, toast: elsewhere ? nil : toastText,
            renaming: renaming.flatMap { store.item($0) == nil && store.space($0) == nil ? nil : $0 }, makingSpace: makingSpace, switcher: switcherState, settings: showsSheets ? settingsState : nil,
            theme: themeEditor.map { DesktopThemeEditorLook($0.editor, systemDark: shownDark) }, forcedDark: forcedDark, permission: permissionState, downloads: downloadsState, siteControls: siteControlsState, developerExtensions: developerExtensionsState, notifyMe: notifyMeState, translate: translateState, watches: store.settings.notifyMe && !incognito ? true : nil,

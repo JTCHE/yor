@@ -5,15 +5,15 @@
   import type { Command } from "./host";
   import { hang } from "./motion";
 
-  let { bar, height, corner = "", cover, send, children }: {
-    bar?: { out: boolean; ms: number[] }; height: number; /** The round of the card's top. */ corner?: string; cover?: (...moves: unknown[]) => Attachment<HTMLElement>; send: (c: Command) => void; children: Snippet;
+  let { bar, height, corner = "", over, landed, cover, send, children }: {
+    bar?: { out: boolean; ms: number[] }; height: number; /** The round of the card's top. */ corner?: string; /** The page it is over, where it isn't in it. */ over?: HTMLElement; /** It is all the way out. */ landed?: () => void; cover?: (...moves: unknown[]) => Attachment<HTMLElement>; send: (c: Command) => void; children: Snippet;
   } = $props();
   let place = $state<HTMLElement>();
   let told = "";
   // Where the pointer finds it: the page it is over, which may move with the window.
   $effect(() => {
     void bar;
-    const page = place?.parentElement;
+    const page = over ?? place?.parentElement;
     if (!page) return;
     const tell = () => { const r = page.getBoundingClientRect(), now: Command = { do: "barArea", x: r.x, y: r.y, width: r.width, height: r.height, n: height }; if (told !== (told = JSON.stringify(now))) send(now); };
     const watch = new ResizeObserver(tell);
@@ -26,7 +26,7 @@
 <div class="place" bind:this={place}></div>
 {#if bar?.out}
   <div class="hang" style:height="{height + 1}px" style:border-radius={corner} {@attach cover?.(height)}>
-    <div in:hang|global={{ ms: bar.ms[0]! }} out:hang|global={{ ms: bar.ms[1]! }}>{@render children()}<i></i></div>
+    <div in:hang|global={{ ms: bar.ms[0]! }} out:hang|global={{ ms: bar.ms[1]! }} onintroend={landed}>{@render children()}<i></i></div>
   </div>
 {/if}
 

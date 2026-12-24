@@ -73,6 +73,7 @@
   import Tips from "./Tips.svelte";
   import ZapShelf from "./ZapShelf.svelte";
   import Sidebar from "./Sidebar.svelte";
+  import Hang from "./Hang.svelte";
   import WindowButtons from "./WindowButtons.svelte";
 
   let { host }: { host: Host } = $props();
@@ -151,13 +152,17 @@
   $effect.pre(() => markAgents(shell?.agents));
   /** How far the page goes past the window beside the Library: its bar's end stays in sight. */
   const past = $derived(reveal ? Math.round(Math.max(0, wide + pageWidth(around, wide, tabbed ? width : undefined, inset) - around + inset) * Math.min(1, reveal)) : 0);
+  /** The strip with Windows' buttons hides until it is needed, and the page has its room [DesktopFloatingBar.hidesTitle]. */
+  const titleHides = $derived(!!shell?.hidesTitle && buttoned && !corner && !capped);
   /** What is above the page: contentInset, or the strip with Windows' buttons. */
-  const pageTop = $derived((buttoned && !corner && !capped) || (shell?.loosePins && !shell.little) ? 32 : inset);
+  const pageTop = $derived(!titleHides && ((buttoned && !corner && !capped) || (shell?.loosePins && !shell.little)) ? 32 : inset);
   /** Where Windows' buttons end; without them, the window's top. */
-  const buttonsEnd = $derived(corner ? inset + barHeight(corner.bar) : buttoned && !capped ? 32 : 0);
+  const buttonsEnd = $derived(corner ? inset + barHeight(corner.bar) : buttoned && !capped && !titleHides ? 32 : 0);
   let told = $state.raw<WindowTold>({ active: true, maximized: false, hovered: "", pressed: "" });
   /** What the sidebar's place takes of the window. */
   const column = $derived(reveal ? Math.round(reveal > 1 ? wide * reveal : base + (wide - base) * Math.max(0, reveal)) : width);
+  /** Where the title bar begins: beside a sidebar at the left. */
+  const titleFrom = $derived(shell?.sidebar && !right ? column : 0);
   let sliding = 0, widening = 0, passing = 0;
   /** While the sidebar comes or goes the page keeps the wider of its two sizes and moves past the window's edge: laid out
    *  again at each step it can't follow [SidebarSlidePages.frozen]. It is laid out once, as it leaves or once it is there. */
@@ -658,11 +663,20 @@
     {/if}
     {#if !full && !reveal}<LoadingBar since={shell.loadingSince} still={shell.loadingStill} tab={tab?.id} dark={space.palette.dark} left={shell.sidebar && !right ? column : inset} right={shell.sidebar && right ? column : inset} />{/if}
     {#if buttoned}<div class="strip" data-drag style:height="{pageTop}px" style:left="{(shell.sidebar || reveal) && !right && !shell.importing?.onboarding ? column : 0}px" style:right="{capped && !shell.importing?.onboarding ? column : 0}px"></div>{/if}
-    {#if hiddenTops}<Navigation toggle keys={shell.tipKeys} back={shell.back} forward={shell.forward} {send} />{/if}
+    {#snippet tops()}
+    {#if hiddenTops}<Navigation toggle keys={shell!.tipKeys} back={shell!.back} forward={shell!.forward} {send} />{/if}
     {#if loose.length}<div class="loose" data-control style:right={capped ? `${column + 6}px` : buttoned ? "calc(6px + 3 * var(--captionWidth))" : "6px"}>
       {#each loose as pin, i (pin.id)}<button data-bar-sites={i === loose.length - 1 || undefined} aria-label={pin.name} title={pin.name} onclick={(e) => pressPin(e.currentTarget, { do: "extensionAct", url: pin.id, title: "run" }, send)}>
         {#if pin.icon}<ExtensionIcon id={pin.id} icon={pin.icon} />{:else}<span>{pin.name.slice(0, 1)}</span>{/if}</button>{/each}
     </div>{/if}
+    {/snippet}
+    {#if !titleHides}{@render tops()}
+    {:else if shell.floatBar?.title && page}
+      <div class="titleBar" style:left="{titleFrom}px"><Hang bar={shell.floatBar} height={32} over={page} landed={() => moved++} {cover} {send}>
+        <div class="titled" data-drag><div class="ground" style:left="{-titleFrom}px" style:background={space.palette.ground}></div>
+          {@render tops()}<WindowButtons dark={space.palette.dark} {told} {send} /></div>
+      </Hang></div>
+    {/if}
     {#if out}<div class="out" style:width="{width + 5}px" {@attach cover(width)}></div>{/if}
     {#if beside && !reveal}<div class={["handle", { floating: off }]} style:left={off && !right ? `${off + width - 6}px` : undefined} style:right={off && right ? `${off + width - 6}px` : undefined} role="separator" aria-orientation="vertical" onpointerdown={resize}
       ondblclick={() => send({ do: "sidebarResize", title: "reset" })}></div>{/if}
@@ -722,7 +736,7 @@
     {#if shell.tabCards && beside && !reveal}<TabCard off={over || !!drag.id} rows={anyRow} picks={shell.picks?.ids ?? []} renaming={shell.renaming} open={space.selectedTab} splits={!!row} blank={!!shell.standalone} x={right ? around - off - width : off + width} {right} height={tall} {cover} {send} />{/if}
     {#if shell.toast}<Toast toast={shell.toast} tones={space.palette.toast} {cover} {send} />{/if}
     {#if rising}<div class="shimmer" onanimationend={() => (rising = false)}></div>{/if}
-    {#if buttoned}<WindowButtons dark={space.palette.dark} bar={right && beside ? undefined : corner?.bar} {told} {send} />{/if}
+    {#if buttoned && !titleHides}<WindowButtons dark={space.palette.dark} bar={right && beside ? undefined : corner?.bar} {told} {send} />{/if}
   </div>
 {/if}
 
@@ -764,6 +778,10 @@
   @keyframes rise { from { transform: translateY(100%); } to { transform: translateY(-100%); } }
   .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .strip { position: absolute; top: 0; right: 0; }
+  .titleBar { position: absolute; z-index: 3; top: 0; right: 0; }
+  .titled { position: relative; height: 32px; overflow: hidden; }
+  /* The window's own ground, of which the title bar shows the top. */
+  .titled .ground { inset: 0 0 auto; height: 100vh; }
   .under { position: absolute; inset: 46px 0 0; --contentInset: 0px; --pageTop: 0px; --hangTop: 12px; pointer-events: none; }
   .under > :global(*) { pointer-events: auto; }
   .window.full { background: none; }

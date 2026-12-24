@@ -353,8 +353,10 @@ export interface ShellState {
   groups?: { swatches: Swatch[]; recents: Swatch[]; tabs?: boolean };
   /** The window's buttons are Windows' own, at its top right, not the Mac's circles (CraCore's DesktopWindowButtons). */
   caption?: boolean;
-  /** The bar that floats over its page: whether it is out, and its slide in and out in ms. */
-  floatBar?: { out: boolean; ms: number[] };
+  /** The bar that floats over its page: whether it is out, its slide in and out in ms, and whether it is the title bar. */
+  floatBar?: { out: boolean; ms: number[]; title?: boolean };
+  /** Settings ▸ "Hide the title bar until you need it": the page has the room of the strip with the window's buttons. */
+  hidesTitle?: boolean;
   /** The window has the screen, and none of its buttons. */
   fullScreen?: boolean;
   /** The bar above the page has the address, or ← → ↻, in the sidebar's place. */
