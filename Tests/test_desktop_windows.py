@@ -238,6 +238,14 @@ class MacPatches(unittest.TestCase):
         self.assertIn("border-radius: 12px", (ROOT / "desktop/ui/src/SiteControls.svelte").read_text())
         self.assertRegex(text, r'extension_popup\.cc", .*set_use_round_corners\(true\);.*set_corner_radius\(12\);')
 
+    def test_yors_windows_can_be_see_through(self):
+        """Else "Translucent sidebar" does nothing: Chrome's own windows on Windows are always opaque. It asks before the window's
+        layout is made: g_is_cra, which looks for the window's view, would still say no."""
+        edits = {file: new for file, _, new in load("glass_edits", "engine/chromium/glass_edits.py").edits()}
+        window = edits["chrome/browser/ui/views/frame/browser_desktop_window_tree_host_win.cc"]
+        self.assertIn("return views::DesktopWindowTreeHostWin::ShouldWindowContentsBeTransparent()", window)
+        self.assertIn("cra_desktop::g_draws_buttons(browser_view_->browser())", window)
+
 
 if __name__ == "__main__":
     unittest.main()
