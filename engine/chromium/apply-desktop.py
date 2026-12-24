@@ -141,6 +141,12 @@ EDITS = mac_patches.edits() + glass_edits.edits() + [
      "  auto* const elements = BrowserElementsViews::From(this);\n"
      "  if (cra_desktop::g_takes_window && !(elements && elements->GetElement(kFallbackPopupAnchorElementId))) {\n"
      "    return views::BubbleAnchor();\n  }\n  CHECK(elements);\n"),
+    # Windows raises a window after Chromium has asked what covers it, when the window's thread is busy, as while Yor opens: it asks again
+    # once the window is raised, or it stays blank.
+    (FRAME + "browser_desktop_window_tree_host_win.cc", "      if (window_pos->flags & SWP_SHOWWINDOW && non_client_view) {\n",
+     "      if (!(window_pos->flags & SWP_NOZORDER)) {\n"
+     "        ::NotifyWinEvent(EVENT_OBJECT_STATECHANGE, GetHWND(), OBJID_WINDOW, CHILDID_SELF);\n      }\n"
+     "      if (window_pos->flags & SWP_SHOWWINDOW && non_client_view) {\n"),
     # A profile for each space isn't a person: no picture of one over the task bar's icon.
     (FRAME + "browser_desktop_window_tree_host_win.cc", '#include "chrome/browser/ui/views/frame/browser_desktop_window_tree_host_win.h"\n',
      '#include "chrome/browser/ui/views/frame/browser_desktop_window_tree_host_win.h"\n' + INCLUDE),

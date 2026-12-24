@@ -252,6 +252,13 @@ class MacPatches(unittest.TestCase):
         self.assertIn("return views::DesktopWindowTreeHostWin::ShouldWindowContentsBeTransparent()", window)
         self.assertIn("cra_desktop::g_draws_buttons(browser_view_->browser())", window)
 
+    def test_a_raised_window_asks_again_whether_it_is_covered(self):
+        """Else Yor opened behind another window stays blank once raised: Chromium asks 16 ms after the window becomes the active one,
+        and Windows raises it only when its thread, busy opening, answers."""
+        edits = (ROOT / "engine/chromium/apply-desktop.py").read_text(encoding="utf-8")
+        self.assertRegex(edits, r"if \(!\(window_pos->flags & SWP_NOZORDER\)\) \{\\n\"\s+"
+                                r"\"\s+::NotifyWinEvent\(EVENT_OBJECT_STATECHANGE, GetHWND\(\), OBJID_WINDOW, CHILDID_SELF\);")
+
 
 if __name__ == "__main__":
     unittest.main()
