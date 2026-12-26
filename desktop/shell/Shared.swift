@@ -207,6 +207,9 @@ final class Shared {
         suggestions.extensionCommands = { [weak self] in self?.current?.extensions.commands ?? [] }
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         encoder.dateEncodingStrategy = .iso8601
+        // A damaged sidebar comes back as it was before, without the Mac's question. Before the first window and the sync, and
+        // windows.json isn't saved until then.
+        store.offerSidebarRecovery { true }
         if let version = updates.updatedTo { store.settings.homePage.noteUpdate(to: version.description) }
         updates.updatedRows = UpdatedCardRow.rows(store.settings)
         bindings.offers = { [weak self] id in self.map { Shell.offers(id, store: $0.store) } ?? false }
