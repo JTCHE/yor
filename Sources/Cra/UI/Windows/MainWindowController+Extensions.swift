@@ -216,10 +216,23 @@ extension MainWindowController {
     var extensionCommandItems: [ExtensionCommand.Item] {
         let profile = profileDirectoryName, incognito = pageIsIncognito
         return ExtensionStore.shared.entries.filter { $0.isInstalled(inProfile: profile) }.map { e in
-            let key = ExtensionCommand.iconKey(e.extensionID)
-            if let icon = e.icon, app.favicons.storedImage(key) == nil { app.favicons.store(icon, forKey: key, persist: false) }
+            if let icon = e.icon { keepExtensionIcon(icon, of: e.extensionID) }
             return ExtensionCommand.Item(extensionID: e.extensionID, name: e.name, enabled: e.isEnabled(inProfile: profile, incognito: incognito))
         }
+    }
+
+    /// Whether the extension that made `group` has an icon in the group's profile (GroupIcon). Its own icon is kept for the
+    /// group's Show in Sidebar row, as for its "Extension: <name>" row, whatever style is picked for its toolbar button.
+    func keepsGroupMakerIcon(_ extensionID: String, group: UUID) -> Bool {
+        let extensions = ExtensionStore.shared
+        guard extensions.groupIcon(extensionID, inProfile: store.profileDirectoryName(item: group)) != nil else { return false }
+        if let icon = extensions.entries.first(where: { $0.extensionID == extensionID })?.icon { keepExtensionIcon(icon, of: extensionID) }
+        return true
+    }
+
+    private func keepExtensionIcon(_ icon: NSImage, of extensionID: String) {
+        let key = ExtensionCommand.iconKey(extensionID)
+        if app.favicons.storedImage(key) == nil { app.favicons.store(icon, forKey: key, persist: false) }
     }
 
     /// The extensions installed in the focused page's profile, turned on or not.
@@ -764,6 +777,11 @@ extension MainWindowController {
             CraLog.note("url field slides: " + (sidebar?.debugTakeURLFieldSlides() ?? "none"))
             return
         }
+        if step == "magnifier" {
+            // #1492: "in|out <from>-<to>/<seconds>" per fade of the magnifier since the last readout, or "none".
+            CraLog.note("url field magnifier: " + (sidebar?.debugTakeURLFieldGlassFades() ?? "none"))
+            return
+        }
         if step == "look" {
             CraLog.note("url field look: " + (sidebar?.debugURLFieldLook ?? "none"))
             return
@@ -902,9 +920,15 @@ extension MainWindowController {
         }
     }
 
+    /// The space the tab goes to is unlocked first (#2850): this window's, or a normal window's for a page that can't load in
+    /// incognito (SidebarStore.createTab).
     func openTab(_ url: String) {
-        store.createTab(url: url, select: true, window: windowID)
-        showWindow(nil)
+        let target = isIncognito && !IncognitoPages.allows(url) ? app.normalWindow : self
+        app.unlockSpace(target.focusedSpaceID) { [weak self] in
+            guard let self else { return }
+            store.createTab(url: url, select: true, window: windowID)
+            showWindow(nil)
+        }
     }
 
     /// The share list over the Site Control Center's Share button; the control center stays

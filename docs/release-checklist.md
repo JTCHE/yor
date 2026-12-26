@@ -10,6 +10,18 @@ built release app with a test profile. Note anything that fails in the release's
 
 ## Manual checks
 
+### Locked spaces
+
+- **Discussion #929:** the `space-lock` scenario answers macOS's prompt itself, so the real one needs a person. Right-click a
+  space, Lock Space…, then Unlock: macOS asks for Touch ID. Cancel leaves it locked. Three wrong fingers, a Mac without
+  Touch ID and a closed lid each offer the Mac's password, and it opens the space. Quit Cra and open it again: the space
+  is locked, and Remove Space Lock… asks and takes the lock off.
+- **Discussion #929, on an iPhone:** `SpaceLockTests` answers iOS's prompt itself, so the real one needs a person. With a
+  space locked on the Mac, tap Unlock in the phone's Spaces: iOS asks for Face ID. A face it doesn't know, Face ID turned
+  off for Cra in Settings and a phone without Face ID each offer the passcode, and it opens the space. Cancel leaves it
+  locked. Lock another space on the Mac with Cra open on the phone: its Unlock comes up by itself, over iCloud Drive and
+  over CloudKit.
+
 ### Themes and window chrome
 
 - **Clear glass favorites (Ideas #290):** on macOS 26, Settings ▸ Design ▸ Sidebar ▸ Liquid Glass sidebar controls with
@@ -136,10 +148,15 @@ built release app with a test profile. Note anything that fails in the release's
   window (the shadow moves with it, no trail), swipe to another desktop and back (the shadow goes and comes with the
   window), minimize and bring it back. The outline is the Dock's, so `window-outline-macos26` and `window-outline-macos27`
   check what it is drawn round (no attached window reaches outside).
-- **#1238 (macOS 27 only):** with a window in macOS full screen, ⇧⌘N, then close the new window with the close
-  button in the title bar macOS slides down (and once with ⇧⌘W): it leaves full screen, closes, and Mission Control
-  shows no black "Fullscreen" Space left behind. macOS 26's own close takes the Space, so FullScreenWindowCloseTests
-  and `close-fullscreen-window-space` (the macOS 27 way forced) stand in; ask the reporter.
+- **#2810 (macOS 27.3 and later):** two Cra windows with a see-through theme, each on its own desktop. Open Mission Control
+  with a slow three-finger swipe: no full-size shadow stays behind the shrinking window. Pick the other desktop: the first
+  window's shadow isn't there, and it is under its window again back on the first one.
+  `window-shadow-mission-control-macos27` and `window-shadow-slow-swipe-macos27` play 27.3 and 27.4 on the macOS they run on.
+  Then put a Twitch video in full screen (Safari's engine): no thin outline of the window's shadow lies over the video.
+- **#1238, #2813 (macOS 27 only):** with a window in macOS full screen and the sidebar floating, ⇧⌘N, then close the new
+  window with the close button in the title bar macOS slides down (and once with ⇧⌘W): it closes at once, the first window
+  is back in full screen, and Mission Control shows no black "Fullscreen" Space left behind.
+  `close-fullscreen-window-space` and `floating-sidebar-panels-close-with-window` check it on the macOS they run on.
 
 ### Boosts
 
@@ -186,6 +203,9 @@ built release app with a test profile. Note anything that fails in the release's
   space's darkest tone. Recent open tabs show "Switch to Tab" before typing. Arrow through results
   and check every row's inks follow the selection; long titles truncate before the trailing action.
 
+- **#2320, resting drag:** with a real pointer, hold a tab still on the middle of a closed folder, then a file from the
+  Finder on a tab: each row lights up, blinks twice and opens after the Mac's own spring-loading wait. A scenario can't
+  rest a real pointer.
 - **#419/#422, insertion line:** drag a tab between two Today rows, then a page's link, with a real
   pointer, on a dark space and a light one: a hollow ring 2 pt before the favicons, then a line to 3 pt
   inside the row, near-white on dark. Put it next to Arc's on the same spaces; Arc's ink was measured
@@ -347,9 +367,19 @@ built release app with a test profile. Note anything that fails in the release's
 
 ### Peek, Little Window, Picture in Picture, split view, Capture
 
+- **Prime Video ads on Safari's engine:** with Block ads on Strict, play a free, ad-supported episode: each break is
+  jumped over and playback goes on. `filter-hls-skip` covers a stand-in stream; Amazon's stream changes.
 - **Subtitles in Picture in Picture (Discussion #2485):** on YouTube and on Prime Video with Safari's Engine off, turn
   subtitles on and start Picture in Picture: the line shows at the bottom of the window and keeps up with another tab in
   front. `pip-subtitles` covers a text track and a player laying out its text as YouTube does; the real players change.
+- **#2680:** turn on Settings ▸ Tabs & Links ▸ Behavior ▸ "Tuck Picture in Picture away at the screen's edge" and drag a
+  playing video's window past the right edge with the mouse, held by its middle and by its right end: a strip with a chevron
+  stays, and the sound goes on. Click the strip, then tuck it away again and drag the strip in: both times it is back where
+  it was. Then the left edge, with the Dock on that side too. Then two fingers on the trackpad instead of the mouse, let go
+  slowly and with a flick: past the edge the window tucks away, and a flick from mid-screen still goes to a corner.
+  With Rectangle running (it snaps windows dragged to an edge), push the pointer all the way to the edge: the window comes
+  back at its own size, and with the setting off it lands in the corner at its own size. `pip-tuck-window-manager` and
+  `pip-drop-window-manager` send its request without the pointer.
 - **#2400:** with Cra in full screen, a video in Picture in Picture on a desktop and another app in front, pinch and swipe
   over the window before any click: a pinch does nothing, and the app keeps the keyboard (type while you swipe). Click the
   window once, then pinch, slowly and fast: it resizes each time and the desktop stays. A second later Space and the arrow
@@ -367,7 +397,10 @@ built release app with a test profile. Note anything that fails in the release's
   One left alone comes home too, and one opened with the page's own button stays (#2017). (`WindowCoverageTests` checks
   the decision; ⌃→ from a scenario brought Cra forward another way and the video home without the fix.)
 - **#2326:** with Dark websites on, Gmail in a light theme and in a picture theme is drawn dark, and YouTube's own
-  dark theme keeps its look with no flash as it loads (the fixture stands in for Gmail, which needs an account).
+  dark theme keeps its look with no flash as it loads (the fixture stands in for Gmail, which needs an account). In the
+  picture theme, scroll a newsletter with dark and white parts and resize the window: Gmail stays dark throughout.
+- **Dark websites, real sites:** with Dark websites on, open linkedin.com and reddit.com signed out and signed in: both
+  are drawn dark and nothing flashes, Google's sign-in box included (scenario `dark-websites-light-dark` stands in).
 - **#1061:** play a YouTube video aloud, then switch away and back quickly a dozen times (about 1.5 s on the other tab,
   sometimes right after switching to another video). Every return puts the video back in the page, never "Playing in
   picture-in-picture" over a black player; if one ever sticks, `document.exitPictureInPicture()` in DevTools settles at
@@ -712,7 +745,15 @@ built release app with a test profile. Note anything that fails in the release's
 - **#2596, Mission Control with Stage Manager (macOS 27, and once with two displays):** Stage Manager on, another
   app's window in front and Cra's in the strip. Open Mission Control and pick Cra's window, ten times, and a Little
   Window the same way: it comes in front every time, not only Cra's name in the menu bar. `link-that-never-comes`
-  pins the rule with Mission Control open; only a real pick shows macOS's own order. Else see "coming forward" in cra.log.
+  pins the rule with Mission Control open; only a real pick shows macOS's own order. Then click Cra in the strip, ten
+  times: it comes out once, and doesn't fly back in first. Else see "coming forward" in cra.log.
+- **#2673, the shadow and the Dock (macOS 27.3 or later):** a Cra window with a see-through theme, minimized with ⌘M and
+  brought back with a click in the Dock, five times. The shadow grows out of the Dock with the window and never stands
+  there first, and nothing flickers a second later: the light line at the window's edge stays as bright as it was
+  (`window-rim-macos27`). macOS 26 never showed it; `window-shadow-dock` pins the rest.
+- **#2887, the shadow and Stage Manager (macOS 26 and 27.3 or later):** Stage Manager on, a Cra window with a see-through
+  theme in the strip, Reduce motion off. Click it, five times: the window flies out with its shadow, and no empty frame
+  stands where it will land. `window-shadow-stage-manager` pins which shadow it has.
 - **#308:** in full screen, drag the toolbar, the sidebar's top strip and the page's margin by
   hand. The window stays put. With the sidebar hidden, the pointer at the top of the screen
   reveals the title bar with the traffic lights in it. The `fullscreen-window-chrome` scenario
@@ -781,6 +822,9 @@ built release app with a test profile. Note anything that fails in the release's
   on: Finder's iCloud Drive no longer lists "Cra" (after Cra has launched once), System Settings ▸ Apple Account ▸
   iCloud ▸ Manage lists Cra, and a tab opened on this Mac still shows on a Mac running the previous release and in the
   iPhone's Spaces from your Mac. Needs real iCloud and the Developer ID profile.
+- **#2814:** on a TestFlight build, with a Mac on the same Apple ID that has iCloud Drive off and Sync through CloudKit
+  on: the iPhone's Spaces show that Mac's within a few seconds of opening them, and a page pinned to a Space on the phone
+  shows on the Mac within a minute. Needs real CloudKit: the tests stand in for the zone.
 - **Easels in sync:** with a signed build on two Macs and Sync with iCloud on, an easel with a
   few pictures and captures made on one Mac opens on the other with every picture, within about
   a minute; a title changed on each Mac shows on both; deleting it in Library ▸ Easels removes it
@@ -948,6 +992,11 @@ built release app with a test profile. Note anything that fails in the release's
   again). Needs a phone for WebKit's compile time and the real list: CraCore's
   `AddedListRulesTests` compile a list of EasyList's shape on the Mac, and
   `testAnAddedListsPathRuleStopsAScriptFromAnUnlistedDomain` pins a served list in the simulator.
+
+- **#2641, a paywall list:** on a real iPhone, add the Bypass Paywalls Clean filter under Default Site
+  Settings ▸ Block Lists. Its row counts most of its rules as rules in use, and a site it names shows the
+  article after a reload. Needs the real list and sites: `ListPageRulesTests` and the UI test
+  `testAnAddedListsScriptletsAndTextRulesRunOnThePage` pin the rules on made-up ones.
 
 - **PR #827, the filter helper's new permissions on an existing profile:** update a Mac from the previous
   release, with EasyList (or any list with network rules) on in Settings ▸ Privacy ▸ Block lists. After

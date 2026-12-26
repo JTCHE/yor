@@ -229,6 +229,7 @@ final class NowPlayingIslandCardView: NSView, NowPlayingCard {
             tick(now: Date().timeIntervalSinceReferenceDate)
             return
         }
+        fill.setArtwork(m.palette, underGlass: m.artworkUnderGlass)
         let name = NowPlayingIsland.title(m.media, tabTitle: m.title)
         title.stringValue = name
         artist.stringValue = m.media?.artist ?? ""
@@ -345,6 +346,7 @@ final class NowPlayingIslandCardView: NSView, NowPlayingCard {
     /// The tray opened or folded the stack: the rest row fades out as the shape grows, then the open card's
     /// parts come in; folding, they go first.
     func setOpened(_ open: Bool, animated: Bool) {
+        fill.expandedPlayer = open && model?.call == nil
         guard open != opened else { return }
         opened = open
         // The times waited at rest (tick): right before the open part comes in.
@@ -490,10 +492,11 @@ final class NowPlayingIslandCardView: NSView, NowPlayingCard {
     }
 
     /// The open card's arrangement for its width: "beside" (the title beside the artwork) or "stacked", the
-    /// artwork's size, and "pip-under" when Picture in Picture sits under close.
+    /// artwork's size, "pip-under" when Picture in Picture sits under close, and how far the pause button is from the
+    /// card's middle (#2878).
     private var layoutReadout: String {
         let fit = NowPlayingIsland.openLayout(width: Double(bounds.width), progressRow: hasProgressRow)
-        return "\(fit.stacked ? "stacked" : "beside")/\(Int(fit.cover))\(fit.pipUnderClose ? "/pip-under" : "")"
+        return "\(fit.stacked ? "stacked" : "beside")/\(Int(fit.cover))\(fit.pipUnderClose ? "/pip-under" : "")/off=\(Int((playPause.frame.midX - bounds.midX).rounded()))"
     }
 
     /// cra://debug's readout of the card: what it shows and its colour, and applies=<n>, its whole updates since the
@@ -503,7 +506,7 @@ final class NowPlayingIslandCardView: NSView, NowPlayingCard {
     var debugReadout: String {
         let left = transport.leading, right = transport.trailing
         defer { applies = 0 }
-        return "island h=\(Int(frame.height.rounded())) open=\(opened ? 1 : 0) line=\"\(line.stringValue)\" art=\(model?.artwork.map { "\(Int($0.size.width))x\(Int($0.size.height))" } ?? "none") fill=\(colors.fillHex)\(fill.isGlass ? " glass" + (fill.ground == .behindWindow ? "" : "/\(fill.ground.rawValue)") : "") times=\(elapsed.isHidden ? "-" : elapsed.stringValue)/\(remaining.isHidden ? "-" : remaining.stringValue) buttons=\(left)/\(right) layout=\(layoutReadout) call=\(callReadout) applies=\(applies)\(fill.blursReadout) cover=\(fill.coverReadout)"
+        return "island h=\(Int(frame.height.rounded())) open=\(opened ? 1 : 0) line=\"\(line.stringValue)\" art=\(model?.artwork.map { "\(Int($0.size.width))x\(Int($0.size.height))" } ?? "none") fill=\(colors.fillHex)\(fill.isGlass ? " glass" + (fill.ground == .behindWindow ? "" : "/\(fill.ground.rawValue)") : "") times=\(elapsed.isHidden ? "-" : elapsed.stringValue)/\(remaining.isHidden ? "-" : remaining.stringValue) buttons=\(left)/\(right) layout=\(layoutReadout) call=\(callReadout) applies=\(applies)\(fill.blursReadout) cover=\(fill.coverReadout)\(fill.controlReadout)"
     }
 
     /// "none", or what the call's buttons show: "mic:on,camera:off", "-dimmed" where the page has no handler.

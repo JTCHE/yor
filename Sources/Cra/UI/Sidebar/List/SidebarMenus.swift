@@ -42,8 +42,7 @@ enum SidebarMenus {
 
     /// The Mac's clipboard, or with CRA_TEST_PASTEBOARD the test copy's own (AppDelegate.pasteboard).
     private static func copy(_ string: String) {
-        AppDelegate.pasteboard.clearContents()
-        AppDelegate.pasteboard.setString(string, forType: .string)
+        CopyURL.put(string, on: AppDelegate.pasteboard)
     }
 
     /// UserDefaults key: "Never show me this again." was ticked on the share warning.
@@ -102,7 +101,8 @@ enum SidebarMenus {
                 case .rename: add(menu, L10n.tr("Rename…")) { ui.renamingID = id }
                 case .changeIcon:
                     let showsIcon = GroupIcon.picksLikeATab(item, item: { store.item($0) }, cards: true,
-                                                           siteIcons: store.settings.siteIconsOnFolders)
+                                                           siteIcons: store.settings.siteIconsOnFolders,
+                                                           makerIcon: { SpaceListView.makerIcon($0, group: id, store: store) != nil })
                     add(menu, L10n.tr("Change Icon…")) { if showsIcon { list.showGroupIconPicker(id) } else { list.showFolderIconPicker(id) } }
                 case .pin:
                     // A Blank Window has no Pinned to go to, and a live folder in a group never moves into Today.
@@ -149,7 +149,9 @@ enum SidebarMenus {
         let store = list.store, ui = list.ui, actions = list.actions
         let id = m.id
         let menu = menu()
-        if list.closeGroup(for: id).count > 1 { return picked(ui.group(for: id, in: store), clicked: id, list: list) }
+        // The only pick left to act on is this tab (its folder closed over the others): its own menu.
+        let group = ui.group(for: id, in: store)
+        if list.closeGroup(for: id).count > 1, group != [id] { return picked(group, clicked: id, list: list) }
         guard let item = store.item(id), let tab = item.tab else { return menu }
         let open = store.isSelected(id, window: ui.windowID)
         add(menu, action: "copyURL", L10n.tr("Copy Link")) { copy(CleanURL.withoutTrackers(tab.url)) }

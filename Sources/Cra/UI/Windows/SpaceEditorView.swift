@@ -136,14 +136,14 @@ struct SpaceEditorView: View {
         }
     }
 
-    /// The icon as the sidebar draws it: an emoji, a symbol in the space's text colour, or the user's picture in its own colours.
+    /// The icon as the sidebar draws it: an emoji, a symbol in the space's text colour, or the user's picture, in that colour too when it's of one.
     @ViewBuilder
     private func glyph(size: CGFloat, color: Color) -> some View {
         switch icon {
         case .emoji(let e): Text(e).font(.system(size: size))
         case .symbol(let name): SpaceSymbolImage(name: name, size: size - 2, weight: .medium).foregroundStyle(color)
         case .image(let data):
-            if let image = SpaceIconImage.image(data, points: size + 2) { Image(nsImage: image) }
+            if let image = SpaceIconImage.picture(data, points: size + 2) { Image(nsImage: image).foregroundStyle(color) }
         case .none: EmptyView()
         }
     }

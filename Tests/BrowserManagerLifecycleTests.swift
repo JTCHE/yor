@@ -418,6 +418,7 @@ enum BrowserManagerLifecycleTests {
                && observer.fullscreenChanges.isEmpty,
                "a tab closed or moved away closes its video's Space, and the browser window is left as it was")
         page.close()
+        closingVideoInItsOwnSpaceCase()
 
         // Off, as in Arc: the browser window takes the page full screen.
         store.settings.fullscreenVideosOwnSpace = false
@@ -429,6 +430,46 @@ enum BrowserManagerLifecycleTests {
         expect(observer.videoSpaces.count == spaces && observer.fullscreenChanges.last.map { $0.fullscreen && $0.tab == arc } == true,
                "with the setting off the window goes full screen with the page")
         manager.closeAll()
+    }
+
+    /// ⌘W on the tab of a video in its own Space: the page is asked first (#944), and Chrome takes it out of its full
+    /// screen on the way out. It came back into its tab for a moment before the tab went; now its Space closes with it.
+    /// "Leave site?" and Cancel still bring it home. The scenario half is fullscreen-video-own-space.
+    @MainActor
+    private static func closingVideoInItsOwnSpaceCase() {
+        for (name, asks) in [("a page that lets go", false), ("a page that asks", true)] {
+            let store = SidebarStore()
+            let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView())
+            let observer = Observer()
+            manager.delegate = observer
+            store.settings.fullscreenVideosOwnSpace = true
+            let id = store.createTab(url: "https://example.test/video").id
+            manager.show(id, focus: false)
+            let page = manager.runtime(for: id)!.browser
+            manager.browser(page, didChangeFullscreen: true)
+            var outcome: PageCloseAsk.Outcome?
+            _ = manager.askBeforeClosing(id) { outcome = $0 }
+            manager.browser(page, didChangeFullscreen: false)
+            expect(observer.videoSpaces.map(\.opens) == [true], "\(name): out of full screen while it closes, it isn't brought into its tab")
+            if asks {
+                page.devToolsEventHandler?("Page.javascriptDialogOpening", #"{"type":"beforeunload"}"#)
+                expect(observer.videoSpaces.map(\.opens) == [true, false] && observer.videoSpaces.last?.pageStays == true,
+                       "\(name): it comes back into its tab under \"Leave site?\"")
+                page.devToolsEventHandler?("Page.javascriptDialogClosed", #"{"result":false}"#)
+                expect(outcome == .stayed && observer.videoSpaces.count == 2, "\(name): Cancel keeps it there, brought home once")
+                manager.browser(page, didChangeFullscreen: true)
+                manager.browser(page, didChangeFullscreen: false)
+                expect(observer.videoSpaces.last?.pageStays == true && observer.videoSpaces.count == 4,
+                       "\(name): kept, its next full screen comes home as ever")
+            } else {
+                page.finishClose()
+                expect(outcome == .closed && observer.videoSpaces.map(\.opens) == [true, false]
+                       && observer.videoSpaces.last?.pageStays == false, "\(name): its Space closes with its tab")
+                expect(page.exitFullscreenRequests == 0, "\(name): a page already out isn't asked out of full screen again")
+            }
+            expect(observer.fullscreenChanges.isEmpty, "\(name): the browser window is left as it was")
+            manager.closeAll()
+        }
     }
 
     @MainActor
@@ -590,6 +631,7 @@ enum BrowserManagerLifecycleTests {
         await sleepCountsCase()
         shortTimerCase()
         recentlyAudibleCase()
+        soundStartsCase()
         speakerHoldsQuietGapsCase()
         speakerHoldMovesWithItsTabCase()
         adoptedPlayingPageHoldsItsFirstPauseCase()
@@ -614,6 +656,7 @@ enum BrowserManagerLifecycleTests {
         nowPlayingFollowsMediaSessionCase()
         await nowPlayingIslandReadsMediaCase()
         await nowPlayingIslandPausesWhileHiddenOrOccludedCase()
+        await playerArtworkCacheCase()
         await leaveVideoTabPictureInPictureCase()
         await returnTakesBackUnheardPictureInPictureCase()
         lostPictureInPictureWindowCase()
@@ -627,6 +670,7 @@ enum BrowserManagerLifecycleTests {
         await userPictureInPictureStaysOnReturnCase()
         pictureInPictureMinimizeCase()
         pictureInPictureMinimizeSilentCase()
+        lockedSpacePagesCase()
         pictureInPictureBackToTabSpaceCase()
         await agentCallFocusCase()
         agentFocusAcrossWindowsCase()
@@ -1713,6 +1757,8 @@ enum BrowserManagerLifecycleTests {
         let page = manager.ensureRuntime(for: agents)!.browser
         manager.agentKeepsTabsBehind = { tab, onScreen in tab == agents && !onScreen }
         let stays = { store.selectedTabID(window: nil) == mine && manager.visibleTabID == mine }
+        var inFront: [UUID?] = []
+        manager.pageOpensInFront = { inFront.append($0) }
 
         let host = manager.browser(page, popupHostForURL: "https://example.test/agent-popup", inBackground: false)
         expect(host != nil && stays() && observer.backgroundTabs.count == 1, "an agent's hidden page opens its pop-up behind the user's tab")
@@ -1730,6 +1776,10 @@ enum BrowserManagerLifecycleTests {
         manager.show(agents, focus: false)
         _ = manager.browser(page, popupHostForURL: "https://example.test/agent-watched", inBackground: false)
         expect(store.selectedTabID(window: nil) != agents, "with the agent's tab on screen its pop-up shows, as any page's")
+        // #2714: only a tab that opens in front asks for Cra to come forward.
+        expect(inFront == [agents], "Cra is asked forward for the pop-up in front, never for one behind: \(inFront.count)")
+        _ = manager.browser(page, popupHostForURL: "https://example.test/agent-command-click", inBackground: true)
+        expect(inFront == [agents], "nor for a ⌘-click's")
     }
 
     /// uBlock Origin chosen in Settings ▸ Privacy: a Chromium page gets none of Cra's lists, neither hiding nor `$popup` rules,
@@ -3937,6 +3987,33 @@ enum BrowserManagerLifecycleTests {
         manager.closeAll()
     }
 
+    /// The window hears that a page begins to make sound, and then looks for clear windows over it
+    /// (lookAtWindowsUsedThrough): only a page in sight counts, also with its video in Picture in Picture.
+    @MainActor
+    private static func soundStartsCase() {
+        let store = SidebarStore()
+        let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView())
+        let observer = Observer()
+        manager.delegate = observer
+        let video = store.createTab(url: "https://example.test/video").id
+        let other = store.createTab(url: "https://example.test/other").id
+        manager.show(video, focus: false)
+        let page = manager.runtime(for: video)!.browser
+        expect(!manager.hasSoundInSight, "a quiet page")
+        page.isAudible = true
+        manager.browser(page, didChangeAudible: true)
+        expect(observer.soundStarts == 1 && manager.hasSoundInSight, "the window hears that the sound began")
+        page.isInPictureInPicture = true
+        expect(manager.hasSoundInSight && !manager.hasAutoPiPCandidate, "its video coming home from Picture in Picture still counts")
+        page.isInPictureInPicture = false
+        manager.show(other, focus: false)
+        expect(!manager.hasSoundInSight, "a tab out of sight playing doesn't")
+        page.isAudible = false
+        manager.browser(page, didChangeAudible: false)
+        expect(observer.soundStarts == 1, "going quiet is no start")
+        manager.closeAll()
+    }
+
     // promise: #153
     /// A page that played sound counts as in use: tab sleeping waits as long after it went quiet
     /// as after it went out of sight (#153).
@@ -4394,7 +4471,7 @@ enum BrowserManagerLifecycleTests {
 
     /// Discussion #761: with the island player chosen, a card's page is asked what plays (its media session and
     /// media element, in PageScript's world), the answer lands on the card with the time it was read, it is
-    /// asked again every 2 s while a card shows, and skipping moves the page's media. Arc's cards ask nothing.
+    /// asked again every 2 s while a card shows, and skipping moves the page's media. Arc's cards ask nothing by default.
     @MainActor
     private static func nowPlayingIslandReadsMediaCase() async {
         let store = SidebarStore()
@@ -4410,7 +4487,7 @@ enum BrowserManagerLifecycleTests {
         manager.browser(ra.browser, didChangeAudible: true)
         manager.show(b, focus: false)
         manager.performNowPlaying(a, .refreshMedia)
-        expect(!ra.browser.lastIsolatedParams.contains(mediaScript), "Arc's cards never read the page's media session")
+        expect(!ra.browser.lastIsolatedParams.contains(mediaScript), "Arc's cards ignore the media session by default")
 
         store.settings.nowPlayingStyle = .island
         manager.performNowPlaying(a, .refreshMedia)
@@ -4437,10 +4514,35 @@ enum BrowserManagerLifecycleTests {
         while ra.browser.hasPending("\(PageScript.world):Runtime.evaluate") { ra.browser.reply(to: "\(PageScript.world):Runtime.evaluate", with: nil) }
 
         store.settings.nowPlayingStyle = .arc
+        await drainMainQueue() // Finish both seeks' refreshes before requesting the compact cover.
         let before = ra.browser.lastIsolatedParams
         clock.advance(by: 4)
         manager.performNowPlaying(a, .refreshMedia)
         expect(ra.browser.lastIsolatedParams == before, "back on Arc's cards, nothing is read")
+
+        store.settings.nowPlayingArtworkGradient = true
+        manager.performNowPlaying(a, .refreshMedia)
+        expect(ra.browser.lastIsolatedParams == before, "folded Arc cards still ask for nothing")
+        _ = np.compactArtwork.show([a])
+        manager.performNowPlaying(a, .refreshMedia)
+        expect(ra.browser.lastIsolatedParams.contains(mediaScript), "the expanded card asks for artwork")
+        let world = "\(PageScript.world):Runtime.evaluate"
+        let cover = #"{"artwork":[{"src":"cover.png"}]}"#
+        let reply = String(data: try! JSONSerialization.data(withJSONObject: ["result": ["value": cover]]), encoding: .utf8)!
+        while ra.browser.hasPending(world) { ra.browser.reply(to: world, with: reply) }
+        await drainMainQueue()
+        expect(np.compactArtwork.urls[a] == "cover.png", "the visible card receives its artwork")
+        expect(np.entries.first { $0.id == a }?.mediaReadAt == read?.mediaReadAt, "reading a cover leaves the playback clock alone")
+        // The controls also use this world, so count only requests for the media session.
+        func reads() -> Int { ra.browser.isolatedParams.filter { $0.contains(mediaScript) }.count }
+        let initial = reads()
+        clock.advance(by: 2)
+        expect(reads() == initial + 1, "expanded cards poll for cover changes")
+        _ = np.compactArtwork.show([])
+        while ra.browser.hasPending(world) { ra.browser.reply(to: world, with: reply) }
+        await drainMainQueue()
+        clock.advance(by: 2)
+        expect(np.compactArtwork.urls[a] == nil && reads() == initial + 1, "folding drops the late reply and stops polling")
         manager.closeAll()
     }
 
@@ -4501,6 +4603,31 @@ enum BrowserManagerLifecycleTests {
         }
         await drainMainQueue()
         manager.closeAll()
+    }
+
+    /// A compact card needs only colours. Switching to the artwork player for the same track also needs a thumbnail.
+    @MainActor
+    private static func playerArtworkCacheCase() async {
+        let browser = CraBrowser(frame: .zero, url: nil, delegate: nil, incognito: false, profilePath: nil)
+        let png = try! Data(contentsOf: URL(fileURLWithPath: "Tests/Fixtures/Pages/icon-orange.png"))
+        let cover = "data:image/png;base64," + png.base64EncodedString()
+        let cache = NowPlayingArtwork()
+        func loadCover(paletteOnly: Bool) async -> NowPlayingArtwork.Picture? {
+            cache.load(cover, through: browser, paletteOnly: paletteOnly)
+            for _ in 0..<100 {
+                if let picture = cache.picture(cover), paletteOnly || picture.image != nil { return picture }
+                try? await Task.sleep(for: .milliseconds(20))
+            }
+            return nil
+        }
+
+        let compact = await loadCover(paletteOnly: true)
+        expect(compact?.palette.width == 2 && compact?.palette.height == 2 && compact?.image == nil,
+               "a compact card keeps the cover's palette without retaining a thumbnail")
+
+        let island = await loadCover(paletteOnly: false)
+        expect(island?.image?.size == NSSize(width: 32, height: 32),
+               "a palette-only cache entry does not hide the cover when switching to the artwork player")
     }
 
     // promise: #1007
@@ -5810,6 +5937,56 @@ enum BrowserManagerLifecycleTests {
         manager.browser(ra.browser, didChangePictureInPicture: false)
         expect(np.shown.map(\.id) == [a], "a minimized video without a card gets one in the sidebar player")
         expect(np.shown.first?.hasVideo == true, "its card has the Picture in Picture button to bring it back")
+        manager.closeAll()
+    }
+
+    // promise: #929
+    /// A locked space's tab (Discussion #929): nobody puts its page on screen, its video leaves Picture in Picture and can't
+    /// go back in, its player card is hidden, and its page's Save password? is answered Not Now instead of shown.
+    @MainActor
+    private static func lockedSpacePagesCase() {
+        let store = SidebarStore()
+        let manager = BrowserManager(store: store, favicons: FaviconCache(), container: NSView())
+        let np = NowPlaying()
+        manager.nowPlaying = np
+        let secret = store.createTab(url: "https://example.test/secret").id
+        let other = store.createTab(url: "https://example.test/other").id
+        let rs = manager.ensureRuntime(for: secret)!
+        rs.browser.isInPictureInPicture = true
+        manager.browser(rs.browser, didChangePictureInPicture: true)
+        np.entries = [.init(id: secret, playing: true, hasVideo: true)]
+        store.lockedItems = [secret]
+        np.locked = [secret]
+        manager.quietForLock(secret)
+        expect(!rs.browser.isInPictureInPicture, "its video leaves Picture in Picture as the space locks")
+        expect(np.shown.isEmpty, "its player card is hidden")
+        expect(rs.browser.audioMuted, "and the page is muted, which takes its title out of macOS's media controls")
+        manager.show(secret, focus: true)
+        expect(manager.visibleTabIDs.isEmpty, "a page of a locked space isn't put on screen")
+        manager.show([secret, other], focused: secret, focus: false)
+        expect(manager.visibleTabIDs == [other], "nor beside one that may show")
+        rs.browser.isInPictureInPicture = true
+        manager.browser(rs.browser, didChangePictureInPicture: true)
+        expect(!rs.browser.isInPictureInPicture, "a Picture in Picture asked for before the lock closes as it opens")
+        rs.browser.setAudioMuted(false)
+        rs.browser.isCapturingMedia = true
+        manager.quietForLock(secret)
+        expect(!rs.browser.audioMuted, "a call goes on while its space is locked")
+        rs.browser.isCapturingMedia = false
+        manager.browser(rs.browser, didChangeMediaCapture: false)
+        expect(rs.browser.audioMuted, "and its page goes quiet once the call ends")
+        manager.endLockQuiet()
+        expect(rs.browser.audioMuted, "another space opening leaves it quiet")
+        store.lockedItems = []
+        np.locked = []
+        manager.endLockQuiet()
+        expect(!rs.browser.audioMuted, "unlocked, it has its sound back")
+        store.setMuted(secret, true)
+        manager.quietForLock(secret)
+        manager.endLockQuiet()
+        expect(rs.browser.audioMuted, "unless the tab was muted by hand")
+        manager.show(secret, focus: false)
+        expect(manager.visibleTabIDs == [secret], "unlocked, its page shows again")
         manager.closeAll()
     }
 
@@ -7511,6 +7688,8 @@ private final class Observer: BrowserManagerDelegate {
     var devToolsKeys: [UUID] = []
     func browserManagerDevToolsTakeKeys(_ tabID: UUID) { devToolsKeys.append(tabID) }
     func browserManagerTabSharingChanged() {}
+    var soundStarts = 0
+    func browserManagerSoundStarted() { soundStarts += 1 }
     func browserManagerDevToolsPageBoundsChanged() {}
     func browserManagerPageWindowsChanged(focus: Bool) { onPageWindowsChanged?() }
     var handledKeys: [NSEvent] = []

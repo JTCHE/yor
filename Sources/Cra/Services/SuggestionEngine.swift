@@ -91,6 +91,8 @@ final class SuggestionEngine {
     var safariEngineCommand: () -> String? = { nil }
     /// The extensions of the browser window's page in front, as Arc's "Extension: <name>" rows (ExtensionCommand, #1580).
     var extensionCommands: () -> [ExtensionCommand.Item] = { [] }
+    /// Whether the icon of an extension that made a tab group is on hand for that group's row, by the group (GroupIcon).
+    var groupMakerIcon: (_ extensionID: String, _ group: UUID) -> Bool = { _, _ in false }
 
     init(store: SidebarStore, bindings: KeyBindingRegistry) {
         self.store = store
@@ -231,6 +233,10 @@ final class SuggestionEngine {
                 items.insert(typedRow(query: query, id: "typedSearch", engine: currentEngines.default), at: 1)
             }
         }
+        // "pin to" means the folders: they come before the pages whose titles have the words (#2798).
+        if let at = items.firstIndex(where: { $0.id == typed.id }) {
+            items = FolderMoveTarget.leading(items, query: q, typed: at) { if case .moveToFolder = $0.kind { true } else { false } }
+        }
         if case .newTab = mode, let folderSpace, let space = store.space(folderSpace) {
             // The bar shows `maxRows` rows: a folder named as typed comes first, and otherwise at most one
             // whose name has a word the query finds, so a letter or two never pushes the tabs out.
@@ -368,6 +374,8 @@ final class SuggestionEngine {
     private struct ArchiveStamp: Equatable {
         let profile: UUID?
         let archiveVersion: Int
+        /// The spaces whose tabs are hidden (#929).
+        let lockedSpaces: Set<UUID>
         let spaceProfiles: [UUID: UUID?]
     }
 
@@ -443,10 +451,12 @@ final class SuggestionEngine {
             return folderRows.rows
         }
         var rows: [Suggestion] = []
+        guard !store.isLocked(space: space.id) else { return rows }
         func collect(in parent: UUID) {
             for folder in store.children(of: parent) where folder.isFolder && !folder.isTabGroup {
-                // The icon its sidebar row draws (GroupIcon): on cards a group's logo or picked icon, and Group under it.
-                let icon = GroupIcon.shown(folder, item: store.item, cards: cards, siteIcons: siteIcons).commandBar
+                // The icon its sidebar row draws (GroupIcon): on cards a group's logo, picked icon or extension's own, and Group under it.
+                let icon = GroupIcon.shown(folder, item: store.item, cards: cards, siteIcons: siteIcons,
+                                           makerIcon: { groupMakerIcon($0, folder.id) }).commandBar
                 rows.append(Suggestion(id: "reveal:\(folder.id)", kind: .revealFolder(folder.id),
                                        title: folder.displayTitle, subtitle: TabGroupEdits.containerName(cards: cards),
                                        url: nil, faviconKey: icon.key,
@@ -521,7 +531,8 @@ final class SuggestionEngine {
         var spaceProfiles: [UUID: UUID?] = [:]
         spaceProfiles.reserveCapacity(store.spaces.count)
         for (id, space) in store.spaces { spaceProfiles[id] = space.profileID }
-        let archive = ArchiveStamp(profile: profile, archiveVersion: store.archiveVersion, spaceProfiles: spaceProfiles)
+        let archive = ArchiveStamp(profile: profile, archiveVersion: store.archiveVersion,
+                                   lockedSpaces: store.lockedSpaces, spaceProfiles: spaceProfiles)
         let history = HistoryStamp(profile: profile, historyVersion: store.historyVersion)
         return (tab, archive, history)
     }
@@ -543,7 +554,7 @@ final class SuggestionEngine {
             work.tab = (stamps.tab, tabs, tabs.map { ($0.displayTitle, $0.tab!.url) })
         }
         if archiveSlice?.stamp != stamps.archive {
-            let archive = Array(store.archive.filter { $0.item.tab != nil && suggests($0, on: profile) })
+            let archive = Array(store.shownArchive.filter { $0.item.tab != nil && suggests($0, on: profile) })
             work.archive = (stamps.archive, archive, archive.map { ($0.item.displayTitle, $0.item.tab!.url) })
         }
         if historySlice?.stamp != stamps.history {
@@ -576,9 +587,9 @@ final class SuggestionEngine {
                             urlSet: urlSet, typedPages: typedPages, typedEntries: typedEntries)
     }
 
-    /// An archived tab is suggested on the profile of the space it was closed in (#609).
+    /// An archived tab is suggested on the profile of the space it was closed in (#609), also once that space is deleted (#2811).
     private func suggests(_ entry: ArchivedItem, on profile: UUID?) -> Bool {
-        CommandBarProfileScope.suggests(entry, spaceProfile: { store.profileID(space: $0) }, on: profile)
+        CommandBarProfileScope.suggests(entry, spaceProfile: { store.liveProfile(space: $0) }, on: profile)
     }
 
     /// Which invalidation generation an async build belongs to: an older build is dropped.
@@ -725,7 +736,7 @@ final class SuggestionEngine {
             url = page
         } else if let archived = SuggestionDeletion.archivedTab(rowID: s.id),
                   let page = store.archive.first(where: { $0.id == archived })?.item.tab?.url {
-            let suggested = store.archive.filter { suggests($0, on: barProfile) }.compactMap { e in e.item.tab.map { (id: e.id, url: $0.url) } }
+            let suggested = store.shownArchive.filter { suggests($0, on: barProfile) }.compactMap { e in e.item.tab.map { (id: e.id, url: $0.url) } }
             store.removeFromArchive(SuggestionDeletion.archivedCopies(of: archived, in: suggested))
             url = page
             deletedArchive = true
@@ -1124,13 +1135,15 @@ final class SuggestionEngine {
         // The commands of cards only while Open folders on cards is on (TabGroupEdits.offers).
         let cards = folderCards ?? store.settings.folderCards
         let pageURL = currentTabID.flatMap { store.item($0)?.tab?.url }
+        let lock = store.lockState(space: store.focusedSpaceID), standalone = store.isStandalone(space: store.focusedSpaceID)
         for a in bindings.actions where (scoped ? ActionSearchScope.lists(actionID: a.id, inCommandBar: a.inCommandBar) : a.inCommandBar)
             && bindings.offers(a.id) && TabGroupEdits.offers(action: a.id, cards: cards) {
             if a.id == PageWatchCommand.id, !PageWatchCommand.offered(url: pageURL, incognito: incognito) { continue }
+            guard SpaceLockCommand.offers(a.id, state: lock, standalone: standalone) else { continue }
             // On cards New Folder is New Group (TabGroupEdits.commandName). The row shows the name in Cra's language; typing
             // finds it by that name, its English one, Arc's other words for it (#2590), and the search words its
             // translators gave it (#240).
-            let english = TabGroupEdits.commandName(a.id, name: a.name, cards: cards)
+            let english = SpaceLockCommand.name(a.id, name: TabGroupEdits.commandName(a.id, name: a.name, cards: cards), state: lock)
             let name = L10n.lookup(english)
             let triggers = a.triggers + ActionAliases.words(a.id) + L10n.searchWords(a.id)
             var s = L10n.searchNames(english).map { nameScore($0, triggers: triggers) }.max() ?? 0
@@ -1211,15 +1224,16 @@ final class SuggestionEngine {
         }
         // Arc's "Pin to <space> / <folder path>" (#1040): every folder of every space, nested ones too, found by the start
         // of a word in its own name (not its path, so "Blandet" doesn't list every folder inside it), or by the row's own
-        // words, "pin to rel" (#1832; FolderMoveTarget.score). Group on cards.
+        // words, "pin to rel" (#1832), also with a slip in it (#2798; FolderMoveTarget.score). Group on cards.
         if currentTabID != nil {
             let kind = TabGroupEdits.containerName(cards: cards)
-            let spaces = incognito ? [] : store.orderedSpaces
+            let spaces = incognito ? [] : store.orderedSpaces.filter { !store.isLocked(space: $0.id) }
             for target in FolderMoveTarget.all(in: spaces, children: { self.store.children(of: $0) }) {
                 let m = target.score(query: q)
                 if m > 0 {
                     out.append((Suggestion(id: "folder:\(target.folderID)", kind: .moveToFolder(target.folderID), title: target.title,
-                                           subtitle: kind, url: nil, faviconKey: nil, symbol: "folder", trailing: nil, score: m - 5, spaceID: target.spaceID), 0))
+                                           subtitle: kind, url: nil, faviconKey: nil, symbol: "folder", trailing: nil, score: m - 5, spaceID: target.spaceID,
+                                           loose: m < FolderMoveTarget.looseBelow), 0))
                 }
             }
         }
@@ -1246,7 +1260,7 @@ final class SuggestionEngine {
                               subtitle: [sid.flatMap { store.space($0)?.title } ?? "", Self.humanURL(tab.tab?.url ?? "")].filter { !$0.isEmpty }.joined(separator: " · "),
                               url: tab.tab?.url, faviconKey: tab.tab?.faviconKey, symbol: nil, trailing: L10n.tr("Switch to Tab"), score: 0, spaceID: sid)
         }
-        for entry in store.archive.lazy.filter({ self.suggests($0, on: self.barProfile) }).prefix(incognito ? 0 : 2) {
+        for entry in store.shownArchive.lazy.filter({ self.suggests($0, on: self.barProfile) }).prefix(incognito ? 0 : 2) {
             guard let t = entry.item.tab else { continue }
             out.append(Suggestion(id: "arch:\(entry.id)", kind: .archived(entry.id), title: entry.item.displayTitle,
                                   subtitle: L10n.tr("Archived \(Self.relative(entry.archivedAt))"), url: t.url, faviconKey: t.faviconKey,
@@ -1377,12 +1391,7 @@ final class SuggestionEngine {
     // MARK: Formatting
 
     nonisolated static func humanURL(_ url: String) -> String {
-        // Chromium's pages read cra://, as Arc's read arc:// (#944).
-        var s = ChromePageAddress.display(url)
-        for p in ["https://www.", "http://www.", "https://", "http://"] where s.hasPrefix(p) { s = String(s.dropFirst(p.count)); break }
-        if s.hasSuffix("/") { s.removeLast() }
-        if s.count > 70 { s = String(s.prefix(67)) + "…" }
-        return s
+        ChromePageAddress.commandBarPreview(url)
     }
 
     private static let relativeFormatter: RelativeDateTimeFormatter = {

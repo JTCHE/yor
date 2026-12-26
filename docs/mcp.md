@@ -48,6 +48,10 @@ profiles count: the others stay checked, and a profile made after that starts un
 **All Profiles** again keeps your selection for the next time you uncheck it. It is saved in
 `mcp.json` (`profiles`, absent for All profiles).
 
+A locked space (Discussion #929) is closed to agents while it is locked, whatever its profile: its tabs aren't in
+`tabs_list` or `tabs_search`, a tab ID from it is refused like a closed tab's, and naming it, or opening a tab with it in
+front and no space named, answers that the user can unlock it in Cra. `history_search` still returns pages visited there.
+
 An agent sees nothing of an unchecked profile: its tabs aren't in `tabs_list` or `tabs_search`,
 its spaces can't be named (a wrong name lists only the spaces it may use), and a tab ID from it is
 refused like a closed tab's, in a batch too. Tabs can't be moved into its spaces or gathered from
@@ -79,6 +83,16 @@ For the first 20 seconds the bridge waits for Cra to come back by itself (`MCPAg
 after that it opens Cra hidden, as it does for an agent that starts without one. When Cra itself goes on
 and only closes the agent's connection (**Take Over**, **Forget**), the bridge ends too, so a stopped agent
 can't come back by its next call (`MCPAgentLaunch.closedOnPurpose`).
+
+**Quiet agents make room for others.** When 24 of the 32 places are taken, Cra asks the agents that have had no
+answer for 15 minutes to give theirs back, the longest quiet first and only as many as it takes to be under 24 again
+(`MCPIdleRelease`, #459). It looks once a minute and whenever another agent connects. The agent's session goes on: its
+bridge answers pings and tool discovery itself and connects again at the next tool call. A `ping` doesn't count as work.
+
+An agent keeps its place while it is at work or would lose something: a windowless tab or a pane it opened, a mock, a
+header rule, a clean profile, script state, or a named `cra` session. A tab it only read doesn't count. Cra asks with
+`notifications/cra/idle`; the bridge lets go only when no request is unanswered, so a call already on its way goes
+through. Older bridges, and clients connected to the socket without one, can ignore it and stay connected.
 
 A Cra that an agent opened quits by itself 15 seconds after the last agent disconnects (90 seconds if no agent ever
 connected, so you have time to allow a new one), without asking, unless you have clicked or typed
@@ -241,7 +255,7 @@ extension's frame inside a page (a password manager's menu) are refused too.
 | `page_read` | Visible text in pages of up to 20,000 UTF-16 units, and up to 50 links; optional `selector` scopes to one renderable HTML container; with `ref`, only text added since first touching a field |
 | `page_snapshot` | Accessibility tree with stable refs, including same-site iframes and open shadow roots; `rootRef` or `selector`, `viewport`, `interactive` and `query` narrow it, `maxElements` caps elements per page (1–600), `offset`/`nextOffset` paginate matching elements, and `since` diffs against a returned `snapshotId` |
 | `page_screenshot` | Screenshot of any tab, hidden ones included: viewport JPEG (at most 1280 px, with its size for x/y) by default, or `fullPage`, `ref`/`selector`, `format` (`jpeg`/`png`), opt-in `nativeResolution=true` (unscaled backing pixels, PNG by default, bounded by 16,384 px / 16 MP), and opt-in `saveToFile=true` (writes a private file in `mcp-exports` up to 32 MiB, bypassing the inline payload limit for full-viewport Retina PNG visual QA); without `saveToFile=true`, nothing is written to disk |
-| `page_navigate`, `page_history`, `page_wait` | Navigate (optionally starting `captureNetwork`), back/forward/reload, wait for an exact URL or `urlPrefix`, title, text (or its absence) or element state |
+| `page_navigate`, `page_history`, `page_wait` | Navigate (optionally starting `captureNetwork`), back/forward/reload, wait for an `event` (console, response, dialog, download, closed) or for an exact URL or `urlPrefix`, title, text (or its absence) or element state |
 | `page_click` | Click a ref, selector or x/y; `button` left/right/middle, `clickCount` 1–3, `modifiers` |
 | `page_hover`, `page_scroll` | Pointer moves and wheel scrolling at a ref, selector or x/y |
 | `page_type` | Type text, into a target or wherever focus is (rich editors, iframes) |
@@ -387,6 +401,32 @@ the first unmet condition on the final poll (`navigation`, `readyState`, `url`, 
 may not have been checked. The field contains no URL, text or selector. A timeout cannot
 tell you whether a submission succeeded. Check the page before sending another input.
 
+`event` waits for something to happen instead of polling for it. It stands alone: the conditions
+above don't go with it.
+
+| `event` | Ends the wait | The reply holds |
+| --- | --- | --- |
+| `console` | a console message, exception or browser message; `level` as in `page_console` | `entry`, as `page_console` lists it |
+| `response` | a response that has arrived in full, or a request that failed; not one the page cancelled. An event stream counts when it begins | `response`, as `page_network` lists it; its `id` opens headers and body there |
+| `dialog` | an alert, confirm, prompt or "Leave site?" open now or opening | `dialog`; `page_dialog` answers it |
+| `download` | a download that completed, failed or was cancelled | `download`: in a windowless tab what `download_status` says of the last `page_download`, in a sidebar tab only the `status`, never the file's name or place |
+| `closed` | the tab has left the sidebar, or the windowless page is gone | nothing more |
+
+`match` narrows `console`, `response` and `dialog` to a case-insensitive part of the text, the
+redacted URL or the message.
+
+A tab runs one action at a time, so act first and wait second: `console`, `response` and `download`
+count from the start of the agent's last action on the tab (or from opening it), not from the start
+of the wait, and each is reported once. Waiting again gives the next one, so a loop of waits misses
+nothing the buffers still hold. The console may be turned on by the wait itself, since Chromium
+replays what it kept. Responses can't be replayed: start capture before the action with
+`captureNetwork=true` or `page_network`. If the wait had to start it, a timeout says that an earlier
+response wasn't seen. While a dialog is open, waiting for anything else fails at once and names it.
+A timeout has `event` as `structuredContent.wait.unmet`.
+
+    cra page_click tabId=<id> ref=e12
+    cra page_wait tabId=<id> event=response match=/api/orders
+
 ### Input
 
 For a button behind a loading overlay, use `page_wait` with a CSS `selector` and
@@ -460,8 +500,10 @@ when Cra observed that result. On failure, `not_dispatched` means Cra never star
 input, while `unknown` means some or all of it may have reached the page. `dispatchAttempted`
 counts even the first pointer move. It can be false on success, as when the requested option
 was already selected. Preparation can still scroll the page. No status guarantees a site
-accepted an action or that repeating it is safe. A missing result (including a connection
-timeout) gives no dispatch information.
+accepted an action or that repeating it is safe. A call that ran past its time limit
+(`structuredContent.error.code` is `timed_out`) may carry no `input`, and a lost connection
+gives no result at all: neither says whether input reached the page, so read it before
+trying again.
 
 On tool errors, `structuredContent.error` gives a stable `code` across all tools (`tool_disabled`,
 `authorization`, `tab_unavailable`, `tab_busy`, `page_unavailable`, `reference_unavailable`,
@@ -660,7 +702,10 @@ choosers intercepted (`Page.setInterceptFileChooserDialog`) and gives the choose
 or refuses if none opens within two seconds. This chooser path is main-document only; for a ref in
 a same-site iframe, pass the file input of its uploader. Only a button is clicked: a link, text,
 a field, or a form's submit/reset button is refused without a click. The chooser path is confirmed by
-the trusted change event just like an input. The limits are 16 MiB a file and 64 MiB a tab. Copies stay until
+the trusted change event just like an input. The limits are 2 GiB a file and 8 GiB a tab (`MCPUploadLimits`). A copy
+is a clone, which takes no time and no room, when the file is on the same APFS disk as Cra's data. From another disk it
+is written out, unless that would leave less than 1 GiB free (`MCPUploadCopy`), and stops when the request is cancelled or after
+110 seconds. Copies stay until
 their tab closes, its page is replaced, or MCP stops, so the page can still read its File objects;
 after a crash they go the next time MCP starts.
 The selection is confirmed by the trusted change event and the files the input held at that moment,
@@ -677,7 +722,8 @@ refused. Pass `nativeResolution=true` to opt into full native backing pixels (de
 and eight a page. The site's file name never chooses the path: files go into new 0700 folders
 under `mcp-transfers` as 0600 files. Cancelling or disconnecting removes partial files; finished
 ones stay for you or the agent. A download still running after 60 seconds closes its page;
-`download_status` then says `timed_out` and how to recover. If a windowless tab with a completed
+`download_status` then says `timed_out` and how to recover. A download that `failed` has an
+`error` saying why, such as a file over the limit. If a windowless tab with a completed
 download is later closed because it sat idle, under memory pressure, or for exceeding the runaway
 memory limit, `download_status` returns `tab_unavailable` with the corresponding `reclaimed_*`
 reason, while the downloaded file remains on disk.
@@ -754,13 +800,14 @@ redirects, and WebKit tabs are refused, and responses are inline only (no local 
 
 Rules are bounded to 32 rules and 256 KiB of response bodies per tab, persist across same-origin
 navigations and reloads, and clear automatically on cross-origin navigation, tab close or sleep,
-turning **Let agents run JavaScript in pages** off, or when the client's MCP session disconnects.
+**Take Over**, turning **Allow local agents to control Cra** or **Let agents run JavaScript in
+pages** off, forgetting or denying the agent, or when the client's MCP session disconnects.
 
 ### Browser HTTP header overrides
 
 `browser_headers` injects, overrides, or removes HTTP request and response headers (such as canary/staging routing tags like `x-canary-env`) on the calling agent session's attached tabs via Chromium's `declarativeNetRequest` session rules (`updateSessionRules` with `condition.tabIds`), only while **Settings ▸ AI ▸ Agents ▸ Let agents run JavaScript in pages** is on:
 
-- **Per-tab isolation & session lifecycle**: every compiled DNR rule is scoped via `condition.tabIds` to the tabs opened or attached by the calling session — user tabs the agent has not attached to, private windows, and profiles closed to agents are never touched. Rules stay strictly in memory (never written to disk or dynamic DNR storage, no Settings UI) and clear automatically when the session ends or disconnects, on **Take Over**, when **Allow local agents to control Cra** or **Let agents run JavaScript in pages** is turned off, when the user clicks **Abort** on the browser banner, or when Cra quits. `action="set"` and `action="clear"` wait asynchronously for Chromium's `declarativeNetRequest` session-rule confirmation and roll back automatically if Chromium rejects a rule.
+- **Per-tab isolation & session lifecycle**: every compiled DNR rule is scoped via `condition.tabIds` to the tabs opened or attached by the calling session — user tabs the agent has not attached to, private windows, and profiles closed to agents are never touched. Rules stay strictly in memory (never written to disk or dynamic DNR storage, no Settings UI) and clear automatically when the session ends or disconnects, on **Take Over**, when **Allow local agents to control Cra** or **Let agents run JavaScript in pages** is turned off, when the user clicks **Abort** on the browser banner, or when Cra quits. `action="set"` and `action="clear"` wait asynchronously for Chromium's `declarativeNetRequest` session-rule confirmation and roll back automatically if Chromium rejects a rule. Non-paused `action="set"` and `action="list"` responses include `scopedTabCount` (the count of eligible attached Chromium tabs for the session); when `action="set"` succeeds with `scopedTabCount: 0`, it keeps `applied: true` and returns a `warning` noting that rules will apply automatically once a tab opens, attaches, or navigates.
 - **Wildcards and security guardrails**: `domains` is required on `action="set"` and accepts explicit hosts (`staging.example.com`, `localhost`), subdomain wildcards (`*.example.com`), top-level domains (`*.com`), or explicit global wildcard (`["*"]`), plus an optional `urlFilter`. Transport framing headers (`Host`, `Content-Length`, `Transfer-Encoding`, `Connection`, `Keep-Alive`, `Upgrade`, `TE`), auth/session credential headers (`Cookie`, `Authorization`, `Proxy-Authorization`, `Set-Cookie`), request security headers (`Origin`, `Referer`, `Sec-*`), and response security/redirect headers (`Content-Security-Policy`, `Content-Security-Policy-Report-Only`, `Access-Control-Allow-*`, `Access-Control-Expose-Headers`, `X-Frame-Options`, `X-Content-Type-Options`, `Permissions-Policy`, `Strict-Transport-Security`, `Cross-Origin-Opener-Policy`, `Cross-Origin-Embedder-Policy`, `Cross-Origin-Resource-Policy`, `Clear-Site-Data`, `Location`, `Refresh`) are blocked.
 - **User visibility and control**: while rules are active or paused, Cra displays a top banner scoped to each affected split pane or Little Window (leaving unrelated windows, sibling panes, Peeks, popups, and handoff windows untouched), showing the agent, active headers, **Abort** (immediately clears all overrides and notifies the agent on its next tool call), **Pause** / **Resume** (immediately strips Chromium DNR rules while keeping stored rules intact, switches the banner and collapsed 4 pt strip to neutral grey, persists across reloads and navigations, and proactively notifies the agent on its next tool call via `pausedByUser` / `resumedByUser`), and **Dismiss** (collapses into a zero-occlusion 4 pt top hairline strip above the page that re-expands on click).
 - **Conflict detection & side-scoped inspection**: on each session's attached tabs, Cra monitors wire-level `Network.requestWillBeSentExtraInfo` (requests) and post-DNR `Network.responseReceived` (responses) headers; if an override is blocked or overwritten (for example by an installed extension or proxy), the mismatch is surfaced on the banner and reported only to the session whose tab saw it. In `page_network`, unredaction is strictly scoped to the side (request vs response) and non-credential header name that session set.
@@ -818,6 +865,8 @@ work from a shell. Each command is one MCP session on the same socket, so everyt
 Cra doesn't have to be open either: like the bridge, `cra` opens it hidden and it quits again when agents are done
 (a kept session counts as an agent until its time is over: 30 seconds, or what `--keep` asked for).
 
+    cra ./report.html                          # open a local file directly in Cra (no MCP needed)
+    cra https://example.com                    # open a URL directly in Cra (also `cra open <target...>`)
     cra tools                                  # every tool this Cra offers
     cra tools --schema                         # live enabled tools with full JSON schemas and annotations
     cra --json tools --schema                  # same, wrapped in {"ok": true, "result": [...]}
@@ -829,6 +878,7 @@ Cra doesn't have to be open either: like the bridge, `cra` opens it hidden and i
     cra page_read tabId=<id>
     cra tabs_search '{"query": "mail", "limit": 5}'
     cra --json page_read tabId=<id>            # one JSON object
+    cra --compact tabs_search query=mail       # token-efficient plain text (or CRA_COMPACT=1)
     echo '{"tabId": "<id>", "ref": "e7", "text": "…"}' | cra page_fill -   # arguments as JSON on stdin
     cra --timeout 30 page_wait tabId=<id> text=Done
     cra skill                                  # how an agent uses cra, as a skill
@@ -862,6 +912,14 @@ Page text reaches a terminal: titles, dialog messages and page text are printed 
 except newline and tab, DEL, C1) as `\u00NN`, so a page can't move the cursor, clear the screen or retitle the window
 of the agent's terminal. `--json` escapes the same ones.
 
+**Compact output.** `--compact` (or `CRA_COMPACT` set to `1`, `true` or `yes`) formats successful plain-text output for
+`tabs_list`, `tabs_search`, `page_read` and `page_snapshot` more compactly (other tools and failed calls pass through
+unchanged): `tabs_list` and `tabs_search` group rows by space (`Windowless` for windowless pages) and append a truncation
+footer when `tabs_search` is truncated; `page_read` trims body text at 8,000 UTF-16 code units on character boundaries
+unless `maxChars` is passed and omits links unless `links=true` is passed; `page_snapshot` caps formatted output at
+9,000 UTF-8 bytes unless `maxElements` is passed. `--json` always overrides `--compact` so machine-readable JSON stays
+intact. Direct file or URL opening rejects an explicit `--compact` flag while ignoring ambient `CRA_COMPACT`.
+
 **Waiting.** The first command of a new agent waits while Cra asks the user (up to 90 s, saying so on stderr once) and
 runs when they allow it; `--no-wait` exits 1 at once with Cra's words instead. A call waits up to `--timeout S`
 (default 630 s, more than page_batch's 600) for its answer; past that, or when Cra closes the connection after the call
@@ -876,13 +934,15 @@ went out, the command exits 1 saying the tool may or may not have run.
 
 **Preflight (`cra doctor --mcp`).** Runs a read-only local check without connecting to the socket, taking locks, opening Cra, requesting approval, running tools, creating directories, or removing files. Using the real socket path limit, `lstat` checks on the data folder and `mcp.sock`, the saved **Allow local agents to control Cra** switch, and running Cra instances on the target data folder, it distinguishes `preflight_passed` (exit 0) from `disabled`, `not_running`, `no_socket`, `path_too_long`, `permission_denied`, `invalid_endpoint`, and `invalid_path` (exit 3), and rejects invalid arguments with exit 2. Output omits user paths and sensitive configuration. Because it is passive (connecting would occupy a client slot and affect auto-quit), `preflight_passed` does not confirm live reachability, peer identity, authorization, available tools, or free client slots; run `cra tools` to check live access. `cra --json doctor --mcp` uses the same JSON envelope (`{"ok": true, "result": …}` or `{"ok": false, "code": …, "error": …}`).
 
-**Sessions.** A connection's session owns its windowless pages and the split panes it opened, and while any session
-lasts, pages keep their console and network logs. `cra` names a session in its `initialize` (`_meta.craSession`), and
-Cra keeps a named session for 30 seconds after each command (MCPSessionKeeper), so the next command finds its
-windowless page, closes its pane and reads the logs. The session belongs to the program above the shell (its pid and
-start time, read from the socket, not from the client) plus the name: `--session NAME`, or `CRA_SESSION`, keeps
-independent work apart, and another program can't join an agent's session by naming it. **Take Over**
-(or `⌘.`) on the pill ends a kept session at once. Ardia's `ardia browse` keeps a daemon per session for the same reason.
+**Sessions.** A connection's session owns its windowless pages, the split panes it opened and any `browser_headers`
+overrides it set, and while any session lasts, pages keep their console and network logs. `cra` names a session in its
+`initialize` (`_meta.craSession`), and Cra keeps a named session for 30 seconds after each command (MCPSessionKeeper),
+so the next command finds its windowless page, closes its pane, keeps its header overrides and reads the logs.
+`tab_handoff` requires a persistent MCP connection and refuses short-lived CLI (`_meta.craSession`) sessions, even with
+`--keep`. The session belongs to the program above the shell (its pid and start time, read from the socket, not from
+the client) plus the name: `--session NAME`, or `CRA_SESSION`, keeps independent work apart, and another program can't
+join an agent's session by naming it. **Take Over** (or `⌘.`) on the pill ends a kept session at once. Ardia's
+`ardia browse` keeps a daemon per session for the same reason.
 
 `--keep S` (or `CRA_SESSION_KEEP`) keeps the session S seconds instead of 30, up to 1800; `0` ends it with the
 command. The session keeps that time for its later commands until one asks for another. One program keeps at most 16
@@ -903,15 +963,18 @@ so `cra` typed in Terminal (or iTerm, Ghostty) asks for that terminal app. Allow
 terminal app's shells: a person typing and a script they start can't be told apart. The pill and toasts name the nearest
 known agent above the command (Claude Code, Codex, Cursor Agent, Gemini CLI and others, by program name, argv[0], or
 the script an interpreter runs), and say Cra CLI when there is none. That name is display only: any program can call
-itself claude, so approvals stay with the program's signature.
+itself claude, so approvals stay with the program's signature. A `cra` or `Cra --mcp` process whose parent has exited
+(`nohup cra … &` from a shell that then exits), or one started directly by `launchd`, has its calls refused with no
+prompt and nothing saved, even with **Approve local agents without asking** on: allowing `/sbin/launchd` would cover
+every `launchd` job on the Mac.
 
 ## Access and limits
 
 The bridge (`Cra --mcp <socket>`) talks to the running app over a Unix socket in the data
 folder, mode 0600; both ends check they run as the same macOS user. No TCP port is opened. An
 exclusive lock keeps a second instance from taking a live socket. 32 clients and 32 messages
-in flight per client are admitted. An agent session holds its connection for as long as it runs,
-idle or not; past 32, the agent's first request is answered with an error that says Cra is
+in flight per client are admitted. An agent session holds its connection for as long as it runs, unless Cra is nearly
+full and it has been quiet for 15 minutes. Past 32, the agent's first request is answered with an error that says Cra is
 full, and the bridge prints the same on stderr and exits 1 (one that had a Cra before a restart stays, and only
 that call fails). A socket path is limited to 104
 bytes, so a data folder deep in the file system can't run MCP (Settings shows the error, and
@@ -947,12 +1010,15 @@ calls may run up to 600 seconds; input calls, PDFs (`page_pdf`) and non-default 
 (covering a wait timeout up to 30,000 ms plus waking a sleeping tab); `tab_handoff` `wait` up to `timeoutMs` + 5 s
 (6–125 s, default 35 s for a 30,000 ms wait); `browser_repl` up to `timeoutMs` + 10 s (11–130 s,
 default 40 s for a 30,000 ms script); everything else 20. If a single request times out,
-Cra cancels the operation, answers with a `-32002` error, and keeps the connection open. Each
+Cra cancels the operation and keeps the connection open: a `tools/call` gets a tool error
+(`isError: true`, `structuredContent.error.code` `timed_out`), any other method a `-31002` error. Each
 connection may hold up to 32 requests in flight at once; excess requests receive a `-32003` error
-while the connection stays open and `notifications/cancelled` still passes through. A per-tab
+while the connection stays open and `notifications/cancelled` still passes through. A client more than
+1 MiB behind on reading its replies isn't read from until it catches up, cancellations included. A per-tab
 lease keeps two calls from interleaving input in one tab; other tabs and `ping` stay responsive.
 `notifications/cancelled` stops an input call between events and stops `page_wait` on its next
-poll (within 100 ms); closing the connection stops them too.
+poll (within 100 ms); closing the connection stops them too. A cancelled request that then runs past its
+time limit gets no answer.
 
 Not reachable: cross-site iframe content through refs (use x/y), closed shadow roots, Chrome
 extension UI, and passkey or Touch ID sheets. Native permission cards, external-app prompts and
@@ -973,6 +1039,7 @@ other apps (`CRA_TEST_BACKGROUND=1`), so they don't need the screen:
 scripts/build.sh release
 python3 Tests/mcp_integration.py --app build/Cra.app   # protocol, input, refs, cancellation, restart
 python3 Tests/mcp_extended.py --app build/Cra.app      # windowless pages, uploads, field read-back, downloads, permissions
+python3 Tests/mcp_events.py --app build/Cra.app        # page_wait event=…, over MCP and from the cra command
 python3 Tests/mcp_agent.py --app build/Cra.app         # hidden tabs, editors, frames, dialogs, changes, notes, sidebar, a probe that pages can't detect agents
 python3 Tests/mcp_profiles.py --app build/Cra.app      # Profiles agents can access: tabs, spaces, history, notes, revoking, Claude in Chrome
 python3 Tests/mcp_cli.py --app build/Cra.app           # cra: approval past the shell, kept sessions, --session, the agent on the pill, exit statuses

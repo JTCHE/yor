@@ -7,6 +7,8 @@
 - **Standard** uses Cra's built-in lists, AdAway and Anudeep's Blacklist, which work offline and rarely get in a page's way. It also takes YouTube's ads out, as Brave does by default: Cra downloads uBlock filters and uBlock filters – Quick fixes and runs only their rules for YouTube's own sites (youtube.com, youtube-nocookie.com, youtubekids.com). Until the first download arrives, YouTube shows its ads. Standard also stops the ad tabs a click opens: Cra downloads EasyList and uses only its `$popup` rules (see Pop-ups below).
 - **Strict** adds EasyList and EasyPrivacy, which catch more ads and trackers, and the lists that take ads out of sites' own pages and data: uBlock filters – Ads, uBlock filters – Quick fixes and AdGuard – Ads. These run whole, so they also handle the promoted posts on X and Instagram. Now and then a page needs ad blocking turned off for it.
 
+Onboarding asks the same choice with two ticks, Standard (ticked) or Strict; unticking both turns blocking off. uBlock Origin is left to Settings, since Chrome's installer asks before it adds it.
+
 Turning the switch off turns all of these off; turning it back on gives Standard. Settings shows Strict while EasyList and EasyPrivacy are both on, and Strict's other three lists show the same way under **Advanced…**, each with its own switch. Settings from before these three lists were added that were already on Strict get them once.
 
 The **Block lists** row says how many rules are in use and from how many lists, each rule counted once however many lists name it.
@@ -49,6 +51,8 @@ YouTube's in-stream ads arrive inside the page's own player data, and X and Inst
 YouTube requires Trusted Types, so a page there refuses a script's text written as a plain string. Cra's scriptlets write a rewritten script's text through a Trusted Types policy of their own (`cra-scriptlets`), so uBlock Origin's rule that rewrites one of YouTube's inline scripts runs. That rule keeps every video after the first free of the ads YouTube stitches into it. Without it, those videos sit at 0:00.
 
 YouTube also checks some signed-in accounts for an ad blocker: an inline script takes a clean `fetch` out of an empty frame, and when the page's own turns out changed, the video is replaced by "Ad blockers violate YouTube's Terms of Service" (#2667). uBlock Origin's rules for it empty that script (`remove-node-text`) and give empty frames the page's `fetch` (`trusted-prevent-dom-bypass`). A function a scriptlet changes prints as the browser's own. YouTube picks the accounts and changes the check often, so a new form of it can work until the lists catch up.
+
+Unless you are signed out and haven't accepted its cookies, YouTube's player also loads `static.doubleclick.net/instream/ad_status.js` and keeps whether it ran with what it tells YouTube about the browser. Cra's lists block that server. uBlock Origin answers with a stand-in for the script; Cra's own `script-stand-in` sets the value the script would have set and gives the page a load instead of an error. It runs on YouTube's sites while any list is on.
 
 Lists' `!#if env_chromium` blocks are read; blocks for uBlock Origin itself, AdGuard or Safari are not. Pausing a site stops its scriptlets and procedural hiding as well, from the page's next load. Pages that are already open run new or changed rules from their next load.
 

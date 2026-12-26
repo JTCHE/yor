@@ -96,7 +96,7 @@ enum LittleMetrics {
     static let minSize = NSSize(width: 480, height: 360)
 }
 
-/// The Little Window's fixed colours: its tips, toast and ⌥⌘N's card, and the padlock. The strip and the
+/// The Little Window's fixed colours: its tips, toast and dark ⌥⌘N card, and the padlock. The strip and the
 /// "Open in" menu take theirs from the page and the Mac's appearance (CraCore LittleChromeTones).
 enum LittlePalette {
     /// The open padlock for an http page (Arc's `hasInsecureContext`): orange on a pale orange wash.
@@ -233,6 +233,9 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
     /// The tab the Peek came from: links that leave the Peek open as tabs placed from it, and
     /// the Peek waits on it while another tab is on screen (#242).
     let peekSourceTab: UUID?
+    /// The space it was opened from (AppDelegate.originSpace): while that one is locked, the window is out of sight (#929).
+    var originSpaceID: UUID?
+    private(set) var hiddenWithSpace = false
     /// Names this window's page for Pause All Media (#438), as a tab's id names a tab's.
     let pageID = UUID()
     /// The page's sound as it starts or stops (the speaker's audible state holds 2 s), for Pause
@@ -341,10 +344,10 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
     /// 490 × 329 pt at the top right of the screen, with no strip, traffic lights or page. A row that
     /// opens a page turns it into the full window (`expandCard`); anything else that closes the bar
     /// fades it out (`dismissCard`).
-    private(set) var isCard = false
+    var isCard: Bool { shell.isCard }
     var cardFading = false
 
-    /// A page keeps the strip's opening appearance (#1178), even when opened from the dark card.
+    /// The card and the page it opens keep the strip's opening appearance (#1178).
     private var pageAppearance: NSAppearance? {
         NSAppearance(named: state.openedDark ? .darkAqua : .aqua)
     }
@@ -490,7 +493,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
             // host has no URL yet but is a page.
             if let url, url.isEmpty || url == "about:blank", adoptedBrowser == nil { enterCard() } else { placeWindow() }
         }
-        window.appearance = isPeek || isCard ? NSAppearance(named: .darkAqua) : pageAppearance
+        window.appearance = isPeek ? NSAppearance(named: .darkAqua) : pageAppearance
         if let handoff {
             let presentation = MCPHandoffBanner.presentation(
                 agentName: handoff.agentName,
@@ -780,6 +783,24 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
     }
 
     /// Shows the window without making it key (a link opened in the background).
+    /// Its space locked, or opened again: the window goes and comes back with its page as it was. A Peek waits with its
+    /// tab instead (MainWindowController.syncPeeks).
+    func hideWithSpace(_ hidden: Bool) {
+        guard hidden != hiddenWithSpace, let window else { return }
+        hiddenWithSpace = hidden
+        if hidden { browser?.quietForLock() } else { browser?.setAudioMuted(false) }
+        guard !isPeek else { return }
+        if hidden {
+            commandBar.close()
+            finder.close()
+            closePopup()
+            window.orderOut(nil)
+        } else {
+            window.orderFront(nil)
+            rejoinPage()
+        }
+    }
+
     func orderFrontInBackground() {
         window?.orderFront(nil)
         rejoinPage()
@@ -920,8 +941,7 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
 
     private func enterCard() {
         guard let window else { return }
-        isCard = true
-        shell.isCard = true
+        shell.showCard(dark: state.openedDark)
         shell.hidesBar = true
         for type in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] { window.standardWindowButton(type)?.isHidden = true }
         // Arc's card isn't resized; its edges would offer it.
@@ -935,8 +955,6 @@ final class LittleWindowController: NSWindowController, NSWindowDelegate, @preco
     /// the page.
     func expandCard() {
         guard isCard, let window else { return }
-        isCard = false
-        window.appearance = pageAppearance
         commandHost.card = nil
         commandPanel.appearance = nil
         shell.isCard = false

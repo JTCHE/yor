@@ -22,9 +22,11 @@ enum LiveFolderProviderTests {
         try azureDevOps(azure, executable: executable)
         let rss = try LiveFolderPluginPackage(directory: URL(fileURLWithPath: "resources/live-folder-plugins/rss"))
         try rssFeed(rss, executable: executable)
+        try rssTitles(rss, executable: executable)
         let documents = try LiveFolderPluginPackage(directory: URL(fileURLWithPath: "resources/live-folder-plugins/documents"))
         try documentsFolder(documents, executable: executable)
         try documentsNotion(documents, executable: executable)
+        try documentsLimits(documents, executable: executable)
         print("Bundled providers: GitHub, GitLab, Azure DevOps, RSS and Documents cases passed")
     }
 
@@ -530,7 +532,8 @@ enum LiveFolderProviderTests {
         var asked: [LiveFolderPluginRequest] = []
         let page = driveRecentPage(rows)
         func refresh(_ filters: [String] = ["docs", "sheets", "slides"], respond: @escaping Respond) throws -> Result<LiveFolderPluginSnapshot, Failure> {
-            try Self.refresh(documents, executable: executable, origins: origins, filters: filters, respond: respond)
+            // All time: these rows keep their dates while the clock goes on. The range has its own test, documentsLimits.
+            try Self.refresh(documents, executable: executable, origins: origins, filters: filters, settings: ["range": "all"], respond: respond)
         }
 
         // Drive's Recent page, signed in: Docs, Sheets and Slides newest-opened first; a PDF and a repeated file left out.
@@ -542,14 +545,25 @@ enum LiveFolderProviderTests {
         check(asked.count == 1 && asked[0].url == "https://drive.google.com/drive/recent", "Documents reads Drive's Recent page once")
         check(asked[0].headers?.keys.map { $0.lowercased() } == ["accept"], "Documents sends no header beyond Accept")
         check(snapshot.items.map(\.id) == [slidesID, sheetID, docID], "Docs, Sheets and Slides come newest opened first, no PDF, no repeat")
-        check(snapshot.items.map(\.title) == ["Untitled", "Budget \"2027\" ∕ Q1", "Roadmap\\notes 計畫 'draft'"],
-              "titles keep their quotes, backslashes and other scripts; a blank one reads Untitled")
+        check(snapshot.items.map(\.title) == ["", "Budget \"2027\" ∕ Q1", "Roadmap\\notes 計畫 'draft'"],
+              "titles keep their quotes, backslashes and other scripts; a blank one stays empty for Cra to localize as Untitled")
         check(snapshot.items.map(\.url) == ["https://docs.google.com/presentation/d/\(slidesID)/edit",
                                             "https://docs.google.com/spreadsheets/d/\(sheetID)/edit?usp=drivesdk",
                                             "https://docs.google.com/document/d/\(docID)/edit"],
               "each opens in its Google editor; an address that isn't the file's own Docs address is not followed")
         check(snapshot.items.map(\.subtitle) == ["Google Slides", "Google Sheets", "Google Docs"], "each row says what it is")
         check(snapshot.items[0].createdAt == Date(timeIntervalSince1970: 1_799_000_000), "the time is when the file was last opened")
+
+        // A blank Drive title stays empty while real titles (including English UI words) are trimmed and kept verbatim.
+        let specialRows = [
+            driveRow("1SetSetSetSetSetSetSetSetSetSetSet00001", "  Settings  ", doc, opened: 1_799_000_000_000),
+            driveRow("1HisHisHisHisHisHisHisHisHisHisHis00001", "History", doc, opened: 1_798_000_000_000),
+            driveRow("1UntUntUntUntUntUntUntUntUntUntUnt00001", "Untitled", doc, opened: 1_797_000_000_000),
+            driveRow("1EmpEmpEmpEmpEmpEmpEmpEmpEmpEmpEmp00001", "", doc, opened: 1_796_000_000_000),
+        ]
+        let special = try refresh { _ in LiveFolderPluginResponse(status: 200, url: "https://drive.google.com/drive/recent", body: driveRecentPage(specialRows)) }
+        check((try? special.get().items.map(\.title)) == ["Settings", "History", "Untitled", ""],
+              "Drive trims real titles without rewriting them and leaves an empty title blank")
 
         // A switched-off kind stays out.
         let docsOnly = try refresh(["docs"]) { _ in LiveFolderPluginResponse(status: 200, url: "https://drive.google.com/drive/recent", body: page) }
@@ -585,6 +599,52 @@ enum LiveFolderProviderTests {
         check(described["folderTitle"] as? String == "Documents", "the folder is called Documents")
     }
 
+    /// nikgraphx on 1.0.5 (#1918): Notion filled the folder with everything ever opened there. Only what was opened in the
+    /// last 30 days is listed, and the folder's menu has RSS's Item Limit and Time Range to ask for more or less.
+    // promise: #1918
+    private static func documentsLimits(_ documents: LiveFolderPluginPackage, executable: URL) throws {
+        let now = 1_798_000_000.0, day = 86_400.0
+        let spaces = "https://app.notion.com/api/v3/getSpaces", workspace = "11111111-2222-4333-8444-555555555555"
+        func text(_ value: Any) -> String { String(data: try! JSONSerialization.data(withJSONObject: value), encoding: .utf8)! }
+        func opened(_ days: Double) -> Double { (now - days * day) * 1000 }
+        let doc = "application/vnd.google-apps.document"
+        // Drive doesn't promise an order, so an old file comes first. "Shared" has no time of its own.
+        let drive = driveRecentPage([driveRow("1OldOldOldOldOldOldOldOldOldOldOld000001", "Old doc", doc, opened: opened(31)),
+                                     driveRow("1NewNewNewNewNewNewNewNewNewNewNew000001", "New doc", doc, opened: opened(2.5)),
+                                     driveRow("1ShaShaShaShaShaShaShaShaShaShaSha000001", "Shared", doc, opened: nil)])
+        // Sixty pages, one opened each day: today's is Page 0.
+        let pages = (0..<60).map { ["id": String(format: "0a1b2c3d-0000-4000-8000-%012d", $0), "name": "Page \($0)",
+                                    "visitedAt": opened(Double($0))] as [String: Any] }
+        func titles(_ filters: [String], _ settings: [String: String] = [:]) throws -> [String] {
+            let data = try invoke(documents, "refresh", input: ["settings": settings, "filters": filters, "state": [:], "groups": [], "now": now],
+                                  origins: documents.manifest.sessionOrigins, posts: documents.manifest.sessionPosts ?? [],
+                                  executable: executable) { request in
+                let body = request.url == spaces ? text(["user": ["space": [workspace: ["value": [:]]]]])
+                    : request.url.hasPrefix("https://drive.google.com") ? drive : text(["pages": pages])
+                return LiveFolderPluginResponse(status: 200, url: request.url, body: body)
+            }
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .secondsSince1970
+            return try decoder.decode(LiveFolderPluginSnapshot.self, from: data).items.map(\.title)
+        }
+        func page(_ range: Range<Int>) -> [String] { range.map { "Page \($0)" } }
+
+        let shown = try JSONDecoder().decode(LiveFolderPluginPresentation.self,
+                                             from: invoke(documents, "describe", input: [:], origins: [], executable: executable))
+        try shown.validate()
+        check(shown.optionGroups?.map(\.title) == ["Item Limit", "Time Range"], "Documents has RSS's Item Limit and Time Range")
+        check(shown.optionGroups?.map { $0.choices.first { $0.enabledByDefault == true }?.id } == ["25", "30d"], "25 items from the last 30 days, at first")
+
+        // A folder made before the menus has no settings of its own: it gets the defaults.
+        check(try titles(["docs"]) == ["New doc", "Shared"], "a file not opened for 30 days leaves, one without a time stays last")
+        check(try titles(["notion"]) == page(0..<25), "at most 25 pages")
+        check(try titles(["notion"], ["limit": "50"]) == page(0..<31), "nothing from more than 30 days ago, however many fit")
+        check(try titles(["notion"], ["range": "7d"]) == page(0..<8) && titles(["notion"], ["range": "24h"]) == page(0..<2), "Last 7 days and Last 24 hours")
+        check(try titles(["notion"], ["limit": "50", "range": "all"]) == page(0..<50), "All time")
+        check(try titles(["docs", "notion"], ["limit": "5"]) == ["Page 0", "Page 1", "Page 2", "New doc", "Page 3"], "the limit counts both services together")
+        check(try titles(["docs"], ["limit": "x", "range": "x"]) == ["New doc", "Shared"], "a setting it doesn't know is the default")
+    }
+
     /// Documents' Notion switch (#1918): the two calls Notion's own app makes, posted as JSON. Shapes measured 23 Dec 2026.
     // promise: #1918
     private static func documentsNotion(_ documents: LiveFolderPluginPackage, executable: URL) throws {
@@ -613,7 +673,7 @@ enum LiveFolderProviderTests {
             return LiveFolderPluginResponse(status: 200, url: recent, body: text(visits[id] ?? [:]))
         }
         func refresh(_ filters: [String], respond: @escaping Respond) throws -> Result<LiveFolderPluginSnapshot, Failure> {
-            try Self.refresh(documents, executable: executable, origins: origins, posts: posts, filters: filters, respond: respond)
+            try Self.refresh(documents, executable: executable, origins: origins, posts: posts, filters: filters, settings: ["range": "all"], respond: respond)
         }
 
         // Off until switched on: a folder as it was before asks Notion nothing.
@@ -630,13 +690,13 @@ enum LiveFolderProviderTests {
         check(asked.map(\.url).first == spaces && asked.count == 3 && asked.allSatisfy { $0.json != nil }, "Notion is asked with POSTs, Google not at all")
         check(asked[0].json == "{}" && Set(asked.dropFirst().compactMap { json(Data($0.json!.utf8))["spaceId"] as? String }) == [home, work],
               "each workspace is asked for its own pages")
-        check(pages.items.map(\.title) == ["Trip \"plan\" 計畫", "Q1", "Untitled"], "pages come newest opened first, a page in two workspaces once")
+        check(pages.items.map(\.title) == ["Trip \"plan\" 計畫", "Q1", ""], "pages come newest opened first, a page in two workspaces once, blank title left empty")
         check(pages.items[0].url == "https://app.notion.com/p/0a1b2c3d000040008000000000000001", "a row opens the page by its id")
         check(pages.items[0].subtitle == "Notion" && pages.items[0].createdAt == Date(timeIntervalSince1970: 1_798_000_000), "a row says Notion and when it was opened")
 
         // With Google: one list, by when each was opened.
         let both = try refresh(["docs", "notion"], respond: answer)
-        check((try? both.get().items.map(\.title)) == ["Trip \"plan\" 計畫", "Roadmap", "Q1", "Untitled"], "Google's files and Notion's pages share one list")
+        check((try? both.get().items.map(\.title)) == ["Trip \"plan\" 計畫", "Roadmap", "Q1", ""], "Google's files and Notion's pages share one list")
 
         // Signed out of one: the other's rows, a row to sign in, and the missing service's rows kept.
         func signedOut(of host: String) -> Respond {
@@ -888,6 +948,17 @@ enum LiveFolderProviderTests {
     }
 
     // MARK: RSS / Atom
+
+    // promise: #2719
+    private static func rssTitles(_ rss: LiveFolderPluginPackage, executable: URL) throws {
+        let feed = try String(contentsOfFile: "Tests/Fixtures/LiveFolders/rss-titles.xml", encoding: .utf8)
+        let snapshot = try refresh(rss, executable: executable, origins: ["https://example.test"], filters: [],
+                                   settings: ["feed": "https://example.test/feed.xml"]) {
+            LiveFolderPluginResponse(status: 200, url: $0.url, body: feed)
+        }.get()
+        check(snapshot.items.map(\.title) == ["1. Café © 2026", "2. Real title", "3. Why a < b and c > d"],
+              "RSS titles show as the feed wrote them")
+    }
 
     private static func rssFeed(_ rss: LiveFolderPluginPackage, executable: URL) throws {
         let origins = ["https://example.test"]

@@ -2505,7 +2505,7 @@
 "Frequency" = "Fréquence";
 "Check " = "Vérifier ";
 "Install" = "Installer";
-"Apps" = "Applications";
+"Apps" = "Applications web";
 "Remove the app" = "Retirer l’application";
 "Checking…" = "Vérification…";
 "Check Now" = "Vérifier";
@@ -3278,7 +3278,7 @@
 "Open a Page First" = "Ouvrez d’abord une page";
 "Show Toolbar" = "Afficher la barre d’outils";
 "Expand Pinned Tabs" = "Développer les onglets épinglés";
-"Exit Picture in Picture" = "Quitter l’image dans l’image";
+"Exit Picture in Picture" = "Quitter le Picture-in-Picture";
 "Nothing to Cast" = "Rien à diffuser";
 "Hide Cra" = "Masquer Cra";
 "Hide Others" = "Masquer les autres";
@@ -3370,15 +3370,15 @@
 "Nothing has happened this session: no stalls, crashed pages or failed loads." = "Aucun événement pendant cette session : ni ralentissement, ni plantage de page, ni échec de chargement.";  // Sources/Cra/Perf/PerformancePane.swift:152
 "Sites in the exported files become site-1, site-2… in every file, logs included. Without it they keep their host name (never the full address), as Cra's logs always have." = "Dans tous les fichiers exportés, journaux compris, les sites sont renommés site-1, site-2… Si l’option est désactivée, seul le nom d’hôte est conservé, comme dans les journaux de Cra.";  // Sources/Cra/Perf/PerformancePane.swift:198
 "Copy Summary never names a site. The recording lives in %@ and stays under 2 MB." = "Le résumé copié ne contient aucun nom de site. L’enregistrement est stocké dans %@ et reste inférieur à 2 Mo.";  // Sources/Cra/Perf/PerformancePane.swift:212
-"This session's numbers, the last 24 hours and saved freezes are deleted." = "Les données de cette session et des dernières 24 heures ainsi que les blocages enregistrés seront supprimés.";  // Sources/Cra/Perf/PerformancePane.swift:218
+"This session's numbers, the last 24 hours and saved freezes are deleted." = "Les données de cette session et des 24 dernières heures ainsi que les blocages enregistrés seront supprimés.";  // Sources/Cra/Perf/PerformancePane.swift:218
 "Candy" = "Bonbon";  // Sources/Cra/Services/AppIconManager.swift:107
 "Hologram" = "Hologramme";  // Sources/Cra/Services/AppIconManager.swift:108
 "Neon" = "Néon";  // Sources/Cra/Services/AppIconManager.swift:109
-"Fluted Glass" = "Verre cannelé";  // Sources/Cra/Services/AppIconManager.swift:110
-"Schoolbook" = "Cahier d’école";  // Sources/Cra/Services/AppIconManager.swift:111
+"Fluted Glass" = "Verre strié";  // Sources/Cra/Services/AppIconManager.swift:110
+"Schoolbook" = "Livre d’école";  // Sources/Cra/Services/AppIconManager.swift:111
 "Colorful" = "Multicolore";  // Sources/Cra/Services/AppIconManager.swift:112
-"Canary" = "Canari";  // Sources/Cra/Services/AppIconManager.swift:113
-"Early Birds" = "Lève-tôt";  // Sources/Cra/Services/AppIconManager.swift:114
+"Canary" = "Canary";  // Sources/Cra/Services/AppIconManager.swift:113
+"Early Birds" = "Early Birds";  // Sources/Cra/Services/AppIconManager.swift:114
 "Arcade" = "Arcade";  // Sources/Cra/Services/AppIconManager.swift:115
 "Landscape" = "Paysage";  // Sources/Cra/Services/AppIconManager.swift:116
 "Cra couldn't read Arc's spaces." = "Impossible de lire les espaces d’Arc.";  // Sources/Cra/Services/ArcProfileRebuilder.swift:16
@@ -3410,7 +3410,7 @@
 "Show Report" = "Afficher le rapport";  // Sources/Cra/Services/SharingService.swift:198
 "Don’t Send" = "Ne pas envoyer";  // Sources/Cra/Services/SharingService.swift:198
 "Always send crash reports" = "Toujours envoyer les rapports de plantage";  // Sources/Cra/Services/SharingService.swift:199
-"Allow Cra in System Settings ▸ General ▸ Login Items." = "Autorisez Cra dans Réglages Système ▸ Général ▸ Ouverture.";  // Sources/Cra/Services/SystemIntegration.swift:146
+"Allow Cra in System Settings ▸ General ▸ Login Items." = "Autorisez Cra dans Réglages Système ▸ Général ▸ Ouverture et extensions.";  // Sources/Cra/Services/SystemIntegration.swift:146
 "Couldn’t remove the old copy. Remove it on the Extensions page." = "Impossible de supprimer l’ancienne version. Supprimez-la depuis la page Extensions.";  // Sources/Cra/Services/UBlockOriginInstall.swift:84
 "Couldn’t download uBlock Origin. Check the connection and try again." = "Impossible de télécharger uBlock Origin. Vérifiez la connexion, puis réessayez.";  // Sources/Cra/Services/UBlockOriginInstall.swift:100
 "uBlock Origin’s update manifest didn’t name a package from its releases." = "Le manifeste de mise à jour d’uBlock Origin ne désigne aucun paquet de ses versions publiées.";  // Sources/Cra/Services/UBlockOriginInstall.swift:154
@@ -3524,7 +3524,6 @@
 "Privacy in Cra,\nyou're in control" = "Confidentialité dans Cra,\nc’est vous qui décidez.";  // Sources/Cra/UI/Onboarding/OnboardingSteps.swift:81
 "Cra works fully signed out. Your spaces, tabs and archive are plain files on your Mac." = "Cra fonctionne sans compte. Vos espaces, vos onglets et vos archives sont de simples fichiers sur votre Mac.";  // Sources/Cra/UI/Onboarding/OnboardingSteps.swift:82
 "%@ about what Cra shares and what it never does." = "%@ sur les données que Cra partage et celles qu’il garde privées.";  // Sources/Cra/UI/Onboarding/OnboardingSteps.swift:86
-"Block ads and trackers with an offline list." = "Bloque les publicités et les traqueurs avec une liste hors ligne.";  // Sources/Cra/UI/Onboarding/OnboardingSteps.swift:112
 "Help improve Cra by sharing usage stats" = "Partager des statistiques pour améliorer Cra";  // Sources/Cra/UI/Onboarding/OnboardingSteps.swift:115
 "And crash reports. Never the sites you visit." = "Rapports de plantage inclus. Jamais les sites que vous visitez.";  // Sources/Cra/UI/Onboarding/OnboardingSteps.swift:116
 "Dia encrypts your spaces, tabs and passwords, so macOS will ask for your computer password." = "Dia chiffre vos espaces, onglets et mots de passe. macOS vous demandera le mot de passe de votre Mac.";  // Sources/Cra/UI/Onboarding/OnboardingSteps.swift:147
@@ -3552,7 +3551,7 @@
 "Fetch Everything Again" = "Tout récupérer à nouveau";  // Sources/Cra/UI/Settings/CloudSyncDetailsSheet.swift:37
 "DNS over HTTPS" = "DNS via HTTPS";  // Sources/Cra/UI/Settings/DNSProviderMenu.swift:12
 "Use your current DNS provider over HTTPS when available." = "Utilise votre fournisseur DNS actuel via HTTPS si possible.";  // Sources/Cra/UI/Settings/DNSProviderMenu.swift:18
-"Enter your provider’s DNS-over-HTTPS URL." = "Saisissez l’URL DNS sur HTTPS de votre fournisseur.";  // Sources/Cra/UI/Settings/DNSProviderMenu.swift:26
+"Enter your provider’s DNS-over-HTTPS URL." = "Saisissez l’URL DNS via HTTPS de votre fournisseur.";  // Sources/Cra/UI/Settings/DNSProviderMenu.swift:26
 "Click the address to edit it in place. %@ still opens the command bar." = "Cliquez sur l’adresse pour la modifier sur place. %@ ouvre toujours la barre de commandes.";  // Sources/Cra/UI/Settings/DesignPages.swift:22
 "Click the toolbar’s address or press %@ to edit it in place, with suggestions below." = "Cliquez sur l’adresse en haut ou appuyez sur %@ pour la modifier et voir les suggestions.";  // Sources/Cra/UI/Settings/DesignPages.swift:29
 "A Reader button on article pages. %@ opens Reader either way." = "Ajoute le bouton Lecteur sur les articles. %@ ouvre toujours le Lecteur.";  // Sources/Cra/UI/Settings/DesignPages.swift:35
@@ -3569,7 +3568,7 @@
 "Expanded, %@" = "Développé, %@";  // Sources/Cra/UI/Settings/FilterListGroupCard.swift:25
 "Collapsed, %@" = "Replié, %@";  // Sources/Cra/UI/Settings/FilterListGroupCard.swift:25
 "New tab web page" = "Page web du nouvel onglet";  // Sources/Cra/UI/Settings/GeneralPage.swift:52
-"Links you click in other apps open in %@. Cra works best as your default browser." = "Les liens que vous cliquez dans d’autres applications s’ouvrent dans %@. Cra fonctionne mieux lorsqu’il est votre navigateur par défaut.";  // Sources/Cra/UI/Settings/GeneralPage.swift:65
+"Links you click in other apps open in %@. Cra works best as your default browser." = "Les liens d’autres applications s’ouvrent dans %@. Cra fonctionne mieux lorsqu’il est votre navigateur par défaut.";  // Sources/Cra/UI/Settings/GeneralPage.swift:65
 "another browser" = "un autre navigateur";  // Sources/Cra/UI/Settings/GeneralPage.swift:65
 "Confirm in the Dialog…" = "Confirmer dans la boîte de dialogue…";  // Sources/Cra/UI/Settings/GeneralPage.swift:70
 "Chromium, with WebKit for protected video like Netflix." = "Chromium, avec WebKit pour les vidéos protégées comme Netflix.";  // Sources/Cra/UI/Settings/GeneralPage.swift:86
@@ -3580,10 +3579,10 @@
 "a New Tab with the home page" = "un nouvel onglet avec la page d’accueil";  // Sources/Cra/UI/Settings/GeneralPage.swift:148
 "a new tab with your page" = "un nouvel onglet avec la page de votre choix";  // Sources/Cra/UI/Settings/GeneralPage.swift:149
 "%@: ⌘T opens %@" = "%@ : ⌘T ouvre %@";  // Sources/Cra/UI/Settings/GeneralPage.swift:151
-"Sites you installed as apps, each with its own window and Dock icon." = "Sites installés comme apps, avec leur propre fenêtre et icône dans le Dock.";  // Sources/Cra/UI/Settings/InstalledAppsView.swift:15
-"Use File ▸ Install Page as App… on any site to give it a window and Dock icon of its own." = "Fichier ▸ Installer la page en tant qu’application… donne au site sa propre fenêtre et une icône dans le Dock.";  // Sources/Cra/UI/Settings/InstalledAppsView.swift:41
-"Apps open on the profile you installed them from, so you stay signed in. Their launchers are in Applications ▸ Cra Apps." = "Les apps utilisent leur profil d’origine pour garder vos connexions. Retrouvez-les dans Applications ▸ Cra Apps.";  // Sources/Cra/UI/Settings/InstalledAppsView.swift:49
-"Sites you let open email and other links, instead of an app on your Mac." = "Sites autorisés à ouvrir des liens, comme les liens e-mail, à la place d’une app du Mac.";  // Sources/Cra/UI/Settings/LinkHandlersView.swift:27
+"Sites you installed as apps, each with its own window and Dock icon." = "Sites installés comme applications web, avec leur propre fenêtre et icône dans le Dock.";  // Sources/Cra/UI/Settings/InstalledAppsView.swift:15
+"Use File ▸ Install Page as App… on any site to give it a window and Dock icon of its own." = "Fichier ▸ Installer la page en tant qu’application web… donne au site sa propre fenêtre et une icône dans le Dock.";  // Sources/Cra/UI/Settings/InstalledAppsView.swift:41
+"Apps open on the profile you installed them from, so you stay signed in. Their launchers are in Applications ▸ Cra Apps." = "Les applications web utilisent leur profil d’origine pour garder vos connexions. Retrouvez-les dans Applications ▸ Cra Apps.";  // Sources/Cra/UI/Settings/InstalledAppsView.swift:49
+"Sites you let open email and other links, instead of an app on your Mac." = "Sites autorisés à ouvrir des liens, comme les liens e-mail, à la place d’une application du Mac.";  // Sources/Cra/UI/Settings/LinkHandlersView.swift:27
 "A site asks when you visit it, as Gmail does for email links. Allowing it also makes Cra your Mac’s app for those links. The same list is at chrome://settings/handlers." = "Un site peut demander à ouvrir des liens, comme Gmail pour les e-mails. Si vous acceptez, Cra les prend en charge sur ce Mac. Retrouvez aussi la liste dans chrome://settings/handlers.";  // Sources/Cra/UI/Settings/LinkHandlersView.swift:45
 "Cra didn’t find %@ on this Mac." = "Cra n’a pas trouvé %@ sur ce Mac.";  // Sources/Cra/UI/Settings/MCPAgentTiles.swift:50
 "Remove Cra from %@" = "Retirer Cra de %@";  // Sources/Cra/UI/Settings/MCPAgentTiles.swift:122
@@ -3626,7 +3625,7 @@
 "A card in the sidebar, when 10 tabs of a Space are a day old" = "Une carte apparaît quand 10 onglets d’un espace ont un jour.";  // Sources/Cra/UI/Settings/ProfilesPane.swift:154
 "Rebuild from Arc…" = "Reconstruire à partir d’Arc…";  // Sources/Cra/UI/Settings/ProfilesPane.swift:191
 "Put spaces imported from Arc back on the profiles they use in Arc, with their sign-ins and extensions." = "Réassociez les espaces importés d’Arc à leurs profils d’origine, avec leurs connexions et extensions.";  // Sources/Cra/UI/Settings/ProfilesPane.swift:192
-"Default Document App" = "App par défaut pour les documents";  // Sources/Cra/UI/Settings/ProfilesPane.swift:269
+"Default Document App" = "Application par défaut pour les documents";  // Sources/Cra/UI/Settings/ProfilesPane.swift:269
 "Open Chromium’s language settings for this Profile." = "Ouvrir les paramètres de langue de Chromium pour ce profil.";  // Sources/Cra/UI/Settings/ProfilesPane.swift:290
 "Set this Profile on a Space first." = "Associez d’abord ce profil à un espace.";  // Sources/Cra/UI/Settings/ProfilesPane.swift:290
 "Profile name" = "Nom du profil";  // Sources/Cra/UI/Settings/ProfilesPane.swift:332
@@ -3637,15 +3636,15 @@
 "Include Command or Control in your shortcut." = "Incluez Commande ou Contrôle dans le raccourci.";  // Sources/Cra/UI/Settings/ShortcutRecorder.swift:63
 "Cra couldn’t record this key. Try another key." = "Cra n’a pas pu enregistrer cette touche. Essayez-en une autre.";  // Sources/Cra/UI/Settings/ShortcutRecorder.swift:64
 "Click, then press the new shortcut. Esc cancels, ⌫ removes it." = "Cliquez, puis saisissez le raccourci. Échap annule. ⌫ le supprime.";  // Sources/Cra/UI/Settings/ShortcutRecorder.swift:128
-"Type a feature name or shortcut (like “⌘E”)" = "Saisissez le nom d’une fonction ou un raccourci (comme ⌘E)";  // Sources/Cra/UI/Settings/ShortcutsPane.swift:151
+"Type a feature name or shortcut (like “⌘E”)" = "Saisissez une commande ou un raccourci (⌘E)";  // Sources/Cra/UI/Settings/ShortcutsPane.swift:151
 "Jump to this tab from any space. Click its keys and press a shortcut with Command or Control." = "Pour accéder à cet onglet depuis tout espace, cliquez sur ses touches et saisissez un raccourci avec Commande ou Contrôle.";  // Sources/Cra/UI/Settings/ShortcutsPane.swift:316
-"Make the page an app of its own, with its own window and Dock icon." = "Installer la page comme app avec sa propre fenêtre et une icône dans le Dock.";  // Sources/Cra/UI/Settings/ShortcutsPane.swift:454
-"Open the tab switcher and cycle through recent tabs, like ⌘Tab for apps." = "Parcourir les onglets récents dans le sélecteur, comme ⌘Tab pour les apps.";  // Sources/Cra/UI/Settings/ShortcutsPane.swift:507
+"Make the page an app of its own, with its own window and Dock icon." = "Installer la page comme application web avec sa propre fenêtre et une icône dans le Dock.";  // Sources/Cra/UI/Settings/ShortcutsPane.swift:454
+"Open the tab switcher and cycle through recent tabs, like ⌘Tab for apps." = "Parcourir les onglets récents dans le sélecteur, comme ⌘Tab pour les applications.";  // Sources/Cra/UI/Settings/ShortcutsPane.swift:507
 "Bring tabs, spaces and extensions over from Arc or Dia." = "Importer des onglets, espaces et extensions depuis Arc ou Dia.";  // Sources/Cra/UI/Settings/ShortcutsPane.swift:533
 "Let Claude, Codex, Cursor or another AI agent on this Mac use Cra." = "Autoriser Claude, Codex, Cursor ou un autre agent d’IA à utiliser Cra sur ce Mac.";  // Sources/Cra/UI/Settings/ShortcutsPane.swift:534
 "Put spaces imported from Arc back on their Arc profiles, with their sign-ins and extensions." = "Réassocier les espaces importés d’Arc à leurs profils d’origine, avec leurs connexions et extensions.";  // Sources/Cra/UI/Settings/ShortcutsPane.swift:535
 "Sites with their own engine" = "Sites avec un moteur dédié";  // Sources/Cra/UI/Settings/SiteEnginesView.swift:16
-"Set with Safari’s Engine in a site’s controls, or Open in Safari’s Engine in the command bar." = "Utilisez « Moteur de Safari » dans le Panneau de contrôle ou « Ouvrir avec le moteur de Safari » dans la barre de commandes.";  // Sources/Cra/UI/Settings/SiteEnginesView.swift:17
+"Set with Safari’s Engine in a site’s controls, or Open in Safari’s Engine in the command bar." = "Utilisez « Moteur de Safari » dans le Centre de contrôle du site ou « Ouvrir avec le moteur de Safari » dans la barre de commandes.";  // Sources/Cra/UI/Settings/SiteEnginesView.swift:17
 "Removing a site gives it back the engine Cra picks: Safari’s for streaming services that need its DRM, like Netflix and Spotify, and Chromium for the rest. Tabs already open on it keep their engine until Cra opens them again." = "Retirer un site rétablit le moteur choisi par Cra : Safari pour les services qui nécessitent ses DRM, comme Netflix ou Spotify, Chromium pour les autres. Les onglets ouverts gardent leur moteur jusqu’à leur réouverture.";  // Sources/Cra/UI/Settings/SiteEnginesView.swift:35
 "Every site opens in the engine Cra picks. A site you move to Safari’s engine, or take back to Chromium, shows here." = "Par défaut, Cra choisit le moteur de chaque site. Les sites que vous passez au moteur de Safari ou ramenez à Chromium apparaissent ici.";  // Sources/Cra/UI/Settings/SiteEnginesView.swift:71
 "Search with the Profile’s engine" = "Utiliser le moteur de recherche du profil";  // Sources/Cra/UI/Settings/SpaceEngineRows.swift:22
@@ -3677,7 +3676,7 @@
 "Tabs playing sound, recording or holding text you typed stay in memory. So do the 10 tabs you used last, unless the Mac is short of memory." = "Les onglets qui diffusent du son, enregistrent ou contiennent du texte saisi restent en mémoire, comme les 10 derniers onglets utilisés tant que la mémoire suffit.";  // Sources/Cra/UI/Settings/SystemPages.swift:233
 "Tabs playing sound, recording or holding text you typed stay in memory. So do the 10 tabs you used last." = "Les onglets qui diffusent du son, enregistrent ou contiennent du texte saisi restent en mémoire, ainsi que les 10 derniers utilisés.";  // Sources/Cra/UI/Settings/SystemPages.swift:235
 "Tabs playing sound, recording or holding text you typed stay in memory. Sites you keep active are the last to go when the Mac is short of memory." = "Les onglets qui diffusent du son, enregistrent ou contiennent du texte saisi restent en mémoire. Si le Mac manque de mémoire, les sites gardés actifs passent en veille en dernier.";  // Sources/Cra/UI/Settings/SystemPages.swift:237
-"Links to other sites in apps:" = "Liens externes dans les apps :";  // Sources/Cra/UI/Settings/TabsLinksPages.swift:163
+"Links to other sites in apps:" = "Liens externes dans les applications web :";  // Sources/Cra/UI/Settings/TabsLinksPages.swift:163
 "Web engine" = "Moteur web";  // Sources/Cra/UI/Settings/WebEngineMenu.swift:19
 "The 25 Best Things to Do in Lisbon, Portugal" = "25 choses à faire à Lisbonne, au Portugal";  // Sources/Cra/UI/Settings/Pictures/MaxPictures.swift:15
 "Lisbon Sights" = "À voir à Lisbonne";  // Sources/Cra/UI/Settings/Pictures/MaxPictures.swift:19
@@ -3710,7 +3709,7 @@
 "Don’t Ask Again" = "Ne plus demander";  // Sources/Cra/UI/Updates/UpdateBanner.swift:792
 "Ready to Install" = "Prête à être installée";  // Sources/Cra/UI/Updates/UpdaterWindow.swift:118
 "Loading release notes" = "Chargement des notes de version";  // Sources/Cra/UI/Updates/UpdaterWindow.swift:237
-"It opens in a window of its own, with its own icon in the Dock and in Applications ▸ Cra Apps." = "Le site s’ouvre dans sa propre fenêtre et dispose de sa propre icône dans le Dock et dans Applications ▸ Apps Cra.";  // Sources/Cra/UI/Windows/InstallPageAsApp.swift:47
+"It opens in a window of its own, with its own icon in the Dock and in Applications ▸ Cra Apps." = "Le site s’ouvre dans sa propre fenêtre et dispose de sa propre icône dans le Dock et dans Applications ▸ Cra Apps.";  // Sources/Cra/UI/Windows/InstallPageAsApp.swift:47
 "Open this page in %@ as a tab (⌘O)" = "Ouvrir cette page dans un onglet de %@ (⌘O)";  // Sources/Cra/UI/Windows/LittleToolbarView.swift:192
 "Close (⌘W)" = "Fermer (⌘W)";  // Sources/Cra/UI/Windows/LittleWindowController+Peek.swift:48
 "Expand (⌘O)" = "Agrandir (⌘O)";  // Sources/Cra/UI/Windows/LittleWindowController+Peek.swift:49
@@ -3766,7 +3765,7 @@
 "Get what you want *twice* as fast." = "Vos réponses, *deux fois* plus vite.";  // Packages/CraCore/Sources/CraCore/Mobile/MobileOnboarding.swift:119
 "Meet your new favorite browser" = "Découvrez votre nouveau navigateur préféré";  // Packages/CraCore/Sources/CraCore/Mobile/MobileOnboarding.swift:120
 "Protect your privacy" = "Protégez votre vie privée";  // Packages/CraCore/Sources/CraCore/Mobile/MobileOnboarding.swift:122
-"Cra blocks all creepy trackers" = "Cra bloque les traqueurs";  // Packages/CraCore/Sources/CraCore/Mobile/MobileOnboarding.swift:122
+"Cra blocks all creepy trackers" = "Cra bloque les traceurs";  // Packages/CraCore/Sources/CraCore/Mobile/MobileOnboarding.swift:122
 "Auto-archives old tabs" = "Archivage automatique des onglets";  // Packages/CraCore/Sources/CraCore/Mobile/MobileOnboarding.swift:123
 "No more virtual dust bunnies" = "Vos anciens onglets ne s’accumulent plus";  // Packages/CraCore/Sources/CraCore/Mobile/MobileOnboarding.swift:123
 "Keep your logins" = "Gardez vos identifiants";  // Packages/CraCore/Sources/CraCore/Mobile/MobileOnboarding.swift:124
@@ -3783,7 +3782,7 @@
 "*Pinch* to summarize any web page" = "*Pincez l’écran* pour résumer la page";  // Packages/CraCore/Sources/CraCore/Mobile/MobileOnboarding.swift:133
 "Pick an icon for your *home screen*" = "Choisissez une icône pour votre *écran d’accueil*";  // Packages/CraCore/Sources/CraCore/Mobile/MobileOnboarding.swift:134
 "Get what you need, without the noise" = "Allez à l’essentiel, sans distractions";  // Packages/CraCore/Sources/CraCore/Mobile/MobileOnboarding.swift:135
-"Block Ads and Trackers" = "Bloquer les publicités et les traqueurs";  // Packages/CraCore/Sources/CraCore/Mobile/MobileOnboarding.swift:136
+"Block Ads and Trackers" = "Bloquer les publicités et les traceurs";  // Packages/CraCore/Sources/CraCore/Mobile/MobileOnboarding.swift:136
 "Never see another ad." = "Naviguez sans publicité.";  // Packages/CraCore/Sources/CraCore/Mobile/MobileOnboarding.swift:139
 "Make sure links from messages and other apps also open in Cra, with adblock, every time." = "Ouvrez les liens de vos messages et de vos autres apps dans Cra, avec le blocage des publicités.";  // Packages/CraCore/Sources/CraCore/Mobile/MobileOnboarding.swift:140
 "How to change your default browser" = "Changer de navigateur par défaut";  // Packages/CraCore/Sources/CraCore/Mobile/MobileOnboarding.swift:143
@@ -3819,7 +3818,7 @@
 "Closed" = "Fermé";  // Packages/CraCore/Sources/CraCore/Mobile/MobileSpaces.swift:10
 "Incognito" = "Navigation privée";  // Packages/CraCore/Sources/CraCore/Mobile/MobileStatusBand.swift:17
 "Pinned in %@" = "Épinglé dans %@";  // Packages/CraCore/Sources/CraCore/Mobile/MobileSuggestions.swift:77
-"Today in %@" = "Aujourd’hui dans %@";  // Packages/CraCore/Sources/CraCore/Mobile/MobileSuggestions.swift:77
+"Today in %@" = "Non épinglé dans %@";  // Packages/CraCore/Sources/CraCore/Mobile/MobileSuggestions.swift:77
 "how do i make my boss like me" = "comment améliorer mes relations avec mon responsable";  // Packages/CraCore/Sources/CraCore/Mobile/MobileSuggestions.swift:166
 "lebron vs lebron jr" = "lebron james vs bronny james";  // Packages/CraCore/Sources/CraCore/Mobile/MobileSuggestions.swift:166
 "tips for seasonal depression" = "conseils contre la dépression saisonnière";  // Packages/CraCore/Sources/CraCore/Mobile/MobileSuggestions.swift:166
@@ -3878,7 +3877,7 @@
 "Apple Intelligence is still downloading." = "Le téléchargement d’Apple Intelligence est toujours en cours.";  // Packages/CraCore/Sources/CraCore/AppleIntelligenceStatus.swift:53
 "Apple Intelligence needs a Mac with Apple silicon." = "Apple Intelligence nécessite un Mac avec une puce Apple.";  // Packages/CraCore/Sources/CraCore/AppleIntelligenceStatus.swift:54
 "This Intel copy of Cra can’t use it. Get Cra for Apple silicon." = "Cette version Intel ne peut pas utiliser Apple Intelligence. Téléchargez Cra pour Mac avec puce Apple.";  // Packages/CraCore/Sources/CraCore/AppleIntelligenceStatus.swift:55
-"Apple doesn’t offer its model to apps on this Mac yet." = "Apple ne donne pas encore aux apps accès à son modèle sur ce Mac.";  // Packages/CraCore/Sources/CraCore/AppleIntelligenceStatus.swift:56
+"Apple doesn’t offer its model to apps on this Mac yet." = "Apple ne donne pas encore aux applications accès à son modèle sur ce Mac.";  // Packages/CraCore/Sources/CraCore/AppleIntelligenceStatus.swift:56
 "Apple Intelligence needs macOS 26 or later." = "Apple Intelligence nécessite macOS 26 ou une version ultérieure.";  // Packages/CraCore/Sources/CraCore/AppleIntelligenceStatus.swift:57
 "Your spaces, pinned tabs, favorites, easels, settings and shortcuts stay the same on every Mac signed in to this iCloud account, with iCloud Drive on or off." = "Vos espaces, onglets épinglés, favoris, Easels, réglages et raccourcis restent synchronisés sur tous les Mac connectés à ce compte iCloud, même si iCloud Drive est désactivé.";  // Packages/CraCore/Sources/CraCore/CloudSync.swift:41
 "Your spaces, pinned tabs, favorites, easels, settings and shortcuts stay the same on every Mac signed in to this iCloud account." = "Vos espaces, onglets épinglés, favoris, Easels, réglages et raccourcis restent synchronisés sur tous les Mac connectés à ce compte iCloud.";  // Packages/CraCore/Sources/CraCore/CloudSync.swift:43
@@ -3933,7 +3932,7 @@
 "script load" = "script non chargé";  // Packages/CraCore/Sources/CraCore/PageTranslation.swift:155
 "unknown" = "cause inconnue";  // Packages/CraCore/Sources/CraCore/PageTranslation.swift:156
 "This copy can’t use the Mac’s passkeys. Cra from crabrowser.app can." = "Cette version de Cra ne peut pas utiliser les clés d’accès du Mac. Téléchargez Cra depuis crabrowser.app pour les utiliser.";  // Packages/CraCore/Sources/CraCore/PasskeyAccess.swift:45
-"Set up a passkey app in System Settings ▸ AutoFill & Passwords." = "Configurez une app de gestion des clés d’accès dans Réglages Système ▸ Général ▸ Remplissage auto. et mots de passe.";  // Packages/CraCore/Sources/CraCore/PasskeyAccess.swift:47
+"Set up a passkey app in System Settings ▸ AutoFill & Passwords." = "Configurez une application de gestion des clés d’accès dans Réglages Système ▸ Général ▸ Remplissage auto. et mots de passe.";  // Packages/CraCore/Sources/CraCore/PasskeyAccess.swift:47
 "Let websites use the passkeys saved on this Mac." = "Autorisez les sites web à utiliser les clés d’accès enregistrées sur ce Mac.";  // Packages/CraCore/Sources/CraCore/PasskeyAccess.swift:49
 "Websites can use the passkeys saved on this Mac." = "Les sites web peuvent utiliser les clés d’accès enregistrées sur ce Mac.";  // Packages/CraCore/Sources/CraCore/PasskeyAccess.swift:51
 "Allow Cra in Privacy & Security ▸ Passkeys Access for Web Browsers." = "Dans Réglages Système ▸ Confidentialité et sécurité, autorisez Cra à accéder aux clés d’accès pour les navigateurs web.";  // Packages/CraCore/Sources/CraCore/PasskeyAccess.swift:53
@@ -4103,8 +4102,8 @@
 "Voice Search" = "Recherche vocale";  // iOS/Cra/Search/SearchSheet.swift:184
 "You're browsing Incognito" = "Vous naviguez en privé";  // iOS/Cra/Search/SearchSheet.swift:194
 "Block Ads" = "Bloquer les publicités";  // iOS/Cra/Settings/SettingsViews.swift:125
-"Block Cookie Banners" = "Bloquer les bandeaux de cookies";  // iOS/Cra/Settings/SettingsViews.swift:127
-"Block Trackers" = "Bloquer les traqueurs";  // iOS/Cra/Settings/SettingsViews.swift:129
+"Block Cookie Banners" = "Bloquer les bannières de cookies";  // iOS/Cra/Settings/SettingsViews.swift:127
+"Block Trackers" = "Bloquer les traceurs";  // iOS/Cra/Settings/SettingsViews.swift:129
 "Pinch to Summarize" = "Pincer pour résumer";  // iOS/Cra/Settings/SettingsViews.swift:137
 "Collapse Bottom Bar" = "Réduire la barre inférieure";  // iOS/Cra/Settings/SettingsViews.swift:140
 "Swipe to Navigate" = "Balayer pour naviguer";  // iOS/Cra/Settings/SettingsViews.swift:142
@@ -4137,12 +4136,11 @@
 "Open Source Licenses" = "Licences open source";  // iOS/Cra/Settings/SettingsViews.swift:402
 "Custom Search Engine" = "Moteur de recherche personnalisé";  // iOS/Cra/Settings/SettingsViews.swift:412
 "The search page's address with %%s where the search goes, such as https://search.brave.com/search?q=%%s" = "Adresse de la page de recherche avec %%s à la place de la requête, par exemple https://search.brave.com/search?q=%%s";  // iOS/Cra/Settings/SettingsViews.swift:423
-"Paste the private session link from kagi.com ▸ Settings ▸ Account. Kagi searches then come back signed in." = "Collez le lien de session privé depuis les réglages de votre compte sur kagi.com. Vos recherches se feront avec votre compte Kagi.";  // iOS/Cra/Settings/SettingsViews.swift:439
+"Paste the private session link from kagi.com ▸ Settings ▸ Account. Kagi searches then come back signed in." = "Collez le lien de session privée depuis les réglages de votre compte sur kagi.com. Vos recherches se feront avec votre compte Kagi.";  // iOS/Cra/Settings/SettingsViews.swift:439
 "Settings will apply to all websites unless overridden." = "Ces réglages s’appliquent à tous les sites, sauf si un site a ses propres réglages.";  // iOS/Cra/Settings/SettingsViews.swift:477
 "Block Lists" = "Listes de blocage";  // iOS/Cra/Settings/SettingsViews.swift:486
 "Default Site Settings" = "Réglages par défaut des sites";  // iOS/Cra/Settings/SettingsViews.swift:499
 "Add List" = "Ajouter une liste";  // iOS/Cra/Settings/SettingsViews.swift:524
-"Add a list to block more, like ads in your country. Cra uses hosts files, domain lists and Adblock Plus lists such as EasyList, with their path and element-hiding rules, where Block Ads is on, and fetches each list again every day. Rules the iPhone’s blocker can’t run, like scriptlets, are left out and counted." = "Ajoutez une liste pour bloquer davantage de contenus, par exemple les publicités de votre pays. Si le blocage des publicités est activé, Cra utilise les fichiers hosts, les listes de domaines et les listes Adblock Plus comme EasyList, y compris leurs règles de filtrage par chemin et de masquage d’éléments. Cra télécharge à nouveau chaque liste tous les jours. Les règles incompatibles avec le bloqueur de l’iPhone, comme les scriptlets, sont ignorées et comptées.";  // iOS/Cra/Settings/SettingsViews.swift:528
 "Add Block List" = "Ajouter une liste de blocage";  // iOS/Cra/Settings/SettingsViews.swift:536
 "The address of a hosts file, a list of domains or an Adblock Plus list." = "Adresse d’un fichier hosts, d’une liste de domaines ou d’une liste Adblock Plus.";  // iOS/Cra/Settings/SettingsViews.swift:545
 "That isn’t a list address" = "Adresse de liste non valide";  // iOS/Cra/Settings/SettingsViews.swift:547
@@ -4197,9 +4195,9 @@
 "Cra opens by itself when you log in to your Mac." = "Cra s’ouvre de lui-même lorsque vous vous connectez à votre Mac.";  // Sources/Cra/UI/Settings/GeneralPage.swift:97
 "Open Little Window when clicking on links with ⌥⌘ held" = "Ouvrir les liens dans une petite fenêtre avec ⌥⌘-clic";  // Sources/Cra/UI/Settings/LinksPane.swift:27
 "⌘-click Expand opens in the tab" = "⌘-clic sur « Agrandir » ouvre la page dans l’onglet";  // Sources/Cra/UI/Settings/LinksPane.swift:75
-"Swipe back on a Peek’s first page to close it" = "Fermer le coup d’œil d’un balayage arrière sur sa première page";  // Sources/Cra/UI/Settings/LinksPane.swift:85
+"Swipe back on a Peek’s first page to close it" = "Balayer vers l’arrière depuis la première page d’un Peek pour le fermer";  // Sources/Cra/UI/Settings/LinksPane.swift:85
 "⌥⌘-click opens a link in a Little Window, not Split View." = "Un clic avec ⌥⌘ ouvre un lien dans une petite fenêtre plutôt qu’en vue scindée.";  // Sources/Cra/UI/Settings/LinksPane.swift:28
-"⇧-click opens a link in a Peek over the page." = "⇧-clic ouvre un lien dans une fenêtre Coup d’œil au-dessus de la page.";  // Sources/Cra/UI/Settings/LinksPane.swift:60
+"⇧-click opens a link in a Peek over the page." = "⇧-clic ouvre un lien dans un Peek par-dessus la page.";  // Sources/Cra/UI/Settings/LinksPane.swift:60
 "⌘-click Expand to open the page in the tab you peeked from." = "Faites ⌘-clic sur « Agrandir » pour ouvrir la page dans l’onglet d’origine.";  // Sources/Cra/UI/Settings/LinksPane.swift:76
 "Tidy Tab Titles" = "Renommer les onglets";  // Sources/Cra/UI/Settings/MaxPane.swift:94
 "Responsive tab titles" = "Titres d’onglets adaptatifs";  // Sources/Cra/UI/Settings/MaxPane.swift:102
@@ -4216,7 +4214,7 @@
 "Folders from ⌘-clicked links are named after their tabs." = "Nomme les dossiers créés par ⌘-clic d’après leurs onglets.";  // Sources/Cra/UI/Settings/MaxPane.swift:116
 "New tab groups get an emoji from their tab titles." = "Ajoute aux nouveaux groupes un émoji inspiré des titres des onglets.";  // Sources/Cra/UI/Settings/MaxPane.swift:124
 "New tab groups get a color that fits their pages." = "Les nouveaux groupes reçoivent une couleur adaptée à leurs pages.";  // Sources/Cra/UI/Settings/MaxPane.swift:132
-"Cra watches a page for you and tells you when it changes." = "Cra suit une page et vous prévient si elle change.";  // Sources/Cra/UI/Settings/MaxPane.swift:139
+"Cra watches a page for you and tells you when it changes." = "Cra surveille une page et vous prévient si elle change.";  // Sources/Cra/UI/Settings/MaxPane.swift:139
 "Hover links on Google, X and Hacker News for a summary, or any link with Shift held." = "Survolez un lien sur Google, X ou Hacker News pour un résumé. Sur les autres sites, maintenez ⇧.";  // Sources/Cra/UI/Settings/MaxPane.swift:151
 "Passkeys" = "Clés d’accès";  // Sources/Cra/UI/Settings/PrivacyPane.swift:95
 "uBlock Origin" = "uBlock Origin";  // Sources/Cra/UI/Settings/PrivacyPane.swift:31
@@ -4236,12 +4234,12 @@
 "Disable window dragging from empty sidebar space" = "Bloquer le déplacement de la fenêtre depuis les zones vides de la barre latérale";  // Sources/Cra/UI/Settings/SystemPages.swift:100
 "Keep Cra in the menu bar" = "Garder Cra dans la barre des menus";  // Sources/Cra/UI/Settings/SystemPages.swift:114
 "Play Cra sound effects" = "Jouer les effets sonores de Cra";  // Sources/Cra/UI/Settings/SystemPages.swift:142
-"Haptic feedback when reordering tabs" = "Retour haptique lors du réordonnancement des onglets";  // Sources/Cra/UI/Settings/SystemPages.swift:148
+"Haptic feedback when reordering tabs" = "Retour haptique lors de la réorganisation des onglets";  // Sources/Cra/UI/Settings/SystemPages.swift:148
 "Haptic feedback when switching spaces" = "Retour haptique lors du changement d’espace";  // Sources/Cra/UI/Settings/SystemPages.swift:151
 "Chrome extensions and DevTools" = "Extensions Chrome et outils de développement";  // Sources/Cra/UI/Settings/SystemPages.swift:162
 "Free memory when the Mac runs short" = "Libérer de la mémoire quand le Mac en manque";  // Sources/Cra/UI/Settings/SystemPages.swift:183
 "New gets each version first. Stable gets it once it has held up." = "« Dernière version » reçoit chaque mise à jour en premier. « Version stable » attend qu’elle fasse ses preuves.";  // Sources/Cra/UI/Settings/SystemPages.swift:61
-"A drag near the top of a page moves the window, as in Arc." = "Comme dans Arc, faites glisser le haut d’une page pour déplacer la fenêtre.";  // Sources/Cra/UI/Settings/SystemPages.swift:96
+"A drag near the top of a page moves the window, as in Arc." = "Comme dans Arc, glissez le haut d’une page pour déplacer la fenêtre.";  // Sources/Cra/UI/Settings/SystemPages.swift:96
 "The top of the sidebar and the toolbar still move the window." = "Vous pouvez toujours la déplacer depuis le haut de la barre latérale ou la barre d’outils.";  // Sources/Cra/UI/Settings/SystemPages.swift:101
 "Chrome extensions and DevTools in Chromium pages. Needs a restart." = "Active les extensions Chrome et outils de développement sur les pages Chromium. Redémarrage requis.";  // Sources/Cra/UI/Settings/SystemPages.swift:163
 "Sites you moved to Safari’s engine or back." = "Sites passés au moteur de Safari ou ramenés à Chromium.";  // Sources/Cra/UI/Settings/SystemPages.swift:168
@@ -4257,18 +4255,18 @@
 "One click on a tab brings Cra forward and opens it." = "Un clic sur un onglet ramène Cra au premier plan et ouvre l’onglet.";  // Sources/Cra/UI/Settings/TabsLinksPages.swift:95
 "⌃Tab lists recent tabs from this Space only." = "⌃Tab affiche les onglets récents de cet espace uniquement.";  // Sources/Cra/UI/Settings/TabsLinksPages.swift:100
 "A tab ⌃Tab brings from another Space gets a ring." = "⌃Tab entoure l’onglet choisi s’il vient d’un autre espace.";  // Sources/Cra/UI/Settings/TabsLinksPages.swift:105
-"Each has its own window and Dock icon. Open or remove them here." = "Chaque app a sa fenêtre et son icône dans le Dock. Ouvrez-les ou supprimez-les ici.";  // Sources/Cra/UI/Settings/TabsLinksPages.swift:158
+"Each has its own window and Dock icon. Open or remove them here." = "Chaque application web a sa fenêtre et son icône dans le Dock. Ouvrez-les ou supprimez-les ici.";  // Sources/Cra/UI/Settings/TabsLinksPages.swift:158
 "A full-screen video gets its own Space; the window stays put." = "La vidéo plein écran occupe son propre espace macOS. La fenêtre reste en place.";  // Sources/Cra/UI/Settings/TabsLinksPages.swift:177
 "⌘-clicked links open below the tab you’re reading." = "Les liens ouverts avec ⌘-clic apparaissent sous l’onglet actuel.";  // Sources/Cra/UI/Settings/TabsLinksPages.swift:240
 "⌘-clicking a link puts both tabs in a folder." = "Un ⌘-clic sur un lien place les deux onglets dans un dossier.";  // Sources/Cra/UI/Settings/TabsLinksPages.swift:245
-"⌥⇧-click opens a link in the tab’s group, not a Peek." = "⌥⇧-clic ouvre un lien dans le groupe de l’onglet plutôt que dans une fenêtre Coup d’œil.";  // Sources/Cra/UI/Settings/TabsLinksPages.swift:251
+"⌥⇧-click opens a link in the tab’s group, not a Peek." = "⌥⇧-clic ouvre un lien dans le groupe de l’onglet plutôt que dans un Peek.";  // Sources/Cra/UI/Settings/TabsLinksPages.swift:251
 "Web sites you visit can ask to use the camera." = "Les sites web peuvent demander à utiliser votre caméra.";  // resources/Info.plist (NSCameraUsageDescription)
 "Web sites you visit can ask to use the microphone." = "Les sites web peuvent demander à utiliser votre microphone.";  // resources/Info.plist (NSMicrophoneUsageDescription)
 "Web sites you share your screen with can ask to include the sound your Mac plays." = "Les sites avec lesquels vous partagez votre écran peuvent demander à inclure le son de votre Mac.";  // resources/Info.plist (NSAudioCaptureUsageDescription)
 "Web sites you visit can ask for your location." = "Les sites web peuvent demander à connaître votre position.";  // resources/Info.plist (NSLocationUsageDescription)
 "Web sites you visit can ask to connect to Bluetooth devices, and passkey sign-ins can use your phone nearby." = "Les sites web peuvent demander à se connecter à des appareils Bluetooth. Les connexions avec une clé d’accès peuvent aussi utiliser votre téléphone à proximité.";  // resources/Info.plist (NSBluetoothAlwaysUsageDescription)
 "Video calls and other web sites can connect to devices on your network, like someone on the same Wi-Fi or your router's settings page." = "Les appels vidéo et d’autres sites web peuvent se connecter aux appareils de votre réseau, par exemple un autre appareil sur le même Wi-Fi ou la page de réglages de votre routeur.";  // resources/Info.plist (NSLocalNetworkUsageDescription)
-"Cra reads the browser you picked to import from: its spaces, tabs, bookmarks, passwords and sign-ins, and the desktop apps its extensions talk to, like 1Password. Nothing leaves your Mac." = "Cra lit dans le navigateur sélectionné vos espaces, onglets, favoris, mots de passe et connexions, ainsi que les apps utilisées par ses extensions, comme 1Password. Rien ne quitte votre Mac.";  // resources/Info.plist (NSAppDataUsageDescription)
+"Cra reads the browser you picked to import from: its spaces, tabs, bookmarks, passwords and sign-ins, and the desktop apps its extensions talk to, like 1Password. Nothing leaves your Mac." = "Cra lit dans le navigateur sélectionné vos espaces, onglets, favoris, mots de passe et connexions, ainsi que les applications utilisées par ses extensions, comme 1Password. Rien ne quitte votre Mac.";  // resources/Info.plist (NSAppDataUsageDescription)
 
 /* Follow-up settings, Easel, and report strings. */
 "Change Fill" = "Modifier le remplissage";  // Sources/Cra/UI/Easel/EaselCanvasView.swift:1536
@@ -4302,10 +4300,40 @@
 
 /* Settings, Air Traffic Control and the Library, 1.0.0 */
 "Language" = "Langue";
-"Same as Mac" = "Comme sur le Mac";
+"Same as Mac" = "Langue du système";
 "Same as computer" = "Comme sur l’ordinateur";
 "Websites keep their own language." = "Les sites web gardent leur propre langue.";
 "Drag to change the order. The first route that matches is used." = "Glissez pour changer l’ordre. La première règle qui correspond s’applique.";
 "Edit Boost…" = "Modifier le Boost…";
 "Show Favorites in dragged-out windows" = "Afficher les favoris dans les fenêtres détachées";
 "Drag a tab out and its window has your Favorites too." = "Faites glisser un onglet hors de la fenêtre et la nouvelle a aussi vos favoris.";
+
+"Restore your sidebar?" = "Restaurer votre barre latérale ?";  // Sources/Cra/App/AppDelegate.swift:104
+"Cra couldn’t read your spaces and tabs. You can restore the previous backup or start fresh. The backup will be kept either way." = "Cra n’a pas pu lire vos espaces et vos onglets. Vous pouvez restaurer la sauvegarde précédente ou repartir de zéro. Dans les deux cas, la sauvegarde sera conservée.";  // Sources/Cra/App/AppDelegate.swift:105
+"Start Fresh" = "Repartir de zéro";  // Sources/Cra/App/AppDelegate.swift:106
+"Today tab group" = "Onglets non épinglés";  // Packages/CraCore/Sources/CraCore/Mobile/MobileSpaces.swift:121
+"Graphics are running slowly." = "L’affichage est ralenti.";  // Sources/Cra/App/AppDelegate+GraphicsFallback.swift:24
+"Relaunch Cra to fix it." = "Relancez Cra pour résoudre le problème.";  // Sources/Cra/App/AppDelegate+GraphicsFallback.swift:24
+"Relaunch" = "Relancer";  // Sources/Cra/App/AppDelegate+GraphicsFallback.swift:25
+"Close Group" = "Fermer le groupe";  // Sources/Cra/App/KeyBindings.swift:299
+"Standard ad blocking" = "Blocage standard des publicités";  // Sources/Cra/UI/Onboarding/OnboardingSteps.swift:112
+"Well-known ads and trackers. Rarely breaks a page." = "Bloque les publicités et les traceurs connus. Affecte rarement le fonctionnement des pages.";  // Sources/Cra/UI/Onboarding/OnboardingSteps.swift:113
+"Strict ad blocking" = "Blocage strict des publicités";  // Sources/Cra/UI/Onboarding/OnboardingSteps.swift:114
+"Catches more. A page may break now and then." = "Bloque davantage de contenus. Certaines pages peuvent mal fonctionner.";  // Sources/Cra/UI/Onboarding/OnboardingSteps.swift:115
+"Show video" = "Afficher la vidéo";  // Sources/Cra/UI/PictureInPicture/PictureInPictureStripView.swift:23
+"Close the current tab’s group and every tab in it. Pinned groups stay." = "Fermer le groupe de l’onglet actif et tous les onglets qu’il contient. Les groupes épinglés restent ouverts.";  // Sources/Cra/UI/Settings/ShortcutsPane.swift:466
+"Download Linked File" = "Télécharger le fichier lié";  // Packages/CraCore/Sources/CraCore/Mobile/MobileLinkMenu.swift:25
+"Add a list to block more, like ads in your country. Cra uses hosts files, domain lists and Adblock Plus lists such as EasyList, scriptlets included, where Block Ads is on, and fetches each list again every day. Rules Cra can’t use are left out and counted." = "Ajoutez une liste pour bloquer davantage de contenus, par exemple les publicités de votre pays. Lorsque le blocage des publicités est activé, Cra utilise des fichiers hosts, des listes de domaines et des listes Adblock Plus comme EasyList, y compris les scriptlets. Cra actualise chaque liste quotidiennement et indique le nombre de règles ignorées car incompatibles.";  // iOS/Cra/Settings/SettingsViews.swift:528
+"Artwork gradient" = "Dégradé de la pochette";  // Sources/Cra/UI/Settings/DesignPages.swift:155
+"The expanded player takes its colours from the album artwork." = "Le lecteur agrandi reprend les couleurs de la pochette de l’album.";  // Sources/Cra/UI/Settings/DesignPages.swift:156
+"Tuck Picture in Picture away at the screen’s edge" = "Masquer le Picture-in-Picture au bord de l’écran";  // Sources/Cra/UI/Settings/TabsLinksPages.swift:183
+"Drag it past the left or right edge. Click the strip to bring it back." = "Glissez la vidéo au-delà du bord gauche ou droit. Cliquez sur la languette pour la faire réapparaître.";  // Sources/Cra/UI/Settings/TabsLinksPages.swift:184
+"Share sheet’s Apps list" = "Apps";  // Packages/CraCore/Sources/CraCore/Mobile/MobileSyncIntro.swift:65
+"Favorites and Pinned" = "Favoris et onglets épinglés";  // Packages/CraCore/Sources/CraCore/SettingsGate.swift:196
+"Pinned and Today" = "Onglets épinglés et non épinglés";  // Packages/CraCore/Sources/CraCore/SettingsGate.swift:197
+"Favorites and Today" = "Favoris et onglets non épinglés";  // Packages/CraCore/Sources/CraCore/SettingsGate.swift:197
+"Lock Space…" = "Verrouiller l’espace…";
+"Lock Space Now" = "Verrouiller l’espace maintenant";
+"Unlock Space…" = "Déverrouiller l’espace…";
+"Remove Space Lock" = "Retirer le verrou de l’espace";
+"Remove Space Lock…" = "Retirer le verrou de l’espace…";

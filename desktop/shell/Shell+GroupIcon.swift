@@ -9,7 +9,8 @@ extension Shell {
             return (picture, TabCustomIcon.followsTheme(key: key) ? true : nil)
         }
         switch GroupIcon.shown(group, item: store.item, cards: store.settings.folderCards, siteIcons: store.settings.siteIconsOnFolders) {
-        case .folder: return nil
+        // An extension that groups its tabs isn’t heard of here yet, so no group has one that made it.
+        case .folder, .maker: return nil
         case .empty: return .init(empty: true)
         case .picked(let key):
             let (icon, inked) = picture(key)

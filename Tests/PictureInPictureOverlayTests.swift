@@ -39,6 +39,11 @@ enum PictureInPictureOverlayTests {
         backToTabGivesTheKeysBackFirst()
         aSwipeLetGoStaysAndAFlickGoesToACorner()
         aPointerMoveEndsASwipeWhoseLiftWasLost()
+        draggedPastTheEdgeItTucksAwayAndAPressBringsItBack()
+        withTheSettingOffItGoesToACorner()
+        aWindowBoundForACornerKeepsItsSize()
+        aWindowManagerIsAnsweredForTheVideosWindow()
+        twoFingersPastTheEdgeTuckItAway()
         theCursorGoesByWhereThePointerIs()
         chromiumsWindowIsOutOfTheWindowCycle()
         anAttachThatThrowsIsTriedAgain()
@@ -533,6 +538,172 @@ enum PictureInPictureOverlayTests {
         checkSwipe(crossingX.rounded(), crossingY.rounded(), crossingTo: other)
     }
 
+    /// The setting on: let go well past the right edge, the window flies until only its strip is in sight, without its hover
+    /// controls; swipes and pinches leave it there, the next video doesn't open there, and a click on the strip or
+    /// VoiceOver's press sends it back where it was at its size.
+    // promise: #2680
+    @MainActor
+    private static func draggedPastTheEdgeItTucksAwayAndAPressBringsItBack() {
+        PictureInPictureChrome.shared.tucksAway = { true }
+        defer { PictureInPictureChrome.shared.tucksAway = { false } }
+        for voiceOver in [false, true] {
+            let (target, overlay) = pip()
+            defer { close(target, overlay) }
+            guard let view = overlay.contentView as? PictureInPictureOverlayView,
+                  let screen = NSScreen.screens.max(by: { $0.frame.maxX < $1.frame.maxX }) else { return expect(false, "tuck fixture") }
+            target.setFrameOrigin(NSPoint(x: screen.visibleFrame.midX - 224, y: screen.visibleFrame.midY - 126))
+            let start = target.frame
+            target.setFrameOrigin(NSPoint(x: screen.frame.maxX - 200, y: start.minY))
+            view.dropped(from: start)
+            let away = NSPoint(x: screen.visibleFrame.maxX - 24, y: start.minY)
+            expect(view.keepsItsFrame, "a window manager's snap at the edge leaves it alone")
+            expect(view.flightTarget == away, "it flies to its strip, not \(String(describing: view.flightTarget))")
+            expect(overlay.controls.isHidden && overlay.captions.isHidden && !overlay.strip.isHidden, "only the strip shows")
+            expect(overlay.strip.frame == NSRect(x: 0, y: 0, width: 24, height: start.height), "the strip lies on the part in sight")
+
+            // A press catches it: it lands, and what opens next opens where it comes back to.
+            target.setFrameOrigin(away)
+            forget()
+            send(magnify(.began), to: overlay)
+            send(magnify(.changed, 0.3), to: overlay)
+            send(magnify(.ended), to: overlay)
+            send(scroll(.began), to: overlay)
+            send(scroll(.changed), to: overlay)
+            send(scroll(.ended), to: overlay)
+            expect(view.flightTarget == away && target.frame.size == start.size, "a pinch or a swipe leaves it there")
+            if voiceOver {
+                expect(overlay.strip.accessibilityPerformPress(), "VoiceOver can press the strip")
+            } else {
+                click(view, in: overlay) {
+                    // The press landed it. The displays "changed", as macOS can say on every refresh.
+                    view.dropped()
+                    expect(view.flightTarget == nil && view.tuck != nil, "a window at its edge isn't sent there again")
+                }
+                expect(remembered() == start, "the next video opens where this one was, not \(String(describing: remembered()))")
+            }
+            expect(view.flightTarget == start.origin && target.frame.size == start.size, "it goes back where it was")
+            expect(!overlay.controls.isHidden && !overlay.captions.isHidden && overlay.strip.isHidden, "with its controls")
+            expect(view.keepsItsFrame, "its size and place are its own on the way")
+            // The second click of a double click on the strip is not one on the video, which goes back to the tab.
+            var backToTab = 0
+            PictureInPictureChrome.shared.actions = PictureInPictureActions(backToTab: { backToTab += 1 }, togglePlayback: {}, close: {})
+            click(view, in: overlay, count: 2)
+            expect(backToTab == 0 && view.flightTarget == start.origin, "a double click on the strip only brings it back")
+        }
+        forget()
+    }
+
+    /// Two fingers past the edge tuck the window away as the mouse does, held still before the lift or not, and it comes back
+    /// where they took it from. With the setting off it stays on screen.
+    // promise: #2680
+    @MainActor
+    private static func twoFingersPastTheEdgeTuckItAway() {
+        defer { PictureInPictureChrome.shared.tucksAway = { false } }
+        for (on, held) in [(true, true), (true, false), (false, true), (false, false)] {
+            PictureInPictureChrome.shared.tucksAway = { on }
+            let (target, overlay) = pip()
+            defer { close(target, overlay) }
+            guard let view = overlay.contentView as? PictureInPictureOverlayView,
+                  let screen = NSScreen.screens.max(by: { $0.frame.maxX < $1.frame.maxX }) else { return expect(false, "two-finger tuck fixture") }
+            let v = screen.visibleFrame
+            target.setFrameOrigin(NSPoint(x: v.maxX - 10 - target.frame.width, y: v.midY - 126))
+            let start = target.frame, point = overlay.convertPoint(toScreen: middle(of: overlay))
+            let base = ProcessInfo.processInfo.systemUptime - 1
+            func hand(_ phase: Phase, at t: Double, dx: Double = 0) {
+                guard let cg = TestGesture.trackpadScroll(phase, dx: dx, dy: 0, at: point)?.cgEvent else { return expect(false, "AppKit reads a scroll") }
+                cg.timestamp = UInt64((base + t) * 1_000_000_000)
+                guard let e = NSEvent(cgEvent: cg) else { return expect(false, "AppKit reads a timed scroll") }
+                view.scrollWheel(with: e)
+            }
+            hand(.began, at: 0)
+            for step in 1...5 { hand(.changed, at: Double(step) * 0.01, dx: -36) }
+            hand(.ended, at: held ? 0.3 : 0.055)
+            let what = "setting \(on ? "on" : "off"), \(held ? "held" : "still moving")"
+            if on {
+                expect(view.tuck?.side == .right && view.flightTarget == NSPoint(x: v.maxX - 24, y: start.minY),
+                       "\(what): to its strip, not \(String(describing: view.flightTarget))")
+                expect(!overlay.strip.isHidden, "\(what): the strip shows")
+                view.bringBack()
+                expect(view.flightTarget == start.origin, "\(what): back where the fingers took it from")
+            } else {
+                expect(view.tuck == nil && view.flightTarget?.x == start.minX, "\(what): it stays on screen")
+            }
+        }
+        forget()
+    }
+
+    /// Arc's way, the default (#332).
+    // promise: #2680
+    @MainActor
+    private static func withTheSettingOffItGoesToACorner() {
+        let (target, overlay) = pip()
+        defer { close(target, overlay) }
+        guard let view = overlay.contentView as? PictureInPictureOverlayView,
+              let screen = NSScreen.screens.max(by: { $0.frame.maxX < $1.frame.maxX }) else { return expect(false, "corner fixture") }
+        let start = target.frame
+        target.setFrameOrigin(NSPoint(x: screen.frame.maxX - 200, y: screen.visibleFrame.midY))
+        view.dropped(from: start)
+        expect(view.tuck == nil && view.flightTarget?.x == screen.visibleFrame.maxX - 10 - target.frame.width, "10 pt in from the edge")
+        expect(!overlay.controls.isHidden && overlay.strip.isHidden, "with its controls")
+    }
+
+    /// What accessibility asks before it sizes a window (DockedWindowAccessibility), by Chromium's window: refused on the
+    /// video's while it lands, never on another. At rest a size set through accessibility, as Rectangle sets it, is taken.
+    // promise: #332
+    @MainActor
+    private static func aWindowManagerIsAnsweredForTheVideosWindow() {
+        let chrome = PictureInPictureChrome.shared
+        let window = chromiumWindow([.borderless, .resizable]), other = NSWindow()
+        defer { chrome.videoLeft(); window.close(); forget() }
+        chrome.videoEntered()
+        spin(until: 2) { chrome.readout().contains("overlay=1") }
+        guard let view = window.childWindows?.lazy.compactMap({ $0.contentView as? PictureInPictureOverlayView }).first else {
+            return expect(false, "the overlay is on Chromium's window")
+        }
+        expect(!chrome.keepsItsFrame(window), "at rest it can be sized")
+        // Clear of the screen's edge: AppKit sizes a window through accessibility up to it, no further.
+        if let v = window.screen?.visibleFrame { window.setFrameOrigin(NSPoint(x: v.minX + 100, y: v.midY)) }
+        chrome.debugSnap("640")
+        chrome.debugSnap("640x360")
+        expect(window.frame.size == NSSize(width: 640, height: 360), "and takes the size asked for, not \(window.frame.size)")
+        chrome.debugDrop("right")
+        expect(view.flightTarget != nil && chrome.keepsItsFrame(window), "on its way to the corner it can't")
+        expect(!chrome.keepsItsFrame(other), "another window always can")
+    }
+
+    /// A window manager's snap (Rectangle's, as the button is let go at the edge) leaves the window alone until it has
+    /// landed in its corner; at rest it can be sized again.
+    // promise: #332
+    @MainActor
+    private static func aWindowBoundForACornerKeepsItsSize() {
+        let (target, overlay) = pip()
+        defer { close(target, overlay) }
+        guard let view = overlay.contentView as? PictureInPictureOverlayView,
+              let screen = NSScreen.screens.max(by: { $0.frame.maxX < $1.frame.maxX }) else { return expect(false, "landing fixture") }
+        expect(!view.keepsItsFrame, "at rest a window manager can size it")
+        let start = target.frame
+        target.setFrameOrigin(NSPoint(x: screen.frame.maxX - 200, y: screen.visibleFrame.midY))
+        view.dropped(from: start)
+        expect(view.flightTarget != nil && view.keepsItsFrame, "on its way to the corner it can't")
+        guard let press = NSEvent.mouseEvent(with: .leftMouseDown, location: middle(of: overlay), modifierFlags: [], timestamp: 0,
+                                             windowNumber: overlay.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) else {
+            return expect(false, "AppKit makes a press")
+        }
+        view.mouseDown(with: press)   // a press catches it where it is
+        expect(view.flightTarget == nil && !view.keepsItsFrame, "landed, it can again")
+    }
+
+    @MainActor
+    private static func click(_ view: PictureInPictureOverlayView, in overlay: NSWindow, count: Int = 1, held: () -> Void = {}) {
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            guard let e = NSEvent.mouseEvent(with: type, location: NSPoint(x: 12, y: 60), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                             windowNumber: overlay.windowNumber, context: nil, eventNumber: 0, clickCount: count, pressure: 1) else {
+                return expect(false, "AppKit makes a click")
+            }
+            if type == .leftMouseDown { view.mouseDown(with: e); held() } else { view.mouseUp(with: e) }
+        }
+    }
+
     /// Reproduce the interruption: a real overlay starts following the scroll, but the
     /// scrolling view never receives the fingers' lift. The next input is ordinary mouse motion.
     @MainActor
@@ -766,10 +937,10 @@ enum PictureInPictureOverlayTests {
     private final class ChromiumStandIn: NSWindow {}
 
     @MainActor
-    private static func chromiumWindow() -> NSWindow {
+    private static func chromiumWindow(_ style: NSWindow.StyleMask = [.borderless]) -> NSWindow {
         let v = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1728, height: 1084)
         let window = ChromiumStandIn(contentRect: NSRect(x: v.midX - 224, y: v.midY - 126, width: 448, height: 252),
-                                     styleMask: [.borderless], backing: .buffered, defer: false)
+                                     styleMask: style, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.title = "Picture in Picture"
         window.level = .floating
@@ -954,16 +1125,19 @@ enum PictureInPictureOverlayTests {
         guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
         let v = NSScreen.main!.visibleFrame
         let (target, overlay) = pip()
+        let view = useManualPinchFrames(on: overlay)
         let margin: CGFloat = 10
         target.setFrameOrigin(NSPoint(x: v.maxX - margin - target.frame.width,
                                        y: v.maxY - margin - target.frame.height))
         pinchUsingLogicalDeltas([-0.34], at: middle(of: overlay), in: overlay)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.12))
+        // By hand, not 0.12 s of the clock: on a busy Mac that could be before the return, or after it.
+        advancePinch(view, for: 0.12, step: 1.0 / 60) {}
         let duringReturn = target.frame
         expect(v.maxX - duringReturn.maxX > margin + 6, "the return is in progress")
         pinchUsingLogicalDeltas([0.14], at: middle(of: overlay), in: overlay)
         expect(target.frame == duringReturn, "a second pinch takes over without a jump")
-        waitForPinch(on: overlay)
+        advancePinch(view, for: 0.65, step: 1.0 / 60) {}
+        expect(!view.hasPinchMotion, "the second pinch has settled")
         expect(abs(target.frame.maxX - (v.maxX - margin)) <= 1 &&
                abs(target.frame.maxY - (v.maxY - margin)) <= 1, "the second pinch returns to the original corner")
         close(target, overlay)

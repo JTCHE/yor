@@ -398,8 +398,10 @@ import Testing
         for part in ["y: CGFloat(Easel.titleTop) + 24, width: w, height: 48)", "NSRect(x: 16, y: bounds.height - 16 - EaselToolbarLayout.height", "420 / max(image.size.width", "max(14, (document.titleSize ?? 34) + step)",
                      "let new = min(96, max(10, size + step))", "onStep(4)", ".pointer: \"cursorarrow\", .image: \"photo\", .text: \"character\", .ellipse: \"circle\"", ".rectangle: \"square\", .arrow: \"arrow.up.right\", .freehand: \"scribble\"",
                      "(symbol, name) = (\"square.on.square\"", "min(32, 0.3 * length)"] { #expect(canvas.contains(part), "\(part)") }
-        for part in ["NSSize(width: 180, height: 75)", "panelHeight: CGFloat = 69", "dot: CGFloat = 20, pitch: CGFloat = 26", "row == 0 ? 21 : 47", "r.minY - 7 - size.height", "fillWidth: CGFloat = 44", "x: Self.size.width + 9, y: (outline ? 47 : 21)", "x: Self.size.width - 5, y: 11, width: 1", "NSRect(x: r.maxX - 17.5 - 36, y: r.maxY - barHeight / 2 - 18, width: 36, height: 36)"] {
+        for part in ["dot: CGFloat = 20, pitch: CGFloat = 26", "row == 0 ? 21 : 47", "x: Self.size.width + 9, y: panelTop + (outline ? 47 : 21)", "x: Self.size.width - 5, y: panelTop + 11, width: 1", "NSRect(x: r.maxX - 17.5 - 36, y: r.maxY - barHeight / 2 - 18, width: 36, height: 36)"] {
             #expect(cards.contains(part), "\(part)")
         }
+        typealias Colors = Easel.ColorPicker
+        #expect(Colors.baseWidth == 180 && Colors.panelHeight == 69 && Colors.height == 75 && Colors.gap == 7 && Colors.fillWidth == 44)
     }
 }

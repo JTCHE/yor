@@ -153,10 +153,11 @@ extension Shell {
         case "newSpace": beginSpaceCreation()
         case "newFolder": newFolder(in: space)
         case "closeTab":
-            switch FileMenu.closeTab(commandBarOpen: commandBar.isOpen, tabSelected: current != nil, barInPage: home.searches) {
+            switch FileMenu.closeTab(commandBarOpen: commandBar.isOpen, tabSelected: current != nil, barInPage: home.searches, spaceLocked: store.isLocked(space: space)) {
             case .commandBar: commandBar.close()
             case .tab: if !closePicked(), let current { close(current, commandW: true) }
             case .window: order("closeWindow")
+            case .nothing: break
             }
         case "reopenClosedTab": _ = reopenClosed()
         case "copyURL":

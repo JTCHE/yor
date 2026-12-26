@@ -61,13 +61,34 @@ extension MCPConnection {
         var environment = ProcessInfo.processInfo.environment
         environment[MCPAgentLaunch.environmentKey] = "1"
         if let dataFolder { environment["CRA_DATA_DIR"] = dataFolder }
+        return start(bundle, [], environment: environment, hidden: true)
+    }
+
+    /// `yor open`: the browser itself gets the addresses, and the one that already runs on this data folder takes them from it.
+    static func openInCra(_ urls: [URL], socketPath: String, environment: [String: String] = ProcessInfo.processInfo.environment)
+        -> (error: String?, exit: MCPCommandLine.Exit) {
+        guard let context = appContext(socketPath: socketPath, environment: environment) else {
+            return ("Yor couldn't locate its program to open the requested target.", .unreachable)
+        }
+        var environment = MCPAgentLaunch.relaunchEnvironment(environment)
+        if let folder = context.folder { environment["CRA_DATA_DIR"] = folder }
+        guard start(context.bundle, urls.map(\.absoluteString), environment: environment, hidden: false) else {
+            return ("Yor couldn't open the requested target.", .failed)
+        }
+        return (nil, .ok)
+    }
+
+    /// `addresses` hold no space or quote.
+    private static func start(_ program: URL, _ addresses: [String], environment: [String: String], hidden: Bool) -> Bool {
         #if os(Windows)
         let block = environment.sorted { $0.key.uppercased() < $1.key.uppercased() }.flatMap { Array("\($0.key)=\($0.value)".utf16) + [0] } + [0]
-        var line = Array("\"\(bundle.path.replacingOccurrences(of: "/", with: "\\"))\"".utf16) + [0], start = STARTUPINFOW(), made = PROCESS_INFORMATION()
+        var line = Array((["\"\(program.path.replacingOccurrences(of: "/", with: "\\"))\""] + addresses.map { "\"\($0)\"" }).joined(separator: " ").utf16) + [0], start = STARTUPINFOW(), made = PROCESS_INFORMATION()
         var held = block
         start.cb = DWORD(MemoryLayout<STARTUPINFOW>.size)
-        start.dwFlags = DWORD(STARTF_USESHOWWINDOW)
-        start.wShowWindow = WORD(SW_SHOWMINNOACTIVE)
+        if hidden {
+            start.dwFlags = DWORD(STARTF_USESHOWWINDOW)
+            start.wShowWindow = WORD(SW_SHOWMINNOACTIVE)
+        }
         let flags = DWORD(CREATE_NEW_PROCESS_GROUP) | DWORD(DETACHED_PROCESS) | DWORD(CREATE_UNICODE_ENVIRONMENT)
         // Out of the job an agent may keep its programs in, when that lets one go.
         for extra in [DWORD(CREATE_BREAKAWAY_FROM_JOB), 0] {
@@ -88,10 +109,10 @@ extension MCPConnection {
         }
         for (fd, how) in [(STDIN_FILENO, O_RDONLY), (STDOUT_FILENO, O_WRONLY), (STDERR_FILENO, O_WRONLY)] { posix_spawn_file_actions_addopen(&actions, fd, "/dev/null", how, 0) }
         posix_spawnattr_setflags(&attributes, Int16(0x80))  // POSIX_SPAWN_SETSID: not of the agent's terminal
-        var words: [UnsafeMutablePointer<CChar>?] = [strdup(bundle.path), nil]
+        var words: [UnsafeMutablePointer<CChar>?] = ([program.path] + addresses).map { strdup($0) } + [nil]
         var variables: [UnsafeMutablePointer<CChar>?] = environment.map { strdup("\($0.key)=\($0.value)") } + [nil]
         defer { (words + variables).forEach { free($0) } }
-        return posix_spawn(&pid, bundle.path, &actions, &attributes, &words, &variables) == 0
+        return posix_spawn(&pid, program.path, &actions, &attributes, &words, &variables) == 0
         #endif
     }
 }

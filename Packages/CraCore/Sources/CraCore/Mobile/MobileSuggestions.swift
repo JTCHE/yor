@@ -40,14 +40,17 @@ public enum MobileSuggestions {
         /// completion and leaves the row for the typed text itself all black.
         public var typedPrefixLength: Int
         public var place: Place?
+        /// The Mac's space the page is from: the tab it opens is that space's (`MobileTab.space`).
+        public var space: UUID?
 
         public var id: String { "\(kind)|\(text)" }
 
-        public init(kind: Kind, text: String, typedPrefixLength: Int = 0, place: Place? = nil) {
+        public init(kind: Kind, text: String, typedPrefixLength: Int = 0, place: Place? = nil, space: UUID? = nil) {
             self.kind = kind
             self.text = text
             self.typedPrefixLength = typedPrefixLength
             self.place = place
+            self.space = space
         }
     }
 
@@ -57,11 +60,13 @@ public enum MobileSuggestions {
         public var title: String
         public var url: String
         public var place: Place?
+        public var space: UUID?
 
-        public init(title: String, url: String, place: Place? = nil) {
+        public init(title: String, url: String, place: Place? = nil, space: UUID? = nil) {
             self.title = title
             self.url = url
             self.place = place
+            self.space = space
         }
     }
 
@@ -78,7 +83,8 @@ public enum MobileSuggestions {
             }
         }.map { _, entry in
             Site(title: MobileSpaces.tabTitle(item: entry.item, tab: entry.tab), url: entry.tab.url,
-                 place: Place(entry.pinned ? L10n.tr("Pinned in \(L10nSlots.at(0))") : L10n.tr("Today in \(L10nSlots.at(0))"), space: entry.space))
+                 place: Place(entry.pinned ? L10n.tr("Pinned in \(L10nSlots.at(0))") : L10n.tr("Today in \(L10nSlots.at(0))"), space: entry.space),
+                 space: entry.spaceID)
         }
     }
 
@@ -96,7 +102,7 @@ public enum MobileSuggestions {
         guard !query.isEmpty else { return [] }
         let matches = siteMatches(typed: query, in: sites)
         let shown = Array((matches.byHost + matches.byTitle).prefix(min(maxSiteRows, max(0, limit - 1))))
-        let siteRows = shown.map { Row(kind: .site(url: $0.url), text: title(of: $0), place: $0.place) }
+        let siteRows = shown.map { Row(kind: .site(url: $0.url), text: title(of: $0), place: $0.place, space: $0.space) }
         let typedRow = Row(kind: TypedURL.looksLikeURL(query, filePaths: false) ? .address : .search, text: query)
         let leadsWithSite = !matches.byHost.isEmpty && !siteRows.isEmpty
         var rows = leadsWithSite ? [siteRows[0], typedRow] + siteRows.dropFirst() : [typedRow] + siteRows

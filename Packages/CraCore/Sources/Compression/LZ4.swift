@@ -1,4 +1,4 @@
-// Apple's Compression for the one thing the shared files ask of it: a raw LZ4 block (Firefox's session store).
+// Apple's Compression for the shared files: here a raw LZ4 block (Firefox's session store); Deflate.swift and Stream.swift have the rest.
 
 public struct compression_algorithm: Sendable { let raw: Int }
 public let COMPRESSION_LZ4_RAW = compression_algorithm(raw: 0x101)

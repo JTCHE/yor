@@ -296,6 +296,20 @@ done = cli("help")
 check("the command has its help, as yor", done.returncode == 0 and b"yor tools" in done.stdout and b"cra " not in done.stdout, done.stdout[:400])
 done = cli("doctor", "--mcp")
 check("and finds the server", done.returncode == 0, done.stdout + done.stderr)
+if not WINDOWS:
+    # `yor open`: a program in the browser's place says what it was given.
+    browser, opened = os.path.join(data, "browser.sh"), os.path.join(data, "opened")
+    with open(browser, "w") as file:
+        file.write('#!/bin/sh\nprintf "%s|" "$@" "$CRA_DATA_DIR" "$CRA_LAUNCHED_BY_AGENT" > "$0.part"; mv "$0.part" "' + opened + '"\n')
+    os.chmod(browser, 0o755)
+    os.environ["APPIMAGE"] = browser
+    done = cli("open", "https://example.com/a", "https://example.com/b")
+    for _ in range(100):
+        if os.path.exists(opened): break
+        time.sleep(0.05)
+    check("addresses are opened by the browser, as the person's own", done.returncode == 0 and os.path.exists(opened) and
+          open(opened).read() == "https://example.com/a|https://example.com/b|" + data + "||", done.stdout + done.stderr)
+    del os.environ["APPIMAGE"]
 
 tell("off")
 failed, text = agent.call("tabs_list")

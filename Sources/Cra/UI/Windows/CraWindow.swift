@@ -265,6 +265,7 @@ final class CraWindow: NSWindow, FloatingLightsWindow, InWindowPanelHosting {
         // focused its view asks macOS's text input about the key first, which knows no such command and beeps.
         if event.type == .keyDown, (windowController as? MainWindowController)?.app.movesPaneFocusBeforePage(event) == true { return }
         if stripTakesPress {
+            takeKeysForStripPress(event)
             if event.clickCount == 2 { performTitleDoubleClickAction() } else { performDrag(with: event) }
             return
         }
@@ -273,6 +274,26 @@ final class CraWindow: NSWindow, FloatingLightsWindow, InWindowPanelHosting {
         if (windowController as? MainWindowController)?.keepsClickBesideLibrary(event, commandBarWasOpen: barWasOpen) == true { return }
         (windowController as? MainWindowController)?.activatePageForContextMenu(event)
         super.sendEvent(pressOnLowLight(event) ?? event)
+    }
+
+    /// The press the strip took puts the window in use (TitleStripPress.putsWindowInUse), as AppKit does with those it gets.
+    ///
+    /// The click that brings Cra to the front is where it shows: AppKit marks the app as being activated by the mouse, makes
+    /// no window key while it is, and takes the mark off as it handles the press. Kept from it, the mark stayed, and from
+    /// then on `makeKeyWindow` did nothing: Cra in front with a grey window, and ⌘T's bar in it without the keys, until a
+    /// click AppKit got (read in AppKit's `makeKeyWindow` and `_handleMouseDownEvent:`, macOS 26.7.5, 26 Dec 2026; #2848).
+    private func takeKeysForStripPress(_ press: NSEvent) {
+        let endMouseActivation = NSSelectorFromString("_setMouseActivationInProgress:")
+        if NSApp.responds(to: endMouseActivation) {
+            typealias Setter = @convention(c) (AnyObject, Selector, Bool) -> Void
+            unsafeBitCast(NSApp.method(for: endMouseActivation), to: Setter.self)(NSApp, endMouseActivation, false)
+        }
+        guard canBecomeKey, TitleStripPress.putsWindowInUse(windowIsKey: isKeyWindow, command: press.modifierFlags.contains(.command)) else { return }
+        makeKeyAndOrderFront(nil)
+        // During the activation AppKit only notes which window is key and main, and tells them at the end of its own handling
+        // of the press: the window is told here (KeyWindowMismatch).
+        if NSApp.isActive, NSApp.mainWindow === self, !isMainWindow { becomeMain() }
+        if KeyWindowMismatch.tellsWindow(appActive: NSApp.isActive, isAppsKeyWindow: NSApp.keyWindow === self, saysItIsKey: isKeyWindow) { becomeKey() }
     }
 
     /// A press on the part of a traffic light that hangs below AppKit's title bar, moved up to the part AppKit takes
@@ -439,6 +460,12 @@ final class CraWindow: NSWindow, FloatingLightsWindow, InWindowPanelHosting {
         return images.count == buttons.count ? images : nil
     }
 
+    /// Every way in and out of full screen comes here: ⌃⌘F, the green button, a window closed in full screen (#1238).
+    override func toggleFullScreen(_ sender: Any?) {
+        if let main = windowController as? MainWindowController, main.holdsFullScreenToggle(self) { return }
+        super.toggleFullScreen(sender)
+    }
+
     /// Entering or leaving full screen changes whether the lights show (#308), so they are
     /// recomputed then rather than waiting for a layout pass to reach `layoutIfNeeded`.
     func fullScreenChanged() {
@@ -526,6 +553,8 @@ final class CraWindow: NSWindow, FloatingLightsWindow, InWindowPanelHosting {
         // A Peek is still a window over this one: the overlays opened meanwhile are windows too, so the ⌘T bar opened
         // from it stays over it (#379), and a folder's preview from the sidebar slid out over it isn't under it.
         roster.drawsOverlays = { [weak self] in (self?.windowController as? MainWindowController)?.peekOver != true }
+        // The window's own edges: a resize under the open ⌘T bar leaves it open, as in Arc (#2747).
+        roster.startsResize = { [unowned self] in WindowDragRegion.resizes(at: $0.locationInWindow, in: self) }
         roster.isPage = { NSStringFromClass(type(of: $0)) == "RenderWidgetHostViewCocoa" }
         return roster
     }()

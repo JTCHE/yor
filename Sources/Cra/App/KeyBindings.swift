@@ -294,6 +294,9 @@ extension KeyBindingRegistry {
                       triggers: ["easel", "whiteboard", "canvas", "draw"]),
             KeyAction(id: "closeWindow", name: L10n.key("Close Window"), section: .file, shortcuts: [Shortcut("w", cmdShift)], inCommandBar: false),
             KeyAction(id: "closeTab", name: L10n.key("Close Tab"), section: .file, shortcuts: [Shortcut("w", cmd)], triggers: ["close", "archive tab"]),
+            // Not in Arc or Dia: the open tab's whole group (Open folders on cards, TabGroupEdits.groupToClose), listed only
+            // while cards are on. No key until one is set.
+            KeyAction(id: "closeGroup", name: L10n.key("Close Group"), section: .file, shortcuts: [], triggers: ["close tab group"]),
             // Arc: File ▸ Share…, the system's share list for the page (#279).
             KeyAction(id: "share", name: L10n.key("Share…"), section: .file, shortcuts: [], triggers: ["share", "airdrop"]),
             KeyAction(id: "capturePage", name: L10n.key("Capture…"), section: .file, shortcuts: [Shortcut("2", cmdShift)], triggers: ["capture", "screenshot"]),
@@ -388,8 +391,8 @@ extension KeyBindingRegistry {
             KeyAction(id: "pictureInPicture", name: L10n.key("Picture in Picture"), section: .view, shortcuts: [], triggers: ["pip", "picture in picture", "pop out", "popout", "video"]),
             // Arc: View ▸ Add Split View ⌃⇧=, Close this Split Pane ⌃⇧-, Separate Page from Split View, Expand Current Split.
             KeyAction(id: "addSplitView", name: L10n.key("Add Split View"), section: .view, shortcuts: [Shortcut("=", [.control, .shift])], triggers: ["split", "split view", "add split"]),
-            // Arc's command bar has both, with no keys; ⇧⌘↑ and ⇧⌘↓ are Cra's. A page gets them first (ShortcutPriority), so a
-            // text field keeps them for selecting to its start and end.
+            // Arc's command bar has both, with no keys; ⇧⌘↑ and ⇧⌘↓ are Cra's. A page's text field gets them first
+            // (ShortcutPriority.pageFieldFirst), so it keeps them for selecting to its start and end.
             KeyAction(id: "addRightSplit", name: L10n.key("Add Right Split"), section: .view, shortcuts: [Shortcut(Shortcut.up, cmdShift)], triggers: ["right split", "split right", "split horizontally"]),
             KeyAction(id: "addBottomSplit", name: L10n.key("Add Bottom Split"), section: .view, shortcuts: [Shortcut(Shortcut.down, cmdShift)], triggers: ["bottom split", "split down", "split vertically"]),
             KeyAction(id: "closeSplitPane", name: L10n.key("Close this Split Pane"), section: .view, shortcuts: [Shortcut("-", [.control, .shift])], triggers: ["close split", "close pane"]),
@@ -414,6 +417,11 @@ extension KeyBindingRegistry {
             KeyAction(id: "renameSpace", name: L10n.key("Rename Space"), section: .spaces, shortcuts: [], triggers: ["rename space", "space name", "edit space"]),
             KeyAction(id: "changeProfile", name: L10n.key("Change Profile"), section: .spaces, shortcuts: [], triggers: ["profile", "change profile", "set profile"]),
             KeyAction(id: "deleteSpace", name: L10n.key("Delete Space…"), section: .spaces, shortcuts: [], triggers: ["delete space", "remove space"]),
+            // Not in Arc (Discussion #929). ⌃⌘L, L for Lock: free in Cra, and one key locks the space in front and opens it.
+            KeyAction(id: SpaceLockCommand.toggle, name: L10n.key("Lock Space…"), section: .spaces, shortcuts: [Shortcut("l", [.control, .command])],
+                      triggers: ["lock", "unlock", "hide space", "private space", "touch id"], symbol: "lock"),
+            KeyAction(id: SpaceLockCommand.remove, name: L10n.key("Remove Space Lock"), section: .spaces, shortcuts: [],
+                      triggers: ["remove lock", "lock", "unlock"], symbol: "lock.open"),
             KeyAction(id: "manageSpaces", name: L10n.key("Manage Spaces…"), section: .spaces, shortcuts: [], triggers: ["manage spaces", "reorder spaces"]),
             // Tabs
             KeyAction(id: "pinTab", name: L10n.key("Pin/Unpin Tab"), section: .tabs, shortcuts: [Shortcut("d", cmd)], triggers: ["pin", "unpin"]),

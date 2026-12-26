@@ -16,6 +16,7 @@ SKIPPED = {
     "newProfileDatabases": "the engine makes a profile's databases",
     "repairImportedCookiesMarkerSkipsSubsequentScans": "a repair of an older Mac Cra's import",
     "importedSignInBoxPasswordsKeepTheirKind": "the engine keeps the passwords",
+    "tableInserterMatchesSchemaAndFinalizesCleanly": "the engine writes a profile's cookies and passwords",
     "iconFilesAreDecodedSmall": "the interface decodes icons",
     "importedTabsKeepTheirOwnIcons": "it draws its icons with AppKit",
     "zenFaviconSize": "the interface decodes icons",

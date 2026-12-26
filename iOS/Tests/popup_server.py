@@ -5,7 +5,7 @@ to come back to from a refused address (PlainHTTPTests), two pages to swipe Back
 (PageGestureTests), links and a script redirect to other
 apps' addresses (ExternalLinkTests), a page naming two icons (TabSwitcherIconTests), a long page
 with a link to a short one and a two-tone page for the bottom bar's tests (CollapseBottomBarTests,
-PageUnderBarTests), a page that asks for the location (LocationTests) and, given a certificate, the same pages over HTTPS with that certificate,
+PageUnderBarTests), a page that asks for the location (LocationTests), a site that never answers (StuckPageTests) and, given a certificate, the same pages over HTTPS with that certificate,
 which the simulator can't verify (CertificateTests). `--second-port` serves the same pages over
 plain HTTP on another port; /port names its port (RecentTabsTests). No external requests."""
 import argparse
@@ -99,6 +99,9 @@ function openBlank() {{
   child.document.close();
 }}
 </script>''', cookie=f'sourceSession={mode}; Path=/' if private else 'normalSession=normal; Path=/')
+        elif url.path == '/never-answers':
+            # A site that takes the request and says nothing (StuckPageTests, #2864).
+            time.sleep(60)
         elif url.path == '/passkey':
             # WebAuthn needs a secure context and a domain as its relying party: the test opens this
             # page as http://localhost:<port>, which is both (127.0.0.1 isn't a valid RP ID).
@@ -181,6 +184,20 @@ function createPasskey() {
             self.send_header('Content-Length', str(len(encoded)))
             self.end_headers()
             self.wfile.write(encoded)
+        elif url.path == '/linked-pdf':
+            self.page('<meta name="viewport" content="width=device-width"><title>Linked PDF</title><h1>Linked PDF</h1>'
+                      '<a href="/linked-pdf/file" style="font-size:40px">The report</a>',
+                      cookie='linkedPDF=1; Path=/; Max-Age=86400')
+        elif url.path == '/linked-pdf/file':
+            # Shown as a page, not sent as an attachment (#2670). Its name says whether the page's cookie came along.
+            name = 'signed-in-report' if 'linkedPDF=1' in (self.headers.get('Cookie') or '') else 'signed-out-report'
+            encoded = b'%PDF-1.4\n%%EOF\n'
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/pdf')
+            self.send_header('Content-Disposition', f'inline; filename="{name}.pdf"')
+            self.send_header('Content-Length', str(len(encoded)))
+            self.end_headers()
+            self.wfile.write(encoded)
         elif url.path == '/icon-shapes/touch.png':
             self.image(square_png(180, (20, 80, 230)))
         elif url.path == '/icon-shapes/triangle.png':
@@ -201,6 +218,25 @@ function ask() {
         elif url.path == '/located':
             answer = html.escape(parse_qs(url.query).get('answer', ['none'])[0])
             self.page(f'<title>Located</title><h1>Location {answer}</h1>')
+        elif url.path == '/other-site':
+            # A link to another site: this server under its other name, localhost.
+            self.page('<meta name="viewport" content="width=device-width"><title>Row Page</title><h1>Row Page</h1>'
+                      f'<p><a href="http://localhost:{self.server.server_port}/plain" style="font-size:40px">Another site</a></p>')
+        elif url.path == '/sound':
+            # A minute of quiet sound with Play, saying which it is: a space that locks pauses it (#929).
+            self.page('''<meta name="viewport" content="width=device-width"><title>Sound</title><h1>Sound</h1>
+<button style="font-size:40px" onclick="play()">Play</button><p id="state">quiet</p>
+<script>
+const rate = 8000, bytes = new DataView(new ArrayBuffer(44 + rate * 60)), sound = new Audio();
+const put = (at, text) => [...text].forEach((c, i) => bytes.setUint8(at + i, c.charCodeAt(0)));
+put(0, 'RIFF'); bytes.setUint32(4, 36 + rate * 60, true); put(8, 'WAVEfmt '); bytes.setUint32(16, 16, true);
+bytes.setUint16(20, 1, true); bytes.setUint16(22, 1, true); bytes.setUint32(24, rate, true); bytes.setUint32(28, rate, true);
+bytes.setUint16(32, 1, true); bytes.setUint16(34, 8, true); put(36, 'data'); bytes.setUint32(40, rate * 60, true);
+for (let i = 0; i < rate * 60; i++) bytes.setUint8(44 + i, 128 + Math.sin(i / 3) * 4);
+sound.src = URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }));
+for (const name of ['playing', 'pause']) sound.addEventListener(name, () => state.textContent = name == 'pause' ? 'paused' : name);
+function play() { sound.play(); }
+</script>''')
         elif url.path == '/plain':
             # A plain-http page (PlainHTTPTests), opened by a domain name: iOS's App Transport
             # Security lets IP addresses and plain `localhost` through, but not `cra.localhost`.
@@ -289,9 +325,9 @@ function ask() {
                       " : 'Sign in with Google available';</script>")
         elif url.path == '/cra-570/list.txt':
             # A block list in Adblock Plus syntax (BlockingTests, #570): a path rule for a script on
-            # a host no list has, a hiding rule, and a scriptlet Cra can't run.
+            # a host no list has, a hiding rule, and a scriptlet Cra doesn't have.
             self.text('[Adblock Plus 2.0]\n! Title: Cra test list 570\n'
-                      '/cra-570-ads/loader.js$script\n##.cra-570-banner\ncra.localhost##+js(nowoif)\n')
+                      '/cra-570-ads/loader.js$script\n##.cra-570-banner\ncra.localhost##+js(made-up-scriptlet)\n')
         elif url.path == '/cra-570/page':
             # A page asking for that script from cra.localhost (the loopback by another name); its
             # title says whether the script loaded or was stopped.
@@ -302,6 +338,23 @@ function ask() {
         elif url.path == '/cra-570-ads/loader.js':
             # What that path rule stops; let through, it loads.
             self.text('window.craLoaderRan = true;\n', 'text/javascript')
+        elif url.path == '/cra-2641/list.txt':
+            # A block list of rules that run on the page (BlockingTests, #2641): a scriptlet that answers
+            # the page's paywall flag, a hiding rule by an element's text, and a scriptlet Cra doesn't have.
+            self.text('! Title: Cra test list 2641\n'
+                      '127.0.0.1##+js(set-constant, craPaywall, false)\n'
+                      '127.0.0.1#?#.notice:has-text(/^Subscribe/)\n'
+                      '127.0.0.1##+js(made-up-scriptlet)\n')
+        elif url.path == '/cra-2641/page':
+            # A page whose own script reads that flag, with one notice in it and one added later.
+            self.page('<title>waiting</title><h1>Page rules</h1><p class="notice">Subscribe now</p>'
+                      '<p class="notice">Weather today</p><p id="story"></p>'
+                      '<script>window.craPaywall = true;'
+                      'document.getElementById("story").textContent = window.craPaywall ? "Story locked" : "Story open";'
+                      'setTimeout(() => { const p = document.createElement("p"); p.className = "notice";'
+                      ' p.textContent = "Subscribe later"; document.body.append(p);'
+                      ' const q = document.createElement("p"); q.textContent = "All added"; document.body.append(q); }, 700);'
+                      '</script>')
         elif url.path == '/untrusted':
             self.page('<title>Untrusted Fixture</title><h1>Untrusted Fixture</h1>')
         elif url.path == '/checkout':

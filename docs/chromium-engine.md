@@ -722,7 +722,7 @@ on 17 Dec 2026 (#1793); the history below names them as they were.
   - `+[CraEngineRuntime editTabGroup:title:color:addingPages:removingPages:]` changes a group's title and colour and
     takes pages in and out through the Browser's own TabStripModel, so an extension hears of it as of a change in
     Chrome's tab strip (chrome.tabGroups.onUpdated and onRemoved, chrome.tabs.onUpdated with `groupId`). No patch. The
-    app calls nothing yet, so nothing changes until it does; it checks `respondsToSelector:` first.
+    app (`EngineTabGroups`) checks `respondsToSelector:` first. Scenario `tab-group-edits-reach-extension`.
 - 24 Dec 2026: **engine-159.0.8154.113-22**: Zingzy's three speed changes (#2231, #2635, #2636), and the app hears when
   graphics fall back to the CPU (#2637).
   - `cra-hidden-compositor-cap.patch`: at most two hidden pages keep a compositor, the ones hidden last. The others give
@@ -739,7 +739,8 @@ on 17 Dec 2026 (#1793); the history below names them as they were.
     `extension-page-typed-stays-awake`.
   - After three crashes of the GPU process close together (one is forgiven per five minutes), Chromium draws on the CPU
     until the app restarts. `+[CraEngineRuntime setGraphicsFallbackHandler:]` tells the app, once, from
-    `GpuDataManagerObserver`. No patch. The app calls nothing yet; it checks `respondsToSelector:` first.
+    `GpuDataManagerObserver`. No patch. The app then offers to relaunch (`AppDelegate+GraphicsFallback.swift`). Scenario
+    `graphics-fallback-relaunch`.
 - 24 Dec 2026: **engine-159.0.8154.113-23**: Zingzy's faster paths for work done on every request and
   page load (#2639), and memory given back when Cra hides (#2638).
   - The content blocker (`CraContentBlocker.h`) looks hosts up in one flat table, without a lock or an allocation. A new
@@ -757,3 +758,78 @@ on 17 Dec 2026 (#1793); the history below names them as they were.
     15 s unless Cra comes back first. The back/forward cache stays. Real memory pressure also flushes that cache and
     trims the GPU's. The hidden DevTools and `windows.create` windows stop drawing, and a closed DevTools' window goes.
     Scenarios `app-hidden-trim-and-bfcache`, `devtools-host-window-closes`.
+- 24 Dec 2026: **engine-159.0.8154.113-25**: a page Chromium has frozen answers Cra again (#2674). -24 was never
+  published.
+  - `cra-native-scripts.patch`: Blink keeps a script asked for with `RequestExecuteScript` back while its page is frozen,
+    so since -22 hidden tabs went to sleep one at a time, each when Chromium thawed it, and kept their memory until then.
+    `blink::WebScopedRunWhileFrozen` lets Cra's own scripts run at once, as DevTools' `Runtime.evaluate` does. A paused
+    page (a dialog, the debugger) and one in the back/forward cache still wait. Scenarios
+    `frozen-tabs-sleep-together`, `sleep-tabs`.
+- 25 Dec 2026: **engine-159.0.8154.113-26**: Dark websites judges a page by its own layout, not by what scrolls in it
+  (#2326).
+  - Since -10 the five points of the window were read from whatever painted there. In a Gmail theme with a dark body that
+    was the open mail, so a newsletter with black margins and dark boxes turned all of Gmail dark and white as it
+    scrolled or the window was resized. `cra-dark-site-own-theme.patch` now starts at the outermost element that scrolls
+    under each point and takes the background around it (Gmail's panel). Where only the body is painted around it, the
+    nearest background counts as before.
+  - A page that has been darkened goes back to its own look only when at least four of the five points are dark. Scenario
+    `dark-websites-mail-scroll`.
+- 25 Dec 2026: **engine-159.0.8154.113-27**: every tab index an extension hears or gives leaves out the pages it never
+  sees (#2678).
+  - The blank page that holds the hidden window open is first in Chrome's tab strip. `cra-tabs-shown-index.patch` (#1854)
+    took it out of `tab.index` and `tabs.query` only: `onMoved` still sent the strip's numbers, one too high, and an index
+    given to `tabs.move`, `tabs.create`, `tabs.highlight` or `tabGroups.move` landed one place too early.
+  - `cra-tab-indexes-extensions.patch` counts them all the same way (`ExtensionTabUtil::CraShownIndex`, and
+    `CraStripIndex` for the way back), `onAttached` and `onDetached` as well, and `chrome.windows` no longer lists the
+    blank page among a window's tabs. Scenario `extension-tab-moves-index`.
+- 25 Dec 2026: **engine-159.0.8154.113-28**: Zingzy's cheaper checks for dark websites, Boost colours and extension
+  buttons (#2665).
+  - `cra-dark-site-own-theme.patch`: whether a dark page is dark of its own is checked after restyles as before, at first
+    every 250 ms, then slower, 1500 ms at most, while nothing changes. A new background, size or element at the five
+    points starts over. The page's size comes from its view, so a style update no longer lays the page out.
+    `cra-dark-page-frames.patch` tells the frames only when the answer changed. Scenario
+    `dark-websites-delayed-light-app`.
+  - `cra-dark-site-own-theme.patch`, a flash without end (X DM, LinkedIn): force dark makes the used color scheme dark, so
+    `light-dark()` and system colours compute dark with it. LinkedIn's body, `light-dark(#f4f2ee, #000)`, was taken for a
+    dark look of its own, force dark went off, the body turned light, force dark came back on. `TryOwnDarkLook` now turns
+    force dark off and looks at the page again in one task, before anything paints, and turns it back on when the dark
+    went with it. Scenario `dark-websites-light-dark`: the body changed colour 551 times in 3 s on -27.
+  - `cra-boost-tint.patch`: the tint is parsed once per page and change. Plain shapes get their colour worked out on the
+    CPU, with the same result as the filter; text keeps the filter, as colour emoji ignore a colour. Scenario
+    `boost-tint-emoji`.
+  - `extensions-action-updates.patch`: an extension's icon is encoded once, and setting the same icon again sends nothing.
+    Scenario `extension-action-same-icon`.
+  - `+[CraEngineRuntime setArguments:]`: Cra hands Chromium its command line without the `--remote-debugging-port` and
+    `--remote-debugging-pipe` someone started the everyday profile with (`ChromiumArguments`, #2658). What follows a
+    `--` now goes after Cra's own switches, which Chromium otherwise took as addresses. Scenario
+    `remote-debugging-everyday-profile`.
+- 25 Dec 2026: **engine-159.0.8154.113-29**: an agent's hidden tab no longer brings Cra in front of the app in use (#2714,
+  gwsbhqt's #2713). `bridge.mm` only, no patch.
+  - Chromium shows a new tab's window with `activateIgnoringOtherApps:`, and Cra's window for it is one nobody sees. That
+    window now has activation independence, as a panel that doesn't activate, until DevTools take it over.
+  - A pop-up from an agent's page that has no tab is dropped in `LinkOpen`: nothing in Cra could take it.
+  - A tab a user's page or an extension opens in front still brings Cra forward, asked for by the app
+    (`TabActivationRaise.newTabBringsCraForward`). Scenarios `agent-tabs-behind` and `new-tab-brings-cra-forward`.
+- 26 Dec 2026: **engine-159.0.8154.113-30**: a page that fades in shows as its fade starts, not 4 s later (#2818).
+  `cra-paint-holding.patch` only.
+  - Chromium counts nothing drawn at opacity 0 as a contentful paint, so a page whose whole content fades in from 0
+    (squig.link) kept #2070's hold on, and a fade doesn't start before its first frame is shown. Content drawn at
+    opacity 0 while its opacity is animating now ends the hold; content that stays see-through still waits. Scenario
+    `page-fades-in-at-once`.
+- 26 Dec 2026: **engine-159.0.8154.113-31**: extensions see the tabs in the sidebar's order (#2862). `bridge.mm` only, no
+  patch.
+  - The engine holds every page of a profile in one hidden window and put each at the end of its tab strip as it loaded,
+    so an extension that goes to the next tab by `tab.index` (Vimium C's J and K) jumped about.
+  - `+[CraEngineRuntime orderPages:]` puts the pages in the order the app gives, with as few moves as it takes, as
+    extensions hear of each (`chrome.tabs.onMoved`). A tab group or a split moves as one, then the tabs in a group among
+    themselves; tabs an extension pinned stay first and pages the app didn't name go last.
+  - The app sends the order (`ExtensionTabOrder` in CraCore, `ExtensionTabs`) when the sidebar's changes, a page is made
+    or another tab is picked. A tab an extension opened in the background keeps its index until then (#2678). A profile's
+    spaces follow one another in the one window: the tab after a space's last is the next space's first. Scenario
+    `extension-tab-sidebar-order`.
+- 26 Dec 2026: **engine-159.0.8154.113-32**: Cra's one-colour mark in the header of Chrome's own pages (#2865), new
+  `cra-page-logo.patch`.
+  - Settings, history, downloads, bookmarks and extensions share one header (cr_toolbar, and cr_drawer in a narrow
+    window). In Dark it was Chrome's white logo, a file of its own that -7's rebrand left (`chrome_logo_dark.svg`); in
+    Light it was Cra's icon in full colour. Now it's Cra's mark, white in Dark and black in Light, as Arc's header has
+    a white and a dark logo. chrome://theme/current-channel-logo stays Cra's icon. Scenario `chromium-page-logo`.

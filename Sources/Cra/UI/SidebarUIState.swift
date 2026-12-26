@@ -99,17 +99,18 @@ final class SidebarUIState {
 
     /// The theme this window's sidebar shows for a space: its front page's colour while the sidebar follows the page,
     /// for the space it is on and those a swipe pages to (#1850), else the space's own. Editors read `space.theme`.
-    func shownTheme(of space: Space) -> SpaceTheme {
-        guard let color = pageTints[space.id] else { return space.theme }
+    /// `onCard`: in a Library ▸ Spaces card (PageTint.color(_:onCard:)).
+    func shownTheme(of space: Space, onCard: Bool = false) -> SpaceTheme {
+        guard let color = PageTint.color(pageTints[space.id], onCard: onCard) else { return space.theme }
         return PageTint.theme(space: space.theme, pageColor: color, enabled: true)
     }
 
     /// shownTheme(of:)'s palette. Under "Translucent sidebar" a page's colour is opaque at the top, across the
     /// toolbar's band, and fades into the glass's opacity below (PageTint.glassFade), so the band reads as one.
     /// A page's colour keeps its own light or dark under View ▸ Appearance's Light or Dark, as the toolbar does.
-    func shownPalette(of space: Space) -> SpacePalette {
-        let tinted = pageTints[space.id] != nil
-        var palette = shownTheme(of: space).palette(
+    func shownPalette(of space: Space, onCard: Bool = false) -> SpacePalette {
+        let tinted = PageTint.color(pageTints[space.id], onCard: onCard) != nil
+        var palette = shownTheme(of: space, onCard: onCard).palette(
             forcedDark: PageTint.forcedDark(SystemAppearance.shared.forcedDark, tinted: tinted),
             arcGround: PageTint.arcGround(tinted: tinted))
         guard palette.glass, tinted else { return palette }
@@ -235,6 +236,10 @@ final class SidebarUIState {
 
     /// A sidebar drag over the space's list and what releasing it would do.
     var listDrop: SidebarListDrop?
+
+    /// What a drag that rests in this window's sidebar opens and closes again (SidebarSpring), and the row it lights.
+    @ObservationIgnored var spring = SidebarSpring()
+    var springLit: UUID?
 }
 
 extension SidebarUIState {
@@ -292,13 +297,13 @@ extension SidebarUIState {
     }
 
     /// The rows an action on this row moves: every picked tab and folder, in sidebar order, a row inside a picked folder
-    /// going with its folder (SidebarRowPicks.acted), when the row is one of several picks; otherwise just the row.
+    /// going with its folder (SidebarRowPicks.acted), when the row is one of several picks; otherwise just the row. Never none.
     /// The row's own space, since a drag can switch spaces on the way to its drop.
     func group(for id: UUID, in store: SidebarStore) -> [UUID] {
         guard multiSelection.count > 1, multiSelection.contains(id) else { return [id] }
         let space = store.spaceID(ofItem: id) ?? store.focusedSpaceID(window: windowID)
         let order = store.pickableRows(in: space, window: windowID).map(\.id)
-        return SidebarRowPicks.acted(multiSelection, order: order, folders: store.folderChain(of:))
+        return SidebarRowPicks.acted(on: id, picks: multiSelection, order: order, folders: store.folderChain(of:))
     }
 
     /// `open` is now the open tab: the picks end when it is another tab than at the last pick, not one of them (#1931).
@@ -400,6 +405,10 @@ final class SidebarActions {
     var newProfile: (UUID) -> Void = { _ in }
     var manageSpaces: () -> Void = {}
     var deleteSpace: (Space) -> Void = { _ in }
+    /// The space menu's Lock Space, Unlock Space and Remove Space Lock (Discussion #929); the locked list's button unlocks too.
+    var lockSpace: (Space) -> Void = { _ in }
+    var unlockSpace: (UUID) -> Void = { _ in }
+    var removeSpaceLock: (UUID) -> Void = { _ in }
     var toggleSidebar: () -> Void = {}
     var toggleLibrary: () -> Void = {}
     /// The Library in the sidebar: open it on a page, leave it, restore an archived tab from it.

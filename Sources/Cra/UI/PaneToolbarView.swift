@@ -180,6 +180,11 @@ final class PaneToolbarView: NSView {
         (superview as? PaneCardView)?.developerBar = model.kind == .developer ? model.fill : nil
     }
 
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if PaneBar.excludesTitlebarWindowDrag(inSplit: model.inSplit) { resetTitlebarDragMargins() }
+    }
+
     // Arc reveals an unfocused pane's controls while the pointer is over its bar (its
     // ContentToolbarInteractionTracker hover session). Active always: the key window is often
     // a page's.
@@ -567,6 +572,9 @@ final class PaneToolbarView: NSView {
         stripes.isHidden = !m.stripes
         // The card under the bar takes its colour and height (Arc's developer bar is 40 pt, 32 otherwise).
         (superview as? PaneCardView)?.developerBar = m.kind == .developer ? m.fill : nil
+        if PaneBar.excludesTitlebarWindowDrag(inSplit: m.inSplit) != PaneBar.excludesTitlebarWindowDrag(inSplit: old.inSplit) {
+            resetTitlebarDragMargins()
+        }
         hairline.isHidden = m.hairline == nil
         hairline.layer?.backgroundColor = m.hairline?.cgColor
         let bar = ToolbarComposition(kind: m.kind, inSplit: m.inSplit, sidebarVisible: m.sidebarVisible, sidebarSide: m.sidebarSide,
@@ -649,6 +657,13 @@ final class PaneToolbarView: NSView {
                 let pane = paneTabID
                 b.action = { [weak self] in
                     if let pane { self?.actions.paneRunExtension(pane, id) } else { self?.actions.runExtension(id) }
+                }
+                b.pinIdentity = { [weak self] in
+                    self.map { .init(id: id, profile: $0.model.extensionProfile) }
+                }
+                b.settlePinOrder = { [weak self] in
+                    self?.sync()
+                    self?.layoutSubtreeIfNeeded()
                 }
                 // Arc's menu for the pinned extension (#695), Cra's icon choices in it.
                 let profile = m.extensionProfile
@@ -1022,6 +1037,18 @@ final class PaneToolbarView: NSView {
     // placeholder; a click on the bar's empty space just focuses its pane (GitHub #88), and a
     // drag moves the window.
     override var mouseDownCanMoveWindow: Bool { false }
+    /// In a split of two or more panes, dragging the bar's empty space moves the pane (`PaneMoveDrag`),
+    /// not the window (#2711). Exclude the bar from macOS's title-bar window-move region so WindowServer
+    /// does not drag the window along with it.
+    @objc(_opaqueRectForWindowMoveWhenInTitlebar)
+    func titlebarDragExclusion() -> NSRect {
+        PaneBar.excludesTitlebarWindowDrag(inSplit: model.inSplit) ? bounds : .zero
+    }
+    private func resetTitlebarDragMargins() {
+        guard let window else { return }
+        let sel = NSSelectorFromString("_resetDragMargins")
+        if window.responds(to: sel) { window.perform(sel) }
+    }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { takesClickFromChildWindow }
     override func mouseDown(with event: NSEvent) { press.begin(event); paneMove.begin(event) }
     override func mouseDragged(with event: NSEvent) { if !dragPane(event) { press.drag(event) } }
@@ -1080,6 +1107,20 @@ private final class ToolbarMenuAction: NSObject {
 /// ToolbarIcon / ToolbarImageButton: a glyph (or an extension's icon) with a rounded hover fill.
 final class ToolbarGlyphButton: NSView {
     var action: () -> Void = {}
+    /// Only a pinned extension can initiate or accept a reorder, on its own surface and profile.
+    struct PinIdentity: Equatable {
+        let id: String
+        let profile: String
+    }
+    var pinIdentity: (() -> PinIdentity?)?
+    private var pinPress: (identity: PinIdentity, point: NSPoint, posted: Bool)?
+    private var pinDragged = false
+    /// The owning surface settles its real slots before the drag preview is removed.
+    var settlePinOrder: (() -> Void)?
+    private var pinGhost: CALayer?
+    private weak var pinDropTarget: ToolbarGlyphButton?
+    private var pinPreviewButtons: [ToolbarGlyphButton] = []
+    private static let pinPreviewKey = "pin-reorder-preview"
     /// Right-click menu (a pinned extension's icon options).
     var menuProvider: (() -> NSMenu?)?
     /// Right-click, ⌃-click or a held press (ButtonHold): Back and Forward's history (#416).
@@ -1151,13 +1192,39 @@ final class ToolbarGlyphButton: NSView {
         NSBezierPath(roundedRect: bounds, xRadius: cornerRadius, yRadius: cornerRadius).fill()
     }
     override func keyDown(with event: NSEvent) {
+        let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        if enabled, pinIdentity?() != nil, modifiers == .option, event.keyCode == 123 || event.keyCode == 124 {
+            _ = movePinByKeyboard(event.keyCode == 123 ? -1 : 1)
+            return
+        }
         guard enabled, ToolbarKeyboard.presses(event) else { return super.keyDown(with: event) }
         action()
     }
 
     override func isAccessibilityElement() -> Bool { true }
     override func accessibilityRole() -> NSAccessibility.Role? { .button }
-    override func accessibilityLabel() -> String? { axLabel }
+    override func accessibilityLabel() -> String? {
+        // Pins intentionally have no hover tooltip; VoiceOver still needs their names.
+        if axLabel.isEmpty, let pin = pinIdentity?() {
+            return ExtensionStore.shared.entries.first { $0.extensionID == pin.id }?.name ?? L10n.tr("Extensions")
+        }
+        return axLabel
+    }
+    override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
+        guard enabled, pinIdentity?() != nil else { return nil }
+        var actions: [NSAccessibilityCustomAction] = []
+        if pinNeighbor(-1) != nil {
+            actions.append(NSAccessibilityCustomAction(name: L10n.tr("Move Left")) { [weak self] in
+                self?.movePinByKeyboard(-1) ?? false
+            })
+        }
+        if pinNeighbor(1) != nil {
+            actions.append(NSAccessibilityCustomAction(name: L10n.tr("Move Right")) { [weak self] in
+                self?.movePinByKeyboard(1) ?? false
+            })
+        }
+        return actions.isEmpty ? nil : actions
+    }
     override func isAccessibilityEnabled() -> Bool { enabled }
     override func accessibilityPerformPress() -> Bool {
         guard enabled else { return false }
@@ -1224,7 +1291,7 @@ final class ToolbarGlyphButton: NSView {
     }
 
     private func refreshFill(animated: Bool = false) {
-        let fill = enabled && hovering ? hover : restFill
+        let fill = pinGhost != nil ? NSColor.clear : ((enabled && hovering) ? hover : restFill)
         SidebarHoverFade.fill(fill.cgColor, on: layer, fade: animated && fadesOnHover ? .field : nil)
     }
 
@@ -1234,7 +1301,10 @@ final class ToolbarGlyphButton: NSView {
     /// back twice.
     @objc(_opaqueRectForWindowMoveWhenInTitlebar)
     func titlebarDragExclusion() -> NSRect { bounds }
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { takesClickFromChildWindow }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+        // A scenario posts a pin press to the background test window, as it does a favorite's.
+        (pinIdentity?() != nil && event.map(TestGesture.posted) == true) || takesClickFromChildWindow
+    }
     /// The button takes its clicks itself: AppKit asks the hit view about the first click, and
     /// that was the glyph's image view.
     override func hitTest(_ point: NSPoint) -> NSView? { frame.contains(point) ? self : nil }
@@ -1255,7 +1325,168 @@ final class ToolbarGlyphButton: NSView {
         SidebarPressFill.scaleButton(layer, pressed: on, animated: window != nil)
     }
 
+    /// Siblings in persisted pin order, excluding hidden or unrelated buttons. The visual preview
+    /// leaves their real frames untouched, so the drop slots never move under the pointer.
+    private func pinButtons(for identity: PinIdentity) -> [ToolbarGlyphButton] {
+        guard let parent = superview else { return [] }
+        let siblings = parent.subviews.compactMap { $0 as? ToolbarGlyphButton }.filter {
+            !$0.isHiddenOrHasHiddenAncestor && !$0.shownRect.isEmpty
+        }
+        return ExtensionStore.shared.pinnedIDs(inProfile: identity.profile).compactMap { id in
+            siblings.first { $0.pinIdentity?() == PinIdentity(id: id, profile: identity.profile) }
+        }
+    }
+
+    private func pinNeighbor(_ offset: Int) -> ToolbarGlyphButton? {
+        guard let identity = pinIdentity?() else { return nil }
+        let buttons = pinButtons(for: identity)
+        guard let index = buttons.firstIndex(where: { $0 === self }), buttons.indices.contains(index + offset) else { return nil }
+        return buttons[index + offset]
+    }
+
+    @discardableResult
+    private func movePinByKeyboard(_ offset: Int) -> Bool {
+        guard let pin = pinIdentity?(), let target = pinNeighbor(offset)?.pinIdentity?(), pinPress == nil else { return false }
+        ExtensionStore.shared.movePinned(pin.id, onto: target.id, inProfile: pin.profile)
+        return true
+    }
+
+    /// The drag remains local to the row or grid. Never move a pin in another surface/profile,
+    /// even if the space or pane changes before mouse-up.
+    private func pinTarget(at point: NSPoint) -> ToolbarGlyphButton? {
+        guard let pinPress, pinIdentity?() == pinPress.identity, let parent = superview,
+              !isHiddenOrHasHiddenAncestor else { return nil }
+        let location = parent.convert(point, from: nil)
+        let buttons = pinButtons(for: pinPress.identity)
+        guard parent.bounds.contains(location),
+              let index = PinnedExtensions.nearestSlot(at: location, frames: buttons.map(\.frame)),
+              buttons[index] !== self else { return nil }
+        return buttons[index]
+    }
+
+    /// A presentation-only position animation: a sibling slides into a vacant original slot,
+    /// not into a moving hit rectangle. Retarget from its presentation position on quick reversals.
+    /// No persistence or model notifications happen until mouse-up.
+    private func previewPin(_ button: ToolbarGlyphButton, in slot: ToolbarGlyphButton?, animated: Bool) {
+        guard let layer = button.layer else { return }
+        let destination = slot?.layer?.position ?? layer.position
+        let current = layer.presentation()?.position ?? layer.position
+        layer.removeAnimation(forKey: Self.pinPreviewKey)
+        if destination == layer.position && (!animated || current == destination) { return }
+        let slide = CABasicAnimation(keyPath: "position")
+        slide.fromValue = animated ? current : destination
+        slide.toValue = destination
+        // Equal endpoints hold a static preview under Reduce Motion. Core Animation treats zero
+        // duration as an implicit default, so use a design-token duration for that stationary hold.
+        let duration = Design.Motion.moving(Design.Motion.pinReorder, reduceMotion: !animated)
+        slide.duration = duration > 0 ? duration : Design.Motion.fade
+        slide.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        slide.isRemovedOnCompletion = destination == layer.position
+        slide.fillMode = .forwards
+        layer.add(slide, forKey: Self.pinPreviewKey)
+    }
+
+    private func updatePinPreview(_ target: ToolbarGlyphButton?, identity: PinIdentity) {
+        let original = pinButtons(for: identity)
+        var preview = original
+        if let target, let from = original.firstIndex(where: { $0 === self }),
+           let to = original.firstIndex(where: { $0 === target }) {
+            preview.remove(at: from)
+            preview.insert(self, at: to)
+        }
+        let animated = !ReduceMotion.isOn
+        for button in pinPreviewButtons where !original.contains(where: { $0 === button }) {
+            previewPin(button, in: nil, animated: false)
+        }
+        pinPreviewButtons = original.filter { $0 !== self }
+        var shifted = 0
+        for (index, button) in preview.enumerated() where button !== self {
+            let slot = original[index]
+            previewPin(button, in: slot, animated: animated)
+            if slot !== button,
+               let animation = button.layer?.animation(forKey: Self.pinPreviewKey) as? CABasicAnimation,
+               let point = animation.toValue as? NSPoint, point == slot.layer?.position,
+               (animated ? animation.duration == Design.Motion.pinReorder : (animation.fromValue as? NSPoint) == point) { shifted += 1 }
+        }
+        if let target, let id = target.pinIdentity?()?.id {
+            // The test scenario observes the transient order, including before the model is saved.
+            if pinPress?.posted == true {
+                let shown = preview.compactMap { $0.pinIdentity?()?.id }.joined(separator: ",")
+                let saved = ExtensionStore.shared.pinnedIDs(inProfile: identity.profile).joined(separator: ",")
+                CraLog.note("pin preview \(id): shown=\(shown) saved=\(saved) shifted=\(shifted)")
+            }
+        }
+    }
+
+    private func updatePinDrag(at point: NSPoint) {
+        guard let pinPress, pinIdentity?() == pinPress.identity, let parent = superview,
+              !isHiddenOrHasHiddenAncestor else {
+            clearPinDrag()
+            return
+        }
+        if pinGhost == nil, let image = imageView.image, let parentLayer = parent.layer {
+            let ghost = CALayer()
+            ghost.cornerRadius = cornerRadius
+            ghost.cornerCurve = .continuous
+            ghost.backgroundColor = restFill.cgColor
+            ghost.isGeometryFlipped = layer?.isGeometryFlipped ?? false
+            let icon = CALayer()
+            let scale = window?.backingScaleFactor ?? 2
+            let rendered: NSImage
+            if let tint = imageView.contentTintColor {
+                rendered = NSImage(size: image.size, flipped: false) { rect in
+                    image.draw(in: rect)
+                    tint.set()
+                    rect.fill(using: .sourceAtop)
+                    return true
+                }
+            } else { rendered = image }
+            var rect = NSRect(origin: .zero, size: image.size)
+            icon.contents = rendered.cgImage(forProposedRect: &rect, context: nil,
+                                             hints: [.ctm: AffineTransform(scale: scale)])
+            icon.contentsScale = scale
+            icon.contentsGravity = .resizeAspect
+            icon.opacity = Float(imageView.alphaValue)
+            icon.frame = imageView.frame
+            ghost.addSublayer(icon)
+            parentLayer.addSublayer(ghost)
+            pinGhost = ghost
+            imageView.isHidden = true
+            refreshFill()
+        }
+        let start = parent.convert(pinPress.point, from: nil), now = parent.convert(point, from: nil)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        pinGhost?.frame = frame.offsetBy(dx: now.x - start.x, dy: now.y - start.y)
+        CATransaction.commit()
+        let target = pinTarget(at: point)
+        if target !== pinDropTarget {
+            pinDropTarget = target
+            updatePinPreview(target, identity: pinPress.identity)
+        }
+    }
+
+    private func clearPinDrag(animated: Bool = false) {
+        for button in pinPreviewButtons {
+            previewPin(button, in: nil, animated: animated && !ReduceMotion.isOn)
+        }
+        pinPreviewButtons = []
+        pinDropTarget = nil
+        pinGhost?.removeFromSuperlayer()
+        pinGhost = nil
+        imageView.isHidden = false
+        pinPress = nil
+        refreshFill()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window == nil { clearPinDrag() }
+    }
+
     override func mouseDown(with event: NSEvent) {
+        clearPinDrag()
+        pinDragged = false
         onPress?()
         receivedMouseDown = true
         if hold.down(event, enabled: enabled, secondary: secondaryAction.map { f in { [weak self] in if let self { f(self) } } }) {
@@ -1264,12 +1495,27 @@ final class ToolbarGlyphButton: NSView {
         }
         contextClick = event.modifierFlags.contains(.control) && menuProvider != nil
         if contextClick, let menu = menuProvider?() { NSMenu.popUpContextMenu(menu, with: event, for: self) }
+        if !contextClick, event.type == .leftMouseDown, let pin = pinIdentity?() {
+            pinPress = (pin, event.locationInWindow, TestGesture.posted(event))
+        }
         if !contextClick, enabled {
             scaleForPress(true)
             if turnsOnPress { imageView.pressTurn(true) }
         }
     }
     override func mouseDragged(with event: NSEvent) {
+        if pinDragged, pinPress == nil { return }
+        if let pinPress, !contextClick {
+            let point = event.locationInWindow
+            if !pinDragged, hypot(point.x - pinPress.point.x, point.y - pinPress.point.y) > 3 {
+                pinDragged = true
+                scaleForPress(false)
+            }
+            if pinDragged {
+                updatePinDrag(at: point)
+                return
+            }
+        }
         guard !contextClick, enabled else { return }
         let inside = bounds.contains(convert(event.locationInWindow, from: nil))
         scaleForPress(inside)
@@ -1280,7 +1526,29 @@ final class ToolbarGlyphButton: NSView {
         if turnsOnPress { imageView.pressTurn(false) }
         let pressedHere = receivedMouseDown
         receivedMouseDown = false
-        if hold.up() { return }
+        let dragged = pinDragged
+        let pin = pinPress?.identity
+        let targetButton = dragged ? pinTarget(at: event.locationInWindow) : nil
+        let target = targetButton?.pinIdentity?()
+        pinDragged = false
+        if hold.up() { clearPinDrag(); return }
+        if dragged {
+            if let pin, let target {
+                // Commit and lay out the real slots inside the same transaction, before removing
+                // the presentation-only offsets and ghost. Observation alone lands a turn later.
+                CATransaction.begin()
+                CATransaction.setDisableActions(true)
+                let destination = targetButton?.frame
+                let posted = pinPress?.posted == true
+                ExtensionStore.shared.movePinned(pin.id, onto: target.id, inProfile: pin.profile)
+                settlePinOrder?()
+                if posted { CraLog.note("pin drop settled: \(frame == destination ? "yes" : "no")") }
+                clearPinDrag()
+                CATransaction.commit()
+            } else { clearPinDrag(animated: true) }
+            return  // A finished or cancelled drag never runs the extension.
+        }
+        clearPinDrag()
         // A popup can consume the down that dismisses it; its up still reaches this view.
         guard pressedHere else { return }
         if !contextClick, enabled, bounds.contains(convert(event.locationInWindow, from: nil)) { action() }

@@ -170,6 +170,8 @@ Packages/CraCore/Sources/CraCore/DesktopPerformance.swift	Tabs: %@, %@ loaded, %
 Packages/CraCore/Sources/CraCore/DesktopPerformance.swift	page load: median %@, p95 %@ (%@)	Copy Summary’s text, in English as on the Mac
 desktop/shell/AgentsLaunch.swift	APPIMAGE	an environment variable
 desktop/shell/AgentsLaunch.swift	Yor	the app's name
+desktop/shell/AgentsLaunch.swift	Yor couldn't locate its program to open the requested target.	the yor command's error, in English as the rest of it
+desktop/shell/AgentsLaunch.swift	Yor couldn't open the requested target.	the yor command's error, in English as the rest of it
 desktop/shell/AgentsPage.swift	The page is gone.	an agent's error, in English as every tool's
 desktop/shell/AgentsRepl.swift	browser_repl isn't available on this system.	an agent's error, in English as every tool's
 desktop/shell/AgentsPage.swift	Page.captureScreenshot	a DevTools method

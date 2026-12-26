@@ -31,12 +31,14 @@ export interface OpenLayout { stacked: boolean; height: number; cover: number; t
 /** How its open card fits its width [NowPlayingIsland.openLayout]; `row`: it has a progress row. */
 export function openLayout(w: number, row = true): OpenLayout {
   const wide = w >= 220, stacked = w < 160;
-  const options: [number, number, boolean, boolean][] = [[36, 48, true, true], [32, 40, true, true], [32, 40, false, true], [32, 40, false, false], [28, 34, false, false]];
-  const [button, pitch, back, volume] = options.find(([b, p, l, r]) => 20 + (l ? 34 : 0) + (r ? 34 : 0) + 2 * p + b <= w) ?? options.at(-1)!;
+  // The tab's icon and the volume button come and go together, so the three buttons are in the card's middle (#2878).
+  const sides = !stacked, tight = Math.max(28, Math.min(34, (w - 2 * (10 + 28) - 28) / 2));
+  const options = stacked ? [[32, 40], [28, 34]] : [[36, 48], [32, 40]];
+  const [button, pitch] = options.find(([b, p]) => 20 + (sides ? 68 : 0) + 2 * p + b <= w) ?? (stacked ? [28, 34] : [28, tight]);
   const cover = wide ? 48 : 40;
   return {
     stacked, height: (wide ? 144 : stacked ? 178 : 138) - (row ? 0 : 34), cover, text: stacked ? 12 : 12 + cover + (wide ? 12 : 10), under: !wide && !stacked, scrubber: wide ? 66 : 60,
-    button, pitch, back, volume, centre: (10 + (back ? 34 : 0) + w - 10 - (volume ? 34 : 0)) / 2,
+    button, pitch, back: sides, volume: sides, centre: w / 2,
   };
 }
 /** A call's two buttons, open and at rest [callCentres, restCallCentres]. */

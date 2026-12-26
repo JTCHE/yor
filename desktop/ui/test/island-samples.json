@@ -93,16 +93,16 @@
       "width" : 159
     },
     {
-      "back" : false,
-      "button" : 32,
+      "back" : true,
+      "button" : 28,
       "call" : [
-        60,
-        100
+        66,
+        94
       ],
       "centre" : 80,
       "cover" : 40,
       "height" : 138,
-      "pitch" : 40,
+      "pitch" : 28,
       "rest" : [
         119,
         143
@@ -112,20 +112,20 @@
       "stacked" : false,
       "text" : 62,
       "under" : true,
-      "volume" : false,
+      "volume" : true,
       "width" : 160
     },
     {
-      "back" : false,
-      "button" : 32,
+      "back" : true,
+      "button" : 28,
       "call" : [
-        60,
-        100
+        66,
+        94
       ],
       "centre" : 80,
       "cover" : 40,
       "height" : 104,
-      "pitch" : 40,
+      "pitch" : 28,
       "rest" : [
         119,
         143
@@ -135,20 +135,20 @@
       "stacked" : false,
       "text" : 62,
       "under" : true,
-      "volume" : false,
+      "volume" : true,
       "width" : 160
     },
     {
-      "back" : false,
-      "button" : 32,
+      "back" : true,
+      "button" : 28,
       "call" : [
-        53,
-        93
+        73,
+        107
       ],
-      "centre" : 73,
+      "centre" : 90,
       "cover" : 40,
       "height" : 138,
-      "pitch" : 40,
+      "pitch" : 34,
       "rest" : [
         139,
         163
@@ -162,16 +162,16 @@
       "width" : 180
     },
     {
-      "back" : false,
-      "button" : 32,
+      "back" : true,
+      "button" : 28,
       "call" : [
-        53,
-        93
+        73,
+        107
       ],
-      "centre" : 73,
+      "centre" : 90,
       "cover" : 40,
       "height" : 104,
-      "pitch" : 40,
+      "pitch" : 34,
       "rest" : [
         139,
         163

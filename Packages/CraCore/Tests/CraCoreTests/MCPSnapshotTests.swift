@@ -1,3 +1,6 @@
+#if canImport(CoreFoundation)
+import CoreFoundation
+#endif
 import CraCore
 import Foundation
 import Testing
@@ -576,5 +579,191 @@ struct MCPSnapshotTests {
         #expect(roles3["z09"] == 11)
         #expect(roles3["other"] == 10 + 1) // z10 + original other
         #expect(roles3["z10"] == nil)
+    }
+
+    @Test func filterDropsLineBreakAndBlankOrInvisibleStaticTextOnly() {
+        // LineBreak is always dropped regardless of name (empty, whitespace, or non-empty).
+        for name in ["", "\n", " ", "\u{00A0}", "newline"] {
+            #expect(MCPSnapshotFilter.shouldOmit(role: "LineBreak", name: name))
+        }
+
+        // StaticText with empty, ASCII whitespace, newlines, NBSP, Unicode spaces, or zero-width scalars.
+        let invisibleStaticTexts = [
+            "",
+            " ",
+            "   \t\r\n\u{000B}\u{000C}  ",
+            "\u{0085}",              // NEL
+            "\u{00A0}",              // NBSP
+            "\u{00A0} \t\n\u{00A0}", // mixed NBSP and whitespace
+            "\u{1680}",              // Ogham space mark
+            "\u{2000}\u{2002}\u{2003}\u{2009}\u{200A}", // Unicode spaces
+            "\u{2028}\u{2029}",      // line/paragraph separators
+            "\u{202F}\u{205F}\u{3000}", // narrow NBSP, MMSP, ideographic space
+            "\u{00AD}",              // soft hyphen
+            "\u{200B}",              // ZWSP
+            "\u{200C}",              // ZWNJ
+            "\u{200D}",              // ZWJ
+            "\u{2060}",              // Word Joiner
+            "\u{FEFF}",              // BOM / ZWNBSP
+            "\u{200B}\u{00A0}\u{200C}\u{200D}\u{2060}\u{FEFF}\u{00AD}\n", // combination
+        ]
+        for name in invisibleStaticTexts {
+            #expect(MCPSnapshotFilter.shouldOmit(role: "StaticText", name: name), "Expected omit for StaticText \(name.debugDescription)")
+        }
+
+        // StaticText with any visible character is kept (including text containing NBSP, ZWSP, ZWJ emoji, CJK, punctuation, Braille blank).
+        let visibleStaticTexts = [
+            "Hello",
+            " a ",
+            "a\u{00A0}b",
+            "co\u{00AD}op",
+            "\u{200B}Hi\u{200B}",
+            "0",
+            ".",
+            "-",
+            "|",
+            "·",
+            "—",
+            "标题",
+            "👨‍👩‍👧‍👦",
+            "👩🏽‍💻",
+            "🏳️‍🌈",
+            "🦊",
+            "\u{2800}", // Braille blank: intentionally kept
+            "\u{3164}", // Hangul filler: intentionally kept
+        ]
+        for name in visibleStaticTexts {
+            #expect(!MCPSnapshotFilter.shouldOmit(role: "StaticText", name: name), "Expected keep for StaticText \(name.debugDescription)")
+        }
+
+        // Empty-named or whitespace-named non-text roles (controls, links, images, headings, iframes, etc.) are never dropped.
+        for role in ["button", "link", "textbox", "searchbox", "combobox", "checkbox", "radio", "switch", "heading", "image", "img", "Iframe", "RootWebArea", "article", ""] {
+            for name in ["", " ", "\u{00A0}", "\u{200B}", "Submit"] {
+                #expect(!MCPSnapshotFilter.shouldOmit(role: role, name: name), "Expected keep for \(role) \(name.debugDescription)")
+            }
+        }
+    }
+
+    @Test func filterBeforeBudgetKeepsRealRowsOutOfCutoffAndPagination() {
+        let nodes: [(role: String, name: String)] =
+            (0..<400).flatMap { i in
+                [
+                    ("LineBreak", "\n"),
+                    ("StaticText", ""),
+                    ("StaticText", "\u{00A0}\u{200B}"),
+                    ("StaticText", "Item \(i)"),
+                ]
+            }
+        var budget = MCPSnapshotBudget(offset: 0, maxElements: 600)
+        var kept: [(role: String, name: String)] = []
+        for node in nodes where !MCPSnapshotFilter.shouldOmit(role: node.role, name: node.name) {
+            if budget.cutoff != nil {
+                budget.recordOmitted(role: node.role)
+            } else if !budget.skip() {
+                if budget.accept(rowBytes: 40, role: node.role) {
+                    kept.append(node)
+                }
+            }
+        }
+        #expect(kept.count == 400)
+        #expect(budget.cutoff == nil)
+        #expect(budget.nextOffset == nil)
+        #expect(budget.totalMatched == nil)
+        #expect(budget.omittedRoles == nil)
+    }
+
+    @Test func snapshotPropertiesKeysAndNormalization() throws {
+        #expect(MCPSnapshotProperties.stateKeys == [
+            "checked", "selected", "expanded", "disabled", "focused", "required",
+            "readonly", "invalid", "pressed", "multiselectable",
+        ])
+        #expect(MCPSnapshotProperties.keptKeys == Set(MCPSnapshotProperties.stateKeys).union(["level"]))
+
+        // Unknown keys and NSNull are always dropped.
+        #expect(MCPSnapshotProperties.normalizedValue(forProperty: "value", rawValue: "secret") == nil)
+        #expect(MCPSnapshotProperties.normalizedValue(forProperty: "unknown", rawValue: true) == nil)
+        for key in MCPSnapshotProperties.keptKeys {
+            #expect(MCPSnapshotProperties.normalizedValue(forProperty: key, rawValue: NSNull()) == nil,
+                    "Expected NSNull to be dropped for \(key)")
+        }
+
+        // Existing 7 keys pass through unchanged (including false and 0).
+        let existingFalse = MCPSnapshotProperties.normalizedValue(forProperty: "expanded", rawValue: false) as? NSNumber
+        #expect(existingFalse != nil && CFGetTypeID(existingFalse!) == CFBooleanGetTypeID() && existingFalse!.boolValue == false)
+        #expect(MCPSnapshotProperties.normalizedValue(forProperty: "checked", rawValue: "false") as? String == "false")
+        #expect(MCPSnapshotProperties.normalizedValue(forProperty: "selected", rawValue: false) as? Bool == false)
+        #expect(MCPSnapshotProperties.normalizedValue(forProperty: "disabled", rawValue: false) as? Bool == false)
+        #expect(MCPSnapshotProperties.normalizedValue(forProperty: "focused", rawValue: true) as? Bool == true)
+        #expect(MCPSnapshotProperties.normalizedValue(forProperty: "required", rawValue: false) as? Bool == false)
+        #expect(MCPSnapshotProperties.normalizedValue(forProperty: "level", rawValue: 0) as? Int == 0)
+        #expect(MCPSnapshotProperties.normalizedValue(forProperty: "level", rawValue: 3) as? Int == 3)
+
+        // readonly & multiselectable: genuine JSON boolean true only.
+        for key in ["readonly", "multiselectable"] {
+            let fromBool = try #require(MCPSnapshotProperties.normalizedValue(forProperty: key, rawValue: true) as? NSNumber)
+            #expect(CFGetTypeID(fromBool) == CFBooleanGetTypeID() && fromBool.boolValue == true)
+            let fromNSBool = try #require(MCPSnapshotProperties.normalizedValue(forProperty: key, rawValue: NSNumber(value: true)) as? NSNumber)
+            #expect(CFGetTypeID(fromNSBool) == CFBooleanGetTypeID() && fromNSBool.boolValue == true)
+            let fromCFBool = try #require(MCPSnapshotProperties.normalizedValue(forProperty: key, rawValue: kCFBooleanTrue!) as? NSNumber)
+            #expect(CFGetTypeID(fromCFBool) == CFBooleanGetTypeID() && fromCFBool.boolValue == true)
+
+            let rejected: [Any] = [false, NSNumber(value: false), kCFBooleanFalse!, 1, 0, NSNumber(value: 1), 1.0, "true", "false", "", ["nested": true], [true]]
+            for value in rejected {
+                #expect(MCPSnapshotProperties.normalizedValue(forProperty: key, rawValue: value) == nil,
+                        "Expected \(key) to reject \(value)")
+            }
+        }
+
+        // invalid: normalized token allowlist {"true", "grammar", "spelling"}.
+        for (raw, expected) in [("true", "true"), (" TRUE ", "true"), ("grammar", "grammar"), ("Grammar", "grammar"), ("spelling", "spelling"), ("\tSPELLING\n", "spelling")] {
+            #expect(MCPSnapshotProperties.normalizedValue(forProperty: "invalid", rawValue: raw) as? String == expected)
+        }
+        let rejectedInvalid: [Any] = ["false", " FALSE ", "", "   ", "other", "none", "mixed", true, false, NSNumber(value: true), 1, 0, ["token": "true"], ["true"]]
+        for value in rejectedInvalid {
+            #expect(MCPSnapshotProperties.normalizedValue(forProperty: "invalid", rawValue: value) == nil,
+                    "Expected invalid to reject \(value)")
+        }
+
+        // pressed: normalized tristate allowlist {"true", "false", "mixed"}.
+        for (raw, expected) in [("true", "true"), (" True ", "true"), ("false", "false"), ("FALSE", "false"), ("mixed", "mixed"), ("\tmixed\n", "mixed")] {
+            #expect(MCPSnapshotProperties.normalizedValue(forProperty: "pressed", rawValue: raw) as? String == expected)
+        }
+        let rejectedPressed: [Any] = ["none", "", "   ", "other", "grammar", true, false, NSNumber(value: true), NSNumber(value: false), 1, 0, ["state": "true"], ["mixed"]]
+        for value in rejectedPressed {
+            #expect(MCPSnapshotProperties.normalizedValue(forProperty: "pressed", rawValue: value) == nil,
+                    "Expected pressed to reject \(value)")
+        }
+    }
+
+    @Test func snapshotPropertiesStateStringCanonicalOrderAndCFBooleanFormatting() {
+        #expect(MCPSnapshotProperties.stateString(for: ["role": "button", "name": "Plain", "ref": "e1"]) == "")
+        #expect(MCPSnapshotProperties.stateString(for: ["role": "button", "name": "H1", "level": 2, "unknown": "x"]) == "")
+
+        let row: [String: Any] = [
+            "multiselectable": NSNumber(value: true),
+            "pressed": "mixed",
+            "invalid": "spelling",
+            "readonly": kCFBooleanTrue!,
+            "required": NSNumber(value: false),
+            "focused": NSNumber(value: true),
+            "disabled": NSNull(),
+            "expanded": false,
+            "checked": "true",
+            "level": 3,
+        ]
+        #expect(MCPSnapshotProperties.stateString(for: row) == "checked=true, expanded=false, focused=true, required=false, readonly=true, invalid=spelling, pressed=mixed, multiselectable=true")
+
+        // Ensure JSON-deserialized __NSCFBoolean values never stringify as "1"/"0".
+        let jsonData = #"{"checked":true,"disabled":false,"readonly":true}"#.data(using: .utf8)!
+        let parsed = try! JSONSerialization.jsonObject(with: jsonData) as! [String: Any]
+        #expect(MCPSnapshotProperties.stateString(for: parsed) == "checked=true, disabled=false, readonly=true")
+
+        // Numeric NSNumber values stay numeric rather than coercing to "true"/"false".
+        #expect(MCPSnapshotProperties.stateString(for: ["checked": NSNumber(value: 1), "disabled": NSNumber(value: 0)]) == "checked=1, disabled=0")
+
+        // Oversized strings (>64 UTF-8 bytes) are rejected cleanly.
+        let oversized = String(repeating: " ", count: 65) + "true"
+        #expect(MCPSnapshotProperties.normalizedValue(forProperty: "invalid", rawValue: oversized) == nil)
+        #expect(MCPSnapshotProperties.normalizedValue(forProperty: "pressed", rawValue: oversized) == nil)
     }
 }

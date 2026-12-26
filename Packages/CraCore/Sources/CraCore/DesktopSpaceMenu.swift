@@ -19,10 +19,13 @@ public enum DesktopSpaceMenu {
         public var renamesInPlace: Bool { self == .header }
     }
 
+    /// The Mac's rows that nothing here does yet: Lock Space asks for Touch ID or the Mac's password.
+    static let left: [SpaceMenuLayout.Item] = [.lock, .lockNow, .unlock, .removeLock]
+
     /// The menu's groups, `list`'s being the header's. `containers`: the space offers some.
     public static func sections(spaceCount: Int, incognito: Bool, headerHidden: Bool, containers: Bool = false, at place: Place) -> [[String]] {
         SpaceMenuLayout.sections(spaceCount: spaceCount, incognito: incognito, headerHidden: headerHidden, from: place.origin, containers: containers)
-            .map { $0.map { "\($0)" } }
+            .map { $0.filter { !left.contains($0) }.map { "\($0)" } }.filter { !$0.isEmpty }
     }
 
     /// A pressed row, told as "dock.rename".

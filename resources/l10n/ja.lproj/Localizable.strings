@@ -93,6 +93,7 @@
 "New Easel" = "新規Easel";
 "Close Window" = "ウインドウを閉じる";
 "Close Tab" = "タブを閉じる";
+"Close Group" = "グループを閉じる";
 "Share…" = "共有…";
 "Capture…" = "キャプチャ…";
 "New ChatGPT Message" = "新規ChatGPTメッセージ";
@@ -155,6 +156,11 @@
 "Rename Space" = "スペースの名称を変更";
 "Change Profile" = "プロファイルを変更";
 "Delete Space…" = "スペースを削除…";
+"Lock Space…" = "スペースをロック…";
+"Lock Space Now" = "今すぐスペースをロック";
+"Unlock Space…" = "スペースのロックを解除…";
+"Remove Space Lock" = "スペースのロックを削除";
+"Remove Space Lock…" = "スペースのロックを削除…";
 "Manage Spaces…" = "スペースを管理…";
 "Next Tab" = "次のタブ";
 "Previous Tab" = "前のタブ";
@@ -698,13 +704,14 @@
 "A closed folder keeps its loaded tabs in sight." = "フォルダーを閉じても、読み込み済みのタブは見えたままになります。";
 "More folder icons" = "フォルダーのアイコンの種類を増やす";
 "Change Icon… offers emoji and suggested symbols." = "“アイコンを変更…”で、絵文字やおすすめの記号も選べます。";
-"Player" = "プレーヤー";
 "Sidebar player" = "サイドバーのプレーヤー";
 "Shows what other tabs are playing at the bottom of the sidebar." = "ほかのタブで再生中の音楽や動画を、サイドバーの下部に表示します。";
 "Player in the space’s colour" = "プレーヤーをスペースの色にする";
 "The player takes your space’s colour." = "プレーヤーがスペースの色になります。";
 "Player with artwork" = "アートワーク付きのプレーヤー";
 "A slim player with artwork, progress and 15-second skips." = "アートワークと再生位置を表示し、15秒ずつスキップできる細いプレーヤーです。";
+"Artwork gradient" = "アートワークのグラデーション";
+"The expanded player takes its colours from the album artwork." = "展開したプレーヤーの色を、アルバムのアートワークに合わせます。";
 
 /* Settings ▸ Design ▸ Pages */
 "Page edges" = "ページの余白";
@@ -852,6 +859,9 @@
 "Pinned" = "固定";
 "Today" = "今日";
 "%@ and %@" = "%@と%@";
+"Favorites and Pinned" = "お気に入りと固定したタブ";
+"Pinned and Today" = "固定したタブと今日のタブ";
+"Favorites and Today" = "お気に入りと今日のタブ";
 "Favorites, Pinned and Today" = "お気に入り、固定、今日";
 "Reset pinned tabs when Cra opens" = "固定したタブを起動時にリセット";
 "Pinned tabs start on their pinned page when Cra opens." = "Craを開いたときに、固定したタブを、固定したときのページに戻します。";
@@ -877,6 +887,8 @@
 "Videos" = "動画";
 "Full-screen videos in their own Space" = "フルスクリーンの動画を専用の操作スペースで表示";
 "A full-screen video gets its own Space; the window stays put." = "動画だけをmacOSの新しい操作スペースに表示し、Craのウインドウは元の場所に残します。";
+"Tuck Picture in Picture away at the screen’s edge" = "ピクチャインピクチャを画面の端に隠す";
+"Drag it past the left or right edge. Click the strip to bring it back." = "画面の左端か右端の外へドラッグすると、細い帯を残して隠れます。帯をクリックすると元に戻ります。";
 "Enable Picture in Picture when you leave a video tab" = "動画のタブを離れたらピクチャインピクチャを有効にする";
 "Also when you switch to another space" = "別のスペースに切り替えたときも有効にする";
 
@@ -971,6 +983,10 @@
 "Drag to change the order. The first route that matches is used." = "ドラッグして順番を変更できます。リンクは、条件に合う最初のルートで開きます。";
 "URL" = "URL";
 "Link URL" = "リンクのURL";
+"Link URL %@" = "リンクのURL %@";
+"Add Address" = "アドレスを追加";
+"Remove Address" = "アドレスを削除";
+"Remove Route" = "ルートを削除";
 "Match" = "条件";
 "Is equal to" = "次と一致";
 "Contains" = "次を含む";
@@ -1407,6 +1423,7 @@
 "Create a new space." = "新しいスペースを作成します。";
 "Close the current window." = "現在のウインドウを閉じます。";
 "Close the current tab." = "現在のタブを閉じます。";
+"Close the current tab’s group and every tab in it. Pinned groups stay." = "現在のタブがあるグループと、その中のタブをすべて閉じます。固定したグループは閉じません。";
 "Take a screenshot of the page." = "ページの一部を選んで、スクリーンショットを撮ります。";
 "Compose a ChatGPT message in the Command Bar." = "コマンドバーでChatGPTへのメッセージを書きます。";
 "Print the page." = "ページをプリントします。";
@@ -1458,6 +1475,8 @@
 "Give the current space a new name." = "現在のスペースの名称を変更します。";
 "Pick the profile the space’s sign-ins, cookies and extensions come from." = "スペースのログイン情報、Cookie、拡張機能に使うプロファイルを選びます。";
 "Delete the current space." = "現在のスペースを削除します。";
+"Lock the current space behind Touch ID or your Mac’s password, or unlock it." = "現在のスペースをロックします。ロック中は、Touch IDまたはMacのパスワードで解除します。";
+"Take the lock off the current space." = "現在のスペースのロックを削除します。";
 "Open the Library’s Spaces page: every space side by side, to reorder or edit them." = "ライブラリの“スペース”ページを開きます。すべてのスペースが横に並び、並べ替えや編集ができます。";
 "Pin the tab or unpin it." = "タブを固定するか、固定を解除します。";
 "Switch to the next tab." = "次のタブに切り替えます。";
@@ -2000,6 +2019,8 @@
 "It can:" = "この拡張機能ができること:";
 "Add Extension" = "拡張機能を追加";
 "Extension: %@" = "拡張機能: %@";
+"Add Cra in 1Password to connect its app" = "1PasswordアプリにCraを追加すると、拡張機能と連携できます";
+"Show How" = "手順を表示";
 
 /* Settings ▸ Extensions: live folder plugins */
 "Live folder plugins" = "ライブフォルダーのプラグイン";
@@ -2376,6 +2397,25 @@
 "Profiles make your Spaces truly separate with their own logins, cookies and site data. Spaces with the same Profile share them." = "プロファイルを使うと、ログイン情報、Cookie、サイトデータをスペースごとに完全に分けられます。同じプロファイルのスペースでは、これらが共有されます。";
 "Searches from the command bar in this space go here. Default follows Settings." = "このスペースのコマンドバーで検索するときに使います。“デフォルト”を選ぶと、設定の検索エンジンを使います。";
 "This Space will start fresh in your brand new Profile, signed out of every website." = "このスペースは新しいプロファイルで始まり、すべてのウェブサイトでログアウトした状態になります。";
+
+/* Locking a space. macOS shows “show the tabs…” and “remove the lock…” after “…で次の操作を実行しようとしています:”. */
+"Lock “%@”?" = "“%@”をロックしますか?";
+"Its tabs stay hidden until you use Touch ID or your Mac’s password. This hides them, it doesn’t encrypt them. Pages you visit here still show in History and in suggestions." = "Touch IDまたはMacのパスワードでロックを解除するまで、タブは表示されません。タブを隠すだけで、暗号化はしません。このスペースで開いたページは、履歴や候補には表示されます。";
+"Lock Space" = "スペースをロック";
+"Your Mac has no password." = "このMacにはパスワードが設定されていません。";
+"A locked space opens with Touch ID or your Mac’s password. Set a password in System Settings first." = "ロックしたスペースは、Touch IDまたはMacのパスワードで開きます。先にシステム設定でパスワードを設定してください。";
+"Your Mac can’t ask for your password right now." = "現在、Macのパスワードを確認できません。";
+"A locked space opens with Touch ID or your Mac’s password. Try again later." = "ロックしたスペースは、Touch IDまたはMacのパスワードで開きます。後でもう一度試してください。";
+"show the tabs in “%@”" = "“%@”のタブの表示";
+"remove the lock from “%@”" = "“%@”のロックの削除";
+"“%@” is locked" = "“%@”はロックされています";
+"Unlock “%@”" = "“%@”のロックを解除";
+"Unlock" = "ロックを解除";
+
+/* Restoring the sidebar at launch */
+"Restore your sidebar?" = "サイドバーを復元しますか?";
+"Cra couldn’t read your spaces and tabs. You can restore the previous backup or start fresh. The backup will be kept either way." = "スペースとタブを読み込めませんでした。前回のバックアップから復元するか、新しく始めることができます。どちらを選んでも、バックアップは残ります。";
+"Start Fresh" = "新しく始める";
 
 /* Spaces: moving and editing them */
 "Drag to Reorder Space" = "ドラッグしてスペースを並べ替え";
@@ -2806,6 +2846,11 @@
 "Let a tool on this Mac control Cra?" = "このMacのツールにCraの操作を許可しますか?";
 "It will see and control everything open in Cra, including the sites you’re signed in to. Allow it only if you just started the tool yourself. You can turn this off at chrome://inspect." = "許可すると、ログイン中のサイトも含めて、Craで開いているすべてのものを見たり操作したりできるようになります。自分でこのツールを起動した直後の場合だけ、許可してください。この機能はchrome://inspectでオフにできます。";
 
+/* Chromium draws on the CPU until Cra restarts */
+"Graphics are running slowly." = "グラフィックスの動作が遅くなっています。";
+"Relaunch Cra to fix it." = "解決するには、Craを再起動してください。";
+"Relaunch" = "再起動";
+
 /* Help ▸ Export Diagnostics */
 "Export Diagnostics" = "診断情報を書き出す";
 "Cra's logs, its performance record, the state of the pages on screen and recent crash reports. Site names only: no addresses, history, cookies or passwords." = "Craのログ、パフォーマンスの記録、表示中のページの状態、最近のクラッシュレポートが含まれます。サイトはサイト名だけが記録され、アドレス、履歴、Cookie、パスワードは含まれません。";
@@ -3106,6 +3151,7 @@
 "Minimize" = "最小化";
 "Skip back 15 seconds" = "15秒戻る";
 "Skip ahead 15 seconds" = "15秒進む";
+"Show video" = "動画を表示";
 "File on your device" = "デバイス上のファイル";
 
 /* Protected videos and Safari's engine */
@@ -3208,10 +3254,10 @@
 "Privacy in Cra,\nyou're in control" = "プライバシーは自分で決める";
 "Cra works fully signed out. Your spaces, tabs and archive are plain files on your Mac." = "Craはサインインせずに使えます。スペース、タブ、アーカイブは、普通のファイルとしてこのMacに保存されます。";
 "%@ about what Cra shares and what it never does." = "Craが共有する情報と、決して共有しない情報についての%@";
-"Enable AdAway" = "AdAwayを有効にする";
-"Block ads and trackers with an offline list." = "内蔵のリストで広告とトラッカーをブロックします。";
-"Enable Anudeep’s Blacklist" = "Anudeep’s Blacklistを有効にする";
-"Block additional advertising and tracking servers." = "そのほかの広告サーバーと追跡サーバーもブロックします。";
+"Standard ad blocking" = "標準の広告ブロック";
+"Well-known ads and trackers. Rarely breaks a page." = "よく知られた広告とトラッカーをブロックします。ページに影響が出ることはほとんどありません。";
+"Strict ad blocking" = "強力な広告ブロック";
+"Catches more. A page may break now and then." = "より多くブロックできますが、ページが正しく動かないことがあります。";
 "Help improve Cra by sharing usage stats" = "使用状況を共有してCraの改善に協力";
 "And crash reports. Never the sites you visit." = "クラッシュレポートも共有します。アクセスしたサイトの情報は送信しません。";
 "Keep your favorites handy" = "お気に入りをいつも手元に";
@@ -3392,7 +3438,7 @@
 /* iPhone: Settings ▸ Block Lists */
 "Block Lists" = "ブロックリスト";
 "Add List" = "リストを追加";
-"Add a list to block more, like ads in your country. Cra uses hosts files, domain lists and Adblock Plus lists such as EasyList, with their path and element-hiding rules, where Block Ads is on, and fetches each list again every day. Rules the iPhone’s blocker can’t run, like scriptlets, are left out and counted." = "リストを追加すると、お住まいの国の広告など、さらに多くのものをブロックできます。hostsファイル、ドメインの一覧、EasyListなどのAdblock Plus形式のリスト（パスのルールと、要素を非表示にするルールを含む）を使えます。リストは“広告をブロック”がオンのサイトに適用され、毎日更新されます。スクリプトレットなど、iPhoneのブロック機能で実行できないルールは除外し、その件数を表示します。";
+"Add a list to block more, like ads in your country. Cra uses hosts files, domain lists and Adblock Plus lists such as EasyList, scriptlets included, where Block Ads is on, and fetches each list again every day. Rules Cra can’t use are left out and counted." = "リストを追加すると、お住まいの国の広告など、さらに多くのものをブロックできます。hostsファイル、ドメインの一覧、EasyListなどのAdblock Plus形式のリスト（スクリプトレットを含む）を使えます。リストは“広告をブロック”がオンのサイトに適用され、毎日更新されます。Craで使えないルールは除外し、その件数を表示します。";
 "Add Block List" = "ブロックリストを追加";
 "The address of a hosts file, a list of domains or an Adblock Plus list." = "hostsファイル、ドメインの一覧、またはAdblock Plus形式のリストのアドレスを入力してください。";
 "That isn’t a list address" = "リストのアドレスではありません";
@@ -3444,6 +3490,7 @@
 "Open Link" = "リンクを開く";
 "Open in Background Tab" = "バックグラウンドで開く";
 "Open in Incognito" = "シークレットで開く";
+"Download Linked File" = "リンク先のファイルをダウンロード";
 "Share Link" = "リンクを共有";
 "Favorite in App" = "アプリのお気に入り";
 "Pin to Space:" = "スペースに固定:";
@@ -3455,6 +3502,7 @@
 "Incognito" = "シークレット";
 "Pinned in %@" = "%@に固定済み";
 "Today in %@" = "%@の“今日”";
+"Today tab group" = "今日のタブ";
 "Incognito tab" = "シークレットタブ";
 "New tab" = "新規タブ";
 "Show Bottom Bar" = "下部のバーを表示";
@@ -3571,6 +3619,7 @@
 "Step 2:" = "手順2:";
 "Step 3:" = "手順3:";
 "Tap Edit, find “Cra”, tap {icon}" = "“編集” ▸ “Cra”の{icon}をタップ";
+"Share sheet’s Apps list" = "アプリ";
 "Show share menu" = "共有メニューを表示";
 "Saved" = "保存しました";
 
@@ -3664,6 +3713,7 @@
 "trigger.clearCookies" = "クッキー Cookie削除 リロード";
 "trigger.clearSiteData" = "サイトデータ削除 ウェブサイトデータ クッキー キャッシュ";
 "trigger.clearToday" = "整理 片付け タブを消去 一括アーカイブ";
+"trigger.closeGroup" = "グループ閉じる";
 "trigger.closeLittleWindows" = "ミニウインドウ 小窓 リトルウインドウ リトルウィンドウ";
 "trigger.closeSplitPane" = "分割解除 分割を閉じる 画面分割 スプリット";
 "trigger.closeTab" = "タブ閉じる 閉じる";

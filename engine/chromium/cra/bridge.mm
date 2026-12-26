@@ -44,6 +44,8 @@
 #include <algorithm>
 #include <cstring>
 #include <map>
+#include <numeric>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -389,6 +391,8 @@ NSString* EvaluateResultJSON(bool has_value, const base::Value& value) {
 NSString* g_cache_path = nil;
 NSString* g_log_path = nil;
 NSString* g_locale = nil;
+// The command line Chromium gets, when Cra leaves some of its own out (ChromiumArguments, +setArguments:).
+NSArray<NSString*>* g_arguments = nil;
 // Features Cra turns on for the Mac it runs on (ChromiumStartFeatures, +setEnabledFeatures:).
 NSArray<NSString*>* g_start_features = nil;
 BOOL g_mock_keychain = NO;
@@ -1067,9 +1071,20 @@ void CountChromeWindowsShown() {
   }
 }
 
+// NativeWidgetMacNSWindow's switch for acting as a non-activating panel (Widget::SetActivationIndependence).
+}  // namespace
+
+@protocol CraActivationIndependentWindow
+- (void)setActivationIndependence:(BOOL)independence;
+@end
+
+namespace {
+
 // A Chrome window nobody sees never becomes key or main: keys would go to a window with nothing in it on screen.
 // Nor is it a row of the Window menu, which the Dock icon's menu lists too: it stays ordered in at alpha 0, titled
 // after its active page, and one browser window showed there twice (scenario dock-menu-windows).
+// Activation independence stops Chromium's SetVisibilityState(kShowAndActivateWindow) from calling
+// [NSApp activateIgnoringOtherApps:YES] when a background or windowless page triggers window.open / target=_blank.
 void NeverKeyOrMain(NSWindow* window) {
   if (!window) {
     return;
@@ -1097,6 +1112,10 @@ void NeverKeyOrMain(NSWindow* window) {
   }
   [g_host_windows addObject:window];
   window.excludedFromWindowsMenu = YES;
+  if ([window respondsToSelector:@selector(setActivationIndependence:)]) {
+    [(id<CraActivationIndependentWindow>)window setActivationIndependence:YES];
+    window.canHide = YES;
+  }
 }
 
 void MakeHostWindow(NSWindow* window) {
@@ -1429,6 +1448,28 @@ class PageHost : public TabStripModelObserver {
     return PagesIn(group);
   }
 
+  // Puts the tabs in the order of `ranks` (+orderPages:), with as few moves as it takes, as extensions hear of each. A
+  // group or a split moves as one, to its first page's place; then the tabs inside each group.
+  void OrderPages(const std::map<CraBrowser*, int>& ranks) {
+    TabStripModel* model = browser_->GetTabStripModel();
+    TabGroupModel* groups = model->group_model();
+    std::vector<tab_groups::TabGroupId> group_ids;
+    if (groups) {
+      group_ids = groups->ListTabGroups();
+    }
+    for (const tab_groups::TabGroupId& group : group_ids) {
+      // Chrome's focus mode holds its group in place, and CHECKs that nothing moves it.
+      if (model->IsEphemeralTabGroup(group)) {
+        return;
+      }
+    }
+    ArrangeTabs(ranks, 0, model->count(), std::nullopt);
+    for (const tab_groups::TabGroupId& group : group_ids) {
+      const gfx::Range tabs = groups->GetTabGroup(group)->ListTabs();
+      ArrangeTabs(ranks, static_cast<int>(tabs.start()), static_cast<int>(tabs.end()), group);
+    }
+  }
+
   void OnTabStripModelDestroyed(TabStripModel* model) override;
 
   // A page that was in the window before it became a host: a Cra tab, as an extension's tabs.create page is.
@@ -1463,6 +1504,102 @@ class PageHost : public TabStripModelObserver {
       }
     }
     return indices;
+  }
+
+  // What moves as one in ArrangeTabs: a tab, a split or a group, and where it goes.
+  struct TabUnit {
+    // Tabs an extension pinned are first in a tab strip, then the blank page, then the ranked, then the others.
+    int section;
+    int rank;
+    int length;
+    std::optional<tab_groups::TabGroupId> group;
+    std::optional<split_tabs::SplitTabId> split;
+  };
+
+  // The tabs from `start` up to `end` in order: the whole tab strip's, or with `inside` that group's own.
+  void ArrangeTabs(const std::map<CraBrowser*, int>& ranks,
+                   int start,
+                   int end,
+                   std::optional<tab_groups::TabGroupId> inside) {
+    TabStripModel* model = browser_->GetTabStripModel();
+    std::vector<TabUnit> units;
+    for (int i = start; i < end; ++i) {
+      content::WebContents* page = model->GetWebContentsAt(i);
+      std::optional<tab_groups::TabGroupId> group = inside ? std::nullopt : model->GetTabGroupForTab(i);
+      std::optional<split_tabs::SplitTabId> split = group ? std::nullopt : model->GetTabAtIndex(i)->GetSplit();
+      auto found = ranks.find(BrowserFor(page));
+      const bool ranked = found != ranks.end();
+      const int section = model->IsTabPinned(i) ? 0 : page == placeholder_.get() ? 1 : ranked ? 2 : 3;
+      const int rank = ranked ? found->second : 0;
+      if (!units.empty() && (group || split) && units.back().group == group && units.back().split == split) {
+        TabUnit& unit = units.back();
+        ++unit.length;
+        if (std::pair(section, rank) < std::pair(unit.section, unit.rank)) {
+          unit.section = section;
+          unit.rank = rank;
+        }
+        continue;
+      }
+      units.push_back({section, rank, 1, group, split});
+    }
+
+    // `order`: the units, by where they are now, as they should come.
+    std::vector<size_t> order(units.size());
+    std::iota(order.begin(), order.end(), size_t{0});
+    std::ranges::stable_sort(order, {}, [&units](size_t unit) {
+      return std::pair(units[unit].section, units[unit].rank);
+    });
+    if (std::ranges::is_sorted(order)) {
+      return;
+    }
+    // The longest run of units already in order among themselves stays; each other one moves once.
+    std::vector<size_t> tails;  // places in `order`, the last of the best run of each length
+    std::vector<std::optional<size_t>> before(order.size());
+    for (size_t i = 0; i < order.size(); ++i) {
+      auto tail = std::ranges::lower_bound(tails, order[i], {}, [&order](size_t place) { return order[place]; });
+      if (tail != tails.begin()) {
+        before[i] = *std::prev(tail);
+      }
+      if (tail == tails.end()) {
+        tails.push_back(i);
+      } else {
+        *tail = i;
+      }
+    }
+    std::set<size_t> staying;
+    for (std::optional<size_t> i = tails.back(); i; i = before[*i]) {
+      staying.insert(order[*i]);
+    }
+
+    // `now`: the units as they are, through the moves. A moved unit goes right after the one it follows, so it always
+    // lands between two units, never inside a group or a split.
+    std::vector<size_t> now(units.size());
+    std::iota(now.begin(), now.end(), size_t{0});
+    for (size_t i = 0; i < order.size(); ++i) {
+      const size_t moving = order[i];
+      if (staying.contains(moving)) {
+        continue;
+      }
+      auto place = std::ranges::find(now, moving);
+      const int from = std::accumulate(now.begin(), place, start,
+                                       [&units](int sum, size_t unit) { return sum + units[unit].length; });
+      now.erase(place);
+      auto target = i == 0 ? now.begin() : std::next(std::ranges::find(now, order[i - 1]));
+      const int to = std::accumulate(now.begin(), target, start,
+                                     [&units](int sum, size_t unit) { return sum + units[unit].length; });
+      now.insert(target, moving);
+      if (from == to) {
+        continue;
+      }
+      const TabUnit& unit = units[moving];
+      if (unit.group) {
+        model->MoveGroupTo(*unit.group, to);
+      } else if (unit.split) {
+        model->MoveSplitTo(*unit.split, to, model->IsTabPinned(from), inside);
+      } else {
+        model->MoveWebContentsAt(from, to, /*select_after_move=*/false, inside);
+      }
+    }
   }
 
   void QueueGroup(const tab_groups::TabGroupId& group) {
@@ -2325,15 +2462,6 @@ PageHost* HostFor(Profile* profile) {
   return host;
 }
 
-// NativeWidgetMacNSWindow's switch for acting as a non-activating panel (Widget::SetActivationIndependence).
-}  // namespace
-
-@protocol CraActivationIndependentWindow
-- (void)setActivationIndependence:(BOOL)independence;
-@end
-
-namespace {
-
 // Chromium makes a Picture in Picture window (a video's, or Document PiP's) an ordinary window that
 // joins every desktop Space, so it went missing over another app's full-screen Space (GitHub #206).
 // Only a non-activating panel joins that Space (#186); Arc's PiP is one (an NSPanel, AXSystemDialog).
@@ -2459,6 +2587,9 @@ class StrayWindows : public BrowserCollectionObserver, public TabStripModelObser
       NSWindow* window = browser->GetWindow()->GetNativeWindow().GetNativeNSWindow();
       [g_host_windows removeObject:window];
       window.excludedFromWindowsMenu = NO;
+      if ([window respondsToSelector:@selector(setActivationIndependence:)]) {
+        [(id<CraActivationIndependentWindow>)window setActivationIndependence:NO];
+      }
       window.sharingType = NSWindowSharingReadOnly;
       // Through the widget, not the window: a worker's DevTools (chrome://extensions ▸ Inspect views ▸ service worker)
       // can't dock, so Chrome showed it while it was still made (DevToolsWindow::ScheduleShow), before this, at the
@@ -3057,6 +3188,11 @@ bool LinkOpen(content::WebContents* source,
   }
   // A link or window.open: the page that asked is the origin that started it.
   if (AskAppLink(page, source, gurl, user_gesture, source->GetPrimaryMainFrame()->GetLastCommittedOrigin())) {
+    return true;
+  }
+  // A windowless agent page has no tab host to adopt a pop-up or new tab; drop it here so Chromium neither spins up
+  // a throwaway page for PageHost::Adopt to close nor leaks a new window into StrayWindows.
+  if (page.isAgent && !page.delegate) {
     return true;
   }
   if (!initiator_origin && made.url == gurl) {
@@ -5842,8 +5978,12 @@ class HeldTaskRunner : public base::TaskRunner {
   g_start_features = [features copy];
 }
 
++ (void)setArguments:(NSArray<NSString*>*)arguments {
+  g_arguments = [arguments copy];
+}
+
 + (void)runMessageLoop {
-  NSArray<NSString*>* given = NSProcessInfo.processInfo.arguments;
+  NSArray<NSString*>* given = g_arguments ?: NSProcessInfo.processInfo.arguments;
   std::vector<std::string> args;
   // Feature lists given on the command line (scripts/perf/bench.sh's BENCH_ARGS) join Cra's: Chromium reads
   // one --enable-features and one --disable-features, and a feature in both stays enabled.
@@ -5858,8 +5998,15 @@ class HeldTaskRunner : public base::TaskRunner {
     }
     return true;
   };
+  // From "--" on, Chromium takes nothing as a switch: that part goes last, after Cra's own switches, or it would open
+  // another folder than Cra's (--user-data-dir below) with none of them in effect.
+  std::vector<std::string> afterSwitches;
   for (NSString* arg in given) {
     std::string a = UTF8(arg);
+    if (!afterSwitches.empty() || base::TrimWhitespaceASCII(a, base::TRIM_ALL) == "--") {
+      afterSwitches.push_back(a);
+      continue;
+    }
     if (takeList(a, "--enable-features=", &givenEnabled) || takeList(a, "--disable-features=", &givenDisabled)) {
       continue;
     }
@@ -5944,6 +6091,7 @@ class HeldTaskRunner : public base::TaskRunner {
     }
   }
   args.push_back("--disable-features=" + disabled);
+  args.insert(args.end(), afterSwitches.begin(), afterSwitches.end());
   std::vector<const char*> argv;
   for (const std::string& arg : args) {
     argv.push_back(arg.c_str());
@@ -6215,6 +6363,20 @@ class HeldTaskRunner : public base::TaskRunner {
     }
   }
   return nil;
+}
++ (void)orderPages:(NSArray<CraBrowser*>*)pages {
+  if (g_quitting) {
+    return;
+  }
+  std::map<CraBrowser*, int> ranks;
+  for (CraBrowser* page in pages) {
+    ranks.emplace(page, static_cast<int>(ranks.size()));
+  }
+  for (PageHost* host : AllHosts()) {
+    if (host->browser() && !IsClosing(host->browser())) {
+      host->OrderPages(ranks);
+    }
+  }
 }
 + (void)setPageWindowStartHandler:(NSRect (^)(NSSize))handler {
   g_page_window_start = [handler copy];

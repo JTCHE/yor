@@ -438,7 +438,7 @@ final class SpaceCreationView: NSView, NSTextFieldDelegate, NSPopoverDelegate {
         case .image(let d):
             face = "image"
             // In black like the symbol, when the space will draw it in the theme's ink.
-            image = NSImage(data: d).map { SpaceIconImage.tintsByDefault(d) ? SpaceIconImage.inked($0, .black) : $0 }
+            image = NSImage(data: d).map { SpaceIconImage.isOneColour(d) ? SpaceIconImage.inked($0, .black) : $0 }
         case .none:
             face = "empty"
             image = nil
@@ -543,7 +543,7 @@ final class SpaceCreationIconButton: NSView {
         case .image(let d):
             // A template, tinted as the symbols are, when the space will draw it in the theme's ink.
             symbol.image = NSImage(data: d)
-            symbol.image?.isTemplate = SpaceIconImage.tintsByDefault(d)
+            symbol.image?.isTemplate = SpaceIconImage.isOneColour(d)
             symbol.isHidden = false
         case .none: break
         }

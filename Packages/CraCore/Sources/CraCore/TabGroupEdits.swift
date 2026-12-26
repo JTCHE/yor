@@ -31,9 +31,10 @@ public enum TabGroupEdits {
 
     /// The commands only cards offer: Settings ▸ Shortcuts and the command bar list them, and their keys run them, while
     /// cards are on. New Group with Tab has no key of its own: Dia's ⌃⌘N is Arc's Blank Window in Cra, so a person gives it
-    /// one in Settings. New Tab in Group (Dia's ⌥⌘T, which no other command of Cra's has) is offered with cards off too, so
-    /// a new tab opens in the open tab's folder, a pinned one included, without ⌥⇧-clicking a link.
-    public static let cardsActions: Set<String> = ["newGroupWithTab"]
+    /// one in Settings. Neither has Close Group, a command Arc and Dia don't have. New Tab in Group (Dia's ⌥⌘T, which no
+    /// other command of Cra's has) is offered with cards off too, so a new tab opens in the open tab's folder, a pinned one
+    /// included, without ⌥⇧-clicking a link.
+    public static let cardsActions: Set<String> = ["newGroupWithTab", "closeGroup"]
 
     /// Whether the command `id` is offered: every command but those of cards, and those while cards are on.
     public static func offers(action id: String, cards: Bool) -> Bool { cards || !cardsActions.contains(id) }
@@ -400,10 +401,10 @@ public enum TabGroupEdits {
     }
 
     /// Duplicate on `group`: a copy of the group and of everything in it, in order, each made at `now`. A tab's copy is a
-    /// new tab on the same page, with the tab's name and site icon, read and never visited, as Duplicate leaves a tab's
-    /// copy, and back to `opener` when it closes; a split's copy holds a copy of each pane, in the split's orientation and
-    /// sizes; a group's copy has the group's name, icon and color, an icon picked with Change Icon… as a picture of its own
-    /// (`icons`), so a later pick on one group leaves the other's. Every group's copy is one a person made, so it stays
+    /// new tab on the same page, with the tab's name, site icon and container, read and never visited, as Duplicate leaves
+    /// a tab's copy, and back to `opener` when it closes; a split's copy holds a copy of each pane, in the split's
+    /// orientation, sizes and stacks; a group's copy has the group's name, icon and color, an icon picked with Change Icon…
+    /// as a picture of its own (`icons`), so a later pick on one group leaves the other's. Every group's copy is one a person made, so it stays
     /// until removed: a ⌘-click group's copy does not go at one tab, and a Tidy Tabs group's copy is a plain group, which
     /// Tidy never takes for its own. A live folder fills itself from its service, and is left out. Nil for anything but a
     /// group. The copy stops 64 levels down, as each walk of the sidebar does.
@@ -418,6 +419,7 @@ public enum TabGroupEdits {
                 c = .tab(t.url, title: t.savedTitle, parent: parent)
                 var data = TabData(url: t.url, title: t.savedTitle)
                 data.faviconKey = t.faviconKey
+                data.containerID = t.containerID
                 data.activeTabBeforeCreationID = opener
                 c.data = .tab(data)
             case .split:
@@ -453,6 +455,14 @@ public enum TabGroupEdits {
                 d.emoji = s.emoji
                 d.symbol = s.symbol
                 d.grid = s.grid
+                d.stacks = s.stacks.map { st in
+                    let pruned = st.pruned(to: original.children.filter { copies[$0] != nil })
+                    return SplitStacks(
+                        lines: pruned.lines.map { $0.compactMap { copies[$0] } },
+                        lineFactors: pruned.lineFactors,
+                        paneFactors: Dictionary(uniqueKeysWithValues: pruned.paneFactors.compactMap { k, v in copies[k].map { ($0, v) } })
+                    )
+                }
                 d.widthFactors = Dictionary(uniqueKeysWithValues: s.widthFactors.compactMap { k, v in copies[k].map { ($0, v) } })
                 d.focusTabID = s.focusTabID.flatMap { copies[$0] } ?? c.children.first
                 c.data = .split(d)
@@ -475,6 +485,15 @@ public enum TabGroupEdits {
             around = outer
         }
         return around.isFolder && !around.isLiveFolder ? around.id : nil
+    }
+
+    /// The group File ▸ Close Group closes, for the open `tab`: the innermost one around it (`group`), a split's group for a
+    /// pane, where that group's menu ends in Close (`closesWhole`). None in a pinned group, whose menu ends in Delete, and
+    /// none with cards off, where a folder's menu has Delete Folder.
+    public static func groupToClose(with tab: UUID, cards: Bool, item: (UUID) -> SidebarItem?) -> UUID? {
+        guard let group = group(of: tab, item: item).flatMap(item), case .today? = section(of: group, item: item),
+              closesWhole(belowLine: true, cards: cards) else { return nil }
+        return group.id
     }
 
     /// The submenu of a tab's menu that lists the folders of its space (discussion #987; Arc's tab menu has none): Move to

@@ -95,7 +95,6 @@ package.targets = [
     .target(name: "AppKit", path: "desktop/stand-ins/AppKit"),
     .target(name: "SwiftUI", path: "desktop/stand-ins/SwiftUI"),
     .target(name: "CraEngine", path: "desktop/stand-ins/CraEngine"),
-    .target(name: "Compression", path: "desktop/stand-ins/Compression"),
     .target(name: "CryptoKit", path: "desktop/stand-ins/CryptoKit"),
     .target(name: "IOKit", path: "desktop/stand-ins/IOKit"),
     // scripts/fetch-sqlite.sh. Hidden: Chromium has its own.
@@ -108,7 +107,7 @@ package.targets = [
     .executableTarget(name: "YorPluginHost", dependencies: ["PluginEngine"], path: "desktop/plugin-host"),
     // Checks an update before it is installed (docs/desktop-updates.md).
     .target(name: "Signature", path: "desktop/signature", exclude: ["tweetnacl.inc"], cSettings: [.unsafeFlags(["-fvisibility=hidden", "-w"])]),
-    .target(name: "CraShell", dependencies: [.product(name: "CraCore", package: "CraCore"), "AppKit", "SwiftUI", "CraEngine", "Compression", "CryptoKit", "IOKit", "SQLite3", "PluginEngine", "Signature"], path: ".",
+    .target(name: "CraShell", dependencies: [.product(name: "CraCore", package: "CraCore"), "AppKit", "SwiftUI", "CraEngine", .product(name: "Compression", package: "CraCore"), "CryptoKit", "IOKit", "SQLite3", "PluginEngine", "Signature"], path: ".",
             exclude: ["Packages", "engine", "docs", "iOS", "resources", "scripts", "Tests", "brand", "boosts", "desktop/ui", "desktop/stand-ins", "desktop/plugin-engine", "desktop/plugin-host", "desktop/signature", "vendor"],
             sources: sharedHere.map { "Sources/Cra/\($0).swift" } + ["desktop/shell"]),
 ]

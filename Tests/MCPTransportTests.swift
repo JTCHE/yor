@@ -30,7 +30,19 @@ enum MCPTransportTests {
         // `Cra --cli`, on a socket of the test's own (mcp_cli_test.py). The installed `cra` script puts --cli first.
         let words = CommandLine.arguments.dropFirst().drop { $0 == "--cli" }
         if words.count >= 2, words.first == "--cli-at" {
-            MCPConnection.command(Array(words.dropFirst(2)), path: words.dropFirst().first!)
+            let openLog = ProcessInfo.processInfo.environment["CRA_TEST_OPEN_LOG"]
+            let opener: (([URL]) -> (error: String?, exit: MCPCommandLine.Exit))? = openLog.map { logPath in
+                { urls in
+                    let payload = urls.map(\.absoluteString).joined(separator: "\n") + "\n"
+                    do {
+                        try Data(payload.utf8).write(to: URL(fileURLWithPath: logPath))
+                        return (nil, .ok)
+                    } catch {
+                        return ("failed to write open log: \(error.localizedDescription)", .failed)
+                    }
+                }
+            }
+            MCPConnection.command(Array(words.dropFirst(2)), path: words.dropFirst().first!, openURLs: opener)
         }
         _ = try MCPConnection.address("/tmp/mcp-test.sock")
         do {
@@ -102,14 +114,108 @@ enum MCPTransportTests {
         precondition(MCPConnection.formattedTimeout(0.25) == "0.25")
         print("MCP transport: fragmentation, batching, Unicode, limits and EOF passed")
         try fullServerSaysWhy()
+        try fullServerWaitsForTheFirstMessage()
         bridgeWithoutStderr()
         try doctorPreflightChecks()
+        readStdinChecks()
+        try serverVersionChecks()
         try MainActor.assumeIsolated {
+            channelIdleConnectionTests()
             try channelTimeoutResilienceTests()
             try channelTimeoutCancelRaceTests()
             try channelOverloadAndCancelExemptionTests()
             try channelDuplicateIDAndInactiveTimeoutTests()
+            channelCancelledThenTimedOutTests()
+            channelFloodWithoutReadingTests()
+            channelParsedRequestsWaitWhilePausedTests(halfClose: true)
+            channelParsedRequestsWaitWhilePausedTests(halfClose: false)
+            channelLargeRepliesToSlowReaderTests()
+            channelFullCloseWhilePausedTests()
+            try bridgeKeepsMovingWhilePausedTests()
         }
+    }
+
+    /// Bounded fd stdin reader: empty, fragmented short reads, exact limit, limit+1 cap, invalid UTF-8, and read errors.
+    static func readStdinChecks() {
+        func withPipe(_ writeBody: @escaping (Int32) -> Void, readLimit: Int) -> MCPCommandLine.StdinInput {
+            var fds: [Int32] = [-1, -1]
+            precondition(pipe(&fds) == 0)
+            let readFD = fds[0], writeFD = fds[1]
+            let writer = DispatchSemaphore(value: 0)
+            DispatchQueue.global().async {
+                writeBody(writeFD)
+                close(writeFD)
+                writer.signal()
+            }
+            let result = MCPConnection.readStdin(fd: readFD, limit: readLimit)
+            close(readFD)
+            writer.wait()
+            return result
+        }
+
+        precondition(withPipe({ _ in }, readLimit: 16) == .empty)
+        precondition(withPipe({ fd in _ = MCPConnection.write(Data([0xFF, 0xFE]), to: fd) }, readLimit: 16) == .invalidUTF8)
+        let multiChunk = String(repeating: "x", count: 100_000)
+        precondition(withPipe({ fd in
+            _ = MCPConnection.write(Data(multiChunk.utf8), to: fd)
+        }, readLimit: 100_000) == .text(multiChunk))
+        precondition(withPipe({ fd in
+            _ = MCPConnection.write(Data(repeating: 0x61, count: 16), to: fd)
+        }, readLimit: 16) == .text(String(repeating: "a", count: 16)))
+        precondition(withPipe({ fd in
+            _ = MCPConnection.write(Data(repeating: 0x61, count: 17), to: fd)
+        }, readLimit: 16) == .tooLarge)
+        precondition(withPipe({ fd in
+            _ = MCPConnection.write(Data(repeating: 0xFF, count: 17), to: fd)
+        }, readLimit: 16) == .tooLarge)
+        precondition(withPipe({ fd in
+            _ = MCPConnection.write(Data([0x61]), to: fd)
+        }, readLimit: 0) == .tooLarge)
+        precondition(MCPConnection.readStdin(fd: -1, limit: 16) == .readError(EBADF))
+        print("MCP stdin reader: empty, short reads, exact limit, limit+1 cap, invalid UTF-8 and EBADF passed")
+    }
+
+    static func serverVersionChecks() throws {
+        let root = URL(fileURLWithPath: "/tmp").appendingPathComponent("cra-server-version-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        func makeBundle(_ name: String, shortVersion: Any?) throws -> Bundle {
+            let app = root.appendingPathComponent("\(name).app")
+            let contents = app.appendingPathComponent("Contents")
+            try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
+            var info: [String: Any] = [
+                "CFBundleIdentifier": "dk.kildahl.cra.test.\(name)",
+                "CFBundleName": "Cra",
+                "CFBundlePackageType": "APPL",
+                "CFBundleInfoDictionaryVersion": "6.0",
+            ]
+            if let shortVersion {
+                info["CFBundleShortVersionString"] = shortVersion
+            }
+            let data = try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+            try data.write(to: contents.appendingPathComponent("Info.plist"))
+            guard let bundle = Bundle(url: app) else {
+                fatalError("Could not open fixture bundle \(app.path)")
+            }
+            return bundle
+        }
+
+        let cases: [(String, Any?, String)] = [
+            ("valid", "2.3.4", "2.3.4"),
+            ("trimmed", "  2.3.4 \n", "2.3.4"),
+            ("missing", nil, "unknown"),
+            ("empty", "", "unknown"),
+            ("whitespace", "   \t\n", "unknown"),
+            ("template", "__VERSION__", "unknown"),
+            ("number", 123, "unknown"),
+        ]
+        for (name, raw, expected) in cases {
+            let bundle = try makeBundle(name, shortVersion: raw)
+            let got = MCPConnection.serverVersion(in: bundle)
+            precondition(got == expected, "bundle \(name): expected \(expected), got \(got)")
+        }
+        print("MCP serverVersion: valid, trimmed, missing, empty, whitespace, template and non-string plist checks passed")
     }
 
     // promise: crash-mcp-bridge-closed-stderr
@@ -133,6 +239,28 @@ enum MCPTransportTests {
         let signal = status & 0x7f, code = (status >> 8) & 0xff
         precondition(signal == 0 && code == 1, "a bridge without stderr exits 1, not on signal \(signal) (code \(code))")
         print("MCP bridge without stderr: Cra unavailable exits 1, no crash")
+    }
+
+    /// Cra makes each connection non-blocking before it looks for room (MCPServer.acceptClient). Past the limit it then
+    /// read nothing unless the agent's first message was already there: the error came without the request's id, and the
+    /// bridge answered the request a second time (Tests/mcp_integration.py's 33rd client, 25 Dec 2026).
+    static func fullServerWaitsForTheFirstMessage() throws {
+        var pair: [Int32] = [-1, -1]
+        precondition(socketpair(AF_UNIX, SOCK_STREAM, 0, &pair) == 0)
+        let agent = pair[1]
+        defer { close(agent) }
+        var one: Int32 = 1
+        setsockopt(agent, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
+        var patience = timeval(tv_sec: 10, tv_usec: 0)
+        setsockopt(agent, SOL_SOCKET, SO_RCVTIMEO, &patience, socklen_t(MemoryLayout<timeval>.size))
+        _ = fcntl(pair[0], F_SETFL, fcntl(pair[0], F_GETFL) | O_NONBLOCK)
+        precondition(!MCPConnection.admit(pair[0], open: MCPProtocol.clientLimit))
+        usleep(300_000)
+        _ = MCPConnection.write(Data((#"{"jsonrpc":"2.0","id":7,"method":"initialize","params":{}}"# + "\n").utf8), to: agent)
+        let line = MCPConnection.Reader().next(agent) ?? Data()
+        let reply = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any]
+        precondition(reply?["id"] as? Int == 7, "a full Cra reads the first message before it answers: \(String(decoding: line, as: UTF8.self))")
+        print("MCP full server: waits for a first message that comes a moment later, and answers it by its id")
     }
 
     // promise: #459
@@ -403,6 +531,48 @@ enum MCPTransportTests {
     }
 
     @MainActor
+    static func channelIdleConnectionTests() {
+        let harness = SocketHarness()
+        var now = Date(timeIntervalSince1970: 0)
+        var disconnected = false
+        var finish: ((Data?) -> Void)?
+        let dispatcher = MCPChannelDispatcher(isActive: { true }) { _, parsed, _, done in
+            if (parsed as? [String: Any])?["method"] as? String == "ping" {
+                done(jsonOK(id: 2, value: true))
+            } else {
+                finish = done
+            }
+        }
+        let channel = MCPClientChannel(fd: harness.serverFD, now: { now }) { channel, line, parsed in
+            dispatcher.dispatch(channel: channel, line: line, parsed: parsed)
+        } onDisconnected: { disconnected = true }
+        channel.start()
+        now.addTimeInterval(900)
+        precondition(channel.quietSince == Date(timeIntervalSince1970: 0), "quiet since it connected")
+        channel.askToRelease()
+        harness.pump { harness.received.count == 1 }
+        precondition(harness.takeReceived().first?["method"] as? String == "notifications/cra/idle")
+        precondition(channel.quietSince == now, "one that stays is asked again only after others")
+
+        // A request raced the notice: the agent is busy until its answer, and quiet from there, even if pings keep coming.
+        now.addTimeInterval(10)
+        harness.send(["jsonrpc": "2.0", "id": 1, "method": "tools/call"])
+        harness.pump { finish != nil }
+        precondition(channel.quietSince == nil, "at work")
+        now.addTimeInterval(900)
+        finish?(nil)
+        let answered = now
+        precondition(channel.quietSince == answered)
+        now.addTimeInterval(899)
+        harness.send(["jsonrpc": "2.0", "id": 2, "method": "ping"])
+        harness.pump { harness.received.count == 1 }
+        precondition(harness.takeReceived().first?["id"] as? Int == 2)
+        precondition(channel.quietSince == answered, "a ping is no work")
+        harness.closeWrite()
+        harness.pump { disconnected }
+    }
+
+    @MainActor
     static func channelTimeoutResilienceTests() throws {
         let harness = SocketHarness()
         var pending: [String: (reply: MCPReply, finish: (Data?) -> Void)] = [:]
@@ -430,17 +600,20 @@ enum MCPTransportTests {
         }
         channel.start()
 
-        harness.send(["jsonrpc": "2.0", "id": 1, "method": "ping"])
+        harness.send(["jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": ["name": "tabs_list"]])
         harness.send(["jsonrpc": "2.0", "id": 2, "method": "ping"])
         harness.pump { pending.count == 2 && timeouts.count == 2 }
         precondition(channel.inFlight == 2)
 
-        // Fire request 1's timeout: client gets -32002 with id 1 and socket remains open.
+        // Fire request 1's timeout: client gets a timed_out tool error with id 1 and socket remains open.
         timeouts[0]()
         harness.pump { harness.received.count == 1 }
         let timeoutMsg = harness.takeReceived()[0]
         precondition(timeoutMsg["id"] as? Int == 1)
-        precondition((timeoutMsg["error"] as? [String: Any])?["code"] as? Int == MCPProtocol.requestTimeoutCode)
+        let timeoutResult = timeoutMsg["result"] as? [String: Any]
+        precondition(timeoutResult?["isError"] as? Bool == true, "\(timeoutMsg)")
+        let timeoutError = (timeoutResult?["structuredContent"] as? [String: Any])?["error"] as? [String: Any]
+        precondition(timeoutError?["code"] as? String == "timed_out", "\(timeoutMsg)")
         precondition(MCPConnection.peerIsOpen(harness.clientFD))
         precondition(channel.inFlight == 1)
 
@@ -472,7 +645,7 @@ enum MCPTransportTests {
         harness.closeWrite()
         harness.pump { disconnected }
         precondition(channel.inFlight == 0)
-        print("MCP channel timeout resilience: -32002 keeps socket open, ignores late reply, frees ID, drains on EOF")
+        print("MCP channel timeout resilience: a timed-out call keeps socket open, ignores late reply, frees ID, drains on EOF")
     }
 
     @MainActor
@@ -533,7 +706,7 @@ enum MCPTransportTests {
 
         harness.closeWrite()
         harness.pump { disconnected }
-        print("MCP channel timeout+cancel race: -32002 wins reply slot before onCancel cleanup runs")
+        print("MCP channel timeout+cancel race: the timeout wins reply slot before onCancel cleanup runs")
     }
 
     @MainActor
@@ -568,16 +741,17 @@ enum MCPTransportTests {
         harness.pump { pending.count == MCPProtocol.inFlightLimit }
         precondition(channel.inFlight == MCPProtocol.inFlightLimit)
 
-        // Overload: id 33 -> -32003, non-cancel notification -> dropped, malformed JSON -> -32003 with id null.
+        // Overload: id 33 -> -32003, non-cancel notification -> dropped, response -> dropped, malformed JSON -> -32700 with id null.
         harness.send(["jsonrpc": "2.0", "id": 33, "method": "ping"])
         harness.send(["jsonrpc": "2.0", "method": "notifications/initialized"])
+        harness.send(["jsonrpc": "2.0", "id": 90, "result": [:] as [String: Any]])
         harness.sendRaw("{not-valid-json")
         harness.pump { harness.received.count == 2 }
         let overloaded = harness.takeReceived()
         precondition(overloaded[0]["id"] as? Int == 33)
         precondition((overloaded[0]["error"] as? [String: Any])?["code"] as? Int == MCPProtocol.overloadCode)
         precondition(overloaded[1]["id"] is NSNull)
-        precondition((overloaded[1]["error"] as? [String: Any])?["code"] as? Int == MCPProtocol.overloadCode)
+        precondition((overloaded[1]["error"] as? [String: Any])?["code"] as? Int == -32700, "\(overloaded)")
         precondition(MCPConnection.peerIsOpen(harness.clientFD))
         precondition(channel.inFlight == MCPProtocol.inFlightLimit)
 
@@ -604,7 +778,7 @@ enum MCPTransportTests {
 
         harness.closeWrite()
         harness.pump { disconnected }
-        print("MCP channel overload & cancel exemption: 32 limit returns -32003, drops notifications, exempts cancel")
+        print("MCP channel overload & cancel exemption: 32 limit returns -32003, drops notifications and responses, exempts cancel")
     }
 
     @MainActor
@@ -644,7 +818,7 @@ enum MCPTransportTests {
         precondition(MCPConnection.peerIsOpen(harness.clientFD))
         precondition(channel.inFlight == 1)
 
-        // Timeout after server becomes inactive releases slot cleanly without writing -32002.
+        // Timeout after server becomes inactive releases slot cleanly without writing a timeout.
         active = false
         timeouts[0]()
         harness.pump { channel.inFlight == 0 }
@@ -654,5 +828,308 @@ enum MCPTransportTests {
         harness.closeWrite()
         harness.pump { disconnected }
         print("MCP channel duplicate ID & inactive timeout: -32600 keeps socket open; inactive timeout writes nothing")
+    }
+
+    // MARK: - Cancelled requests that time out, and clients that don't read
+
+    /// Turns the main run loop without reading from the client's end, unlike SocketHarness.pump.
+    @MainActor
+    private static func turn(until condition: () -> Bool, maxTurns: Int = 5000, _ what: String) {
+        for _ in 0..<maxTurns {
+            if condition() { return }
+            CFRunLoopRunInMode(.defaultMode, 0.001, true)
+        }
+        precondition(condition(), "Timed out: \(what)")
+    }
+
+    /// Writes what the socket takes without waiting, and says how much that was.
+    private static func writeSome(_ data: Data, from offset: Int, to fd: Int32) -> Int {
+        var at = offset
+        data.withUnsafeBytes { bytes in
+            while at < bytes.count {
+                let n = Darwin.write(fd, bytes.baseAddress!.advanced(by: at), bytes.count - at)
+                if n < 0 && errno == EINTR { continue }
+                guard n > 0 else { return }
+                at += n
+            }
+        }
+        return at - offset
+    }
+
+    /// Writes `data` and never reads, until Cra has taken all of it or nothing more for 50 turns. Returns the bytes written.
+    @MainActor
+    private static func flood(_ data: Data, to fd: Int32) -> Int {
+        var written = 0, idle = 0
+        while written < data.count, idle < 50 {
+            let n = writeSome(data, from: written, to: fd)
+            written += n
+            idle = n > 0 ? 0 : idle + 1
+            CFRunLoopRunInMode(.defaultMode, 0.001, true)
+        }
+        return written
+    }
+
+    private static func pings(_ ids: Range<Int>, padding: Int = 0) -> Data {
+        let pad = String(repeating: "p", count: padding)
+        return Data(ids.map { #"{"id":\#($0),"jsonrpc":"2.0","method":"ping","params":{"pad":"\#(pad)"}}"# + "\n" }.joined().utf8)
+    }
+
+    private static func filled(id: Int, bytes: Int) -> Data {
+        jsonOK(id: id, value: ["fill": String(repeating: "f", count: bytes)])
+    }
+
+    /// A cancelled request gets no response, also when its work never ends and it times out.
+    // promise: #2715
+    @MainActor
+    static func channelCancelledThenTimedOutTests() {
+        let harness = SocketHarness()
+        var pending: [Int: (reply: MCPReply, finish: (Data?) -> Void)] = [:]
+        var timeouts: [() -> Void] = []
+        var cancelCalls = 0
+        var disconnected = false
+        let dispatcher = MCPChannelDispatcher(isActive: { true }, scheduleTimeout: { _, action in
+            timeouts.append(action)
+            return {}
+        }) { _, parsed, reply, finish in
+            pending[(parsed as! [String: Any])["id"] as! Int] = (reply, finish)
+            reply.setOnCancel { cancelCalls += 1 }
+        }
+        let channel = MCPClientChannel(fd: harness.serverFD) { channel, line, parsed in
+            dispatcher.dispatch(channel: channel, line: line, parsed: parsed)
+        } onCancel: { dispatcher.cancel(key: $0) } onDisconnected: { disconnected = true }
+        channel.start()
+
+        harness.send(["jsonrpc": "2.0", "id": 1, "method": "ping"])
+        harness.send(["jsonrpc": "2.0", "id": 2, "method": "ping"])
+        harness.send(["jsonrpc": "2.0", "method": "notifications/cancelled", "params": ["requestId": 1]])
+        harness.pump { timeouts.count == 2 && cancelCalls == 1 }
+        // Until it ends or times out, cancelled work holds its slot.
+        precondition(channel.inFlight == 2)
+
+        let late = pending[1]!
+        timeouts[0]()
+        precondition(channel.inFlight == 1, "the timeout releases exactly one slot")
+        precondition(dispatcher.state.requests["n:1"] == nil && dispatcher.state.requests["n:2"] != nil)
+        // The next reply on the wire is request 2's, so nothing was written for 1.
+        late.finish(jsonOK(id: 1, value: ["late": true]))
+        timeouts[0]()
+        pending[2]!.finish(jsonOK(id: 2, value: [:]))
+        harness.pump { !harness.received.isEmpty }
+        let replies = harness.takeReceived()
+        precondition(replies.count == 1 && replies[0]["id"] as? Int == 2, "a cancelled request gets no timeout reply: \(replies)")
+        precondition(channel.inFlight == 0 && cancelCalls == 1)
+
+        harness.send(["jsonrpc": "2.0", "id": 1, "method": "ping"])
+        harness.pump { timeouts.count == 3 }
+        pending[1]!.finish(jsonOK(id: 1, value: ["reused": true]))
+        harness.pump { !harness.received.isEmpty }
+        precondition((harness.takeReceived()[0]["result"] as? [String: Any])?["reused"] as? Bool == true)
+
+        harness.closeWrite()
+        harness.pump { disconnected }
+        print("MCP channel cancel then timeout: no reply, one slot released, id reusable")
+    }
+
+    /// 32 requests that never finish, then thousands more: each is refused, and the client reads none of it.
+    // promise: #2715
+    @MainActor
+    static func channelFloodWithoutReadingTests() {
+        let harness = SocketHarness()
+        var disconnected = false
+        var handled = 0
+        let channel = MCPClientChannel(fd: harness.serverFD) { _, _, _ in handled += 1 } onDisconnected: { disconnected = true }
+        channel.start()
+
+        let limit = MCPProtocol.inFlightLimit, total = 16_000
+        let requests = pings(0..<total)
+        var written = flood(requests, to: harness.clientFD)
+        // Past the mark only the refusal that crossed it is added.
+        precondition(channel.queuedBytes <= MCPWriteBacklog.pauseAbove + 1024, "queued \(channel.queuedBytes) bytes for a client that never reads")
+        precondition(channel.queuedBytes > MCPWriteBacklog.pauseAbove, "the flood is long enough to pause reading")
+        precondition(written < requests.count, "Cra stops reading from it")
+        precondition(!disconnected && handled == limit)
+
+        // It starts to read, and goes on writing the rest: every request is refused once, in order.
+        harness.pump(until: {
+            written += writeSome(requests, from: written, to: harness.clientFD)
+            return harness.received.count >= total - limit
+        }, maxTurns: 20_000)
+        precondition(harness.takeReceived().map { $0["id"] as? Int } == (limit..<total).map { $0 })
+        precondition(channel.queuedBytes == 0 && handled == limit && !disconnected)
+
+        for _ in 0..<limit { channel.completeRequest(nil) }
+        harness.closeWrite()
+        harness.pump { disconnected }
+        print("MCP channel flood: a client that never reads is paused, not buffered; reading again gets every reply in order")
+    }
+
+    /// All the requests arrive in one read, so those after the pause are already parsed. With `halfClose` the client closes
+    /// its write side too; without it nothing is left in the socket to bring Cra back to them.
+    // promise: #2715
+    @MainActor
+    static func channelParsedRequestsWaitWhilePausedTests(halfClose: Bool) {
+        let harness = SocketHarness()
+        var disconnected = false
+        var handled = 0
+        let total = 60
+        let channel = MCPClientChannel(fd: harness.serverFD) { channel, _, parsed in
+            handled += 1
+            channel.completeRequest(filled(id: (parsed as! [String: Any])["id"] as! Int, bytes: 65_536))
+        } onDisconnected: { disconnected = true }
+        // Written before the channel starts: under the socket's buffer and one read.
+        let requests = pings(0..<total)
+        precondition(requests.count < 8192 && writeSome(requests, from: 0, to: harness.clientFD) == requests.count)
+        if halfClose { harness.closeWrite() }
+        channel.start()
+        turn(until: { handled > 0 }, "the first request")
+        for _ in 0..<50 { CFRunLoopRunInMode(.defaultMode, 0.001, true) }
+        precondition(handled < total, "requests parsed after the pause wait: \(handled) of \(total) were handled")
+        precondition(channel.queuedBytes <= MCPWriteBacklog.pauseAbove + 66_000)
+        precondition(!disconnected)
+
+        harness.pump { harness.received.count == total }
+        precondition(harness.takeReceived().map { $0["id"] as? Int } == (0..<total).map { $0 })
+        if !halfClose { harness.closeWrite() }
+        harness.pump { disconnected }
+        precondition(handled == total)
+        print("MCP channel paused\(halfClose ? " and half-closed" : ""): requests already parsed wait, then are answered in order")
+    }
+
+    /// Several replies close to the limit, due at once, for a client that reads slowly: none is lost and it stays connected.
+    // promise: #2715
+    @MainActor
+    static func channelLargeRepliesToSlowReaderTests() {
+        let harness = SocketHarness()
+        var disconnected = false
+        var waiting: [Int] = []
+        let channel = MCPClientChannel(fd: harness.serverFD) { _, _, parsed in
+            waiting.append((parsed as! [String: Any])["id"] as! Int)
+        } onDisconnected: { disconnected = true }
+        channel.start()
+        let count = 6, size = MCPProtocol.messageLimit - 1024
+        harness.sendRaw(String(decoding: pings(0..<count).dropLast(), as: UTF8.self))
+        turn(until: { waiting.count == count }, "the requests")
+        for id in waiting { channel.completeRequest(filled(id: id, bytes: size)) }
+        precondition(channel.queuedBytes > (count - 1) * size, "a healthy client can be several MB behind")
+        // Sent while it is behind: handled once it has caught up.
+        harness.sendRaw(String(decoding: pings(count..<count + 1).dropLast(), as: UTF8.self))
+        for _ in 0..<50 { CFRunLoopRunInMode(.defaultMode, 0.001, true) }
+        precondition(waiting.count == count, "no new request is taken while the client is behind")
+
+        var lines = MCPLines(), ids: [Int] = []
+        var buffer = [UInt8](repeating: 0, count: 32_768)
+        turn(until: {
+            let n = Darwin.read(harness.clientFD, &buffer, buffer.count)
+            for case .line(let line) in n > 0 ? lines.feed(Data(buffer.prefix(n))) : [] {
+                let reply = try! JSONSerialization.jsonObject(with: line) as! [String: Any]
+                precondition(((reply["result"] as! [String: Any])["fill"] as! String).utf8.count == size)
+                ids.append(reply["id"] as! Int)
+            }
+            return ids.count == count
+        }, maxTurns: 50_000, "all the large replies")
+        precondition(ids == Array(0..<count) && !disconnected)
+
+        turn(until: { waiting.count == count + 1 }, "the request sent while it was behind")
+        channel.completeRequest(filled(id: count, bytes: 1))
+        harness.pump { harness.received.count == 1 }
+        precondition(harness.takeReceived()[0]["id"] as? Int == count)
+        harness.closeWrite()
+        harness.pump { disconnected }
+        print("MCP channel slow reader: \(count) replies near 1 MB all arrive on one open connection")
+    }
+
+    /// The client goes away for good while Cra isn't reading from it, with a request still running.
+    // promise: #2715
+    @MainActor
+    static func channelFullCloseWhilePausedTests() {
+        var fds: [Int32] = [-1, -1]
+        precondition(socketpair(AF_UNIX, SOCK_STREAM, 0, &fds) == 0)
+        for fd in fds {
+            _ = fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK)
+            var one: Int32 = 1
+            setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout.size(ofValue: one)))
+        }
+        let client = fds[0], server = fds[1]
+        var handled = 0, ends = 0, disconnects = 0
+        let channel = MCPClientChannel(fd: server) { channel, _, parsed in
+            handled += 1
+            let id = (parsed as! [String: Any])["id"] as! Int
+            if id > 0 { channel.completeRequest(filled(id: id, bytes: 65_536)) }
+        } onEOF: { ends += 1 } onDisconnected: { disconnects += 1 }
+        channel.start()
+        let requests = pings(0..<4000)
+        precondition(flood(requests, to: client) < requests.count, "Cra stops reading from it")
+        let before = handled
+
+        close(client)
+        turn(until: { ends == 1 }, "the closed peer is noticed while reading is paused")
+        precondition(channel.queuedBytes == 0 && disconnects == 0 && channel.inFlight == 1)
+        channel.completeRequest(filled(id: 0, bytes: 1))
+        turn(until: { fcntl(server, F_GETFD) < 0 }, "the socket is closed")
+        precondition(ends == 1 && disconnects == 1 && handled == before, "nothing more runs for a client that is gone")
+        print("MCP channel full close while paused: noticed, queue dropped, socket closed once")
+    }
+
+    /// The stdio bridge carries the two directions on threads of their own, so Cra not reading can't stop the agent from
+    /// getting the replies that let Cra read again.
+    // promise: #2715
+    @MainActor
+    static func bridgeKeepsMovingWhilePausedTests() throws {
+        let folder = URL(fileURLWithPath: "/tmp").appendingPathComponent("cra-paused-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let path = folder.appendingPathComponent("mcp.sock").path
+        let endpoint = try MCPListener(path: path)
+        let listener = try endpoint.bind()
+        defer { close(listener); endpoint.stop() }
+        _ = fcntl(listener, F_SETFL, fcntl(listener, F_GETFL) & ~O_NONBLOCK)
+
+        let bridge = Process()
+        bridge.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
+        bridge.arguments = ["--mcp", path]
+        let input = Pipe(), output = Pipe()
+        bridge.standardInput = input; bridge.standardOutput = output; bridge.standardError = FileHandle.nullDevice
+        try bridge.run()
+        let peer = accept(listener, nil, nil)
+        precondition(peer >= 0)
+        _ = fcntl(peer, F_SETFL, fcntl(peer, F_GETFL) | O_NONBLOCK)
+        var one: Int32 = 1
+        setsockopt(peer, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout.size(ofValue: one)))
+        var handled = 0, disconnected = false
+        let channel = MCPClientChannel(fd: peer) { channel, _, parsed in
+            handled += 1
+            channel.completeRequest(filled(id: (parsed as! [String: Any])["id"] as! Int, bytes: 16_384))
+        } onDisconnected: { disconnected = true }
+        channel.start()
+
+        // More than every buffer between the agent and Cra holds, so the bridge itself ends up blocked writing.
+        let total = 400
+        let requests = pings(0..<total, padding: 4096)
+        let agent = input.fileHandleForWriting.fileDescriptor
+        _ = fcntl(agent, F_SETFL, fcntl(agent, F_GETFL) | O_NONBLOCK)
+        var written = flood(requests, to: agent)
+        precondition(written < requests.count && channel.queuedBytes > MCPWriteBacklog.pauseAbove, "the bridge is blocked on a paused Cra")
+
+        let replies = output.fileHandleForReading.fileDescriptor
+        _ = fcntl(replies, F_SETFL, fcntl(replies, F_GETFL) | O_NONBLOCK)
+        var lines = MCPLines(), ids: [Int?] = []
+        var buffer = [UInt8](repeating: 0, count: 65_536)
+        turn(until: {
+            written += writeSome(requests, from: written, to: agent)
+            while true {
+                let n = Darwin.read(replies, &buffer, buffer.count)
+                guard n > 0 else { break }
+                for case .line(let line) in lines.feed(Data(buffer.prefix(n))) {
+                    ids.append((try? JSONSerialization.jsonObject(with: line) as? [String: Any])?["id"] as? Int)
+                }
+            }
+            return ids.count >= total
+        }, maxTurns: 20_000, "every reply through the bridge")
+        precondition(ids == (0..<total).map { $0 } && handled == total)
+        try input.fileHandleForWriting.close()
+        turn(until: { disconnected }, "the bridge leaves")
+        bridge.waitUntilExit()
+        precondition(bridge.terminationStatus == 0)
+        print("MCP bridge with Cra paused: both directions keep moving, \(total) replies in order")
     }
 }

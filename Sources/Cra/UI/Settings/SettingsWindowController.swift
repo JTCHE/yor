@@ -101,6 +101,8 @@ final class SettingsNavigation {
     // Search (Discussion #1089, not in Arc): the field takes the tabs' place and the results the pane's.
     var searching = false
     var query = ""
+    /// The search button's frame in window coordinates (top-left origin), for the #2522 scenario readout.
+    @ObservationIgnored var searchButtonFrame = CGRect.zero
     /// The result ↓ ↑ moved to, which Return picks.
     var selection = 0
     /// The row a picked result went to: its pane scrolls to it and lights it for a moment.
@@ -196,6 +198,8 @@ final class SettingsWindowController: NSWindowController {
     var debugPane: String { nav.place.name }
     /// cra://debug?settingsPageDrawn=: whether the window holds a page, which it doesn't once closed.
     var debugDrawsPage: Bool { nav.drawsPage }
+    /// cra://debug?settingsFocus=: the search button's frame in window coordinates (top-left origin).
+    var debugSearchButtonFrame: CGRect { nav.searchButtonFrame }
 
     /// `cra://debug?settingsSearch=<query>[&pick=<n>]` (#1089): the query typed into the search, what it found,
     /// and with `pick` the nth result picked, as a click on it does.
@@ -297,10 +301,13 @@ final class SettingsWindow: NSWindow {
     }
 
     /// It is resizable only to be dragged taller: the green button stays off, each time it is shown, and Window ▸ Zoom
-    /// and a double-click on the title bar leave it alone.
+    /// and a double-click on the title bar leave it alone. Opening clears AppKit's automatic key-view selection under
+    /// Keyboard navigation (the top-right search button, #2522); Tab still moves through Settings' controls.
     override func makeKeyAndOrderFront(_ sender: Any?) {
+        let wasVisible = isVisible
         super.makeKeyAndOrderFront(sender)
         standardWindowButton(.zoomButton)?.isEnabled = false
+        if !wasVisible { makeFirstResponder(nil) }
     }
     override func zoom(_ sender: Any?) {}
     override func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
@@ -373,18 +380,21 @@ struct SettingsRoot: View {
         }
         // Search (#1089, Cra's own, Victor's pick of three on 2 Dec): a magnifier at the title bar's right end, and
         // ⌘F, put the field in the tabs' place; again, or Esc, puts the tabs back. "/" opens it too (SettingsWindow).
+        // Inset from the top and right edges with a rounded shape so macOS's focus ring fits inside the title bar (#2522).
         .overlay(alignment: .topTrailing) {
             Button { nav.searching ? nav.endSearch() : nav.startSearch() } label: {
                 Image(systemName: "magnifyingglass").font(.system(size: 13, weight: .medium))
                     .foregroundStyle(nav.searching ? Color.settingsAccent : Color.secondary)
-                    .frame(width: 28, height: 28)
-                    .contentShape(Rectangle())
+                    .frame(width: SettingsWindowFrame.searchButtonSize, height: SettingsWindowFrame.searchButtonSize)
+                    .contentShape(RoundedRectangle(cornerRadius: SettingsWindowFrame.searchButtonCorner, style: .continuous))
             }
             .buttonStyle(.plain)
             .keyboardShortcut("f", modifiers: .command)
             .help(L10n.tr("Search Settings (⌘F)"))
             .accessibilityLabel(L10n.tr("Search Settings"))
-            .padding(.trailing, 8)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { nav.searchButtonFrame = $0 }
+            .padding(.top, SettingsWindowFrame.searchButtonTop)
+            .padding(.trailing, SettingsWindowFrame.searchButtonTrailing)
         }
         .ignoresSafeArea(.container, edges: .top)
         .sheet(isPresented: $nav.quickActions) { QuickActionsView().environment(store) }
@@ -452,18 +462,11 @@ private struct SettingsPageButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 6) {
-                Text(page.title).font(.system(size: 13))
-                    .foregroundStyle(selected ? Color.primary : Color.secondary)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(.tertiary)
-            }
-            .padding(.horizontal, 10)
-            .frame(height: 30)
-            .background(RoundedRectangle(cornerRadius: SettingsMetrics.tabCorner, style: .continuous)
-                .fill(Color.primary.opacity(selected ? 0.08 : hovered ? 0.04 : 0)))
-            .contentShape(Rectangle())
+            SettingsPageLabel(title: page.title, selected: selected)
+                .frame(height: 30)
+                .background(RoundedRectangle(cornerRadius: SettingsMetrics.tabCorner, style: .continuous)
+                    .fill(Color.primary.opacity(selected ? 0.08 : hovered ? 0.04 : 0)))
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
@@ -667,10 +670,10 @@ private struct SettingsSearchRow: View {
                     .foregroundStyle(Color.settingsAccent)
                     .frame(width: 22, height: 18)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(L10n.lookup(entry.title)).font(.system(size: 13))
+                    Text(SettingsSearch.localized(entry.title)).font(.system(size: 13))
                     Text(place).font(.system(size: 11)).foregroundStyle(.secondary)
                     if !entry.detail.isEmpty {
-                        Text(L10n.lookup(entry.detail)).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(2)
+                        Text(SettingsSearch.localized(entry.detail)).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(2)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

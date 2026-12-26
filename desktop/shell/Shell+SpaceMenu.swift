@@ -71,7 +71,7 @@ extension Shell {
             guard store.orderedSpaces.count > 1 else { return false }
             delete(space: space)
         case .defaultContainer: return setDefaultContainer(target, of: space)
-        case .changeIcon, .setProfile, .searchEngine, .liveFolders: return false
+        case .changeIcon, .setProfile, .searchEngine, .liveFolders, .lock, .lockNow, .unlock, .removeLock: return false
         }
         return true
     }

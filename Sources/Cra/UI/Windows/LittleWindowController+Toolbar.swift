@@ -267,6 +267,16 @@ extension LittleWindowController {
     /// cra://debug?littleCard=<step>: `go:<typed>` is Return on what was typed in the card's bar,
     /// `close` is Esc (#337).
     func debugCardStep(_ step: String) {
+        // Step the bar's own clock so a key can land halfway through a bounce on any machine.
+        if isCard, step.hasPrefix("bounce:"), let time = Double(step.dropFirst(7)), time.isFinite, let layer = commandHost?.layer {
+            layer.speed = 0
+            layer.timeOffset = time
+            return
+        }
+        if step == "scale", let scale = commandHost?.layer?.presentation()?.transform.m11 {
+            CraLog.note(String(format: "little card scope=%d scale=%.3f", commandBar.scope == nil ? 0 : 1, scale))
+            return
+        }
         if step == "close" { commandBar.close(); return }
         if step.hasPrefix("go:") { handleCommit(nil, typed: String(step.dropFirst(3)), mode: .newTab) }
     }
@@ -274,7 +284,7 @@ extension LittleWindowController {
     /// Arc's Little Arc grows out of the pointer: at its final frame from the start, drawn scaled by the window server
     /// from 17 % on a spring (CraCore LittleWindowGrowth), no fade.
     func show() {
-        guard let window else { return }
+        guard let window, !hiddenWithSpace else { return }
         browsersBehind.putBack(clickedIfKey: false)
         if isCard {
             // Arc's card is on screen at its size from its first frame (98 % of it, settling within
@@ -323,10 +333,10 @@ extension LittleWindowController {
         commandBar.attached = false
         commandBar.panelWidth = isCard ? window.frame.width - 2 * LittleMetrics.edgeInset
             : min(LittleMetrics.commandBarWidth, window.frame.width - 40)
-        // Little Arc's palette is dark whatever macOS uses, the card's bar with it.
-        commandPanel.appearance = isCard ? NSAppearance(named: .darkAqua) : nil
-        commandHost.applyBeforeShowing()
+        // Install the card and its appearance before the first draw.
+        commandPanel.appearance = isCard ? window.appearance : nil
         positionCommandPanel()
+        commandHost.applyBeforeShowing()
         if commandPanel.parent == nil { window.addChildWindow(commandPanel, ordered: .above) }
         commandBarOpenedAt = Date()
         commandPanel.makeKeyAndOrderFront(nil)
@@ -449,7 +459,11 @@ extension LittleWindowController {
             return w === self.window?.drawnIn || w === self.popup || self.peekWindows.contains { $0 === w }
         }, finish: { [weak self] holder in
             guard let self, self.commandBar.isOpen, !self.commandPanel.isKeyWindow else { return }
-            guard CommandBarClosing.closesBar(lostKeysTo: holder) else { self.commandBarWaitsForCra(); return }
+            guard CommandBarClosing.closesBar(lostKeysTo: holder) else {
+                // Another app's panel hands the keys back itself as it goes (#2793); until then the bar is as it was.
+                if holder != .otherAppsPanel { self.commandBarWaitsForCra() }
+                return
+            }
             self.commandBarLostKeysTo = holder
             self.commandBar.close()
         })
@@ -485,8 +499,11 @@ extension LittleWindowController {
             store.selectTab(id)
             app.main.showWindow(nil)
         case .archived(let id):
+            // Air Traffic Control names the place, as in the browser window's bar (#2320).
+            let route = app.routeArchived(id)
+            if route.opened { return }
             app.useNormalWindow()
-            store.restoreArchived(id)
+            store.restoreArchived(id, into: route.space)
             app.main.showWindow(nil)
         case .navigate:
             let address = TypedURL.navigation(typed: typed, rowURL: s.url, rowIsForTyped: typed == query,
@@ -527,7 +544,8 @@ extension LittleWindowController {
             return window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? "dark" : "light"
         }
         let strip = (shell.toolbarHost as? LittleToolbarView)?.debugReadout ?? ""
-        return "find=\(appearance(finder.panel)) frame=\(appearance(window)) \(strip)"
+        let card = isCard ? " panel=\(appearance(commandPanel)) bar=\(commandHost.debugPanel) row=\(commandHost.debugRowFill)" : ""
+        return "find=\(appearance(finder.panel)) frame=\(appearance(window)) \(strip)\(card)"
     }
     func debugClickBack() -> Bool { (shell.toolbarHost as? LittleToolbarView)?.debugClickBack() ?? false }
 

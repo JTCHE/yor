@@ -87,7 +87,8 @@ podman run --rm --init --network none --userns=keep-id --security-opt label=disa
   "${c[@]}" -Ivendor/quickjs/include -Idesktop/plugin-engine/include desktop/plugin-engine/cra_plugin_engine.c -o $out/PluginEngine.obj
   "${c[@]}" -Idesktop/plugin-engine/include desktop/plugin-engine/cra_plugin_apart.c -o $out/PluginApart.obj
   "${c[@]}" -Idesktop/signature/include desktop/signature/cra_signature.c -o $out/Signature.obj
-  for each in SwiftUI AppKit CraEngine Compression CryptoKit IOKit; do module $each desktop/stand-ins/$each/*.swift; done
+  module Compression Packages/CraCore/Sources/Compression/*.swift
+  for each in SwiftUI AppKit CraEngine CryptoKit IOKit; do module $each desktop/stand-ins/$each/*.swift; done
   mapfile -t core < <(find Packages/CraCore/Sources/CraCore -name "*.swift" | sort)
   module CraCore "${core[@]}"
   # Package.swift has the list of the shared files; BundleDirectory is WindowsBundleDirectory.swift here.

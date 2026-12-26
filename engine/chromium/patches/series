@@ -14,6 +14,7 @@ safe-browsing-launch-update.patch
 settings-no-on-startup.patch
 settings-like-arc.patch
 settings-cra-owns.patch
+cra-page-logo.patch
 speech-on-device.patch
 webauthn-keychain-access-group.patch
 extension-install-ui-null-tab.patch
@@ -136,3 +137,4 @@ cra-hidden-compositor-cap.patch
 cra-prune-component-updater.patch
 cra-no-persistent-histograms.patch
 cra-native-scripts.patch
+cra-tab-indexes-extensions.patch

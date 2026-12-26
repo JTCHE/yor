@@ -39,6 +39,7 @@ suite "Page recovery and sleep probe" node --test Tests/PageRecoveryTests.js
 suite "Engine security check" python3 Tests/test_engine_security.py
 suite "Web features map" python3 -I scripts/web-features.py
 suite "Settings search index (#1089)" python3 -I scripts/settings-index.py --check
+suite "Settings search index parser (#1089)" python3 Tests/test_settings_index.py
 suite "Translations: stale keys, placeholders, shipped list (#240)" python3 -I scripts/l10n.py check
 suite "Translation checker (#240)" python3 Tests/test_l10n.py
 suite "Web features check" python3 Tests/test_web_features.py
@@ -111,6 +112,8 @@ if [ "${1:-}" != core ]; then
   suite "Easel canvas" scripts/test-easel-canvas.sh
   suite "Extension state" scripts/test-extension-state.sh
   suite "Extension store migration" scripts/test-extension-store-migration.sh
+  suite "Native messaging hosts" scripts/test-native-messaging-hosts.sh
+  suite "SafeStorage migration" scripts/test-safe-storage.sh
   suite "Store and importers" scripts/test-store.sh
   suite "Site icons" scripts/test-site-icons.sh
   suite "Tidy Downloads lifecycle" scripts/test-tidy-downloads.sh
@@ -149,6 +152,7 @@ if [ "${1:-}" != core ]; then
   suite "Resize handle cursor (#994)" scripts/test-resize-handle-cursor.sh
   suite "Sidebar blur layer (#2459)" scripts/test-behind-window-capture.sh
   suite "Theme noise" scripts/test-theme-noise.sh
+  suite "Drawn window shadow" scripts/test-drawn-window-shadow.sh
   suite "Chromium window corners" scripts/test-chromium-window-corners.sh
   suite "Tooltip cover (#770)" scripts/test-tooltip-cover.sh
   suite "Picture in Picture corners" scripts/test-pip-corners.sh
@@ -158,10 +162,14 @@ if [ "${1:-}" != core ]; then
   suite "Key bindings" scripts/test-key-bindings.sh
   suite "Perf recorder" scripts/test-perf.sh
   suite "MCP transport" scripts/test-mcp-transport.sh
+  suite "MCP input cleanup" scripts/test-mcp-input.sh
+  suite "MCP transfers" scripts/test-mcp-transfers.sh
   suite "MCP peer" scripts/test-mcp-peer.sh
   suite "MCP bridge in an agent's sandbox (crash-mcp-bridge-sandboxed-launch)" scripts/test-mcp-bridge-launch.sh
   suite "MCP agent row" scripts/test-mcp-agent-row.sh
+  suite "MCP agent installer" scripts/test-mcp-agent-installer.sh
   suite "MCP REPL host" scripts/test-mcp-repl-host.sh
+  suite "MCP handoff service" scripts/test-mcp-handoff.sh
   suite "Agent cursor leaves with its tab (#2213)" scripts/test-agent-cursor.sh
   suite "Release download" python3 Tests/test_release_download.py
   suite "Sponsors" python3 Tests/test_sponsors.py

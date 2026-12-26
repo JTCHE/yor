@@ -330,6 +330,8 @@ extension AppDelegate {
         // updaterRelaunch=<button>: Install and Relaunch clicked in the updater window and <button> of its
         // question clicked, see SoftwareUpdater.debugRelaunchClick (X, 17 Nov 2026).
         if let button = dict["updaterRelaunch"] { SoftwareUpdater.shared.debugRelaunchClick(answer: button); return true }
+        // updaterPlace=<label>&step=…: where the updater window opens and stays, see SoftwareUpdater.debugPlace (#2749).
+        if let label = dict["updaterPlace"] { SoftwareUpdater.shared.debugPlace(dict["step"] ?? "read", label: label); return true }
         // updaterOffer=<label>&phase=offer|checking: the updater window's size in that state (#1890).
         if let label = dict["updaterOffer"] {
             SoftwareUpdater.shared.debugUpdaterWindow(label: label, offer: dict["phase"] != "checking"); return true
@@ -771,6 +773,12 @@ extension AppDelegate {
             // skip=<seconds> and seek=<seconds>: the island's skip buttons and progress bar (Discussion #761).
             if op == "skip", let s = dict["seconds"].flatMap(Double.init), let id = np.entries.last?.id { main.browsers.performNowPlaying(id, .skip(s)) }
             if op == "seek", let s = dict["seconds"].flatMap(Double.init), let id = np.entries.last?.id { main.browsers.performNowPlaying(id, .seek(s)) }
+            if store.settings.nowPlayingStyle == .arc, store.settings.nowPlayingArtworkGradient {
+                let artwork = np.compactArtwork
+                let images = artwork.urls.values.filter { NowPlayingArtwork.shared.picture($0)?.image != nil }.count
+                let clocks = np.entries.filter { $0.mediaReadAt != 0 }.count
+                CraLog.note("compact artwork\(label) requested=\(artwork.visible.count) images=\(images) clocks=\(clocks)")
+            }
             // What the island read: "Cra nowPlaying[<label>] media <host> title="…" artist="…" pos=… dur=… art=<WxH|loading|failed|none>".
             for e in np.entries where store.settings.nowPlayingStyle == .island {
                 let host = CraLog.host(main.browsers.runtime(for: e.id)?.browser.currentURL ?? "")
@@ -826,6 +834,12 @@ extension AppDelegate {
         // pasteboard=<label>: "pasteboard <label>: <text>", what the CRA_TEST_PASTEBOARD board holds (#1758).
         if let label = dict["pasteboard"], ProcessInfo.processInfo.environment["CRA_TEST_PASTEBOARD"] != nil {
             CraLog.note("pasteboard \(label): \(Self.pasteboard.string(forType: .string) ?? "nothing")")
+            return true
+        }
+        // pasteboardURL=<label>: "pasteboard url <label>: <url>|none", what an app that takes only links would paste.
+        if let label = dict["pasteboardURL"], ProcessInfo.processInfo.environment["CRA_TEST_PASTEBOARD"] != nil {
+            let url = (Self.pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL])?.first
+            CraLog.note("pasteboard url \(label): \(url?.absoluteString ?? "none")")
             return true
         }
         // pasteboardImage=<label>: "pasteboard image <label>: <w>x<h>" for an image on the CRA_TEST_PASTEBOARD board,
@@ -1247,6 +1261,29 @@ extension AppDelegate {
             CraLog.note("drag over \(label): \(place)")
             return true
         }
+        // springRest=<label>&drag=<id>|file=<path>&path=<row id>:<f>,…[&drop=1|blink]: a sidebar row or a file rests on
+        // each row of the shown list until it springs open, and is let go outside the list, on the last row (drop=1) or on
+        // the last row while it blinks (drop=blink; SidebarSpring): "spring rest <label>: opens <title>, stays <title>
+        // open=<folders of the path still open>|none", or "no row". SpaceListView.debugSpringRest has the other words.
+        if let label = dict["springRest"] {
+            let path = (dict["path"] ?? "").split(separator: ",").compactMap { step -> (row: UUID, f: CGFloat)? in
+                let parts = step.split(separator: ":")
+                guard parts.count == 2, let row = UUID(uuidString: String(parts[0])), let f = Double(parts[1]) else { return nil }
+                return (row, CGFloat(f))
+            }
+            let drag = dict["drag"].flatMap(UUID.init(uuidString:)), file = dict["file"]
+            let release: SpaceListView.SpringRelease = switch dict["drop"] {
+            case "1": .onLast
+            case "blink": .whileItBlinks
+            default: .outside
+            }
+            let ui = main.sidebarUI
+            Task { @MainActor in
+                let rest = await SpaceListView.debugSpringRest(drag, file: file, path: path, release: release, ui: ui)
+                CraLog.note("spring rest \(label): \(rest ?? "no row")")
+            }
+            return true
+        }
         if let label = dict["dragItem"] {
             CraLog.note("drag item \(label): \(SpaceListView.debugDragItem(ui: main.sidebarUI))")
             return true
@@ -1637,6 +1674,12 @@ extension AppDelegate {
             let marked = all.compactMap { a in shared.conflict(of: a.id, shortcuts: a.shortcuts).map { "\(a.id):\($0.shortcut.display):\($0.name)" } }
             CraLog.note("shortcuts pane \(label): width=\(Int(ShortcutsDetailProbe.pane)) face=\(ShortcutsDetailProbe.facePlays) " +
                         "recording=\(ShortcutRecorder.current?.recording?.action ?? "-") drawn=\(ShortcutsDetailProbe.chips["captureFullPage"] ?? "-") marked=\(marked.isEmpty ? "-" : marked.joined(separator: ","))")
+            return true
+        }
+        // shortcutNames=<label>: Settings ▸ Shortcuts' list width, whether any command's name was drawn, and those cut off (#2871).
+        if let label = dict["shortcutNames"] {
+            let cut = ShortcutsDetailProbe.cutNames
+            CraLog.note("shortcut names \(label): list=\(Int(ShortcutsDetailProbe.list)) drawn=\(ShortcutsDetailProbe.names.isEmpty ? "none" : "some") cut=\(cut.isEmpty ? "-" : cut.joined(separator: ","))")
             return true
         }
         // shortcutRings=<label>: how many rings have left the chip that records now, 0 with none recording (#2156).

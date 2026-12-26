@@ -91,6 +91,8 @@
 #                               only moves there (#2594)
 #   space previous              a real ⌃← through the window server (scripts/hid-key/key.m), as a swipe does: from the copy's
 #                               full-screen Space to the desktop beside it; needs a screen (requires screen) (#1275)
+#   space slow-swipe            a real slow three-finger swipe up to half way into Mission Control, and back down, with the
+#                               copy in front (requires screen) (#2810)
 #   app previous                a real ⌘⇥ the same way, back to the app before the one in front: the copy, after `cover`
 #                               took the front from it (requires screen) (#1280)
 #   window next                 a real ⌘` the same way, with the copy in front: AppKit moves the keyboard to its next
@@ -100,6 +102,14 @@
 #   app dock                    a click on the copy's Dock icon: the Dock's item for it pressed through Accessibility
 #                               (scripts/front-app/dock.m), so the Dock and AppKit take their own reopen path, which
 #                               cra://debug?reopen=1 skips (requires screen) (#2069)
+#   stripes                     sharp stripes right behind the copy's browser window and 60 pt past it, another app's window
+#                               (scripts/live-blur/live-blur.swift), for expect-live-blur (requires screen)
+#   expect-live-blur <label>    a second of the display recorded: the stripes don't show through the sidebar's empty lower
+#                               part, and do beside the window. A screenshot has the blur even where the display lost it
+#   app panel [close]           another app's floating panel (scripts/front-app/panel.m) takes the keyboard while the copy
+#                               stays the active app, as a clipboard history or a launcher opened by its hotkey does; fails
+#                               unless it has the keyboard. `close` takes it away again, and fails when the copy had already
+#                               taken the keyboard back from it (requires screen) (#2793)
 #   click toolbar-empty double  a real double click the same way on the focused page's toolbar where no button is (#685)
 #   click page-top double       the same 5 pt into the focused page's top (#685)
 #   click page-top move         the pointer only moves there: off the sidebar wherever the hand left it, for a scenario
@@ -109,6 +119,8 @@
 #   click dev-extensions <row>  click a row of the developer bar's Extensions menu: add, manage, an extension's id, or
 #                               pin:<id> (#2375)
 #   click toolbar-button <key>  click the focused toolbar button, or append move to hover it (#1295)
+#   click window-frame strip|top|right|bottom   a real click the same way on the browser window's own frame: the strip above
+#                               its card, its very top edge, or the margin right of or under the card (#2848)
 #   click content-empty         a real click the same way on the middle of the content area beside the sidebar, which
 #                               shows nothing when the space has no tab open (#2278)
 #   click elsewhere-page        a real click the same way on the middle of the page a window shows dimmed because another
@@ -132,6 +144,7 @@
 #   drag row <id> <target> [dy]  a real drag the same way of that item's sidebar row onto the middle of <target>'s row, dy
 #                               points lower (negative: higher), held there and let go, as a hand drags a row (#831)
 #   drag little-edge <dx>       a real drag the same way of the newest Little Window's right edge, dx points sideways (#1698)
+#   drag window-edge <dx>       the same on the browser window's right edge (#2747)
 #   drag link <fx,fy> <url> [front|behind]  a real drag of a link from another app (a small window of
 #                               scripts/hid-click/link-drag.m that comes to the front first) onto the window, let go at
 #                               fractions fx,fy of its frame; with front or behind, a problem unless Cra then is (#1332)
@@ -147,12 +160,18 @@
 #                               framework's versioned folder has lost its ICU data, as when Cra.app is replaced under
 #                               a helper that is starting (crash-helper-app-replaced); fails unless it exits in 10 s
 #                               without a signal. The scenario runs its own copy of the app, as replace-app does
+#   second-launch <address>     starts Cra's binary again on the scenario's own data folder with <address>, as `open -n --args`
+#                               and a launcher do; fails unless that one ends by itself within 15 s, without an error
 #   app-framework-gone          starts a second Cra from the scenario's copy (a data folder of its own) while the
 #                               engine's versioned folder has lost its ICU data, as when Cra.app is replaced under a Cra
 #                               that is starting (crash-app-replaced-at-launch), and puts the file back 3 s later; fails
 #                               unless that Cra ends without a signal and a new one from the same bundle reads commands.
 #                               The scenario runs its own copy of the app, as replace-app does
-#   debug-tool <label> [hold|worker]  a developer's tool connects to Chromium's remote debugging server, as Playwright does, and
+#   headless-external-launch    starts Cra without CRA_DATA_DIR, only --headless=new --no-first-run
+#                               --remote-debugging-port=0 --user-data-dir=<dir>, as Playwright/Puppeteer do (#2658);
+#                               checks <dir>/DevToolsActivePort and <dir>/Default sit directly in <dir>, Cra isolates
+#                               its own files in <dir>/.cra, CDP target creation/activation works, and Browser.close exits 0
+#   debug-tool <label> [hold|worker|targets|targets-close]  a developer's tool connects to Chromium's remote debugging server, as Playwright does, and
 #                               logs "debug tool <label>: connected Chrome/…", "refused 403" or "no server"; with hold it
 #                               stays until Cra ends the connection (scripts/scenario-debug-tool.py) (#2427); with worker
 #                               it attaches to the page's shared worker, and again once that worker has ended
@@ -706,6 +725,8 @@ cleanup() {
   # Waited for, so bash reaps them quietly: unwaited, its "Terminated: 15" line came after the scenario's result.
   [ -n "${COVER:-}" ] && { kill "$COVER"; wait "$COVER"; } 2>/dev/null
   [ -n "${BYSTANDER:-}" ] && { kill "$BYSTANDER"; wait "$BYSTANDER"; } 2>/dev/null
+  [ -n "${PANEL:-}" ] && { kill "$PANEL"; wait "$PANEL"; } 2>/dev/null
+  [ -n "${STRIPES:-}" ] && { kill "$STRIPES"; wait "$STRIPES"; } 2>/dev/null
   kill "$SERVER" "$STALLER" "$TRICKLER" "$WS_SERVER" 2>/dev/null
   cp "$DATA"/cra*.log "$OUT/" 2>/dev/null
   [ -f "$OUT/app/Cra.app/Contents/Info.plist" ] && chmod 644 "$OUT/app/Cra.app/Contents/Info.plist"
@@ -919,6 +940,26 @@ while IFS= read -r raw || [ -n "$raw" ]; do
           problem "no cover window: $(cat "$OUT/cover.log")"
         fi
       fi ;;
+    stripes|expect-live-blur)
+      grep -q '^requires screen' "$FILE" || { problem "$1: needs a scenario that requires the screen"; continue; }
+      helper live-blur live-blur-build.log "$ROOT/scripts/live-blur/live-blur.swift" xcrun swiftc -O -framework AppKit -framework AVFoundation
+      [ -x "$OUT/live-blur" ] || { problem "the live-blur helper did not build (live-blur-build.log)"; continue; }
+      if [ "$1" = stripes ]; then
+        # Again after another app was in front: its windows can lie over the first ones.
+        [ -n "${STRIPES:-}" ] && { kill "$STRIPES"; wait "$STRIPES"; } 2>/dev/null
+        : >"$OUT/stripes.log"
+        "$OUT/live-blur" stripes "$PID" >"$OUT/stripes.log" 2>&1 & STRIPES=$!
+        for _ in $(seq 1 50); do [ -s "$OUT/stripes.log" ] && break; sleep 0.1; done
+        grep -q '^stripes behind' "$OUT/stripes.log" || problem "no stripes: $(cat "$OUT/stripes.log")"
+        continue
+      fi
+      out=$("$OUT/live-blur" read "$PID" "$OUT/live-blur-${2:-}.mov")
+      echo "  ${2:-} $out"
+      # Lost, the stripes read about 32 under a white space at 82 %, and 0 with the blur; beside the window about 160.
+      if ! [[ "$out" =~ stripes=([0-9]+)\.[0-9]+\ beside=([0-9]+)\. ]]; then problem "live blur ${2:-}: $out"
+      elif [ "${BASH_REMATCH[2]}" -lt 80 ]; then problem "live blur ${2:-}: the stripes beside the window weren't recorded ($out)"
+      elif [ "${BASH_REMATCH[1]}" -ge 5 ]; then problem "live blur ${2:-}: the window behind shows sharp through the sidebar ($out)"
+      fi ;;
     bystander)
       helper cover cover-build.log "$ROOT/scripts/cover-window/cover.m" clang -fobjc-arc -framework AppKit
       if [ ! -x "$OUT/cover" ]; then problem "the cover window did not build (cover-build.log)"
@@ -932,8 +973,25 @@ while IFS= read -r raw || [ -n "$raw" ]; do
         fi
       fi ;;
     app)
-      [ "${2:-}" = front ] || [ "${2:-}" = previous ] || [ "${2:-}" = dock ] || { problem "app: unknown move ${2:-}"; continue; }
+      [ "${2:-}" = front ] || [ "${2:-}" = previous ] || [ "${2:-}" = dock ] || [ "${2:-}" = panel ] || { problem "app: unknown move ${2:-}"; continue; }
       grep -q '^requires screen' "$FILE" || { problem "app: needs a scenario that requires the screen"; continue; }
+      if [ "$2" = panel ] && [ "${3:-}" = close ]; then
+        [ -n "${PANEL:-}" ] || { problem "app panel close: no panel"; continue; }
+        kill "$PANEL"; wait "$PANEL" 2>/dev/null; PANEL=""
+        echo "  $(grep '^panel: closed' "$OUT/panel.log")"
+        grep -q '^panel: closed with the keys$' "$OUT/panel.log" || problem "app panel close: the panel had lost the keyboard"
+        continue
+      fi
+      if [ "$2" = panel ]; then
+        # app panel (#2793): another app's panel takes the keyboard, and the copy stays the active app.
+        helper panel panel-build.log "$ROOT/scripts/front-app/panel.m" clang -fobjc-arc -framework AppKit
+        [ -x "$OUT/panel" ] || { problem "the panel helper did not build (panel-build.log)"; continue; }
+        "$OUT/panel" "$PID" >"$OUT/panel.log" 2>&1 & PANEL=$!
+        for _ in $(seq 1 25); do grep -q '^panel: has the keys' "$OUT/panel.log" && break; sleep 0.2; done
+        echo "  $(head -1 "$OUT/panel.log")"
+        grep -q '^panel: has the keys, cra in front$' "$OUT/panel.log" || problem "app panel: no panel with the keyboard over the copy"
+        continue
+      fi
       if [ "$2" = dock ]; then
         # app dock (#2069): the Dock's item for the copy pressed, as a click on its icon.
         helper dock dock-build.log "$ROOT/scripts/front-app/dock.m" clang -fobjc-arc -framework AppKit -framework ApplicationServices
@@ -964,11 +1022,15 @@ while IFS= read -r raw || [ -n "$raw" ]; do
       out=$("$OUT/key" next-window "$PID") || problem "window next: $out"
       echo "  $out" ;;
     space)
-      [ "${2:-}" = previous ] || { problem "$1: unknown move ${2:-}"; continue; }
+      case "${2:-}" in
+        previous) press=previous-space ;;
+        slow-swipe) press=slow-swipe ;;
+        *) problem "$1: unknown move ${2:-}"; continue ;;
+      esac
       grep -q '^requires screen' "$FILE" || { problem "$1: needs a scenario that requires the screen"; continue; }
       helper key key-build.log "$ROOT/scripts/hid-key/key.m" clang -fobjc-arc -framework AppKit -framework ApplicationServices
       [ -x "$OUT/key" ] || { problem "the key helper did not build (key-build.log)"; continue; }
-      out=$("$OUT/key" "previous-$1" "$PID") || problem "$1 previous: $out"
+      out=$("$OUT/key" "$press" "$PID") || problem "$1 $2: $out"
       echo "  $out" ;;
     click)
       case "${2:-}" in
@@ -978,6 +1040,7 @@ while IFS= read -r raw || [ -n "$raw" ]; do
         peek-page) ask="littleSpot=peek"; mark="little spot point:" ;;
         toolbar-empty) ask="toolbarDoubleClick=point"; mark="toolbar empty point:" ;;
         page-top) ask="pageTop=point"; mark="page top point:" ;;
+        window-frame) ask="windowFrameSpot=${3:-strip}"; mark="window frame spot point:" ;;
         content-empty) ask="contentEmpty=point"; mark="content empty point:" ;;
         elsewhere-page) ask="elsewherePage=point"; mark="elsewhere page point:" ;;
         screen-top) ask="screenTop=point"; mark="screen top point:" ;;
@@ -1025,25 +1088,26 @@ while IFS= read -r raw || [ -n "$raw" ]; do
         echo "  $out"
         continue
       fi
-      if [ "${2:-}" = little-edge ]; then
+      if [ "${2:-}" = little-edge ] || [ "${2:-}" = window-edge ]; then
         # drag little-edge <dx> (#1698): the newest Little Window's right edge, pressed and dragged dx points sideways
-        # for real, as a hand resizes it.
+        # for real, as a hand resizes it; drag window-edge <dx> (#2747): the browser window's.
+        edge="${2%-edge}"
         helper click click-build.log "$ROOT/scripts/hid-click/click.m" clang -fobjc-arc -framework AppKit
         [ -x "$OUT/click" ] || { problem "the click helper did not build (click-build.log)"; continue; }
-        seen=$(cat "$DATA"/cra*.log 2>/dev/null | grep -c "little edge point:")
-        send "cra://debug?littleEdge=point"
+        seen=$(cat "$DATA"/cra*.log 2>/dev/null | grep -c "$edge edge point:")
+        send "cra://debug?${edge}Edge=point"
         xy=""
         for _ in $(seq 1 50); do
-          [ "$(cat "$DATA"/cra*.log 2>/dev/null | grep -c "little edge point:")" -gt "$seen" ] && \
-            { xy=$(cat "$DATA"/cra*.log | grep "little edge point:" | tail -1 | sed "s/.*little edge point: //"); break; }
+          [ "$(cat "$DATA"/cra*.log 2>/dev/null | grep -c "$edge edge point:")" -gt "$seen" ] && \
+            { xy=$(cat "$DATA"/cra*.log | grep "$edge edge point:" | tail -1 | sed "s/.*$edge edge point: //"); break; }
           sleep 0.2
         done
         case "$xy" in
           [-0-9]*" "[-0-9]*)
             read -r -a from <<< "$xy"
-            out=$("$OUT/click" "$PID" "${from[0]}" "${from[1]}" drag "$((from[0] + ${3:-0}))" "${from[1]}") || problem "drag little-edge: $out"
+            out=$("$OUT/click" "$PID" "${from[0]}" "${from[1]}" drag "$((from[0] + ${3:-0}))" "${from[1]}") || problem "drag $2: $out"
             echo "  $out" ;;
-          *) problem "drag little-edge: nowhere to drag (${xy:-no answer})" ;;
+          *) problem "drag $2: nowhere to drag (${xy:-no answer})" ;;
         esac
         continue
       fi
@@ -1109,6 +1173,17 @@ while IFS= read -r raw || [ -n "$raw" ]; do
           [ "$hs" -eq 0 ] || problem "$helper launched bare exited $hs$([ "$hs" -gt 128 ] && echo " (signal $((hs - 128)))")"
         fi
       fi ;;
+    second-launch)
+      env -u CRA_COMMAND_FILE CRA_TEST_BACKGROUND=1 CRA_DATA_DIR="$DATA" "$EXE" -ApplePersistenceIgnoreState YES \
+        "${line#second-launch }" >"$OUT/second-launch.log" 2>&1 & hp=$!
+      for _ in $(seq 1 75); do kill -0 "$hp" 2>/dev/null || break; sleep 0.2; done
+      if kill -0 "$hp" 2>/dev/null; then
+        kill -9 "$hp" 2>/dev/null; wait "$hp" 2>/dev/null; problem "the second launch still runs after 15 s (a dialog waits for a click)"
+      else
+        wait "$hp"; hs=$?
+        echo "  second launch: exit $hs"
+        [ "$hs" -eq 0 ] || problem "the second launch exited $hs"
+      fi ;;
     helper-framework-gone)
       helper="Cra Helper (${line#helper-framework-gone })"
       version="$APP/Contents/Frameworks/Cra Framework.framework/Versions/Current"
@@ -1159,6 +1234,47 @@ while IFS= read -r raw || [ -n "$raw" ]; do
           fi
         fi
         for f in "$second"/cra*.log; do [ -f "$f" ] && cp "$f" "$OUT/second-$(basename "$f")"; done
+      fi ;;
+    headless-external-launch)
+      ext="$DATA/external-pw"; mkdir -p "$ext"
+      env -u CRA_DATA_DIR -u CRA_COMMAND_FILE -u CRA_HITCH_LOG -u CRA_TEST_BACKGROUND \
+        "$EXE" -ApplePersistenceIgnoreState YES --headless=new --no-first-run \
+        --remote-debugging-port=0 --user-data-dir="$ext" >"$OUT/external-pw.log" 2>&1 & hp=$!
+      PIDS+=("$hp")
+      for _ in $(seq 1 150); do
+        [ -s "$ext/DevToolsActivePort" ] && [ -d "$ext/Default" ] && break
+        kill -0 "$hp" 2>/dev/null || break
+        sleep 0.2
+      done
+      if ! kill -0 "$hp" 2>/dev/null; then
+        problem "headless external launch exited before writing DevToolsActivePort (external-pw.log)"
+      else
+        [ -s "$ext/DevToolsActivePort" ] || problem "headless external launch: missing $ext/DevToolsActivePort"
+        [ -d "$ext/Default" ] || problem "headless external launch: missing $ext/Default"
+        [ ! -e "$ext/Chromium" ] || problem "headless external launch: unexpected nested $ext/Chromium"
+        python3 -I -u "$ROOT/scripts/scenario-debug-tool.py" "$ext" external targets-close >>"$OUT/tool.log" 2>&1
+        grep -q "debug tool external: connected Chrome/" "$OUT/tool.log" 2>/dev/null || \
+          problem "headless external launch: CDP did not connect (tool.log)"
+        grep -q "debug tool external: targets ok" "$OUT/tool.log" 2>/dev/null || \
+          problem "headless external launch: CDP target lifecycle failed (tool.log)"
+        for _ in $(seq 1 400); do kill -0 "$hp" 2>/dev/null || break; sleep 0.05; done
+        if kill -0 "$hp" 2>/dev/null; then
+          kill -9 "$hp" 2>/dev/null; wait "$hp" 2>/dev/null
+          problem "headless external launch did not quit within 20 s after Browser.close"
+        else
+          wait "$hp"; hs=$?
+          echo "  headless external launch: exit $hs"
+          [ "$hs" -eq 0 ] || problem "headless external launch exited $hs$([ "$hs" -gt 128 ] && echo " (signal $((hs - 128)))")"
+        fi
+        [ -f "$ext/.cra/cra.log" ] || problem "headless external launch: Cra data not isolated in $ext/.cra"
+        grep -q "launch: headless mode, skipping browser windows" "$ext/.cra/cra.log" 2>/dev/null || \
+          problem "headless external launch: missing headless launch log in $ext/.cra/cra.log"
+        grep -q "Cra quits" "$ext/.cra/cra.log" 2>/dev/null || \
+          problem "headless external launch: missing clean quit log in $ext/.cra/cra.log"
+        if grep -q ' fault: ' "$ext/.cra"/cra*.log 2>/dev/null; then
+          problem "headless external launch logged a fault (external-cra.log)"
+        fi
+        for f in "$ext/.cra"/cra*.log; do [ -f "$f" ] && cp "$f" "$OUT/external-$(basename "$f")"; done
       fi ;;
     replace-app)
       next="$OUT/app-next/Cra.app"

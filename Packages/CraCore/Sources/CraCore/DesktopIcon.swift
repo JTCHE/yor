@@ -10,3 +10,9 @@ public enum DesktopIcon {
         return (1...384).contains(side(16)) && (1...384).contains(side(20))
     }
 }
+
+extension Space {
+    /// The picture is drawn in the theme's ink, as a symbol is: Windows and Linux keep the switch that says so (Tint with theme),
+    /// where the Mac sees it from the picture (SpaceIconTint).
+    public var tintsIconImage: Bool { iconImage?.isEmpty == false && iconImageTinted == true }
+}

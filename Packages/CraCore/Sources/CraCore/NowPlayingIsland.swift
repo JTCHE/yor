@@ -70,6 +70,28 @@ public struct NowPlayingMedia: Equatable, Sendable {
     })
     """
 
+    /// Compact cards only need the cover. Bound the reply here, before a large inline
+    /// image crosses the browser bridge and is parsed on the main thread every two seconds.
+    public static let artworkScript = """
+    (() => {
+      const md = navigator.mediaSession ? navigator.mediaSession.metadata : null;
+      const items = md && md.artwork || [];
+      const artwork = [];
+      for (let i = 0; i < Math.min(items.length, 16); i++) {
+        const {src, sizes} = items[i];
+        if (src && src.length <= 4096) artwork.push({src, sizes: (sizes || '').slice(0, 128)});
+      }
+      if (!items.length) {
+        const og = document.querySelector('meta[property="og:image"]');
+        if (og && og.content && og.content.length <= 4096) {
+          const src = new URL(og.content, location.href).href;
+          if (src.length <= 4096) artwork.push({src, sizes: ''});
+        }
+      }
+      return JSON.stringify({artwork});
+    })()
+    """
+
     /// Run in the page's isolated world: the media session's metadata (DOM objects are shared between worlds)
     /// and the element `choose` picks among the document's and, in Safari's engine, those playing outside it
     /// (`window.__cra.outside()`, PageScript: their clocks, a length of -1 for a live one). A page whose media session names no
@@ -232,17 +254,20 @@ public enum NowPlayingIsland {
         func needs(_ button: Double, _ pitch: Double, back: Bool, volume: Bool) -> Double {
             2 * sideMargin + (back ? sideButton + sideGap : 0) + (volume ? sideButton + sideGap : 0) + 2 * pitch + button
         }
-        let options: [(Double, Double, Bool, Bool)] = [(36, 48, true, true), (32, 40, true, true), (32, 40, false, true),
-                                                       (32, 40, false, false), (28, 34, false, false)]
-        let pick = options.first { needs($0.0, $0.1, back: $0.2, volume: $0.3) <= w } ?? options[options.count - 1]
-        let left = sideMargin + (pick.2 ? sideButton + sideGap : 0)
-        let right = w - sideMargin - (pick.3 ? sideButton + sideGap : 0)
+        // The tab's icon and the volume button come and go together, so the three buttons are in the card's middle: the
+        // icon went first, and they stood 17 pt left of it (#2878). Under 200 pt they are smaller and closer, and under
+        // 184 pt the gap beside the end buttons gives way too.
+        let tight = max(28, min(34, (w - 2 * (sideMargin + sideButton) - 28) / 2))
+        let options: [(Double, Double, Bool, Bool)] = stacked ? [(32, 40, false, false), (28, 34, false, false)]
+            : [(36, 48, true, true), (32, 40, true, true)]
+        let pick = options.first { needs($0.0, $0.1, back: $0.2, volume: $0.3) <= w }
+            ?? (stacked ? options[options.count - 1] : (28, tight, true, true))
         let cover: Double = wide ? 48 : 40
         let height: Double = (wide ? 144 : stacked ? 178 : 138) - (progressRow ? 0 : progressRowHeight)
         return OpenLayout(stacked: stacked, height: height, cover: cover,
                           textLeading: stacked ? padding : padding + cover + (wide ? padding : 10),
                           pipUnderClose: !wide && !stacked, scrubberTop: wide ? 66 : 60,
-                          button: pick.0, pitch: pick.1, showsBack: pick.2, showsVolume: pick.3, transportCentre: (left + right) / 2)
+                          button: pick.0, pitch: pick.1, showsBack: pick.2, showsVolume: pick.3, transportCentre: w / 2)
     }
 
     /// A call (#1054) swaps the transport for its microphone and camera, as Arc's call card swaps its music

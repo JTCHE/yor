@@ -12,6 +12,9 @@ import Foundation
 /// lines that reach Cra are followed (`passed`), so the next call finds the handshake to replay to the new Cra.
 @MainActor
 public final class MCPOnDemand {
+    /// Cra asks for the place back (MCPIdleRelease). Only the bridge knows if a new request is already on its way.
+    public nonisolated static let idleNotice = Data(#"{"jsonrpc":"2.0","method":"notifications/cra/idle"}"#.utf8)
+
     public enum Step: Equatable, Sendable {
         /// Answered here: the line for the agent, nil for none (a notification).
         case answered(Data?)
@@ -20,19 +23,20 @@ public final class MCPOnDemand {
         case needsCra(replay: [Data], replayAnswers: [String])
     }
 
-    private let session = MCPSession()
+    private let session: MCPSession
     private var replay: [Data] = []
     private var replayAnswers: [String] = []
     /// The agent's `initialize` as it came, for `craAnswered`.
     private var initialize: Data?
 
-    public convenience init(disabledTools: Set<String>) {
-        self.init(disabledTools: { disabledTools })
+    public convenience init(disabledTools: Set<String>, serverVersion: String = MCPSession.defaultServerVersion) {
+        self.init(disabledTools: { disabledTools }, serverVersion: serverVersion)
     }
 
     /// `disabledTools` is read for each answer: a session outlives the Cra it started with, and the user may turn tools on
     /// or off meanwhile.
-    public init(disabledTools: @escaping () -> Set<String>) {
+    public init(disabledTools: @escaping () -> Set<String>, serverVersion: String = MCPSession.defaultServerVersion) {
+        session = MCPSession(serverVersion: serverVersion)
         session.disabledTools = disabledTools
     }
 
@@ -198,8 +202,16 @@ public final class MCPOnDemand {
         return key(id)
     }
 
+    /// The id of the request `line` cancels, in the form requestID gives; nil for any other line.
+    fileprivate nonisolated static func cancelledID(_ line: Data) -> String? {
+        guard let note = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any],
+              note["method"] as? String == "notifications/cancelled",
+              let id = (note["params"] as? [String: Any])?["requestId"], !(id is NSNull) else { return nil }
+        return key(id)
+    }
+
     private nonisolated static func key(_ id: Any) -> String? {
-        (try? JSONSerialization.data(withJSONObject: id, options: [.fragmentsAllowed])).map { String(decoding: $0, as: UTF8.self) }
+        (try? JSONSerialization.data(withJSONObject: id, options: [.fragmentsAllowed, .withoutEscapingSlashes])).map { String(decoding: $0, as: UTF8.self) }
     }
 }
 
@@ -207,10 +219,15 @@ public final class MCPOnDemand {
 public struct MCPUnanswered: Sendable {
     private var lines: [(id: String, line: Data)] = []
     public init() {}
+    public var isEmpty: Bool { lines.isEmpty }
 
-    /// The agent's `line` goes to Cra.
+    /// The agent's `line` goes to Cra. A request it cancels may get no answer, from Cra or from the bridge.
     public mutating func sent(_ line: Data) {
-        if let id = MCPOnDemand.requestID(line) { lines.append((id, line)) }
+        if let id = MCPOnDemand.requestID(line) {
+            lines.append((id, line))
+        } else if let id = MCPOnDemand.cancelledID(line) {
+            answered(id)
+        }
     }
 
     /// Cra answered the request `id` (MCPOnDemand.answerID).
