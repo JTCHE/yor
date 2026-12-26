@@ -67,7 +67,7 @@ Netflix ou Disney+, ni la synchro avec un vrai Mac.
   passent par `cra-media:` (`cra_desktop/media.cc`), pour l'interface seule et dans les seuls dossiers cochés. Une image HEIC ou TIFF, que
   Chromium ne lit pas, a l'icône du système. « Open » ne nomme pas l'application. Les captures d'écran sont
   cherchées dans `Screenshots` parmi les images, sinon sur le bureau. Les dossiers sont ceux que nomme `user-dirs.dirs`, dans la langue du système. Vérifié par `media_test`.
-- Boosts : la teinte est celle du Mac, dessinée par le moteur (`boost_tint.py` reprend le code de `patches/cra-boost-tint.patch`).
+- Boosts : la teinte est celle du Mac, dessinée par le moteur (`boost_tint.py` reprend `patches/cra-boost-tint.patch`).
   Les polices d'Apple absentes ont un équivalent du même genre. Renommer et Supprimer passent par la
   feuille de Cra. En vue partagée, la barre de Zap est sous tous les volets. Le bouton des outils de développement ne sait pas
   s'ils ont été fermés autrement. Vérifié par `boosts_test`.

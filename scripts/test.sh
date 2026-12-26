@@ -30,6 +30,7 @@ suite "Engine patches apply again" python3 Tests/test_apply_patches.py
 suite "Engine strings say Cra in every language (#1768)" python3 Tests/test_rebrand_strings.py
 suite "Windows and Linux say Yor" python3 Tests/test_desktop_says_cra.py
 suite "Both engines share one release" python3 Tests/test_desktop_engine_release.py
+suite "The desktop engine takes the Mac's patches" python3 Tests/test_desktop_engine_edits.py
 suite "A stable version is no prerelease" python3 Tests/test_desktop_release_flags.py
 suite "Adaptive dark mode engine" python3 Tests/test_adaptive_dark_engine.py
 suite "Chromium filter worker and loader" Tests/test-filter-worker.sh
