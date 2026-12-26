@@ -16,8 +16,7 @@ public enum DesktopUBlockOrigin {
             if part[1] == "app" {
                 inApp = part[0].isEmpty && attribute("appid", part[2]) == UBlockOrigin.extensionID
             } else if inApp, part[0].isEmpty {
-                guard let place = attribute("codebase", part[2]), place.hasPrefix(UBlockOrigin.releases), let url = URL(string: place), url.host == "github.com" else { return nil }
-                return url
+                return attribute("codebase", part[2]).flatMap(UBlockOrigin.releaseURL)
             }
         }
         return nil

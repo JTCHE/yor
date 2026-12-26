@@ -36,7 +36,8 @@ public enum UBlockOrigin {
         }
     }
 
-    private static func releaseURL(_ codebase: String) -> URL? {
+    /// The address of a package among uBlock Origin's own releases, or nil.
+    static func releaseURL(_ codebase: String) -> URL? {
         guard codebase.hasPrefix(releases),
               !codebase.contains("\\"),
               !codebase.unicodeScalars.contains(where: {
