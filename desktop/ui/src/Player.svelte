@@ -90,13 +90,13 @@
   button:disabled { opacity: 0.3333; }
   .pip { left: calc(100% - 45.5px); }
   .shut { left: calc(100% - 21.75px); }
-  /* Five glyphs, 16, 13, 8.5, 13 and 19 wide, the same space between them, 14 before and 12.5 after. */
+  /* [PlayerControlsRow] Five glyphs, 16, 13, 8.5, 13 and 16 wide, the same space between them, 14 before and 13.5 after. */
   .icon { position: absolute; left: 14px; top: 8.5px; width: 16px; height: 16px; border-radius: 3px; overflow: hidden; --blank: 0; }
   .icon:has(> :global(span)) { background: var(--blankIcon); }
-  .previous { left: calc((100% - 96px) / 4 + 36.5px); }
-  .play { left: calc((100% - 96px) / 2 + 47.25px); }
-  .next { left: calc((100% - 96px) * 0.75 + 58px); }
-  .loud { left: calc(100% - 22px); }
+  .previous { left: calc((100% - 94px) / 4 + 36.5px); }
+  .play { left: calc((100% - 94px) / 2 + 47.25px); }
+  .next { left: calc((100% - 94px) * 0.75 + 58px); }
+  .loud { left: calc(100% - 21.5px); }
   .microphone { left: calc(100% - 50px); }
   .camera { left: calc(100% - 21.75px); }
   .slider { position: absolute; left: 8px; right: 8px; bottom: 6.75px; height: 20px; outline: 0; touch-action: none; }
