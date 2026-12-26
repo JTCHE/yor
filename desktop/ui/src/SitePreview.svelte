@@ -83,7 +83,7 @@
   const ease = (n: number) => 1 - (1 - n) ** 2;
   const grow = (_: Element) => ({ duration: moves() ? ms.open : 0, easing: ease, css: (n: number) => `opacity: ${n}; scale: ${m.openScale + (1 - m.openScale) * n}` });
   const shrink = (_: Element) => () => ({ duration: moves() && !still ? ms.close : 0, easing: ease, css: (n: number) => `opacity: ${n}; scale: ${m.closeScale + (1 - m.closeScale) * n}` });
-  const down = (node: HTMLElement) => { node.scrollTop = card?.scroll ?? 0; };
+  const down = (node: HTMLElement) => { node.scrollTop = untrack(() => card?.scroll) ?? 0; };
 </script>
 
 <svelte:window onpointermove={move} onpointerdowncapture={(e) => { if (!(e.target as Element).closest?.(".sitePreview, .menu, .veil")) close(true); }} ondragstartcapture={() => close(true)} onblur={() => { if (!menu) close(); }} />

@@ -1,5 +1,6 @@
 <!-- The update's card above the sidebar's foot (UpdateBanner.swift): "An update is ready!" with its heart, and "Yor updated!" with its rows. -->
 <script lang="ts">
+  import { untrack } from "svelte";
   import art from "virtual:art";
   import { t } from "./l10n";
   import type { Command, Palette, ShellState } from "./host";
@@ -14,9 +15,9 @@
   const enter = () => { over = true; if (!beat) beat = 2; };
   /** [SparklesView] Across, down, size, and when it starts. */
   const stars = [[100, 23.33, 8, 0], [6, 88, 2.5, 0.5], [42, 12, 2, 0.9], [62, 84, 1.8, 1.3], [24, 10, 1.6, 0.25]] as const;
-  /** [UpdatedCard.appear] It pops in a little tilted, and settles. */
+  /** [UpdatedCard.appear] It pops in a little tilted, and settles: once, for the card is told anew at each change of the window. */
   const pop = (node: HTMLElement): void => {
-    if (!card.rows || !moves()) return;
+    if (!untrack(() => card.rows) || !moves()) return;
     const ms = 900, steps = 45;
     node.animate(Array.from({ length: steps + 1 }, (_, i) => { const left = i === steps ? 0 : 1 - springAt([220, 16, 0], (i / steps) * (ms / 1000)); return { transform: `scale(${1 - 0.1 * left}) rotate(${-0.05 * left}rad)` }; }), { duration: ms });
   };
