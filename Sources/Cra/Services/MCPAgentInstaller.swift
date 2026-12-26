@@ -146,11 +146,19 @@ extension MCPAgentInstaller {
         let updated: Data
         do { updated = try change(existing) } catch { throw Failure(path: shown) }
         if updated == existing { return }
+        #if os(Windows)
+        // A file has no mode there: the person's folder says who reads it.
+        try manager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try updated.write(to: url, options: .atomic)
+        #else
         var info = stat()
         let mode: mode_t = stat(url.path, &info) == 0 ? mode_t(info.st_mode & 0o777) : 0o600
         try manager.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Self.writeAtomically(updated, to: url, mode: mode)
+        #endif
     }
+
+    #if !os(Windows)
 
     /// Writes `data` to a temp file beside `url` with `mode` applied before renaming it into place,
     /// so `url` is never exposed with default permissions (for example `0o644` before a chmod).
@@ -197,6 +205,7 @@ extension MCPAgentInstaller {
     private static func posixError(_ code: Int32) -> POSIXError {
         POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)
     }
+    #endif
 
     private func appURL(_ agent: MCPAgentApp) -> URL? {
         for id in agent.bundleIDs {

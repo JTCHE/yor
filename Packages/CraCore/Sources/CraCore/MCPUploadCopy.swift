@@ -73,8 +73,11 @@ public enum MCPUploadCopy {
         #else
         guard fits else { throw Failure.diskFull }
         #if os(Windows)
-        let output = destination.withCString(encodedAs: UTF16.self) { _wopen($0, _O_WRONLY | _O_CREAT | _O_EXCL | _O_BINARY | _O_NOINHERIT, _S_IREAD | _S_IWRITE) }
-        guard output >= 0 else { throw Failure.create }
+        var output: Int32 = -1
+        let refused = destination.withCString(encodedAs: UTF16.self) {
+            _wsopen_s(&output, $0, _O_WRONLY | _O_CREAT | _O_EXCL | _O_BINARY | _O_NOINHERIT, _SH_DENYNO, _S_IREAD | _S_IWRITE)
+        }
+        guard refused == 0, output >= 0 else { throw Failure.create }
         defer { _close(output) }
         func read(_ fd: Int32, _ to: UnsafeMutableRawPointer, _ count: Int) -> Int { Int(_read(fd, to, UInt32(count))) }
         func write(_ fd: Int32, _ from: UnsafeRawPointer, _ count: Int) -> Int { Int(_write(fd, from, UInt32(count))) }
