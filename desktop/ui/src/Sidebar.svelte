@@ -75,7 +75,7 @@
   } = $props();
   $effect.pre(() => { marks.all = shell.pluginIcons ?? {}; });
   // With tabs picked, the open one shows as the others do unless it is one of them.
-  $effect.pre(() => { hand.picks = shell.picks?.ids ?? []; hand.canSplit = !!tab; hand.cards = !!shell.cards; hand.most = shell.splitMost ?? 4; hand.panes = shell.panes && shell.panes.panes.length > 1 ? shell.panes.panes.map((p) => p.id) : []; hand.closeKeys = shell.tipKeys?.closeTab; });
+  $effect.pre(() => { hand.picks = shell.picks?.ids ?? []; hand.canSplit = !!tab && (!!tab.easel || !!tab.url && tab.url !== "about:blank"); hand.cards = !!shell.cards; hand.most = shell.splitMost ?? 4; hand.panes = shell.panes && shell.panes.panes.length > 1 ? shell.panes.panes.map((p) => p.id) : []; hand.closeKeys = shell.tipKeys?.closeTab; });
   const blank = () => { if (shell.picks) send({ do: "picks", title: "clear" }); };
   const perform = (title: string) => send({ do: "perform", title });
   // SidebarHeaderLayout: under 212 pt, beside the circles, ••• has the toggle and Reload; without Back and Forward there the toggle stays, smaller.
@@ -303,7 +303,7 @@
             {#each space.favorites as f, i (f.id)}
               <button style={tile(f, space)} class={{ selected: chosen(f, space), painted: f.tile, faded: f.faded, waits: slot?.of === space.id && f.id === drag.id, ringed: (shell.ring ?? shell.switcherRing) === f.id }} {@attach tip(() => (f.previews && !chosen(f, space) ? { text: "", site: f.id } : { text: f.title, at: "pointer" }))} data-tile={f.id} aria-label={f.title} draggable={!space.lent} style:order={slot ? placed(space, f, i) : undefined} style:grid-column={spans(space, placed(space, f, i))}
                 ondragstart={(e) => begin(e, f, space.favoritesList, i, findRow)} ondragend={(e) => ends(e, f, send)}
-                oncontextmenu={(e) => menu(e, f, true)} onclick={(e) => clickFavorite(e, f, send, !!space.lent)}
+                oncontextmenu={(e) => menu(e, f, true)} onclick={(e) => clickFavorite(e, f, send, !!space.lent, chosen(f, space))}
                 onauxclick={(e) => { if (e.button === 1 && !space.lent) send({ do: "act", id: f.id, title: "middleClick" }); }}>{#if f.split && f.children.length > 1}<SplitTile row={f} />{:else}<Favicon url={f.url} row={f} />{/if}{#if peeked(f)}<PeekBadge url={peeked(f)!} dark={space.palette.dark} />{/if}{#if f.badge}<i class="dot" transition:fade={{ duration: moves() ? 300 : 0, easing: quadOut }} style:--day={f.badge[0]} style:--night={f.badge[1]}></i>{/if}{#if f.countdown}<small>{f.countdown}</small>{:else if f.unread && !chosen(f, space)}<i class="unread"></i>{/if}{#if atWork.faces.has(f.id) || f.split && f.children.some((p) => atWork.faces.has(p.id))}<i class={["agent", atWork.mark]} role="img" aria-label={t("Agent working")}><AgentFace side={11} eyes={space.palette.dark ? "#000" : "#fff"} /></i>{/if}</button>
             {/each}
             {#if slot?.of === space.id && !space.favorites.some((f) => f.id === drag.id)}<span class="slot" style:order={slot.at} style:grid-column={spans(space, slot.at)}></span>{/if}
