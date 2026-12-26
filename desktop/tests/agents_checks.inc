@@ -99,6 +99,16 @@ void Agents(const std::string& control) {
       NewWindow(false);
       Expect(Has("\"handoff\":{") && Has("\"url\":\"https://sign.example/\"}]"), "a Little Window with the page");
       answer = state;
+    } else if (what.starts_with("download ")) {
+      const auto says = [&](const std::string& state) {
+        Expect(Send("{\"do\":\"download\",\"id\":\"" + what.substr(9) + "\",\"n\":77,\"state\":\"" + state + "\",\"title\":\"report.pdf\",\"path\":\"/nowhere/report.pdf\",\"url\":\"https://example.com/report.pdf\",\"x\":5,\"y\":10}"), "a download");
+      };
+      // The tab was asleep, and its page has come now.
+      for (const std::string is : {"created\"", "loading\",\"on\":false"}) Expect(Send("{\"do\":\"agentPage\",\"id\":\"" + what.substr(9) + "\",\"title\":\"" + is + "}"), "its page");
+      pump(), pump();
+      says("running");
+      pump();
+      says("complete");
     } else if (what == "return") {
       const std::string little = window;
       Expect(Send("{\"do\":\"agents\",\"title\":\"return\"}") && orders.find("\"closeWindow\"") != std::string::npos, "Return to Agent closes it");

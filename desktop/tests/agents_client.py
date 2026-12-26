@@ -248,6 +248,16 @@ failed, text = agent.call("tab_handoff", tabId=given, action="status")
 check("and it comes back", "returned_by_user" in text and '"title":"back"' in tell("orders"), text)
 agent.call("tab_close", tabId=given)
 
+# A download of the tab's page, which ends while the agent waits for it.
+agent.say({"jsonrpc": "2.0", "id": "download", "method": "tools/call", "params": {"name": "page_wait", "arguments": {"tabId": listed[0]["id"], "event": "download", "timeoutMs": 20000}}})
+time.sleep(1)
+began = time.time()
+tell("download " + listed[0]["id"])
+with agent.came:
+    agent.came.wait_for(lambda: "download" in agent.answers, 25)
+text = json.dumps(agent.answers.get("download"))
+check("a wait ends with its download", "completed" in text and "matched" in text and time.time() - began < 10, text)
+
 # At work in the tab the person sees: the pill says so, and Ctrl+. stops it.
 agent.say({"jsonrpc": "2.0", "id": "scroll", "method": "tools/call", "params": {"name": "page_scroll", "arguments": {"tabId": listed[0]["id"], "dy": 40}}})
 time.sleep(1.5)
