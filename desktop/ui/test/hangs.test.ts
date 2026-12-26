@@ -167,6 +167,12 @@ describe("the sidebar", () => {
     expect(find()!.querySelector(".day")).toBeNull();
     const event = find()!.querySelector<HTMLElement>(".event")!;
     expect([find()!.style.width, find()!.style.height, event.style.top, event.style.left, event.style.height]).toEqual(["238px", "255px", "379px", "50%", "12px"]);
+    // Told again with the rest of the window, the day stays where it was scrolled to.
+    const hours = find()!.querySelector<HTMLElement>(".scroll")!;
+    expect(hours.scrollTop).toBe(491);
+    hours.scrollTop = 120;
+    tell({ ...w.now, sitePreview: { ...day } });
+    expect(hours.isConnected && hours.scrollTop).toBe(120);
     find()!.querySelector<HTMLElement>(".gear")!.click(); flushSync();
     expect(w.items(document.querySelector(".menu")!)).toEqual(["(Last fetch: Just now)", "Refresh", "—", "Disable Live Calendar"]);
     w.choose("Refresh");
