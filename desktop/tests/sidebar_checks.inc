@@ -268,6 +268,16 @@ void Groups() {
   Expect(set("siteIconsOnFolders", "off") && Has("\"picks\":\"picked\"") && Do("setIcon", made, "") && !Has("\"picks\":") && set("siteIconsOnFolders", "on") && Has("\"logo\":{\"id\":\"" + newt + "\""), "or none of its own");
   orders.clear();
   Expect(Act(made, "copyAllLinks") && Copied("https://side.test/Owl"), "all its links are copied");
+  // Its name on the space's own colour: Dia's purple where that reads, another on a mid-tone teal (#1268).
+  const auto nameOn = [&](const char* hex) {
+    Expect(Send("{\"do\":\"openTheme\",\"id\":\"" + Space() + "\"}") && Send(std::string(R"({"do":"theme","title":"hex","url":")") + hex + "\"}") && Send(R"({"do":"closeTheme"})"), "a theme");
+    const size_t at = state.find("\"id\":\"purple\"", state.find("\"spaces\":[")), from = state.rfind("\"tint\":{", at);
+    const std::string tint = state.substr(from, state.find("}", at) - from);
+    return tint.substr(tint.find("\"title\":\""), 60);
+  };
+  Expect(Act(made, "colour:purple"), "purple");
+  const std::string pale = nameOn("#F7F7F7"), teal = nameOn("#547C7B");
+  Expect(pale.starts_with("\"title\":\"color(display-p3 ") && teal.starts_with("\"title\":\"color(display-p3 ") && pale != teal, "a coloured group's name follows the space");
   Expect(Act(made, "pinGroup") && In("pinned", "Pond") && Act(made, "pinGroup") && In("today", "Pond"), "pinned, and back");
   Expect(Act(made, "newGroupInside") && Has("\"renaming\":"), "a group in it");
   Expect(Act(made, "newTabInGroup") && Has("\"bar\":{"), "a new tab in it");

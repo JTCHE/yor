@@ -325,14 +325,20 @@ extension Shell {
     }
 
     func tint(of item: SidebarItem) -> TintState? {
-        let dark = store.spaceID(ofItem: item.id).flatMap(store.space).map { $0.theme.resolved(systemDark: shownDark).isDark } ?? false
-        if item.isTab {
-            guard store.settings.tabColors, let own = item.tabColor else { return nil }
-            return TintState(id: own.rawValue, own: true, box: Self.p3(own.swatch(dark: dark)))
-        }
-        guard item.isFolder, store.settings.folderCards else { return nil }
-        let drawn = GroupColor.drawn(item.id, cards: true, item: { store.item($0) }), tones = drawn.tones(dark: dark)
-        return TintState(id: drawn.rawValue, own: item.groupColor == drawn ? true : nil, box: Self.p3(tones.box, tones.boxAlpha), title: tones.title.map { Self.p3($0) })
+        let own = item.isTab && store.settings.tabColors ? item.tabColor : nil, carded = item.isFolder && store.settings.folderCards
+        guard own != nil || carded else { return nil }
+        let space = store.spaceID(ofItem: item.id).flatMap(store.space) ?? store.focusedSpace
+        let under = DesktopPalette.under(theme: space.theme, pageColor: pageTint(of: space.id), systemDark: systemDark, forcedDark: forcedDark,
+                                         translucent: store.settings.translucentSidebar, along: gradientStretch)
+        if let own { return TintState(id: own.rawValue, own: true, box: Self.p3(own.swatch(dark: under.dark))) }
+        let drawn = GroupColor.drawn(item.id, cards: true, item: { store.item($0) }), tones = drawn.tones(dark: under.dark)
+        return TintState(id: drawn.rawValue, own: item.groupColor == drawn ? true : nil, box: Self.p3(tones.box, tones.boxAlpha), title: under.title(of: drawn).map { Self.p3($0) })
+    }
+
+    /// The part of the window's gradient under its sidebar (SpaceListView.gradientStretch): over the page it has a whole one of its own.
+    private var gradientStretch: ClosedRange<Double> {
+        guard let size = (store.window(window).fullScreen ? screen : frame)?.size else { return 0...1 }
+        return SpaceGradient.stretch(sidebar: sidebarWidth, right: store.settings.sidebarSide == .right, floating: !sidebarVisible, width: size.width, height: size.height)
     }
 
     /// The rows of its menu that can't act (SidebarMenus' `enabled`).
