@@ -209,7 +209,7 @@ void LiveFolders() {
   Expect(Send(Live(hub, "status")) && Send(Live(hub, "open", "," + login)), "and so do the line in the folder and the menu");
 }
 
-constexpr int kCtrl = 1, kAlt = 2, kShift = 4, kRepeat = 8, kBefore = 0, kAfter = 1, kInterface = 2;
+constexpr int kCtrl = 1, kAlt = 2, kShift = 4, kRepeat = 8, kInField = 16, kBefore = 0, kAfter = 1, kInterface = 2;
 
 // The Mac's bar and shortcuts, with nothing asked of the network.
 void CommandBar() {
@@ -220,6 +220,7 @@ void CommandBar() {
   Expect(Key('K', kCtrl, kBefore) == 0 && Key('T', 0, kBefore) == 0, "other keys are the page's");
   Expect(Key('D', kCtrl, kBefore) == 0, "Ctrl+D is the page's first");
   Expect(Key('F', kCtrl, kBefore) == 0 && Key('F', kCtrl, kAfter) == 1, "find is Cra's, after the page");
+  Expect(Key(0x26, kCtrl | kShift | kInField, kBefore) == 0 && Key(0x28, kCtrl | kShift | kInField, kBefore) == 0, "Ctrl+Shift+Up and Down select in a page's field, where they open no pane");
   Expect(KeyAnswer('F', kCtrl, kBefore) == 2 && KeyAnswer('T', kCtrl | kAlt | kShift, kBefore) == 0, "and no extension's before it, as a key of nobody's may be");
   Until([] { return Has("\"find\":{"); }, "its bar opens, with no page to ask for its selection");
   Expect(Send(R"({"do":"page","title":"findClose"})") && !Has("\"find\":{"), "and closes");

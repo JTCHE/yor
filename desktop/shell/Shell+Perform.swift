@@ -75,7 +75,7 @@ extension Shell {
                     if !isRepeat { offerAgain(action, press, pressedAt: at) }
                     return false
                 }
-            } else if !(action.id == "pasteAndGo" ? PasteAndGo.takesBeforePage(priority, pageFieldHasKeys: inField) : priority.takesBeforePage()) { return false }
+            } else if !priority.takesBeforePage(action.id, pageFieldHasKeys: inField) { return false }
         } else if useBoth.pageLeft(action.id) { toastText = nil }
         pressed = true
         defer { pressed = false }
