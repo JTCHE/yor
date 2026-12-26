@@ -60,8 +60,14 @@ test("icon_test", async () => {
   await open();
   await sleep(300);
   picture("image-chosen");
-  await until("tinting is a switch", () => ui.eval(`(() => { const c = document.querySelector("[aria-label='Space icon'] input[type=checkbox]"); if (c?.checked) c.click(); return !!c && !document.querySelector("h1 .emoji i.tinted") && !!document.querySelector("h1 .emoji i"); })()`));
-  await shut();
+  await until("nothing to switch there", () => ui.eval(`!document.querySelector("[aria-label='Space icon'] input[type=checkbox]") && !!document.querySelector("h1 .emoji i.tinted")`));
+  // One of several colours keeps them while its space is open.
+  await ui.eval(`(() => {
+    const data = new DataTransfer();
+    data.items.add(new File(['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0h5v10H0z" fill="#d80027"/><path d="M5 0h5v10H5z" fill="#fff"/></svg>'], "flag.svg", { type: "image/svg+xml" }));
+    document.querySelector("[aria-label='Space icon'] .drop").dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: data }));
+  })()`);
+  await until("a flag keeps its colours while its space is open", () => ui.eval(`(() => { const at = document.querySelector("footer .space i"); return !!at && at.matches(".two:not(.shut)") && getComputedStyle(at).getPropertyValue("--shades").startsWith("url(") && !document.querySelector("h1 .emoji i.tinted"); })()`));
   await sleep(700);
   await quit();
 

@@ -87,7 +87,7 @@ extension Shell {
     func run(newSpaceIcon command: ShellCommand, picture: Data?) -> Bool {
         guard var page = creation else { return false }
         let icon = SpaceIcon(emoji: command.emoji ?? "", symbol: command.title, image: picture)
-        guard page.run(command.do == .tintIcon ? .icon(page.draft.icon, tinted: command.on == true) : .icon(icon, tinted: command.on == true)) else { return false }
+        guard page.run(.icon(icon, tinted: command.on == true)) else { return false }
         creation = page
         return true
     }

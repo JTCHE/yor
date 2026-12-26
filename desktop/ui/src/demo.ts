@@ -569,7 +569,6 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
           if (folder && command.do === "setIcon") { folder.look = { icon: command.title }; break; }
           const of = state.spaces.find((s) => s.id === command.id) ?? state.spaces.flatMap((s) => [...s.pinned, ...s.today]).find((r) => r.id === command.id)?.split;
           if (of && command.do === "setIcon") Object.assign(of, { emoji: command.emoji ?? "", symbol: command.title, image: command.path, tinted: command.path ? command.on : undefined });
-          else if (of) Object.assign(of, { tinted: command.on });
           break;
         }
         case "createSpace": {

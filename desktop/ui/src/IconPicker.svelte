@@ -4,7 +4,7 @@
   import type { More } from "../icons";
   import type { Command, IconOf } from "./host";
   import Icon from "./Icon.svelte";
-  import { colours, drawn, normalized } from "./picture";
+  import { colours, drawn, normalized, tints } from "./picture";
   import { fold, unfold } from "./motion";
   import SpaceIcon from "./SpaceIcon.svelte";
   import { folderSuggestions, found, more, search, suggestions, titleOf, type Scope } from "./symbols";
@@ -115,8 +115,7 @@
             <svg class="photo" width="30" height="26" viewBox="0 0 30 26" fill="none" stroke="currentColor" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.500 20.500H5A3 3 0 0 1 2 17.500V6A3 3 0 0 1 5 3h17a3 3 0 0 1 3 3v7.500M2.200 17.300l5.600-5.500 5 4.900 3.500-3.400 2 1.900" /><circle cx="18.700" cy="8" r="1.700" /><circle cx="23.500" cy="19.500" r="5" /><path d="M23.500 17.200v4.600M21.200 19.500h4.600" /></svg><small>{t("Drop a PNG or SVG here")}</small>{/if}
         </div>
         <button class="choose" onclick={choose}>{icon.image ? t("Choose Another…") : t("Choose Image…")}</button>
-        {#if icon.image}<label><input type="checkbox" checked={icon.tinted} onchange={(e) => send({ do: "tintIcon", id, on: e.currentTarget.checked })} />{t("Tint with theme")}</label>{/if}
-        <p class={{ failed }}>{failed ? t("That file isn't a picture Cra can read.") : icon.tinted ? t("Drawn in the theme's colour, as the symbols are.") : t("Shown in full colour when the space is open, faded when it isn't.")}</p>
+        <p class={{ failed }}>{failed ? t("That file isn't a picture Cra can read.") : (icon.image ? tints.get(icon.image)?.one : undefined) ?? icon.tinted ? t("Drawn in the theme's colour, as the symbols are.") : t("Shown in full colour when the space is open, in the theme's colour when it isn't.")}</p>
       </div>
     {/if}
     {#if group}<div class="look"><div class="tabs" role="radiogroup" aria-label={t("Icon")}>
@@ -181,7 +180,6 @@
   .drop.over { border: 2px solid light-dark(#007aff, #0a84ff); }
   small { padding: 0 8px; font-size: 12px; text-align: center; }
   .choose { height: 22px; padding: 0 10px; border-radius: 5.5px; background: light-dark(#fff, rgb(255 255 255 / 0.14)); box-shadow: 0 0 0 0.5px var(--edge), 0 1px 1px rgb(0 0 0 / 0.08); }
-  .image label { display: flex; align-items: center; gap: 6px; font-size: 12px; }
   .image p { margin: 0; padding: 0 16px; font-size: 11px; text-align: center; color: var(--soft); }
   .image .failed { color: light-dark(#ff3b30, #ff453a); }
 </style>
