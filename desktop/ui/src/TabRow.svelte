@@ -48,6 +48,7 @@
   const over36 = $derived(onIcon && away);
   const under = $derived(over36 ? (ctrl ? t("Separate From Pinned Tab") : t("Back to Pinned URL")) : row.subtitle);
   const sounds = $derived((row.audible || row.muted) && renaming !== row.id);
+  const peeks = $derived(!!row.peek && renaming !== row.id);
   const trails = $derived(row.unread && row.id !== selected || atWork.faces.has(row.id));
   function points(event: PointerEvent) {
     if (!away) return;
@@ -127,7 +128,7 @@
     {#if into}<span class="drop"><b><SpaceIcon icon={{ emoji: "", symbol: "rectangle.split.3x1" }} size={10} />{t("Add to Split")}</b></span>{/if}
   </div>
 {:else}
-  <div out:leaves|global={{ id: row.id }} data-row={row.id} {@attach listed} data-list={list} data-depth={depth} class={["row", look, { dim, dragged, ringed: ring === row.id, faded: row.faded, shared: row.shared, away, over: over36, trails }, atWork.faces.has(row.id) && atWork.mark && `agent-${atWork.mark}`]} style:--tint={row.folder ? undefined : row.tint?.box} style:margin-left={lead} role="presentation" onpointermove={points} onpointerleave={() => (onIcon = false)} draggable="true" ondragstart={start}
+  <div out:leaves|global={{ id: row.id }} data-row={row.id} {@attach listed} data-list={list} data-depth={depth} class={["row", look, { dim, dragged, ringed: ring === row.id, faded: row.faded, shared: row.shared, away, over: over36, trails, peeks }, atWork.faces.has(row.id) && atWork.mark && `agent-${atWork.mark}`]} style:--tint={row.folder ? undefined : row.tint?.box} style:margin-left={lead} role="presentation" onpointermove={points} onpointerleave={() => (onIcon = false)} draggable="true" ondragstart={start}
     ondragend={(e) => dragEnds(e, row, send)} ondragover={over} oncontextmenu={(e) => menu(e, row, pinned)} {@attach tip(() => (row.previews && row.id !== selected && renaming !== row.id ? { text: "", site: row.id } : { text: renaming === row.id ? "" : row.title, at: "pointer", tab: row, pinned }))}>
     {#if look.selected}<i class="lit"></i>{/if}
     {#if away}<i class="region"></i>{/if}
@@ -144,12 +145,13 @@
     {#if sounds}
       <button class="sound presses" style:left={`calc(var(--rowLeading) + var(--favicon) + ${(row.recording ? 14 : 0) + (away ? 13 : 10) - 3.25}px)`} aria-label={row.muted ? t("Unmute") : t("Mute")} {@attach tip(() => ({ text: row.muted ? t("Unmute Tab") : t("Mute Tab") }))} onclick={() => send({ do: "act", id: row.id, title: "mute" })}><SoundMark muted={row.muted} /></button>
     {/if}
+    {#if atWork.faces.has(row.id)}<span class="agent" role="img" aria-label={t("Agent working")} {@attach tip(() => ({ text: t("An agent is working in this tab") }))}><AgentFace side={16} eyes="var(--agentEyes)" /></span>{/if}
+    {#if row.unread && row.id !== selected}<i class="dot"></i>{/if}
     {#if row.instead && !row.shared && renaming !== row.id}<button class="close instead presses" aria-label={t("Share this tab instead")} {@attach tip(() => ({ text: t("Share this tab instead") }))} onclick={() => send({ do: "shareInstead", id: row.id })}>
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.400" stroke-linejoin="round" aria-hidden="true"><path d="M6 12.500H2.700A1.500 1.500 0 0 1 1.200 11V4.200a1.500 1.500 0 0 1 1.500-1.500h10.600a1.500 1.500 0 0 1 1.500 1.500v2" /><path fill="currentColor" stroke="none" d="M3.200 4.700h7.300v3a3.600 3.600 0 0 0-2.200 2.800H3.200ZM11.700 6.700a1.900 1.900 0 1 1 0 3.800 1.900 1.900 0 0 1 0-3.800ZM8.200 14.300c0-2 1.500-3.100 3.500-3.100s3.500 1.100 3.500 3.100Z" /></svg></button>{/if}
-    {#if row.peek}<span class="peek"><Favicon url={row.peek} /></span>{/if}
-    {#if row.unread && row.id !== selected}<i class="dot"></i>{/if}
-    {#if atWork.faces.has(row.id)}<span class="agent" role="img" aria-label={t("Agent working")} {@attach tip(() => ({ text: t("An agent is working in this tab") }))}><AgentFace side={16} eyes="var(--agentEyes)" /></span>{/if}
     <button class="close presses" aria-label={`${keeps ? t("Close and Keep Pinned") : t("Close")} ${row.title}`} {@attach tip(() => ({ text: keeps ? t("Close and Keep Pinned") : t("Archive this tab"), keys: row.id === selected ? hand.closeKeys : undefined }))} onclick={closes}><CloseMark minus={keeps} /></button>
+    <!-- [TabRowTrailing] Its Peek's icon keeps the last place, and the close button comes in before it (#944). -->
+    {#if peeks}<span class="peek"><Favicon url={row.peek!} /></span>{/if}
   </div>
 {/if}
 
@@ -218,9 +220,9 @@
   .status.opens:hover::before { content: ""; position: absolute; inset: var(--rowFillInset) 0 var(--rowFillInset) var(--in); border-radius: var(--tabFillCorner); background: var(--hover); }
   /* [TabRowView.unreadDot] in the middle of where the close button shows. */
   .dot { flex: none; width: 6px; height: 6px; margin-right: 15px; border-radius: 50%; background: var(--ink); opacity: 0.55; pointer-events: none; }
-  /* [TabRowView.peekBadge] the page of its Peek, where the close button shows; beside that one under the pointer. */
+  /* [TabRowView.peekBadge] the page of its Peek, at the row's end; the others are before it. */
   .peek { --iconSide: 16px; display: grid; place-items: center; flex: none; width: 24px; margin-right: 6px; pointer-events: none; }
-  .row:hover .peek { margin-right: 0; }
+  .peeks:not(:hover, .trails) > .open, .peeks.over > .open { padding-right: 11px; }
   .row:hover .dot, .row:hover .agent, .over:hover > .close { display: none; }
   .sound, .close { display: grid; place-items: center; flex: none; width: 24px; height: 24px; margin-right: 6px; border-radius: 7px; color: var(--rowGlyph); --hoverFade: 0.1s; }
   .sound { position: absolute; top: calc(50% - 12px); margin: 0; }
@@ -229,6 +231,9 @@
   .close.sight { margin-right: 5px; }
   .row:hover > .close, .close:focus-visible { display: grid; }
   .instead { margin-right: 0; }
+  .peeks > .close { margin-right: 2px; }
+  .peeks > .close.instead { margin-right: 0; }
+  .peeks > .dot { margin-right: 11px; }
   /* [TabSharing.ringWidth] */
   .shared::after { content: ""; position: absolute; inset: 0; border: 2px solid light-dark(#ffcc00, #ffd60a); border-radius: var(--tabFillCorner); pointer-events: none; }
   .dim > :global(*) { opacity: 0.4; }
@@ -249,6 +254,8 @@
   @starting-style { .combine.leading .half { left: 0; } .landing { opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .half, .landing { transition: none; } }
   .agent { flex: none; display: grid; place-items: center; width: 16px; height: 16px; margin-right: 10px; color: light-dark(#1c1c1f, #fff); --agentEyes: light-dark(#fff, #1c1c1f); }
+  .peeks > .agent { margin-right: 11px; }
+  .agent:has(+ .dot) { margin-right: 15px; }
   .agent-glow { border-radius: 10px; animation: agent 2.4s ease-in-out infinite alternate; }
   @keyframes agent { from { box-shadow: 0 0 0 1px rgb(134 95 239 / 0.6), -3px 0 6px rgb(65 96 255 / 0.45), 3px 0 6px rgb(240 167 117 / 0.45); } to { box-shadow: 0 0 0 1px rgb(134 95 239), -4px 0 12px rgb(65 96 255 / 0.75), 4px 0 12px rgb(240 167 117 / 0.75); } }
   /* Dia's gradient, and its shimmer across. */
