@@ -52,7 +52,7 @@
 <style>
   .veil { position: absolute; inset: 0; z-index: 5; }
   /* [DrawnShadowLook.inactive] A window of its own that isn't the one with the keys: a blur of 26 is a deviation of 13. */
-  .menu { --ring: rgb(0 0 0 / 0.85); position: absolute; outline: 0; color: var(--ink); filter: drop-shadow(0 8px 13px rgb(0 0 0 / 0.45)); }
+  .menu { --ring: rgb(0 0 0 / 0.83); position: absolute; outline: 0; color: var(--ink); filter: drop-shadow(0 8px 13px rgb(0 0 0 / 0.45)); }
   .card { position: absolute; inset: 0 0 6px; border-radius: 12px; background: var(--fill); box-shadow: 0 0 0 0.5px var(--ring); }
   .tail { position: absolute; bottom: 0; overflow: visible; }
   hr { position: absolute; left: 10px; right: 10px; height: 1px; margin: 0; border: 0; background: var(--line); }

@@ -50,10 +50,11 @@ describe("the + menu [SidebarCreationMenu]", () => {
     expect(2 * arm + 1.8).toBeLessThanOrEqual(9);
   });
   it("has the shadow of a window that hasn't the keys [DrawnShadowLook.inactive]", () => {
-    const [, blur, drop, opacity, ring, line] = /static let inactive = DrawnShadowLook\(blur: ([\d.]+), drop: ([\d.]+), opacity: ([\d.]+), ringOpacity: ([\d.]+), ringWidth: ([\d.]+)/.exec(core("WindowShadow"))!;
+    const [, blur, drop, opacity, ring] = /static let inactive = DrawnShadowLook\(blur: ([\d.]+), drop: ([\d.]+), opacity: ([\d.]+), ringOpacity: ([\d.]+)/.exec(core("WindowShadow"))!;
     expect(css("CreateMenu.svelte", ".menu")).toContain(`drop-shadow(0 ${drop}px ${Number(blur) / 2}px rgb(0 0 0 / ${opacity}))`);
     expect(css("CreateMenu.svelte", ".menu")).toContain(`--ring: rgb(0 0 0 / ${ring})`);
-    expect(css("CreateMenu.svelte", ".card")).toContain(`0 0 0 ${line}px var(--ring)`);
+    // One pixel of a sharp screen.
+    expect(css("CreateMenu.svelte", ".card")).toContain("0 0 0 0.5px var(--ring)");
   });
   it("comes and goes as ArcMenu, easing out both ways", () => {
     window.matchMedia = () => ({ matches: false }) as MediaQueryList;

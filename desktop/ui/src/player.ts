@@ -33,7 +33,7 @@ export function openLayout(w: number, row = true): OpenLayout {
   const wide = w >= 220, stacked = w < 160;
   // The tab's icon and the volume button come and go together, so the three buttons are in the card's middle (#2878).
   const sides = !stacked, tight = Math.max(28, Math.min(34, (w - 2 * (10 + 28) - 28) / 2));
-  const options = stacked ? [[32, 40], [28, 34]] : [[36, 48], [32, 40]];
+  const options: [number, number][] = stacked ? [[32, 40], [28, 34]] : [[36, 48], [32, 40]];
   const [button, pitch] = options.find(([b, p]) => 20 + (sides ? 68 : 0) + 2 * p + b <= w) ?? (stacked ? [28, 34] : [28, tight]);
   const cover = wide ? 48 : 40;
   return {
