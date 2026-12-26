@@ -67,7 +67,7 @@ export interface Look {
 export interface GlowLook { top: string; bottom: string; glow: string; blur: number; drop: number }
 export interface Swatch { id: string; css: string }
 /** Rows picked with Ctrl and Shift, and their menu from a row of Today or of Pinned. */
-export interface PicksState { ids: string[]; today: PickedRow[][]; pinned: PickedRow[][] }
+export interface PicksState { ids: string[]; today: PickedRow[][]; pinned: PickedRow[][]; /** By id, that of a pick in sight under its closed folder. */ tucked?: Record<string, PickedRow[][]> }
 export interface PickedRow { action: string; title: string; off?: boolean }
 /** The rows of the space's menu wherever it opens (Shell+SpaceMenu.swift), and its Search Engine: `engine`, or `usual`. */
 /** DesktopMemberCard.swift. */

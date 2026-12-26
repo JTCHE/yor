@@ -56,6 +56,18 @@ void PickedTabs() {
   Expect(Act(IdOf("2 Tabs"), "separateAll") && Pick("Bee"), "apart again");
   Do("picks", "", Quoted("title", "clear"));
   Expect(Picked() == 0, "the empty part ends the picks");
+
+  // The open tab stays in sight under its closed folder, and is none of the rows listed (crash-picked-row-not-listed on the Mac).
+  const std::string vole = Tab("Vole"), wren = Tab("Wren"), xerus = Tab("Xerus");
+  Expect(Send(R"({"do":"perform","title":"newFolder"})") && Do("renameItem", IdOf("New Folder"), Quoted("title", "Burrow")), "a folder");
+  const std::string burrow = IdOf("Burrow");
+  Expect(Do("moveItem", vole, Quoted("url", burrow) + ",\"n\":0") && Do("moveItem", wren, Quoted("url", burrow) + ",\"n\":1") && Do("selectTab", vole), "with two tabs");
+  if (Has("\"peeked\":[")) Do("toggleFolder", burrow);
+  Expect(Pick("Wren") && Picked() == 2 && !Has("\"tucked\":{") && Do("toggleFolder", burrow) && Has("\"peeked\":[") && Picked() == 2, "it closes over two picks");
+  orders.clear();
+  Expect(Has("\"tucked\":{") && Picks("copyLinks", "Vole") && Copied("https://side.test/Vole"), "the menu of the one in sight acts on it");
+  Do("picks", "", Quoted("title", "clear"));
+  Expect(Do("selectTab", xerus) && Act(burrow, "removeGroup"), "gone");
 }
 
 // The Create a Space page: a draft that only becomes a space at the end of its animation.

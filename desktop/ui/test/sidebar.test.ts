@@ -42,6 +42,15 @@ describe("tabs picked with Ctrl and Shift", () => {
     w.fire(w.face(crab), "click", { ctrlKey: true, detail: 1 });
     expect(picked()).toEqual([color]);
   });
+  it("the open one in sight under its closed folder has a menu of its own", () => {
+    const menu = (title: string) => [[{ action: "duplicate", title }]], inside = row("c", "Gamma");
+    w.retell((s) => ({ ...inSpace(s, { selectedTab: "c", today: [], pinned: [row("a", "Alpha"), row("f", "Shut", { children: [inside], expanded: false, count: 1, peeked: [{ row: inside, list: "f", index: 0 }] })] }), picks: { ids: ["a", "c"], today: menu("One"), pinned: menu("One"), tucked: { c: menu("Both") } } }));
+    expect(w.menu(w.row("Alpha"))).toEqual(["One"]);
+    w.close();
+    expect(w.menu(w.row("Gamma"))).toEqual(["Both"]);
+    w.choose("Both");
+    expect(w.last("picks")).toEqual({ do: "picks", id: "c", title: "duplicate" });
+  });
   it("a press on the empty part ends it, and two clicks there open a new tab", () => {
     w.fire(w.face(color), "click", { ctrlKey: true, detail: 1 });
     const rest = document.querySelector(".rest")!;
