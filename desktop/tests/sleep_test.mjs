@@ -53,6 +53,11 @@ test("sleep_test", async () => {
   await ui.eval(`document.querySelector("[aria-label='Always keep these sites active'] [aria-label=Close]").click()`);
   await until("listed", () => ui.eval(`document.body.textContent.includes("1 site listed.")`));
   await ui.eval(`document.querySelector("[aria-label='Close Settings']").click()`);
+  // It may have gone to sleep while Settings was open, before its site was listed: it is shown once more, then left.
+  await row("Idle");
+  await until("idle once more", async () => (await shown(ui)) === "Idle");
+  (await page("/idle")).socket.close();
+  await sleep(500);
   const before = times("/idle");
   await row("Notes");
   await until("notes", async () => (await shown(ui)) === "Notes");
