@@ -326,8 +326,16 @@ void BehindTheLock() {
 
 // CRA_TEST_UNLOCK is the tests' (shell_test released, on a shell built as it is released).
 void ReleasedLock() {
+#ifdef _WIN32
+  // Wine's account has no password, so Windows says yes unasked: a test's no is not heard.
+  Answer("no");
+  Act(Space(), "header.unlock");
+  Until([] { return !Has("\"locked\":true"); }, "a released Yor asks Windows, whatever the environment says");
+#else
+  // Nothing here can ask: a test's yes is not heard.
   Answer("yes");
   Act(Space(), "header.unlock");
-  for (int i = 0; i < 5; ++i) Settle();
-  Expect(Has("\"locked\":true") && !Has("Secret"), "a released Yor asks the person, whatever the environment says");
+  Until([] { return Has("can’t ask for your password"); }, "a released Yor asks the computer, whatever the environment says");
+  Expect(Has("\"locked\":true") && !Has("Secret"), "and stays locked");
+#endif
 }
