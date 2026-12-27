@@ -6,7 +6,7 @@
 
   let { space, page = false, send }: { space: Space; /** On the page, else in a list. */ page?: boolean; send: (c: Command) => void } = $props();
   /** On the page Enter and Space press it, unless something is being typed. */
-  const takes = (button: HTMLElement) => { if (page && document.activeElement === document.body) button.focus({ preventScroll: true }); };
+  const takes = (button: HTMLElement) => { if (page && document.activeElement === document.body) button.focus({ preventScroll: true, focusVisible: false }); };
 </script>
 
 <div class={["locked", { page, dark: space.palette.dark }]} data-locked={space.id}>
@@ -25,7 +25,7 @@
   svg { box-sizing: content-box; flex: none; padding: 5px; margin-bottom: 8px; color: rgb(var(--lockInk) / var(--second)); }
   .page svg { padding: 6px; margin-bottom: 10px; }
   h2 { max-width: calc(100% - 32px); margin: 0 0 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17.5px; font-weight: 600; }
-  button { flex: none; height: 30px; min-width: 96px; max-width: calc(100% - 16px); padding: 0 16px; border-radius: 8px; background: rgb(var(--lockInk) / var(--rest)); font-size: 13px; font-weight: 500; color: inherit; transition: background-color 0.15s, scale 0.1s; }
+  button { flex: none; height: 30px; min-width: 96px; max-width: calc(100% - 16px); padding: 0 16px; border-radius: 8px; background: rgb(var(--lockInk) / var(--rest)); font-size: 13px; font-weight: 500; text-align: center; color: inherit; transition: background-color 0.15s, scale 0.1s; }
   button:hover { background: rgb(var(--lockInk) / var(--over)); }
   button:active { scale: 0.97; }
 </style>
