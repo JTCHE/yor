@@ -28,6 +28,8 @@
     glass = now;
     if (was === undefined || was === now || !words || !moves() || !now && shell.page?.insecure) return;
     for (const e of [words, now ? magnifier : undefined]) e?.animate?.([{ translate: `${now ? -21 : 21}px 0` }, { translate: "0 0" }], { duration: 110, easing: "ease-out" });
+    // Back before it had gone, it is in its place again.
+    if (now && magnifier) magnifier.style.position = magnifier.style.left = "";
     // [SidebarAddressField.glassArrives] It alone fades.
     if (now) magnifier?.animate?.([{ opacity: 0.4 }, { opacity: 1 }], { duration: 80 });
   });
