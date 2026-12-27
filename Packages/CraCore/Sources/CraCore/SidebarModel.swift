@@ -660,7 +660,7 @@ public struct AppSettings: Codable, Equatable {
     /// Like `revealHiddenSidebarAtOnce`, but for the floating toolbar: show it as soon as the pointer
     /// reaches the top of the page, without Arc's 0.1 s wait (`ToolbarAutoHide.revealWait`). Off by default.
     public var revealToolbarAtOnce: Bool = false
-    /// Settings ▸ Design ▸ Pages ▸ "Hide the title bar until you need it", on Windows and Linux: the page takes the room of the
+    /// Settings ▸ Design ▸ Pages ▸ "Hide the title bar", on Windows and Linux: the page takes the room of the
     /// strip with the window's buttons, which slides in over it when the pointer rests at the top (`DesktopFloatingBar.hidesTitle`).
     public var autoHideTitleBar: Bool = false
     /// Settings ▸ Links ▸ "Hide the Little Window toolbar until you need it" (not in Arc, GitHub #435):

@@ -520,7 +520,7 @@ public enum DesktopSettings {
             .toggle(L10n.tr("Links from other apps open in Little Window"), L10n.tr("Links from other apps open in a Little Window."), \.openExternalLinksInLittleWindow)
         case "autoHideToolbar": .toggle(L10n.tr("Hide the toolbar until you need it"), L10n.tr("The toolbar slides in when the pointer reaches the top."), \.autoHideToolbar)
         case "autoHideTitleBar":
-            .toggle(L10n.tr("Hide the title bar until you need it"), L10n.tr("The window’s buttons slide in when the pointer rests at the top. A toolbar that is shown keeps them."), \.autoHideTitleBar)
+            .toggle(L10n.tr("Hide the title bar"), L10n.tr("The window’s buttons slide in when the pointer rests at the top. A toolbar that is shown keeps them."), \.autoHideTitleBar)
         case "revealToolbarAtOnce": .toggle(L10n.tr("Show the toolbar without waiting"), L10n.tr("The hidden toolbar slides in without a pause."), \.revealToolbarAtOnce)
         case "autoHideLittleWindowToolbar":
             .toggle(L10n.tr("Hide the Little Window toolbar until you need it"), L10n.tr("The toolbar slides in when the pointer reaches the top."), \.autoHideLittleWindowToolbar)

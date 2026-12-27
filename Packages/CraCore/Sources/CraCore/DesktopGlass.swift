@@ -25,6 +25,11 @@ public struct DesktopGlass: Codable, Equatable, Sendable {
     /// What the light imported themes are laid over (the Mac's CraTuning), and the dark ones (ShellView.resolvedBackdrop).
     static let light = SidebarBackdrop.Vibrant(dim: 0.36, liftTop: 0.35, liftBottom: 0.37, dimInactive: 1, liftInactive: 0.28)
     static let dark = SidebarBackdrop(source: .blur, dim: 0.804, liftTop: 0.287, liftBottom: 0.287)
+    /// Settings ▸ "Translucent sidebar" under a dark theme, on Windows and Linux: the Mac's `SidebarGlass.dark` lets so little through that
+    /// a near-black theme looks solid. This is the most that keeps white titles readable over a white window.
+    static let clearDark = SidebarBackdrop(source: .blur, dim: 0.55, liftTop: 0.02, liftBottom: 0.02)
+    /// The share of the theme's own opacity its colours keep there.
+    static let clearDarkTint = 0.6
     static let darkResting = SidebarBackdrop(source: .none, dim: 1, liftTop: 0.936, liftBottom: 0.936)
 
     /// The layer under the colours of a see-through theme that is `resolved` for the light or dark there is.
