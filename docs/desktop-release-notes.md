@@ -1,4 +1,4 @@
-The first stable version of Yor, for Linux and Windows, on x86-64: your tabs in a sidebar, spaces, pinned tabs, Split View and the command bar. It is free and open source.
+Yor 1.0.1, for Linux and Windows, on x86-64: mostly your privacy, tabs that give their memory back, and Cra's changes up to December 26.
 
 | System | File | Install |
 |---|---|---|
@@ -11,12 +11,20 @@ The first stable version of Yor, for Linux and Windows, on x86-64: your tabs in 
 
 From an older version: install it over yours. Your data stays, also when Yor is uninstalled, unless you tick the uninstaller's box. To import from another browser at any time: the ⋯ menu ▸ Import from Another Browser…. Yor says when a version is out. The Windows installer's copy, the AppImage and the folder install it by themselves; the `.deb`, `.rpm` and Arch packages on a click, with your password.
 
-New in this one, for those who have beta 4:
+New in this one:
 
-- **Arc's exported file.** Arc stopped on December 22. If you kept the `.md` file of its *Export Data*, Yor makes your spaces, folders and tabs again from it, on Windows and Linux: the ⋯ menu ▸ Import from Another Browser… ▸ Arc's file. That file mixes favorites, pinned and today's tabs, so they all come as pinned tabs. Nothing you already have in Yor changes.
-- **From Cra, the Mac browser Yor follows.** Its changes up to December 24: Yor's language, English or French, in Settings ▸ General; the routes of Air Traffic Control dragged into order; your favorites in the windows you make by dragging a tab out, if you turn it on in Settings ▸ Tabs & Links; and lighter, faster ad blocking.
+- **Deleted history is deleted everywhere.** What you, or an extension, delete from Chromium's history also leaves the command bar, the suggestions and the archive.
+- **Locked spaces.** A space locked in Cra on a Mac shows a lock here too, and none of its tabs. It opens with your computer's password.
+- **A damaged sidebar comes back.** Yor restores the last good one, and asks whether to keep it or start fresh.
+- **No remote control of your everyday browser.** Another program can no longer start Yor with Chromium's debugging port on the profile you use.
+- **Memory.** Hidden tabs give theirs back together, as they should.
+- **Dark sites.** Sites with a dark theme of their own, like LinkedIn and Gmail, no longer flicker between light and dark.
+- **The sidebar.** Hold what you drag over a closed folder and it opens. Alt-click a favorite to open it beside the page. Drag pinned extensions into order. An Air Traffic Control route takes several addresses.
+- **Video.** Drag the small window past the screen's edge to tuck it away, if you turn it on in Settings ▸ Tabs & Links ▸ Behavior (not under Wayland).
+- **Extensions** see your tabs in the sidebar's order. If your graphics card gives up, Yor offers to restart.
+- **Small things.** The update card no longer pops in over and over, and the address you are typing stays when the page behind changes.
 
-[What beta 4 brought](https://github.com/yorbrowser/yor/releases/tag/desktop-v0.1.0-beta.4): Tidy, the window buttons where you want them, and the warning before a dangerous site.
+[What 1.0.0 brought](https://github.com/yorbrowser/yor/releases/tag/desktop-v1.0.0).
 
-Known gaps: the Windows installer isn't signed, there is no ARM version, there are no AI features, and Chromium's own speech recognition is off, as it would fetch its models from Google. Netflix plays on Linux; on Windows, and Disney+ on both, it is untried.
+Known gaps: the Windows installer isn't signed, there is no ARM version, there are no AI features, a space can't be locked from Yor yet, and Chromium's own speech recognition is off, as it would fetch its models from Google. Netflix plays on Linux; on Windows, and Disney+ on both, it is untried.
 Tell us what breaks in the issues, or on [Discord](https://discord.gg/dT5fgt6yVk).
