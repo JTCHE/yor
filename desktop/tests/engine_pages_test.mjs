@@ -70,6 +70,14 @@ test("engine_pages_test", async () => {
       await until("a shape is purple", async () => { const [r, g, b] = await drawn(tab, 380, 100); return r > 140 && r < 155 && g < 50 && b > 220; });
       const red = await drawn(tab, 160, 160);
       picture("emoji");
+      // The same page with no boost: Wine may draw no colours in a font at all, and then there are none to change.
+      await send({ do: "openTab", url: site + "/boost-tint-emoji" });
+      const plain = await until("the page without the boost is loaded", () => target((url) => url === site + "/boost-tint-emoji"));
+      await until("and drawn", async () => (await drawn(plain, 160, 160))[1] < 60);
+      const own_red = await drawn(plain, 160, 160);
+      console.log(`without a boost the emoji is ${own_red}`);
+      if (own_red[0] < 200 && process.argv[2].endsWith("yor-in-wine")) return console.log("not tried: the emoji's colours, which Wine doesn't draw");
+      need(own_red[0] > 200 && own_red[2] < 60, `the emoji is red by itself (${own_red})`);
       need(red[0] < 190 && red[2] > 170, `and so is the red emoji (${red})`);
     },
     // promise: #2865
