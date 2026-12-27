@@ -47,8 +47,9 @@ EDITS = mac_patches.edits() + glass_edits.edits() + [
     ("chrome/app/chrome_main.cc", '#include "base/base_switches.h"\n',
      '#include "base/base_switches.h"\n#include "cra_desktop/install.h"\n'),
     ("chrome/app/chrome_main.cc",
-     "  base::CommandLine* command_line(base::CommandLine::ForCurrentProcess());\n",
-     "  base::CommandLine* command_line(base::CommandLine::ForCurrentProcess());\n  cra_desktop::Install();\n"),
+     "  int rv = content::ContentMain(std::move(params));\n",
+     # Once the command line is whole: CHROME_EXTRA_FLAGS is in it, and the folder a headless browser gets when it has none.
+     "  cra_desktop::Install();\n  int rv = content::ContentMain(std::move(params));\n"),
     ("chrome/browser/chrome_browser_main.cc", '#include "chrome/browser/chrome_browser_main.h"\n',
      '#include "chrome/browser/chrome_browser_main.h"\n' + INCLUDE),
     ("chrome/browser/chrome_browser_main.cc",

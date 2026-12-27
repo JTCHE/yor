@@ -359,6 +359,7 @@ Sans objet hors du Mac : l'iPhone, Mission Control, Liquid Glass, les espaces du
 | Protection contre l'empreinte | fait | Le patch du Mac, tel quel, et son réglage |  |  |  | `mac_patches.py`, `blocking.cc` |
 | Couper les appels de Chromium à Google | fait | 13 des 14 patchs du Mac, tels quels ; le 14e (RLZ) ne sert qu'à un Chrome de marque. En plus, Google n'est plus interrogé au démarrage sur les comptes des cookies ; à vérifier par `network_test` sur un moteur reconstruit |  |  |  | `mac_patches.py`, `page_edits.py`, `network_test` |
 | Safe Browsing | fait | Celui de Chromium, avec les patchs du Mac pour ses mises à jour. Yor a sa propre clé Google, que seules les listes reçoivent ; elles arrivent quelques minutes après le premier lancement. L'avertissement dit Yor, sans la « protection renforcée » de Google | oui |  |  | `safe_browsing_edits.py`, `rebrand_strings.py`, `safe_browsing_test.mjs` |
+| Le profil de tous les jours ne s'ouvre à aucun autre programme (`--remote-debugging-port`, #2658) | fait | Les options qui l'ouvriraient sont retirées, aussi celles de `CHROME_EXTRA_FLAGS` ; un dossier à soi (`--user-data-dir`) les prend, et garde aussi les fichiers du shell (`.yor`). À lancer sur le moteur reconstruit | oui |  |  | `SettleFolders` dans `install.cc`, `everyday_test` |
 | Statistiques et rapports d'arrêt, si on accepte | sans objet | Rien n'est envoyé ici ; à décider avant d'ajouter |  |  |  | `SharingService.swift` |
 
 ## 12. Vidéo, son et mémoire

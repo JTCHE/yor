@@ -28,6 +28,23 @@ struct Tabs {
   std::optional<bool> forced_dark = {};  // View > Appearance's Light or Dark; nothing on Automatic
 };
 
+// The switches that open the browser to other programs, which the everyday profile never takes (ChromiumArguments on the Mac, #2658).
+inline constexpr const char* kDebuggingSwitches[] = {"remote-debugging-port", "remote-debugging-pipe", "remote-debugging-address"};
+
+// Where the shell keeps its files when `--user-data-dir` is `chromium`, a whole path with "/" (HeadlessLaunch.dataFolder on the Mac): in
+// that folder, or the one whose Chromium folder it is.
+inline std::string OwnDataFolder(std::string chromium) {
+  while (chromium.size() > 1 && chromium.ends_with('/')) {
+    chromium.pop_back();
+  }
+  const size_t slash = chromium.rfind('/');
+  const std::string parent = slash == std::string::npos ? "" : chromium.substr(0, slash);
+  if (!parent.empty() && !parent.ends_with(':') && chromium.substr(slash + 1) == "Chromium") {
+    return parent;
+  }
+  return (chromium == "/" ? "" : chromium) + "/.yor";
+}
+
 struct Plan {
   std::vector<std::string> close;  // pages whose tab is gone
   std::vector<std::string> load;   // on screen with no page yet

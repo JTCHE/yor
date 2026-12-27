@@ -270,6 +270,7 @@ source_set("cra_desktop") {
     deps += [
       "//chrome/browser/taskbar",
       "//chrome/browser/webshare",
+      "//chrome/chrome_elf:chrome_elf_main_include",
     ]
   }
   if (is_linux) {
