@@ -47,7 +47,7 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
   export XDG_DATA_HOME="$test_dir/share"
   CRA_DATA_DIR="$test_dir/first" XDG_CONFIG_HOME="$test_dir/config" CRA_IMPORT_HOME="$test_dir/home" CRA_IMPORT_KEYRING="a secret in the keyring" "$test_dir/shell_test" onboarding
   CRA_PANELS=1 CRA_DATA_DIR="$test_dir/panels" XDG_CONFIG_HOME="$test_dir/config-panels" CRA_IMPORT_HOME="$test_dir/home" CRA_IMPORT_KEYRING="" "$test_dir/shell_test" panels
-  for each in data import live kept sidebar library reading extensions plugins developer containers sleep easels translate; do mkdir -p "$test_dir/$each"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/$each/settings.json"; done
+  for each in data import live kept sidebar privacy library reading extensions plugins developer containers sleep easels translate; do mkdir -p "$test_dir/$each"; echo "{\"hasSeenImportPrompt\": true}" > "$test_dir/$each/settings.json"; done
   export XDG_CONFIG_HOME="$test_dir/config-make"
   mkdir -p "$test_dir/translation/ui"; ln -s /src/resources/* "$test_dir/translation"; ln -s /src/desktop/ui/public/translator "$test_dir/translation/ui/translator"
   "$test_dir/shell_test" make
@@ -57,6 +57,8 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
   grep -q Travail "$test_dir/damaged/sidebar.json" && [ "$test_dir/damaged/windows.json" -nt "$test_dir/data/settings.json" ] && ls "$test_dir/damaged"/sidebar.json.corrupt "$test_dir/damaged"/sidebar.json.recovery || { echo "FAILED: the sidebar and its windows are not saved after it"; exit 1; }
   CRA_WINDOW_BUTTONS=circles "$test_dir/shell_test" check
   CRA_DATA_DIR="$test_dir/sidebar" "$test_dir/shell_test" sidebar
+  python3 desktop/tests/make_history.py "$test_dir/privacy"
+  CRA_DATA_DIR="$test_dir/privacy" "$test_dir/shell_test" privacy
   CRA_DATA_DIR="$test_dir/library" "$test_dir/shell_test" library
   CRA_DATA_DIR="$test_dir/reading" "$test_dir/shell_test" reading
   hosts="$test_dir/config-hosts"; mkdir -p "$hosts"/{google-chrome,chromium}/NativeMessagingHosts

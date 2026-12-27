@@ -1196,6 +1196,7 @@ final class Shell {
             guard let id = command.id, let url = command.url else { return false }
             shared.committed(id, url: url)
             shared.translationGone(id)
+            shared.hearsDeletions(id, at: url)
         case .pageGone:
             guard let id = command.id else { return false }
             shared.pages[id] = nil

@@ -90,6 +90,13 @@ public final class BrowserWire {
     }
     public func downloadSettled() { downloadReady = true }
 
+    /// Its DevTools were only for something that is over; an agent that has them keeps them.
+    public func letGo(_ page: UUID) {
+        guard talks, !isClosed, events == nil, calls.isEmpty else { return }
+        talks = false
+        Self.orders?(page, "leave", nil, nil, nil)
+    }
+
     /// The page is gone: whoever waits for it hears so.
     public func gone(_ page: UUID? = nil) {
         guard !isClosed else { return }
