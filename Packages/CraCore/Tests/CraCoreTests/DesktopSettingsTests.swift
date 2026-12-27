@@ -76,7 +76,10 @@ import Testing
     @Test func thePlayersColourNeedsThePlayer() {
         var settings = AppSettings()
         func ids() -> [String] { DesktopSettings.sections(.sidebar, settings).last?.title == "Player" ? DesktopSettings.sections(.sidebar, settings).last!.rows.map(\.id) : [] }
-        #expect(ids() == ["sidebarPlayer", "nowPlayingTint", "nowPlayingStyle"])
+        #expect(ids() == ["sidebarPlayer", "nowPlayingTint", "nowPlayingStyle", "nowPlayingArtworkGradient"])
+        let gradient = DesktopSettings.sections(.sidebar, settings).last?.rows.last
+        #expect(gradient?.title == "Artwork gradient" && gradient?.detail == "The expanded player takes its colours from the album artwork." && gradient?.value == "off")
+        #expect(DesktopSettings.setting("nowPlayingArtworkGradient", to: "on", in: settings)?.nowPlayingArtworkGradient == true)
         settings.sidebarPlayer = false
         #expect(ids() == ["sidebarPlayer"])
     }
@@ -154,7 +157,7 @@ import Testing
     @Test func designAndTabsHaveTheMacsRows() throws {
         func ids(_ page: DesktopSettings.Page, _ settings: AppSettings = AppSettings()) -> [String] { DesktopSettings.sections(page, settings).flatMap(\.rows).map(\.id) }
         #expect(ids(.sidebar) == ["spaceHeader", "translucentSidebar", "sidebarFollowsPage", "sidebarSide", "floatingSidebarOutline", "libraryClickBesideCloses", "tabSize", "tabColors", "selectedTabGlow", "tabHoverCard", "favoriteLogoOutline", "favoritesPerRow", "stretchLastFavoritesRow", "narrowSidebar",
-                                  "folderCards", "showLoadedTabsInClosedFolders", "moreFolderIcons", "sidebarPlayer", "nowPlayingTint", "nowPlayingStyle"])
+                                  "folderCards", "showLoadedTabsInClosedFolders", "moreFolderIcons", "sidebarPlayer", "nowPlayingTint", "nowPlayingStyle", "nowPlayingArtworkGradient"])
         let never = try #require(DesktopSettings.setting("spaceHeader", to: "never", in: AppSettings()))
         #expect(!never.showSpaceHeader && SpaceHeaderChoice(never) == .never && DesktopSettings.setting("spaceHeader", to: "sometimes", in: never) == nil)
         let row = try #require(DesktopSettings.sections(.sidebar, AppSettings())[2].rows.first { $0.id == "favoritesPerRow" })

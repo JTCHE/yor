@@ -10,6 +10,11 @@ final class Shared {
 
     @ObservationIgnored let store = SidebarStore()
     @ObservationIgnored let sync: SettingsSyncService
+    /// The sidebar couldn't be read and is back as it was before: the question about it is still to come.
+    @ObservationIgnored var sidebarRestored = false
+    /// The system's window for the password is up, and the pages a lock has quieted (Shell+SpaceLock.swift).
+    @ObservationIgnored var asksPassword = false
+    @ObservationIgnored var mutedForLock: Set<UUID> = []
     @ObservationIgnored let updates = Updates()
     @ObservationIgnored var leaving: Task<Void, Never>?
     @ObservationIgnored let bindings = KeyBindingRegistry.shared
@@ -207,9 +212,11 @@ final class Shared {
         suggestions.extensionCommands = { [weak self] in self?.current?.extensions.commands ?? [] }
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         encoder.dateEncodingStrategy = .iso8601
-        // A damaged sidebar comes back as it was before, without the Mac's question. Before the first window and the sync, and
-        // windows.json isn't saved until then.
-        store.offerSidebarRecovery { true }
+        // A damaged sidebar comes back as it was before, and the Mac's question comes over the first window (settleRecovery).
+        // Before that window and the sync, and windows.json isn't saved until then.
+        var restored = false
+        store.offerSidebarRecovery { restored = true; return true }
+        sidebarRestored = DesktopSidebarRecovery.asks(restored: restored, syncs: sync.location != nil)
         if let version = updates.updatedTo { store.settings.homePage.noteUpdate(to: version.description) }
         updates.updatedRows = UpdatedCardRow.rows(store.settings)
         bindings.offers = { [weak self] id in self.map { Shell.offers(id, store: $0.store) } ?? false }
@@ -224,6 +231,7 @@ final class Shared {
         connectProfiles()
         archivePasses()
         startEasels()
+        startSpaceLocks()
         startSync()
     }
 
@@ -445,6 +453,8 @@ final class Shared {
                         shell.settleSiteControls()
                         if let tab = store.selectedTabID(in: store.focusedSpaceID(window: id), window: id) { shown.formUnion([tab] + store.paneTabIDs(for: tab)) }
                         shell.settleFloating()
+                        shell.settleLock()
+                        shell.settleRecovery()
                         shell.settleSync()
                         shell.settleDeveloper()
                         shell.settleContainers(active: id == active)

@@ -135,7 +135,7 @@ extension Shared {
 extension Shell {
     var keepActiveState: DesktopKeepActive? {
         guard let list = showsKeepActive, settingsPage == (list == .active ? .environment : .pages) else { return nil }
-        return .init(store.settings, list: list, addresses: store.allTabs().filter { !store.isIncognito(item: $0.id) }.compactMap { $0.tab?.url })
+        return .init(store.settings, list: list, addresses: store.allTabs().filter { !store.isIncognito(item: $0.id) && !store.isLocked(item: $0.id) }.compactMap { $0.tab?.url })
     }
 
     /// `title`: "add" the site `url`, or a new one to type; to the site `id`: "host" (`url`), "subdomains" (`on`), "remove"; "close".

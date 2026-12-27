@@ -153,6 +153,7 @@ const low = { h: 7 }, inside = { w: 42, h: 7 };
 const floating = (fill: string, on: number, off: number, rim = "") => lift(box(11, 7, 20, 42, 3, fill) + lights(14, 10.5) + times(4, (i) => box(13.5, 17 + i * 5.2, 15, 3.2, 1, white, o(i === 1 ? on : off))) + rim, 2, 0.3, 1);
 /** The now-playing card at the sidebar's foot. */
 const player = (c: Tint, inner: string) => win(c, 9, 5, { rows: 3 }, text()) + inner;
+const cover = `linear-gradient(135deg,${[peach, rose, lavender, sky].map((c) => c.theme).join()})`;
 const buttons = (fill: string, opacity: number) => times(3, (i) => dot(14.35 + i * 3.65, 45, i === 1 ? 2.2 : 1.5, fill, o(opacity)));
 /** The folder whose tabs follow a link: its rows, then what comes after. */
 const grouped = (x: number, c: Tint, first: Item[], inner: Item[], last: Item[], names: string[]) => side(c, x, [...first, folder(inner, false), ...last]) + keys(names, 85, 6, true);
@@ -205,6 +206,9 @@ const all: Record<string, [Tint, (value: Values) => string]> = {
   sidebarPlayer: [slate, () => player(slate, lift(box(11.5, 42, 13, 6, 1.2, white), 0.8, 0.18, 0.4) + buttons(black, 0.6))],
   // NowPlayingTint.selectedWhite: 0.74 of a selected tab's white over the colour.
   nowPlayingTint: [mauve, () => player(mauve, box(11.5, 42, 13, 6, 1.2, mauve.theme) + box(11.5, 42, 13, 6, 1.2, white, o(0.74)) + buttons(mauve.ink, 0.7))],
+  // The cover and the open card share its colours.
+  nowPlayingArtworkGradient: [mauve, () => win(mauve, 9, 5, { rows: 2 }, text()) + lift(wheel(10, 26, 31, 23, `border-radius:3px;background:linear-gradient(#ffffff47,#ffffff47),${cover}`), 1.5, 0.18, 1)
+    + wheel(13, 29, 8, 8, `border-radius:1.4px;background:${cover}`) + bar(23, 30, 14, 1.6, mauve.ink) + bar(23, 34, 9, 1.2, mauve.ink, o(0.5)) + bar(13, 39, 25, 1, mauve.ink, o(0.4)) + `<path d="M23.6 42.7l3.8 2.3-3.8 2.3z" fill="${mauve.ink}" stroke="${mauve.ink}" stroke-width="0.6" stroke-linejoin="round"/>`],
   nowPlayingStyle: [mauve, () => player(mauve, box(11.5, 42, 13, 5.4, 1.2, mauve.theme) + box(11.5, 42, 13, 5.4, 1.2, white, o(0.9)) + box(12.4, 43, 3.4, 3.4, 0.7, peach.theme) + bar(16.8, 44.2, 3.6, 1, mauve.ink, o(0.6)) + list([1.8, 2.8, 1.3, 2.3], (h, i) => bar2(19.85 + i * 1.05, 46.1 - h, 0.6, h, mauve.ink)))],
 
   // Design ▸ Pages.

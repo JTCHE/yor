@@ -14,6 +14,7 @@ extension Shell {
     /// The rows as the sidebar draws them.
     var ringStops: [SidebarKeyRing.Stop] {
         let space = store.focusedSpace
+        guard !store.isLocked(space: space.id) else { return [] }
         func rows(_ list: UUID) -> [SidebarKeyRing.Stop] {
             store.children(of: list).flatMap { [.item($0.id)] + ($0.isFolder && store.isExpanded($0.id) ? rows($0.id) : []) }
         }

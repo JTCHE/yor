@@ -19,6 +19,7 @@
   import { libraryWidth, pageWidth } from "./library";
   import { variables } from "./look";
   import Lights from "./Lights.svelte";
+  import LockedSpace from "./LockedSpace.svelte";
   import Home from "./Home.svelte";
   import IconPicker from "./IconPicker.svelte";
   import { icons } from "./icons.svelte";
@@ -760,6 +761,7 @@
       style:margin-top={lone ? `calc(var(--pageTop) + ${lone}px)` : undefined}
       style:margin-bottom={shell.boost?.shelf ? `calc(var(--contentInset) + ${boostLook.shelf}px)` : undefined}
       style:margin-left={reveal && !right ? `${tabbed ? 0 : Math.max(0, inset - column)}px` : undefined} style:margin-right={reveal && right ? `${tabbed ? 0 : Math.max(0, inset - column)}px` : undefined} class={{ alone: !shell.sidebar, blank: !row, fills: shell.look?.fills, bare: panes || !row || away(row.id) }} bind:this={page} role="presentation" ondragover={overPanes} ondragleave={leavePanes} ondrop={dropOnPanes}>
+      {#if space.locked}<LockedSpace {space} page {send} />{/if}
       {#if shell.home}<Home page={shell.home} bar={shell.home.searching ? shell.bar : undefined} covered={busy} {send} open={(items, x, y, up, end) => (menu = { items, x, y, up, end })} />{/if}
       {#if panes}<Panes {panes} corner={corner?.id} {past} drags={buttoned && !shell.peek} besideLibrary={library?.besideLeaves ? leaveBeside : undefined} settled={reveal === 1 ? wide : 0} window={shell.window} {away} slide={shell.slide} {cover} {send} open={(items, x, y, end) => (menu = { items, x, y, end })} {shell} />
       {:else if row && away(row.id)}{#key row.id}<Elsewhere window={shell.window} id={row.id} {send} />{/key}

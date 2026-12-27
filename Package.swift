@@ -107,8 +107,10 @@ package.targets = [
     .executableTarget(name: "YorPluginHost", dependencies: ["PluginEngine"], path: "desktop/plugin-host"),
     // Checks an update before it is installed (docs/desktop-updates.md).
     .target(name: "Signature", path: "desktop/signature", exclude: ["tweetnacl.inc"], cSettings: [.unsafeFlags(["-fvisibility=hidden", "-w"])]),
-    .target(name: "CraShell", dependencies: [.product(name: "CraCore", package: "CraCore"), "AppKit", "SwiftUI", "CraEngine", .product(name: "Compression", package: "CraCore"), "CryptoKit", "IOKit", "SQLite3", "PluginEngine", "Signature"], path: ".",
-            exclude: ["Packages", "engine", "docs", "iOS", "resources", "scripts", "Tests", "brand", "boosts", "desktop/ui", "desktop/stand-ins", "desktop/plugin-engine", "desktop/plugin-host", "desktop/signature", "vendor"],
+    // Windows' prompt for the password, for a locked space.
+    .target(name: "Unlock", path: "desktop/unlock", cSettings: [.unsafeFlags(["-fvisibility=hidden", "-w"])]),
+    .target(name: "CraShell", dependencies: [.product(name: "CraCore", package: "CraCore"), "AppKit", "SwiftUI", "CraEngine", .product(name: "Compression", package: "CraCore"), "CryptoKit", "IOKit", "SQLite3", "PluginEngine", "Signature", "Unlock"], path: ".",
+            exclude: ["Packages", "engine", "docs", "iOS", "resources", "scripts", "Tests", "brand", "boosts", "desktop/ui", "desktop/stand-ins", "desktop/plugin-engine", "desktop/plugin-host", "desktop/signature", "desktop/unlock", "vendor"],
             sources: sharedHere.map { "Sources/Cra/\($0).swift" } + ["desktop/shell"]),
 ]
 // scripts/test-desktop-store.sh: the Mac's own store and sync tests, on the same files.

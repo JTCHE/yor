@@ -35,7 +35,7 @@ struct PlayerState: Encodable {
 extension Shell {
     /// This window's: the tabs whose page it has.
     var playerState: PlayerState? {
-        let shown = shared.player.shown(playerOn: store.settings.sidebarPlayer).filter { (shared.holders[$0.id] ?? store.lastNormalWindowID) == window }
+        let shown = shared.player.shown(playerOn: store.settings.sidebarPlayer).filter { (shared.holders[$0.id] ?? store.lastNormalWindowID) == window && !store.isLocked(item: $0.id) }
         guard !shown.isEmpty else { return nil }
         let island = store.settings.nowPlayingStyle == .island, gradient = store.settings.nowPlayingArtworkGradient
         return .init(cards: shown.compactMap { entry in

@@ -268,6 +268,7 @@ public enum DesktopSettings {
                 if id == "autoPictureInPictureOnSpaceSwitch", !settings.autoPictureInPicture { return nil }
                 if id == "adBlockingLevel", !settings.blocksAdsAndTrackers { return nil }
                 if id == "nowPlayingStyle", !SettingsGate.playerArtwork.isOpen(SettingsGate.State(settings: settings)) { return nil }
+                if id == "nowPlayingArtworkGradient", !SettingsGate.playerGradient.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 if id == "nowPlayingTint", !SettingsGate.playerTint.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 if id == "tabSleepAfter", !settings.tabSleepTimerEnabled { return nil }
                 if id == "tabSleepMemoryLevel", !settings.tabSleepForMemory { return nil }
@@ -335,7 +336,7 @@ public enum DesktopSettings {
         case .sidebar: [(nil, ["spaceHeader", "translucentSidebar", "sidebarFollowsPage", "sidebarSide", "floatingSidebarOutline", "libraryClickBesideCloses"]), (L10n.tr("Tabs"), ["tabSize", "tabColors", "selectedTabGlow", "tabHoverCard"]),
                         (L10n.tr("Favorites"), ["favoriteLogoOutline", "favoritesPerRow", "stretchLastFavoritesRow", "narrowSidebar"]),
                         (L10n.tr("Folders"), ["folderCards", "siteIconsOnFolders", "showLoadedTabsInClosedFolders", "moreFolderIcons"]),
-                        (L10n.tr("Player"), ["sidebarPlayer", "nowPlayingTint", "nowPlayingStyle"])]
+                        (L10n.tr("Player"), ["sidebarPlayer", "nowPlayingTint", "nowPlayingStyle", "nowPlayingArtworkGradient"])]
         case .commandBar: [(nil, ["commandBarSiteColor", "siteSearchHistory", "commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"]), (nil, ["quickActions"])]
         case .previews: [(nil, ["folderPreviews", "calendarHoverPreview", "favoritePreviews", "outlookCalendarPreviews", "outlookMailPreviews", "recentPagesPreviews", "notionCalendarPreviews", "pullRequestPreviews"])]
         case .behavior: [(nil, ["reuseExistingTabs", "tidyTabs", "manualTabHeaders", "sharedFavorites", "favoritesInDraggedOutWindows", "openPinnedTabsInToday", "autoArchiveToast", "followSidebarOrderOnClose", "sidebarCloseDirection", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection",
@@ -458,6 +459,7 @@ public enum DesktopSettings {
                 settings.nowPlayingTint = value == "on" ? .theme : .arc
                 return true
             }
+        case "nowPlayingArtworkGradient": .toggle(L10n.tr("Artwork gradient"), L10n.tr("The expanded player takes its colours from the album artwork."), \.nowPlayingArtworkGradient)
         case "nowPlayingStyle":
             Control(title: L10n.tr("Player with artwork"), detail: L10n.tr("A slim player with artwork, progress and 15-second skips."), read: { $0.nowPlayingStyle == .island ? "on" : "off" }) { settings, value in
                 guard value == "on" || value == "off" else { return false }

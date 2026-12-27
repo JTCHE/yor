@@ -61,6 +61,8 @@ extension Shell {
 
     /// AppDelegate.confirmDeleteSpace: an empty space goes without a question.
     func delete(space: Space) {
+        // Its question counts tabs, and only their owner may let them go.
+        guard !store.isLocked(space: space.id) else { return shared.unlock(space: space.id, over: self) { [weak self] in self?.delete(space: space) } }
         let count = { (id: UUID) in self.store.item(id)?.children.count ?? 0 }
         guard SpaceDeletion.asksFirst(pinned: count(space.pinnedContainerID), today: count(space.todayContainerID), favorites: count(space.favoritesContainerID),
                                       sharedFavorites: store.settings.sharedFavorites) else {
