@@ -2,6 +2,7 @@
 // (#2680; picture_gesture.cc, picture_tuck.h). Off by default: then it stays where it is let go.
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { go, out, page, pages, picture, quit, real, settled, sleep, start, test, until } from "./browser.mjs";
 
 writeFileSync(`${out}/data/settings.json`, JSON.stringify({ ...settled, pictureInPictureTucksAway: true }));
@@ -23,6 +24,12 @@ test("tuck_test", async () => {
   // Openbox keeps a tenth of a window on the screen: the strip is as wide.
   const strip = Math.max(24, Math.floor(w / 10));
   const left = async (x, what) => until(what, async () => { const now = await at(); if (Math.abs(now[0] - x) > 2) throw new Error(`it is at ${now}, not ${x}`); return true; });
+  // The clip's colours are full ones: darkened, they are the strip's.
+  const dark = (what, ...xs) => until(what, () => {
+    const seen = JSON.parse(execFileSync("python3", [fileURLToPath(new URL("pixels.py", import.meta.url)), ...xs.flatMap((x) => [String(Math.round(x)), String(Math.round(y + 60 + h * 0.35))])]).toString());
+    if (seen.some((c) => Math.max(...c) > 200 || Math.max(...c) < 100)) throw new Error(`the colours there are ${JSON.stringify(seen)}`);
+    return true;
+  });
   const drag = async (from, to) => { await real(`drag ${from.map(Math.round).join(" ")} ${to.map(Math.round).join(" ")}`); await sleep(300); await real(`release ${to.map(Math.round).join(" ")}`); };
   const home = right - 10 - w;
   await left(home, "it opens in its corner");
@@ -31,6 +38,7 @@ test("tuck_test", async () => {
   const middle = [home + w / 2, y + h / 4];
   await drag(middle, [right - 1, y + h / 4 + 60]);
   await left(right - strip, "past the right edge a strip of it stays");
+  await dark("the strip is all that is in sight", right - 6, right - strip + 6);
   picture("tucked");
   const was = await film.eval("v.currentTime");
   await sleep(400);
@@ -43,6 +51,7 @@ test("tuck_test", async () => {
 
   await drag(middle, [sx, y + h / 4 + 60]);
   await left(sx + strip - w, "the left edge does too");
+  await dark("and its strip is as wide", sx + 6, sx + strip - 6);
   picture("left");
   await drag([sx + 12, y + 60 + h / 2], [sx + 200, y + 60 + h / 2]);
   await left(home, "and a pull on its strip brings it back");
