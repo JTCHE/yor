@@ -1,0 +1,57 @@
+# The Windows shell and its glass tests, compiled on GitHub so a person's own PC stays free. Releases nothing.
+name: Windows shell
+
+on:
+  push:
+    branches: ["sidebar-glass"]
+
+permissions:
+  contents: read
+
+jobs:
+  shell:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - name: The files as they are in the repository
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - name: Swift
+        run: |
+          $Setup = "$env:RUNNER_TEMP\swift.exe"
+          curl.exe -fL --retry 3 -o $Setup "https://download.swift.org/swift-6.4.4-release/windows10/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE-windows10.exe"
+          $Done = Start-Process $Setup -ArgumentList "/quiet", "/norestart" -Wait -PassThru
+          if ($Done.ExitCode -notin 0, 3010) { throw "Swift's installer: $($Done.ExitCode)" }
+          # What it wrote in the registry, for the next steps.
+          foreach ($Scope in "Machine", "User") {
+            foreach ($Folder in [Environment]::GetEnvironmentVariable("Path", $Scope) -split ";") { if ($Folder -match "Swift") { Add-Content $env:GITHUB_PATH $Folder } }
+            foreach ($Name in "SDKROOT") { $Value = [Environment]::GetEnvironmentVariable($Name, $Scope); if ($Value) { Add-Content $env:GITHUB_ENV "$Name=$Value" } }
+          }
+      - name: The shell and the interface
+        run: scripts\build-desktop-windows.ps1 -To "$env:RUNNER_TEMP\Yor"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-shell
+          path: ${{ runner.temp }}/Yor
+          if-no-files-found: error
+
+  tests:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - name: The files as they are in the repository
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - name: Swift
+        run: |
+          $Setup = "$env:RUNNER_TEMP\swift.exe"
+          curl.exe -fL --retry 3 -o $Setup "https://download.swift.org/swift-6.4.4-release/windows10/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE-windows10.exe"
+          $Done = Start-Process $Setup -ArgumentList "/quiet", "/norestart" -Wait -PassThru
+          if ($Done.ExitCode -notin 0, 3010) { throw "Swift's installer: $($Done.ExitCode)" }
+          # What it wrote in the registry, for the next steps.
+          foreach ($Scope in "Machine", "User") {
+            foreach ($Folder in [Environment]::GetEnvironmentVariable("Path", $Scope) -split ";") { if ($Folder -match "Swift") { Add-Content $env:GITHUB_PATH $Folder } }
+            foreach ($Name in "SDKROOT") { $Value = [Environment]::GetEnvironmentVariable($Name, $Scope); if ($Value) { Add-Content $env:GITHUB_ENV "$Name=$Value" } }
+          }
+      - name: The sidebar's glass and the settings
+        run: swift test --package-path Packages/CraCore --filter "DesktopGlass|SidebarGlass|DesktopPalette|DesktopSettings"
