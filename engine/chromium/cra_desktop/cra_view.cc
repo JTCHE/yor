@@ -15,6 +15,7 @@
 #include "base/logging.h"
 #include "base/no_destructor.h"
 #include "base/process/kill.h"
+#include "base/strings/string_split.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/bind_post_task.h"
 #include "base/types/expected.h"
@@ -49,6 +50,7 @@
 #include "chrome/common/chrome_isolated_world_ids.h"
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
+#include "cra_desktop/picture_gesture.h"
 #include "cra_desktop/picture_in_picture.h"
 #include "components/input/native_web_keyboard_event.h"
 #include "content/public/browser/navigation_controller.h"
@@ -94,6 +96,7 @@
 #include "cra_desktop/profile_extensions.h"
 #include "cra_desktop/save_file.h"
 #include "cra_desktop/site_data.h"
+#include "cra_desktop/tab_order.h"
 #include "cra_desktop/tab_sharing.h"
 #include "cra_desktop/system_watch.h"
 #include "cra_desktop/taskbar.h"
@@ -1050,6 +1053,27 @@ TabStripModel* CraView::StripOf(content::WebContents* contents) {
   return nullptr;
 }
 
+// static
+void CraView::OrderPages(const std::map<std::string, int>& ranks) {
+  for (CraView* view : CraWindows()) {
+    if (view->closing_ || !view->model_) {
+      continue;
+    }
+    base::AutoReset<bool> showing(&view->showing_, true);
+    const auto rank = [&](content::WebContents* contents) -> std::optional<int> {
+      Page* page = view->PageFor(contents);
+      const auto found = page ? ranks.find(page->id) : ranks.end();
+      return found == ranks.end() ? std::nullopt : std::optional(found->second);
+    };
+    OrderTabs(*view->model_, view->blank_, rank);
+    for (const auto& [folder, side] : view->sides_) {
+      if (side->model && !side->browser->IsDeleteScheduled()) {
+        OrderTabs(*side->model, side->blank, rank);
+      }
+    }
+  }
+}
+
 bool CraView::IsBlank(content::WebContents* contents) const {
   return contents == blank_ || std::ranges::any_of(sides_, [&](const auto& side) { return side.second->blank == contents; });
 }
@@ -1223,6 +1247,20 @@ void CraView::OnShellOrder(const std::string& window, const std::string& json) {
     if (!run || !run->FindString("do") || RunBlocking(*run) || RunDefaultBrowser(*run) || RunInstallAnswer(*run) || RunImport(EngineProfile(), *run) ||
         RunMedia(*run) || RunFetch(*run) || RunEaselLive(*run) || RunHiddenPage(*run) || RunAgents(*run) || RunIcons(*run) || RunAppIcon(*run) || RunAppAnswer(*run) || RunPageAnswer(*run) || RunSecureDNS(*run) || RunDarkWebsites(*run) || RunLinkHandlers(*run) || RunMemory(*run) || RunWebApps(*run) || RunWatchedPages(*run) || RunTranslator(*run) || RunProfileExtensions(*run) ||
         RunGlobalKey(*run) || RunSystemWatch(*run) || RunTaskbar(*run) || RunPerfWatch(*run)) {
+      return;
+    }
+    if (*run->FindString("do") == "pictureTucks") {
+      SetPictureTucks(run->FindInt("n") == 1);
+      return;
+    }
+    if (*run->FindString("do") == "orderPages") {
+      std::map<std::string, int> ranks;
+      const std::string* ids = run->FindString("text");
+      for (const std::string& id : base::SplitString(ids ? *ids : "", "\n", base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY)) {
+        ranks.emplace(id, static_cast<int>(ranks.size()));
+      }
+      // Chromium stops at a strip changed in the middle of another change to it.
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce(&CraView::OrderPages, std::move(ranks)));
       return;
     }
     if (*run->FindString("do") == "smallWindowNames") {

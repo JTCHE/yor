@@ -5,7 +5,7 @@ import { opened, go, out, page, pages, picture, quit, real, shown, sleep, start,
 
 process.env.CRA_SLEEP_SPEED = "600";
 writeFileSync(`${out}/data/settings.json`, JSON.stringify({ ...settled, tabSleepAfter: "fifteenMinutes" }));
-for (const name of ["Idle", "Form", "Notes"]) pages[`/${name.toLowerCase()}`] = `<title>${name}</title><h1>${name}</h1><textarea></textarea><script>window.kept = 0</script>`;
+for (const name of ["Idle", "Frozen", "Form", "Notes"]) pages[`/${name.toLowerCase()}`] = `<title>${name}</title><h1>${name}</h1><textarea></textarea><script>window.kept = 0</script>`;
 
 test("sleep_test", async () => {
   const ui = await start();
@@ -16,7 +16,12 @@ test("sleep_test", async () => {
 
   await open("/idle", (p) => p.eval("window.kept = 1"));
   await open("/form", async (p) => { await p.click("textarea"); await p.send("Input.insertText", { text: "a letter" }); });
+  await open("/frozen");
   await open("/notes");
+  // As Chromium does with pages out of sight, beyond the last few used (#2674): one answers what it would lose all the same.
+  const frozen = await page("/frozen");
+  await frozen.send("Page.setWebLifecycleState", { state: "frozen" });
+  frozen.socket.close();
   await sleep(6000);
   await row("Idle");
   await until("shown", async () => (await shown(ui)) === "Idle");
@@ -24,6 +29,8 @@ test("sleep_test", async () => {
   const idle = await page("/idle");
   await until("a new page", async () => (await idle.eval("window.kept")) === 0);
   idle.socket.close();
+  await row("Frozen");
+  await until("so had the frozen one", async () => times("/frozen") === 2);
   await row("Form");
   await until("the form is shown", async () => (await shown(ui)) === "Form");
   const form = await page("/form");
@@ -46,6 +53,11 @@ test("sleep_test", async () => {
   await ui.eval(`document.querySelector("[aria-label='Always keep these sites active'] [aria-label=Close]").click()`);
   await until("listed", () => ui.eval(`document.body.textContent.includes("1 site listed.")`));
   await ui.eval(`document.querySelector("[aria-label='Close Settings']").click()`);
+  // It may have gone to sleep while Settings was open, before its site was listed: it is shown once more, then left.
+  await row("Idle");
+  await until("idle once more", async () => (await shown(ui)) === "Idle");
+  (await page("/idle")).socket.close();
+  await sleep(500);
   const before = times("/idle");
   await row("Notes");
   await until("notes", async () => (await shown(ui)) === "Notes");

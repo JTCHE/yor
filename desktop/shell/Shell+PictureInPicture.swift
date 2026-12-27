@@ -3,6 +3,11 @@ import Foundation
 
 /// Picture in Picture (BrowserManager's): CraCore says when, the engine asks the pages and has the window.
 extension Shared {
+    /// The window dragged past the screen's edge stays there but for a strip (PictureInPictureTuck): the engine moves it.
+    func startPictureTucks() {
+        watch({ $0.store.settings.pictureInPictureTucksAway }) { [weak self] in self?.tellEngine("pictureTucks", n: $0 ? 1 : 0) }
+    }
+
     /// What the tabs that went out of sight, or came back, are asked once that is told. None of them has a card meanwhile (#1818).
     func pictureAsks() -> [DesktopPictureInPicture.Ask] {
         let now = browsers.mapValues { shell in

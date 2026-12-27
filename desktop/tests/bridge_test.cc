@@ -2,6 +2,8 @@
 #include "../../engine/chromium/cra_desktop/decisions.h"
 #include "../../engine/chromium/cra_desktop/picture_layout.h"
 #include "../../engine/chromium/cra_desktop/picture_throw.h"
+#include "../../engine/chromium/cra_desktop/picture_tuck.h"
+#include "../../engine/chromium/cra_desktop/tab_order.h"
 
 #include <cmath>
 #include <cstdio>
@@ -37,6 +39,15 @@ int main() {
   Expect(PlanPages({.urls = tabs.urls, .shown = "missing"}, {}).load.empty(), "a tab that isn't there doesn't load");
   const Tabs split{.urls = {{"a", "https://a.test"}, {"b", "https://b.test"}, {"empty", ""}}, .shown = "a", .panes = {"a", "empty", "b"}};
   Expect(PlanPages(split, {"a"}).load == Ids{"b"}, "every pane of a split loads, but the empty one");
+
+  Expect(OwnDataFolder("/tmp/tool") == "/tmp/tool/.yor" && OwnDataFolder("C:/Tools/a/") == "C:/Tools/a/.yor" && OwnDataFolder("/") == "/.yor", "a folder of its own holds the shell's files too");
+  Expect(OwnDataFolder("/home/a/other/Chromium") == "/home/a/other" && OwnDataFolder("/Chromium") == "/Chromium/.yor" && OwnDataFolder("C:/Chromium") == "C:/Chromium/.yor", "a data folder's own Chromium folder has them beside it");
+
+  using Moves = std::vector<TabMove>;
+  Expect(TabMoves({{1, 0, 1}, {2, 0, 1}, {2, 1, 1}}, 0).empty() && TabMoves({}, 0).empty(), "tabs in the sidebar's order aren't moved");
+  Expect(TabMoves({{1, 0, 1}, {2, 3, 1}, {2, 0, 1}, {2, 1, 1}, {2, 2, 1}}, 0) == Moves{{1, 1, 4}}, "one out of place is the one that moves");
+  Expect(TabMoves({{1, 0, 1}, {3, 0, 1}, {2, 1, 2}, {0, 0, 1}, {2, 0, 1}}, 0) == Moves({{3, 4, 0}, {4, 5, 2}, {2, 4, 3}}), "pinned by an extension first, the blank page, the sidebar's, a group whole, then the unnamed");
+  Expect(TabMoves({{2, 1, 1}, {2, 0, 1}}, 4) == Moves{{1, 5, 4}}, "inside a group, from where it starts");
 
   Tabs peeking = tabs;
   peeking.peek = "p";
@@ -177,6 +188,23 @@ int main() {
     const Box is = PicturePinch(frame, ax, ay).Magnify(by, min_width, min_height, max_width, max_height, free), at = to; \
     Expect(is.x == at.x && std::abs(is.y - at.y) <= 1 && is.width == at.width && is.height == at.height, "pinched: " #frame " " #by); \
   }
+  const PictureScreen first{{0, 0, 1728, 1117}, {0, 33, 1660, 1044}}, second{{-1200, 0, 1200, 1117}, {-1200, 0, 1200, 1117}};
+  const auto screens = [&](int n) { return n == 1 ? Screens{first} : Screens{first, second}; };
+  const auto same = [&](const std::optional<PictureTuck>& a, const std::optional<PictureTuck>& b) {
+    return a.has_value() == b.has_value() && (!a || (a->right == b->right && near(a->frame, b->frame) && near(a->home, b->home)));
+  };
+#define TUCK(n, frame, start, pointer, to) Expect(same(PictureTuck::Dropping(frame, start, pointer, screens(n)), to), "tucked away: " #n " " #frame " " #pointer);
+#define LIFTED(n, frame, start, pointer, speed, to) Expect(same(PictureTuck::Lifting(frame, start, pointer, speed, screens(n)), to), "by two fingers: " #n " " #frame " " #speed);
+#define PULLED(from, at, end, to)                                                                            \
+  {                                                                                                         \
+    const std::pair is = std::optional(from)->Dropped(at, std::nullopt, screens(1));                        \
+    Expect(is.first == end && same(is.second, to), "its strip is dragged: " #at);                           \
+  }
+  auto more = *PictureTuck::Dropping({1500, 592, 400, 225}, {700, 492, 400, 225}, std::nullopt, screens(1));
+  more.Held({1586, 592, 400, 225});
+  more.Held({1596, 592, 400, 225});
+  Expect(std::abs(more.shown - 64) < 0.01 && near(more.home, {700, 492, 400, 225}), "a window manager that keeps more of it in sight has a wider strip");
+  Expect(more.Dropped({1590, 592, 400, 225}, std::nullopt, screens(1)).first == PictureTuck::End::kTucked, "which a pull is measured from");
   PictureFlight flight(100, 100, {1500, 0}, 900, 400);
 #include "picture_samples.inc"
   // Two fingers over the sidebar: down once, off once, however the pad says it; a mouse's wheel is told apart.

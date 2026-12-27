@@ -212,6 +212,16 @@ import Testing
         #expect(tiles(.behavior).first == "autoPictureInPicture play.square purple" && tiles(.sidebar).isEmpty)
     }
 
+    /// #2680: off until it is chosen, and not offered where no program places its own window.
+    @Test func thePictureWindowTucksAwayWhereWindowsMove() throws {
+        func rows(_ settings: AppSettings, _ move: Bool) -> [DesktopSettings.Row] {
+            DesktopSettings.sections(.behavior, settings, windowsMove: move).flatMap(\.rows).filter { $0.id == "pictureInPictureTucksAway" }
+        }
+        #expect(rows(AppSettings(), true).map(\.value) == ["off"] && rows(AppSettings(), false).isEmpty)
+        let on = try #require(DesktopSettings.setting("pictureInPictureTucksAway", to: "on", in: AppSettings()))
+        #expect(on.pictureInPictureTucksAway && rows(on, true).map(\.value) == ["on"])
+    }
+
     /// #1089's search over these rows; a hidden one lights the one it hangs on.
     @Test func searchFindsTheRowsThereAre() {
         func found(_ query: String, _ settings: AppSettings) -> [DesktopSettings.Found] {

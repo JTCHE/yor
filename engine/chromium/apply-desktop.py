@@ -47,8 +47,9 @@ EDITS = mac_patches.edits() + glass_edits.edits() + [
     ("chrome/app/chrome_main.cc", '#include "base/base_switches.h"\n',
      '#include "base/base_switches.h"\n#include "cra_desktop/install.h"\n'),
     ("chrome/app/chrome_main.cc",
-     "  base::CommandLine* command_line(base::CommandLine::ForCurrentProcess());\n",
-     "  base::CommandLine* command_line(base::CommandLine::ForCurrentProcess());\n  cra_desktop::Install();\n"),
+     "  int rv = content::ContentMain(std::move(params));\n",
+     # Once the command line is whole: CHROME_EXTRA_FLAGS is in it, and the folder a headless browser gets when it has none.
+     "  cra_desktop::Install();\n  int rv = content::ContentMain(std::move(params));\n"),
     ("chrome/browser/chrome_browser_main.cc", '#include "chrome/browser/chrome_browser_main.h"\n',
      '#include "chrome/browser/chrome_browser_main.h"\n' + INCLUDE),
     ("chrome/browser/chrome_browser_main.cc",
@@ -522,6 +523,10 @@ EDITS = mac_patches.edits() + glass_edits.edits() + [
      "    cra_controls_->SetPlaying(is_active);\n  }\n"),
     (PICTURE + ".cc", "void VideoOverlayWindowViews::Close() {\n",
      "void VideoOverlayWindowViews::Close() {\n  if (cra_desktop::g_picture_left && has_been_shown_) {\n    cra_desktop::g_picture_left(GetBounds());\n  }\n"),
+    # Tucked away at the screen's edge, its strip has every press, near its edges too: a click brings the window back.
+    (PICTURE + ".cc", "    if (!bounds().Contains(point)) {\n      return HTNOWHERE;\n    }\n\n    constexpr int kResizeAreaCornerSize = 16;\n",
+     "    if (!bounds().Contains(point)) {\n      return HTNOWHERE;\n    }\n    if (cra_desktop::g_picture_tucked) {\n      return HTCLIENT;\n    }\n\n"
+     "    constexpr int kResizeAreaCornerSize = 16;\n"),
     # Two fingers over the window (picture_gesture.cc).
     (PICTURE + ".h", "  void OnGestureEvent(ui::GestureEvent* event) override;\n",
      "  void OnGestureEvent(ui::GestureEvent* event) override;\n  void OnScrollEvent(ui::ScrollEvent* event) override;\n"),
@@ -626,6 +631,8 @@ def plan(src: pathlib.Path) -> dict[pathlib.Path, bytes]:
         files[src / THEME / f"win/{name}.ico"] = windows_icon.yor()
     for name, data in windows_icon.product_logos().items():
         files[src / "chrome/app/theme" / name] = data
+    for name, data in yor_name.marks().items():
+        files[src / name] = data
     return {path: data for path, data in files.items() if not path.exists() or path.read_bytes() != data}
 
 

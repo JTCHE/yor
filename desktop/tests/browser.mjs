@@ -156,6 +156,19 @@ export async function another(name, env = {}) {
   } };
 }
 
+/** One without a way in for the tests, as a person's own is: `args` are all it is given, and it is looked at from outside. */
+export function plain(env, ...args) {
+  const at = { said: "" };
+  const own = spawn(process.argv[2], ["--no-first-run", "--no-default-browser-check", ...(process.env.GPU ? [] : ["--disable-gpu"]), "--password-store=basic",
+    ...(process.env.CHROME_FLAGS ?? "").split(" ").filter(Boolean), ...args], { env: { CRA_PANELS: "0", ...process.env, CRA_DATA_DIR: "", ...env }, stdio: ["ignore", "inherit", "pipe"] });
+  own.stderr.on("data", (text) => { at.said += text; process.stderr.write(text); });
+  const gone = new Promise((done) => own.once("exit", (code, signal) => done(`${code ?? signal}`)));
+  process.once("exit", () => own.kill("SIGKILL"));
+  /** As the session's end has it. */
+  at.quit = async () => { own.kill("SIGTERM"); if ((await Promise.race([gone, sleep(TIMEOUT)])) === undefined) throw new Error("it doesn't end"); };
+  return at;
+}
+
 let browser;
 /** Settings, the import and the first launch are over the page here; panels_test, with CRA_PANELS=1, has the windows a person gets. */
 export async function start(...more) {

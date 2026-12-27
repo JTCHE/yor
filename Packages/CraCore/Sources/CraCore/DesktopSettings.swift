@@ -182,7 +182,7 @@ public enum DesktopSettings {
 
     /// `listsInUse`: the block lists' rules and how many lists they come from. `browsers`: those on this computer to import from.
     public static func sections(_ page: Page, _ settings: AppSettings,
-                                listsInUse: (rules: Int, lists: Int)? = nil, toolbarKeys: String? = nil, system: System? = nil, browsers: [String] = [], sync: DesktopSync? = nil, updates: Updates? = nil, shortcutEverywhere: Row? = nil, about: About? = nil, home: String = NSHomeDirectory(), now: Date = Date()) -> [Section] {
+                                listsInUse: (rules: Int, lists: Int)? = nil, toolbarKeys: String? = nil, system: System? = nil, browsers: [String] = [], sync: DesktopSync? = nil, updates: Updates? = nil, shortcutEverywhere: Row? = nil, about: About? = nil, windowsMove: Bool = true, home: String = NSHomeDirectory(), now: Date = Date()) -> [Section] {
         layout(page).compactMap { title, ids in
             if ids == ["sync"] { return (sync ?? DesktopSync()).section(home: home, now: now) }
             if ids == ["about"], about == nil { return nil }
@@ -263,6 +263,8 @@ public enum DesktopSettings {
                 if id == "clearData" {
                     return Row(id: id, title: L10n.tr("Clear browsing data"), detail: L10n.tr("Delete history, cookies and cache."), value: "", button: L10n.tr("Clear…"))
                 }
+                // Under Wayland no program places its own window.
+                if id == "pictureInPictureTucksAway", !windowsMove { return nil }
                 if id == "autoPictureInPictureOnSpaceSwitch", !settings.autoPictureInPicture { return nil }
                 if id == "adBlockingLevel", !settings.blocksAdsAndTrackers { return nil }
                 if id == "nowPlayingStyle", !SettingsGate.playerArtwork.isOpen(SettingsGate.State(settings: settings)) { return nil }
@@ -340,7 +342,7 @@ public enum DesktopSettings {
         case .behavior: [(nil, ["reuseExistingTabs", "tidyTabs", "manualTabHeaders", "sharedFavorites", "favoritesInDraggedOutWindows", "openPinnedTabsInToday", "autoArchiveToast", "followSidebarOrderOnClose", "sidebarCloseDirection", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection",
                                 "recentTabsInCurrentSpace", "tabSwitcherRingsAcrossSpaces", "fadeUnloadedTabs", "resetPinnedTabsOnLaunch", "loadPinnedTabsOnLaunch", "renamedPinnedTabsShowPage"]),
                          (L10n.tr("Links"), ["routes", "linkHandlers", "installedApps", "appLinks"]),
-                         (L10n.tr("Videos"), ["autoPictureInPicture", "autoPictureInPictureOnSpaceSwitch"])]
+                         (L10n.tr("Videos"), ["pictureInPictureTucksAway", "autoPictureInPicture", "autoPictureInPictureOnSpaceSwitch"])]
         case .newTabs: [(nil, ["newTabsAtTop", "newFoldersAtTop", "newTabButtonAtTop", "openLinksInForeground", "backgroundTabsBelowCurrent", "groupCommandClickedLinks", "optionShiftClickOpensTabInGroup", "linksStayInPinnedFolders"])]
         case .views: [(L10n.tr("Little Window"), ["littleWindowShortcutEverywhere", "littleWindowOnOptionCommandClick", "openExternalLinksInLittleWindow", "autoHideLittleWindowToolbar", "littleWindowArchiveAfter"]),
                       (L10n.tr("Peek"), ["peekOnShiftClick", "peekLinksToOtherSites", "peekInEveryTab", "peekExpandInSourceTab", "autoHidePeekToolbar", "peekClosesOnBack"]),
@@ -628,6 +630,8 @@ public enum DesktopSettings {
         case "warnBeforeQuitting": .toggle(L10n.tr("Warn before quitting"), L10n.tr("Ctrl+Q asks “Quit Cra?” first."), \.warnBeforeQuitting)
         case "autoPictureInPicture":
             .toggle(L10n.tr("Enable Picture in Picture when you leave a video tab"), "", \.autoPictureInPicture)
+        case "pictureInPictureTucksAway":
+            .toggle(L10n.tr("Tuck Picture in Picture away at the screen’s edge"), L10n.tr("Drag it past the left or right edge. Click the strip to bring it back."), \.pictureInPictureTucksAway)
         case "autoPictureInPictureOnSpaceSwitch": .toggle(L10n.tr("Also when you switch to another space"), "", \.autoPictureInPictureOnSpaceSwitch)
         case "newTabsAtTop": .toggle(L10n.tr("New tabs at the top"), L10n.tr("A new tab goes above your other tabs instead of below them."), \.newTabsAtTop)
         case "newFoldersAtTop": .toggle(L10n.tr("New folders at the top"), L10n.tr("New folders go above your pinned tabs."), \.newFoldersAtTop)

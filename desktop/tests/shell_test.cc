@@ -2264,6 +2264,54 @@ void TabSleep() {
   Expect(!Token("sleepAsk", kept).empty(), "a site kept active too, last");
 }
 
+// History deleted in Chromium, by an extension too, leaves the archive as well.
+void DeletedInChromium() {
+  const auto closed = [](const std::string& name) {
+    Expect(Send("{\"do\":\"openTab\",\"url\":\"https://" + name + ".example/\",\"title\":\"" + name + "\"}"), "a tab");
+    Expect(Send("{\"do\":\"closeTab\",\"id\":\"" + IdOf(name) + "\"}"), "is closed");
+  };
+  const auto archived = [](const std::string& name) {
+    Expect(Send(R"({"do":"library","title":"show","url":"archive"})"), "the archive");
+    const bool has = Has(name + ".example");
+    Expect(Send(R"({"do":"library","title":"leave"})"), "left");
+    return has;
+  };
+  closed("walrus");
+  closed("narwhal");
+  Expect(archived("walrus") && archived("narwhal"), "both are kept there");
+  Expect(!Send(R"({"do":"historyDeleted","profile":"Default","title":"pages"})") && !Send(R"({"do":"historyDeleted","title":"all"})"), "nothing said, nothing deleted");
+  Expect(Send(R"({"do":"historyDeleted","profile":"Default","title":"before","x":60})") && archived("walrus"), "what was before them is none of theirs");
+  Expect(Send(R"({"do":"historyDeleted","profile":"Default","title":"since","x":60})") && !archived("walrus") && !archived("narwhal"), "their time is");
+}
+
+// Extensions see the tabs in the sidebar's order (#2862).
+void ExtensionTabs() {
+  const auto page = [](const std::string& verb, const std::string& id, const std::string& more) { return Send("{\"do\":\"" + verb + "\",\"id\":\"" + id + "\"" + more + "}"); };
+  std::vector<std::string> ids;
+  for (const std::string name : {"first", "second", "third"}) {
+    Expect(Send("{\"do\":\"openTab\",\"url\":\"https://" + name + ".example/\",\"title\":\"" + name + "\"}"), "a tab");
+    ids.push_back(IdOf(name));
+    Expect(page("pageCommitted", ids.back(), ",\"url\":\"https://" + name + ".example/\""), "with its page");
+  }
+  // Whether the engine was last told these three with nothing of theirs between.
+  const auto told = [&](int a, int b, int c) {
+    const size_t at = orders.rfind("\"do\":\"orderPages\"");
+    if (at == std::string::npos) return false;
+    const std::string last = orders.substr(at);
+    return last.find(ids[a]) < last.find(ids[b]) && last.find(ids[b]) < last.find(ids[c]) && last.find(ids[c]) != std::string::npos;
+  };
+  Until([&] { return told(2, 1, 0); }, "the newest tab is the first of Today, and so it is to extensions");
+  orders.clear();
+  Expect(page("pinTab", ids[0], ""), "one is pinned");
+  Until([&] { return told(0, 2, 1); }, "which puts it before them");
+  for (int i = 0; i < 6; ++i) Settle();
+  orders.clear();
+  Expect(page("pageCommitted", ids[1], ",\"url\":\"https://second.example/other\""), "a page goes elsewhere");
+  for (int i = 0; i < 6; ++i) Settle();
+  Expect(orders.find("orderPages") == std::string::npos, "which moves no tab");
+  for (const std::string& id : ids) Expect(page("pageGone", id, "") && Send("{\"do\":\"closeTab\",\"id\":\"" + id + "\"}"), "put away");
+}
+
 void Dialogs() {
   const auto press = [](int n, const std::string& more = "") { return Send("{\"do\":\"dialog\",\"n\":" + std::to_string(n) + more + "}"); };
   const std::string ask = "{\"do\":\"installAsked\",\"n\":7,\"install\":{\"type\":\"install\",\"name\":\"Buoy\",\"permissions\":[{\"line\":\"Float\",\"details\":[]}],\"extras\":[]}}";
@@ -2279,6 +2327,15 @@ void Dialogs() {
   orders.clear();
   Expect(Send(ask) && !Send("{\"do\":\"installWithdrawn\",\"n\":6}") && Send("{\"do\":\"installWithdrawn\",\"n\":7}") && !Has("\"dialog\":{") && orders.find("answerInstall") == std::string::npos, "the engine takes it back");
   Expect(!Send("{\"do\":\"installAsked\",\"n\":8,\"install\":{\"type\":\"repair\",\"name\":\"Buoy\",\"permissions\":[],\"extras\":[]}}"), "a repair stays Chromium's");
+
+  // The GPU gave up (#2637): asked after what is up already, never by a Return, and Relaunch restarts Yor.
+  Expect(Send(ask) && Send("{\"do\":\"graphicsFellBack\"}") && !Has("Graphics are running slowly"), "another question is up: it waits");
+  Expect(press(1), "which goes");
+  Until([] { return Has("Graphics are running slowly") && Has("Relaunch Yor to fix it."); }, "then it is asked");
+  orders.clear();
+  Expect(press(1) && !Has("Graphics are running slowly") && orders.find("\"do\":\"quit\"") == std::string::npos, "Not Now does nothing");
+  Expect(Send("{\"do\":\"graphicsFellBack\"}") && Has("Graphics are running slowly") && press(0), "Relaunch");
+  Expect(orders.find("\"do\":\"quit\"") != std::string::npos || orders.find("\"do\":\"restart\"") != std::string::npos, "leaves, to come back");
 
   Expect(Send("{\"do\":\"createSpace\",\"title\":\"Brief\"}"), "a space");
   const auto here = [] { return state.substr(state.find("\"focusedSpace\":\"") + 16, 36); };
@@ -2636,6 +2693,8 @@ int main(int argc, char** argv) {
       Kept();
     } else if (mode == "sleep") {
       TabSleep();
+      ExtensionTabs();
+      DeletedInChromium();
     } else if (mode == "panels") {
       PanelWindows();
     } else if (mode == "places") {

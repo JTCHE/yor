@@ -34,6 +34,9 @@ source_set("cra_desktop") {
     "picture_gesture.cc",
     "picture_gesture.h",
     "picture_throw.h",
+    "picture_tuck.h",
+    "tab_order.cc",
+    "tab_order.h",
     "tab_sharing.cc",
     "tab_sharing.h",
     "content_blocker.h",
@@ -68,6 +71,8 @@ source_set("cra_desktop") {
     "growth.h",
     "hidden_pages.cc",
     "hidden_pages.h",
+    "graphics_fallback.cc",
+    "graphics_fallback.h",
     "history.cc",
     "history.h",
     "import.cc",
@@ -190,6 +195,7 @@ source_set("cra_desktop") {
     "//chrome/browser/webshare:impl",
     "//chrome/browser/web_applications/mojom:mojom_web_apps_enum",
     "//chrome/common:constants",
+    "//chrome/common:mojo_bindings",
     "//chrome/browser/favicon",
     "//chrome/browser/history",
     "//chrome/browser/password_manager/factories",
@@ -221,6 +227,8 @@ source_set("cra_desktop") {
     "//components/search_engines",
     "//components/sessions",
     "//components/spellcheck/browser",
+    "//components/split_tabs",
+    "//components/tab_groups",
     "//components/tabs:public",
     "//components/translate/content/browser",
     "//components/translate/core/browser",
@@ -270,6 +278,7 @@ source_set("cra_desktop") {
     deps += [
       "//chrome/browser/taskbar",
       "//chrome/browser/webshare",
+      "//chrome/chrome_elf:chrome_elf_main_include",
     ]
   }
   if (is_linux) {

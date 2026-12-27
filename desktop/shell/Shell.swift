@@ -178,6 +178,10 @@ struct ShellCommand: Decodable {
         case capture, portrait, captured, captureDrawn, captureKept, captureImage, share
         /// From the engine (Shell+Sleep.swift): how short of memory the computer is, and the sites Chrome keeps active.
         case memory, keepsActive
+        /// From the engine (Shell+HistoryDeletions.swift): what was deleted of the history of the profile `profile`.
+        case historyDeleted
+        /// From the engine, once: Chromium draws without the GPU until Yor restarts (Shell+Graphics.swift).
+        case graphicsFellBack
         /// The pointer is `on` the toast, or left it.
         case toastHeld
         /// Two fingers on the toast, or the pointer with its button down: they "begin", "move" by `x` to the right and `y` up, and "end".
@@ -1199,6 +1203,8 @@ final class Shell {
             let text = NSStringFromRect(now)
             if store.window(window).frame != text { store.updateWindow(window) { $0.frame = text } }
         case .openBar: if homeShown { if !commandBar.isOpen { openBar(.newTab, fromHome: true) } } else { openBar(.newTab) }
+        case .graphicsFellBack: shared.offerGraphicsRelaunch()
+        case .historyDeleted: return shared.historyDeleted(command)
         case .rulesTaken:
             guard let id = command.id, let on = command.on else { return false }
             ChromiumFilterLists.answered(id, applied: on)
@@ -1375,6 +1381,8 @@ public func craShellStart(_ listener: @escaping ShellListener, _ context: Unsafe
         // First: the others order the engine by what it sets.
         Shared.running?.startBlocking()
         Shared.running?.startSleep()
+        Shared.running?.startExtensionTabs()
+        Shared.running?.startPictureTucks()
         Shared.running?.watchDarkWebsites()
         Shared.running?.watchPageAsks()
         Shared.running?.startImports()
