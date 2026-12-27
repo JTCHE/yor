@@ -250,6 +250,8 @@ void BehindTheLock() {
     Perform(id.c_str());
     // A second for what is answered later.
     for (int i = 0; i < 3; ++i) cra_shell_pump();
+    // The order of every page the engine holds, told to it alone (#2862): it loads and shows none.
+    for (size_t at; (at = orders.find("{\"run\":{\"do\":\"orderPages\"")) != std::string::npos;) orders.erase(at, orders.find("}}", at) + 2 - at);
     const bool acts = orders.find(pinned) != std::string::npos || orders.find(list) != std::string::npos || orders.find(its) != std::string::npos;
     // Pause All Media pauses it with the rest, which is what it is for.
     if ((acts && id != "pauseAllMedia") || !hidden() || Has("\"profileDialog\":{\"change\":true") || Has("\"renaming\":\"")) touched += " " + id;

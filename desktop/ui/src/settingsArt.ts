@@ -186,6 +186,7 @@ const all: Record<string, [Tint, (value: Values) => string]> = {
   sidebarFollowsPage: [{ ...mint, theme: "#216b54" }, () => win({ ...mint, theme: "#216b54" }, 9, 5, {}, (x, y, w) => box(x, y, w, 10, 0, "#216b54") + lines(x + 4, y + 14, 4, 36))],
   sidebarSide: [peach, () => win(peach, 9, 5, { right: true }, text())],
   floatingSidebarOutline: [slate, () => win(slate, 9, 5, { sidebar: false }, text(5, 36, 24)) + floating("#292929", 0.32, 0.14, `<rect x="11.4" y="7.4" width="19.2" height="41.2" rx="2.6" fill="none" stroke="#fff" stroke-opacity="0.9" stroke-width="0.8"/>`)],
+  pictureInPictureTucksAway: [sky, () => win(sky, 8, 9, { w: 60, h: 40 }, text(5, 28)) + lift(box(77, 17, 40, 24, 3, black) + glyph("chevron.left", 82.5, 29, 6, white))],
   libraryClickBesideCloses: [lavender, () => win(lavender, 9, 5, {}, text(5, 36, 26)) + card(11, 13, 30, 40, glyph("chevron.left", 16, 18, 3.6, lavender.ink) + bar(19, 17, 12, 2, black, o(0.4))
     + times(9, (i) => box(14 + (i % 3) * 8, 23 + Math.floor(i / 3) * 8, 6.4, 6.4, 1, [lavender.theme, mint.theme, peach.theme][(Math.floor(i / 3) + i % 3) % 3]!, o(0.8)))) + `<circle cx="61" cy="32" r="4.1" fill="none" stroke="${lavender.ink}" stroke-width="0.8"/>` + cursor(58, 29)],
   tabSize: [mint, sizes], selectedTabGlow: [mint, sizes],
