@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <utility>
 
 #include "base/feature_list.h"
@@ -121,6 +122,8 @@ void AskedBoth(base::WeakPtr<content::WebContents> contents, const std::string& 
 }
 
 // The page's own onbeforeunload is seen from its own world alone.
+constexpr std::string_view kOwnBeforeUnload = "typeof window.onbeforeunload === 'function' ? 'beforeunload' : ''";
+
 void AskedTyped(base::WeakPtr<content::WebContents> contents, const std::string& id, const std::string& token, base::Value typed) {
   if (!contents) {
     return;
@@ -129,7 +132,7 @@ void AskedTyped(base::WeakPtr<content::WebContents> contents, const std::string&
   if (typed.is_string()) {
     told.Set("typed", typed.GetString());
   }
-  AskFrame(contents->GetPrimaryMainFrame(), u"typeof window.onbeforeunload === 'function' ? 'beforeunload' : ''", /*main_world=*/true,
+  AskFrame(contents->GetPrimaryMainFrame(), base::UTF8ToUTF16(kOwnBeforeUnload), /*main_world=*/true,
            base::BindOnce(&AskedBoth, contents, id, token, std::move(told)));
 }
 
