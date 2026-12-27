@@ -193,7 +193,7 @@ extension Shell {
     func openLittleBar() {
         guard let little else { return }
         self.little?.closeMenus()
-        commandBar.theme = store.focusedSpace.theme.resolved(systemDark: little.isCard || shownDark)
+        commandBar.theme = store.focusedSpace.theme.resolved(systemDark: little.isCard ? little.openedDark : shownDark)
         commandBar.focusedSpaceID = store.focusedSpaceID
         commandBar.spaceShown = littleTarget
         commandBar.window = .littleWindow

@@ -1435,6 +1435,11 @@ void Little() {
   Expect(frame[0] == 1920 - 20 - 490 && frame[1] == 20 && frame[2] == 490 && frame[3] == 329, "at the top right of the screen");
   Expect(!Has("Second") && states[first].find("\"card\"") == std::string::npos, "with no list of tabs, and the others know nothing of it");
   std::string card = window;
+  // It opens in the browser's appearance, its bar with it, and keeps it (#1178).
+  const size_t bar = state.find("\"bar\":{"), look = state.find("\"card\":{\"bar\":\"rgb(", bar);
+  Expect(look != std::string::npos && Has("\"light\":true"), "in Light it is light");
+  Expect(Send("{\"do\":\"systemDark\",\"on\":true}") && Has("\"card\":{\"bar\":\"rgb("), "and stays so");
+  Expect(Send("{\"do\":\"systemDark\",\"on\":false}"), "as before");
   Expect(Send("{\"do\":\"activateWindow\"}") &&
              Send("{\"do\":\"windowFrame\",\"x\":1410,\"y\":20,\"width\":490,\"height\":329,\"screen\":[0,0,1920,1080]}"), "it is there");
   orders.clear();

@@ -90,6 +90,7 @@ export interface Bar {
   /** It hangs from an address: the sidebar's (SidebarAddressPanel) or the toolbar's (ToolbarAddressPanel). */
   over?: "sidebar" | "toolbar"; /** The pane of a split whose address it is, whose middle it opens over. */ pane?: string; scope?: string; /** [DesktopScopeLook] */ scopeLook?: { pill: string; highlight?: string; fill?: string }; hint?: string; /** The keys that take it, as their caps say. */ hintTab?: string; hintSpace?: string; /** The glyph before the text; none: the row's (CommandBarGlyph). */ lead?: string; /** Or this page's icon. */ leadURL?: string; selection: string; fieldSelection: string;
   /** The (i) at the field's end, or what it opened, whose buttons are `fill` in `outline`. */ notice?: { badge?: string; fill?: string; outline?: string };
+  /** The card's colours, opened in Light [DesktopLittle.CardTones]. */ card?: { bar: string; border: string; close: string; secondary: string; glyph: string; selected: string };
 }
 export interface SettingRow { id: string; title: string; detail: string; value: string; options?: { value: string; title: string; rule?: boolean; detail?: string; label?: string }[]; button?: string; /** A key before its control; `on`: filled. */ key?: { value: string; title: string; on: boolean };
   /** Its options are pictures; or it is a field, with what it shows empty. */

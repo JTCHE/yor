@@ -701,7 +701,7 @@
     <PageOver extras={shell.page} {spot} {cover} {send} />
     <Agents headers={shell.headers} handoff={shell.handoff} {spot} {whole} {cover} {send} />
     {@render captures()}
-    {#if shell.bar}<CommandBar bar={shell.bar} dark={shell.little.card} little={shell.little.card ? "card" : "window"} {send} />{/if}
+    {#if shell.bar}<CommandBar bar={shell.bar} dark={shell.little.card && !shell.bar.card} little={shell.little.card ? "card" : "window"} {send} />{/if}
     {#key turn.dialog(shell.dialog)}{#if shell.dialog}{#key shell.dialog.title}<Dialog dialog={shell.dialog} {send} />{/key}{/if}{/key}
     {#if menu}<Menu {...menu} blurs={!!told.blurs} {send} pick={pickIcon} colour={pickColour} close={closeMenu} />{/if}
     {#if shell.permission}<div class="under">{#key shell.permission.n}<Permission permission={shell.permission} sidebar={false} width={0} {cover} {send} />{/key}</div>{/if}

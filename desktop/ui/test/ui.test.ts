@@ -533,6 +533,17 @@ describe("the window", () => {
       click("Close");
       expect(sent.at(-1)).toEqual({ do: "barClose" });
     });
+    it("opened in Light, the card is light, and what is over its colours reads", () => {
+      const card = { bar: "rgb(1 1 1)", border: "rgb(2 2 2)", close: "rgb(3 3 3)", secondary: "rgb(4 4 4)", glyph: "rgb(5 5 5)", selected: "rgb(6 6 6)" };
+      const bar = { placeholder: "Search or Enter URL…", query: "", push: { version: 1, text: "", selected: false }, previewVersion: 0, selected: 0, rows: [], places: 0, selection: "#123456", fieldSelection: "#123456" };
+      const open = (light: boolean) => retell((s) => { const now = little({ card: true, id: undefined, url: "", host: undefined })(s); return { ...now, little: { ...now.little!, tones: { ...now.little!.tones, light } }, bar: { ...bar, ...(light && { card }) } }; });
+      open(true);
+      const panel = () => document.querySelector<HTMLElement>(".bar.card")!;
+      expect([panel().classList.contains("lit"), panel().style.colorScheme, panel().style.getPropertyValue("--litBar"), panel().style.getPropertyValue("--litSelected")]).toEqual([true, "light", "rgb(1 1 1)", "rgb(6 6 6)"]);
+      expect(document.querySelector(".little.card")!.classList.contains("light")).toBe(true);
+      open(false);
+      expect([panel().classList.contains("lit"), panel().style.colorScheme, document.querySelector(".little.card")!.classList.contains("light")]).toEqual([false, "dark", false]);
+    });
   });
 
   describe("a Peek", () => {

@@ -60,14 +60,17 @@ struct BarState: Encodable {
     /// The (i) at the field's end, and what it opens at the foot: "We talk to your search engine…" (SearchSuggestionsNotice).
     struct Notice: Encodable { var badge: String?; var fill: String?; var outline: String? }
     var notice: Notice?
+    /// In Ctrl+Alt+N's card, opened in Light.
+    var card: DesktopLittle.CardTones?
 }
 
 extension Shell {
     var barState: BarState? {
         let bar = commandBar
         guard bar.isOpen else { return nil }
-        let dark = little?.isCard == true || IncognitoLook.commandBarDark(incognito: incognito) ?? shownDark
-        let tones = CommandBarTones(theme: bar.theme ?? store.focusedSpace.theme.resolved(systemDark: shownDark), dark: dark)
+        // The card keeps the appearance it opened in, as the page it opens does (#1178).
+        let dark = (little?.isCard == true ? little?.openedDark : nil) ?? IncognitoLook.commandBarDark(incognito: incognito) ?? shownDark
+        let theme = bar.theme ?? store.focusedSpace.theme.resolved(systemDark: shownDark), tones = CommandBarTones(theme: theme, dark: dark)
         let site: SiteSearch? = if case .site(let site)? = bar.scope { site } else { nil }
         let scoped = bar.scope.map { _ in DesktopScopeLook(siteColor: site?.color, isSite: site != nil, tones: tones, fills: store.settings.commandBarSiteColor, dark: dark) }
         let lead = barLead
@@ -78,7 +81,8 @@ extension Shell {
                         places: bar.rowPlaces, scope: bar.scope?.name, scopeLook: scoped, hint: bar.offeredScopeHint?.text, hintTab: bar.offeredScopeHint == nil ? nil : CommandBarScopeHint.tabKey, hintSpace: bar.offeredScopeHint?.showsSpace == true ? CommandBarScopeHint.spaceKey : nil, lead: lead.symbol, leadURL: lead.url, over: barOver, pane: barPane,
                         selection: scoped?.highlight ?? tones.selection.css, fieldSelection: scoped?.highlight ?? ArcThemeData.Color(tones.fieldSelection).css,
                         notice: bar.showsNoticeBanner ? .init(fill: DesktopPalette.css(tones.noticeButtonFill), outline: DesktopPalette.css(tones.noticeButtonOutline))
-                            : bar.showsNoticeBadge && !isDeveloper(barOver == .toolbar ? store.selectedTab : nil) ? .init(badge: DesktopPalette.css(tones.badge)) : nil)
+                            : bar.showsNoticeBadge && !isDeveloper(barOver == .toolbar ? store.selectedTab : nil) ? .init(badge: DesktopPalette.css(tones.badge)) : nil,
+                        card: little?.cardTones(theme: theme, siteColor: site?.color))
     }
 
     /// The space and the tab this window shows.
