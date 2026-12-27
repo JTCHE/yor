@@ -1369,6 +1369,7 @@ public func craShellStart(_ listener: @escaping ShellListener, _ context: Unsafe
         Shared.running?.startBlocking()
         Shared.running?.startSleep()
         Shared.running?.startExtensionTabs()
+        Shared.running?.startPictureTucks()
         Shared.running?.watchDarkWebsites()
         Shared.running?.watchPageAsks()
         Shared.running?.startImports()

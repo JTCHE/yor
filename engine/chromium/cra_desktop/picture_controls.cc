@@ -23,6 +23,7 @@
 #include "cra_desktop/picture_gesture.h"
 #include "cra_desktop/picture_hook.h"
 #include "cra_desktop/picture_layout.h"
+#include "cra_desktop/picture_tuck.h"
 #include "cra_desktop/shell_library.h"
 #include "third_party/skia/include/core/SkPath.h"
 #include "third_party/skia/include/core/SkPathBuilder.h"
@@ -449,6 +450,41 @@ class ArcControls : public PictureControls {
 BEGIN_METADATA(ArcControls)
 END_METADATA
 
+// The strip that stays in sight of a window tucked away at the screen's edge (PictureInPictureStripView): the video under the
+// controls' dark layer, with an arrow pointing back into the screen.
+class PictureStrip : public views::View {
+  METADATA_HEADER(PictureStrip, views::View)
+
+ public:
+  PictureStrip() {
+    SetPaintToLayer();
+    layer()->SetFillsBoundsOpaquely(false);
+    layer()->SetName("CraPictureStrip");
+    SetCanProcessEventsWithinSubtree(false);
+    SetVisible(false);
+  }
+
+  void Show(bool on, bool right) {
+    right_ = right;
+    SetVisible(on);
+    SchedulePaint();
+  }
+
+  void OnPaint(gfx::Canvas* canvas) override {
+    const float wide = PictureTuck::kStrip, left = right_ ? 0 : width() - wide;
+    canvas->FillRect(gfx::Rect(static_cast<int>(left), 0, static_cast<int>(wide), height()), SkColorSetA(SK_ColorBLACK, static_cast<int>(std::round(255 * kPictureScrim))));
+    // chevron.compact.left, 18 points: 5.5 wide and 19 tall.
+    const float x = left + wide / 2, y = height() / 2.f, tip = right_ ? -2.75f : 2.75f;
+    canvas->DrawPath(SkPathBuilder().moveTo(x - tip, y - 9.5f).lineTo(x + tip, y).lineTo(x - tip, y + 9.5f).detach(), Line(2.4f));
+  }
+
+ private:
+  bool right_ = false;
+};
+
+BEGIN_METADATA(PictureStrip)
+END_METADATA
+
 // The controls, which fade, and over them the subtitles, which don't.
 class PictureOver : public PictureControls {
   METADATA_HEADER(PictureOver, views::View)
@@ -459,22 +495,43 @@ class PictureOver : public PictureControls {
     layer()->SetFillsBoundsOpaquely(false);
     controls_ = AddChildView(std::make_unique<ArcControls>(std::move(actions)));
     caption_ = AddChildView(std::make_unique<PictureCaption>());
+    strip_ = AddChildView(std::make_unique<PictureStrip>());
+    Now() = this;
+  }
+  ~PictureOver() override {
+    if (Now() == this) {
+      Now() = nullptr;
+    }
+  }
+
+  static raw_ptr<PictureOver>& Now() {
+    static base::NoDestructor<raw_ptr<PictureOver>> now;
+    return *now;
+  }
+
+  void ShowStrip(bool on, bool right) {
+    if (on) {
+      Show(false, false);
+    }
+    strip_->Show(on, right);
   }
 
   bool Takes(const gfx::Point& point) const override { return controls_->Takes(point); }
   void Show(bool on, bool fade) override {
-    controls_->Show(on, fade);
+    controls_->Show(on && !strip_->GetVisible(), fade);
     caption_->MakeRoom(controls_->shown());
   }
   void SetPlaying(bool playing) override { controls_->SetPlaying(playing); }
   void Layout(PassKey) override {
     controls_->SetBoundsRect(GetLocalBounds());
     caption_->SetBoundsRect(GetLocalBounds());
+    strip_->SetBoundsRect(GetLocalBounds());
   }
 
  private:
   raw_ptr<ArcControls> controls_;
   raw_ptr<PictureCaption> caption_;
+  raw_ptr<PictureStrip> strip_;
 };
 
 BEGIN_METADATA(PictureOver)
@@ -504,8 +561,9 @@ gfx::Rect FrameFor(const gfx::Size& video, const gfx::Rect& free) {
   return out;
 }
 
-// Only a frame the person gave it.
-void Remember(const gfx::Rect& frame) {
+// Only a frame the person gave it. One tucked away comes back on the screen: the next video opens there.
+void Remember(const gfx::Rect& last) {
+  const gfx::Rect frame = TuckedPictureHome().value_or(last);
   const Box now{double(frame.x()), double(frame.y()), double(frame.width()), double(frame.height())};
   if (frame.IsEmpty() || Left().left == now || Left().opened.ApproximatelyEqual(frame, 2)) {
     return;
@@ -521,6 +579,12 @@ void Remember(const gfx::Rect& frame) {
 void ShowPictureCaption(const std::u16string& lines) {
   if (PictureCaption::Now()) {
     PictureCaption::Now()->Say(lines);
+  }
+}
+
+void ShowPictureStrip(bool on, bool right) {
+  if (PictureOver::Now()) {
+    PictureOver::Now()->ShowStrip(on, right);
   }
 }
 

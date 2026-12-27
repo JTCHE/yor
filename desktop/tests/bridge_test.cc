@@ -2,6 +2,7 @@
 #include "../../engine/chromium/cra_desktop/decisions.h"
 #include "../../engine/chromium/cra_desktop/picture_layout.h"
 #include "../../engine/chromium/cra_desktop/picture_throw.h"
+#include "../../engine/chromium/cra_desktop/picture_tuck.h"
 #include "../../engine/chromium/cra_desktop/tab_order.h"
 
 #include <cmath>
@@ -186,6 +187,18 @@ int main() {
     /* Halves round the other way with y going down: its place is a point off at most. */   \
     const Box is = PicturePinch(frame, ax, ay).Magnify(by, min_width, min_height, max_width, max_height, free), at = to; \
     Expect(is.x == at.x && std::abs(is.y - at.y) <= 1 && is.width == at.width && is.height == at.height, "pinched: " #frame " " #by); \
+  }
+  const PictureScreen first{{0, 0, 1728, 1117}, {0, 33, 1660, 1044}}, second{{-1200, 0, 1200, 1117}, {-1200, 0, 1200, 1117}};
+  const auto screens = [&](int n) { return n == 1 ? Screens{first} : Screens{first, second}; };
+  const auto same = [&](const std::optional<PictureTuck>& a, const std::optional<PictureTuck>& b) {
+    return a.has_value() == b.has_value() && (!a || (a->right == b->right && near(a->frame, b->frame) && near(a->home, b->home)));
+  };
+#define TUCK(n, frame, start, pointer, to) Expect(same(PictureTuck::Dropping(frame, start, pointer, screens(n)), to), "tucked away: " #n " " #frame " " #pointer);
+#define LIFTED(n, frame, start, pointer, speed, to) Expect(same(PictureTuck::Lifting(frame, start, pointer, speed, screens(n)), to), "by two fingers: " #n " " #frame " " #speed);
+#define PULLED(from, at, end, to)                                                                            \
+  {                                                                                                         \
+    const std::pair is = std::optional(from)->Dropped(at, std::nullopt, screens(1));                        \
+    Expect(is.first == end && same(is.second, to), "its strip is dragged: " #at);                           \
   }
   PictureFlight flight(100, 100, {1500, 0}, 900, 400);
 #include "picture_samples.inc"

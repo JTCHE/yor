@@ -34,6 +34,7 @@ source_set("cra_desktop") {
     "picture_gesture.cc",
     "picture_gesture.h",
     "picture_throw.h",
+    "picture_tuck.h",
     "tab_order.cc",
     "tab_order.h",
     "tab_sharing.cc",

@@ -40,6 +40,8 @@ inline gfx::Rect (*g_picture_frame)(const gfx::Size& video, const gfx::Rect& fre
 inline void (*g_picture_left)(const gfx::Rect& frame) = nullptr;
 // Two fingers or the wheel over it; true: taken.
 inline bool (*g_picture_event)(views::Widget* window, const ui::Event& event) = nullptr;
+// Tucked away past the screen's edge, its strip takes every press itself.
+inline bool g_picture_tucked = false;
 
 }  // namespace cra_desktop
 

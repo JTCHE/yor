@@ -13,6 +13,9 @@ namespace cra_desktop {
 // The subtitles over the window there is; "" for none. A new window has none.
 void ShowPictureCaption(const std::u16string& lines);
 
+// The window is tucked away past the screen's edge, the right one with `right`: the strip of it in sight, in place of the controls.
+void ShowPictureStrip(bool on, bool right);
+
 // From now on Picture in Picture's window has them, and opens where it was left: `folder` keeps that.
 void InstallPictureControls(const base::FilePath& folder);
 

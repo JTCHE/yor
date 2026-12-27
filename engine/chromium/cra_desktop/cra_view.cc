@@ -50,6 +50,7 @@
 #include "chrome/common/chrome_isolated_world_ids.h"
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
+#include "cra_desktop/picture_gesture.h"
 #include "cra_desktop/picture_in_picture.h"
 #include "components/input/native_web_keyboard_event.h"
 #include "content/public/browser/navigation_controller.h"
@@ -1246,6 +1247,10 @@ void CraView::OnShellOrder(const std::string& window, const std::string& json) {
     if (!run || !run->FindString("do") || RunBlocking(*run) || RunDefaultBrowser(*run) || RunInstallAnswer(*run) || RunImport(EngineProfile(), *run) ||
         RunMedia(*run) || RunFetch(*run) || RunEaselLive(*run) || RunHiddenPage(*run) || RunAgents(*run) || RunIcons(*run) || RunAppIcon(*run) || RunAppAnswer(*run) || RunPageAnswer(*run) || RunSecureDNS(*run) || RunDarkWebsites(*run) || RunLinkHandlers(*run) || RunMemory(*run) || RunWebApps(*run) || RunWatchedPages(*run) || RunTranslator(*run) || RunProfileExtensions(*run) ||
         RunGlobalKey(*run) || RunSystemWatch(*run) || RunTaskbar(*run) || RunPerfWatch(*run)) {
+      return;
+    }
+    if (*run->FindString("do") == "pictureTucks") {
+      SetPictureTucks(run->FindInt("n") == 1);
       return;
     }
     if (*run->FindString("do") == "orderPages") {

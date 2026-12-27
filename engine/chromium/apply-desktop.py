@@ -523,6 +523,10 @@ EDITS = mac_patches.edits() + glass_edits.edits() + [
      "    cra_controls_->SetPlaying(is_active);\n  }\n"),
     (PICTURE + ".cc", "void VideoOverlayWindowViews::Close() {\n",
      "void VideoOverlayWindowViews::Close() {\n  if (cra_desktop::g_picture_left && has_been_shown_) {\n    cra_desktop::g_picture_left(GetBounds());\n  }\n"),
+    # Tucked away at the screen's edge, its strip has every press, near its edges too: a click brings the window back.
+    (PICTURE + ".cc", "    if (!bounds().Contains(point)) {\n      return HTNOWHERE;\n    }\n\n    constexpr int kResizeAreaCornerSize = 16;\n",
+     "    if (!bounds().Contains(point)) {\n      return HTNOWHERE;\n    }\n    if (cra_desktop::g_picture_tucked) {\n      return HTCLIENT;\n    }\n\n"
+     "    constexpr int kResizeAreaCornerSize = 16;\n"),
     # Two fingers over the window (picture_gesture.cc).
     (PICTURE + ".h", "  void OnGestureEvent(ui::GestureEvent* event) override;\n",
      "  void OnGestureEvent(ui::GestureEvent* event) override;\n  void OnScrollEvent(ui::ScrollEvent* event) override;\n"),

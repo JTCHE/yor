@@ -205,6 +205,38 @@ struct DesktopPictureInPictureTests {
                 text += "PINCH((Box\(up(frame))), \(anchor.x), \(1 - anchor.y), \(by), \(limits.min.width), \(limits.min.height), \(limits.max.width), \(limits.max.height), (Box\(up(free))), (Box\(up(to))))\n"
             }
         }
+        // Tucked away past the screen's edge (picture_tuck.h), with another screen to the left of the second one.
+        let main = PictureInPictureLayout.Display(id: "1", frame: screen, visible: CGRect(x: 0, y: 40, width: 1660, height: 1044))
+        let beside = PictureInPictureLayout.Display(id: "2", frame: CGRect(x: -1200, y: 0, width: 1200, height: 1117), visible: CGRect(x: -1200, y: 0, width: 1200, height: 1117))
+        func tuck(_ t: PictureInPictureTuck?) -> String { t.map { "(PictureTuck{\($0.side == .right), Box\(up($0.frame)), Box\(up($0.home))})" } ?? "std::nullopt" }
+        func spot(_ p: CGPoint) -> String { "(Spot{\(p.x), \(screen.height - p.y)})" }
+        let sets: [[PictureInPictureLayout.Display]] = [[main], [main, beside]], lefts: [CGFloat] = [1428, 1528, 1329, -200, -100, 700]
+        for (n, displays) in zip([1, 2], sets) {
+            for x in lefts {
+                let letGo = CGRect(x: x, y: 20, width: 400, height: 225)
+                for pointer in [CGPoint(x: x + 30, y: 100), CGPoint(x: 1727, y: 100), CGPoint(x: 1, y: 100)] {
+                    text += "TUCK(\(n), (Box\(up(letGo))), (Box\(up(held))), \(spot(pointer)), \(tuck(.init(dropping: letGo, start: held, pointer: pointer, displays: displays))))\n"
+                }
+                let by = CGPoint(x: x + 30, y: 100)
+                let lifts: [(CGVector?, CGPoint)] = [(nil, CGPoint(x: 1659, y: 100)), (CGVector(dx: 1200, dy: 0), by), (CGVector(dx: -1200, dy: 0), by), (CGVector(dx: 300, dy: 1200), by)]
+                for (velocity, pointer) in lifts {
+                    var swipe = PictureInPictureThrow(frame: held, at: 0, pointer: CGVector(dx: pointer.x - letGo.minX, dy: pointer.y - letGo.minY))
+                    _ = swipe.move(dx: letGo.minX - held.minX, dy: letGo.minY - held.minY, at: 0.01)
+                    let speed = velocity.map { "(Speed{\($0.dx), \(-$0.dy)})" } ?? "std::nullopt"
+                    text += "LIFTED(\(n), (Box\(up(letGo))), (Box\(up(held))), \(spot(pointer)), \(speed), \(tuck(.init(lifting: swipe, velocity: velocity, displays: displays))))\n"
+                }
+            }
+        }
+        let away = try #require(PictureInPictureTuck(dropping: CGRect(x: 1500, y: 300, width: 400, height: 225), start: held, pointer: nil, displays: [main]))
+        for x in [1636.0, 1620, 1600, 1300, 900, -200] {
+            let at = CGRect(x: x, y: 500, width: 400, height: 225)
+            let end = switch away.dropped(at: at, pointer: nil, displays: [main]) {
+            case .tucked(let t): "PictureTuck::End::kTucked, \(tuck(t))"
+            case .back(let home): "PictureTuck::End::kBack, (PictureTuck{true, Box\(up(away.frame)), Box\(up(home))})"
+            case .free: "PictureTuck::End::kFree, \(tuck(away))"
+            }
+            text += "PULLED(\(tuck(away)), (Box\(up(at))), \(end))\n"
+        }
         let file = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appending(path: "desktop/tests/picture_samples.inc")
         if ProcessInfo.processInfo.environment["CRA_UPDATE_LOOK"] != nil { try text.write(to: file, atomically: true, encoding: .utf8) }
