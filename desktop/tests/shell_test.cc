@@ -2590,6 +2590,7 @@ int main(int argc, char** argv) {
       PicksByRoute();
       PicksCloseLibrary();
       ClosesGroup();
+      ReordersPins();
     } else if (mode == "reading") {
       Reading();
       Follow();

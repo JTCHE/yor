@@ -334,7 +334,7 @@ Sans objet hors du Mac : l'iPhone, Mission Control, Liquid Glass, les espaces du
 |---|---|---|---|---|---|---|
 | Installer du Chrome Web Store, retirer, options | fait |  |  |  |  | `extensions_test`, `webstore_test` |
 | Clic sur une extension, sa fenêtre | fait | La fenêtre d'Arc (barre, coins, place gardée), ou une bulle accrochée à l'icône ; sans icône à montrer, la fenêtre en haut à gauche ; un clic à côté la ferme sans rien faire d'autre |  |  |  | `popup_frame.cc`, `DesktopExtensionLook.swift`, `extension_windows_test` |
-| Épingler, ordre, pastille de nombre | fait |  |  |  |  | `extensions.cc` |
+| Épingler, ordre, pastille de nombre | fait | Une extension épinglée se glisse à la place d'une autre, dans le champ d'adresse, la grille et la barre d'outils ; Alt+Gauche et Alt+Droite la déplacent d'un rang |  |  |  | `extensions.cc`, `pins.ts`, `pins.test.ts` |
 | Page Extensions des réglages | fait | Liste par profil, dossier ou fichier .crx, dans le profil de l'espace affiché ; à vérifier par `extension_menu_test` sur un moteur reconstruit |  |  |  | `Extensions.svelte`, `Shell+Extensions.swift`, `profile_extensions.cc` |
 | Raccourcis des extensions | fait | Réglables par la page de Chrome ; une commande de Cra garde sa touche, même quand la page l'a d'abord |  |  |  | `ExtensionCommands`, `Shell+Perform.swift`, `extension_windows_test` |
 | Panneaux latéraux d'extension | fait | La carte du Mac, ou le nom au-dessus ; aussi à côté de la page d'un autre profil |  |  |  | `side_panel.cc`, `DesktopSidePanels.swift`, `SidePanel.svelte`, `extension_windows_test` |

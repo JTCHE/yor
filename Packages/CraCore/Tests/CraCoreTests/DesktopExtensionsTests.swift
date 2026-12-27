@@ -19,6 +19,17 @@ import Testing
         #expect(it.tiles.map(\.id) == ["a", "b", "c"])
     }
 
+    /// Dragged to another's place, or by the keys.
+    @Test func aPinnedOneTakesAnothersPlace() {
+        var it = some()
+        for id in ["a", "b", "c"] { it.togglePin(id) }
+        #expect(it.movePin("a", onto: "c") && it.tiles.map(\.id) == ["b", "c", "a"])
+        #expect(it.movePin("a", onto: "b") && it.tiles.map(\.id) == ["a", "b", "c"])
+        it.togglePin("c")
+        #expect(!it.movePin("a", onto: "c") && !it.movePin("c", onto: "a") && !it.movePin("a", onto: "a"))
+        #expect(it.tiles.map(\.id) == ["a", "b", "c"])
+    }
+
     @Test func thePickerRingsOneAfterAnother() {
         var it = some()
         #expect(it.picked == nil)

@@ -30,7 +30,7 @@
   import { lingers, moves, sidebarEase, sidebarMs, spaceMs, turns } from "./motion";
   import { Pager } from "./pager.svelte";
   import { colours as coloursOf } from "./palette";
-  import { pressPin } from "./pins";
+  import { pinDrag, pressPin } from "./pins";
   import Navigation from "./Navigation.svelte";
   import NewSpace from "./NewSpace.svelte";
   import Peek from "./Peek.svelte";
@@ -375,6 +375,7 @@
   /** The page has the whole screen: the interface comes over it for a toast, and shows nothing else. */
   const full = $derived(!!shell?.page?.full && !over);
   /** The pinned extensions, in a window with no page's bar for them. */
+  const pinMoved = pinDrag((c) => send(c));
   const loose = $derived(shell && !shell.little && !full && !shell.importing ? (shell.loosePins ?? []) : []);
   /** What is over the page is a panel in its middle, away from the strip: that still moves the window. */
   const stripFree = $derived(!!shell?.caption && (!shell.bar || !!shell.home?.searching) && !menu && !picking && !colouring && !media && !shell.theme && !shell.ring && !shell.switcher && !shell.little);
@@ -739,8 +740,8 @@
     {#if buttoned || sided}<div class="strip" data-drag style:height="{pageTop}px" style:left="{(shell.sidebar || reveal) && !right && !shell.importing?.onboarding ? column : 0}px" style:right="{lidded && !shell.importing?.onboarding ? column : 0}px"></div>{/if}
     {#snippet tops()}
     {#if hiddenTops}<Navigation toggle keys={shell!.tipKeys} back={shell!.back} forward={shell!.forward} loading={shell!.loading} {send} />{/if}
-    {#if loose.length}<div class="loose" data-control style:right={lidded ? `${column + 6}px` : buttoned ? "calc(6px + var(--captionWidths))" : "6px"}>
-      {#each loose as pin, i (pin.id)}<button data-bar-sites={i === loose.length - 1 || undefined} aria-label={pin.name} title={pin.name} onclick={(e) => pressPin(e.currentTarget, { do: "extensionAct", url: pin.id, title: "run" }, send)}>
+    {#if loose.length}<div class="loose" data-control data-pins style:right={lidded ? `${column + 6}px` : buttoned ? "calc(6px + var(--captionWidths))" : "6px"}>
+      {#each loose as pin, i (pin.id)}<button data-pin={pin.id} {@attach pinMoved} data-bar-sites={i === loose.length - 1 || undefined} aria-label={pin.name} title={pin.name} onclick={(e) => pressPin(e.currentTarget, { do: "extensionAct", url: pin.id, title: "run" }, send)}>
         {#if pin.icon}<ExtensionIcon id={pin.id} icon={pin.icon} />{:else}<span>{pin.name.slice(0, 1)}</span>{/if}</button>{/each}
     </div>{/if}
     {/snippet}

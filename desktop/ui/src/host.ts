@@ -637,7 +637,7 @@ export type Command =
   | { do: "profileDialog"; on: boolean; id?: string }
   | { do: "downloadsOpen" | "siteControls"; on: boolean }
   /** `title` done to the extension `url`, or to the shown page (Shell+SiteControls.swift). */
-  | { do: "extensionAct"; title: string; url: string; path?: string }
+  | { do: "extensionAct"; title: string; url: string; path?: string; /** moveOnto: the pin whose place it takes. */ text?: string }
   | { do: "siteAct"; title: string }
   /** `title` done in the capture mode `n`: point (at `x`, `y`; `on`: Alt), out, wheel (by `width`, `height`), retake, close; taken; edit, and edited once it is done; newEasel or easel:<id>, with
       the capture in base64 and where it was in the picture; keep: the picture `n` in a file. */

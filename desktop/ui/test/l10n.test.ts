@@ -110,7 +110,7 @@ describe("the app's name", () => {
 });
 
 /** Text that is the same in every language, or that nobody reads. */
-const same = new Set(["Yor", "My Yor Card.png", "YOR", "CSS", "JS", "Aa", "Tab", "Ctrl", "yorbrowser.com", "Control", "Shift", "Alt", "Meta", "Enter", "Escape", "Windows", "Auto", "White", "Black", "button square", "button wide", "note in", "./App.svelte", "./CodeField.svelte"]);
+const same = new Set(["Yor", "Alt+ArrowLeft Alt+ArrowRight", "My Yor Card.png", "YOR", "CSS", "JS", "Aa", "Tab", "Ctrl", "yorbrowser.com", "Control", "Shift", "Alt", "Meta", "Enter", "Escape", "Windows", "Auto", "White", "Black", "button square", "button wide", "note in", "./App.svelte", "./CodeField.svelte"]);
 const reads = (text: string) => { const s = text.replaceAll("%@", " ").trim(); return /[A-Z][a-z]|[a-z]{2,}\s+[a-z]{2,}|^[A-Z]{2,}/.test(s) && !/^(?:[a-z0-9]+(?:[-_.:/][A-Za-z0-9]*)*|[A-Za-z0-9]*[a-z][A-Z][A-Za-z0-9]*|[a-z][\w+.-]*:\S*)$/.test(s); };
 type Node = { type: string; start: number; end: number; [key: string]: unknown };
 

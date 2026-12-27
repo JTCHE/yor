@@ -125,8 +125,9 @@ extension Shell {
         // From the interface: `title` done to the extension `url`.
         case .extensionAct:
             guard let id = command.url, let action = command.title, extensions.reports.contains(where: { $0.id == id }) else { return false }
-            if action == "pin" {
-                extensions.togglePin(id)
+            if action == "pin" || action == "moveOnto" {
+                // `text`: the pin whose place it takes.
+                if action == "pin" { extensions.togglePin(id) } else { guard let onto = command.text, extensions.movePin(id, onto: onto) else { return false } }
                 shared.pinsFile.save(extensions.pins)
                 for other in shared.windows.values where other !== self { other.extensions.pins = extensions.pins }
                 return true

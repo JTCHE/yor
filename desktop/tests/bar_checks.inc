@@ -110,3 +110,24 @@ void ClosesGroup() {
   Expect(Perform("reopenClosedTab") && In("today", "Urchin") && In("today", "Starfish"), "and one Reopen brings the group back");
   Expect(Send(R"({"do":"openSettings","title":"sidebar"})") && Send(Setting("folderCards", "off")) && Send(R"({"do":"closeSettings"})") && Send("{\"do\":\"focusSpace\"" + Of(home) + "}"), "as before");
 }
+
+// The pinned extensions take the order they are dragged to, in every window and the next time.
+void ReordersPins() {
+  Expect(Send(R"({"do":"extensions","extensions":[{"id":"k","name":"Kelp","options":false,"fromWebStore":true},{"id":"l","name":"Lobster","options":false,"fromWebStore":true},{"id":"m","name":"Mussel","options":false,"fromWebStore":true}]})"), "three");
+  const auto act = [](const std::string& id, const std::string& title, const std::string& more = "") { return Send("{\"do\":\"extensionAct\",\"url\":\"" + id + "\",\"title\":\"" + title + "\"" + more + "}"); };
+  Expect(act("k", "pin") && act("l", "pin") && act("m", "pin"), "pinned");
+  const auto order = [] { const size_t at = state.find("\"sidePins\":{"), k = state.find("\"name\":\"Kelp\"", at), l = state.find("\"name\":\"Lobster\"", at), m = state.find("\"name\":\"Mussel\"", at); return std::string(k < l ? "kl" : "lk") + (l < m ? "lm" : "ml") + (k < m ? "km" : "mk"); };
+  Tab("Reef");
+  Expect(Has("\"sidePins\":{") && order() == "kllmkm", "in the order they were pinned");
+  orders.clear();
+  Expect(act("k", "moveOnto", R"(,"text":"m")") && order() == "lklmmk" && !Ordered("runExtension"), "the first dropped on the last goes after it, and none runs");
+  Expect(act("m", "moveOnto", R"(,"text":"l")") && order() == "lkmlmk", "one dropped on the first goes before it");
+  Expect(!act("k", "moveOnto", R"(,"text":"k")") && !act("k", "moveOnto", R"(,"text":"gone")") && !act("k", "moveOnto") && order() == "lkmlmk", "nowhere else");
+  Until([] {
+    std::ifstream file(std::string(getenv("CRA_DATA_DIR")) + "/pinned-extensions.json");
+    const std::string saved(std::istreambuf_iterator<char>(file), {});
+    const size_t m = saved.find("\"m\""), l = saved.find("\"l\""), k = saved.find("\"k\"");
+    return k != std::string::npos && m < l && l < k;
+  }, "and saved so");
+  Expect(act("k", "pin") && act("l", "pin") && act("m", "pin") && Send(R"({"do":"extensions","extensions":[]})"), "put away");
+}
