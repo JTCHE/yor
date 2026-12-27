@@ -127,6 +127,21 @@ describe("the address", () => {
       expect(out.map((r) => [Number(r.first.opacity), Number(r.last.opacity), r.last.translate])).toEqual([[fades.glassLeaves!.from, fades.glassLeaves!.to, "-21px 0"]]);
     } finally { animate.mockRestore(); }
   });
+  it("its magnifier called back while it leaves is in its place again", async () => {
+    moving();
+    const tell = w.retell((s) => inSpace(s, { selectedTab: undefined, today: [row("a", "A")] }));
+    // It never ends: the way out lasts until the next state.
+    const animate = vi.spyOn(Element.prototype, "animate").mockImplementation(() => ({ cancel() {}, currentTime: 20 }) as unknown as Animation);
+    const glass = one("[data-address] .glass")!;
+    try {
+      tell(inSpace(w.now, { selectedTab: "a" }));
+      await tick();
+      expect([glass.isConnected, glass.style.position]).toEqual([true, "absolute"]);
+      tell(inSpace(w.now, { selectedTab: undefined }));
+      await tick();
+      expect([one("[data-address] .glass") === glass, glass.style.position, glass.style.left]).toEqual([true, "", ""]);
+    } finally { animate.mockRestore(); }
+  });
 });
 
 describe("pinned extensions, with the address in the sidebar", () => {
