@@ -113,8 +113,8 @@
           <h1 class="two high">{t("Privacy in Cra,")}<br />{t("you're in control")}</h1>
           <p class="subtitle low">{t("Cra works fully signed out. Your spaces, tabs and archive are plain files on this computer.")}</p>
           <div class="list still">
-            {@render tick(first.adAway, "adAway", t("Enable AdAway"), t("Block third-party ad and tracker domains with this offline list."), "hand")}
-            {@render tick(first.anudeep, "anudeep", t("Enable Anudeep’s Blacklist"), t("Block additional advertising and tracking servers."), "hand")}
+            {@render tick(first.blocking === "standard", "standard", t("Standard ad blocking"), t("Well-known ads and trackers. Rarely breaks a page."), "hand")}
+            {@render tick(first.blocking === "strict", "strict", t("Strict ad blocking"), t("Catches more. A page may break now and then."), "handOpen")}
           </div>
           {@render next(t("Continue"))}
         {:else if s.step === "pins" && first}

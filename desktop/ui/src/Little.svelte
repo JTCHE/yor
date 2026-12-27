@@ -162,6 +162,7 @@
   .little { position: absolute; inset: 0; display: flex; flex-direction: column; }
   /* [LittlePalette] Behind a bar that shrank to its rows. */
   .card { background: linear-gradient(135deg, #0d0b1b, #1c0a20); }
+  .card.light { background: linear-gradient(135deg, var(--left), var(--right)); }
   header { position: relative; flex: none; display: flex; gap: 10px; padding: 8px 7px 8px 0; background: linear-gradient(90deg, var(--left), var(--right)); }
   .lights { position: absolute; left: 0; top: 0; height: 46px; display: flex; align-items: center; }
   .icon { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; color: var(--icon); }

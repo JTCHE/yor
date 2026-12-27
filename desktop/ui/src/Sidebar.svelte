@@ -293,7 +293,7 @@
     {#each strip as { s: space, by } (space.id)}
       <section class={{ glows: shell.look?.glow }} style:color-scheme={space.palette.dark ? "dark" : "light"} style={[colours(space), glow(shell.look, space.palette.dark)].filter(Boolean).join("; ")} style:translate={by - pager.at ? `${(by - pager.at) * width}px` : undefined} inert={!!by}>
         {#if shell.sidePins?.grid}{const grid = $derived(shell.sidePins.grid)}
-          <div class="tools" style="grid-template-columns: repeat({grid.columns}, 1fr); gap: {grid.gap}px">{#each shell.sidePins.tiles as pin (pin.id)}<SidePin {pin} side={grid.icon} {send} {open} />{/each}</div>
+          <div class="tools" data-pins style="grid-template-columns: repeat({grid.columns}, 1fr); gap: {grid.gap}px">{#each shell.sidePins.tiles as pin (pin.id)}<SidePin {pin} side={grid.icon} {send} {open} />{/each}</div>
         {/if}
         {#if !space.favorites.length && (space.favoritesCard || !shell.standalone && (overName || space.headerHidden && canFavorite))}
           <FavoritesCard dragging={canFavorite} dark={space.palette.dark} width={width - 16} over={drag.over?.row === "favorites"} close={() => send({ do: "act", id: space.id, title: "closeFavoritesCard" })} drag={(e) => { if (canFavorite) overPlace(e, space.favoritesList, 0, "favorites"); }} />

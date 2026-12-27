@@ -129,7 +129,7 @@ Sans objet hors du Mac : l'iPhone, Mission Control, Liquid Glass, les espaces du
 | Fenêtre ▸ Stay On Top | fait | Absent du menu sous Wayland, qui ne le permet pas |  |  |  | `Shell+Commands.swift`, `cra_view.cc` |
 | Plein écran de la fenêtre | fait | Barre latérale à sa place, ou cachée et sortie du bord ; la page remplit alors l'écran |  |  |  | `cra_layout.cc`, `look_test` |
 | Quitter : question, téléchargements en cours | fait | Fermer la dernière fenêtre pendant un téléchargement pose la question de Cra |  |  |  | `Shell+Dialog.swift`, `downloads.cc`, `quit_test` |
-| Premier lancement : animation, import, favoris, thème | fait | Dans sa propre fenêtre ; « Try It for a Week » est sur la page d'accueil, comme sur le Mac. Windows ne laisse que la personne rendre les liens à l'autre navigateur : ses réglages s'ouvrent | non | S | H | `Shell+Onboarding.swift`, `Shell+Panel.swift` |
+| Premier lancement : animation, import, favoris, thème | fait | Dans sa propre fenêtre, où le blocage des publicités est Standard, Strict ou rien ; « Try It for a Week » est sur la page d'accueil, comme sur le Mac. Windows ne laisse que la personne rendre les liens à l'autre navigateur : ses réglages s'ouvrent | non | S | H | `Shell+Onboarding.swift`, `Shell+Panel.swift` |
 | Import de Zen | fait |  |  |  |  | `ZenImporter.swift`, `Shell+Import.swift` |
 | Import d'Arc, Dia, Chrome, Edge, Firefox | partiel | Les Boosts d'Arc viennent avec ses espaces, lus dans une copie de ce qu'il garde du compte ; sous Windows leur dossier est celui que dit son application, jamais vu sur un vrai Arc ; Dia sous Windows sans ses espaces (fichier chiffré) ; mots de passe de Chrome sous Windows par un fichier CSV ; extensions choisies une à une, qui arrivent en pages du magasin | non | M | H | `DesktopBrowsers.swift` |
 | Import du fichier exporté par Arc (`Arc Data Export.md`) | fait | Propre à Windows et Linux : pour qui n'a plus Arc, arrêté le 22 décembre 2026. Le fichier n'a ni titres, ni icônes, ni thèmes, et ne dit pas quels onglets étaient favoris : tout arrive épinglé |  |  |  | `ArcDataFile.swift`, `Shell+Import.swift`, `arc_file_test` |
@@ -168,7 +168,7 @@ Sans objet hors du Mac : l'iPhone, Mission Control, Liquid Glass, les espaces du
 | Favoris aux couleurs du site | fait | Couleur du site, Tile Color ▸, Colorful favorite outline |  |  |  | `tints.ts`, `look.test.ts` |
 | Haut-parleur, muet, onglet non lu, point d'enregistrement | fait |  |  |  |  | `TabRow.svelte`, `player_test` |
 | Bouton « aller à l'onglet ouvert » quand la liste défile | fait |  |  |  |  | `JumpButton.svelte` |
-| Cartes de dossier (groupes façon Dia) | fait |  |  |  |  | `Shell+Rows.swift`, `TabRow.svelte` |
+| Cartes de dossier (groupes façon Dia) | fait | Fichier ▸ Fermer le groupe ferme celui de l'onglet ouvert ; chaque page est demandée d'abord |  |  |  | `Shell+Rows.swift`, `TabRow.svelte` |
 | Aperçu d'un dossier au survol | fait | La carte est opaque, là où le Mac floute la page ; un split y est une seule ligne, ses icônes côte à côte |  |  |  | `FolderPreview.svelte`, `Shell+Previews.swift` |
 | Dossiers dynamiques (GitHub, Jira, RSS…) | partiel | Un module ajouté tourne à part, sans fichiers ni réseau, sous Linux seulement ; jamais essayé avec un vrai compte | non | S | I | `Shell+LiveFolders.swift`, `Shell+Plugins.swift`, `cra_plugin_apart.c`, `livefolders_test` |
 | Onglets non chargés estompés | fait |  |  |  |  | `DesktopFade`, `look.test.ts` |
@@ -227,7 +227,7 @@ Sans objet hors du Mac : l'iPhone, Mission Control, Liquid Glass, les espaces du
 | Raccourcis modifiables, priorité page ou Cra | fait | S'enregistrent sur la touche de la ligne ; celle qu'une autre commande a aussi est marquée ; un onglet épinglé ou un favori peut avoir la sienne, qui l'ouvre depuis n'importe quel espace ; chaque commande a sa description, et la page le menu « … » du Mac |  |  |  | `DesktopKeys.swift`, `Settings.svelte`, `Smiley.svelte`, `settings_test`, `DesktopShortcuts.swift` |
 | Un raccourci sur les autres claviers (AZERTY…) | partiel | Le moteur donne la lettre tapée ; jamais essayé sur Windows | non | S | H | `KeyboardLayoutCharacters.swift` |
 | Raccourci Little Window depuis une autre application | partiel | Ctrl+Alt+N, à changer ou à couper dans les réglages ; à essayer sous Windows et Wayland | oui | S | H | `global_keys.cc`, partie 15 |
-| Air Traffic Control : tel site dans tel espace | fait | Une règle se glisse par sa poignée pour changer l'ordre : la première qui convient sert |  |  |  | `Routes.svelte`, `routeDrag.ts`, `Shell+Routes.swift` |
+| Air Traffic Control : tel site dans tel espace | fait | Une règle se glisse par sa poignée pour changer l'ordre : la première qui convient sert. Elle a autant d'adresses qu'il faut (+ et −), et vaut aussi pour un onglet archivé choisi dans la barre |  |  |  | `Routes.svelte`, `routeDrag.ts`, `Shell+Routes.swift` |
 | Liens d'autres applications vers Cra | fait |  |  |  |  | `little_test` |
 | Clic sur un lien qui part dans un autre navigateur | fait |  |  |  |  | `g_external_link` |
 | Demander avant d'ouvrir une application (mailto, Zoom) | fait | La question est celle de Cra ; les sites qui ouvrent des liens sont dans les réglages, comme sur Mac, qui n'a pas de liste des applications |  |  |  | `page_tells.cc`, `link_handlers.cc`, `LinkHandlers.svelte`, `taken_test` |
@@ -334,7 +334,7 @@ Sans objet hors du Mac : l'iPhone, Mission Control, Liquid Glass, les espaces du
 |---|---|---|---|---|---|---|
 | Installer du Chrome Web Store, retirer, options | fait |  |  |  |  | `extensions_test`, `webstore_test` |
 | Clic sur une extension, sa fenêtre | fait | La fenêtre d'Arc (barre, coins, place gardée), ou une bulle accrochée à l'icône ; sans icône à montrer, la fenêtre en haut à gauche ; un clic à côté la ferme sans rien faire d'autre |  |  |  | `popup_frame.cc`, `DesktopExtensionLook.swift`, `extension_windows_test` |
-| Épingler, ordre, pastille de nombre | fait |  |  |  |  | `extensions.cc` |
+| Épingler, ordre, pastille de nombre | fait | Une extension épinglée se glisse à la place d'une autre, dans le champ d'adresse, la grille et la barre d'outils ; Alt+Gauche et Alt+Droite la déplacent d'un rang |  |  |  | `extensions.cc`, `pins.ts`, `pins.test.ts` |
 | Page Extensions des réglages | fait | Liste par profil, dossier ou fichier .crx, dans le profil de l'espace affiché ; à vérifier par `extension_menu_test` sur un moteur reconstruit |  |  |  | `Extensions.svelte`, `Shell+Extensions.swift`, `profile_extensions.cc` |
 | Raccourcis des extensions | fait | Réglables par la page de Chrome ; une commande de Cra garde sa touche, même quand la page l'a d'abord |  |  |  | `ExtensionCommands`, `Shell+Perform.swift`, `extension_windows_test` |
 | Panneaux latéraux d'extension | fait | La carte du Mac, ou le nom au-dessus ; aussi à côté de la page d'un autre profil |  |  |  | `side_panel.cc`, `DesktopSidePanels.swift`, `SidePanel.svelte`, `extension_windows_test` |

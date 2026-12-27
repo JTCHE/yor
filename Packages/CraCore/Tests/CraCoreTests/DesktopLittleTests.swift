@@ -134,6 +134,17 @@ import CoreGraphics
         #expect(dark.pill.hasPrefix("rgb(") && dark.padlockTile.hasPrefix("rgb(from "))
     }
 
+    /// The card opened in Light has a Little Window's light colours in its bar; on the site searched, an ink that reads.
+    @Test func theCardsBarInLight() throws {
+        let theme = SpaceTheme.presets[0], light = DesktopLittle(card: true, dark: false, now: now), tones = LittleCard.LightTones(theme: theme)
+        let card = try #require(light.cardTones(theme: theme))
+        #expect(card.bar == DesktopPalette.css(tones.bar) && card.secondary == DesktopPalette.css(tones.secondary) && card.glyph == DesktopPalette.css(tones.tileGlyph) && card.selected == "rgb(0 0 0)")
+        #expect(light.cardTones(theme: theme, siteColor: "#000000")?.selected == "rgb(255 255 255)")
+        #expect(light.cardTones(theme: theme, siteColor: "#FFDD00")?.selected == "rgb(0 0 0)")
+        #expect(DesktopLittle(card: true, dark: true, now: now).cardTones(theme: theme) == nil)
+        #expect(DesktopLittle(card: false, dark: false, now: now).cardTones(theme: theme) == nil)
+    }
+
     @Test func theInterfaceDrawsCraCoresLittleWindow() throws {
         let root = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let file = root.appending(path: "desktop/ui/src/little.json")

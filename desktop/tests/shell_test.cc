@@ -1435,6 +1435,11 @@ void Little() {
   Expect(frame[0] == 1920 - 20 - 490 && frame[1] == 20 && frame[2] == 490 && frame[3] == 329, "at the top right of the screen");
   Expect(!Has("Second") && states[first].find("\"card\"") == std::string::npos, "with no list of tabs, and the others know nothing of it");
   std::string card = window;
+  // It opens in the browser's appearance, its bar with it, and keeps it (#1178).
+  const size_t bar = state.find("\"bar\":{"), look = state.find("\"card\":{\"bar\":\"rgb(", bar);
+  Expect(look != std::string::npos && Has("\"light\":true"), "in Light it is light");
+  Expect(Send("{\"do\":\"systemDark\",\"on\":true}") && Has("\"card\":{\"bar\":\"rgb("), "and stays so");
+  Expect(Send("{\"do\":\"systemDark\",\"on\":false}"), "as before");
   Expect(Send("{\"do\":\"activateWindow\"}") &&
              Send("{\"do\":\"windowFrame\",\"x\":1410,\"y\":20,\"width\":490,\"height\":329,\"screen\":[0,0,1920,1080]}"), "it is there");
   orders.clear();
@@ -2313,7 +2318,8 @@ void Onboard() {
   Expect(act("atLogin", ",\"on\":true") && act("next") && Has("\"step\":\"privacy\"") && Ordered("\"do\":\"defaultBrowser\",\"n\":1"), "asked for");
   Expect(OpensAtLogin(), "and an entry for the login");
   Expect(Send("{\"do\":\"defaultBrowser\",\"on\":true}") && Has("\"isDefault\":true"), "the engine says it is");
-  Expect(act("anudeep", ",\"on\":false") && Has("\"anudeep\":false") && act("anudeep", ",\"on\":true"), "the lists");
+  Expect(Has("\"blocking\":\"standard\"") && act("strict", ",\"on\":true") && Has("\"blocking\":\"strict\"") && act("standard", ",\"on\":true") && Has("\"blocking\":\"standard\""), "Standard or Strict ad blocking, one at a time");
+  Expect(act("standard", ",\"on\":false") && !Has("\"blocking\":") && act("strict", ",\"on\":true") && Has("\"blocking\":\"strict\""), "or neither");
   Expect(act("next") && Has("\"step\":\"source\"") && act("pick", ",\"url\":\"chrome\""), "the import");
   Until([] { return Has("\"ready\":true"); }, "Chrome is read");
   Expect(act("next") && act("skip") && Has("\"step\":\"spaces\"") && act("next"), "without its passwords");
@@ -2490,6 +2496,7 @@ void Update(const std::string& what) {
 #include "address_checks.inc"
 #include "system_checks.inc"
 #include "library_checks.inc"
+#include "bar_checks.inc"
 #include "follow_more_checks.inc"
 
 int main(int argc, char** argv) {
@@ -2581,6 +2588,10 @@ int main(int argc, char** argv) {
       TypedToLittle();
       FadedSplits();
       HistoryFromIncognito();
+      PicksByRoute();
+      PicksCloseLibrary();
+      ClosesGroup();
+      ReordersPins();
     } else if (mode == "reading") {
       Reading();
       Follow();

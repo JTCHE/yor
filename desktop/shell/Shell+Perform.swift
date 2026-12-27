@@ -11,7 +11,7 @@ extension Shell {
         "closeWindow",
     ]
     private static let own: Set<String> = [
-        "newGroupWithTab",
+        "newGroupWithTab", "closeGroup",
         "newTab", "editURL", "newFolder", "closeTab", "reopenClosedTab", "copyURL", "copyURLMarkdown", "goBack", "toggleSidebar",
         "collapsePinned", "collapseAllFolders", "expandAllFolders", "clearArchive", "pinTab", "favoriteTab", "duplicateTab", "resetTab",
         "unloadTab", "clearToday", "nextTab", "previousTab", "nextSpace", "previousSpace", "newSpace", "renameTab", "releaseNotes",
@@ -150,6 +150,7 @@ extension Shell {
         case "pauseAllMedia": shared.pauseAllMedia(from: self)
         case "newTabInGroup": if let group = current.flatMap({ store.groupForNewTab(of: $0) }) { openBar(.newTab, group: group) }
         case "newGroupWithTab": newGroupWithTab()
+        case "closeGroup": if let group = current.flatMap({ store.groupToClose(with: $0) }) { closeGroupAsking(group, closing: true) }
         case "newSpace": beginSpaceCreation()
         case "newFolder": newFolder(in: space)
         case "closeTab":

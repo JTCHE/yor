@@ -102,6 +102,9 @@ public struct DesktopExtensions: Sendable {
 
     public mutating func togglePin(_ id: String) { pins.setPinned(id, !pins.isPinned(id, inProfile: Self.profile), inProfile: Self.profile) }
 
+    /// A pinned one dragged to another's place, or a step with Alt+Left and Alt+Right (ExtensionStore.movePinned). False: nothing moved.
+    public mutating func movePin(_ id: String, onto target: String) -> Bool { pins.move(id, onto: target, inProfile: Self.profile) }
+
     /// The command bar's extensions: every one that is on, for the page shown.
     public var commands: [ExtensionCommand.Item] { reports.map { .init(extensionID: $0.id, name: $0.name, enabled: true) } }
 

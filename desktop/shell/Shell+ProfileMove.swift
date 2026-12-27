@@ -19,20 +19,23 @@ extension Shell {
     }
 
     /// The open tab, with its split, moves to that space and the window goes along (MainWindowController.moveOpenTab).
-    func moveOpenTab(toSpace sid: UUID) {
+    /// `moved`: runs once it moved, not when the question before it is cancelled.
+    func moveOpenTab(toSpace sid: UUID, moved: @escaping @MainActor () -> Void = {}) {
         guard let tab = store.selectedTabID else { return }
         moving([store.splitContaining(tab)?.id ?? tab], toSpace: sid) { [weak self] in
-            guard let self else { return false }
-            return store.moveTabAndFollow(tab, toSpace: sid, window: window)
+            guard let self, store.moveTabAndFollow(tab, toSpace: sid, window: window) else { return false }
+            moved()
+            return true
         }
     }
 
     /// The open tab goes into a folder, of another space too; the toast says which.
-    func moveOpenTab(toFolder folder: UUID) {
+    func moveOpenTab(toFolder folder: UUID, moved: @escaping @MainActor () -> Void = {}) {
         guard let tab = store.selectedTabID else { return }
         moving([store.splitContaining(tab)?.id ?? tab], toSpace: store.spaceID(ofItem: folder)) { [weak self] in
             guard let self, store.moveTabToFolder(tab, folder: folder, window: window) else { return false }
             toast(PinTabToast.text(folderTitle: store.item(folder)?.title ?? ""))
+            moved()
             return true
         }
     }

@@ -90,6 +90,7 @@ export interface Bar {
   /** It hangs from an address: the sidebar's (SidebarAddressPanel) or the toolbar's (ToolbarAddressPanel). */
   over?: "sidebar" | "toolbar"; /** The pane of a split whose address it is, whose middle it opens over. */ pane?: string; scope?: string; /** [DesktopScopeLook] */ scopeLook?: { pill: string; highlight?: string; fill?: string }; hint?: string; /** The keys that take it, as their caps say. */ hintTab?: string; hintSpace?: string; /** The glyph before the text; none: the row's (CommandBarGlyph). */ lead?: string; /** Or this page's icon. */ leadURL?: string; selection: string; fieldSelection: string;
   /** The (i) at the field's end, or what it opened, whose buttons are `fill` in `outline`. */ notice?: { badge?: string; fill?: string; outline?: string };
+  /** The card's colours, opened in Light [DesktopLittle.CardTones]. */ card?: { bar: string; border: string; close: string; secondary: string; glyph: string; selected: string };
 }
 export interface SettingRow { id: string; title: string; detail: string; value: string; options?: { value: string; title: string; rule?: boolean; detail?: string; label?: string }[]; button?: string; /** A key before its control; `on`: filled. */ key?: { value: string; title: string; on: boolean };
   /** Its options are pictures; or it is a field, with what it shows empty. */
@@ -189,7 +190,7 @@ export interface EnginesState {
 export interface ImportItem { title: string; icon?: string; folder?: number; split?: boolean; at?: string; open?: boolean; depth?: number }
 /** The first launch's steps around the import (Shell+Onboarding.swift). */
 export interface OnboardingState {
-  intro: boolean; neighbours: string[]; isDefault: boolean; setDefault: boolean; atLogin: boolean; adAway: boolean; anudeep: boolean;
+  intro: boolean; neighbours: string[]; isDefault: boolean; setDefault: boolean; atLogin: boolean; /** None: no ad blocking. */ blocking?: "standard" | "strict";
   pins: { host: string; name: string; icon?: string; on: boolean }[]; swatches: [string, string][]; swatch?: number;
   layouts: { id: string; title: string; detail: string }[]; layout: string; palette: Palette;
 }
@@ -414,7 +415,7 @@ export interface AppMenuRow { action?: string; title: string; url?: string; keys
 export interface ExtensionLook { mono?: boolean; symbol?: string; image?: string }
 /** Where links open: "recent", "little" (in the space `little`, or "recent") or a space's id. */
 export interface RouteTarget { opens: string; little?: string }
-export interface RoutesState { routes: { id: string; match: "equals" | "contains" | "host"; text: string; to: RouteTarget }[]; usual: RouteTarget }
+export interface RoutesState { routes: { id: string; match: "equals" | "contains" | "host"; text: string; /** Its other addresses, any of which will do. */ more?: string[]; to: RouteTarget }[]; usual: RouteTarget }
 export interface QuickActionsState { rows: { alias: string; url?: string; script?: string }[]; template: string; problem?: string; /** Goes up with each one saved. */ taken: number }
 /** The engine's word on the window, and which of its buttons the pointer is on and holds: "minimize", "maximize", "close" or "". */
 export interface WheelTold { phase: "began" | "ended"; /** A touch pad, not a mouse's wheel. */ touch: boolean }
@@ -639,7 +640,7 @@ export type Command =
   | { do: "profileDialog"; on: boolean; id?: string }
   | { do: "downloadsOpen" | "siteControls"; on: boolean }
   /** `title` done to the extension `url`, or to the shown page (Shell+SiteControls.swift). */
-  | { do: "extensionAct"; title: string; url: string; path?: string }
+  | { do: "extensionAct"; title: string; url: string; path?: string; /** moveOnto: the pin whose place it takes. */ text?: string }
   | { do: "siteAct"; title: string }
   /** `title` done in the capture mode `n`: point (at `x`, `y`; `on`: Alt), out, wheel (by `width`, `height`), retake, close; taken; edit, and edited once it is done; newEasel or easel:<id>, with
       the capture in base64 and where it was in the picture; keep: the picture `n` in a file. */
