@@ -7,6 +7,7 @@
   import { t } from "./l10n";
   import { callCentres, islandPlaces, openLayout, progress, restCall, speaker } from "./player";
   import Glyph from "./PlayerGlyph.svelte";
+  import Wash from "./Wash.svelte";
 
   let { player, room, covered, send }: { player: PlayerState; room: number; covered: boolean; send: (c: Command) => void } = $props();
   let over = $state(false), volume = $state<string>(), held = $state<{ id: string; at: number }>(), seeking = $state<{ id: string; at: number }>(), wide = $state(0), now = $state(Date.now() / 1000);
@@ -64,6 +65,7 @@
     {const pip = $derived(card.video && !card.call)}
     <article class={{ light: !look.dark, paused: !card.playing }} aria-label={name(card)} inert={!p.alpha} out:fade={{ duration: 150 }}
       style:left="{p.x}px" style:right="{p.x}px" style:bottom="{p.y}px" style:height="{p.height}px" style:opacity={p.alpha}>
+      {#if open && player.gradient && card.island?.artwork && !card.call}<Wash src={card.island.artwork} dark={look.dark} />{/if}
       <div class="rest" inert={open} style:width="{width}px">
         {@render cover(card, 4, 22)}
         <button class="line" tabindex="-1" style:right="{card.call ? 56 : 32}px" onclick={() => back(card)}><span>{name(card)}{#if card.island?.artist}<i>{"  " + card.island.artist}</i>{/if}</span></button>

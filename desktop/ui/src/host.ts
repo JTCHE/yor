@@ -214,12 +214,13 @@ export interface PlayerCard {
   playing: boolean; previous: boolean; next: boolean; video: boolean; volume: number;
   call?: { action: string; symbol: string; help?: string }[];
   /** The player with artwork's: its words, its side buttons (no `help`: nothing to press), and where it is, read at `at` seconds since 1970 (no `duration`: live). */
+  /** Its cover, for its colours ("Artwork gradient"), in a card that shows none. */ cover?: string;
   island?: { name: string; artist?: string; artwork?: string; leading: PlayerSide; trailing: PlayerSide; clock?: PlayerClock };
 }
 export interface PlayerSide { action: string; symbol: string; help?: string }
 export interface PlayerClock { position: number; duration?: number; rate: number; playing: boolean; at: number }
 /** The oldest first; `look` in CSS colours. */
-export interface PlayerState { cards: PlayerCard[]; /** Player with artwork. */ island?: boolean; look: { dark: boolean; fill: string; ink: string; title: string; hover: string; placeholder: string; filled: string; empty: string; knob: string } }
+export interface PlayerState { cards: PlayerCard[]; /** Player with artwork. */ island?: boolean; /** Open, a card takes its cover's colours. */ gradient?: boolean; look: { dark: boolean; fill: string; ink: string; title: string; hover: string; placeholder: string; filled: string; empty: string; knob: string } }
 export interface FoundSetting { tab: string; title: string; trail: string; detail: string; page: string; row?: string }
 /** The sites each profile lets open links; `name` when there are several. */
 export interface AppsState { rows: { name: string; host: string }[] }
@@ -587,6 +588,8 @@ export type Command =
   | { do: "keepActive"; title: string; id?: string; url?: string; on?: boolean }
   /** `title` pressed on the card of the tab `id`; "volume": to `x`, 0 to 1. */
   | { do: "player"; title: string; id: string; x?: number }
+  /** The cards in sight in the open player, whose covers are read. */
+  | { do: "player"; title: "covers"; ids: string[]; id?: undefined }
   | { do: "importing"; title: string; url?: string; name?: string; n?: number; on?: boolean }
   /** A command of the Mac's KeyBindingRegistry, by its id. */
   | { do: "perform"; title: string }
@@ -713,11 +716,11 @@ export type Command =
   | { do: "activateWindow" }
   /** A menu hangs from the sidebar. */
   | { do: "sidebarHold"; on: boolean }
+  /** [SidebarSpring] A drag rested on the row `id`: `title` "open"; and its "end", let go in `id` or in none. */
+  | { do: "spring"; title: "open" | "end"; id?: string }
   /** Its edge: "begin", "drag" `x` from there at `y` px/s, "end", or "reset" to its default. */
   | { do: "sidebarResize"; title: string; x?: number; y?: number }
   /** A key with the ring on a row, and what ends it. */
-  /** [SidebarSpring] A drag rested on the row `id`: `title` "open"; and its "end", let go in `id` or in none. */
-  | { do: "spring"; title: "open" | "end"; id?: string }
   | { do: "engine"; title: "add" | "edit" | "remove" | "clear" | "turnOff" | "cancel" | "site" | "siteReset"; id?: string; url?: string; name?: string; keyword?: string }
   | { do: "library"; title: LibraryAct; id?: string; url?: string; on?: boolean; n?: number }
   /** `title` done to the Boost `id`, or to the open editor. */

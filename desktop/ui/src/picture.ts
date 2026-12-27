@@ -70,6 +70,22 @@ export async function reads(png: string): Promise<void> {
   } catch { /* Not a picture: it is drawn as it comes. */ } finally { reading.delete(png); }
 }
 
+/** Covers drawn 2 × 2, by their address: the colours the open player takes [NowPlayingArtwork]. As many as the shell keeps covers. */
+export const palettes = new SvelteMap<string, string>();
+export async function mixes(src: string): Promise<void> {
+  if (palettes.has(src)) return;
+  try {
+    const image = new Image();
+    image.src = src;
+    await image.decode();
+    const canvas = Object.assign(document.createElement("canvas"), { width: 2, height: 2 }), pen = canvas.getContext("2d")!;
+    pen.imageSmoothingQuality = "high";
+    pen.drawImage(image, 0, 0, 2, 2);
+    palettes.set(src, canvas.toDataURL("image/png"));
+    if (palettes.size > 24) palettes.delete(palettes.keys().next().value!);
+  } catch { /* No picture: no colours. */ }
+}
+
 /** FaviconCache.importCustomIcon: an emoji at 100 of 128, or a symbol in black, as a tab's picture. */
 export async function drawn(what: { emoji?: string; glyph?: Glyph }): Promise<string> {
   const canvas = Object.assign(document.createElement("canvas"), { width: SIDE, height: SIDE }), pen = canvas.getContext("2d")!;

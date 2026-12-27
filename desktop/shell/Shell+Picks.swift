@@ -12,7 +12,7 @@ struct PicksState: Encodable {
 }
 
 /// What the hand is doing in the sidebar.
-struct SidebarHand {
+@MainActor struct SidebarHand {
     var picks = SidebarRowPicks.State()
     /// The open tab at the last pick (PicksAfterOpen), and the space the picks are in.
     var openWhenPicked: UUID?
@@ -21,6 +21,9 @@ struct SidebarHand {
     var forNewSpace: [UUID] = []
     /// What a drag that rests in the sidebar opened (Shell+Spring.swift).
     var spring = SidebarSpring()
+    /// The covers of the player's open cards (Shell+Island.swift), and whether they are read again in a moment.
+    let covers = CompactPlayerArtwork()
+    var readsCovers = false
 }
 
 extension Shell {

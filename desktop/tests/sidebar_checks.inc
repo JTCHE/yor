@@ -461,6 +461,28 @@ void Look() {
   Expect(!Act(emu, "tile:red"), "only a colour");
 }
 
+// "Artwork gradient" on Arc's cards: the covers of the ones in sight in the open player are read, and nothing else.
+void Covers() {
+  const std::string song = Tab("Song"), quiet = Tab("Quiet");
+  const auto told = [](const std::string& what) { return orders.find(what) != std::string::npos; };
+  const auto answer = [&](const std::string& verb, const std::string& text) {
+    const size_t token = orders.find("\"title\":\"", orders.rfind("\"do\":\"" + verb + "\",\"id\":\"" + song)) + 9;
+    return Do("evaluated", song, Quoted("title", orders.substr(token, orders.find('"', token) - token)) + ",\"text\":\"" + text + "\"");
+  };
+  orders.clear();
+  Expect(Do("pageAudible", song, ",\"on\":true") && Do("pageMedia", song, ",\"state\":\"active\",\"on\":true") && Has("\"player\":{") && Has("\"gradient\":true") && !told("mediaSession"), "folded, it reads nothing");
+  const auto show = [](const std::string& ids) { return Send(R"({"do":"player","title":"covers","ids":[)" + ids + "]}"); };
+  Expect(show("\"" + song + "\"") && told("mediaSession") && told("4096"), "open, the card's cover alone is read");
+  Expect(answer("evaluate", R"({\"artwork\":[{\"src\":\"https://song.example/cover.png\",\"sizes\":\"128x128\"}]})") && told("https://song.example/cover.png"), "and asked for");
+  Expect(answer("mediaArtwork", "data:image/png;base64,AA==") && Has("\"cover\":\"data:image"), "for its colours");
+  orders.clear();
+  Expect(show("") && !Has("\"cover\":"), "folded, it is forgotten");
+  std::this_thread::sleep_for(std::chrono::milliseconds(2200));
+  Settle();
+  Expect(!told("mediaSession"), "and read no more");
+  Expect(Do("pageAudible", song, ",\"on\":false") && Act(song, "archive") && Act(quiet, "archive"), "all put away");
+}
+
 void Sidebar() {
   PickedTabs();
   NewSpacePage();
@@ -477,4 +499,5 @@ void Sidebar() {
   TornOff();
   Hung();
   Look();
+  Covers();
 }
