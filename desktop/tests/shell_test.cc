@@ -2490,6 +2490,7 @@ void Update(const std::string& what) {
 #include "address_checks.inc"
 #include "system_checks.inc"
 #include "library_checks.inc"
+#include "bar_checks.inc"
 #include "follow_more_checks.inc"
 
 int main(int argc, char** argv) {
@@ -2580,6 +2581,7 @@ int main(int argc, char** argv) {
       TypedToLittle();
       FadedSplits();
       HistoryFromIncognito();
+      PicksByRoute();
     } else if (mode == "reading") {
       Reading();
       Follow();

@@ -269,7 +269,11 @@ extension Shell {
         case .archived(let id):
             if store.selectedTab?.isEmptyTab == true, store.selectedTabID.flatMap(store.splitContaining) != nil {
                 if store.restoreArchived(id, select: false) != nil { showPicked(id) }
-            } else { store.restoreArchived(id) }
+            } else {
+                // Air Traffic Control names the place, as for the Library's Restore and a typed address (#2320).
+                let route = store.isStandalone(window: window) ? (space: nil, opened: false) : routeArchived(id)
+                if !route.opened { store.restoreArchived(id, into: route.space) }
+            }
         case .navigate:
             let address = TypedURL.navigation(typed: typed, rowURL: s.url, rowIsForTyped: typed == commandBar.query,
                                               typedHosts: store.typedHosts(profile: typingProfile))
@@ -284,6 +288,21 @@ extension Shell {
             store.setExpanded(id, true)
             store.updateWindow(window) { $0.sidebarVisible = true }
         case .moveToFolder(let id): moveOpenTab(toFolder: id)
+        }
+    }
+
+    /// Where an archived tab comes back, from the Library's Restore or its row in the bar (AppDelegate.routeArchived): in the space
+    /// Air Traffic Control names for its page, or (nil) where it was closed. A rule for a Little Window opens the page in one here
+    /// and takes the tab out of the Archive: `opened`, nothing is left to restore (#2320).
+    func routeArchived(_ id: UUID) -> (space: UUID?, opened: Bool) {
+        guard let url = store.archive.first(where: { $0.id == id })?.previewURL else { return (nil, false) }
+        switch store.settings.destination(forRestoredURL: url) {
+        case .space(let space)?: return (space, false)
+        case .littleWindow(let space)?:
+            shared.openLittle(url, space: space.flatMap { store.space($0) != nil && !store.isIncognito(space: $0) ? $0 : nil }, from: self)
+            store.removeFromArchive(id)
+            return (nil, true)
+        case .mostRecentSpace?, nil: return (nil, false)
         }
     }
 

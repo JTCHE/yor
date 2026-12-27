@@ -165,18 +165,9 @@ extension Shell {
 
     /// MainWindowController.sidebarActions.restoreArchived: to the place Air Traffic Control names, else where it was closed.
     private func restore(archived id: UUID) -> Bool {
-        var routed: UUID?
-        if let url = store.archive.first(where: { $0.id == id })?.previewURL {
-            switch store.settings.destination(forRestoredURL: url) {
-            case .space(let space)?: routed = space
-            case .littleWindow(let space)?:
-                shared.openLittle(url, space: space.flatMap { store.space($0) != nil && !store.isIncognito(space: $0) ? $0 : nil }, from: self)
-                store.removeFromArchive(id)
-                return true
-            case .mostRecentSpace?, nil: break
-            }
-        }
-        guard let tab = store.restoreArchived(id, select: false, into: routed) else { return false }
+        let route = routeArchived(id)
+        if route.opened { return true }
+        guard let tab = store.restoreArchived(id, select: false, into: route.space) else { return false }
         toast(TabRestoredToast.text(spaceTitle: store.spaceID(ofItem: tab.id).flatMap(store.space)?.title ?? ""), shows: tab.id)
         return true
     }
