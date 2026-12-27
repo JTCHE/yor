@@ -2509,8 +2509,8 @@ int main(int argc, char** argv) {
   }
 #endif
   const bool syncs = mode.starts_with("sync-") && argc > 2;
-  Expect(syncs || mode == "update" || (mode == "plugins" && argc > 2) || mode == "sidebar" || mode == "privacy" || mode == "library" || mode == "easels" || mode.starts_with("translate") || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || (mode == "agents" && argc > 2) || mode == "system" || mode == "make" || mode == "check" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || mode == "sleep" || (mode == "places" && argc > 2) || mode == "onboarding" || mode == "panels" || mode == "french" || mode == "other" || mode == "chosen",
-         "usage: shell_test make|check|live|live-again|archive|import|kept|sleep|sidebar|library|privacy|easels|translate|translate-again|reading|places <ids>|onboarding|french|other|chosen");
+  Expect(syncs || mode == "update" || (mode == "plugins" && argc > 2) || mode == "sidebar" || mode == "privacy" || mode == "library" || mode == "easels" || mode.starts_with("translate") || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || (mode == "agents" && argc > 2) || mode == "system" || mode == "make" || mode == "check" || mode == "fresh" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || mode == "sleep" || (mode == "places" && argc > 2) || mode == "onboarding" || mode == "panels" || mode == "french" || mode == "other" || mode == "chosen",
+         "usage: shell_test make|check|fresh|live|live-again|archive|import|kept|sleep|sidebar|library|privacy|easels|translate|translate-again|reading|places <ids>|onboarding|french|other|chosen");
   if (mode == "sidebar") std::ofstream(std::string(getenv("CRA_DATA_DIR")) + "/quick-action-scripts.json") << R"({"hop": "return 'https://example.org/hop/' + args[0];"})";
   Expect(!Send("{\"do\":\"reopenTab\"}"), "no command before the start");
   if (mode == "french" || mode == "other" || mode == "chosen") {
@@ -2535,6 +2535,15 @@ int main(int argc, char** argv) {
     Update(argv[2]);
     cra_shell_stop();
     std::printf("shell_test update %s: ok\n", argv[2]);
+    return 0;
+  }
+  if (mode == "fresh") {
+    // The sidebar was damaged: Start Fresh, once the one before it is back.
+    Expect(Has("\"title\":\"Restore your sidebar?\"") && Has("\"Travail\""), "the sidebar is back, and the question over it");
+    Answer(1);
+    Expect(!Has("\"dialog\":{") && !Has("\"Travail\"") && !Has("\"Papers\""), "a new one");
+    cra_shell_stop();
+    std::printf("shell_test fresh: ok\n");
     return 0;
   }
   if (mode == "archive") {
@@ -2639,6 +2648,11 @@ int main(int argc, char** argv) {
     cra_shell_stop();
     std::printf("shell_test %s: ok\n", mode.c_str());
     return 0;
+  }
+  if (mode == "check") {
+    Expect(Has("\"title\":\"Restore your sidebar?\"") == (getenv("CRA_TEST_DAMAGED") != nullptr), "asked about the sidebar only when it was damaged");
+    if (getenv("CRA_TEST_DAMAGED")) Answer(0);
+    Expect(!Has("\"dialog\":{"), "once");
   }
   if (mode == "make") {
     // The live folders' plugins are read once the window is there, and told then.

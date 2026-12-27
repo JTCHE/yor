@@ -59,6 +59,13 @@ extension Shell {
         }
     }
 
+    /// The sidebar that couldn't be read is back: whether that is what the person wants, over the first window with tabs.
+    func settleRecovery() {
+        guard shared.sidebarRestored, asking == nil, !incognito else { return }
+        shared.sidebarRestored = false
+        ask(.restoredSidebar) { [store] n, _ in if DesktopSidebarRecovery.startsFresh(answer: n) { store.replace(document: .fresh()) } }
+    }
+
     func pick(_ what: DesktopSync.Pick) { shared.order("pickFolder", text: what.title, title: what.rawValue, in: window) }
 
     /// From the engine: the folder picked for `title`.

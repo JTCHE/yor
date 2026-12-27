@@ -53,8 +53,11 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
   "$test_dir/shell_test" make
   # A sidebar cut short, as by a full disk: the one before it is back with its windows, and is saved again.
   cp -r "$CRA_DATA_DIR" "$test_dir/damaged"; (cd "$test_dir/damaged"; mv sidebar.json sidebar.json.bak; head -c 300 sidebar.json.bak > sidebar.json; rm -f sidebar.json.recovery*; touch -d 2020-01-01 windows.json)
-  CRA_WINDOW_BUTTONS=circles CRA_DATA_DIR="$test_dir/damaged" "$test_dir/shell_test" check
+  cp -r "$test_dir/damaged" "$test_dir/damaged-fresh"
+  CRA_TEST_DAMAGED=1 CRA_WINDOW_BUTTONS=circles CRA_DATA_DIR="$test_dir/damaged" "$test_dir/shell_test" check
   grep -q Travail "$test_dir/damaged/sidebar.json" && [ "$test_dir/damaged/windows.json" -nt "$test_dir/data/settings.json" ] && ls "$test_dir/damaged"/sidebar.json.corrupt "$test_dir/damaged"/sidebar.json.recovery || { echo "FAILED: the sidebar and its windows are not saved after it"; exit 1; }
+  CRA_WINDOW_BUTTONS=circles CRA_DATA_DIR="$test_dir/damaged-fresh" "$test_dir/shell_test" fresh
+  grep -q Travail "$test_dir/damaged-fresh/sidebar.json.recovery" && ! grep -q Travail "$test_dir/damaged-fresh/sidebar.json" || { echo "FAILED: Start Fresh, with the backup kept"; exit 1; }
   CRA_WINDOW_BUTTONS=circles "$test_dir/shell_test" check
   CRA_DATA_DIR="$test_dir/sidebar" "$test_dir/shell_test" sidebar
   python3 desktop/tests/make_history.py "$test_dir/privacy"
