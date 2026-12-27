@@ -71,6 +71,8 @@ source_set("cra_desktop") {
     "growth.h",
     "hidden_pages.cc",
     "hidden_pages.h",
+    "graphics_fallback.cc",
+    "graphics_fallback.h",
     "history.cc",
     "history.h",
     "import.cc",

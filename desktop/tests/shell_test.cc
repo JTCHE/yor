@@ -2328,6 +2328,15 @@ void Dialogs() {
   Expect(Send(ask) && !Send("{\"do\":\"installWithdrawn\",\"n\":6}") && Send("{\"do\":\"installWithdrawn\",\"n\":7}") && !Has("\"dialog\":{") && orders.find("answerInstall") == std::string::npos, "the engine takes it back");
   Expect(!Send("{\"do\":\"installAsked\",\"n\":8,\"install\":{\"type\":\"repair\",\"name\":\"Buoy\",\"permissions\":[],\"extras\":[]}}"), "a repair stays Chromium's");
 
+  // The GPU gave up (#2637): asked after what is up already, never by a Return, and Relaunch restarts Yor.
+  Expect(Send(ask) && Send("{\"do\":\"graphicsFellBack\"}") && !Has("Graphics are running slowly"), "another question is up: it waits");
+  Expect(press(1), "which goes");
+  Until([] { return Has("Graphics are running slowly") && Has("Relaunch Yor to fix it."); }, "then it is asked");
+  orders.clear();
+  Expect(press(1) && !Has("Graphics are running slowly") && orders.find("\"do\":\"quit\"") == std::string::npos, "Not Now does nothing");
+  Expect(Send("{\"do\":\"graphicsFellBack\"}") && Has("Graphics are running slowly") && press(0), "Relaunch");
+  Expect(orders.find("\"do\":\"quit\"") != std::string::npos || orders.find("\"do\":\"restart\"") != std::string::npos, "leaves, to come back");
+
   Expect(Send("{\"do\":\"createSpace\",\"title\":\"Brief\"}"), "a space");
   const auto here = [] { return state.substr(state.find("\"focusedSpace\":\"") + 16, 36); };
   Expect(Act(here(), "delete") && !Has("\"dialog\":{") && !Has("\"Brief\""), "an empty one goes at once");

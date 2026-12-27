@@ -45,6 +45,7 @@
 #include "cra_desktop/decisions.h"
 #include "cra_desktop/drag_picture.h"
 #include "cra_desktop/easel_live.h"
+#include "cra_desktop/graphics_fallback.h"
 #include "cra_desktop/history.h"
 #include "cra_desktop/install_hook.h"
 #include "cra_desktop/install_prompt.h"
@@ -105,6 +106,7 @@ class CraParts : public ChromeBrowserMainExtraParts {
       ShellLibrary::Get().Send("", R"({"do":"hiddenPage","title":"ready"})");
       ShellLibrary::Get().Send("", base::WriteJson(base::DictValue().Set("do", "engineVersion").Set("title", version_info::GetVersionNumber())).value_or("{}"));
       WatchMemory();
+      WatchGraphicsFallback();
       FetchWidevine();
       InstallPictureControls(profile->GetPath());
       // The computer shuts down or the session ends: Chrome ends its process at once, without PostMainMessageLoopRun.
