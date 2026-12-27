@@ -200,6 +200,11 @@ int main() {
     const std::pair is = std::optional(from)->Dropped(at, std::nullopt, screens(1));                        \
     Expect(is.first == end && same(is.second, to), "its strip is dragged: " #at);                           \
   }
+  auto more = *PictureTuck::Dropping({1500, 592, 400, 225}, {700, 492, 400, 225}, std::nullopt, screens(1));
+  more.Held({1586, 592, 400, 225});
+  more.Held({1596, 592, 400, 225});
+  Expect(std::abs(more.shown - 64) < 0.01 && near(more.home, {700, 492, 400, 225}), "a window manager that keeps more of it in sight has a wider strip");
+  Expect(more.Dropped({1590, 592, 400, 225}, std::nullopt, screens(1)).first == PictureTuck::End::kTucked, "which a pull is measured from");
   PictureFlight flight(100, 100, {1500, 0}, 900, 400);
 #include "picture_samples.inc"
   // Two fingers over the sidebar: down once, off once, however the pad says it; a mouse's wheel is told apart.

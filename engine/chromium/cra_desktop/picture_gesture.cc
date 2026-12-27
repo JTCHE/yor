@@ -164,7 +164,12 @@ class Gestures : public views::WidgetObserver {
 
   // views::WidgetObserver:
   void OnWidgetDestroying(views::Widget*) override { Forget(); }
-  void OnWidgetBoundsChanged(views::Widget*, const gfx::Rect&) override {
+  void OnWidgetBoundsChanged(views::Widget*, const gfx::Rect& now) override {
+    if (tuck_ && !moves_ && !flight_ && !pressed_ && !fingers_) {
+      tuck_->Held(Of(now));
+      ShowPictureStrip(true, tuck_->right, tuck_->shown);
+      return;
+    }
     if (moves_ || tuck_ || fingers_ || flight_ || pinch_ || !g_tucks || !Moves() || held_.IsRunning() || !ButtonDown()) {
       return;
     }
@@ -193,7 +198,7 @@ class Gestures : public views::WidgetObserver {
   void TuckAway(const PictureTuck& tuck, const Box& from) {
     tuck_ = tuck;
     g_picture_tucked = true;
-    ShowPictureStrip(true, tuck.right);
+    ShowPictureStrip(true, tuck.right, tuck.shown);
     FlyTo(from, tuck.frame);
   }
   void ComeBack(const Box& from) {
@@ -205,7 +210,7 @@ class Gestures : public views::WidgetObserver {
     tuck_.reset();
     pressed_.reset();
     g_picture_tucked = false;
-    ShowPictureStrip(false, false);
+    ShowPictureStrip(false);
   }
   void FlyTo(const Box& from, const Box& to) {
     frame_ = from;

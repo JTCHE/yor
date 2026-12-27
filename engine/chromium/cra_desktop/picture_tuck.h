@@ -51,6 +51,15 @@ struct PictureTuck {
   bool right = false;
   // The window's frame while it is tucked away, and where it comes back to.
   Box frame, home;
+  // How much of it is in sight.
+  double shown = kStrip;
+
+  // Where the window came to rest: a window manager of X11's may keep more of it on the screen (Openbox a tenth, GNOME 75 pixels).
+  void Held(const Box& now) {
+    const double edge = right ? frame.x + shown : frame.right() - shown;
+    shown = std::clamp(right ? edge - now.x : now.right() - edge, kStrip, std::max(now.width, kStrip));
+    frame = now;
+  }
 
   // Let go at `frame` by a drag that began with it at `start`; none when it wasn't dragged far enough past an edge with no other
   // screen beyond it.
@@ -94,11 +103,11 @@ struct PictureTuck {
     if (const auto other = Dropping(at, home, pointer, screens); other && other->right != right) {
       return {End::kTucked, *other};
     }
-    double shown = 0;
+    double on_screen = 0;
     for (const PictureScreen& d : screens) {
-      shown += Overlap(d.frame, at);
+      on_screen += Overlap(d.frame, at);
     }
-    if (shown >= at.width * at.height - 0.5) {
+    if (on_screen >= at.width * at.height - 0.5) {
       return {End::kFree, *this};
     }
     const double pulled = right ? frame.x - at.x : at.x - frame.x;

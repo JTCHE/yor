@@ -23,7 +23,6 @@
 #include "cra_desktop/picture_gesture.h"
 #include "cra_desktop/picture_hook.h"
 #include "cra_desktop/picture_layout.h"
-#include "cra_desktop/picture_tuck.h"
 #include "cra_desktop/shell_library.h"
 #include "third_party/skia/include/core/SkPath.h"
 #include "third_party/skia/include/core/SkPathBuilder.h"
@@ -464,14 +463,15 @@ class PictureStrip : public views::View {
     SetVisible(false);
   }
 
-  void Show(bool on, bool right) {
+  void Show(bool on, bool right, double wide) {
     right_ = right;
+    wide_ = static_cast<float>(wide);
     SetVisible(on);
     SchedulePaint();
   }
 
   void OnPaint(gfx::Canvas* canvas) override {
-    const float wide = PictureTuck::kStrip, left = right_ ? 0 : width() - wide;
+    const float wide = wide_, left = right_ ? 0 : width() - wide;
     canvas->FillRect(gfx::Rect(static_cast<int>(left), 0, static_cast<int>(wide), height()), SkColorSetA(SK_ColorBLACK, static_cast<int>(std::round(255 * kPictureScrim))));
     // chevron.compact.left, 18 points: 5.5 wide and 19 tall.
     const float x = left + wide / 2, y = height() / 2.f, tip = right_ ? -2.75f : 2.75f;
@@ -480,6 +480,7 @@ class PictureStrip : public views::View {
 
  private:
   bool right_ = false;
+  float wide_ = 0;
 };
 
 BEGIN_METADATA(PictureStrip)
@@ -509,11 +510,11 @@ class PictureOver : public PictureControls {
     return *now;
   }
 
-  void ShowStrip(bool on, bool right) {
+  void ShowStrip(bool on, bool right, double wide) {
     if (on) {
       Show(false, false);
     }
-    strip_->Show(on, right);
+    strip_->Show(on, right, wide);
   }
 
   bool Takes(const gfx::Point& point) const override { return controls_->Takes(point); }
@@ -582,9 +583,9 @@ void ShowPictureCaption(const std::u16string& lines) {
   }
 }
 
-void ShowPictureStrip(bool on, bool right) {
+void ShowPictureStrip(bool on, bool right, double wide) {
   if (PictureOver::Now()) {
-    PictureOver::Now()->ShowStrip(on, right);
+    PictureOver::Now()->ShowStrip(on, right, wide);
   }
 }
 

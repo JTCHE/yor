@@ -20,6 +20,8 @@ test("tuck_test", async () => {
   const w = Math.round(sh * (440 / 1084) * (16 / 9)), h = Math.round(w * 9 / 16), y = sy + 10, right = sx + sw;
   // xwininfo's last pair: the window's place on the screen.
   const at = async () => execFileSync("xwininfo", ["-root", "-tree"]).toString().match(/"Picture in picture".*\s\+(-?\d+)\+(-?\d+)\s*$/m).slice(1).map(Number);
+  // Openbox keeps a tenth of a window on the screen: the strip is as wide.
+  const strip = Math.max(24, Math.floor(w / 10));
   const left = async (x, what) => until(what, async () => { const now = await at(); if (Math.abs(now[0] - x) > 2) throw new Error(`it is at ${now}, not ${x}`); return true; });
   const drag = async (from, to) => { await real(`drag ${from.map(Math.round).join(" ")} ${to.map(Math.round).join(" ")}`); await sleep(300); await real(`release ${to.map(Math.round).join(" ")}`); };
   const home = right - 10 - w;
@@ -28,7 +30,7 @@ test("tuck_test", async () => {
   // Held in its middle, half of it is past the edge.
   const middle = [home + w / 2, y + h / 4];
   await drag(middle, [right - 1, y + h / 4 + 60]);
-  await left(right - 24, "past the right edge a strip of it stays");
+  await left(right - strip, "past the right edge a strip of it stays");
   picture("tucked");
   const was = await film.eval("v.currentTime");
   await sleep(400);
@@ -40,7 +42,8 @@ test("tuck_test", async () => {
   if (await film.eval("v.paused")) throw new Error("the click on the strip was the video's");
 
   await drag(middle, [sx, y + h / 4 + 60]);
-  await left(sx + 24 - w, "the left edge does too");
+  await left(sx + strip - w, "the left edge does too");
+  picture("left");
   await drag([sx + 12, y + 60 + h / 2], [sx + 200, y + 60 + h / 2]);
   await left(home, "and a pull on its strip brings it back");
   await quit();
