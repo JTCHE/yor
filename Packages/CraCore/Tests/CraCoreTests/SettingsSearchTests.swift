@@ -8,6 +8,19 @@ import Testing
         SettingsEntry(tab: tab, section: section, title: title, detail: detail, marked: marked, keywords: keywords)
     }
 
+    /// The character counts, not the key: "/" is ⇧7 on a Turkish or German keyboard.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/2568"))
+    func slashOpensTheSearch() {
+        #expect(SettingsSearch.opens(typing: "/", modifiers: []))
+        #expect(SettingsSearch.opens(typing: "/", modifiers: .shift))
+        for held: KeyChord.Modifiers in [.command, .control, .option, [.command, .shift]] {
+            #expect(!SettingsSearch.opens(typing: "/", modifiers: held))
+        }
+        for other in ["?", "7", "f", "", nil] {
+            #expect(!SettingsSearch.opens(typing: other, modifiers: []))
+        }
+    }
+
     @Test(.bug("https://github.com/crabrowser/cra/issues/1089"))
     func everyWordStartsAWord() {
         let rows = [entry(.design, "Switch to Dark Mode"), entry(.system, "Bookmarks bar")]
@@ -178,6 +191,82 @@ import Testing
         let accessRows = SettingsIndex.entries.filter { $0.page == .agents && $0.section == "What agents may do" && $0.marked }
         for row in accessRows {
             #expect(SettingsGate.gate(titled: row.title) != nil, "\(row.title) should have a matching SettingsGate")
+        }
+    }
+
+    /// Chinese puts no spaces between words, so a word in the middle of a title starts nothing.
+    @Test(.bug("https://github.com/crabrowser/cra/discussions/240"))
+    func aChineseWordIsFoundAnywhereInTheText() {
+        let entries = [
+            SettingsEntry(tab: .general, section: "", title: "Open links in a new window", detail: "", marked: true),
+            SettingsEntry(tab: .general, section: "", title: "Open in Cra", detail: "", marked: true),
+            SettingsEntry(tab: .general, section: "", title: "Dark Mode", detail: "", marked: true),
+        ]
+        let hans = L10nCatalog(language: "zh-Hans", strings: [
+            "Open links in a new window": "在新窗口中打开链接", "Open in Cra": "在Cra中打开", "Dark Mode": "深色模式"])
+        let find = { (query: String) in L10n.using(hans) { SettingsSearch.results(for: query, in: entries).map(\.title) } }
+        #expect(find("窗口") == ["Open links in a new window"])
+        #expect(find("打开") == ["Open links in a new window", "Open in Cra"])
+        #expect(find("模式") == ["Dark Mode"])
+        // Words of both scripts next to each other are words of their own, and all of them have to be there.
+        #expect(find("cra") == ["Open in Cra"])
+        #expect(find("cra中") == ["Open in Cra"])
+        #expect(find("窗口模式").isEmpty)
+        // English still matches only from a word's start.
+        #expect(find("ark").isEmpty)
+        #expect(find("dark") == ["Dark Mode"])
+    }
+
+    /// Thai and Japanese put no spaces between words either.
+    @Test(.bug("https://github.com/crabrowser/cra/discussions/240"))
+    func soIsAWordInJapaneseAndThai() {
+        let entries = [SettingsEntry(tab: .general, section: "", title: "Open in a new window", detail: "", marked: true)]
+        for (language, title, word) in [("ja", "新しいウインドウで開く", "ウインドウ"), ("th", "เปิดในหน้าต่างใหม่", "หน้าต่าง")] {
+            L10n.using(L10nCatalog(language: language, strings: ["Open in a new window": title])) {
+                #expect(SettingsSearch.results(for: word, in: entries).count == 1, "\(language)")
+            }
+        }
+    }
+
+    /// Interpolated Settings details keep `…` placeholders instead of truncated Swift source, and resolve to their
+    /// `%@` localization templates when searching or displaying in another language.
+    @Test func interpolatedEntriesStayIntactAndMatchLocalizedDetails() {
+        for e in SettingsIndex.entries {
+            #expect(!e.title.contains("\\("), "\(e.title)")
+            #expect(!e.detail.contains("\\("), "\(e.title): \(e.detail)")
+            #expect(!e.section.contains("\\("), "\(e.title): \(e.section)")
+        }
+        let expected: [(String, String)] = [
+            ("Edit the address in place", "Click the address to edit it in place. … still opens the command bar."),
+            ("Show suggestions under the toolbar’s address", "Click the toolbar’s address or press … to edit it in place, with suggestions below."),
+            ("Show the Reader button", "A Reader button on article pages. … opens Reader either way."),
+        ]
+        for (title, detail) in expected {
+            let entry = SettingsIndex.entries.first { $0.page == .addressBar && $0.title == title }
+            #expect(entry?.detail == detail, "\(title)")
+        }
+
+        let hans = L10nCatalog(language: "zh-Hans", strings: [
+            "Click the address to edit it in place. %@ still opens the command bar.": "点击地址即可原地编辑。按 %@ 仍会打开命令栏。",
+            "Click the toolbar’s address or press %@ to edit it in place, with suggestions below.": "点击工具栏中的地址或按 %@ 即可原地编辑，下方会显示建议。",
+            "A Reader button on article pages. %@ opens Reader either way.": "在文章页面显示阅读器按钮。无论是否显示，都可按 %@ 打开阅读器。",
+            "Open Little Window when I press %@ in any app": "在任意应用中按 %@ 打开小窗口",
+            "50%% of %@": "占 %@ 的 50%%",
+        ])
+        L10n.using(hans) {
+            #expect(SettingsSearch.localized("Click the address to edit it in place. … still opens the command bar.")
+                    == "点击地址即可原地编辑。按 … 仍会打开命令栏。")
+            #expect(SettingsSearch.localized("Open Little Window when I press … in any app")
+                    == "在任意应用中按 … 打开小窗口")
+            #expect(SettingsSearch.localized("50% of …") == "占 … 的 50%")
+            #expect(SettingsSearch.localized("Change Icon… offers emoji and suggested symbols.")
+                    == "Change Icon… offers emoji and suggested symbols.")
+
+            #expect(SettingsSearch.results(for: "原地编辑").map(\.title).contains("Edit the address in place"))
+            #expect(SettingsSearch.results(for: "原地编辑").map(\.title).contains("Show suggestions under the toolbar’s address"))
+            #expect(SettingsSearch.results(for: "阅读器").map(\.title).contains("Show the Reader button"))
+            #expect(SettingsSearch.results(for: "小窗口").map(\.title).contains("Open Little Window when I press … in any app"))
+            #expect(SettingsSearch.results(for: "KeyBindingRegistry").isEmpty)
         }
     }
 }

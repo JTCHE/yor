@@ -13,6 +13,37 @@ public enum DesktopWindowButtons: String, Codable, Sendable, CaseIterable {
     /// Windows 11's caption button.
     public static let width: Double = 46
     public static let height: Double = 32
+
+    /// Whether the sidebar has the buttons at its top, hidden or not, and the page the room of their strip. A toolbar has them at
+    /// its end, a window with no sidebar where they always were, and one that fills the screen has none.
+    public static func areInSidebar(_ settings: AppSettings, titled: Bool, hasSidebar: Bool) -> Bool {
+        settings.windowButtons == .sidebar && !settings.showToolbar && titled && hasSidebar
+    }
+}
+
+/// Settings ▸ Design ▸ "Window buttons": where the window's buttons are on Windows and Linux while no toolbar has them.
+public enum WindowButtonsPlace: String, Codable, Sendable, CaseIterable {
+    /// In a strip above the page, at the window's top right.
+    case top
+    /// That strip, over the page only while the pointer rests at the window's top.
+    case hidden
+    /// At the sidebar's top, coming and going with it.
+    case sidebar
+
+    public var title: String {
+        switch self {
+        case .top: L10n.tr("At the top right")
+        case .hidden: L10n.tr("Hidden until you need them")
+        case .sidebar: L10n.tr("In the sidebar")
+        }
+    }
+
+    /// What a file says that was written while the second was a switch of its own, `autoHideTitleBar`.
+    init(before decoder: any Decoder) {
+        enum Key: String, CodingKey { case autoHideTitleBar }
+        let hides = try? decoder.container(keyedBy: Key.self).decodeIfPresent(Bool.self, forKey: .autoHideTitleBar)
+        self = hides == true ? .hidden : .top
+    }
 }
 
 /// What the top of the desktop's sidebar leaves to the bar above the page, so that nothing is there twice (the Mac's

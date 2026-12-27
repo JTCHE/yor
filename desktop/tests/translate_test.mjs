@@ -12,7 +12,7 @@ for (const file of Object.values(model.files)) {
   pages[`/models/${file.name}`] = { type: "application/zstd", body: readFileSync(folder + file.name) };
 }
 writeFileSync(`${out}/models.json`, JSON.stringify({ host: `${site}/models/`, models: [model] }));
-Object.assign(process.env, { CRA_TRANSLATION_MODELS: `${out}/models.json`, CRA_TRANSLATION_IDLE: "4", LC_ALL: "en_US.UTF-8" });
+Object.assign(process.env, { CRA_TRANSLATION_MODELS: process.argv[2].endsWith("yor-in-wine") ? `Z:${out.replaceAll("/", "\\")}\\models.json` : `${out}/models.json`, CRA_TRANSLATION_IDLE: "4", LC_ALL: "en_US.UTF-8" });
 Object.assign(pages, {
   // The policy stops every script but this one, and any markup made of a text.
   "/journal": `<html lang=fr><meta charset=utf-8><meta http-equiv="content-security-policy" content="script-src 'nonce-a'; require-trusted-types-for 'script'"><title>Le journal</title>

@@ -70,9 +70,10 @@ immediately without waiting for the 120 s retention window.
 ## Documents
 
 Add **Live Folders → Documents** (or **New Documents Live Folder** in the command bar) and sign in to Google in
-the same Space's Profile (#1918). The folder lists the Google Docs, Sheets and Slides you opened lately, the
-newest first, at most 25. Each row shows its title and its kind, and opens in Google's editor. **Google Docs**,
-**Google Sheets** and **Google Slides** can each be switched off in the folder menu.
+the same Space's Profile (#1918). The folder lists the Google Docs, Sheets and Slides you opened in the last 30 days,
+the newest first, at most 25; one you haven't opened for longer leaves by itself. The folder menu's **Item Limit** and
+**Time Range** are RSS's, and count Google's files and Notion's pages together. Each row shows its title and its kind,
+and opens in Google's editor. **Google Docs**, **Google Sheets** and **Google Slides** can each be switched off there too.
 
 There is no token and no Google API key: like Dia's Drive app, the plugin reads Drive's own Recent page
 (`https://drive.google.com/drive/recent`, one GET) with the Profile's session. That page carries its first 50
@@ -176,6 +177,11 @@ optional `actionMessage` and `warning` describe additional sign-in requirements;
 the first action. A sign-in or refresh error shows a warning triangle instead and wins over it. `preservedGroups`
 keeps already visible items from those groups when partial authorization hides them from a response.
 Return the complete result or throw; a failed request must not turn into an empty successful folder.
+
+Write these texts in English. Cra saves them as they are and looks them up in its own language where it shows them;
+`scripts/l10n.py` reads the bundled plugins' texts off their `main.js` for the translators. A title may have one name in it, a word of its own: "Sign In to acme with
+SSO…" is translated as "Sign In to %@ with SSO…". An installed plugin's own
+texts show as written.
 
 Throw `new Error(code)` for `notSignedIn`, `rateLimited`, `network` or `unexpectedPage`.
 `statusMessages` maps these codes to service-specific strings. An error can carry a `state` object

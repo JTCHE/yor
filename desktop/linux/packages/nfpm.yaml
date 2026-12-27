@@ -9,7 +9,7 @@ priority: optional
 maintainer: ${MAINTAINER}
 description: |
   Yor, a web browser with its tabs in a sidebar
-  Spaces, pinned tabs and folders, split view and Chrome's extensions. Based on Cra by Victor Kildahl. A beta: made for trying it.
+  Spaces, pinned tabs and folders, split view and Chrome's extensions. Based on Cra by Victor Kildahl.
 homepage: https://github.com/yorbrowser/yor
 license: MIT
 # Its name until 0.1.0-alpha.4: installing Yor takes that one away.
@@ -117,4 +117,4 @@ rpm:
 deb:
   compression: xz
 archlinux:
-  packager: ${MAINTAINER}
+  packager: Yor for Linux and Windows <noreply@github.com>  # nfpm puts no variable in here

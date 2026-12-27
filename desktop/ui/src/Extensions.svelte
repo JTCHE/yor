@@ -4,6 +4,7 @@
   import { untrack, type Snippet } from "svelte";
   import { t } from "./l10n";
   import type { Command, ExtensionRow, ExtensionsState, PluginsState } from "./host";
+  import { dim, drop, undim } from "./sheets";
 
   let { list, plugins, send, cards }: { list: ExtensionsState; plugins?: PluginsState; send: (c: Command) => void; cards?: Snippet } = $props();
   const act = (title: string, more: { url?: string; text?: string; on?: boolean } = {}) => send({ do: "extensionList", title, ...more });
@@ -59,7 +60,7 @@
     <button class="plain" onclick={() => act("addFolder")}>{t("Add Unpacked Extension…")}</button>
     <button class="plain" onclick={() => act("addFile")}>{t("Install from .crx File…")}</button>
   </div>
-  <button class="plain" onclick={() => act("manager")}>{t("Open Chrome’s Extension Manager")}</button>
+  <button class="plain manager" onclick={() => act("manager")}>{t("Open Chrome’s Extension Manager")}</button>
   {#if list.problem}<p class="foot failed" role="alert">{list.problem}</p>{/if}
   {@render cards?.()}
   <!-- PluginsPane.swift. -->
@@ -82,8 +83,8 @@
 </div>
 
 {#if sheet}
-  <div class="veil" role="presentation">
-    <div class="sheet" role="dialog" aria-label={sheet.title} tabindex="-1" {@attach focus}>
+  <div class="veil" role="presentation" in:dim out:undim>
+    <div class="sheet" role="dialog" in:drop aria-label={sheet.title} tabindex="-1" {@attach focus}>
       <b>{sheet.title}</b>
       <p>{sheet.message}</p>
       {#each sheet.profiles as p (p.folder)}<label><input type="checkbox" class="box" disabled={p.off} checked={p.off || picked.includes(p.folder)} onchange={(e) => (picked = e.currentTarget.checked ? [...picked, p.folder] : picked.filter((f) => f !== p.folder))} />{p.title}</label>{/each}
@@ -109,6 +110,7 @@
   small { display: block; margin-top: 2px; font-size: 11px; color: var(--dim); }
   .two { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
   .none { margin: 0; padding: 10px; color: var(--dim); }
+  .manager { margin-bottom: 20px; }
   .ways { display: flex; gap: 8px; margin: -12.5px 0 7.5px; }
   .foot { margin: 8px 10px 0; font-size: 11px; }
   .failed { color: light-dark(#ff3b30, #ff453a); }

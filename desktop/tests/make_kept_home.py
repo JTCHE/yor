@@ -37,8 +37,8 @@ with open(f"{default}/Bookmarks", "w") as f:
     json.dump({"roots": {"bookmark_bar": {"type": "folder", "name": "Bookmarks bar", "children": [{"type": "url", "name": "Docs", "url": "https://example.com/docs"}]}}}, f)
 db = sqlite3.connect(f"{default}/Login Data")
 db.execute("CREATE TABLE logins (origin_url TEXT, action_url TEXT, username_element TEXT, username_value TEXT, password_element TEXT, password_value BLOB, "
-           "signon_realm TEXT, date_created INTEGER, blacklisted_by_user INTEGER)")
-db.executemany("INSERT INTO logins VALUES (?,'','',?,'',?,?,?,?)", [(url, name, secret, url, NOW, never) for url, name, secret, never in logins])
+           "signon_realm TEXT, date_created INTEGER, blacklisted_by_user INTEGER, scheme INTEGER)")
+db.executemany("INSERT INTO logins VALUES (?,'','',?,'',?,?,?,?,0)", [(url, name, secret, url, NOW, never) for url, name, secret, never in logins])
 db.commit()
 db.close()
 db = sqlite3.connect(f"{default}/Network/Cookies")

@@ -29,6 +29,9 @@ suite "Engine element checks" python3 Tests/test_element_checks.py
 suite "Engine patches apply again" python3 Tests/test_apply_patches.py
 suite "Engine strings say Cra in every language (#1768)" python3 Tests/test_rebrand_strings.py
 suite "Windows and Linux say Yor" python3 Tests/test_desktop_says_cra.py
+suite "Both engines share one release" python3 Tests/test_desktop_engine_release.py
+suite "The desktop engine takes the Mac's patches" python3 Tests/test_desktop_engine_edits.py
+suite "A stable version is no prerelease" python3 Tests/test_desktop_release_flags.py
 suite "Adaptive dark mode engine" python3 Tests/test_adaptive_dark_engine.py
 suite "Chromium filter worker and loader" Tests/test-filter-worker.sh
 suite "Filter list scriptlets (#845)" node --test Tests/ScriptletTests.js
@@ -37,6 +40,7 @@ suite "Page recovery and sleep probe" node --test Tests/PageRecoveryTests.js
 suite "Engine security check" python3 Tests/test_engine_security.py
 suite "Web features map" python3 -I scripts/web-features.py
 suite "Settings search index (#1089)" python3 -I scripts/settings-index.py --check
+suite "Settings search index parser (#1089)" python3 Tests/test_settings_index.py
 suite "Translations: stale keys, placeholders, shipped list (#240)" python3 -I scripts/l10n.py check
 suite "Translation checker (#240)" python3 Tests/test_l10n.py
 suite "Web features check" python3 Tests/test_web_features.py
@@ -109,6 +113,8 @@ if [ "${1:-}" != core ]; then
   suite "Easel canvas" scripts/test-easel-canvas.sh
   suite "Extension state" scripts/test-extension-state.sh
   suite "Extension store migration" scripts/test-extension-store-migration.sh
+  suite "Native messaging hosts" scripts/test-native-messaging-hosts.sh
+  suite "SafeStorage migration" scripts/test-safe-storage.sh
   suite "Store and importers" scripts/test-store.sh
   suite "Site icons" scripts/test-site-icons.sh
   suite "Tidy Downloads lifecycle" scripts/test-tidy-downloads.sh
@@ -136,6 +142,7 @@ if [ "${1:-}" != core ]; then
   suite "Folder glyph" scripts/test-folder-glyph.sh
   suite "Arc glass" scripts/test-arc-glass.sh
   suite "Tidy title layout" scripts/test-tidy-title-layout.sh
+  suite "Responsive tab titles" scripts/test-responsive-titles.sh
   suite "Tidy title requests" scripts/test-tidy-titles.sh
   suite "Tidy title model" scripts/test-tidy-titles-model.sh
   suite "Tidy group names" scripts/test-tidy-group-names.sh
@@ -146,6 +153,7 @@ if [ "${1:-}" != core ]; then
   suite "Resize handle cursor (#994)" scripts/test-resize-handle-cursor.sh
   suite "Sidebar blur layer (#2459)" scripts/test-behind-window-capture.sh
   suite "Theme noise" scripts/test-theme-noise.sh
+  suite "Drawn window shadow" scripts/test-drawn-window-shadow.sh
   suite "Chromium window corners" scripts/test-chromium-window-corners.sh
   suite "Tooltip cover (#770)" scripts/test-tooltip-cover.sh
   suite "Picture in Picture corners" scripts/test-pip-corners.sh
@@ -155,10 +163,14 @@ if [ "${1:-}" != core ]; then
   suite "Key bindings" scripts/test-key-bindings.sh
   suite "Perf recorder" scripts/test-perf.sh
   suite "MCP transport" scripts/test-mcp-transport.sh
+  suite "MCP input cleanup" scripts/test-mcp-input.sh
+  suite "MCP transfers" scripts/test-mcp-transfers.sh
   suite "MCP peer" scripts/test-mcp-peer.sh
   suite "MCP bridge in an agent's sandbox (crash-mcp-bridge-sandboxed-launch)" scripts/test-mcp-bridge-launch.sh
   suite "MCP agent row" scripts/test-mcp-agent-row.sh
+  suite "MCP agent installer" scripts/test-mcp-agent-installer.sh
   suite "MCP REPL host" scripts/test-mcp-repl-host.sh
+  suite "MCP handoff service" scripts/test-mcp-handoff.sh
   suite "Agent cursor leaves with its tab (#2213)" scripts/test-agent-cursor.sh
   suite "Release download" python3 Tests/test_release_download.py
   suite "Sponsors" python3 Tests/test_sponsors.py

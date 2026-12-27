@@ -1,8 +1,10 @@
 <!-- Library ▸ Media: the grid, and the card until Show Media is pressed (LibraryMedia.swift; its measures). -->
 <script lang="ts">
+  import ScrollEdge from "./ScrollEdge.svelte";
   import { t } from "./l10n";
   import type { Command, LibraryState, MediaFile, MediaState } from "./host";
   import { fileMenu, icon, inTile, look, overhang, tileSide, type Size } from "./media";
+  import { takesFile } from "./fileDrag";
   import Icon from "./Icon.svelte";
   import MediaPicture from "./MediaPicture.svelte";
   import type { MenuItem } from "./menus";
@@ -19,16 +21,17 @@
   const key = (file: MediaFile) => `${file.stamp} ${file.path}`;
   function menu(event: MouseEvent, file: MediaFile) { event.preventDefault(); open(fileMenu(file, media), event.clientX, event.clientY); }
   const picked = (event: MouseEvent, file: MediaFile) => show(file.path, (event.currentTarget as HTMLElement).querySelector("[data-media]")!.getBoundingClientRect());
+  let list = $state<HTMLElement>();
 </script>
 
-{#if !media.enabled}
+{#if !media.enabled && !media.closed}
   <div class={["welcome", { dark }]} bind:clientHeight={high}>
     <div class="rows" aria-hidden="true">
       <b>{t("Today")}</b>{#each { length: 5 } as _, i (i)}<i></i>{/each}
       <b>{t("Yesterday")}</b>{#each { length: Math.max(0, Math.trunc(high / 60) - 5) } as _, i (i)}<i></i>{/each}
     </div>
     <div class="card">
-      <button class="shut" aria-label={t("Close")} onclick={() => send({ do: "library", title: "leave" })}><Icon name="close" size={13} line={2} /></button>
+      <button class="shut" aria-label={t("Close")} onclick={() => send({ do: "library", title: "mediaClosed" })}><Icon name="close" size={13} line={2} /></button>
       <svg class="photos" width="43" height="36" viewBox="0 0 43 36" fill="none" stroke="url(#photos)" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
         <defs><linearGradient id="photos" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="43" y2="36"><stop stop-color="rgb(178 135 204)" /><stop offset="1" stop-color="rgb(122 120 232)" /></linearGradient></defs>
         <path d="M7.200 28 5.900 28.200Q4.500 28.200 4.200 26.800L1.700 10.500Q1.500 8 4 7.400L28 1.900Q31 1.400 31.800 4.200L32.400 7" />
@@ -42,12 +45,12 @@
     </div>
   </div>
 {:else}
-  <div class="scroll" bind:clientWidth={width} onscroll={scrolled} style:margin-top="{14 - room}px" style:margin-left="-{G.viewportOffset}px">
+  <div class="scroll" bind:this={list} bind:clientWidth={width} onscroll={scrolled} style:margin-top="{14 - room}px" style:margin-left="-{G.viewportOffset}px">
     <div class="grid" style:padding="{room}px {G.inset}px {G.bottomPadding}px" style:grid-template-columns="{side}px {side}px" style:column-gap="{G.gap}px" style:row-gap="{G.rowGap}px"
       style:--grow={G.hoverScale} style:--time="{G.hoverDuration}s">
       {#each media.files as file (file.path)}
         {const box = $derived(inTile(side, sizes[key(file)]))}
-        <button class="tile" title={file.name} aria-label={file.name} style:height="{side}px" onclick={(e) => picked(e, file)} oncontextmenu={(e) => menu(e, file)}>
+        <button class="tile" title={file.name} aria-label={file.name} style:height="{side}px" draggable="true" ondragstart={(e) => takesFile(e, e.currentTarget.querySelector(".picture"), 0, send, file.cloud ? undefined : { do: "library", title: "mediaDrag", url: file.path })} onclick={(e) => picked(e, file)} oncontextmenu={(e) => menu(e, file)}>
           <span class="rim" style:left="{box.x - G.frame}px" style:top="{box.y - G.frame}px" style:width="{box.w + 2 * G.frame}px" style:height="{box.h + 2 * G.frame}px" style:border-radius="{G.rimRadius}px"></span>
           <span class="picture" data-media={file.path} style:left="{box.x}px" style:top="{box.y}px" style:width="{box.w}px" style:height="{box.h}px">
             {#key key(file)}
@@ -61,6 +64,7 @@
       {/each}
     </div>
   </div>
+  <ScrollEdge {list} {dark} told={media} />
   {#if library.empty}
     <div class="none"><svg width="56" height="46" viewBox="0 0 56 46" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M6 35.500H5A3.5 3.5 0 0 1 1.5 32V5A3.5 3.5 0 0 1 5 1.500h37A3.5 3.5 0 0 1 45.5 5v3" /><rect x="10" y="10" width="44.5" height="34" rx="4" /><circle cx="20.5" cy="20" r="3.4" /><path d="m11 40 11-10 6.5 5.500L39 25l15 13.5" /></svg>
       <strong>{library.empty.title}</strong>{#if library.empty.detail}<p>{library.empty.detail}</p>{/if}</div>

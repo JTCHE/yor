@@ -81,6 +81,8 @@ export function popAt(t: number): number {
 /** How far the page behind is on its way back (or home again) after `t` milliseconds, and when it is there. */
 export const standing = (t: number, back: boolean) => springAt([...(back ? look.back : look.comeBack), 0], t / 1000);
 export const standingMs = 450;
+/** A page slides to its new place in a split (panes.cc). */
+export const slideMs = 200;
 /** A page `w` × `h` stands `pageInset` in on every side when `p` is 1. */
 export const stands = (p: number, w: number, h: number) => ({ x: w ? 1 - (2 * look.pageInset * p) / w : 1, y: h ? 1 - (2 * look.pageInset * p) / h : 1 });
 

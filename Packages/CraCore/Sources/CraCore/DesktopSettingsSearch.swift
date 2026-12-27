@@ -19,7 +19,7 @@ extension DesktopSettings {
     private static let parents: [String: (row: String, page: Page?)] = [
         "toolbarShowsFullURL": ("addressBarPlacement", .general), "newTabPageAddress": ("newTabOpens", nil), "peekInEveryTab": ("peekLinksToOtherSites", nil),
         "autoPictureInPictureOnSpaceSwitch": ("autoPictureInPicture", nil), "adBlockingLevel": ("blocksAdsAndTrackers", nil), "sidebarCloseDirection": ("followSidebarOrderOnClose", nil),
-        "nowPlayingTint": ("sidebarPlayer", nil), "nowPlayingStyle": ("sidebarPlayer", nil), "lightWebsites": ("darkenWebsites", nil), "siteIconsOnFolders": ("folderCards", nil), "tabSleepAfter": ("tabSleepTimerEnabled", nil), "tabSleepMemoryLevel": ("tabSleepForMemory", nil),
+        "nowPlayingTint": ("sidebarPlayer", nil), "nowPlayingStyle": ("sidebarPlayer", nil), "nowPlayingArtworkGradient": ("sidebarPlayer", nil), "lightWebsites": ("darkenWebsites", nil), "siteIconsOnFolders": ("folderCards", nil), "tabSleepAfter": ("tabSleepTimerEnabled", nil), "tabSleepMemoryLevel": ("tabSleepForMemory", nil),
     ]
 
     /// `settings` with every row that hangs on another in sight, for the search to look through.
@@ -56,6 +56,8 @@ extension DesktopSettings {
                 for row in section.rows { add(page, section: section.title ?? "", title: row.title, detail: row.detail, id: row.id) }
             }
             if page == .extensions { for title in [L10n.tr("Add Unpacked Extension…"), L10n.tr("Install from .crx File…"), L10n.tr("Open Chrome’s Extension Manager")] { add(page, section: "", title: title, detail: "", id: nil) } }
+            // The sites Tab searches, under the search engine.
+            if page == .profiles { add(page, section: "", title: L10n.tr("Site shortcuts"), detail: "", id: "searchEngine") }
             // Its commands have a search of their own.
             if page == .shortcuts { for title in [L10n.tr("Reset Shortcut to Default"), L10n.tr("Reset All Shortcuts"), L10n.tr("Priority")] { add(page, section: "", title: title, detail: "", id: nil) } }
         }

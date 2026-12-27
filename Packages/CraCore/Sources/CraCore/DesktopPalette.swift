@@ -7,6 +7,8 @@ public struct DesktopPalette: Codable, Equatable, Sendable {
     public var dark: Bool
     /// The window's ground, as a CSS background: Arc's 45° gradient, a third colour over it from the top down.
     public var ground: String
+    /// The same in a window that isn't in front [OpaqueThemeInactive]; nil for a theme that has `glass`, which has its own.
+    public var resting: String?
     /// The same with the desktop showing through; nil for a theme the Mac draws opaque.
     public var glass: DesktopGlass?
     public struct Grain: Codable, Equatable, Sendable {
@@ -40,6 +42,8 @@ public struct DesktopPalette: Codable, Equatable, Sendable {
         public var fill, hover, separator, shortcut, disabled, ink: String
     }
     public var menu: Menu
+    /// The cards above its foot.
+    public var banner: BannerTones
     /// "Clear" on the line above Today.
     public var clear: String
     /// A row's speaker and its ✕.
@@ -91,6 +95,7 @@ public struct DesktopPalette: Codable, Equatable, Sendable {
         let shown = Ground(theme: theme, dark: dark, lightMaterial: lightMaterial, systemDark: systemDark, arcGround: arcGround, translucent: translucent)
         glass = shown.glass(theme, dark: dark, lightMaterial: lightMaterial, systemDark: systemDark, translucent: translucent, fades: fades)
         ground = translucent ? glass?.resting ?? shown.css : shown.css
+        resting = glass == nil ? shown.resting(dark: dark, intensity: theme.intensity) : nil
         let texture = theme.texture, laid = theme.noise * ThemeGrain.strength(texture, isDark: dark)
         grain = theme.noise > 0 && ThemeOverlay.isVisible(opacity: laid)
             ? Grain(texture: texture, opacity: laid, blend: ThemeGrain.blend(texture, isDark: dark)) : nil
@@ -109,6 +114,7 @@ public struct DesktopPalette: Codable, Equatable, Sendable {
         rowGlyph = Self.css(SidebarTones.rowGlyph(dark: dark, close: false))
         rowClose = Self.css(SidebarTones.rowGlyph(dark: dark, close: true))
         let accent = theme.accent ?? theme.colors.first ?? "#DDDDDD"
+        banner = BannerTones(theme: accent, dark: dark, ink: ink, secondaryInk: secondaryInk, tertiaryInk: "rgb(255 255 255 / 0.36)")
         badge = dark ? HexColor.components(accent).map { Self.css(.init($0.r, $0.g, $0.b)).replacingOccurrences(of: ")", with: " / 0.6)") } ?? "transparent"
             : Self.css(FolderTones(themeColor: accent, dark: false).front)
         // LibraryView.accent and its rail's icons.
@@ -144,6 +150,33 @@ public struct DesktopPalette: Codable, Equatable, Sendable {
         return (last.map { RGB($0.r, $0.g, $0.b) } ?? RGB(0.5, 0.5, 0.5), dark, theme)
     }
 
+    /// The theme's first colour as the sidebar draws it (`gradientColors.first`), and whether the space is dark.
+    static func head(theme: SpaceTheme, systemDark: Bool, forcedDark: Bool?, translucent: Bool = false) -> (colour: RGB, dark: Bool) {
+        let shown = forcedDark ?? systemDark, light = theme.usesLightMaterial(systemDark: shown, forcedDark: forcedDark)
+        let theme = theme.resolved(systemDark: shown), dark = translucent ? !light : theme.isDark
+        return (Ground(theme: theme, dark: dark, lightMaterial: light, systemDark: systemDark, translucent: translucent).first, dark)
+    }
+
+    /// What the sidebar's rows lie on: whether the space is dark, and its colour at both ends of `stretch` of its gradient, in
+    /// Display P3 numbers, which a coloured group's name reads against (GroupColor.title, #1268).
+    public struct Under: Equatable, Sendable {
+        public var dark: Bool
+        public var grounds: [RGB]
+        public func title(of colour: GroupColor) -> RGB? { colour.title(dark: dark, over: grounds) }
+    }
+
+    /// For the same theme and settings as `init(theme:pageColor:…)` draws (SpacePalette.grounds).
+    public static func under(theme: SpaceTheme, pageColor: String? = nil, systemDark: Bool, forcedDark: Bool? = nil, translucent: Bool = false,
+                             along stretch: ClosedRange<Double> = 0...1) -> Under {
+        let tinted = PageTint.theme(space: theme, pageColor: pageColor, enabled: true), own = tinted != theme
+        let forced = PageTint.forcedDark(forcedDark, tinted: own), shown = forced ?? systemDark
+        let light = tinted.usesLightMaterial(systemDark: shown, forcedDark: forced), theme = tinted.resolved(systemDark: shown)
+        let dark = translucent ? !light : theme.isDark
+        let ground = Ground(theme: theme, dark: dark, lightMaterial: light, systemDark: systemDark, arcGround: PageTint.arcGround(tinted: own), translucent: translucent)
+        return Under(dark: dark, grounds: SpaceGradient.grounds(ground.ends, overlay: ground.third, over: ground.grey, along: stretch,
+                                                                fadingTo: translucent && own ? ground.firstAlpha : nil))
+    }
+
     /// SpaceTheme.toolbarColor: less saturated on a dark theme, deep on a light one.
     static func toolbar(_ c: RGB, dark: Bool) -> RGB {
         let (h, s, v) = SpaceTheme.hsb(c.r, c.g, c.b)
@@ -174,6 +207,10 @@ private struct Ground {
     /// The theme's first colour, and how much of it covers the material at the top.
     var first: RGB
     var firstAlpha: Double
+    /// The gradient's two ends and its third colour, before any grey is under them, and that grey.
+    var ends: [SpaceGradient.RGBA]
+    var third: SpaceGradient.RGBA?
+    var grey: Double
 
     init(theme: SpaceTheme, dark: Bool, lightMaterial: Bool, systemDark: Bool, arcGround: Bool = true, translucent: Bool = false) {
         let layers = SpaceGradient.layers(theme.colors.isEmpty ? ["#DDDDDD"] : theme.colors)
@@ -203,7 +240,6 @@ private struct Ground {
         (first, firstAlpha) = (stops[0], top)
 
         // SpaceBackground.opaquePreview's grey under a see-through theme.
-        let grey: Double
         if translucent {
             grey = SidebarGlass.ground(dark: dark)
         } else if lightMaterial || !dark {
@@ -215,12 +251,14 @@ private struct Ground {
         } else {
             grey = 0.287 + (1 - 0.287) * (1 - 0.804) * 0.18
         }
-        let ends = [(stops[0], top), (stops[stops.count - 1], bottom)].map { SpaceGradient.RGBA(r: $0.r, g: $0.g, b: $0.b, a: $1) }
+        let grey = grey
+        ends = [(stops[0], top), (stops[stops.count - 1], bottom)].map { SpaceGradient.RGBA(r: $0.r, g: $0.g, b: $0.b, a: $1) }
         thin = SpaceGradient.samples(ends, count: Self.sampleCount)
         base = thin.map { c in
             let on = { (v: Double) in c.a * v + (1 - c.a) * grey }
             return .init(r: on(c.r), g: on(c.g), b: on(c.b))
         }
+        self.third = third.map { .init(r: $0.r, g: $0.g, b: $0.b, a: 1) }
         overlay = third.map { c in
             (0..<Self.sampleCount).map { i in
                 let t = Double(i) / Double(Self.sampleCount - 1)
@@ -232,6 +270,12 @@ private struct Ground {
     /// CSS's 135° line runs from the window's top left at 45° in points, as Arc's axis does, to the far corner; Arc's
     /// last colour is `SpaceGradient.reach` of the way.
     var css: String { css(base) }
+
+    /// Each colour as far lighter or darker as the Mac's in a window that isn't in front.
+    func resting(dark: Bool, intensity: Double) -> String {
+        let shift = OpaqueThemeInactive.shift(opaque: true, dark: dark, windowActive: false, intensity: intensity)
+        return css(base.map { .init(r: OpaqueThemeInactive.apply($0.r, shift: shift), g: OpaqueThemeInactive.apply($0.g, shift: shift), b: OpaqueThemeInactive.apply($0.b, shift: shift)) })
+    }
 
     func glass(_ theme: SpaceTheme, dark: Bool, lightMaterial: Bool, systemDark: Bool, translucent: Bool, fades: Bool) -> DesktopGlass? {
         guard translucent || theme.vibrant || theme.solid else { return nil }

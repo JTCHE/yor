@@ -3,7 +3,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import type { Attachment } from "svelte/attachments";
-  import { flight as look, thrown } from "./flight";
+  import { bin as stands, flight as look, thrown } from "./flight";
   import type { DownloadFlight } from "./host";
   import { moves } from "./motion";
 
@@ -12,7 +12,7 @@
   let flies = $state(moves());
   onMount(() => {
     const bin = to ? undefined : document.querySelector("[data-library]")?.getBoundingClientRect();
-    const at = to ?? (bin && { x: bin.x + bin.width / 2, y: bin.y + bin.height / 2 });
+    const at = to ?? (bin && { x: bin.x + bin.width / 2 + stands.x, y: bin.y + bin.height / 2 + stands.y });
     if (!flies || !at || !node) { flies = false; landed?.(); return; }
     const path = thrown(flight, at, size), from = performance.now();
     let frame = 0;

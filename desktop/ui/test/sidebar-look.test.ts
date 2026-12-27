@@ -14,9 +14,9 @@ describe("the sidebar's motion", () => {
   });
   it("lights a row at once, and its buttons in a tenth of a second", () => {
     expect(css("TabRow.svelte", ".row")).not.toContain("background 0");
-    expect(css("Sidebar.svelte", ".new")).not.toContain("transition");
+    expect(css("Sidebar.svelte", ".new")).not.toMatch(/transition:[^;]*background/);
     expect(css("Sidebar.svelte", "h1")).not.toContain("transition");
-    expect(css("TabRow.svelte", ".sound, .close")).toContain(`transition: background ${number(core("SidebarHoverTiming"), "tabRowButton")}s`);
+    expect(css("TabRow.svelte", ".sound, .close")).toContain(`--hoverFade: ${number(core("SidebarHoverTiming"), "tabRowButton")}s`);
   });
 });
 
@@ -58,6 +58,25 @@ describe("a tab's row", () => {
     expect(css("TabRow.svelte", ".open")).toContain(`padding: 0 ${at("restingTail")}px 0 var(--rowLeading)`);
     expect(css("TabRow.svelte", ".row:hover > .open, .trails > .open, .row:has(> .close:focus-visible) > .open")).toBe(`padding-right: ${at("nameGap")}px;`);
     expect(css("TabRow.svelte", ".sound, .close")).toContain(`width: 24px; height: 24px; margin-right: ${at("endInset")}px; border-radius: 7px`);
+  });
+  it("keeps its Peek's icon in place under the pointer: its close button, dot and face are before it (#944)", () => {
+    const swift = core("TabRowTrailing"), at = (name: string) => number(swift, name), px = (n: number) => `margin-right: ${n}px;`;
+    show(row("a", "One", { unread: true, peek: "https://b.example/" }), row("b", "Two"));
+    const last = [...w.row("One").children].filter((e) => e.matches(".dot, .close, .peek")).map((e) => e.classList[0]);
+    expect(last).toEqual(["dot", "close", "peek"]);
+    expect([w.row("One").classList.contains("peeks"), w.row("Two").classList.contains("peeks")]).toEqual([true, false]);
+    // Its 16 is in the middle of a slot of 24, in every state of the row.
+    const slack = (24 - 16) / 2;
+    expect(css("TabRow.svelte", ".peek")).toContain(`width: 24px; ${px(at("endInset"))}`);
+    expect(css("TabRow.svelte", ".row:hover .peek")).toBe("");
+    expect(css("TabRow.svelte", ".peeks > .close")).toBe(px(at("peekGap") - slack));
+    expect(css("TabRow.svelte", ".peeks > .dot")).toBe(px((24 - 6) / 2 + at("peekGap") - slack));
+    expect(css("TabRow.svelte", ".peeks > .agent")).toBe(px(at("controlGap")));
+    expect(css("TabRow.svelte", ".agent:has(+ .dot)")).toBe(px(at("controlGap") + slack));
+    // The name ends as far from the first of them.
+    expect(css("TabRow.svelte", ".peeks:not(:hover, .trails) > .open, .peeks.over > .open")).toBe(`padding-right: ${at("nameGap") - slack}px;`);
+    w.retell((s) => ({ ...inSpace(s, { selectedTab: "x", today: [row("x", "Open"), row("a", "One", { peek: "https://b.example/" })] }), renaming: "a" }));
+    expect(document.querySelector("[data-row=a] .peek"), "none beside the name's field").toBeNull();
   });
   it("draws the close button's strokes, not a small cross", () => {
     show(row("a", "One"));
@@ -156,6 +175,37 @@ describe("the list", () => {
     expect(rows).toContain("NSTextField.sidebarLabel(size: 10, weight: .bold)");
     expect(css("Sidebar.svelte", ".line button")).toContain("font-size: 10px; font-weight: 700");
     expect(css("Sidebar.svelte", "aside:hover .line button")).toContain(`margin-left: 10px; opacity: 1; visibility: visible; transition: opacity ${number(core("SidebarHoverTiming"), "control")}s ease-out`);
+  });
+});
+
+describe("Tidy on the line above Today", () => {
+  const w = theWindow();
+  const tidy = () => document.querySelector<HTMLElement>('section:not([inert]) [aria-label="Tidy"]');
+  const with_ = (state?: "offered" | "running") => w.retell((s) => inSpace(s, { today: [row("t", "One")], tidy: state }));
+  it("stands before Clear while the tabs can be sorted, and asks for it once", () => {
+    with_();
+    expect(tidy()).toBeNull();
+    with_("offered");
+    expect(tidy()!.textContent!.trim()).toBe("Tidy");
+    expect(tidy()!.compareDocumentPosition(document.querySelector('[aria-label="Clear Today"]')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    tidy()!.click();
+    expect(w.sent).toContainEqual({ do: "act", id: expect.any(String), title: "tidy" });
+    with_("running");
+    w.sent.length = 0;
+    tidy()!.click();
+    expect(w.sent.filter((c) => "title" in c && c.title === "tidy")).toEqual([]);
+  });
+  it("sweeps its broom and waves the line while it sorts, in the Mac's time", () => {
+    with_("running");
+    expect(document.querySelector("section:not([inert]) .wave path")).not.toBeNull();
+    const metrics = rows.slice(rows.indexOf("enum SidebarTidyMetrics"));
+    expect(css("Tidy.svelte", ".tidy.running svg")).toContain(`sweep ${number(metrics, "sweep")}s infinite`);
+    expect(css("Tidy.svelte", ".wave svg")).toContain(`travel ${1 / number(metrics, "cyclesPerSecond")}s linear infinite`);
+    expect(document.querySelector(".wave path")!.getAttribute("d")).toContain(`L${number(metrics, "period") * 2} ${(5).toFixed(2)}`);
+  });
+  it("is gone with no tab under the line", () => {
+    w.retell((s) => inSpace(s, { today: [], tidy: "offered" }));
+    expect(tidy()).toBeNull();
   });
 });
 

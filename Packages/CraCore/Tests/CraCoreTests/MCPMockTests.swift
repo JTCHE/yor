@@ -732,4 +732,141 @@ struct MCPMockTests {
         if case .disable = forced {} else { Issue.record("Expected .disable when Fetch.disable fails") }
         #expect(!lifecycle.fetchEnabled && !lifecycle.fetchMayBeEnabled)
     }
+
+    @Test func rejectedSetOnOriginSwitchPreservesExistingOriginAndRules() throws {
+        var store = MCPMockStore()
+        let originA = "http://localhost:3000"
+        let originB = "http://127.0.0.1:4000"
+
+        _ = try store.set(arguments: ["url": "/api/items", "body": "{\"a\":1}"], tabURL: originA + "/app").get()
+        let savedOrigin = store.origin
+        let savedRules = store.rules
+
+        // Cross-origin rule URL on origin switch must fail without wiping originA's rules.
+        if case .success = store.set(arguments: ["url": originA + "/api/other", "body": "{}"], tabURL: originB + "/app") {
+            Issue.record("Expected cross-origin url on origin switch to fail")
+        }
+        #expect(store.origin == savedOrigin)
+        #expect(store.rules == savedRules)
+
+        // Cross-origin Location header on origin switch must fail without wiping originA's rules.
+        if case .success = store.set(
+            arguments: ["url": "/redir", "status": 302, "headers": ["Location": originA + "/next"]],
+            tabURL: originB + "/app"
+        ) {
+            Issue.record("Expected cross-origin Location on origin switch to fail")
+        }
+        #expect(store.origin == savedOrigin)
+        #expect(store.rules == savedRules)
+    }
+
+    @Test func validSetOnOriginSwitchReplacesFullRuleCountAndBodyBudgetStores() throws {
+        let originA = "http://localhost:3000"
+        let originB = "http://127.0.0.1:4000"
+
+        // Previous origin at max rule count (32).
+        var countStore = MCPMockStore()
+        for i in 1...MCPMock.maxRulesPerTab {
+            _ = try countStore.set(arguments: ["url": "/r/\(i)", "body": "{}"], tabURL: originA).get()
+        }
+        #expect(countStore.rules.count == MCPMock.maxRulesPerTab)
+        let countSwitch = try countStore.set(arguments: ["url": "/fresh", "body": "{\"ok\":true}"], tabURL: originB).get()
+        #expect(countSwitch["status"] as? String == "set")
+        #expect(countSwitch["origin"] as? String == originB)
+        #expect(countSwitch["ruleCount"] as? Int == 1)
+        #expect(countStore.origin?.originString == originB)
+        #expect(countStore.rules.count == 1)
+        #expect(countStore.rules.first?.pattern == originB + "/fresh")
+
+        // Previous origin at max total body bytes (262,144).
+        var bytesStore = MCPMockStore()
+        let chunk = String(repeating: "a", count: MCPMock.maxBodyBytes)
+        for i in 1...4 {
+            _ = try bytesStore.set(arguments: ["url": "/b/\(i)", "body": chunk], tabURL: originA).get()
+        }
+        #expect(bytesStore.totalBodyBytes == MCPMock.maxTotalBodyBytesPerTab)
+        let bytesSwitch = try bytesStore.set(arguments: ["url": "/fresh", "body": chunk], tabURL: originB).get()
+        #expect(bytesSwitch["status"] as? String == "set")
+        #expect(bytesSwitch["origin"] as? String == originB)
+        #expect(bytesSwitch["totalBodyBytes"] as? Int == MCPMock.maxBodyBytes)
+        #expect(bytesStore.origin?.originString == originB)
+        #expect(bytesStore.rules.count == 1)
+        #expect(bytesStore.totalBodyBytes == MCPMock.maxBodyBytes)
+    }
+
+    @Test func methodValidationAndNormalizationAreCaseInsensitive() throws {
+        for raw in ["get", "Post", "delete"] {
+            #expect(MCPMock.problem(arguments: ["action": "set", "url": "/a", "method": raw]) == nil,
+                    "Expected set problem == nil for method \(raw)")
+            #expect(MCPMock.problem(arguments: ["action": "clear", "url": "/a", "method": raw]) == nil,
+                    "Expected clear problem == nil for method \(raw)")
+        }
+        for invalid in ["trace", "TRACE"] {
+            #expect(MCPMock.problem(arguments: ["action": "set", "url": "/a", "method": invalid]) != nil)
+            #expect(MCPMock.problem(arguments: ["action": "clear", "url": "/a", "method": invalid]) != nil)
+        }
+
+        var store = MCPMockStore()
+        let tab = "http://localhost:3000/app"
+        let setGet = try store.set(arguments: ["url": "/items", "method": "get", "body": "1"], tabURL: tab).get()
+        let setPost = try store.set(arguments: ["url": "/items", "method": "Post", "body": "2"], tabURL: tab).get()
+        let setDelete = try store.set(arguments: ["url": "/items", "method": "delete", "body": "3"], tabURL: tab).get()
+        #expect((setGet["rule"] as? [String: Any])?["method"] as? String == "GET")
+        #expect((setPost["rule"] as? [String: Any])?["method"] as? String == "POST")
+        #expect((setDelete["rule"] as? [String: Any])?["method"] as? String == "DELETE")
+        #expect(store.rules.map(\.method) == ["GET", "POST", "DELETE"])
+
+        if case .success = store.set(arguments: ["url": "/items", "method": "trace", "body": "x"], tabURL: tab) {
+            Issue.record("Expected invalid lowercase method trace to be rejected")
+        }
+        if case .success = store.clear(arguments: ["url": "/items", "method": "trace"], tabURL: tab) {
+            Issue.record("Expected invalid lowercase method trace in clear to be rejected")
+        }
+
+        let clearedPost = try store.clear(arguments: ["url": "/items", "method": "post"], tabURL: tab).get()
+        #expect(clearedPost["removed"] as? Int == 1)
+        #expect(store.rules.map(\.method) == ["GET", "DELETE"])
+
+        let clearedDelete = try store.clear(arguments: ["url": "/items", "method": "DELETE"], tabURL: tab).get()
+        #expect(clearedDelete["removed"] as? Int == 1)
+        #expect(store.rules.map(\.method) == ["GET"])
+    }
+
+    @Test func clearOwnerIsIdempotentAcrossStopAndEndSession() throws {
+        let tab = "http://localhost:3000/app"
+        let ownerA = UUID()
+        let ownerB = UUID()
+
+        // Solo owner: stopFromPill clears and disables Fetch; later endSession is a no-op.
+        var solo = MCPMockLifecycle()
+        var soloStore = solo.store
+        _ = try soloStore.set(arguments: ["url": "/api/a", "body": "a"], tabURL: tab, ownerID: ownerA).get()
+        let soloAttempt = solo.beginEnable()
+        #expect(solo.finishEnable(soloAttempt, nextStore: soloStore, attached: true, allowsScripts: true).committed)
+
+        let firstSolo = solo.clearOwner(ownerA, attached: true, browserClosed: false, allowsScripts: true)
+        if case .disable = firstSolo {} else { Issue.record("Expected .disable on first clearOwner") }
+        #expect(!solo.fetchEnabled && !solo.fetchMayBeEnabled && solo.store.rules.isEmpty)
+        let secondSolo = solo.clearOwner(ownerA, attached: true, browserClosed: false, allowsScripts: true)
+        if case .none = secondSolo {} else { Issue.record("Expected .none on second clearOwner") }
+
+        // Shared tab: stopFromPill restores ownerB's rules; later endSession leaves ownerB untouched.
+        var shared = MCPMockLifecycle()
+        var sharedStore = shared.store
+        _ = try sharedStore.set(arguments: ["url": "/api/a", "body": "a"], tabURL: tab, ownerID: ownerA).get()
+        _ = try sharedStore.set(arguments: ["url": "/api/b", "body": "b"], tabURL: tab, ownerID: ownerB).get()
+        let sharedAttempt = shared.beginEnable()
+        #expect(shared.finishEnable(sharedAttempt, nextStore: sharedStore, attached: true, allowsScripts: true).committed)
+
+        let firstShared = shared.clearOwner(ownerA, attached: true, browserClosed: false, allowsScripts: true)
+        if case .restoreEnable(let params) = firstShared {
+            let patterns = try #require(params["patterns"] as? [[String: String]])
+            #expect(patterns.map { $0["urlPattern"] } == ["http://localhost:3000/api/b"])
+        } else {
+            Issue.record("Expected .restoreEnable for remaining ownerB rule")
+        }
+        let secondShared = shared.clearOwner(ownerA, attached: true, browserClosed: false, allowsScripts: true)
+        if case .none = secondShared {} else { Issue.record("Expected .none on repeated clearOwner") }
+        #expect(shared.fetchEnabled && shared.store.rules.map(\.ownerID) == [ownerB])
+    }
 }

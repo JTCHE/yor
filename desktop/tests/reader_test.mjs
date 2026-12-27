@@ -4,7 +4,7 @@ import { go, page, pages, picture, real, sleep, start, test, until } from "./bro
 const text = "The lamp turned all night over the rocks, and the keeper wrote down each ship that passed. ".repeat(4);
 Object.assign(pages, {
   "/article": `<title>Lighthouses</title><style>* { color: lime !important; font-size: 40px !important } </style><nav>Menu Home About</nav>
-    <article><h1>The last keepers</h1><p><a id=l href="/next">${text.slice(0, 40)}</a></p>${`<p onclick="window.hits=1">${text}</p>`.repeat(7)}</article>
+    <article><h1>The last keepers</h1><p><a id=l href="/next">${text.slice(0, 40)}</a></p>${`<p onclick="window.hits=1">${text}</p>`.repeat(20)}</article>
     <script>onkeydown = (e) => { window.last = e.key; };</script>`,
   "/next": "<title>Next</title><p>Next</p>", "/empty": "<title>Empty</title>",
 });
@@ -30,6 +30,15 @@ test("reader_test", async () => {
   await until("Aa opens", () => ui.eval(`!!document.querySelector("[role=dialog] [role=radio]")`));
   await sleep(300);
   picture("settings");
+  // Another size keeps the line one was reading at the top.
+  const scrolled = () => article.eval("document.documentElement.lastElementChild.scrollTop");
+  await article.eval("document.documentElement.lastElementChild.scrollTop = 900");
+  await ui.click('[aria-label="Larger Text"]');
+  await until("larger text goes on from the same line, further down", async () => (await scrolled()) > 910);
+  const larger = await scrolled();
+  await ui.click('[aria-label="Smaller Text"]');
+  await until("and back", async () => Math.abs((await scrolled()) - 900) < 40 && larger < 2000);
+  await article.eval("document.documentElement.lastElementChild.scrollTop = 0");
   await ui.eval(`[...document.querySelectorAll("[role=radio]")].find((e) => e.textContent.trim() === "Sepia").click()`);
   await until("Sepia colours the page", () => article.eval(`getComputedStyle(document.documentElement.lastElementChild).backgroundColor === "rgb(245, 236, 217)"`));
   await ui.eval(`document.querySelector("[role=dialog]").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))`);
@@ -50,7 +59,7 @@ test("reader_test", async () => {
 
   await real("tap Control_L+Alt_L+r");
   await until("again", over);
-  await real(`click ${await at(200, 158)}`);
+  await real(`click ${await at(200, 172)}`);
   await page("/next");
   await until("another page ends it", () => ui.eval(`!document.querySelector('[aria-label="Reader Settings"]')`));
 

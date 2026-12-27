@@ -86,6 +86,24 @@ describe("the member card and Share Cra", () => {
     press("Share Yor");
     expect(w.last("shareCra")).toEqual({ do: "shareCra", title: "open" });
   });
+  it("shares the card where the computer has a window for it, and has Share Yor between sync and the data", async () => {
+    pens();
+    HTMLCanvasElement.prototype.toBlob = function (done) { done(new Blob(["x"], { type: "image/png" })); };
+    show();
+    expect(document.querySelector("[aria-label='Share your card']")).toBeNull();
+    w.retell((s) => ({ ...s, settings: undefined }));
+    const shared: ShareData[] = [];
+    Object.assign(navigator, { canShare: () => true, share: async (what: ShareData) => void shared.push(what) });
+    try {
+      const row = (id: string) => ({ id, title: id, detail: "", value: "on" });
+      w.retell((s) => ({ ...s, settings: { page: "sync", tab: "sync", tabs: [{ id: "sync", title: "Ada", first: "sync", pages: [] }], sections: [{ title: "Sync", rows: [row("a")] }, { title: "Your data", rows: [row("b")] }], card } }));
+      press("Share your card");
+      await vi.waitFor(() => expect(shared[0]?.files?.[0]?.name).toBe("My Yor Card.png"));
+      const parts = [...document.querySelectorAll(".member h3, .member .card")].map((e) => (e.matches("h3") ? e.textContent : e.matches(".share") ? "share" : "card"));
+      expect(parts).toEqual(["Sync", "card", "share", "Your data", "card"]);
+      expect(document.querySelector(".share .plain svg")).not.toBeNull();
+    } finally { Object.assign(navigator, { canShare: undefined, share: undefined }); }
+  });
   it("turns toward the pointer, and is flat for less motion", () => {
     expect(tilted(240, 0, false)).toEqual({ yaw: 2, pitch: 2, scale: 1.05, x: 1, y: 0, on: true });
     expect(tilted(240, 0, true)).toEqual({ yaw: 0, pitch: 0, scale: 1, x: 0.5, y: 0.5, on: true });
@@ -166,7 +184,7 @@ describe("a finger held", () => {
     const over = w.row("Yor — A calmer way to browse");
     over.getBoundingClientRect = () => ({ x: 0, y: 130, width: 300, height: 32 }) as DOMRect;
     document.elementFromPoint = () => over;
-    at("pointerdown"); vi.advanceTimersByTime(600); at("pointermove", 160); at("pointerup", 160);
+    at("pointerdown"); vi.advanceTimersByTime(600); at("pointermove", 131); at("pointerup", 131);
     expect(w.last("moveItem")).toMatchObject({ do: "moveItem" });
     expect(menu()).toBe(false);
   });
@@ -184,6 +202,35 @@ describe("updates", () => {
     card.click();
     document.querySelector<HTMLElement>("aside .card [aria-label=Dismiss]")!.click();
     expect(asked()).toEqual(["banner", "dismiss"]);
+  });
+  it("after one, the card has its rows, each to its page, and stays", () => {
+    w.retell((s) => ({ ...s, updateCard: { title: "Yor updated!", subtitle: "", rows: [{ id: "whatsNew", title: "What’s new" }, { id: "sponsor", title: "Sponsor Yor" }, { id: "star", title: "Star on GitHub" }] } }));
+    const card = document.querySelector<HTMLElement>("aside .card.updated")!;
+    // [UpdatedCardRow.cardHeight]
+    expect(card.style.height).toBe("133.7px");
+    expect(card.querySelectorAll(".stars svg").length).toBe(5);
+    expect([...card.querySelectorAll(".row")].map((r) => r.textContent!.trim())).toEqual(["What’s new", "Sponsor Yor", "Star on GitHub"]);
+    card.querySelectorAll<HTMLElement>(".row")[1]!.click();
+    expect(w.sent.at(-1)).toEqual({ do: "update", title: "row", url: "sponsor" });
+    card.querySelector<HTMLElement>("[aria-label=Dismiss]")!.click();
+    expect(asked().at(-1)).toBe("dismiss");
+  });
+  it("the ready card's heart ends its beat, and goes on under the pointer", () => {
+    w.retell((s) => ({ ...s, updateCard: { title: "An update is ready!", subtitle: "Click to restart" } }));
+    const card = document.querySelector<HTMLElement>("aside .card")!;
+    const beats = () => !!card.querySelector("svg.beats"), end = () => { card.querySelector(".arrow")!.dispatchEvent(new Event("animationend")); flushSync(); };
+    const point = (kind: string) => { card.dispatchEvent(new Event(kind)); flushSync(); };
+    expect(beats() && !!card.querySelector(".ripple")).toBe(true);
+    end();
+    expect(beats()).toBe(false);
+    point("pointerenter");
+    expect(beats()).toBe(true);
+    end();
+    expect(beats()).toBe(true);
+    point("pointerleave");
+    expect(beats()).toBe(true);
+    end();
+    expect(beats()).toBe(false);
   });
   it("the window offers it with what is new, over the page", () => {
     w.retell((s) => ({ ...s, update: ready }));

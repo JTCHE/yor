@@ -7,10 +7,16 @@ namespace base {
 class FilePath;
 }
 
+namespace gfx {
+class ImageSkia;
+class Vector2d;
+}
+
 namespace cra_desktop {
 
 // Takes `file` along with the pointer, held down in `view`, to a page, a folder or another program. Returns once it is let go.
-void DragFile(gfx::NativeView view, const base::FilePath& file);
+// `picture`, held at `offset`, goes with it; an empty one: the file's icon and name.
+void DragFile(gfx::NativeView view, const base::FilePath& file, const gfx::ImageSkia& picture, const gfx::Vector2d& offset);
 
 }  // namespace cra_desktop
 

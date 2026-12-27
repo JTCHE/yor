@@ -3,7 +3,7 @@ import Foundation
 /// The rows of the sidebar's "Cra updated!" card (Arc's SidebarBanner `updateSummary`). Arc's had
 /// its release notes, a referral row and a video row; Cra's has What's new, Sponsor Cra (Arc's Gift
 /// Arc), and last a Star on GitHub row in the referral's place (an open-source app's word of mouth).
-public enum UpdatedCardRow: String, CaseIterable, Sendable {
+public enum UpdatedCardRow: String, CaseIterable, Encodable, Sendable {
     case whatsNew
     case sponsor
     case star
@@ -20,6 +20,15 @@ public enum UpdatedCardRow: String, CaseIterable, Sendable {
         case .whatsNew: SiteLinks.tagged("https://crabrowser.app/release-notes", from: .whatsNew)
         case .sponsor: SiteLinks.tagged(Self.sponsorLink, from: .updatedCard)
         case .star: SiteLinks.tagged(Self.starLink, from: .updatedCard)
+        }
+    }
+
+    /// Where it goes on Windows and Linux: Yor's own pages, without a tag. `version`: the page of what's new.
+    public func desktopURL(version: String) -> String {
+        switch self {
+        case .whatsNew: version
+        case .sponsor: DesktopLinks.support
+        case .star: DesktopLinks.repository
         }
     }
 

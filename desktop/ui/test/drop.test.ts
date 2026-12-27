@@ -45,10 +45,10 @@ describe("the sidebar", () => {
     expect(w.sent).toEqual([]);
   });
   it("copies a tab dragged with Ctrl or Alt", () => {
-    for (const held of [{ ctrlKey: true }, { altKey: true }, {}]) {
+    for (const [held, share] of [[{ ctrlKey: true }, 0.1], [{ altKey: true }, 0.9], [{}, 0.1]] as const) {
       const data = carrying({});
       w.fire(w.row(color), "dragstart", {}, { dataTransfer: data });
-      letGo(crab, 0.1, data, held);
+      letGo(crab, share, data, held);
       expect(w.last("moveItem")).toEqual({ do: "moveItem", id: expect.any(String), url: today(), n: expect.any(Number), ...("ctrlKey" in held || "altKey" in held ? { on: true } : {}) });
     }
   });
@@ -69,6 +69,7 @@ describe("the sidebar", () => {
     const tell = (favoritesCard?: boolean) => w.retell((s) => ({ ...s, spaces: s.spaces.map((x, i) => (i ? x : { ...x, favorites: [], favoritesCard })) }));
     tell(true);
     expect(card()!.textContent).toContain("Drag to add Favorites");
+    expect(card()!.querySelector("p")!.style.width).toBe("");   // Arc's own, for two lines
     card()!.querySelector("button")!.click(); flushSync();
     expect(w.last("act")).toEqual({ do: "act", id: space().id, title: "closeFavoritesCard" });
     w.fire(w.row(color), "dragstart", {}, { dataTransfer: carrying({}) });
@@ -114,14 +115,15 @@ describe("the sidebar", () => {
     expect(w.row(color).classList.contains("dim"), "its picture is taken first").toBe(false);
     await new Promise((r) => setTimeout(r));
     flushSync();
-    expect(w.row(color).classList.contains("dim")).toBe(true);
+    expect(w.row(color).classList.contains("dim"), "over no list yet").toBe(false);
     w.fire(box(w.row("Launch")), "dragover", { clientY: 20 }, { dataTransfer: carrying({}) });
     expect(w.row("Launch").querySelector(".drop")?.textContent).toBe("Move to Folder");
+    expect(w.row(color).classList.contains("dim")).toBe(true);
     w.fire(w.row(color), "dragend", {}, { dataTransfer: carrying({}) });
     expect([w.row(color).classList.contains("dim"), !!w.row("Launch").querySelector(".drop")]).toEqual([false, false]);
-    const list = mac("Sidebar/List/SpaceListView"), line = css("TabRow.svelte", ".before::before, .after::after");
-    expect(line).toContain(`left: calc(var(--rowLeading) - ${number(list, "dropLead")}px); right: ${number(list, "dropTrail")}px; height: ${number(list, "dropRing")}px;`);
-    expect(line).toContain(`opacity: ${number(list, "dropLineAlpha")};`);
+    const list = mac("Sidebar/List/SpaceListView");
+    expect(css("DropLine.svelte", ".insertion::before")).toContain(`left: calc(var(--rowLeading) - ${number(list, "dropLead")}px); right: ${number(list, "dropTrail")}px; height: ${number(list, "dropRing")}px;`);
+    expect(css("DropLine.svelte", ".insertion.shown")).toContain(`opacity: ${number(list, "dropLineAlpha")};`);
   });
   it("opens a slot among the favorites under what is dragged over them [SpaceColumnView.dropSlot]", () => {
     const four = ["a", "b", "c"].map((id) => row(id, id));

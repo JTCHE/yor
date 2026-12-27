@@ -142,6 +142,5 @@ import Testing
         #expect(L10n.desktop("\(n) lists") == "3 lists" && L10n.desktopKey("clear") == "clear")
         #expect(PermissionPrompt.question(origin: "https://meet.example", kinds: 1 | 2) == "Allow meet.example to access your camera, microphone?")
         #expect(PermissionPrompt.message(origin: "https://meet.example", kinds: 1 | 2 | 4) == "https://meet.example wants to use your camera, microphone and location")
-        #expect(SiteMoreMenu.Row.allCases.map(\.title) == SiteMoreMenu.Row.allCases.map(\.rawValue))
     }
 }

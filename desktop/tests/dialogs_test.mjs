@@ -65,20 +65,22 @@ test("dialogs_test", async () => {
   // It takes no key until a moment after it shows.
   await until("and turned down", async () => { await real("tap Escape"); await sleep(400); return asks.eval(`said.passkey !== "asked"`); });
 
-  // What a page shares, where the system has no panel.
-  await until("files can't be shared", async () => { await asks.click("#files"); return asks.eval(`said.files === "false"`); });
-  const sheet = () => ui.eval(`document.querySelector("[role=alertdialog]")?.getAttribute("aria-label") ?? ""`);
-  await asks.click("#share");
-  await until("a page's share asks what to do with it", async () => (await sheet()) === "Share from localhost");
-  await sleep(400);
-  picture("share");
-  await real("tap Escape");
-  await until("Escape shares nothing", () => asks.eval(`said.share === "AbortError"`));
-  await asks.click("#share");
-  await until("again", async () => (await sheet()) !== "");
-  await sleep(400);
-  await real("tap Return");
-  await until("Copy does", () => asks.eval(`said.share === "done"`));
+  // What a page shares, where the system has no panel. Windows has its own.
+  if (!process.argv[2].endsWith("yor-in-wine")) {
+    await until("files can't be shared", async () => { await asks.click("#files"); return asks.eval(`said.files === "false"`); });
+    const sheet = () => ui.eval(`document.querySelector("[role=alertdialog]")?.getAttribute("aria-label") ?? ""`);
+    await asks.click("#share");
+    await until("a page's share asks what to do with it", async () => (await sheet()) === "Share from localhost");
+    await sleep(400);
+    picture("share");
+    await real("tap Escape");
+    await until("Escape shares nothing", () => asks.eval(`said.share === "AbortError"`));
+    await asks.click("#share");
+    await until("again", async () => (await sheet()) !== "");
+    await sleep(400);
+    await real("tap Return");
+    await until("Copy does", () => asks.eval(`said.share === "done"`));
+  }
 
   // The sign-in of a pane is over that pane, though the other is Chrome's active tab.
   await open("/left");

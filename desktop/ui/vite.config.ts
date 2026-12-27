@@ -10,5 +10,5 @@ export default defineConfig({
   server: { fs: { allow: [".", "../../resources", "../brand"] } },
   build: { target: "esnext", modulePreload: false },
   resolve: process.env.VITEST ? { conditions: ["browser"] } : {},
-  test: { environment: "jsdom" },
+  test: { environment: "jsdom", setupFiles: "./test/setup.ts" },
 });

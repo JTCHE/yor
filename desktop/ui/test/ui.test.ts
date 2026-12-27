@@ -1,7 +1,9 @@
+import { EditorView } from "@codemirror/view";
 import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addressFor, shownAddress } from "../src/address";
 import App from "../src/App.svelte";
+import { codeReady } from "../src/BoostEditor.svelte";
 import { demoHost, demoPlayer } from "../src/demo";
 import { callCentres, islandPlaces, openLayout, places, progress, restCall, restHeight } from "../src/player";
 import islandSamples from "./island-samples.json";
@@ -10,7 +12,6 @@ import { favoriteColumns, favoriteGrid } from "../src/favorites";
 import { engineHost, type Command, type HomeState, type Host, type LittleState, type PeekState, type Row, type ShellState, type WindowTold } from "../src/host";
 import { arc, look as boostLook, sparkAt, star } from "../src/boosts";
 import { rightAlt, shellKey } from "../src/keys";
-import { spot } from "../src/drop";
 import { layBar } from "../src/toolbar";
 import type { BarItem } from "../src/host";
 import { icon as mediaIcon, inPanel, inTile, look as mediaLook, onto, overhang, panelIn, tileSide } from "../src/media";
@@ -257,11 +258,11 @@ describe("the window", () => {
       tell(folder());
       const open = () => { header().dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); flushSync(); };
       open();
-      expect([...document.querySelectorAll(".menu > button, .menu > .sub > button")].map((e) => e.textContent!.trim())).toEqual(
+      expect([...document.querySelectorAll(".veil > .menu > .rows > button, .veil > .menu > .rows > .sub > button")].map((e) => e.textContent!.trim())).toEqual(
         ["RSS Feed", "Move to", "Icon Color", "Rename…", "Copy All Links as Markdown", "Delete Live Folder"]);
       expect(document.querySelector(".menu [data-plugin='cra.rss']")).not.toBeNull();
       choose("RSS Feed");
-      expect(document.querySelector(".menu .menu p")!.textContent).toBe("Updated just now");
+      expect(document.querySelector(".menu .under p")!.textContent).toBe("Updated just now");
       choose("Fetch Interval");
       expect(marked()).toEqual(["15 minutes"]);
       choose("5 minutes");
@@ -279,7 +280,7 @@ describe("the window", () => {
     it("is made from the space's menu, where one there asks to go", () => {
       tell(folder());
       menuOn("h1");
-      expect([...document.querySelectorAll(".menu > button, .menu > .sub > button")].map((e) => e.textContent!.trim()).slice(5, 8)).toEqual(["New Folder", "Live Folders", "Export “Studio” into Folder"]);
+      expect([...document.querySelectorAll(".veil > .menu > .rows > button, .veil > .menu > .rows > .sub > button")].map((e) => e.textContent!.trim()).slice(5, 8)).toEqual(["New Folder", "Live Folders", "Export “Studio” into Folder"]);
       choose("Live Folders");
       expect(marked()).toEqual(["The News"]);
       choose("RSS Feed…");
@@ -300,7 +301,7 @@ describe("the window", () => {
       };
       expect(drop("Hacker News", row("Story 1"))).toEqual([]);
       expect(drop("Hacker News", header(), 0.5)).toEqual([]);
-      expect(drop("Hacker News", header())).toEqual([expect.objectContaining({ do: "moveItem", url: "studio-pinned" })]);
+      expect(drop("Yor — A calmer way to browse", header())).toEqual([expect.objectContaining({ do: "moveItem", url: "studio-pinned" })]);
       expect(drop("Story 2", row("Story 1"))).toEqual([{ do: "moveItem", id: "story-2", url: "news", n: 0 }]);
     });
     it("asks for its address with an example in the field", () => {
@@ -313,9 +314,11 @@ describe("the window", () => {
   it("shows a tab another window has as its dimmed picture, and asks for it", () => {
     retell((s) => ({ ...s, elsewhere: [s.spaces[0]!.selectedTab!] }));
     const card = document.querySelector<HTMLElement>("main .elsewhere")!;
-    expect(card.textContent).toContain("Open in another window");
+    // Nothing over it [PageElsewhere.look]: any use of the window brings the page.
+    expect(card.textContent!.trim()).toBe("");
+    expect(card.getAttribute("aria-label")).toBe("Open in another window");
     expect(card.querySelector("img")!.getAttribute("src")).toMatch(/^\.\/away\/W\/.+\.jpg/);
-    card.querySelector("button")!.click();
+    card.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
     expect(sent).toContainEqual({ do: "activateWindow" });
   });
 
@@ -361,7 +364,7 @@ describe("the window", () => {
     it("opens another tab, or a file", () => {
       const chip = home().querySelector<HTMLElement>(".chip")!;
       chip.click(); flushSync();
-      const rows = () => [...document.querySelectorAll<HTMLElement>("[role=menu] > *")];
+      const rows = () => [...document.querySelectorAll<HTMLElement>(".menu > .rows > *")];
       expect(rows().slice(-2).map((r) => r.textContent)).toEqual(["", "Open File…"]);
       expect(rows().length).toBeGreaterThan(2);
       expect(rows().at(-1)!.querySelector("svg")).not.toBeNull();
@@ -530,6 +533,17 @@ describe("the window", () => {
       click("Close");
       expect(sent.at(-1)).toEqual({ do: "barClose" });
     });
+    it("opened in Light, the card is light, and what is over its colours reads", () => {
+      const card = { bar: "rgb(1 1 1)", border: "rgb(2 2 2)", close: "rgb(3 3 3)", secondary: "rgb(4 4 4)", glyph: "rgb(5 5 5)", selected: "rgb(6 6 6)" };
+      const bar = { placeholder: "Search or Enter URL…", query: "", push: { version: 1, text: "", selected: false }, previewVersion: 0, selected: 0, rows: [], places: 0, selection: "#123456", fieldSelection: "#123456" };
+      const open = (light: boolean) => retell((s) => { const now = little({ card: true, id: undefined, url: "", host: undefined })(s); return { ...now, little: { ...now.little!, tones: { ...now.little!.tones, light } }, bar: { ...bar, ...(light && { card }) } }; });
+      open(true);
+      const panel = () => document.querySelector<HTMLElement>(".bar.card")!;
+      expect([panel().classList.contains("lit"), panel().style.colorScheme, panel().style.getPropertyValue("--litBar"), panel().style.getPropertyValue("--litSelected")]).toEqual([true, "light", "rgb(1 1 1)", "rgb(6 6 6)"]);
+      expect(document.querySelector(".little.card")!.classList.contains("light")).toBe(true);
+      open(false);
+      expect([panel().classList.contains("lit"), panel().style.colorScheme, document.querySelector(".little.card")!.classList.contains("light")]).toEqual([false, "dark", false]);
+    });
   });
 
   describe("a Peek", () => {
@@ -586,6 +600,10 @@ describe("the window", () => {
       expect(sent.at(-1)).toMatchObject({ title: "expand", on: true });
       document.querySelector<HTMLElement>(".dismiss")!.click();
       expect(sent.at(-1)).toMatchObject({ title: "background" });
+      // A right click there does nothing (#2320).
+      sent.length = 0;
+      document.querySelector(".dismiss")!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }));
+      expect([sent, document.querySelector(".menu")]).toEqual([[], null]);
       press("Escape", 27);
       expect(sent.at(-1)).toEqual({ do: "key", code: 27, modifiers: 0 });
     });
@@ -696,6 +714,9 @@ describe("the window", () => {
     type("Search emoji", "rocket");
     tap(document.querySelector(".grid.emoji button"));
     expect(sent.findLast((c) => c.do === "setIcon")).toEqual({ do: "setIcon", id: "studio", emoji: "🚀" });
+    // It stays, to try another (#2320), with this one ringed.
+    expect(document.querySelector(".grid .current")?.textContent).toBe("🚀");
+    press("Escape", 27); press("Escape", 27);
     expect(picker()).toBeNull();
     expect(document.querySelector("h1 .emoji")!.textContent).toBe("🚀");
     // The dock's own menu, then a symbol by the first one found.
@@ -705,7 +726,10 @@ describe("the window", () => {
     tap([...picker()!.querySelectorAll("[role=radio]")].find((e) => e.textContent === "Icon"));
     await more(); await Promise.resolve(); flushSync();
     expect(picker()!.querySelectorAll(".grid button")).toHaveLength(120);
+    tap(picker()!.querySelector(".grid button"));
+    expect(picker()).not.toBeNull();
     press("Enter", 13, {}, type("Search icons", "star"));
+    expect(picker()).toBeNull();
     expect(sent.findLast((c) => c.do === "setIcon")).toEqual({ do: "setIcon", id: "studio", title: "star" });
     await vi.waitFor(() => { flushSync(); expect(document.querySelector("h1 .emoji path")).not.toBeNull(); });
     open();
@@ -749,6 +773,18 @@ describe("the window", () => {
     expect(sent.findLast((c) => c.do === "act")).toEqual({ do: "act", id, title: "usePageTitle" });
   });
 
+  it("\"/\" opens Settings' search, but not from a field (#2568)", () => {
+    press(",", 188, { ctrlKey: true });
+    const field = () => document.querySelector<HTMLInputElement>("input[aria-label='Search every setting']");
+    press("/", 191, { ctrlKey: true });
+    expect(field()).toBeNull();
+    const typed = document.querySelector("[aria-label=Settings]")!.appendChild(document.createElement("input"));
+    press("/", 191, {}, typed);
+    expect(field()).toBeNull();
+    press("/", 191, { shiftKey: true });
+    expect(document.activeElement).toBe(field());
+  });
+
   it("Settings' search takes the tabs' place, and lights the row picked", () => {
     press(",", 188, { ctrlKey: true });
     const settings = () => document.querySelector<HTMLElement>("[aria-label=Settings]")!;
@@ -785,6 +821,20 @@ describe("the window", () => {
     slider.value = "7";
     slider.dispatchEvent(new Event("input", { bubbles: true }));
     expect(sent).toContainEqual({ do: "setSetting", title: "favoritesPerRow", url: "7" });
+  });
+  it("lent to a dragged-out window open as its tabs, and are changed where they live", () => {
+    // promise: #2589
+    retell((s) => ({ ...s, spaces: s.spaces.map((x) => ({ ...x, lent: { lit: x.favorites.at(-1)?.id } })) }));
+    const tiles = () => [...document.querySelectorAll<HTMLElement>("section:not([inert]) [data-tile]")];
+    expect(tiles().map((e) => e.classList.contains("selected"))).toEqual(tiles().map((_, i, all) => i === all.length - 1));
+    expect(tiles().length > 1 && tiles().every((e) => e.getAttribute("draggable") === "false")).toBe(true);
+    const id = tiles()[0]!.dataset.tile!;
+    tiles()[0]!.dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true })); flushSync();
+    expect(sent.at(-1)).toEqual({ do: "selectTab", id });
+    tiles()[0]!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); flushSync();
+    expect([...document.querySelectorAll("[role=menuitem]")].map((e) => e.textContent!.trim())).toEqual(["Copy Link"]);
+    choose("Copy Link");
+    expect(sent).toContainEqual({ do: "act", id, title: "copyLink" });
   });
   it("the New Tab row goes under the tabs, and favorites fill their row", () => {
     const rows = () => [...document.querySelectorAll("nav .new, nav .row")].map((e) => e.textContent!.trim());
@@ -1064,6 +1114,18 @@ describe("the window", () => {
     expect(document.querySelector("[role=dialog]")).toBeTruthy();
     click("Remove Dictionary");
     expect(sent.at(-1)).toEqual({ do: "engine", title: "remove", id: "dict" });
+    // The sites Tab searches, each at an address of one's own (Discussion #2190).
+    expect(document.querySelector("[aria-label='Edit Amazon']")).toBeNull();
+    button("Site shortcuts").click(); flushSync();
+    expect(document.querySelector("[aria-label='Reset Amazon to default']")).toBeNull();
+    click("Reset YouTube to default");
+    expect(sent.at(-1)).toEqual({ do: "engine", title: "siteReset", keyword: "youtube.com" });
+    click("Edit Amazon");
+    const place = [...document.querySelectorAll<HTMLInputElement>("input[aria-label=Address]")].at(-1)!;
+    expect(place.value).toBe("https://www.amazon.com/s?k=%s");
+    type("https://www.amazon.de/s?k=%s", place);
+    button("Save").click();
+    expect(sent.at(-1)).toEqual({ do: "engine", title: "site", url: "https://www.amazon.de/s?k=%s", keyword: "amazon.com" });
   });
   it("Ctrl+, opens Settings: a menu, a switch, a recorded shortcut", () => {
     press(",", 188, { ctrlKey: true });
@@ -1166,7 +1228,7 @@ describe("the window", () => {
     open();
     await step("Import now to get connected");
     const card = (name: string) => box().querySelector<HTMLButtonElement>(`[role=radio][aria-label="${name}"]`)!;
-    expect([...box().querySelectorAll("[role=radio]")].map((e) => e.getAttribute("aria-label"))).toEqual(["Zen", "Chrome", "Firefox", "Brave", "Vivaldi", "Opera", "Bookmarks File"]);
+    expect([...box().querySelectorAll("[role=radio]")].map((e) => e.getAttribute("aria-label"))).toEqual(["Arc Data Export", "Zen", "Chrome", "Firefox", "Brave", "Vivaldi", "Opera", "Bookmarks File"]);
     expect(card("Brave").disabled).toBe(true);
     expect(card("Brave").textContent).toContain("Not on this computer");
     expect(card("Chrome").querySelector("img")!.getAttribute("src")).toContain("chrome");
@@ -1184,6 +1246,14 @@ describe("the window", () => {
     tap(button("Skip"));
     await step("Select spaces to import");
     expect(box().querySelector(".mock")!.textContent).toContain("Personal");
+    // A folder opens in the preview, on what is in it.
+    const inside = () => [...box().querySelectorAll(".mock li")].map((e) => e.textContent!.replace(/\s+/g, " ").trim());
+    expect(inside()).toEqual(["Reading3", "Docs", "News", "Mail + Calendar"]);
+    tap(box().querySelector(".mock li button")!);
+    expect(sent.at(-1)).toEqual({ do: "importing", title: "folder", url: "0.0" });
+    expect(inside()).toEqual(["Reading3", "One", "Two", "Three", "Docs", "News", "Mail + Calendar"]);
+    tap(box().querySelector(".mock li button")!);
+    expect(inside().length).toBe(4);
     const rows = () => [...box().querySelectorAll<HTMLElement>("[role=checkbox]")];
     expect(rows().map((r) => r.querySelector("small")!.textContent)).toEqual(["12 tabs", "1 tab", "34 tabs", "Search engine"]);
     tap(rows()[1]!);
@@ -1191,6 +1261,14 @@ describe("the window", () => {
     tap(rows()[2]!);
     expect(sent.at(-1)).toEqual({ do: "importing", title: "archive", on: false });
     tap(button("Continue"));
+    // Its extensions, one by one, and a look at them.
+    await step("Import your extensions");
+    expect(rows().map((r) => r.querySelector("b")!.textContent)).toEqual(["Dark Reader", "uBlock Origin Lite", "Vimium"]);
+    expect(box().querySelectorAll(".tiles span").length).toBe(2);
+    tap(rows()[2]!);
+    expect(sent.at(-1)).toEqual({ do: "importing", title: "extension", url: "extension2", on: true });
+    expect(box().querySelectorAll(".tiles span").length).toBe(3);
+    tap(button("Import 3 Extensions"));
     await step("Importing from Chrome");
     // Not to be shut half-way; what stayed behind can be read.
     expect(box().querySelector("[aria-label=Close]")).toBeNull();
@@ -1267,7 +1345,14 @@ describe("the window", () => {
     expect(sent.at(-1)).toEqual({ do: "importing", title: "atLogin", on: true });
     button("Continue");
     await at("Privacy in Yor,you're in control");
-    expect(rows().map((r) => r.querySelector("b")!.textContent)).toEqual(["Enable AdAway", "Enable Anudeep’s Blacklist"]);
+    expect(rows().map((r) => r.querySelector("b")!.textContent)).toEqual(["Standard ad blocking", "Strict ad blocking"]);
+    // One at a time, or neither (#2694).
+    expect(rows().map((r) => r.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+    tap(rows()[1]!);
+    expect(sent.at(-1)).toEqual({ do: "importing", title: "strict", on: true });
+    expect(rows().map((r) => r.getAttribute("aria-checked"))).toEqual(["false", "true"]);
+    tap(rows()[1]!);
+    expect(rows().map((r) => r.getAttribute("aria-checked"))).toEqual(["false", "false"]);
     button("Continue");
     await at("Import now to get connected");
     button("Skip");
@@ -1304,6 +1389,32 @@ describe("the window", () => {
     expect(well.textContent).toContain("logins.csv");
     document.querySelector<HTMLElement>("[aria-label='Remove the file']")!.click(); flushSync();
     expect(well.textContent).toContain("Choose .csv file or drag it here");
+  });
+  it("Import takes the file Arc left, above the browsers'", async () => {
+    const box = () => document.querySelector<HTMLElement>("[role=dialog][aria-label=Import]")!;
+    shell.send({ do: "perform", title: "importData" }); flushSync();
+    const cards = [...box().querySelectorAll<HTMLButtonElement>("[role=radio]")];
+    const card = cards[0]!;
+    expect(card.getAttribute("aria-label")).toBe("Arc Data Export");
+    expect(card.disabled).toBe(false);
+    expect(card.querySelector("small")!.textContent).toBe("An .md file");
+    expect(card.querySelector("b, .name")!.textContent).toContain("Arc's file");
+    expect(card.querySelector("img")!.getAttribute("src")).toMatch(/arc.*png|^data:image\/png/);
+    card.click();
+    shell.send({ do: "importing", title: "next" });
+    await vi.waitFor(() => { flushSync(); expect(box().querySelector("h1")!.textContent).toBe("Import Arc's exported file"); });
+    expect(box().querySelector(".subtitle")!.textContent).toContain("so all tabs come pinned");
+    expect(document.querySelector<HTMLInputElement>("input[type=file]")!.accept).toBe(".md,.markdown,.txt");
+    const well = document.querySelector<HTMLElement>("[aria-label=File]")!;
+    expect(well.textContent).toContain("Choose .md file or drag it here");
+    const event = new Event("drop", { bubbles: true, cancelable: true }) as Event & { dataTransfer?: object };
+    event.dataTransfer = { files: [Object.assign(new File([""], "Arc Data Export.md"), { text: async () => "# Home" })] };
+    well.dispatchEvent(event);
+    await vi.waitFor(() => expect(sent.at(-1)).toEqual({ do: "importing", title: "file", name: "Arc Data Export.md", url: "# Home" }));
+    flushSync();
+    expect(well.textContent).toContain("Arc Data Export.md");
+    shell.send({ do: "importing", title: "next" });
+    await vi.waitFor(() => { flushSync(); expect(box().querySelector(".subtitle")!.textContent).toContain("Each space comes as a new one"); });
   });
   it("Import says what a browser keeps to itself, and what else to do", async () => {
     const box = () => document.querySelector<HTMLElement>("[role=dialog][aria-label=Import]")!;
@@ -1582,11 +1693,19 @@ describe("the window", () => {
     expect(asked({ path: "C:/Users/ada/OneDrive/Down.loads/setup.EXE", cloud: true })).toBe("cloud.EXE");
     expect(asked({ path: "C:/Users/ada/OneDrive/Down.loads/folder", cloud: true })).toBe("cloud");
   });
+  it("leaves Media open and empty when its introduction is closed (#2320)", () => {
+    const shelf = () => document.querySelector<HTMLElement>("aside[aria-label=Library]")!;
+    click("Library");
+    shelf().querySelector<HTMLElement>("[role=tab][aria-label=Media]")!.click(); flushSync();
+    shelf().querySelector<HTMLElement>(".card .shut")!.click(); flushSync();
+    expect(sent.at(-1)).toEqual({ do: "library", title: "mediaClosed" });
+    expect([shelf().querySelector(".card"), shelf().querySelector(".none strong")?.textContent]).toEqual([null, "Nothing here yet!"]);
+  });
   it("shows the computer's media once asked, previews them and steps through them", async () => {
     const shelf = () => document.querySelector<HTMLElement>("aside[aria-label=Library]")!, tiles = () => [...shelf().querySelectorAll<HTMLElement>(".tile[title]:not([role])")];
     const over = () => document.querySelector<HTMLElement>("[role=dialog]"), name = () => over()?.querySelector("strong")!.textContent;
     const closed = () => vi.waitFor(() => { flushSync(); expect(over()).toBeNull(); });
-    const menu = (on: Element) => { on.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); flushSync(); return [...document.querySelectorAll("[role=menu] > *")].map((e) => e.tagName === "HR" ? "—" : e.textContent!.trim()); };
+    const menu = (on: Element) => { on.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); flushSync(); return [...document.querySelectorAll(".menu > .rows > *")].map((e) => e.tagName === "HR" ? "—" : e.textContent!.trim()); };
     click("Library");
     const tab = shelf().querySelector<HTMLElement>("[role=tab][aria-label=Media]")!;
     expect(menu(tab)).toEqual(["Show media", "Documents✓", "Desktop✓", "Screenshots✓", "Downloads✓"]);
@@ -1689,7 +1808,7 @@ describe("the window", () => {
     cards()[0]!.querySelector<HTMLElement>("[aria-label='Clear Today']")!.click();
     expect(sent).toContainEqual({ do: "act", id: expect.any(String), title: "clearToday" });
   });
-  const boostMenuOn = (on: Element) => { on.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); flushSync(); return [...document.querySelectorAll("[role=menu] > *")].map((e) => e.tagName === "HR" ? "—" : e.textContent!.trim()); };
+  const boostMenuOn = (on: Element) => { on.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); flushSync(); return [...document.querySelectorAll(".menu > .rows > *")].map((e) => e.tagName === "HR" ? "—" : e.textContent!.trim()); };
   it("lists the Library's Boosts: visits, turns, renames, shares and deletes them", () => {
     const shelf = () => document.querySelector<HTMLElement>("aside[aria-label=Library]")!, rows = () => [...shelf().querySelectorAll<HTMLElement>(".row")];
     const part = (i: number, of: string) => rows()[i]!.querySelector<HTMLElement>(of)!;
@@ -1706,8 +1825,8 @@ describe("the window", () => {
     expect(boostMenuOn(rows()[2]!)).toEqual(["Turn Off"]);
     choose("Turn Off");
     expect(sent).toContainEqual({ do: "boost", title: "toggle", id: "b-own" });
-    expect(boostMenuOn(rows()[1]!)).toEqual(["Rename", "Share Boost…", "Delete"]);
-    expect([...document.querySelectorAll<HTMLButtonElement>("[role=menuitem]")].map((b) => b.disabled)).toEqual([false, true, false]);
+    expect(boostMenuOn(rows()[1]!)).toEqual(["Edit Boost…", "Rename", "Share Boost…", "Delete"]);
+    expect([...document.querySelectorAll<HTMLButtonElement>("[role=menuitem]")].map((b) => b.disabled)).toEqual([false, false, true, false]);
     choose("Rename");
     const field = () => rows()[1]!.querySelector<HTMLInputElement>("input")!;
     expect(field().value).toBe("Calm");
@@ -1727,7 +1846,8 @@ describe("the window", () => {
     type("zzz", shelf().querySelector("input")!);
     expect(shelf().querySelector(".empty strong")!.textContent!.trim()).toBe("No matches");
   });
-  it("edits a Boost beside the page", () => {
+  it("edits a Boost beside the page", async () => {
+    await codeReady();
     const panel = () => document.querySelector<HTMLElement>(".place [role=dialog]"), labelled = (l: string) => panel()!.querySelector<HTMLElement>(`[aria-label="${l}"]`)!;
     const press = (l: string) => { labelled(l).click(); flushSync(); }, named = (t: string) => { [...panel()!.querySelectorAll("button")].find((b) => b.textContent!.trim() === t)!.click(); flushSync(); };
     const items = () => [...document.querySelectorAll("[role=menuitem]")].map((e) => e.textContent!.trim());
@@ -1757,11 +1877,18 @@ describe("the window", () => {
     fonts[2]!.click(); flushSync();
     expect(sent.at(-1)).toEqual({ do: "boost", title: "font", n: boostLook.fonts[2]!.at });
     expect(panel()!.querySelectorAll(".picked")).toHaveLength(1);
-    named("Size");
+    // A click takes the next size, a right click lists them.
+    const listed = (l: string) => { labelled(l).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })); flushSync(); };
+    press("Size");
+    expect(sent.at(-1)).toEqual({ do: "boost", title: "nextSize" });
+    expect([labelled("Size").textContent, labelled("Size").style.getPropertyValue("--says")]).toEqual(["110%", "#FFA012"]);
+    listed("Size");
     expect(items()).toEqual(boostLook.sizes.map((s) => s.title));
     choose(boostLook.sizes[4]!.title);
     expect(sent).toContainEqual({ do: "boost", title: "size", n: 4 });
-    named("Case");
+    press("Case");
+    expect([sent.at(-1), labelled("Case").textContent]).toEqual([{ do: "boost", title: "nextCase" }, "AA"]);
+    listed("Case");
     choose(boostLook.cases[1]!);
     expect(sent).toContainEqual({ do: "boost", title: "case", n: 1 });
     const wheel = labelled("Color");
@@ -1783,19 +1910,24 @@ describe("the window", () => {
     // Code.
     named("Code");
     expect(panel()!.style.width).toBe("480px");
-    const text = () => panel()!.querySelector("textarea")!;
+    const text = () => panel()!.querySelector<HTMLElement>("[role=textbox]")!;
     expect(text().getAttribute("aria-label")).toBe("CSS");
-    text().value = "p { color: red }"; text().dispatchEvent(new Event("input", { bubbles: true })); flushSync();
-    expect(sent.at(-1)).toEqual({ do: "boost", title: "css", url: "p { color: red }" });
+    EditorView.findFromDOM(text())!.dispatch({ changes: { from: 0, insert: "p { color: red }" } }); flushSync();
+    expect(sent.at(-1)).toMatchObject({ do: "boost", title: "css", url: "p { color: red }" });
     expect(panel()!.querySelector("[aria-label='Refresh this Page']")).toBeNull();
     named("JS");
     expect(text().getAttribute("aria-label")).toBe("JavaScript");
-    expect(text().value).toBe("");
+    expect(EditorView.findFromDOM(text())!.state.doc.toString()).toBe("");
+    // The one warning about sharing a script, until it is dismissed.
+    expect(panel()!.querySelector(".notice")!.textContent).toBe("When you share a Boost, its JavaScript is left out.");
+    press("Dismiss");
+    expect(panel()!.querySelector(".notice")).toBeNull();
     press("Refresh this Page");
     expect(sent.at(-1)).toEqual({ do: "boost", title: "reload" });
     press("Show Selector Picker");
     expect(labelled("Hide Selector Picker").getAttribute("aria-pressed")).toBe("true");
     named("Back");
+    expect([...panel()!.querySelectorAll("button")].find((b) => b.textContent!.startsWith("Code"))!.textContent).toBe("CodeCSS");
     press("Done");
     expect(sent).toContainEqual({ do: "boost", title: "close" });
     expect(panel()).toBeNull();
@@ -1903,7 +2035,9 @@ describe("the window", () => {
       expect(document.querySelector(".combine")).toBeNull();
       vi.advanceTimersByTime(1);
       flushSync();
-      expect(document.querySelector(".combine")!.textContent).toContain("OKLCH");
+      // [CombineDropPreview] The one it is let go on keeps its name; a slot is where the other lands.
+      expect(document.querySelector(".combine")!.textContent).toBe("Yor — A calmer way to browse");
+      expect(document.querySelector(".combine .landing")).not.toBeNull();
       drags("drop", document.querySelector(".combine")!);
     } finally { vi.useRealTimers(); }
     expect(sent).toContainEqual(expect.objectContaining({ do: "combine", on: false }));
@@ -1951,10 +2085,23 @@ describe("the window", () => {
     pointer("pointermove", bar, 11, 10);
     expect(document.querySelector(".card")).toBeNull();
     pointer("pointermove", bar, 700, 40);
-    expect(document.querySelector(".card")).not.toBeNull();
+    const card = document.querySelector(".card")!;
+    expect(card.textContent).toBe(panes()[0]!.getAttribute("aria-label"));
+    const id = panes()[0]!.dataset.pane!;
+    const moves = () => sent.filter((c) => c.do === "paneMove");
+    expect(moves().slice(-2)).toEqual([{ do: "paneMove", id, title: "lift", x: 10, y: 10 }, { do: "paneMove", id, title: "drag", x: 700, y: 40 }]);
     pointer("pointerup", bar, 700, 40);
-    expect(sent).toContainEqual(expect.objectContaining({ do: "paneMove", x: 700, y: 40 }));
-    expect(document.querySelector(".card")).toBeNull();
+    expect(moves().at(-1)).toEqual({ do: "paneMove", id, title: "drop" });
+    pointer("pointermove", bar, 720, 40);
+    expect([moves().at(-1), document.querySelector(".card")]).toEqual([{ do: "paneMove", id, title: "drop" }, null]);
+    // Esc puts it back, and the rest of that drag does nothing.
+    pointer("pointerdown", bar, 10, 10);
+    pointer("pointermove", bar, 700, 40);
+    press("Escape", 27);
+    expect(moves().at(-1)).toEqual({ do: "paneMove", id, title: "cancel" });
+    pointer("pointermove", bar, 710, 40);
+    pointer("pointerup", bar, 710, 40);
+    expect([moves().at(-1), document.querySelector(".card")]).toEqual([{ do: "paneMove", id, title: "cancel" }, null]);
   });
   it("tells the shell where a tab is over the page, and that it left", () => {
     const main = document.querySelector("main")!;
@@ -2021,16 +2168,6 @@ describe("keys", () => {
     expect(rightAlt(new KeyboardEvent("keydown", { code: "AltRight" }), false)).toBe(true);
     expect(rightAlt(new KeyboardEvent("keydown", { code: "KeyN" }), true)).toBe(true);
     expect(rightAlt(new KeyboardEvent("keyup", { code: "AltRight" }), true)).toBe(false);
-  });
-});
-
-describe("dropping a row", () => {
-  it("beside a row, or in a folder's middle", () => {
-    expect(spot("today", 3, 0.2)).toEqual({ list: "today", index: 3 });
-    expect(spot("today", 3, 0.8)).toEqual({ list: "today", index: 4 });
-    expect(spot("pinned", 1, 0.5, "folder")).toEqual({ list: "folder", index: 0, into: true });
-    expect(spot("pinned", 1, 0.9, "folder")).toEqual({ list: "pinned", index: 2 });
-    expect(spot("pinned", 1, 0.9, "folder", true)).toEqual({ list: "folder", index: 0 });
   });
 });
 
@@ -2331,7 +2468,26 @@ describe("Windows' own buttons, and one address", () => {
     alter({ switcher: { cards: [{ id: "a", title: "A" }, { id: "b", title: "B" }], selected: 1, dark: true, highlight: "rgb(255 255 255 / 0.1)" } });
     expect([has("[aria-label='Recent tabs'] [role=option]"), has("[role=option].selected")]).toEqual([2, 1]);
     // TabSwitcherMetrics. No style sheet here: its own text.
-    for (const rule of [".panel { display: flex; padding: 16px 15px;", "flex: 0 1 182px; min-width: 0; width: 182px; height: 158px;", "left: 12px; right: 12px; top: 12px; height: 105px;"]) expect(switcherText).toContain(rule);
+    for (const rule of [".panel { overflow: clip; display: flex; padding: 16px 15px;", "flex: 0 1 182px; min-width: 0; width: 182px; height: 158px;", "left: 12px; right: 12px; top: 12px; height: 105px;"]) expect(switcherText).toContain(rule);
+  });
+  it("the cards after a closed one slide into its place, their highlight stays (#2473)", () => {
+    open({});
+    const moved: [string, Keyframe[], KeyframeAnimationOptions][] = [], real = Element.prototype.animate, box = Element.prototype.getBoundingClientRect, still = window.matchMedia;
+    window.matchMedia = (() => ({ matches: false, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+    Element.prototype.animate = function (frames, how) { moved.push([this.closest("[role=option]")!.textContent!.trim() + " " + this.className.split(" ")[0], frames as Keyframe[], how as KeyframeAnimationOptions]); return {} as Animation; };
+    Element.prototype.getBoundingClientRect = function () { return { width: 182, height: 158, x: 0, y: 0, left: 0, top: 0, right: 182, bottom: 158 } as DOMRect; };
+    try {
+      const look = (slide: object | undefined, ...ids: string[]) => alter({ switcher: { cards: ids.map((id) => ({ id, title: id })), selected: 0, dark: true, highlight: "red", slide } as never });
+      look(undefined, "a", "b", "c");
+      moved.length = 0;
+      look({ n: 1, places: [0, 1], ms: 220, curve: [0.22, 1, 0.36, 1] }, "a", "c");
+      expect(moved.map(([what]) => what)).toEqual(["c page", "c name"]);
+      expect(moved[0]!.slice(1)).toEqual([[{ transform: "translateX(182px)" }, { transform: "none" }], { duration: 220, easing: "cubic-bezier(0.22,1,0.36,1)", composite: "add" }]);
+      look({ n: 1, places: [0, 1], ms: 220, curve: [0.22, 1, 0.36, 1] }, "a", "c");
+      expect(moved).toHaveLength(2);
+    } finally { Element.prototype.animate = real; Element.prototype.getBoundingClientRect = box; window.matchMedia = still; }
+    // Cut off at the panel's edge.
+    expect(switcherText).toContain("overflow: clip;");
   });
   it("a card moved under a resting pointer by Ctrl+W isn't picked until it moves (#2473)", () => {
     open({});
@@ -2410,6 +2566,10 @@ describe("Windows' own buttons, and one address", () => {
     expect([has("aside header.headless"), has("aside header .toggle")]).toEqual([0, 1]);
     alter({ caption: true, sidebar: false, floating });
     expect([has("aside header.headless"), has("aside header .toggle")]).toEqual([1, 0]);
+    // Its favorites are over that bar, which moves the window: they are not part of what does.
+    expect(has("aside.floating > .column .favorites")).toBeGreaterThan(0);
+    const spares = (sent.filter((c) => c.do === "drag").at(-1) as { but: number[][] }).but.length;
+    expect(spares).toBe(document.querySelectorAll("[data-control]").length + 1);
     // Without that bar the row has them.
     alter({ caption: true, sidebar: false, floating, addressInBar: false, navigationInBar: false });
     expect([has("aside header.headless"), has("aside header .toggle")]).toEqual([0, 1]);

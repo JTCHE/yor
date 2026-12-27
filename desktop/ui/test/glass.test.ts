@@ -3,6 +3,7 @@ import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import { groundOf } from "../src/glass";
 import type { Palette, ShellState, ThemeEditorState, WindowTold } from "../src/host";
+import { css, mac } from "./mac";
 import { inSpace, theWindow } from "./window";
 
 const told = (more: Partial<WindowTold> = {}): WindowTold => ({ active: true, maximized: false, hovered: "", pressed: "", ...more });
@@ -17,7 +18,9 @@ describe("the ground of a window", () => {
     ["in an engine that says nothing", palette, told(), "red", false],
     ["of a window behind another", palette, told({ behind: "blurred", active: false }), "gray", false],
     ["of a theme that is see-through by itself", theme, told({ behind: "blurred" }), "blue", true],
-    ["of such a theme on a desktop that blurs nothing", theme, told({ behind: "sharp", active: false }), "red", false],
+    ["of such a theme on a desktop that blurs nothing", theme, told({ behind: "sharp" }), "red", false],
+    ["of such a theme there, behind another", theme, told({ behind: "sharp", active: false }), "gray", false],
+    ["of a theme that hides the desktop, behind another", { ground: "red", resting: "pink" } as Palette, told({ active: false }), "pink", false],
     ["of any other theme", { ground: "red" } as Palette, told({ behind: "blurred" }), "red", false],
   ])("%s", (_, palette, told, css, clear) => { expect(groundOf(palette, told)).toEqual({ css, clear }); });
 });
@@ -35,6 +38,16 @@ describe("the window", () => {
     w.place(told({ behind: "blurred", active: false }));
     expect(ground()).toBe("gray");
     expect(w.last("glass")).toEqual({ do: "glass", on: false, dark: false });
+  });
+  it("greys the glyphs of its top while another is in front, in a light space", () => {
+    const tell = w.retell((s) => inSpace({ ...s, focusedSpace: s.spaces[0]!.id }, { palette: { ...s.spaces[0]!.palette, dark: false } })), ink = () => document.querySelector<HTMLElement>(".window")!.style.getPropertyValue("--topInk");
+    expect(mac("Sidebar/List/SidebarRowViews")).toContain("withAlphaComponent(enabled && active ? 0.59 : 0.24)");
+    expect(ink()).toBe("rgb(0 0 0 / 0.59)");
+    w.place(told({ active: false }));
+    expect(ink()).toBe("rgb(0 0 0 / 0.24)");
+    tell(inSpace(w.now, { palette: { ...w.now.spaces[0]!.palette, dark: true } }));
+    expect(ink()).toBe("");
+    expect(css("Navigation.svelte", "button:disabled")).toContain("var(--topOff");
   });
   it("asks for nothing on a desktop that shows nothing", () => {
     w.retell(see);

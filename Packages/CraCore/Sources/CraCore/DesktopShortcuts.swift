@@ -26,6 +26,7 @@ public enum DesktopShortcuts {
         "newSpace": L10n.key("Create a new space."),
         "closeWindow": L10n.key("Close the current window."),
         "closeTab": L10n.key("Close the current tab."),
+        "closeGroup": L10n.key("Close the current tab’s group and every tab in it. Pinned groups stay."),
         "capturePage": L10n.key("Take a screenshot of the page."),
         ChatGPTCommandBar.actionID: L10n.key("Compose a ChatGPT message in the Command Bar."),
         "print": L10n.key("Print the page."),

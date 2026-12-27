@@ -307,6 +307,22 @@ extension MCPConnection {
     }
     static func connectSocket(_ path: String) throws -> Int32 { try AgentPipes.connect(path) }
 
+    static func listenerProcess(_ fd: Int32) -> pid_t? {
+        var id: ULONG = 0
+        guard let pipe = AgentPipes.pipe(fd), GetNamedPipeServerProcessId(pipe.handle, &id), id > 0 else { return nil }
+        return Int32(bitPattern: UInt32(id))
+    }
+    static func processRuns(_ pid: pid_t) -> Bool {
+        guard let process = OpenProcess(DWORD(PROCESS_QUERY_LIMITED_INFORMATION), false, DWORD(bitPattern: pid)) else {
+            return GetLastError() != DWORD(ERROR_INVALID_PARAMETER)  // no process has that number
+        }
+        defer { CloseHandle(process) }
+        var code: DWORD = 0
+        return !GetExitCodeProcess(process, &code) || code == 259  // STILL_ACTIVE
+    }
+    /// A pipe is no file: its name, while one has it.
+    static func socketMark(_ path: String) -> String? { probe(path) == .socketPresent ? path : nil }
+
     fileprivate static func probe(_ path: String) -> MCPCommandLine.Doctor.Probe {
         guard let name = AgentPipes.name(path) else { return .permissionDenied("Windows didn't say who is signed in.") }
         // Asking whether one waits connects to none.

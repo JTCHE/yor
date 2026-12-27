@@ -1,3 +1,4 @@
+import { flushSync } from "svelte";
 import { describe, expect, it } from "vitest";
 import type { ReaderLook, ShellState } from "../src/host";
 import { theWindow } from "./window";
@@ -46,6 +47,9 @@ describe("Reader", () => {
     const tell = w.retell(read({ menu }));
     const pick = (name: string) => { w.fire([...document.querySelectorAll("[role=radio]")].find((e) => e.textContent!.trim() === name)!, "click"); return (w.last("reader") as { title: string }).title; };
     expect(["Sans Serif", "Wide", "Sepia"].map(pick)).toEqual(["font:sans", "width:wide", "theme:sepia"]);
+    // The Mac's order, and the pages as round swatches named under them.
+    expect([...document.querySelectorAll("[role=dialog] .row > span")].map((e) => e.textContent)).toEqual(["Text Size", "Font", "Width", "Page"]);
+    expect([...document.querySelectorAll(".themes button")].map((e) => [e.firstElementChild!.tagName, e.textContent!.trim()])).toEqual([["I", "Automatic"], ["I", "Light"], ["I", "Sepia"], ["I", "Dark"]]);
     expect([...document.querySelectorAll("[role=radio][aria-checked=true]")].map((e) => e.textContent!.trim())).toEqual(["Serif", "Medium", "Automatic"]);
     expect((named("Smaller Text") as HTMLButtonElement).disabled).toBe(true);
     expect(press("Larger Text")).toMatchObject({ title: "size:larger" });
@@ -79,13 +83,18 @@ describe("Notify Me", () => {
     expect(w.last("overlay")).toEqual({ do: "overlay", on: true });
     const input = document.querySelector("form input")!;
     expect(document.activeElement).toBe(input);
-    expect([...document.querySelectorAll("form option")].map((o) => o.textContent)).toEqual(["Check Every Hour", "Check Every Day"]);
+    const how = document.querySelector<HTMLElement>("form [aria-haspopup=menu]")!;
+    expect(how.textContent).toBe("Check Every Day");
+    how.click(); flushSync();
+    expect(w.items(document.querySelector(".menu")!)).toEqual(["Every Hour", "Every Day✓"]);
+    w.choose("Every Hour");
+    expect(how.textContent).toBe("Check Every Hour");
     type(input, "price below $300");
     w.fire(document.querySelector("form")!, "submit");
-    expect(w.last("notifyMe")).toEqual({ do: "notifyMe", title: "confirm", text: "price below $300", url: "daily" });
+    expect(w.last("notifyMe")).toEqual({ do: "notifyMe", title: "confirm", text: "price below $300", url: "hourly" });
     tell({ ...w.now, notifyMe: { ...ask, watched: true, problem: "No room" } });
     expect(document.querySelector("[role=alert]")!.textContent).toBe("No room");
-    expect([...document.querySelectorAll("form button")].map((b) => b.textContent)).toEqual(["Stop Watching", "Done"]);
+    expect([...document.querySelectorAll("form button")].map((b) => b.textContent)).toEqual(["Check Every Hour", "Stop Watching", "Done"]);
     w.key("Escape", 27);
     expect(w.last("notifyMe")).toEqual({ do: "notifyMe", title: "close" });
   });

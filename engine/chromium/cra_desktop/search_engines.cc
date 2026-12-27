@@ -24,6 +24,7 @@
 #include "components/prefs/pref_service.h"
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_data.h"
+#include "components/search_engines/template_url_starter_pack_data.h"
 #include "components/spellcheck/browser/pref_names.h"
 #include "cra_desktop/decisions.h"
 #include "cra_desktop/shell_library.h"
@@ -58,7 +59,7 @@ SearchEngines* SearchEngines::For(Profile* profile) {
 
 // static
 bool SearchEngines::Run(const std::string& verb, const std::string& folder, const std::string& text, int n) {
-  static constexpr auto kVerbs = base::MakeFixedFlatSet<std::string_view>({"setSearchEngine", "turnOffExtension", "setSpellCheck", "setDownloads", "setProfileName"});
+  static constexpr auto kVerbs = base::MakeFixedFlatSet<std::string_view>({"setSearchEngine", "seedSiteSearches", "turnOffExtension", "setSpellCheck", "setDownloads", "setProfileName"});
   const bool loads = verb == "loadProfile";
   if (!loads && !kVerbs.contains(verb)) {
     return false;
@@ -86,6 +87,10 @@ void SearchEngines::Do(const std::string& verb, const std::string& text, int n) 
   if (verb == "setSearchEngine") {
     if (std::optional<base::DictValue> engine = base::JSONReader::ReadDict(text, base::JSON_PARSE_RFC)) {
       Pick(*engine);
+    }
+  } else if (verb == "seedSiteSearches") {
+    if (const std::optional<base::ListValue> steps = base::JSONReader::ReadList(text, base::JSON_PARSE_RFC)) {
+      Seed(*steps);
     }
   } else if (verb == "turnOffExtension") {
     TurnOff(text);
@@ -236,6 +241,44 @@ void SearchEngines::Pick(const base::DictValue& told) {
   }
   if (engine) {
     service->SetUserSelectedDefaultSearchProvider(engine);
+  }
+}
+
+// SiteSearchSeed's steps, as site_search.mm's Apply.
+void SearchEngines::Seed(const base::ListValue& steps) {
+  TemplateURLService* service = service_.GetSource();
+  if (!service || !service->loaded()) {
+    return;
+  }
+  for (const base::Value& step : steps) {
+    const base::DictValue* told = step.GetIfDict();
+    const auto text = [&](std::string_view key) {
+      const std::string* found = told ? told->FindString(key) : nullptr;
+      return found ? *found : std::string();
+    };
+    const std::u16string keyword = base::UTF8ToUTF16(text("keyword"));
+    if (keyword.empty()) {
+      continue;
+    }
+    if (TemplateURL* row = service->GetTemplateURLForKeyword(keyword)) {
+      // Added by Chrome itself as the site was searched on, and left inactive.
+      if (row->type() == TemplateURL::NORMAL && row->safe_for_autoreplace() && row->is_active() == TemplateURLData::ActiveStatus::kUnspecified &&
+          row->prepopulate_id() == 0 && row->starter_pack_id() == template_url_starter_pack_data::StarterPackId::kNone) {
+        service->SetIsActiveTemplateURL(row, true);
+      }
+      continue;
+    }
+    if (text("step") != "add" || text("name").empty() || text("url").empty()) {
+      continue;
+    }
+    TemplateURLData data;
+    data.SetShortName(base::UTF8ToUTF16(text("name")));
+    data.SetKeyword(keyword);
+    data.SetURL(text("url"));
+    // Not Chrome's to replace: one it may swap for its own when the site is visited would come back after a removal.
+    data.safe_for_autoreplace = false;
+    data.is_active = TemplateURLData::ActiveStatus::kTrue;
+    service->Add(std::make_unique<TemplateURL>(data));
   }
 }
 

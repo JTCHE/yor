@@ -1,6 +1,6 @@
 import { flushSync, mount, unmount } from "svelte";
 import { inkOf } from "../src/extensionIcons.svelte";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import Address from "../src/Address.svelte";
 import CommandBar from "../src/CommandBar.svelte";
 import Essentials from "../src/Essentials.svelte";
@@ -97,6 +97,49 @@ describe("Air Traffic Control", () => {
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
     expect(sent.at(-1)).toEqual({ do: "routes", title: "close" });
   });
+  HTMLElement.prototype.setPointerCapture = () => {};
+  const three = (order = "abc"): RoutesState => state({ routes: [...order].map((id) => ({ id, match: "contains" as const, text: `${id}.test`, to: { opens: "s1" } })) });
+  const handle = (n: number): HTMLElement => document.querySelectorAll<HTMLElement>(".handle")[n]!;
+  const pointer = (at: Element, type: string, clientY: number): void => { at.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientY })); flushSync(); };
+  const offsets = (): string[] => [...document.querySelectorAll<HTMLElement>(".route")].map((r) => r.style.translate);
+  it("a route is dragged by its handle, and the others make room", async () => {
+    // promise: #2529
+    show(Routes, { routes: state(), spaces });
+    expect(document.querySelector(".handle")).toBeNull();   // one alone has no order
+    void unmount(shown!);
+    show(Routes, { routes: three(), spaces });
+    // Without a layout each row is the 24 pixels under it.
+    pointer(handle(0), "pointerdown", 100); pointer(handle(0), "pointermove", 101);
+    expect(document.querySelector(".held")).toBeNull();   // a press isn't a drag
+    pointer(handle(0), "pointermove", 113);
+    expect(offsets()).toEqual(["0px 13px", "", ""]);
+    pointer(handle(0), "pointermove", 130);
+    expect(offsets()).toEqual(["0px 30px", "0px -24px", ""]);
+    pointer(handle(0), "pointerup", 130);
+    expect(offsets()).toEqual(["0px 24px", "0px -24px", ""]);   // the last bit into its place
+    await vi.waitFor(() => expect(sent.at(-1)).toEqual({ do: "routes", title: "move", id: "a", n: 1 }));
+  });
+  it("Escape puts it back, and a second one closes the sheet", async () => {
+    show(Routes, { routes: three(), spaces });
+    pointer(handle(2), "pointerdown", 100); pointer(handle(2), "pointermove", 40);
+    expect(offsets()).toEqual(["0px 24px", "0px 24px", "0px -56px"]);   // over the first, and no farther than the list
+    const escape = (): void => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); flushSync(); };
+    escape();
+    expect(offsets()).toEqual(["", "", ""]);
+    await vi.waitFor(() => expect(document.querySelector(".held")).toBeNull());
+    expect(sent).toEqual([]);
+    escape();
+    expect(sent.at(-1)).toEqual({ do: "routes", title: "close" });
+  });
+  it("a right click on a route adds an address, or removes the route", () => {
+    show(Routes, { routes: state(), spaces });
+    const ask = () => { document.querySelector(".route")!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 9, clientY: 9 })); flushSync(); return [...document.querySelectorAll<HTMLElement>("[role=menuitem]")]; };
+    expect(ask().map((r) => r.textContent!.trim())).toEqual(["Add Address", "Remove Route"]);
+    ask()[0]!.click(); flushSync();
+    expect(sent.at(-1)).toEqual({ do: "routes", title: "addAddress", id: "r1" });
+    ask()[1]!.click();
+    expect(sent.at(-1)).toEqual({ do: "routes", title: "remove", id: "r1" });
+  });
   it("without a route it says what one is for", () => {
     show(Routes, { routes: state({ routes: [] }), spaces });
     expect(by("Air Traffic Control").textContent).toContain("Add a route to open matching links");
@@ -165,6 +208,11 @@ describe("the address edited in place", () => {
   it("Refresh's right click has its menu", () => {
     let items: MenuItem[] = [];
     show(PaneBar, { pane: pane({ focused: true }), shell: shell({ reloadMenu: [[{ action: "reload", title: "Reload", keys: "Ctrl+R", on: true }], [{ action: "clearCookies", title: "Clear Cookies and Refresh" }]] }), width: 900, several: false, icons: {}, open: (i: MenuItem[]) => (items = i) });
+    const reload = by("Reload");
+    reload.dispatchEvent(new MouseEvent("auxclick", { bubbles: true, button: 1, shiftKey: true }));
+    expect(sent.at(-1)).toEqual({ do: "reloadClick", id: "p1", n: 1, back: true });
+    reload.dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true }));
+    expect(sent.at(-1)).toEqual({ do: "reloadClick", id: "p1", n: 0, on: true });
     by("Reload").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
     expect(items).toMatchObject([{ title: "Reload", on: true, run: { do: "perform", title: "reload" } }, "line", { title: "Clear Cookies and Refresh" }]);
   });

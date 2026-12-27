@@ -27,10 +27,28 @@ extension ImportSource {
             let data = kind == .arc ? folder.appendingPathComponent("User Data", isDirectory: true) : folder
             return ImportSource(id: b.id, name: b.name, bundleID: "", kind: kind, dataDir: data,
                                 keychainService: b.keyring.map { "\($0) Safe Storage" }, keychainAccount: b.keyring == nil ? nil : account(b, data), ownFolder: folder)
-        } + [ImportSource(id: ImportSourceList.bookmarksFile, name: L10n.tr("Bookmarks File"), bundleID: "", kind: .bookmarksFile, dataDir: URL(fileURLWithPath: home, isDirectory: true))]
+        } + [
+            // A bookmarks file to the Mac's code, which has no such source: a file to read, and nothing on the disk.
+            ImportSource(id: ImportSourceList.arcFile, name: "Arc Data Export", bundleID: "", kind: .bookmarksFile, dataDir: URL(fileURLWithPath: home, isDirectory: true)),
+            ImportSource(id: ImportSourceList.bookmarksFile, name: L10n.tr("Bookmarks File"), bundleID: "", kind: .bookmarksFile, dataDir: URL(fileURLWithPath: home, isDirectory: true)),
+        ]
     }()
 
     static var arcFolder: URL? { allCases.first { $0.kind == .arc }?.ownFolder }
+}
+
+extension ArcDataFile {
+    /// Its spaces for the sidebar, each a new one beside those there are. A tab goes by its site's name until it is opened.
+    static func plan(_ text: String, source: String) throws -> ImportPlan {
+        func tabs(_ all: [String]) -> [ImportedItem] { all.map { ImportedItem(url: $0) } }
+        func folder(_ it: Folder) -> ImportedItem {
+            ImportedItem(customTitle: it.title, pageTitle: it.title, isFolder: true, children: tabs(it.tabs) + it.folders.map(folder))
+        }
+        var plan = ImportPlan(source: source)
+        // No emoji: a dot, as a space without an icon has in Arc.
+        plan.spaces = try spaces(in: text).map { ImportedSpace(title: $0.title, emoji: "", theme: nil, pinned: tabs($0.tabs) + $0.folders.map(folder), skipped: $0.skipped) }
+        return plan
+    }
 }
 
 /// FaviconCache's own part: an icon's bytes as another browser had them, in a format the engine draws to a PNG as it takes them

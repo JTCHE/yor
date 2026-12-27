@@ -39,6 +39,13 @@ struct DesktopDialogTests {
         #expect(DesktopDialog.renameTab("Mail").input == "Mail" && DesktopDialog.renameTab("Mail").takes(0, input: "", held: false))
     }
 
+    /// AppDelegate.offerGraphicsRelaunch: it comes by itself, so Return relaunches nothing.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/2637")) func slowGraphicsOfferARelaunchToAClick() {
+        let look = DesktopDialog.graphics.look(held: false)
+        #expect(look.title == "Graphics are running slowly." && look.message == "Relaunch Cra to fix it.")
+        #expect(look.buttons == [.init(n: 1, title: "Not Now", key: "ESC", style: "secondary", leading: false), .init(n: 0, title: "Relaunch", key: "", style: "accent", leading: false)])
+    }
+
     @Test(.bug("https://github.com/crabrowser/cra/issues/2320")) func aMoveToAnotherProfileAsksAsTheMacs() {
         let one = DesktopDialog.profileMove(ProfileMove(space: "Work", several: false)).look(held: false)
         #expect(one.title == "Move tab to Work?" && one.message.hasSuffix("your progress in this tab.\n\nThis can’t be undone!"))

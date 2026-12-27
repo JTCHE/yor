@@ -15,6 +15,14 @@ struct FileMenuTests {
         ])
     }
 
+    /// Close Group sits after Close Tab while Open folders on cards is on; `arcSections` has the menu with cards off.
+    @Test(arguments: [true, false])
+    func closeGroupShowsOnCards(tabSelected: Bool) {
+        let off = FileMenu.shown(tabSelected: tabSelected), on = FileMenu.shown(tabSelected: tabSelected, cards: true)
+        #expect(on[3] == (tabSelected ? ["closeWindow", "closeTab", "closeGroup"] : ["closeWindow", "closeGroup"]))
+        #expect(on.map { $0.filter { $0 != "closeGroup" } } == off)
+    }
+
     /// ⌘W (Close Tab) closes what is in front. With a tab, the command bar first (#497), then the tab.
     /// A window with no tab, the bar over it or not, closes as a whole, as a new incognito window does
     /// in Arc at once (#644): Close Tab is hidden there, so ⌘W is the window's.
@@ -24,6 +32,13 @@ struct FileMenuTests {
         #expect(FileMenu.closeTab(commandBarOpen: false, tabSelected: true) == .tab)
         #expect(FileMenu.closeTab(commandBarOpen: true, tabSelected: false) == .window)
         #expect(FileMenu.closeTab(commandBarOpen: false, tabSelected: false) == .window)
+    }
+
+    /// Discussion #929: a locked space shows no tab, and ⌘W there takes neither the hidden tab nor the window.
+    @Test(.bug("https://github.com/crabrowser/cra/discussions/929"))
+    func closeTabLeavesALockedSpaceAlone() {
+        #expect(FileMenu.closeTab(commandBarOpen: false, tabSelected: false, spaceLocked: true) == .nothing)
+        #expect(FileMenu.closeTab(commandBarOpen: true, tabSelected: false, spaceLocked: true) == .commandBar)
     }
 
     /// Victor, 5 Dec 2026: on a new tab's home page ⌘W took two presses, the first closing only the page's search. The

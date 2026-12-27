@@ -23,9 +23,10 @@ final class HiddenPage {
     private var committed = false, loading = true, runs = false
     private var calls = 0, asked: Int?
 
-    init(url: String, profilePath: String?, script: String, answer: @escaping (String?) -> Void) {
+    /// `pollInterval` is the Mac's, which asks its page how far it is; the engine tells here.
+    init(url: String, profilePath: String?, script: String, timeout: TimeInterval = 25, pollInterval: TimeInterval = 0, answer: @escaping (String?) -> Void) {
         (self.script, self.answer) = (script, answer)
-        open(url, profilePath, timeout: 25)
+        open(url, profilePath, timeout: timeout)
     }
 
     init(url: String, profilePath: String?, watch: @escaping (String, [String: String]) -> String?, isSignIn: @escaping (String) -> Bool,

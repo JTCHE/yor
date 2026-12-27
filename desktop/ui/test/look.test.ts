@@ -91,12 +91,15 @@ describe("Settings ▸ Design", () => {
     w.menu(tile);
     w.choose("Tile Color");
     expect(w.items(document.querySelector(".menu.under")!)).toContain("Custom✓");
-    const other = document.querySelector<HTMLInputElement>(".menu.under input[type=color]")!;
-    other.value = "#abcdef";
-    other.dispatchEvent(new Event("change", { bubbles: true }));
-    flushSync();
-    expect(w.last("act")).toEqual({ do: "act", id, title: "tile:#ABCDEF" });
+    w.choose("Other Color…");
     expect(document.querySelector(".menu")).toBeNull();
+    // Cra's picker, on the tile's colour.
+    const hex = document.querySelector<HTMLInputElement>("[aria-label='Hex value']")!;
+    expect(hex.value).toBe("#123456");
+    hex.value = "abcdef";
+    w.fire(hex, "input"); w.key("Enter", 13, {}, hex);
+    expect(w.last("act")).toEqual({ do: "act", id, title: "tile:#ABCDEF" });
+    expect(document.querySelector(".recent")).toBeNull();
   });
   it("has three sliders in a row, and a menu that takes several ticks", () => {
     const rows: SettingRow[] = [
@@ -341,6 +344,80 @@ describe("Settings ▸ Design", () => {
     expect(document.querySelectorAll("[data-caption]").length).toBe(3);
     tell({ ...w.now, look: undefined, hidesTitle: undefined, floatBar: undefined });
     expect(win().style.getPropertyValue("--pageTop")).toBe("32px");
+  });
+  it("leaves no bar behind when the window's buttons go elsewhere while it is out", async () => {
+    const out = { sidebar: true, sidebarWidth: 264, hidesTitle: true, floatBar: { out: true, ms: [160, 120], title: true } };
+    const tell = w.retell((s) => ({ ...s, caption: true, addressInBar: false, navigationInBar: false, ...out }));
+    for (const next of [{ sideButtons: true }, {}]) {
+      tell({ ...w.now, ...out, sideButtons: undefined });
+      expect(document.querySelectorAll(".titleBar [data-caption]").length).toBe(3);
+      tell({ ...w.now, hidesTitle: undefined, floatBar: undefined, ...next });
+      await vi.waitFor(() => expect([document.querySelector(".titleBar"), document.querySelectorAll("[data-caption]").length]).toEqual([null, 3]));
+    }
+  });
+  it("has the window's buttons at the sidebar's top", () => {
+    const floating = { placed: false, edge: 0.3, spring: [1134, 54, 9.1], margin: 5, corner: 12 };
+    const names = (which: string) => [...document.querySelectorAll<HTMLElement>(`${which} [data-caption]`)].map((e) => e.dataset.caption);
+    const three = ["minimize", "maximize", "close"], header = () => document.querySelector("aside header")!;
+    const tell = w.retell((s) => ({ ...s, caption: true, sidebar: true, sidebarWidth: 264, addressInBar: false, navigationInBar: false, sideButtons: true }));
+    // The page starts at the window's top, and its own row is under the buttons where they leave it no room.
+    expect(win().style.getPropertyValue("--pageTop")).toBe("10px");
+    expect([names("aside header"), names("").length]).toEqual([three, 3]);
+    expect([...header().classList]).toEqual(expect.arrayContaining(["led", "lowered"]));
+    expect(document.querySelector("header .caption")!.classList.contains("left")).toBe(true);
+    expect((w.last("windowButtons") as { names?: string[] }).names).toEqual(three);
+    tell({ ...w.now, sidebarWidth: 320 });
+    expect(header().classList.contains("lowered")).toBe(false);
+    document.querySelector<HTMLElement>("header [data-caption=close]")!.click();
+    expect(w.last("closeWindow")).toEqual({ do: "closeWindow" });
+    // They go with it, and come back over the page.
+    tell({ ...w.now, sidebar: false });
+    expect([names("").length, document.querySelectorAll(".nav.top").length]).toEqual([0, 0]);
+    expect(win().style.getPropertyValue("--pageTop")).toBe("10px");
+    tell({ ...w.now, floating });
+    expect(names("aside.floating header")).toEqual(three);
+    // At the right they stay at the right.
+    tell({ ...w.now, floating: undefined, sidebar: true, look: { margin: 10, corner: 6, right: true } });
+    expect([names("aside header"), document.querySelector("header .caption")!.classList.contains("right")]).toEqual([three, true]);
+    expect(document.querySelector<HTMLElement>(".strip")!.style.right).toBe("320px");
+    // In full screen there are none.
+    tell({ ...w.now, look: undefined, sideButtons: undefined, fullScreen: true });
+    expect(names("")).toEqual([]);
+  });
+  it("draws the desktop's own buttons, its order and only those it has", () => {
+    const look = (name: "close" | "minimize", width: number) => ({ name, width, size: [24, 24] as [number, number], active: { normal: `data:${name}`, hovered: `data:${name}-over` }, away: { normal: `data:${name}-away` } });
+    const tell = w.retell((s) => ({ ...s, caption: true, sidebar: true, sidebarWidth: 264, addressInBar: false, navigationInBar: false, sideButtons: true }));
+    const drawn = () => [...document.querySelectorAll<HTMLImageElement>("[data-caption] img")].map((e) => e.getAttribute("src"));
+    const place = (more: object) => { w.place({ active: true, maximized: false, hovered: "", pressed: "", ...more }); flushSync(); };
+    try {
+      w.captions({ restored: [look("close", 34), look("minimize", 30)], ink: "dark" });
+      expect([drawn(), document.querySelector("[data-caption] svg")]).toEqual([["data:close", "data:minimize"], null]);
+      expect((w.last("windowButtons") as { names?: string[] }).names).toEqual(["close", "minimize"]);
+      // They take less of the row, which needs no line of its own.
+      expect(win().style.getPropertyValue("--captionWidths")).toBe("64px");
+      expect(document.querySelector("aside header")!.classList.contains("lowered")).toBe(false);
+      place({ hovered: "close" });
+      expect(drawn()).toEqual(["data:close-over", "data:minimize"]);
+      place({ hovered: "minimize", pressed: "minimize" });
+      expect(drawn()).toEqual(["data:close", "data:minimize-over"]);
+      place({ active: false });
+      expect(drawn()).toEqual(["data:close-away", "data:minimize-away"]);
+      // Maximized, until its own are drawn, they are the same.
+      place({ maximized: true });
+      expect(drawn().length).toBe(2);
+      // Dark glyphs over a dark space are turned light, and painted ones are left alone.
+      const dark = (yes: boolean): ShellState => ({ ...w.now, spaces: w.now.spaces.map((s) => ({ ...s, palette: { ...s.palette, dark: yes } })) });
+      const over = () => document.querySelectorAll("[data-caption] img.over").length;
+      tell(dark(false));
+      expect(over()).toBe(0);
+      tell(dark(true));
+      expect(over()).toBe(2);
+      w.captions({ restored: [look("close", 34)] });
+      expect([over(), drawn().length]).toEqual([0, 1]);
+      // A desktop with none: Windows'.
+    } finally { w.captions({}); }
+    expect([drawn().length, document.querySelectorAll("[data-caption] svg").length]).toEqual([0, 3]);
+    tell({ ...w.now, sideButtons: undefined });
   });
   it("hides the page's bar until it is needed", () => {
     const bar = { left: [], right: [], lead: "", host: "one.test", path: "", loading: false };

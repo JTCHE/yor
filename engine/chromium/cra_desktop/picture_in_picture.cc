@@ -1,8 +1,16 @@
 #include "cra_desktop/picture_in_picture.h"
 
+#include <memory>
+#include <string>
+#include <utility>
+
 #include "base/functional/bind.h"
 #include "base/json/json_writer.h"
+#include "base/memory/weak_ptr.h"
+#include "base/no_destructor.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/picture_in_picture/auto_picture_in_picture_tab_helper.h"
 #include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
@@ -11,6 +19,7 @@
 #include "components/content_settings/core/common/content_settings.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "cra_desktop/picture_controls.h"
 #include "cra_desktop/shell_library.h"
 #include "third_party/blink/public/mojom/frame/user_activation_notification_type.mojom.h"
 
@@ -30,6 +39,44 @@ void Run(content::RenderFrameHost* frame, const std::string& script, bool gestur
 
 void Found(const std::string& id, const std::string& words) {
   ShellLibrary::Get().Send("", base::WriteJson(base::DictValue().Set("do", "pictureFound").Set("id", id).Set("title", words)).value_or(""));
+}
+
+// The subtitles of the video that is out: its page is asked for them until it is out no more, or another is.
+class Lines {
+ public:
+  Lines(content::WebContents* contents, const std::string& id, const std::string& script, base::TimeDelta every)
+      : contents_(contents->GetWeakPtr()), id_(id), script_(script) {
+    ShowPictureCaption(std::u16string());
+    clock_.Start(FROM_HERE, every, this, &Lines::Ask);
+  }
+
+ private:
+  void Ask() {
+    if (!contents_ || PictureInPictureWindowManager::GetInstance()->GetWebContents() != contents_.get()) {
+      clock_.Stop();
+      return;
+    }
+    // A page between two documents never answers; the next look asks again.
+    Run(contents_->GetPrimaryMainFrame(), script_, false, base::BindOnce(&Lines::Said, weak_.GetWeakPtr()));
+  }
+  void Said(base::Value said) {
+    const std::string now = said.is_string() ? said.GetString() : "";
+    if (now != last_) {
+      last_ = now;
+      ShellLibrary::Get().Send("", base::WriteJson(base::DictValue().Set("do", "pictureLines").Set("id", id_).Set("title", now)).value_or(""));
+    }
+  }
+
+  const base::WeakPtr<content::WebContents> contents_;
+  const std::string id_, script_;
+  std::string last_;
+  base::RepeatingTimer clock_;
+  base::WeakPtrFactory<Lines> weak_{this};
+};
+
+std::unique_ptr<Lines>& TheLines() {
+  static base::NoDestructor<std::unique_ptr<Lines>> lines;
+  return *lines;
 }
 
 // A call left, or shown again (cra/page_protocol.mm): its page's own enterpictureinpicture handler runs, in the window Chrome opens for it.
@@ -74,6 +121,12 @@ bool RunPicture(content::WebContents* contents, const std::string& id, const bas
       });
     } else {
       Run(contents->GetPrimaryMainFrame(), *script, true, base::NullCallback());
+    }
+  } else if (verb == "pictureLines" && script) {
+    TheLines() = std::make_unique<Lines>(contents, id, *script, base::Milliseconds(order.FindInt("n").value_or(200)));
+  } else if (verb == "pictureCaption" && script) {
+    if (PictureInPictureWindowManager::GetInstance()->GetWebContents() == contents) {
+      ShowPictureCaption(base::UTF8ToUTF16(*script));
     }
   } else if (verb == "callHidden" || verb == "callShown") {
     CallLeaves(contents, id, verb == "callHidden");

@@ -209,7 +209,7 @@ class PressGuard : public ui::EventHandler, public views::WidgetObserver {
 class Frame : public PopupFrame {
  public:
   Frame(CraView* view, views::BubbleDialogDelegateView* popup)
-      : window_(view->window()), look_(view->extension_look()), popup_(popup), offset_(look_.offset) {
+      : window_(view->window()), look_(view->popup_look()), popup_(popup), offset_(look_.offset) {
     // Arc's is a window of its own, which may be larger than the browser's and be dragged off it. A popover stays at its button,
     // in the browser's window: its arrow shows on a desktop that can't draw through a window too.
     popup->set_use_desktop_widget_override(!look_.popover);

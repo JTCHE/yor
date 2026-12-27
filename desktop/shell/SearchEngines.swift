@@ -100,5 +100,53 @@ final class SearchEngines {
         try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
     }
     func spaceTriggers(profilePath: String?) -> Bool { of(profilePath).spaceTriggers }
+
+    // MARK: Arc's sites in the profile's keywords (SiteSearchSeed, #2563)
+
+    /// Has the engine carry out the steps in a profile.
+    @ObservationIgnored var seed: @MainActor (_ steps: String, _ folder: String) -> Void = { _, _ in }
+    @ObservationIgnored private var seeded: [String: Bool] = [:]
+    /// Steps given to the engine, until its list shows them.
+    @ObservationIgnored private var seeding: [String: [SiteSearchSeed.Step]] = [:]
+    /// Chrome writes its list up to five seconds after a change; the marker waits, so a crash before that seeds again.
+    static let seedWritten = Double(ProcessInfo.processInfo.environment["CRA_SEED_WRITTEN"] ?? "") ?? 10
+
+    /// Once per profile, when its list is there. Until then Arc's list stands in for its rows.
+    func seedSiteSearches(profilePath: String?) {
+        let folder = Self.folder(profilePath)
+        guard known[folder]?.loaded == true, !isSeeded(folder) else { return }
+        let rows = known[folder]?.engines ?? []
+        if let steps = seeding[folder] {
+            guard SiteSearchSeed.landed(steps, in: rows) else { return }
+            seeding[folder] = nil
+            return markSeeded(folder)
+        }
+        let steps = SiteSearchSeed.steps(for: rows)
+        guard !steps.isEmpty else { return markSeeded(folder) }
+        guard let told = try? JSONEncoder().encode(steps.map(\.fields)) else { return }
+        seeding[folder] = steps
+        seed(String(decoding: told, as: UTF8.self), folder)
+    }
+
+    func rowsDecideSiteSearch(profilePath: String?) -> Bool { isSeeded(Self.folder(profilePath)) }
+
+    private func isSeeded(_ folder: String) -> Bool {
+        if let known = seeded[folder] { return known }
+        let found = FileManager.default.fileExists(atPath: Self.seedFile(folder).path)
+        seeded[folder] = found
+        return found
+    }
+
+    private func markSeeded(_ folder: String) {
+        seeded[folder] = true
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(Self.seedWritten))
+            let file = Self.seedFile(folder)
+            try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? SiteSearchSeed.fileContents.write(to: file, options: .atomic)
+        }
+    }
+
+    private static func seedFile(_ folder: String) -> URL { AppPaths.chromiumCache.appendingPathComponent("\(folder)/\(SiteSearchSeed.fileName)") }
 }
 #endif

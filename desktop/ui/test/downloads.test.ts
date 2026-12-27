@@ -1,10 +1,12 @@
 import { flushSync } from "svelte";
 import { expect, it, vi } from "vitest";
 import { landing, thrown } from "../src/flight";
-import type { Command, ShellState } from "../src/host";
+import type { Command, LibraryState, ShellState } from "../src/host";
+import { css } from "./mac";
 import { theWindow } from "./window";
 
 const w = theWindow();
+const library: LibraryState = { page: "downloads", query: "", chips: [], days: [], more: false, canClear: false } as never;
 const downloads = (d: ShellState["downloads"]) => w.retell((s) => ({ ...s, downloads: d }));
 
 it("a downloaded picture shows itself, and a file goes out with the pointer", () => {
@@ -17,6 +19,24 @@ it("a downloaded picture shows itself, and a file goes out with the pointer", ()
   expect(src(0)).toContain("chrome://fileicon/");
   expect(w.fire(rows()[1]!, "dragstart").defaultPrevented).toBe(true);
   expect(w.last("downloadAct")).toEqual({ do: "downloadAct", title: "drag", url: "z" });
+  // With its whole card, as it looks under the pointer (#1747).
+  expect(w.last("dragFrom")).toEqual({ do: "dragFrom", at: [[0, 0, 0, 0]], corner: 10 });
+  expect(css("Downloads.svelte", ".row")).toContain("border-radius: 10px");
+});
+
+it("a file goes out of the Library too, with its picture (24)", () => {
+  const file = (id: string, path?: string) => ({ id, title: id, detail: "", download: { id, name: id, line: "", picture: "file" as const, path, menu: [] } });
+  w.retell((s) => ({ ...s, library: { ...library, page: "downloads", days: [{ day: "Today", rows: [file("here", "/d/a.zip"), file("gone")] }] } }));
+  const rows = () => [...document.querySelectorAll<HTMLElement>(".list .open")];
+  expect(rows().map((r) => r.draggable)).toEqual([true, false]);
+  expect(w.fire(rows()[0]!, "dragstart").defaultPrevented).toBe(true);
+  expect(w.sent.slice(-2)).toEqual([{ do: "dragFrom", at: [[0, 0, 0, 0]], corner: 6 }, { do: "downloadAct", title: "drag", url: "here" }]);
+  const media = { enabled: true, folders: [], pictureMenu: [], videoMenu: [], files: [{ path: "/p/a.png", name: "a.png", video: false, age: "", stamp: 1 }, { path: "/p/b.png", name: "b.png", video: false, age: "", stamp: 1, cloud: true }] };
+  w.retell((s) => ({ ...s, library: { ...library, page: "media", media } }));
+  const tiles = [...document.querySelectorAll<HTMLElement>(".tile")];
+  w.sent = [];
+  for (const tile of tiles) expect(w.fire(tile, "dragstart").defaultPrevented).toBe(true);
+  expect(w.sent.filter((c) => c.do !== "dragFrom"), "not one that is only online").toEqual([{ do: "library", title: "mediaDrag", url: "/p/a.png" }]);
 });
 
 it("a renamed file says so for 8 seconds, but not from under the pointer", () => {

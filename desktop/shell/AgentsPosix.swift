@@ -40,5 +40,15 @@ func getpeereid(_ fd: Int32, _ uid: inout uid_t, _ gid: inout gid_t) -> Int32 {
     return 0
 }
 
+extension MCPConnection {
+    /// As the kernel noted it when that program began to listen.
+    static func listenerProcess(_ fd: Int32) -> pid_t? { PeerCredentials(fd)?.pid }
+    /// One that has ended and only waits for its parent has no program any more.
+    static func processRuns(_ pid: pid_t) -> Bool {
+        var name = [CChar](repeating: 0, count: 1)
+        return readlink("/proc/\(pid)/exe", &name, 1) >= 0 || errno != ENOENT
+    }
+}
+
 extension stat { var st_mtimespec: timespec { st_mtim } }
 #endif

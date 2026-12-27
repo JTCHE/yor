@@ -72,10 +72,15 @@ extension Shell {
     /// Text, a link or a file let go in a list (SpaceListView.dropLink): a new tab behind the page. `rows` is what each thing dragged holds.
     func drop(link command: ShellCommand) -> Bool {
         guard let list = command.id, let into = store.item(list), !into.isLiveFolder, !into.isTab, !into.isSplit, store.spaceID(ofItem: list) == store.focusedSpaceID else { return false }
-        let item = SidebarLinkDrop.Item(url: command.url, name: command.name, text: command.text, file: command.path)
-        guard let tab = SidebarLinkDrop.tab(from: [item], search: { [commandBar] in commandBar.engine.searchURL($0) }, searchName: commandBar.engine.searchEngine.name) else { return false }
+        guard let tab = tab(of: command) else { return false }
         store.createTab(url: tab.url, title: tab.title, in: store.focusedSpaceID, select: false, parent: list, index: command.n ?? into.children.count, window: window, fresh: true)
         return true
+    }
+
+    /// What was let go, as a tab.
+    func tab(of link: ShellCommand) -> SidebarLinkDrop.Tab? {
+        let item = SidebarLinkDrop.Item(url: link.url, name: link.name, text: link.text, file: link.path)
+        return SidebarLinkDrop.tab(from: [item], search: { [commandBar] in commandBar.engine.searchURL($0) }, searchName: commandBar.engine.searchEngine.name)
     }
 
     /// The row let go on another space's icon.
@@ -131,6 +136,7 @@ extension Shell {
             }
         case "newFolderWith" where item.isTab:
             store.withPinningWindow(window) { renaming = store.createFolder(with: [store.splitContaining(id)?.id ?? id]).id }
+        case "newHeader": return newHeader(with: [id])
         case "newGroupWith":
             guard item.isTab, let group = store.newGroup(with: id) else { return false }
             renaming = group
@@ -174,7 +180,7 @@ extension Shell {
             let urls = store.tabs(under: id).compactMap { $0.tab?.url }
             guard !urls.isEmpty else { return false }
             copyLinks(urls)
-        case "removeGroup": store.deleteFolder(id, closing: TabGroupEdits.closesWhole(belowLine: !pinned, cards: cards))
+        case "removeGroup": closeGroupAsking(id, closing: TabGroupEdits.closesWhole(belowLine: !pinned, cards: cards))
         case "createFolder" where group.isTabGroup:
             guard let folder = store.folderFromGroup(id) else { return false }
             store.setExpanded(folder.id, true)
@@ -182,7 +188,7 @@ extension Shell {
         // Its ✕ (SpaceListView.closeTabGroup), and Arc's − on a closed folder (closeTabsInSight).
         case "closeTabs":
             guard group.isLinkGroup || group.isTabGroup || cards && !pinned else { return false }
-            if cards, !group.isLinkGroup { store.deleteFolder(id, closing: true) } else {
+            if cards, !group.isLinkGroup { closeGroupAsking(id, closing: true) } else {
                 store.keepClosedGroup(id)
                 closeInOrder(store.tabs(under: id).map(\.id)) { self.close($0) }
             }
@@ -203,7 +209,7 @@ extension Shell {
             store.setTabColor(GroupColor.clicked(colour, own: item.tabColor), for: item.id)
         } else {
             guard item.isFolder, store.settings.folderCards else { return false }
-            store.setGroupColor(GroupColor.clicked(colour, own: item.groupColor), for: item.id)
+            store.pickGroupColor(GroupColor.clicked(colour, own: item.groupColor), for: item.id)
         }
         return true
     }
@@ -264,9 +270,25 @@ extension Shell {
         return TabGroupEdits.undoesFromNameField(renaming: renaming, typed: typed, made: group, name: group.flatMap { store.item($0)?.title }) && id == group && undoNewGroup()
     }
 
+    /// New Folder, a group on cards: the rows picked go in it, as in Arc (#2516), else it is empty.
+    func newFolder(in space: UUID) {
+        let rows = newGroupTargets(open: nil)
+        if store.settings.folderCards {
+            if rows.isEmpty { renaming = store.newGroup(inSpace: space) } else { group(rows) }
+            return
+        }
+        guard let folder = store.newFolder(inSpace: space)?.id else { return }
+        if !rows.isEmpty {
+            store.withPinningWindow(window) { store.moveItems(rows, to: folder, index: nil) }
+            clearPicks()
+        }
+        renaming = folder
+    }
+
     /// New Group with Tab, a command with no key of its own: the rows picked, in the sidebar's order, else the open tab.
-    func newGroupWithTab() {
-        let tabs = newGroupTargets(open: store.selectedTabID)
+    func newGroupWithTab() { group(newGroupTargets(open: store.selectedTabID)) }
+
+    private func group(_ tabs: [UUID]) {
         guard let first = tabs.first, let group = tabs.count == 1 ? store.newGroup(with: first) : store.newGroup(with: tabs) else { return }
         clearPicks()
         renaming = group
@@ -303,14 +325,20 @@ extension Shell {
     }
 
     func tint(of item: SidebarItem) -> TintState? {
-        let dark = store.spaceID(ofItem: item.id).flatMap(store.space).map { $0.theme.resolved(systemDark: shownDark).isDark } ?? false
-        if item.isTab {
-            guard store.settings.tabColors, let own = item.tabColor else { return nil }
-            return TintState(id: own.rawValue, own: true, box: Self.p3(own.swatch(dark: dark)))
-        }
-        guard item.isFolder, store.settings.folderCards else { return nil }
-        let drawn = GroupColor.drawn(item.id, cards: true, item: { store.item($0) }), tones = drawn.tones(dark: dark)
-        return TintState(id: drawn.rawValue, own: item.groupColor == drawn ? true : nil, box: Self.p3(tones.box, tones.boxAlpha), title: tones.title.map { Self.p3($0) })
+        let own = item.isTab && store.settings.tabColors ? item.tabColor : nil, carded = item.isFolder && store.settings.folderCards
+        guard own != nil || carded else { return nil }
+        let space = store.spaceID(ofItem: item.id).flatMap(store.space) ?? store.focusedSpace
+        let under = DesktopPalette.under(theme: space.theme, pageColor: pageTint(of: space.id), systemDark: systemDark, forcedDark: forcedDark,
+                                         translucent: store.settings.translucentSidebar, along: gradientStretch)
+        if let own { return TintState(id: own.rawValue, own: true, box: Self.p3(own.swatch(dark: under.dark))) }
+        let drawn = GroupColor.drawn(item.id, cards: true, item: { store.item($0) }), tones = drawn.tones(dark: under.dark)
+        return TintState(id: drawn.rawValue, own: item.groupColor == drawn ? true : nil, box: Self.p3(tones.box, tones.boxAlpha), title: under.title(of: drawn).map { Self.p3($0) })
+    }
+
+    /// The part of the window's gradient under its sidebar (SpaceListView.gradientStretch): over the page it has a whole one of its own.
+    private var gradientStretch: ClosedRange<Double> {
+        guard let size = (store.window(window).fullScreen ? screen : frame)?.size else { return 0...1 }
+        return SpaceGradient.stretch(sidebar: sidebarWidth, right: store.settings.sidebarSide == .right, floating: !sidebarVisible, width: size.width, height: size.height)
     }
 
     /// The rows of its menu that can't act (SidebarMenus' `enabled`).

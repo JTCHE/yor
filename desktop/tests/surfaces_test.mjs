@@ -17,7 +17,7 @@ test("surfaces_test", async () => {
     await until(`the sidebar is ${scheme}`, () => ui.eval(`matchMedia("(prefers-color-scheme: ${scheme})").matches`));
     await sleep(400);
     await send({ do: "perform", title: "copyURL" });
-    await until("the message is a pill 42 high", async () => /x42$/.test(await size("output .pill")));
+    await until("the message of a copied address, which shares it, is a pill 47 high", async () => /x47$/.test(await size("output .pill")));
     await sleep(700);
     picture(`${scheme}-message`);
     await ui.click("aside .add");

@@ -34,7 +34,7 @@ public struct DesktopFloatingBar: Equatable, Sendable {
     /// Whether the page has the title bar's room. A toolbar has the window's buttons in it, or floats where they would come out;
     /// a tab with no page keeps the title bar, as it keeps its toolbar.
     public static func hidesTitle(_ settings: AppSettings, _ shown: Shown) -> Bool {
-        settings.autoHideTitleBar && !settings.showToolbar && shown.titled && shown.littleCard == nil && shown.url != nil && !shown.pageFullscreen
+        settings.windowButtons == .hidden && !settings.showToolbar && shown.titled && shown.littleCard == nil && shown.url != nil && !shown.pageFullscreen
     }
 
     /// Which bar floats. A Peek comes before the page it is over.

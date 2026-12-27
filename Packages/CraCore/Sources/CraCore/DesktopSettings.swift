@@ -61,8 +61,12 @@ public enum DesktopSettings {
         public var engine: (choices: [Option], value: String)
         /// Default's name, when there are other profiles.
         public var defaultProfile: String?
-        public init(isDefaultBrowser: Bool, opensAtLogin: Bool, engine: (choices: [Option], value: String), defaultProfile: String?) {
+        /// The languages Cra has (L10nLanguage.choices), and whether the one picked waits for a restart.
+        public var languages: [(code: String, name: String)]
+        public var restarts: Bool
+        public init(isDefaultBrowser: Bool, opensAtLogin: Bool, engine: (choices: [Option], value: String), defaultProfile: String?, languages: [(code: String, name: String)] = [], restarts: Bool = false) {
             (self.isDefaultBrowser, self.opensAtLogin, self.engine, self.defaultProfile) = (isDefaultBrowser, opensAtLogin, engine, defaultProfile)
+            (self.languages, self.restarts) = (languages, restarts)
         }
     }
 
@@ -111,7 +115,7 @@ public enum DesktopSettings {
         public var button: String?
         /// A key before its control (SearchEnginePicker's, for Kagi).
         public var key: Key?
-        /// Several, each with what it sends.
+        /// Several, each with what it sends; before its menu when it has one.
         public var buttons: [Option]?
         /// It takes no change or press for now.
         public var busy: Bool?
@@ -130,7 +134,21 @@ public enum DesktopSettings {
         public var ticks: Bool?
         /// Several sliders under each other, each a row of its own.
         public var lines: [Row]?
+        /// Before its name (SettingsTileRow).
+        public var tile: Tile?
     }
+
+    /// A white glyph on 20 points of colour: a setting that changes nothing one could draw. `symbol`: the Mac's name for it.
+    public struct Tile: Codable, Equatable, Sendable {
+        public enum Colour: String, Codable, Sendable { case blue, purple }
+        public var symbol: String
+        public var colour: Colour
+    }
+    private static let tiles: [String: Tile] = [
+        "soundEffects": .init(symbol: "speaker.wave.2.fill", colour: .blue), "showLaunchAnimation": .init(symbol: "sparkles", colour: .blue), "swipeBetweenSpaces": .init(symbol: "hand.draw.fill", colour: .blue),
+        "shareThemeWithWebsites": .init(symbol: "paintpalette.fill", colour: .purple), "boostsEnabled": .init(symbol: "paintbrush.fill", colour: .purple),
+        "autoPictureInPicture": .init(symbol: "play.square", colour: .purple), "autoPictureInPictureOnSpaceSwitch": .init(symbol: "square.stack", colour: .purple),
+    ]
 
     /// `on`: filled.
     public struct Key: Codable, Equatable, Sendable {
@@ -147,11 +165,24 @@ public enum DesktopSettings {
         public var footnote: String?
         /// Buttons of their own under it, each with what it sends.
         public var buttons: [Option]?
+        /// What it is about (SettingsBlurb), over the card in place of the title, which the search still says.
+        public var intro: String?
+        /// Its switches are boxes to tick, on one card without lines (PreviewsPage).
+        public var checks: Bool?
+    }
+
+    private static func intro(_ page: Page, _ title: String?) -> String? {
+        switch (page, title) {
+        case (.previews, _): L10n.tr("Save a click! Hover your mouse over a Folder, Pinned, or Favorited tab to quickly preview what you need from that site!")
+        case (.views, L10n.tr("Little Window")): L10n.tr("Little Window is a smaller, simpler window. It’s perfect for quick lookups and reading funny tweets your friends send you.")
+        case (.views, L10n.tr("Peek")): L10n.tr("Peek is a way to preview a link without opening a new tab. It’s perfect for quickly looking at a link from an email, news article, or tweet.")
+        default: nil
+        }
     }
 
     /// `listsInUse`: the block lists' rules and how many lists they come from. `browsers`: those on this computer to import from.
     public static func sections(_ page: Page, _ settings: AppSettings,
-                                listsInUse: (rules: Int, lists: Int)? = nil, toolbarKeys: String? = nil, system: System? = nil, browsers: [String] = [], sync: DesktopSync? = nil, updates: Updates? = nil, shortcutEverywhere: Row? = nil, about: About? = nil, home: String = NSHomeDirectory(), now: Date = Date()) -> [Section] {
+                                listsInUse: (rules: Int, lists: Int)? = nil, toolbarKeys: String? = nil, system: System? = nil, browsers: [String] = [], sync: DesktopSync? = nil, updates: Updates? = nil, shortcutEverywhere: Row? = nil, about: About? = nil, windowsMove: Bool = true, home: String = NSHomeDirectory(), now: Date = Date()) -> [Section] {
         layout(page).compactMap { title, ids in
             if ids == ["sync"] { return (sync ?? DesktopSync()).section(home: home, now: now) }
             if ids == ["about"], about == nil { return nil }
@@ -169,6 +200,13 @@ public enum DesktopSettings {
                 case "searchEngine":
                     return system.map { Row(id: id, title: L10n.tr("Search engine"), detail: $0.defaultProfile.map { L10n.tr("What \($0) searches with. Profiles sets the rest.") } ?? L10n.tr("What the command bar searches with."),
                                             value: $0.engine.value, options: $0.engine.choices) }
+                // LanguageMenu.swift. One that no longer ships starts Cra as the computer's would, and the menu says so.
+                case "language":
+                    return system.map { system in
+                        Row(id: id, title: L10n.tr("Language"), detail: L10n.tr("Websites keep their own language."), value: system.languages.first { $0.code == settings.language }?.code ?? "",
+                            options: [.init(value: "", title: L10n.tr("Same as computer"))] + system.languages.enumerated().map { .init(value: $1.code, title: $1.name, rule: $0 == 0 ? true : nil) },
+                            buttons: system.restarts ? [.init(value: "restartCra", title: L10n.tr("Restart Cra"))] : nil)
+                    }
                 case "openAtLogin":
                     return system.map { Row(id: id, title: L10n.tr("Open Cra at login"), detail: L10n.tr("Cra opens by itself when you log in to your computer."), value: $0.opensAtLogin ? "on" : "off") }
                 case "about":
@@ -225,9 +263,12 @@ public enum DesktopSettings {
                 if id == "clearData" {
                     return Row(id: id, title: L10n.tr("Clear browsing data"), detail: L10n.tr("Delete history, cookies and cache."), value: "", button: L10n.tr("Clear…"))
                 }
+                // Under Wayland no program places its own window.
+                if id == "pictureInPictureTucksAway", !windowsMove { return nil }
                 if id == "autoPictureInPictureOnSpaceSwitch", !settings.autoPictureInPicture { return nil }
                 if id == "adBlockingLevel", !settings.blocksAdsAndTrackers { return nil }
                 if id == "nowPlayingStyle", !SettingsGate.playerArtwork.isOpen(SettingsGate.State(settings: settings)) { return nil }
+                if id == "nowPlayingArtworkGradient", !SettingsGate.playerGradient.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 if id == "nowPlayingTint", !SettingsGate.playerTint.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 if id == "tabSleepAfter", !settings.tabSleepTimerEnabled { return nil }
                 if id == "tabSleepMemoryLevel", !settings.tabSleepForMemory { return nil }
@@ -254,11 +295,14 @@ public enum DesktopSettings {
                 if id == "toolbarShowsFullURL", !SettingsGate.toolbarFullURL.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 if id == "suggestionsUnderToolbarAddress", !SettingsGate.toolbarSuggestions.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 if id == "peekInEveryTab", !SettingsGate.peekInEveryTab.isOpen(SettingsGate.State(settings: settings)) { return nil }
-                return control(id)?.row(id, settings)
+                var row = control(id)?.row(id, settings)
+                row?.tile = tiles[id]
+                return row
             }, footnote: ids == ["addressBarPlacement"] ? toolbarKeys.map { L10n.tr("\($0) switches it too.") }
                 : ids == ["newTabOpens"] && settings.newTabOpens != .webPage ? L10n.tr("Right-click the Home Page to add your own sites.")
                 : title == "Memory" ? sleepNote(settings) : nil,
-               buttons: page == .about && ids.contains("warnBeforeQuitting") ? [Option(value: "moreSettings", title: L10n.tr("More Settings…")), Option(value: "resetTranslation", title: L10n.tr("Reset Translated-site Prompts"))] : nil)
+               buttons: page == .about && ids.contains("warnBeforeQuitting") ? [Option(value: "moreSettings", title: L10n.tr("More Settings…")), Option(value: "resetTranslation", title: L10n.tr("Reset Translated-site Prompts"))] : nil,
+               intro: intro(page, title), checks: page == .previews ? true : nil)
         }
     }
 
@@ -283,21 +327,22 @@ public enum DesktopSettings {
         switch page {
         case .sync: [(L10n.tr("Sync"), ["sync"]), (L10n.tr("Your data"), ["importData", "exportSpaces", "exportData"])]
         case .general: [(L10n.tr("Address bar"), ["addressBarPlacement"]), (L10n.tr("New tab opens"), ["newTabOpens"]), (nil, ["newTabPageAddress"]),
-                         (L10n.tr("Browsing"), ["defaultBrowser", "searchEngine"]), (L10n.tr("When Cra opens"), ["openAtLogin", "restoreWindows", "startOnNewTab"])]
+                         (L10n.tr("Browsing"), ["defaultBrowser", "searchEngine", "language"]), (L10n.tr("When Cra opens"), ["openAtLogin", "restoreWindows", "startOnNewTab"])]
         case .about: [(nil, ["about"]), (nil, ["support"]), (nil, ["credits"]), (L10n.tr("Updates"), ["updates", "checkForUpdates"]), (L10n.tr("Opening and quitting"), ["warnBeforeQuitting"])]
-        // Without what has no effect here: the trackpad's and the engine's.
-        case .environment: [(nil, ["soundEffects", "showLaunchAnimation"]), (L10n.tr("Memory"), ["tabSleepTimerEnabled", "tabSleepAfter", "tabSleepForMemory", "tabSleepMemoryLevel", "keepActiveSites"]), (L10n.tr("Power"), ["powerSavingMode"])]
-        case .pages: [(nil, ["pageEdges", "edgeToEdgeRoundedCorners", "autoHideTitleBar", "autoHideToolbar", "revealToolbarAtOnce", "darkenWebsites", "lightWebsites"]), (nil, ["shareThemeWithWebsites", "boostsEnabled", "showReaderButton", "notifyMe", "watchedPages"])]
+        // Without what has no effect here: the haptics' and the engine's.
+        case .environment: [(nil, ["soundEffects", "showLaunchAnimation", "swipeBetweenSpaces"]), (L10n.tr("Memory"), ["tabSleepTimerEnabled", "tabSleepAfter", "tabSleepForMemory", "tabSleepMemoryLevel", "keepActiveSites"]), (L10n.tr("Power"), ["powerSavingMode"])]
+        case .pages: [(nil, ["pageEdges", "edgeToEdgeRoundedCorners", "windowButtons", "autoHideToolbar", "revealToolbarAtOnce", "darkenWebsites", "lightWebsites", "showReaderButton"]), (nil, ["shareThemeWithWebsites", "boostsEnabled"]), (nil, ["notifyMe", "watchedPages"])]
         case .addressBar: [(nil, ["editAddressInPlace", "suggestionsUnderToolbarAddress", "toolbarShowsFullURL"])]
-        case .sidebar: [(nil, ["spaceHeader", "translucentSidebar", "sidebarFollowsPage", "sidebarSide", "floatingSidebarOutline", "libraryClickBesideCloses", "sidebarPlayer", "nowPlayingTint", "nowPlayingStyle"]), (L10n.tr("Tabs"), ["tabSize", "tabColors", "selectedTabGlow", "tabHoverCard", "swipeBetweenSpaces"]),
+        case .sidebar: [(nil, ["spaceHeader", "translucentSidebar", "sidebarFollowsPage", "sidebarSide", "floatingSidebarOutline", "libraryClickBesideCloses"]), (L10n.tr("Tabs"), ["tabSize", "tabColors", "selectedTabGlow", "tabHoverCard"]),
                         (L10n.tr("Favorites"), ["favoriteLogoOutline", "favoritesPerRow", "stretchLastFavoritesRow", "narrowSidebar"]),
-                        (L10n.tr("Folders"), ["folderCards", "siteIconsOnFolders", "showLoadedTabsInClosedFolders", "moreFolderIcons"])]
+                        (L10n.tr("Folders"), ["folderCards", "siteIconsOnFolders", "showLoadedTabsInClosedFolders", "moreFolderIcons"]),
+                        (L10n.tr("Player"), ["sidebarPlayer", "nowPlayingTint", "nowPlayingStyle", "nowPlayingArtworkGradient"])]
         case .commandBar: [(nil, ["commandBarSiteColor", "siteSearchHistory", "commandBarRecentRows", "commandBarRows", "commandBarCurrentSpaceOnly"]), (nil, ["quickActions"])]
         case .previews: [(nil, ["folderPreviews", "calendarHoverPreview", "favoritePreviews", "outlookCalendarPreviews", "outlookMailPreviews", "recentPagesPreviews", "notionCalendarPreviews", "pullRequestPreviews"])]
-        case .behavior: [(nil, ["reuseExistingTabs", "manualTabHeaders", "sharedFavorites", "openPinnedTabsInToday", "autoArchiveToast", "followSidebarOrderOnClose", "sidebarCloseDirection", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection",
+        case .behavior: [(nil, ["reuseExistingTabs", "tidyTabs", "manualTabHeaders", "sharedFavorites", "favoritesInDraggedOutWindows", "openPinnedTabsInToday", "autoArchiveToast", "followSidebarOrderOnClose", "sidebarCloseDirection", "reopenClosedTabCurrentSpaceOnly", "reopenClosedTabKeepsSelection",
                                 "recentTabsInCurrentSpace", "tabSwitcherRingsAcrossSpaces", "fadeUnloadedTabs", "resetPinnedTabsOnLaunch", "loadPinnedTabsOnLaunch", "renamedPinnedTabsShowPage"]),
                          (L10n.tr("Links"), ["routes", "linkHandlers", "installedApps", "appLinks"]),
-                         (L10n.tr("Videos"), ["autoPictureInPicture", "autoPictureInPictureOnSpaceSwitch"])]
+                         (L10n.tr("Videos"), ["pictureInPictureTucksAway", "autoPictureInPicture", "autoPictureInPictureOnSpaceSwitch"])]
         case .newTabs: [(nil, ["newTabsAtTop", "newFoldersAtTop", "newTabButtonAtTop", "openLinksInForeground", "backgroundTabsBelowCurrent", "groupCommandClickedLinks", "optionShiftClickOpensTabInGroup", "linksStayInPinnedFolders"])]
         case .views: [(L10n.tr("Little Window"), ["littleWindowShortcutEverywhere", "littleWindowOnOptionCommandClick", "openExternalLinksInLittleWindow", "autoHideLittleWindowToolbar", "littleWindowArchiveAfter"]),
                       (L10n.tr("Peek"), ["peekOnShiftClick", "peekLinksToOtherSites", "peekInEveryTab", "peekExpandInSourceTab", "autoHidePeekToolbar", "peekClosesOnBack"]),
@@ -414,6 +459,7 @@ public enum DesktopSettings {
                 settings.nowPlayingTint = value == "on" ? .theme : .arc
                 return true
             }
+        case "nowPlayingArtworkGradient": .toggle(L10n.tr("Artwork gradient"), L10n.tr("The expanded player takes its colours from the album artwork."), \.nowPlayingArtworkGradient)
         case "nowPlayingStyle":
             Control(title: L10n.tr("Player with artwork"), detail: L10n.tr("A slim player with artwork, progress and 15-second skips."), read: { $0.nowPlayingStyle == .island ? "on" : "off" }) { settings, value in
                 guard value == "on" || value == "off" else { return false }
@@ -474,7 +520,10 @@ public enum DesktopSettings {
         case "folderCards": .toggle(L10n.tr("Open folders on cards"), L10n.tr("An open folder sits on a colored card, as in Dia."), \.folderCards)
         case "showLoadedTabsInClosedFolders": .toggle(L10n.tr("Show loaded tabs in closed folders"), L10n.tr("A closed folder keeps its loaded tabs in sight."), \.showLoadedTabsInClosedFolders)
         // The shell moves the favorites as it turns (SidebarStore.setFavoritesShared).
+        case "favoritesInDraggedOutWindows": .toggle(L10n.tr("Show Favorites in dragged-out windows"), L10n.tr("Drag a tab out and its window has your Favorites too."), \.favoritesInDraggedOutWindows)
         case "sharedFavorites": .toggle(L10n.tr("Share Favorites across Spaces"), L10n.tr("Spaces on the same profile share their Favorites."), \.sharedFavorites)
+        // No Apple Intelligence: TidyTabs+Rules.swift.
+        case "tidyTabs": .toggle(L10n.tr("Tidy Tabs"), L10n.tr("With six or more Today tabs, Tidy beside Clear sorts them into groups, by subject and by site. It works on this computer, without AI."), \.tidyTabs)
         case "autoArchiveToast": .toggle(L10n.tr("Show a toast when tabs are archived"), L10n.tr("A toast says how many tabs were archived."), \.autoArchiveToast)
         case "sidebarCloseDirection":
             .menu(L10n.tr("Prefer the tab"), "", [.init(value: CloseSuccessor.Direction.above.rawValue, title: L10n.tr("Above")), .init(value: CloseSuccessor.Direction.below.rawValue, title: L10n.tr("Below"))],
@@ -519,8 +568,9 @@ public enum DesktopSettings {
         case "openExternalLinksInLittleWindow":
             .toggle(L10n.tr("Links from other apps open in Little Window"), L10n.tr("Links from other apps open in a Little Window."), \.openExternalLinksInLittleWindow)
         case "autoHideToolbar": .toggle(L10n.tr("Hide the toolbar until you need it"), L10n.tr("The toolbar slides in when the pointer reaches the top."), \.autoHideToolbar)
-        case "autoHideTitleBar":
-            .toggle(L10n.tr("Hide the title bar until you need it"), L10n.tr("The window’s buttons slide in when the pointer rests at the top. A toolbar that is shown keeps them."), \.autoHideTitleBar)
+        case "windowButtons":
+            .menu(L10n.tr("Window buttons"), L10n.tr("Where close, minimize and maximize are. Hidden ones slide in when the pointer rests at the top. A toolbar that is shown keeps them."),
+                  WindowButtonsPlace.allCases.map { Option(value: $0.rawValue, title: $0.title) }, { $0.windowButtons.rawValue }) { $0.windowButtons = WindowButtonsPlace(rawValue: $1) ?? $0.windowButtons }
         case "revealToolbarAtOnce": .toggle(L10n.tr("Show the toolbar without waiting"), L10n.tr("The hidden toolbar slides in without a pause."), \.revealToolbarAtOnce)
         case "autoHideLittleWindowToolbar":
             .toggle(L10n.tr("Hide the Little Window toolbar until you need it"), L10n.tr("The toolbar slides in when the pointer reaches the top."), \.autoHideLittleWindowToolbar)
@@ -580,6 +630,8 @@ public enum DesktopSettings {
         case "warnBeforeQuitting": .toggle(L10n.tr("Warn before quitting"), L10n.tr("Ctrl+Q asks “Quit Cra?” first."), \.warnBeforeQuitting)
         case "autoPictureInPicture":
             .toggle(L10n.tr("Enable Picture in Picture when you leave a video tab"), "", \.autoPictureInPicture)
+        case "pictureInPictureTucksAway":
+            .toggle(L10n.tr("Tuck Picture in Picture away at the screen’s edge"), L10n.tr("Drag it past the left or right edge. Click the strip to bring it back."), \.pictureInPictureTucksAway)
         case "autoPictureInPictureOnSpaceSwitch": .toggle(L10n.tr("Also when you switch to another space"), "", \.autoPictureInPictureOnSpaceSwitch)
         case "newTabsAtTop": .toggle(L10n.tr("New tabs at the top"), L10n.tr("A new tab goes above your other tabs instead of below them."), \.newTabsAtTop)
         case "newFoldersAtTop": .toggle(L10n.tr("New folders at the top"), L10n.tr("New folders go above your pinned tabs."), \.newFoldersAtTop)

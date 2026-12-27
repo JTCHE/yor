@@ -21,7 +21,7 @@ export const cookies = {};
 /** The last headers each path was asked for with. */
 export const headers = {};
 /** A video, by ranges as a player asks for it. */
-function film(q, r, data) {
+function video(q, r, data) {
   const [, from, to] = /bytes=(\d+)-(\d*)/.exec(q.headers.range ?? "") ?? [];
   const start = Number(from ?? 0), end = to ? Number(to) : data.length - 1;
   r.writeHead(from ? 206 : 200, { "content-type": "video/mp4", "accept-ranges": "bytes", "content-length": end - start + 1, ...(from ? { "content-range": `bytes ${start}-${end}/${data.length}` } : {}) });
@@ -39,7 +39,7 @@ const server = createServer((q, r) => {
     opened.push(asked.at(-1));
     visits[asked.at(-1)] = q.headers.cookie ?? "";
   }
-  if (Buffer.isBuffer(page)) return film(q, r, page);
+  if (Buffer.isBuffer(page)) return video(q, r, page);
   if (page?.to) { r.writeHead(302, { location: page.to }); return r.end(); }
   if (page?.type) { r.writeHead(200, { "content-type": page.type }); return r.end(page.body); }
   r.writeHead(page ? 200 : 404, { "content-type": q.url.endsWith(".js") ? "text/javascript" : "text/html" });
@@ -126,6 +126,13 @@ export const real = (line) => new Promise((done, fail) => {
 /** Where in `box` (x, y, width, height on the screen) the picture is another than when `real("keep")` was said; undefined: nowhere. */
 export const changed = async (box) => { const at = await real(`changed ${box.map(Math.round).join(" ")}`); return at ? at.split(" ").map(Number) : undefined; };
 
+/** What the screen shows while `steps` run, picture by picture in <folder>/film/<name> [film.py]; only with FILM=1. */
+export async function filmed(name, box, steps) {
+  const camera = process.env.FILM && spawn("python3", [new URL("film.py", import.meta.url).pathname, `${out}/film/${name}`, ...box.map((n) => String(Math.round(n)))], { stdio: "inherit" });
+  if (camera) await sleep(250);
+  try { return await steps(); } finally { camera && camera.kill(); }
+}
+
 /** Another Cra beside it, on data of its own; `env`: more for it. Its interface, and how it ends. */
 export async function another(name, env = {}) {
   const port = PORT + 1, data = `${out}/${name}`;
@@ -147,6 +154,19 @@ export async function another(name, env = {}) {
     if (ended !== "0") throw new Error(`${name} didn't end well: ${ended}`);
     console.log(`ok: ${name} quits`);
   } };
+}
+
+/** One without a way in for the tests, as a person's own is: `args` are all it is given, and it is looked at from outside. */
+export function plain(env, ...args) {
+  const at = { said: "" };
+  const own = spawn(process.argv[2], ["--no-first-run", "--no-default-browser-check", ...(process.env.GPU ? [] : ["--disable-gpu"]), "--password-store=basic",
+    ...(process.env.CHROME_FLAGS ?? "").split(" ").filter(Boolean), ...args], { env: { CRA_PANELS: "0", ...process.env, CRA_DATA_DIR: "", ...env }, stdio: ["ignore", "inherit", "pipe"] });
+  own.stderr.on("data", (text) => { at.said += text; process.stderr.write(text); });
+  const gone = new Promise((done) => own.once("exit", (code, signal) => done(`${code ?? signal}`)));
+  process.once("exit", () => own.kill("SIGKILL"));
+  /** As the session's end has it. */
+  at.quit = async () => { own.kill("SIGTERM"); if ((await Promise.race([gone, sleep(TIMEOUT)])) === undefined) throw new Error("it doesn't end"); };
+  return at;
 }
 
 let browser;

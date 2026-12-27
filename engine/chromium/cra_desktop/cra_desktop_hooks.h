@@ -28,6 +28,7 @@ class CommandLine;
 namespace content {
 struct ContextMenuParams;
 struct GlobalRenderFrameHostId;
+struct Referrer;
 class NavigationThrottleRegistry;
 class WeakDocumentPtr;
 class WebContents;
@@ -47,6 +48,7 @@ namespace network::mojom {
 class URLLoaderFactory;
 }
 namespace ui {
+class OSExchangeData;
 class SimpleMenuModel;
 }
 namespace url {
@@ -111,12 +113,13 @@ inline bool (*g_split)(BrowserWindowInterface* browser, content::WebContents* fr
 inline void (*g_navigation_throttles)(content::NavigationThrottleRegistry& registry) = nullptr;
 
 // `source`'s page opens `url` elsewhere than in its own tab, `keeps_opener` for a script that holds on to it. True: Cra
-// opened it (a Peek, a Little Window, a split), and Chrome drops it.
+// opened it (a Peek, a Little Window, a split), and Chrome drops it. `initiator_origin` and `referrer`: the frame the link is
+// in and what its request says it came from, where Chrome still has them.
 inline bool (*g_link_open)(content::WebContents* source, const GURL& url, ui::mojom::WindowOpenDisposition disposition, bool user_gesture,
-                           bool keeps_opener) = nullptr;
+                           bool keeps_opener, const std::optional<url::Origin>& initiator_origin, const content::Referrer& referrer) = nullptr;
 
 // `source`'s page starts the download of `url` itself: an Alt-click does. True: Cra opened it instead.
-inline bool (*g_download_opens)(content::WebContents* source, const GURL& url) = nullptr;
+inline bool (*g_download_opens)(content::WebContents* source, const GURL& url, const std::optional<url::Origin>& initiator_origin) = nullptr;
 
 // Another program opened `url` with the browser, which runs. True: Cra opened it.
 inline bool (*g_outside_link)(const GURL& url) = nullptr;
@@ -240,6 +243,9 @@ inline constexpr int kMenuTranslateSelection = 56705;
 inline bool (*g_menu_comes_up)(content::WebContents* contents) = nullptr;
 inline void (*g_page_menu_built)(content::WebContents* contents, const content::ContextMenuParams& params, ui::SimpleMenuModel* model) = nullptr;
 inline bool (*g_page_menu_command)(content::WebContents* contents, const content::ContextMenuParams& params, int command) = nullptr;
+
+// Something is dragged over a page: a row of another of Yor's windows, or a link, is the interface's to take. Null: no longer.
+inline void (*g_page_dragged_over)(content::WebContents* page, const ui::OSExchangeData* data) = nullptr;
 
 }  // namespace cra_desktop
 

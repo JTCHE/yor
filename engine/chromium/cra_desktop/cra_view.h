@@ -179,7 +179,8 @@ class CraView : public views::WebView,
     bool header_above = false;
     gfx::Vector2d offset;
   };
-  const ExtensionLook& extension_look() const { return extension_look_; }
+  // Of the popup PopupAnchor was asked for last.
+  const ExtensionLook& popup_look() const { return popup_look_; }
 
   // The Peek over the page, "" for none, and its page's place in its card.
   const std::string& peek() const { return peek_; }
@@ -192,6 +193,8 @@ class CraView : public views::WebView,
   using Interface = base::RepeatingCallback<void(const std::string& function, const std::string& json)>;
   void SetInterface(Interface interface);
   void OnInterfaceMessage(const std::string& json);
+  // What is dragged over a page of its, for the interface to take it (drag_picture.h).
+  void TellDrag(const std::string& what);
 
   // What part of the window's frame `point`, in this view, is.
   FramePart PartAt(const gfx::Point& point) const;
@@ -254,6 +257,8 @@ class CraView : public views::WebView,
   void LoadProfile(const std::string& folder);
   // The strip that has the page, null for none.
   TabStripModel* StripOf(content::WebContents* contents);
+  // Puts every window's pages in the order of `ranks`, by tab, as extensions see them (tab_order.h).
+  static void OrderPages(const std::map<std::string, int>& ranks);
   bool IsBlank(content::WebContents* contents) const;
   // Whether pages of the profile in `folder` are this window's own.
   bool IsOwn(const std::string& folder) const;
@@ -311,8 +316,8 @@ class CraView : public views::WebView,
   std::unique_ptr<tabs::TabModel> Give(const std::string& id);
   void Take(std::unique_ptr<tabs::TabModel> tab, const std::string& id);
   bool PageIsNew(const Page& page) const;
-  // `clicked`: the click that opened it counts as one in it.
-  content::WebContents* AddPage(TabStripModel& model, const std::string& url, bool show, bool clicked = false, const std::pair<std::string, int>* state = nullptr);
+  // A link waiting for its load gives it what the link's own new tab would have (opened_link.h).
+  content::WebContents* AddPage(TabStripModel& model, const std::string& url, bool show, const std::pair<std::string, int>* state = nullptr);
   // The page of the shell's tab `id`, muted if the tab is; null while its profile loads.
   content::WebContents* AddTab(const Tabs& tabs, const std::string& id, bool empty = false);
   Page* PageFor(const std::string& id);
@@ -324,6 +329,10 @@ class CraView : public views::WebView,
   void SetOverlay(bool on);
   // In front of the page, which keeps the keyboard, and the pointer but over `parts` (a toast); none: as SetOverlay.
   void SetNotice(std::vector<gfx::Rect> parts);
+  // The interface draws what is dragged itself, over this window.
+  void Carry(bool on);
+  // Out of Yor, with the card it is on for its picture.
+  void DragFileFrom(const base::FilePath& file);
   // Puts this view in front of the page or behind it, as the two above need.
   void Stack();
   // Takes the pictures of the pages on screen.
@@ -355,7 +364,7 @@ class CraView : public views::WebView,
   gfx::Rect sites_;
   // A pinned extension's own button, from its press to the popup it opens.
   gfx::Rect pressed_;
-  ExtensionLook extension_look_;
+  ExtensionLook extension_look_, popup_look_;
   bool key_waits_ = false;
   SidePanels side_panels_{*this};
   raw_ptr<views::View> popup_anchor_ = nullptr;
@@ -404,6 +413,8 @@ class CraView : public views::WebView,
   std::vector<gfx::Rect> controls_;
   bool drags_over_ = false;  // under what is over the page too
   std::unique_ptr<WindowButtons> buttons_;
+  // The desktop's look for them, on Linux.
+  base::CallbackListSubscription system_buttons_;
   std::unique_ptr<Covered> covered_;
   std::string told_window_;
   // A Little Window's way in: its sizes, until it is made.
@@ -426,8 +437,6 @@ class CraView : public views::WebView,
   std::map<std::string, std::string> peek_tabs_;
   // The back and forward list a Peek brought back opens with, and its place in it (page_state.h), until its page is made.
   std::map<std::string, std::pair<std::string, int>> peek_states_;
-  // A click its page takes for its own (its videos may start).
-  GURL peek_click_;
   // The one closing: what its picture and its script are waited for, and what they gave.
   std::string leaving_;
   int leaving_waits_ = 0;
@@ -437,6 +446,8 @@ class CraView : public views::WebView,
   gfx::Vector2dF page_scale_{1, 1};
   base::ScopedObservation<MediaStreamCaptureIndicator, MediaStreamCaptureIndicator::Observer> captures_{this};
   std::vector<gfx::Rect> notice_;
+  gfx::Rect drag_from_;
+  int drag_from_corner_ = 0;
   InterfaceReturns returns_;
   // The strip is being changed to match the shell.
   bool showing_ = false;

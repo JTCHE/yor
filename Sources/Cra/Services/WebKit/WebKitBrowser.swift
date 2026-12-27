@@ -51,6 +51,9 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
     var serviceName = ""
     /// WebKit took the page to its own fullscreen window (Chromium's fullscreen is Cra's window).
     private(set) var isContentFullscreen = false
+    /// A page went on its way into WebKit's own full screen or out of it.
+    static let fullscreenChanged = Notification.Name("CraWebKitFullscreenChanged")
+    var fullscreen: WebKitFullscreenClose.State { webView.map(Self.fullscreenState) ?? .out }
     /// WebKit's own full-screen window while the page is in it: the web view's window once it isn't the tab's (#1651).
     var ownFullscreenWindow: NSWindow? {
         guard let w = webView?.window, w !== containerView.window else { return nil }
@@ -373,6 +376,7 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
                 MainActor.assumeIsolated {
                     self?.isContentFullscreen = web.fullscreenState != .notInFullscreen
                     self?.updateFullscreenBar(web)
+                    NotificationCenter.default.post(name: Self.fullscreenChanged, object: self)
                 }
             },
         ]
@@ -698,19 +702,19 @@ final class WebKitBrowser: CraBrowser, WKNavigationDelegate, WKUIDelegate, WKDow
 
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo,
                  completionHandler: @escaping @MainActor () -> Void) {
-        runAlert(message, frame: frame, buttons: ["OK"]) { _ in completionHandler() }
+        runAlert(message, frame: frame, buttons: [L10n.tr("OK")]) { _ in completionHandler() }
     }
 
     func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo,
                  completionHandler: @escaping @MainActor (Bool) -> Void) {
-        runAlert(message, frame: frame, buttons: ["OK", "Cancel"]) { completionHandler($0 == .alertFirstButtonReturn) }
+        runAlert(message, frame: frame, buttons: [L10n.tr("OK"), L10n.tr("Cancel")]) { completionHandler($0 == .alertFirstButtonReturn) }
     }
 
     func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?,
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping @MainActor (String?) -> Void) {
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
         field.stringValue = defaultText ?? ""
-        runAlert(prompt, frame: frame, buttons: ["OK", "Cancel"], accessory: field) {
+        runAlert(prompt, frame: frame, buttons: [L10n.tr("OK"), L10n.tr("Cancel")], accessory: field) {
             completionHandler($0 == .alertFirstButtonReturn ? field.stringValue : nil)
         }
     }
@@ -1695,6 +1699,9 @@ final class CraWebView: WKWebView {
     weak var owner: WebKitBrowser?
     /// The ⌘-key WebKit is offering the page; WebKit sends it again if the page leaves it alone.
     private weak var offered: NSEvent?
+    /// The presses the page has: WebKit sends one it left alone through the app again, the same event, and several can
+    /// be on their way when someone types fast. One the page used goes with its event.
+    private let withPage = NSHashTable<NSEvent>(options: [.weakMemory, .objectPointerPersonality])
 
     override func becomeFirstResponder() -> Bool {
         let ok = super.becomeFirstResponder()
@@ -1708,8 +1715,21 @@ final class CraWebView: WKWebView {
     }
 
     override func keyDown(with event: NSEvent) {
+        if withPage.contains(event) {
+            withPage.remove(event)
+            return pageLeft(event)
+        }
+        withPage.add(event)
         owner?.releaseMediaSuspension()
         super.keyDown(with: event)
+    }
+
+    /// A press the page left alone ends here, as a Chromium page's does, rather than at the window, where macOS plays
+    /// its alert sound (#2809).
+    private func pageLeft(_ event: NSEvent) {
+        guard let owner, ReturnedPageKey.next(keyCode: event.keyCode, pageFullscreen: fullscreenState != .notInFullscreen) == .cra
+        else { return super.keyDown(with: event) }
+        _ = owner.delegate?.browser(owner, handleUnhandledKeyEvent: event)
     }
 
     /// Chrome's order: Cra's reserved shortcuts before the page sees the key, the page next,
@@ -1728,7 +1748,10 @@ final class CraWebView: WKWebView {
         }
         if owner.delegate?.browser(owner, handleKeyEvent: event) == true { return true }
         offered = event
-        return super.performKeyEquivalent(with: event)
+        guard super.performKeyEquivalent(with: event) else { return false }
+        // The page has it from here: if it comes back and no shortcut takes it, AppKit makes a plain press of it.
+        withPage.add(event)
+        return true
     }
 
     /// "Open Link in New Window" opens a tab in Cra, and the page's own menu is Arc's (#2209).

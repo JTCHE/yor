@@ -48,11 +48,14 @@ struct DesktopReaderTests {
         let sheet = DesktopReader.sheet()
         #expect(sheet.contains(".page { margin: 0; padding: 56px 22px 120px; font-size: var(--size); line-height: 1.62;"))
         #expect(!sheet.contains(":root") && !sheet.contains("body {"))
-        #expect(sheet.contains("main { max-width: var(--width); margin: 0 auto; }"))
+        #expect(sheet.contains("main { max-width: var(--width); margin: 0 auto; overflow-wrap: break-word; }"))
         #expect(ReaderArticle(title: "", html: "", text: "").page(top: 56).contains("body { margin: 0; padding: 56px 22px 120px;"))
         let script = DesktopReader.openScript(ReaderSettings(font: .sans, size: 23, width: .wide, theme: .sepia))
         #expect(script.contains("--size: 23px; --width: 840px; --ground: #f5ecd9") && script.contains(ReaderArticle.script))
-        #expect(DesktopReader.restyleScript(ReaderSettings()).contains(":host { --font: ui-serif, \\\"New York\\\""))
+        // The passage read stays in place (upstream's 23d9b22b4): the one 32 from the top, found inside the shadow.
+        let restyle = DesktopReader.restyleScript(ReaderSettings())
+        #expect(restyle.contains("caretPositionFromPoint(innerWidth / 2, 32, { shadowRoots: [root] })") && restyle.contains("host.scrollTop +="))
+        #expect(restyle.contains(":host { --font: ui-serif, \\\"New York\\\""))
     }
 
     @Test("The Aa menu shows the settings, and a pick changes one")

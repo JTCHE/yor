@@ -118,6 +118,52 @@ class RebrandStrings(unittest.TestCase):
             if path.is_file():
                 self.assertNotRegex(path.read_text(), r"\bCra\b")
 
+    def test_the_warning_pages_say_yor_on_windows_and_linux(self):
+        grdp, xtb = "components/security_interstitials_strings.grdp", self.work / "components/strings/components_strings_da.xtb"
+        alone = self.work / "alone.grd"
+        alone.write_text('<part file="components/security_interstitials_strings.grdp" />')
+        ids = dict(fake_ids(alone))
+        elsewhere = '<translation id="7">Hent Chrome-udvidelser</translation>'
+        xtb.write_text("".join(f'<translation id="{ids[n]}">{t}</translation>\n' for n, t in (
+            ("IDS_PHISHING", "Chrome anbefaler, at du gaar tilbage."), ("IDS_HEADING", "Farligt website"),
+            ("IDS_HELP", "Besoeg Chrome Hjaelp"), ("IDS_CROS", "ChromeOS er opdateret."))) + elsewhere)
+        files = {p for p in self.work.rglob("*")}
+        rb.warnings(self.work, fake_ids)
+        self.assertEqual({p for p in self.work.rglob("*")}, files)
+        said, now = english(alone), dict(fake_ids(alone))
+        self.assertEqual(said["IDS_PHISHING"], "Attackers might trick you. Yor strongly recommends going back to safety.")
+        self.assertIn("Chrome help center", said["IDS_HELP"])  # it is Google's page
+        self.assertEqual(said["IDS_CROS"], "ChromeOS is up to date.")
+        self.assertIn('desc="What Chrome says of a phishing page."', (self.work / grdp).read_text())
+        da = self.xtb("components/strings/components_strings_da.xtb")
+        self.assertEqual(da[now["IDS_PHISHING"]], "Yor anbefaler, at du gaar tilbage.")
+        self.assertEqual(da[now["IDS_HEADING"]], "Farligt website")
+        self.assertEqual(da[now["IDS_HELP"]], "Besoeg Chrome Hjaelp")
+        self.assertEqual(da["7"], "Hent Chrome-udvidelser")  # another part's
+
+    def test_the_bubbles_say_yor_on_windows_and_linux(self):
+        for grd, parts in rb.OTHERS.items():
+            whole = self.work / grd
+            whole.write_text('<file path="strings/of_da.xtb" lang="da" />\n<part file="other.grdp" />\n'
+                             + "".join(f'<part file="{pathlib.PurePosixPath(p).name}" />\n' for p in parts))
+            (whole.parent / "other.grdp").write_text('<grit-part><message name="IDS_OTHER">Chromium</message></grit-part>')
+            for i, part in enumerate(parts):
+                (self.work / part).write_text(f'<grit-part><message name="IDS_{i}" desc="Chromium\'s">Relaunch Chromium {i}</message></grit-part>')
+            before = dict(fake_ids(whole))
+            xtb = whole.parent / "strings/of_da.xtb"
+            xtb.parent.mkdir(exist_ok=True)
+            xtb.write_text(f'<translation id="{before["IDS_0"]}">Genstart Chromium</translation>\n<translation id="7">Chromium</translation>\n')
+        listed = rb.part_files(lambda p: (self.work / p).read_text())
+        self.assertEqual(len(listed), len(set(listed)))
+        self.assertTrue({"components/security_interstitials_strings.grdp", "components/password_manager_strings.grdp", "chrome/app/generated_resources.grd",
+                         "chrome/app/password_manager_ui_strings.grdp", "chrome/app/strings/of_da.xtb"} <= set(listed))
+        rb.others(self.work, fake_ids)
+        for grd, parts in rb.OTHERS.items():
+            whole = self.work / grd
+            self.assertEqual([english(whole)[f"IDS_{i}"] for i in range(len(parts))], [f"Relaunch Yor {i}" for i in range(len(parts))])
+            self.assertEqual(rb.TRANSLATION.findall((whole.parent / "strings/of_da.xtb").read_text())[0][1:4:2], (dict(fake_ids(whole))["IDS_0"], "Genstart Yor"))
+            self.assertIn('<translation id="7">Chromium</translation>', (whole.parent / "strings/of_da.xtb").read_text())  # another part's
+
     def test_lists_the_part_and_translations_of_each_grd(self):
         read = lambda p: (FIXTURES / p).read_text()  # noqa: E731
         self.assertEqual(rb.files(read), [

@@ -1,13 +1,17 @@
 <script lang="ts">
   import type { Attachment } from "svelte/attachments";
+  import type { TransitionConfig } from "svelte/transition";
   import type { Command, PanesState, PaneState, Place, ShellState } from "./host";
   import type { MenuItem } from "./menus";
+  import { quadOut } from "svelte/easing";
   import { moves } from "./motion";
   import DeveloperBar from "./DeveloperBar.svelte";
+  import { captionsWidth } from "./captions.svelte";
   import Hang from "./Hang.svelte";
   import Easel from "./Easel.svelte";
   import PaneBar from "./PaneBar.svelte";
-  import { drag } from "./TabRow.svelte";
+  import { drag } from "./drag.svelte";
+  import DragCard from "./DragCard.svelte";
   import Elsewhere from "./Elsewhere.svelte";
   import { barHeight } from "./toolbar";
 
@@ -33,6 +37,12 @@
     return () => clearTimeout(over);
   });
 
+  /** [ShellView.setDropPreview] The room a dragged tab opens fades as the panes take it back; a pane that lands stands there at once. */
+  const count = $derived(panes.panes.length);
+  let before = 0;
+  $effect(() => { before = count; });
+  const shuts = (_: Element): TransitionConfig => ({ duration: moves() && count <= before ? 200 : 0, css: (t) => `opacity: ${t}` });
+
   let held = $state<number>();
   /** [SplitPaneLayout.handleHitOutset] It takes the pointer over the pages' edges too. */
   const grabbed = ({ frame: f, sideways }: PanesState["dividers"][number], by = panes.grab ?? 0): Place =>
@@ -46,39 +56,41 @@
     node.onpointerup = node.onpointercancel = () => { node.onpointermove = node.onpointerup = node.onpointercancel = null; held = undefined; send({ do: "divider", title: "end" }); };
   }
 
-  // A pane is dragged by its bar onto another, which it trades places with.
+  // [PaneMoveDrag] A pane is dragged by its bar: the dark card follows the pointer, and the split shows as it would be with the pane
+  // let go there. Esc, or away from the panes, puts it back.
   let carried = $state<{ pane: PaneState; x: number; y: number }>();
   let root = $state<HTMLElement>();
   function carry(event: PointerEvent, pane: PaneState) {
     if (event.button !== 0) return;
     if (!pane.focused) send({ do: "paneAct", id: pane.id, title: "focus" });
     if (!several) return;
-    const node = event.currentTarget as HTMLElement, { clientX: x0, clientY: y0, pointerId } = event;
-    const move = (e: PointerEvent) => {
-      if (!carried && Math.hypot(e.clientX - x0, e.clientY - y0) < 3) return;
-      if (!carried) node.setPointerCapture(pointerId);
-      carried = { pane, x: e.clientX, y: e.clientY };
-    };
-    const up = (e: PointerEvent) => {
-      node.removeEventListener("pointermove", move);
-      node.removeEventListener("pointerup", up);
-      node.removeEventListener("pointercancel", up);
-      const box = root?.getBoundingClientRect();
-      if (carried && box && e.type === "pointerup") send({ do: "paneMove", id: pane.id, x: e.clientX - box.x, y: e.clientY - box.y });
+    const node = event.currentTarget as HTMLElement, { clientX: x0, clientY: y0, pointerId } = event, going = new AbortController(), { signal } = going;
+    const box = root!.getBoundingClientRect(), tell = (title: "lift" | "drag", x: number, y: number) => send({ do: "paneMove", id: pane.id, title, x: Math.round(x - box.x), y: Math.round(y - box.y) });
+    const over = (title: "drop" | "cancel") => {
+      going.abort();
+      if (carried) send({ do: "paneMove", id: pane.id, title });
       carried = undefined;
     };
-    node.addEventListener("pointermove", move);
-    node.addEventListener("pointerup", up);
-    node.addEventListener("pointercancel", up);
+    node.addEventListener("pointermove", (e) => {
+      if (!carried && Math.hypot(e.clientX - x0, e.clientY - y0) < 3) return;
+      if (!carried) { node.setPointerCapture?.(pointerId); tell("lift", x0, y0); }
+      carried = { pane, x: e.clientX, y: e.clientY };
+      tell("drag", e.clientX, e.clientY);
+    }, { signal });
+    node.addEventListener("pointerup", () => over("drop"), { signal });
+    node.addEventListener("pointercancel", () => over("cancel"), { signal });
+    addEventListener("keydown", (e) => { if (carried && e.key === "Escape") { e.preventDefault(); e.stopPropagation(); over("cancel"); } }, { signal, capture: true });
   }
+  /** [SplitPaneLayout.paneCardDuration] */
+  const lands = (_: Element, { from }: { from: number }): TransitionConfig => ({ duration: moves() ? 140 : 0, easing: quadOut, css: (t) => `scale: ${from + (1 - from) * t}; opacity: ${t}` });
 </script>
 
 <div class={["panes", { sliding: curve }]} style:--slide={curve} bind:this={root}>
   {#if panes.glow}{#each panes.panes as p (p.id)}{#if p.focused}<div class="glow" style={at(p.frame)}></div>{/if}{/each}{/if}
   {#each panes.panes as p (p.id)}
-    <section class={["pane", { empty: p.empty && !p.easel }]} data-pane={p.id} aria-current={p.focused || undefined} aria-label={p.title} style={at(p.frame)}>
+    <section class={["pane", { empty: p.empty && !p.easel, lifted: p.lifted }]} data-pane={p.id} aria-current={p.focused || undefined} aria-label={p.title} style={at(p.frame)}>
       {#if p.bar && p.floats}<Hang bar={shell.peek ? undefined : shell.floatBar} height={32} corner="var(--contentCornerRadius) var(--contentCornerRadius) 0 0" {cover} {send}><PaneBar pane={p} {shell} width={p.frame.width} several={false} {icons} {send} {open} /></Hang>
-      {:else if p.bar}<div role="presentation" data-drag={(drags && !several) || undefined} onpointerdown={(e) => carry(e, p)}>{#if p.bar.developer}<DeveloperBar pane={p} {shell} room={p.id !== corner ? 0 : several && !shell.sidebar ? 206 : 174} past={p.id === corner ? past : 0} width={p.frame.width} {several} {icons} {send} {open} />{:else}<PaneBar pane={p} {shell} room={p.id !== corner ? 0 : several && !shell.sidebar ? 206 : 174} past={p.id === corner ? past : 0} lead={p.id !== corner && shell.look?.right && p.frame.x < 1 ? past : 0} width={p.frame.width} {several} {icons} {send} {open} />{/if}</div>{/if}
+      {:else if p.bar}<div role="presentation" data-drag={(drags && !several) || undefined} onpointerdown={(e) => carry(e, p)}>{#if p.bar.developer}<DeveloperBar pane={p} {shell} room={p.id !== corner ? 0 : several && !shell.sidebar ? captionsWidth() + 68 : captionsWidth() + 36} past={p.id === corner ? past : 0} width={p.frame.width} {several} {icons} {send} {open} />{:else}<PaneBar pane={p} {shell} room={p.id !== corner ? 0 : several && !shell.sidebar ? captionsWidth() + 68 : captionsWidth() + 36} past={p.id === corner ? past : 0} lead={p.id !== corner && shell.look?.right && p.frame.x < 1 ? past : 0} width={p.frame.width} {several} {icons} {send} {open} />{/if}</div>{/if}
       {const easel = $derived(p.easel ? shell.easels?.find((e) => e.page === p.id) : undefined)}
       {#if easel}<div class="away" style:top="{p.floats ? 0 : barHeight(p.bar)}px">{#key easel.board.id}<Easel {easel} {send} {open} />{/key}</div>{/if}
       {#if away(p.id)}<div class="away" style:top="{p.floats ? 0 : barHeight(p.bar)}px"><Elsewhere {window} id={p.id} {send} /></div>{/if}
@@ -90,18 +102,21 @@
     <div class={["divider", { sideways: d.sideways, held: held === n }]} role="separator" aria-orientation={d.sideways ? "vertical" : "horizontal"} style={at(grabbed(d))} {@attach cover(d.frame.x, d.frame.y, d.frame.width, d.frame.height)}
       style:--rest={panes.pill} style:--over={panes.pillHover} onpointerdown={(e) => divide(e, n, d.sideways)} ondblclick={() => send({ do: "divider", title: "even", n })}><i></i></div>
   {/each}
-  {#if panes.region}<div class="region" style={at(panes.region.frame)}>{#if panes.region.label}<span>{panes.region.label}</span>{/if}</div>{/if}
+  {#if panes.region}<div class={["region", { sideways: panes.region.sideways, stands: carried }]} style={at(panes.region.frame)} style:--midX="{panes.region.frame.x + panes.region.frame.width / 2}px" style:--midY="{panes.region.frame.y + panes.region.frame.height / 2}px" out:shuts>{#if panes.region.label}<span>{panes.region.label}</span>{/if}</div>{/if}
 </div>
-{#if drag.tab || carried}<div class="over" {@attach cover()}></div>{/if}
-{#if carried}<div class="card" style:left="{carried.x}px" style:top="{carried.y}px">{carried.pane.title}</div>{/if}
+{#if drag.id || drag.returns || carried}<div class="over" {@attach cover()}></div>{/if}
+{#if carried}<div class="card" style:left="{carried.x}px" style:top="{carried.y}px" in:lands={{ from: 1.25 }} out:lands={{ from: 0.9 }}><DragCard title={carried.pane.title} url={carried.pane.url} /></div>{/if}
 
 <style>
   .panes { position: absolute; inset: 0; }
   .panes > div, .pane { position: absolute; }
-  .sliding > * { transition: left 0.2s var(--slide), top 0.2s var(--slide), width 0.2s var(--slide), height 0.2s var(--slide); }
+  .sliding > * { transition: left 0.2s var(--slide), top 0.2s var(--slide), width 0.2s var(--slide), height 0.2s var(--slide), opacity 0.12s; }
   /* 26 % black, a Gaussian of sigma 3.6, 0.8 low. */
   .pane { border-radius: var(--contentCornerRadius); box-shadow: 0 0.8px 7.2px rgb(0 0 0 / 0.26); }
-  .pane.empty { background: var(--emptyCard); box-shadow: none; }
+  .pane.empty { background: var(--emptyCard); }
+  /* Its place is the room; it is back 0.12 s after it is let go. */
+  .pane { transition: opacity 0.12s; }
+  .pane.lifted { opacity: 0; transition: none; }
   .away { position: absolute; inset: 0; border-radius: var(--contentCornerRadius); }
   .glow { border-radius: var(--contentCornerRadius); box-shadow: 0 0 13px rgb(255 255 255 / 0.46); }
   .ring { position: absolute; inset: 0; border: 2px solid; border-radius: var(--contentCornerRadius); pointer-events: none; }
@@ -111,7 +126,16 @@
   .divider.sideways i { width: 2px; height: 24px; }
   .divider:hover i, .divider.held i { opacity: var(--over); }
   .region { display: grid; place-items: center; border: 1px solid light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.1)); border-radius: var(--contentCornerRadius); background: light-dark(rgb(0 0 0 / 0.03), rgb(255 255 255 / 0.04)); overflow: hidden; }
+  /* It grows from a sliver at its middle, and goes to its next place, in SplitPaneLayout's dropSlotDuration. */
+  @media (prefers-reduced-motion: no-preference) {
+    .panes > .region { transition: left 0.2s, top 0.2s, width 0.2s, height 0.2s, opacity 0.2s; transition-timing-function: cubic-bezier(0, 0, 0.58, 1); }
+    @starting-style {
+      .region:not(.stands) { opacity: 0; }
+      .region:not(.sideways, .stands) { top: var(--midY) !important; height: 0 !important; }
+      .region.sideways:not(.stands) { left: var(--midX) !important; width: 0 !important; }
+    }
+  }
   .region span { max-width: calc(100% - 16px); padding: 6px 12px; border-radius: 999px; font-size: 13px; line-height: 16px; font-weight: 500; color: light-dark(#000, #fff); background: light-dark(rgb(255 255 255 / 0.92), rgb(56 56 56 / 0.92)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .over { position: absolute; inset: 0; pointer-events: none; }
-  .card { position: fixed; z-index: 7; display: grid; place-items: center; width: 216px; height: 238px; padding: 16px; translate: -50% -50%; border-radius: 22px; color: #fff; background: rgb(0 0 0 / 0.9); font-size: 13px; font-weight: 500; text-align: center; overflow: hidden; pointer-events: none; }
+  .card { position: fixed; z-index: 7; translate: -50% -50%; pointer-events: none; }
 </style>

@@ -155,7 +155,7 @@ void PinnedInToday() {
   Expect(Send("{\"do\":\"focusSpace\"" + Of(home) + "}"), "home again");
 }
 
-// Past searches of a site under the one typed (#2478).
+// The searches made on a site before: those that begin with what is typed are above it, the first completing it (#2478).
 void PastSearches() {
   const auto search = [](const std::string& words) {
     orders.clear();
@@ -168,16 +168,17 @@ void PastSearches() {
     const size_t at = orders.rfind("\"do\":\"searchHistory\",\"id\":\"");
     return at == std::string::npos ? std::string() : orders.substr(at + 27, 36);
   };
-  Expect(search("cat").empty(), "off, the engine isn't asked");
-  Send(R"({"do":"barClose"})");
-  Expect(Send(Setting("siteSearchHistory", "on")), "on");
   const std::string asked = search("cat");
-  Expect(!asked.empty(), "it is");
+  Expect(!asked.empty(), "the engine is asked, without a setting to find");
   Expect(Send("{\"do\":\"historyFound\"" + Of(asked) + R"(,"rows":[{"url":"https://www.youtube.com/results?search_query=cats+playing","title":"cats playing - YouTube","visitCount":1,"typedCount":0,"lastVisit":1790000000.5}]})"), "and answers");
   Settle();
-  Expect(Has("\"title\":\"cats playing\"") && Has("\"id\":\"past:cats playing\"") && Has("\"symbol\":\"clock\""), "the search made before is a row, with a clock");
+  const size_t past = state.find("\"id\":\"past:cats playing\""), typed = state.find("\"id\":\"typed\"");
+  Expect(past != std::string::npos && past < typed, "the search made before is above what is typed");
+  Expect(Has("\"completion\":\"cats playing\"") && Has("\"selected\":0"), "and completes it");
   Send(R"({"do":"barClose"})");
-  Send(Setting("siteSearchHistory", "off"));
+  Expect(Send(Setting("siteSearchHistory", "off")) && search("cat").empty(), "off, the engine isn't asked");
+  Send(R"({"do":"barClose"})");
+  Send(Setting("siteSearchHistory", "on"));
 }
 
 // Settings ▸ Profiles says which of its spaces search with another engine (#2481).
@@ -190,6 +191,21 @@ void SpaceSearches() {
   Expect(Send(R"({"do":"spaceEngine","title":"duckduckgo.com")" + Of(Space()) + "}") && Has("searches with DuckDuckGo"), "one on its own");
   Expect(Send(Setting("spaceEngine:" + Space(), "")) && !Has("searches with"), "Reset gives it the profile's");
   Expect(!Send(Setting("spaceEngine:nowhere", "")) && Send(R"({"do":"closeSettings"})"), "no other");
+
+  // Arc's sites go into the profile's list once, and that list decides from then on (SiteSearchSeed, #2563).
+  const auto told = [&](const std::string& sites) { return Send(R"({"do":"searchEngines","profile":"Profile Seeded","on":false,"back":true,"title":"google.com","engines":[)" + engine("Google", "google.com", 1) + sites + "]}"); };
+  orders.clear();
+  Expect(told("") && Ordered("seedSiteSearches") && Ordered("Profile Seeded") && Ordered("youtube.com") && Ordered("github.com"), "the engine is given Arc's sites");
+  orders.clear();
+  Expect(told("," + engine("Wiki", "w", 0)) && !Ordered("seedSiteSearches"), "once");
+  const auto scoped = [](const std::string& typed) {
+    const bool takes = Perform("newTab") && Send("{\"do\":\"barQuery\",\"title\":\"" + typed + "\",\"on\":true}") && Send(R"({"do":"barTab"})") && Has("\"scope\":\"");
+    Send(R"({"do":"barClose"})");
+    return takes;
+  };
+  Expect(scoped("gith") && scoped("yout"), "Arc's list stands in until they are there");
+  Expect(Send(R"({"do":"searchEngines","on":false,"back":true,"title":"google.com","engines":[)" + engine("Google", "google.com", 1) + "," + engine("YouTube", "youtube.com", 0) + "]}"), "one is, the others were removed");
+  Expect(scoped("yout") && !scoped("gith"), "and only it takes Tab");
 }
 
 // A pinned tab's own keys show it from any space, and are nobody else's.

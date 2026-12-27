@@ -20,6 +20,10 @@ extension Shell {
 
     var floatsKind: DesktopFloatingBar.Kind? { DesktopFloatingBar.kind(store.settings, barShown) }
     var hidesTitle: Bool { DesktopFloatingBar.hidesTitle(store.settings, barShown) }
+    /// The first launch has the whole window, without its sidebar.
+    var buttonsInSidebar: Bool {
+        DesktopWindowButtons.areInSidebar(store.settings, titled: barShown.titled, hasSidebar: little == nil && panel == nil && !(showsSheets && importFlow?.onboarding != nil))
+    }
     /// The page's own, under a Peek as well: it has not moved.
     var floatsWindowBar: Bool {
         var shown = barShown

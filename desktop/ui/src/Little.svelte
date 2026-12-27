@@ -6,16 +6,18 @@
   import type { Attachment } from "svelte/attachments";
   import Badge from "./DownloadBadge.svelte";
   import Easel from "./Easel.svelte";
-  import type { Command, EaselState, LittleState, ShellState } from "./host";
+  import type { Command, EaselState, LittleState, ShellState, Space } from "./host";
   import Hang from "./Hang.svelte";
   import Icon from "./Icon.svelte";
   import SpaceIcon from "./SpaceIcon.svelte";
   import Lights from "./Lights.svelte";
+  import LockedSpace from "./LockedSpace.svelte";
+  import { captionsWidth } from "./captions.svelte";
   import look from "./little.json";
   import type { MenuItem } from "./menus";
 
-  let { little, easel, caption, back, bar, line = 0, float, page = $bindable(), cover, send, open }: {
-    little: LittleState; /** In place of a page. */ easel?: EaselState; /** Windows' buttons, at the right, not the Mac's circles. */ caption: boolean; back: boolean; /** The command bar is up. */ bar: boolean; /** The room of a line over the page (Agents.svelte). */ line?: number; /** Its strip's, when it hides until it is needed. */ float?: ShellState["floatBar"]; page?: HTMLElement;
+  let { little, easel, locked, caption, back, bar, line = 0, float, page = $bindable(), cover, send, open }: {
+    little: LittleState; /** In place of a page. */ easel?: EaselState; /** The space it came from, while that is locked: where the desktop couldn't hide the window. */ locked?: Space; /** Windows' buttons, at the right, not the Mac's circles. */ caption: boolean; back: boolean; /** The command bar is up. */ bar: boolean; /** The room of a line over the page (Agents.svelte). */ line?: number; /** Its strip's, when it hides until it is needed. */ float?: ShellState["floatBar"]; page?: HTMLElement;
     cover: (...moves: unknown[]) => Attachment<HTMLElement>; send: (c: Command) => void; open: (items: MenuItem[], x: number, y: number) => void;
   } = $props();
   const act = (title: string, url?: string) => send({ do: "little", title, ...(url ? { url } : {}) });
@@ -24,7 +26,7 @@
   /** Without the circles the strip starts as far in as it ends. */
   const shift = $derived(caption ? look.back - look.right : 0);
   const pillLeft = $derived(back ? look.pillLeftBack - shift : caption ? look.right : look.pillLeft);
-  const right = $derived(caption ? 138 : 0);
+  const right = $derived(caption ? captionsWidth() : 0);
 
   /** Arc's tip under a control, after 0.4 s. */
   let tip = $state<{ text: string; keys?: string; x: number; end?: boolean }>();
@@ -112,7 +114,7 @@
     </header>
   {/snippet}
   {#if !little.card && !little.floats}{@render strip()}{/if}
-  <main class={{ whole: little.floats }} style:margin-top={line ? `${line}px` : undefined} bind:this={page}>{#if little.floats}<Hang bar={float} height={look.bar} {cover} {send}>{@render strip()}</Hang>{/if}{#if easel}<Easel {easel} over {send} {open} />{/if}</main>
+  <main class={{ whole: little.floats }} style:margin-top={line ? `${line}px` : undefined} bind:this={page}>{#if little.floats}<Hang bar={float} height={look.bar} {cover} {send}>{@render strip()}</Hang>{/if}{#if easel}<Easel {easel} over {send} {open} />{/if}{#if locked}<LockedSpace space={locked} page {send} />{/if}</main>
 
   {#if tip}<div class={["tip", { end: tip.end }]} role="tooltip" style:left={tip.end ? undefined : `${tip.x}px`} style:right={tip.end ? `${look.right + right}px` : undefined} {@attach cover(tip)}>{tip.text}{#if tip.keys}<span>{#each tip.keys.split("+") as key}<kbd>{key}</kbd>{/each}</span>{/if}</div>{/if}
 
@@ -161,6 +163,7 @@
   .little { position: absolute; inset: 0; display: flex; flex-direction: column; }
   /* [LittlePalette] Behind a bar that shrank to its rows. */
   .card { background: linear-gradient(135deg, #0d0b1b, #1c0a20); }
+  .card.light { background: linear-gradient(135deg, var(--left), var(--right)); }
   header { position: relative; flex: none; display: flex; gap: 10px; padding: 8px 7px 8px 0; background: linear-gradient(90deg, var(--left), var(--right)); }
   .lights { position: absolute; left: 0; top: 0; height: 46px; display: flex; align-items: center; }
   .icon { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; color: var(--icon); }

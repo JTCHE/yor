@@ -9,7 +9,7 @@ CHROMIUM_TAG="${CHROMIUM_TAG:-159.0.8154.113}"
 cd "$REPO"
 id() {
   local sum
-  sum="$(git ls-files -z engine/chromium/cra_desktop engine/chromium/apply-desktop.py engine/chromium/boost_tint.py engine/chromium/glass_edits.py engine/chromium/mac_patches.py engine/chromium/page_edits.py engine/chromium/webext_edits.py engine/chromium/yor_name.py engine/chromium/rebrand_strings.py engine/chromium/hooks/yor_data_folder.h engine/chromium/hooks/cra_engine_hooks.h $(python3 -I engine/chromium/mac_patches.py) engine/chromium/windows_icon.py Sources/CraEngine/CraContentBlocker.h Sources/CraEngine/CraSafeBrowsingUpdate.h engine/chromium/branding desktop/include | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum)"
+  sum="$(git ls-files -z engine/chromium/cra_desktop engine/chromium/apply-desktop.py engine/chromium/boost_tint.py engine/chromium/drag_edits.py engine/chromium/glass_edits.py engine/chromium/mac_patches.py engine/chromium/page_edits.py engine/chromium/webext_edits.py engine/chromium/yor_name.py engine/chromium/rebrand_strings.py engine/chromium/safe_browsing_edits.py engine/chromium/hooks/yor_data_folder.h engine/chromium/hooks/cra_engine_hooks.h $(python3 -I engine/chromium/mac_patches.py) engine/chromium/windows_icon.py Sources/CraEngine/CraContentBlocker.h Sources/CraEngine/CraSafeBrowsingUpdate.h engine/chromium/branding desktop/brand/yor-mark-mono.svg desktop/include | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum)"
   echo "$CHROMIUM_TAG-${sum:0:12}"
 }
 platform() { case "${1:-}" in linux|windows) ;; *) echo "linux or windows?" >&2; exit 2 ;; esac; }
@@ -46,15 +46,23 @@ with zipfile.ZipFile(sys.argv[1]) as z:
   id > "$to/ENGINE"
 }
 
+# The engines' release, made once: GitHub would make two of one tag for both systems published at the same time.
+release() {
+  (flock 9; gh release view "$1" >/dev/null 2>&1 || gh release create "$1" --prerelease --latest=false --target "$(git rev-parse HEAD)" \
+    --title "Engine $(id)" --notes "Chromium $CHROMIUM_TAG with Yor's bridge, compiled, for the desktop releases. Not a browser to install: see the desktop-v releases.") 9> "${TMPDIR:-/var/tmp}/cra-engine-release.lock"
+}
+
 case "${1:-}" in
   id) id ;;
   pack) platform "${2:-}"; pack "$2" "${3:?folder}" ;;
   publish)
     platform "${2:-}"; work="$(mktemp -d "${TMPDIR:-/var/tmp}/cra-engine.XXXXXX")"; trap 'rm -rf "$work"' EXIT
-    pack "$2" "$work/engine"; tag="desktop-engine-$(id)"
+    pack "$2" "$work/engine"
+    # Safe Browsing's lists come only with Yor's key (engine/chromium/safe_browsing_edits.py): an engine without it isn't published.
+    grep -rqaE 'AIza[0-9A-Za-z_-]{35}' "$work/engine" || { echo "this engine has no Safe Browsing key: build it where the key's file is" >&2; exit 1; }
+    tag="desktop-engine-$(id)"
     tar -C "$work/engine" --zstd -cf "$work/engine-$2-x64.tar.zst" .
-    gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --prerelease --latest=false --target "$(git rev-parse HEAD)" \
-      --title "Engine $(id)" --notes "Chromium $CHROMIUM_TAG with Yor's bridge, compiled, for the desktop releases. Not a browser to install: see the desktop-v releases."
+    release "$tag"
     gh release upload "$tag" "$work/engine-$2-x64.tar.zst" --clobber
     echo "$tag" ;;
   fetch)

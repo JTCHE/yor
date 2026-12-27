@@ -20,6 +20,44 @@ import Testing
         #expect(sources.allSatisfy { Scriptlets.isTrusted(source: $0) })
     }
 
+    /// uBlock Origin's quick fixes of 24 Dec 2026 for the check YouTube shows some signed-in accounts: an inline script
+    /// that takes an untouched fetch out of an empty frame. A rule Cra skipped left that check working.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/2667"))
+    func theRulesForYouTubesCheckRun() {
+        let lines = [
+            #"www.youtube.com##+js(rmnt, script, 'window,"fetch"')"#,
+            "www.youtube.com##+js(trusted-prevent-dom-bypass, Node.prototype.appendChild, fetch)",
+            "www.youtube.com##+js(trusted-prevent-dom-bypass, Node.prototype.appendChild, Request)",
+        ]
+        #expect(lines.allSatisfy(StandardYouTubeRules.isYouTubeOnly))
+        var table = ScriptletTable()
+        table.add(lines: lines, trusted: true)
+        #expect(table.calls(for: "www.youtube.com") == [
+            ["remove-node-text", "script", #"window,"fetch""#],
+            ["trusted-prevent-dom-bypass", "Node.prototype.appendChild", "fetch"],
+            ["trusted-prevent-dom-bypass", "Node.prototype.appendChild", "Request"],
+        ])
+        // It reaches into a page's frames, so only a trusted list may.
+        var untrusted = ScriptletTable()
+        untrusted.add(lines: lines, trusted: false)
+        #expect(untrusted.calls(for: "www.youtube.com").count == 1)
+        #expect(!Scriptlets.runs(["trusted-prevent-dom-bypass"], trusted: true))
+    }
+
+    /// The player asks for doubleclick's ad_status.js and notes whether it ran. Cra's lists block it, so YouTube gets
+    /// what it sets, as uBlock Origin's stand-in gives it.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/2667"))
+    func theBlockedAdStatusScriptHasAStandIn() {
+        let call = ["script-stand-in", "https://static.doubleclick.net/instream/ad_status.js", "google_ad_status", "1"]
+        var table = ScriptletTable()
+        table.add(lines: StandardYouTubeRules.standIns(blocking: true), trusted: false)
+        #expect(table.calls(for: "www.youtube.com") == [call])
+        #expect(table.calls(for: "www.youtube-nocookie.com") == [call])
+        #expect(table.calls(for: "www.example.com").isEmpty)
+        // Nothing is blocked while ad blocking is off, so the page's own script answers.
+        #expect(StandardYouTubeRules.standIns(blocking: false).isEmpty)
+    }
+
     @Test func onlyRulesForYouTubesOwnSitesRun() {
         let text = """
         ! Lines in uBlock filters' forms.

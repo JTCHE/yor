@@ -116,7 +116,7 @@ public enum DesktopContainers {
 
     public static func wanted(listed: [String: [DesktopExtensionList.Installed]], onDisk: [String: Set<String>]) -> Wanted {
         let unlisted = onDisk.filter { listed[$0.key] == nil }
-        let has = listed.mapValues { Set($0.filter { $0.store || $0.folder != nil }.map(\.id)) }.merging(unlisted) { a, _ in a }
+        let has = listed.mapValues { Set($0.filter { $0.source != nil || $0.folder != nil }.map(\.id)) }.merging(unlisted) { a, _ in a }
         let folders = Dictionary(listed.sorted { $0.key < $1.key }.flatMap(\.value).compactMap { one in one.store ? nil : one.folder.map { (one.id, $0) } }, uniquingKeysWith: { a, _ in a })
         let all = ContainerExtensions.wanted(profileHas: has, profileOff: listed.mapValues { Set($0.filter { !$0.on }.map(\.id)) })
         var installedIn: [String: Set<String>] = [:]

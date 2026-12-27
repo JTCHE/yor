@@ -62,7 +62,7 @@ extension Shell {
     var homeShown: Bool { homeFill != nil }
 
     var homeFill: DesktopHome.Fill? {
-        guard little == nil else { return nil }
+        guard little == nil, creation == nil, !store.isLocked(space: store.focusedSpaceID) else { return nil }
         let id = store.selectedTabID, item = id.flatMap(store.item)
         return DesktopHome.fill(opens: store.settings.newTabOpens, panes: id.map { store.paneTabIDs(for: $0).count } ?? 0, noTab: id == nil,
                                 emptyTab: item?.isEmptyTab == true, inSplit: id.flatMap(store.splitContaining) != nil)
@@ -203,6 +203,8 @@ extension Shell {
 
     /// openBar's part for the page: a New Tab for it when it isn't on screen, and whether the bar opens on its box.
     func homeTakes(_ mode: CommandBarMode, group: UUID?, fromHome: Bool) -> Bool {
+        // The bar alone, as HomePage.newTab's `locked` has it.
+        guard !store.isLocked(space: store.focusedSpaceID) else { return false }
         let newTab = DesktopHome.newTab(opens: store.settings.newTabOpens, fill: homeFill, forGroup: group != nil, standalone: store.isStandalone(window: window))
         if mode == .newTab, newTab == .homeTab {
             commandBar.close()

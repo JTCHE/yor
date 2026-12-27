@@ -27,9 +27,27 @@ final class DrawnWindowShadow {
     private(set) var look: DrawnShadowLook?
     private var imageKey: ImageKey?
     private var shownState: ShownState?
+    /// Asks whether Mission Control is up, from the shadow's window going out of sight until it has closed (#2495).
+    private var missionControl = ShadowInMissionControl()
+    private var missionControlTimer: Timer?
+    private var openingObserver: NSObjectProtocol?
+    /// The shadow's window went out of sight: on macOS 27 that may be Mission Control as well (#2810).
+    private var unseenObserver: NSObjectProtocol?
+    /// The Space in front changed: the shadow is placed again, so it stays on none where its window isn't (#2810).
+    private var spaceObserver: NSObjectProtocol?
+
+    /// Whether a page of the window is in a full screen of its own (WebKit's), or on its way there. The window's controller
+    /// places the shadow again when that changes.
+    var pageFullScreen: () -> DrawnShadowPlacement.PageFullScreen = { .none }
+
+    /// Whether the window is in Stage Manager's strip (WindowStageTrip, #2887).
+    var inStrip: () -> Bool = { false }
+    /// The shadow's window went out of sight, as when the window goes to the strip.
+    var onUnseen: () -> Void = {}
 
     private struct ImageKey: Hashable {
         var active: Bool
+        var dark: Bool
         var radius: CGFloat
         var scale: CGFloat
     }
@@ -65,13 +83,20 @@ final class DrawnWindowShadow {
         self.owner = owner
     }
 
+    deinit {
+        missionControlTimer?.invalidate()
+        for o in [openingObserver, unseenObserver] { o.map(NotificationCenter.default.removeObserver) }
+        spaceObserver.map(NSWorkspace.shared.notificationCenter.removeObserver)
+    }
+
     var isShown: Bool { look != nil && panel?.isVisible == true }
 
     /// Under the window, with the key window's look or any other window's.
     func show(active: Bool) {
         guard let owner else { return }
-        let look = DrawnShadowLook.look(active: active)
-        let key = ImageKey(active: active, radius: Self.cornerRadius(of: owner), scale: max(1, owner.backingScaleFactor))
+        let dark = owner.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        let key = ImageKey(active: active, dark: dark, radius: Self.cornerRadius(of: owner), scale: max(1, owner.backingScaleFactor))
+        let look = DrawnShadowLook.look(active: active, dark: dark, scale: key.scale)
         let screen = owner.screen ?? NSScreen.main
         let state = ShownState(look: look, imageKey: key, ownerFrame: owner.frame, ownerLevel: owner.level,
                                ownerVisible: owner.isVisible, ownerMiniaturized: owner.isMiniaturized,
@@ -109,8 +134,13 @@ final class DrawnWindowShadow {
     /// the window is ordered, comes forward, goes to the Dock, or is seen again; an attached shadow (a drag) is AppKit's.
     func place() {
         guard let owner, let panel, look != nil, panel.parent !== owner else { return }
+        let page = pageFullScreen()
+        // In a page's own full screen only a window the window server lists on the screen gets its shadow back.
+        let inFront = owner.isOnActiveSpace && (page == .none || Self.listed(owner)?.onScreen == true)
         switch DrawnShadowPlacement.of(windowShown: owner.isVisible, minimized: owner.isMiniaturized,
-                                       windowOnSpaceInFront: owner.isOnActiveSpace, shadowOnSpaceInFront: panel.isOnActiveSpace) {
+                                       windowOnSpaceInFront: inFront, shadowOnSpaceInFront: panel.isOnActiveSpace,
+                                       outForMissionControl: missionControl.isOut, pageFullScreen: page,
+                                       inStrip: inStrip()) {
         case .under:
             if panel.level != owner.level { panel.level = owner.level }
             Self.syncSubLevel(of: panel, to: owner)
@@ -122,13 +152,69 @@ final class DrawnWindowShadow {
         }
     }
 
-    /// The window is going to the Dock: its shadow goes now, not after the animation.
-    func windowWillMinimize() {
-        shownState = nil
-        guard let panel, panel.isVisible else { return }
-        panel.parent?.removeChildWindow(panel)
-        panel.orderOut(nil)
+    /// Mission Control may be opening. Nothing is asked before that, and nothing at all on a macOS that puts the shadow back
+    /// under its window (ShadowInMissionControl).
+    private func missionControlOpening(event: UInt32) {
+        guard ShadowInMissionControl.mayOpen(event: event, macOSMajor: Self.macOS.major, macOSMinor: Self.macOS.minor),
+              !missionControl.isOut, let panel, panel.isVisible else { return }
+        // Asking already, for the app switch just before: the quick asks start over.
+        missionControlTimer?.invalidate()
+        missionControl = ShadowInMissionControl(macOSMajor: Self.macOS.major)
+        askMissionControl()
     }
+
+    private func askMissionControlLater() {
+        let timer = Timer(timeInterval: missionControl.untilNextAsk, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.askMissionControl() }
+        }
+        missionControlTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    private func askMissionControl() {
+        let strip = inStrip()
+        let shrinks = !strip && windowShrinks
+        switch missionControl.tick(missionControl: shrinks || !strip && Self.missionControlListed(), inStrip: strip) {
+        case .wait: return askMissionControlLater()
+        case .takeOut:
+            CraLog.note("window shadow: out for Mission Control" + (shrinks ? ", which shrinks the window" : ""))
+            place()
+            return askMissionControlLater()
+        case .putBack:
+            CraLog.note("window shadow: back after Mission Control")
+            shownState = nil
+            fit()
+            place()
+        case .stop: break
+        }
+        missionControlTimer?.invalidate()
+        missionControlTimer = nil
+    }
+
+    /// Whether the window server lists the window smaller than it is, as while Mission Control opens (ShadowInMissionControl).
+    private var windowShrinks: Bool {
+        guard let owner else { return false }
+        return ShadowInMissionControl.shrinks(frame: owner.frame.size, listed: Self.listedSize(owner))
+    }
+
+    /// The size the window server lists `window` at. `cra://debug?stageListed=<across>x<down>` stands in for Stage Manager's
+    /// strip, with those shares of the window's own size (#2887).
+    static func listedSize(_ window: NSWindow) -> CGSize? {
+        if let share = debugListedShare { return CGSize(width: window.frame.width * share.width, height: window.frame.height * share.height) }
+        return listed(window)?.frame.size
+    }
+    static var debugListedShare: CGSize?
+
+    /// `window` as the window server lists it now.
+    static func listed(_ window: NSWindow) -> WindowCoverage.Listed? {
+        guard window.windowNumber > 0 else { return nil }
+        let list = CGWindowListCopyWindowInfo([.optionIncludingWindow], CGWindowID(window.windowNumber)) as? [[String: Any]]
+        return list?.first.flatMap(WindowCoverage.Listed.init)
+    }
+
+    /// Whether Mission Control's own windows are listed. `cra://debug?missionControlListed=0` has them never listed, as on
+    /// macOS 27.4 for most of a slow swipe (#2810).
+    static var missionControlListed: () -> Bool = MainWindowController.missionControlShowing
 
     /// The user starts dragging the window: the shadow is attached for the drag, so AppKit moves it in the same frame, and
     /// taken off again once the button is up (DrawnShadowPlacement.attachedWhileDragging).
@@ -189,10 +275,10 @@ final class DrawnWindowShadow {
 
     /// For cra://debug?windowShadow: "drawn=active frame=…" or "drawn=none".
     var readout: String {
-        guard let look, let panel else { return "drawn=none" }
+        guard look != nil, let imageKey, let panel else { return "drawn=none" }
         // The shadow round the whole window, as it is laid out; its window stops at the menu bar (menuBarReadout).
         let f = CGRect(origin: panel.frame.origin, size: picture?.frame.size ?? panel.frame.size)
-        return "drawn=\(look == .active ? "active" : "inactive") visible=\(panel.isVisible) below=\(isRightUnder)"
+        return "drawn=\(imageKey.active ? "active" : "inactive") visible=\(panel.isVisible) below=\(isRightUnder)"
             + String(format: " frame=%.0f,%.0f,%.0fx%.0f", f.minX, f.minY, f.width, f.height)
     }
 
@@ -227,6 +313,17 @@ final class DrawnWindowShadow {
         return false
     }
 
+    /// For cra://debug?drawnShadowSeen: whether the window server lists the shadow's window on the screen now.
+    var seenReadout: String {
+        guard let panel, panel.windowNumber > 0 else { return "false space=none" }
+        let list = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []
+        let seen = list.contains { ($0[kCGWindowNumber as String] as? Int) == panel.windowNumber }
+        return "\(seen) space=\(panel.isOnActiveSpace)"
+    }
+
+    /// The appearance whose shadow is on screen, for cra://debug?drawnShadow: "dark", "light" or "none".
+    var shownAppearance: String { look == nil ? "none" : imageKey.map { $0.dark ? "dark" : "light" } ?? "none" }
+
     /// The window number of the shadow's window, for a capture of it alone (cra://debug?drawnShadow).
     var windowNumber: Int? { isShown ? panel?.windowNumber : nil }
 
@@ -257,6 +354,21 @@ final class DrawnWindowShadow {
         view.setAccessibilityElement(false)
         p.contentView = view
         panel = p
+        MissionControlOpening.watch()
+        openingObserver = NotificationCenter.default.addObserver(forName: MissionControlOpening.name, object: nil, queue: .main) { [weak self] n in
+            let event = (n.userInfo?[MissionControlOpening.eventKey] as? UInt32) ?? 0
+            MainActor.assumeIsolated { self?.missionControlOpening(event: event) }
+        }
+        unseenObserver = NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: p, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, let panel = self.panel, !panel.occlusionState.contains(.visible) else { return }
+                self.onUnseen()
+                self.missionControlOpening(event: ShadowInMissionControl.shadowUnseen)
+            }
+        }
+        spaceObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.place() }
+        }
         return p
     }
 
@@ -315,33 +427,53 @@ final class DrawnWindowShadow {
         let s = key.scale
         let shape = renderShapeSize(for: look, radius: Double(key.radius))
         let width = Int(((shape.width + look.left + look.right) * s).rounded()), height = Int(((shape.height + look.top + look.bottom) * s).rounded())
-        let ring = CGFloat(look.ringWidth) * s
         // CoreGraphics is y up here: the bottom reach comes first.
         let shapeRect = CGRect(x: CGFloat(look.left) * s, y: CGFloat(look.bottom) * s, width: shape.width * s, height: shape.height * s)
+        let outer = shapeRect.insetBy(dx: -1, dy: -1)
         guard let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                                   space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
                                   bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
               let window = shapeImage(size: shapeRect.size, radius: key.radius * s),
-              let outline = shapeImage(size: shapeRect.insetBy(dx: -ring, dy: -ring).size, radius: key.radius * s + ring) else { return nil }
-        // The shadow's blur and offset are in pixels: CoreGraphics keeps them out of the transform.
+              let outline = shapeImage(size: outer.size, radius: key.radius * s + 1, corner: look.corner) else { return nil }
+        // Cast from outside the bitmap. Erasing a black shape with its own antialiased mask
+        // leaves some black at every partially covered corner pixel.
+        let shift = shapeRect.maxX
         ctx.saveGState()
-        ctx.setShadow(offset: CGSize(width: 0, height: -CGFloat(look.drop) * s), blur: CGFloat(look.blur) * s,
+        ctx.setShadow(offset: CGSize(width: shift, height: -CGFloat(look.drop) * s), blur: CGFloat(look.blur) * s,
                       color: CGColor(gray: 0, alpha: CGFloat(look.opacity)))
-        ctx.draw(window, in: shapeRect)
+        ctx.draw(window, in: shapeRect.offsetBy(dx: -shift, dy: 0))
         ctx.restoreGState()
-        ctx.setAlpha(CGFloat(look.ringOpacity))
-        ctx.draw(outline, in: shapeRect.insetBy(dx: -ring, dy: -ring))
+        if look.feather > 0 {
+            ctx.setAlpha(look.feather)
+            ctx.draw(outline, in: outer.insetBy(dx: -1, dy: -1))
+        }
+        ctx.setAlpha(look.ringOpacity)
+        ctx.draw(outline, in: outer)
         ctx.setAlpha(1)
         // Nothing under the window itself: its see-through parts show what is behind it, as with the system's shadow.
         ctx.setBlendMode(.destinationOut)
-        ctx.draw(window, in: shapeRect)
+        let cutout = look.corner == .solid ? solidPart(of: window) ?? window : window
+        ctx.draw(cutout, in: shapeRect)
         let image = ctx.makeImage()
         images[key] = image
         return image
     }
 
+    // The window already antialiases its edge. Erasing those pixels a second time thins the 1× outline.
+    // Black on white gives a mask where only fully covered pixels are black.
+    private static func solidPart(of window: CGImage) -> CGImage? {
+        guard let mask = CGContext(data: nil, width: window.width, height: window.height, bitsPerComponent: 8,
+                                   bytesPerRow: 0, space: CGColorSpaceCreateDeviceGray(),
+                                   bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return nil }
+        let bounds = CGRect(x: 0, y: 0, width: window.width, height: window.height)
+        mask.setFillColor(gray: 1, alpha: 1)
+        mask.fill(bounds)
+        mask.draw(window, in: bounds)
+        return mask.makeImage()?.copy(maskingColorComponents: [1, 255])
+    }
+
     /// The window's shape, black, with the continuous corners macOS gives windows.
-    private static func shapeImage(size: CGSize, radius: CGFloat) -> CGImage? {
+    private static func shapeImage(size: CGSize, radius: CGFloat, corner: DrawnShadowLook.Corner = .plain) -> CGImage? {
         let width = Int(size.width.rounded()), height = Int(size.height.rounded())
         guard width > 0, height > 0,
               let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
@@ -350,10 +482,57 @@ final class DrawnWindowShadow {
         let layer = CALayer()
         layer.frame = CGRect(x: 0, y: 0, width: width, height: height)
         layer.backgroundColor = CGColor(gray: 0, alpha: 1)
-        layer.cornerRadius = radius
         layer.cornerCurve = .continuous
-        layer.masksToBounds = true
+        layer.masksToBounds = corner != .solid
+        switch corner {
+        case .plain:
+            layer.cornerRadius = radius
+        case .solid:
+            // The border follows the fill's curve. Clipping the layer would soften it twice.
+            layer.cornerRadius = radius
+            layer.borderWidth = 1
+            layer.borderColor = CGColor(gray: 0, alpha: DrawnShadowLook.cornerBlend)
+        case .blended:
+            // Blend adjacent curves on the outline alone. The window cutout keeps its exact radius.
+            ctx.setAlpha(DrawnShadowLook.cornerBlend)
+            layer.cornerRadius = radius - 1
+            layer.render(in: ctx)
+            ctx.setAlpha(1)
+            layer.cornerRadius = radius + 1
+        }
         layer.render(in: ctx)
         return ctx.makeImage()
+    }
+}
+
+/// The window server's word that Mission Control may be opening, posted as `name`: it made a Space, as it does for
+/// Mission Control within 0.1 s of it opening, and otherwise only for a new desktop, an app going full screen or a screen
+/// recording. AppKit has no word for it: a window's occlusion state changes as Mission Control opens only with Reduce
+/// motion on (both on macOS 15.8.3, 24 Dec 2026).
+@MainActor
+enum MissionControlOpening {
+    static let name = Notification.Name("CraMissionControlOpening")
+    /// The window server's event it is posted for (ShadowInMissionControl.mayOpen).
+    static let eventKey = "event"
+    private static var watching = false
+
+    private typealias Handler = @convention(c) (UInt32, UnsafeMutableRawPointer?, Int, UnsafeMutableRawPointer?, Int32) -> Void
+
+    /// Once per run; without the call, or on a macOS that never sends it, nothing is posted.
+    static func watch() {
+        guard !watching else { return }
+        watching = true
+        let any = UnsafeMutableRawPointer(bitPattern: -2) // RTLD_DEFAULT
+        guard let main = dlsym(any, "CGSMainConnectionID"),
+              let register = dlsym(any, "SLSRegisterConnectionNotifyProc") ?? dlsym(any, "CGSRegisterConnectionNotifyProc") else { return }
+        let cid = unsafeBitCast(main, to: (@convention(c) () -> Int32).self)()
+        let handler: Handler = { event, _, _, _, _ in
+            DispatchQueue.main.async {
+                NotificationCenter.default.post(name: MissionControlOpening.name, object: nil, userInfo: [MissionControlOpening.eventKey: event])
+            }
+        }
+        for event in [ShadowInMissionControl.spaceMade, ShadowInMissionControl.frontChanged] {
+            _ = unsafeBitCast(register, to: (@convention(c) (Int32, Handler, UInt32, UnsafeMutableRawPointer?) -> Int32).self)(cid, handler, event, nil)
+        }
     }
 }

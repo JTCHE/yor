@@ -22,6 +22,10 @@ public enum CalendarPreview {
         public init(title: String, start: Date, end: Date, allDay: Bool = false, meetingURL: String? = nil, link: String? = nil) {
             (self.title, self.start, self.end, self.allDay, self.meetingURL, self.link) = (title, start, end, allDay, meetingURL, link)
         }
+
+        /// An all-day event, or a timed one of 24 hours or more, which Google Calendar's own views put with them: a
+        /// reminder that runs for days, never a meeting that is on now (#2819).
+        var runsAllDay: Bool { allDay || end.timeIntervalSince(start) >= 86400 }
     }
 
     public enum Fetch: Equatable, Sendable {
@@ -33,32 +37,41 @@ public enum CalendarPreview {
 
     // MARK: The favorite
 
+    private static func calendarURL(_ url: String) -> URL? {
+        guard let u = URL(string: url), u.host?.lowercased() == "calendar.google.com" else { return nil }
+        return u
+    }
+
     public static func isCalendar(_ url: String) -> Bool {
-        URL(string: url)?.host == "calendar.google.com"
+        calendarURL(url) != nil
     }
 
     /// The hidden page for the favorite's account (u/0 unless the favorite names another).
     public static func embedURL(for favorite: String) -> String? {
-        guard let u = URL(string: favorite), u.host == "calendar.google.com" else { return nil }
+        guard let u = calendarURL(favorite) else { return nil }
         let parts = u.path.split(separator: "/")
-        let account = parts.firstIndex(of: "u").flatMap { parts.indices.contains($0 + 1) ? String(parts[$0 + 1]) : nil } ?? "0"
+        let raw = parts.firstIndex(of: "u").flatMap { parts.indices.contains($0 + 1) ? parts[$0 + 1] : nil }
+        let account = raw.flatMap { !$0.isEmpty && $0.allSatisfy { $0.isASCII && $0.isNumber } ? String($0) : nil } ?? "0"
         return "https://calendar.google.com/calendar/u/\(account)/embed"
     }
 
     /// Arc's ＋ on the card: a new event in the favorite's account.
     public static func newEventURL(for favorite: String) -> String? {
-        embedURL(for: favorite).map { $0.replacingOccurrences(of: "/embed", with: "/r/eventedit") }
+        guard let embed = embedURL(for: favorite), embed.hasSuffix("/embed") else { return nil }
+        return String(embed.dropLast("/embed".count)) + "/r/eventedit"
     }
 
     // MARK: Reading
 
     /// Run in the hidden embed page (awaits a promise, returns a JSON string): today and tomorrow
-    /// of the primary calendar, once the page's client is ready.
+    /// of the primary calendar, once the page's client is ready. A signed-out profile ends up on Google's
+    /// sign-in page, which never loads that client: it answers 401 instead of waiting 15 s for one.
     public static func fetchScript(from: Date, to: Date) -> String {
         let iso = ISO8601DateFormatter()
         return """
             new Promise(done => {
               const started = Date.now();
+              if (location.hostname === 'accounts.google.com') { done(JSON.stringify({error: 'status', status: 401})); return; }
               const ask = () => {
                 const c = window.gapi && gapi.client && gapi.client.request;
                 if (!c) { if (Date.now() - started > 15000) done(JSON.stringify({error: 'no client'})); else setTimeout(ask, 100); return; }
@@ -96,7 +109,12 @@ public enum CalendarPreview {
     }
 
     private static func time(_ field: [String: Any]) -> Date? {
-        if let s = field["dateTime"] as? String { return ISO8601DateFormatter().date(from: s) }
+        if let s = field["dateTime"] as? String {
+            let f = ISO8601DateFormatter()
+            if let d = f.date(from: s) { return d }
+            f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            return f.date(from: s)
+        }
         if let s = field["date"] as? String {
             let f = DateFormatter()
             f.locale = Locale(identifier: "en_US_POSIX")
@@ -217,14 +235,21 @@ public enum CalendarPreview {
     /// hasn't ended, skipping ones the person dismissed.
     public static func meetingToJoin(in events: [Event], now: Date, timing: LinkTiming, dismissed: Set<String> = []) -> Event? {
         guard let lead = timing.lead else { return nil }
-        return events.filter { $0.meetingURL != nil && !$0.allDay && !dismissed.contains(key($0)) }
+        return events.filter { $0.meetingURL != nil && !$0.runsAllDay && !dismissed.contains(key($0)) }
             .filter { now.isAtOrAfter($0.start.addingTimeInterval(-lead)) && now < $0.end }
             .min { $0.start < $1.start }
     }
 
-    /// For the Join command: the call that is on now, else the next one today.
+    /// For the Join command: the call that is on now, else the next one today. An event that runs for days gives its
+    /// call only when there is no other.
     public static func nextCall(in events: [Event], now: Date, calendar: Calendar = .current) -> Event? {
-        let calls = events.filter { $0.meetingURL != nil && !$0.allDay && $0.end > now }
+        let timed = events.filter { !$0.allDay }
+        return call(in: timed.filter { !$0.runsAllDay }, now: now, calendar: calendar)
+            ?? call(in: timed.filter(\.runsAllDay), now: now, calendar: calendar)
+    }
+
+    private static func call(in events: [Event], now: Date, calendar: Calendar) -> Event? {
+        let calls = events.filter { $0.meetingURL != nil && $0.end > now }
         if let current = calls.filter({ $0.start.isAtOrBefore(now) }).min(by: { $0.start < $1.start }) { return current }
         return calls.filter { calendar.isDate($0.start, inSameDayAs: now) }.min { $0.start < $1.start }
     }
@@ -232,7 +257,7 @@ public enum CalendarPreview {
     /// Show Time to Next Meeting: the tile's countdown to the next timed event within the hour
     /// ("12m", "Now" while it runs), nil when none is near.
     public static func timeToNext(in events: [Event], now: Date) -> String? {
-        let timed = events.filter { !$0.allDay && $0.end > now }
+        let timed = events.filter { !$0.runsAllDay && $0.end > now }
         if timed.contains(where: { $0.start.isAtOrBefore(now) && $0.meetingURL != nil }) { return L10n.tr("Now") }
         guard let next = timed.filter({ $0.start > now }).min(by: { $0.start < $1.start }) else { return nil }
         let minutes = Int(ceil(next.start.timeIntervalSince(now) / 60))
@@ -242,8 +267,8 @@ public enum CalendarPreview {
     /// Identifies an event for dismissal (title and start).
     public static func key(_ e: Event) -> String { "\(e.title)|\(e.start.timeIntervalSince1970)" }
 
-    /// "9:10 – 9:30" in the Mac's own clock style.
-    public static func timeRange(_ e: Event, locale: Locale = .current) -> String {
+    /// "9:10 – 9:30" on the Mac's own 12- or 24-hour clock.
+    public static func timeRange(_ e: Event, locale: Locale = L10n.dateLocale()) -> String {
         let f = DateFormatter()
         f.locale = locale
         f.timeStyle = .short
@@ -268,11 +293,11 @@ public enum CalendarPreview {
     /// doesn't keep spawning hidden Chromium renderers while the Mac is unattended.
     public static let idleThreshold: TimeInterval = 5 * 60
 
-    /// Whether a background timer tick should poll the calendar now: skipped while the Mac is
-    /// idle, and otherwise once every `pollInterval` since the last attempt (so returning from
-    /// idle catches up on the next tick without hammering on failures).
-    public static func shouldPoll(secondsSinceInput: TimeInterval, lastAttempt: Date?, now: Date) -> Bool {
-        guard secondsSinceInput < idleThreshold else { return false }
+    /// Background polls wait for input and a main window on screen. On activation the window's
+    /// visibility can lag behind; catch up at once, but still space out attempts after failures.
+    public static func shouldPoll(secondsSinceInput: TimeInterval, lastAttempt: Date?, now: Date,
+                                  windowSeen: Bool = true, force: Bool = false) -> Bool {
+        guard force || (windowSeen && secondsSinceInput < idleThreshold) else { return false }
         guard let lastAttempt else { return true }
         return now.timeIntervalSince(lastAttempt) >= pollInterval
     }

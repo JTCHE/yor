@@ -41,6 +41,7 @@ struct SpacePalette {
     var pillFill = Color.clear
     var pillHoverFill = Color.clear
     var countBadgeFill = Color.clear
+    func grounds(along stretch: ClosedRange<Double>) -> [RGB] { [] }
 }
 
 enum CraMetrics {
@@ -76,10 +77,7 @@ final class SidebarControlGlass {
     func remove() {}
 }
 
-@MainActor
-final class DropBadgeView: NSView {
-    func show(_ badge: DropDecor.Badge, colors: SidebarColors) {}
-}
+final class SidebarLabel: NSTextField {}
 
 @MainActor
 final class CombineDropPreview: NSView {
@@ -124,6 +122,12 @@ final class SpaceListView {
     var preparesControlGlass = false
     var palette = SpacePalette(isDark: false)
     var favicons: Any = ()
+    /// The room over the list and what a row asked to have drawn there (#2102).
+    var glowRoom = 0.0
+    var spill: Double?
+    func placeGlowSpill(for row: SidebarRowView, fill: CGRect, corner: CGFloat, look: SelectedTabLook, strength: Double) { spill = strength }
+    func hideGlowSpill(for row: SidebarRowView) { spill = nil }
+    func debugGlowSpill(for row: SidebarRowView) -> Double? { spill.flatMap { $0 > 0 ? $0 : nil } }
     func takeSelectionGlass() -> SidebarControlGlass { SidebarControlGlass() }
     func returnSelectionGlass(_ glass: SidebarControlGlass) {}
     func depth(of key: RowKey) -> Int { 0 }
@@ -200,6 +204,34 @@ private func testSplitPreviewUsesRowFill() {
     expect(preview?.superview === row && preview?.leading == true, "crossing the middle moves the existing preview")
     row.applyDecor(DropDecor(), animated: false)
     expect(preview?.superview == nil, "leaving the target removes the preview")
+}
+
+/// The row a drag rests on takes the light and blinks it twice before it opens (SidebarSpring, #2320).
+@MainActor
+private func testRestingDragLightsAndBlinksTheRow() {
+    let colors = SidebarColors(darkPalette(), glow: .full)
+    let row = makeRowHost(colors: colors, rowY: 200).row
+    let fill = fillLayer(of: row)
+    row.applyDecor(DropDecor(springLit: true), animated: false)
+    expect(fill.backgroundColor == colors.selectedFill.cgColor, "a row a drag rests on takes the light")
+    row.blinkFill()
+    let blink = fill.animation(forKey: "springBlink") as? CAKeyframeAnimation
+    expect(blink?.values as? [Double] == [0, 1, 0, 1] && blink?.duration == SidebarSpring.blink, "the light goes off twice before the row opens")
+    row.applyDecor(DropDecor(), animated: false)
+    expect(fill.backgroundColor?.alpha == 0, "the light goes with the drag")
+}
+
+/// AppKit gives a drag to the deepest view under the pointer that is registered for it. An NSImageView is, for files, so
+/// the "Move to Folder" badge's icon took a PDF from the list and the folder it rested on never opened (#2320).
+@MainActor
+private func testARowsIconsLeaveADraggedFileToTheList() {
+    expect(!NSImageView().registeredDraggedTypes.isEmpty, "an NSImageView asks for dragged files by itself")
+    let host = makeRowHost(colors: SidebarColors(darkPalette(), glow: .full), rowY: 200)
+    host.row.applyDecor(DropDecor(badge: .init(symbol: "folder", label: "Move to Folder")), animated: false)
+    func inside(_ view: NSView) -> [NSView] { view.subviews.flatMap { [$0] + inside($0) } }
+    let views = inside(host.row)
+    expect(views.contains { $0 is NSImageView }, "the badge has its icon")
+    expect(views.allSatisfy(\.registeredDraggedTypes.isEmpty), "nothing in the row takes the drag from the list")
 }
 
 @MainActor
@@ -294,6 +326,15 @@ private func testGlowFadeDetachedInMiddleAndAttachedAtEdges() {
     expect(pathPointer(shadow?.shadowPath) == initialShadowPath, "listScrolled at edge must not rebuild shadowPath")
     expect(pathPointer(mask?.path) == initialMaskPath, "listScrolled at edge must not rebuild shadowMask.path")
     expect(pathPointer(hairlineMask?.path) == initialHairlinePath, "listScrolled at edge must not rebuild hairlineMask.path")
+
+    // With the space's name over the list the glow goes on behind it, and nothing fades (#2102).
+    host.list.glowRoom = 43
+    host.row.listScrolled()
+    expect(mask?.mask == nil && host.list.spill == 1, "room over the list must take the glow on, not fade it")
+    expect(host.row.debugGlowFade == "top=over 1.00 bottom=none", "expected the glow over the edge, got \(host.row.debugGlowFade)")
+    host.list.glowRoom = 0
+    host.row.listScrolled()
+    expect(mask?.mask === fade && host.list.spill == 0, "with no room the glow must fade at the edge")
 
     // Repeated listScrolled at the same scroll position must short-circuit without mutating glowFade.
     let sentinel: [NSNumber] = [0.123]
@@ -504,6 +545,8 @@ struct SidebarRowLayersTests {
     static func main() {
         _ = NSApplication.shared
         testSplitPreviewUsesRowFill()
+        testRestingDragLightsAndBlinksTheRow()
+        testARowsIconsLeaveADraggedFileToTheList()
         testUnselectedRowAttachesNoShadowOrHairlineLayers()
         testArcLiftCreatesOnlyShadowWithoutNestedMask()
         testGlowFadeDetachedInMiddleAndAttachedAtEdges()

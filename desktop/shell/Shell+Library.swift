@@ -51,9 +51,9 @@ extension Shell {
         var days: [LibraryState.Day] = [], more = false, any = false, files: [MediaLibrary.File] = [], boosts: [DesktopBoosts.Row]?, easels: EaselTiles?
         switch page {
         case .archive:
-            let shown = store.archive.lazy.filter { self.library.shows($0) }.prefix(library.room + 1).map { $0 }
+            let shown = store.shownArchive.lazy.filter { self.library.shows($0) }.prefix(library.room + 1).map { $0 }
             more = shown.count > library.room
-            any = !store.archive.isEmpty
+            any = !store.shownArchive.isEmpty
             days = DesktopLibrary.byDay(shown.prefix(library.room), now: now, date: \.archivedAt).map { day, tabs in
                 .init(day: day, rows: tabs.map { .init(id: $0.id.uuidString, title: $0.item.displayTitle, detail: SuggestionEngine.humanURL($0.item.tab?.url ?? ""), url: $0.item.tab?.url) })
             }
@@ -76,14 +76,14 @@ extension Shell {
         case .boosts: boosts = DesktopBoosts.rows(BoostStore.shared.boosts, query: library.query)
         default: break
         }
-        let empty = page == .easels ? easels?.tiles.isEmpty == true ? DesktopEasels.empty(any: !shared.easelList.isEmpty) : nil : page == .boosts ? boosts?.isEmpty == true ? DesktopBoosts.empty(any: !BoostStore.shared.boosts.isEmpty) : nil : page == .media ? mediaFiles.flatMap { $0.isEmpty && store.settings.mediaLibraryEnabled ? DesktopMedia.empty(scanned: $0, query: library.query) : nil }
+        let empty = page == .easels ? easels?.tiles.isEmpty == true ? DesktopEasels.empty(any: !shared.easelList.isEmpty) : nil : page == .boosts ? boosts?.isEmpty == true ? DesktopBoosts.empty(any: !BoostStore.shared.boosts.isEmpty) : nil : page == .media ? mediaContent == .nothing ? DesktopMedia.empty(scanned: [], query: library.query) : mediaFiles.flatMap { $0.isEmpty && store.settings.mediaLibraryEnabled ? DesktopMedia.empty(scanned: $0, query: library.query) : nil }
             : days.isEmpty && page != .spaces ? library.empty(any: any) : nil
         let questions = library.filtering ? library.questions(spaces: store.spaceOrder.compactMap { store.space($0).map { ($0.id, $0.title) } },
                                                               profiles: [("Default", store.profileName(nil))] + store.profiles.map { ($0.directoryName, $0.name) }) : nil
         return .init(page: page, pages: DesktopLibrary.offered(incognito: incognito).map { .init(id: $0, title: $0.title) }, fromHidden: !sidebarVisible,
                      prompt: page.searchPrompt, query: library.query, hasFilter: library.hasFilter, filterActive: library.filterActive,
                      filter: questions.map { .init(title: page == .archive ? L10n.tr("Filter Archived Tabs") : L10n.tr("Filter Downloads…"), questions: $0) },
-                     days: days, more: more, empty: empty.map { .init(title: $0.title, detail: $0.detail) }, pictures: page == .downloads ? libraryPictures.map { MediaState.File($0, now: now) } : nil, canClear: !store.archive.isEmpty,
+                     days: days, more: more, empty: empty.map { .init(title: $0.title, detail: $0.detail) }, pictures: page == .downloads ? libraryPictures.map { MediaState.File($0, now: now) } : nil, canClear: !store.shownArchive.isEmpty,
                      media: mediaState(files, now: now), boosts: boosts, easels: easels,
                      besideLeaves: LibraryClickBeside.leaves(setting: store.settings.libraryClickBesideCloses, libraryOpen: true, button: .left, control: false, place: .page,
                                                              sheetOrMenuOpen: false, commandBarOpen: false, broughtCraForward: false) ? true : nil)
@@ -110,10 +110,18 @@ extension Shell {
         order("focusInterface")
     }
 
-    func leaveLibrary() {
+    /// `focusingPage`: false under a bar still open, which gives the page the keys as it closes.
+    func leaveLibrary(focusingPage: Bool = true) {
         guard library.page != nil else { return }
         library.leave()
-        order("focusPage")
+        if focusingPage { order("focusPage") }
+    }
+
+    /// A pick in the bar with another tab or space on screen after it closes the Library, which is over the tab list
+    /// (LibraryCommandBarPick; MainWindowController.closeLibrary(shownBefore:picked:)).
+    func closeLibrary(shownBefore before: CommandBarClosing.Shown, picked: UUID? = nil) {
+        guard LibraryCommandBarPick.closesLibrary(shownBefore: before, now: shownNow, picked: picked) else { return }
+        leaveLibrary(focusingPage: !commandBar.isOpen)
     }
 
     func run(library command: ShellCommand) -> Bool {
@@ -135,7 +143,7 @@ extension Shell {
             return restore(archived: id)
         // MainWindowController.sidebarActions.previewArchived. A tab with no page to show is restored.
         case "preview":
-            guard let id = command.id, let archived = store.archive.first(where: { $0.id == id }) else { return false }
+            guard let id = command.id, let archived = store.shownArchive.first(where: { $0.id == id }) else { return false }
             guard let url = archived.previewURL else { return restore(archived: id) }
             // A Peek is over a tab: with none on screen the page has one of its own.
             if let tab = store.selectedTabID { openPeek(url, from: tab, fromLibrary: true) } else {
@@ -152,7 +160,7 @@ extension Shell {
             guard let id = command.id else { return false }
             store.removeFromArchive(id)
         case "copyLink":
-            guard let url = store.archive.first(where: { $0.id == command.id })?.item.tab?.url else { return false }
+            guard let url = store.shownArchive.first(where: { $0.id == command.id })?.item.tab?.url else { return false }
             order("copy", text: CleanURL.withoutTrackers(url))
         case "openFolder": order("openFile", text: DownloadsFolder.current.path)
         case "moveSpace":
@@ -165,19 +173,13 @@ extension Shell {
 
     /// MainWindowController.sidebarActions.restoreArchived: to the place Air Traffic Control names, else where it was closed.
     private func restore(archived id: UUID) -> Bool {
-        var routed: UUID?
-        if let url = store.archive.first(where: { $0.id == id })?.previewURL {
-            switch store.settings.destination(forRestoredURL: url) {
-            case .space(let space)?: routed = space
-            case .littleWindow(let space)?:
-                shared.openLittle(url, space: space.flatMap { store.space($0) != nil && !store.isIncognito(space: $0) ? $0 : nil }, from: self)
-                store.removeFromArchive(id)
-                return true
-            case .mostRecentSpace?, nil: break
-            }
+        guard store.shownArchive.contains(where: { $0.id == id }) else { return false }
+        let route = routeArchived(id)
+        if route.opened { return true }
+        opens(in: spaceRestoring(id, into: route.space)) { [weak self] in
+            guard let self, let tab = store.restoreArchived(id, select: false, into: route.space) else { return }
+            toast(TabRestoredToast.text(spaceTitle: store.spaceID(ofItem: tab.id).flatMap(store.space)?.title ?? ""), shows: tab.id)
         }
-        guard let tab = store.restoreArchived(id, select: false, into: routed) else { return false }
-        toast(TabRestoredToast.text(spaceTitle: store.spaceID(ofItem: tab.id).flatMap(store.space)?.title ?? ""), shows: tab.id)
         return true
     }
 }

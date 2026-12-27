@@ -72,7 +72,7 @@ test("pages_test", async () => {
 
   // The menu on the link.
   await real(`menu ${await at(100, 100)}`);
-  await until("Arc's menu on a link", () => { const said = readFileSync(log, "utf8"); return ["Open Link in Split View", "Open Link in Little Window", "page menu shown"].every((s) => said.includes(s)); });
+  await until("Arc's menu on a link", () => { const said = readFileSync(log, "utf8").replaceAll("&", ""); return ["Open Link in Split View", "Open Link in Little Window", "page menu: Open Link in New Tab", "Copy Link Address", "page menu shown"].every((s) => said.includes(s)); });
   await sleep(500);  // it fades in
   picture("menu");
   await real("tap Escape");

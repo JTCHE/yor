@@ -2,6 +2,7 @@
 <script lang="ts">
   import { t } from "./l10n";
   import type { Command, LinkHandlersState } from "./host";
+  import { dim, drop, undim } from "./sheets";
 
   let { sites, send }: { sites: LinkHandlersState; send: (c: Command) => void } = $props();
   const close = () => send({ do: "linkHandlers", title: "close" });
@@ -16,8 +17,8 @@
 
 <svelte:window onkeydowncapture={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } }} />
 
-<div class="veil" role="presentation">
-  <div class="sheet" role="dialog" aria-label={t("Websites that open links")} tabindex="-1" {@attach focus}>
+<div class="veil" role="presentation" in:dim out:undim>
+  <div class="sheet" role="dialog" in:drop aria-label={t("Websites that open links")} tabindex="-1" {@attach focus}>
     <header><span><b>{t("Websites that open links")}</b><small>{t("Sites you let open email and other links, instead of an app on your computer.")}</small></span>
       <button aria-label={t("Close")} title={t("Close")} onclick={close}><svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.200" stroke-linecap="round" aria-hidden="true"><path d="m2 2 11 11M13 2 2 13" /></svg></button></header>
     <div class="scroll">

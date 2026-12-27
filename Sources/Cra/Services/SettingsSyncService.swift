@@ -666,14 +666,21 @@ extension SettingsSyncService {
     /// doesn't hold a claim on its folder, so each file is claimed too, all at once. Metadata only: a file iCloud
     /// hasn't downloaded is waited for by its writer, not downloaded here (the look asks for it).
     nonisolated static func waitForFolder(_ folder: URL) {
-        var urls = [folder]
-        if let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil) {
-            for case let url as URL in files where urls.count < 1000 { urls.append(url) }
-        }
+        let urls = coordinationURLs(folder, files: FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil))
         let intents = urls.map { NSFileAccessIntent.readingIntent(with: $0, options: .immediatelyAvailableMetadataOnly) }
         let granted = DispatchSemaphore(value: 0)
         NSFileCoordinator(filePresenter: nil).coordinate(with: intents, queue: OperationQueue()) { _ in granted.signal() }
         granted.wait()
+    }
+
+    nonisolated static func coordinationURLs(_ folder: URL, files: NSEnumerator?) -> [URL] {
+        var urls = [folder]
+        guard let files else { return urls }
+        for case let url as URL in files {
+            urls.append(url)
+            if urls.count == 1000 { break }
+        }
+        return urls
     }
 
     private func pollNow(_ folder: URL) {
@@ -868,9 +875,10 @@ extension SettingsSyncService {
         return d
     }()
 
-    /// This Mac's bundle, encoded, and what it was made from. A look every 30 seconds used to sort,
+    /// This Mac's bundle and what it was made from. A look every 30 seconds used to sort,
     /// encode and hash the whole sidebar each time, also when nothing had changed (#615): now that
-    /// happens again only when the sidebar, the settings or the shortcuts did.
+    /// happens again only when the sidebar, the settings or the shortcuts did. Encoded and hashed only
+    /// when `localFiles` asks: the check after a tab switch or a page change goes by the values alone.
     private struct Local {
         struct Key: Equatable {
             var document: SidebarStore.DocumentKey
@@ -879,11 +887,13 @@ extension SettingsSyncService {
         }
         var key: Key
         var bundle: Bundle
-        var files: [String: Data]
-        var hashes: [String: String]
+        /// Empty until encoded.
+        var files: [String: Data] = [:]
+        var hashes: [String: String] = [:]
     }
 
-    private func localFiles() throws -> Local {
+    /// This Mac's bundle as values, `files` and `hashes` perhaps still empty.
+    private func localValues() -> Local {
         let keys = (try? Data(contentsOf: AppPaths.file(SettingsSync.keybindingsName))) ?? Data("{}".utf8)
         let settings = store.settings.forSync()
         let key = Local.Key(document: store.documentKey, settings: settings, keybindings: keys)
@@ -891,21 +901,22 @@ extension SettingsSyncService {
         var doc = store.document.forSync()
         // The store keeps items in a dictionary: the same sidebar must encode to the same bytes.
         doc.sortItemsForSync()
-        let bundle = Bundle(document: doc, settings: settings, keybindings: keys)
-        let files = try files(of: bundle)
-        localEncodes += 1
-        let made = Local(key: key, bundle: bundle, files: files, hashes: files.mapValues(Self.hash))
+        let made = Local(key: key, bundle: Bundle(document: doc, settings: settings, keybindings: keys))
         local = made
         return made
     }
 
-    private func localBundle() -> Bundle {
-        if let made = try? localFiles() { return made.bundle }
-        var doc = store.document.forSync()
-        doc.sortItemsForSync()
-        let keys = (try? Data(contentsOf: AppPaths.file(SettingsSync.keybindingsName))) ?? Data("{}".utf8)
-        return Bundle(document: doc, settings: store.settings.forSync(), keybindings: keys)
+    private func localFiles() throws -> Local {
+        var made = localValues()
+        guard made.files.isEmpty else { return made }
+        made.files = try files(of: made.bundle)
+        localEncodes += 1
+        made.hashes = made.files.mapValues(Self.hash)
+        local = made
+        return made
     }
+
+    private func localBundle() -> Bundle { localValues().bundle }
 
     private func files(of bundle: Bundle) throws -> [String: Data] {
         [SettingsSync.sidebarName: try Self.encoder.encode(bundle.document),
@@ -1801,8 +1812,8 @@ extension SettingsSyncService {
     }
 
     /// The folders the phones' requests are read in (CloudSyncRoute.phonePinsFolders): the one this Mac syncs, and on
-    /// CloudKit the Documents container too while this Mac keeps a copy there, as the phone writes its file only there
-    /// (#1670). A request read in both is carried out once (PhonePins.plan).
+    /// CloudKit the Documents container too while this Mac keeps a copy there, as an older iPhone app writes its file only
+    /// there (#1670). A request read in both is carried out once (PhonePins.plan).
     private func phonePinFolders(_ folder: URL) -> [URL] {
         guard cloud != nil, location == .iCloud, cloudRoute.folder == .mirror else { return [folder] }
         return cloudRoute.phonePinsFolders.compactMap {
@@ -1813,12 +1824,12 @@ extension SettingsSyncService {
         }
     }
 
-    /// Whether the Documents copy holds a phone's request this Mac hasn't handled: a CloudKit round then looks at the
-    /// mirror, which carries it out, though nothing came from the zone (#1670).
-    private func phonePinsWaiting(in documents: URL?) -> Bool {
-        guard let documents else { return false }
+    /// Whether a folder, the Documents copy (#1670) or the mirror (#2814), holds a phone's request this Mac hasn't handled:
+    /// a CloudKit round then looks at the mirror, which carries it out, though no bundle came from the zone.
+    private func phonePinsWaiting(in folder: URL?) -> Bool {
+        guard let folder else { return false }
         let known = state.phonePinsHandled
-        return phonePinRequests(in: documents).contains { known[$0.id] == nil }
+        return phonePinRequests(in: folder).contains { known[$0.id] == nil }
     }
 
     /// Every phone's requests in the folder. A file iCloud hasn't downloaded is asked for, and read at a later look.
@@ -2211,9 +2222,9 @@ extension SettingsSyncService {
             let outcome = try await cloud.sync()
             // "Sync through CloudKit" was turned off meanwhile: this round's mirror is gone, and so is what it did.
             guard self.cloud === cloud else { return }
+            downloaded = outcome == .downloaded
             try await syncArchive(cloud)
             guard self.cloud === cloud else { return }
-            downloaded = outcome == .downloaded
             wentThrough = true
             cloudOutcome = "\(outcome)"
             if outcome != .idle { CraLog.note("sync: CloudKit round \(outcome)") }
@@ -2239,8 +2250,8 @@ extension SettingsSyncService {
             cloudResume = clock.after(wait) { [weak self] in self?.scheduleCloudRound() }
             cloudRunning = false
             cloudAgain = false
-            // A look asked for meanwhile still looks at the mirror; turning on waits for the round after the wait.
-            if pollAfterCloud, !enablingCloud, location == .iCloud {
+            // A look asked for meanwhile, or a bundle already downloaded before syncArchive failed, still looks at the mirror; turning on waits for the round after the wait.
+            if (downloaded || pollAfterCloud), !enablingCloud, location == .iCloud {
                 pollAfterCloud = false
                 poll()
             }
@@ -2265,7 +2276,8 @@ extension SettingsSyncService {
         if enablingCloud {
             enablingCloud = false
             _ = enableMirror(cloud)
-        } else if downloaded || took || pollAfterCloud || phonePinsWaiting(in: documents) {
+        } else if downloaded || took || pollAfterCloud || phonePinsWaiting(in: documents)
+            || phonePinsWaiting(in: cloud.bundle) {
             pollAfterCloud = false
             poll()
         }

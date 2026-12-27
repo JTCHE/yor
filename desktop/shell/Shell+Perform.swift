@@ -11,7 +11,7 @@ extension Shell {
         "closeWindow",
     ]
     private static let own: Set<String> = [
-        "newGroupWithTab",
+        "newGroupWithTab", "closeGroup",
         "newTab", "editURL", "newFolder", "closeTab", "reopenClosedTab", "copyURL", "copyURLMarkdown", "goBack", "toggleSidebar",
         "collapsePinned", "collapseAllFolders", "expandAllFolders", "clearArchive", "pinTab", "favoriteTab", "duplicateTab", "resetTab",
         "unloadTab", "clearToday", "nextTab", "previousTab", "nextSpace", "previousSpace", "newSpace", "renameTab", "releaseNotes",
@@ -41,6 +41,8 @@ extension Shell {
             + ["newSpace", "newFolder", "newEasel", "newBoost", "addSplitView", "newTab"]
             // The sidebar's and the address' menus.
             + ["copyURL", "renameTab", "cast", "notifyMe", "duplicateTab", "unloadTab", "muteTab", "newGroupWithTab", "newTabInGroup", "flipSplitOrientation", "manageSpaces", "capturePage", "captureFullPage", "toggleToolbar"]
+            // A narrow sidebar's •••.
+            + ["hardReload", "clearCookies"]
         return Dictionary(uniqueKeysWithValues: ids.compactMap { id in shortcut(id).map { (id, $0.display) } })
     }
 
@@ -73,7 +75,7 @@ extension Shell {
                     if !isRepeat { offerAgain(action, press, pressedAt: at) }
                     return false
                 }
-            } else if !(action.id == "pasteAndGo" ? PasteAndGo.takesBeforePage(priority, pageFieldHasKeys: inField) : priority.takesBeforePage()) { return false }
+            } else if !priority.takesBeforePage(action.id, pageFieldHasKeys: inField) { return false }
         } else if useBoth.pageLeft(action.id) { toastText = nil }
         pressed = true
         defer { pressed = false }
@@ -86,7 +88,7 @@ extension Shell {
         guard let action = bindings.tabActions.first(where: { $0.shortcuts.contains { DesktopKeys.press(for: $0) == press } }),
               let tab = PinnedTabShortcut.tabID(for: action.id), phase != .beforePage || bindings.priority(of: action.id).takesBeforePage(),
               little == nil, panel == nil, !isOnboarding, asking == nil, !store.isStandalone(window: window),
-              let item = store.item(tab), PinnedTabShortcut.accepts(item), store.isPinned(tab),
+              let item = store.item(tab), PinnedTabShortcut.accepts(item), store.isPinned(tab), !store.isLocked(item: tab),
               let space = store.spaceID(ofItem: tab, window: window), store.space(space) != nil, !store.isStandalone(space: space) else { return false }
         endCapture()
         if commandBar.isOpen { commandBar.close() }
@@ -122,6 +124,7 @@ extension Shell {
         if perform(easel: id) { return }
         if little != nil, Self.findCommands.contains(id) { return perform(find: id) }
         if little != nil, perform(little: id) { return }
+        if waitsForUnlock(id, held: held) { return }
         let barOpen = commandBar.isOpen, tabBefore = store.selectedTabID, spaceBefore = store.focusedSpaceID, openings = commandBar.openings
         defer {
             if store.focusedSpaceID != spaceBefore { commandBar.follow(space: store.focusedSpaceID) }
@@ -148,33 +151,32 @@ extension Shell {
         case "pauseAllMedia": shared.pauseAllMedia(from: self)
         case "newTabInGroup": if let group = current.flatMap({ store.groupForNewTab(of: $0) }) { openBar(.newTab, group: group) }
         case "newGroupWithTab": newGroupWithTab()
-        case "newSpace":
-            leaveLibrary()
-            makingSpace = true
-        case "newFolder":
-            renaming = store.settings.folderCards ? store.newGroup(inSpace: space) : store.newFolder(inSpace: space)?.id
+        case "closeGroup": if let group = current.flatMap({ store.groupToClose(with: $0) }) { closeGroupAsking(group, closing: true) }
+        case "newSpace": beginSpaceCreation()
+        case "newFolder": newFolder(in: space)
         case "closeTab":
-            switch FileMenu.closeTab(commandBarOpen: commandBar.isOpen, tabSelected: current != nil, barInPage: home.searches) {
+            switch FileMenu.closeTab(commandBarOpen: commandBar.isOpen, tabSelected: current != nil, barInPage: home.searches, spaceLocked: store.isLocked(space: space)) {
             case .commandBar: commandBar.close()
             case .tab: if !closePicked(), let current { close(current, commandW: true) }
             case .window: order("closeWindow")
+            case .nothing: break
             }
         case "reopenClosedTab": _ = reopenClosed()
         case "copyURL":
             if let url = barCopies {
                 order("copy", text: url)
                 commandBar.close()
-                toast(L10n.tr("Copied Current URL"))
+                toastCopied(url, title: "")
                 break
             }
-            let picked = CleanURL.tabsToCopy(picked: picks, listed: store.listedTabIDs(in: space, window: window), open: current).compactMap { store.item($0)?.tab?.url }
+            let ids = CleanURL.tabsToCopy(picked: picks, listed: store.listedTabIDs(in: space, window: window), open: current), picked = ids.compactMap { store.item($0)?.tab?.url }
             if picked.count > 1 {
                 copyLinks(picked)
                 break
             }
             guard let url = picked.first.map(CleanURL.withoutTrackers) else { break }
             order("copy", text: url)
-            toast(L10n.tr("Copied Current URL"))
+            toastCopied(url, title: ids.first.flatMap(store.item)?.displayTitle ?? "")
         case "copyURLMarkdown":
             guard let item = current.flatMap(store.item), let url = item.tab?.url else { break }
             order("copy", text: CleanURL.markdown(title: item.displayTitle, url: url))
@@ -244,7 +246,7 @@ extension Shell {
         case "languageSettings": store.createTab(url: BrowserLanguages.settingsPage)
         case "clearBrowsingData": store.createTab(url: BrowsingDataClear.pageURL)
         case "manageExtensions": store.createTab(url: "chrome://extensions")
-        case HistoryPage.action: store.createTab(url: HistoryPage.url)
+        case HistoryPage.action: viewHistory()
         case "openLibrary": openLibrary(nil, toggle: true)
         case "viewDownloads": openLibrary(.downloads, toggle: true)
         case "showArchive": openLibrary(.archive, toggle: false)

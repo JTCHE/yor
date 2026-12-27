@@ -29,6 +29,16 @@ import Testing
         #expect(leaves.answered(tab, leaves: true) == .closes(.tab(tab, commandW: true), window: window))
     }
 
+    @Test func aGroupGoesOnceEveryPageInItLetsGo() {
+        var leaves = DesktopPageLeaves()
+        let group = UUID()
+        leaves.ask(.group(group, closing: true), pages: [tab, other], window: window)
+        #expect(leaves.answered(tab, leaves: true) == nil)
+        #expect(leaves.answered(other, leaves: true) == .closes(.group(group, closing: true), window: window))
+        leaves.ask(.group(group, closing: false), pages: [tab, other], window: window)
+        #expect(leaves.answered(tab, leaves: false) == .stays(.group(group, closing: false), window: window) && leaves.isEmpty)
+    }
+
     @Test func askedAgainItStartsOver() {
         var leaves = DesktopPageLeaves()
         let next = UUID()

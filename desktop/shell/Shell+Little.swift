@@ -48,8 +48,8 @@ extension Shell {
 
     var littleState: LittleState? {
         guard let little, let space = store.space(littleTarget) else { return nil }
-        let url = littlePage?.url ?? ""
-        let live = little.download.shown.flatMap { id in downloads.live.first { $0.id == id } }
+        let littlePage = littleHidden ? nil : self.littlePage, url = littlePage?.url ?? ""
+        let live = littleHidden ? nil : little.download.shown.flatMap { id in downloads.live.first { $0.id == id } }
         return LittleState(id: littlePage?.id, url: url, card: little.isCard, host: LittleAddress.host(of: url), insecure: LittleAddress.isInsecure(url),
                            space: space.title, keys: shortcut("promoteLittleWindow")?.display, chevron: LittleMoveMenu.showsChevron(spaces: store.spaceOrder.count),
                            tones: little.tones(space: space.theme),
@@ -97,6 +97,7 @@ extension Shell {
             self.little?.closeMenus()
             if little.isCard, littleSeen { dismissCard() }
         case .little:
+            guard !littleHidden || command.title == "close" else { return false }
             switch command.title {
             case "open": promote(to: nil)
             case "openIn":
@@ -136,6 +137,10 @@ extension Shell {
     /// LittleWindowController.handle(action:): whether the command was this window's.
     func perform(little id: String) -> Bool {
         guard let little, !little.leaving else { return true }
+        guard !littleHidden else {
+            if id == "closeTab" || id == "closeWindow" { closeLittle() }
+            return true
+        }
         switch id {
         case "closeTab", "closeWindow":
             if little.isCard { dismissCard() } else if id == "closeTab", commandBar.isOpen { commandBar.close() } else { closeLittle() }
@@ -145,8 +150,9 @@ extension Shell {
             if LittleWindowBack.step(pageCanGoBack: pageNavs[page.id]?.back == true, hasPage: true, peek: false, by: .command) == .history { order("goBack", id: page.id) }
         case "copyURL":
             guard let page = littlePage else { break }
-            order("copy", text: CleanURL.withoutTrackers(page.url))
-            toast(L10n.tr("Copied Current URL"))
+            let url = CleanURL.withoutTrackers(page.url)
+            order("copy", text: url)
+            toastCopied(url, title: littleTitle)
         case "copyURLMarkdown":
             guard let page = littlePage else { break }
             order("copy", text: CleanURL.markdown(title: littleTitle, url: page.url))
@@ -175,7 +181,7 @@ extension Shell {
         case _ where id.hasPrefix("moveTabToSpace"):
             if let n = Int(id.dropFirst(14)), store.spaceOrder.indices.contains(n - 1) { promote(to: store.spaceOrder[n - 1]) }
         // A Little Window has no sidebar and no split.
-        case "toggleSidebar", "pinTab", "favoriteTab", "renameTab", "duplicateTab", OpenTabInLittleWindow.action, "resetTab", "muteTab", "unloadTab", "clearToday", "resetSpaceTabs",
+        case "toggleSidebar", "pinTab", "favoriteTab", "renameTab", "duplicateTab", OpenTabInLittleWindow.action, "resetTab", "muteTab", "unloadTab", "closeGroup", "clearToday", "resetSpaceTabs",
              "nextTab", "previousTab", "recentTab", "recentTabBackward", "recentTabAllSpaces", "recentTabAllSpacesBackward", "revealTab", "collapsePinned",
              "collapseAllFolders", "expandAllFolders", "openExtensions", "newProfile", "changeProfile": break
         case _ where Self.splitCommands.contains(id) || id.hasPrefix("splitPane"): break
@@ -192,7 +198,7 @@ extension Shell {
     func openLittleBar() {
         guard let little else { return }
         self.little?.closeMenus()
-        commandBar.theme = store.focusedSpace.theme.resolved(systemDark: little.isCard || shownDark)
+        commandBar.theme = store.focusedSpace.theme.resolved(systemDark: little.isCard ? little.openedDark : shownDark)
         commandBar.focusedSpaceID = store.focusedSpaceID
         commandBar.spaceShown = littleTarget
         commandBar.window = .littleWindow
@@ -225,8 +231,14 @@ extension Shell {
             store.selectTab(id)
             shared.bring(store.activeWindowID, from: self)
         case .archived(let id):
-            store.restoreArchived(id)
-            shared.bring(store.activeWindowID, from: self)
+            // Air Traffic Control names the place, as in the browser window's bar (#2320).
+            let route = routeArchived(id)
+            if route.opened { return }
+            opens(in: spaceRestoring(id, into: route.space)) { [weak self] in
+                guard let self else { return }
+                store.restoreArchived(id, into: route.space)
+                shared.bring(store.activeWindowID, from: self)
+            }
         case .navigate:
             let address = TypedURL.navigation(typed: typed, rowURL: s.url, rowIsForTyped: typed == query,
                                               typedHosts: store.typedHosts(profile: store.profileID(space: littleTarget)))
@@ -318,7 +330,7 @@ extension Shell {
             return handoff.windowClosed()
         }
         guard let page = littlePage, little?.promoted == false else { return }
-        store.archiveLittleWindowPage(url: page.url, title: littleTitle, profile: littleProfile)
+        store.archiveLittleWindowPage(url: page.url, title: littleTitle, profile: littleProfile, origin: littleOrigin)
         littlePage = nil
     }
 
@@ -381,7 +393,7 @@ extension Shell {
         switch outcome {
         case .loadsHere: loadLittle(url)
         case .newWindow: shared.newWindow(incognito: incognito, from: self, url: url)
-        case .littleWindow: shared.openLittle(url, from: self, tab: id)
+        case .littleWindow: shared.openLittle(url, from: self, tab: id, link: id)
         case .splitWithTab:
             guard let peek = peeks[id] else { return openInSplit(url: url, from: id) }
             joinSplit(peek, with: url)
@@ -393,16 +405,19 @@ extension Shell {
 
 extension Shared {
     /// What a Little Window starts with, until the engine has made its window.
-    struct LittleStart { var little: DesktopLittle; var page: PeekPage?; var place: CGRect; var profile: UUID?; var container: UUID? }
+    struct LittleStart { var little: DesktopLittle; var page: PeekPage?; var place: CGRect; var profile: UUID?; var container: UUID?; var origin: UUID? }
 
     var littles: [Shell] { windows.values.filter { $0.little != nil } }
 
     /// The folder a profile's pages load in; nil: Default's.
     func folder(ofProfile id: UUID?) -> String? { store.profilePath(profile: id).map { URL(fileURLWithPath: $0).lastPathComponent } }
 
-    /// AppDelegate.openLittleWindow: with no address, the card. `tab`: the page the link was in, whose profile it keeps.
-    func openLittle(_ url: String?, space: UUID? = nil, page: UUID = UUID(), from source: Shell, tab: UUID? = nil) {
+    /// AppDelegate.openLittleWindow: with no address, the card. `tab`: the page the link was in, whose profile it keeps; `link`: the same,
+    /// whose space it goes with when that locks. `outside`: another application's link.
+    func openLittle(_ url: String?, space: UUID? = nil, page: UUID = UUID(), from source: Shell, tab: UUID? = nil, link: UUID? = nil, outside: Bool = false) {
         let id = UUID(), lastUsed = store.focusedSpaceID(window: store.lastNormalWindowID)
+        let origin = DesktopUnlock.origin(outside: outside, tab: link.flatMap { store.spaceID(ofItem: source.peeks[$0]?.source ?? $0) }, opener: source.littleOrigin,
+                                          asked: space, inUse: lastUsed) { store.isLocked(space: $0) }
         // A site whose profile was picked in one opens in a space of that profile.
         let space = space ?? (tab == nil ? url.flatMap { store.prefs.siteProfiles.space(for: $0, lastUsed: lastUsed, in: store.orderedSpaces) } : nil)
         let profile = tab.flatMap { tab in
@@ -415,7 +430,7 @@ extension Shared {
                                    dark: systemDark, now: Date())
         let room = source.screen ?? windows.values.compactMap(\.screen).first ?? CGRect(origin: .zero, size: DesktopLittle.defaultSize)
         let place = little.place(size: DesktopLittle.size(saved: store.prefs.littleWindowSize), screen: room, others: littles.count)
-        littlesComing[id] = LittleStart(little: little, page: url.map { PeekPage(id: page, url: $0, profile: folder) }, place: place, profile: profile, container: container?.id)
+        littlesComing[id] = LittleStart(little: little, page: url.map { PeekPage(id: page, url: $0, profile: folder) }, place: place, profile: profile, container: container?.id, origin: origin)
         ask(for: id, in: source.window)
         watchLittles()
     }
@@ -450,7 +465,7 @@ extension Shared {
     /// AppDelegate.openExternalURL: a link another program opened with Cra.
     func openOutside(_ url: String, from source: Shell) {
         switch store.settings.destination(forExternalURL: url) {
-        case .littleWindow(let space): return openLittle(url, space: space, from: source)
+        case .littleWindow(let space): return openLittle(url, space: space, from: source, outside: true)
         case .space(let id) where store.space(id) != nil:
             let window = browserWindow(for: id)
             store.activeWindowID = window

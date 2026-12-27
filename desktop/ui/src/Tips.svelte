@@ -82,7 +82,7 @@
     watch.observe(document.body, { childList: true, subtree: true });
     return () => watch.disconnect();
   });
-  let at = $state.raw({ x: 0, y: 0, over: false, wraps: false });
+  let at = $state.raw({ x: 0, y: 0, over: false, points: false, wraps: false });
   const place = (now: NonNullable<typeof shown>): Attachment<HTMLElement> => (node) => {
     const words = node.querySelector("b")!, wraps = words.scrollWidth > 280;
     node.classList.toggle("wraps", wraps);
@@ -106,9 +106,9 @@
 <svelte:document onpointerleave={() => { cancel(); hide(); giveBack(); }} />
 
 {#if shown}{#key shown.n}
-  <div class={["tip", { by: shown.tip.at === "pointer", over: at.over, two: shown.hint }]} role="tooltip" {@attach place(shown)} out:fade={{ duration: fading }}>
+  <div class={["tip", { points: at.points, over: at.over, two: shown.hint }]} role="tooltip" {@attach place(shown)} out:fade={{ duration: fading }}>
     <span class="words"><b>{shown.tip.text}</b>{#if shown.hint}<small>{measures.tip.rename}</small>{/if}</span>
-    {#if shown.tip.badge}<span class="profile"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="5.900" /><path d="M5 5.300v.6M9 5.300v.6M4.500 8.400a2.900 2.900 0 0 0 5 0" /></svg>{shown.tip.badge}</span>{/if}
+    {#if shown.tip.badge}<span class="profile"><svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><circle cx="7" cy="7" r="7" fill-opacity="0.1" />{#each [4.5, 8] as x (x)}<rect {x} y="3" width="1.5" height="4" rx="0.75" />{/each}<path d="M4.100 9.600Q7 11.200 9.900 9.600" fill="none" stroke="currentColor" stroke-width="1.350" stroke-linecap="round" /></svg>{shown.tip.badge}</span>{/if}
     {#if shown.tip.keys}<span class="keys">{#each caps(shown.tip.keys) as key, i (i)}<kbd class={{ down: down[i] }}><i>{key}</i></kbd>{/each}</span>{/if}
   </div>
 {/key}{/if}
@@ -118,15 +118,16 @@
     font-size: 12px; line-height: 15px; font-weight: 500; color: var(--tipTitle); background: var(--tipFill); box-shadow: inset 0 0 0 0.5px var(--tipEdge); }
   /* Two lines or more: a rounded rectangle. */
   .two, .tip:global(.wraps) { padding-block: 6px; border-radius: 10px; }
-  .by { border-top-left-radius: 4px; }
-  .by.over { border-top-left-radius: 14px; border-bottom-left-radius: 4px; }
-  .by.over.two, .by.over:global(.wraps) { border-top-left-radius: 10px; }
+  .points { border-top-left-radius: 4px; }
+  .points.over { border-top-left-radius: 14px; border-bottom-left-radius: 4px; }
+  .points.over.two, .points.over:global(.wraps) { border-top-left-radius: 10px; }
   .words { display: flex; flex-direction: column; gap: 1px; }
   b { font-weight: 500; white-space: nowrap; }
   .tip:global(.wraps) b { display: -webkit-box; width: 280px; overflow: hidden; white-space: normal; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
   small { font-size: 11px; line-height: 14px; font-weight: 400; opacity: 0.6; }
   .keys { display: flex; gap: 3px; margin-left: 6px; }
-  kbd { box-sizing: border-box; min-width: 19px; height: 19px; padding: 1px 1px 2.5px; border-radius: 4.5px; background: var(--tipCapEdge); font: 700 10px/15.5px var(--font); }
+  kbd { box-sizing: border-box; min-width: 19px; height: 19px; padding: 1px 1px 2.5px; border-radius: 4.5px; background: var(--tipCapEdge); font: 700 10px/15.5px var(--font); transition: padding 0.1s ease-in-out, line-height 0.1s ease-in-out; }
+  @media (prefers-reduced-motion: reduce) { kbd { transition: none; } }
   /* [TooltipKeys.face] one held sinks onto its edge. */
   kbd.down { padding-bottom: 1px; line-height: 17px; }
   kbd i { display: block; padding: 0 4px; border-radius: 3.5px; text-align: center; font-style: normal; color: var(--tipGlyph); background: var(--tipCap); }

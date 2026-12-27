@@ -110,7 +110,7 @@ public enum DesktopBoosts {
         var ring = "conic-gradient(from 90deg, " + BoostWheel.ringGradient.map { "\(css(RGB($0.1, $0.2, $0.3))) \(short($0.0 * 100))%" }.joined(separator: ", ") + ")"
         var metal = "conic-gradient(from 270deg, " + [0.85, 0.22, 0.37, 0.37, 0.37, 0.64, 0.87, 0.85, 0.85].map { css(RGB($0, $0, $0)) }.joined(separator: ", ") + ")"
         var fonts = Boost.editorFontIndices.map { Font(name: fontName($0), family: family($0), at: $0) }
-        var sizes = DesktopBoostEditor.sizes.map { Choice(value: $0, title: $0 == 1 ? L10n.key("Original") : "\(Int($0 * 100)) %") }
+        var sizes = DesktopBoostEditor.sizes.map { Choice(value: $0, title: $0 == 1 ? L10n.key("Original") : DesktopBoostEditor.label($0)) }
         var cases = Boost.TextCase.allCases.map(\.title)
         var shelf = BoostZap.shelfHeight, cell = BoostZap.cellSide, inset = BoostZap.inset, cellGap = BoostZap.cellGap, cellCorner = BoostZap.cellCornerRadius, glyph = BoostZap.glyphSize
         var unzapGap = BoostZap.unzapHintGap, pillGap = BoostZap.restorePillGap, pill = BoostZap.restorePillHeight, doneWidth = BoostZap.doneSize.width
@@ -144,7 +144,8 @@ public enum DesktopBoosts {
 public struct DesktopBoostEditor: Equatable, Sendable {
     static let sizes = [0.8, 0.9, 1, 1.1, 1.25, 1.5]
     /// BoostEditor.sizeLabel, said when Shuffle picked another size.
-    public var sizeLabel: String { "\(Int((boost.textScale * 100).rounded()))%" }
+    public var sizeLabel: String { Self.label(boost.textScale) }
+    static func label(_ size: Double) -> String { PageZoomSteps.label(level: PageZoomSteps.level(factor: size)) }
 
     public private(set) var boost: Boost
     public private(set) var history: [Boost] = []
@@ -155,6 +156,9 @@ public struct DesktopBoostEditor: Equatable, Sendable {
     public var devTools = false
     /// The wheel's handle under the press.
     private var grabbed: BoostWheel.Handle?
+    /// The code on show, in its colours, and what can follow the caret (BoostTextView).
+    private var spans: [Int] = []
+    private var choices: Choices?
 
     public init(_ boost: Boost) { self.boost = boost }
 
@@ -185,6 +189,8 @@ public struct DesktopBoostEditor: Equatable, Sendable {
         case "size":
             guard let n, Self.sizes.indices.contains(n) else { return false }
             change { $0.textScale = Self.sizes[n] }
+        case "nextSize": change { $0.cycleSize() }
+        case "nextCase": change { $0.cycleCase() }
         case "case":
             guard let n, Boost.TextCase.allCases.indices.contains(n) else { return false }
             change { $0.textCase = Boost.TextCase.allCases[n] }
@@ -192,8 +198,12 @@ public struct DesktopBoostEditor: Equatable, Sendable {
             guard let text, !text.isEmpty else { return false }
             change { $0.name = text }
         // Typing isn't a step of its own.
-        case "css": boost.css = text ?? ""
-        case "js": boost.js = text ?? ""
+        // `n`: the caret after it, to be told what can follow.
+        case "css", "js":
+            if action == "css" { boost.css = text ?? "" } else { boost.js = text ?? "" }
+            colour()
+            suggest(at: n)
+        case "suggest": suggest(at: n)
         case "press", "drag":
             guard let x, let y else { return false }
             let at = CGPoint(x: x, y: y), handles = BoostWheel.handles(hue: boost.hue, strength: boost.strength, darkHue: boost.darkHue)
@@ -216,8 +226,40 @@ public struct DesktopBoostEditor: Equatable, Sendable {
     /// Zap and the picker end each other; Back ends the picker.
     public mutating func zapping(_ on: Bool) { (zapping, picking) = (on, on ? false : picking) }
     public mutating func picking(_ on: Bool) { (picking, zapping) = (on, on ? false : zapping) }
-    public mutating func show(code on: Bool) { (code, picking) = (on, on ? picking : false) }
-    public mutating func show(js on: Bool) { js = on }
+    /// Back forgets the script's tab, as the Mac's.
+    public mutating func show(code on: Bool) { (code, picking, js, choices) = (on, on ? picking : false, on && js, nil); colour() }
+    public mutating func show(js on: Bool) { (js, choices) = (on, nil); colour() }
+
+    private var language: BoostCode { js ? .js : .css }
+    private var source: String { js ? boost.js : boost.css }
+    private mutating func colour() {
+        spans = code ? language.spans(source).flatMap { [Self.kinds.firstIndex(of: $0.kind) ?? 0, $0.range.location, NSMaxRange($0.range)] } : []
+    }
+    private mutating func suggest(at caret: Int?) {
+        choices = nil
+        guard code, let caret, (0...source.utf16.count).contains(caret) else { return }
+        let before = (source as NSString).substring(to: caret), rows = language.suggestions(before)
+        if !rows.isEmpty { choices = Choices(at: caret, prefix: language.prefix(before), rows: rows) }
+    }
+    /// The interface has a colour for each, in this order.
+    static let kinds: [BoostCode.Kind] = [.comment, .string, .hex, .number, .property, .selector, .keyword]
+    public struct Choices: Encodable, Equatable, Sendable { public var at: Int; public var prefix: String; public var rows: [String] }
+
+    /// BoostStyle.sizeColor, and Case's label: what Size and Case say once they change something.
+    var sizeSays: Says? {
+        let s = boost.textScale
+        return s == 1 ? nil : Says(text: sizeLabel, colour: s < 1 ? "#2500EB" : s < 1.25 ? Self.orange : s < 1.5 ? Self.vermilion : Self.red)
+    }
+    var caseSays: Says? {
+        switch boost.textCase {
+        case .none: nil
+        case .upper: Says(text: "AA", colour: Self.orange)
+        case .lower: Says(text: "aa", colour: Self.vermilion)
+        case .capitalize: Says(text: "Aa", colour: Self.red)
+        }
+    }
+    static let (orange, vermilion, red) = ("#FFA012", "#FF631E", "#FF201D")
+    public struct Says: Encodable, Equatable, Sendable { public var text, colour: String }
 
     /// As the interface draws it.
     public struct State: Encodable, Equatable, Sendable {
@@ -238,17 +280,25 @@ public struct DesktopBoostEditor: Equatable, Sendable {
         public var zapped: [String]
         public var zapping, picking, devTools, code, js: Bool
         public var text: String
+        public var size, letters: Says?
+        /// What Code has in it, in its button.
+        public var written: String
+        /// A kind, where it starts and where it ends, for each of the code's coloured parts.
+        public var spans: [Int]
+        public var choices: Choices?
     }
     public var state: State {
         let b = boost, h = BoostWheel.handles(hue: b.hue, strength: b.strength, darkHue: b.darkHue)
-        let tint = BoostWheel.tint(hue: b.hue, strength: b.strength), accent = BoostWheel.accent(hue: b.hue, strength: b.strength, darkHue: b.darkHue)
+        let strength = !b.colorsUntouched && b.strength == 0 ? BoostWheel.restRadius / BoostWheel.maxRadius : b.strength
+        let tint = BoostWheel.tint(hue: b.hue, strength: strength), accent = BoostWheel.accent(hue: b.hue, strength: strength, darkHue: b.darkHue)
         // ColorWheel.rim.
         func rim(_ c: BoostWheel.HSB) -> String { DesktopBoosts.css(BoostWheel.HSB(c.hue, c.saturation * 0.2, min(1, c.brightness + 0.65 * (1 - c.brightness)))) }
         return .init(id: b.id, name: b.name, host: b.host, canUndo: !history.isEmpty, canShare: SharedBoost(b).link != nil,
                      wheel: .init(big: [h.big.x, h.big.y].map(Double.init), small: [h.small.x, h.small.y].map(Double.init), sweep: BoostWheel.connectorSweep(big: h.big, small: h.small),
-                                  tinted: b.strength > 0, tint: DesktopBoosts.css(tint), accent: DesktopBoosts.css(accent), tintRim: rim(tint), accentRim: rim(accent)),
+                                  tinted: !b.colorsUntouched, tint: DesktopBoosts.css(tint), accent: DesktopBoosts.css(accent), tintRim: rim(tint), accentRim: rim(accent)),
                      invert: b.invert, plain: b.colorsUntouched, contrast: b.contrast, brightness: b.brightness, saturation: b.saturation, font: b.font,
-                     zapped: b.zapped, zapping: zapping, picking: picking, devTools: devTools, code: code, js: js, text: js ? b.js : b.css)
+                     zapped: b.zapped, zapping: zapping, picking: picking, devTools: devTools, code: code, js: js, text: source,
+                     size: sizeSays, letters: caseSays, written: [b.css.isEmpty ? nil : "CSS", b.js.isEmpty ? nil : "JS"].compactMap { $0 }.joined(separator: " + "), spans: spans, choices: choices)
     }
 }
 

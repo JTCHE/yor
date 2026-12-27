@@ -2,6 +2,7 @@
 <script lang="ts">
   import { t } from "./l10n";
   import type { Command, TranslationRow, TranslationSettings } from "./host";
+  import { dim, drop, undim } from "./sheets";
 
   let { translation, send }: { translation: TranslationSettings; send: (c: Command) => void } = $props();
   const say = (title: string, more: { text?: string; on?: boolean } = {}) => send({ do: "translate", title: `list:${title}`, ...more });
@@ -23,8 +24,8 @@
   </div>
 {/snippet}
 
-<div class="veil" role="presentation">
-  <div class="sheet" role="dialog" aria-label={t("Translation")} tabindex="-1" {@attach focus}>
+<div class="veil" role="presentation" in:dim out:undim>
+  <div class="sheet" role="dialog" in:drop aria-label={t("Translation")} tabindex="-1" {@attach focus}>
     <h2>{t("Translation")}</h2>
     <div class="scroll">
       <p class="top">{translation.note}</p>

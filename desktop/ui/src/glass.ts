@@ -4,9 +4,9 @@ import type { Command, Palette, WindowTold } from "./host";
 /** What `palette`'s ground is in a window told so, and whether it is see-through. */
 export function groundOf(palette: Palette, told: WindowTold): { css: string; clear: boolean } {
   const glass = palette.glass, through = told.behind === "blurred" ? glass?.blurred : told.behind === "sharp" ? glass?.sharp : undefined;
-  if (!glass || !through) return { css: palette.ground, clear: false };
   // A window that isn't in front goes flat, as the Mac's.
-  return told.active ? { css: through, clear: true } : { css: glass.resting, clear: false };
+  if (!told.active) return { css: glass?.resting ?? palette.resting ?? palette.ground, clear: false };
+  return through ? { css: through, clear: true } : { css: palette.ground, clear: false };
 }
 
 /** Whether what is held over the page is a glass over it: under "Translucent sidebar" alone. */

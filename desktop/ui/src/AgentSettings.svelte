@@ -2,6 +2,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import AgentFace from "./AgentFace.svelte";
+  import SettingsBand from "./SettingsBand.svelte";
   import type { AgentSettings, Command } from "./host";
   import { t } from "./l10n";
 
@@ -13,6 +14,7 @@
 </script>
 
 <div class="body">
+  <SettingsBand name="agents" />
   <p class="blurb">{t("Let the AI agents you already use, like Claude, Codex and Cursor, work in Cra: they open tabs, read pages and act in them, signed in as you. Pick yours and Cra adds itself to it.")}</p>
   <section class={["status", { on: agents.on }]}>
     <i class="face"><AgentFace side={34} fill={agents.on ? "#1c1c1f" : "gray"} outline="#fff" /></i>
@@ -69,7 +71,7 @@
   p { margin: 0; font-size: 12px; color: var(--dim); }
   h2 { margin: 0 0 3px; font-size: 17px; font-weight: 600; }
   h3 { margin: 20px 0 6px 10px; font-size: 11px; font-weight: 400; color: var(--dim); }
-  .blurb { margin: 0 10px 16px; }
+  .blurb { margin: 0 10px 16px; font-size: 13px; color: inherit; }
   .failed { color: light-dark(#ff3b30, #ff453a); }
   .status { position: relative; display: flex; align-items: center; gap: 16px; padding: 16px; border-radius: 12px; background: light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.05)); box-shadow: inset 0 0 0 1px var(--line); }
   .status.on { background: light-dark(rgb(52 199 89 / 0.06), rgb(48 209 88 / 0.06)); box-shadow: inset 0 0 0 1px rgb(52 199 89 / 0.35); }

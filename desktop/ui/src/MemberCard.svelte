@@ -29,6 +29,12 @@
     copied = true;
     setTimeout(() => (copied = false), 2000);
   }
+  /** The computer's own share window, where it has one (Windows). */
+  const shares = !!navigator.canShare?.({ files: [new File([], "card.png", { type: "image/png" })] });
+  async function share() {
+    const blob = await new Promise<Blob | null>((done) => face().toBlob(done, "image/png"));
+    if (blob) await navigator.share({ files: [new File([blob], "My Yor Card.png", { type: "image/png" })], title: t("My Cra card") }).catch(() => {});
+  }
   const save = () => send({ do: "memberCard", title: "save", text: face().toDataURL("image/png").split(",")[1] });
   const name = (text: string) => { naming = false; send({ do: "memberCard", title: "name", text }); };
   const focus = (node: HTMLInputElement) => { node.focus(); node.select(); };
@@ -42,6 +48,7 @@
     </div>
   </div>
   <div class="acts">
+    {#if shares}<button title={t("Share your card")} aria-label={t("Share your card")} onclick={() => void share()}><Icon name="share" size={18} line={1.4} /></button>{/if}
     <button title={t("Save your card as a picture")} aria-label={t("Save your card as a picture")} onclick={save}><Icon name="save" size={18} line={1.4} /></button>
     <button title={t("Copy your card")} aria-label={t("Copy your card")} onclick={() => void copy()}><Icon name={copied ? "check" : "copy"} size={18} line={1.4} /></button>
     <button title={t("Edit the name on your card")} aria-label={t("Edit the name on your card")} aria-expanded={naming} onclick={() => { typed = card.chosen; naming = !naming; }}><Icon name="pencil" size={18} line={1.4} /></button>
@@ -63,7 +70,7 @@
   img { display: block; border-radius: 6px; }
   i { position: absolute; left: 16px; top: 16px; width: 208px; height: 192px; mask-size: 100% 100%; opacity: 0; transition: opacity 0.8s ease-out; pointer-events: none; }
   .on i { opacity: 1; transition: opacity 0.1s; }
-  .acts { position: relative; display: flex; justify-content: center; gap: 24px; margin-top: 14px; color: var(--dim); }
+  .acts { position: relative; display: flex; justify-content: center; gap: 26px; margin-top: 14px; color: var(--dim); }
   .acts > button { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; }
   .acts > button:hover { background: var(--line); }
   .name { position: absolute; z-index: 3; bottom: 34px; left: -10px; box-sizing: border-box; width: 260px; padding: 14px; border-radius: 10px; color: light-dark(rgb(0 0 0 / 0.85), rgb(255 255 255 / 0.85)); background: light-dark(#f6f6f6, #333); box-shadow: 0 8px 30px rgb(0 0 0 / 0.3), 0 0 0 0.5px var(--line); }

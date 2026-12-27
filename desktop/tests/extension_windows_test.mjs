@@ -8,8 +8,9 @@ import { changed, go, inPlace, page, pages, picture, quit, real, shown, sleep, s
 
 for (const name of ["one", "two", "three"]) pages[`/${name}`] = `<title>Page ${name}</title><h1>${name}</h1>`;
 const folder = new URL("extension-windows", import.meta.url).pathname;
-// An unpacked extension's id is made of its folder.
-const id = [...createHash("sha256").update(folder).digest("hex").slice(0, 32)].map((c) => String.fromCharCode(97 + parseInt(c, 16))).join("");
+// An unpacked extension's id is made of its folder, as the system writes its name.
+const place = process.argv[2].endsWith("yor-in-wine") ? Buffer.from(`Z:${folder.replaceAll("/", "\\")}`, "utf16le") : folder;
+const id = [...createHash("sha256").update(place).digest("hex").slice(0, 32)].map((c) => String.fromCharCode(97 + parseInt(c, 16))).join("");
 const hosts = `${process.env.HOME}/.config/google-chrome/NativeMessagingHosts`, program = `${process.env.HOME}/native_host.py`;
 mkdirSync(hosts, { recursive: true });
 copyFileSync(new URL("native_host.py", import.meta.url).pathname, program);
@@ -27,10 +28,10 @@ test("extension_windows_test", async () => {
   await open("/two");
   const worker = await until("its worker runs", () => target((url) => url.endsWith(`${id}/worker.js`)));
 
-  // The tabs, as the person has them.
+  // The tabs, as the person has them: the newest first, as in the sidebar (#2862).
   await until("it sees the two tabs and no page of the browser's own", async () => {
     const got = await worker.eval(`chrome.tabs.query({}).then((all) => all.map((t) => [t.index, t.title]).join("|"))`);
-    if (got !== "0,Page one|1,Page two") throw new Error(got);
+    if (got !== "0,Page two|1,Page one") throw new Error(got);
     return true;
   });
   await until("a page in sight isn't discarded", async () => (await worker.eval(`chrome.tabs.query({ title: "Page two" }).then(([t]) => chrome.tabs.discard(t.id)).then(() => "gone", (e) => e.message)`)).includes("Cannot discard"));
@@ -126,6 +127,24 @@ test("extension_windows_test", async () => {
   console.log("ok: and within the window, its frame counted");
   await real("tap Escape");
   await gone("Escape closes the one that points at its button");
+  // promise: #2434
+  await send({ do: "perform", title: "toggleSidebar" });
+  await until("the sidebar goes, and the icon with it", () => ui.eval(`document.querySelector("main").getBoundingClientRect().x < 20`));
+  await sleep(500);
+  const alone = new Set(windows().map(String));
+  await send({ do: "extensionAct", title: "run", url: id });
+  ({ its } = { its: await until("its popup opens without one", popped) });
+  await sleep(700);
+  picture("no-icon");
+  const corner = windows().filter((w) => !alone.has(String(w)) && w[2] >= 240 && w[2] < 500 && w[3] >= 120).sort((a, b) => a[2] - b[2])[0];
+  const windowLeft = await ui.eval("screenX");
+  if (!corner || corner[3] - (corner[2] - 242) < 154 || Math.abs(corner[0] + (corner[2] - 242) / 2 - windowLeft - 40) > 3) throw new Error(`a window at the window's top left: ${corner}, from ${windowLeft}`);
+  console.log("ok: then it is a window at the top left of the browser's");
+  await real("tap Escape");
+  await gone("Escape closes that one too");
+  await send({ do: "perform", title: "toggleSidebar" });
+  await until("the sidebar is back", () => ui.eval(`document.querySelector("main").getBoundingClientRect().x > 100`));
+  await sleep(500);
   await send({ do: "setSetting", title: "extensionPopupsAttachedToIcon", url: "off" });
 
   // Its side panel.

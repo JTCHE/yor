@@ -22,7 +22,10 @@ import Foundation
         await ownerLifetimes()
         await fittedConvergence()
         manualHeaders()
+        singleTabHeader()
         await requestNamesTodaysGroupsFromMacOS27()
+        await newGroupsAreNamedFromTheirOwnTabs()
+        await aCancelledRunAsksForNoMoreNames()
         print("Tidy Tabs lifecycle: \(checks) checks passed")
     }
 
@@ -403,6 +406,42 @@ import Foundation
         }
     }
 
+    // promise: #2526
+    private static func singleTabHeader() {
+        let f = Fixture(count: 1)
+        let store = f.store, sid = f.sid
+        let tab = store.looseTodayTabs(sid)[0].id
+        let today = store.space(sid)!.todayContainerID
+        store.settings.manualTabHeaders = false
+        store.settings.tidyTabs = false
+        f.available.value = false
+        store.selectTab(tab, in: sid)
+        expect(store.tabsForNewHeader([tab]) == nil, "a single tab keeps the opt-in requirement")
+        store.settings.manualTabHeaders = true
+        expect(store.tabsForNewHeader([tab]) == [tab], "one loose Today tab is eligible")
+
+        guard let group = store.createTabHeader(named: " Reading ", with: [tab]) else {
+            fatalError("one tab must be enough to create a manual header")
+        }
+        expect(store.item(group)?.title == "Reading" && store.item(group)?.children == [tab]
+               && store.item(today)?.children == [group], "a single-tab header takes the tab's place")
+        expect(store.item(tab)?.parentID == group && store.selectedTabID == tab,
+               "grouping one tab preserves its selection and parent link")
+        expect(store.tabsForNewHeader([tab]) == nil, "a grouped tab cannot start a nested header")
+        expect(store.tidiedTabs[sid] == nil && f.generator.requests.isEmpty,
+               "one-tab creation needs neither Tidy Tabs nor Apple Intelligence")
+        expect(store.undoTidy() && store.item(today)?.children == [tab] && store.item(group) == nil,
+               "undo leaves the single tab loose in its original place")
+
+        guard let removed = store.createTabHeader(named: "Reading", with: [tab]) else {
+            fatalError("the restored tab can start another header")
+        }
+        store.removeGroupHeader(removed)
+        expect(store.item(removed) == nil && store.item(today)?.children == [tab]
+               && store.item(tab)?.parentID == today && store.selectedTabID == tab
+               && store.integrityProblems().isEmpty, "removing a single-tab header keeps the tab and selection")
+    }
+
     @MainActor private final class Availability { var value = true }
     @MainActor private final class Fixture {
         let clock = Clock()
@@ -410,6 +449,12 @@ import Foundation
         let generator = Generator(), available = Availability()
         let service: TidyTabsService
         let sid: UUID
+        /// The names given to groups, by what their tabs are called; every request is in `asked`.
+        @MainActor final class Names {
+            var asked: [[String]] = []
+            var answer: ([String]) -> String? = { _ in nil }
+        }
+        let names = Names()
         init(count: Int = 6, useFreshModel: Bool = false) {
             store = SidebarStore(clock: clock)
             store.settings.tidyTabs = true
@@ -418,7 +463,11 @@ import Foundation
             let generator = self.generator, available = self.available
             let eligibility: (@MainActor () -> Bool)?
             if useFreshModel { eligibility = nil } else { eligibility = { available.value } }
-            service = TidyTabsService(generate: { try await generator.next($0) }, modelAvailable: eligibility)
+            let names = self.names
+            service = TidyTabsService(generate: { try await generator.next($0) }, name: { tabs in
+                names.asked.append(tabs.map(\.title))
+                return names.answer(tabs.map(\.title))
+            }, modelAvailable: eligibility)
             wire(store, service: service)
         }
     }
@@ -458,6 +507,47 @@ import Foundation
         f.clock.advance(by: TidyTabs.minimumRun)
         expect(f.store.tabGroups(in: f.sid).filter { $0.title == "Lisbon Trip" }.map(\.children.count) == [3],
                "an answer naming a listed group adds its tab there instead of making a second group")
+    }
+
+    /// #2167: the names that came with the groups were broad ("Mathematics"). Each new group is named from its own tabs once
+    /// the groups are settled, in the same run. One whose name doesn't come keeps the first one, a tab on its own isn't
+    /// asked about, and the group Today already has is left alone.
+    // promise: #2167
+    private static func newGroupsAreNamedFromTheirOwnTabs() async {
+        let f = Fixture(count: 9)
+        let ids = f.store.looseTodayTabs(f.sid).map(\.id)
+        f.store.applyTidy(TidyTabs.plan([.init(name: "Lisbon Trip", tabs: [0, 1])], tabCount: 2, existingGroups: []),
+                          tabIDs: Array(ids.prefix(2)), in: f.sid)
+        let task = f.service.tidy(f.sid, store: f.store)
+        await f.generator.waitFor(1)
+        let titles = f.generator.requests[0].tabs.map(\.title)
+        f.names.answer = { $0.contains(titles[0]) ? "Linear Algebra" : nil }
+        f.generator.success(1, proposals: [.init(name: "Mathematics", tabs: [0, 1]), .init(name: "Shopping", tabs: [2, 3]),
+                                           .init(name: "Calendar", tabs: [4]), .init(name: "Lisbon Trip", tabs: [5])])
+        await task?.value
+        f.clock.advance(by: TidyTabs.minimumRun)
+        let groups = Dictionary(uniqueKeysWithValues: f.store.tabGroups(in: f.sid).map { ($0.title ?? "", $0.children.count) })
+        expect(groups == ["Lisbon Trip": 3, "Linear Algebra": 2, "Shopping": 2, "Calendar": 1],
+               "a new group takes the name its own tabs give it, and keeps its first one when none comes: \(groups)")
+        expect(f.names.asked == [Array(titles[0...1]), Array(titles[2...3])],
+               "only the new groups of two or more tabs are asked about, each with its own tabs: \(f.names.asked)")
+        expect(!f.store.tidyingSpaces.contains(f.sid), "the run ends once the names are in")
+    }
+
+    /// Turning Tidy Tabs off while the groups are being named ends it: no further question, nothing moves.
+    // promise: #2167
+    private static func aCancelledRunAsksForNoMoreNames() async {
+        let f = Fixture(count: 6)
+        let before = f.store.item(f.store.space(f.sid)!.todayContainerID)?.children
+        f.names.answer = { [store = f.store] _ in store.settings.tidyTabs = false; return "Late" }
+        let task = f.service.tidy(f.sid, store: f.store)
+        await f.generator.waitFor(1)
+        f.generator.success(1, proposals: [.init(name: "A", tabs: [0, 1]), .init(name: "B", tabs: [2, 3])])
+        await task?.value
+        f.clock.advance(by: TidyTabs.minimumRun)
+        expect(f.names.asked.count == 1 && f.store.tabGroups(in: f.sid).isEmpty
+               && f.store.item(f.store.space(f.sid)!.todayContainerID)?.children == before && !f.store.tidyingSpaces.contains(f.sid),
+               "a run cancelled while naming asks for no more names and changes nothing")
     }
 
     /// Deliberately ignores cancellation until a controlled reply is released.

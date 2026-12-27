@@ -24,3 +24,14 @@ export function slotAt(x: number, y: number, width: number, count: number, grid:
   const column = clamp((x + grid.gap / 2) / ((width - (across - 1) * grid.gap) / across + grid.gap), columns - 1);
   return Math.min(row * columns + column, count - 1);
 }
+
+/** [FavoriteTileCells] A split's tile, cut by `cut` px between its panes: whole pixels, the last taking what rounding leaves. From the tile's `side` that is cut. */
+export const cut = 2;
+export function cells(side: number, count: number): [from: number, to: number][] {
+  const each = (side - (count - 1) * cut) / count;
+  let start = 0;
+  return Array.from({ length: count }, (_, i) => { const from = start, to = i === count - 1 ? side : Math.round(start + each); start = to + cut; return [from, to]; });
+}
+/** The tile's mask with those cuts. */
+export const cutMask = (of: ReturnType<typeof cells>, vertical: boolean) =>
+  `linear-gradient(${vertical ? 180 : 90}deg, ${of.slice(0, -1).map(([, to], i) => `#000 ${i ? of[i]![0] : 0}px ${to}px, transparent ${to}px ${of[i + 1]![0]}px`).join(", ")}, #000 ${of.at(-1)![0]}px)`;

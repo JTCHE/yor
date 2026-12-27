@@ -3,6 +3,8 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -90,6 +92,12 @@ std::optional<Order> Read(const std::string& text) {
   order.height = static_cast<int>(height);
   order.clip = base::DictValue().Set("x", order.left + order.x).Set("y", order.top + order.y).Set("width", wide).Set("height", high).Set("scale", 1);
   return order;
+}
+
+// The items scrolled out of view, which wait.
+std::set<std::string>& Unseen() {
+  static base::NoDestructor<std::set<std::string>> unseen;
+  return *unseen;
 }
 
 // By the item's id, below.
@@ -193,6 +201,9 @@ class LivePage : public content::WebContentsDelegate, public content::DevToolsAg
         return;
       }
       Prepare();
+    }
+    if (Unseen().contains(id_)) {
+      return;
     }
     // A covered or minimised window shows nobody the picture: none is taken until it can be seen.
     aura::Window* window = Seen() ? Seen().Run() : nullptr;
@@ -325,6 +336,13 @@ bool RunEaselLive(const base::DictValue& run) {
   if (verb == "easelLiveEnd") {
     Awaited().erase(*id);
     Pages().erase(*id);
+    Unseen().erase(*id);
+  } else if (verb == "easelLiveSeen" && text) {
+    if (*text == "1") {
+      Unseen().erase(*id);
+    } else {
+      Unseen().insert(*id);
+    }
   } else if (verb == "easelLiveClick" && text) {
     const auto page = Pages().find(*id);
     const std::optional<std::pair<std::string_view, std::string_view>> at = base::SplitStringOnce(*text, ' ');

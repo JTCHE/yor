@@ -103,8 +103,9 @@ enum LinkTabPlacement { typealias Slot = SidebarStore.LinkSlot }
         var newTabsAtTop = true
         /// Settings ▸ Tabs ▸ "Always keep these sites active" (#458), by host; AppSettings matches subdomains.
         var keepActiveHosts: Set<String> = []
-        /// Settings ▸ Tabs ▸ "Player with artwork" (Discussion #761): only the island reads what plays.
+        /// Only the island reads playback time. Expanded Arc cards may ask for the cover.
         var nowPlayingStyle: NowPlayingStyle = .arc
+        var nowPlayingArtworkGradient = false
         /// Settings ▸ Privacy ▸ "Translate with Google" (#1311), off by default.
         var translateWithGoogle = false
         /// Settings ▸ Advanced ▸ "Full-screen videos in their own Space" (FullscreenVideoSpaces), off by default.
@@ -134,6 +135,9 @@ enum LinkTabPlacement { typealias Slot = SidebarStore.LinkSlot }
     var standaloneWindows: Set<UUID> = []
     func isStandalone(space id: UUID?) -> Bool { id.map { standaloneSpaces.contains($0) || incognitoItems.contains($0) } ?? false }
     func isStandalone(window id: UUID?) -> Bool { id.map(standaloneWindows.contains) ?? false || isStandalone(space: focusedSpace) }
+    /// Tabs of a locked space (Discussion #929).
+    var lockedItems: Set<UUID> = []
+    func isLocked(item id: UUID) -> Bool { lockedItems.contains(id) }
     var pinnedItems: Set<UUID> = []
     var favoriteItems: Set<UUID> = []
     func isPinned(_ id: UUID) -> Bool { pinnedItems.contains(id) || favoriteItems.contains(id) }
@@ -244,6 +248,7 @@ enum LinkTabPlacement { typealias Slot = SidebarStore.LinkSlot }
     var retitled: [(url: String, title: String)] = []
     func retitleVisit(url: String, title: String) { retitled.append((url, title)) }
     func clearHistory(_ range: BrowsingDataClear.Range) {}
+    func forgetPagesDeletedInHistory(_ urls: [String], profilePath: String?) {}
     /// The tabs selected, in order (Picture in Picture's Back to Tab selects; Minimize doesn't),
     /// and the space each selection asked for (#843).
     private(set) var selections: [UUID] = []
@@ -375,6 +380,7 @@ struct PictureInPictureActions {
     var seek: (Double) -> Void
     var close: () -> Void
     var minimize: () -> Void = {}
+    var captions: (String, @escaping (String?) -> Void) -> Void = { _, _ in }
 }
 final class PictureInPictureChrome {
     static let shared = PictureInPictureChrome()

@@ -3,7 +3,8 @@
 browser as a person's do; the DevTools protocol's skip the browser's own shortcuts. One command a line on stdin, "ok" back:
     tap Control_L+Shift_L+t     down Control_L     up Control_L     click 300 200     move 300 200
     keep: remembers the screen     changed 300 200 400 300: where in that box it is another since, as "x y width height", "" for nowhere
-    press 300 200     release 300 200     menu 300 200 (the right button)     wheel 300 200 (the middle one)     drag 300 200 500 400 (pressed, moved, held)     scroll 300 200 5 (that many notches down, up when less than 0)"""
+    press 300 200     release 300 200     menu 300 200 (the right button)     wheel 300 200 (the middle one)     drag 300 200 500 400 (pressed, moved, held)     scroll 300 200 5 (that many notches down, up when less than 0)
+    glide 300 200 500 400 60 8: from there to there in 60 steps, one every 8 ms"""
 import ctypes
 import ctypes.util
 import sys
@@ -90,6 +91,12 @@ for line in sys.stdin:
             key(name, False)
     elif verb in ("down", "up"):
         key(rest[0], verb == "down")
+    elif verb == "glide":
+        x0, y0, x1, y1, steps, every = (int(n) for n in rest)
+        for i in range(1, steps + 1):
+            xtst.XTestFakeMotionEvent(display, -1, round(x0 + (x1 - x0) * i / steps), round(y0 + (y1 - y0) * i / steps), 0)
+            x11.XSync(display, 0)
+            time.sleep(every / 1000)
     else:
         at = [int(n) for n in rest]
         move(*at[:2])

@@ -106,7 +106,7 @@ test("adblock_test", async () => {
   }
   console.log("ok: and at each of eight reloads");
   await click(p);
-  await until("its pop-ups open", async () => (await popped()) === 1);
+  await until("its pop-ups open", async () => (await popped()) === 1 && (await shown(ui)) === "Popped");   // Shown, its tab closes a bar.
   p = await visit("www.news.example", "/c");
   await is("a neighbour of the same site stays clean", p, { ran: "own", mine: false, first: "true" });
 

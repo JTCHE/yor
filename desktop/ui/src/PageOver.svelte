@@ -7,12 +7,14 @@
   import Dialog from "./Dialog.svelte";
   import Favicon from "./Favicon.svelte";
   import type { Command, PageExtras } from "./host";
+  import { cutMiddle } from "./middle";
+  import { go as leave, grow } from "./motion";
   import look from "./page.json";
   import Reader from "./Reader.svelte";
   import { over } from "./pages.svelte";
 
   let { extras, spot, cover, send }: {
-    extras?: PageExtras; /** Where a page is, in the window. */ spot: (id: string) => { x: number; y: number; w: number; h: number } | undefined;
+    extras?: PageExtras; /** Where a page is, in the window. */ spot: (id: string) => { x: number; y: number; w: number; h: number; /** Under a bar, whose corners the top ones are. */ barred?: boolean } | undefined;
     cover: (...moves: unknown[]) => Attachment<HTMLElement>; send: (c: Command) => void;
   } = $props();
   const act = (title: string, more: { n?: number; on?: boolean; text?: string } = {}) => send({ do: "page", title, ...more });
@@ -21,7 +23,6 @@
   let shown = $state.raw<PageExtras["link"]>();
   let clear = $state(false), wide = $state(false);
   let waiting: ReturnType<typeof setTimeout> | undefined, growing: ReturnType<typeof setTimeout> | undefined;
-  let words = $state<HTMLElement>();
   const link = $derived(JSON.stringify(extras?.link));
   $effect(() => {
     const now = link ? (JSON.parse(link) as NonNullable<PageExtras["link"]>) : undefined;
@@ -35,13 +36,23 @@
       if (now.address !== shown?.address) {
         wide = false;
         clearTimeout(growing);
-        growing = setTimeout(() => { if (words && words.scrollWidth > words.clientWidth) wide = true; }, look.link.expand);
+        growing = setTimeout(() => { if (cut?.join("") !== whole?.join("")) wide = true; }, look.link.expand);
       }
       if (clear) shown = now; else waiting = setTimeout(() => { shown = now; clear = true; }, look.link.show);
     });
   });
   onDestroy(() => { clearTimeout(waiting); clearTimeout(growing); });
   const under = $derived(shown && spot(shown.page));
+  const most = $derived(under ? Math.min(wide ? Infinity : look.link.max, under.w - 2 * look.link.inset) : 0);
+  let pen: CanvasRenderingContext2D | null | undefined;
+  const width = (text: string) => {
+    pen ??= document.createElement("canvas").getContext("2d");
+    if (!pen) return 0;
+    pen.font = `500 12px ${getComputedStyle(document.body).fontFamily}`;
+    return pen.measureText(text).width;
+  };
+  /** Its ends are what tells one address from another [LinkPreview, .byTruncatingMiddle]. */
+  const whole = $derived(shown && [shown.lead, shown.emphasis, shown.trail]), cut = $derived(whole && cutMiddle(whole, most - 2 * look.link.padding - 3, width));
 
   const asks = $derived((extras?.asks ?? []).flatMap((ask) => { const there = spot(ask.page); return there ? [{ ask, there }] : []; }));
 
@@ -93,6 +104,7 @@
 {#each crashes as { crash, there } (crash.page)}
   <!-- CrashedPageView: without room for both, the line stays and the face goes. -->
   <div class="crash" role="group" aria-label={crash.before + crash.link + crash.after} style:left="{there.x}px" style:top="{there.y}px" style:width="{there.w}px" style:height="{there.h}px" style:font-size="{c.font}px" style:color={c.ink} style:background={c.ground}
+    style:border-radius={there.barred ? "0 0 var(--contentCornerRadius) var(--contentCornerRadius)" : "var(--contentCornerRadius)"}
     {@attach cover(there.x, there.y, there.w, there.h)}>
     <div style:height={there.h >= c.block + 2 * (c.code[1]! + 16) ? `${c.block}px` : "auto"}>
       {#if there.h >= c.block + 2 * (c.code[1]! + 16)}<svg width={c.face[0]} height={c.face[1]} style:margin-bottom="{c.gap}px" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 8.750l26 26M36 8.750l-26 26M60.500 8.750l26 26M86.500 8.750l-26 26" /><path d="M14.700 91.300C35 78.200 64 78.200 84.300 91.300" stroke-width="13" /></svg>{/if}
@@ -103,8 +115,8 @@
 {#if shown && under}
   <!-- In front of the page, and nothing of it takes the pointer. -->
   <div class={["link", { clear }]} role="status" style:left="{under.x + look.link.inset}px" style:top="{under.y + under.h - look.link.inset - look.link.height}px" style:height="{look.link.height}px"
-    style:max-width="{Math.min(wide ? Infinity : look.link.max, under.w - 2 * look.link.inset)}px" style:padding-inline="{look.link.padding}px" style:background={shown.fill}
-    style:transition-duration="{clear ? look.link.fadeIn : look.link.fadeOut}ms"><i {@attach cover()}></i><span bind:this={words}>{shown.lead}<b>{shown.emphasis}</b>{shown.trail}</span></div>
+    style:max-width="{most}px" style:padding-inline="{look.link.padding}px" style:background={shown.fill}
+    style:transition-duration="{clear ? look.link.fadeIn : look.link.fadeOut}ms"><i {@attach cover()}></i><span>{cut?.[0]}<b>{cut?.[1]}</b>{cut?.[2]}</span></div>
 {/if}
 
 {#each asks as { ask, there } (ask.n)}
@@ -133,7 +145,7 @@
 {#if history && hangs}
   <div class="veil" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) act("historyClosed"); }}>
     <div class="history" role="menu" tabindex="-1" bind:this={list} onkeydown={step} style:left="{hangs.x}px" style:top="{hangs.y}px" style:width="{h.width}px" style:padding-block="{h.padding}px" style:border-radius="{h.corner}px"
-      style:--fill={history.fill} style:--over={history.hover} style:--ink={history.ink}>
+      style:--fill={history.fill} style:--over={history.hover} style:--ink={history.ink} style:transform-origin="{hangs.tail}px {-h.tail}px" onpointerleave={() => (picked = -1)} in:grow|global out:leave|global>
       <svg class="tail" width={2 * h.tailHalf} height={h.tail} style:left="{hangs.tail - h.tailHalf}px" style:top="{1 - h.tail}px" aria-hidden="true"><path d="M0 {h.tail}L{h.tailHalf} 0L{2 * h.tailHalf} {h.tail}Z" fill="var(--fill)" /></svg>
       {#each history.rows as row, i (row.n)}
         <button role="menuitem" class={{ picked: i === picked }} style:height="{h.row}px" style:margin-inline="{h.rowInset}px" style:width="{h.width - 2 * h.rowInset}px" style:border-radius="{h.rowCorner}px"
@@ -164,7 +176,7 @@
   .find button:hover { background: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.1)); }
   .count ~ .close { margin-left: 6px; }
   .veil { position: absolute; inset: 0; z-index: 5; }
-  .history { position: absolute; box-sizing: border-box; outline: 0; color: var(--ink); background: var(--fill); filter: drop-shadow(0 1.5px 3px rgb(0 0 0 / 0.2)); }
+  .history { --blank: 0.35; position: absolute; box-sizing: border-box; outline: 0; color: var(--ink); background: var(--fill); filter: drop-shadow(0 1.5px 3px rgb(0 0 0 / 0.2)); }
   .tail { position: absolute; }
   .history button { display: flex; align-items: center; padding-right: 12px; font-size: 13px; font-weight: 500; text-align: left; }
   .history button.picked { background: var(--over); }

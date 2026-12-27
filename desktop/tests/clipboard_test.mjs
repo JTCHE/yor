@@ -123,8 +123,11 @@ test("clipboard_test", async () => {
   await real(`drag ${x} ${y} ${x} 600`);
   await real(`release ${x} 600`);
   let step = 0;
-  await until("the pointer moves on, the drag over", async () => { await real(`move ${x + 5 + (step++ % 9)} 560`); return two.eval("document.hasFocus()"); });
-  await keeps("a tab dragged", two, "wordsTwo");
+  await until("the pointer moves on, the drag over", async () => { await real(`move ${x + 5 + (step++ % 9)} 560`); return one.eval("document.hasFocus()"); });
+  // A tab is chosen on the press, one that is dragged too.
+  await keeps("a tab dragged", one, "wordsOne");
+  await real(`click ${await row("Two")}`);
+  await keeps("a click on a tab", two, "wordsTwo");
   await tap("Control_L+Tab");
   await until("a quick Ctrl+Tab goes to the last tab", async () => (await shown(ui)) === "One");
   await keeps("after it", one, "wordsOne");

@@ -5,7 +5,9 @@ import importlib.util
 import pathlib
 import re
 import struct
+import subprocess
 import sys
+import tempfile
 import unittest
 import zlib
 
@@ -190,6 +192,12 @@ class MacPatches(unittest.TestCase):
         patch = "Why.\n\n--- a/x.cc\n+++ b/x.cc\n@@ -1,3 +1,4 @@ void F()\n one\n-two\n+2\n+2.5\n three\n@@ -9 +10 @@\n-nine\n+9\n"
         self.assertEqual(self.patches.hunks(patch), [("x.cc", "one\ntwo\nthree\n", "one\n2\n2.5\nthree\n"), ("x.cc", "nine\n", "9\n")])
 
+    def test_chrome_never_shows_the_window_kept_for_another_profile(self):
+        """A link of the History page asks Chrome for its window: Yor's comes to the front in its place."""
+        text = (ROOT / "engine/chromium/apply-desktop.py").read_text(encoding="utf-8")
+        for method in ("Activate", "Show", "ShowInactive"):
+            self.assertRegex(text, rf'"void BrowserView::{method}\(\) {{\\n"\s+"  if \(BrowserWindowInterface\* front = [^\n]+\n\s+"    GetBrowserViewForBrowser\(front\)->{method}\(\);\\n    return;')
+
     def test_a_new_file_has_no_text_before(self):
         self.assertEqual(self.patches.hunks("--- /dev/null\n+++ b/x.cc\n@@ -0,0 +1 @@\n+one\n"), [("x.cc", "", "one\n")])
 
@@ -228,7 +236,7 @@ class MacPatches(unittest.TestCase):
         text = (ROOT / "engine/chromium/apply-desktop.py").read_text()
         menu = (ROOT / "desktop/ui/src/Menu.svelte").read_text()
         for css, engine in (("border-radius: 10px", "corner_radius = auxiliary_corner_radius = 10;"), ("height: 24px", "minimum_text_item_height = 24;"),
-                            ("font-size: 13px", "DeriveWithSizeDelta(13 -"), ("light-dark(#2f7cf6, #2f6fe0)", "SkColorSetRGB(0x2F, 0x6F, 0xE0) : SkColorSetRGB(0x2F, 0x7C, 0xF6)"),
+                            ("font-size: 13px", "gfx::Font::NORMAL, 13, gfx::Font::Weight::NORMAL"), ("light-dark(#2f7cf6, #2f6fe0)", "SkColorSetRGB(0x2F, 0x6F, 0xE0) : SkColorSetRGB(0x2F, 0x7C, 0xF6)"),
                             ("light-dark(#1c1c1e, #ececec)", "SkColorSetRGB(0xEC, 0xEC, 0xEC) : SkColorSetRGB(0x1C, 0x1C, 0x1E)")):
             self.assertIn(css, menu)
             self.assertIn(engine, text)
@@ -238,12 +246,6 @@ class MacPatches(unittest.TestCase):
         self.assertIn("border-radius: 12px", (ROOT / "desktop/ui/src/SiteControls.svelte").read_text())
         self.assertRegex(text, r'extension_popup\.cc", .*set_use_round_corners\(true\);.*set_corner_radius\(12\);')
 
-    def test_chrome_never_shows_the_window_kept_for_another_profile(self):
-        """A link of the History page asks Chrome for its window: Yor's comes to the front in its place."""
-        text = (ROOT / "engine/chromium/apply-desktop.py").read_text(encoding="utf-8")
-        for method in ("Activate", "Show", "ShowInactive"):
-            self.assertRegex(text, rf'"void BrowserView::{method}\(\) {{\\n"\s+"  if \(BrowserWindowInterface\* front = [^\n]+\n\s+"    GetBrowserViewForBrowser\(front\)->{method}\(\);\\n    return;')
-
     def test_yors_windows_can_be_see_through(self):
         """Else "Translucent sidebar" does nothing: Chrome's own windows on Windows are always opaque. It asks before the window's
         layout is made: g_is_cra, which looks for the window's view, would still say no."""
@@ -252,12 +254,78 @@ class MacPatches(unittest.TestCase):
         self.assertIn("return views::DesktopWindowTreeHostWin::ShouldWindowContentsBeTransparent()", window)
         self.assertIn("cra_desktop::g_draws_buttons(browser_view_->browser())", window)
 
+    def test_windows_gives_the_picture_of_a_drag_back_before_the_next_window(self):
+        """The next one may be another program's, which draws nothing itself."""
+        edits = load("drag_edits", "engine/chromium/drag_edits.py")
+        target = [(old, new) for file, old, new in edits.EDITS if file == edits.TARGET + ".cc"]
+        back = [old for old, new in target if new.startswith("  CraShowDragImage(true);\n")]
+        self.assertEqual(sorted(re.findall("we (moved out|dropped)", " ".join(back))), ["dropped", "moved out"])
+        # Nobody has tried it on a real Windows: only when asked for.
+        self.assertIn("!!BUILDFLAG(IS_LINUX)", (ROOT / "engine/chromium/cra_desktop/drag_picture.cc").read_text())
+
+    def test_the_interface_and_the_engine_say_the_same_of_a_drag(self):
+        """The row's id in a type's name, the edits' functions, and the verbs between them."""
+        here = lambda path: (ROOT / path).read_text()  # noqa: E731
+        picture, view, host = here("engine/chromium/cra_desktop/drag_picture.cc"), here("engine/chromium/cra_desktop/cra_view.cc"), here("desktop/ui/src/host.ts")
+        self.assertEqual(re.search('kRow = "(.*)"', picture)[1], re.search('rowType = "(.*)"', here("desktop/ui/src/drop.ts"))[1])
+        for verb in ("carry", "dragFrom"):
+            self.assertIn(f'*verb == "{verb}"', view)
+            self.assertIn(f'do: "{verb}"', host)
+        told = re.search("interface DragTold {(.*)}", host)[1]
+        self.assertEqual(set(re.findall(r"(\w+)\?:", told)), {"row", "link", "gone", "stays"})
+        for name, text in (("row", picture), ("link", picture), ("gone", picture), ("stays", view)):
+            self.assertRegex(text, f'"{name}"')
+        self.assertIn('.Set("carries", CanHideDragPicture())', view)
+        made = " ".join(new for _, _, new in load("drag_edits", "engine/chromium/drag_edits.py").EDITS)
+        self.assertEqual(made.count("bool CraShowDragImage("), 2)
+        self.assertIn("g_page_dragged_over)(content::WebContents* page, const ui::OSExchangeData* data)", here("engine/chromium/cra_desktop/cra_desktop_hooks.h"))
+        self.assertEqual(made.count("g_page_dragged_over(web_contents_, nullptr)"), 2)
+
+    def test_an_engine_is_another_with_other_drag_edits(self):
+        self.assertIn("engine/chromium/drag_edits.py", (ROOT / "scripts/desktop-engine.sh").read_text())
+        self.assertIn("+ drag_edits.EDITS +", (ROOT / "engine/chromium/apply-desktop.py").read_text())
+
     def test_a_raised_window_asks_again_whether_it_is_covered(self):
         """Else Yor opened behind another window stays blank once raised: Chromium asks 16 ms after the window becomes the active one,
         and Windows raises it only when its thread, busy opening, answers."""
         edits = (ROOT / "engine/chromium/apply-desktop.py").read_text(encoding="utf-8")
         self.assertRegex(edits, r"if \(!\(window_pos->flags & SWP_NOZORDER\)\) \{\\n\"\s+"
                                 r"\"\s+::NotifyWinEvent\(EVENT_OBJECT_STATECHANGE, GetHWND\(\), OBJID_WINDOW, CHILDID_SELF\);")
+
+
+class SafeBrowsingKey(unittest.TestCase):
+    """Yor's Google key: for the lists of dangerous sites alone, and never in the repository."""
+
+    def setUp(self):
+        self.edits = load("safe_browsing_edits", "engine/chromium/safe_browsing_edits.py")
+
+    def held(self, text):
+        with tempfile.TemporaryDirectory() as folder:
+            file = pathlib.Path(folder) / "key"
+            if text is not None:
+                file.write_text(text)
+            return self.edits.key(file)
+
+    def test_the_key_is_read_from_its_file(self):
+        fake = "AIza" + "x" * 35
+        self.assertEqual(self.held(fake + "\n"), fake)
+        self.assertIn(f'return "{fake}";', self.edits.header(fake))
+        self.assertEqual(self.held(None), "")
+
+    def test_anything_else_in_the_file_stops_the_build_without_being_said(self):
+        with self.assertRaises(SystemExit) as stop:
+            self.held('secret"; evil')
+        self.assertNotIn("secret", str(stop.exception))
+
+    def test_only_safe_browsing_gets_it(self):
+        self.assertTrue(all(name.startswith("components/safe_browsing/core/browser/db/") for name, _, new in self.edits.EDITS if "CraKey" in new or "cra_key" in new))
+        scripts = [ROOT / "scripts" / f"build-chromium-{name}.sh" for name in ("linux", "windows")]
+        self.assertFalse(any("google_api_key" in script.read_text() for script in scripts))
+
+    def test_no_key_is_in_the_repository(self):
+        found = subprocess.run(["git", "-C", str(ROOT), "grep", "-lE", "AIza[0-9A-Za-z_-]{35}", "--", "engine/chromium", "desktop", "scripts", "docs"],
+                               capture_output=True, text=True)
+        self.assertEqual(found.stdout, "")
 
 
 if __name__ == "__main__":

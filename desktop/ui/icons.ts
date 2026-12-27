@@ -48,7 +48,7 @@ const words: Record<string, string> = { ellipsis: "dots-three", cursorarrow: "cu
   iphone: "device-mobile", ipad: "device-tablet", applewatch: "watch", macbook: "laptop", music: "music-note", lightbulb: "lightbulb", location: "navigation-arrow", tray: "tray", wrench: "wrench", exclamationmark: "warning",
   questionmark: "question", externaldrive: "hard-drive", button: "square", app: "app-window", light: "lightbulb", die: "dice-five", fuelpump: "gas-pump", steeringwheel: "steering-wheel", suv: "car", convertible: "car", text: "text-align-left",
   arrow: "arrow-right", arrowshape: "arrow-fat-right", arrowtriangle: "caret-right", chevron: "caret-right", dollarsign: "currency-dollar", eurosign: "currency-eur", bitcoinsign: "currency-btc", moonphase: "moon", earbuds: "headphones",
-  hifispeaker: "speaker-hifi", poweroutlet: "plug", shoe: "sneaker", slider: "sliders-horizontal", capsule: "pill", wave: "waves", mug: "coffee", rosette: "medal", internaldrive: "hard-drive", display: "monitor", server: "hard-drives", archivebox: "archive" };
+  hifispeaker: "speaker-hifi", poweroutlet: "plug", shoe: "sneaker", slider: "sliders-horizontal", capsule: "pill", wave: "waves", mug: "coffee", rosette: "medal", internaldrive: "hard-drive", display: "monitor", server: "hard-drives", "square-grid-2x2": "squares-four", archivebox: "archive" };
 
 /** What else can be drawn, by its name alone; for what only comes close, `near`: a space of the Mac's may have any of them. */
 export function more(): More {
@@ -86,8 +86,22 @@ export function emoji(): Emoji[] {
     id: m[1]!, glyph: glyph(`${bar[m[1]!]}|regular`), entries: m[2]!.split("\n").map((l): Entry => { const at = l.indexOf(" "), [name, keywords, toned] = l.slice(at + 1).split("|"); return toned === undefined ? [l.slice(0, at), name!, keywords ?? ""] : [l.slice(0, at), name!, keywords ?? "", 1]; }) }));
 }
 
+/** What Settings' pictures and tiles show (settingsArt.ts), by the Mac's names. */
+export function art(): Record<string, Glyph> {
+  const drawn: Record<string, string> = { sparkle: "sparkle|fill", "arrow.up": "arrow-up|bold", "arrow.left": "arrow-left|bold", "arrow.right": "arrow-right|bold", "arrow.turn.down.left": "arrow-elbow-down-left|bold", "arrow.up.left.and.arrow.down.right": "arrows-out-simple|bold", "chevron.left": "caret-left|bold",
+    folder: "folder|bold", plus: "plus|bold", xmark: "x|bold", "music.note": "music-note|fill", "house.fill": "house|fill", "briefcase.fill": "briefcase|fill", "star.fill": "star|fill", "book.fill": "book|fill", "leaf.fill": "leaf|fill", "moon.fill": "moon|fill", "sun.max.fill": "sun|fill",
+    heart: "heart|bold", gift: "gift|bold", "star.bold": "star|bold", pin: "push-pin|regular", star: "star|regular", "rectangle.split.2x1": "square-split-horizontal|regular", "bubble.left": "chat-circle|regular", "pin.fill": "push-pin|fill", magnifyingglass: "magnifying-glass|bold", globe: "globe|bold", cursorarrow: "cursor|fill", "character.cursor.ibeam": "cursor-text|bold",
+    "computermouse.fill": "mouse|fill", "doc.plaintext": "article|bold", "puzzlepiece.extension.fill": "puzzle-piece|fill", "envelope.fill": "envelope-simple|fill", "clock.fill": "clock|fill", "archivebox.fill": "archive|fill", curlybraces: "brackets-curly|bold", "clock.arrow.circlepath": "clock-counter-clockwise|bold",
+    "checkmark.circle.fill": "check-circle|fill", timer: "timer|bold", "eye.fill": "eye|fill", "lock.fill": "lock|fill",
+    // The Boost code's suggestions.
+    wrench: "wrench|bold", "chevron.left.forwardslash.chevron.right": "code|bold",
+    // SettingsTileRow's.
+    "speaker.wave.2.fill": "speaker-high|fill", sparkles: "sparkle|fill", "hand.draw.fill": "hand-swipe-right|fill", "paintpalette.fill": "palette|fill", "paintbrush.fill": "paint-brush|fill", "play.square": "monitor-play|bold", "square.stack": "stack|bold" };
+  return Object.fromEntries(Object.entries(drawn).map(([name, id]) => [name, glyph(id)]));
+}
+
 export function icons(): Plugin {
-  const made: Record<string, () => unknown> = { "virtual:glyphs": picker, "virtual:glyphs-more": more, "virtual:emoji": emoji };
+  const made: Record<string, () => unknown> = { "virtual:art": art, "virtual:glyphs": picker, "virtual:glyphs-more": more, "virtual:emoji": emoji };
   if (!existsSync(ionicons)) throw new Error("npm ci first");
   return { name: "cra-icons", resolveId: (id) => made[id] ? `\0${id}` : undefined, load: (id) => made[id.slice(1)] ? `export default ${JSON.stringify(made[id.slice(1)]!())}` : undefined };
 }

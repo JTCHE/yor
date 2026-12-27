@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <utility>
 
 #include "base/feature_list.h"
@@ -18,7 +19,7 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
-#include "chrome/common/chrome_isolated_world_ids.h"
+#include "chrome/common/chrome_render_frame.mojom.h"
 #include "components/performance_manager/freezing/freezing_policy.h"
 #include "components/performance_manager/public/freezing/cannot_freeze_reason.h"
 #include "components/performance_manager/public/freezing/freezing.h"
@@ -33,10 +34,12 @@
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
-#include "content/public/common/isolated_world_ids.h"
 #include "cra_desktop/page_orders.h"
 #include "cra_desktop/shell_library.h"
+#include "mojo/public/cpp/bindings/associated_remote.h"
+#include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "partition_alloc/memory_reclaimer.h"
+#include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
 
 namespace cra_desktop {
 namespace {
@@ -88,6 +91,23 @@ base::ListValue Reasons(content::WebContents* contents) {
 }
 
 using Then = base::OnceCallback<void(base::Value)>;
+using Frame = mojo::AssociatedRemote<chrome::mojom::ChromeRenderFrame>;
+
+// What `script` gives in `frame`, also when Chromium has frozen the page: ExecuteJavaScript waits for the thaw (page_edits.py's CraAsk).
+void AskFrame(content::RenderFrameHost* frame, const std::u16string& script, bool main_world, Then then) {
+  if (!frame->IsRenderFrameLive()) {
+    std::move(then).Run(base::Value());
+    return;
+  }
+  auto remote = std::make_unique<Frame>();
+  frame->GetRemoteAssociatedInterfaces()->GetInterface(remote.get());
+  chrome::mojom::ChromeRenderFrame* const asked = remote->get();
+  asked->CraAsk(script, main_world,
+                mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+                    base::BindOnce([](std::unique_ptr<Frame>, Then then, base::Value value) { std::move(then).Run(std::move(value)); },
+                                   std::move(remote), std::move(then)),
+                    base::Value()));
+}
 
 void AskedBoth(base::WeakPtr<content::WebContents> contents, const std::string& id, const std::string& token, base::DictValue told, base::Value unload) {
   if (!contents) {
@@ -102,6 +122,8 @@ void AskedBoth(base::WeakPtr<content::WebContents> contents, const std::string& 
 }
 
 // The page's own onbeforeunload is seen from its own world alone.
+constexpr std::string_view kOwnBeforeUnload = "typeof window.onbeforeunload === 'function' ? 'beforeunload' : ''";
+
 void AskedTyped(base::WeakPtr<content::WebContents> contents, const std::string& id, const std::string& token, base::Value typed) {
   if (!contents) {
     return;
@@ -110,13 +132,8 @@ void AskedTyped(base::WeakPtr<content::WebContents> contents, const std::string&
   if (typed.is_string()) {
     told.Set("typed", typed.GetString());
   }
-  content::RenderFrameHost* frame = contents->GetPrimaryMainFrame();
-  Then then = base::BindOnce(&AskedBoth, contents, id, token, std::move(told));
-  if (frame->IsRenderFrameLive()) {
-    frame->ExecuteJavaScriptForTests(u"typeof window.onbeforeunload === 'function' ? 'beforeunload' : ''", std::move(then), content::ISOLATED_WORLD_ID_GLOBAL);
-  } else {
-    std::move(then).Run(base::Value());
-  }
+  AskFrame(contents->GetPrimaryMainFrame(), base::UTF8ToUTF16(kOwnBeforeUnload), /*main_world=*/true,
+           base::BindOnce(&AskedBoth, contents, id, token, std::move(told)));
 }
 
 // As Chrome discards one: the page keeps its back and forward list, and showing it loads it again.
@@ -145,13 +162,8 @@ bool RunSleep(content::WebContents* contents, const std::string& id, const base:
   const std::string* text = run.FindString("text");
   const std::string* token = run.FindString("title");
   if (verb == "sleepAsk" && text && token) {
-    content::RenderFrameHost* frame = contents->GetPrimaryMainFrame();
-    Then then = base::BindOnce(&AskedTyped, contents->GetWeakPtr(), id, *token);
-    if (frame->IsRenderFrameLive()) {
-      frame->ExecuteJavaScriptInIsolatedWorld(base::UTF8ToUTF16(*text), std::move(then), ISOLATED_WORLD_ID_CHROME_INTERNAL);
-    } else {
-      std::move(then).Run(base::Value());
-    }
+    AskFrame(contents->GetPrimaryMainFrame(), base::UTF8ToUTF16(*text), /*main_world=*/false,
+             base::BindOnce(&AskedTyped, contents->GetWeakPtr(), id, *token));
   } else if (verb == "sleepPage" && token) {
     Answer(id, *token, base::Value(Discard(contents)));
   } else if (verb == "wakePage") {

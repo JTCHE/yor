@@ -22,10 +22,12 @@ struct PanesState: Encodable {
         var bar: DesktopPaneBar?
         /// It hides until it is needed, and the page has its room.
         var floats: Bool?
+        /// Dragged by its bar: its place is the room.
+        var lifted: Bool?
         /// Its Split View Options.
         var options: [[MenuRow]]
     }
-    struct Region: Encodable { var frame: DesktopSplit.Frame; var label: String? }
+    struct Region: Encodable { var frame: DesktopSplit.Frame; var label: String?; var sideways: Bool? }
     var panes: [Pane]
     /// The pinned extensions on the bars.
     var pins: [DesktopExtensions.Tile]
@@ -48,7 +50,8 @@ struct PanesState: Encodable {
 struct PaneSlide: Encodable {
     var n = 0
     var curve: [Double]
-    static let drop = [0, 0, 0.58, 1], even = [0.2, 0.85, 0.25, 1]
+    static let lasts = 0.25
+    static let drop = SplitPaneLayout.Constants.dropSlotCurve, even = [0.2, 0.85, 0.25, 1]
 }
 
 /// A row of a menu the shell makes: what `action` does is up to who opened it.
@@ -59,6 +62,10 @@ struct MenuRow: Encodable {
     var off: Bool?
     var under: [MenuRow]?
     var keys: String?
+    /// A layout's picture: how many panes each of its lines has, and whether they are side by side.
+    var layout: Layout?
+
+    struct Layout: Encodable { var lines: [Int]; var across: Bool }
 }
 
 /// What the engine says of a loaded page besides its address and title.
@@ -112,7 +119,7 @@ extension Shell {
         if let drag = dividerDrag, drag.split == split?.id { data = drag.now }
         return DesktopSplit(ids: store.paneTabIDs(for: selected), data: data, area: area,
                             gap: PageMargin.splitGap(margin: store.settings.pageMargin, fillsWindow: appearance?.fills == true), grid: store.settings.splitGrid,
-                            stacking: store.settings.splitStacks, limit: store.splitPaneLimit, drop: paneDrop)
+                            stacking: store.settings.splitStacks, limit: store.splitPaneLimit, drop: paneDrop).showing(paneMove?.move)
     }
 
     var loosePins: [DesktopExtensions.Tile]? {
@@ -121,10 +128,17 @@ extension Shell {
         return pins.isEmpty ? nil : pins
     }
 
+    /// With the address in the sidebar: in its field while they leave the address its room, or in a grid over the favorites.
+    var sidePins: SidePins? {
+        guard !store.settings.showToolbar, sidebarVisible || floating.out, !store.isIncognito(space: store.focusedSpaceID) else { return nil }
+        let pins = extensions.tiles.filter(\.pinned)
+        return pins.isEmpty ? nil : SidePins(tiles: pins, grid: DesktopPinGrid(count: pins.count, sidebarWidth: sidebarWidth, narrow: appearance?.narrow == true))
+    }
+
     var panesState: PanesState? {
-        guard let split, let selected = store.selectedTabID, !homeShown || split.drop != nil else { return nil }
+        guard let split, let selected = store.selectedTabID, !homeShown || split.drop != nil || makesRoom else { return nil }
         let several = split.ids.count > 1
-        guard several || hasBar(store.item(selected)) || split.drop != nil || sharing != nil else { return nil }
+        guard several || hasBar(store.item(selected)) || split.drop != nil || makesRoom || sharing != nil else { return nil }
         let frames = split.frames, theme = store.focusedSpace.theme.resolved(systemDark: shownDark)
         let dark = SplitPaneLook.glowSpaceIsDark(shown: theme)
         let pins = extensions.tiles.filter(\.pinned), pinned = pins.map(\.id)
@@ -132,16 +146,21 @@ extension Shell {
         if let drop = split.drop {
             if case .replace(let index) = drop { replaces = split.ids.indices.contains(index) ? split.ids[index] : nil }
             region = frames[DesktopSplit.regionID].map {
-                .init(frame: $0, label: store.settings.splitStacks ? SplitDropProposal.label(for: drop, panes: split.ids.count, orientation: split.data.orientation) : nil)
+                .init(frame: $0, label: store.settings.splitStacks ? SplitDropProposal.label(for: drop, panes: split.ids.count, orientation: split.data.orientation) : nil,
+                      sideways: split.regionSideways ? true : nil)
             }
+        }
+        let lifted = paneMove?.move.pane
+        if let lifted, let frame = frames[lifted] {
+            region = .init(frame: frame, label: store.settings.splitStacks ? paneMove.flatMap { drag in store.item(drag.split)?.split.flatMap(drag.move.label) } : nil)
         }
         return PanesState(panes: split.ids.compactMap { id in
             guard let item = store.item(id), let frame = frames[id] else { return nil }
-            return .init(id: id, title: item.displayTitle, frame: frame, focused: id == selected, empty: item.isEmptyTab || isEasel(id), easel: isEasel(id) ? true : nil, url: isEasel(id) ? nil : item.tab?.url, edit: isEasel(id) ? nil : editAddress(of: item), addressMenu: isEasel(id) ? nil : addressMenu(of: item, inSplit: several),
+            return .init(id: id, title: item.displayTitle, frame: frame, focused: id == selected, empty: item.isEmptyTab || isEasel(id) || id == lifted, easel: isEasel(id) ? true : nil, url: isEasel(id) ? nil : item.tab?.url, edit: isEasel(id) ? nil : editAddress(of: item), addressMenu: isEasel(id) ? nil : addressMenu(of: item, inSplit: several),
                          bar: several || hasBar(item) ? bar(of: item, focused: id == selected, inSplit: several, pinned: pinned) : nil,
-                         floats: floatsWindowBar && !isDeveloper(item) && !isEasel(id) ? true : nil,
+                         floats: floatsWindowBar && !isDeveloper(item) && !isEasel(id) ? true : nil, lifted: id == lifted ? true : nil,
                          options: several ? options(of: id) : [])
-        }, pins: pins, dividers: split.dividers, pill: SplitPaneLook.pillWhite(darkSpace: dark, hovered: false), pillHover: SplitPaneLook.pillWhite(darkSpace: dark, hovered: true),
+        }, pins: pins, dividers: lifted == nil ? split.dividers : [], pill: SplitPaneLook.pillWhite(darkSpace: dark, hovered: false), pillHover: SplitPaneLook.pillWhite(darkSpace: dark, hovered: true),
            ring: sharing != nil ? TabSharing.css(dark: systemDark) : several || replaces != nil ? DesktopPalette.hex(store.focusedSpace.theme.shadedDark) : nil,
            ringed: sharing ?? replaces ?? (several ? selected : nil),
            glow: SplitPaneLook.glow(panes: split.ids.count, focused: true, fullscreen: false, darkSpace: dark) != nil, region: region, replaces: replaces)
@@ -179,7 +198,9 @@ extension Shell {
         var menu: [[MenuRow]] = []
         if store.settings.splitStacks {
             let current = SplitLayoutPreset.current(ids: split.children, orientation: split.split?.orientation ?? .horizontal, stacks: split.split?.stacks)
-            menu.append(SplitLayoutPreset.presets(panes: n).map { .init(action: "layout:\($0.rawValue)", title: $0.title(panes: n), on: $0 == current) })
+            menu.append([MenuRow(action: "", title: L10n.tr("Layout"))] + SplitLayoutPreset.presets(panes: n).map {
+                .init(action: "layout:\($0.rawValue)", title: $0.title(panes: n), on: $0 == current, layout: .init(lines: $0.lineCounts(panes: n), across: $0.orientation == .horizontal))
+            })
         }
         var edits = [MenuRow(action: "separate", title: L10n.tr("Separate Tab from Split"))]
         switch SplitPaneSwap.menuEntry(pane: id, children: split.children) {
@@ -211,22 +232,27 @@ extension Shell {
             return act(name, onPane: id)
         // The dragged tab `id` at (`x`, `y`) in the panes' area; nowhere once it leaves them.
         case .paneDrag:
-            let drop = command.x == nil ? nil : command.id.flatMap { proposal(for: $0, x: command.x ?? 0, y: command.y ?? 0) }
+            guard let x = command.x, let y = command.y, command.id != nil || command.url != nil else { closeRoom(); break }
+            if let id = command.id { showBeforePress(id) }
+            let drop = proposal(for: command.id, x: x, y: y)
             guard drop != paneDrop else { break }
+            // Told first where the page is alone: it slides from there.
+            if panesState == nil { makesRoom = true; shared.publish() }
+            makesRoom = true
             slides(PaneSlide.drop)
             paneDrop = drop
         case .paneDrop:
-            defer { paneDrop = nil }
-            guard let id = command.id, let split, let target = paneDrop else { return false }
+            defer { (paneDrop, makesRoom) = (nil, false) }
+            guard let id = command.id else { return dropOnPanes(link: command) }
+            guard let split, let target = paneDrop else { closeRoom(); return false }
+            swapped = nil
             // A tab of another space, on another profile, loads its page anew here.
             return moving([id], toSpace: store.focusedSpaceID) { [weak self] in
                 guard let self else { return false }
                 return SplitDropEdit.drop(.tab(id), at: target, panes: split.ids, splitOrientation: split.data.orientation, store: store, window: window) != nil
             }
-        // The pane `id` dragged by its bar to (`x`, `y`).
-        case .paneMove:
-            guard let id = command.id, let split, split.ids.contains(id), let x = command.x, let y = command.y else { return false }
-            if let other = split.swapTarget(of: id, x: x, y: y) { store.swapSplitPanes(id, other) }
+        // The pane `id` dragged by its bar: `title` "lift" where it was pressed, "drag", "drop", "cancel"; none, all of it to (`x`, `y`).
+        case .paneMove: return movePane(command)
         // The tab `id` let go on the middle of the row `url`, on its left half with `on`.
         case .combine:
             guard let id = command.id, let onto = command.url.flatMap(UUID.init), store.item(id)?.isTab == true, id != onto else { return false }
@@ -236,9 +262,77 @@ extension Shell {
         return true
     }
 
-    private func proposal(for id: UUID, x: Double, y: Double) -> SplitDropProposal.Target? {
-        guard let split, store.item(id)?.isTab == true, !split.ids.contains(id) else { return nil }
-        return split.proposal(x: x, y: y, sidebarSide: sidebarVisible, sidebarOn: store.settings.sidebarSide)
+    /// The press switched to the dragged tab: over the page the one from before it is shown again, to split with (PageSplitDrop.swapped).
+    private func showBeforePress(_ id: UUID) {
+        guard swapped == nil, let split, split.ids == [id], let before = tabBeforePress, before != id, store.item(before)?.isTab == true,
+              !store.paneTabIDs(for: before).contains(id) else { return }
+        swapped = id
+        store.selectTab(before)
+    }
+
+    /// The drag left the page, or ended: the room closes, and the dragged tab is shown again.
+    private func closeRoom() {
+        if paneDrop != nil {
+            slides(PaneSlide.drop)
+            paneDrop = nil
+        }
+        if makesRoom {
+            let closing = slide?.n
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(PaneSlide.lasts))
+                if let self, self.paneDrop == nil, self.slide?.n == closing { self.makesRoom = false }
+            }
+        }
+        guard let id = swapped else { return }
+        swapped = nil
+        if store.item(id)?.isTab == true { store.selectTab(id) }
+    }
+
+    private func movePane(_ command: ShellCommand) -> Bool {
+        switch command.title {
+        case "drop", "cancel":
+            guard let drag = paneMove else { return false }
+            paneMove = nil
+            slides(PaneSlide.drop)
+            if command.title == "drop", let data = store.item(drag.split)?.split, let result = drag.move.result(from: data) {
+                store.rearrangeSplit(drag.split, children: result.children, layout: result.data)
+            }
+        case "drag":
+            guard var drag = paneMove, let split, let x = command.x, let y = command.y else { return false }
+            // The split changed under it: the move is off.
+            guard store.item(drag.split)?.children == drag.move.children else { paneMove = nil; return false }
+            guard drag.move.move(to: split.point(x, y)) else { break }
+            slides(PaneSlide.drop)
+            paneMove = drag
+        default:
+            guard let id = command.id, let split, split.ids.count > 1, let owner = store.splitContaining(id), let x = command.x, let y = command.y else { return false }
+            let from = split.frames[id]
+            guard let move = command.title == "lift" ? split.lifting(id, x: x, y: y) : from.flatMap({ split.lifting(id, x: $0.x + $0.width / 2, y: $0.y + 16) }) else { return false }
+            paneMove = (owner.id, move)
+            guard command.title != "lift" else { break }
+            var over = command
+            for title in ["drag", "drop"] { over.title = title; _ = movePane(over) }
+        }
+        return true
+    }
+
+    /// No `id`: a link.
+    private func proposal(for id: UUID?, x: Double, y: Double) -> SplitDropProposal.Target? {
+        guard let split else { return nil }
+        if let id { guard store.item(id)?.isTab == true, !split.ids.contains(id) else { return nil } }
+        return split.proposal(x: x, y: y, sidebarSide: sidebarVisible, sidebarOn: store.settings.sidebarSide, link: id == nil)
+    }
+
+    /// A link let go: in the room it opened, or in a new tab where no page shows (`PageSplitDrop.openInNewTab`).
+    private func dropOnPanes(link command: ShellCommand) -> Bool {
+        guard let tab = tab(of: command) else { closeRoom(); return false }
+        guard let split else {
+            guard store.selectedTabID == nil else { return false }
+            store.createTab(url: tab.url, title: tab.title, select: true, window: window, fresh: true)
+            return true
+        }
+        guard let target = paneDrop else { closeRoom(); return false }
+        return SplitDropEdit.drop(.link(tab), at: target, panes: split.ids, splitOrientation: split.data.orientation, store: store, window: window) != nil
     }
 
     private func divide(_ command: ShellCommand) -> Bool {
@@ -250,8 +344,9 @@ extension Shell {
         }
         guard let n = command.n, split.dividers.indices.contains(n) else { return false }
         if command.title == "even" {
+            guard let evened = split.dragging(n, by: nil) else { return false }
             slides(PaneSlide.even)
-            write(split.evened, to: id)
+            write(evened.data, to: id)
             return true
         }
         // From where the drag began, so the snap doesn't hold the divider.
@@ -271,7 +366,7 @@ extension Shell {
     }
 
     /// A pane's bar and its menu.
-    private func act(_ name: String, onPane id: UUID) -> Bool {
+    func act(_ name: String, onPane id: UUID) -> Bool {
         let parts = name.split(separator: ":", maxSplits: 1).map(String.init)
         // Everything on a bar acts on its own pane, which takes the focus.
         if name != "close", store.selectedTabID != id { store.selectTab(id) }
@@ -418,4 +513,11 @@ extension Shell {
         if store.openLinkInSplit(url, from: id) == nil { toast(L10n.tr("Cannot Add New Pane")) }
         return true
     }
+}
+
+/// The pinned extensions in the sidebar.
+struct SidePins: Encodable {
+    var tiles: [DesktopExtensions.Tile]
+    /// None in the address's own field.
+    var grid: DesktopPinGrid?
 }

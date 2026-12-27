@@ -42,6 +42,7 @@ export const sizeMenu: MenuItem[] = look.sizes.map((s, n) => ({ title: lookup(s.
 export const caseMenu: MenuItem[] = look.cases.map((title, n) => ({ title: lookup(title), run: boost("case", { n }) }));
 /** A Library row's; `rename`: in its place. */
 export const boostRowMenu = (b: BoostRow, rename: () => void): MenuItem[] => b.builtIn ? [{ title: b.on ? t("Turn Off") : t("Turn On"), run: boost("toggle", { id: b.id }) }] : [
-  { title: t("Rename"), pick: rename }, { title: t("Share Boost…"), off: !b.canShare, run: boost("share", { id: b.id }) }, { title: t("Delete"), run: boost("delete", { id: b.id }) },
+  // Edit is what a click on the row does (Discussion #2358).
+  { title: t("Edit Boost…"), run: boost("visit", { id: b.id }) }, { title: t("Rename"), pick: rename }, { title: t("Share Boost…"), off: !b.canShare, run: boost("share", { id: b.id }) }, { title: t("Delete"), run: boost("delete", { id: b.id }) },
 ];
 export const pickMenu = (pick: BoostPick): MenuItem[] => pick.rows.map((r) => ({ title: r.title, off: r.off, run: boost("picked", { url: r.action }) }));

@@ -80,14 +80,25 @@ extension Shared {
             tellEngine("dropExtension", text: id, title: awaits { [weak self] wrong in if wrong.isEmpty { self?.listExtensions(of: folder) } }, profile: folder)
         }
         for id in plan.install where extensionList.one(id) != nil && extensionsAsked.insert("\(folder)/\(id)").inserted {
-            tellEngine("addExtension", text: id, title: awaits { [weak self] wrong in
+            add(id, to: folder) { [weak self] wrong in
                 guard let self else { return }
                 // The store's no stands until Cra starts again.
                 if !wrong.isEmpty { extensionRefusals.refuse(folder: id, inProfile: folder) }
                 listExtensions(of: folder)
-            }, profile: folder)
+            }
         }
         for id in sharedExtensions.shared.keys.sorted() where installed.contains(id) { follow(switchOf: id, turned: turned.contains(id) ? [folder] : []) }
+    }
+
+    /// One another profile has, put in `folder`'s; `came`: what went wrong, or "".
+    func add(_ id: String, to folder: String, _ came: @escaping (String) -> Void) {
+        guard id == UBlockOriginPackage.id else { return tellEngine("addExtension", text: id, title: awaits(came), profile: folder) }
+        // A download that fails is no answer about the package: the next launch, or a change in Settings, tries again.
+        UBlockOriginPackage.fetch { [weak self] file in
+            guard let self else { return }
+            guard let file else { extensionsAsked.remove("\(folder)/\(id)"); return }
+            tellEngine("addPackage", text: id, title: awaits { UBlockOriginPackage.used(); came($0) }, profile: folder, json: file)
+        }
     }
 
     /// A shared one is on, or off, in all its profiles.
@@ -164,7 +175,7 @@ extension Shell {
             let picked = (command.text ?? "").split(separator: "\n").map(String.init).filter(folders.contains)
             guard picked.contains(where: { $0 != sharing.home }) else { return false }
             sharingExtension = nil
-            let share = { [shared] in shared.share(id, asksStoreAgain: true) { $0.share(id, from: sharing.home, with: picked) } }
+            let share = { [shared] in shared.share(id, asksStoreAgain: true) { $0.share(id, from: sharing.home, with: picked, off: shared.extensionList.off(id).contains(sharing.home)) } }
             guard let asked = shared.extensionList.askShare(id, home: sharing.home, with: picked, profiles) else { share(); break }
             return ask(asked) { n, _ in if n == 0 { share() } }
         case "switch":

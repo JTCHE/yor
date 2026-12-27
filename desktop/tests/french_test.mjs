@@ -4,9 +4,8 @@ import { go, page, pages, picture, quit, real, sleep, start, test, until } from 
 for (const name of ["Une", "Deux"]) pages[`/${name}`] = `<title>${name}</title>${name}`;
 pages["/form"] = "<title>Form</title><form><input required></form>";
 process.env.LANG = "fr_FR.UTF-8";
-// Cra has no Turkish yet and Chromium does: the two speak the first language they share. (An engine from before
-// cra_shell_locale: CRA_TEST_LANGUAGE=fr.)
-process.env.LANGUAGE = process.env.CRA_TEST_LANGUAGE ?? "tr:fr";
+// Only the computer's first language counts (#2539).
+process.env.LANGUAGE = "fr:tr";
 delete process.env.LC_ALL;
 
 /** Words that don't fit in their own box: a row's title may end in "…", a button or a line of Settings may not. */

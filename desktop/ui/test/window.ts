@@ -3,7 +3,7 @@ import { flushSync, mount, unmount } from "svelte";
 import { afterEach, beforeEach } from "vitest";
 import App from "../src/App.svelte";
 import { demoHost } from "../src/demo";
-import type { Command, Host, Row, ShellState, WindowTold } from "../src/host";
+import type { CaptionsTold, Command, DragTold, Host, Row, ShellState, WindowTold } from "../src/host";
 
 export function theWindow() {
   let app: Record<string, unknown>, shell: Host, now: ShellState;
@@ -12,13 +12,17 @@ export function theWindow() {
     fingers: (_: { phase: "began" | "ended"; touch: boolean }) => {},
     /** What the engine says of the window itself. */
     place: (_: WindowTold) => {},
+    /** And of the desktop's own buttons. */
+    captions: (_: CaptionsTold) => {},
+    /** What the engine says a page has of a drag. */
+    pageHas: (_: DragTold) => {},
     sent: [] as Command[],
     get now() { return now; },
     /** The window as the shell would tell it, changed; nothing reaches the stand-in from then on. */
     retell(change: (s: ShellState) => ShellState) {
       unmount(app);
       let told: ((s: ShellState) => void) | undefined;
-      app = mount(App, { target: document.body, props: { host: { listen: (t) => { told = t; t(now = change(now)); }, send: (c) => w.sent.push(c), wheel: (t) => { w.fingers = t; }, window: (t) => { w.place = (s) => { t(s); flushSync(); }; } } } });
+      app = mount(App, { target: document.body, props: { host: { listen: (t) => { told = t; t(now = change(now)); }, send: (c) => w.sent.push(c), wheel: (t) => { w.fingers = t; }, captions: (t) => { w.captions = (c) => { t(c); flushSync(); }; }, window: (t) => { w.place = (s) => { t(s); flushSync(); }; }, drag: (t) => { w.pageHas = (s) => { t(s); flushSync(); }; } } } });
       flushSync();
       return (s: ShellState) => { told!(now = s); flushSync(); };
     },
@@ -43,7 +47,7 @@ export function theWindow() {
       w.fire(on, "contextmenu");
       return w.items(document.querySelector(".menu")!);
     },
-    items: (menu: Element) => [...menu.children].map((e) => {
+    items: (menu: Element) => [...menu.querySelector(":scope > .rows")!.children].map((e) => {
       if (e.tagName === "HR") return "—";
       const b = e.matches(".sub") ? e.querySelector("button")! : e, name = b.matches(".colours") ? "◉" : b.textContent!.slice(0, -(b.querySelector(".keys")?.textContent!.length ?? 0) || undefined).trim();
       return `${(b as HTMLButtonElement).disabled ? `(${name})` : name}${e.matches(".sub") ? " ▸" : ""}`;

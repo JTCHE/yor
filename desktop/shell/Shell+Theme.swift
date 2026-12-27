@@ -16,7 +16,10 @@ extension Shell {
             let before = themeEditor?.editor
             themeEditor = open
             if case .page(let page) = action { UserDefaults.standard.set(page, forKey: Self.pageKey) }
-            if open.editor.theme != before?.theme { store.previewTheme(open.editor.theme, forSpace: open.space) }
+            if open.editor.theme != before?.theme {
+                store.previewTheme(open.editor.theme, forSpace: open.space)
+                if var page = creation, page.origin == open.space, page.run(.theme(open.editor.theme)) { creation = page }
+            }
             // The sun and moon are Arc's View ▸ Appearance, websites included (#1144).
             if case .appearance(let pressed) = action { store.settings.websiteAppearance = store.settings.websiteAppearance.pressedInThemeEditor(pressed) }
         default: return false
@@ -24,15 +27,19 @@ extension Shell {
         return true
     }
 
+    var lastThemePage: Int { UserDefaults.standard.integer(forKey: Self.pageKey) }
+
     func openTheme(of space: Space) {
         closeTheme()
         themeEditor = (space.id, DesktopThemeEditor(theme: space.theme, forcedDark: forcedDark,
-                                                    lastPage: UserDefaults.standard.integer(forKey: Self.pageKey)))
+                                                    lastPage: lastThemePage))
     }
 
     func closeTheme() {
         guard let open = themeEditor else { return }
         themeEditor = nil
+        // The page for a new space keeps it.
+        guard creation?.origin != open.space else { return }
         store.endThemePreview(forSpace: open.space, keep: true)
     }
 

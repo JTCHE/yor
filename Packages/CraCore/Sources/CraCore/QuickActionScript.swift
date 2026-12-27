@@ -18,8 +18,7 @@ public struct QuickActionInvocation: Equatable, Sendable {
     public func resolve(executable: URL, timeout: TimeInterval = 0.25) -> String? {
         // No session origins are granted.
         resolve { script, input in
-            try LiveFolderPluginProcess.invoke(executable: executable, script: script, method: "run", input: input, origins: [], timeout: timeout,
-                                               fetch: { _ in throw LiveFolderPluginError.executionFailed("Quick Actions cannot fetch") })
+            try LiveFolderPluginProcess.invokeQuickAction(executable: executable, script: script, input: input, timeout: timeout)
         }
     }
     #endif

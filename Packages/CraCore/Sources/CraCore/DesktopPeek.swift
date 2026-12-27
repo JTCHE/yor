@@ -92,6 +92,9 @@ public struct DesktopPeeks: Equatable, Sendable {
         if now != all { all = now }
     }
 
+    /// The page whose icon the tab `source` wears [PeekBadgeIcon]: its Peek's, waiting on it too.
+    public func badge(of source: UUID) -> String? { all.first { $0.source == source }?.url }
+
     /// Its source tab's page is gone (a pinned tab's Ctrl+W keeps its row).
     public mutating func drop(from source: UUID) { all.removeAll { $0.source == source } }
 

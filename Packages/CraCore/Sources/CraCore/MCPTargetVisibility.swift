@@ -16,6 +16,31 @@ public enum MCPTargetVisibility {
           };
     """
 
+    /// Defines `clearField(n)` (requires `script`): a field drawn clear over the text people see in its place, as the
+    /// hour of Meta's post scheduler is. It, or up to two blocks around it, is at opacity 0, and what holds them shows
+    /// words under the field. A clear button or link is no field, and a clear field over nothing stays refused.
+    public static let clearFieldScript = """
+          const clearField = n => {
+            if (!n.matches('input:not([type="hidden"],[type="file"],[type="password"]),textarea,[role="spinbutton"]')) return false;
+            if (getComputedStyle(n).visibility !== 'visible') return false;
+            let top = null;
+            for (let a = n, i = 0; a && i < 3; a = a.parentElement, i++) if (Number(getComputedStyle(a).opacity) === 0) top = a;
+            const holder = top && top.parentElement;
+            if (!holder || !visible(holder)) return false;
+            const box = n.getBoundingClientRect(), words = document.createTreeWalker(holder, NodeFilter.SHOW_TEXT);
+            for (let t, i = 0; i < 40 && (t = words.nextNode()); i++) {
+              if (!t.data.trim() || top.contains(t) || !visible(t.parentElement)) continue;
+              const range = document.createRange();
+              range.selectNodeContents(t);
+              for (const r of range.getClientRects()) {
+                const x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2;
+                if (x > box.left && x < box.right && y > box.top && y < box.bottom) return true;
+              }
+            }
+            return false;
+          };
+    """
+
     /// Defines `labelProxy(n)`: returns the first visible, enabled `<label>` for a radio or checkbox input, or null.
     public static let labelProxyScript = """
           const labelProxy = n => {

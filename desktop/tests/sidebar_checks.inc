@@ -56,6 +56,54 @@ void PickedTabs() {
   Expect(Act(IdOf("2 Tabs"), "separateAll") && Pick("Bee"), "apart again");
   Do("picks", "", Quoted("title", "clear"));
   Expect(Picked() == 0, "the empty part ends the picks");
+
+  // The open tab stays in sight under its closed folder, and is none of the rows listed (crash-picked-row-not-listed on the Mac).
+  const std::string vole = Tab("Vole"), wren = Tab("Wren"), xerus = Tab("Xerus");
+  Expect(Send(R"({"do":"perform","title":"newFolder"})") && Do("renameItem", IdOf("New Folder"), Quoted("title", "Burrow")), "a folder");
+  const std::string burrow = IdOf("Burrow");
+  Expect(Do("moveItem", vole, Quoted("url", burrow) + ",\"n\":0") && Do("moveItem", wren, Quoted("url", burrow) + ",\"n\":1") && Do("selectTab", vole), "with two tabs");
+  if (Has("\"peeked\":[")) Do("toggleFolder", burrow);
+  Expect(Pick("Wren") && Picked() == 2 && !Has("\"tucked\":{") && Do("toggleFolder", burrow) && Has("\"peeked\":[") && Picked() == 2, "it closes over two picks");
+  orders.clear();
+  Expect(Has("\"tucked\":{") && Picks("copyLinks", "Vole") && Copied("https://side.test/Vole"), "the menu of the one in sight acts on it");
+  Do("picks", "", Quoted("title", "clear"));
+  Expect(Do("selectTab", xerus) && Act(burrow, "removeGroup"), "gone");
+}
+
+// The Create a Space page: a draft that only becomes a space at the end of its animation.
+bool Perform(const std::string& id);
+void NewSpacePage() {
+  const std::string home = Space(), open = Selected();
+  auto page = [](const std::string& title, const std::string& more = "") { return Send("{\"do\":\"newSpace\",\"title\":\"" + title + "\"" + more + "}"); };
+  auto told = [](const std::string& key) { const std::string all = state.substr(state.find("\"newSpace\":{")); const size_t at = all.find("\"" + key + "\":"); return all.substr(at + key.size() + 3, all.find_first_of(",}", at + key.size() + 3) - at - key.size() - 3); };
+  Expect(!page("name", Quoted("text", "Nothing")), "no page, nothing to name");
+  auto drawn = [&] { return state.substr(state.find("\"ground\":", state.find("\"id\":\"" + home)), 120); };
+  const std::string ground = drawn(), open_mark = "\"selectedTab\":\"" + open;
+  Expect(Perform("newSpace") && Has("\"makingSpace\":true") && Has("\"newSpace\":{") && !Has(open_mark), "New Space… opens the page, on an empty one");
+  Expect(drawn() != ground, "in its own colours");
+  Expect(!Has("\"home\":{"), "with nothing beside it");
+  Expect(told("ready") == "false" && !page("create"), "nameless, it can't be made");
+  Expect(page("name", Quoted("text", "Tide")) && told("ready") == "true" && Has("\"name\":\"Tide\",\"profileName\":\""), "a name");
+  const std::string id = told("id").substr(1, 36);
+  Expect(Do("setIcon", id, Quoted("emoji", "🌊")) && told("emoji") == "\"🌊\"", "an icon from the picker");
+  Expect(!Has("\"chosen\":true") && page("theme") && Has("\"theme\":{") && Send(R"({"do":"theme","title":"swatch","n":3})") && (Has("\"chosen\":true") || (Send(R"({"do":"theme","title":"swatch","n":4})") && Has("\"chosen\":true"))), "a theme from the editor");  // The page began in one of the swatches' colours, by chance.
+  const std::string mine = told("button");
+  Expect(Send(R"({"do":"closeTheme"})") && !Has("\"theme\":{") && told("button") == mine, "which stays once that is closed");
+  Expect(!page("engine", Quoted("keyword", "nobody")) && page("engine"), "an engine there is");
+  Expect(!page("made") && page("create") && Has("\"making\":true") && !page("name", Quoted("text", "Late")), "Create Space plays first");
+  Expect(!Has("\"title\":\"Tide\""), "and makes nothing yet");
+  Expect(page("made") && !Has("\"newSpace\":{") && !Has("\"makingSpace\":true") && Has("\"title\":\"Tide\"") && Space() != home, "then the space is there, and open");
+  const std::string tide = Space();
+
+  Expect(Do("focusSpace", home) && Selected() == open, "the first is as it was");
+  Expect(Perform("newSpace") && Send(R"({"do":"cancelSpace"})") && !Has("\"newSpace\":{") && Selected() == open, "Cancel leaves nothing");
+  Expect(drawn() == ground, "not even its colours");
+  Expect(Perform("newSpace") && page("name", Quoted("text", "Gone")) && Do("focusSpace", tide) && !Has("\"newSpace\":{") && !Has("\"title\":\"Gone\""), "going to another space cancels it");
+  Do("focusSpace", home);
+  Expect(Perform("newSpace") && page("name", Quoted("text", "Kept")) && page("create") && Do("focusSpace", tide) && Has("\"title\":\"Kept\"") && Space() == tide, "but once Create Space was pressed it is made, behind");
+  Expect(Perform("deleteSpace") && Perform("nextSpace") && Perform("deleteSpace") && !Has("\"title\":\"Kept\""), "gone again");
+  Do("focusSpace", home);
+  Do("selectTab", open);
 }
 
 void RowMenus() {
@@ -114,6 +162,23 @@ void Drops() {
   Expect(Act(IdOf("3 Tabs"), "separateAll"), "apart");
 }
 
+// A drag that rests on a closed folder opens it, and it closes again unless the drag was let go in it (SidebarSpring).
+void Springs() {
+  const std::string wasp = Tab("Wasp"), toad = Tab("Toad"), newt = Tab("Newt"), today = ListOf("today");
+  Expect(Send(R"({"do":"perform","title":"newFolder"})") && Do("renameItem", IdOf("New Folder"), Quoted("title", "Hollow")), "a folder");
+  const std::string hollow = IdOf("Hollow");
+  Expect(Do("moveItem", wasp, Quoted("url", hollow) + ",\"n\":0") && Do("selectTab", newt), "with a tab, another open");
+  const auto shows = [&] { return state.compare(state.rfind("\"expanded\":", state.find("\"id\":\"" + hollow)), 15, "\"expanded\":true") == 0; };
+  if (shows()) Do("toggleFolder", hollow);
+  Expect(!shows() && Do("spring", hollow, Quoted("title", "open")) && shows(), "a rest opens it");
+  Expect(!Do("spring", hollow, Quoted("title", "open")), "once");
+  Expect(Do("spring", "", Quoted("title", "end")) && !shows(), "let go elsewhere, it closes");
+  Expect(Do("spring", hollow, Quoted("title", "open")) && Do("moveItem", toad, Quoted("url", hollow) + ",\"n\":0") && Do("spring", hollow, Quoted("title", "end")) && shows(), "let go in it, it stays open");
+  Expect(Do("spring", toad, Quoted("title", "open")) && Selected() == toad, "a tab a link rests on opens");
+  Expect(!Do("spring", "", Quoted("title", "bounce")), "nothing else");
+  Expect(Act(hollow, "removeGroup"), "gone");
+}
+
 // A pinned tab away from its page: its icon takes it back, or leaves that page in Today with Ctrl.
 void PinnedElsewhere() {
   const std::string yak = Tab("Yak");
@@ -156,9 +221,12 @@ void SitePreviews() {
   const auto card = [](const char* what, const std::string& id, const std::string& more = "") { return Do("sitePreview", id, Quoted("title", what) + more); };
   Expect(Do("pageChanged", owl, Quoted("url", "https://calendar.google.com/calendar/u/0/r")) && !Has("\"previews\":true") && !card("hover", owl), "a Today tab has no card");
   orders.clear();
-  Expect(Send(R"({"do":"hiddenPage","title":"ready"})") && Do("favoriteTab", owl) && Has("\"previews\":true") && Has("\"calendar\":{"), "a Calendar favorite has one");
+  Expect(Send(R"({"do":"windowCovered","on":true})") && Send(R"({"do":"hiddenPage","title":"ready"})") && Do("favoriteTab", owl) && Has("\"previews\":true") && Has("\"calendar\":{"), "a Calendar favorite has one");
   Do("selectTab", elk);
-  Until([] { return orders.find("https://calendar.google.com/calendar/u/0/embed\",\"title\":\"open\"") != std::string::npos; }, "its day is read on a hidden page");
+  const auto read = [] { return orders.find("https://calendar.google.com/calendar/u/0/embed\",\"title\":\"open\"") != std::string::npos; };
+  for (int i = 0; i < 20; ++i) Settle();
+  Expect(!read() && Send(R"({"do":"windowCovered","on":false})"), "not read while something else covers the window");
+  Until(read, "its day is read on a hidden page");
   const size_t at = orders.rfind("\"id\":\"", orders.find("/embed\"")) + 6;
   const std::string page = orders.substr(at, 36);
   const auto tells = [&](const char* what, const std::string& text = "") { return Send("{\"do\":\"hiddenPage\",\"id\":\"" + page + "\",\"title\":\"" + what + "\"" + Quoted("text", text) + "}"); };
@@ -211,11 +279,22 @@ void Groups() {
   const std::string made = IdOf("Group 1");
   Do("renameItem", made, Quoted("title", "Pond"));
   Expect(Act(owl, "moveToFolder", Quoted("url", made)) && Act(made, "colour:#102030") && Has("\"id\":\"#102030\",\"own\":true"), "takes another tab, and a colour of one's own");
+  Expect(state.find("\"id\":\"#102030\"}", state.find("\"recents\":[")) != std::string::npos, "which is first under Recent");
   Expect(Has("\"logo\":{\"id\":\"" + newt + "\"") && Has("\"picks\":\"logo\"") && Do("setIcon", made, Quoted("title", "folder")) && Has("\"picks\":\"folder\"") && Has("\"look\":{\"picks\":\"folder\"}"), "it shows its first tab's icon, or Arc's folder");
   Expect(Do("setIcon", made, Quoted("path", "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==") + Quoted("title", "emoji")) && Has("\"logo\":{\"icon\":\"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==\"") && Has("\"picks\":\"picked\""), "or the one picked");
   Expect(set("siteIconsOnFolders", "off") && Has("\"picks\":\"picked\"") && Do("setIcon", made, "") && !Has("\"picks\":") && set("siteIconsOnFolders", "on") && Has("\"logo\":{\"id\":\"" + newt + "\""), "or none of its own");
   orders.clear();
   Expect(Act(made, "copyAllLinks") && Copied("https://side.test/Owl"), "all its links are copied");
+  // Its name on the space's own colour: Dia's purple where that reads, another on a mid-tone teal (#1268).
+  const auto nameOn = [&](const char* hex) {
+    Expect(Send("{\"do\":\"openTheme\",\"id\":\"" + Space() + "\"}") && Send(std::string(R"({"do":"theme","title":"hex","url":")") + hex + "\"}") && Send(R"({"do":"closeTheme"})"), "a theme");
+    const size_t at = state.find("\"id\":\"purple\"", state.find("\"spaces\":[")), from = state.rfind("\"tint\":{", at);
+    const std::string tint = state.substr(from, state.find("}", at) - from);
+    return tint.substr(tint.find("\"title\":\""), 60);
+  };
+  Expect(Act(made, "colour:purple"), "purple");
+  const std::string pale = nameOn("#F7F7F7"), teal = nameOn("#547C7B");
+  Expect(pale.starts_with("\"title\":\"color(display-p3 ") && teal.starts_with("\"title\":\"color(display-p3 ") && pale != teal, "a coloured group's name follows the space");
   Expect(Act(made, "pinGroup") && In("pinned", "Pond") && Act(made, "pinGroup") && In("today", "Pond"), "pinned, and back");
   Expect(Act(made, "newGroupInside") && Has("\"renaming\":"), "a group in it");
   Expect(Act(made, "newTabInGroup") && Has("\"bar\":{"), "a new tab in it");
@@ -234,8 +313,14 @@ void Groups() {
   // Create Today headers manually.
   Expect(Do("selectTab", newt) && Pick("Owl") && Has("New Folder with 2 Items") && !Has("New Header with"), "picked tabs make a folder");
   Expect(set("manualTabHeaders", "on") && Has("\"action\":\"newHeader\",\"title\":\"New Header with 2 Items\""), "or a header");
+  Expect(Has("\"newHeader\":\"New Header with 1 Item\""), "one tab too");
   Expect(Picks("newHeader", "Owl") && Has("New Tab Header") && !Send(R"({"do":"dialog","n":0,"title":" "})") && Send(R"({"do":"dialog","n":0,"title":"Birds"})"), "which needs a name");
-  Expect(In("today", "Birds") && Picked() == 0 && set("manualTabHeaders", "off"), "and stands over them");
+  Expect(In("today", "Birds") && Picked() == 0, "and stands over them");
+  // One tab alone starts one from its own menu (#2526), but for a tab under a header already.
+  const std::string loner = Tab("Loner");
+  Expect(Act(loner, "newHeader") && Has("New Tab Header") && Send(R"({"do":"dialog","n":0,"title":"Alone"})") && In("today", "Alone"), "one tab has a header of its own");
+  Expect(!Act(loner, "newHeader") && set("manualTabHeaders", "off") && !Has("\"newHeader\":"), "once, and none with the setting off");
+  Expect(Act(loner, "archive") && Do("selectTab", newt), "gone again");
 
   // A closed folder's tabs beside it.
   Expect(Act(newt, "newFolderWith"), "a folder");
@@ -266,12 +351,55 @@ void Groups() {
   Expect(Act(mail, "removeFavorite") && !Has("\"badges\":"), "a favorite's alone");
 }
 
+// Tidy beside Clear: six tabs in Today, sorted by subject, site and kind of site, and Ctrl+Z takes the groups back.
+void TidiedToday() {
+  Expect(Act(Space(), "clearToday"), "an empty Today");
+  Expect(!Has("\"tidy\":"), "has nothing to tidy");
+  auto open = [](const char* url, const char* title) { Expect(Send(std::string("{\"do\":\"openTab\",\"url\":\"") + url + "\",\"title\":\"" + title + "\"}"), title); };
+  open("https://www.amazon.com/one", "Best 4-Slice Toasters");
+  open("https://github.com/one", "Fix the build");
+  open("https://www.nytimes.com/one", "The toaster we like most");
+  open("https://github.com/two", "Release notes");
+  Expect(!Has("\"tidy\":\"offered\"") && !Act(Space(), "tidy"), "not with a few tabs");
+  open("https://www.google.com/search?q=toaster", "toaster - Google Search");
+  Expect(Has("\"tidy\":\"offered\""), "but from six on");
+  Expect(Act(Space(), "tidy") && Has("\"tidy\":\"running\"") && !Act(Space(), "tidy"), "it sorts them once");
+  Until([] { return In("today", "Toaster") && In("today", "GitHub"); }, "a group for the subject and one for the site");
+  Expect(!Has("\"tidy\":"), "with nothing more to sort");
+  Expect(Key('Z', kCtrl, kInterface) == 1 && !In("today", "GitHub") && In("today", "Fix the build") && Has("\"tidy\":\"offered\""), "Ctrl+Z has the tabs loose again");
+}
+
 // Clear, then Ctrl+Z: every tab it took is back at once.
 void ClearedToday() {
   Tab("Pig"); Tab("Quail");
   const std::string open = Tab("Rat");
   Expect(Act(Space(), "clearToday") && !In("today", "Pig") && !In("today", "Quail"), "Clear takes Today's tabs");
   Expect(Key('Z', kCtrl, kInterface) == 1 && In("today", "Pig") && In("today", "Quail"), "and Ctrl+Z has them all back");
+}
+
+// Settings ▸ Show Favorites in dragged-out windows (#2589): its window opens them as tabs of its own.
+void LentFavorites() {
+  const std::string home = window;
+  Expect(NewWindow(false) == 1 && In("today", "Swan"), "Swan's window opens");
+  cra_shell_window_closed(window.c_str());
+  Turn(home);
+  const std::string dove = Tab("Dove"), finch = Tab("Finch");
+  const auto selected = [] { return state.substr(state.find("\"selectedTab\":\"") + 15, 36); };
+  Expect(Send("{\"do\":\"favoriteTab\",\"id\":\"" + dove + "\"}") && In("favorites", "Dove") && !Has("\"lent\":"), "Dove is a favorite");
+  orders.clear();
+  Expect(Send("{\"do\":\"tearOff\",\"id\":\"" + finch + "\",\"x\":1500,\"y\":700}") && NewWindow(false) == 1 && In("today", "Finch") && !In("favorites", "Dove"), "Finch's window has no favorites");
+  Expect(Send(R"({"do":"setSetting","title":"favoritesInDraggedOutWindows","url":"on"})") && In("favorites", "Dove") && Has(R"("lent":{})"), "but with the setting");
+  const auto click = [&](const std::string& id) { return Send("{\"do\":\"selectTab\",\"id\":\"" + id + "\"}"); };
+  Expect(click(dove) && In("today", "Dove") && selected() != dove && Has("\"lent\":{\"lit\":\"" + dove + "\"}"), "a click opens one as a tab here, and lights it");
+  const std::string made = selected();
+  Expect(click(finch) && Has(R"("lent":{})") && click(dove) && selected() == made, "and goes back to it");
+  Expect(click(finch) && Send(R"({"do":"perform","title":"revealTab"})") && Send(R"({"do":"ring","title":"ArrowUp"})") && Has("\"ring\":"), "the keys go over the rows");
+  for (int i = 0; i < 9 && !Has("\"ring\":\"" + dove + "\""); ++i) Send(R"({"do":"ring","title":"ArrowUp"})");
+  Expect(Send(R"({"do":"ring","title":"Enter"})") && selected() == made, "and to it");
+  cra_shell_window_closed(window.c_str());
+  Turn(home);
+  Expect(In("favorites", "Dove") && !In("today", "Dove") && !Has("\"lent\":"), "it stays where it lives");
+  Expect(Send(R"({"do":"setSetting","title":"favoritesInDraggedOutWindows","url":"off"})"), "off again");
 }
 
 // A tab let go outside the windows has one of its own: a Today tab goes, a pinned one leaves a copy.
@@ -282,11 +410,12 @@ void TornOff() {
   Expect(Send("{\"do\":\"tearOff\",\"id\":\"" + swan + "\",\"x\":300,\"y\":300}") && In("today", "Swan") && !Ordered("newWindow"), "not over a window of Cra");
   Expect(Send("{\"do\":\"tearOff\",\"id\":\"" + swan + "\",\"x\":1500,\"y\":700}") && !In("today", "Swan") && Ordered("newWindow"), "outside it goes to one of its own");
   Expect(!Send("{\"do\":\"tearOff\",\"id\":\"" + swan + "\"}"), "but from a place");
+  LentFavorites();
 }
 
 void Hung() {
   Expect(!Has("\"tabCards\":") && Send("{\"do\":\"setSetting\",\"title\":\"tabHoverCard\",\"url\":\"on\"}") && Has("\"tabCards\":true"), "a tab's card, with the setting");
-  Expect(Has("\"tipKeys\":{") && Has("\"closeTab\":\"Ctrl+W\"") && Has("\"newTab\":\"Ctrl+T\"") && Has("\"openLibrary\":\"Ctrl+Shift+L\"") && Has("\"space1\":") && Has("\"clearToday\":\""), "the keys help shows");
+  Expect(Has("\"hardReload\":\"Ctrl+Shift+R\"") && Has("\"tipKeys\":{") && Has("\"closeTab\":\"Ctrl+W\"") && Has("\"newTab\":\"Ctrl+T\"") && Has("\"openLibrary\":\"Ctrl+Shift+L\"") && Has("\"space1\":") && Has("\"clearToday\":\""), "the keys help shows");
   Expect(!Has("\"swipeOff\":") && Send("{\"do\":\"setSetting\",\"title\":\"swipeBetweenSpaces\",\"url\":\"off\"}") && Has("\"swipeOff\":true"), "no swipe between spaces");
 }
 
@@ -313,31 +442,62 @@ void Look() {
   Expect(Send("{\"do\":\"siteControls\",\"on\":false}") && pointer(600, 301), "until it closes");
   Until([] { return Has("\"out\":false"); }, "then it goes");
   Expect(set("revealToolbarAtOnce", "off") && set("autoHideToolbar", "off") && !Has("\"floatBar\":") && !Has("\"floats\":true") && set("addressBarPlacement", "sidebar"), "in its place again");
-  // "Hide the title bar until you need it": a pointer that rests at the top brings it out, and one that passes doesn't.
-  Expect(set("autoHideTitleBar", "on") && Has("\"hidesTitle\":true") && Has("\"floatBar\":{\"ms\":[160,120],\"out\":false,\"title\":true}") && Has("\"tracks\":true"), "the title bar hides");
+  // "Window buttons" ▸ Hidden until you need them: a pointer that rests at the top brings it out, and one that passes doesn't.
+  Expect(set("windowButtons", "hidden") && Has("\"hidesTitle\":true") && Has("\"floatBar\":{\"ms\":[160,120],\"out\":false,\"title\":true}") && Has("\"tracks\":true"), "the title bar hides");
   Expect(Send("{\"do\":\"barArea\",\"x\":328,\"y\":10,\"width\":862,\"height\":780,\"n\":32}") && pointer(600, 12) && pointer(600, 300) && Has("\"out\":false"), "a quick pass at the top leaves it away");
-  pointer(600, 12);
-  Until([] { return Has("\"out\":true"); }, "a rest there brings it out");
-  pointer(600, 300);
-  Until([] { return Has("\"out\":false"); }, "and it goes with the pointer");
-  Expect(set("addressBarPlacement", "toolbar") && !Has("\"hidesTitle\"") && set("addressBarPlacement", "sidebar") && set("autoHideTitleBar", "off") && !Has("\"floatBar\":"), "a toolbar keeps the window's buttons");
+  // The window tells where the pointer is again and again (CraView::TellPointer), still or not.
+  Until([&] { return pointer(600, 12) && Has("\"out\":true"); }, "a rest there brings it out");
+  Until([&] { return pointer(600, 300) && Has("\"out\":false"); }, "and it goes with the pointer");
+  Expect(set("addressBarPlacement", "toolbar") && !Has("\"hidesTitle\"") && set("addressBarPlacement", "sidebar") && set("windowButtons", "top") && !Has("\"floatBar\":"), "a toolbar keeps the window's buttons");
+  // ▸ In the sidebar: it has them, and nothing hides or comes out over the page.
+  Expect(!Has("\"sideButtons\"") && set("windowButtons", "sidebar") && Has("\"sideButtons\":true") && !Has("\"hidesTitle\"") && !Has("\"floatBar\":"), "the sidebar has the window's buttons");
+  Expect(Send("{\"do\":\"perform\",\"title\":\"toggleSidebar\"}") && Has("\"sideButtons\":true") && Send("{\"do\":\"perform\",\"title\":\"toggleSidebar\"}"), "hidden as well");
+  Expect(set("addressBarPlacement", "toolbar") && !Has("\"sideButtons\"") && set("addressBarPlacement", "sidebar") && Has("\"sideButtons\":true"), "but for a toolbar's");
+  Expect(Send("{\"do\":\"windowFrame\",\"on\":true}") && !Has("\"sideButtons\"") && Send("{\"do\":\"windowFrame\",\"x\":40,\"y\":50,\"width\":900,\"height\":600,\"screen\":[0,0,1920,1080]}") && Has("\"sideButtons\":true"), "and a full screen window has none");
+  Expect(!set("windowButtons", "attic") && set("windowButtons", "top") && !Has("\"sideButtons\""), "at the top right again");
   Do("closeTab", tern);
   const std::string emu = IdOf("Emu");
   Expect(Act(emu, "tile:#FF453A") && Has("\"tile\":\"#FF453A\"") && Act(emu, "tile:") && !Has("\"tile\":\"#FF453A\""), "a favorite's own colour, and back");
   Expect(!Act(emu, "tile:red"), "only a colour");
 }
 
+// "Artwork gradient" on Arc's cards: the covers of the ones in sight in the open player are read, and nothing else.
+void Covers() {
+  const std::string song = Tab("Song"), quiet = Tab("Quiet");
+  const auto told = [](const std::string& what) { return orders.find(what) != std::string::npos; };
+  const auto answer = [&](const std::string& verb, const std::string& text) {
+    const size_t token = orders.find("\"title\":\"", orders.rfind("\"do\":\"" + verb + "\",\"id\":\"" + song)) + 9;
+    return Do("evaluated", song, Quoted("title", orders.substr(token, orders.find('"', token) - token)) + ",\"text\":\"" + text + "\"");
+  };
+  orders.clear();
+  Expect(Do("pageAudible", song, ",\"on\":true") && Do("pageMedia", song, ",\"state\":\"active\",\"on\":true") && Has("\"player\":{") && Has("\"gradient\":true") && !told("mediaSession"), "folded, it reads nothing");
+  const auto show = [](const std::string& ids) { return Send(R"({"do":"player","title":"covers","ids":[)" + ids + "]}"); };
+  Expect(show("\"" + song + "\"") && told("mediaSession") && told("4096"), "open, the card's cover alone is read");
+  Expect(answer("evaluate", R"({\"artwork\":[{\"src\":\"https://song.example/cover.png\",\"sizes\":\"128x128\"}]})") && told("https://song.example/cover.png"), "and asked for");
+  Expect(answer("mediaArtwork", "data:image/png;base64,AA==") && Has("\"cover\":\"data:image"), "for its colours");
+  orders.clear();
+  Expect(show("") && !Has("\"cover\":"), "folded, it is forgotten");
+  std::this_thread::sleep_for(std::chrono::milliseconds(2200));
+  Settle();
+  Expect(!told("mediaSession"), "and read no more");
+  Expect(Do("pageAudible", song, ",\"on\":false") && Act(song, "archive") && Act(quiet, "archive"), "all put away");
+}
+
 void Sidebar() {
   PickedTabs();
+  NewSpacePage();
   RowMenus();
   Drops();
+  Springs();
   PinnedElsewhere();
   Folded();
   Favourites();
   SitePreviews();
   Groups();
   ClearedToday();
+  TidiedToday();
   TornOff();
   Hung();
   Look();
+  Covers();
 }

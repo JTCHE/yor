@@ -3,18 +3,21 @@ import { flushSync } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cardTop, caps, measures, past, placed, renameHint, site } from "../src/hangs";
 import type { Row, ShellState } from "../src/host";
+import tipsText from "../src/Tips.svelte?raw";
 import { theWindow } from "./window";
 
 describe("a bubble", () => {
   const room = { w: 1000, h: 700 }, size = { w: 100, h: 28 }, box = { x: 100, y: 100, width: 32, height: 32 };
   it("goes where Arc puts it", () => {
-    expect(placed("corner", box, { x: 0, y: 0 }, size, room)).toEqual({ x: 124, y: 123, over: false });
-    expect(placed("pointer", box, { x: 110, y: 105 }, size, room)).toEqual({ x: 123, y: 119, over: false });
-    expect(placed("above", box, { x: 0, y: 0 }, size, room)).toEqual({ x: 66, y: 68.25, over: false });
-    expect(placed("trailing", box, { x: 0, y: 0 }, size, room)).toEqual({ x: 135.5, y: 102, over: false });
+    expect(placed("corner", box, { x: 0, y: 0 }, size, room)).toEqual({ x: 124, y: 123, over: false, points: true });
+    expect(placed("pointer", box, { x: 110, y: 105 }, size, room)).toEqual({ x: 123, y: 119, over: false, points: true });
+    expect(placed("above", box, { x: 0, y: 0 }, size, room)).toEqual({ x: 66, y: 68.25, over: false, points: false });
+    expect(placed("trailing", box, { x: 0, y: 0 }, size, room)).toEqual({ x: 135.5, y: 102, over: false, points: false });
   });
   it("stays in the window, over the pointer when there is no room under it", () => {
-    expect(placed("pointer", box, { x: 990, y: 690 }, size, room)).toEqual({ x: 896, y: 655, over: true });
+    expect(placed("pointer", box, { x: 990, y: 690 }, size, room)).toEqual({ x: 896, y: 655, over: true, points: true });
+    // A button's no longer lies on it once the window's edge pushed it along (#1815).
+    expect(placed("corner", { ...box, x: 980 }, { x: 0, y: 0 }, size, room)).toMatchObject({ x: 896, points: false });
     expect(placed("above", { ...box, x: 0 }, { x: 0, y: 0 }, size, room).x).toBe(4);
   });
   it("shows a cap for each key", () => {
@@ -114,11 +117,13 @@ describe("the sidebar", () => {
     const now = document.querySelector<HTMLElement>("aside [aria-label=Back]")!;
     expect(back.isConnected).toBe(false);
     expect(now.title).toBe("Go Back (Ctrl+[)");
+    now.getBoundingClientRect = () => new DOMRect(100, 100, 20, 20);
     over(now);
     // The system shows nothing for a control without one.
     expect(now.hasAttribute("title")).toBe(false);
     wait(1600);
     expect([bubble()!.querySelector("b")!.textContent, ...[...bubble()!.querySelectorAll("kbd")].map((k) => k.textContent)]).toEqual(["Go Back", "Ctrl", "["]);
+    expect(bubble()!.classList.contains("points")).toBe(true);
     over(document.querySelector("main")!);
     expect(now.title).toBe("Go Back (Ctrl+[)");
     expect(bubble()).toBeNull();
@@ -162,6 +167,12 @@ describe("the sidebar", () => {
     expect(find()!.querySelector(".day")).toBeNull();
     const event = find()!.querySelector<HTMLElement>(".event")!;
     expect([find()!.style.width, find()!.style.height, event.style.top, event.style.left, event.style.height]).toEqual(["238px", "255px", "379px", "50%", "12px"]);
+    // Told again with the rest of the window, the day stays where it was scrolled to.
+    const hours = find()!.querySelector<HTMLElement>(".scroll")!;
+    expect(hours.scrollTop).toBe(491);
+    hours.scrollTop = 120;
+    tell({ ...w.now, sitePreview: { ...day } });
+    expect(hours.isConnected && hours.scrollTop).toBe(120);
     find()!.querySelector<HTMLElement>(".gear")!.click(); flushSync();
     expect(w.items(document.querySelector(".menu")!)).toEqual(["(Last fetch: Just now)", "Refresh", "—", "Disable Live Calendar"]);
     w.choose("Refresh");
@@ -334,6 +345,8 @@ describe("a tip's keys", () => {
     expect(w.last("tipKey")).toEqual({ do: "tipKey", n: 17, x: 1, on: true });
     told({ held: 1 });
     expect(down()).toEqual([true, false, false]);
+    // In a tenth of a second [TooltipKeys.sink].
+    expect(tipsText).toContain("transition: padding 0.1s ease-in-out, line-height 0.1s ease-in-out;");
     told({ held: 5 });
     expect(down()).toEqual([true, true, false]);
     told({ held: 5, fired: true });

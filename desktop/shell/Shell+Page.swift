@@ -199,7 +199,7 @@ extension Shell {
         case .openLinkInLittle:
             guard let url = command.url, !url.isEmpty else { return false }
             // A container's link stays in it, in its tab's profile.
-            shared.openLittle(url, from: self, tab: command.id.flatMap { id in store.item(peeks[id]?.source ?? id)?.tab?.containerID == nil && id != littlePage?.id ? nil : id })
+            shared.openLittle(url, from: self, tab: command.id.flatMap { id in store.item(peeks[id]?.source ?? id)?.tab?.containerID == nil && id != littlePage?.id ? nil : id }, link: command.id)
         default: return nil
         }
         return true
@@ -266,6 +266,7 @@ extension Shell {
             case .tab(let id, let commandW, let fromItsMenu): closeNow(id, commandW: commandW, fromItsMenu: fromItsMenu)
             case .archive(let id): store.archiveTab(id, reason: .manual)
             case .peek(let id): forget(id)
+            case .group(let id, let closing): store.deleteFolder(id, closing: closing)
             case .back(let id, let referrer):
                 store.item(referrer) == nil ? closeNow(id) : store.closeToReferrer(id, referrer: referrer, window: window)
             }
@@ -280,6 +281,12 @@ extension Shell {
     }
 
     func archive(_ id: UUID) { leave(.archive(id), asking: hasPage(id) ? [id] : []) }
+
+    /// A group's ✕, its Close or Delete and File ▸ Close Group, on cards: every page in it is asked first, as for Ctrl+W (#944), then the
+    /// group and its tabs go. One that stays keeps them all.
+    func closeGroupAsking(_ id: UUID, closing: Bool) {
+        leave(.group(id, closing: closing), asking: store.tabs(under: id).map(\.id).filter(hasPage))
+    }
 
     func hasPage(_ id: UUID) -> Bool { shared.pages[id] != nil }
 

@@ -24,6 +24,8 @@ cp -a --reflink=auto "$OUT/yor" "$STAGE/opt/yor"
 rm -rf "$STAGE/opt/yor/install.sh" "$STAGE/opt/yor/linux"
 sed 's|@PROGRAM@|/opt/yor/yor-browser|' "$REPO/desktop/linux/yor.desktop" > "$STAGE/usr/share/applications/yor.desktop"
 cp "$REPO/desktop/linux/packages/cra.desktop" "$STAGE/usr/share/applications/"
+# With whose password a locked space opens.
+install -Dm 644 "$REPO/desktop/linux/packages/com.yorbrowser.yor.policy" "$STAGE/usr/share/polkit-1/actions/com.yorbrowser.yor.policy"
 for icon in "$OUT"/yor/linux/icons/*.png; do
   size="$(basename "$icon" .png)"; install -Dm 644 "$icon" "$STAGE/usr/share/icons/hicolor/${size}x$size/apps/yor.png"
 done
@@ -44,6 +46,5 @@ podman run --rm --init --network none --userns=keep-id --security-opt label=disa
   printf "#!/bin/sh\nhere=\"\$(dirname \"\$(readlink -f \"\$0\")\")\"\ncase \"\$1\" in --mcp|--cli) for each in \"\$here\"/*/*/yor-mcp; do exec \"\$each\" \"\$@\"; done ;; esac\nexec \"\$here/yor/yor-browser\" \"\$@\"\n" > $dir/AppRun; chmod 755 $dir/AppRun
   mksquashfs $dir /tmp/fs -root-owned -noappend -comp zstd -Xcompression-level 15 -quiet -no-progress
   cat /runtime /tmp/fs > "/out/Yor-$VERSION-x86_64.AppImage"; chmod 755 "/out/Yor-$VERSION-x86_64.AppImage"'
-# GitHub renames a file with a ~ in it.
-for each in "$OUT"/yor-browser*~*; do mv "$each" "${each//\~/-}"; done
+"$REPO/scripts/github-names.sh" "$OUT"
 ls -lh "$OUT" | grep -E 'yor-browser|AppImage'

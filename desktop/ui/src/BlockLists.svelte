@@ -3,6 +3,7 @@
   import { untrack } from "svelte";
   import { t } from "./l10n";
   import type { BlockListRow, BlockListsState, Command } from "./host";
+  import { dim, drop, undim } from "./sheets";
 
   let { lists, send }: { lists: BlockListsState; send: (c: Command) => void } = $props();
   const act = (title: string, more: { url?: string; on?: boolean } = {}) => send({ do: "blockLists", title, ...more });
@@ -43,8 +44,8 @@
   </div>
 {/snippet}
 
-<div class="veil" role="presentation">
-  <div class="sheet" role="dialog" aria-label={t("Block lists")} tabindex="-1" {@attach focus}>
+<div class="veil" role="presentation" in:dim out:undim>
+  <div class="sheet" role="dialog" in:drop aria-label={t("Block lists")} tabindex="-1" {@attach focus}>
     <h2>{t("Block lists")}</h2>
     <div class="scroll">
       <h3>{t("Built-in lists")}</h3>

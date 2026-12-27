@@ -67,9 +67,30 @@ inline Box ScrubberArea(double width, double height) {
   return bottom > top ? Box{track.x, top, track.width, bottom - top} : Box{};
 }
 
+// PictureInPictureCaptions: the subtitles' type, and how far above the window's bottom edge they are: clear of the
+// scrubber while the controls show.
+inline constexpr double kCaptionAlpha = 0.6, kCaptionRadius = 4, kCaptionWidth = 0.9;
+
+inline double CaptionFont(double width) { return std::clamp(std::round(width * 0.042), 11.0, 32.0); }
+
+inline double CaptionBottom(double width, double height, bool controls) {
+  const double rest = std::max(6.0, std::round(height * 0.05));
+  return controls ? std::max(rest, height - ScrubberTrack(width, height).y + 8) : rest;
+}
+
 // The seek rate with the pointer `up` above where it was pressed.
 inline double ScrubberRate(double up) {
   return 1.0 / (1 << std::clamp(static_cast<int>(std::round(up / 60)), 0, 4));
+}
+
+// gobackward.15 and goforward.15: the ring starts under its arrow head, at the top, goes round away from where it points and stops short of
+// its tip. Degrees, clockwise from the right as Skia's; lengths in parts of the symbol's size.
+struct SkipRing {
+  static constexpr double kRadius = 0.49, kHead = 0.17, kTip = 1.05 * kHead;
+  double start = -90, sweep = 0;
+};
+inline SkipRing SkipRingFor(bool ahead) {
+  return {.sweep = ahead ? -308.0 : 308.0};
 }
 
 // Where the window opens on a screen's free part: where it was left, else Arc's top right corner.

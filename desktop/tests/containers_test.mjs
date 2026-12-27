@@ -52,7 +52,9 @@ test("containers_test", async () => {
   picture("clear-data");
   await real("tap Control_L+w");
 
+  await until("its tab is gone", () => ui.eval(`document.querySelectorAll("nav .row > .container").length === 1`));
   await ui.eval(`[...document.querySelectorAll("nav .row")].find((r) => r.querySelector(".container")).querySelector(".open").click()`);
+  await until("the contained tab is chosen", () => ui.eval(`!!document.querySelector("nav .row:has(> .container) .open[aria-current=page]")`));
   await inPlace(ui, await page("/one"));
   await quit();
 

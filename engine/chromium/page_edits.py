@@ -1,5 +1,6 @@
 """What pages and their privacy need of Chrome's own files on Windows and Linux, as edits for apply-desktop.py: (file,
 Chrome's text, Cra's). Chrome's text must be there exactly once."""
+import mac_patches
 
 INCLUDE = '#include "chrome/browser/cra_desktop_hooks.h"\n'
 HERE = '#include "chrome/browser/cra_desktop_hooks.h"  // nogncheck: Cra\'s layer\n'
@@ -21,8 +22,52 @@ SWIPE = "content/browser/web_contents/aura/gesture_nav_simple.cc"
 WIDEVINE = "chrome/common/media/cdm_registration"
 WIDEVINE_NOTE = "chrome/common/media/component_widevine_cdm_hint_file_linux.cc"
 SPELLING = "chrome/browser/spellchecker/spellcheck_hunspell_dictionary.cc"
+FRAMES = "chrome/renderer/chrome_render_frame_observer"
 
-EDITS = [
+# A script that runs in a frozen page: Blink's part of the Mac's patch. What asks for one is below (CraAsk).
+ASLEEP = [each for each in mac_patches.hunks((mac_patches.HERE / "cra-native-scripts.patch").read_text()) if each[0].startswith("third_party/blink/")]
+
+EDITS = ASLEEP + [
+    # Whether a hidden page can be put to sleep is asked of the page itself, and Chromium freezes those: a frozen page keeps what the browser
+    # sends to its frame, and the scripts it is sent, until it thaws (#2674). This way in is not of the frame's own queue.
+    ("chrome/common/chrome_render_frame.mojom", 'import "mojo/public/mojom/base/unguessable_token.mojom";\n',
+     'import "mojo/public/mojom/base/unguessable_token.mojom";\nimport "mojo/public/mojom/base/values.mojom";\n'),
+    ("chrome/common/chrome_render_frame.mojom", "                  url.mojom.Url page_url);\n};\n",
+     "                  url.mojom.Url page_url);\n\n"
+     "  // Cra: what `javascript` gives in the browser's own world, or the page's; none when it fails.\n"
+     "  CraAsk(mojo_base.mojom.BigString16 javascript, bool main_world)\n      => (mojo_base.mojom.Value value);\n};\n"),
+    (FRAMES + ".h", "  void SetShouldDeferMediaLoad(bool should_defer) override;\n",
+     "  void SetShouldDeferMediaLoad(bool should_defer) override;\n"
+     "  void CraAsk(const std::u16string& javascript,\n              bool main_world,\n              CraAskCallback callback) override;\n"),
+    (FRAMES + ".cc", '#include "base/trace_event/trace_event.h"\n', '#include "base/trace_event/trace_event.h"\n#include "base/values.h"\n'),
+    (FRAMES + ".cc", '#include "extensions/buildflags/buildflags.h"\n',
+     '#include "extensions/buildflags/buildflags.h"\n#include "mojo/public/cpp/bindings/callback_helpers.h"\n'),
+    (FRAMES + ".cc", '#include "third_party/blink/public/platform/browser_interface_broker_proxy.h"\n',
+     '#include "third_party/blink/public/mojom/script/script_evaluation_params.mojom-shared.h"\n'
+     '#include "third_party/blink/public/platform/browser_interface_broker_proxy.h"\n'),
+    (FRAMES + ".cc", '#include "third_party/blink/public/web/web_security_policy.h"\n',
+     '#include "third_party/blink/public/web/web_scoped_run_while_frozen.h"\n#include "third_party/blink/public/web/web_script_source.h"\n'
+     '#include "third_party/blink/public/web/web_security_policy.h"\n'),
+    (FRAMES + ".cc", "void ChromeRenderFrameObserver::OnRenderFrameObserverRequest(\n",
+     "void ChromeRenderFrameObserver::CraAsk(const std::u16string& javascript,\n                                       bool main_world,\n"
+     "                                       CraAskCallback callback) {\n"
+     "  blink::WebLocalFrame* frame = render_frame()->GetWebFrame();\n"
+     "  if (!frame || frame->IsProvisional()) {\n    std::move(callback).Run(base::Value());\n    return;\n  }\n"
+     "  blink::WebScriptSource source(blink::WebString::FromUtf16(javascript));\n"
+     "  auto done = mojo::WrapCallbackWithDefaultInvokeIfNotRun(\n      base::BindOnce(\n"
+     "          [](CraAskCallback callback, std::optional<base::Value> value,\n             base::TimeTicks) {\n"
+     "            std::move(callback).Run(value ? std::move(*value) : base::Value());\n          },\n"
+     "          std::move(callback)),\n      std::optional<base::Value>(), base::TimeTicks());\n"
+     "  blink::WebScopedRunWhileFrozen run_while_frozen;\n"
+     "  frame->RequestExecuteScript(\n"
+     "      main_world ? static_cast<int32_t>(content::ISOLATED_WORLD_ID_GLOBAL)\n"
+     "                 : static_cast<int32_t>(ISOLATED_WORLD_ID_CHROME_INTERNAL),\n"
+     "      base::span_from_ref(source),\n      blink::mojom::UserActivationOption::kDoNotActivate,\n"
+     "      blink::mojom::EvaluationTiming::kSynchronous,\n      blink::mojom::LoadEventBlockingOption::kDoNotBlock, std::move(done),\n"
+     "      blink::BackForwardCacheAware::kAllow,\n      blink::mojom::WantResultOption::kWantResult,\n"
+     "      blink::mojom::PromiseResultOption::kDoNotWait,\n      /*script_injector_id=*/blink::WebString());\n}\n\n"
+     "void ChromeRenderFrameObserver::OnRenderFrameObserverRequest(\n"),
+    (FRAMES + ".cc", '#include "base/command_line.h"\n', '#include "base/command_line.h"\n#include "base/containers/span.h"\n'),
     # Not asked of Google at rest, on top of the Mac's patches/ungoogled: whether its AI search may be offered in an address
     # bar Cra doesn't have, and a connection to the search engine kept open in case of a search.
     ("components/omnibox/browser/aim_eligibility_service_features.cc",

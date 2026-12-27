@@ -44,12 +44,12 @@ default = f"{chrome}/Default"
 site = f"http://signed.example{PORT}"
 database(f"{default}/Login Data",
          ("CREATE TABLE logins (origin_url TEXT, action_url TEXT, username_element TEXT, username_value TEXT, password_element TEXT, password_value BLOB, "
-          "signon_realm TEXT, date_created INTEGER, blacklisted_by_user INTEGER)",),
-         ("INSERT INTO logins VALUES (?,?,?,?,?,?,?,?,?)",
-          (f"{site}/login", "", "user", "ada", "pass", bytes.fromhex("7631318431b2fc99b7718cedd6862639fd308a"), f"{site}/", NOW, 0),
-          ("https://old.example/", "", "", "ada@old.example", "", bytes.fromhex("76313097d5d016e115c103d43f6a9aead3199a7d309df1bb0c1b76f5352b8028be73d54f28e6c05f6736cab1f8377e03a385e3"), "https://old.example/", NOW, 0),
-          ("https://lost.example/", "", "", "ada", "", bytes.fromhex("763131db55a0581d3338f51330dbe4679684f4"), "https://lost.example/", NOW, 0),
-          ("https://never.example/", "", "", "", "", b"", "https://never.example/", NOW, 1)))
+          "signon_realm TEXT, date_created INTEGER, blacklisted_by_user INTEGER, scheme INTEGER)",),
+         ("INSERT INTO logins VALUES (?,?,?,?,?,?,?,?,?,?)",
+          (f"{site}/login", "", "user", "ada", "pass", bytes.fromhex("7631318431b2fc99b7718cedd6862639fd308a"), f"{site}/", NOW, 0, 0),
+          ("https://old.example/", "", "", "ada@old.example", "", bytes.fromhex("76313097d5d016e115c103d43f6a9aead3199a7d309df1bb0c1b76f5352b8028be73d54f28e6c05f6736cab1f8377e03a385e3"), "https://old.example/Admin", NOW, 0, 1),
+          ("https://lost.example/", "", "", "ada", "", bytes.fromhex("763131db55a0581d3338f51330dbe4679684f4"), "https://lost.example/", NOW, 0, 0),
+          ("https://never.example/", "", "", "", "", b"", "https://never.example/", NOW, 1, 0)))
 database(f"{default}/Cookies",
          ("CREATE TABLE meta (key TEXT, value TEXT)",), ("INSERT INTO meta VALUES (?,?)", ("version", "24")),
          ("CREATE TABLE cookies (host_key TEXT, name TEXT, value TEXT, encrypted_value BLOB, path TEXT, expires_utc INTEGER, creation_utc INTEGER, "

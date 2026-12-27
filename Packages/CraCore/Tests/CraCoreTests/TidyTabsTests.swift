@@ -38,6 +38,24 @@ struct TidyTabsTests {
         #expect(TidyTabs.headerTabs([p.id], today: pinned, item: item) == nil)
     }
 
+    @Test(.bug("https://github.com/crabrowser/cra/issues/2526"))
+    func aSingleLooseTodayTabCanStartAHeader() {
+        let sid = UUID()
+        var today = SidebarItem.container(.today(spaceID: sid))
+        let tab = SidebarItem.tab("https://one.example", parent: today.id)
+        let group = SidebarItem.tabGroup("Existing", parent: today.id)
+        let nested = SidebarItem.tab("https://nested.example", parent: group.id)
+        let pinned = SidebarItem.container(.pinned(spaceID: sid))
+        let pin = SidebarItem.tab("https://pinned.example", parent: pinned.id)
+        today.children = [tab.id, group.id]
+        let all = Dictionary(uniqueKeysWithValues: [today, tab, group, nested, pinned, pin].map { ($0.id, $0) })
+
+        #expect(TidyTabs.headerTabs([tab.id], today: today, item: { all[$0] }) == [tab.id])
+        for id in [nested.id, pin.id, group.id, UUID()] {
+            #expect(TidyTabs.headerTabs([id], today: today, item: { all[$0] }) == nil)
+        }
+    }
+
     @Test func offeredFromSixTodayTabsUntilTidied() {
         let six = ["a", "b", "c", "d", "e", "f"]
         #expect(TidyTabs.offers(todayTabs: 6, looseTabs: six, tidied: nil))
@@ -379,5 +397,128 @@ struct TidyOffersLazilyTests {
         var read = 0
         let counted = (0..<5_000).lazy.map { i -> Int in read += 1; return i }
         #expect(TidyTabs.offers(todayTabs: counted, looseTabs: [1], tidied: nil) && read == TidyTabs.minimumTabs)
+    }
+}
+
+/// Tidy Tabs' new groups are named from their own tabs once the groups are settled (#2167).
+struct TidyGroupNamingTests {
+    private func tabs(_ titles: String...) -> [TidyTabs.Tab] {
+        titles.map { TidyTabs.Tab(id: UUID(), title: $0, host: "en.wikipedia.org") }
+    }
+
+    @Test(.bug("https://github.com/crabrowser/cra/issues/2167"))
+    func aGroupIsNamedFromItsOwnTabs() {
+        let all = tabs("Matrix diagonalization", "Used bike Aarhus", "Eigenvalues and eigenvectors")
+        let asked = TidyTabs.namingTabs(for: .init(name: "Mathematics", tabs: [0, 2]), in: all)
+        #expect(asked?.map(\.title) == ["Matrix diagonalization", "Eigenvalues and eigenvectors"])
+        #expect(asked.map(LinkGroupNames.prompt)?.contains("0: Matrix diagonalization (en.wikipedia.org)") == true)
+        // One tab, or one tab with a title, keeps the name it has.
+        #expect(TidyTabs.namingTabs(for: .init(name: "Bikes", tabs: [1]), in: all) == nil)
+        let untitled = [all[0], TidyTabs.Tab(id: UUID(), title: "en.wikipedia.org", host: "en.wikipedia.org")]
+        #expect(TidyTabs.namingTabs(for: .init(name: "Mathematics", tabs: [0, 1]), in: untitled) == nil)
+    }
+
+    @Test(.bug("https://github.com/crabrowser/cra/issues/2167"))
+    func theNameThatComesReplacesTheBroadOne() {
+        let plan = TidyTabs.Plan(newGroups: [.init(name: "Mathematics", tabs: [0, 1]), .init(name: "Shopping", tabs: [2, 3]),
+                                             .init(name: "Entertainment", tabs: [4, 5]), .init(name: "Calendar", tabs: [6])], joins: [:])
+        let named = plan.named(["\"Linear Algebra\".", nil, "  ", nil], existingGroups: [])
+        #expect(named.newGroups.map(\.name) == ["Linear Algebra", "Shopping", "Entertainment", "Calendar"])
+        #expect(named.newGroups.map(\.tabs) == [[0, 1], [2, 3], [4, 5], [6]])
+        // Too few names, or none: the groups keep theirs.
+        #expect(plan.named([], existingGroups: []) == plan)
+    }
+
+    @Test(.bug("https://github.com/crabrowser/cra/issues/2167"))
+    func groupsGivenOneNameBecomeOne() {
+        let plan = TidyTabs.Plan(newGroups: [.init(name: "Home", tabs: [0, 5]), .init(name: "Music", tabs: [1, 2]),
+                                             .init(name: "Boiler", tabs: [3, 4])], joins: [:])
+        let named = plan.named(["Heat Pump", nil, "heat pump"], existingGroups: [])
+        #expect(named.newGroups == [.init(name: "Heat Pump", tabs: [0, 3, 4, 5]), .init(name: "Music", tabs: [1, 2])])
+    }
+
+    /// A second tidy: the group's own name is one Today has, where the broad one it came with matched nothing.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/2167"))
+    func aNameTodayHasJoinsThatGroup() {
+        let algebra = TidyTabs.ExistingGroup(id: UUID(), name: "Linear Algebra")
+        let film = TidyTabs.ExistingGroup(id: UUID(), name: "Dune")
+        let plan = TidyTabs.Plan(newGroups: [.init(name: "Mathematics", tabs: [3, 4]), .init(name: "Movies", tabs: [5, 6])],
+                                 joins: [film.id: [0]])
+        let named = plan.named(["linear algebra", nil], existingGroups: [algebra, film])
+        #expect(named.joins == [film.id: [0], algebra.id: [3, 4]])
+        #expect(named.newGroups == [.init(name: "Movies", tabs: [5, 6])])
+    }
+
+    /// A French Mac's groups are asked for in French, so they join its French-named groups; every other language
+    /// keeps the English wording.
+    @Test func aFrenchMacsGroupsAreAskedForInFrench() throws {
+        let tabs = [TidyTabs.Tab(id: UUID(), title: "Movie showtimes", host: "example.com"),
+                    TidyTabs.Tab(id: UUID(), title: "Toaster reviews", host: "example.org")]
+        let french = LinkGroupNames.language(preferred: ["fr-FR", "en-US"])
+        let request = try #require(TidyTabs.request(tabs: tabs, existingGroups: [], language: french))
+        #expect(request.modelInstructions.contains("en français"))
+        #expect(request.modelInstructions.contains("Grille-pain"))
+        #expect(request.promptBytes == request.modelInstructions.utf8.count + request.prompt.utf8.count)
+        #expect(request.reduced()?.modelInstructions == request.modelInstructions)
+        #expect(LinkGroupNames.instructions(language: french).contains("nom court en français"))
+        for other in ["English", "Danish", "Russian"] {
+            let request = try #require(TidyTabs.request(tabs: tabs, existingGroups: [], language: other))
+            #expect(request.modelInstructions == TidyTabs.instructions)
+            #expect(LinkGroupNames.instructions(language: other).contains("Write the name in \(other)."))
+        }
+    }
+
+    @Test func namesAreInTheMacsLanguage() {
+        #expect(LinkGroupNames.language(preferred: ["da-DK", "en-DK"]) == "Danish")
+        #expect(LinkGroupNames.language(preferred: []) == "English")
+    }
+
+    /// A name cut to 32 characters with "…" is not the model's full wording, so it joins only an exact match.
+    @Test func aClippedNameJoinsOnlyAnExactGroup() {
+        let rust = TidyTabs.ExistingGroup(id: UUID(), name: "Rust")
+        let tutor = TidyTabs.ExistingGroup(id: UUID(), name: "Tutor")
+        let raw = "Rust Programming Language Tutorial"
+        let clipped = "Rust Programming Language Tutor…"
+        let plan = TidyTabs.Plan(newGroups: [.init(name: "Code", tabs: [0, 1]),
+                                             .init(name: "Docs", tabs: [2, 3])], joins: [:])
+        // Must not loose-match a whole-word subset ("Rust") or a mid-word clipped prefix ("Tutor").
+        let againstRust = plan.named([raw, nil], existingGroups: [rust])
+        #expect(againstRust.joins.isEmpty)
+        #expect(againstRust.newGroups == [.init(name: clipped, tabs: [0, 1]), .init(name: "Docs", tabs: [2, 3])])
+        let againstTutor = plan.named([raw, nil], existingGroups: [tutor])
+        #expect(againstTutor.joins.isEmpty)
+        #expect(againstTutor.newGroups == [.init(name: clipped, tabs: [0, 1]), .init(name: "Docs", tabs: [2, 3])])
+        // Exact match for the clipped name still joins.
+        let exact = TidyTabs.ExistingGroup(id: UUID(), name: "rust programming language tutor…")
+        let joined = plan.named([raw, nil], existingGroups: [rust, tutor, exact])
+        #expect(joined.joins == [exact.id: [0, 1]])
+        #expect(joined.newGroups == [.init(name: "Docs", tabs: [2, 3])])
+        // A Unicode Prepend scalar right before the clip ellipsis merges into one grapheme cluster (hasSuffix is false),
+        // so clipping must be detected by trailing scalar.
+        let prependRaw = "Rust " + String(repeating: "x", count: 25) + "\u{0600}\u{200B}extra"
+        let prependClipped = "Rust " + String(repeating: "x", count: 25) + "\u{0600}\u{2026}"
+        #expect(!prependClipped.hasSuffix("…"))
+        #expect(prependClipped.unicodeScalars.last == "\u{2026}")
+        let againstPrepend = plan.named([prependRaw, nil], existingGroups: [rust])
+        #expect(againstPrepend.joins.isEmpty)
+        #expect(againstPrepend.newGroups == [.init(name: prependClipped, tabs: [0, 1]), .init(name: "Docs", tabs: [2, 3])])
+    }
+
+    /// An unclipped name (including one whose trailing "…" or "..." was stripped) still loose-matches.
+    @Test func anUnclippedNameStillLooseMatches() {
+        let rustProgramming = TidyTabs.ExistingGroup(id: UUID(), name: "Rust Programming")
+        let rust = TidyTabs.ExistingGroup(id: UUID(), name: "Rust")
+        let plan = TidyTabs.Plan(newGroups: [.init(name: "Code", tabs: [0, 1])], joins: [:])
+        for raw in ["Rust…", "Rust..."] {
+            let named = plan.named([raw], existingGroups: [rustProgramming])
+            #expect(named.joins == [rustProgramming.id: [0, 1]])
+            #expect(named.newGroups.isEmpty)
+        }
+        // Exactly 32 characters is not clipped, so loose-matching stays enabled.
+        let thirtyTwo = "Rust Programming Language Guides"
+        #expect(thirtyTwo.count == 32)
+        let exactBound = plan.named([thirtyTwo], existingGroups: [rust])
+        #expect(exactBound.joins == [rust.id: [0, 1]])
+        #expect(exactBound.newGroups.isEmpty)
     }
 }

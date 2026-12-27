@@ -41,12 +41,12 @@ export function mainColour(rgba: ArrayLike<number>): string | undefined {
   return opaque && top[0] >= opaque * 0.1 ? hex([top[1] / top[0], top[2] / top[0], top[3] / top[0]]) : undefined;
 }
 
-function hsb(h: string): [number, number, number] {
+export function hsb(h: string): [number, number, number] {
   const [r, g, b] = parts(h), hi = Math.max(r, g, b), d = hi - Math.min(r, g, b);
   const hue = d ? (hi === r ? ((g - b) / d) % 6 : hi === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60 : 0;
   return [(hue + 360) % 360, hi ? d / hi : 0, hi];
 }
-function fromHSB(hue: number, s: number, v: number): string {
+export function fromHSB(hue: number, s: number, v: number): string {
   const h = hue / 60, c = v * s, x = c * (1 - Math.abs((h % 2) - 1)), m = v - c;
   const rgb = [[c, x, 0], [x, c, 0], [0, c, x], [0, x, c], [x, 0, c], [c, 0, x]][Math.floor(h) % 6]!;
   return hex(rgb.map((k) => k + m));

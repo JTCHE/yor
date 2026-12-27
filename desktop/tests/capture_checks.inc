@@ -126,4 +126,19 @@ void Captures() {
   Expect(Perform("share") && Send(R"({"do":"share","title":"mail"})") && orders.find("mailto:?subject=") != std::string::npos && orders.find("body=https%3A%2F%2Fside.test%2FCaptured") != std::string::npos, "or starts a message with it");
   Expect(!Send(R"({"do":"share","title":"copy"})"), "nothing is shared once it closed");
 #endif
+
+  // The copied address' toast has Arc's Share button (ShinyToast.Action.share), and goes with a swipe (ToastSwipe).
+  orders.clear();
+#ifdef _WIN32
+  Expect(Perform("copyURL") && Has("\"text\":\"Copied Current URL\"") && Has("\"share\":\"panel\""), "the copied address can be shared");
+  Expect(Send(R"({"do":"share","title":"toast.panel"})") && orders.find("\"do\":\"sharePage\",\"text\":\"https://side.test/Captured\"") != std::string::npos, "in Windows' panel");
+#else
+  Expect(Perform("copyURL") && Has("\"text\":\"Copied Current URL\"") && Has("\"share\":\"menu\""), "the copied address can be shared");
+  Expect(Send(R"({"do":"share","title":"toast.mail"})") && orders.find("body=https%3A%2F%2Fside.test%2FCaptured") != std::string::npos && Has("Copied Current URL"), "by mail, and the toast stays");
+#endif
+  const auto swiped = [](const char* title, int right = 0, int up = 0) { return Send("{\"do\":\"toastSwiped\",\"title\":\"" + std::string(title) + "\",\"x\":" + std::to_string(right) + ",\"y\":" + std::to_string(up) + "}"); };
+  Expect(swiped("begin") && swiped("move", -40) && swiped("move", 0, -40) && swiped("end") && Has("Copied Current URL"), "a swipe to the page keeps it");
+  Expect(swiped("move", 40) && Has("Copied Current URL"), "as does one that began elsewhere");
+  Expect(swiped("begin") && swiped("move", 10) && Has("Copied Current URL") && swiped("move", 10) && !Has("Copied Current URL"), "one to its edge sends it away");
+  Expect(Perform("copyURL") && swiped("begin") && swiped("move", 0, 20) && !Has("Copied Current URL"), "and one up");
 }

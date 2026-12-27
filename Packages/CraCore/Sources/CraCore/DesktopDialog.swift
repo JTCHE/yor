@@ -115,6 +115,13 @@ public struct DesktopDialog: Equatable, Sendable {
     /// The same, for the only one.
     public static let lastSpace = DesktopDialog(title: L10n.tr("You need at least one space."))
 
+    /// AppDelegate.offerGraphicsRelaunch: it comes up by itself, so a Return meant for the page must not restart Cra.
+    public static var graphics: DesktopDialog {
+        var dialog = DesktopDialog(title: L10n.tr("Graphics are running slowly."), message: L10n.tr("Relaunch Cra to fix it."), icon: .application)
+        dialog.actions = DialogActions([DialogAction(L10n.tr("Relaunch")), DialogAction(L10n.tr("Not Now"), role: .cancel)], needsClick: true)
+        return dialog
+    }
+
     /// MainWindowController.showRenameTabDialog.
     public static func renameTab(_ name: String) -> DesktopDialog {
         .init(title: TabRenameDialog.title, actions: TabRenameDialog.actions, icon: .none, input: name, top: 54.5, inputSpacing: 24, buttonSpacing: 21.5)

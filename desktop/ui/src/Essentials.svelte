@@ -1,14 +1,29 @@
-<!-- Help ▸ Essential Keyboard Shortcuts (EssentialShortcutsWindow.swift), 475 × 462 at the top right; here over the window, not one of its own. -->
+<!-- Help ▸ Essential Keyboard Shortcuts (EssentialShortcutsWindow.swift), 475 × 462 at the top right; here over the window, not one of its own: its ground moves it there. -->
 <script lang="ts">
   import { t } from "./l10n";
   import type { Command, ShellState } from "./host";
+  import { settle, unsettle } from "./sheets";
 
   let { rows, send }: { rows: NonNullable<ShellState["essentials"]>; send: (c: Command) => void } = $props();
   const close = () => send({ do: "essentials" });
   const focus = (node: HTMLElement): void => { node.focus(); };
+  /** [isMovableByWindowBackground] As far as the window goes. */
+  let moved = $state.raw({ x: 0, y: 0 });
+  function carry(e: PointerEvent) {
+    const panel = e.currentTarget as HTMLElement;
+    if (e.button || (e.target as Element).closest("button")) return;
+    const at = panel.getBoundingClientRect(), from = moved, x = e.clientX, y = e.clientY;
+    panel.setPointerCapture?.(e.pointerId);
+    const within = (by: number, least: number, most: number) => Math.min(Math.max(by, least), Math.max(least, most));
+    const go = (e: PointerEvent) => { moved = { x: from.x + within(e.clientX - x, -at.left, innerWidth - at.right), y: from.y + within(e.clientY - y, -at.top, innerHeight - at.bottom) }; };
+    const end = () => { panel.removeEventListener("pointermove", go); panel.removeEventListener("pointerup", end); panel.removeEventListener("pointercancel", end); };
+    panel.addEventListener("pointermove", go);
+    panel.addEventListener("pointerup", end);
+    panel.addEventListener("pointercancel", end);
+  }
 </script>
 
-<div class="panel" role="dialog" aria-label={t("Essential Keyboard Shortcuts")} tabindex="-1" {@attach focus} onkeydown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } }}>
+<div class="panel" role="dialog" aria-label={t("Essential Keyboard Shortcuts")} tabindex="-1" style:translate="{moved.x}px {moved.y}px" in:settle out:unsettle {@attach focus} onpointerdown={carry} onkeydown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } }}>
   <button class="close" aria-label={t("Close")} title={t("Close")} onclick={close}><svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" aria-hidden="true"><path d="m1 1 8 8M9 1 1 9" /></svg></button>
   <header><h2>{t("Essential Keyboard Shortcuts")}</h2>
     <button class="all" onclick={() => send({ do: "essentials", title: "all" })}>{t("View All")} <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 8.5l7-7M3 1.5h5.5V7" /></svg></button></header>

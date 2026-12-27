@@ -7,6 +7,8 @@
     const x = clamp(middle - (wide - 16), 6, width - wide - 6);
     return { x, y: Math.max(4, top - 10 - size[1]!), tail: clamp(middle - x - 3.5, 18, wide - 18) };
   }
+  /** [SidebarCreationMenuView.shortcutText] Shift and = make a +, and it reads so. */
+  export const written = (keys: string) => keys.replace(/Shift\+=$/, "+");
 </script>
 <script lang="ts">
   // The + menu (SidebarCreationMenu): Arc's, in the space's colours.
@@ -14,7 +16,7 @@
   import CreateMark from "./CreateMark.svelte";
   import type { Command, Palette } from "./host";
   import type { Making } from "./menus";
-  import { bezier, moves } from "./motion";
+  import { go, grow } from "./motion";
   let { rows, middle, top, tones, keys = {}, width, send, close }: { rows: Making[]; /** The +'s. */ middle: number; top: number; tones?: Palette["menu"]; keys?: Record<string, string>; width: number; send: (c: Command) => void; close: () => void } = $props();
   /** "Ctrl+Alt+Shift+E" is longer than ⌥⌘E: wider than the Mac's when a name and its keys need it. */
   let wide = $state(size[0]!);
@@ -33,29 +35,26 @@
     e.preventDefault();
     e.stopPropagation();
   }
-  const ease = bezier(0.215, 0.61, 0.355, 1);
-  /** [ArcMenuMotion] from 95 % about the tail's tip in 100 ms, clear in 50; gone in 70. */
-  const grow = (_: Element) => ({ duration: moves() ? 100 : 0, easing: (t: number) => t, css: (t: number) => `scale: ${0.95 + 0.05 * ease(t)}; opacity: ${ease(Math.min(1, 2 * t))}` });
-  const go = (_: Element) => ({ duration: moves() ? 70 : 0, easing: ease, css: (t: number) => `scale: ${0.95 + 0.05 * t}; opacity: ${t}` });
 </script>
 
 <div class="veil" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) close(); }} oncontextmenu={(e) => { e.preventDefault(); if (e.target === e.currentTarget) close(); }}>
   <div class="menu create" role="menu" tabindex="-1" {@attach (node: HTMLElement) => { untrack(() => fit(node)); node.focus(); }} onkeydown={key} onpointerleave={() => (picked = undefined)} in:grow|global out:go|global
     style:left="{at.x}px" style:top="{at.y}px" style:width="{wide}px" style:height="{size[1]}px" style:transform-origin="{at.tail}px 100%"
     style:--fill={tones?.fill} style:--over={tones?.hover} style:--line={tones?.separator} style:--keys={tones?.shortcut} style:--off={tones?.disabled} style:--ink={tones?.ink}>
-    <i class="card"></i><svg class="tail" width="12" height="7" style:left="{at.tail - 6}px" aria-hidden="true"><path d="M0 0L6 7L12 0Z" fill="var(--fill)" /></svg>
+    <i class="card"></i><svg class="tail" width="12" height="7" style:left="{at.tail - 6}px" aria-hidden="true"><path d="M0 0L6 7L12 0" fill="none" stroke="var(--ring)" /><path d="M0 0L6 7L12 0Z" fill="var(--fill)" /></svg>
     {#each lines as y}<hr style:top="{y}px" />{/each}
     {#each rows as row, i (row.id)}
-      <button class={{ picked: i === picked }} role="menuitem" disabled={row.off} style:top="{tops[i]}px" onpointermove={() => (picked = row.off ? undefined : i)} onclick={() => choose(i)}><CreateMark name={row.mark} /><span class="name">{row.title}</span>{#if keys[row.id]}<kbd>{keys[row.id]}</kbd>{/if}</button>
+      <button class={{ picked: i === picked }} role="menuitem" disabled={row.off} style:top="{tops[i]}px" onpointermove={() => (picked = row.off ? undefined : i)} onclick={() => choose(i)}><CreateMark name={row.mark} /><span class="name">{row.title}</span>{#if keys[row.id]}<kbd>{written(keys[row.id]!)}</kbd>{/if}</button>
     {/each}
   </div>
 </div>
 
 <style>
   .veil { position: absolute; inset: 0; z-index: 5; }
-  .menu { position: absolute; outline: 0; color: var(--ink); filter: drop-shadow(0 0 0.5px rgb(0 0 0 / 0.35)) drop-shadow(0 8px 14px rgb(0 0 0 / 0.26)); }
-  .card { position: absolute; inset: 0 0 6px; border-radius: 12px; background: var(--fill); }
-  .tail { position: absolute; bottom: 0; }
+  /* [DrawnShadowLook.inactive] A window of its own that isn't the one with the keys: a blur of 26 is a deviation of 13. */
+  .menu { --ring: rgb(0 0 0 / 0.83); position: absolute; outline: 0; color: var(--ink); filter: drop-shadow(0 8px 13px rgb(0 0 0 / 0.45)); }
+  .card { position: absolute; inset: 0 0 6px; border-radius: 12px; background: var(--fill); box-shadow: 0 0 0 0.5px var(--ring); }
+  .tail { position: absolute; bottom: 0; overflow: visible; }
   hr { position: absolute; left: 10px; right: 10px; height: 1px; margin: 0; border: 0; background: var(--line); }
   button { position: absolute; left: 8px; right: 8px; display: flex; align-items: center; height: 40px; padding: 0 13px 0 9px; border-radius: 7px; color: inherit; white-space: nowrap; }
   .name { margin-left: 9px; font-size: 13px; font-weight: 600; }

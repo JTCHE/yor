@@ -4,15 +4,18 @@ import CraCore
 import Foundation
 import Observation
 
-/// The import window (UI/Onboarding/ImportFlow.swift): browser, then its passwords or a file it exported, spaces, progress,
+/// The import window (UI/Onboarding/ImportFlow.swift): browser, then its passwords or a file it exported, spaces, extensions, progress,
 /// result. The Mac stages passwords and cookies and restarts; here the engine takes them into the open profile.
 struct ImportState: Encodable {
     struct Browser: Encodable { var id: String; var name: String; var here: Bool }
     struct Row: Encodable { var id: Int; var title: String; var emoji: String; var tabs: Int; var on: Bool }
-    /// Something the spaces step brings besides the spaces: "favorites", "archive", "extensions" or "settings".
+    /// Something the spaces step brings besides the spaces: "favorites", "archive" or "settings".
     struct Extra: Encodable { var id: String; var title: String; var detail: String; var on: Bool }
     struct Profile: Encodable { var id: String; var name: String; var on: Bool }
-    struct Item: Encodable { var title: String; var icon: String?; var folder: Int? }
+    /// One to add from the Chrome Web Store.
+    struct Extension: Encodable { var id: String; var name: String; var version: String; var icon: String?; var on: Bool }
+    /// `folder`: how many are in it. `at`: its place in the preview (ImportPreviewRow.id, between dots); `open`: of a folder that opens; `depth`: how many it is in.
+    struct Item: Encodable { var title: String; var icon: String?; var folder: Int?; var split: Bool?; var at: String?; var open: Bool?; var depth: Int? }
     struct Preview: Encodable {
         var title: String
         var emoji: String
@@ -38,6 +41,7 @@ struct ImportState: Encodable {
     var name: String
     var spaces: [Row]
     var extras: [Extra]
+    var extensions: [Extension] = []
     var profiles: [Profile]
     var preview: Preview?
     /// The previewed space's first two colours and its accent, for the picture beside the steps; the interface has its own without them.
@@ -52,7 +56,7 @@ struct ImportState: Encodable {
     var problem: String?
     /// The first launch's own.
     var onboarding: OnboardingState?
-    /// What the file step takes ("html", "csv"), and the one it has.
+    /// What the file step takes ("html", "csv", "md" for Arc's), and the one it has.
     var takes: String
     var file: String?
     /// What the browser keeps to itself, in a sentence.
@@ -62,7 +66,7 @@ struct ImportState: Encodable {
 @MainActor
 @Observable
 final class ImportFlow {
-    enum Step: String, Encodable { case cover, defaultBrowser, privacy, source, unlock, file, spaces, progress, result, pins, personalize, outro }
+    enum Step: String, Encodable { case cover, defaultBrowser, privacy, source, unlock, file, spaces, extensions, progress, result, pins, personalize, outro }
     enum TileState: String, Encodable { case waiting, working, done, failed }
     struct Tile { var id: String; var title: String; var detail: String; var state = TileState.waiting; var report: ImportReport? }
     /// ImportFlow.swift's time on each tile, so each is seen to land.
@@ -80,9 +84,11 @@ final class ImportFlow {
     var settings = true
     /// What it has from the Chrome Web Store.
     var extensions: [ImportableExtension] = []
-    var bringsExtensions = true
+    var pickedExtensions: Set<String> = []
     /// The space last pointed at or ticked.
-    var preview: Int?
+    var preview: Int? { didSet { if preview != oldValue { openFolders = [] } } }
+    /// The folders open in its picture.
+    var openFolders: Set<[Int]> = []
     var profiles: [ChromiumProfile] = []
     var pickedProfiles: Set<String> = []
     var busy = false
@@ -120,10 +126,10 @@ final class ImportFlow {
         turn += 1
         (source, plan, problem, file) = (next, nil, nil, nil)
         (credentials, credentialProblem, credentialsAttempted, credentialsIn, icons) = (.init(), nil, false, false, [:])
-        (unlocked, kept, extensions, bringsExtensions) = (nil, .init(), [], true)
+        (unlocked, kept, extensions, pickedExtensions) = (nil, .init(), [], [])
         Task {
             let found = await Task.detached(priority: .userInitiated) { next.extensions() }.value
-            if source == next { extensions = found }
+            if source == next { (extensions, pickedExtensions) = (found, Set(found.map(\.id))) }
         }
         if next.needsExportedFile { loader.cancel() } else {
             loader.load({ try next.plan() }) { [weak self] result in
@@ -154,7 +160,7 @@ final class ImportFlow {
         case .unlock: !busy
         case .file: file != nil && !busy
         case .spaces: !selected.isEmpty || (favorites && plan?.favorites.isEmpty == false) || (archive && plan?.archive.isEmpty == false) || (settings && plan?.settings.isEmpty == false)
-            || (bringsExtensions && !extensions.isEmpty)
+            || !extensions.isEmpty
         case .progress: finished
         default: true
         }
@@ -171,7 +177,8 @@ final class ImportFlow {
             }
         case .unlock: unlock()
         case .file: toSpaces()
-        case .spaces: run()
+        case .spaces: extensions.isEmpty ? run() : (step = .extensions)
+        case .extensions: run()
         case .progress:
             guard credentialsAttempted else { return ended() }
             step = .result
@@ -211,6 +218,9 @@ final class ImportFlow {
             forgetFile()
             if takesFile { return ended() }
             toSpaces()
+        case .extensions:
+            pickedExtensions = []
+            run()
         case .result: return ended()
         case .defaultBrowser: step = .privacy
         case .source where onboarding != nil: return ended()
@@ -220,16 +230,18 @@ final class ImportFlow {
     }
 
     func back() {
-        guard [.unlock, .file, .spaces].contains(step) else { return }
+        guard [.unlock, .file, .spaces, .extensions].contains(step) else { return }
         turn += 1
         (busy, problem) = (false, nil)
-        step = .source
+        step = step == .extensions && hasSpaces ? .spaces : .source
     }
 
     /// The space picker, or straight on when the browser had nothing for the sidebar.
     private func toSpaces() {
-        if plan.map({ $0.spaces.isEmpty && $0.favorites.isEmpty && $0.archive.isEmpty }) ?? true { run() } else { step = .spaces }
+        if hasSpaces { step = .spaces } else if extensions.isEmpty { run() } else { step = .extensions }
     }
+
+    private var hasSpaces: Bool { plan.map { !$0.spaces.isEmpty || !$0.favorites.isEmpty || !$0.archive.isEmpty } ?? false }
 
     // MARK: Passwords and cookies
 
@@ -280,6 +292,10 @@ final class ImportFlow {
                         if logins.isEmpty { throw SafariExportError.invalid }
                         return SafariExport(plan: ImportPlan(source: source.name), logins: logins, topSites: [])
                     }
+                    if source.id == ImportSourceList.arcFile {
+                        guard ArcDataFile.takes(fileName: name) else { throw ArcDataFile.Problem.notArcs }
+                        return SafariExport(plan: try ArcDataFile.plan(text, source: source.name), logins: [], topSites: [])
+                    }
                     // The Mac's reader takes the file itself.
                     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("cra-bookmarks-\(UUID().uuidString)", isDirectory: true)
                     defer { try? FileManager.default.removeItem(at: folder) }
@@ -329,15 +345,17 @@ final class ImportFlow {
         (tiles, finished, step) = (all, false, .progress)
 
         var bringing = selection
-        if bringsExtensions && !extensions.isEmpty {
-            all.insert(.init(id: "extensions", title: L10n.tr("Extensions"), detail: L10n.plural("%lld pages", one: "%lld page", extensions.count)), at: all.firstIndex { $0.id == "settings" } ?? all.count)
+        let adding = extensions.filter { pickedExtensions.contains($0.id) }
+        if !adding.isEmpty {
+            all.insert(.init(id: "extensions", title: L10n.tr("Extensions"), detail: L10n.plural("%lld pages", one: "%lld page", adding.count)), at: all.firstIndex { $0.id == "settings" } ?? all.count)
             tiles = all
             // Each one's page in the Chrome Web Store, where it is added: a folder below the first space's pinned tabs.
-            let pages = extensions.map { ImportedItem(customTitle: $0.name, pageTitle: $0.name, url: $0.page) }
+            let pages = adding.map { ImportedItem(customTitle: $0.name, pageTitle: $0.name, url: $0.page) }
             if bringing.spaces.isEmpty { bringing.spaces.append(ImportedSpace(title: plan.source, emoji: "🌐", theme: nil)) }
             bringing.spaces[0].pinned.append(ImportedItem(customTitle: L10n.tr("Extensions to Add"), pageTitle: L10n.tr("Extensions to Add"), url: nil, isFolder: true, children: pages))
         }
         var result = shared.store.apply(bringing, includeArchive: archive, includeSettings: settings)
+        BoostStore.shared.adopt(selection.boosts)
         // The tabs' tile counts the browser's own.
         result.report = expected
         firstSpace = result.spaceIDs.first
@@ -406,13 +424,26 @@ final class ImportFlow {
         SpaceTheme(colors: dark ? ["#2A3440", "#151A20"] : ["#DCE6F0", "#C4D3E2"], intensity: 1, noise: 0.2, appearance: dark ? "dark" : "light")
     }
 
+    /// What opens in the preview: a folder with something in it.
+    private static func inside(_ item: ImportedItem) -> [ImportedItem]? { item.isFolder && item.split == nil && !item.children.isEmpty ? item.children : nil }
+
     func state(systemDark: Bool) -> ImportState {
         func item(_ it: ImportedItem) -> ImportState.Item {
-            .init(title: it.customTitle ?? (it.pageTitle.isEmpty ? it.url ?? "" : it.pageTitle), icon: icon(it.faviconPath), folder: it.isFolder ? it.children.count : nil)
+            // A split's panes share its row.
+            let title = it.split != nil && it.customTitle == nil ? it.children.map { item($0).title }.joined(separator: " + ") : it.customTitle ?? (it.pageTitle.isEmpty ? it.url.map { URL(string: $0)?.host ?? $0 } ?? "" : it.pageTitle)
+            return .init(title: title, icon: icon(it.faviconPath), folder: it.isFolder && it.split == nil ? it.children.count : nil, split: it.split == nil ? nil : true)
+        }
+        func rows(_ items: [ImportedItem], _ list: Int) -> [ImportState.Item] {
+            ImportPreviewRows.rows(items, list: list, open: openFolders, children: Self.inside).map { row in
+                var one = item(row.item)
+                (one.at, one.depth) = (row.id.map(String.init).joined(separator: "."), row.depth == 0 ? nil : row.depth)
+                if Self.inside(row.item) != nil { one.open = row.isOpen }
+                return one
+            }
         }
         let byID = Dictionary(uniqueKeysWithValues: sources.map { ($0.id, $0) })
         var state = ImportState(step: step, browsers: [], browser: source?.id, name: source?.name ?? "", spaces: [], extras: [], profiles: [], preview: nil, tiles: [],
-                                ready: ready, busy: busy, finished: finished, succeeded: succeeded, problem: problem, takes: takesFile ? "html" : "csv", file: file)
+                                ready: ready, busy: busy, finished: finished, succeeded: succeeded, problem: problem, takes: !takesFile ? "csv" : source?.id == ImportSourceList.arcFile ? "md" : "html", file: file)
         let spaces = plan?.spaces ?? []
         if let theme = preview.flatMap({ spaces.indices.contains($0) ? spaces[$0].theme : nil }), let first = theme.colors.first {
             (state.colours, state.accent) = ([first, theme.colors.count > 1 ? theme.colors[1] : first], theme.accent ?? first)
@@ -429,9 +460,6 @@ final class ImportFlow {
             if let plan {
                 if !plan.favorites.isEmpty { state.extras.append(.init(id: "favorites", title: L10n.tr("Favorites"), detail: L10n.tr("\(plan.favorites.count) in your current space"), on: favorites)) }
                 if !plan.archive.isEmpty { state.extras.append(.init(id: "archive", title: L10n.tr("Archived Tabs"), detail: L10n.plural("%lld tabs", one: "%lld tab", plan.archive.count), on: archive)) }
-                if !extensions.isEmpty {
-                    state.extras.append(.init(id: "extensions", title: L10n.tr("Extensions"), detail: L10n.tr("\(extensions.count) to add from the Chrome Web Store"), on: bringsExtensions))
-                }
                 if !plan.settings.isEmpty {
                     state.extras.append(.init(id: "settings", title: L10n.tr("Settings"), detail: plan.settings.linkRoutes.isEmpty ? L10n.tr("Auto-archive, sidebar width and toolbar")
                                                                                        : L10n.tr("Auto-archive, toolbar and Air Traffic Control"), on: settings))
@@ -441,8 +469,13 @@ final class ImportFlow {
                 let space = spaces[preview]
                 let tops = (space.favorites + (favorites ? plan?.favorites ?? [] : [])).filter { !$0.isFolder }
                 state.preview = .init(title: space.title, emoji: space.emoji, on: selected.contains(preview), palette: DesktopPalette(theme: space.theme ?? Self.plain(dark: systemDark), systemDark: systemDark),
-                                      favorites: tops.prefix(8).map(item), pinned: space.pinned.prefix(9).map(item), today: space.today.prefix(4).map(item))
+                                      favorites: tops.map(item), pinned: rows(space.pinned, 0), today: rows(space.today, 1))
             }
+        case .extensions:
+            // The picture's ground.
+            let theme = preview.flatMap { spaces.indices.contains($0) ? spaces[$0].theme : nil } ?? Self.plain(dark: systemDark)
+            state.preview = .init(title: "", emoji: "", on: true, palette: DesktopPalette(theme: theme, systemDark: systemDark), favorites: [], pinned: [], today: [])
+            state.extensions = extensions.map { .init(id: $0.id, name: $0.name, version: $0.version, icon: $0.icon.flatMap(Self.shown), on: pickedExtensions.contains($0.id)) }
         case .progress:
             state.tiles = tiles.map { t in
                 .init(id: t.id, title: t.title, detail: t.detail, state: t.state, skipped: (t.report?.skipped ?? []).map { .init(title: $0.title, url: $0.url, reason: $0.reason.text) },
@@ -478,7 +511,12 @@ extension Shell {
             flow.preview = n
         case "favorites": flow.favorites = command.on == true
         case "archive": flow.archive = command.on == true
-        case "extensions": flow.bringsExtensions = command.on == true
+        case "extension":
+            guard let id = command.url, flow.extensions.contains(where: { $0.id == id }) else { return false }
+            if command.on == true { flow.pickedExtensions.insert(id) } else { flow.pickedExtensions.remove(id) }
+        case "folder":
+            guard flow.step == .spaces, let at = command.url?.split(separator: ".").map({ Int($0) }), at.count > 1, !at.contains(nil) else { return false }
+            flow.openFolders.formSymmetricDifference([at.compactMap { $0 }])
         case "settings": flow.settings = command.on == true
         case "profile":
             guard let id = command.url, flow.profiles.contains(where: { $0.id == id }) else { return false }
@@ -532,7 +570,10 @@ extension Shared {
         let id = UUID()
         return await withCheckedContinuation { answer in
             ImportHandoff.shared.credentials[id] = answer
-            tellEngine("importCredentials", id: id, text: json(credentials))
+            // Chromium offers a password only for the kind of sign-in it was saved for (#2492).
+            var given = credentials
+            for i in given.logins.indices { given.logins[i].scheme = SavedLoginScheme.forImport(source: given.logins[i].scheme, realm: given.logins[i].signonRealm) }
+            tellEngine("importCredentials", id: id, text: json(given))
         }
     }
 

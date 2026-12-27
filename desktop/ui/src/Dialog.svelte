@@ -6,6 +6,7 @@
   import type { Command, DialogState } from "./host";
   import colours from "./dialog.json";
   import Icon from "./Icon.svelte";
+  import { sheetAway } from "./motion";
 
   let { dialog, at, cover, send }: { dialog: DialogState; /** The page it is over, for its own; else the window. */ at?: { x: number; y: number; w: number; h: number }; cover?: Attachment<HTMLElement>; send: (c: Command) => void } = $props();
   let card = $state<HTMLElement>();
@@ -19,7 +20,9 @@
   const press = (n: number) => send(dialog.suppression ? { do: "dialog", n, on: suppressed } : dialog.address ? { do: "dialog", n, title: text, url: address } : named ? { do: "dialog", n, title: text } : { do: "dialog", n });
   const vars = Object.entries(colours).map(([name, value]) => `--${name}: ${value}`).join("; ");
   const focus = (node: HTMLElement): void => { node.focus(); if (node instanceof HTMLInputElement) node.select(); };
+  let gone = false;
   function key(event: KeyboardEvent) {
+    if (gone) return;
     // One over a page has only the keys pressed in it.
     if (at && !card?.contains(event.target as Node)) return;
     // An input method's Return commits its word, and its Esc cancels it.
@@ -45,9 +48,9 @@
 {/each}{/snippet}
 
 <svelte:window onkeydowncapture={key} />
-<div class={["veil", { within: at }]} role="presentation" style={vars} style:left={at && `${at.x}px`} style:top={at && `${at.y}px`} style:width={at && `${at.w}px`} style:height={at && `${at.h}px`} {@attach cover}
+<div class={["veil", { within: at }]} role="presentation" style={vars} style:left={at && `${at.x}px`} style:top={at && `${at.y}px`} style:width={at && `${at.w}px`} style:height={at && `${at.h}px`} {@attach cover} out:sheetAway|global={() => (gone = true)}
   onpointerdown={(e) => { if (at && e.target === e.currentTarget) { e.preventDefault(); (card?.querySelector<HTMLElement>("input") ?? card)?.focus(); } }}>
-  <div class="card" bind:this={card} role="alertdialog" aria-modal={!at} aria-label={dialog.title} tabindex="-1" style:width="{dialog.width}px" style:padding="{top}px {dialog.inset ?? 38.5}px 28px" {@attach named ? () => {} : focus}>
+  <div class="card" bind:this={card} out:sheetAway|global={true} role="alertdialog" aria-modal={!at} aria-label={dialog.title} tabindex="-1" style:width="{dialog.width}px" style:padding="{top}px {dialog.inset ?? 38.5}px 28px" {@attach named ? () => {} : focus}>
     <div class="details">
       {#if dialog.icon === "mark"}<img class="mark" src={mark} alt="" />
       {:else if dialog.icon === "application"}<img class="application" src={icon} alt="" />

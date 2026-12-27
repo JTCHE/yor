@@ -193,8 +193,8 @@ def clean_profiles(label, count):
 def cra_pids():
     found = subprocess.run(["pgrep", "-f", str(executable)], capture_output=True, text=True).stdout.split()
     mine = {str(c.proc.pid) for c in clients}
-    return [pid for pid in found if pid not in mine and "--mcp" not in
-            subprocess.run(["ps", "-o", "args=", "-p", pid], capture_output=True, text=True).stdout]
+    # Nor the filter lists' helper (ChromiumFilterLists), which a Cra runs from its own program for a moment as it starts.
+    return [pid for pid in found if pid not in mine and still_ours(pid)]
 
 # The Cra processes this test started (launched, or opened by a bridge while no other Cra ran): the only ones it stops.
 ours = set()
@@ -202,7 +202,7 @@ ours = set()
 def still_ours(pid):
     """A pid this test started that is still that Cra, not a process that got its number since."""
     args = subprocess.run(["ps", "-o", "args=", "-p", pid], capture_output=True, text=True).stdout
-    return str(executable) in args and "--mcp" not in args
+    return str(executable) in args and "--mcp" not in args and "chrome-extension://" not in args
 
 def defaults(*arguments):
     return subprocess.run(["defaults", *arguments], capture_output=True, text=True)
@@ -508,6 +508,35 @@ try:
     time.sleep(1)
     check("and opens no Cra", not cra_pids(), cra_pids())
     defaults("write", bundle_id, "mcpEnabled", "-bool", "YES")
+    # #2567 (locked by MCPWindowlessOptionsTests): Cra restarts under a connected agent, as into an update. The bridge
+    # stays, and a call made while Cra is gone waits for the Cra that comes back instead of opening a second one.
+    launch()
+    lasting = Client(timeout=60)
+    check("an agent works before the restart", lasting.tool("tabs_list").get("result") is not None)
+    quit_browser()
+    check("its bridge stays when Cra quits", lasting.proc.poll() is None)
+    check("and still lists the tools", len(lasting.call("tools/list")["result"]["tools"]) > 30)
+    during = {}
+    waiting = threading.Thread(target=lambda: during.update(lasting.tool("tabs_list")))
+    waiting.start()
+    time.sleep(3)
+    check("a call made meanwhile opens no Cra", waiting.is_alive() and not cra_pids(), [during, cra_pids()])
+    launch()
+    waiting.join(timeout=30)
+    check("the call reaches the Cra that came back", during.get("result", {}).get("isError") is not True and "result" in during, during)
+    check("which is the only one", cra_pids() == [str(process.pid)], cra_pids())
+    again = value(lasting.tool("tab_open", {"url": url + "/after", "windowless": True, "width": 390}))["tabId"]
+    ready(lasting, again)
+    check("and the agent works in it", js(lasting, again, "innerWidth") == 390)
+    process.kill()
+    process.wait()
+    launch()
+    check("the same after a crash", value(lasting.tool("tabs_list")) is not None and lasting.proc.poll() is None)
+    # Take Over (the pill's Stop) is the user ending this agent in a Cra that goes on: the bridge ends with it.
+    value(lasting.tool("tab_open", {"url": url + "/stopped", "select": True}))
+    command("cra://debug?mcpStop=1")
+    check("Take Over still ends the agent for good", eventually(lambda: lasting.proc.poll() is not None, 15))
+    quit_browser()
     # Two agents starting together: initialize answers without launching Cra (#1570), then the first tools/call opens
     # Cra and both wait for that one instead of giving up or opening two.
     both = [Client(timeout=60), Client(timeout=60)]
@@ -531,9 +560,10 @@ try:
     ready(agent, opened)
     check("the opened Cra works", js(agent, opened, "innerWidth") == 390)
     check("it uses the socket's data folder", (profile / "Chromium").exists() and listening())
-    frontmost = subprocess.run(["osascript", "-e", "tell application \"System Events\" to get name of first process whose frontmost is true"],
+    frontmost = subprocess.run(["osascript", "-e", "tell application \"System Events\" to get unix id of first process whose frontmost is true"],
                                capture_output=True, text=True).stdout.strip()
-    check("it didn't come to the front", frontmost != info["CFBundleExecutable"], frontmost)
+    # By process: the user's own Cra, which may be in front, has the same name.
+    check("it didn't come to the front", frontmost.isdigit() and frontmost not in pids, frontmost)
     log_text = lambda: (profile / "cra.log").read_text(errors="replace") if (profile / "cra.log").exists() else ""
     # Coming to the front isn't the user taking over (macOS hands the front to a hidden app when another quits): only a
     # click, a keypress or Take Over is.

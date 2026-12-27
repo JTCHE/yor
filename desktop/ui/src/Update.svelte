@@ -2,11 +2,13 @@
 <script lang="ts">
   import { t } from "./l10n";
   import icon from "../../brand/icons/original.png?url";
+  import { dim, drop, undim } from "./sheets";
   import type { Command, UpdateState } from "./host";
   let { update, send }: { update: UpdateState; send: (c: Command) => void } = $props();
   const act = (title: string) => send({ do: "update", title });
   const focus = (node: HTMLElement): void => node.focus();
   function key(event: KeyboardEvent) {
+    if (!(update as UpdateState | undefined)) return; // On its way out.
     if (event.isComposing || event.ctrlKey || event.altKey || event.shiftKey || event.metaKey || (event.key !== "Enter" && event.key !== "Escape")) return;
     // A button the keyboard is on takes its own Return.
     if (event.key === "Enter" && event.target instanceof HTMLButtonElement) return;
@@ -18,8 +20,8 @@
 </script>
 
 <svelte:window onkeydowncapture={key} />
-<div class="veil" role="presentation">
-  <div class="card" role="dialog" aria-modal="true" aria-label={t("Software Update")} tabindex="-1" {@attach focus}>
+<div class="veil" role="presentation" in:dim out:undim={true}>
+  <div class="card" role="dialog" in:drop aria-modal="true" aria-label={t("Software Update")} tabindex="-1" {@attach focus}>
     <div class="controls">
       <img src={icon} alt="" />
       <h2>Yor</h2>
@@ -45,10 +47,8 @@
 </div>
 
 <style>
-  .veil { --quiet: light-dark(rgb(0 0 0 / 0.5), rgb(255 255 255 / 0.5)); --face: light-dark(#fff, #000); position: absolute; inset: 0; z-index: 11; display: grid; place-items: center; background: light-dark(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.4)); animation: veil 0.2s ease-out; }
-  .card { display: flex; max-width: 100vw; border-radius: 12px; outline: 0; color: light-dark(#000, #fff); background: light-dark(#ececec, #282828); box-shadow: 0 16px 60px rgb(0 0 0 / 0.4), 0 0 0 0.5px rgb(0 0 0 / 0.2); animation: drop 0.2s ease-out; }
-  @keyframes veil { from { opacity: 0; } }
-  @keyframes drop { from { opacity: 0; transform: translateY(-8px); } }
+  .veil { --quiet: light-dark(rgb(0 0 0 / 0.5), rgb(255 255 255 / 0.5)); --face: light-dark(#fff, #000); position: absolute; inset: 0; z-index: 11; display: grid; place-items: center; background: light-dark(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.4)); }
+  .card { display: flex; max-width: 100vw; border-radius: 12px; outline: 0; color: light-dark(#000, #fff); background: light-dark(#ececec, #282828); box-shadow: 0 16px 60px rgb(0 0 0 / 0.4), 0 0 0 0.5px rgb(0 0 0 / 0.2); }
   .controls { display: flex; flex-direction: column; align-items: center; box-sizing: border-box; width: 270px; padding: 53px 0 38px; }
   img { width: 64px; height: 64px; margin: 10px; }
   h2 { margin: 10px 0 0; font-size: 24px; line-height: 30px; font-weight: 700; }
@@ -69,5 +69,5 @@
   ul { margin: 0; padding: 0 0 0 16px; }
   li { margin-bottom: 7px; overflow-wrap: anywhere; }
   .link { display: block; margin-top: 6px; color: #458aff; }
-  @media (prefers-reduced-motion: reduce) { .veil, .card, .unknown i { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .unknown i { animation: none; } }
 </style>

@@ -92,11 +92,14 @@ extension Shared {
 
     /// A download of a tab's page, for the agent that looks for what its click did (MCPServer.noteDownload).
     func agentsHear(download id: UInt32, state: String, first: Bool, from tab: UUID?) {
-        if let tab, first { agentDownloads[id] = tab }
-        guard let tab = agentDownloads[id], let page = pages[tab]?.browser, !page.isIncognito else { return }
         let now: MCPDownloadObservation.State = switch state { case "complete": .complete; case "cancelled": .cancelled; case "failed": .interrupted; case "removed": .removed; default: .inProgress }
+        // One that goes on after it had failed is known, and no longer kept here.
+        let resumed = now == .inProgress && !first && agentDownloads[id] == nil
+        if let tab, first || resumed { agentDownloads[id] = tab }
+        guard let tab = agentDownloads[id], let page = pages[tab]?.browser, !page.isIncognito else { return }
         if now != .inProgress { agentDownloads[id] = nil }
-        guard first || [.cancelled, .interrupted, .removed].contains(now) else { return }
+        // The rest of its progress is no news to an agent.
+        guard first || resumed || now != .inProgress else { return }
         MCPServer.shared.noteDownload(id: id, state: now, firstReport: first, tabID: tab, browser: page)
     }
 

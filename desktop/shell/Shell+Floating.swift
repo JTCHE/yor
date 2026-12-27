@@ -120,11 +120,16 @@ extension Shell {
         if SidebarKeyRing.starts(addressInSidebar: true, sidebarDocked: sidebarVisible), !commandBar.isOpen {
             keyRing = open.map(SidebarKeyRing.Stop.item) ?? SidebarKeyRing.start(in: ringStops, open: [])
         } else if open != nil {
-            var now = floating
-            now.revealByKey(now: ProcessInfo.processInfo.systemUptime)
-            keep(now)
+            bringSidebarOut()
         }
         reveals += 1
+    }
+
+    /// The hidden sidebar comes out for what is asked of it, and stays while that is up.
+    func bringSidebarOut() {
+        var now = floating
+        now.revealByKey(now: ProcessInfo.processInfo.systemUptime)
+        keep(now)
     }
 
     /// Esc, when it brought back a sidebar a key had brought out.

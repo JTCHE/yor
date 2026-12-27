@@ -181,13 +181,374 @@
       "width" : 900
     }
   ],
+  "fillAt" : 9,
   "fillOpacity" : 0.75,
+  "fillWidth" : 44,
   "grab" : 8,
+  "hoverEdge" : 1,
   "linkBar" : 59,
   "pickerArrow" : 6,
+  "pickerEdge" : 8,
   "pickerGap" : 7,
   "pickerHeight" : 69,
+  "pickerMargin" : 14,
+  "pickerTone" : "rgb(255 255 255 / 0.22)",
   "pickerWidth" : 180,
+  "pickers" : [
+    {
+      "arrow" : 90,
+      "fills" : false,
+      "gives" : {
+        "height" : 75,
+        "width" : 180,
+        "x" : 50,
+        "y" : 118
+      },
+      "side" : "above",
+      "target" : {
+        "height" : 60,
+        "width" : 80,
+        "x" : 100,
+        "y" : 200
+      }
+    },
+    {
+      "arrow" : 112,
+      "avoiding" : {
+        "height" : 44,
+        "width" : 272,
+        "x" : 12,
+        "y" : 544
+      },
+      "bounds" : {
+        "height" : 600,
+        "width" : 900,
+        "x" : 0,
+        "y" : 0
+      },
+      "fills" : true,
+      "gives" : {
+        "height" : 75,
+        "width" : 224,
+        "x" : 328,
+        "y" : 118
+      },
+      "side" : "above",
+      "target" : {
+        "height" : 60,
+        "width" : 80,
+        "x" : 400,
+        "y" : 200
+      }
+    },
+    {
+      "arrow" : 112,
+      "avoiding" : {
+        "height" : 44,
+        "width" : 272,
+        "x" : 12,
+        "y" : 544
+      },
+      "bounds" : {
+        "height" : 600,
+        "width" : 900,
+        "x" : 0,
+        "y" : 0
+      },
+      "fills" : true,
+      "gives" : {
+        "height" : 75,
+        "width" : 224,
+        "x" : 328,
+        "y" : 77
+      },
+      "side" : "below",
+      "target" : {
+        "height" : 60,
+        "width" : 80,
+        "x" : 400,
+        "y" : 10
+      }
+    },
+    {
+      "arrow" : 14,
+      "avoiding" : {
+        "height" : 44,
+        "width" : 272,
+        "x" : 12,
+        "y" : 544
+      },
+      "bounds" : {
+        "height" : 600,
+        "width" : 900,
+        "x" : 0,
+        "y" : 0
+      },
+      "fills" : true,
+      "gives" : {
+        "height" : 75,
+        "width" : 224,
+        "x" : 8,
+        "y" : 218
+      },
+      "side" : "above",
+      "target" : {
+        "height" : 20,
+        "width" : 20,
+        "x" : 2,
+        "y" : 300
+      }
+    },
+    {
+      "arrow" : 166,
+      "avoiding" : {
+        "height" : 44,
+        "width" : 272,
+        "x" : 12,
+        "y" : 544
+      },
+      "bounds" : {
+        "height" : 600,
+        "width" : 900,
+        "x" : 0,
+        "y" : 0
+      },
+      "fills" : false,
+      "gives" : {
+        "height" : 75,
+        "width" : 180,
+        "x" : 712,
+        "y" : 55
+      },
+      "side" : "below",
+      "target" : {
+        "height" : 8,
+        "width" : 8,
+        "x" : 890,
+        "y" : 40
+      }
+    },
+    {
+      "arrow" : 112,
+      "avoiding" : {
+        "height" : 44,
+        "width" : 272,
+        "x" : 12,
+        "y" : 544
+      },
+      "bounds" : {
+        "height" : 600,
+        "width" : 900,
+        "x" : 0,
+        "y" : 0
+      },
+      "fills" : true,
+      "gives" : {
+        "height" : 69,
+        "width" : 224,
+        "x" : 58,
+        "y" : 8
+      },
+      "side" : "inside",
+      "target" : {
+        "height" : 590,
+        "width" : 300,
+        "x" : 20,
+        "y" : 5
+      }
+    },
+    {
+      "arrow" : 112,
+      "avoiding" : {
+        "height" : 44,
+        "width" : 272,
+        "x" : 12,
+        "y" : 544
+      },
+      "bounds" : {
+        "height" : 600,
+        "width" : 900,
+        "x" : 0,
+        "y" : 0
+      },
+      "fills" : true,
+      "gives" : {
+        "height" : 69,
+        "width" : 224,
+        "x" : 538,
+        "y" : 8
+      },
+      "side" : "inside",
+      "target" : {
+        "height" : 590,
+        "width" : 300,
+        "x" : 500,
+        "y" : 5
+      }
+    },
+    {
+      "arrow" : 112,
+      "avoiding" : {
+        "height" : 44,
+        "width" : 272,
+        "x" : 12,
+        "y" : 544
+      },
+      "bounds" : {
+        "height" : 600,
+        "width" : 900,
+        "x" : 0,
+        "y" : 0
+      },
+      "fills" : true,
+      "gives" : {
+        "height" : 69,
+        "width" : 224,
+        "x" : 8,
+        "y" : 8
+      },
+      "side" : "inside",
+      "target" : {
+        "height" : 440,
+        "width" : 100,
+        "x" : 30,
+        "y" : 30
+      }
+    },
+    {
+      "arrow" : 112,
+      "bounds" : {
+        "height" : 60,
+        "width" : 150,
+        "x" : 0,
+        "y" : 0
+      },
+      "fills" : true,
+      "gives" : {
+        "height" : 69,
+        "width" : 224,
+        "x" : -37,
+        "y" : -4.5
+      },
+      "side" : "inside",
+      "target" : {
+        "height" : 60,
+        "width" : 60,
+        "x" : 20,
+        "y" : 20
+      }
+    },
+    {
+      "arrow" : 112,
+      "avoiding" : {
+        "height" : 44,
+        "width" : 272,
+        "x" : 12,
+        "y" : 64
+      },
+      "bounds" : {
+        "height" : 120,
+        "width" : 320,
+        "x" : 0,
+        "y" : 0
+      },
+      "fills" : true,
+      "gives" : {
+        "height" : 69,
+        "width" : 224,
+        "x" : 8,
+        "y" : 8
+      },
+      "side" : "inside",
+      "target" : {
+        "height" : 90,
+        "width" : 60,
+        "x" : 20,
+        "y" : 10
+      }
+    },
+    {
+      "arrow" : 112,
+      "avoiding" : {
+        "height" : 44,
+        "width" : 272,
+        "x" : 12,
+        "y" : 64
+      },
+      "bounds" : {
+        "height" : 120,
+        "width" : 640,
+        "x" : 0,
+        "y" : 0
+      },
+      "fills" : true,
+      "gives" : {
+        "height" : 69,
+        "width" : 224,
+        "x" : 292,
+        "y" : 8
+      },
+      "side" : "inside",
+      "target" : {
+        "height" : 90,
+        "width" : 60,
+        "x" : 20,
+        "y" : 10
+      }
+    },
+    {
+      "arrow" : 32,
+      "avoiding" : {
+        "height" : 44,
+        "width" : 272,
+        "x" : 12,
+        "y" : 100
+      },
+      "bounds" : {
+        "height" : 170,
+        "width" : 640,
+        "x" : 0,
+        "y" : 0
+      },
+      "fills" : true,
+      "gives" : {
+        "height" : 75,
+        "width" : 224,
+        "x" : 8,
+        "y" : 8
+      },
+      "side" : "above",
+      "target" : {
+        "height" : 40,
+        "width" : 60,
+        "x" : 10,
+        "y" : 90
+      }
+    },
+    {
+      "arrow" : 22,
+      "bounds" : {
+        "height" : 3050,
+        "width" : 1650,
+        "x" : -300,
+        "y" : -50
+      },
+      "fills" : false,
+      "gives" : {
+        "height" : 75,
+        "width" : 180,
+        "x" : -292,
+        "y" : -13
+      },
+      "side" : "below",
+      "target" : {
+        "height" : 20,
+        "width" : 20,
+        "x" : -280,
+        "y" : -40
+      }
+    }
+  ],
   "pillGap" : 14,
   "pillHeight" : 80,
   "pillInset" : 4,

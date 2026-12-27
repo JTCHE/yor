@@ -63,9 +63,9 @@ import Testing
     @Test func theTitleBarHidesOverAPageWithNoToolbar() throws {
         var on = AppSettings()
         let page = DesktopFloatingBar.Shown(url: "https://a.test/", titled: true)
-        #expect(!on.autoHideTitleBar && !DesktopFloatingBar.hidesTitle(on, page) && DesktopFloatingBar.kind(on, page) == nil)
-        on.autoHideTitleBar = true
-        #expect(try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(on)).autoHideTitleBar)
+        #expect(on.windowButtons == .top && !DesktopFloatingBar.hidesTitle(on, page) && DesktopFloatingBar.kind(on, page) == nil)
+        on.windowButtons = .hidden
+        #expect(try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(on)).windowButtons == .hidden)
         #expect(DesktopFloatingBar.hidesTitle(on, page) && DesktopFloatingBar.kind(on, page) == .title)
         #expect(DesktopFloatingBar.kind(on, .init(url: "https://a.test/")) == nil, "the window has no buttons of its own")
         #expect(DesktopFloatingBar.kind(on, .init(titled: true)) == nil, "a tab with no page keeps it")

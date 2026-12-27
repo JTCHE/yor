@@ -1,5 +1,6 @@
 <!-- Library ▸ Spaces (SpacesManagerView.swift, its measures): each space a card in its own colours. -->
 <script lang="ts">
+  import ScrollEdge from "./ScrollEdge.svelte";
   import { t } from "./l10n";
   import { tip } from "./hangs";
   import type { Command, Row, ShellState, Space } from "./host";
@@ -7,9 +8,13 @@
   import { cardSlot, cardX, rail } from "./library";
   import { folderMenu, spaceMenu, splitMenu, tabMenu, type MenuItem } from "./menus";
   import { colours } from "./palette";
+  import LockedSpace from "./LockedSpace.svelte";
   import Rename from "./Rename.svelte";
   import SpaceIcon from "./SpaceIcon.svelte";
-  import TabRow, { drag, land, overEnd } from "./TabRow.svelte";
+  import TabRow from "./TabRow.svelte";
+  import { departs, drag, land, overLists } from "./drag.svelte";
+  import DropLine from "./DropLine.svelte";
+  import Slides from "./Slides.svelte";
 
   let { shell, send, open }: { shell: ShellState; send: (c: Command) => void; open: (items: MenuItem[], x: number, y: number, up?: boolean) => void } = $props();
   const C = rail.cards;
@@ -19,6 +24,8 @@
   let held = $state<{ id: string; x: number; y: number; to: number }>();
   /** Just let go, on its way to its place. */
   let landing = $state<string>();
+  const lists = $state<Record<string, HTMLElement>>({});
+  const find = (id: string) => { const all = (rows: Row[]): Row[] => rows.flatMap((r) => [r, ...all(r.children)]); return all(shell.spaces.flatMap((s) => [...s.pinned, ...s.today])).find((r) => r.id === id); };
   const moving = (id: string) => held?.id === id;
   const order = $derived.by(() => {
     const ids = shell.spaces.map((s) => s.id);
@@ -53,7 +60,7 @@
   }
 </script>
 
-<div class="strip" bind:this={strip} data-control role="presentation" ondrop={(e) => land(e, send)} ondragover={(e) => { if (drag.id) e.preventDefault(); }}>
+<div class="strip" bind:this={strip} data-control role="presentation" ondrop={(e) => land(e, send)} ondragover={(e) => overLists(e, (id) => shell.spaces.find((s) => s.id === id))} ondragleave={departs}>
   {#each shell.spaces as space, at (space.id)}
     <section class={["card", { moving: moving(space.id), landing: landing === space.id }]} aria-label={space.title} style="{colours(space)}; left: {cardX(moving(space.id) ? at : order.indexOf(space.id))}px"
       style:translate={moving(space.id) ? `${held!.x}px ${held!.y}px` : undefined}>
@@ -66,12 +73,17 @@
         {:else}<button class="name" onclick={() => (naming = space.id)}>{space.title}</button>{/if}
         <button class="brush" aria-label={t("Edit Theme Color")} {@attach tip(() => ({ text: t("Edit Theme Color") }))} onclick={() => send({ do: "openTheme", id: space.id })}><Icon name="brush" size={14} /></button>
       </header>
-      <nav aria-label={space.title}>
-        {#each space.pinned as row, i (row.id)}<TabRow {row} selected={space.selectedTab} pinned list={space.pinnedList} index={i} renaming={shell.renaming} {send} menu={(e, r, p) => menu(e, r, p, space)} />{/each}
-        <div class={["line", { target: drag.over?.row === `line-${space.id}` }]} role="presentation" ondragover={(e) => overEnd(e, space.pinnedList, `line-${space.id}`, space.pinned.length)}><hr />{#if space.today.length}<button aria-label={t("Clear Today")} {@attach tip(() => ({ text: t("Clear Today tabs"), keys: shell.tipKeys?.clearToday }))} onclick={() => send({ do: "act", id: space.id, title: "clearToday" })}>{t("Clear")}</button>{/if}</div>
-        {#each space.today as row, i (row.id)}<TabRow {row} selected={space.selectedTab} pinned={false} list={space.todayList} index={i} renaming={shell.renaming} {send} menu={(e, r, p) => menu(e, r, p, space)} />{/each}
-        <div class="rest" role="presentation" ondragover={(e) => overEnd(e, space.todayList, `rest-${space.id}`, space.today.length)}></div>
+      {#if space.locked}<div class="lock"><LockedSpace {space} {send} /></div>{:else}
+      <Slides list={lists[space.id]} pinned={space.pinned} today={space.today} />
+      <nav aria-label={space.title} class={{ carrying: !!drag.id }} data-space={space.id} bind:this={lists[space.id]}>
+        <DropLine list={lists[space.id]} />
+        {#each space.pinned as row, i (row.id)}<TabRow {row} selected={space.selectedTab} pinned list={space.pinnedList} index={i} renaming={shell.renaming} {send} menu={(e, r, p) => menu(e, r, p, space)} {find} />{/each}
+        <div class="line"><hr />{#if space.today.length}<button aria-label={t("Clear Today")} {@attach tip(() => ({ text: t("Clear Today tabs"), keys: shell.tipKeys?.clearToday }))} onclick={() => send({ do: "act", id: space.id, title: "clearToday" })}>{t("Clear")}</button>{/if}</div>
+        {#each space.today as row, i (row.id)}<TabRow {row} selected={space.selectedTab} pinned={false} list={space.todayList} index={i} renaming={shell.renaming} {send} menu={(e, r, p) => menu(e, r, p, space)} {find} />{/each}
+        <div class="rest"></div>
       </nav>
+      <ScrollEdge list={lists[space.id]} dark={space.palette.dark} told={space} lines />
+      {/if}
       <button class="move" aria-label={t("Drag to Reorder Space")} {@attach tip(() => ({ text: t("Drag to Reorder Space") }))} onpointerdown={(e) => hold(e, space.id, at)}><Icon name="reorder" /></button>
       <button class="more" aria-label={t("%@ options", space.title)} onclick={(e) => open(spaceMenu(space, shell, "library"), e.clientX, e.clientY)}><Icon name="more" /></button>
     </section>
@@ -101,6 +113,7 @@
   .moving .move { cursor: grabbing; }
   .more { right: 8px; bottom: 8px; }
   nav { position: absolute; left: 0; right: 0; top: 40.5px; bottom: 42px; padding: 3px var(--rowInset) 0; display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: none; }
+  .lock { position: absolute; inset: 40.5px 0 42px; }
   nav > :global(*) { flex-shrink: 0; }
   .line { display: flex; align-items: center; height: var(--rowHeight); padding: 0 18px; }
   hr { flex: 1; height: 1px; margin: 0; border: 0; background: var(--separator); }
@@ -108,8 +121,15 @@
   .card:hover .line button { display: block; }
   .line button:hover { color: var(--ink); }
   .line button:active { color: color-mix(in srgb, var(--ink) 82%, transparent); }
-  .line.target hr { height: 2px; background: var(--ink); }
+  nav.carrying { overflow-y: hidden; }
   .rest { flex: 1 0 24px; }
   .plus { position: absolute; top: calc(50% - 15px); display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--addFill); color: var(--addInk); }
+  /* [SpaceManagerAddButton] the disc and its + trade colours, filling from the rim, with a pulse. */
+  .plus { isolation: isolate; }
+  .plus::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: 50%; background: var(--addFill); scale: 0; }
+  .plus:hover { background: var(--addInk); color: var(--addFill); animation: pulse 0.2s; }
+  .plus:hover::before { animation: fill 0.15s linear; }
+  @keyframes fill { from { scale: 1; } }
+  @keyframes pulse { 25% { scale: 1; } 62% { scale: 1.13; } }
   .end { position: absolute; width: 37.5px; height: 1px; }
 </style>

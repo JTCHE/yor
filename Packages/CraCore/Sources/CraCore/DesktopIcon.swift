@@ -10,3 +10,9 @@ public enum DesktopIcon {
         return (1...384).contains(side(16)) && (1...384).contains(side(20))
     }
 }
+
+extension Space {
+    /// The picture was seen to be of one colour when it was picked (SpaceIconTint), so it starts in the theme's ink on Windows and
+    /// Linux, whose interface then reads the picture itself.
+    public var tintsIconImage: Bool { iconImage?.isEmpty == false && iconImageTinted == true }
+}

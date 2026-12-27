@@ -42,6 +42,15 @@ describe("tabs picked with Ctrl and Shift", () => {
     w.fire(w.face(crab), "click", { ctrlKey: true, detail: 1 });
     expect(picked()).toEqual([color]);
   });
+  it("the open one in sight under its closed folder has a menu of its own", () => {
+    const menu = (title: string) => [[{ action: "duplicate", title }]], inside = row("c", "Gamma");
+    w.retell((s) => ({ ...inSpace(s, { selectedTab: "c", today: [], pinned: [row("a", "Alpha"), row("f", "Shut", { children: [inside], expanded: false, count: 1, peeked: [{ row: inside, list: "f", index: 0 }] })] }), picks: { ids: ["a", "c"], today: menu("One"), pinned: menu("One"), tucked: { c: menu("Both") } } }));
+    expect(w.menu(w.row("Alpha"))).toEqual(["One"]);
+    w.close();
+    expect(w.menu(w.row("Gamma"))).toEqual(["Both"]);
+    w.choose("Both");
+    expect(w.last("picks")).toEqual({ do: "picks", id: "c", title: "duplicate" });
+  });
   it("a press on the empty part ends it, and two clicks there open a new tab", () => {
     w.fire(w.face(color), "click", { ctrlKey: true, detail: 1 });
     const rest = document.querySelector(".rest")!;
@@ -111,6 +120,21 @@ describe("a click on a row", () => {
     expect(w.last("act")).toMatchObject({ id });
     now.mockRestore();
   });
+  it("a favorite: Alt opens it beside the open tab, once, and is a plain click where there is nothing to split with [FavoriteClick]", () => {
+    const show = (open: ReturnType<typeof row>, more = {}) => w.retell((s) => inSpace(s, { selectedTab: open.id, today: [open], favorites: [row("f", "Mail", { away: true })], ...more }));
+    const click = (at: MouseEventInit) => { w.sent = []; w.fire(document.querySelector("[data-tile=f]")!, "click", { detail: 1, ...at }); return w.sent.filter((c) => ["act", "selectTab"].includes(c.do)); };
+    const split = [{ do: "act", id: "f", title: "openInSplit" }], plain = [{ do: "selectTab", id: "f" }];
+    show(row("a", "Alpha"));
+    expect(click({ altKey: true })).toEqual(split);
+    expect(click({ altKey: true, detail: 2 }), "the second of two quick ones").toEqual([]);
+    expect(click({ altKey: true, shiftKey: true })).toEqual(plain);
+    show(row("a", "New Tab", { url: "about:blank" }));
+    expect(click({ altKey: true })).toEqual(plain);
+    show(row("a", "Alpha"), { selectedTab: "f" });
+    expect(click({ altKey: true }), "itself").toEqual(plain);
+    show(row("a", "Alpha"), { lent: { lit: undefined } });
+    expect(click({ altKey: true }), "open in another window").toEqual(plain);
+  });
   it("a favorite: Ctrl puts its page in a tab, two clicks go back to its page", () => {
     w.retell((s) => ({ ...s, spaces: s.spaces.map((x, i) => (i ? x : { ...x, favorites: x.favorites.map((f, n) => ({ ...f, away: !n })) })) }));
     const [away, home] = w.now.spaces[0]!.favorites, tile = (n: number) => document.querySelectorAll(".favorites button")[n]!;
@@ -122,6 +146,13 @@ describe("a click on a row", () => {
     expect(w.last("selectTab")).toEqual({ do: "selectTab", id: home!.id });
     w.fire(tile(1), "auxclick", { button: 1 });
     expect(w.last("act")).toEqual({ do: "act", id: home!.id, title: "middleClick" });
+  });
+  it("fades a pane that isn't loaded, or a renamed split with none [UnloadedTabFade]", () => {
+    const panes = [{ ...row("x", "X"), faded: true }, row("y", "Y")], split = { vertical: false, named: false, full: false };
+    w.retell((s) => inSpace(s, { today: [row("s", "2 Tabs", { folder: false, children: panes, split })] }));
+    expect([...document.querySelectorAll("nav .split .cell")].map((c) => c.classList.contains("faded"))).toEqual([true, false]);
+    w.retell((s) => inSpace(s, { today: [row("s", "Work", { folder: false, children: panes, split: { ...split, named: true }, faded: true })] }));
+    expect(document.querySelector("nav .split .named")!.classList.contains("faded")).toBe(true);
   });
   it("a renamed split opens on the pane used last", () => {
     w.retell((s) => inSpace(s, { today: [row("s", "Work", { children: [row("p1", "One"), row("p2", "Two")], folder: false, split: { vertical: false, named: true, full: false, last: "p2" } })] }));
@@ -168,16 +199,54 @@ describe("the rows' menus", () => {
     pinned: [row("p", "Docs"), row("f", "Shelf", { children: [row("g", "Inner", { children: [row("i", "Leaf")] })] })], today: [row("a", "Alpha", { awake: true, audible: true }), row("b", "Beta"), row("t", "Tidied", { kind: "tabs", children: [row("u", "Under")] })] }), ...more }));
   it("a tab of Today", () => {
     tell();
-    expect(w.menu(w.row("Beta"))).toEqual(["Copy Link", "Share…", "—", "Change Icon…", "Rename…", "(Mute)", "Cast…", "—", "Open in Split View", "Duplicate", "Add to Favorites", "Move to ▸", "Move to Folder ▸", "—", "(Unload Tab)", "Archive Tab", "Archive Other Tabs", "Archive Tabs Below", "Archive Tabs Above"]);
+    expect(w.menu(w.row("Beta"))).toEqual(["Copy Link", "Share ▸", "—", "Change Icon…", "Rename…", "(Mute)", "Cast…", "—", "Open in Split View", "Duplicate", "Add to Favorites", "Move to ▸", "Move to Folder ▸", "—", "(Unload Tab)", "Archive Tab", "Archive Tabs Below"]);
     w.choose("Move to Folder", "Inner");
     expect(w.last("act")).toEqual({ do: "act", id: "b", title: "moveToFolder", url: "g" });
+    // With headers made by hand, one of its own; not one under a header already.
+    tell({ newHeader: "New Header with 1 Item" });
+    expect(w.menu(w.row("Beta"))).toContain("New Header with 1 Item");
+    w.choose("New Header with 1 Item");
+    expect(w.last("act")).toEqual({ do: "act", id: "b", title: "newHeader" });
+    expect([w.menu(w.row("Under")), w.menu(w.row("Docs"))].flat()).not.toContain("New Header with 1 Item");
+    tell();
     const open = w.menu(w.row("Alpha"));
-    expect(open).toContain("Mute"); expect(open).toContain("Add Split View"); expect(open).toContain("Customize Page…"); expect(open).toContain("Unload Tab"); expect(open).toContain("(Archive Tabs Above)");
+    expect(open).toContain("Mute"); expect(open).toContain("Add Split View"); expect(open).toContain("Customize Page…"); expect(open).toContain("Unload Tab");
     w.choose("Cast…");
     expect(w.last("act")).toEqual({ do: "act", id: "a", title: "cast" });
     w.menu(w.row("Alpha"));
     w.choose("Move to", "New Space…");
     expect(w.last("act")).toEqual({ do: "act", id: "a", title: "newSpaceWith" });
+  });
+  it("while Alt is held two rows are another, as under the Mac's Option [NSMenuItem.isAlternate]", () => {
+    const alt = (type: string, key = "Alt") => { const e = new KeyboardEvent(type, { key, bubbles: true, cancelable: true }); document.body.dispatchEvent(e); flushSync(); return e.defaultPrevented; };
+    const last = () => w.items(document.querySelector(".menu")!).slice(-2);
+    tell();
+    w.menu(w.row("Alpha"));
+    expect(alt("keydown", "Shift")).toBe(false);
+    expect(last()).toEqual(["Archive Tab", "Archive Tabs Below"]);
+    // The system's own use of the key waits.
+    expect([alt("keydown"), last()]).toEqual([true, ["Archive Other Tabs", "(Archive Tabs Above)"]]);
+    expect([alt("keyup"), last()]).toEqual([true, ["Archive Tab", "Archive Tabs Below"]]);
+    // Pressed before the menu came, the pointer tells of it.
+    w.fire(document.body, "pointermove", { altKey: true });
+    w.choose("Archive Other Tabs");
+    expect(w.last("act")).toEqual({ do: "act", id: "a", title: "archiveOthers" });
+    w.menu(w.row("Beta"));
+    expect(last()).toEqual(["Archive Tab", "Archive Tabs Below"]);
+    alt("keydown");
+    w.choose("Archive Tabs Above");
+    expect(w.last("act")).toEqual({ do: "act", id: "b", title: "archiveAbove" });
+    alt("keyup");
+  });
+  it("Share is a submenu, and Windows' own panel there [SharePicker.addMenu]", () => {
+    tell();
+    w.menu(w.row("Beta")); w.choose("Share");
+    expect(w.items(document.querySelector(".menu .under")!)).toEqual(["Copy Link", "Email Link…"]);
+    w.choose("Email Link…");
+    expect(w.last("act")).toEqual({ do: "act", id: "b", title: "mailLink" });
+    tell({ sharePanel: true });
+    w.menu(w.row("Beta")); w.choose("Share…");
+    expect(w.last("act")).toEqual({ do: "act", id: "b", title: "shareLink" });
   });
   it("its own space and folder are marked, and choosing them does nothing", () => {
     tell();
@@ -190,10 +259,10 @@ describe("the rows' menus", () => {
   });
   it("a pinned tab and a favorite", () => {
     tell();
-    expect(w.menu(w.row("Docs"))).toEqual(["Copy Link", "Share…", "—", "Change Icon…", "Rename…", "Edit Pinned URL…", "(Replace Pinned URL with Current)", "(Mute)", "Cast…", "—", "Open in Split View", "Duplicate", "Add to Favorites", "Move to ▸", "Move to Folder ▸", "—", "(Unload Tab)", "Remove Pin"]);
+    expect(w.menu(w.row("Docs"))).toEqual(["Copy Link", "Share ▸", "—", "Change Icon…", "Rename…", "Edit Pinned URL…", "(Replace Pinned URL with Current)", "(Mute)", "Cast…", "—", "Open in Split View", "Duplicate", "Add to Favorites", "Move to ▸", "Move to Folder ▸", "—", "(Unload Tab)", "Remove Pin"]);
     w.choose("Edit Pinned URL…");
     expect(w.last("act")).toEqual({ do: "act", id: "p", title: "editPinned" });
-    expect(w.menu(document.querySelector(".favorites button")!)).toEqual(["Copy Link", "Share…", "—", "Change Icon…", "Tile Color ▸", "Rename…", "Edit Pinned URL…", "(Replace Pinned URL with Current)", "(Mute)", "—", "Open in Split View", "Duplicate", "—", "Unload Tab", "Close Tab", "Remove Favorite"]);
+    expect(w.menu(document.querySelector(".favorites button")!)).toEqual(["Copy Link", "Share ▸", "—", "Change Icon…", "Tile Color ▸", "Rename…", "Edit Pinned URL…", "(Replace Pinned URL with Current)", "(Mute)", "—", "Open in Split View", "Duplicate", "—", "Unload Tab", "Close Tab", "Remove Favorite"]);
   });
   it("a folder, and Tidy Tabs' header", () => {
     tell();
@@ -211,12 +280,14 @@ describe("the rows' menus", () => {
     document.querySelector<HTMLElement>("[aria-label=Green]")!.click();
     expect(w.last("act")).toEqual({ do: "act", id: "f", title: "colour:green" });
     expect(w.menu(w.row("Tidied"))).toEqual(["◉", "—", "Pin", "—", "New Tab in Group", "—", "Separate Tabs", "Duplicate", "—", "Copy All Links", "Share Group…", "—", "Close"]);
-    const wheel = document.querySelector<HTMLInputElement>("input[type=color]")!;
-    wheel.value = "#a0b0c0"; w.fire(wheel, "change");
-    expect(w.last("act")).toEqual({ do: "act", id: "t", title: "colour:#A0B0C0" });
+    document.querySelector<HTMLElement>(".wheel")!.click(); flushSync();
+    expect([document.querySelector(".menu"), document.querySelector("[role=dialog] b")!.textContent]).toEqual([null, "Custom Color"]);
+    document.querySelector<HTMLElement>("[role=dialog] .back")!.click(); flushSync();
+    expect(document.querySelector("[role=dialog]")).toBeNull();
+    expect(w.items(document.querySelector(".menu")!).slice(0, 3)).toEqual(["◉", "—", "Pin"]);
     const tab = w.menu(w.row("Beta"));
     expect(tab.slice(3, 5)).toEqual(["Change Icon…", "Tab Color ▸"]);
-    expect(tab.slice(tab.indexOf("Duplicate"), -5)).toEqual(["Duplicate", "Add to Favorites", "New Group with Tab", "Move to Group ▸", "Move to ▸", "—"]);
+    expect(tab.slice(tab.indexOf("Duplicate"), -3)).toEqual(["Duplicate", "Add to Favorites", "New Group with Tab", "Move to Group ▸", "Move to ▸", "—"]);
   });
   it("a card is round an open group, in its colour, and its header has the chevron", () => {
     tell({ cards: true, groups: { swatches, recents: [] } });
@@ -228,7 +299,10 @@ describe("the rows' menus", () => {
   it("a split", () => {
     const pane = (id: string) => row(id, id.toUpperCase());
     w.retell((s) => inSpace(s, { selectedTab: "x", today: [row("s", "2 Tabs", { folder: false, children: [pane("x"), pane("y")], split: { vertical: false, named: false, full: false } }), row("b", "Beta")] }));
-    expect(w.menu(document.querySelector("nav .row.split")!)).toEqual(["Share Split View…", "—", "Separate All Tabs", "Add Tab…", "Convert to Vertical Split View", "—", "Tab Options", "X ▸", "Y ▸", "—", "Change Icon…", "Rename…", "—", "Duplicate", "Move to ▸", "—", "Archive Item", "Archive Other Tabs", "Archive Tabs Below", "(Archive Tabs Above)"]);
+    expect(w.menu(document.querySelector("nav .row.split")!)).toEqual(["Share Split View…", "—", "Separate All Tabs", "Add Tab…", "Convert to Vertical Split View", "—", "Tab Options", "X ▸", "Y ▸", "—", "Change Icon…", "Rename…", "—", "Duplicate", "Move to ▸", "—", "Archive Item", "Archive Tabs Below"]);
+    // SidebarMenus' menu of a pane.
+    w.choose("X");
+    expect(w.items(document.querySelector(".menu .under")!)).toEqual(["Separate from Split View", "—", "Share ▸", "(Mute)", "Copy Link", "Copy link as Markdown", "—", "Archive Item"]);
   });
   it("Ctrl+Z in the name of a group just made takes it back, once nothing is typed", () => {
     tell({ renaming: "f" });

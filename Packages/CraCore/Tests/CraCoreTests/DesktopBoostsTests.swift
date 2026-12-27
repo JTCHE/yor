@@ -126,6 +126,58 @@ import Testing
         #expect(e.state.text == "a()")
     }
 
+    /// Size and Case step on, and say where they are in Arc's colours; Code says what it has.
+    @Test func sizeAndCaseStepOnAndSayWhereTheyAre() throws {
+        let e = Edited(Boost(host: "a.example")), editor = try Self.mac("UI/Boosts/BoostEditor.swift")
+        #expect(e.state.size == nil && e.state.letters == nil && e.state.written.isEmpty)
+        var says: [String] = [], letters: [String] = []
+        for _ in 0..<5 { _ = e.edit("nextSize"); says.append(e.state.size.map { "\($0.text) \($0.colour)" } ?? "") }
+        #expect(says == ["110% #FFA012", "125% #FF631E", "150% #FF201D", "90% #2500EB", ""])
+        for _ in 0..<4 { _ = e.edit("nextCase"); letters.append(e.state.letters.map { "\($0.text) \($0.colour)" } ?? "") }
+        #expect(letters == ["AA #FFA012", "aa #FF631E", "Aa #FF201D", ""])
+        for shade in ["#2500EB", "#FFA012", "#FF631E", "#FF201D"] { #expect(editor.contains("\"\(shade)\"")) }
+        _ = e.edit("css", text: "p{}")
+        #expect(e.state.written == "CSS")
+        _ = e.edit("js", text: "a()")
+        #expect(e.state.written == "CSS + JS")
+    }
+
+    /// The code's colours and what can follow the caret are told with its text, in UTF-16 as the interface counts.
+    @Test func theCodeIsInItsColoursAndOffersWhatFollows() {
+        let e = Edited(Boost(host: "a.example")), css = "/* é😀 */ p { color: #ff0000; dis"
+        _ = e.edit("css", text: css, n: css.utf16.count)
+        #expect(e.state.spans.isEmpty && e.state.choices == nil, "nothing is worked out while the code is not on show")
+        e.it.show(code: true)
+        let text = css as NSString
+        let parts = stride(from: 0, to: e.state.spans.count, by: 3).map { i in
+            let s = e.state.spans
+            return "\(DesktopBoostEditor.kinds[s[i]]) \(text.substring(with: NSRange(location: s[i + 1], length: s[i + 2] - s[i + 1])))"
+        }
+        #expect(parts == ["comment /* é😀 */", "selector p", "property color", "hex #ff0000"])
+        #expect(e.edit("suggest", n: css.utf16.count) && e.state.choices == .init(at: css.utf16.count, prefix: "dis", rows: ["display"]))
+        _ = e.edit("suggest", n: 3)
+        #expect(e.state.choices == nil, "not in a comment")
+        _ = e.edit("suggest", n: 999)
+        #expect(e.state.choices == nil)
+        // A script has its own, and Back its style sheet again.
+        e.it.show(js: true)
+        #expect(e.state.spans.isEmpty)
+        _ = e.edit("js", text: "docu", n: 4)
+        #expect(e.state.choices?.rows.first == "document")
+        e.it.show(code: false)
+        #expect(!e.js && e.state.choices == nil)
+    }
+
+    /// Reset leaves grey what an inverted page alone has coloured [ColorWheel, active].
+    @Test func theWheelIsGreyUntilAColourChanges() {
+        let e = Edited(Boost(host: "a.example"))
+        #expect(!e.state.wheel.tinted)
+        _ = e.edit("contrast", x: 60)
+        #expect(e.state.wheel.tinted && e.state.wheel.tint != Edited(Boost(host: "a.example")).state.wheel.tint)
+        _ = e.edit("colors")
+        #expect(!e.state.wheel.tinted)
+    }
+
     @Test func theWheelMovesTheHandleUnderThePress() {
         let e = Edited(Boost(host: "a.example"))
         #expect(!e.edit("drag", x: 0, y: 0))

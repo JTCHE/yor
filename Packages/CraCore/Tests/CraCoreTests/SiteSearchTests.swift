@@ -183,6 +183,60 @@ struct SiteSearchTests {
         #expect(SiteSearch.all.first { $0.name == "YouTube" }?.searchURL("a&b") == "https://www.youtube.com/results?search_query=a%26b")
     }
 
+    /// Settings ▸ Profiles ▸ Site shortcuts: Amazon on amazon.de. The start of either host offers it, with its name and
+    /// colour, and both the search and the home page are the new address's. A keyword typed in full still wins.
+    @Test(.bug("https://github.com/crabrowser/cra/discussions/2190"))
+    func aBuiltInSiteTakesAnotherAddress() throws {
+        var settings = AppSettings()
+        #expect(settings.siteSearchAddresses.isEmpty && SiteSearch.sites(addresses: [:]) == SiteSearch.all)
+        let problem = settings.setSiteSearchAddress(" www.amazon.de/s?k=%s ", forHost: "amazon.com")
+        #expect(problem == nil && settings.siteSearchAddresses == ["amazon.com": "https://www.amazon.de/s?k=%s"])
+
+        let sites = ChatGPTCommandBar.sites(enabled: true, among: SiteSearch.sites(addresses: settings.siteSearchAddresses))
+        for (typed, completion) in [("amazon", nil), ("amazon.com", nil), ("amazon.de", nil), ("amaz", "amazon.de")] as [(String, String?)] {
+            let site = try #require(SiteSearch.match(typed, completion: completion, sites: sites), "\(typed)")
+            #expect(site.name == "Amazon" && site.color == "#FF9900")
+            #expect(site.searchURL("c++ {a}") == "https://www.amazon.de/s?k=c%2B%2B%20%7Ba%7D")
+            #expect(site.homeURL == "https://www.amazon.de/")
+            #expect(SiteSearchHistory(site)?.words(in: "https://www.amazon.de/s?k=lamp") == "lamp")
+        }
+        #expect(sites.filter { $0.name != "Amazon" } == SiteSearch.all.filter { $0.name != "Amazon" } + [ChatGPTCommandBar.site])
+
+        let own = ChromiumSearchEngine(name: "Mine", keyword: "amazon", url: "https://www.amazon.fr/s?k={searchTerms}")
+        #expect(SiteSearch.match("amazon", completion: nil, keywords: [own], sites: sites)?.name == "Mine")
+
+        // A new host comes after every site's own: "g" is still GitHub's with Maps on google.de.
+        settings.setSiteSearchAddress("https://www.google.de/maps/search/%s", forHost: "maps.google.com")
+        let moved = SiteSearch.sites(addresses: settings.siteSearchAddresses)
+        #expect(SiteSearch.match("g", completion: nil, sites: moved)?.name == "GitHub")
+        #expect(SiteSearch.match("google.de", completion: nil, sites: moved)?.name == "Google Maps")
+    }
+
+    @Test(.bug("https://github.com/crabrowser/cra/discussions/2190"))
+    func aBuiltInSitesAddressIsCheckedSavedAndReset() throws {
+        var settings = AppSettings()
+        settings.setSiteSearchAddress("https://www.amazon.de/s?k=%s", forHost: "amazon.com")
+        let noQuery = settings.setSiteSearchAddress("https://www.amazon.fr/", forHost: "amazon.com")
+        let noWebAddress = settings.setSiteSearchAddress("ftp://amazon.fr/%s", forHost: "amazon.com")
+        #expect(noQuery == .noQuery && noWebAddress == .notAnAddress)
+        #expect(settings.siteSearchAddresses == ["amazon.com": "https://www.amazon.de/s?k=%s"])
+
+        let saved = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(settings))
+        #expect(saved.siteSearchAddresses == settings.siteSearchAddresses)
+        #expect(AppSettings().applyingSynced(settings.forSync()).siteSearchAddresses == settings.siteSearchAddresses)
+        #expect(UsageStats.unreportedSettings.contains("siteSearchAddresses"))
+        // Settings from before, a value of another kind, and a saved address that searches nothing.
+        for json in ["{}", #"{"siteSearchAddresses":3}"#] {
+            #expect(try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8)).siteSearchAddresses.isEmpty)
+        }
+        #expect(SiteSearch.sites(addresses: ["amazon.com": "https://www.amazon.de/", "gone.example": "https://gone.example/%s"]) == SiteSearch.all)
+
+        // Its own address typed back is the default, as Reset is.
+        settings.setSiteSearchAddress("https://www.amazon.com/s?k=%s", forHost: "amazon.com")
+        #expect(settings == AppSettings())
+        #expect(SiteSearch.match("amazon", completion: nil, sites: SiteSearch.sites(addresses: settings.siteSearchAddresses))?.homeURL == "https://amazon.com/")
+    }
+
     /// The pref Chromium keeps the default in, read and written in its own keys.
     @Test func defaultEnginePref() throws {
         let mirrored: [String: Any] = ["id": "9", "short_name": "Google", "keyword": "google.com", "url": Self.google.url,
@@ -264,5 +318,74 @@ struct SiteSearchPathTests {
         #expect(SiteSearch.spaceMatch(before: "ghcra", after: "ghcra ", typed: true, keywords: keywords, spaceTriggers: true) == nil)
         // A keyword that takes search terms still does.
         #expect(SiteSearch.match("gh", completion: nil, keywords: keywords)?.name == "GitHub")
+    }
+}
+
+/// Completions from `TypedCompletion.lead` and `SuggestionEngine.inlineCompletion` carry
+/// `CommandBarDedupe.completionAddress`, which keeps ports, paths, queries, fragments, and
+/// (when the query starts with `www.`) a leading `www.`. `SiteSearch.match` must compare
+/// against the normalized bare host so the completed site wins over earlier prefix matches.
+@Suite struct SiteSearchCompletionTests {
+    @Test func pathQueryAndFragmentCompletionsPickTheirSite() {
+        #expect(SiteSearch.match("m", completion: "maps.google.com/maps/@37.7,-122.4")?.host == "maps.google.com")
+        #expect(SiteSearch.match("d", completion: "docs.google.com/document/d/123")?.host == "docs.google.com")
+        #expect(SiteSearch.match("d", completion: "dropbox.com/home?foo=1")?.host == "dropbox.com")
+        #expect(SiteSearch.match("d", completion: "dropbox.com#frag")?.host == "dropbox.com")
+        // A nested `://` in path, query, or fragment must not confuse scheme detection.
+        #expect(SiteSearch.match("d", completion: "docs.google.com/viewer?url=https://drive.google.com/file")?.host == "docs.google.com")
+        #expect(SiteSearch.match("d", completion: "docs.google.com?next=https://drive.google.com")?.host == "docs.google.com")
+        #expect(SiteSearch.match("d", completion: "docs.google.com#https://drive.google.com")?.host == "docs.google.com")
+    }
+
+    @Test func schemeWWWCaseTrailingSlashAndPortAreNormalized() {
+        #expect(SiteSearch.match("d", completion: "www.docs.google.com/document/d/123")?.host == "docs.google.com")
+        #expect(SiteSearch.match("m", completion: "https://maps.google.com/maps?q=a")?.host == "maps.google.com")
+        #expect(SiteSearch.match("m", completion: "HTTPS://WWW.MAPS.GOOGLE.COM/maps")?.host == "maps.google.com")
+        #expect(SiteSearch.match("www.you", completion: "www.youtube.com")?.host == "youtube.com")
+        #expect(SiteSearch.match("www.m", completion: "www.maps.google.com/maps")?.host == "maps.google.com")
+        #expect(SiteSearch.match("y", completion: "www.youtube.com")?.host == "youtube.com")
+        #expect(SiteSearch.match("m", completion: "maps.google.com/")?.host == "maps.google.com")
+        #expect(SiteSearch.match("m", completion: "maps.google.com:8080/maps")?.host == "maps.google.com")
+        #expect(SiteSearch.match("m", completion: "http://www.maps.google.com:8443/maps?q=1#top")?.host == "maps.google.com")
+    }
+
+    @Test func fallbackAndPriorityRulesHoldForCompletedURLs() {
+        // Non-site completion with path still falls back to prefix match.
+        #expect(SiteSearch.match("twit", completion: "twitch.tv/directory")?.host == "twitter.com")
+        #expect(SiteSearch.match("d", completion: "developers.apple.com/documentation")?.host == "drive.google.com")
+
+        // A completion whose host does not start with `t` never hijacks.
+        #expect(SiteSearch.match("d", completion: "maps.google.com/foo")?.host == "drive.google.com")
+        #expect(SiteSearch.match("d", completion: "maps.google.com/drive")?.host == "drive.google.com")
+
+        // Exact keyword match still beats the completed site.
+        let gh = ChromiumSearchEngine(id: 60, name: "Custom GitHub", keyword: "gh", url: "https://custom.example/?q={searchTerms}")
+        #expect(SiteSearch.match("gh", completion: "github.com/org/repo", keywords: [gh])?.name == "Custom GitHub")
+        let customM = ChromiumSearchEngine(id: 61, name: "My Maps", keyword: "m", url: "https://custom-maps.example/?q={searchTerms}")
+        #expect(SiteSearch.match("m", completion: "maps.google.com/maps", keywords: [customM])?.name == "My Maps")
+    }
+
+    @Test func emptyWeirdAndNonWebCompletionsFallBackSafely() {
+        let weird: [String] = [
+            "",
+            "   ",
+            "www.",
+            "https://",
+            "ftp://docs.google.com/foo",
+            "chrome://settings",
+            "about:blank",
+            "//docs.google.com/foo",
+            "docs.google.com@evil.com/foo",
+            "docs.google.com\t/foo",
+            "https:docs.google.com/foo",
+            "docs.google.com\\@evil.com",
+            "example.com/?next=https://docs.google.com",
+            "example.com#https://docs.google.com",
+        ]
+        for completion in weird {
+            #expect(SiteSearch.match("d", completion: completion)?.host == "drive.google.com", "\(String(reflecting: completion))")
+        }
+        // Userinfo before `@` is ignored in favor of the actual host.
+        #expect(SiteSearch.match("m", completion: "evil.com@maps.google.com/foo")?.host == "maps.google.com")
     }
 }

@@ -71,6 +71,8 @@ public struct DesktopEaselEditor: Sendable {
     private var soloOnUp: UUID?
     private var resizing: (corner: Easel.Corner, from: Easel.Rect)?
     private var preview: Easel.Item?
+    /// Outline was the last pick in this editor, for the shapes drawn next (#2154).
+    private var drawsOutlined = false
     private var guides: [Easel.Guide] = []
     private var spaceLine: Double?
     private var spaceDrag: (from: Double, before: Easel, now: Double)?
@@ -298,6 +300,12 @@ public struct DesktopEaselEditor: Sendable {
             guard let shade = e.text.flatMap(Easel.Shade.init), !picked.isEmpty else { return nil }
             let ids = picked
             commit("Change Color") { for i in $0.items.indices where ids.contains($0.items[i].id) { ($0.items[i].shade, $0.items[i].color) = (shade, nil) } }
+        case "outline":
+            let outlined = e.free == true
+            guard offersFill, picker?.outlined != outlined else { return nil }
+            let ids = picked
+            drawsOutlined = outlined
+            commit("Change Fill") { for i in $0.items.indices where ids.contains($0.items[i].id) { $0.items[i].outlined = outlined ? true : nil } }
         case "menu":
             guard let p, let at = e.at, at.count == 2 else { return nil }
             if let hit = document.item(at: p) { if !picked.contains(hit.id) { picked = [hit.id] } } else { picked = [] }
@@ -416,7 +424,7 @@ public struct DesktopEaselEditor: Sendable {
         }
         guard let start else { return }
         guard tool == .pointer else {
-            preview = Easel.Item.drawn(tool, from: start, to: p)
+            preview = Easel.Item.drawn(tool, from: start, to: p).map(outlinedAsLast)
             return
         }
         if band != nil {
@@ -461,12 +469,22 @@ public struct DesktopEaselEditor: Sendable {
         case .freehand: break
         default:
             // A drag draws the box it spans; a click places Arc's 200 pt shape.
-            guard let start, let item = Easel.shape(tool, from: start, to: p) else { return }
+            guard let start, let item = Easel.shape(tool, from: start, to: p).map(outlinedAsLast) else { return }
             commit("Draw") { $0.items.append(item) }
             picked = [item.id]
             tool = .pointer
         }
     }
+
+    /// A new circle or rectangle on a capture has the fill last picked there.
+    private func outlinedAsLast(_ item: Easel.Item) -> Easel.Item {
+        guard drawsOutlined, Easel.offersFill(to: [item.kind], editsImage: onCapture) else { return item }
+        var item = item
+        item.outlined = true
+        return item
+    }
+
+    private var offersFill: Bool { Easel.offersFill(to: document.items.filter { picked.contains($0.id) }.map(\.kind), editsImage: onCapture) }
 
     private mutating func stroke(_ flat: [Double]) -> [Effect]? {
         guard tool == .freehand, flat.count >= 4, flat.count % 2 == 0, flat.allSatisfy(\.isFinite),
@@ -633,6 +651,8 @@ public struct DesktopEaselEditor: Sendable {
         public var style: Easel.FontStyle?
         /// The width of its text is its own, not its longest line's.
         public var fixed: Bool?
+        /// A circle or rectangle without its fill.
+        public var outlined: Bool?
         /// x and y in turn: an arrow with its two flares, or a stroke.
         public var points: [Double]?
         /// A picture's file, a capture's or a link card's.
@@ -650,7 +670,13 @@ public struct DesktopEaselEditor: Sendable {
         /// The space handle: `line` while it only shows what it would move.
         public struct Space: Encodable, Equatable, Sendable { public var y: Double; public var line: Bool; public var moves: [UUID] }
         public struct Dot: Encodable, Equatable, Sendable { public var shade, colour, name: String; public var on: Bool? }
-        public struct Picker: Encodable, Equatable, Sendable { public var box: Easel.Rect; public var rows: [[Dot]] }
+        public struct Picker: Encodable, Equatable, Sendable {
+            public var box: Easel.Rect
+            public var rows: [[Dot]]
+            /// Filled and Outline show too, and whether the picks are outlined: nil when some are and some aren't.
+            public var fills: Bool?
+            public var outlined: Bool?
+        }
         public var id: UUID
         public var title: String
         public var titleStyle: Easel.FontStyle?
@@ -696,7 +722,8 @@ public struct DesktopEaselEditor: Sendable {
         guard tool == .pointer, !items.isEmpty, !(onCapture && items.allSatisfy { if case .text = $0.kind { true } else { false } }), Easel.pickerApplies(to: items.map(\.kind)), let box = Easel.bounds(of: items.map(\.frame)) else { return nil }
         let shades = Set(items.map { $0.shade ?? ($0.color == nil ? Easel.defaultShade($0.kind) : nil) }), now = shades.count == 1 ? shades.first ?? nil : nil
         // The panel is black on either look: its dots are the light ones'.
-        return .init(box: box, rows: Easel.pickerRows.map { $0.map { .init(shade: $0.rawValue, colour: DesktopEasels.colour($0, document.palette, dark: false), name: DesktopEasels.name($0), on: $0 == now ? true : nil) } })
+        let outlines = offersFill ? Set(items.map { $0.outlined == true }) : []
+        return .init(box: box, rows: Easel.pickerRows.map { $0.map { .init(shade: $0.rawValue, colour: DesktopEasels.colour($0, document.palette, dark: false), name: DesktopEasels.name($0), on: $0 == now ? true : nil) } }, fills: offersFill ? true : nil, outlined: outlines.count == 1 ? outlines.first : nil)
     }
 }
 
@@ -756,8 +783,8 @@ public enum DesktopEasels {
         func file(_ name: String?) -> String? { name.flatMap { Easel.isPlainFileName($0) ? $0 : nil } }
         switch item.kind {
         case .text(let text, let size): (out.kind, out.text, out.size, out.style, out.fixed) = ("text", text, size, item.style, item.fixedWidth)
-        case .ellipse: out.kind = "ellipse"
-        case .rectangle: out.kind = "rectangle"
+        case .ellipse: (out.kind, out.outlined) = ("ellipse", item.outlined)
+        case .rectangle: (out.kind, out.outlined) = ("rectangle", item.outlined)
         case .arrow(let a, let b): (out.kind, out.points) = ("arrow", arrow(a, b))
         case .freehand(let points): (out.kind, out.points) = ("freehand", points.flatMap { [$0.x, $0.y] })
         case .image(let f): (out.kind, out.file, out.alt) = ("image", file(f), item.altText)
@@ -894,6 +921,25 @@ public enum DesktopEasels {
         }
         var pillWidth = Easel.SizePill.width, pillHeight = Easel.SizePill.height, pillPoint = Easel.SizePill.pointDepth, pillGap = Easel.SizePill.gap, pillRow = Easel.SizePill.rowHeight, pillInset = Easel.SizePill.inset
         var pickerWidth = 180.0, pickerHeight = 69.0, pickerArrow = 6.0, pickerGap = 7.0, dot = 20.0, pitch = 26.0, dotRows = [21.0, 47.0]
+        /// The picker stays this far in from the canvas' edges, and its arrow this far from its own ends (#2710).
+        var pickerEdge = Easel.ColorPicker.edgeInset, pickerMargin = Easel.ColorPicker.cornerRadius + Easel.ColorPicker.arrowHalfWidth
+        struct Picker: Encodable { var target: Easel.Rect; var bounds: Easel.Rect?; var fills: Bool; var avoiding: Easel.Rect?; var gives: Easel.Rect; var side: String; var arrow: Double }
+        var pickers: [Picker] = {
+            func r(_ x: Double, _ y: Double, _ w: Double, _ h: Double) -> Easel.Rect { .init(x: x, y: y, width: w, height: h) }
+            let sheet = r(0, 0, 900, 600), bar = r(12, 544, 272, 44)
+            let cases: [(Easel.Rect, Easel.Rect?, Bool, Easel.Rect?)] = [
+                (r(100, 200, 80, 60), nil, false, nil), (r(400, 200, 80, 60), sheet, true, bar), (r(400, 10, 80, 60), sheet, true, bar), (r(2, 300, 20, 20), sheet, true, bar),
+                (r(890, 40, 8, 8), sheet, false, bar), (r(20, 5, 300, 590), sheet, true, bar), (r(500, 5, 300, 590), sheet, true, bar), (r(30, 30, 100, 440), sheet, true, bar),
+                (r(20, 20, 60, 60), r(0, 0, 150, 60), true, nil), (r(20, 10, 60, 90), r(0, 0, 320, 120), true, r(12, 64, 272, 44)), (r(20, 10, 60, 90), r(0, 0, 640, 120), true, r(12, 64, 272, 44)),
+                (r(10, 90, 60, 40), r(0, 0, 640, 170), true, r(12, 100, 272, 44)), (r(-280, -40, 20, 20), r(-300, -50, 1650, 3050), false, nil),
+            ]
+            return cases.map { target, bounds, fills, avoiding in
+                let at = Easel.ColorPicker.placement(for: target, in: bounds, offersFill: fills, avoiding: avoiding)
+                return .init(target: target, bounds: bounds, fills: fills, avoiding: avoiding, gives: at.frame, side: "\(at.side)", arrow: at.arrowX)
+            }
+        }()
+        /// Filled and Outline, right of the dots on a capture (#2154), and their line and the ring of the one in use.
+        var fillWidth = 44.0, fillAt = 9.0, pickerTone = css(EaselTones(dark: true).toolPicked), hoverEdge = Easel.shapeHoverEdge
         var linkBar = Easel.linkBarHeight, captureBar = Easel.captureBarHeight, captureInset = Easel.captureBarInset
         var spaceReach = Easel.SpaceHandle.reach, spaceSize = Easel.SpaceHandle.size, spaceInset = Easel.SpaceHandle.inset, spaceRing = Easel.SpaceHandle.ring, spaceCorner = Easel.SpaceHandle.corner
         var grab = Easel.cornerGrab

@@ -170,13 +170,14 @@ class PictureButton : public views::Button {
       // An open ring with its arrow head at the top, 15 within: 30 x 32.5 of ink at 28.
       case Glyph::kSkipBack:
       case Glyph::kSkipAhead: {
-        const double way = glyph_ == Glyph::kSkipBack ? -1 : 1, r = size_ * 0.49, y = size_ * 0.06;
-        const double stroke = size_ * 0.085, head = size_ * 0.17;
+        const double way = glyph_ == Glyph::kSkipBack ? -1 : 1, r = size_ * SkipRing::kRadius, y = size_ * 0.06;
+        const double stroke = size_ * 0.085, head = size_ * SkipRing::kHead;
+        const SkipRing open = SkipRingFor(way > 0);
         SkPathBuilder ring;
-        ring.addArc(SkRect::MakeLTRB(c.x() - r, c.y() + y - r, c.x() + r, c.y() + y + r), way > 0 ? -58 : -122, way > 0 ? -328 : 328);
+        ring.addArc(SkRect::MakeLTRB(c.x() - r, c.y() + y - r, c.x() + r, c.y() + y + r), open.start, open.sweep);
         canvas->DrawPath(ring.detach(), Line(stroke));
         SkPathBuilder arrow;
-        arrow.moveTo(c.x() - way * head * 0.35, c.y() + y - r - head).lineTo(c.x() + way * head * 1.05, c.y() + y - r).lineTo(c.x() - way * head * 0.35, c.y() + y - r + head).close();
+        arrow.moveTo(c.x() - way * head * 0.35, c.y() + y - r - head).lineTo(c.x() + way * size_ * SkipRing::kTip, c.y() + y - r).lineTo(c.x() - way * head * 0.35, c.y() + y - r + head).close();
         canvas->DrawPath(arrow.detach(), White());
         const int box = static_cast<int>(size_);
         canvas->DrawStringRectWithFlags(u"15", Words(static_cast<int>(std::round(size_ * 0.4)), gfx::Font::Weight::BOLD), SK_ColorWHITE,
@@ -273,6 +274,68 @@ class PictureScrubber : public views::View {
 BEGIN_METADATA(PictureScrubber)
 END_METADATA
 
+// The subtitles of the video's page: white on a dark box, bottom centre (PictureInPictureCaptionsView). It takes no click.
+class PictureCaption : public views::View {
+  METADATA_HEADER(PictureCaption, views::View)
+
+ public:
+  PictureCaption() {
+    SetPaintToLayer();
+    layer()->SetFillsBoundsOpaquely(false);
+    layer()->SetName("CraPictureCaption");
+    SetCanProcessEventsWithinSubtree(false);
+    Now() = this;
+  }
+  ~PictureCaption() override {
+    if (Now() == this) {
+      Now() = nullptr;
+    }
+  }
+
+  static raw_ptr<PictureCaption>& Now() {
+    static base::NoDestructor<raw_ptr<PictureCaption>> now;
+    return *now;
+  }
+
+  void Say(const std::u16string& lines) {
+    if (lines != lines_) {
+      lines_ = lines;
+      SchedulePaint();
+    }
+  }
+  void MakeRoom(bool controls) {
+    if (controls != controls_) {
+      controls_ = controls;
+      SchedulePaint();
+    }
+  }
+
+  void OnPaint(gfx::Canvas* canvas) override {
+    if (lines_.empty()) {
+      return;
+    }
+    const gfx::FontList font = Words(static_cast<int>(CaptionFont(width())), gfx::Font::Weight::MEDIUM);
+    constexpr int kHow = gfx::Canvas::MULTI_LINE | gfx::Canvas::TEXT_ALIGN_CENTER | gfx::Canvas::NO_SUBPIXEL_RENDERING;
+    int w = static_cast<int>(width() * kCaptionWidth), h = 0;
+    gfx::Canvas::SizeStringInt(lines_, font, &w, &h, 0, kHow);
+    const gfx::Rect box(static_cast<int>(std::round((width() - w) / 2.0 - 6)),
+                        height() - static_cast<int>(CaptionBottom(width(), height(), controls_)) - (h + 4), w + 12, h + 4);
+    cc::PaintFlags dark;
+    dark.setAntiAlias(true);
+    dark.setColor(SkColor4f{0, 0, 0, static_cast<float>(kCaptionAlpha)});
+    canvas->DrawRoundRect(gfx::RectF(box), kCaptionRadius, dark);
+    // A point more each way: the lines are cut again as they are drawn, and mustn't be cut shorter.
+    canvas->DrawStringRectWithFlags(lines_, font, SK_ColorWHITE, gfx::Rect(box.x() + 5, box.y() + 2, w + 2, h + 1), kHow);
+  }
+
+ private:
+  std::u16string lines_;
+  bool controls_ = false;
+};
+
+BEGIN_METADATA(PictureCaption)
+END_METADATA
+
 class ArcControls : public PictureControls {
   METADATA_HEADER(ArcControls, views::View)
 
@@ -291,6 +354,8 @@ class ArcControls : public PictureControls {
     scrubber_ = AddChildView(std::make_unique<PictureScrubber>(actions_));
     scrubber_->SetVisible(false);
   }
+
+  bool shown() const { return shown_; }
 
   // A button takes its click while faded out too (#134); the scrubber only while it shows.
   bool Takes(const gfx::Point& point) const override {
@@ -384,6 +449,95 @@ class ArcControls : public PictureControls {
 BEGIN_METADATA(ArcControls)
 END_METADATA
 
+// The strip that stays in sight of a window tucked away at the screen's edge (PictureInPictureStripView): the video under the
+// controls' dark layer, with an arrow pointing back into the screen.
+class PictureStrip : public views::View {
+  METADATA_HEADER(PictureStrip, views::View)
+
+ public:
+  PictureStrip() {
+    SetPaintToLayer();
+    layer()->SetFillsBoundsOpaquely(false);
+    layer()->SetName("CraPictureStrip");
+    SetCanProcessEventsWithinSubtree(false);
+    SetVisible(false);
+  }
+
+  void Show(bool on, bool right, double wide) {
+    right_ = right;
+    wide_ = static_cast<float>(wide);
+    SetVisible(on);
+    SchedulePaint();
+  }
+
+  void OnPaint(gfx::Canvas* canvas) override {
+    const float wide = wide_, left = right_ ? 0 : width() - wide;
+    canvas->FillRect(gfx::Rect(static_cast<int>(left), 0, static_cast<int>(wide), height()), SkColorSetA(SK_ColorBLACK, static_cast<int>(std::round(255 * kPictureScrim))));
+    // chevron.compact.left, 18 points: 5.5 wide and 19 tall.
+    const float x = left + wide / 2, y = height() / 2.f, tip = right_ ? -2.75f : 2.75f;
+    canvas->DrawPath(SkPathBuilder().moveTo(x - tip, y - 9.5f).lineTo(x + tip, y).lineTo(x - tip, y + 9.5f).detach(), Line(2.4f));
+  }
+
+ private:
+  bool right_ = false;
+  float wide_ = 0;
+};
+
+BEGIN_METADATA(PictureStrip)
+END_METADATA
+
+// The controls, which fade, and over them the subtitles, which don't.
+class PictureOver : public PictureControls {
+  METADATA_HEADER(PictureOver, views::View)
+
+ public:
+  explicit PictureOver(PictureActions actions) {
+    SetPaintToLayer();
+    layer()->SetFillsBoundsOpaquely(false);
+    controls_ = AddChildView(std::make_unique<ArcControls>(std::move(actions)));
+    caption_ = AddChildView(std::make_unique<PictureCaption>());
+    strip_ = AddChildView(std::make_unique<PictureStrip>());
+    Now() = this;
+  }
+  ~PictureOver() override {
+    if (Now() == this) {
+      Now() = nullptr;
+    }
+  }
+
+  static raw_ptr<PictureOver>& Now() {
+    static base::NoDestructor<raw_ptr<PictureOver>> now;
+    return *now;
+  }
+
+  void ShowStrip(bool on, bool right, double wide) {
+    if (on) {
+      Show(false, false);
+    }
+    strip_->Show(on, right, wide);
+  }
+
+  bool Takes(const gfx::Point& point) const override { return controls_->Takes(point); }
+  void Show(bool on, bool fade) override {
+    controls_->Show(on && !strip_->GetVisible(), fade);
+    caption_->MakeRoom(controls_->shown());
+  }
+  void SetPlaying(bool playing) override { controls_->SetPlaying(playing); }
+  void Layout(PassKey) override {
+    controls_->SetBoundsRect(GetLocalBounds());
+    caption_->SetBoundsRect(GetLocalBounds());
+    strip_->SetBoundsRect(GetLocalBounds());
+  }
+
+ private:
+  raw_ptr<ArcControls> controls_;
+  raw_ptr<PictureCaption> caption_;
+  raw_ptr<PictureStrip> strip_;
+};
+
+BEGIN_METADATA(PictureOver)
+END_METADATA
+
 // Where the window was left, "x y width height" in a file of its own (PictureInPictureChrome.remember).
 struct Place {
   base::FilePath file;
@@ -408,8 +562,9 @@ gfx::Rect FrameFor(const gfx::Size& video, const gfx::Rect& free) {
   return out;
 }
 
-// Only a frame the person gave it.
-void Remember(const gfx::Rect& frame) {
+// Only a frame the person gave it. One tucked away comes back on the screen: the next video opens there.
+void Remember(const gfx::Rect& last) {
+  const gfx::Rect frame = TuckedPictureHome().value_or(last);
   const Box now{double(frame.x()), double(frame.y()), double(frame.width()), double(frame.height())};
   if (frame.IsEmpty() || Left().left == now || Left().opened.ApproximatelyEqual(frame, 2)) {
     return;
@@ -422,6 +577,18 @@ void Remember(const gfx::Rect& frame) {
 
 }  // namespace
 
+void ShowPictureCaption(const std::u16string& lines) {
+  if (PictureCaption::Now()) {
+    PictureCaption::Now()->Say(lines);
+  }
+}
+
+void ShowPictureStrip(bool on, bool right, double wide) {
+  if (PictureOver::Now()) {
+    PictureOver::Now()->ShowStrip(on, right, wide);
+  }
+}
+
 void InstallPictureControls(const base::FilePath& folder) {
   Left().file = folder.AppendASCII("pip-placement");
   if (std::string text; base::ReadFileToStringWithMaxSize(Left().file, &text, 64)) {
@@ -429,7 +596,7 @@ void InstallPictureControls(const base::FilePath& folder) {
       Left().left = Box{double((*at)[0]), double((*at)[1]), double((*at)[2]), double((*at)[3])};
     }
   }
-  g_picture_controls = [](PictureActions actions) -> std::unique_ptr<PictureControls> { return std::make_unique<ArcControls>(std::move(actions)); };
+  g_picture_controls = [](PictureActions actions) -> std::unique_ptr<PictureControls> { return std::make_unique<PictureOver>(std::move(actions)); };
   g_picture_frame = &FrameFor;
   g_picture_left = &Remember;
   InstallPictureGestures();

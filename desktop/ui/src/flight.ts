@@ -21,3 +21,15 @@ export function thrown(from: At, to: At, landed = flight.end) {
     },
   };
 }
+/** [DownloadLanding, DownloadTuck] The file falling on the button and taking the glyph down with it; the file turning into the glyph, which swells. */
+export const drop = { ms: 400, times: [0, 0.375, 0.5, 0.825, 1], file: [-6, 12, 12, -2, 0], glyph: [0, 6, 6, -1, 0], fade: 150 };
+export const tuck = { ms: 150, turn: 45, scale: 0.5, bounceMs: 250, peak: 1.23 };
+/** [LibraryButtonView.binOffset] its middle from the button's, its side, and its badge's. */
+export const bin = { x: 9, y: -12, side: 32, badge: 20 };
+const curves = ["ease-in-out", "linear", "ease-in-out", "ease-in-out", "linear"];
+export const falls = (offsets: number[]): Keyframe[] => offsets.map((y, i) => ({ translate: `0 ${y}px`, offset: drop.times[i], easing: curves[i] }));
+
+/** [DownloadsTrayMotion] The list over the button: out of a stack, the highest row from furthest; back down as it fades, the bottom row first. */
+export const tray = { omega: 45, ms: 300, from: 24, each: 42, close: 56, closeMs: 110, apart: 15, openWait: 125, closeWait: 70, dockWait: 500 };
+/** Its spring, critically damped, as an easing. */
+export const trayEase = `linear(${Array.from({ length: 25 }, (_, i) => { const t = (tray.omega * tray.ms * i) / 24 / 1000; return i === 24 ? 1 : +(1 - Math.exp(-t) * (1 + t)).toFixed(4); }).join(", ")})`;

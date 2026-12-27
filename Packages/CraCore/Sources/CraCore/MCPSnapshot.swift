@@ -1,4 +1,5 @@
 #if canImport(CoreGraphics)
+import CoreFoundation
 import CoreGraphics
 #else
 import Foundation
@@ -154,6 +155,93 @@ public struct MCPSnapshotBudget {
         }
         if value is NSNull { return 4 }
         return (try? JSONSerialization.data(withJSONObject: value).count) ?? 4
+    }
+}
+
+/// Canonical kept accessibility properties and normalization rules for `page_snapshot`,
+/// `compact=true`, `since` diffs, and action `changes` summaries.
+public enum MCPSnapshotProperties {
+    public static let stateKeys: [String] = [
+        "checked", "selected", "expanded", "disabled", "focused", "required",
+        "readonly", "invalid", "pressed", "multiselectable",
+    ]
+    public static let keptKeys: Set<String> = Set(stateKeys).union(["level"])
+
+    private static let booleanTrueOnlyKeys: Set<String> = ["readonly", "multiselectable"]
+    private static let nonDefaultInvalidTokens: Set<String> = ["true", "grammar", "spelling"]
+    private static let pressedTokens: Set<String> = ["true", "false", "mixed"]
+
+    /// Normalizes a raw CDP `Accessibility.AXProperty` value for `name`, returning `nil` when the
+    /// property is unknown, null, malformed, or a default value omitted to keep snapshots quiet.
+    public static func normalizedValue(forProperty name: String, rawValue: Any) -> Any? {
+        guard keptKeys.contains(name), !(rawValue is NSNull) else { return nil }
+        if booleanTrueOnlyKeys.contains(name) {
+            return isGenuineTrueBoolean(rawValue) ? true : nil
+        }
+        if name == "invalid" {
+            guard let token = normalizedToken(rawValue), nonDefaultInvalidTokens.contains(token) else { return nil }
+            return token
+        }
+        if name == "pressed" {
+            guard let token = normalizedToken(rawValue), pressedTokens.contains(token) else { return nil }
+            return token
+        }
+        return rawValue
+    }
+
+    /// Formats present state properties of a snapshot row in canonical `stateKeys` order
+    /// for `MCPChanges.Element.state`, rendering booleans as `"true"` / `"false"` rather than `"1"` / `"0"`.
+    public static func stateString(for row: [String: Any]) -> String {
+        stateKeys.compactMap { key -> String? in
+            guard let value = row[key], !(value is NSNull) else { return nil }
+            return "\(key)=\(formattedValue(value))"
+        }.joined(separator: ", ")
+    }
+
+    private static func isGenuineTrueBoolean(_ value: Any) -> Bool {
+        guard let number = value as? NSNumber else { return false }
+        return number.craIsBool && number.boolValue
+    }
+
+    private static func normalizedToken(_ value: Any) -> String? {
+        guard let string = value as? String, string.utf8.count <= 64 else { return nil }
+        let token = string.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return token.isEmpty ? nil : token
+    }
+
+    private static func formattedValue(_ value: Any) -> String {
+        if let number = value as? NSNumber {
+            if number.craIsBool {
+                return number.boolValue ? "true" : "false"
+            }
+            return number.stringValue
+        }
+        return "\(value)"
+    }
+}
+
+/// Drops layout-only `LineBreak` nodes and `StaticText` nodes with no visible characters
+/// before they consume `page_snapshot` element/byte budget, pagination offsets, or diff history.
+public enum MCPSnapshotFilter {
+    public static func shouldOmit(role: String, name: String) -> Bool {
+        if role == "LineBreak" { return true }
+        guard role == "StaticText" else { return false }
+        return name.unicodeScalars.allSatisfy(isInvisibleScalar)
+    }
+
+    private static func isInvisibleScalar(_ scalar: Unicode.Scalar) -> Bool {
+        if scalar.properties.isWhitespace { return true }
+        switch scalar.value {
+        case 0x00AD, // soft hyphen
+             0x200B, // zero-width space
+             0x200C, // zero-width non-joiner
+             0x200D, // zero-width joiner
+             0x2060, // word joiner
+             0xFEFF: // zero-width no-break space / BOM
+            return true
+        default:
+            return false
+        }
     }
 }
 

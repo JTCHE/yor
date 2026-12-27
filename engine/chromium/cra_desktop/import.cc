@@ -148,6 +148,7 @@ void TakeCredentials(Profile* profile, const std::string& id, const base::DictVa
       form.url = url;
       form.action = GURL(TextFrom(*row, "actionURL"));
       form.signon_realm = TextFrom(*row, "signonRealm");
+      form.scheme = static_cast<password_manager::PasswordForm::Scheme>(std::clamp(row->FindInt("scheme").value_or(0), 0, 4));
       form.username_element = base::UTF8ToUTF16(TextFrom(*row, "usernameElement"));
       form.username_value = base::UTF8ToUTF16(TextFrom(*row, "username"));
       form.password_element = base::UTF8ToUTF16(TextFrom(*row, "passwordElement"));

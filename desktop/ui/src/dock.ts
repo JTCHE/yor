@@ -12,6 +12,9 @@ export function widths(count: number, open: number, room: number, narrow = false
   return Array.from({ length: count }, (_, i) => (i === open ? openCell : rest));
 }
 
+/** [SpaceDock.widthsWhileCreating] a cell more, for the space being made, and closer. */
+export const whileMaking = (count: number, room: number): number[] => Array(count + 1).fill(Math.max(minCell, Math.min(28, Math.floor((Math.max(0, room) / (count + 1)) * 2) / 2)));
+
 export const iconSize = (width: number) => Math.min(13, Math.max(8, Math.floor(width * 0.75)));
 
 /** Whether the cells take more than `room`: the row is then cut off where that ends. */

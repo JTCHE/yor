@@ -55,6 +55,18 @@ describe("the start", () => {
     expect(heard.length).toBe(2);
     expect(heard[1]!.loading).toBe(true);
   });
+  it("passes on what the engine tells of a touch pad's fingers, of a drag and of the window", async () => {
+    for (const language of [undefined, "fr"]) {
+      const s = shell(language), told: unknown[] = [], tell: Record<string, (what: never) => void> = {};
+      const from = (name: string) => (listener: (what: never) => void) => { tell[name] = listener; };
+      const host = await translated({ ...s.host, wheel: from("wheel"), drag: from("drag"), window: from("window") });
+      host.wheel?.((what) => told.push(what));
+      host.drag?.((what) => told.push(what));
+      host.window!((what) => told.push(what));
+      for (const name of ["wheel", "drag", "window"]) tell[name]?.(name as never);
+      expect(told).toEqual(["wheel", "drag", "window"]);
+    }
+  });
   it("has the translations first in another language, and keeps them out of the state", async () => {
     const s = shell("fr"), host = await translated(s.host);
     expect(s.sent).toEqual([{ do: "texts" }]);
@@ -98,7 +110,7 @@ describe("the app's name", () => {
 });
 
 /** Text that is the same in every language, or that nobody reads. */
-const same = new Set(["Yor", "CRA", "CSS", "JS", "Aa", "Tab", "Ctrl", "yorbrowser.com", "Control", "Shift", "Alt", "Meta", "Enter", "Escape", "Windows", "Auto", "White", "Black", "button square", "button wide", "note in", "./App.svelte"]);
+const same = new Set(["Yor", "Alt+ArrowLeft Alt+ArrowRight", "My Yor Card.png", "YOR", "CSS", "JS", "Aa", "Tab", "Ctrl", "yorbrowser.com", "Control", "Shift", "Alt", "Meta", "Enter", "Escape", "Windows", "Auto", "White", "Black", "button square", "button wide", "note in", "./App.svelte", "./CodeField.svelte"]);
 const reads = (text: string) => { const s = text.replaceAll("%@", " ").trim(); return /[A-Z][a-z]|[a-z]{2,}\s+[a-z]{2,}|^[A-Z]{2,}/.test(s) && !/^(?:[a-z0-9]+(?:[-_.:/][A-Za-z0-9]*)*|[A-Za-z0-9]*[a-z][A-Z][A-Za-z0-9]*|[a-z][\w+.-]*:\S*)$/.test(s); };
 type Node = { type: string; start: number; end: number; [key: string]: unknown };
 
@@ -119,7 +131,7 @@ function plain(file: string): string[] {
     if (node.type === "Attribute" && !["title", "aria-label", "placeholder", "alt", "label", "tip"].includes(node.name as string) && (node.name === "class" || Array.isArray(node.value))) return;
     const text = node.type === "Text" ? node.data as string : node.type === "Literal" && typeof node.value === "string" ? node.value
       : node.type === "TemplateLiteral" ? (node.quasis as { value: { cooked: string } }[]).map((q) => q.value.cooked).join("%@") : undefined;
-    if (text !== undefined && !compared && reads(text) && !same.has(text.trim()) && !/px|var\(--|rgb|svg|url\(|ms linear|^M\s?\d/.test(text)) out.push(`${file}: ${text.trim()}`);
+    if (text !== undefined && !compared && reads(text) && !same.has(text.trim()) && !/px|var\(--|rgb|svg|url\(|ms linear|^M\s?\d|^<[a-z]|^mask:/.test(text)) out.push(`${file}: ${text.trim()}`);
     const compares = node.type === "BinaryExpression" && /[=!]==?/.test(node.operator as string);
     for (const [key, value] of Object.entries(node)) {
       if (["type", "start", "end", "loc", "parent", "metadata", "leadingComments", "trailingComments"].includes(key) || (node.type === "Property" && key === "key")) continue;

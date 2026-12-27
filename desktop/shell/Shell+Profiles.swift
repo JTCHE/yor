@@ -160,6 +160,20 @@ extension Shell {
         return true
     }
 
+    /// AppDelegate's View History: an incognito window has none, so it goes to the browser window's, the tab last used if there is one (#2320).
+    func viewHistory() {
+        guard incognito else { store.createTab(url: HistoryPage.url); return }
+        guard let normal = shared.browsers[store.lastNormalWindowID] ?? shared.browsers.values.first(where: { !store.isStandalone(window: $0.window) }) else {
+            return shared.newWindow(from: self, url: HistoryPage.url)
+        }
+        shared.order("activateWindow", in: normal.window)
+        normal.within {
+            let space = store.focusedSpaceID(window: normal.window)
+            let open = store.visibleTabs(in: space).compactMap { t in t.tab.map { (id: t.id, url: $0.url, lastActive: $0.timeLastActiveAt ?? t.createdAt) } }
+            if let tab = HistoryPage.reused(fromIncognito: true, tabs: open) { store.selectTab(tab, in: space) } else { store.createTab(url: HistoryPage.url) }
+        }
+    }
+
     /// AppDelegate.openProfilePage: one of Chromium's pages, in a space on that profile, one tab for each.
     func open(page url: String, inProfile profile: UUID?) {
         if store.isStandalone(window: window) {
@@ -197,6 +211,10 @@ extension Shared {
         SearchEngines.shared.load = { [weak self] folder in
             guard let self, let window = self.current?.window else { return }
             self.order("loadProfile", text: folder, in: window)
+        }
+        SearchEngines.shared.seed = { [weak self] steps, folder in
+            guard let self, let window = self.current?.window else { return }
+            self.order("seedSiteSearches", text: steps, title: folder, in: window)
         }
         store.onProfileNamesChanged = { [weak self] in
             guard let self else { return }

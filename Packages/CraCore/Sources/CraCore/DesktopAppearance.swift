@@ -94,6 +94,11 @@ public enum DesktopFade {
         UnloadedTabFade.folderOpacity(fadePinned: settings.fadeUnloadedPinnedTabs, fadeToday: settings.fadeUnloadedTodayTabs, pinned: pinned, tabs: tabs) < 1
     }
 
+    /// A split's one name; its panes fade as tabs do (#2549).
+    public static func split(_ settings: AppSettings, pinned: Bool, open: Bool, awake: [Bool]) -> Bool {
+        UnloadedTabFade.splitOpacity(fadePinned: settings.fadeUnloadedPinnedTabs, fadeToday: settings.fadeUnloadedTodayTabs, pinned: pinned, selected: open, awake: awake).name < 1
+    }
+
     /// Whether any row may be faded: what is loaded matters then.
     public static func isOn(_ settings: AppSettings) -> Bool { !UnloadedTabFadeChoice(settings).kinds.isEmpty }
 }

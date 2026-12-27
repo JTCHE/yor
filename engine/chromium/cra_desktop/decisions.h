@@ -3,6 +3,7 @@
 #ifndef CRA_DESKTOP_DECISIONS_H_
 #define CRA_DESKTOP_DECISIONS_H_
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdio>
@@ -27,10 +28,58 @@ struct Tabs {
   std::optional<bool> forced_dark = {};  // View > Appearance's Light or Dark; nothing on Automatic
 };
 
+// The switches that open the browser to other programs, which the everyday profile never takes (ChromiumArguments on the Mac, #2658).
+inline constexpr const char* kDebuggingSwitches[] = {"remote-debugging-port", "remote-debugging-pipe", "remote-debugging-address"};
+
+// Where the shell keeps its files when `--user-data-dir` is `chromium`, a whole path with "/" (HeadlessLaunch.dataFolder on the Mac): in
+// that folder, or the one whose Chromium folder it is.
+inline std::string OwnDataFolder(std::string chromium) {
+  while (chromium.size() > 1 && chromium.ends_with('/')) {
+    chromium.pop_back();
+  }
+  const size_t slash = chromium.rfind('/');
+  const std::string parent = slash == std::string::npos ? "" : chromium.substr(0, slash);
+  if (!parent.empty() && !parent.ends_with(':') && chromium.substr(slash + 1) == "Chromium") {
+    return parent;
+  }
+  return (chromium == "/" ? "" : chromium) + "/.yor";
+}
+
 struct Plan {
   std::vector<std::string> close;  // pages whose tab is gone
   std::vector<std::string> load;   // on screen with no page yet
 };
+
+// A row of Chrome's in a page's menu, written as Cra's rows and the Mac's Chrome's are: "Open link in new tab" is "Open Link in
+// New Tab". Small words stay small but at either end, `&` stands before a row's letter, and from a quote on it is the page's text.
+inline std::string MenuTitle(std::string_view label) {
+  std::string said(label);
+  const auto small = [](std::string word) {
+    std::erase(word, '&');
+    for (const char* one : {"a", "an", "and", "as", "at", "by", "for", "from", "in", "of", "on", "or", "the", "to", "with"}) {
+      if (word == one) {
+        return true;
+      }
+    }
+    return false;
+  };
+  for (size_t at = 0; at < said.size();) {
+    const size_t end = std::min(said.find(' ', at), said.size());
+    const std::string word = said.substr(at, end - at);
+    if (word.find('"') != std::string::npos || word.find("\u201C") != std::string::npos) {
+      break;
+    }
+    const size_t first = word.starts_with("&") ? at + 1 : at;
+    // An address, as an engine's name can be, stays as it is.
+    const size_t dot = word.find('.');
+    const bool address = dot != std::string::npos && dot + 1 < word.size() && word[dot + 1] != '.';
+    if (first < end && said[first] >= 'a' && said[first] <= 'z' && !address && (at == 0 || end == said.size() || !small(word))) {
+      said[first] = static_cast<char>(said[first] - 'a' + 'A');
+    }
+    at = end + 1;
+  }
+  return said;
+}
 
 // One wheel event over the interface, and what the interface is told of it (Wheels); "" for nothing new. `down`: two fingers
 // are on the pad. The system goes on scrolling by itself once they have left it (`glides`).
@@ -118,6 +167,58 @@ inline Plan PlanPages(const Tabs& tabs, const std::set<std::string>& open) {
     }
   }
   return plan;
+}
+
+// The window's buttons as `buttons` below has them, from those the interface drew: the desktop's order is its own, and it may
+// have fewer. The place of one that isn't there is empty.
+template <typename Rect>
+std::vector<Rect> ButtonsByName(const std::vector<Rect>& places, const std::vector<std::string>& names) {
+  std::vector<Rect> all;
+  if (places.empty() || places.size() != names.size()) {
+    return all;
+  }
+  for (const std::string_view name : {"minimize", "maximize", "close"}) {
+    const auto found = std::ranges::find(names, name);
+    all.push_back(found == names.end() ? Rect() : places[static_cast<size_t>(found - names.begin())]);
+  }
+  return all;
+}
+
+// Whether the desktop has a title bar's buttons of its own to look like, by its XDG_CURRENT_DESKTOP. One that only tiles
+// windows, or none at all, has not: GTK would answer with its own for any.
+inline bool HasOwnButtons(std::string_view desktops) {
+  static constexpr std::array<std::string_view, 17> kKnown = {"gnome", "gnome-classic", "unity", "x-cinnamon", "cinnamon", "pantheon", "xfce", "mate", "budgie",
+                                                              "lxde", "lxqt", "kde", "cosmic", "deepin", "dde", "ukui", "zorin"};
+  while (!desktops.empty()) {
+    const size_t end = desktops.find(':');
+    std::string one(desktops.substr(0, end));
+    std::ranges::transform(one, one.begin(), [](char c) { return c >= 'A' && c <= 'Z' ? static_cast<char>(c + 32) : c; });
+    if (std::ranges::find(kKnown, one) != kKnown.end()) {
+      return true;
+    }
+    desktops = end == std::string_view::npos ? std::string_view() : desktops.substr(end + 1);
+  }
+  return false;
+}
+
+// What a button's glyph is drawn in, "dark" or "light", by its picture (0xAARRGGBB, not multiplied); "" when it is a colour,
+// which is good over any ground.
+inline std::string_view InkOf(const std::vector<uint32_t>& pixels) {
+  double seen = 0, coloured = 0, bright = 0;
+  for (const uint32_t pixel : pixels) {
+    const double alpha = (pixel >> 24) / 255.0;
+    if (alpha < 0.3) {
+      continue;
+    }
+    const int r = pixel >> 16 & 0xFF, g = pixel >> 8 & 0xFF, b = pixel & 0xFF;
+    seen += alpha;
+    coloured += std::max({r, g, b}) - std::min({r, g, b}) > 64 ? alpha : 0;
+    bright += alpha * (0.299 * r + 0.587 * g + 0.114 * b);
+  }
+  if (seen == 0 || coloured * 2 > seen) {
+    return "";
+  }
+  return bright / seen < 128 ? "dark" : "light";
 }
 
 // What part of the window `point` is in: a button (`buttons`: minimise, maximise, close, or none at all), the title bar, or

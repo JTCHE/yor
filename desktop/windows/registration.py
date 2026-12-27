@@ -12,7 +12,7 @@ folder finds these names taken and gets its own. The AppUserModelID always has t
 
 The person whose default browser was Cra, as Yor was called, chose the class CraHTM, and Windows lets no program change that. So where
 Cra was, its two classes stay and open Yor (YorTakesCras)."""
-import importlib.util
+import importlib
 import pathlib
 import re
 import sys
@@ -45,10 +45,10 @@ LONG_ABOUT = ("Yor is a web browser that runs webpages and applications with lig
 
 
 def yor_name():
-    spec = importlib.util.spec_from_file_location("yor_name", ROOT / "engine/chromium/yor_name.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    folder = str(ROOT / "engine/chromium")
+    if folder not in sys.path:
+        sys.path.append(folder)   # yor_name.py imports its neighbours
+    return importlib.import_module("yor_name")
 
 
 PROGRAM = yor_name().PROGRAMS["chrome.exe"]

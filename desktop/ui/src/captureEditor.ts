@@ -104,7 +104,7 @@ export async function flattened(capture: HTMLCanvasElement, items: EaselItem[], 
     pen.lineWidth = easel.stroke;
     pen.lineCap = item.kind === "arrow" || item.kind === "freehand" ? "round" : "butt";
     pen.strokeStyle = pen.fillStyle = item.colour;
-    const shape = (path: Path2D) => { pen.globalAlpha = easel.fillOpacity; pen.fill(path); pen.globalAlpha = 1; pen.stroke(path); };
+    const shape = (path: Path2D) => { if (item.outlined) return pen.stroke(path); pen.globalAlpha = easel.fillOpacity; pen.fill(path); pen.globalAlpha = 1; pen.stroke(path); };
     const picture = async (file: string, x: number, y: number, w: number, h: number, fills?: boolean) => {
       const image = await loaded(small(`${folder}/${file}`, side));
       if (!image) return;

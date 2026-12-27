@@ -3,8 +3,9 @@
 <script lang="ts">
   import { halves, t } from "./l10n";
   import type { Attachment } from "svelte/attachments";
-  import { fade } from "svelte/transition";
+  import Arrow from "./Arrow.svelte";
   import type { Command, PermissionState } from "./host";
+  import { fold, unfold } from "./motion";
   import PermissionGlyph from "./PermissionGlyph.svelte";
 
   let { permission, sidebar, width, at, cover, send }: {
@@ -20,8 +21,8 @@
 <svelte:window bind:innerWidth={wide} />
 
 {#if at || sidebar}
-  <div class="popover" role="dialog" aria-label={permission.question} style:left="{left}px" style:top={at && `${at[1]! + at[3]! + 9}px`} {@attach cover(left, at)} transition:fade={{ duration: 120 }}>
-    <svg class="arrow" width="26" height="13" viewBox="0 0 26 13" style:left="{middle - left - 13}px" aria-hidden="true"><path d="M0 13C6 13 9.500 0 13 0s7 13 13 13Z" fill="currentColor" /></svg>
+  <div class="popover" role="dialog" aria-label={permission.question} style:left="{left}px" style:top={at && `${at[1]! + at[3]! + 9}px`} {@attach cover(left, at)} style:transform-origin="{middle - left}px -13px" in:unfold|global out:fold|global>
+    <Arrow at={middle - left} />
     <span class="badge"><PermissionGlyph name={permission.symbol} /></span>
     <p>{permission.question}</p>
     <div class="buttons"><button onclick={() => answer(false)}>{t("Not Now")}</button><button class="allow" onclick={() => answer(true)}>{t("Allow")}</button></div>
@@ -39,7 +40,6 @@
   .popover { --surface: light-dark(rgb(246 246 246), rgb(40 40 42)); --label: light-dark(0 0 0, 255 255 255);
     position: absolute; z-index: 4; top: calc(46px + var(--addressHeight) - 4px + 13px); box-sizing: border-box; width: 236px; padding: 13px 13px 12px; border-radius: 12px; font-size: 13px; line-height: 16px;
     color: light-dark(rgb(0 0 0 / 0.85), rgb(255 255 255 / 0.85)); background: var(--surface); box-shadow: 0 8px 28px rgb(0 0 0 / 0.28), 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.2), rgb(255 255 255 / 0.2)); }
-  .arrow { position: absolute; top: -13px; color: var(--surface); }
   .badge { position: absolute; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.08)); color: light-dark(rgb(0 0 0 / 0.5), rgb(255 255 255 / 0.55)); }
   p { margin: 0; }
   .popover p { min-height: 31px; margin: -1px 0 0 40px; overflow-wrap: anywhere; }

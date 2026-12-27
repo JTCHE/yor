@@ -10,6 +10,9 @@
   } = $props();
   let place = $state<HTMLElement>();
   let told = "";
+  /** Its slide, for one that leaves with its bar: the window's buttons went elsewhere, and there is no `bar` to ask. */
+  let ms = $state([0, 0]);
+  $effect.pre(() => { if (bar) ms = bar.ms; });
   // Where the pointer finds it: the page it is over, which may move with the window.
   $effect(() => {
     void bar;
@@ -26,7 +29,7 @@
 <div class="place" bind:this={place}></div>
 {#if bar?.out}
   <div class="hang" style:height="{height + 1}px" style:border-radius={corner} {@attach cover?.(height)}>
-    <div in:hang|global={{ ms: bar.ms[0]! }} out:hang|global={{ ms: bar.ms[1]! }} onintroend={landed}>{@render children()}<i></i></div>
+    <div in:hang|global={{ ms: ms[0]! }} out:hang|global={{ ms: ms[1]! }} onintroend={landed}>{@render children()}<i></i></div>
   </div>
 {/if}
 

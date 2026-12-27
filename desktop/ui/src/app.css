@@ -11,11 +11,16 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 
 /* [SidebarButtonPress] The fill under the glyph gives while the button is held, and the glyph is nearly opaque. */
 .presses { position: relative; isolation: isolate; }
-.presses::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; transition: background 0.15s, scale 0.15s ease-out; }
+.presses::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: inherit; transition: background var(--hoverFade, 0.15s), scale 0.15s ease-out; }
 .presses:hover::before { background: var(--hover); }
 .presses:active::before { scale: 0.93; }
-.presses:active { color: light-dark(rgb(0 0 0 / 0.92), rgb(255 255 255 / 0.92)); }
-.presses > svg { transition: translate 0.15s ease-out; }
+.presses:active { color: light-dark(rgb(0 0 0 / 0.92), rgb(255 255 255 / 0.92)) !important; }
+.presses > svg { transition: translate 0.26s linear(0, 0.083, 0.257, 0.447, 0.617, 0.752, 0.851, 0.919, 0.962, 0.988, 1.001, 1.008, 1.009, 1.009, 1.007, 1.005, 1); }
 .presses.back:active > svg { translate: -2.8px 0; }
 .presses.forward:active > svg { translate: 2.8px 0; }
+/* [NSImageView.pressTurn] A quarter turn about the arrow's circle while it is held. */
+.turns svg { transform-origin: 51% 57.5%; transition: rotate 0.41s linear(0, 0.128, 0.388, 0.652, 0.857, 0.988, 1.054, 1.073, 1.065, 1.047, 1.027, 1.012, 1.002, 0.996, 0.995, 0.995, 1); }
+.turns:active svg { rotate: 90deg; }
 .presses:disabled { pointer-events: none; }
+/* The tabs under the open downloads list, for its fade to ease. */
+@property --shade { syntax: "<number>"; inherits: false; initial-value: 0; }

@@ -1,6 +1,8 @@
 import { flushSync } from "svelte";
 import { describe, expect, it } from "vitest";
-import { hung, lines, size, tops } from "../src/CreateMenu.svelte";
+import { arm, badges, marks } from "../src/CreateMark.svelte";
+import { hung, lines, size, tops, written } from "../src/CreateMenu.svelte";
+import { go, grow, menuEase } from "../src/motion";
 import { core, css, mac, number } from "./mac";
 import { theWindow } from "./window";
 
@@ -32,6 +34,36 @@ describe("the + menu [SidebarCreationMenu]", () => {
     expect(rows().map(name)).toEqual(["New Space", "New Folder", "New Easel", "New Boost", "New Split", "New Tab"]);
     expect(rows().at(-1)!.querySelector("kbd")!.textContent).toBe("Ctrl+T");
     expect(["--fill", "--over", "--line", "--keys", "--off", "--ink"].map((n) => drawn.style.getPropertyValue(n))).toEqual(Object.values(menu));
+  });
+  it("writes Shift and = as the + they make, and takes no more room than its rows need", () => {
+    expect(source).toContain('replacingOccurrences(of: "⇧=", with: "+")');
+    expect([written("Ctrl+Alt+Shift+="), written("Ctrl+Alt+Shift+E"), written("Ctrl+=")]).toEqual(["Ctrl+Alt++", "Ctrl+Alt+Shift+E", "Ctrl+="]);
+    w.retell((s) => ({ ...s, tipKeys: { addSplitView: "Ctrl+Shift+=" } }));
+    expect([open().style.width, rows()[4]!.querySelector("kbd")!.textContent]).toEqual(["210px", "Ctrl++"]);
+  });
+  it("draws its three pluses in one size, New Tab's, each where the Mac's badge is", () => {
+    // `mark`, in AppKit's coordinates: y goes up.
+    const badge = (of: string) => { const [x, y, side] = [...new RegExp(`case \\.${of}:[^]*?mark = NSRect\\(x: ([\\d.]+), y: ([\\d.]+), width: ([\\d.]+)`).exec(source)!].slice(1).map(Number); return [x! + side! / 2, 24 - y! - side! / 2]; };
+    expect([badges.space, badges.split, badges.tab]).toEqual([badge("space"), badge("split"), [12, 12]]);
+    for (const name of ["space", "split", "tab"] as const) expect(marks[name].at(-1)).toMatch(new RegExp(`^M\\S+ \\S+h${2 * arm}M\\S+ \\S+v${2 * arm}$`));
+    // Arc's plus is cut to a 9 px square.
+    expect(2 * arm + 1.8).toBeLessThanOrEqual(9);
+  });
+  it("has the shadow of a window that hasn't the keys [DrawnShadowLook.inactive]", () => {
+    const [, blur, drop, opacity, ring] = /static let inactive = DrawnShadowLook\(blur: ([\d.]+), drop: ([\d.]+), opacity: ([\d.]+), ringOpacity: ([\d.]+)/.exec(core("WindowShadow"))!;
+    expect(css("CreateMenu.svelte", ".menu")).toContain(`drop-shadow(0 ${drop}px ${Number(blur) / 2}px rgb(0 0 0 / ${opacity}))`);
+    expect(css("CreateMenu.svelte", ".menu")).toContain(`--ring: rgb(0 0 0 / ${ring})`);
+    // One pixel of a sharp screen.
+    expect(css("CreateMenu.svelte", ".card")).toContain("0 0 0 0.5px var(--ring)");
+  });
+  it("comes and goes as ArcMenu, easing out both ways", () => {
+    window.matchMedia = () => ({ matches: false }) as MediaQueryList;
+    const [comes, goes] = [grow, go].map((f) => f(document.body));
+    expect([comes!.duration, goes!.duration]).toEqual([100, 70]);
+    // Svelte gives a way out 1 less the eased time: most of the way is behind it at the middle.
+    const left = 1 - goes!.easing!(0.5);
+    expect(left).toBeCloseTo(1 - menuEase(0.5), 5);
+    expect(left).toBeLessThan(0.2);
   });
   it("opens with New Tab picked, the arrows step past what is dimmed, and Return does it", () => {
     w.retell((s) => ({ ...s, splitFull: true }));

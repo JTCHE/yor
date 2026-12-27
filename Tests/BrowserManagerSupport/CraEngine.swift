@@ -143,7 +143,8 @@ open class CraBrowser {
     public var devToolsWindow: NSWindow?
     public func applyDevToolsAction() { devToolsRequests.append("apply \(devToolsAction ?? "")"); devToolsAction = nil }
     public func closeDevTools() { hasDevTools = false; devToolsRequests.append("close") }
-    public func setAudioMuted(_ muted: Bool) {}
+    public private(set) var audioMuted = false
+    public func setAudioMuted(_ muted: Bool) { audioMuted = muted }
     /// What BrowserManager gave the engine for a Boost's colours (#602).
     public private(set) var boostTint: String?
     public func setBoostTint(_ tint: String?) { boostTint = tint }
@@ -184,6 +185,15 @@ open class CraBrowser {
     public private(set) var pictureCopies: [(rect: NSRect, pixels: NSSize, completion: (CGImage?) -> Void)] = []
     public func copyPicture(in rect: NSRect, pixels: NSSize, completion: @escaping (CGImage?) -> Void) {
         pictureCopies.append((rect, pixels, completion))
+    }
+    public private(set) var toolbarSamples: [(corner: NSRect, overview: NSRect, overviewPixels: NSSize, canvasHex: String, completion: (String?, Bool) -> Void)] = []
+    @objc(sampleToolbarInRect:overviewRect:overviewPixels:canvasHex:completion:)
+    public func sampleToolbar(in cornerRect: NSRect, overview overviewRect: NSRect, overviewPixels: NSSize,
+                              canvasHex: String, completion: @escaping (String?, Bool) -> Void) {
+        toolbarSamples.append((cornerRect, overviewRect, overviewPixels, canvasHex, completion))
+    }
+    public func answerToolbarSample(hex: String?, painted: Bool = true) {
+        toolbarSamples.removeFirst().completion(hex, painted)
     }
     public func answerCopy(with image: CGImage?) { pictureCopies.removeFirst().completion(image) }
     /// Scripts run in the page's own world (a Boost's JavaScript), in order.

@@ -41,6 +41,18 @@ final class CraWindow: NSWindow, FloatingLightsWindow, InWindowPanelHosting {
     override var canBecomeKey: Bool { !Self.stayBehindWhileComingForward && super.canBecomeKey }
     override var canBecomeMain: Bool { !Self.stayBehindWhileComingForward && super.canBecomeMain }
 
+    /// In the Dock too it is a standard window to accessibility, as Arc's (WindowManagers.browserWindowSubrole, #2576).
+    /// Clients ask by attribute name, which NSWindow answers without its getter, so both answer.
+    override func accessibilitySubrole() -> NSAccessibility.Subrole? {
+        WindowManagers.browserWindowSubrole(appKit: super.accessibilitySubrole()?.rawValue, minimized: isMiniaturized)
+            .map(NSAccessibility.Subrole.init(rawValue:))
+    }
+    override func accessibilityAttributeValue(_ attribute: NSAccessibility.Attribute) -> Any? {
+        let given = super.accessibilityAttributeValue(attribute)
+        guard attribute == .subrole else { return given }
+        return WindowManagers.browserWindowSubrole(appKit: given as? String, minimized: isMiniaturized)
+    }
+
     /// After every ordering of the window: orderFront, orderOut, makeKeyAndOrderFront and the rest all come through
     /// order(_:relativeTo:). The drawn shadow, which isn't attached to the window, follows it from here (#1693).
     var onOrdered: (() -> Void)?
@@ -204,6 +216,7 @@ final class CraWindow: NSWindow, FloatingLightsWindow, InWindowPanelHosting {
     private var stripPress = TitleStripPress()
 
     override func sendEvent(_ event: NSEvent) {
+        tellKeyIfMismatched(before: event)
         // A press or key of an overlay drawn in the window (#1927) goes to it, as it went to the overlay's own window.
         if let panel = inWindowPanels.panel(taking: event) {
             if event.type == .keyDown, panel.takesHostedKey(event) { return }
@@ -252,6 +265,7 @@ final class CraWindow: NSWindow, FloatingLightsWindow, InWindowPanelHosting {
         // focused its view asks macOS's text input about the key first, which knows no such command and beeps.
         if event.type == .keyDown, (windowController as? MainWindowController)?.app.movesPaneFocusBeforePage(event) == true { return }
         if stripTakesPress {
+            takeKeysForStripPress(event)
             if event.clickCount == 2 { performTitleDoubleClickAction() } else { performDrag(with: event) }
             return
         }
@@ -259,7 +273,44 @@ final class CraWindow: NSWindow, FloatingLightsWindow, InWindowPanelHosting {
         // them to the page (Settings ▸ Tabs ▸ "Click beside the Library closes it").
         if (windowController as? MainWindowController)?.keepsClickBesideLibrary(event, commandBarWasOpen: barWasOpen) == true { return }
         (windowController as? MainWindowController)?.activatePageForContextMenu(event)
-        super.sendEvent(event)
+        super.sendEvent(pressOnLowLight(event) ?? event)
+    }
+
+    /// The press the strip took puts the window in use (TitleStripPress.putsWindowInUse), as AppKit does with those it gets.
+    ///
+    /// The click that brings Cra to the front is where it shows: AppKit marks the app as being activated by the mouse, makes
+    /// no window key while it is, and takes the mark off as it handles the press. Kept from it, the mark stayed, and from
+    /// then on `makeKeyWindow` did nothing: Cra in front with a grey window, and ⌘T's bar in it without the keys, until a
+    /// click AppKit got (read in AppKit's `makeKeyWindow` and `_handleMouseDownEvent:`, macOS 26.7.5, 26 Dec 2026; #2848).
+    private func takeKeysForStripPress(_ press: NSEvent) {
+        let endMouseActivation = NSSelectorFromString("_setMouseActivationInProgress:")
+        if NSApp.responds(to: endMouseActivation) {
+            typealias Setter = @convention(c) (AnyObject, Selector, Bool) -> Void
+            unsafeBitCast(NSApp.method(for: endMouseActivation), to: Setter.self)(NSApp, endMouseActivation, false)
+        }
+        guard canBecomeKey, TitleStripPress.putsWindowInUse(windowIsKey: isKeyWindow, command: press.modifierFlags.contains(.command)) else { return }
+        makeKeyAndOrderFront(nil)
+        // During the activation AppKit only notes which window is key and main, and tells them at the end of its own handling
+        // of the press: the window is told here (KeyWindowMismatch).
+        if NSApp.isActive, NSApp.mainWindow === self, !isMainWindow { becomeMain() }
+        if KeyWindowMismatch.tellsWindow(appActive: NSApp.isActive, isAppsKeyWindow: NSApp.keyWindow === self, saysItIsKey: isKeyWindow) { becomeKey() }
+    }
+
+    /// A press on the part of a traffic light that hangs below AppKit's title bar, moved up to the part AppKit takes
+    /// presses on (TrafficLightLayout.pressHeight, #2507). Only the press: the button follows the pointer from there.
+    private func pressOnLowLight(_ event: NSEvent) -> NSEvent? {
+        guard event.type == .leftMouseDown else { return nil }
+        let shown = nativeSpaceLights.filter { !$0.isHidden && $0.alphaValue > 0 }
+        guard let bar = shown.first?.superview else { return nil }
+        let lights = shown.map { b -> TrafficLightLayout.Light in
+            let f = b.convert(b.bounds, to: nil)
+            return .init(x: f.minX, y: f.minY, width: f.width, height: f.height, alpha: b.alphaValue)
+        }
+        let at = event.locationInWindow
+        guard let y = TrafficLightLayout.pressHeight(x: at.x, y: at.y, lights: lights, barBottom: bar.convert(bar.bounds, to: nil).minY) else { return nil }
+        return NSEvent.mouseEvent(with: event.type, location: NSPoint(x: at.x, y: y), modifierFlags: event.modifierFlags,
+                                  timestamp: event.timestamp, windowNumber: event.windowNumber, context: nil,
+                                  eventNumber: event.eventNumber, clickCount: event.clickCount, pressure: event.pressure)
     }
 
     /// Whether a left press belongs to the strip above the card (with the 4 pt of the toolbar card it reaches into).
@@ -409,6 +460,12 @@ final class CraWindow: NSWindow, FloatingLightsWindow, InWindowPanelHosting {
         return images.count == buttons.count ? images : nil
     }
 
+    /// Every way in and out of full screen comes here: ⌃⌘F, the green button, a window closed in full screen (#1238).
+    override func toggleFullScreen(_ sender: Any?) {
+        if let main = windowController as? MainWindowController, main.holdsFullScreenToggle(self) { return }
+        super.toggleFullScreen(sender)
+    }
+
     /// Entering or leaving full screen changes whether the lights show (#308), so they are
     /// recomputed then rather than waiting for a layout pass to reach `layoutIfNeeded`.
     func fullScreenChanged() {
@@ -496,6 +553,8 @@ final class CraWindow: NSWindow, FloatingLightsWindow, InWindowPanelHosting {
         // A Peek is still a window over this one: the overlays opened meanwhile are windows too, so the ⌘T bar opened
         // from it stays over it (#379), and a folder's preview from the sidebar slid out over it isn't under it.
         roster.drawsOverlays = { [weak self] in (self?.windowController as? MainWindowController)?.peekOver != true }
+        // The window's own edges: a resize under the open ⌘T bar leaves it open, as in Arc (#2747).
+        roster.startsResize = { [unowned self] in WindowDragRegion.resizes(at: $0.locationInWindow, in: self) }
         roster.isPage = { NSStringFromClass(type(of: $0)) == "RenderWidgetHostViewCocoa" }
         return roster
     }()
@@ -578,4 +637,15 @@ enum SidebarSwipeTick {
     static var count = 0
     /// Those asked for after the fingers lifted, which a Force Touch trackpad can't play (#1392).
     static var lifted = 0
+}
+
+extension NSWindow {
+    /// AppKit's key window that says it isn't key is told so before a key or a click goes on to it (KeyWindowMismatch, #2585).
+    func tellKeyIfMismatched(before event: NSEvent) {
+        guard [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type),
+              KeyWindowMismatch.tellsWindow(appActive: NSApp.isActive, isAppsKeyWindow: NSApp.keyWindow === self, saysItIsKey: isKeyWindow)
+        else { return }
+        CraLog.note("key window said it wasn't key: told before a \(event.type == .keyDown ? "key" : "click")")
+        becomeKey()
+    }
 }

@@ -19,7 +19,7 @@ final class Updates {
     /// nil: a build with no version, which never updates.
     let version: DesktopVersion?
     let install: DesktopUpdate.Install
-    @ObservationIgnored private let source: DesktopUpdate.Source
+    @ObservationIgnored let source: DesktopUpdate.Source
     @ObservationIgnored private let key: Data?
     /// What is replaced: Cra's folder, or its AppImage.
     @ObservationIgnored private let target: String
@@ -37,6 +37,8 @@ final class Updates {
     private(set) var shownIn: UUID?
     private(set) var dismissed = false
     private(set) var updatedTo: DesktopVersion?
+    /// Its card's rows, as when it came: one that was clicked stays until it closes.
+    @ObservationIgnored var updatedRows = UpdatedCardRow.allCases
     @ObservationIgnored var told: UpdateNotice?
     /// The file that is ready, or the folder.
     @ObservationIgnored private var staged: String?
@@ -123,7 +125,7 @@ final class Updates {
         guard shownIn == shell, let version else { return nil }
         return DesktopUpdate.window(phase, version: version, install: install)
     }
-    var banner: DesktopUpdate.Banner? { DesktopUpdate.banner(phase, dismissed: dismissed, updatedTo: updatedTo) }
+    var banner: DesktopUpdate.Banner? { DesktopUpdate.banner(phase, dismissed: dismissed, updatedTo: updatedTo, rows: updatedRows) }
     var notice: UpdateNotice? { .current(ready: phase.readyVersion, found: phase.foundVersion, dismissed: dismissed) }
     /// This version's own page.
     var notes: String { version.map(source.page) ?? "https://github.com/\(DesktopUpdate.repository)/releases" }
@@ -310,6 +312,22 @@ final class Updates {
         return shell.ask(dialog) { n, _ in if n == 0 { go() } }
     }
 
+    /// Quits and opens again, for a setting Cra reads as it starts. An update that is ready goes in on the way.
+    func reopen(_ shared: Shared) {
+        restarts = true
+        #if os(Windows)
+        // Chrome's own way; the installer opens Cra itself.
+        shared.tellEngine(staged == nil ? "restart" : "quit")
+        #else
+        shared.tellEngine("quit")
+        #endif
+        Task { [weak self] in
+            // A page kept Cra open.
+            try? await Task.sleep(for: .seconds(30))
+            if let self, case .installing = self.phase {} else { self?.restarts = false }
+        }
+    }
+
     private func leave(_ shared: Shared, away: Bool) {
         guard let release = phase.release else { return }
         (restarts, self.away, phase) = (true, away, .installing(release))
@@ -369,7 +387,14 @@ final class Updates {
     /// Cra ends, everything saved but this. What is ready goes in once the process has: a program of its own waits for it.
     func leaves() -> (() -> Void)? {
         defer { file.flush() }
-        guard let staged, let release = phase.release, !install.isPackage || isIn else { return nil }
+        guard let staged, let release = phase.release, !install.isPackage || isIn else {
+            #if os(Windows)
+            return nil
+            #else
+            // Nothing new to put in its place: it only opens again.
+            return restarts ? { [target] in UpdateFiles.replace(target, with: "", install: .folder, opens: true) } : nil
+            #endif
+        }
         keep { ($0.installing, $0.restarts, $0.away) = (release.version, restarts, away) }
         return { [target, install, restarts] in UpdateFiles.replace(target, with: staged, install: install, opens: restarts) }
     }
@@ -571,6 +596,15 @@ extension Shell {
     var updateWindow: DesktopUpdate.Window? { shared.updates.window(in: window) }
 
     func run(update command: ShellCommand) -> Bool {
+        // A row of "Yor updated!": the card stays, for the others.
+        if command.title == "row" {
+            guard let version = shared.updates.updatedTo, let row = command.url.flatMap(UpdatedCardRow.init) else { return false }
+            if row == .star { store.settings.answerStarRow() }
+            let url = row.desktopURL(version: shared.updates.source.page(version))
+            // Where Air Traffic Control sends it, as an address typed in the bar (#1334).
+            if let space = store.settings.space(forTypedURL: url), store.space(space) != nil, !store.isStandalone(space: space) { store.createTab(url: url, in: space, select: true) } else { open(page: url, inProfile: nil) }
+            return true
+        }
         guard let action = command.title.flatMap(DesktopUpdate.Action.init) else { return false }
         return shared.updates.run(action, in: self)
     }

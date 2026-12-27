@@ -23,7 +23,7 @@ final class CommandBarPanel: InWindowPanel {
             return
         }
         DispatchQueue.main.async {
-            finish(NSApp.isActive ? holder(NSApp.keyWindow) : .none)
+            finish(!NSApp.isActive ? .none : NSApp.otherAppsPanelHasKeys ? .otherAppsPanel : holder(NSApp.keyWindow))
         }
     }
 
@@ -68,5 +68,12 @@ final class CommandBarPanel: InWindowPanel {
         isMovableByWindowBackground = false
         animationBehavior = .utilityWindow
         collectionBehavior = [.fullScreenAuxiliary, .moveToActiveSpace]
+    }
+}
+
+extension NSApplication {
+    /// Another app's floating panel has the keyboard over Cra, still the active app (CommandBarClosing, #2793).
+    var otherAppsPanelHasKeys: Bool {
+        CommandBarClosing.otherAppsPanelHasKeys(craActive: isActive, keyWindowHasKeys: keyWindow?.isKeyWindow)
     }
 }

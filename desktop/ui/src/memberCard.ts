@@ -74,21 +74,21 @@ export function draw(card: MemberCardState, words: string, font: string, scale =
 
   const top = 329, face = `700 8px ${font}`;
   pen.font = face;
-  const cra = pen.measureText("CRA").width + 12, day = pen.measureText(card.since).width + 12;
+  const yor = pen.measureText("YOR").width + 12, day = pen.measureText(card.since).width + 12;
   pen.lineWidth = 1;
   pen.beginPath();
-  pen.roundRect(pad + 0.5, top + 0.5, cra + 12 + day, 14, 2);
-  pen.rect(pad + cra, top + 0.5, 12, 14);
+  pen.roundRect(pad + 0.5, top + 0.5, yor + 12 + day, 14, 2);
+  pen.rect(pad + yor, top + 0.5, 12, 14);
   pen.stroke();
-  text("CRA", pad + 6, top + 10.4, face);
-  text(card.since, pad + cra + 18, top + 10.4, face);
+  text("YOR", pad + 6, top + 10.4, face);
+  text(card.since, pad + yor + 18, top + 10.4, face);
   pen.save();
   pen.beginPath();
-  pen.rect(pad + cra, top, 12, 15);
+  pen.rect(pad + yor, top, 12, 15);
   pen.clip();
   [pen.globalAlpha, pen.lineWidth] = [0.7, 0.6];
   pen.beginPath();
-  for (let x = pad + cra - 15; x < pad + cra + 12; x += 2.5) { pen.moveTo(x, top + 15); pen.lineTo(x + 15, top); }
+  for (let x = pad + yor - 15; x < pad + yor + 12; x += 2.5) { pen.moveTo(x, top + 15); pen.lineTo(x + 15, top); }
   pen.stroke();
   pen.restore();
   words.split("\n").forEach((line, i, all) => text(line, size.w - pad, top + 14 - (all.length - 1 - i) * 9, "400 9px Georgia, serif", "right"));

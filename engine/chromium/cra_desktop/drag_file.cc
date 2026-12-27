@@ -18,6 +18,7 @@
 #include "ui/display/screen.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/image/image.h"
+#include "ui/gfx/geometry/vector2d.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/views/button_drag_utils.h"
 #include "url/gurl.h"
@@ -25,16 +26,20 @@
 namespace cra_desktop {
 
 // Chrome's own for a download (drag_download_item_aura.cc), for a file it may know nothing of.
-void DragFile(gfx::NativeView view, const base::FilePath& file) {
+void DragFile(gfx::NativeView view, const base::FilePath& file, const gfx::ImageSkia& picture, const gfx::Vector2d& offset) {
   aura::Window* root = view ? view->GetRootWindow() : nullptr;
   aura::client::DragDropClient* client = root ? aura::client::GetDragDropClient(root) : nullptr;
   if (!client || client->IsDragDropInProgress()) {
     return;
   }
-  gfx::Image* icon = g_browser_process->icon_manager()->LookupIconFromFilepath(
-      file, IconLoader::NORMAL, display::Screen::Get()->GetPreferredScaleFactorForView(view).value_or(1.0f));
   auto data = std::make_unique<ui::OSExchangeData>();
-  button_drag_utils::SetDragImage(GURL(), file.BaseName().LossyDisplayName(), icon ? icon->AsImageSkia() : gfx::ImageSkia(), nullptr, data.get());
+  if (picture.isNull()) {
+    gfx::Image* icon = g_browser_process->icon_manager()->LookupIconFromFilepath(
+        file, IconLoader::NORMAL, display::Screen::Get()->GetPreferredScaleFactorForView(view).value_or(1.0f));
+    button_drag_utils::SetDragImage(GURL(), file.BaseName().LossyDisplayName(), icon ? icon->AsImageSkia() : gfx::ImageSkia(), nullptr, data.get());
+  } else {
+    data->provider().SetDragImage(picture, offset);
+  }
   data->SetFilenames(std::vector<ui::FileInfo>{ui::FileInfo(file, base::FilePath())});
   base::CurrentThread::ScopedAllowApplicationTasksInNativeNestedLoop allow;
   client->StartDragAndDrop(std::move(data), root, view, display::Screen::Get()->GetCursorScreenPoint(),

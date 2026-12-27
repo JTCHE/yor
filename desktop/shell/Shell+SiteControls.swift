@@ -27,7 +27,7 @@ struct SiteControlsState: Encodable, Equatable {
 }
 
 extension Shell {
-    var shownURL: String { littlePage?.url ?? shownPeek?.url ?? store.selectedTabID.flatMap { store.item($0)?.tab?.url } ?? "" }
+    var shownURL: String { littleHidden ? "" : littlePage?.url ?? shownPeek?.url ?? store.selectedTabID.flatMap { store.item($0)?.tab?.url } ?? "" }
 
     private var siteSettings: [SiteControlsState.Setting] {
         guard let blocks = blocksHere else { return [] }
@@ -66,6 +66,18 @@ extension Shell {
             siteControls = true
             extensions.picker = ExtensionPicker()
         }
+    }
+
+    var controlsOrigin: SiteControlCenterOrigin {
+        let space = store.focusedSpaceID(window: window)
+        return .init(space: space, tab: store.selectedTabID(in: space, window: window))
+    }
+
+    /// It is its tab's: another one shuts it (#2565).
+    func settleSiteControls() {
+        guard siteControls, let opened = siteControlsOrigin, opened != controlsOrigin else { return }
+        siteControls = false
+        extensions.picker = nil
     }
 
     private func closeOrOpenSiteControls() {
@@ -113,8 +125,9 @@ extension Shell {
         // From the interface: `title` done to the extension `url`.
         case .extensionAct:
             guard let id = command.url, let action = command.title, extensions.reports.contains(where: { $0.id == id }) else { return false }
-            if action == "pin" {
-                extensions.togglePin(id)
+            if action == "pin" || action == "moveOnto" {
+                // `text`: the pin whose place it takes.
+                if action == "pin" { extensions.togglePin(id) } else { guard let onto = command.text, extensions.movePin(id, onto: onto) else { return false } }
                 shared.pinsFile.save(extensions.pins)
                 for other in shared.windows.values where other !== self { other.extensions.pins = extensions.pins }
                 return true

@@ -133,6 +133,45 @@ if not WINDOWS:
         given = file.read().splitlines()
     check("a call opens it for the agent, on that folder", "CRA_LAUNCHED_BY_AGENT=1" in given and f"CRA_DATA_DIR={folder}" in given, given)
     waiting.process.kill()
+
+    # A Yor that restarts keeps its agents (#2567): what it hadn't answered fails, and the next call reaches the new one,
+    # after the same greeting. This one is a stand-in that only answers.
+    where, heard = os.path.join(folder, "mcp.sock"), []
+
+    def yor(answers):
+        listener = socket.socket(socket.AF_UNIX)
+        listener.bind(where)
+        listener.listen()
+
+        def serve():
+            peer, _ = listener.accept()
+            with peer, peer.makefile("rb") as reader:
+                for each in reader:
+                    asked = json.loads(each)
+                    heard.append(asked["method"])
+                    if "id" in asked and (answers or asked["method"] != "tools/call"):
+                        peer.sendall(json.dumps({"jsonrpc": "2.0", "id": asked["id"], "result": {"content": [{"type": "text", "text": "here"}]}}).encode() + b"\n")
+                    elif asked["method"] == "tools/call":
+                        # It quits, as for an update.
+                        listener.close()
+                        os.remove(where)
+                        peer.shutdown(socket.SHUT_RDWR)
+                        return
+        thread = threading.Thread(target=serve, daemon=True)
+        thread.start()
+        return thread
+
+    first = yor(answers=False)
+    lasting = Agent(where=where)
+    lasting.begin()
+    failed, text = lasting.call("tabs_list")
+    first.join(20)
+    check("a call it quits on fails, and the agent keeps its helper", failed and lasting.process.poll() is None, text)
+    heard.clear()
+    yor(answers=True)
+    check("the next one reaches the Yor that is back", lasting.call("tabs_list") == (False, "here"), heard)
+    check("greeted as the first was", heard == ["initialize", "notifications/initialized", "tools/call"], heard)
+    lasting.end()
     os.remove(browser)
 
 tell("on")
@@ -209,6 +248,16 @@ failed, text = agent.call("tab_handoff", tabId=given, action="status")
 check("and it comes back", "returned_by_user" in text and '"title":"back"' in tell("orders"), text)
 agent.call("tab_close", tabId=given)
 
+# A download of the tab's page, which ends while the agent waits for it.
+agent.say({"jsonrpc": "2.0", "id": "download", "method": "tools/call", "params": {"name": "page_wait", "arguments": {"tabId": listed[0]["id"], "event": "download", "timeoutMs": 20000}}})
+time.sleep(1)
+began = time.time()
+tell("download " + listed[0]["id"])
+with agent.came:
+    agent.came.wait_for(lambda: "download" in agent.answers, 25)
+text = json.dumps(agent.answers.get("download"))
+check("a wait ends with its download", "completed" in text and "matched" in text and time.time() - began < 10, text)
+
 # At work in the tab the person sees: the pill says so, and Ctrl+. stops it.
 agent.say({"jsonrpc": "2.0", "id": "scroll", "method": "tools/call", "params": {"name": "page_scroll", "arguments": {"tabId": listed[0]["id"], "dy": 40}}})
 time.sleep(1.5)
@@ -257,6 +306,20 @@ done = cli("help")
 check("the command has its help, as yor", done.returncode == 0 and b"yor tools" in done.stdout and b"cra " not in done.stdout, done.stdout[:400])
 done = cli("doctor", "--mcp")
 check("and finds the server", done.returncode == 0, done.stdout + done.stderr)
+if not WINDOWS:
+    # `yor open`: a program in the browser's place says what it was given.
+    browser, opened = os.path.join(data, "browser.sh"), os.path.join(data, "opened")
+    with open(browser, "w") as file:
+        file.write('#!/bin/sh\nprintf "%s|" "$@" "$CRA_DATA_DIR" "$CRA_LAUNCHED_BY_AGENT" > "$0.part"; mv "$0.part" "' + opened + '"\n')
+    os.chmod(browser, 0o755)
+    os.environ["APPIMAGE"] = browser
+    done = cli("open", "https://example.com/a", "https://example.com/b")
+    for _ in range(100):
+        if os.path.exists(opened): break
+        time.sleep(0.05)
+    check("addresses are opened by the browser, as the person's own", done.returncode == 0 and os.path.exists(opened) and
+          open(opened).read() == "https://example.com/a|https://example.com/b|" + data + "||", done.stdout + done.stderr)
+    del os.environ["APPIMAGE"]
 
 tell("off")
 failed, text = agent.call("tabs_list")

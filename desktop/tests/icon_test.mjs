@@ -13,7 +13,12 @@ test("icon_test", async () => {
     await until("the picker opens", () => ui.eval(`!!document.querySelector("[aria-label='Space icon']")`));
   };
   const tab = (name) => ui.eval(`[...document.querySelectorAll("[aria-label='Space icon'] [role=radio]")].find((e) => e.textContent === "${name}").click()`);
-  const shut = () => until("it closes", async () => !(await ui.eval(`!!document.querySelector("[aria-label='Space icon']")`)));
+  // It stays open after a pick, to try another; Esc clears a search first, then closes it.
+  const shut = async () => {
+    await sleep(400);
+    if (!(await ui.eval(`!!document.querySelector("[aria-label='Space icon']")`))) throw new Error("a pick closed the picker");
+    await until("Escape closes it", async () => { await ui.key("Escape", 27); await sleep(300); return !(await ui.eval(`!!document.querySelector("[aria-label='Space icon']")`)); });
+  };
   await open();
   await sleep(400);
   picture("emoji");
@@ -34,7 +39,7 @@ test("icon_test", async () => {
   await ui.send("Input.insertText", { text: "bicycle" });
   await sleep(300);
   await ui.key("Enter", 13);
-  await shut();
+  await until("Return picks the first and closes it", async () => !(await ui.eval(`!!document.querySelector("[aria-label='Space icon']")`)));
   await until("a symbol is drawn", () => ui.eval(`!!document.querySelector("h1 .emoji svg path") && !!document.querySelector("footer .space svg path")`));
   await until("and kept by the Mac's name", () => saved().symbol === "bicycle" && !saved().emoji);
   picture("symbol");
@@ -49,15 +54,20 @@ test("icon_test", async () => {
     data.items.add(new File(['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="#111"/></svg>'], "dot.svg", { type: "image/svg+xml" }));
     document.querySelector("[aria-label='Space icon'] .drop").dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: data }));
   })()`);
-  await shut();
+  await until("a picture closes it", async () => !(await ui.eval(`!!document.querySelector("[aria-label='Space icon']")`)));
   await until("the picture is there, tinted", () => ui.eval(`!!document.querySelector("h1 .emoji i.tinted")`));
   await until("and kept", () => saved().iconImage?.startsWith("iVBORw0KGgo") && saved().iconImageTinted === true && !saved().symbol);
   await open();
   await sleep(300);
   picture("image-chosen");
-  await until("tinting is a switch", () => ui.eval(`(() => { const c = document.querySelector("[aria-label='Space icon'] input[type=checkbox]"); if (c?.checked) c.click(); return !!c && !document.querySelector("h1 .emoji i.tinted") && !!document.querySelector("h1 .emoji i"); })()`));
-  await ui.key("Escape", 27);
-  await shut();
+  await until("nothing to switch there", () => ui.eval(`!document.querySelector("[aria-label='Space icon'] input[type=checkbox]") && !!document.querySelector("h1 .emoji i.tinted")`));
+  // One of several colours keeps them while its space is open.
+  await ui.eval(`(() => {
+    const data = new DataTransfer();
+    data.items.add(new File(['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M0 0h5v10H0z" fill="#d80027"/><path d="M5 0h5v10H5z" fill="#fff"/></svg>'], "flag.svg", { type: "image/svg+xml" }));
+    document.querySelector("[aria-label='Space icon'] .drop").dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: data }));
+  })()`);
+  await until("a flag keeps its colours while its space is open", () => ui.eval(`(() => { const at = document.querySelector("footer .space i"); return !!at && at.matches(".two:not(.shut)") && getComputedStyle(at).getPropertyValue("--shades").startsWith("url(") && !document.querySelector("h1 .emoji i.tinted"); })()`));
   await sleep(700);
   await quit();
 

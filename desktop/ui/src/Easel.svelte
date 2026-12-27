@@ -2,13 +2,13 @@
      told what the hand does; the scrolling, the zoom and the sizes of texts are worked out here. -->
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import { clipType, cursor, extent, hit, home, inside, laidOut, look, magnification, menuOf, picture, pictureText, pinched, textWidth, visibleText, webAddress, zoomLevel, type Point } from "./easels";
+  import { clipType, cursor, extent, hit, home, inside, laidOut, look, magnification, menuOf, pickerPlace, picture, pictureText, pinched, textWidth, visibleText, webAddress, zoomLevel, type Point } from "./easels";
   import captureLook from "./capture.json";
   import EaselItem from "./EaselItem.svelte";
   import type { Command, EaselEvent, EaselItem as Item, EaselState, Place } from "./host";
   import { t } from "./l10n";
   import type { MenuItem } from "./menus";
-  import { drag, endDrag } from "./TabRow.svelte";
+  import { drag, endDrag } from "./drag.svelte";
 
   let { easel, over = false, flat = false, send, open }: { easel: EaselState; /** In a Peek or a Little Window, with no space behind it. */ over?: boolean; /** Over a capture [EaselSheetView.editsImage]: as large as it, with no title, and its texts on a band. */ flat?: boolean; send: (c: Command) => void; open: (items: MenuItem[], x: number, y: number) => void } = $props();
   const board = $derived(easel.board);
@@ -20,6 +20,8 @@
   let ext: Place = { x: 0, y: 0, width: 0, height: 0 };
   let m = $state(1), wide = $state(800), left = $state(0), across = $state(800);
   let placed = false;
+  /** The canvas there is, which the colours of what is picked stay in. */
+  let bounds = $state.raw<Place>();
   function view(): Place {
     return box && placed ? { x: ext.x + box.scrollLeft / m, y: ext.y + box.scrollTop / m, width: box.clientWidth / m, height: box.clientHeight / m } : { x: 0, y: 0, width: (box?.clientWidth ?? 0) / m, height: (box?.clientHeight ?? 0) / m };
   }
@@ -31,13 +33,21 @@
     box!.scrollTop = (visible.y - ext.y) * m;
     seen();
   }
-  const seen = () => { const v = view(); [left, across] = [v.x, v.width]; };
+  const seen = () => { const v = view(); [left, across] = [v.x, v.width]; unseen(v); };
+  /** The live cards none of which is in the part shown take no pictures [EaselSheetView.isInView]. */
+  let away = "";
+  function unseen(v: Place) {
+    const meets = (f: Place) => f.x < v.x + v.width && v.x < f.x + f.width && f.y < v.y + v.height && v.y < f.y + f.height;
+    const now = board.items.filter((i) => i.kind === "capture" && i.live && !meets(i.frame)).map((i) => i.id).join(" ");
+    if (placed && now !== away) act("unseen", { text: (away = now) });
+  }
   function fit(shrink: boolean, visible = view(), always = false) {
     if (!box?.clientWidth || !box.clientHeight) return;
     wide = box.clientWidth;
     const to = flat ? { x: 0, y: 0, width: wide, height: box.clientHeight } : extent(home(wide), board.items.map((i) => i.frame), visible, shrink || !placed ? undefined : ext);
     if (!always && placed && to.x === ext.x && to.y === ext.y && to.width === ext.width && to.height === ext.height) return;
     [ext, placed] = [to, true];
+    bounds = to;
     lay(visible);
   }
   let settling: ReturnType<typeof setTimeout> | undefined;
@@ -54,7 +64,7 @@
     if (!document.activeElement || document.activeElement === document.body) box!.focus({ preventScroll: true });
     return () => { watch.disconnect(); clearTimeout(settling); cancelAnimationFrame(running); };
   });
-  $effect(() => { void board.items; untrack(() => { fit(false); later(); }); });
+  $effect(() => { void board.items; untrack(() => { fit(false); seen(); later(); }); });
 
   // View ▸ Zoom: half a level, round the middle of the view [zoomLevel]; a pinch or Ctrl and the wheel, round the pointer.
   function zoom(to: number, about: Point, at?: Point) {
@@ -144,6 +154,8 @@
   const leave = () => { hand = undefined; if (onLine) act("leave"); onLine = false; };
 
   const under = $derived(hand && hit(board.items, hand));
+  /** [Easel.hoveredShape] on a capture. */
+  const outlines = $derived(flat && !held && board.tool === "pointer" && under && ["rectangle", "ellipse", "arrow", "freehand"].includes(under.kind) && !board.picked.includes(under.id) ? under.id : undefined);
   const shape = $derived(hand && (held && !stroke && board.picked.length && board.tool === "pointer" && under ? "grabbing" : cursor(hand, board.items, board.tool, board.picked, board.resizes)));
 
   // Its keys, the shell's when it doesn't take them.
@@ -289,7 +301,7 @@
     <div class="canvas" bind:this={canvas}><div class="sheet" bind:this={sheet}>
       {#if !flat}<input class={["title", "text", board.titleStyle ?? "standard"]} style:left="{titleBox.x}px" style:top="{titleBox.y}px" style:width="{titleBox.width}px" style:height="{titleBox.height}px" style:font-size="{board.titleSize}px"
         placeholder={t("Untitled Easel")} aria-label={t("Title")} spellcheck="false" value={board.title} onpointerdown={(e) => e.stopPropagation()} onfocus={() => act("focus")} oninput={(e) => act("title", { text: e.currentTarget.value })} onblur={() => act("finish")} onkeydown={done} />{/if}
-      {#each board.items as item (item.id)}<EaselItem {item} {source} hovered={!held && under?.id === item.id} hidden={item.id === board.typing} band={flat} />{/each}
+      {#each board.items as item (item.id)}<EaselItem {item} {source} hovered={!held && under?.id === item.id} outlined={outlines === item.id} hidden={item.id === board.typing} band={flat} />{/each}
       {#if board.preview}<EaselItem item={board.preview} {source} />{/if}
       {#if typing}{#key typing.id}<textarea class={["text", typing.style ?? "standard", { none: !typing.text }]} style={square(typing.frame, 0)} style:font-size="{typing.size}px" style:color={typing.colour} placeholder={t(look.textPlaceholder)} aria-label={t("Text")} spellcheck="false" value={typing.text}
         {@attach atEnd} onpointerdown={(e) => e.stopPropagation()} oninput={(e) => type(typing!, e.currentTarget.value)} onblur={() => act("finish", { item: typing?.id })} onkeydown={done}></textarea>{/key}{/if}
@@ -318,12 +330,17 @@
         </div>
       {/if}
       {#if board.picker && !held}
-        {const at = $derived(board.picker.box)}
-        <div class="picker" role="group" aria-label={t("Color")} style:left="{at.x + at.width / 2 - look.pickerWidth / 2}px" style:top="{at.y - look.pickerGap - look.pickerArrow - look.pickerHeight}px" style:width="{look.pickerWidth}px" style:height="{look.pickerHeight}px">
+        {const at = $derived(pickerPlace(board.picker.box, bounds, board.picker.fills, flat && bounds ? { x: barInset, y: bounds.height - barInset - look.barHeight, width: captureLook.editor.bar, height: look.barHeight } : undefined))}
+        <div class={["picker", at.side]} role="group" aria-label={t("Color")} style:left="{at.frame.x}px" style:top="{at.frame.y + (at.side === "below" ? look.pickerArrow : 0)}px" style:width="{at.frame.width}px" style:height="{look.pickerHeight}px" style:--tone={look.pickerTone} style:--arrow="{at.arrow}px">
           {#each board.picker.rows as row, r (r)}{#each row as dot, i (dot.shade)}
             <button tabindex="-1" class={{ black: dot.shade === "black" }} aria-label={dot.name} title={dot.name} aria-pressed={!!dot.on} style:left="{dots(r, i, board.picker.rows[0]!.length)}px" style:top="{look.dotRows[r]! - look.dot / 2}px" style:background={dot.colour} onpointerdown={keep} onclick={() => act("shade", { text: dot.shade })}>
               {#if dot.on}<svg width="20" height="20" fill="none" stroke={dot.shade === "white" || dot.shade === "yellow" ? "#000" : "#fff"} stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.500 10.500 9 14l6-8" /></svg>{/if}</button>
           {/each}{/each}
+          {#if board.picker.fills}<i class="rule" style:left="{look.pickerWidth - 5}px"></i>
+            {#each [[t("Filled"), false], [t("Outline"), true]] as const as [name, open], r (name)}
+              <button tabindex="-1" class="fill" aria-label={name} title={name} aria-pressed={board.picker.outlined === open} style:left="{look.pickerWidth + look.fillAt}px" style:top="{look.dotRows[r]! - look.dot / 2}px" onpointerdown={keep} onclick={() => act("outline", { free: open })}>
+                <svg width="20" height="20" fill={open ? "none" : "#fff"} stroke="#fff" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="10" height="10" /></svg></button>
+            {/each}{/if}
         </div>
       {/if}
       <div class="measure text" bind:this={measure!} aria-hidden="true"></div>
@@ -381,11 +398,14 @@
   .pill button { flex: 1; font-size: 17px; line-height: 1; text-align: center; color: inherit; }
   .pill .letters { font: 15px "Times New Roman", "Liberation Serif", serif; color: var(--pillText); }
   .picker { border-radius: 8px; background: #000; }
-  .picker::after { content: ""; position: absolute; left: calc(50% - 6px); top: 100%; border: 6px solid transparent; border-top-color: #000; border-bottom: 0; }
+  .picker:not(.inside)::after { content: ""; position: absolute; left: calc(var(--arrow) - 6px); top: 100%; border: 6px solid transparent; border-top-color: #000; border-bottom: 0; }
+  .picker.below::after { top: auto; bottom: 100%; border-top: 0; border-bottom: 6px solid #000; }
   .picker button { position: absolute; width: 20px; height: 20px; border-radius: 50%; }
   .picker button::before { content: ""; position: absolute; inset: -3px; }
   .picker .black { box-shadow: inset 0 0 0 1px rgb(38 38 38); }
   .picker svg { display: block; }
+  .rule { position: absolute; top: 11px; bottom: 11px; width: 1px; background: var(--tone); }
+  .picker .fill[aria-pressed="true"] { background: var(--tone); box-shadow: 0 0 0 2px var(--tone); }
   .tools { position: absolute; border-radius: 12px; color: var(--glyph); background: var(--bar); }
   .tools i { position: absolute; top: 4px; bottom: 4px; width: 1px; background: var(--line); }
   .tools button { position: absolute; top: 4px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; color: inherit; }

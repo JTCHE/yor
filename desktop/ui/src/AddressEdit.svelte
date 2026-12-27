@@ -1,9 +1,11 @@
 <!-- The address edited where it is drawn (Settings ▸ Address bar, SidebarAddressEdit): all of it selected, Return goes there, Escape and a press elsewhere put it back. -->
 <script lang="ts">
+  import { untrack } from "svelte";
   import type { Command } from "./host";
   import { t } from "./l10n";
   let { id, url, ends, send }: { id: string; url: string; ends: () => void; send: (c: Command) => void } = $props();
-  const take = (node: HTMLInputElement): void => { node.value = url; node.focus(); node.select(); };
+  /** As it opens: the page may go on to another address while one is typed. */
+  const take = (node: HTMLInputElement): void => { node.value = untrack(() => url); node.focus(); node.select(); };
   function key(event: KeyboardEvent & { currentTarget: HTMLInputElement }) {
     if (event.isComposing || (event.key !== "Enter" && event.key !== "Escape")) return;
     event.preventDefault();

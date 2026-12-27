@@ -7,6 +7,7 @@
 
 #include "base/auto_reset.h"
 #include "base/base64.h"
+#include "base/command_line.h"
 #include "base/containers/fixed_flat_map.h"
 #include "base/functional/bind.h"
 #include "base/json/json_reader.h"
@@ -14,8 +15,10 @@
 #include "base/logging.h"
 #include "base/no_destructor.h"
 #include "base/process/kill.h"
+#include "base/strings/string_split.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/bind_post_task.h"
+#include "base/types/expected.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
@@ -45,6 +48,9 @@
 #include "chrome/browser/ui/views/frame/contents_web_view.h"
 #include "chrome/browser/ui/views/frame/multi_contents_view.h"
 #include "chrome/common/chrome_isolated_world_ids.h"
+#include "chrome/common/pref_names.h"
+#include "components/prefs/pref_service.h"
+#include "cra_desktop/picture_gesture.h"
 #include "cra_desktop/picture_in_picture.h"
 #include "components/input/native_web_keyboard_event.h"
 #include "content/public/browser/navigation_controller.h"
@@ -63,6 +69,7 @@
 #include "cra_desktop/default_browser.h"
 #include "cra_desktop/devtools.h"
 #include "cra_desktop/drag_file.h"
+#include "cra_desktop/drag_picture.h"
 #include "cra_desktop/easel_live.h"
 #include "cra_desktop/fetch.h"
 #include "cra_desktop/global_keys.h"
@@ -74,6 +81,7 @@
 #include "cra_desktop/media.h"
 #include "cra_desktop/now_playing.h"
 #include "cra_desktop/link_handlers.h"
+#include "cra_desktop/opened_link.h"
 #include "cra_desktop/page_asks.h"
 #include "cra_desktop/page_icons.h"
 #include "cra_desktop/page_orders.h"
@@ -88,6 +96,7 @@
 #include "cra_desktop/profile_extensions.h"
 #include "cra_desktop/save_file.h"
 #include "cra_desktop/site_data.h"
+#include "cra_desktop/tab_order.h"
 #include "cra_desktop/tab_sharing.h"
 #include "cra_desktop/system_watch.h"
 #include "cra_desktop/taskbar.h"
@@ -101,8 +110,6 @@
 #include "content/public/browser/render_widget_host_observer.h"
 #include "content/public/browser/ssl_status.h"
 #include "net/base/filename_util.h"
-#include "net/base/registry_controlled_domains/registry_controlled_domain.h"
-#include "third_party/blink/public/mojom/navigation/was_activated_option.mojom.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/common/input/web_keyboard_event.h"
 #include "third_party/blink/public/common/input/web_mouse_event.h"
@@ -113,10 +120,12 @@
 #include "ui/aura/window_targeter.h"
 #include "ui/aura/window_tree_host_platform.h"
 #include "ui/compositor/layer.h"
+#include "ui/compositor/compositor.h"
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
 #include "ui/base/clipboard/clipboard.h"
 #include "ui/base/clipboard/scoped_clipboard_writer.h"
+#include "ui/base/ui_base_switches.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/animation/tween.h"
@@ -129,6 +138,9 @@
 #include "ui/events/event_observer.h"
 #include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/gfx/geometry/transform.h"
+#include "ui/gfx/geometry/vector2d.h"
+#include "ui/gfx/image/image_skia.h"
+#include "ui/gfx/image/image_skia_operations.h"
 #include "ui/views/event_monitor.h"
 #include "ui/views/focus/focus_manager.h"
 #include "ui/views/view_utils.h"
@@ -141,6 +153,7 @@
 
 #if BUILDFLAG(IS_LINUX)
 #include "chrome/browser/shell_integration_linux.h"
+#include "cra_desktop/system_buttons.h"
 #include "ui/ozone/public/ozone_platform.h"
 #include "ui/platform_window/platform_window.h"
 #endif
@@ -354,14 +367,6 @@ gfx::Transform Standing(const gfx::Vector2dF& scale, const gfx::PointF& centre, 
   return transform;
 }
 
-// NavigationRequest's ShouldPropagateUserActivation: a click carries over to the same host or the same site.
-bool ClickCarriesOver(const url::Origin& from, const GURL& to) {
-  using net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES;
-  return (from.scheme() == "http" || from.scheme() == "https") && to.SchemeIsHTTPOrHTTPS() &&
-         (from.host() == to.host() ||
-          net::registry_controlled_domains::SameDomainOrHost(to, from, INCLUDE_PRIVATE_REGISTRIES));
-}
-
 // A side's window is being made, and Chrome asks what kind it is.
 bool g_making_side = false;
 
@@ -371,6 +376,9 @@ std::string FolderOf(Profile* profile) {
 std::string FolderOf(content::WebContents* contents) {
   return FolderOf(Profile::FromBrowserContext(contents->GetBrowserContext()));
 }
+
+// The window whose interface draws what is dragged.
+const void* g_carrier = nullptr;
 
 std::string Json(const base::DictValue& value) {
   return base::WriteJson(value).value_or("{}");
@@ -546,6 +554,11 @@ class CraView::Page : public content::WebContentsObserver {
     if (!id.empty()) {
       ShellLibrary::Get().Send("", Json(base::DictValue().Set("do", "pageGone").Set("id", std::exchange(id, ""))));
     }
+  }
+  void DidOpenRequestedURL(content::WebContents* made, content::RenderFrameHost* source, const GURL& url, const content::Referrer& referrer,
+                           WindowOpenDisposition disposition, ui::PageTransition transition, bool started_from_context_menu,
+                           bool renderer_initiated) override {
+    NoteMadeForLink(url, source, referrer);
   }
   void BeforeUnloadFired(bool proceed) override {
     if (!std::exchange(asks, false)) {
@@ -887,6 +900,7 @@ CraView::~CraView() {
     model_->RemoveObserver(this);
   }
   std::erase(CraWindows(), this);
+  Carry(false);
   if (!browser_shutdown::IsTryingToQuit()) {
     ShellLibrary::Get().WindowClosed(window_);
   }
@@ -1037,6 +1051,27 @@ TabStripModel* CraView::StripOf(content::WebContents* contents) {
     }
   }
   return nullptr;
+}
+
+// static
+void CraView::OrderPages(const std::map<std::string, int>& ranks) {
+  for (CraView* view : CraWindows()) {
+    if (view->closing_ || !view->model_) {
+      continue;
+    }
+    base::AutoReset<bool> showing(&view->showing_, true);
+    const auto rank = [&](content::WebContents* contents) -> std::optional<int> {
+      Page* page = view->PageFor(contents);
+      const auto found = page ? ranks.find(page->id) : ranks.end();
+      return found == ranks.end() ? std::nullopt : std::optional(found->second);
+    };
+    OrderTabs(*view->model_, view->blank_, rank);
+    for (const auto& [folder, side] : view->sides_) {
+      if (side->model && !side->browser->IsDeleteScheduled()) {
+        OrderTabs(*side->model, side->blank, rank);
+      }
+    }
+  }
 }
 
 bool CraView::IsBlank(content::WebContents* contents) const {
@@ -1214,11 +1249,31 @@ void CraView::OnShellOrder(const std::string& window, const std::string& json) {
         RunGlobalKey(*run) || RunSystemWatch(*run) || RunTaskbar(*run) || RunPerfWatch(*run)) {
       return;
     }
+    if (*run->FindString("do") == "pictureTucks") {
+      SetPictureTucks(run->FindInt("n") == 1);
+      return;
+    }
+    if (*run->FindString("do") == "orderPages") {
+      std::map<std::string, int> ranks;
+      const std::string* ids = run->FindString("text");
+      for (const std::string& id : base::SplitString(ids ? *ids : "", "\n", base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY)) {
+        ranks.emplace(id, static_cast<int>(ranks.size()));
+      }
+      // Chromium stops at a strip changed in the middle of another change to it.
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce(&CraView::OrderPages, std::move(ranks)));
+      return;
+    }
     if (*run->FindString("do") == "smallWindowNames") {
       g_small_windows_named = true;
       return;
     }
-    if (*run->FindString("do") == "quit") {
+    const bool restarts = *run->FindString("do") == "restart";
+    if (restarts || *run->FindString("do") == "quit") {
+      if (restarts) {
+        // Chrome opens itself again once it has ended (browser_shutdown.cc), in the language Cra has then.
+        g_browser_process->local_state()->SetBoolean(prefs::kRestartLastSessionOnShutdown, true);
+        base::CommandLine::ForCurrentProcess()->RemoveSwitch(switches::kLang);
+      }
       // Cra has asked, also about downloads: Chrome would ask again.
       base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce([] {
         DownloadCoreService::CancelAllDownloads(DownloadCoreService::CancelDownloadsTrigger::kShutdown);
@@ -1407,6 +1462,13 @@ void CraView::SetInterface(Interface interface) {
     }
     interface_.Run("onState", ShellLibrary::Get().state(window_));
     told_window_.clear();
+#if BUILDFLAG(IS_LINUX)
+    system_buttons_ = SystemButtons::Get().Follow(base::BindRepeating([](CraView* self, const std::string& json) {
+      if (self->interface_ && !self->closing_) {
+        self->interface_.Run("onButtons", json);
+      }
+    }, base::Unretained(this)));
+#endif
     TellWindow();
     if (growth_) {
       growth_->Start();
@@ -1419,11 +1481,17 @@ void CraView::TellWindow() {
   if (!interface_ || !buttons_ || !GetWidget() || closing_) {
     return;
   }
+#if BUILDFLAG(IS_LINUX)
+  if (const ui::Compositor* compositor = GetWidget()->GetCompositor()) {
+    SystemButtons::Get().Draw(compositor->device_scale_factor());
+  }
+#endif
   std::string json = Json(base::DictValue()
                               .Set("active", active_)
                               .Set("maximized", GetWidget()->IsMaximized())
                               .Set("behind", glass_ ? glass_->Behind() : "opaque")
                               .Set("blurs", PageBlurs::Can())
+                              .Set("carries", CanHideDragPicture())
                               .Set("hovered", buttons_->Hovered())
                               .Set("pressed", buttons_->Pressed()));
   if (json != told_window_) {
@@ -1472,6 +1540,13 @@ void CraView::OnInterfaceMessage(const std::string& json) {
     SetOverlay(command->FindBool("on").value_or(false));
   } else if (*verb == "notice") {
     SetNotice(ReadRects(*command, "at"));
+  } else if (*verb == "carry") {
+    Carry(command->FindBool("on").value_or(false));
+  } else if (*verb == "dragFrom") {
+    // The card a file about to be dragged is on, which goes along with the pointer.
+    const std::vector<gfx::Rect> at = ReadRects(*command, "at");
+    drag_from_ = at.empty() ? gfx::Rect() : at.front();
+    drag_from_corner_ = command->FindInt("corner").value_or(0);
   } else if (*verb == "drag") {
     drags_ = ReadRects(*command, "at");
     controls_ = ReadRects(*command, "but");
@@ -1492,7 +1567,13 @@ void CraView::OnInterfaceMessage(const std::string& json) {
     Stack();
     Relayout();
   } else if (*verb == "windowButtons") {
-    buttons_->Place(ReadRects(*command, "at"));
+    std::vector<std::string> names;
+    if (const base::ListValue* list = command->FindList("names")) {
+      for (const base::Value& name : *list) {
+        names.push_back(name.is_string() ? name.GetString() : "");
+      }
+    }
+    buttons_->Place(ReadRects(*command, "at"), names);
   } else if (*verb == "dropFiles") {
     // Files let go on the sidebar: the shell makes a tab of the first it can show, as the Mac's.
     const std::string* id = command->FindString("id");
@@ -1530,6 +1611,63 @@ void CraView::OnInterfaceMessage(const std::string& json) {
     chrome::ExecuteCommand(verb->ends_with("Window") ? browser_.get() : ShownBrowser(), chrome_command->second);
   } else if (!Send(json)) {
     LOG(WARNING) << "Cra: the shell refused " << *verb;
+  }
+}
+
+void CraView::TellDrag(const std::string& what) {
+  if (interface_) {
+    interface_.Run("onDrag", what);
+  }
+}
+
+void CraView::Carry(bool on) {
+  if (!CanHideDragPicture()) {
+    return;
+  }
+  if (on) {
+    g_carrier = this;
+    if (!ShowDragPicture(false)) {
+      // Else there would be two.
+      TellDrag(R"({"stays":true})");
+    }
+  } else if (g_carrier == this) {
+    // Another window of Yor's may be next, and says so in a moment.
+    g_carrier = nullptr;
+    const auto back = [] {
+      if (!g_carrier) {
+        ShowDragPicture(true);
+      }
+    };
+    base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(FROM_HERE, base::BindOnce(back), base::Milliseconds(30));
+  }
+}
+
+void CraView::DragFileFrom(const base::FilePath& file) {
+  content::WebContents* interface = web_contents();
+  content::RenderWidgetHostView* view = interface ? interface->GetRenderWidgetHostView() : nullptr;
+  if (!view) {
+    return;
+  }
+  const gfx::Rect from = std::exchange(drag_from_, gfx::Rect());
+  const gfx::Vector2d offset = display::Screen::Get()->GetCursorScreenPoint() - from.origin() - interface->GetContainerBounds().OffsetFromOrigin();
+  const auto drag = [](base::WeakPtr<content::WebContents> interface, const base::FilePath& file, const gfx::Vector2d& offset, int corner, float scale,
+                       const content::CopyFromSurfaceResult& result) {
+    // Let go meanwhile, there is no drag.
+    if (!interface || !aura::Env::GetInstance()->IsMouseButtonDown()) {
+      return;
+    }
+    gfx::ImageSkia picture;
+    if (result.has_value() && !result->bitmap.drawsNothing()) {
+      picture = gfx::ImageSkiaOperations::CreateImageWithRoundRectClip(corner, gfx::ImageSkia::CreateFromBitmap(result->bitmap, scale));
+    }
+    DragFile(interface->GetNativeView(), file, picture, offset);
+  };
+  auto then = base::BindPostTaskToCurrentDefault(base::BindOnce(drag, interface->GetWeakPtr(), file, offset, drag_from_corner_, view->GetDeviceScaleFactor()));
+  if (from.IsEmpty()) {
+    // Not inside the shell's answer: the drag runs until the file is let go.
+    std::move(then).Run(base::unexpected(content::CopyFromSurfaceError::kUnknown));
+  } else {
+    view->CopyFromSurface(from, gfx::Size(), base::Milliseconds(200), std::move(then));
   }
 }
 
@@ -1764,17 +1902,7 @@ void CraView::RunOrder(const std::string& json) {
       SaveFile(model_->profile(), GetWidget()->GetNativeWindow(), *name, std::move(bytes), how & 1);
     }
   } else if (*verb == "dragFile" && text) {
-    if (content::WebContents* interface = web_contents()) {
-      // Not inside the shell's answer: the drag runs until the file is let go.
-      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-          FROM_HERE, base::BindOnce(
-                         [](base::WeakPtr<content::WebContents> interface, const base::FilePath& file) {
-                           if (interface) {
-                             DragFile(interface->GetNativeView(), file);
-                           }
-                         },
-                         interface->GetWeakPtr(), PathFromShell(*text)));
-    }
+    DragFileFrom(PathFromShell(*text));
   } else if (*verb == "pickFile") {
     PickFile(model_->profile(), GetWidget()->GetNativeWindow(),
              base::BindOnce(
@@ -1922,6 +2050,9 @@ views::View* CraView::PopupAnchor(bool* from_right) {
   const gfx::Rect pressed = std::exchange(pressed_, gfx::Rect());
   const gfx::Rect button = clicked && !pressed.IsEmpty() ? pressed : sites_;
   *from_right = (clicked || extension_look_.popover) && !button.IsEmpty();
+  // With no icon to point at it opens as with the setting off (ExtensionPopupStyle.shown, #2434).
+  popup_look_ = extension_look_;
+  popup_look_.popover = popup_look_.popover && *from_right;
   popup_anchor_->SetBoundsRect(*from_right ? button : gfx::Rect(40, 9, 1, 1));
   return popup_anchor_;
 }
@@ -2022,7 +2153,6 @@ bool CraView::OpensPeek(content::WebContents* source, const GURL& url, const std
     if (!page || page->id.empty() || view->closing_) {
       continue;
     }
-    view->peek_click_ = ClickCarriesOver(source->GetPrimaryMainFrame()->GetLastCommittedOrigin(), url) ? url : GURL();
     base::DictValue told;
     told.Set("do", "linkOpens");
     told.Set("id", page->id);
@@ -2038,9 +2168,9 @@ bool CraView::OpensPeek(content::WebContents* source, const GURL& url, const std
       }
       return true;
     }
-    view->peek_click_ = GURL();
-    return false;
+    break;
   }
+  DropLink();
   return false;
 }
 
@@ -2671,7 +2801,7 @@ void CraView::CloseGone() {
   }
 }
 
-content::WebContents* CraView::AddPage(TabStripModel& model, const std::string& url, bool show, bool clicked, const std::pair<std::string, int>* state) {
+content::WebContents* CraView::AddPage(TabStripModel& model, const std::string& url, bool show, const std::pair<std::string, int>* state) {
   content::WebContents::CreateParams params(model.profile());
   params.initially_hidden = !show;
   std::unique_ptr<content::WebContents> contents = content::WebContents::Create(params);
@@ -2682,10 +2812,7 @@ content::WebContents* CraView::AddPage(TabStripModel& model, const std::string& 
     return added;
   }
   content::NavigationController::LoadURLParams load{GURL(url)};
-  if (clicked) {
-    load.has_user_gesture = true;
-    load.was_activated = blink::mojom::WasActivatedOption::kYes;
-  }
+  TakeLink(added, load);
   if (!url.empty()) {
     added->GetController().LoadURLWithParams(load);
   }
@@ -2713,12 +2840,8 @@ content::WebContents* CraView::AddTab(const Tabs& tabs, const std::string& id, b
     PageFor(contents)->TellAll();
     return contents;
   }
-  const bool clicked = id == tabs.peek && peek_click_ == GURL(tabs.urls.at(id)) && !peek_click_.is_empty();
-  if (id == tabs.peek) {
-    peek_click_ = GURL();
-  }
   const auto state = peek_states_.extract(id);
-  content::WebContents* contents = AddPage(strip, empty ? "" : tabs.urls.at(id), /*show=*/false, clicked, state.empty() ? nullptr : &state.mapped());
+  content::WebContents* contents = AddPage(strip, empty ? "" : tabs.urls.at(id), /*show=*/false, state.empty() ? nullptr : &state.mapped());
   PageFor(contents)->id = id;
   // Its load began before it had its id, which nobody was told: the loading bar would miss it. After this state is done with.
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce([](base::WeakPtr<CraView> self, const std::string& id) {

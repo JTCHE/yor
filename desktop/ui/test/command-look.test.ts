@@ -33,7 +33,7 @@ describe("the command bar's look [CommandBarView]", () => {
     w.retell((s) => ({ ...s, bar: bar({ rows: [row("t", { kind: "tab", trailing: "Nuit", space: { emoji: "🌙" }, arrow: true }), row("d", { kind: "command", symbol: "trash" })] }) }));
     expect(rows()[0]!.querySelector(".end")!.textContent!.replace(/\s/g, "")).toBe("🌙Nuit");
     expect(rows()[1]!.querySelector(".tile")!.classList.contains("command")).toBe(true);
-    expect(css("CommandBar.svelte", ".selected .white, .selected .go, .selected .framed:not(.command)")).toContain("#fff");
+    expect(css("CommandBar.svelte", ".selected .tile:not(.command):has(> :global(:is(img, i))), .selected .go, .selected .framed:not(.command)")).toContain("#fff");
   });
   it("offers Space beside Tab where it takes the hint, in the Mac's caps", () => {
     w.retell((s) => ({ ...s, bar: bar({ hint: "Search YouTube", hintTab: "Tab", hintSpace: "Space" }) }));

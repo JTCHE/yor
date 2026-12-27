@@ -6,7 +6,8 @@ import Foundation
 /// - `CRA_PSEUDO_L10N=1` runs the pseudo-language (scenario `l10n-pseudo`).
 /// - `CRA_L10N_LANGUAGE` (one run) or the `CraPreviewLanguage` default shows a language that isn't shipped yet, for
 ///   its translator.
-/// - Otherwise the first of the device's languages that ships on `platform` ("mac" or "ios"), else English.
+/// - Then the language chosen in the Mac's Settings ▸ General ▸ Language (`chosen`, #2539).
+/// - Otherwise the device's first language if it ships on `platform` ("mac" or "ios"), else English.
 ///   Windows and Linux ship languages of their own, `shipped-desktop.txt`'s.
 public enum L10nLaunch {
     public static let desktopList = "shipped-desktop.txt"
@@ -18,13 +19,30 @@ public enum L10nLaunch {
         return names.filter { $0.hasSuffix(".lproj") }.map { String($0.dropLast(6)) }.filter { $0 != "en" }.sorted()
     }
 
-    public static func catalog(folder: URL, platform: String, preferred: [String], environment: [String: String],
-                               previewDefault: String?, list: String = "shipped.txt") -> L10nCatalog {
-        let shipped = (try? String(contentsOf: folder.appendingPathComponent(list), encoding: .utf8))
+    /// The languages `folder`'s `list` has for `platform`.
+    public static func shipped(in folder: URL, platform: String, list: String = "shipped.txt") -> [String] {
+        (try? String(contentsOf: folder.appendingPathComponent(list), encoding: .utf8))
             .map { L10nLanguage.shipped(fromList: $0, platform: platform) } ?? []
-        let language = L10nLanguage.startup(preferred: preferred, shipped: shipped,
-                                            preview: environment["CRA_L10N_LANGUAGE"] ?? previewDefault,
-                                            pseudo: environment["CRA_PSEUDO_L10N"] == "1", available: available(in: folder))
-        return L10nCatalog.load(language: language, from: folder)
+    }
+
+    /// The language chosen in Settings, read from settings.json's bytes: Cra's text is installed before the file is
+    /// decoded. Nil for "Same as Mac", and for a file that doesn't read.
+    public static func chosen(settings: Data?) -> String? {
+        struct Choice: Decodable { var language: String? }
+        return settings.flatMap { try? JSONDecoder().decode(Choice.self, from: $0) }?.language
+    }
+
+    /// The language an app starts in.
+    public static func language(folder: URL, platform: String, preferred: [String], environment: [String: String],
+                                previewDefault: String?, chosen: String? = nil, list: String = "shipped.txt") -> String {
+        L10nLanguage.startup(preferred: preferred, shipped: shipped(in: folder, platform: platform, list: list),
+                             preview: environment["CRA_L10N_LANGUAGE"] ?? previewDefault,
+                             pseudo: environment["CRA_PSEUDO_L10N"] == "1", available: available(in: folder), chosen: chosen)
+    }
+
+    public static func catalog(folder: URL, platform: String, preferred: [String], environment: [String: String],
+                               previewDefault: String?, chosen: String? = nil, list: String = "shipped.txt") -> L10nCatalog {
+        L10nCatalog.load(language: language(folder: folder, platform: platform, preferred: preferred, environment: environment,
+                                            previewDefault: previewDefault, chosen: chosen, list: list), from: folder)
     }
 }

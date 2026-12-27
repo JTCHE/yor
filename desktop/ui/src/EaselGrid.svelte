@@ -1,5 +1,6 @@
 <!-- Library ▸ Easels (LibraryEaselGrid.swift; its measures): Media's tiles, each with a light card and the easel drawn small on it. -->
 <script lang="ts">
+  import ScrollEdge from "./ScrollEdge.svelte";
   import EaselItem from "./EaselItem.svelte";
   import { look, picture, small } from "./easels";
   import type { Command, EaselTiles } from "./host";
@@ -7,7 +8,7 @@
   import { look as media, overhang, tileSide } from "./media";
   import type { MenuItem } from "./menus";
 
-  let { easels, send, open }: { easels: EaselTiles; send: (c: Command) => void; open: (items: MenuItem[], x: number, y: number) => void } = $props();
+  let { easels, dark, send, open }: { easels: EaselTiles; dark: boolean; send: (c: Command) => void; open: (items: MenuItem[], x: number, y: number) => void } = $props();
   type Tile = EaselTiles["tiles"][number];
   const G = media.grid;
   let width = $state(304);
@@ -23,9 +24,10 @@
     event.preventDefault();
     open([{ title: t("Share Easel…"), run: act("easelShare", tile.id) }, "line", { title: t("Delete"), run: act("easelDelete", tile.id) }], event.clientX, event.clientY);
   }
+  let list = $state<HTMLElement>();
 </script>
 
-<div class="scroll" bind:clientWidth={width} style:margin-top="{15 - room}px" style:margin-left="-{G.viewportOffset}px">
+<div class="scroll" bind:this={list} bind:clientWidth={width} style:margin-top="{15 - room}px" style:margin-left="-{G.viewportOffset}px">
   <div class="grid" style:padding="{room}px {G.inset}px {G.bottomPadding}px" style:grid-template-columns="{side}px {side}px" style:column-gap="{G.gap}px" style:row-gap="{G.rowGap}px"
     style:--grow={look.tileScale} style:--time="{look.tileSeconds}s" style:--rest={look.tileRest} style:--lit={look.tileHover}>
     {#each easels.tiles as tile (tile.id)}
@@ -42,6 +44,7 @@
     {/each}
   </div>
 </div>
+<ScrollEdge {list} {dark} told={easels} />
 
 <style>
   .scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; }

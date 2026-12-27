@@ -21,7 +21,7 @@ export interface Library {
   settle(to: 0 | 1, speed: number): void;
   press(): void;
 }
-interface Deps { spaces(): { id: string }[]; focused(): number; width(): number; off(): boolean; offersNew(): boolean; focus(id: string): void; library: Library; newSpace(): void }
+interface Deps { spaces(): { id: string }[]; focused(): number; width(): number; off(): boolean; offersNew(): boolean; focus(id: string): void; library: Library; newSpace(): void; /** The Create a Space page is up: a swipe back takes it out [SpaceCreationSwipe]. */ creating(): boolean; cancel(): void }
 
 const quiet = 100;
 
@@ -36,6 +36,8 @@ export class Pager {
   pull = $state(0);
   shown = $state(0);
   tracking = $state(false);
+  /** How far out that page is, 0 in its place and 1 gone. */
+  out = $state(0);
   leaves = $state(false);
 
   private axis: "undecided" | "vertical" | "horizontal" | "tail" = "vertical";
@@ -135,6 +137,7 @@ export class Pager {
     this.leaves = false;
     this.samples = [];
     this.spent = false;
+    if (this.deps.creating()) { this.travel = this.out * this.deps.width(); return; }
     this.travel = travelTo(this.at, this.deps.width());
     const { library } = this.deps, reveal = library.reveal();
     this.toward = library.toward();
@@ -147,6 +150,7 @@ export class Pager {
     const { deps } = this, width = deps.width();
     this.travel += dx;
     this.samples = [...this.samples, { time, dx }].filter((s) => time - s.time <= 0.08);
+    if (deps.creating()) { this.out = Math.min(Math.max(this.travel / Math.max(1, width), 0), 1); return; }
     if (this.spent || this.tracksLibrary()) return this.pulled(0);
     const spaces = deps.spaces(), index = deps.focused(), { at, pull } = strip(this.travel, width, index, spaces.length, deps.offersNew());
     const beside = at ? spaces[index + Math.sign(at)] : undefined;
@@ -189,6 +193,11 @@ export class Pager {
     this.axis = "tail";
     this.tracking = false;
     const { deps, samples } = this, width = deps.width();
+    if (deps.creating()) {
+      const over = samples.length ? samples.at(-1)!.time - samples[0]!.time : 0, v = over > 0.004 ? samples.reduce((s, x) => s + x.dx, 0) / over / Math.max(1, width) : 0;
+      if (Math.abs(v) > 0.8 ? v > 0 && this.out > 0 : this.out > 0.5) deps.cancel(); else this.out = 0;
+      return;
+    }
     if (this.spent) { this.spent = false; this.library = undefined; return; }
     if (this.library !== undefined && deps.library.reveal()) {
       const v = librarySpeed(samples);

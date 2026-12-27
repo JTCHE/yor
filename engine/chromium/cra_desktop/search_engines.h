@@ -32,6 +32,7 @@ class SearchEngines : public TemplateURLServiceObserver, public ProfileObserver 
   void Tell();
   // Makes the engine `told` (as Tell writes one) the default, added or changed first when the list doesn't have it as it is.
   void Pick(const base::DictValue& told);
+  void Seed(const base::ListValue& steps);
   // Turns off the extension `id`, which sets the default.
   void TurnOff(const std::string& id);
 

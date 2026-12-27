@@ -10,8 +10,8 @@
   import type { MenuItem } from "./menus";
   import { appMenu, barMenu, extensionMenu, paneMenu, reloadMenu } from "./menus";
   import { swap } from "./motion";
-  import { pressPin } from "./pins";
-  import { histories } from "./pages.svelte";
+  import { pinDrag, pressPin } from "./pins";
+  import { copies, histories } from "./pages.svelte";
   import Popups from "./Popups.svelte";
   import { layBar } from "./toolbar";
 
@@ -76,12 +76,20 @@
     event.preventDefault();
     open(extensionMenu(tile), event.clientX, event.clientY);
   }
+  /** Not while the page loads, nor on a Peek's bar, whose page is no tab. */
+  function twice(i: BarItem, event: MouseEvent) {
+    const copy = i.kind === "reload" && !stops && shell ? copies(event, pane.id) : undefined;
+    if (copy) send(copy);
+    return !!copy;
+  }
+  /** A pinned extension takes another's place. */
+  const moved = pinDrag((c) => send(c));
   function press(i: BarItem, event: MouseEvent) {
     const at = (event.currentTarget as HTMLElement).getBoundingClientRect();
     if (i.kind === "options") open(paneMenu(pane), at.x, at.bottom + 4);
     else if (i.kind === "back") act("goBack");
     else if (i.kind === "forward") act("goForward");
-    else if (i.kind === "reload") act(stops ? "stop" : "reload");
+    else if (i.kind === "reload") { if (!twice(i, event)) act(stops ? "stop" : "reload"); }
     else if (i.kind === "extension") pressPin(event.currentTarget as Element, { do: "paneAct", id: pane.id, title: `extension:${i.id}` }, send);
     else if (i.kind === "addSplit") act("addSplitView");
     else act(i.kind);
@@ -92,7 +100,7 @@
   style:background-color={bar.fill} style:--barInk={bar.ink} style:--barDim={bar.dim} style:--barHover={bar.hover} style:--urlHover={bar.addressHover ?? bar.hover} style:--rule={bar.rule}>
   <div class="group left" style:left={lead ? `${lead + 2.5}px` : undefined}>
     {#each left as item (item.kind)}
-      <button class="nav" data-control {@attach item.kind === "back" || item.kind === "forward" ? histories(item.kind === "forward", pane.id) : undefined} disabled={!item.enabled} aria-label={name(item)} title={says(item)} onclick={(e) => press(item, e)} oncontextmenu={(e) => more(item, e)}>
+      <button class="nav" data-control {@attach item.kind === "back" || item.kind === "forward" ? histories(item.kind === "forward", pane.id) : undefined} disabled={!item.enabled} aria-label={name(item)} title={says(item)} onclick={(e) => press(item, e)} onauxclick={(e) => twice(item, e)} oncontextmenu={(e) => more(item, e)}>
         {#if item.kind === "reload"}
           {#key stops}<span class="glyph" in:swap out:swap><BarGlyph name={stops ? "close" : "reload"} {size} /></span>{/key}
         {:else}<BarGlyph name={drawn[item.kind]!} size={item.kind === "toggleSidebar" ? 14 : pane.empty ? 15.5 : size} />{/if}
@@ -112,10 +120,10 @@
   {#if room}<div class="room" data-drag style:width="{room}px" style:right="{past}px">
     <button data-control aria-label={t("Cra menu")} title={t("Cra menu")} onclick={(e) => { const b = e.currentTarget.getBoundingClientRect(); open(appMenu(shell!), b.right, b.bottom + 4, true); }}><Icon name="more" size={15} line={1.3} /></button>
   </div>{/if}
-  <div class="group right" style:right={room ? `${room + past}px` : undefined}>
+  <div class="group right" data-pins style:right={room ? `${room + past}px` : undefined}>
     <Popups id={pane.id} {open} />
     {#each right as item (item.kind + (item.id ?? ""))}
-      <button class={[item.kind]} data-control data-bar-sites={(item.kind === "sites" && pane.focused) || undefined} data-translate={item.kind === "translate" ? pane.id : undefined} aria-label={name(item)} title={says(item)} onclick={(e) => press(item, e)} oncontextmenu={(e) => its(item, e)}>
+      <button class={[item.kind]} data-control data-pin={item.kind === "extension" ? item.id : undefined} {@attach item.kind === "extension" ? moved : undefined} data-bar-sites={(item.kind === "sites" && pane.focused) || undefined} data-translate={item.kind === "translate" ? pane.id : undefined} aria-label={name(item)} title={says(item)} onclick={(e) => press(item, e)} oncontextmenu={(e) => its(item, e)}>
         {#if item.kind === "extension" && icons[item.id!]?.icon}<ExtensionIcon id={item.id!} icon={icons[item.id!]!.icon!} />
         {:else if drawn[item.kind]}<BarGlyph name={drawn[item.kind]!} />
         {:else}<Icon name={glyphs[item.kind]!} size={item.kind === "translate" ? 18 : 17} line={1.3} filled={item.on} />{/if}
@@ -132,7 +140,7 @@
   .empty .left { left: 1px; }
   .right { right: 5px; }
   .room { position: absolute; top: 0; right: 0; height: 100%; }
-  .room button { position: absolute; top: 3px; right: 140px; display: grid; place-items: center; width: 32px; height: 26px; border-radius: 7px; transition: background 0.15s; }
+  .room button { position: absolute; top: 3px; right: calc(var(--captionWidths) + 2px); display: grid; place-items: center; width: 32px; height: 26px; border-radius: 7px; transition: background 0.15s; }
   .group button { position: relative; display: grid; place-items: center; flex: none; width: 32px; height: 26px; border-radius: 7px; transition: background 0.15s; }
   .group .nav { width: 37px; }
   .group button:not(:disabled):hover, .room button:hover, .copy:hover { background: var(--barHover); }

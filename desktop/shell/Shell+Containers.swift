@@ -150,11 +150,12 @@ extension Shared {
             tellEngine("switchExtension", text: id, n: on ? 1 : 0, profile: folder)
         }
         for id in plan.install where extensionsAsked.insert("\(folder)/\(id)").inserted {
-            tellEngine(wanted.folders[id] == nil ? "addExtension" : "loadExtension", text: wanted.folders[id] ?? id, title: awaits { [weak self] wrong in
+            let came = { [weak self] (wrong: String) in
                 guard let self else { return }
                 if !wrong.isEmpty { extensionRefusals.refuse(folder: id, inProfile: folder) }
                 listExtensions(ofContainer: folder)
-            }, profile: folder)
+            }
+            if let place = wanted.folders[id] { tellEngine("loadExtension", text: place, title: awaits(came), profile: folder) } else { add(id, to: folder, came) }
         }
         var next = containerRecord
         next.settle(container: folder, wanted: wanted.has, containerHas: Set(holds.map(\.id)).subtracting(plan.uninstall))

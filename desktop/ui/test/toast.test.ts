@@ -1,3 +1,4 @@
+import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
 import { core, css, mac, number } from "./mac";
 import { pop, shrink } from "../src/motion";
@@ -33,9 +34,38 @@ describe("a message over the page [ShinyToast]", () => {
     w.retell((s) => ({ ...s, toast: { n: 1, text: "Paused 1 Tab", tab: "x", show: true } }));
     const pill = out().querySelector<HTMLElement>(".pill")!;
     for (const [event, on] of [["pointerenter", true], ["pointerleave", false]] as const) {
-      pill.dispatchEvent(new PointerEvent(event));
+      pill.dispatchEvent(new PointerEvent(event)); flushSync();
       expect(w.last("toastHeld")).toEqual({ do: "toastHeld", on });
     }
+  });
+  it("Copied Current URL has Arc's Share button, whose menu hangs from it and holds the toast [ShinyToast.Action.share]", () => {
+    const at = (name: string) => [...new RegExp(`${name} = CGSize\\(width: (\\d+), height: (\\d+)`).exec(toast)!].slice(1);
+    expect(css("Toast.svelte", ".glyph")).toBe(`height: ${number(toast, "glyphHeight")}px; padding: 0 ${number(toast, "glyphPadding")}px;`);
+    expect(css("Toast.svelte", ".share")).toContain(`width: ${at("glyphButton")[0]}px; height: ${at("glyphButton")[1]}px; margin-left: ${number(toast, "glyphGap")}px;`);
+    w.retell((s) => ({ ...s, toast: { n: 1, text: "Copied Current URL", share: "menu" } }));
+    out().querySelector<HTMLElement>("button[aria-label=Share]")!.click(); flushSync();
+    expect(w.items(document.querySelector(".menu")!)).toEqual(["Copy Link", "Email Link…"]);
+    expect(w.last("toastHeld")).toEqual({ do: "toastHeld", on: true });
+    w.choose("Email Link…");
+    expect([w.last("share"), w.last("toastHeld")]).toEqual([{ do: "share", title: "toast.mail" }, { do: "toastHeld", on: false }]);
+    w.retell((s) => ({ ...s, toast: { n: 2, text: "Copied Current URL", share: "panel" } }));
+    out().querySelector<HTMLElement>("button[aria-label=Share]")!.click(); flushSync();
+    expect([w.last("share"), document.querySelector(".menu")]).toEqual([{ do: "share", title: "toast.panel" }, null]);
+  });
+  it("two fingers or a drag on it are the shell's to follow, wherever it lets clicks through [ToastSwipe]", () => {
+    w.retell((s) => ({ ...s, toast: { n: 1, text: "Copied" } }));
+    out().querySelector<HTMLElement>(".pill")!.getBoundingClientRect = () => new DOMRect(700, 10, 200, 42);
+    const wheel = (clientX: number, deltaX: number, deltaY: number) => { const e = new WheelEvent("wheel", { clientX, clientY: 20, deltaX, deltaY, bubbles: true, cancelable: true }); document.body.dispatchEvent(e); return e.defaultPrevented; };
+    const told = () => w.sent.filter((c) => c.do === "toastSwiped").map(({ do: _, ...c }) => c);
+    // A mouse's wheel, then fingers that came down beside it.
+    expect(wheel(750, -30, 0)).toBe(false);
+    w.fingers({ phase: "began", touch: true }); expect(wheel(100, -30, 0)).toBe(false); expect(wheel(750, -30, 0)).toBe(false);
+    expect(told()).toEqual([]);
+    w.fingers({ phase: "began", touch: true }); expect(wheel(750, -20, 5)).toBe(true); w.fingers({ phase: "ended", touch: true });
+    expect(told()).toEqual([{ title: "begin" }, { title: "move", x: 20, y: 5 }, { title: "end" }]);
+    w.sent.length = 0;
+    w.fire(document.body, "pointerdown", { clientX: 750, clientY: 30, button: 0 }); w.fire(document.body, "pointermove", { clientX: 751, clientY: 12 }); w.fire(document.body, "pointerup");
+    expect(told()).toEqual([{ title: "begin" }, { title: "move", x: 1, y: 18 }, { title: "end" }]);
   });
   it("one with nothing to press lets the pointer through, to a Peek's buttons under it [ignoresMouseEvents]", () => {
     w.retell((s) => ({ ...s, toast: { n: 1, text: "Copied" } }));

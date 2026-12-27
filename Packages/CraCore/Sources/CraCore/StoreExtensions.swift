@@ -5,7 +5,10 @@ import Foundation
 public struct StoreExtension: Equatable, Sendable {
     public let id: String
     public let name: String
-    public init(id: String, name: String) { (self.id, self.name) = (id, name) }
+    public let version: String
+    /// Its own picture, as the file has it.
+    public let icon: Data?
+    public init(id: String, name: String, version: String = "", icon: Data? = nil) { (self.id, self.name, self.version, self.icon) = (id, name, version, icon) }
     public var page: String { "https://chromewebstore.google.com/detail/\(id)" }
 }
 
@@ -32,7 +35,8 @@ public enum StoreExtensions {
             if let update = manifest["update_url"] as? String {
                 guard URL(string: update)?.host == store else { return nil }
             } else if one["from_webstore"] as? Bool != true { return nil }
-            return StoreExtension(id: id, name: name(manifest, folder: folder, file: file) ?? id)
+            return StoreExtension(id: id, name: name(manifest, folder: folder, file: file) ?? id, version: manifest["version_name"] as? String ?? manifest["version"] as? String ?? "",
+                                  icon: icon(manifest).flatMap { file("\(folder)/\($0)") })
         }
         .sorted { ($0.name.lowercased(), $0.id) < ($1.name.lowercased(), $1.id) }
     }
@@ -40,6 +44,13 @@ public enum StoreExtensions {
     private static func isID(_ id: String) -> Bool { id.utf8.count == 32 && id.utf8.allSatisfy { (97...112).contains($0) } }
 
     private static func object(_ data: Data) -> [String: Any]? { (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] }
+
+    /// The smallest drawn for the import window's 30 pt on a sharp screen, else the largest it has.
+    private static func icon(_ manifest: [String: Any]) -> String? {
+        let all = (manifest["icons"] as? [String: Any] ?? [:]).compactMap { size, path in Int(size).flatMap { n in (path as? String).map { (n, $0) } } }.sorted { $0.0 < $1.0 }
+        guard let path = (all.first { $0.0 >= 48 } ?? all.last)?.1, !path.split(separator: "/").contains("..") else { return nil }
+        return path.hasPrefix("/") ? String(path.dropFirst()) : path
+    }
 
     private static func name(_ manifest: [String: Any], folder: String, file: (String) -> Data?) -> String? {
         guard let name = manifest["name"] as? String, name.hasPrefix("__MSG_"), name.hasSuffix("__") else { return manifest["name"] as? String }

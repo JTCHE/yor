@@ -87,6 +87,8 @@ public struct NSScreen {
 
 public final class NSWindow {
     public static let didBecomeKeyNotification = Notification.Name("NSWindowDidBecomeKeyNotification")
+    /// Posted by the shell, as the engine says a window is covered or seen again.
+    public static let didChangeOcclusionStateNotification = Notification.Name("NSWindowDidChangeOcclusionStateNotification")
 }
 
 /// The Mac's installed applications: none here.

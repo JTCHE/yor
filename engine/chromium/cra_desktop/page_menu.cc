@@ -19,6 +19,8 @@
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
 #include "cra_desktop/cra_view.h"
+#include "cra_desktop/decisions.h"
+#include "cra_desktop/opened_link.h"
 #include "cra_desktop/shell_library.h"
 #include "cra_desktop/translator.h"
 #include "third_party/blink/public/mojom/context_menu/context_menu.mojom.h"
@@ -46,6 +48,24 @@ void TidySeparators(ui::SimpleMenuModel* model) {
       break;
     } else {
       ++i;
+    }
+  }
+}
+
+// Chrome's own rows as Cra's are written, which is the Mac's way: Windows' and Linux's Chrome writes them as sentences. In English
+// alone: the other languages write both as sentences. An extension's rows, a word's spellings and other programs' names are theirs.
+void WriteAsCra(ui::SimpleMenuModel* model) {
+  if (!base::StartsWith(g_browser_process->GetApplicationLocale(), "en")) {
+    return;
+  }
+  for (size_t i = 0; i < model->GetItemCount(); ++i) {
+    const int id = model->GetCommandIdAt(i);
+    const bool theirs = (id >= IDC_SPELLCHECK_SUGGESTION_0 && id < IDC_SPELLCHECK_LANGUAGES_FIRST) ||
+                        (id >= IDC_CONTENT_CONTEXT_CUSTOM_FIRST && id < IDC_CONTENT_CONTEXT_CUSTOM_FIRST + 1000) ||
+                        (id >= IDC_EXTENSIONS_CONTEXT_CUSTOM_FIRST && id < IDC_EXTENSIONS_CONTEXT_CUSTOM_FIRST + 1000) ||
+                        (id >= IDC_CONTENT_CONTEXT_PROTOCOL_HANDLER_FIRST && id < IDC_CONTENT_CONTEXT_PROTOCOL_HANDLER_SETTINGS);
+    if (!theirs && model->GetTypeAt(i) != ui::MenuModel::TYPE_SEPARATOR) {
+      model->SetLabel(i, base::UTF8ToUTF16(MenuTitle(base::UTF16ToUTF8(model->GetLabelAt(i)))));
     }
   }
 }
@@ -114,6 +134,7 @@ void BuildPageMenu(content::WebContents* contents, const content::ContextMenuPar
     model->InsertItemAt(*save_image + 1, kMenuCaptureImage, Text("Capture Image…"));
   }
   TidySeparators(model);
+  WriteAsCra(model);
   // For desktop/tests/page_menu_test.mjs: --vmodule=page_menu=1.
   if (VLOG_IS_ON(1)) {
     for (size_t i = 0; i < model->GetItemCount(); ++i) {
@@ -146,6 +167,10 @@ bool RunPageMenu(content::WebContents* contents, const content::ContextMenuParam
     return false;
   }
   if (contents) {
+    // As Chrome's own menu opens a link (RenderViewContextMenuBase::OpenURLWithExtraHeaders).
+    const GURL& document = params.frame_url.is_empty() ? params.page_url : params.frame_url;
+    NoteLink(contents, params.link_url, /*click=*/false, params.frame_origin,
+             content::Referrer::SanitizeForRequest(params.link_url, content::Referrer(document.GetAsReferrer(), params.referrer_policy)));
     Send(contents, command == kMenuOpenLinkSplitView ? "openLinkInSplit" : "openLinkInLittle", params.link_url);
   }
   return true;

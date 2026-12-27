@@ -13,10 +13,12 @@ public struct DesktopExtensionList: Equatable, Sendable {
         /// A PNG in base64.
         public var logo: String?
         public var on: Bool
-        /// From the Chrome Web Store, which alone can give it to another profile.
+        /// From the Chrome Web Store.
         public var store: Bool
         /// Where an unpacked one runs from.
         public var folder: String?
+        /// Where another profile gets it from; none: it can't be shared.
+        public var source: ExtensionSource? { ExtensionSource.of(id: id, fromWebStore: store, installsPackages: true) }
         public init(id: String, name: String, version: String = "1.0", description: String? = nil, logo: String? = nil, on: Bool = true, store: Bool = true, folder: String? = nil) {
             (self.id, self.name, self.version, self.description, self.logo, self.on, self.store, self.folder) = (id, name, version, description, logo, on, store, folder)
         }
@@ -118,7 +120,7 @@ public struct DesktopExtensionList: Equatable, Sendable {
                 guard let it = one(row.id, in: row.profile) else { return nil }
                 var made = Row(id: it.id, name: it.name, version: it.version, description: it.description.flatMap { $0.isEmpty ? nil : $0 }, logo: it.logo, lines: [], profile: row.profile)
                 guard row.profile == nil else {
-                    made.shares = it.store && profiles.count > 1 ? true : nil
+                    made.shares = it.source != nil && profiles.count > 1 ? true : nil
                     return made
                 }
                 made.lines = [shares.profilesLine(id: it.id, installedIn: has(it.id), allProfiles: folders, names: names)] + (ExtensionsLayout.homeLine(it.id, shares: shares, names: names).map { [$0] } ?? [])
@@ -138,7 +140,7 @@ public struct DesktopExtensionList: Equatable, Sendable {
 
     /// Profiles that have it already start checked.
     public func sheet(_ id: String, home: String, _ profiles: [Profile]) -> Sheet? {
-        guard let it = one(id, in: home), it.store, let own = profiles.first(where: { $0.folder == home }) else { return nil }
+        guard let it = one(id, in: home), it.source != nil, let own = profiles.first(where: { $0.folder == home }) else { return nil }
         let there = has(id)
         return Sheet(id: id, home: home, title: L10n.tr("Share “\(it.name)” across Profiles"),
                      message: L10n.tr("The profiles you check use \(own.name)’s settings and sign-in for it, and Cra installs it from the Chrome Web Store where it’s missing. Websites’ cookies and logins stay each profile’s own."),

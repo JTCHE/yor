@@ -59,10 +59,16 @@ public enum SettingsIndex {}
 
 /// Settings search (Discussion #1089, not in Arc: Arc's Settings has no search field). Every word typed has to
 /// start a word somewhere in the entry (its title, detail, section, tab or keywords), so "dark" finds "Dark Mode" and
-/// "Switch to Dark Mode" but "ark" finds neither; case and accents don't count. Titles rank above sections and
+/// "Switch to Dark Mode" but "ark" finds neither; case and accents don't count. Chinese, Japanese and Thai put no spaces
+/// between words, so a word typed in them may stand anywhere in the text. Titles rank above sections and
 /// tabs, which rank above details and keywords; a title the whole query starts ranks first. In another language
 /// (#240) an entry is found by its English words and by its translation's.
 public enum SettingsSearch {
+    /// Whether a key no field or control in Settings took opens the search: "/", as on many websites.
+    public static func opens(typing characters: String?, modifiers: KeyChord.Modifiers) -> Bool {
+        characters == "/" && modifiers.isDisjoint(with: [.command, .control, .option])
+    }
+
     public static func results(for query: String, in entries: [SettingsEntry] = SettingsIndex.entries,
                                limit: Int = 60) -> [SettingsEntry] {
         let terms = words(query)
@@ -75,13 +81,14 @@ public enum SettingsSearch {
             var score = 0
             var all = true
             for t in terms {
-                if title.contains(where: { $0.hasPrefix(t) }) { score += 3 }
-                else if place.contains(where: { $0.hasPrefix(t) }) { score += 2 }
-                else if detail.contains(where: { $0.hasPrefix(t) }) { score += 1 }
+                let found = { (word: String) in UnspacedScript.finds(t, in: word) }
+                if title.contains(where: found) { score += 3 }
+                else if place.contains(where: found) { score += 2 }
+                else if detail.contains(where: found) { score += 1 }
                 else { all = false; break }
             }
             guard all else { continue }
-            let titles = Set([words(e.title), words(L10n.lookup(e.title))].map { $0.joined(separator: " ") })
+            let titles = Set([words(e.title), words(localized(e.title))].map { $0.joined(separator: " ") })
             if titles.contains(where: { $0.hasPrefix(phrase) }) { score += 6 } else if titles.contains(where: { $0.contains(phrase) }) { score += 3 }
             scored.append((e, score, order))
         }
@@ -94,20 +101,36 @@ public enum SettingsSearch {
             .map { $0 }
     }
 
+    /// `text` in Cra's language. Indexed rows replace interpolated values with `…`, so when no exact entry exists,
+    /// fall back to the matching `%@` template key and put `…` back in each slot.
+    public static func localized(_ text: String) -> String {
+        let direct = L10n.lookup(text)
+        guard direct == text, text.contains("…") else { return direct }
+        let catalog = L10n.catalog
+        guard !catalog.isPseudo, !catalog.strings.isEmpty else { return direct }
+        let parts = text.components(separatedBy: "…")
+        let key = parts.map(L10nString.escape).joined(separator: "%@")
+        guard catalog.strings[key] != nil else { return direct }
+        let args = Array(repeating: "…", count: parts.count - 1)
+        return catalog.text(L10nString(key: key, args: args))
+    }
+
     /// The words of `s` and of its translation into Cra's language, when it has one.
     static func bothWords(_ s: String) -> [String] {
-        let translated = L10n.lookup(s)
+        let translated = localized(s)
         return translated == s ? words(s) : words(s) + words(translated)
     }
 
     /// Lowercased, accent-free words: letters and digits, with ⌘ ⌥ ⇧ ⌃ kept as words of their own, each in American
-    /// spelling as Settings writes it.
+    /// spelling as Settings writes it. Text in a script without spaces is one word up to the next sign, space or word in
+    /// another script: "在Cra中打开" is 在, cra and 中打开.
     static func words(_ s: String) -> [String] {
         let folded = s.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
         var out: [String] = []
         var word = ""
         for ch in folded {
             if ch.isLetter || ch.isNumber {
+                if let last = word.last, UnspacedScript.holds(last) != UnspacedScript.holds(ch) { out.append(american(word)); word = "" }
                 word.append(ch)
             } else {
                 if !word.isEmpty { out.append(american(word)); word = "" }

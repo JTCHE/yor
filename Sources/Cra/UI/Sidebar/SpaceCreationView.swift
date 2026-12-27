@@ -68,6 +68,7 @@ final class SpaceCreationView: NSView, NSTextFieldDelegate, NSPopoverDelegate {
             let tip = ArcTooltipAnchorView(frame: view.bounds)
             tip.autoresizingMask = [.width, .height]
             tip.text = note
+            tip.wrapsFullTitle = true
             tip.delay = 0.05
             view.addSubview(tip)
         }
@@ -250,9 +251,9 @@ final class SpaceCreationView: NSView, NSTextFieldDelegate, NSPopoverDelegate {
                                      onPickImage: { set(.image($0)) }, onRemove: { set(.none) })
         let host = NSHostingController(rootView: picker)
         host.sizingOptions = []
-        host.preferredContentSize = NSSize(width: 272, height: 272)
+        host.preferredContentSize = picker.size
         popover.contentViewController = host
-        popover.contentSize = NSSize(width: 272, height: 272)
+        popover.contentSize = host.preferredContentSize
         popover.delegate = self
         iconPopover = popover
         popover.show(relativeTo: iconButton.bounds, of: iconButton, preferredEdge: .minY)
@@ -437,7 +438,7 @@ final class SpaceCreationView: NSView, NSTextFieldDelegate, NSPopoverDelegate {
         case .image(let d):
             face = "image"
             // In black like the symbol, when the space will draw it in the theme's ink.
-            image = NSImage(data: d).map { SpaceIconImage.tintsByDefault(d) ? SpaceIconImage.inked($0, .black) : $0 }
+            image = NSImage(data: d).map { SpaceIconImage.isOneColour(d) ? SpaceIconImage.inked($0, .black) : $0 }
         case .none:
             face = "empty"
             image = nil
@@ -542,7 +543,7 @@ final class SpaceCreationIconButton: NSView {
         case .image(let d):
             // A template, tinted as the symbols are, when the space will draw it in the theme's ink.
             symbol.image = NSImage(data: d)
-            symbol.image?.isTemplate = SpaceIconImage.tintsByDefault(d)
+            symbol.image?.isTemplate = SpaceIconImage.isOneColour(d)
             symbol.isHidden = false
         case .none: break
         }

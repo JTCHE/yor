@@ -4,6 +4,7 @@
   import Dialog from "./Dialog.svelte";
   import Import from "./Import.svelte";
   import Lights from "./Lights.svelte";
+  import { turns } from "./motion";
   import ProfileDialog from "./ProfileDialog.svelte";
   import Settings from "./Settings.svelte";
   import ShareCra from "./ShareCra.svelte";
@@ -12,6 +13,7 @@
   let { shell, told, send }: { shell: ShellState; told: WindowTold; send: (c: Command) => void } = $props();
   const light = matchMedia("(prefers-color-scheme: light)");
   let wide = $state(innerWidth), tall = $state(innerHeight);
+  const turn = turns();
   let bright = $state(light.matches);
   light.addEventListener("change", (e) => (bright = e.matches));
 </script>
@@ -25,7 +27,7 @@
   <Tips off {send} cards={false} edge={0} width={wide} height={tall} cover={() => () => {}} />
   {#if shell.shareCra}<ShareCra share={shell.shareCra} {send} />{/if}
   {#if shell.profileDialog}<ProfileDialog asked={shell.profileDialog} spaces={shell.spaces} profiles={shell.profiles ?? []} {send} />{/if}
-  {#if shell.dialog}{#key shell.dialog.title}<Dialog dialog={shell.dialog} {send} />{/key}{/if}
+  {#key turn(shell.dialog)}{#if shell.dialog}{#key shell.dialog.title}<Dialog dialog={shell.dialog} {send} />{/key}{/if}{/key}
 </div>
 
 <style>

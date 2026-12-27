@@ -13,7 +13,8 @@ it was learned is in [arc-search-reference.md](arc-search-reference.md).
   `App` (delegates, launch options, settings file), `Browser` (the root controller and the
   bottom bar), `Search` (the search sheet and suggestions), `Tabs` (tab store, web view,
   tab switcher, favicons), `Theme`, `AI`.
-- `iOS/Support/Info.plist` — the app's Info.plist.
+- `iOS/Support/Info.plist` — the app's Info.plist. The build step "Permission prompts" writes its
+  permission texts, translated, into the app's `<code>.lproj/InfoPlist.strings` (`scripts/l10n.py infoplist`).
 - `iOS/CraUITests` — UI tests that drive the app with real taps in the simulator.
 - `Packages/CraCore/Sources/CraCore/Mobile` — the app's decisions and its measured layout:
   `MobileChrome` (search sheet and bottom bar), `MobileTabCarousel` (the tab switcher's
@@ -54,10 +55,13 @@ Launch arguments put the app in a state for a screenshot or a test:
 | `-CraFakeModel YES` | Canned answers in place of the on-device model |
 | `-CraSummarize YES` | Summarizes the first page once it has loaded |
 | `-CraSyncDir <folder>` or `demo` | The folder the Mac's sidebar syncs into, or a made-up sidebar |
+| `-CraCloudZone <folder>` | A folder standing in for the CloudKit zone a Mac syncs through (docs/sync-cloudkit.md, #2814) |
 | `-CraHoldConnecting YES` | Keeps the Spaces sheet on "Connecting", for a screenshot |
 | `-CraDemoSpaces <n>` | With `-CraSyncDir demo`, n more empty Spaces, more than the icon bar fits (#885) |
 | `-CraHoldPill YES` | Keeps the New Tab pill pressed in, as under a finger |
 | `-CraSyncDelay <seconds>` | Makes each read of the synced sidebar take that long |
+| `-CraSpaceLockAnswer yes`, `no` or `noPasscode` | Answers the Face ID or passcode prompt of a locked space (#929), only with `-CraDataDir`; `no,yes` answers the first one no and the rest yes |
+| `-CraSpaceLockSpeed <n>` | Runs the locked spaces' 15 minutes n times as fast |
 | `-CraFakeVoice <text>` | What voice search hears instead of the microphone |
 | `-CraShowVoice YES` | Holds the voice overlay up, for a screenshot |
 | `-CraOnboarding YES` | Shows onboarding on a test's data folder |

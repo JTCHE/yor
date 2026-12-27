@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "cra_desktop/decisions.h"
 #include "cra_desktop/shell_library.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/base/metadata/metadata_header_macros.h"
@@ -70,13 +71,8 @@ WindowButtons::WindowButtons(views::View& parent, base::RepeatingCallback<void(c
 
 WindowButtons::~WindowButtons() = default;
 
-void WindowButtons::Place(const std::vector<gfx::Rect>& places) {
-  places_ = places.size() == buttons_.size() ? places : std::vector<gfx::Rect>();
-  // Settings and the import have the last alone.
-  if (places.size() == 1) {
-    places_.resize(buttons_.size());
-    places_.back() = places.front();
-  }
+void WindowButtons::Place(const std::vector<gfx::Rect>& places, const std::vector<std::string>& names) {
+  places_ = ButtonsByName(places, names);
   for (size_t i = 0; i < buttons_.size(); ++i) {
     const gfx::Rect place = places_.empty() ? gfx::Rect() : places_[i];
     buttons_[i]->SetVisible(!place.IsEmpty());

@@ -92,7 +92,7 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
   let shownSidebar = true;
   const boosts: BoostRow[] = [{ id: "b-ink", name: "Ink", host: "example.com", on: true, builtIn: false, canShare: true }, { id: "b-calm", name: "Calm", host: "news.example", on: false, builtIn: false, canShare: false }, { id: "b-own", name: "Tidy", host: "video.example", on: true, builtIn: true, canShare: false }];
   const editor = (b: BoostRow): BoostEditorState => ({
-    id: b.id, name: b.name, host: b.host, canUndo: false, canShare: b.canShare, invert: false, plain: true, contrast: 50, brightness: 50, saturation: 50, zapped: [], zapping: false, picking: false, devTools: false, code: false, js: false, text: "",
+    id: b.id, name: b.name, host: b.host, canUndo: false, canShare: b.canShare, invert: false, plain: true, contrast: 50, brightness: 50, saturation: 50, zapped: [], zapping: false, picking: false, devTools: false, code: false, js: false, text: "", written: "", spans: [],
     wheel: { big: [-24, 14], small: [20, 20], sweep: 4.97, tinted: false, tint: "rgb(197 224 170)", accent: "rgb(55 70 59)", tintRim: "rgb(238 244 232)", accentRim: "rgb(182 190 184)" },
   });
   const shelf = { bar: "rgb(28 30 58)", separator: "rgb(255 255 255 / 0.1)", cream: "rgb(255 252 236)", creamHover: "rgb(240 236 215)", ink: "rgb(28 30 58)", text: "rgb(255 255 255)" };
@@ -112,7 +112,9 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
       else if (c.title === "picked") delete state.boost.pick;
       else if (c.title === "code") e.code = c.on!;
       else if (c.title === "script") { e.js = c.on!; e.text = ""; }
-      else if (c.title === "css" || c.title === "js") e.text = c.url!;
+      else if (c.title === "css" || c.title === "js") { e.text = c.url!; e.written = c.title.toUpperCase(); }
+      else if (c.title === "nextSize") e.size = { text: "110%", colour: "#FFA012" };
+      else if (c.title === "nextCase") e.letters = { text: "AA", colour: "#FFA012" };
       else if (c.title === "invert") e.invert = !e.invert;
       else if (c.title === "font") e.font = e.font === c.n ? undefined : c.n;
       else if (c.title === "contrast" || c.title === "brightness" || c.title === "saturation") e[c.title] = c.x!;
@@ -168,16 +170,17 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
   let blockLists: BlockListsState | undefined;
   let keepActive: KeepActiveState | undefined;
   const onboarding = (): OnboardingState => ({
-    intro: true, neighbours: ["firefox", "chrome"], isDefault: false, setDefault: true, atLogin: false, adAway: true, anudeep: true,
+    intro: true, neighbours: ["firefox", "chrome"], isDefault: false, setDefault: true, atLogin: false, blocking: "standard",
     pins: ["Gmail", "Calendar", "Slack", "Notion"].map((name, i) => ({ host: `${name.toLowerCase()}.example`, name, on: i < 2 })), swatches: [["#dce6f0", "#c4d3e2"], ["#f29bbb", "#a6729d"]],
     layouts: [{ id: "sidebar", title: "Sidebar", detail: "At the top of the sidebar" }, { id: "toolbar", title: "Toolbar", detail: "In a toolbar above the page" }], layout: "sidebar", palette: state.spaces[0]!.palette,
   });
   const importing = (first = false): ImportState => ({
     ...(first ? { onboarding: onboarding() } : {}), step: first ? "cover" : "source", name: "", ready: first, busy: false, finished: false, succeeded: true, takes: "csv", profiles: [{ id: "Default", name: "Ada", on: true }],
-    browsers: ["Zen", "Chrome", "Firefox", "Brave", "Vivaldi", "Opera"].map((name, i) => ({ id: name.toLowerCase(), name, here: i < 3 })).concat({ id: "bookmarks-file", name: "Bookmarks File", here: true }),
+    browsers: [{ id: "arc-file", name: "Arc Data Export", here: true }].concat(["Zen", "Chrome", "Firefox", "Brave", "Vivaldi", "Opera"].map((name, i) => ({ id: name.toLowerCase(), name, here: i < 3 })), { id: "bookmarks-file", name: "Bookmarks File", here: true }),
     spaces: [{ id: 0, title: "Personal", emoji: "🌱", tabs: 12, on: true }, { id: 1, title: "Work", emoji: "💼", tabs: 1, on: true }],
     extras: [{ id: "archive", title: "Archived tabs", detail: "34 tabs", on: true }, { id: "settings", title: "Settings", detail: "Search engine", on: true }],
-    preview: { title: "Personal", emoji: "🌱", on: true, palette: state.spaces[0]!.palette, favorites: [{ title: "Mail" }, { title: "Music" }], pinned: [{ title: "Reading", folder: 3 }, { title: "Docs" }], today: [{ title: "News" }] },
+    preview: { title: "Personal", emoji: "🌱", on: true, palette: state.spaces[0]!.palette, favorites: [{ title: "Mail" }, { title: "Music" }], pinned: [{ title: "Reading", folder: 3, at: "0.0", open: false }, { title: "Docs", at: "0.1" }], today: [{ title: "News", at: "1.0" }, { title: "Mail + Calendar", split: true, at: "1.1" }] },
+    extensions: ["Dark Reader", "uBlock Origin Lite", "Vimium"].map((name, i) => ({ id: `extension${i}`, name, version: `${i + 1}.0`, on: i < 2 })),
     tiles: [["spaces", "Spaces", "2 spaces"], ["tabs", "Tabs & Folders", "13 tabs"], ["archive", "Archive", "34 tabs"], ["passwords", "Passwords", "8 passwords"], ["cookies", "Cookies", "120 cookies"]].map(([id, title, detail]) =>
       ({ id: id!, title: title!, detail: detail!, state: "waiting", skipped: id === "tabs" ? [{ title: "Old", url: "data:text/html,x", reason: "This kind of address can't be opened" }] : [], text: "Old" })),
   });
@@ -207,7 +210,7 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
     ...(page === "environment" && keepActive ? { keepActive } : {}),
     ...(page === "profiles" ? { profiles: { intro: "Profiles help keep your data separate across Spaces.", list: [{ name: "Default", count: "2 Spaces" }, { id: "P1", name: "Studio", count: "0 Spaces" }],
       chosen: "P1", canDelete: true, pages: [{ title: "Passwords", symbol: "key.fill", colour: "rgb(77 184 89)", url: "chrome://password-manager/passwords" }] },
-      engines: { list: [{ id: "dict", name: "Dictionary", keyword: "dict", address: "https://dict.example/?q=%s" }], hint: "Put %s where the search words go", taken: 0 } } : {}),
+      engines: { list: [{ id: "dict", name: "Dictionary", keyword: "dict", address: "https://dict.example/?q=%s" }], sites: [{ name: "Amazon", host: "amazon.com", address: "https://www.amazon.com/s?k=%s" }, { name: "YouTube", host: "youtube.com", address: "https://tube.example/?q=%s", changed: true }], hint: "Put %s where the search words go", taken: 0 } } : {}),
     ...(page === "shortcuts" ? {
       shortcuts: [["closeTab", "Close Tab", "Ctrl+W"], ["newTab", "New Tab…", "Ctrl+T"], ["pinTab", "Pin Tab", "Ctrl+D"], ["reopenClosedTab", "Reopen Closed Tab", "Ctrl+Shift+T"]]
         .map(([id, name, key]) => ({ id: id!, name: name!, detail: `${name}.`, keys: [key!], custom: false, priority: "preferCra" })),
@@ -245,6 +248,8 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
     if (location.hash === "#loading") state.loadingSince = Date.now() - 4000;
     if (location.hash === "#waiting") state.loadingSince = Date.now() + 60000;
     if (location.hash === "#essentials") state.essentials = [{ title: "Open a New Tab", detail: "Open the Command Bar", keys: ["Ctrl", "T"] }, { title: "Switch Between Recent Tabs", detail: "Hold Ctrl and press Tab", keys: ["Ctrl", "Tab"] }, { title: "Copy the Current URL", detail: "Copy a link in one stroke", keys: ["Ctrl", "Shift", "C"] }];
+    if (location.hash === "#updated") state.updateCard ??= { title: "Yor updated!", subtitle: "", rows: [{ id: "whatsNew", title: "What’s new" }, { id: "sponsor", title: "Sponsor Yor" }, { id: "star", title: "Star on GitHub" }] };
+    if (location.hash === "#spaces" || location.hash === "#extensions") state.importing ??= { ...importing(), browser: "chrome", name: "Chrome", ready: true, step: location.hash === "#spaces" ? "spaces" : "extensions" };
     if (location.hash === "#routes" && state.settings) state.settings.routes = { routes: [{ id: "r1", match: "contains", text: "mail.example", to: { opens: "s1" } }, { id: "r2", match: "equals", text: "news.example/today", to: { opens: "recent" } }], usual: { opens: "little", little: "recent" } };
     if (location.hash === "#quick" && state.settings) state.settings.quickActions = { rows: [{ alias: "team", url: "https://team.example/board" }, { alias: "hop", script: "return 'https://a.example/' + input" }], template: "return null", taken: 0 };
     // With a picture of the page at capture/1.png.
@@ -365,6 +370,7 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
         case "unpinTab": { const r = take(command.id); if (r) space.today.unshift(r); break; }
         case "favoriteTab": { const r = take(command.id); if (r) space.favorites.push(r); break; }
         case "toggleFolder": { const r = all(space.pinned).find((f) => f.id === command.id); if (r) r.expanded = !r.expanded; break; }
+        case "spring": { const r = command.title === "open" && [space.pinned, space.today].flatMap(all).find((f) => f.id === command.id); if (r && r.folder) r.expanded = true; else if (r) space.selectedTab = r.id; break; }
         case "focusSpace": state.focusedSpace = command.id; break;
         case "picks": {
           const now = state.picks?.ids ?? [], rows = listed().map((r) => r.id);
@@ -384,6 +390,7 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
           else if (command.title === "separateAll") for (const c of all(space.today).find((r) => r.id === command.id)?.children.slice(1) ?? []) unsplit(c.id, true);
           else if (command.title === "archive") close(command.id);
           else if (command.title === "clearToday") space.today = space.today.filter((r) => r.id === space.selectedTab);
+          else if (command.title === "tidy" && space.tidy) { space.tidy = "running"; setTimeout(() => { delete space.tidy; told(structuredClone(state)); }, 900); }
           break;
         case "renameItem": {
           delete state.renaming;
@@ -420,12 +427,13 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
           const step = (to: ImportState["step"], ready = true) => { now.step = to; now.ready = ready; };
           const first = now.onboarding;
           if (first && command.title === "introOver") first.intro = false;
-          else if (first && (["setDefault", "atLogin", "adAway", "anudeep"] as const).some((t) => t === command.title)) Object.assign(first, { [command.title]: command.on });
+          else if (first && (["setDefault", "atLogin"] as const).some((t) => t === command.title)) Object.assign(first, { [command.title]: command.on });
+          else if (first && (command.title === "standard" || command.title === "strict")) first.blocking = command.on ? command.title : undefined;
           else if (first && command.title === "pin") first.pins.find((p) => p.host === command.url)!.on = command.on!;
           else if (first && command.title === "swatch") first.swatch = command.n;
           else if (first && command.title === "layout") first.layout = command.url!;
           else if (first && command.title === "skip" && now.step === "source") step("pins");
-          else if (first && command.title === "next" && !["source", "unlock", "file", "spaces", "progress"].includes(now.step)) {
+          else if (first && command.title === "next" && !["source", "unlock", "file", "spaces", "extensions", "progress"].includes(now.step)) {
             const after = { cover: "defaultBrowser", defaultBrowser: "privacy", privacy: "source", result: "pins", pins: "personalize", personalize: "outro" } as Record<string, ImportState["step"]>;
             if (now.step === "outro") delete state.importing; else step(after[now.step]!, now.step !== "privacy");
           }
@@ -433,15 +441,22 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
           else if (command.title === "pick") { now.browser = command.url; now.name = now.browsers.find((b) => b.id === command.url)!.name; now.ready = true; }
           else if (command.title === "space") { now.spaces[command.n!]!.on = command.on!; now.ready = now.spaces.some((x) => x.on); }
           else if (command.title === "preview") now.preview!.title = now.spaces[command.n!]!.title;
+          else if (command.title === "extension") now.extensions!.find((x) => x.id === command.url)!.on = command.on!;
+          else if (command.title === "folder") {
+            const list = now.preview!.pinned, at = list.findIndex((x) => x.at === command.url), it = list[at]!;
+            it.open = !it.open;
+            if (it.open) list.splice(at + 1, 0, ...["One", "Two", "Three"].map((title, i) => ({ title, at: `${it.at}.${i}`, depth: 1 }))); else list.splice(at + 1, 3);
+          }
           else if (command.title === "archive" || command.title === "settings") now.extras.find((x) => x.id === command.title)!.on = command.on!;
-          else if (command.title === "file") { now.file = command.name!.endsWith(".csv") ? command.name : undefined; now.problem = now.file ? undefined : "The selected file is invalid. Please select a passwords .csv file."; now.ready = !!now.file; }
+          else if (command.title === "file") { now.file = command.name!.endsWith(`.${now.takes}`) ? command.name : undefined; now.problem = now.file ? undefined : now.takes === "md" ? "This isn't the file Arc exports. Please select Arc Data Export.md." : "The selected file is invalid. Please select a passwords .csv file."; now.ready = !!now.file; }
           else if (command.title === "forgetFile") { delete now.file; now.ready = false; }
-          else if (command.title === "back") step(now.step === "spaces" ? "unlock" : "source");
-          else if (command.title === "skip") step("spaces");
-          else if (command.title === "next") {
-            if (now.step === "source") { if (now.browser === "zen") step("file", false); else step("unlock"); }
+          else if (command.title === "back") step(now.step === "spaces" ? "unlock" : now.step === "extensions" ? "spaces" : "source");
+          else if (command.title === "skip" && now.step !== "extensions") step("spaces");
+          else if (command.title === "next" || command.title === "skip") {
+            if (now.step === "source") { if (now.browser === "arc-file") { now.takes = "md"; step("file", false); } else if (now.browser === "zen") step("file", false); else step("unlock"); }
             else if (now.step === "unlock" || now.step === "file") step("spaces");
-            else if (now.step === "spaces") { step("progress", false); now.tiles.forEach((t, i) => { t.state = i ? "working" : "done"; }); }
+            else if (now.step === "spaces") step("extensions");
+            else if (now.step === "extensions") { step("progress", false); now.tiles.forEach((t, i) => { t.state = i ? "working" : "done"; }); }
             else if (now.step === "progress") step("result");
             else delete state.importing;
           }
@@ -461,7 +476,7 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
         case "barReturn": if (state.bar) pick(state.bar.selected); break;
         case "barPick": pick(command.n); break;
         case "barEscape": case "barClose": delete state.bar; break;
-        case "downloadsOpen": state.downloads = command.on ? { progress: 0.2, rows: files() } : { progress: 0.2 }; break;
+        case "downloadsOpen": state.downloads = command.on ? { progress: 0.2, rows: files() } : { progress: 0.2 }; state.bin = { n: 1, name: "Film.mp4", running: true, row: command.on ? "live-1" : undefined }; break;
         case "siteControls": if (command.on) state.siteControls = controls(); else delete state.siteControls; break;
         case "extensionAct": { const t = state.siteControls?.tiles.find((x) => x.id === command.url); if (command.title === "pin" && t) t.pinned = !t.pinned; else delete state.siteControls; break; }
         case "library": {
@@ -472,6 +487,7 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
           else if (command.title === "leave") leave();
           else if (command.title === "moveSpace") { const at = state.spaces.findIndex((s) => s.id === command.id); state.spaces.splice(command.n!, 0, ...state.spaces.splice(at, 1)); }
           else if (now) {
+            if (command.title === "mediaClosed") { media.closed = true; }
             if (command.title === "mediaOn") media.enabled = command.on!;
             if (command.title === "mediaFolder") { const f = media.folders.find((x) => x.id === command.url)!; f.on = !f.on; }
             if (command.title === "mediaHide") pictures = pictures.filter((f) => f.path !== command.url);
@@ -482,6 +498,7 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
             }
             if (command.title === "view") { delete state.toast; leave(); space.selectedTab = command.id; break; }
             state.library = library(now.page, command.title === "search" ? command.url : now.query, command.title === "filter" ? command.on : !!now.filter);
+            if (now.page === "media" && media.closed && !media.enabled) state.library.empty = { title: "Nothing here yet!" };
           }
           break;
         }
@@ -554,7 +571,6 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
           if (folder && command.do === "setIcon") { folder.look = { icon: command.title }; break; }
           const of = state.spaces.find((s) => s.id === command.id) ?? state.spaces.flatMap((s) => [...s.pinned, ...s.today]).find((r) => r.id === command.id)?.split;
           if (of && command.do === "setIcon") Object.assign(of, { emoji: command.emoji ?? "", symbol: command.title, image: command.path, tinted: command.path ? command.on : undefined });
-          else if (of) Object.assign(of, { tinted: command.on });
           break;
         }
         case "createSpace": {

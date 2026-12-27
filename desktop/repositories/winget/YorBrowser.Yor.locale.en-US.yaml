@@ -12,7 +12,7 @@ PackageUrl: https://yorbrowser.com
 License: MIT
 LicenseUrl: https://github.com/yorbrowser/yor/blob/main/LICENSE
 ShortDescription: A web browser with its tabs in a sidebar
-Description: Spaces, pinned tabs and folders, split view and Chrome's extensions, in a browser based on Chromium and on Cra by Victor Kildahl. This is a beta, made for trying it.
+Description: Spaces, pinned tabs and folders, split view and Chrome's extensions, in a browser based on Chromium and on Cra by Victor Kildahl.
 Moniker: yor-browser
 Tags:
 - browser

@@ -21,9 +21,7 @@ final class LiveFolderPluginStore {
 
     private init() { disabled = Set(disabledFile.load(or: { [] })) }
 
-    @ObservationIgnored private var reloadTask: Task<Void, Never>?
-
-    @ObservationIgnored private var reloadAgain = false
+    @ObservationIgnored private let reloads = OneAtATime()
 }
 
 extension LiveFolderPluginStore {
@@ -31,6 +29,9 @@ extension LiveFolderPluginStore {
         let package: LiveFolderPluginPackage
         let presentation: LiveFolderPluginPresentation
         let icon: NSImage
+        /// What the app shows: the plugin's words in Cra's language.
+        var shown: LiveFolderPluginPresentation { presentation.localized }
+        var shownName: String { L10n.lookup(package.manifest.name) }
     }
 
     static let shared = LiveFolderPluginStore()
@@ -111,22 +112,11 @@ extension LiveFolderPluginStore {
     /// Reads both plugin folders again. A call while one runs waits for a second pass that starts
     /// after it, so an install or a toggle never returns before its plugin is (or isn't) loaded.
     func reload() async {
-        if let running = reloadTask {
-            reloadAgain = true
-            await running.value
-            return
-        }
-        let task = Task { @MainActor in
+        await reloads.run { [self] in
             reloading = true
-            repeat {
-                reloadAgain = false
-                await loadPackages()
-            } while reloadAgain
+            await loadPackages()
             reloading = false
         }
-        reloadTask = task
-        await task.value
-        reloadTask = nil
     }
 
     private func loadPackages() async {

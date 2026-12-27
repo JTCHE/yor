@@ -14,6 +14,8 @@ const OUT = `(() => {
   return [...document.querySelectorAll("button, input, h1, h2, h3, [role=dialog], [role=menu], form")].filter((e) => {
     const r = e.getBoundingClientRect();
     if (!r.width || !r.height || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || scrolls(e)) return false;
+    // The space that made room for Create a Space, out of sight beside it.
+    if (document.querySelector("aside.creating") && e.closest("aside.creating > :not([role=dialog])")) return false;
     return r.left < -2 || r.top < -2 || r.right > w + 2 || r.bottom > h + 2;
   }).map((e) => e.getAttribute("aria-label") || e.textContent.trim().slice(0, 30));
 })()`;

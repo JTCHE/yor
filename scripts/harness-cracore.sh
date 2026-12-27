@@ -2,7 +2,7 @@
 #
 # Builds CraCore once as a library, libCraCore.dylib and its module, with the harness's
 # CRA_TEST_SWIFTC_FLAGS (coverage, a sanitizer), and keeps it under build/harness-cracore/, keyed
-# on CraCore's sources, those flags and the compiler. The next harness, and the next run, link it
+# on CraCore's sources, those flags, the compiler and SDK. The next harness, and the next run, link it
 # instead of compiling CraCore's 370 files again: that was most of every such harness's time. A change
 # to CraCore compiles only what it reaches (inc-<flags> keeps the objects), and the harnesses link the
 # library from live-<flags>, so one compiled before is used again while CraCore's module stays the same.
@@ -19,7 +19,7 @@ cracore_build() {
   build_jobs="${CRA_CRACORE_BUILD_JOBS:-$jobs}"
   flags="${CRA_TEST_SWIFTC_FLAGS:-}"
   local sources=("$root"/Packages/CraCore/Sources/CraCore/*.swift "$root"/Packages/CraCore/Sources/CraCore/Perf/*.swift "$root"/Packages/CraCore/Sources/CraCore/Mobile/*.swift "$root"/Packages/CraCore/Sources/CraCore/Design/*.swift)
-  tag="$(printf '%s\n' "$flags" "$(xcrun swiftc --version 2>&1)" | shasum | cut -c1-12)"
+  tag="$(printf '%s\n' "$flags" "${SDKROOT:-}" "$(xcrun swiftc --version 2>&1)" | shasum | cut -c1-12)"
   key="$({ printf '%s\n' "${sources[@]#"$root"/}"; cat "${sources[@]}"; } | shasum | cut -c1-12)"
   cache="$root/build/harness-cracore"
   dir="$cache/$tag-$key"
@@ -103,7 +103,12 @@ EOF
   CRACORE=(-j "$jobs" -I "$live" -L "$live" -lCraCore
            -Xlinker -rpath -Xlinker "$live" -Xlinker -rpath -Xlinker @executable_path
            "$root/Sources/Cra/App/CraCoreExports.swift")
-  [ -z "${CRA_TEST_KEEP:-}" ] || cp "$live/libCraCore.dylib" "$CRA_TEST_KEEP/"
+  # Renamed into place too: coverage.py's library build and its on-screen lane finish waiting together and both keep it,
+  # and a cp straight onto that name failed under the other's ("No such file or directory", CI, 23 Dec 2026).
+  if [ -n "${CRA_TEST_KEEP:-}" ]; then
+    cp "$live/libCraCore.dylib" "$CRA_TEST_KEEP/.libCraCore.dylib.$$"
+    mv -f "$CRA_TEST_KEEP/.libCraCore.dylib.$$" "$CRA_TEST_KEEP/libCraCore.dylib"
+  fi
 }
 
 cracore_build

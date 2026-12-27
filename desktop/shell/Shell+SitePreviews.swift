@@ -12,6 +12,7 @@ extension Shared {
             NotificationCenter.default.addObserver(forName: $0, object: nil, queue: .main) { _ in MainActor.assumeIsolated { Shared.running?.previewTurn += 1 } }
         }
         LiveCalendarClient.shared.favoriteKeys = { Set((Shared.running?.calendars(shown: false) ?? []).compactMap { c in CalendarPreview.embedURL(for: c.url).map { LiveCalendarClient.key($0, c.profile) } }) }
+        LiveCalendarClient.shared.windowSeen = { Shared.running?.windows.values.contains { !$0.covered } ?? false }
         // Kept fresh as soon as a window shows one.
         watch({ $0.calendars(shown: true) }, last: []) { for c in $0 { LiveCalendarClient.shared.watch(favorite: c.url, profilePath: c.profile) } }
     }

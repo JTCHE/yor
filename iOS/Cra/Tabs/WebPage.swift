@@ -107,6 +107,39 @@ final class WebPage: NSObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewD
             webView.evaluateJavaScript(darkWebsites ? MobileDarkWebsites.script : MobileDarkWebsites.offScript)
         }
     }
+    /// Its space is locked (Discussion #929): video and sound pause and stay so until it opens, where what was paused stays
+    /// paused. A page in a call goes on until the call ends.
+    var isLocked = false {
+        didSet {
+            guard isLocked != oldValue else { return }
+            if isLocked {
+                quietUnlessInCall()
+            } else {
+                callWatch = []
+                webView.setAllMediaPlaybackSuspended(false)
+            }
+        }
+    }
+    private var callWatch: [NSKeyValueObservation] = []
+    /// Puts the question the page has on screen away (`closeDialog`).
+    var openDialog: (() -> Void)?
+
+    private func quietUnlessInCall() {
+        guard isLocked else { return }
+        guard webView.cameraCaptureState == .none, webView.microphoneCaptureState == .none else {
+            if callWatch.isEmpty {
+                callWatch = [webView.observe(\.cameraCaptureState) { [weak self] _, _ in self?.quietUnlessInCall() },
+                             webView.observe(\.microphoneCaptureState) { [weak self] _, _ in self?.quietUnlessInCall() }]
+            }
+            return
+        }
+        callWatch = []
+        webView.pauseAllMediaPlayback()
+        // Picture in Picture and full screen would go on showing it.
+        webView.closeAllMediaPresentations()
+        webView.setAllMediaPlaybackSuspended(true)
+    }
+
     /// The page showing is drawn dark by Dark Websites: the colours read from its style are drawn turned round
     /// (`MobileDarkWebsites.drawn`).
     private(set) var isDrawnDark = false
@@ -232,7 +265,7 @@ final class WebPage: NSObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewD
     }
 
     /// The scripts every page of this tab starts with. WebKit removes user scripts only all at once, so a change to
-    /// Dark Websites puts them all back.
+    /// one puts them all back.
     private func installScripts() {
         let controller = webView.configuration.userContentController
         controller.removeAllUserScripts()
@@ -244,11 +277,16 @@ final class WebPage: NSObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewD
         if cookieBannerStylesheet {
             controller.addUserScript(WKUserScript(source: MobileCookieBanners.script, injectionTime: .atDocumentStart, forMainFrameOnly: false))
         }
+        if let scriptletScript {
+            controller.addUserScript(WKUserScript(source: scriptletScript, injectionTime: .atDocumentStart, forMainFrameOnly: false))
+        }
     }
 
     /// Whether this tab's pages get the cookie banners' stylesheet (`MobileCookieBanners`): set with the block lists for
     /// each page the tab goes to, before it starts.
     private var cookieBannerStylesheet = false
+    /// The added block lists' scriptlets (#2641), set the same way.
+    private var scriptletScript: String?
 
     func load(_ address: String) {
         guard let url = URL(string: address) else { return }
@@ -268,10 +306,22 @@ final class WebPage: NSObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewD
         let options = unblockedSite == nil ? siteOptions(url?.host) : nil
         ContentBlocker.shared.apply(options, to: webView.configuration.userContentController)
         // Hidden banners whose page stays locked get scrolling back (#1466).
-        if MobileCookieBanners.addsStylesheet(options) != cookieBannerStylesheet {
-            cookieBannerStylesheet.toggle()
+        let stylesheet = MobileCookieBanners.addsStylesheet(options)
+        let scriptlets = ContentBlocker.shared.scriptletScript(for: options)
+        if stylesheet != cookieBannerStylesheet || scriptlets != scriptletScript {
+            cookieBannerStylesheet = stylesheet
+            scriptletScript = scriptlets
             installScripts()
         }
+    }
+
+    /// Hides what the added block lists find by its text or surroundings (#2641) on the page that just committed, now
+    /// and as it changes.
+    private func runProceduralHiding() {
+        let host = webView.url?.host
+        let options = unblockedSite == nil ? siteOptions(host) : nil
+        guard let script = ContentBlocker.shared.proceduralScript(for: host, with: options) else { return }
+        webView.evaluateJavaScript(script, in: nil, in: PageRuleScripts.world)
     }
 
     /// Reports the address of every request that fails, from every frame. Requests stopped by a
@@ -350,7 +400,13 @@ final class WebPage: NSObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewD
 
     /// The page as a picture, for the tab stack and the tab cards, `height` tall: the whole page
     /// view, the part under the bar too, so a tab that grows into the page has its bottom from the
-    /// first frame.
+    /// first frame. `within` is for a picture someone waits for: without one after that many seconds, `done` gets nil.
+    /// WebKit never answers for a page whose process hangs (#2864).
+    func takeSnapshot(height: CGFloat, within seconds: TimeInterval, _ done: @escaping (UIImage?) -> Void) {
+        let wait = MobileAnswerInTime(within: seconds, done)
+        takeSnapshot(height: height) { wait.answer($0) }
+    }
+
     func takeSnapshot(height: CGFloat, _ done: @escaping (UIImage?) -> Void) {
         // A web view that is hidden, or under a hidden page, snapshots black. That black picture
         // would then be the tab's preview until the next capture, so keep the last good one.
@@ -367,6 +423,7 @@ final class WebPage: NSObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewD
         // A page laid out above the bar has a view shorter than a tab's picture: the picture
         // keeps the tab's shape, the strip the bar covers in the page's own background.
         let fill: UIColor = webView.underPageBackgroundColor ?? .systemBackground
+        guard !LaunchOptions.hangsServices else { return }
         webView.takeSnapshot(with: configuration) { image, _ in
             guard let image, shown > 0, height > shown + 0.5 else { return done(image) }
             let format = UIGraphicsImageRendererFormat()
@@ -525,6 +582,7 @@ final class WebPage: NSObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewD
         blockedCount = 0
         countedHosts = []
         isTranslated = false
+        runProceduralHiding()
         changed()
         answerRefusalShownAsBlank(requested: requestedURL)
     }
@@ -679,8 +737,9 @@ final class WebPage: NSObject, WKNavigationDelegate, WKUIDelegate, UIScrollViewD
             delegate?.webPageDidReachTop(self)
         }
         // A downward drag at the top moves the page's frame, not its content: the scroll view's
-        // own downward movement is gathered, and its content is pinned back at the top.
-        if scrollView.isTracking, isPulling || offset < -0.5 {
+        // own downward movement is gathered, and its content is pinned back at the top. Only while a finger drags: with
+        // fingers down after a pinch took the drag away, no release would come to end the pull (#2652).
+        if scrollView.isTracking, scrollView.isDragging, isPulling || offset < -0.5 {
             if !isPulling {
                 // The pull begins where the page reaches its top, so an earlier scroll up the
                 // page does not have to be retraced, and the overshoot that brought it there

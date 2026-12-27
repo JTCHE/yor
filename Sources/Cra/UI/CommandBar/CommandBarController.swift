@@ -233,10 +233,10 @@ extension CommandBarController {
                 if engine.listsPastSearches {
                     engine.fetchHistory(for: newQuery, spaceShown: spaceShown) { [weak self] in
                         guard let self, self.isOpen, self.query == newQuery, self.scope == scope, !self.arrowed else { return }
-                        self.result = self.listed(self.engine.suggestions(for: newQuery, in: site, spaceShown: spaceShown))
+                        self.result = self.listed(self.engine.suggestions(for: newQuery, in: site, completing: self.allowCompletion, spaceShown: spaceShown))
                     }
                 }
-                result = listed(engine.suggestions(for: newQuery, in: site, spaceShown: spaceShown))
+                result = listed(engine.suggestions(for: newQuery, in: site, completing: allowCompletion, spaceShown: spaceShown))
             case .tabs:
                 result = listed(engine.suggestions(for: newQuery, inTabsOf: focusedSpaceID ?? store.focusedSpaceID, currentTabID: store.selectedTabID))
             case .actions:
@@ -577,7 +577,7 @@ extension CommandBarController {
             return true
         }
         let selectedID = i == selectedIndex ? nil : result.items.indices.contains(selectedIndex) ? result.items[selectedIndex].id : nil
-        result = listed(engine.suggestions(for: query, mode: mode, currentTabID: store.selectedTabID, spaceShown: spaceShown))
+        result = listed(engine.suggestions(for: query, mode: mode, currentTabID: store.selectedTabID, spaceShown: spaceShown, folderSpace: window == .browser ? focusedSpaceID : nil))
         if !allowCompletion { result.inlineCompletion = nil }
         selectedIndex = result.items.firstIndex { $0.id == selectedID }
             ?? SuggestionDeletion.selection(afterDeleting: i, count: result.items.count)
@@ -601,6 +601,7 @@ extension CommandBarController {
         if scope == nil, let request = quickActionRequest, request.query == query, quickActionTask == nil {
             let row: Suggestion
             if let action = scriptedQuickActionRow {
+                r.items.removeAll { $0.id == action.id }
                 row = action
                 r.scope = nil
             } else {

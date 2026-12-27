@@ -49,6 +49,22 @@ import Testing
         #expect(try read([on: ["location": 1, "path": "a/1", "from_webstore": false]], files).isEmpty)
     }
 
+    /// The import window lists each with its picture and version, as the Mac's does.
+    @Test func eachHasItsPictureAndVersion() throws {
+        func one(_ manifest: [String: Any]) throws -> StoreExtension? {
+            let data = try JSONSerialization.data(withJSONObject: ["extensions": ["settings": [on: ["location": 1, "path": "a/1", "from_webstore": true]]]])
+            return try StoreExtensions.installed(preferences: [data]) { path in
+                path == "a/1/manifest.json" ? try? JSONSerialization.data(withJSONObject: manifest) : Data(path.utf8)
+            }.first
+        }
+        let sizes = ["16": "i/16.png", "48": "/i/48.png", "128": "i/128.png"]
+        let all = try #require(try one(["name": "One", "version": "1.2", "icons": sizes]))
+        #expect(all.version == "1.2" && all.icon == Data("a/1/i/48.png".utf8))
+        #expect(try one(["name": "One", "version": "1.2", "version_name": "1.2 beta", "icons": ["16": "i/16.png", "32": "i/32.png"]]).map { [$0.version, String(decoding: $0.icon ?? Data(), as: UTF8.self)] } == ["1.2 beta", "a/1/i/32.png"])
+        #expect(try one(["name": "One", "icons": ["48": "../../secret.png"]])?.icon == nil)
+        #expect(try one(["name": "One"])?.icon == nil)
+    }
+
     @Test func securePreferencesWin() throws {
         func prefs(_ state: Int) throws -> Data {
             try JSONSerialization.data(withJSONObject: ["extensions": ["settings": [on: ["location": 1, "path": "a/1", "state": state, "from_webstore": true]]]])

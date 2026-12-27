@@ -46,6 +46,7 @@ extension Shell {
         if id == "readerMode", readPage != nil { title = L10n.tr("Hide Reader") }
         if id == "toggleDeveloperMode" { title = store.settings.isDeveloperMode(url: shownURL) ? L10n.tr("Turn off Developer Mode for this Site") : L10n.tr("Turn on Developer Mode for this Site") }
         let dimmed = state?.enabled == false || Self.ofSpaces.contains(id) && facts.isStandalone || (Self.ofPage.contains(id) || DesktopAppMenu.edits(id)) && shownPage == nil || id == "toggleDarkWebsiteForSite" && !offersDarkSite
+            || id == "closeGroup" && store.selectedTabID.flatMap { store.groupToClose(with: $0) } == nil
             || id == "goBack" && !navigation.back || id == "goForward" && !navigation.forward
         let checked = id == store.settings.websiteAppearance.actionID || id == "stayOnTop" && staysOnTop || id == "toggleDarkWebsites" && store.settings.darkenWebsites
             || id == "toggleDarkWebsiteForSite" && offersDarkSite && store.settings.darkensSite(url: shownURL)

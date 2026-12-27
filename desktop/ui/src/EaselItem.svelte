@@ -6,8 +6,8 @@
   import Favicon from "./Favicon.svelte";
   import type { EaselItem } from "./host";
 
-  let { item, source, stroke = look.stroke, hovered = false, hidden = false, band = false }: {
-    item: EaselItem; /** Where a file of its folder is. */ source: (file: string, item: EaselItem) => string; stroke?: number; hovered?: boolean; /** Its text is being typed. */ hidden?: boolean; /** On a capture [Easel.CaptureText]: the text has a black band, also while it is typed. */ band?: boolean;
+  let { item, source, stroke = look.stroke, hovered = false, outlined = false, hidden = false, band = false }: {
+    item: EaselItem; /** Where a file of its folder is. */ source: (file: string, item: EaselItem) => string; stroke?: number; hovered?: boolean; /** A click would pick this shape: a thin edge along its lines. */ outlined?: boolean; /** Its text is being typed. */ hidden?: boolean; /** On a capture [Easel.CaptureText]: the text has a black band, also while it is typed. */ band?: boolean;
   } = $props();
   const f = $derived(item.frame);
   /** From the frame's corner. */
@@ -29,11 +29,11 @@
   $effect(() => { void item.file; failed = false; });
 </script>
 
-<div class={["item", item.kind, item.style, { band }]} data-item={item.id} style:left="{f.x}px" style:top="{f.y}px" style:width="{f.width}px" style:height="{f.height}px" style:color={item.colour} style:--fill={look.fillOpacity} style:--stroke={stroke}>
+<div class={["item", item.kind, item.style, { band }]} data-item={item.id} style:left="{f.x}px" style:top="{f.y}px" style:width="{f.width}px" style:height="{f.height}px" style:color={item.colour} style:--fill={look.fillOpacity} style:--stroke={stroke} style:--edge={outlined ? stroke + 2 * look.hoverEdge : undefined}>
   {#if item.kind === "text"}{#if band}<svg><path class="band" d={behind} /></svg><p bind:this={words} class={{ none: !item.text, typed: hidden }} style:font-size="{item.size}px">{item.text || t(look.textPlaceholder)}</p>{:else if !hidden}<p class={{ none: !item.text }} style:font-size="{item.size}px">{item.text || t(look.textPlaceholder)}</p>{/if}
-  {:else if item.kind === "rectangle"}<svg><rect width={f.width} height={f.height} /></svg>
-  {:else if item.kind === "ellipse"}<svg><ellipse cx={f.width / 2} cy={f.height / 2} rx={f.width / 2} ry={f.height / 2} /></svg>
-  {:else if item.kind === "arrow" || item.kind === "freehand"}<svg><path d={path} /></svg>
+  {:else if item.kind === "rectangle"}<svg class={{ open: item.outlined }}>{#if outlined}<rect class="edge" width={f.width} height={f.height} />{/if}<rect width={f.width} height={f.height} /></svg>
+  {:else if item.kind === "ellipse"}<svg class={{ open: item.outlined }}>{#if outlined}<ellipse class="edge" cx={f.width / 2} cy={f.height / 2} rx={f.width / 2} ry={f.height / 2} />{/if}<ellipse cx={f.width / 2} cy={f.height / 2} rx={f.width / 2} ry={f.height / 2} /></svg>
+  {:else if item.kind === "arrow" || item.kind === "freehand"}<svg>{#if outlined}<path class="edge" d={path} />{/if}<path d={path} /></svg>
   {:else if item.kind === "image"}{#if item.file && !failed}<img src={source(item.file, item)} alt={item.alt ?? ""} draggable="false" onerror={() => (failed = true)} />{/if}
   {:else if item.kind === "link"}
     <div class="shot">{#if item.file && !failed}<img src={source(item.file, item)} alt="" draggable="false" onerror={() => (failed = true)} />{/if}
@@ -56,6 +56,9 @@
   .item > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   rect, ellipse { fill: currentColor; fill-opacity: var(--fill); stroke: currentColor; stroke-width: var(--stroke); stroke-linejoin: round; }
   .item > svg path { fill: none; stroke: currentColor; stroke-width: var(--stroke); stroke-linejoin: round; stroke-linecap: round; }
+  .open :is(rect, ellipse) { fill: none; }
+  /* The easel's blue. */
+  .item > svg .edge { fill: none; stroke: rgb(127 184 214); stroke-width: var(--edge); }
   p { margin: 0; padding: 0 6px 0 2px; white-space: pre-wrap; overflow-wrap: break-word; line-height: normal; }
   p.none { opacity: 0.3; }
   .item > svg .band { fill: #000; stroke: none; }

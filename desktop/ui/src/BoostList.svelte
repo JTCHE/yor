@@ -1,5 +1,6 @@
 <!-- Library ▸ Boosts (LibraryBoostRow.swift; its measures). -->
 <script lang="ts">
+  import ScrollEdge from "./ScrollEdge.svelte";
   import { t } from "./l10n";
   import { boost, boostRowMenu } from "./boosts";
   import type { BoostRow, Command } from "./host";
@@ -19,10 +20,11 @@
     renaming = undefined;
     if (name.trim() && name.trim() !== row.name) send(boost("rename", { id: row.id, url: name }));
   }
+  let list = $state<HTMLElement>();
   const focus = (node: HTMLInputElement): void => { node.focus(); node.select(); };
 </script>
 
-<div class={["list", { dark }]}>
+<div class={["list", { dark }]} bind:this={list}>
   {#each boosts as row (row.id)}
     <div class={["row", { off: !row.on, naming: renaming === row.id }]} role="presentation" oncontextmenu={(e) => { e.preventDefault(); open(boostRowMenu(row, () => (renaming = row.id)), e.clientX, e.clientY); }}>
       <button class="open" aria-label={row.on ? `${row.name}, ${row.host}` : t("%@, %@, off", row.name, row.host)} onclick={() => send(boost("visit", { id: row.id }))}>
@@ -38,6 +40,7 @@
     </div>
   {/each}
 </div>
+<ScrollEdge {list} {dark} told={boosts} />
 
 <style>
   /* LibraryView's switchTint and switchKnob. */

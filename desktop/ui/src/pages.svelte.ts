@@ -28,6 +28,10 @@ export const histories = (forward: boolean, id?: string): Attachment<HTMLButtonE
   };
 };
 
+/** What a press on Reload sends when it copies the tab: the middle button, or Ctrl [ReloadClick]. */
+export const copies = (e: MouseEvent, id?: string): Command | undefined =>
+  e.button === 1 || (e.ctrlKey && e.button === 0) ? { do: "reloadClick", ...(id ? { id } : {}), n: e.button, ...(e.ctrlKey ? { on: true } : {}), ...(e.shiftKey ? { back: true } : {}) } : undefined;
+
 /** The pop-ups held back on a page (MainWindowController.blockedPopupsMenu). */
 export function popupMenu(p: NonNullable<PageExtras["popups"]>[number]): MenuItem[] {
   const run = (title: string, more: { n?: number; on?: boolean } = {}): Command => ({ do: "page", title, id: p.page, ...more });

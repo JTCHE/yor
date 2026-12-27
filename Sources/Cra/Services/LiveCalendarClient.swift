@@ -20,11 +20,16 @@ final class LiveCalendarClient {
     private(set) var states: [String: State] = [:]
     /// Meetings whose Join link was closed (CalendarPreview.key).
     private(set) var dismissed: Set<String> = []
-    private var running: [String: HiddenPage] = [:]
+    private(set) var running: [String: HiddenPage] = [:]
     var runningCount: Int { running.count }
+    var pageTimeout: TimeInterval = 25
+    var pagePollInterval: TimeInterval = 0.25
     private var waiting: [String: [() -> Void]] = [:]
     private var timer: Timer?
     private var activationObserver: NSObjectProtocol?
+    private var occlusionObserver: NSObjectProtocol?
+    /// Whether any browser window is on screen, not just a Little Window or a web app.
+    var windowSeen: () -> Bool = { true }
     /// The store's current Calendar favorites, across all spaces. Read only for a due poll or Join.
     var favoriteKeys: () -> Set<String> = { [] }
     /// Calendar favorites seen in a sidebar (key → favorite URL and profile), refreshed by the timer.
@@ -46,30 +51,40 @@ final class LiveCalendarClient {
         let k = Self.key(embed, profilePath)
         guard watched[k] == nil else { return }
         watched[k] = (favorite, profilePath)
-        refresh(favorite: favorite, profilePath: profilePath, ifOlderThan: 60)
-        if timer == nil {
-            // Every 30 s the countdown and the Join link move on; background fetches run every
-            // 5 min while the user is at the Mac and pause while idle (CalendarPreview.shouldPoll).
-            let t = Timer(timeInterval: 30, repeats: true) { _ in
-                MainActor.assumeIsolated {
-                    let s = LiveCalendarClient.shared
-                    s.pollWatchedIfDue()
-                    if !s.watched.isEmpty, NSApp.isActive {
-                        NotificationCenter.default.post(name: LiveCalendarClient.changed, object: nil)
-                    }
-                }
+        if watched.count == 1 {
+            let center = NotificationCenter.default
+            activationObserver = center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { LiveCalendarClient.shared.tick(force: true) }
             }
-            t.tolerance = 5
-            RunLoop.main.add(t, forMode: .common)
-            timer = t
-            activationObserver = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
-                MainActor.assumeIsolated {
-                    let s = LiveCalendarClient.shared
-                    s.pollWatchedIfDue()
-                    guard !s.watched.isEmpty else { return }
-                    NotificationCenter.default.post(name: LiveCalendarClient.changed, object: nil)
-                }
+            occlusionObserver = center.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { LiveCalendarClient.shared.updateTimer() }
             }
+            updateTimer()
+        }
+        if timer != nil { refresh(favorite: favorite, profilePath: profilePath, ifOlderThan: 60) }
+    }
+
+    /// Stop countdown ticks entirely while covered. Fire on the first turn back on screen,
+    /// including when another app uncovers Cra without activating it.
+    private func updateTimer() {
+        guard !watched.isEmpty, windowSeen() else {
+            timer?.invalidate()
+            timer = nil
+            return
+        }
+        guard timer == nil else { return }
+        let t = Timer(fire: Date(), interval: 30, repeats: true) { _ in
+            MainActor.assumeIsolated { LiveCalendarClient.shared.tick() }
+        }
+        t.tolerance = 5
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
+    }
+
+    private func tick(force: Bool = false) {
+        pollWatchedIfDue(force: force)
+        if !watched.isEmpty, force || NSApp.isActive {
+            NotificationCenter.default.post(name: Self.changed, object: nil)
         }
     }
 
@@ -80,17 +95,22 @@ final class LiveCalendarClient {
             lastAttempt[k] = nil
         }
         guard watched.isEmpty else { return }
-        timer?.invalidate()
-        timer = nil
+        updateTimer()
         if let activationObserver { NotificationCenter.default.removeObserver(activationObserver) }
+        if let occlusionObserver { NotificationCenter.default.removeObserver(occlusionObserver) }
         activationObserver = nil
+        occlusionObserver = nil
     }
 
-    /// Polls watched calendars whose interval has elapsed, unless the Mac has been idle for
-    /// `CalendarPreview.idleThreshold` (so unattended Macs don't churn hidden Chromium renderers).
-    func pollWatchedIfDue(now: Date = Date(), secondsSinceInput: TimeInterval? = nil) {
-        let idle = secondsSinceInput ?? CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
-        func due(_ k: String) -> Bool { CalendarPreview.shouldPoll(secondsSinceInput: idle, lastAttempt: lastAttempt[k], now: now) }
+    func pollWatchedIfDue(now: Date = Date(), secondsSinceInput: TimeInterval? = nil, force: Bool = false) {
+        let seen = force || windowSeen()
+        let idle = force || !seen ? 0 : secondsSinceInput ?? CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
+        func due(_ k: String) -> Bool {
+            let last = lastAttempt[k] ?? states[k]?.fetched
+            // A calendar never read yet waits for a window on screen, not for input too.
+            return CalendarPreview.shouldPoll(secondsSinceInput: last == nil ? 0 : idle, lastAttempt: last,
+                                              now: now, windowSeen: seen, force: force)
+        }
         guard watched.keys.contains(where: due) else { return }
         pruneWatches()
         for (k, w) in watched where due(k) {
@@ -125,7 +145,8 @@ final class LiveCalendarClient {
         let from = cal.startOfDay(for: now)
         let to = cal.date(byAdding: .day, value: 2, to: from) ?? now.addingTimeInterval(2 * 86400)
         CraLog.note("live calendar fetch begins (\(profilePath == nil ? "default profile" : "space profile"))")
-        running[k] = HiddenPage(url: embed, profilePath: profilePath, script: CalendarPreview.fetchScript(from: from, to: to)) { [weak self] answer in
+        running[k] = HiddenPage(url: embed, profilePath: profilePath, script: CalendarPreview.fetchScript(from: from, to: to),
+                                timeout: pageTimeout, pollInterval: pagePollInterval) { [weak self] answer in
             self?.finish(k, answer.map(CalendarPreview.parse) ?? .failed)
         }
     }
@@ -166,10 +187,12 @@ final class HiddenPage: NSObject, @preconcurrency CraBrowserDelegate {
     /// pages it freed once closing has settled (MemoryReclaim). Set by AppDelegate at bootstrap.
     static var onClose: (@MainActor () -> Void)?
 
-    private var browser: CraBrowser?
+    private(set) var browser: CraBrowser?
     private var script: String?
     private var answer: ((String?) -> Void)?
     private var poll: Timer?
+    private var deadline: Timer?
+    private var evaluating = false
     private var watch: ((String, [String: String]) -> String?)?
     private var isSignIn: (String) -> Bool = { _ in false }
     private var requestURLs: [String: String] = [:]
@@ -180,58 +203,72 @@ final class HiddenPage: NSObject, @preconcurrency CraBrowserDelegate {
     /// need themselves (Calendar's for its client), and a page that keeps a load going never stops loading (#817).
     static let runWhileLoadingAfter: TimeInterval = 5
 
-    init(url: String, profilePath: String?, script: String, answer: @escaping (String?) -> Void) {
+    init(url: String, profilePath: String?, script: String,
+         timeout: TimeInterval = 25, pollInterval: TimeInterval = 0.25,
+         answer: @escaping (String?) -> Void) {
         self.script = script
         self.answer = answer
         super.init()
         browser = CraBrowser(frame: NSRect(x: 0, y: 0, width: 800, height: 600), url: url, delegate: self, incognito: false, profilePath: profilePath)
         if let w = browser?.hostWindow { hide(w) }
-        let started = Date()
-        let t = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
+        let t = Timer(timeInterval: pollInterval, repeats: true) { [weak self] timer in
             MainActor.assumeIsolated {
-                guard let self, let b = self.browser else { return }
-                if Date().timeIntervalSince(started) > 25 {
-                    CraLog.note("hidden page gave up: created=\(b.isCreated ? 1 : 0) committed=\(self.committedAt != nil || b.hasCommittedLoad ? 1 : 0) loading=\(b.isLoading ? 1 : 0)")
-                    self.reply(nil); return
-                }
+                guard let self, let b = self.browser else { timer.invalidate(); return }
                 guard b.isCreated, let committed = self.committedAt ?? (b.hasCommittedLoad ? Date() : nil) else { return }
                 if self.committedAt == nil { self.committedAt = committed }
                 guard !b.isLoading || Date().timeIntervalSince(committed) > Self.runWhileLoadingAfter else { return }
-                self.poll?.invalidate()
+                timer.invalidate()
                 self.poll = nil
                 self.run(in: b)
             }
         }
         RunLoop.main.add(t, forMode: .common)
         poll = t
+        startDeadline(timeout: timeout)
     }
 
     init(url: String, profilePath: String?, watch: @escaping (String, [String: String]) -> String?, isSignIn: @escaping (String) -> Bool,
-         timeout: TimeInterval = 30, answer: @escaping (String?) -> Void) {
+         timeout: TimeInterval = 30, pollInterval: TimeInterval = 0.25, answer: @escaping (String?) -> Void) {
         self.watch = watch
         self.isSignIn = isSignIn
         self.answer = answer
         super.init()
         browser = CraBrowser(frame: NSRect(x: 0, y: 0, width: 800, height: 600), url: "about:blank", delegate: self, incognito: false, profilePath: profilePath)
         if let w = browser?.hostWindow { hide(w) }
-        let started = Date()
-        var loading = false
-        let t = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
+        let t = Timer(timeInterval: pollInterval, repeats: true) { [weak self] timer in
             MainActor.assumeIsolated {
-                guard let self, let b = self.browser else { return }
-                if Date().timeIntervalSince(started) > timeout { self.reply(nil); return }
-                guard !loading, b.isCreated else { return }
-                loading = true
+                guard let self, let b = self.browser else { timer.invalidate(); return }
+                guard b.isCreated else { return }
+                timer.invalidate()
+                self.poll = nil
                 b.devToolsEventHandler = { [weak self] method, params in
                     MainActor.assumeIsolated { self?.networkEvent(method, params) }
                 }
-                b.sendDevToolsMethod("Network.enable", params: "{}") { [weak b] _, _ in
-                    DispatchQueue.main.async { b?.loadURL(url) }
+                b.sendDevToolsMethod("Network.enable", params: "{}") { [weak self, weak b] _, _ in
+                    DispatchQueue.main.async {
+                        guard let self, let b, self.browser === b, self.answer != nil else { return }
+                        b.loadURL(url)
+                    }
                 }
             }
         }
         RunLoop.main.add(t, forMode: .common)
         poll = t
+        startDeadline(timeout: timeout)
+    }
+
+    private func startDeadline(timeout: TimeInterval) {
+        let t = Timer(timeInterval: timeout, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.answer != nil else { return }
+                if let b = self.browser {
+                    CraLog.note("hidden page gave up: created=\(b.isCreated ? 1 : 0) committed=\(self.committedAt != nil || b.hasCommittedLoad ? 1 : 0) loading=\(b.isLoading ? 1 : 0) evaluating=\(self.evaluating ? 1 : 0)")
+                }
+                self.reply(nil)
+            }
+        }
+        RunLoop.main.add(t, forMode: .common)
+        deadline = t
     }
 
     /// A request the page made: its address (from requestWillBeSent) and its headers (from
@@ -263,6 +300,7 @@ final class HiddenPage: NSObject, @preconcurrency CraBrowserDelegate {
 
     private func run(in b: CraBrowser) {
         guard let script else { return }
+        evaluating = true
         let body = try? JSONSerialization.data(withJSONObject: ["expression": script, "awaitPromise": true, "returnByValue": true])
         b.sendDevToolsMethod("Runtime.evaluate", params: body.flatMap { String(data: $0, encoding: .utf8) } ?? "{}") { [weak self] result, _ in
             let value = result.flatMap { r -> String? in
@@ -276,6 +314,9 @@ final class HiddenPage: NSObject, @preconcurrency CraBrowserDelegate {
     private func reply(_ value: String?) {
         poll?.invalidate()
         poll = nil
+        deadline?.invalidate()
+        deadline = nil
+        browser?.devToolsEventHandler = nil
         let a = answer
         answer = nil
         a?(value)
@@ -284,6 +325,8 @@ final class HiddenPage: NSObject, @preconcurrency CraBrowserDelegate {
     func close() {
         poll?.invalidate()
         poll = nil
+        deadline?.invalidate()
+        deadline = nil
         answer = nil
         browser?.devToolsEventHandler = nil
         if let w = browser?.hostWindow { w.orderOut(nil) }

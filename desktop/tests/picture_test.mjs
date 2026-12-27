@@ -2,12 +2,12 @@
 // the window's own "back to tab", a player in a frame, and the site's switch.
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
-import { go, list, out, page, pages, picture, quit, real, shown, sleep, start, target, test, until } from "./browser.mjs";
+import { changed, go, list, out, page, pages, picture, quit, real, shown, sleep, start, target, test, until } from "./browser.mjs";
 
 const player = `<video id=v src=/clip.mp4 loop autoplay style="position:absolute;left:40px;top:120px;width:480px;height:270px"></video>`;
 Object.assign(pages, {
   "/clip.mp4": readFileSync(new URL("tone.mp4", import.meta.url)),
-  "/film": `<title>Film</title><h1>Film</h1>${player}`, "/notes": `<title>Notes</title><h1>Notes</h1>`,
+  "/film": `<title>Film</title><h1>Film</h1>${player}`, "/lines.vtt": { type: "text/vtt", body: "WEBVTT\n\n00:00.000 --> 01:00.000\nA line of its film\n" }, "/subtitled": `<title>Subtitled</title><h1>Subtitled</h1>${player.replace("</video>", "<track kind=subtitles default src=/lines.vtt></video>")}`, "/notes": `<title>Notes</title><h1>Notes</h1>`,
   "/embed": `<title>Embed</title><h1>Embed</h1><iframe src=/player allow="autoplay; picture-in-picture" style="border:0;width:640px;height:420px"></iframe>`, "/player": player,
   "/call": `<title>Call</title><h1>Call</h1><script>
     window.asked = 0; navigator.mediaDevices.getUserMedia({ audio: true, video: true }).then((s) => { window.stream = s; });
@@ -46,6 +46,15 @@ test("picture_test", async () => {
   await until("its button pauses", () => video("paused"));
   await sleep(300);
   picture("paused");
+  // Dragged by its picture, it stays where it is let go: its button answers there, and again once it is back.
+  const drag = async (from, to) => { const ends = [from, to].map(([dx, dy]) => `${Math.round(x + dx)} ${Math.round(y + dy)}`); await real(`drag ${ends.join(" ")}`); await sleep(300); await real(`release ${ends[1]}`); await sleep(500); };
+  await drag([w / 2, h / 4], [w / 2 - 300, h / 4 + 200]);
+  await press(w / 2 - 300, h / 2 + 200);
+  await until("dragged away, its button plays there", async () => !(await video("paused")));
+  await drag([w / 2 - 300, h / 4 + 200], [w / 2, h / 4]);
+  await press(w / 2, h / 2);
+  await until("and pauses once it is dragged back", () => video("paused"));
+  await sleep(300);
   await press(16 + (w - 32) / 4, h - 10.5);
   await until("the scrubber seeks a quarter in", async () => Math.abs(await video("currentTime") - 1) < 0.15);
   await press(16 + (w - 32) * 0.75, h - 10.5);
@@ -142,6 +151,27 @@ test("picture_test", async () => {
   await row("Film");
   await on(film, false);
 
+  // A video's subtitles are over its window, as its page shows them (PictureInPictureCaptions).
+  await film.eval(`document.querySelector("video").pause()`);
+  const subtitled = await open("/subtitled");
+  await plays(subtitled);
+  await row("Notes");
+  await on(subtitled, true);
+  await subtitled.eval(`document.querySelector("video").pause()`);
+  await subtitled.eval(`document.querySelector("video").requestPictureInPicture().then((p) => { window.pip = p; })`);
+  await real(`move ${Math.round(sx + sw / 2)} ${Math.round(sy + sh - 40)}`);
+  await sleep(2500);
+  picture("subtitles");
+  await real("keep");
+  await subtitled.eval(`document.querySelector("video").textTracks[0].mode = "hidden"`);
+  await until("gone with the page's own", () => changed([x, y + h / 2, w, h / 2]));
+  picture("no-subtitles");
+  await row("Subtitled");
+  await on(subtitled, false);
+  await row("Film");
+  await until("on the film again", async () => (await shown(ui)) === "Film");
+  await film.eval(`document.querySelector("video").play()`);
+
   // Minimized, the window is out of sight: its video goes out, and comes home with it.
   await plays(film);
   await sleep(500);
@@ -157,7 +187,7 @@ test("picture_test", async () => {
   // Chromium has it for https and files alone.
   writeFileSync(`${out}/call.html`, pages["/call"]);
   await ui.key("t", 84, { ctrl: true });
-  await go(ui, `file://${out}/call.html`);
+  await go(ui, `file:///${process.argv[2].endsWith("yor-in-wine") ? "Z:" : ""}${out.slice(process.argv[2].endsWith("yor-in-wine") ? 0 : 1)}/call.html`);
   const call = await until("the call is loaded", () => target((url) => url.endsWith("/call.html")));
   await until("asks for the camera", () => ui.eval(`!!document.querySelector("[role=dialog] .allow")`));
   await ui.click("[role=dialog] .allow");

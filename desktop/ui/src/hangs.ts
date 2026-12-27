@@ -47,14 +47,15 @@ export const spaceIdle = 550;
 
 interface Box { x: number; y: number; width: number; height: number }
 /** Where a bubble goes, inside the window by 4: over the pointer when there is no room under it. */
-export function placed(at: Tip["at"], box: Box, pointer: { x: number; y: number }, size: { w: number; h: number }, room: { w: number; h: number }): { x: number; y: number; over: boolean } {
+export function placed(at: Tip["at"], box: Box, pointer: { x: number; y: number }, size: { w: number; h: number }, room: { w: number; h: number }): { x: number; y: number; over: boolean; /** Its corner on what it names is nearly square [TooltipCorner]. */ points: boolean } {
   const mid = { x: box.x + box.width / 2, y: box.y + box.height / 2 }, by = at === "pointer" ? pointer : mid;
   let { x, y } = at === "above" ? { x: mid.x - size.w / 2, y: mid.y - 19.75 - size.h } : at === "trailing" ? { x: mid.x + 19.5, y: mid.y - size.h / 2 }
     : at === "pointer" ? { x: pointer.x + 13, y: pointer.y + 14 } : { x: mid.x + 8, y: mid.y + 7 };
+  const hung = x;
   x = Math.max(4, Math.min(x, room.w - size.w - 4));
   const over = y + size.h > room.h - 4;
   if (over) y = by.y - 7 - size.h;
-  return { x, y, over };
+  return { x, y, over, points: at === "pointer" || (at === "corner" && x === hung) };
 }
 
 /** The caps of "Ctrl+Shift++": the last plus is a key. */

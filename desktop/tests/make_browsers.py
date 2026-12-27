@@ -61,8 +61,8 @@ def secrets(user_data, browser):
         edit(f"{user_data}/Local State", lambda state: state.update(os_crypt={"encrypted_key": key}))
     database(f"{user_data}/Default/Login Data",
              ("CREATE TABLE logins (origin_url TEXT, action_url TEXT, username_element TEXT, username_value TEXT, password_element TEXT, password_value BLOB, "
-              "signon_realm TEXT, date_created INTEGER, blacklisted_by_user INTEGER)",),
-             ("INSERT INTO logins VALUES (?,'','','ada','',?,?,?,0)", (f"https://{browser}.example/", SEALED, f"https://{browser}.example/", NOW)))
+              "signon_realm TEXT, date_created INTEGER, blacklisted_by_user INTEGER, scheme INTEGER)",),
+             ("INSERT INTO logins VALUES (?,'','','ada','',?,?,?,0,0)", (f"https://{browser}.example/", SEALED, f"https://{browser}.example/", NOW)))
 
 
 def chromium(user_data, browser):
@@ -85,6 +85,8 @@ def chromium(user_data, browser):
 def arc(folder):
     shutil.copytree(f"{FIXTURES}/Arc", folder)
     os.remove(f"{folder}/company.thebrowser.Browser.plist")  # the Mac's
+    # Its Boosts are beside its folder, not in it.
+    shutil.move(f"{folder}/firestore", f"{os.path.dirname(folder)}/firestore")
     # Windows keeps its synced copy here (phibrowser-win, docs/browser-import-port.md, against Arc 1.132).
     edit(f"{folder}/StorableSidebar.json", lambda sidebar: sidebar.update(firebaseSyncState={"syncData": {"items": [], "spaceModels": []}}))
     secrets(f"{folder}/User Data", "arc")

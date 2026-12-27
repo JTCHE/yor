@@ -10,6 +10,11 @@ final class Shared {
 
     @ObservationIgnored let store = SidebarStore()
     @ObservationIgnored let sync: SettingsSyncService
+    /// The sidebar couldn't be read and is back as it was before: the question about it is still to come.
+    @ObservationIgnored var sidebarRestored = false
+    /// The system's window for the password is up, and the pages a lock has quieted (Shell+SpaceLock.swift).
+    @ObservationIgnored var asksPassword = false
+    @ObservationIgnored var mutedForLock: Set<UUID> = []
     @ObservationIgnored let updates = Updates()
     @ObservationIgnored var leaving: Task<Void, Never>?
     @ObservationIgnored let bindings = KeyBindingRegistry.shared
@@ -70,6 +75,9 @@ final class Shared {
     @ObservationIgnored var easelClip: EaselClip?
     /// The captures shown live, by item, with their easel.
     @ObservationIgnored var easelLives: [UUID: UUID] = [:]
+    /// The live cards out of view on each page, and those the engine was told to pause for it.
+    @ObservationIgnored var easelUnseen: [UUID: Set<UUID>] = [:]
+    @ObservationIgnored var easelsPaused: Set<UUID> = []
     var easelSharing: EaselSharing?
     @ObservationIgnored var easelShares = 0
     var permissions = DesktopPermissions()
@@ -85,6 +93,7 @@ final class Shared {
     @ObservationIgnored var shown: Set<UUID> = []
     /// Goes up as a page comes or goes, for what lists the loaded tabs.
     var loadedTurns = 0
+    var mediaIntroductionClosed = false
     /// The pages asked "Leave site?", and the pop-ups Chromium holds back (Shell+Page.swift).
     @ObservationIgnored var leaves = DesktopPageLeaves()
     var popups: [UUID: BlockedPopups] = [:]
@@ -203,7 +212,13 @@ final class Shared {
         suggestions.extensionCommands = { [weak self] in self?.current?.extensions.commands ?? [] }
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         encoder.dateEncodingStrategy = .iso8601
+        // A damaged sidebar comes back as it was before, and the Mac's question comes over the first window (settleRecovery).
+        // Before that window and the sync, and windows.json isn't saved until then.
+        var restored = false
+        store.offerSidebarRecovery { restored = true; return true }
+        sidebarRestored = DesktopSidebarRecovery.asks(restored: restored, syncs: sync.location != nil)
         if let version = updates.updatedTo { store.settings.homePage.noteUpdate(to: version.description) }
+        updates.updatedRows = UpdatedCardRow.rows(store.settings)
         bindings.offers = { [weak self] id in self.map { Shell.offers(id, store: $0.store) } ?? false }
         downloads = DesktopDownloads(entries: downloadsFile.load(or: { [] }))
         if !store.settings.restoreWindows, !updates.restarted { store.keepOnlyActiveWindow() }
@@ -216,6 +231,7 @@ final class Shared {
         connectProfiles()
         archivePasses()
         startEasels()
+        startSpaceLocks()
         startSync()
     }
 
@@ -431,10 +447,14 @@ final class Shared {
                         shell.settlePeeks()
                         shell.trimSidePanels()
                         shell.settlePicks()
+                        shell.settleNewSpace()
                         shell.settleHome(active: id == active)
                         shell.settleBar()
+                        shell.settleSiteControls()
                         if let tab = store.selectedTabID(in: store.focusedSpaceID(window: id), window: id) { shown.formUnion([tab] + store.paneTabIDs(for: tab)) }
                         shell.settleFloating()
+                        shell.settleLock()
+                        shell.settleRecovery()
                         shell.settleSync()
                         shell.settleDeveloper()
                         shell.settleContainers(active: id == active)

@@ -220,6 +220,7 @@ extension Shared {
         }
         for id in easelLives.keys where wanted[id] == nil {
             easelLives[id] = nil
+            easelsPaused.remove(id)
             tellEngine("easelLiveEnd", id: id)
         }
         for (id, live) in wanted where easelLives[id] == nil {
@@ -229,6 +230,21 @@ extension Shared {
             easelLives[id] = live.easel
             tellEngine("easelLive", id: id, text: String(decoding: text, as: UTF8.self), profile: live.profile)
         }
+        // One scrolled out of every view it is in waits (EaselSheetView.isInView).
+        let pages = windows.values.flatMap(\.easelPages)
+        easelUnseen = easelUnseen.filter { page, _ in pages.contains { $0.page == page } }
+        for (id, easel) in easelLives {
+            let seen = pages.contains { $0.easel == easel && easelUnseen[$0.page]?.contains(id) != true }
+            guard seen == easelsPaused.contains(id) else { continue }
+            if seen { easelsPaused.remove(id) } else { easelsPaused.insert(id) }
+            tellEngine("easelLiveSeen", id: id, text: seen ? "1" : "0")
+        }
+    }
+
+    /// The live cards out of view on `page`.
+    func easel(_ page: UUID, unseen ids: Set<UUID>) {
+        easelUnseen[page] = ids
+        settleLives()
     }
 
     private func profile(ofPage page: UUID, in shell: Shell) -> String? {
@@ -335,6 +351,9 @@ extension Shell {
         let id = open.editor.document.id
         let point = event.x.flatMap { x in event.y.map { Easel.Point(x, $0) } }
         switch event.act {
+        case "unseen":
+            shared.easel(page, unseen: Set((event.text ?? "").split(separator: " ").compactMap { UUID(uuidString: String($0)) }))
+            return true
         // `text`: what the clipboard has of ours.
         case "paste":
             guard let clip = shared.easelClip, clip.token == event.text else { return false }

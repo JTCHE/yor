@@ -215,9 +215,11 @@ final class BoostEditorController {
     }
 
     /// cra://debug?boostAdvanced=1|0: the Advanced color controls popover open or shut (#478).
-    /// With `dark`, the app is in Dark Mode meanwhile. Logs "boost advanced: <appearance> below=<bool>".
-    func debugAdvanced(_ on: Bool, dark: Bool) {
+    /// With `dark`, the app is in Dark Mode meanwhile; `lift` moves the panel up that far first, so the popover has
+    /// room below its button on a small screen too. Logs "boost advanced: <appearance> below=<bool>".
+    func debugAdvanced(_ on: Bool, dark: Bool, lift: CGFloat = 0) {
         let before = NSApp.appearance
+        if lift != 0, let panel { panel.setFrameOrigin(NSPoint(x: panel.frame.minX, y: panel.frame.minY + lift)) }
         if dark { NSApp.appearance = NSAppearance(named: .darkAqua) }
         if model?.showingCode == true { model?.setCode(false) }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.model?.showingColors = on }
@@ -488,7 +490,8 @@ private struct BoostEditorView: View {
     }
 
     private var boostHeader: some View {
-        HStack(spacing: 0) {
+        let titleShape = RoundedRectangle(cornerRadius: 5, style: .continuous)
+        return HStack(spacing: 0) {
             Button { model.onClose() } label: {
                 Image(systemName: "xmark.circle.fill").font(BoostStyle.headerSymbol)
                     .foregroundStyle(BoostStyle.color(overClose ? BoostEditorLook.doneHover : BoostEditorLook.done))
@@ -521,12 +524,16 @@ private struct BoostEditorView: View {
                     Text(model.boost.name).font(.system(size: 13, weight: .medium)).foregroundStyle(Color(white: 0.145)).lineLimit(1)
                     Image(systemName: "chevron.down").font(.system(size: 13, weight: .medium)).foregroundStyle(BoostStyle.secondary)
                 }
+                .padding(4)
+                .contentShape(titleShape)
             }
             .menuStyle(.button).buttonStyle(BoostHeaderStyle()).menuIndicator(.hidden).fixedSize(horizontal: false, vertical: true)
-            .background(RoundedRectangle(cornerRadius: 5, style: .continuous)
+            .background(titleShape
                 .fill(overTitle ? BoostStyle.color(BoostEditorLook.buttonHover) : .clear)
-                .padding(-4).allowsHitTesting(false))
+                .allowsHitTesting(false))
             .onHover { overTitle = $0 }
+            // The 4 pt round the name take clicks but no room: a name keeps the 103 pt between Done and Undo.
+            .padding(-4)
             Spacer(minLength: 0)
             Button { model.undo() } label: {
                 Image(systemName: "arrow.counterclockwise").font(BoostStyle.headerSymbol).frame(width: 40, height: 40)

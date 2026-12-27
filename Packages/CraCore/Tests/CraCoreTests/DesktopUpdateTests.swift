@@ -251,6 +251,28 @@ import Testing
         #expect(DesktopUpdate.banner(.idle, dismissed: false, updatedTo: v("0.1.0"))?.title == "Cra updated!")
     }
 
+    /// The Mac's rows, to Yor's own pages.
+    @Test func theCardAfterAnUpdate() throws {
+        let card = try #require(DesktopUpdate.banner(.idle, dismissed: false, updatedTo: v("0.1.0"), rows: UpdatedCardRow.rows(AppSettings())))
+        #expect(card.subtitle.isEmpty && card.rows?.map(\.title) == ["What’s new", "Sponsor Cra", "Star on GitHub"])
+        #expect(UpdatedCardRow.allCases.map { $0.desktopURL(version: "https://notes.example/") } == ["https://notes.example/", DesktopLinks.support, DesktopLinks.repository])
+        var clicked = AppSettings()
+        clicked.answerStarRow()
+        #expect(DesktopUpdate.banner(.idle, dismissed: false, updatedTo: v("0.1.0"), rows: UpdatedCardRow.rows(clicked))?.rows?.count == 2)
+    }
+
+    /// BannerPalette's, on the purple it was measured on, on a pale space and on a dark one.
+    @Test func theCardsTones() {
+        func tones(_ theme: String, dark: Bool = false) -> BannerTones { BannerTones(theme: theme, dark: dark, ink: "ink", secondaryInk: "second", tertiaryInk: "third") }
+        let purple = tones("#9E6EC4")
+        #expect(purple.icon == "rgb(148 109 179)" && purple.title == "rgb(42 26 55)" && purple.tertiary == "rgb(42 26 55 / 0.36)" && purple.tile == "rgb(0 0 0 / 0.015)")
+        #expect(purple.heart == "rgb(168 133 196 / 0.6)")
+        // A yellow's symbols are still read on a white card.
+        #expect(tones("#FFE45C").icon == "rgb(140 127 60)")
+        let dark = tones("#9E6EC4", dark: true)
+        #expect([dark.title, dark.secondary, dark.tertiary] == ["ink", "second", "third"] && dark.icon == dark.accent && dark.heart.hasSuffix(" / 0.45)"))
+    }
+
     @Test func itsSettings() {
         func rows(_ updates: DesktopSettings.Updates?) -> [DesktopSettings.Row] { DesktopSettings.sections(.about, AppSettings(), updates: updates).first { $0.title == "Updates" }?.rows ?? [] }
         #expect(rows(nil).isEmpty)

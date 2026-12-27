@@ -47,7 +47,7 @@ struct PeekState: Encodable {
 extension Shell {
     var shownPeek: DesktopPeeks.Peek? { little != nil ? nil : store.selectedTabID.flatMap { peeks.shown(over: store.paneTabIDs(for: $0)) } }
     /// The page the commands act on: the Peek's, else the tab's.
-    var shownPage: UUID? { little != nil ? littlePage?.id : shownPeek?.id ?? store.selectedTabID }
+    var shownPage: UUID? { little != nil ? littleHidden ? nil : littlePage?.id : shownPeek?.id ?? store.selectedTabID }
 
     var peekState: PeekState? {
         guard let peek = shownPeek else { return nil }
@@ -251,8 +251,9 @@ extension Shell {
             case .none: break
             }
         case "copyURL":
-            order("copy", text: CleanURL.withoutTrackers(peek.url))
-            toast(L10n.tr("Copied Current URL"))
+            let url = CleanURL.withoutTrackers(peek.url)
+            order("copy", text: url)
+            toastCopied(url, title: peek.title)
         case "copyURLMarkdown":
             order("copy", text: CleanURL.markdown(title: peek.title, url: peek.url))
             toast(L10n.tr("Copied URL as Markdown"))

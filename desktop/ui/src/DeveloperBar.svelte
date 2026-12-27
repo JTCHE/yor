@@ -99,5 +99,5 @@
   .rule.end { margin: 0 7.5px; }
   .extension > :global(*) { margin: -1px 0; }
   .room { position: absolute; top: 0; height: 100%; }
-  .room button { position: absolute; top: 6px; right: 140px; }
+  .room button { position: absolute; top: 6px; right: calc(var(--captionWidths) + 2px); }
 </style>

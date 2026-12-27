@@ -412,12 +412,19 @@ public enum DesktopUpdate {
     static func size(_ bytes: Int64) -> String { String(format: "%.1f ", locale: Locale(identifier: "en_US_POSIX"), Double(bytes) / 1_000_000) + L10n.tr("MB") }
 
     /// The sidebar's card (UpdateBanner.swift).
-    public struct Banner: Encodable, Equatable, Sendable { public var title: String; public var subtitle: String }
+    public struct Banner: Encodable, Equatable, Sendable {
+        public struct Row: Encodable, Equatable, Sendable { public var id: UpdatedCardRow; public var title: String }
+        public var title: String
+        public var subtitle: String
+        /// "Yor updated!" has rows in the place of a subtitle (UpdatedCard).
+        public var rows: [Row]?
+        public init(title: String, subtitle: String, rows: [Row]? = nil) { (self.title, self.subtitle, self.rows) = (title, subtitle, rows) }
+    }
     /// `updatedTo`: the first run of a version, until the card is closed or something newer is told.
-    public static func banner(_ phase: Phase, dismissed: Bool, updatedTo: DesktopVersion?) -> Banner? {
+    public static func banner(_ phase: Phase, dismissed: Bool, updatedTo: DesktopVersion?, rows: [UpdatedCardRow] = UpdatedCardRow.allCases) -> Banner? {
         if let notice = UpdateNotice.current(ready: phase.readyVersion, found: phase.foundVersion, dismissed: dismissed) { return .init(title: notice.title, subtitle: notice.subtitle) }
         // Refused, or not installed: never passed over in silence.
         if case .failed(_, _?) = phase { return .init(title: L10n.tr("The update wasn’t installed"), subtitle: L10n.tr("Click to see why")) }
-        return updatedTo.map { .init(title: L10n.tr("Cra updated!"), subtitle: L10n.tr("See what’s new in \($0)")) }
+        return updatedTo.map { _ in .init(title: L10n.tr("Cra updated!"), subtitle: "", rows: rows.map { .init(id: $0, title: $0.title) }) }
     }
 }

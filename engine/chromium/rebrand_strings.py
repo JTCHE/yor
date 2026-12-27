@@ -18,10 +18,20 @@ Chromium checkout."""
 import pathlib
 import re
 import sys
-from typing import Callable
+from typing import Callable, Sequence
 
 # The grd files whose messages name the product, with their <part> files and the .xtb files they list.
 GRDS = ("chrome/app/chromium_strings.grd", "components/components_chromium_strings.grd")
+
+# The warning pages (a dangerous site, a bad certificate, no https), which say "Chrome" even in a Chromium: only this part of
+# that grd is rewritten, and of its translations only those of the messages that changed. For Windows and Linux (`warnings`).
+WARNINGS = "components/components_strings.grd"
+WARNINGS_PART = "components/security_interstitials_strings.grdp"
+# And the parts that say Chromium in bubbles and menus: saved cards, suggestions, passwords (`others`), by the grd that lists them.
+OTHERS = {WARNINGS: ("components/autofill_payments_strings.grdp", "components/autofill_strings.grdp", "components/password_manager_strings.grdp"),
+          "chrome/app/generated_resources.grd": ("chrome/app/password_manager_ui_strings.grdp",)}
+CHROMES_NAME = re.compile(r"Chrome(?!\s?OS|book)")
+GOOGLES_HELP = "support.google.com"  # a step of the "Software on your computer" page that sends to Chrome's own help
 
 NAME = re.compile(r"Chromium(?!\s?OS)")
 YORS_NAME = re.compile(r"Chromium(?!\s?OS|\sAuthors)")
@@ -105,6 +115,41 @@ def apply(work: pathlib.Path, message_ids: Ids, rule: Rule = rebrand) -> None:
         for f in xtbs:
             p = work / f
             _write(p, rebrand_xtb(_read(p), ids, rule))
+
+
+def part_files(read: Callable[[str], str]) -> list[str]:
+    """The files `warnings` and `others` rewrite, and the grds that list them."""
+    out = [WARNINGS_PART]
+    for grd, parts in OTHERS.items():
+        out += [grd, *parts] + _linked(grd, read(grd))[1]
+    return out
+
+
+def rebrand_warning(text: str) -> str:
+    return text if GOOGLES_HELP in text else CHROMES_NAME.sub("Yor", text)
+
+
+def warnings(work: pathlib.Path, message_ids: Ids) -> None:
+    _parts(work, WARNINGS, [WARNINGS_PART], rebrand_warning, message_ids)
+
+
+def others(work: pathlib.Path, message_ids: Ids) -> None:
+    for grd, parts in OTHERS.items():
+        _parts(work, grd, parts, rebrand_yor, message_ids)
+
+
+def _parts(work: pathlib.Path, whole: str, parts: Sequence[str], rule: Rule, message_ids: Ids) -> None:
+    # The ids come from a grd of these parts alone: the others aren't here, and a message's id is its own.
+    grd, names = work / (whole + ".alone.grd"), {pathlib.PurePosixPath(p).name for p in parts}
+    _write(grd, re.sub(r"^.*" + PART.pattern + r".*\n", lambda m: m[0] if m[1] in names else "", _read(work / whole), flags=re.M))
+    before = message_ids(grd)
+    for p in parts:
+        _write(work / p, rebrand_grd(_read(work / p), rule))
+    ids = id_map(before, message_ids(grd))
+    grd.unlink()
+    for f in _linked(whole, _read(work / whole))[1]:
+        _write(work / f, TRANSLATION.sub(
+            lambda m: m[0] if m[2] not in ids else m[1] + ids[m[2]] + m[3] + rule(m[4]) + m[5], _read(work / f)))
 
 
 def _read(p: pathlib.Path) -> str:

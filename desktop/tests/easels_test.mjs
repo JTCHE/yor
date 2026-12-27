@@ -18,7 +18,7 @@ const saved = (id) => JSON.parse(readFileSync(`${folder}/${id}.json`, "utf8"));
 
 test("easels_test", async () => {
   pages["/first"] = "<title>First</title>first";
-  pages["/live"] = `<title>Live</title><style>body { margin: 0; background: #06c !important; } a { position: absolute; left: 100px; top: 100px; width: 200px; height: 80px; background: #fc0; }</style><a href="/opened">Go</a>`;
+  pages["/live"] = `<title>Live</title><style>body { margin: 0; background: #06c !important; } a { position: absolute; left: 100px; top: 100px; width: 200px; height: 80px; background: #fc0; }</style><a href="/opened">Go</a><p></p><script>setInterval(() => (document.querySelector("p").textContent = Date.now()), 200)</script>`;
   pages["/opened"] = "<title>Opened</title>opened";
   pages["/card"] = `<title>Its title</title><meta property="og:title" content="A card"><meta property="og:image" content="/card.png">`;
   pages["/card.png"] = { type: "image/png", body: png(300, 160, [200, 60, 60]) };
@@ -28,7 +28,7 @@ test("easels_test", async () => {
   mkdirSync(`${folder}/${kept}`, { recursive: true });
   writeFileSync(`${folder}/${kept}/shot.png`, png(400, 300, [90, 90, 90]));
   const capture = { frame: { x: 320, y: 180, width: 400, height: 300 }, id: "AAAAAAAA-2222-4333-8444-555555555555", kind: { capture: { _0: { image: "shot.png", url: `${site}/live`, title: "Live", live: true, viewport: { width: 800, height: 600 }, scroll: { x: 0, y: 0 }, area: { x: 0, y: 0, width: 800, height: 600 } } } }, z: 0 };
-  writeFileSync(`${folder}/${kept}.json`, JSON.stringify({ id: kept, title: "From the Mac", items: [], cards: [capture] }));
+  writeFileSync(`${folder}/${kept}.json`, JSON.stringify({ id: kept, title: "From the Mac", items: [], cards: [capture, { ...capture, id: "BBBBBBBB-2222-4333-8444-555555555555", frame: { x: 320, y: 4000, width: 400, height: 300 }, kind: { capture: { _0: { ...capture.kind.capture._0, live: false } } } }] }));
 
   const ui = await start(`${site}/first`);
   await page("/first");
@@ -101,6 +101,16 @@ test("easels_test", async () => {
   await until("its capture is a live page", () => ui.eval(`[...document.querySelectorAll("[data-peek] .capture img")].some((i) => i.src.includes("/easel/") && i.naturalWidth > 0)`), 20000);
   await sleep(300);
   picture("live");
+  // Scrolled out of view, it takes no pictures.
+  const taken = () => ui.eval(`[...document.querySelectorAll("[data-peek] .capture img")].map((i) => /n=(\\d+)/.exec(i.src)?.[1]).find(Boolean)`);
+  const goes = async () => { const n = await taken(); await sleep(1500); return Number(await taken()) > Number(n); };
+  await until("which goes on", goes);
+  await ui.eval(`document.querySelector("[data-peek] .box").scrollTop = 1e6`);
+  await sleep(1500);
+  if (await goes()) throw new Error("it goes on out of view");
+  console.log("ok: but not out of view");
+  await ui.eval(`document.querySelector("[data-peek] .box").scrollTop = 0`);
+  await until("and again in it", goes);
   // A first click picks the card, a second one is the page's.
   await real(`click ${await at(420, 250)}`);
   await sleep(700);

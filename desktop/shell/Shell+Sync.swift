@@ -21,6 +21,7 @@ extension Shared {
             updates.behindSince = nil
             let app = NSApplication.shared, came = !app.isActive
             app.isActive = true
+            store.appInUse = true
             if came { NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: nil) }
             NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: nil)
             return sync.appBecame(active: true)
@@ -29,6 +30,7 @@ extension Shared {
             try? await Task.sleep(for: .milliseconds(500))
             guard !Task.isCancelled else { return }
             NSApplication.shared.isActive = false
+            self?.store.appInUse = false
             self?.inFront = false
             self?.updates.behindSince = Date()
             NotificationCenter.default.post(name: NSApplication.didResignActiveNotification, object: nil)
@@ -57,6 +59,13 @@ extension Shell {
             default: sync.disable()
             }
         }
+    }
+
+    /// The sidebar that couldn't be read is back: whether that is what the person wants, over the first window with tabs.
+    func settleRecovery() {
+        guard shared.sidebarRestored, asking == nil, !incognito else { return }
+        shared.sidebarRestored = false
+        ask(.restoredSidebar) { [store] n, _ in if DesktopSidebarRecovery.startsFresh(answer: n) { store.replace(document: .fresh()) } }
     }
 
     func pick(_ what: DesktopSync.Pick) { shared.order("pickFolder", text: what.title, title: what.rawValue, in: window) }

@@ -75,10 +75,13 @@ import Testing
 
     @Test func thePlayersColourNeedsThePlayer() {
         var settings = AppSettings()
-        func ids() -> [String] { DesktopSettings.sections(.sidebar, settings)[0].rows.map(\.id) }
-        #expect(ids().suffix(3) == ["sidebarPlayer", "nowPlayingTint", "nowPlayingStyle"])
+        func ids() -> [String] { DesktopSettings.sections(.sidebar, settings).last?.title == "Player" ? DesktopSettings.sections(.sidebar, settings).last!.rows.map(\.id) : [] }
+        #expect(ids() == ["sidebarPlayer", "nowPlayingTint", "nowPlayingStyle", "nowPlayingArtworkGradient"])
+        let gradient = DesktopSettings.sections(.sidebar, settings).last?.rows.last
+        #expect(gradient?.title == "Artwork gradient" && gradient?.detail == "The expanded player takes its colours from the album artwork." && gradient?.value == "off")
+        #expect(DesktopSettings.setting("nowPlayingArtworkGradient", to: "on", in: settings)?.nowPlayingArtworkGradient == true)
         settings.sidebarPlayer = false
-        #expect(ids().last == "sidebarPlayer")
+        #expect(ids() == ["sidebarPlayer"])
     }
 
     /// KeepActiveSitesView: the sites of open tabs no entry covers, those with most tabs first.
@@ -114,10 +117,24 @@ import Testing
         func rows(_ isDefault: Bool, profile: String? = nil) -> [DesktopSettings.Row] {
             DesktopSettings.sections(.general, AppSettings(), system: .init(isDefaultBrowser: isDefault, opensAtLogin: true, engine: ([.init(value: "g", title: "Google")], "g"), defaultProfile: profile)).flatMap(\.rows)
         }
-        #expect(rows(true).map(\.id) == ["addressBarPlacement", "newTabOpens", "defaultBrowser", "searchEngine", "openAtLogin", "restoreWindows", "startOnNewTab"])
+        #expect(rows(true).map(\.id) == ["addressBarPlacement", "newTabOpens", "defaultBrowser", "searchEngine", "language", "openAtLogin", "restoreWindows", "startOnNewTab"])
         #expect(rows(true)[2].note == "Default" && rows(true)[2].button == nil && rows(false)[2].button == "Make Default")
         #expect(rows(true)[3].detail == "What the command bar searches with." && rows(true, profile: "Home")[3].detail == "What Home searches with. Profiles sets the rest.")
-        #expect(rows(true)[4].value == "on")
+        #expect(rows(true)[5].value == "on")
+    }
+
+    /// LanguageMenu.swift (#2539).
+    @Test(.bug("https://github.com/crabrowser/cra/issues/2539")) func generalHasCrasLanguage() throws {
+        func row(_ chosen: String?, restarts: Bool = false) throws -> DesktopSettings.Row {
+            var settings = AppSettings()
+            settings.language = chosen
+            let system = DesktopSettings.System(isDefaultBrowser: true, opensAtLogin: false, engine: ([], ""), defaultProfile: nil, languages: L10nLanguage.choices(shipped: ["fr"]), restarts: restarts)
+            return try #require(DesktopSettings.sections(.general, settings, system: system).flatMap(\.rows).first { $0.id == "language" })
+        }
+        #expect(try row(nil).value == "" && row("fr").value == "fr" && row("en").value == "en")
+        #expect(try row("tr").value == "", "one it doesn't have: the computer's")
+        #expect(try row(nil).options?.map(\.title) == ["Same as computer", "English", "Français"])
+        #expect(try row("fr").buttons == nil && row("fr", restarts: true).buttons?.map(\.value) == ["restartCra"])
     }
 
     /// GeneralPage.swift's two rows of pictures, and Web Page's address under its own (#2008).
@@ -139,8 +156,8 @@ import Testing
     /// DesignPages.swift and TabsLinksPages.swift: the rows, and the one that hangs on another.
     @Test func designAndTabsHaveTheMacsRows() throws {
         func ids(_ page: DesktopSettings.Page, _ settings: AppSettings = AppSettings()) -> [String] { DesktopSettings.sections(page, settings).flatMap(\.rows).map(\.id) }
-        #expect(ids(.sidebar) == ["spaceHeader", "translucentSidebar", "sidebarFollowsPage", "sidebarSide", "floatingSidebarOutline", "libraryClickBesideCloses", "sidebarPlayer", "nowPlayingTint", "nowPlayingStyle", "tabSize", "tabColors", "selectedTabGlow", "tabHoverCard", "swipeBetweenSpaces", "favoriteLogoOutline", "favoritesPerRow", "stretchLastFavoritesRow", "narrowSidebar",
-                                  "folderCards", "showLoadedTabsInClosedFolders", "moreFolderIcons"])
+        #expect(ids(.sidebar) == ["spaceHeader", "translucentSidebar", "sidebarFollowsPage", "sidebarSide", "floatingSidebarOutline", "libraryClickBesideCloses", "tabSize", "tabColors", "selectedTabGlow", "tabHoverCard", "favoriteLogoOutline", "favoritesPerRow", "stretchLastFavoritesRow", "narrowSidebar",
+                                  "folderCards", "showLoadedTabsInClosedFolders", "moreFolderIcons", "sidebarPlayer", "nowPlayingTint", "nowPlayingStyle", "nowPlayingArtworkGradient"])
         let never = try #require(DesktopSettings.setting("spaceHeader", to: "never", in: AppSettings()))
         #expect(!never.showSpaceHeader && SpaceHeaderChoice(never) == .never && DesktopSettings.setting("spaceHeader", to: "sometimes", in: never) == nil)
         let row = try #require(DesktopSettings.sections(.sidebar, AppSettings())[2].rows.first { $0.id == "favoritesPerRow" })
@@ -168,7 +185,8 @@ import Testing
         #expect(edge.edgeToEdgeContent && pages(edge).starts(with: ["pageEdges", "edgeToEdgeRoundedCorners"]))
         let back = try #require(DesktopSettings.setting("pageEdges", to: "4", in: edge))
         #expect(!back.edgeToEdgeContent && back.pageMargin == 4)
-        #expect(pages(AppSettings()).contains("autoHideTitleBar") && DesktopSettings.setting("autoHideTitleBar", to: "on", in: AppSettings())?.autoHideTitleBar == true)
+        #expect(pages(AppSettings()).contains("windowButtons") && DesktopSettings.setting("windowButtons", to: "sidebar", in: AppSettings())?.windowButtons == .sidebar)
+        #expect(DesktopSettings.setting("windowButtons", to: "left", in: AppSettings()) == nil)
         // The toolbar's own, once there is one [SettingsGate.toolbarAutoHide].
         var bar = try #require(DesktopSettings.setting("addressBarPlacement", to: "toolbar", in: AppSettings()))
         #expect(pages(bar).contains("autoHideToolbar") && !pages(bar).contains("revealToolbarAtOnce"))
@@ -181,6 +199,27 @@ import Testing
         let row = try #require(DesktopSettings.sections(.behavior, two).flatMap(\.rows).first { $0.id == "fadeUnloadedTabs" })
         #expect(row.value == "favorites,today" && row.ticks == true && row.options?.map(\.title) == ["Off", "Favorites", "Pinned tabs", "Today tabs"])
         #expect(DesktopSettings.setting("fadeUnloadedTabs", to: "favorites,nonsense", in: two) == nil)
+    }
+
+    /// PreviewsPage, LinksPane and SettingsTileRow: what a page says first, its boxes to tick, and the coloured tiles.
+    @Test func pagesAreIntroducedAsOnTheMac() {
+        let views = DesktopSettings.sections(.views, AppSettings()), previews = DesktopSettings.sections(.previews, AppSettings())
+        #expect(views.map { $0.intro?.prefix(16) } == ["Little Window is", "Peek is a way to", nil] && views.map(\.title) == ["Little Window", "Peek", "Split View"])
+        #expect(previews.count == 1 && previews[0].intro?.hasPrefix("Save a click!") == true && previews[0].checks == true && views.allSatisfy { $0.checks == nil })
+        func tiles(_ page: DesktopSettings.Page) -> [String] { DesktopSettings.sections(page, AppSettings()).flatMap(\.rows).compactMap { row in row.tile.map { "\(row.id) \($0.symbol) \($0.colour)" } } }
+        #expect(tiles(.environment) == ["soundEffects speaker.wave.2.fill blue", "showLaunchAnimation sparkles blue", "swipeBetweenSpaces hand.draw.fill blue"])
+        #expect(tiles(.pages) == ["shareThemeWithWebsites paintpalette.fill purple", "boostsEnabled paintbrush.fill purple"])
+        #expect(tiles(.behavior).first == "autoPictureInPicture play.square purple" && tiles(.sidebar).isEmpty)
+    }
+
+    /// #2680: off until it is chosen, and not offered where no program places its own window.
+    @Test func thePictureWindowTucksAwayWhereWindowsMove() throws {
+        func rows(_ settings: AppSettings, _ move: Bool) -> [DesktopSettings.Row] {
+            DesktopSettings.sections(.behavior, settings, windowsMove: move).flatMap(\.rows).filter { $0.id == "pictureInPictureTucksAway" }
+        }
+        #expect(rows(AppSettings(), true).map(\.value) == ["off"] && rows(AppSettings(), false).isEmpty)
+        let on = try #require(DesktopSettings.setting("pictureInPictureTucksAway", to: "on", in: AppSettings()))
+        #expect(on.pictureInPictureTucksAway && rows(on, true).map(\.value) == ["on"])
     }
 
     /// #1089's search over these rows; a hidden one lights the one it hangs on.

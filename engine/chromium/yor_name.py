@@ -9,6 +9,9 @@ which people already have.
 A Windows browser that was Cra's default one still is: Windows keeps the class the person chose (CraHTM, CraPDF), which no program
 may change, so those two stay registered beside Yor's, open Yor, and count as Yor's own (desktop/windows/registration.py)."""
 import pathlib
+import re
+
+import mac_patches
 
 HERE = pathlib.Path(__file__).resolve().parent
 
@@ -19,7 +22,21 @@ MODES = "chrome/install_static/chromium_install_modes.h"
 CONSTANTS = "chrome/common/chrome_constants.cc"
 UTIL = "chrome/installer/util/"
 
-EDITS = [
+# The mark in the header Chrome's own pages share (settings, history, downloads), in one colour (the Mac's patch, #2865): its pages as the
+# patch has them, and Yor's drawing in place of Cra's.
+IMAGES = "ui/webui/resources/images/"
+PAGES = mac_patches.hunks((HERE / "patches/cra-page-logo.patch").read_text().partition(f"diff --git a/{IMAGES}chrome_logo_dark.svg")[0])
+
+
+def marks() -> dict[str, bytes]:
+    """Yor's mark on a dark header and on a light one, by their place in Chromium."""
+    shapes = "".join(f"<path{d}/>" for d in re.findall(r' d="[^"]+"', (HERE.parents[1] / "desktop/brand/yor-mark-mono.svg").read_text()))
+    # Its shape has 5 to 59 across and 1 to 61 down: as tall as Chrome's own.
+    return {IMAGES + name: f'<svg width="24" height="24" viewBox="0 0 64 64" fill="{colour}" xmlns="http://www.w3.org/2000/svg">{shapes}</svg>\n'.encode()
+            for name, colour in (("chrome_logo_dark.svg", "#fff"), ("cra_logo_light.svg", "#000"))}
+
+
+EDITS = PAGES + [
     # Programs.
     (CONSTANTS, '#if BUILDFLAG(IS_WIN)\nconst base::FilePath::CharType kBrowserProcessExecutableName[] =\n    FPL("chrome.exe");\n'
      'const base::FilePath::CharType kHelperProcessExecutableName[] =\n    FPL("chrome.exe");\n',

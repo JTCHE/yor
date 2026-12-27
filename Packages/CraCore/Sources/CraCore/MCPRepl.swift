@@ -800,6 +800,35 @@ public struct MCPReplBlocker: Equatable, Sendable {
     }
 }
 
+/// Allowlist-validated identity of a `cra.<tool>` subcall rejection that terminated a `browser_repl` run.
+public struct MCPReplSubcallError: Equatable, Sendable {
+    public let tool: String
+    public let code: MCPError.Code
+
+    public init?(tool: String, code: MCPError.Code) {
+        guard MCPReplPolicy.allowedTools.contains(tool) else { return nil }
+        self.tool = tool
+        self.code = code
+    }
+
+    public init?(tool: String, code: String) {
+        guard let parsedCode = MCPError.Code(rawValue: code) else { return nil }
+        self.init(tool: tool, code: parsedCode)
+    }
+
+    /// Decodes a `runtime_error:<tool>:<mcpCode>` wire token back into the normalized
+    /// `replError.code` (`"runtime_error"`) plus the allowlist-validated `MCPReplSubcallError`.
+    public static func decode(from rawErrorCode: String) -> (replErrorCode: String, subcall: MCPReplSubcallError?) {
+        let parts = rawErrorCode.split(separator: ":", omittingEmptySubsequences: false)
+        guard parts.count == 3,
+              parts[0] == "runtime_error",
+              let subcall = MCPReplSubcallError(tool: String(parts[1]), code: String(parts[2])) else {
+            return (rawErrorCode, nil)
+        }
+        return ("runtime_error", subcall)
+    }
+}
+
 /// Bounded (<= 4 KiB UTF-8) safety summary emitted with every `browser_repl` result, error, or overflow fallback.
 public struct MCPReplSafetySummary: Equatable, Sendable {
     public let calls: Int
@@ -816,6 +845,50 @@ public struct MCPReplSafetySummary: Equatable, Sendable {
     public let headerWarnings: [String]
     public let headerWarningsTotal: Int
     public let headerOverridesAborted: Bool
+    public let unclosedTabs: [String]
+    public let unclosedTabsTotal: Int
+    public let closedTabs: [String]
+    public let closedTabsTotal: Int
+
+    public init(
+        calls: Int,
+        browserCalls: Int,
+        completedCalls: Int,
+        failedCalls: Int,
+        mutatingCallsCompleted: Int,
+        sideEffects: MCPReplSideEffects,
+        inFlightTools: [String],
+        unknownOutcomes: [MCPReplUnknownOutcome],
+        unknownOutcomesTotal: Int,
+        blockers: [MCPReplBlocker],
+        blockersTotal: Int,
+        headerWarnings: [String],
+        headerWarningsTotal: Int,
+        headerOverridesAborted: Bool,
+        unclosedTabs: [String] = [],
+        unclosedTabsTotal: Int = 0,
+        closedTabs: [String] = [],
+        closedTabsTotal: Int = 0
+    ) {
+        self.calls = calls
+        self.browserCalls = browserCalls
+        self.completedCalls = completedCalls
+        self.failedCalls = failedCalls
+        self.mutatingCallsCompleted = mutatingCallsCompleted
+        self.sideEffects = sideEffects
+        self.inFlightTools = inFlightTools
+        self.unknownOutcomes = unknownOutcomes
+        self.unknownOutcomesTotal = unknownOutcomesTotal
+        self.blockers = blockers
+        self.blockersTotal = blockersTotal
+        self.headerWarnings = headerWarnings
+        self.headerWarningsTotal = headerWarningsTotal
+        self.headerOverridesAborted = headerOverridesAborted
+        self.unclosedTabs = unclosedTabs
+        self.unclosedTabsTotal = unclosedTabsTotal
+        self.closedTabs = closedTabs
+        self.closedTabsTotal = closedTabsTotal
+    }
 
     public var hasSafetyIssues: Bool {
         unknownOutcomesTotal > 0 || blockersTotal > 0
@@ -828,9 +901,11 @@ public struct MCPReplSafetySummary: Equatable, Sendable {
         var unknowns = unknownOutcomes
         var activeBlockers = blockers
         var inFlight = inFlightTools
+        var remainingUnclosed = unclosedTabs
+        var remainingClosed = closedTabs
 
         func build() -> [String: Any] {
-            [
+            var dict: [String: Any] = [
                 "calls": calls,
                 "browserCalls": browserCalls,
                 "completedCalls": completedCalls,
@@ -849,6 +924,17 @@ public struct MCPReplSafetySummary: Equatable, Sendable {
                 "headerWarningsTruncated": headerWarningsTotal > warnings.count,
                 "headerOverridesAborted": headerOverridesAborted,
             ]
+            if unclosedTabsTotal > 0 {
+                dict["unclosedTabs"] = remainingUnclosed
+                dict["unclosedTabsTotal"] = unclosedTabsTotal
+                dict["unclosedTabsTruncated"] = unclosedTabsTotal > remainingUnclosed.count
+            }
+            if closedTabsTotal > 0 {
+                dict["closedTabs"] = remainingClosed
+                dict["closedTabsTotal"] = closedTabsTotal
+                dict["closedTabsTruncated"] = closedTabsTotal > remainingClosed.count
+            }
+            return dict
         }
 
         var result = build()
@@ -856,12 +942,16 @@ public struct MCPReplSafetySummary: Equatable, Sendable {
             (try? JSONSerialization.data(withJSONObject: dict, options: [.sortedKeys]))?.count ?? Int.max
         }
         while byteSize(result) > MCPReplLimits.maxSafetySummaryBytes {
-            if !warnings.isEmpty {
+            if !remainingClosed.isEmpty {
+                remainingClosed.removeLast()
+            } else if !warnings.isEmpty {
                 warnings.removeLast()
             } else if !unknowns.isEmpty {
                 unknowns.removeLast()
             } else if !activeBlockers.isEmpty {
                 activeBlockers.removeLast()
+            } else if !remainingUnclosed.isEmpty {
+                remainingUnclosed.removeLast()
             } else if !inFlight.isEmpty {
                 inFlight.removeLast()
             } else {
@@ -870,6 +960,23 @@ public struct MCPReplSafetySummary: Equatable, Sendable {
             result = build()
         }
         return result
+    }
+
+    /// Concise plain-text notice of tabs opened during this run that remain open, attached on failure or overflow.
+    public func plainTextUnclosedTabsNotice() -> String? {
+        guard unclosedTabsTotal > 0 else { return nil }
+        let shown = Array(unclosedTabs.prefix(4))
+        let extra = unclosedTabsTotal - shown.count
+        let detail: String
+        if shown.isEmpty {
+            detail = "\(unclosedTabsTotal) tab(s)"
+        } else if extra > 0 {
+            detail = "\(shown.joined(separator: ", ")) (+\(extra) more)"
+        } else {
+            detail = shown.joined(separator: ", ")
+        }
+        let heading = unclosedTabsTotal == 1 ? "Unclosed tab opened by this run" : "Unclosed tabs opened by this run"
+        return MCPReplLedger.truncateUTF8("\(heading): \(detail).", maxBytes: 512)
     }
 
     /// Concise plain-text safety notice for `MCPProtocol.attachingNotice`, or `nil` when no safety issues occurred.
@@ -914,6 +1021,7 @@ public struct MCPReplLedger: Sendable {
     public static let maxHeaderWarnings = 4
     public static let maxHeaderWarningLength = 240
     public static let maxNotices = 16
+    public static let maxReportedTabs = 8
 
     public private(set) var calls: Int = 0
     public private(set) var browserCalls: Int = 0
@@ -923,6 +1031,9 @@ public struct MCPReplLedger: Sendable {
     public private(set) var mutatingCallsDispatched: Int = 0
 
     private var activeCalls: [ActiveCall] = []
+    private var openedTabIDs: [String] = []
+    private var closedTabIDs: [String] = []
+    private var closedTabSet: Set<String> = []
     public private(set) var unknownOutcomes: [MCPReplUnknownOutcome] = []
     public private(set) var unknownOutcomesTotal: Int = 0
     public private(set) var blockers: [MCPReplBlocker] = []
@@ -987,6 +1098,11 @@ public struct MCPReplLedger: Sendable {
     public mutating func recordCallResult(id: Int, tool: String, arguments: [String: Any], result: [String: Any], runIsAlive: Bool) {
         guard result["isError"] as? Bool == true else {
             recordCallFinish(id: id, succeeded: true)
+            if tool == "tab_open", let openedID = Self.extractOpenedTabID(from: result) {
+                recordTabOpened(openedID)
+            } else if tool == "tab_close", let closedID = arguments["tabId"] as? String {
+                recordTabClosed(closedID)
+            }
             return
         }
         let structured = result["structuredContent"] as? [String: Any]
@@ -1003,10 +1119,11 @@ public struct MCPReplLedger: Sendable {
 
     public mutating func markInFlightUnknown(reason: String) {
         guard !activeCalls.isEmpty else { return }
+        let normalizedReason = MCPReplSubcallError.decode(from: reason).replErrorCode
         let remaining = activeCalls
         activeCalls.removeAll()
         for call in remaining {
-            recordUnknownOutcome(tool: call.tool, reason: reason)
+            recordUnknownOutcome(tool: call.tool, reason: normalizedReason)
         }
     }
 
@@ -1044,6 +1161,33 @@ public struct MCPReplLedger: Sendable {
         headerOverridesAborted = true
     }
 
+    public mutating func recordTabOpened(_ rawID: String) {
+        guard let id = UUID(uuidString: rawID)?.uuidString else { return }
+        if !openedTabIDs.contains(id) {
+            openedTabIDs.append(id)
+        }
+    }
+
+    public mutating func recordTabClosed(_ rawID: String) {
+        guard let id = UUID(uuidString: rawID)?.uuidString else { return }
+        if closedTabSet.insert(id).inserted {
+            closedTabIDs.append(id)
+        }
+    }
+
+    private static func extractOpenedTabID(from result: [String: Any]) -> String? {
+        guard let content = result["content"] as? [[String: Any]] else { return nil }
+        for block in content {
+            guard block["type"] as? String == "text",
+                  let text = block["text"] as? String,
+                  let obj = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any],
+                  let rawID = obj["tabId"] as? String,
+                  let uuid = UUID(uuidString: rawID) else { continue }
+            return uuid.uuidString
+        }
+        return nil
+    }
+
     public mutating func recordNotice(_ notice: String) {
         let trimmed = notice.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
@@ -1053,8 +1197,12 @@ public struct MCPReplLedger: Sendable {
         }
     }
 
-    public func safetySummary() -> MCPReplSafetySummary {
-        MCPReplSafetySummary(
+    public func safetySummary(isTabOpen: ((String) -> Bool)? = nil) -> MCPReplSafetySummary {
+        let liveUnclosed = openedTabIDs.filter { id in
+            guard !closedTabSet.contains(id) else { return false }
+            return isTabOpen?(id) ?? true
+        }
+        return MCPReplSafetySummary(
             calls: calls,
             browserCalls: browserCalls,
             completedCalls: completedCalls,
@@ -1068,12 +1216,16 @@ public struct MCPReplLedger: Sendable {
             blockersTotal: blockersTotal,
             headerWarnings: headerWarnings,
             headerWarningsTotal: headerWarningsTotal,
-            headerOverridesAborted: headerOverridesAborted
+            headerOverridesAborted: headerOverridesAborted,
+            unclosedTabs: Array(liveUnclosed.prefix(Self.maxReportedTabs)),
+            unclosedTabsTotal: liveUnclosed.count,
+            closedTabs: Array(closedTabIDs.prefix(Self.maxReportedTabs)),
+            closedTabsTotal: closedTabIDs.count
         )
     }
 
-    public func safetySummaryPayload() -> [String: Any] {
-        safetySummary().payload()
+    public func safetySummaryPayload(isTabOpen: ((String) -> Bool)? = nil) -> [String: Any] {
+        safetySummary(isTabOpen: isTabOpen).payload()
     }
 
     public func plainTextSafetyNotice() -> String? {
@@ -1084,19 +1236,42 @@ public struct MCPReplLedger: Sendable {
     public static func buildOverflowResult(
         summary: MCPReplSafetySummary,
         notices: [String] = [],
-        message: String = "browser_repl output exceeded the MCP response size limit. Return a smaller summary from JavaScript."
+        message: String = "browser_repl output exceeded the MCP response size limit. Return a smaller summary from JavaScript.",
+        breakdown: MCPReplOverflowBreakdown? = nil
     ) -> [String: Any] {
         let summaryDict = summary.payload()
         var resultNotices = notices.map { truncateUTF8($0, maxBytes: 300) }
         if let safetyNotice = summary.plainTextNotice(), !resultNotices.contains(safetyNotice) {
             resultNotices.append(safetyNotice)
         }
-        let primaryText = truncateUTF8(message, maxBytes: 512)
+        let unclosedNotice = summary.plainTextUnclosedTabsNotice()
+        if let unclosedNotice, !resultNotices.contains(unclosedNotice) {
+            resultNotices.append(unclosedNotice)
+        }
+        let primaryText: String
+        if let breakdown {
+            let fullDetail = breakdown.plainTextSummary(maxBytes: 380)
+            if message.isEmpty {
+                primaryText = truncateUTF8(fullDetail, maxBytes: 512)
+            } else if message.utf8.count + fullDetail.utf8.count + 3 <= 512 {
+                primaryText = "\(message) (\(fullDetail))"
+            } else {
+                let compactDetail = breakdown.plainTextSummary(maxBytes: 280)
+                let messageBudget = max(0, 512 - compactDetail.utf8.count - 3)
+                let shortMessage = truncateUTF8(message, maxBytes: messageBudget)
+                primaryText = truncateUTF8("\(shortMessage) (\(compactDetail))", maxBytes: 512)
+            }
+        } else {
+            primaryText = truncateUTF8(message, maxBytes: 512)
+        }
 
-        func assemble(_ includedNotices: [String]) -> [String: Any] {
+        func assemble(_ includedNotices: [String], includeBreakdown: Bool, maxTopKeys: Int) -> [String: Any] {
             var content: [[String: Any]] = [["type": "text", "text": primaryText]]
             if let safetyNotice = summary.plainTextNotice() {
                 content.append(["type": "text", "text": safetyNotice])
+            }
+            if let unclosedNotice {
+                content.append(["type": "text", "text": unclosedNotice])
             }
             var structured: [String: Any] = [
                 "contentTrust": "untrusted",
@@ -1104,6 +1279,9 @@ public struct MCPReplLedger: Sendable {
                 "overflow": true,
                 "repl": summaryDict,
             ]
+            if includeBreakdown, let breakdown {
+                structured["breakdown"] = breakdown.payload(maxTopKeys: maxTopKeys)
+            }
             if !includedNotices.isEmpty {
                 structured["notices"] = includedNotices
             }
@@ -1114,10 +1292,20 @@ public struct MCPReplLedger: Sendable {
             ]
         }
 
-        var candidate = assemble(resultNotices)
-        while !fitsOverflowLimit(candidate) && !resultNotices.isEmpty {
-            resultNotices.removeLast()
-            candidate = assemble(resultNotices)
+        var includeBreakdown = breakdown != nil
+        var maxTopKeys = breakdown?.topValueKeys.count ?? 0
+        var candidate = assemble(resultNotices, includeBreakdown: includeBreakdown, maxTopKeys: maxTopKeys)
+        while !fitsOverflowLimit(candidate) {
+            if !resultNotices.isEmpty {
+                resultNotices.removeLast()
+            } else if maxTopKeys > 0 {
+                maxTopKeys -= 1
+            } else if includeBreakdown {
+                includeBreakdown = false
+            } else {
+                break
+            }
+            candidate = assemble(resultNotices, includeBreakdown: includeBreakdown, maxTopKeys: maxTopKeys)
         }
         if !fitsOverflowLimit(candidate) {
             candidate = [
@@ -1137,12 +1325,18 @@ public struct MCPReplLedger: Sendable {
     public static func attachReplNotices(
         summary: MCPReplSafetySummary,
         ledgerNotices: [String],
+        includeUnclosedTabsNotice: Bool = false,
         to baseResult: [String: Any]
     ) -> [String: Any] {
         var result = baseResult
         var attached: Set<String> = []
         if let safetyNotice = summary.plainTextNotice(), attached.insert(safetyNotice).inserted {
             result = MCPProtocol.attachingNotice(safetyNotice, to: result)
+        }
+        if includeUnclosedTabsNotice,
+           let unclosedNotice = summary.plainTextUnclosedTabsNotice(),
+           attached.insert(unclosedNotice).inserted {
+            result = MCPProtocol.attachingNotice(unclosedNotice, to: result)
         }
         for notice in ledgerNotices where attached.insert(notice).inserted {
             result = MCPProtocol.attachingNotice(notice, to: result)
@@ -1236,7 +1430,8 @@ public struct MCPReplLedger: Sendable {
         }
 
         guard let baseResult = assemble(included: [], omitted: []) else {
-            return (buildOverflowResult(summary: summary, notices: ledgerNotices), true)
+            let breakdown = MCPReplOverflowBreakdown.measure(hasValue: hasValue, value: value, logs: logs)
+            return (buildOverflowResult(summary: summary, notices: ledgerNotices, breakdown: breakdown), true)
         }
         if candidates.isEmpty && omitted.isEmpty {
             return (baseResult, false)
@@ -1294,11 +1489,16 @@ public struct MCPReplLedger: Sendable {
         } else {
             displayMessage = message
         }
+        let decoded = MCPReplSubcallError.decode(from: replErrorCode)
         var result = MCPError.content(displayMessage, code: mcpCode)
         var structured = (result["structuredContent"] as? [String: Any]) ?? [:]
         structured["contentTrust"] = "untrusted"
         structured["repl"] = summaryPayload
-        structured["replError"] = ["code": replErrorCode, "message": message]
+        var replError: [String: Any] = ["code": decoded.replErrorCode, "message": message]
+        if let subcall = decoded.subcall {
+            replError["subcall"] = ["tool": subcall.tool, "code": subcall.code.rawValue]
+        }
+        structured["replError"] = replError
         if !logs.isEmpty {
             structured["logs"] = logs
         }
@@ -1307,9 +1507,10 @@ public struct MCPReplLedger: Sendable {
         }
         result["structuredContent"] = structured
 
-        result = attachReplNotices(summary: summary, ledgerNotices: ledgerNotices, to: result)
+        result = attachReplNotices(summary: summary, ledgerNotices: ledgerNotices, includeUnclosedTabsNotice: true, to: result)
         guard MCPReplJSON.fitsEnvelopeLimits(result: result) else {
-            return buildOverflowResult(summary: summary, notices: ledgerNotices, message: message)
+            let breakdown = MCPReplOverflowBreakdown.measure(hasValue: false, value: nil, logs: logs)
+            return buildOverflowResult(summary: summary, notices: ledgerNotices, message: message, breakdown: breakdown)
         }
         return result
     }
@@ -1354,6 +1555,18 @@ public struct MCPReplLedger: Sendable {
         return truncateUTF8(String(String.UnicodeScalarView(filtered)), maxBytes: maxBytes)
     }
 
+    /// Strips controls, line and paragraph separators, and every invisible format scalar (bidi, zero-width, tags)
+    /// before UTF-8 truncation.
+    fileprivate static func sanitizeOverflowKey(_ text: String, maxBytes: Int) -> String {
+        let filtered = text.unicodeScalars.filter { scalar in
+            switch scalar.properties.generalCategory {
+            case .control, .format, .lineSeparator, .paragraphSeparator: false
+            default: true
+            }
+        }
+        return truncateUTF8(String(String.UnicodeScalarView(filtered)), maxBytes: maxBytes)
+    }
+
     fileprivate static func truncateUTF8(_ text: String, maxBytes: Int) -> String {
         guard maxBytes > 0 else { return "" }
         if text.utf8.count <= maxBytes { return text }
@@ -1379,6 +1592,165 @@ public struct MCPReplLedger: Sendable {
             charBounded = text
         }
         return truncateUTF8(charBounded, maxBytes: maxBytes)
+    }
+}
+
+/// Sanitized, key-only byte size entry for a top-level dictionary key in an overflowed `browser_repl` result.
+public struct MCPReplOverflowKeySize: Equatable, Sendable {
+    public let key: String
+    public let bytes: Int
+
+    public init(key: String, bytes: Int) {
+        self.key = key
+        self.bytes = bytes
+    }
+
+    public func toDictionary() -> [String: Any] {
+        ["key": key, "bytes": bytes]
+    }
+}
+
+/// Key-only byte breakdown emitted when a `browser_repl` result overflows MCP payload limits.
+/// Contains only integer byte counts and sanitized, truncated top-level dictionary keys — never untrusted values.
+public struct MCPReplOverflowBreakdown: Equatable, Sendable {
+    public static let maxTopValueKeys = 5
+    public static let maxKeyBytes = 48
+    /// Each key is encoded on its own, on the main actor: past this many, only the totals are measured.
+    public static let maxRankedKeys = 2_000
+
+    public let valueBytes: Int
+    public let logsBytes: Int
+    public let topValueKeys: [MCPReplOverflowKeySize]
+
+    public init(valueBytes: Int, logsBytes: Int, topValueKeys: [MCPReplOverflowKeySize] = []) {
+        self.valueBytes = max(0, valueBytes)
+        self.logsBytes = max(0, logsBytes)
+        self.topValueKeys = Array(topValueKeys.prefix(Self.maxTopValueKeys)).map { entry in
+            MCPReplOverflowKeySize(
+                key: MCPReplLedger.sanitizeOverflowKey(entry.key, maxBytes: Self.maxKeyBytes),
+                bytes: max(0, entry.bytes)
+            )
+        }
+    }
+
+    public func payload(maxTopKeys: Int = Self.maxTopValueKeys) -> [String: Any] {
+        var dict: [String: Any] = [
+            "valueBytes": valueBytes,
+            "logsBytes": logsBytes,
+        ]
+        let kept = Array(topValueKeys.prefix(max(0, maxTopKeys)))
+        if !kept.isEmpty {
+            dict["topValueKeys"] = kept.map { $0.toDictionary() }
+        }
+        return dict
+    }
+
+    public func plainTextSummary(maxBytes: Int = 380) -> String {
+        let base = "value \(valueBytes) B, logs \(logsBytes) B"
+        guard !topValueKeys.isEmpty else {
+            return MCPReplLedger.truncateUTF8(base, maxBytes: maxBytes)
+        }
+        let prefix = "\(base); top keys: "
+        var used = prefix.utf8.count
+        var entries: [String] = []
+        for item in topValueKeys {
+            let formatted = "\"\(item.key)\" \(item.bytes) B"
+            let cost = formatted.utf8.count + (entries.isEmpty ? 0 : 2)
+            if used + cost > maxBytes {
+                break
+            }
+            entries.append(formatted)
+            used += cost
+        }
+        guard !entries.isEmpty else {
+            return MCPReplLedger.truncateUTF8(base, maxBytes: maxBytes)
+        }
+        return MCPReplLedger.truncateUTF8(prefix + entries.joined(separator: ", "), maxBytes: maxBytes)
+    }
+
+    public static func measure(
+        hasValue: Bool,
+        value: Any?,
+        logs: [[String: Any]]
+    ) -> MCPReplOverflowBreakdown {
+        let valueBytes = hasValue ? (safeJSONByteSize(value ?? NSNull()) ?? 0) : 0
+        let logsBytes = logs.isEmpty ? 0 : (safeJSONByteSize(logs) ?? 0)
+        var ranked: [(rawKey: String, bytes: Int)] = []
+        if hasValue, let dict = value as? [String: Any], dict.count <= maxRankedKeys {
+            ranked.reserveCapacity(dict.count)
+            for (rawKey, entryValue) in dict {
+                guard let encoded = safeJSONByteSize([rawKey: entryValue]) else { continue }
+                ranked.append((rawKey: rawKey, bytes: max(0, encoded - 2)))
+            }
+            ranked.sort { lhs, rhs in
+                if lhs.bytes != rhs.bytes { return lhs.bytes > rhs.bytes }
+                return lhs.rawKey < rhs.rawKey
+            }
+        }
+        let topKeys = ranked.prefix(maxTopValueKeys).map { entry in
+            MCPReplOverflowKeySize(
+                key: MCPReplLedger.sanitizeOverflowKey(entry.rawKey, maxBytes: maxKeyBytes),
+                bytes: entry.bytes
+            )
+        }
+        return MCPReplOverflowBreakdown(valueBytes: valueBytes, logsBytes: logsBytes, topValueKeys: topKeys)
+    }
+
+    /// Validates plain finite JSON iteratively before calling `JSONSerialization` to avoid Obj-C exceptions on `NaN`/`Infinity`/`Date`.
+    private static func isSafePlainJSON(_ root: Any, maxDepth: Int = 256) -> Bool {
+        var stack: [(value: Any, depth: Int)] = [(root, 0)]
+        while let current = stack.popLast() {
+            let value = current.value
+            if value is NSNull || value is String {
+                continue
+            }
+            if let number = value as? NSNumber {
+                if number.craIsBool {
+                    continue
+                }
+                if !number.doubleValue.isFinite {
+                    return false
+                }
+                continue
+            }
+            if let dict = value as? [String: Any] {
+                let nextDepth = current.depth + 1
+                if nextDepth > maxDepth { return false }
+                for item in dict.values {
+                    stack.append((item, nextDepth))
+                }
+                continue
+            }
+            if let array = value as? [Any] {
+                let nextDepth = current.depth + 1
+                if nextDepth > maxDepth { return false }
+                for item in array {
+                    stack.append((item, nextDepth))
+                }
+                continue
+            }
+            return false
+        }
+        return true
+    }
+
+    private static func safeJSONByteSize(_ value: Any) -> Int? {
+        guard isSafePlainJSON(value) else { return nil }
+        let options: JSONSerialization.WritingOptions = [.sortedKeys, .withoutEscapingSlashes]
+        if value is [String: Any] || value is [Any] {
+            guard JSONSerialization.isValidJSONObject(value),
+                  let data = try? JSONSerialization.data(withJSONObject: value, options: options) else {
+                return nil
+            }
+            return data.count
+        }
+        let wrapped: [Any] = [value]
+        guard JSONSerialization.isValidJSONObject(wrapped),
+              let data = try? JSONSerialization.data(withJSONObject: wrapped, options: options),
+              data.count >= 2 else {
+            return nil
+        }
+        return data.count - 2
     }
 }
 

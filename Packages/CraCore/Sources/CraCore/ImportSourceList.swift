@@ -4,9 +4,12 @@ import Foundation
 public enum ImportSourceList {
     /// The browser step's order (Victor, 7 Dec 2026): Arc, Dia, Zen and Safari, then the biggest browsers, then the
     /// small ones, and the bookmarks file always last.
-    public static let order = ["arc", "dia", "zen", "safari", "chrome", "edge", "firefox", "brave", "opera", "operagx",
+    public static let order = ["arc", arcFile, "dia", "zen", "safari", "chrome", "edge", "firefox", "brave", "opera", "operagx",
                                "vivaldi", "chromium", "helium", "yab", "ardia", "phi", "crest"]
     public static let bookmarksFile = "bookmarks-file"
+    /// The file Arc's Export Data made (ArcDataFile), on Windows and Linux.
+    /// It has Arc's place in `order`, and is always there to import: right after Arc, or first where Arc isn't.
+    public static let arcFile = "arc-file"
 
     /// Every browser Cra can import from, in `order`: a browser `order` doesn't know yet comes after the known ones,
     /// and the bookmarks file after everything. With `importable` (what this Mac has something to bring over from),

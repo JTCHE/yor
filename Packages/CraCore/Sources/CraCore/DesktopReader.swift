@@ -105,8 +105,21 @@ public struct DesktopReader: Equatable, Sendable {
     }
 
     public static let closeScript = "window.__craReader?.close()"
-    /// Keeps where it is scrolled to.
-    public static func restyleScript(_ settings: ReaderSettings) -> String { "window.__craReader?.look.replaceSync(\(literal(inShadow(settings.css))))" }
+    /// The line read stays where it is, as ReaderArticle.restyleScript has it: here in the shadow, which scrolls on its own.
+    public static func restyleScript(_ settings: ReaderSettings) -> String {
+        """
+        (() => {
+          const reader = window.__craReader;
+          if (!reader) return;
+          const { host, root, look } = reader, range = document.createRange();
+          const at = host.scrollTop > 0 ? document.caretPositionFromPoint(innerWidth / 2, 32, { shadowRoots: [root] }) : null;
+          if (at?.offsetNode) range.setStart(at.offsetNode, at.offset);
+          const top = range.getBoundingClientRect().top;
+          look.replaceSync(\(literal(inShadow(settings.css))));
+          if (at?.offsetNode) host.scrollTop += range.getBoundingClientRect().top - top;
+        })()
+        """
+    }
 
     // MARK: The Aa menu
 
@@ -136,20 +149,12 @@ public struct DesktopReader: Equatable, Sendable {
         let light = ReaderSettings.lightColors.ground, night = ReaderSettings.darkColors.ground
         return Look(ink: settings.colors(dark: dark).dim, dark: shown, menu: !menu ? nil : .init(
             fonts: ReaderSettings.Font.allCases.map { .init(id: $0.rawValue, title: $0.title, on: $0 == settings.font) },
-            widths: ReaderSettings.Width.allCases.map { .init(id: $0.rawValue, title: title($0), on: $0 == settings.width) },
+            widths: ReaderSettings.Width.allCases.map { .init(id: $0.rawValue, title: $0.title, on: $0 == settings.width) },
             themes: ReaderSettings.Theme.allCases.map {
                 let dot = switch $0 { case .automatic: [light, night]; case .light: [light]; case .sepia: [ReaderSettings.sepiaColors.ground]; case .dark: [night] }
-                return .init(id: $0.rawValue, title: title($0), on: $0 == settings.theme, dot: dot)
+                return .init(id: $0.rawValue, title: $0.title, on: $0 == settings.theme, dot: dot)
             },
             size: L10n.tr("\(Int(settings.shownSize)) pt"), shrinks: settings.canShrink, grows: settings.canGrow))
-    }
-
-    /// The Mac's `title`s are not translated.
-    private static func title(_ width: ReaderSettings.Width) -> String {
-        switch width { case .narrow: L10n.tr("Narrow"); case .medium: L10n.tr("Medium"); case .wide: L10n.tr("Wide") }
-    }
-    private static func title(_ theme: ReaderSettings.Theme) -> String {
-        switch theme { case .automatic: L10n.tr("Automatic"); case .light: L10n.tr("Light"); case .sepia: L10n.tr("Sepia"); case .dark: L10n.tr("Dark") }
     }
 
     /// `settings` with the Aa menu's `pick` ("font:sans", "width:wide", "theme:sepia", "size:smaller", "size:larger"); nil for another.

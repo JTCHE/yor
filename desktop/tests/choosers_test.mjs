@@ -6,9 +6,10 @@ const asks = { usb: "navigator.usb.requestDevice({ filters: [] })", serial: "nav
 pages["/devices"] = `<title>Devices</title><style>button{position:fixed;left:40px;width:200px;height:60px}</style><script>const said = {};</script>`
   + Object.entries(asks).map(([name, ask], i) => `<button id=${name} style="top:${40 + i * 80}px" onclick="said.${name} = 'asked'; ${ask}.then((d) => said.${name} = Array.isArray(d) ? 'none' : 'chosen', (e) => said.${name} = e.name)">${name}</button>`).join("");
 
-// An unpacked extension's id is made of its folder.
+// An unpacked extension's id is made of its folder, by its Windows name in Wine.
 const folder = new URL("extension-windows", import.meta.url).pathname;
-const id = [...createHash("sha256").update(folder).digest("hex").slice(0, 32)].map((c) => String.fromCharCode(97 + parseInt(c, 16))).join("");
+const place = process.argv[2].endsWith("yor-in-wine") ? Buffer.from(`Z:${folder.replaceAll("/", "\\")}`, "utf16le") : folder;
+const id = [...createHash("sha256").update(place).digest("hex").slice(0, 32)].map((c) => String.fromCharCode(97 + parseInt(c, 16))).join("");
 test("choosers_test", async () => {
   const ui = await start("--window-size=1200,820", `--load-extension=${folder}`, "--disable-features=DisableLoadExtensionCommandLineSwitch");
   await real("tap Control_L+t");

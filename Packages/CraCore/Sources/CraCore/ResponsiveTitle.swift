@@ -65,9 +65,11 @@ public enum ResponsiveTitle {
         return "Title: \(title)\nWrite it in \(count) words and at most \(characters) characters."
     }
 
-    /// The words of a text: its runs between spaces that hold a letter or a digit, so "–" and "|" are none.
+    /// The words of a text: its runs between spaces that hold a letter or a digit, so "–" and "|" are none. A run of
+    /// Chinese, Japanese or Thai holds several.
     public static func words(_ text: String) -> Int {
-        text.split(whereSeparator: \.isWhitespace).filter { $0.contains { $0.isLetter || $0.isNumber } }.count
+        text.split(whereSeparator: \.isWhitespace).filter { $0.contains { $0.isLetter || $0.isNumber } }
+            .reduce(0) { $0 + UnspacedScript.count(in: $1) }
     }
 
     /// The answer's first line without quotes, when it is shorter than the title.
@@ -205,7 +207,10 @@ public struct ResponsiveTitleBoard<Row: Hashable> {
     private var held: (Row) -> Bool = { _ in false }
     private var rows: [Row: RowState] = [:]
     private var queue: [Question] = []
-    private var out: Question?
+    /// The question currently out to the model and the font generation it was asked for.
+    private var out: (question: Question, generation: Int)?
+    /// Bumped on every `fontChanged(measure:)` so an in-flight reply from an earlier font is dropped.
+    private var generation = 0
     /// The batch whose questions are out, and the one rows join now.
     private var open: Int?
     private var next = 0
@@ -221,6 +226,7 @@ public struct ResponsiveTitleBoard<Row: Hashable> {
     /// old size may not fit now. Every answer goes and the rows ask again for what they need.
     public mutating func fontChanged(measure: @escaping (String) -> Double) {
         self.measure = measure
+        generation &+= 1
         answers = [:]
         answerOrder = []
         queue = []
@@ -328,7 +334,7 @@ public struct ResponsiveTitleBoard<Row: Hashable> {
             })
             queue.removeAll { answers[$0.key] != nil || !anyWanted.contains($0.key) }
             if let q = queue.first(where: { wanted.contains($0.key) }) {
-                out = q
+                out = (q, generation)
                 return .ask(q)
             }
             open = nil
@@ -339,7 +345,10 @@ public struct ResponsiveTitleBoard<Row: Hashable> {
 
     /// The model's answer to `question`, nil when it failed. Its rows change with their batch.
     public mutating func answered(_ question: Question, with raw: String?) {
-        if out == question { out = nil }
+        if let active = out, active.question == question {
+            out = nil
+            guard active.generation == generation else { return }
+        }
         let answer = ResponsiveTitle.accept(raw, for: question.key, measure: measure)
         if answers.updateValue(answer, forKey: question.key) == nil { answerOrder.append(question.key) }
         while answerOrder.count > ResponsiveTitle.answerLimit {

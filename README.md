@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="https://yorbrowser.com/download"><b>Download the beta</b></a> ·
+  <a href="https://yorbrowser.com/download"><b>Download Yor</b></a> ·
   <a href="https://yorbrowser.com">Website</a> ·
   <a href="https://discord.gg/dT5fgt6yVk">Discord</a> ·
   <a href="#arc-cra-and-yor">What works</a> ·
@@ -17,7 +17,6 @@
 </p>
 
 <p align="center">
-  <img alt="State: beta" src="https://img.shields.io/badge/state-beta-F660C8">
   <img alt="Windows 10 and 11" src="https://img.shields.io/badge/Windows-10%20%26%2011-103DDF">
   <img alt="Linux x86-64" src="https://img.shields.io/badge/Linux-x86--64-103DDF">
   <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-4121A4"></a>
@@ -33,9 +32,7 @@ brought to Windows and Linux and kept as close to the Mac's as it can be.
   <img src="docs/screenshots/yor.png" alt="Yor on Linux: favorites, pinned tabs and today's tabs in the sidebar, beside a page" width="820">
 </p>
 
-> [!WARNING]
-> **This is a beta.** Expect bugs, and keep your other browser. Please report what breaks
-> [here](https://github.com/yorbrowser/yor/issues), not to Cra's author.
+Something breaks? Tell us [here](https://github.com/yorbrowser/yor/issues), not Cra's author.
 
 > [!NOTE]
 > **Yor was called "Cra for Windows and Linux" until December 2026.** An installed alpha updates itself to
@@ -71,9 +68,11 @@ a `.deb`, `.rpm` or Arch package, Yor tells you when a version is out, and insta
 | Spaces, each with its theme | ✅ | ✅ | ✅ |
 | Pinned tabs, favorites, folders | ✅ | ✅ | ✅ |
 | Today tabs and auto-archive | ✅ | ✅ | ✅ |
+| Tidy Tabs: sort the open tabs into groups | ✅ | ✅ | ✅ by rules on your computer, with no AI |
 | Profiles | ✅ | ✅ | ✅ |
 | Live folders (GitHub, GitLab, Jira, RSS…) | ✅ | ✅ | ✅ |
 | Hidden sidebar that slides out | ✅ | ✅ | ✅ |
+| Window buttons in the sidebar | ✅ | ✅ | ✅ or at the top right, or hidden until you need them |
 | Sidebar on the right, tab size, site colours | ✅ | ✅ | ✅ |
 | Previews on favorites (calendar, mail) | ✅ | ✅ | ✅ |
 | See-through window | ✅ | ✅ | 🟡 blurred on Windows 11 and KDE; not on Windows 10 |
@@ -100,6 +99,7 @@ a `.deb`, `.rpm` or Arch package, Yor tells you when a version is out, and insta
 | Picture in Picture | ✅ | ✅ | 🟡 on Wayland, the desktop decides where it goes |
 | Player for other tabs' sound | ✅ | ✅ | ✅ |
 | Private windows | ✅ | ✅ | ✅ |
+| Warning before a dangerous site | ✅ | ✅ | ✅ |
 | Passwords saved and filled | ✅ | ✅ | ✅ |
 | Netflix, Disney+ and other DRM streaming | ✅ | ✅ | 🟡 Netflix plays on Linux; Disney+, and Windows, not tried yet |
 | Translate a page | ✅ | ✅ | ✅ on your computer |
@@ -138,7 +138,6 @@ a `.deb`, `.rpm` or Arch package, Yor tells you when a version is out, and insta
 **For 1.0.0**
 
 - Windows and Linux on ARM computers, beside Intel and AMD
-- Tidy Tabs: sort the open tabs into groups, without AI
 
 **After it**
 
@@ -179,8 +178,10 @@ Arc's shortcuts, with <kbd>Ctrl</kbd> for ⌘ and <kbd>Ctrl</kbd> <kbd>Alt</kbd>
 ## Privacy
 
 - No account, and no usage statistics. Your spaces and tabs are files on your computer.
-- At rest, Yor asks the network only for Chromium's own components (Widevine, revoked certificates, lists of unsafe files), and
-  GitHub for its updates, which can be turned off in Settings ▸ System. [A test](desktop/tests/network_test.mjs) checks what the engine asks for.
+- At rest, Yor asks the network only for Chromium's own components (Widevine, revoked certificates, lists of unsafe files),
+  Google's lists of dangerous sites, once a day, and GitHub for its updates, which can be turned off in Settings ▸ System. [A test](desktop/tests/network_test.mjs) checks what the engine asks for.
+- Every address is compared with those lists on your computer. Only when one looks like an address on them does Yor ask Google about it, with
+  a part of its fingerprint and never the address.
 - Your spaces and settings stay on your computer when you uninstall, unless you ask the uninstaller to delete them.
 
 ## How it is made

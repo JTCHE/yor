@@ -28,10 +28,14 @@ enum ProfileCleanup {
         }
     }
 
+    /// The folders `run` removed at this launch: profiles deleted since the last one, which a sidebar backup may still name.
+    nonisolated(unsafe) private(set) static var removedAtLaunch: Set<String> = []
+
     /// Call before Chromium initializes.
     static func run() {
         let names = file.load(or: { [] })
         guard !names.isEmpty else { return }
+        removedAtLaunch = Set(names)
         // A removed tab container's folder goes the same way (#1535).
         for name in names where ChromiumProfileFolder.removable(name) {
             try? FileManager.default.removeItem(at: AppPaths.chromiumCache.appendingPathComponent(name, isDirectory: true))
@@ -66,7 +70,23 @@ enum AppPaths {
         // link left in its place made every profile but Default fail to load (#906).
         return DataFolderPath.resolved(base)
     }()
-    static var chromiumCache: URL { supportDir.appendingPathComponent("Chromium", isDirectory: true) }
+    /// Chromium's user-data-dir: an explicit `--user-data-dir=<dir>` (so Playwright, Puppeteer and CDP clients find
+    /// `Default/` and `DevToolsActivePort` directly in `<dir>`), or `Chromium/` inside `supportDir`.
+    static func resolveChromiumCache(arguments: [String] = CommandLine.arguments,
+                                     supportDir: URL = AppPaths.supportDir) -> URL {
+        guard let custom = DataFolderPath.chromiumUserDataDir(arguments: arguments) else {
+            return supportDir.appendingPathComponent("Chromium", isDirectory: true)
+        }
+        let base = URL(fileURLWithPath: custom, isDirectory: true)
+        try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        return DataFolderPath.resolved(base)
+    }
+    static let chromiumCache: URL = resolveChromiumCache()
+    /// The folder `chromiumCache` will be, without making it or the data folder.
+    static func readOnlyChromiumFolder(arguments: [String] = CommandLine.arguments) -> URL {
+        DataFolderPath.chromiumUserDataDir(arguments: arguments)
+            .map { DataFolderPath.resolved(URL(fileURLWithPath: $0, isDirectory: true)) } ?? readOnlyFile("Chromium")
+    }
     static let favicons: URL = {
         let u = supportDir.appendingPathComponent("Favicons", isDirectory: true)
         try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true)
@@ -195,25 +215,93 @@ final class JSONStore<T: Codable>: @unchecked Sendable {
     }
 
     func load(or fallback: () -> T) -> T {
-        guard FileManager.default.fileExists(atPath: url.path) else { return fallback() }
-        do { return try read(url) } catch {
-            // Kept aside: a computer that lost power can leave it empty or cut short.
-            CraLog.fault("\(url.lastPathComponent) unreadable, set aside as .corrupt: \(error)")
-            let aside = url.appendingPathExtension("corrupt")
-            try? FileManager.default.removeItem(at: aside)
-            try? FileManager.default.moveItem(at: url, to: aside)
-            // The version before it, a save older, is better than nothing.
-            guard let before = try? read(url.appendingPathExtension("bak")) else { return fallback() }
-            CraLog.note("\(url.lastPathComponent) read from its .bak")
-            // Back in place: the next save would otherwise be the only good copy.
-            try? FileManager.default.copyItem(at: url.appendingPathExtension("bak"), to: url)
-            return before
+        loadWithData(or: fallback).value
+    }
+
+    // Set before a protected load returns, checked by every save.
+    private var writesBlocked = false
+    /// Its file couldn't be read, so nothing is written over it until the next launch.
+    var isProtected: Bool { lock.withLock { writesBlocked } }
+
+    /// Only the sidebar opts in. A read failure isn't a decode failure: never replace an
+    /// inaccessible file with fresh state. A missing file, including an intentional reset, starts fresh.
+    func loadProtectingBackup(or fallback: () -> T, read: (URL) throws -> Data = { try Data(contentsOf: $0) }) -> (value: T, backup: T?) {
+        let data: Data
+        do { data = try read(url) }
+        catch {
+            if !Self.missing(error) { blockWrites(error) }
+            return (fallback(), nil)
+        }
+        do { return (try decoded(data), nil) }
+        catch {
+            let fm = FileManager.default
+            var destination = url.appendingPathExtension("corrupt")
+            if fm.fileExists(atPath: destination.path) { destination = destination.appendingPathExtension(UUID().uuidString) }
+            do {
+                let saved = try preserveBackup(read: read)
+                try fm.moveItem(at: url, to: destination)
+                CraLog.fault("\(url.lastPathComponent) unreadable, set aside as \(destination.lastPathComponent): \(error)")
+                return (fallback(), saved)
+            } catch {
+                blockWrites(error)
+                return (fallback(), nil)
+            }
         }
     }
 
-    private func read(_ file: URL) throws -> T {
-        let data = try Data(contentsOf: file)
-        return try Perf.time(.jsonLoad) { try decoder.decode(T.self, from: data) }
+    /// Protect the backup *before* moving the primary. An interruption can then be retried.
+    private func preserveBackup(read: (URL) throws -> Data) throws -> T? {
+        let backup = url.appendingPathExtension("bak")
+        let bytes: Data
+        do { bytes = try read(backup) }
+        catch where Self.missing(error) { return nil }
+        guard let value = try? decoder.decode(T.self, from: bytes) else { return nil }
+        // A second normal save replaces .bak, even after a fresh start. Keep the validated
+        // bytes outside that rotation. A second incident must not clobber the first one.
+        var recovery = url.appendingPathExtension("recovery")
+        if FileManager.default.fileExists(atPath: recovery.path) {
+            if (try? Data(contentsOf: recovery)) == bytes { return value }
+            recovery = recovery.appendingPathExtension(UUID().uuidString)
+        }
+        try bytes.write(to: recovery, options: .withoutOverwriting)
+        return value
+    }
+
+    private static func missing(_ error: Error) -> Bool {
+        (error as? CocoaError)?.code == .fileReadNoSuchFile || (error as? POSIXError)?.code == .ENOENT
+    }
+
+    private func blockWrites(_ error: Error) {
+        lock.withLock { writesBlocked = true }
+        CraLog.fault("\(url.lastPathComponent) saves suspended to protect unreadable data: \(error.localizedDescription)")
+    }
+
+    /// Reads the file once, returning the decoded value alongside its raw bytes (nil when missing) and whether they were
+    /// damaged (in which case the file is set aside as `.corrupt`, and the value is the version before it, if that reads).
+    func loadWithData(or fallback: () -> T, read: (URL) throws -> Data = { try Data(contentsOf: $0) }) -> (value: T, data: Data?, corrupt: Bool) {
+        var data: Data?
+        do {
+            let bytes = try read(url)
+            data = bytes
+            return (try decoded(bytes), bytes, false)
+        } catch {
+            if data == nil, !FileManager.default.fileExists(atPath: url.path) { return (fallback(), nil, false) }
+            // Kept aside: a computer that lost power can leave it empty or cut short.
+            CraLog.fault("\(url.lastPathComponent) unreadable, set aside as .corrupt: \(error)")
+            let aside = url.appendingPathExtension("corrupt"), backup = url.appendingPathExtension("bak")
+            try? FileManager.default.removeItem(at: aside)
+            try? FileManager.default.moveItem(at: url, to: aside)
+            // The version before it, a save older, is better than nothing.
+            guard let before = try? decoded(Data(contentsOf: backup)) else { return (fallback(), data ?? Data(), true) }
+            CraLog.note("\(url.lastPathComponent) read from its .bak")
+            // Back in place: the next save would otherwise be the only good copy.
+            try? FileManager.default.copyItem(at: backup, to: url)
+            return (before, data ?? Data(), true)
+        }
+    }
+
+    private func decoded(_ data: Data) throws -> T {
+        try Perf.time(.jsonLoad) { try decoder.decode(T.self, from: data) }
     }
 
     /// A save starts its delay over at each change, but no change waits longer than this: a page whose title ticks every
@@ -435,6 +523,7 @@ final class JSONStore<T: Codable>: @unchecked Sendable {
     /// Encodes and writes at once; only on `persistenceQueue`.
     @discardableResult
     func write(_ value: T) -> Bool {
+        guard !lock.withLock({ writesBlocked }) else { return false }
         let started = Perf.now()
         defer { Perf.time(.jsonSave, ms: Perf.ms(since: started)) }
         let data: Data

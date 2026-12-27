@@ -93,6 +93,10 @@ bool Manages(const std::string& folder, const std::string& id) {
   return found != Shared().managed.end() && found->second.contains(id);
 }
 
+std::u16string ManagedHint() {
+  return Text("Cra manages this extension. Remove it, or choose its profiles, in Cra's Settings ▸ Extensions.");
+}
+
 // Kept installed where it is shared; still turned on and off, and given its sites, as any other.
 class Policy : public extensions::ManagementPolicy::Provider {
  public:
@@ -103,7 +107,7 @@ class Policy : public extensions::ManagementPolicy::Provider {
       return false;
     }
     if (error) {
-      *error = Text("Cra manages this extension. Remove it, or choose its profiles, in Cra's Settings ▸ Extensions.");
+      *error = ManagedHint();
     }
     return true;
   }
@@ -112,8 +116,16 @@ class Policy : public extensions::ManagementPolicy::Provider {
   const std::string folder_;
 };
 
-bool ManagedByCra(content::BrowserContext* context, const std::string& id) {
-  return context && Manages(FolderOf(Profile::FromBrowserContext(context)), id);
+// The words chrome://extensions says of one (SharedExtensions.managedTitle, .removalHint), in Cra's language.
+const cra::ManagedExtensionText* ManagedByCra(content::BrowserContext* context, const std::string& id) {
+  if (!context || !Manages(FolderOf(Profile::FromBrowserContext(context)), id)) {
+    return nullptr;
+  }
+  static const base::NoDestructor<cra::ManagedExtensionText> text([] {
+    const std::u16string hint = ManagedHint();
+    return cra::ManagedExtensionText{.title = base::UTF16ToUTF8(Text("Managed by Cra")), .error = hint, .hint = base::UTF16ToUTF8(hint)};
+  }());
+  return text.get();
 }
 
 const Storage* StorageOf(content::BrowserContext* context, const std::string& id, std::string& folder) {
@@ -297,6 +309,42 @@ void Add(const std::string& id, const std::string& token, Profile* profile) {
   installer->Start();
 }
 
+// One the store doesn't have, from its own signed file, without a question: the person has it in another profile. Chrome
+// checks the signature, that it is that extension and that it asks for no more than the copy there is, then updates it
+// from its own address.
+void AddPackage(const std::string& id, const base::FilePath& file, const std::string& token, Profile* profile) {
+  const auto say = [&](const std::string& wrong) { Answer("", token, base::Value(wrong)); };
+  if (!profile || profile->IsOffTheRecord()) {
+    return say("no profile");
+  }
+  if (ExtensionRegistry::Get(profile)->GetInstalledExtension(id)) {
+    return say("");
+  }
+  const Extension* model = nullptr;
+  for (Profile* other : g_browser_process->profile_manager()->GetLoadedProfiles()) {
+    if (const Extension* one = ExtensionRegistry::Get(other)->GetInstalledExtension(id)) {
+      model = one;
+    }
+  }
+  if (!model) {
+    return say("no profile has it");
+  }
+  std::unique_ptr<extensions::InstallApproval> approval = extensions::InstallApproval::CreateWithNoInstallPrompt(
+      profile, id, model->manifest()->value()->Clone(), /*strict_manifest_check=*/false);
+  scoped_refptr<extensions::CrxInstaller> installer = extensions::CrxInstaller::Create(profile, nullptr, approval.get());
+  installer->set_allow_silent_install(true);
+  installer->set_error_on_unsupported_requirements(true);
+  installer->set_off_store_install_allow_reason(extensions::CrxInstaller::OffStoreInstallAllowedFromSettingsPage);
+  installer->set_install_immediately(true);
+  installer->AddInstallerCallback(base::BindOnce(
+      [](const std::string& token, const std::optional<extensions::CrxInstallError>& error) {
+        const std::string wrong = error ? base::UTF16ToUTF8(error->message()) : std::string();
+        Answer("", token, base::Value(error && wrong.empty() ? "install failed" : wrong));
+      },
+      token));
+  installer->InstallCrx(file);
+}
+
 void Drop(const std::string& id, const std::string& token, Profile* profile) {
   std::u16string error;
   if (profile && ExtensionRegistry::Get(profile)->GetInstalledExtension(id) &&
@@ -376,6 +424,8 @@ bool RunProfileExtensions(const base::DictValue& run) {
     WithExtensions(folder, base::BindOnce(&List, token));
   } else if (verb == "addExtension" && text) {
     WithExtensions(folder, base::BindOnce(&Add, *text, token));
+  } else if (const std::string* file = run.FindString("json"); verb == "addPackage" && text && file) {
+    WithExtensions(folder, base::BindOnce(&AddPackage, *text, base::FilePath::FromUTF8Unsafe(*file), token));
   } else if (verb == "loadExtension" && text) {
     // One a profile runs from a folder, for a container.
     WithExtensions(folder, base::BindOnce(

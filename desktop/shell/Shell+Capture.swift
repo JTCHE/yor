@@ -246,6 +246,17 @@ extension Shell {
         share(page: shownURL, title: littlePage != nil ? littleTitle : shownPeek?.title ?? shownPage.flatMap(store.item)?.displayTitle ?? "")
     }
 
+    /// What "Copied Current URL" can do with the address [ShinyToast.Action.share].
+    static let sharing: String = {
+        #if os(Windows)
+        "panel"
+        #else
+        "menu"
+        #endif
+    }()
+
+    func toastCopied(_ url: String, title: String) { toast(L10n.tr("Copied Current URL"), shares: .init(page: nil, title: title, url: url)) }
+
     func share(page url: String, title: String) {
         guard !url.isEmpty else { return }
         #if os(Windows)
@@ -260,12 +271,15 @@ extension Shell {
     var sharesState: UUID? { shares.flatMap { $0.page == shownPage ? $0.page : nil } }
 
     func run(share command: ShellCommand) -> Bool {
-        guard let sharing = shares else { return false }
-        shares = nil
-        switch command.title {
+        // From the toast's button, whose menu is under it.
+        let fromToast = command.title?.hasPrefix("toast.") == true, title = fromToast ? command.title.map { String($0.dropFirst(6)) } : command.title
+        guard let sharing = fromToast ? toastShares : shares else { return false }
+        if !fromToast { shares = nil }
+        switch title {
+        case "panel" where fromToast: shared.order("sharePage", text: sharing.url, title: sharing.title, in: window)
         case "copy":
             order("copy", text: sharing.url)
-            toast(L10n.tr("Copied Current URL"))
+            toastCopied(sharing.url, title: sharing.title)
         case "mail": if let mail = PageShare.mail(title: sharing.title, url: sharing.url) { order("mail", text: mail) }
         case "close": break
         default: return false

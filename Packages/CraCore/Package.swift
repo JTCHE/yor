@@ -16,3 +16,10 @@ let package = Package(
     ],
     swiftLanguageVersions: [.v5]
 )
+
+#if os(Linux) || os(Windows)
+// Apple's Compression, for what CraCore and the shared files use of it. The desktop shell's package takes it from here.
+package.products.append(.library(name: "Compression", targets: ["Compression"]))
+package.targets.append(.target(name: "Compression"))
+for target in package.targets where target.name.hasPrefix("CraCore") { target.dependencies.append("Compression") }
+#endif

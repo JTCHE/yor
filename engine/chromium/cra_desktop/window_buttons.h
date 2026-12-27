@@ -23,8 +23,8 @@ class WindowButtons {
   WindowButtons(views::View& parent, base::RepeatingCallback<void(const std::string&)> press, base::RepeatingClosure changed);
   ~WindowButtons();
 
-  // Minimise, maximise and close, in the parent; anything but three: there are none.
-  void Place(const std::vector<gfx::Rect>& places);
+  // Where the ones of these names are, in the parent; none anywhere else.
+  void Place(const std::vector<gfx::Rect>& places, const std::vector<std::string>& names);
   const std::vector<gfx::Rect>& places() const { return places_; }
 
   // "minimize", "maximize" or "close"; "" for none.

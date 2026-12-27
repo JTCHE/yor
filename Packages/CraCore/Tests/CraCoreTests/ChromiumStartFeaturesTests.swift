@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import CraCore
 
@@ -79,8 +80,31 @@ import Testing
             for usable in [true, false] {
                 #expect(ChromiumStartFeatures.launch(macOSMajor: major, notificationCenterUsable: usable)
                     == ChromiumStartFeatures.forEngine(macOSMajor: major, notificationCenterUsable: usable)
-                        + ["WebGLDeleteBuffersInBackground", "WebGLDiscardBackBuffer", "OffscreenCanvasPropagateVisibility"])
+                        + ["WebGLDeleteBuffersInBackground", "WebGLDiscardBackBuffer", "OffscreenCanvasPropagateVisibility"]
+                        + ChromiumStartFeatures.extensionPriority)
             }
         }
+    }
+
+    /// On a busy Mac, Dashlane's popup took about 5 s to open: Chromium runs extension processes at background priority,
+    /// and the switches that raise them are off by default in Chromium 159.
+    @Test(.bug("https://github.com/crabrowser/cra/issues/2499"))
+    func extensionsRunAtAVisiblePagesPriority() {
+        for major in [14, 15, 26, 27] {
+            for usable in [true, false] {
+                let features = ChromiumStartFeatures.launch(macOSMajor: major, notificationCenterUsable: usable)
+                #expect(features.contains("ExtensionServiceWorkerVoter"))
+                #expect(features.contains("PMLoadingPageVoterV2"))
+                #expect(features.contains("PMWithheldFromViewVoter"))
+            }
+        }
+    }
+
+    /// Windows and Linux turn them on in the engine itself.
+    @Test func theDesktopEngineRaisesExtensionsToo() throws {
+        let file = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appending(path: "engine/chromium/apply-desktop.py")
+        let engine = try String(contentsOf: file, encoding: .utf8)
+        for name in ChromiumStartFeatures.extensionPriority { #expect(engine.contains("EnableFeature(performance_manager::features::k\(name));"), "\(name)") }
     }
 }

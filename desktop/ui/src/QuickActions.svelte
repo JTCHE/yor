@@ -3,6 +3,7 @@
   import { t } from "./l10n";
   import { untrack } from "svelte";
   import type { Command, QuickActionsState } from "./host";
+  import { dim, drop, undim } from "./sheets";
 
   let { actions, send }: { actions: QuickActionsState; send: (c: Command) => void } = $props();
   let editing = $state<string>();
@@ -29,8 +30,8 @@
 
 <svelte:window onkeydowncapture={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } }} />
 
-<div class="veil" role="presentation">
-  <div class="sheet" role="dialog" aria-label={t("Quick Actions")}><form onsubmit={(e) => { e.preventDefault(); if (ready) save(); }}>
+<div class="veil" role="presentation" in:dim out:undim>
+  <div class="sheet" role="dialog" in:drop aria-label={t("Quick Actions")}><form onsubmit={(e) => { e.preventDefault(); if (ready) save(); }}>
     <header><span><b>{t("Quick Actions")}</b><small>{t("Type an alias and any arguments in the command bar, then press Return.")}</small></span>
       <button type="button" class="close" aria-label={t("Close")} title={t("Close")} onclick={close}><svg width="15" height="15" viewBox="0 0 15 15" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" aria-hidden="true"><path d="m2 2 11 11M13 2 2 13" /></svg></button></header>
     <div class="line">

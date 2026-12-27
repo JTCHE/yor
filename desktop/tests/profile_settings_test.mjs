@@ -34,9 +34,10 @@ test("profile_settings_test", async () => {
   await sleep(400);
   picture("profiles");
   const folder = `${out}/office`;
+  const told = process.argv[2].endsWith("yor-in-wine") ? `Z:${folder.replaceAll("/", "\\")}` : folder;
   mkdirSync(folder, { recursive: true });
   const id = readdirSync(`${out}/data/Chromium`).find((n) => n.startsWith("Profile ")).slice(8);
-  await send({ do: "folderPicked", title: `downloads ${id}`, path: folder });
+  await send({ do: "folderPicked", title: `downloads ${id}`, path: told });
   await until("its downloads have a folder", async () => (await chosen("Download location")) === "office");
   await choose("Default");
   if ((await chosen("Search engine")) !== "Google" || (await chosen("Download location")) === "office") throw new Error("Default changed too");
@@ -76,7 +77,7 @@ test("profile_settings_test", async () => {
   await quit();
   const kept = (name) => JSON.parse(readFileSync(`${out}/data/Chromium/${name}/Preferences`, "utf8"));
   const theirs = kept(`Profile ${id}`), mine = kept("Default");
-  if (theirs.profile.name !== "Atelier" || theirs.download?.default_directory !== folder || mine.download?.default_directory) throw new Error(`names and folders: ${theirs.profile.name}, ${theirs.download?.default_directory}, ${mine.download?.default_directory}`);
+  if (theirs.profile.name !== "Atelier" || theirs.download?.default_directory !== told || mine.download?.default_directory) throw new Error(`names and folders: ${theirs.profile.name}, ${theirs.download?.default_directory}, ${mine.download?.default_directory}`);
   console.log("ok: Chromium has its name and folder");
 
   ui = await start("--window-size=1000,800");

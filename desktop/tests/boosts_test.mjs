@@ -26,7 +26,8 @@ test("boosts_test", async () => {
   await sleep(500);
   picture("editor");
 
-  await press("Size");
+  // A right click lists the sizes; a click only takes the next.
+  await ui.eval(`${panel}.querySelector("[aria-label=Size]").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))`);
   await ui.eval(`[...document.querySelectorAll("[role=menuitem]")].at(-1).click()`);
   await until("the page is larger at once", async () => Number(await zoom()) > 1);
   await until("the address has its button", () => ui.eval(`!!document.querySelector("nav .sparks, .address .sparks, .sparks")`));
@@ -53,11 +54,26 @@ test("boosts_test", async () => {
   await until("Undo takes it off", async () => (await drawn()) === plain);
 
   await press("Code");
-  await until("the code is there", () => ui.eval(`!!${panel}.querySelector("textarea")`));
-  await ui.eval(`${panel}.querySelector("textarea").focus()`);
+  await until("the code is there", () => ui.eval(`!!${panel}.querySelector("[role=textbox]")`));
+  await real(`click ${await ui.eval(`(() => { const r = ${panel}.querySelector("[role=textbox]").getBoundingClientRect(); return [screenX + r.x + 60, screenY + r.y + 12].map(Math.round).join(" "); })()`)}`);
+  await until("a click there takes the keys", () => ui.eval(`document.hasFocus() && document.activeElement === ${panel}.querySelector("[role=textbox]")`));
   await ui.send("Input.insertText", { text: "#head { color: rgb(0, 128, 128) }" });
   await until("CSS shows as it is typed", () => shop.eval(`getComputedStyle(document.getElementById("head")).color === "rgb(0, 128, 128)"`));
+  await until("in its colours", () => ui.eval(`${panel}.querySelector(".selector")?.textContent === "#head" && ${panel}.querySelector(".property")?.textContent === "color"`));
   picture("code");
+  // What can follow is offered under the caret, and Return takes it.
+  await real("tap Return");
+  await ui.send("Input.insertText", { text: "p { back" });
+  await until("it is offered", () => ui.eval(`${panel}.querySelector(".list [role=option]")?.textContent === "background-color"`));
+  picture("suggestions");
+  await real("tap Return");
+  await ui.send("Input.insertText", { text: "#ffcc0080" });
+  await until("a hex colour has its swatch", () => ui.eval(`${panel}.querySelector(".swatch")?.dataset.hex === "#ffcc0080"`));
+  await until("and the page its ground", () => shop.eval(`getComputedStyle(document.querySelector("p")).backgroundColor.startsWith("rgba(255, 204, 0")`));
+  const swatch = await ui.eval(`(() => { const r = ${panel}.querySelector(".swatch").getBoundingClientRect(); return { x: r.x + 5, y: r.y + 5 }; })()`);
+  await ui.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...swatch });
+  await until("whose picker opens under the pointer", () => ui.eval(`!!${panel}.querySelector(".picker")`));
+  picture("code-picker");
   await press("Back");
 
   await ui.eval(`${panel}.querySelector("[aria-label^=Zap]").click()`);

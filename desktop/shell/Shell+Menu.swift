@@ -37,6 +37,9 @@ extension Shell {
         case "shareLink":
             guard let tab, let item = store.item(id) else { return false }
             share(page: tab.url, title: item.displayTitle)
+        case "mailLink":
+            guard let tab, let item = store.item(id), let mail = PageShare.mail(title: item.displayTitle, url: CleanURL.withoutTrackers(tab.url)) else { return false }
+            order("mail", text: mail)
         case "copyLink":
             guard let tab else { return false }
             order("copy", text: CleanURL.withoutTrackers(tab.url))
@@ -84,10 +87,13 @@ extension Shell {
     }
 
     private func act(_ name: String, onSpace space: Space) -> Bool {
+        // Behind a lock only its name changes, and deleting it asks who it is first.
+        guard !store.isLocked(space: space.id) || ["rename", "delete"].contains(name) else { return false }
         switch name {
         case "rename": renaming = space.id
         case "newFolder": renaming = store.newFolder(inSpace: space.id)?.id
         case "clearToday": store.clearToday(space.id, playing: audible)
+        case "tidy": return tidy(space.id)
         case "closeFavoritesCard": store.dismissFavoritesEmptyState(space.favoritesContainerID)
         case "togglePinned": store.togglePinnedCollapsed(space.id)
         case "delete":

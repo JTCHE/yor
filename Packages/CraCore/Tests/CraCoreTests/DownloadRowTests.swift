@@ -54,6 +54,22 @@ struct DownloadRowTests {
         #expect(DownloadRow.subtitle(.cancelled, now: now) == "Cancelled")
     }
 
+    // In every language the system knows: macOS alone has them. Elsewhere, DesktopLanguage.ago in those Cra has.
+    #if canImport(Darwin)
+    /// It said "3 minutes ago" in every language.
+    @Test(.bug("https://github.com/crabrowser/cra/discussions/240"))
+    func finishedShowsItsAgeInCrasLanguage() {
+        let row = DownloadRow.State.finished(at: now.addingTimeInterval(-180))
+        let said = { (language: String) in
+            L10n.using(L10nCatalog(language: language, strings: [:])) { DownloadRow.subtitle(row, now: now) }
+        }
+        #expect(said("zh-Hans").contains("分钟前"))
+        #expect(said("zh-Hant").contains("分鐘前"))
+        #expect(said("tr").contains("dakika önce"))
+        #expect(said("en") == "3 minutes ago")
+    }
+    #endif
+
     @Test func finishedShowsItsAge() {
         #expect(DownloadRow.subtitle(.finished(at: now.addingTimeInterval(-54)), now: now) == "54 seconds ago")
         // Just finished, or a clock that ran backwards: never "in 0 seconds".

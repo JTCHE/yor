@@ -26,11 +26,10 @@
 
 <svelte:window onpointerdowncapture={press} onblur={() => { if (menu) act("menuClosed"); }} />
 
-{#snippet segments(name: string, kind: string, width: number, choices: ReaderChoice[])}
+{#snippet segments(name: string, kind: string, choices: ReaderChoice[])}
   <div class="row"><span id="{kind}-{reader.page}">{name}</span>
     <div class="segments" role="radiogroup" aria-labelledby="{kind}-{reader.page}">
-      {#each choices as c (c.id)}<button role="radio" aria-checked={c.on} style:min-width="{width}px" onclick={() => act(`${kind}:${c.id}`)}>
-        {#if c.dot}<i style:background={c.dot.length > 1 ? `linear-gradient(90deg, ${c.dot[0]} 50%, ${c.dot[1]} 50%)` : c.dot[0]}></i>{/if}{c.title}</button>{/each}
+      {#each choices as c (c.id)}<button role="radio" aria-checked={c.on} onclick={() => act(`${kind}:${c.id}`)}>{c.title}</button>{/each}
     </div></div>
 {/snippet}
 
@@ -40,15 +39,18 @@
 </div>
 {#if menu}
   <div class="menu" role="dialog" aria-label={t("Reader Settings")} tabindex="-1" bind:this={box} onkeydown={key} style:right="calc(100% - {at.x + at.w - 12 - BAR}px)" style:top="{at.y + 46}px" {@attach cover(at.x, at.y, at.w)}>
-    {@render segments(t("Font"), "font", 96, menu.fonts)}
     <div class="row"><span>{t("Text Size")}</span>
       <div class="size">
         <button aria-label={t("Smaller Text")} title={t("Smaller Text")} disabled={!menu.shrinks} onclick={() => act("size:smaller")}><b class="small">A</b></button>
         <output>{menu.size}</output>
         <button aria-label={t("Larger Text")} title={t("Larger Text")} disabled={!menu.grows} onclick={() => act("size:larger")}><b>A</b></button>
       </div></div>
-    {@render segments(t("Width"), "width", 63, menu.widths)}
-    {@render segments(t("Page"), "theme", 66, menu.themes)}
+    {@render segments(t("Font"), "font", menu.fonts)}
+    {@render segments(t("Width"), "width", menu.widths)}
+    <div class="row"><span id="theme-{reader.page}">{t("Page")}</span>
+      <div class="themes" role="radiogroup" aria-labelledby="theme-{reader.page}">
+        {#each menu.themes as c (c.id)}<button role="radio" aria-checked={c.on} onclick={() => act(`theme:${c.id}`)}><i style:background={c.dot && c.dot.length > 1 ? `linear-gradient(90deg, ${c.dot[0]} 50%, ${c.dot[1]} 50%)` : c.dot?.[0]}></i>{c.title}</button>{/each}
+      </div></div>
   </div>
 {/if}
 
@@ -59,16 +61,21 @@
   .buttons button:hover { background: color-mix(in srgb, var(--ink) 16%, transparent); }
   b { font-size: 15px; font-weight: 500; }
   b.small { font-size: 11px; }
-  .menu { position: absolute; z-index: 5; display: flex; flex-direction: column; gap: 14px; padding: 16px; outline: 0; border-radius: 10px; font-size: 13px; color: light-dark(rgb(0 0 0 / 0.85), rgb(255 255 255 / 0.85));
+  .menu { position: absolute; z-index: 5; display: flex; flex-direction: column; gap: 14px; box-sizing: border-box; width: 320px; padding: 16px; outline: 0; border-radius: 10px; font-size: 13px; color: light-dark(rgb(0 0 0 / 0.85), rgb(255 255 255 / 0.85));
           background: light-dark(rgb(246 246 246), rgb(40 40 42)); box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.2), 0 6px 22px rgb(0 0 0 / 0.3); }
   .row { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
   .row > span, output { color: light-dark(rgb(0 0 0 / 0.5), rgb(255 255 255 / 0.55)); font-size: 12px; font-weight: 500; }
+  .segments, .size, .themes { align-self: stretch; }
   .segments { display: flex; padding: 1px; border-radius: 6px; background: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.09)); }
-  .segments button { display: flex; flex: none; align-items: center; justify-content: center; gap: 4px; height: 22px; padding: 0 7px; border-radius: 5px; white-space: nowrap; }
+  .segments button { flex: 1; height: 22px; padding: 0 4px; border-radius: 5px; text-align: center; white-space: nowrap; }
   .segments button[aria-checked="true"] { background: light-dark(#fff, rgb(255 255 255 / 0.22)); box-shadow: 0 0.5px 1.5px rgb(0 0 0 / 0.25); }
-  i { flex: none; box-sizing: border-box; width: 12px; height: 12px; border: 1px solid rgb(128 128 128 / 0.5); border-radius: 50%; }
+  /* [ReaderSettingsController.swatch] 38 wide: the ground 5 in, and a ring round the one in use. */
+  .themes { display: grid; grid-template-columns: repeat(4, 1fr); }
+  .themes button { display: flex; flex-direction: column; align-items: center; gap: 2px; border-radius: 6px; font-size: 11px; }
+  .themes i { position: relative; box-sizing: border-box; width: 28px; height: 28px; margin: 5px; border: 1px solid rgb(128 128 128 / 0.5); border-radius: 50%; }
+  .themes button[aria-checked="true"] i::after { content: ""; position: absolute; inset: -6px; border: 2px solid light-dark(#007aff, #0a84ff); border-radius: 50%; }
   .size { display: flex; align-items: center; gap: 8px; }
-  .size button { display: flex; align-items: center; justify-content: center; width: 32px; height: 22px; border-radius: 5px; background: light-dark(#fff, rgb(255 255 255 / 0.16)); box-shadow: 0 0.5px 1.5px rgb(0 0 0 / 0.25); }
+  .size button { display: flex; align-items: center; justify-content: center; flex: 1; height: 22px; border-radius: 5px; background: light-dark(#fff, rgb(255 255 255 / 0.16)); box-shadow: 0 0.5px 1.5px rgb(0 0 0 / 0.25); }
   .size button:disabled { opacity: 0.4; }
   output { width: 44px; text-align: center; font-weight: 400; font-variant-numeric: tabular-nums; }
 </style>

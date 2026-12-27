@@ -2,6 +2,7 @@
 <script lang="ts">
   import mark from "../../brand/yor-mark.svg?url";
   import { t } from "./l10n";
+  import { dim, drop, undim } from "./sheets";
   import type { Command, ShellState } from "./host";
   import Icon from "./Icon.svelte";
 
@@ -26,8 +27,8 @@
   });
 </script>
 
-<div class="veil" role="presentation" onpointerdown={(e) => { if (e.target === e.currentTarget) close(); }}>
-  <div class="sheet" role="dialog" aria-modal="true" aria-label={t("Share Cra with a friend")} tabindex="-1" {@attach focus} onkeydown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } }}>
+<div class="veil" role="presentation" in:dim out:undim={true} onpointerdown={(e) => { if (e.target === e.currentTarget) close(); }}>
+  <div class="sheet" role="dialog" in:drop aria-modal="true" aria-label={t("Share Cra with a friend")} tabindex="-1" {@attach focus} onkeydown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } }}>
     <button class="shut" aria-label={t("Close")} title={t("Close")} onclick={close}><Icon name="close" size={16} line={1.6} /></button>
     <img src={mark} alt="" width="64" height="64" />
     <h2>{t("Share Cra\nwith a friend")}</h2>

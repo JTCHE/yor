@@ -2,6 +2,7 @@
 <script lang="ts">
   import { t } from "./l10n";
   import type { Command, KeepActiveState } from "./host";
+  import { dim, drop, undim } from "./sheets";
 
   let { list, send }: { list: KeepActiveState; send: (c: Command) => void } = $props();
   const act = (title: string, more: { id?: string; url?: string; on?: boolean } = {}) => send({ do: "keepActive", title, ...more });
@@ -16,8 +17,8 @@
 
 <svelte:window onkeydowncapture={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } }} />
 
-<div class="veil" role="presentation">
-  <div class="sheet" role="dialog" aria-label={list.title} tabindex="-1" {@attach focus}>
+<div class="veil" role="presentation" in:dim out:undim>
+  <div class="sheet" role="dialog" in:drop aria-label={list.title} tabindex="-1" {@attach focus}>
     <header>
       <div><h2>{list.title}</h2><small>{list.subtitle}</small></div>
       <select aria-label={t("Add Site")} value="" onchange={(e) => add(e.currentTarget)}>

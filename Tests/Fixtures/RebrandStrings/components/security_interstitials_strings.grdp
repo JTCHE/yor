@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<grit-part>
+  <message name="IDS_PHISHING" desc="What Chrome says of a phishing page.">
+    Attackers might trick you. Chrome strongly recommends going back to safety.
+  </message>
+  <message name="IDS_HEADING" desc="">
+    Dangerous site
+  </message>
+  <message name="IDS_HELP" desc="">
+    Visit the <ph name="LINK">&lt;a href="https://support.google.com/chrome"&gt;</ph>Chrome help center (support.google.com)
+  </message>
+  <message name="IDS_CROS" desc="">
+    ChromeOS is up to date.
+  </message>
+</grit-part>

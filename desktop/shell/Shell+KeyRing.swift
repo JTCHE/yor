@@ -14,10 +14,11 @@ extension Shell {
     /// The rows as the sidebar draws them.
     var ringStops: [SidebarKeyRing.Stop] {
         let space = store.focusedSpace
+        guard !store.isLocked(space: space.id) else { return [] }
         func rows(_ list: UUID) -> [SidebarKeyRing.Stop] {
             store.children(of: list).flatMap { [.item($0.id)] + ($0.isFolder && store.isExpanded($0.id) ? rows($0.id) : []) }
         }
-        return SidebarKeyRing.stops(favorites: store.children(of: space.favoritesContainerID).map(\.id),
+        return SidebarKeyRing.stops(favorites: store.children(of: store.shownFavoritesID(of: space)).map(\.id),
                                     rows: rows(space.pinnedContainerID) + [.newTab] + rows(space.todayContainerID))
     }
 
@@ -48,6 +49,6 @@ extension Shell {
         if item.isFolder { return store.setExpanded(id, !store.isExpanded(id)) }
         keyRing = nil
         let tab = item.isSplit ? item.split?.focusTabID.flatMap { item.children.contains($0) ? $0 : nil } ?? store.children(of: id).first(where: \.isTab)?.id : id
-        if let tab { store.selectTab(tab) }
+        if let tab, !store.openDraggedOutFavorite(tab, window: window) { store.selectTab(tab) }
     }
 }

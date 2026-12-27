@@ -1,4 +1,4 @@
-A beta of Yor for Linux and Windows, for testing. Yor was called Cra until alpha 4. Expect bugs, and keep your other browser. x86-64 only.
+Yor 1.0.1, for Linux and Windows, on x86-64: mostly your privacy, tabs that give their memory back, and Cra's changes up to December 26.
 
 | System | File | Install |
 |---|---|---|
@@ -11,16 +11,20 @@ A beta of Yor for Linux and Windows, for testing. Yor was called Cra until alpha
 
 From an older version: install it over yours. Your data stays, also when Yor is uninstalled, unless you tick the uninstaller's box. To import from another browser at any time: the ⋯ menu ▸ Import from Another Browser…. Yor says when a version is out. The Windows installer's copy, the AppImage and the folder install it by themselves; the `.deb`, `.rpm` and Arch packages on a click, with your password.
 
-New in this one, for those who have beta 2:
+New in this one:
 
-- **It looks more like Arc and Cra on the Mac.** The sidebar, the page bar, the command bar, the menus, the messages, the + menu, Media and the tab switcher are drawn again after the Mac's. Dragging a tab shows where it lands: favorites make room, and the list it goes to is shaded.
-- **Sway, i3 and Hyprland.** Little Windows, Picture in Picture and Settings float where they belong instead of taking a tile. Yor asks the desktop itself; there is nothing to add to your configuration. Reported by [Sylvain Reynaud](https://github.com/sylvain-reynaud). [How it works, and other tiling desktops](https://yorbrowser.com/tiling).
-- **Cra's latest changes are in**: a shortcut of its own for a pinned tab or a favorite, emoji found by a keyword, previews in the Library, captures saved to the Library, a Library button when a download lands with the sidebar hidden, your own ad block filters, "Host equals" in Air Traffic Control.
-- **More of the Mac's menus.** The ⋯ menu has them all, Edit included, and every shortcut says what it does in Settings. Hold Ctrl over New Tab to paste and go.
-- **Netflix on Linux**, for those who had Cra: the first start after its folder became Yor's played no protected video (error M7701-1003). It does now. When Yor has to restart for such videos, it says so for 15 seconds instead of a glimpse.
-- **Fixed:** the sidebar comes back by itself if it crashes, a damaged file is restored from its copy, changes are saved within 10 seconds however busy Yor is, and shortcuts work on a page that crashed.
+- **Deleted history is deleted everywhere.** What you, or an extension, delete from Chromium's history also leaves the command bar, the suggestions and the archive.
+- **Locked spaces.** A space locked in Cra on a Mac shows a lock here too, and none of its tabs. It opens with your computer's password.
+- **A damaged sidebar comes back.** Yor restores the last good one, and asks whether to keep it or start fresh.
+- **No remote control of your everyday browser.** Another program can no longer start Yor with Chromium's debugging port on the profile you use.
+- **Memory.** Hidden tabs give theirs back together, as they should.
+- **Dark sites.** Sites with a dark theme of their own, like LinkedIn and Gmail, no longer flicker between light and dark.
+- **The sidebar.** Hold what you drag over a closed folder and it opens. Alt-click a favorite to open it beside the page. Drag pinned extensions into order. An Air Traffic Control route takes several addresses.
+- **Video.** Drag the small window past the screen's edge to tuck it away, if you turn it on in Settings ▸ Tabs & Links ▸ Behavior (not under Wayland).
+- **Extensions** see your tabs in the sidebar's order. If your graphics card gives up, Yor offers to restart.
+- **Small things.** The update card no longer pops in over and over, and the address you are typing stays when the page behind changes.
 
-[What beta 2 brought](https://github.com/yorbrowser/yor/releases/tag/desktop-v0.1.0-beta.2).
+[What 1.0.0 brought](https://github.com/yorbrowser/yor/releases/tag/desktop-v1.0.0).
 
-Known gaps: the Windows installer isn't signed, there is no ARM version, there are no AI features, and Chromium's own speech recognition is off, as it would fetch its models from Google. Don't count on a warning before a known phishing site: Safe Browsing's lists need a Google key Yor doesn't have yet. Netflix plays on Linux; on Windows, and Disney+ on both, it is untried.
+Known gaps: the Windows installer isn't signed, there is no ARM version, there are no AI features, a space can't be locked from Yor yet, and Chromium's own speech recognition is off, as it would fetch its models from Google. Netflix plays on Linux; on Windows, and Disney+ on both, it is untried.
 Tell us what breaks in the issues, or on [Discord](https://discord.gg/dT5fgt6yVk).

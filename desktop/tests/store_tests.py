@@ -15,6 +15,8 @@ SKIPPED = {
     "diaSidebarCraAddressesAreListed": "Dia is on the Mac alone",
     "newProfileDatabases": "the engine makes a profile's databases",
     "repairImportedCookiesMarkerSkipsSubsequentScans": "a repair of an older Mac Cra's import",
+    "importedSignInBoxPasswordsKeepTheirKind": "the engine keeps the passwords",
+    "tableInserterMatchesSchemaAndFinalizesCleanly": "the engine writes a profile's cookies and passwords",
     "iconFilesAreDecodedSmall": "the interface decodes icons",
     "importedTabsKeepTheirOwnIcons": "it draws its icons with AppKit",
     "zenFaviconSize": "the interface decodes icons",
@@ -49,6 +51,7 @@ replace("""        expect(ExtensionImporter.disabledIDs(inProfile: profile).cont
                && !ExtensionImporter.disabledIDs(inProfile: profile).contains("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),
                "an extension with disable_reasons is off, one in state 1 is on")
 """, "")
+replace("&s) == 0 ? s.st_ino : 0", "&s) == 0 ? UInt64(s.st_ino) : 0")
 # Every failure is told, with its test, not the first alone.
 replace("""    private static func expect(_ condition: @autoclosure () -> Bool, _ message: String) {""",
         """    static var failed: [String: Int] = [:], macAlone = [%s]

@@ -106,6 +106,10 @@ void PageCommands() {
 
   Expect(Send(R"({"do":"windowMade","on":true})") && Perform("stayOnTop") && orders.find("\"do\":\"stayOnTop\"") != std::string::npos && Has(R"("action":"stayOnTop","on":true)"), "Stay On Top, with a tick");
   Expect(Perform("stayOnTop") && !Has(R"("action":"stayOnTop","on":true)") && Send(R"({"do":"windowMade","on":false})") && !Has(R"("action":"stayOnTop")"), "and not where no window can");
+  // Nor has Settings the row that tucks the video away: no window can be moved there (#2680).
+  const std::string behavior = R"({"do":"openSettings","title":"behavior"})", closes = R"({"do":"closeSettings"})", tucks = "\"id\":\"pictureInPictureTucksAway\"";
+  Expect(Send(behavior) && Has("\"id\":\"autoPictureInPicture\"") && !Has(tucks) && Send(closes), "no window moves: Settings doesn't offer to tuck one away");
+  Expect(Send(R"({"do":"windowMade","on":true})") && Send(behavior) && Has(tucks) && Send(closes) && Send(R"({"do":"windowMade","on":false})"), "where they do, it does");
 
   Expect(Send(R"({"do":"windowFrame","on":true})") && Has("Exit Full Screen"), "the window fills the screen");
   orders.clear();
@@ -163,11 +167,25 @@ void Routes() {
   Expect(Send(R"({"do":"openSettings","title":"behavior"})") && Has("1 route set.") && Send(R"({"do":"setSetting","title":"routes","url":""})") && Has("meet.google.com"), "Air Traffic Control has Arc's first route");
   const std::string first = route(), space = Space();
   Expect(Do("routes", first, Quoted("title", "remove")) && !Has("meet.google.com") && Send(R"({"do":"routes","title":"add"})"), "a new one in its place");
-  const std::string id = route();
+  std::string id = route();
   Expect(Do("routes", id, Quoted("title", "text") + Quoted("url", "side.test/routed")) && Do("routes", id, Quoted("title", "opens") + Quoted("url", space)) && Has("\"opens\":\"" + space + "\""), "sends a site to a space");
   Expect(!Do("routes", id, Quoted("title", "opens") + Quoted("url", first)) && !Do("routes", first, Quoted("title", "remove")) && !Do("routes", id, Quoted("title", "match") + Quoted("url", "near")), "not to one there isn't");
   Expect(Do("routes", id, Quoted("title", "match") + Quoted("url", "equals")) && Has("\"match\":\"equals\""), "Is equal to");
   Expect(Do("routes", id, Quoted("title", "match") + Quoted("url", "host")) && Has("\"match\":\"host\""), "Host equals");
+  // Several addresses, any of which will do; − on the last one takes the route out.
+  const auto address = [&](const std::string& what, const std::string& n, const std::string& text = "") { return Do("routes", id, Quoted("title", what) + ",\"n\":" + n + (text.empty() ? "" : Quoted("url", text))); };
+  Expect(Do("routes", id, Quoted("title", "addAddress")) && Has("\"more\":[\"\"]") && address("text", "1", "side.test/second") && Has("\"more\":[\"side.test/second\"]") && Has("\"text\":\"side.test/routed\""), "a second address");
+  Expect(!address("text", "2", "side.test/none") && !address("removeAddress", "2") && !Do("routes", id, Quoted("title", "removeAddress")), "no other");
+  Expect(address("removeAddress", "0") && Has("\"text\":\"side.test/second\"") && !Has("\"more\":["), "the first gone, the next is the first");
+  Expect(address("removeAddress", "0") && !Has("side.test/second") && Has("\"routes\":[]"), "the last one takes the route with it");
+  Expect(Send(R"({"do":"routes","title":"add"})"), "a new one");
+  id = route();
+  Expect(Do("routes", id, Quoted("title", "text") + Quoted("url", "side.test/elsewhere")) && Do("routes", id, Quoted("title", "addAddress")) && address("text", "1", "side.test/routed") && Do("routes", id, Quoted("title", "opens") + Quoted("url", space)) && Do("routes", id, Quoted("title", "match") + Quoted("url", "host")), "whose second address is the site's");
+  // Dragged by its handle: the first that matches wins (#2529).
+  Expect(Send(R"({"do":"routes","title":"add"})") && route() == id && Do("routes", id, R"(,"title":"move","n":1)") && route() != id, "a route moves under the next");
+  const std::string other = route();
+  Expect(Do("routes", id, R"(,"title":"move","n":0)") && route() == id && !Do("routes", id, Quoted("title", "move")) && !Do("routes", first, R"(,"title":"move","n":0)"), "and back over it");
+  Expect(Do("routes", other, Quoted("title", "remove")) && route() == id, "which goes");
   Expect(Send(R"({"do":"routes","title":"opens","url":"little"})") && Has(R"("usual":{"little":"recent","opens":"little"})"), "the rest to a Little Window");
   Expect(Send("{\"do\":\"routes\",\"title\":\"little\",\"url\":\"" + space + "\"}") && Has("\"usual\":{\"little\":\"" + space + "\""), "in that space");
   Expect(Send(R"({"do":"routes","title":"opens","url":"recent"})") && Send(R"({"do":"routes","title":"close"})") && !Has("\"routes\":{"), "closed");

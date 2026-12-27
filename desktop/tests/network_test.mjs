@@ -19,11 +19,12 @@ await new Promise((done) => proxy.once("listening", done));
 
 // As on the Mac: Chromium's components, by which Widevine, the revoked certificates and the lists of unsafe files come. Asked
 // about a minute after the start, with nothing of the person's in it.
-const components = ["update.googleapis.com"];
+// And Google's lists of dangerous sites, with a key in the engine: a few minutes after a first start, then once a day.
+const components = ["update.googleapis.com", "safebrowsing.googleapis.com"];
 const quiet = (when) => {
   const others = [...wanted].filter(([host]) => !components.includes(host));
   if (others.length) throw new Error(`${when} it asked ${others.map(([host, n]) => `${host} (${n})`).join(", ")}`);
-  console.log(`ok: ${when} it asks for nothing but Chromium's components (${[...wanted].map(([host, n]) => `${host} ${n}`).join(", ") || "none"})`);
+  console.log(`ok: ${when} it asks for nothing but Chromium's components and lists (${[...wanted].map(([host, n]) => `${host} ${n}`).join(", ") || "none"})`);
 };
 
 pages["/form"] = `<title>Form</title><form action="/sent"><input name=email type=email autocomplete=email><input name=name autocomplete=name><input name=phone autocomplete=tel>

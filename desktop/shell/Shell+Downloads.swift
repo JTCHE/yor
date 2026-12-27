@@ -31,6 +31,13 @@ struct DownloadsState: Encodable, Equatable {
         var x: Double
         var y: Double
     }
+    /// The file standing on the Library button, or the badge in its place while it runs; `row`: its own in the list.
+    struct Bin: Encodable, Equatable {
+        var n: Int
+        var name: String
+        var running: Bool
+        var row: String?
+    }
     struct Card: Encodable, Equatable {
         var n: Int
         var old: String
@@ -42,6 +49,8 @@ struct DownloadsState: Encodable, Equatable {
 struct DownloadsMoment {
     var flight: DownloadsState.Flight?
     var renamed: (n: Int, files: DesktopDownloads.Renamed)?
+    /// One was asked for in this window, not told of yet.
+    var starts = false
     var turn = 0
     mutating func next() -> Int {
         turn += 1
@@ -100,8 +109,10 @@ extension Shell {
             let report = DesktopDownloads.Report(id: UInt32(truncatingIfNeeded: n), state: state, name: name, path: command.path ?? "", url: command.url ?? "",
                                                  received: Int64(command.x ?? 0), total: Int64(command.y ?? 0))
             if state == .complete, !report.path.isEmpty { FilesOnDisk.shared.learn([report.path: .here]) }
-            let known = downloads.live.contains { $0.id == report.id }
-            if downloads.report(report, now: Date()) { saveDownloads() }
+            let now = Date(), known = downloads.live.contains { $0.id == report.id }, ran = downloads.live.contains { $0.id == report.id && $0.running }
+            if downloads.report(report, now: now) { saveDownloads() }
+            for shell in shared.windows.values where shell.incognito == incognito { shell.downloadBin?.heard(report, ran: ran, now: now) }
+            if !known, report.state != .dangerous, let live = downloads.live.first(where: { $0.id == report.id }) { stand(live, now: now) }
             shared.agentsHear(download: report.id, state: command.state ?? "", first: !known, from: command.id)
             // Of a Little Window's page: its card there.
             if let page = command.id, let shell = shared.littles.first(where: { $0.littlePage?.id == page }) {
@@ -111,11 +122,13 @@ extension Shell {
         case .downloadRemoved:
             guard let n = command.n else { return false }
             downloads.removed(UInt32(truncatingIfNeeded: n))
+            for shell in shared.windows.values where shell.downloadBin?.id == UInt32(truncatingIfNeeded: n) && shell.downloadBin?.finished == false { shell.downloadBin = nil }
             shared.agentsHear(download: UInt32(truncatingIfNeeded: n), state: "removed", first: false, from: nil)
         case .downloadStarted:
             guard let x = command.x, let y = command.y, little == nil else { return false }
             let n = downloadsMoment.next()
             downloadsMoment.flight = .init(n: n, x: x, y: y)
+            downloadsMoment.starts = true
             // Long landed: a sidebar shown later throws nothing.
             Task { @MainActor [weak self] in
                 try? await Task.sleep(for: .seconds(2))
@@ -133,6 +146,8 @@ extension Shell {
         case .downloadsOpen:
             guard let on = command.on else { return false }
             guard on != (downloadsNow != nil) else { return true }
+            // Seen in the list, one that ended doesn't come back to the button.
+            if !on, let bin = downloadBin, !bin.returns(downloads.live), downloads.listed(fileExists: Self.onDisk).contains(where: bin.isRow) { downloadBin = nil }
             downloadsNow = on ? Date() : nil
             if on {
                 FilesOnDisk.shared.refresh()
@@ -145,6 +160,29 @@ extension Shell {
         default: return false
         }
         return true
+    }
+
+    var downloadBinState: DownloadsState.Bin? {
+        downloadBin.map { bin in
+            .init(n: Int(bin.id), name: bin.name, running: bin.running(downloads.live),
+                  row: downloadsNow == nil ? nil : downloads.listed(fileExists: Self.onDisk).first(where: bin.isRow)?.id)
+        }
+    }
+
+    /// On the Library button of the window it was asked in, until its time is up.
+    private func stand(_ download: DownloadList.Live, now: Date) {
+        let shell = shared.windows.values.first { $0.downloadsMoment.starts && $0.incognito == incognito } ?? self
+        shell.downloadsMoment.starts = false
+        guard shell.little == nil else { return }
+        shell.downloadBin = DesktopDownloadBin(download, now: now)
+        shell.downloadBinWait?.cancel()
+        shell.downloadBinWait = Task { @MainActor [weak shell] in
+            while let shell, let bin = shell.downloadBin {
+                let wait = bin.leaves(live: shell.downloads.live, now: Date())
+                if wait == 0 { shell.downloadBin = nil; return }
+                do { try await Task.sleep(for: .seconds(wait ?? 5)) } catch { return }
+            }
+        }
     }
 
     /// The ages tick while the list is up.
@@ -216,6 +254,7 @@ extension Shell {
         do { try fm.moveItem(atPath: files.from, toPath: files.to) } catch { return toast(L10n.tr("Couldn’t Rename “\(Self.name(of: files.from))”")) }
         FilesOnDisk.shared.learn([files.from: .gone, files.to: .here])
         downloads.renamed(files)
+        for shell in shared.windows.values { shell.downloadBin?.renamed(files) }
         saveDownloads()
         if tells { downloadsMoment.renamed = (downloadsMoment.next(), files) }
     }
@@ -275,6 +314,7 @@ extension Shell {
     }
 
     private func hide(_ row: DownloadList.Listed) {
+        for shell in shared.windows.values where shell.downloadBin?.isRow(row) == true { shell.downloadBin = nil }
         if let path = downloads.hide(row, downloadsFolder: DownloadsFolder.current.path), !store.settings.mediaHidden.contains(path) {
             store.settings.mediaHidden.append(path)
         }

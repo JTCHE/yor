@@ -64,6 +64,17 @@ void ExtensionSettings() {
   Expect(Lists("listExtensions", "Default", buoy) && Ordered("\"do\":\"dropExtension\",\"profile\":\"Default\",\"text\":\"b\""), "in each profile");
   Expect(Lists("dropExtension", "Default", "") && Lists("listExtensions", "Default", "[]") && Has("\"extensions\":{\"sections\":[]"), "none is left");
 
+  // uBlock Origin, which the store no longer has: its own signed file, and off where it was off (#2521).
+  setenv("CRA_UBLOCK_PACKAGE", "/packages/ublock.crx", 1);
+  const std::string blocker = R"([{"id":"fkgkibajhfbepljeaefdnfnegdcjomkh","name":"uBlock Origin","version":"1.77.4","on":false,"store":false}])", its = "\"url\":\"fkgkibajhfbepljeaefdnfnegdcjomkh\"";
+  Expect(Send("{\"do\":\"openSettings\",\"title\":\"extensions\"}") && Lists("listExtensions", "Default", blocker) && Has("\"shares\":true"), "it can be shared");
+  Expect(Send("{\"do\":\"extensionList\",\"title\":\"sheet\"," + its + ",\"text\":\"Default\"}"), "asks where");
+  orders.clear();
+  Expect(Send("{\"do\":\"extensionList\",\"title\":\"share\"," + its + ",\"text\":\"Default\\n" + work + "\"}") && Lists("listExtensions", work, "[]") &&
+         Ordered("\"do\":\"addPackage\",\"json\":\"/packages/ublock.crx\",\"profile\":\"" + work + "\",\"text\":\"fkgkibajhfbepljeaefdnfnegdcjomkh\"") && !Ordered("addExtension"), "and the other gets its own releases' file");
+  Expect(Lists("addPackage\",\"json\":\"/packages/ublock.crx", work, "") && Lists("listExtensions", work, std::string(blocker).replace(blocker.find("false"), 5, "true")) && Ordered("\"do\":\"switchExtension\",\"n\":0,\"profile\":\"" + work + "\""), "off, as it is at home");
+  Expect(Send("{\"do\":\"extensionList\",\"title\":\"remove\"," + its + "}") && Send("{\"do\":\"dialog\",\"n\":0}") && Lists("listExtensions", "Default", "[]"), "put away");
+
   orders.clear();
   Expect(Send("{\"do\":\"extensionList\",\"title\":\"addFile\"}") && Ordered("\"do\":\"pickCrx\",\"profile\":\"Default\"") && Lists("pickCrx", "Default", "Not a package") && Has("\"problem\":\"Not a package\""), "one that can't be added says why");
   Expect(Send("{\"do\":\"extensionList\",\"title\":\"manager\"}") && !Has("\"settings\":{") && Has("chrome://extensions"), "and Chromium's own page");

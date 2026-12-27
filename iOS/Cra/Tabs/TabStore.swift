@@ -14,6 +14,17 @@ final class TabStore {
     private let historiesURL: URL
     private var pages: [UUID: WebPage] = [:]
     private var snapshots: [UUID: UIImage] = [:]
+    /// Locked tabs' pictures, blurred, while they are locked.
+    private var blurred: [UUID: UIImage] = [:]
+    /// The Mac's locked spaces: which of the tabs are hidden now. Which spaces have a lock is saved with the tabs.
+    var spaceLock: MobileSpaceLock {
+        didSet {
+            if spaceLock.locked != oldValue.locked { blurred = [:] }
+            guard document.lockedSpaces != spaceLock.withLock else { return }
+            document.lockedSpaces = spaceLock.withLock
+            scheduleSave()
+        }
+    }
     private var saveScheduled = false
     private let now: () -> Date
 
@@ -30,6 +41,7 @@ final class TabStore {
         } else {
             document = MobileTabsDocument()
         }
+        spaceLock = MobileSpaceLock(withLock: document.lockedSpaces)
     }
 
     static var defaultDirectory: URL {
@@ -39,12 +51,14 @@ final class TabStore {
 
     var tabs: [MobileTab] { document.tabs }
     var selected: MobileTab? { document.selectedTab }
+    /// The tabs as the search, the Archive and Export Data list them: without a locked space's.
+    var listed: MobileTabsDocument { document.visible(with: spaceLock) }
 
     // MARK: Changes
 
     @discardableResult
-    func open(url: String, incognito: Bool = false) -> MobileTab {
-        let tab = MobileTab(url: url, lastActive: now(), isIncognito: incognito)
+    func open(url: String, incognito: Bool = false, space: UUID? = nil) -> MobileTab {
+        let tab = MobileTab(url: url, lastActive: now(), isIncognito: incognito, space: space)
         document.open(tab)
         changed()
         return tab
@@ -58,8 +72,8 @@ final class TabStore {
 
     /// "Open in Background Tab": a tab at the end of the row, not shown, an incognito one too
     /// (`MobileTabsDocument.addInBackground`).
-    func addInBackground(url: String, incognito: Bool) -> MobileTab {
-        let tab = MobileTab(url: url, lastActive: now(), isIncognito: incognito)
+    func addInBackground(url: String, incognito: Bool, space: UUID? = nil) -> MobileTab {
+        let tab = MobileTab(url: url, lastActive: now(), isIncognito: incognito, space: space)
         document.addInBackground(tab)
         changed()
         return tab
@@ -82,7 +96,7 @@ final class TabStore {
     var rowTabs: [MobileTab] { document.rowTabs }
 
     /// Where a flick up on the tab button goes: the tab in front in the button.
-    var previousTab: MobileTab? { document.previousTab }
+    var previousTab: MobileTab? { buttonPreview.first }
 
     /// A flick up on the tab button to `id` (`MobileTabsDocument.flick(to:now:)`).
     func flick(to id: UUID) {
@@ -90,8 +104,8 @@ final class TabStore {
         changed()
     }
 
-    /// The two tabs the button's preview shows: those to the page's left in the switcher.
-    var buttonPreview: [MobileTab] { document.buttonPreview }
+    /// The two tabs the button's preview shows: those to the page's left in the switcher, but for locked ones.
+    var buttonPreview: [MobileTab] { document.buttonPreview(with: spaceLock) }
 
     /// The tab `step` along the row from the page, where a swipe along the bar goes.
     func rowTab(beside step: Int) -> MobileTab? { document.rowTab(beside: step) }
@@ -171,6 +185,13 @@ final class TabStore {
         scheduleSave()
     }
 
+    /// The Mac's space the tab counts as from, whose lock hides it (`MobileSpaceLock.space(of:loadingFrom:)`).
+    func setSpace(_ space: UUID?, of id: UUID) {
+        guard let index = document.tabs.firstIndex(where: { $0.id == id }), document.tabs[index].space != space else { return }
+        document.tabs[index].space = space
+        scheduleSave()
+    }
+
     /// Moves tabs nobody opened for `after` to the archive; their pages are let go.
     func archiveStale(after: AutoArchiveChoice) {
         let before = Set(document.tabs.map(\.id))
@@ -194,7 +215,8 @@ final class TabStore {
     func openPopup(configuration: WKWebViewConfiguration, request: URLRequest, from source: WebPage) -> WebPage? {
         guard pages[source.tabID] === source,
               let origin = document.tabs.first(where: { $0.id == source.tabID }) else { return nil }
-        let tab = MobileTab(url: request.url?.absoluteString ?? "about:blank", lastActive: now(), isIncognito: origin.isIncognito)
+        let tab = MobileTab(url: request.url?.absoluteString ?? "about:blank", lastActive: now(), isIncognito: origin.isIncognito,
+                            space: origin.space)
         let page = WebPage(tab: tab, configuration: configuration, opener: source)
         pages[tab.id] = page
         document.open(tab)
@@ -216,7 +238,15 @@ final class TabStore {
 
     // MARK: Pictures
 
+    /// A locked tab's is blurred, wherever it shows.
     func snapshot(_ id: UUID) -> UIImage? {
+        guard let tab = (document.tabs + document.archived).first(where: { $0.id == id }), spaceLock.hides(tab) else { return clearSnapshot(id) }
+        if let image = blurred[id] { return image }
+        blurred[id] = clearSnapshot(id)?.blurredBeyondReading()
+        return blurred[id]
+    }
+
+    private func clearSnapshot(_ id: UUID) -> UIImage? {
         if let image = snapshots[id] { return image }
         // A picture saved before captures were checked may be a black one: it is looked at once,
         // here, and dropped rather than shown.
@@ -228,6 +258,7 @@ final class TabStore {
     func setSnapshot(_ image: UIImage, for id: UUID) {
         guard document.tabs.contains(where: { $0.id == id }) else { return }
         snapshots[id] = image
+        blurred[id] = nil
         let file = snapshotFile(id)
         // Incognito tabs keep their picture in memory only.
         guard document.tabs.first(where: { $0.id == id })?.isIncognito == false else { return }

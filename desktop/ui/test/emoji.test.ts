@@ -35,9 +35,8 @@ it("a click on 👍 opens its tones under it, Esc closes them alone, and a click
   expect([strip().length, !!document.querySelector(".grid.emoji")]).toEqual([0, true]);
   w.fire(cell("👍"), "click");
   w.fire(strip()[3]!, "click");
-  expect(document.querySelector(".grid.emoji")).toBeNull();
+  expect(strip()).toEqual([]);
   expect(document.querySelector("h1 .emoji")!.textContent).toBe("👍🏽");
-  open();
   expect(document.querySelector(".grid .current")!.textContent).toBe("👍"); // marked, whatever its tone
   w.fire(cell("🏠"), "click");
   expect(document.querySelector("h1 .emoji")!.textContent).toBe("🏠");

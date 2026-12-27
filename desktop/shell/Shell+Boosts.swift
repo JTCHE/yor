@@ -185,8 +185,8 @@ extension Shell {
             let selector = action.selector(for: pick)
             if action == .zapRelated { editBoost { $0.zap([selector]); return true } } else { order("copy", text: selector) }
         // Arc says the size it picked (#2320).
-        case "shuffle":
-            guard editBoost({ $0.edit(action) }), let boost else { return false }
+        case "shuffle", "size", "nextSize":
+            guard editBoost({ $0.edit(action, n: command.n) }), let boost else { return false }
             if boost.boost.textScale != now.boost.textScale { toast(boost.sizeLabel) }
         default:
             return editBoost { $0.edit(action, text: command.url, n: command.n, x: command.x, y: command.y) }

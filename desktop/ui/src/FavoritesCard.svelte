@@ -8,6 +8,13 @@
     const w = width - 1, r = Math.min(11.5, w / 2), round = 2 * (w + height - 1) - (8 - 2 * Math.PI) * r, period = round / Math.max(1, Math.round(round / 10));
     return `${0.55 * period} ${0.45 * period}`;
   });
+  /** [FavoritesEmptyCardDrop.subtitleWidth] A language whose text needs a third line at Arc's 150 has the whole card. */
+  let words = $state<HTMLElement>();
+  $effect(() => {
+    void width;
+    words!.style.width = "";
+    if (words!.scrollHeight > 30) words!.style.width = "calc(100% - 20px)";
+  });
 </script>
 
 <div class={["card", { dark, over, dragging }]} role="presentation" ondragover={drag}>
@@ -15,7 +22,7 @@
   <div class="inside">
     <svg class="badge" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9.500" fill="var(--cardInk)" /><path fill="var(--cardStar)" d="m10 4.200 1.750 3.550 3.920.57-2.840 2.760.67 3.900L10 13.140l-3.500 1.840.67-3.900-2.840-2.760 3.920-.57Z" /></svg>
     <strong>{t("Drag to add Favorites")}</strong>
-    <p>{t("Favorites keep your most used sites and apps close")}</p>
+    <p bind:this={words}>{t("Favorites keep your most used sites and apps close")}</p>
   </div>
   {#if !dragging}<button aria-label={t("Dismiss")} onclick={close}><svg width="8" height="8" viewBox="0 0 8 8" stroke="currentColor" stroke-width="1.300" stroke-linecap="round" aria-hidden="true"><path d="M.7.7 7.300 7.300M7.300.7.7 7.300" /></svg></button>{/if}
 </div>

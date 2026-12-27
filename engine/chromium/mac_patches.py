@@ -19,7 +19,7 @@ WHOLE = [
     # What pages do.
     "auto-pip-tab-hidden", "blocked-popups", "cra-history-no-expiry", "cra-returning-page-loads-fresh", "cra-paint-holding",
     # Settings ▸ Design ▸ "Dark websites".
-    "cra-adaptive-dark-mode", "cra-dark-site-own-theme", "cra-dark-websites-background-threshold",
+    "cra-adaptive-dark-mode", "cra-dark-site-own-theme", "cra-dark-page-frames", "cra-dark-websites-background-threshold",
     # chrome://settings without the rows for Chrome's own window.
     "settings-no-on-startup", "settings-like-arc", "settings-cra-owns",
     # Crashes found on the Mac in code all three share.
@@ -31,10 +31,12 @@ WHOLE = [
     "page-live-connections",
     # Settings ▸ Privacy ▸ Fingerprinting protection.
     "cra-prefs", "fingerprinting-protection",
+    # What nobody uses: parts Chrome downloads for itself, and a file of figures that go nowhere.
+    "cra-prune-component-updater", "cra-no-persistent-histograms",
     # Extensions: Manifest V2, and those shared between profiles (cra_desktop/profile_extensions.cc has the hooks' part).
     "extensions-manifest-v2", "webstore-installer-own-install", "extension-managed-by-cra", "extension-shared-remove-hint", "extension-shared-storage",
     # The blank page that holds a window's strip open is no tab to them (CraView marks it), and a page in sight isn't discarded.
-    "cra-hidden-pages-tabs-query", "cra-tabs-shown-index", "cra-shown-pages-tabs-discard",
+    "cra-hidden-pages-tabs-query", "cra-tabs-shown-index", "cra-tab-indexes-extensions", "cra-shown-pages-tabs-discard",
     # Speech recognition in a page is this computer's (Chromium's own model, which page_edits.py keeps from being fetched for now): Google's service, which
     # would hear it, wants a key only Chrome has.
     "speech-on-device",
@@ -43,7 +45,8 @@ WHOLE = [
     # "Clear browsing data" in a tab of another profile: its own window has no tracked view.
     "cra-browser-element-checks",
 ]
-IN_PARTS = ["cra-boost-tint", "cra-extension-popup-window", "extension-side-panels", "cra-cast-dialog"]   # boost_tint.py, webext_edits.py
+IN_PARTS = ["cra-boost-tint", "cra-extension-popup-window", "extension-side-panels", "cra-cast-dialog",   # boost_tint.py, webext_edits.py
+            "cra-native-scripts", "cra-page-logo"]   # page_edits.py, yor_name.py
 # Files of theirs left as Chrome's: the Mac's spelling is one switch, but here the page also has its languages and dictionary.
 LEFT = {"chrome/browser/resources/settings/languages_page/spell_check_page.html.ts"}
 

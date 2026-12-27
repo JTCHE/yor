@@ -5,7 +5,12 @@ import Foundation
 struct EnginesState: Encodable {
     struct Custom: Encodable { var id: UUID; var name, keyword, address: String }
     struct Blocked: Encodable { var name, engine: String }
+    /// A site Tab searches by itself (SiteShortcutRows); `changed`: its address is another than Cra's.
+    struct Site: Encodable { var name, host, address: String; var changed: Bool? }
     var list: [Custom]
+    var sites: [Site]
+    /// The site `problem` is about.
+    var problemHost: String?
     var problem: String?
     var hint: String
     var taken: Int
@@ -35,7 +40,11 @@ extension Shell {
     }
 
     var enginesState: EnginesState {
-        .init(list: store.settings.customSearchEngines.map { .init(id: $0.id, name: $0.name, keyword: $0.keyword, address: $0.address) }, problem: engineProblem,
+        .init(list: store.settings.customSearchEngines.map { .init(id: $0.id, name: $0.name, keyword: $0.keyword, address: $0.address) },
+              sites: SiteSearch.all.map { site in
+                  let changed = store.settings.siteSearchAddresses[site.host]
+                  return .init(name: site.name, host: site.host, address: changed ?? site.url, changed: changed == nil ? nil : true)
+              }, problemHost: engineProblem == nil ? nil : engineProblemHost, problem: engineProblem,
               hint: CustomSearchEngine.Problem.noQuery.message, taken: enginesTaken,
               blocked: engineWaiting.flatMap { waiting in searching.of(path).controller.map { .init(name: $0.name, engine: waiting.name) } })
     }
@@ -89,6 +98,7 @@ extension Shell {
                 known.controller = command.url.map { ($0, command.name ?? $0) }
                 (known.asked, known.loaded) = (true, true)
             }
+            searching.seedSiteSearches(profilePath: folder == "Default" ? nil : folder)
             // Cra's older setting goes to Chrome once, while nobody picked an engine there; a new profile takes Default's.
             let profile = store.profiles.first { $0.directoryName == folder }?.id
             if first, command.back == false, store.settings.searchEngine != .google, folder == "Default" || profile != nil {
@@ -96,7 +106,7 @@ extension Shell {
             }
             return true
         }
-        engineProblem = nil
+        (engineProblem, engineProblemHost) = (nil, nil)
         switch command.title {
         case "add":
             guard let address = command.url, CustomSearchEngine.canAdd(address) else { return false }
@@ -115,6 +125,12 @@ extension Shell {
             }
             enginesTaken += 1
             if isCurrent, let engine = store.settings.customSearchEngines.first(where: { $0.id == id }) { setEngine(engine.chromium, profile: enginesProfile) }
+        case "site":
+            guard let address = command.url, let host = command.keyword, SiteSearch.all.contains(where: { $0.host == host }) else { return false }
+            if let reason = store.settings.setSiteSearchAddress(address, forHost: host) { (engineProblem, engineProblemHost) = (reason.message, host) } else { enginesTaken += 1 }
+        case "siteReset":
+            guard let host = command.keyword else { return false }
+            store.settings.siteSearchAddresses[host] = nil
         case "remove":
             guard let id = command.id else { return false }
             store.settings.removeSearchEngine(id)

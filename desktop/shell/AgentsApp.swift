@@ -55,6 +55,9 @@ final class TabRuntime {
 /// A window's own part.
 @MainActor
 final class MainWindowController {
+    /// The Mac's looks when it is told to; here each state says anew whether a page glows (AgentsPills.glowing).
+    struct AgentGlow { func look() {} }
+    let agentGlow: AgentGlow? = nil
     /// What the server does to the window itself.
     @MainActor
     final class Window {
@@ -125,9 +128,14 @@ extension CraBrowser {
 }
 
 /// Foundation has none here: "Claude Code, Cursor and Codex".
-enum ListFormatter {
-    static func localizedString(byJoining names: [String]) -> String {
-        names.count < 2 ? names.first ?? "" : names.dropLast().joined(separator: ", ") + " and " + names[names.count - 1]
+final class ListFormatter {
+    var locale = Locale(identifier: "en")
+    /// In Cra's language, which is the only one asked for.
+    func string(from names: [String]) -> String? { Self.join(names, L10n.desktop(" and ")) }
+    /// For agents, in English.
+    static func localizedString(byJoining names: [String]) -> String { join(names, " and ") }
+    private static func join(_ names: [String], _ last: String) -> String {
+        names.count < 2 ? names.first ?? "" : names.dropLast().joined(separator: ", ") + last + names[names.count - 1]
     }
 }
 

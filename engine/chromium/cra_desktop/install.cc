@@ -1,15 +1,20 @@
 #include "cra_desktop/install.h"
 
+#include <algorithm>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/callback_list.h"
 #include "base/command_line.h"
 #include "base/environment.h"
 #include "base/functional/bind.h"
 #include "base/files/file_path.h"
+#include "base/files/file_util.h"
+#include "base/logging.h"
 #include "base/no_destructor.h"
 #include "base/json/json_writer.h"
 #include "base/values.h"
@@ -23,6 +28,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/views/frame/contents_web_view.h"
 #include "chrome/browser/ui/views/frame/multi_contents_view.h"
+#include "chrome/common/chrome_paths_internal.h"
 #include "chrome/common/chrome_switches.h"
 #include "components/input/native_web_keyboard_event.h"
 #include "content/public/browser/navigation_controller.h"
@@ -36,12 +42,17 @@
 #include "cra_desktop/blocking.h"
 #include "cra_desktop/cra_layout.h"
 #include "cra_desktop/cra_view.h"
+#include "cra_desktop/decisions.h"
+#include "cra_desktop/drag_picture.h"
 #include "cra_desktop/easel_live.h"
+#include "cra_desktop/graphics_fallback.h"
+#include "cra_desktop/history.h"
 #include "cra_desktop/install_hook.h"
 #include "cra_desktop/install_prompt.h"
 #include "cra_desktop/interface_ui.h"
 #include "cra_desktop/media.h"
 #include "cra_desktop/devtools.h"
+#include "cra_desktop/opened_link.h"
 #include "cra_desktop/page_asks.h"
 #include "cra_desktop/page_menu.h"
 #include "cra_desktop/page_orders.h"
@@ -69,6 +80,9 @@
 #if BUILDFLAG(IS_LINUX)
 #include "base/nix/xdg_util.h"
 #endif
+#if BUILDFLAG(IS_WIN)
+#include "chrome/chrome_elf/chrome_elf_main.h"
+#endif
 
 namespace cra_desktop {
 namespace {
@@ -92,6 +106,7 @@ class CraParts : public ChromeBrowserMainExtraParts {
       ShellLibrary::Get().Send("", R"({"do":"hiddenPage","title":"ready"})");
       ShellLibrary::Get().Send("", base::WriteJson(base::DictValue().Set("do", "engineVersion").Set("title", version_info::GetVersionNumber())).value_or("{}"));
       WatchMemory();
+      WatchGraphicsFallback();
       FetchWidevine();
       InstallPictureControls(profile->GetPath());
       // The computer shuts down or the session ends: Chrome ends its process at once, without PostMainMessageLoopRun.
@@ -102,6 +117,7 @@ class CraParts : public ChromeBrowserMainExtraParts {
       }));
     }
     WatchSharedExtensions(profile);
+    WatchHistoryDeletions(profile);
   }
   // Started from its icon's menu.
   void PostBrowserStart() override { Launch(*base::CommandLine::ForCurrentProcess()); }
@@ -201,6 +217,82 @@ base::FilePath ProfileFolder() {
 }
 #endif
 
+// `folder` with its links followed; what isn't there yet, under the part that is.
+base::FilePath RealFolder(const base::FilePath& folder) {
+  if (base::FilePath real; base::NormalizeFilePath(folder, &real)) {
+    return real.StripTrailingSeparators();
+  }
+#if BUILDFLAG(IS_WIN)
+  const base::FilePath whole = base::MakeAbsoluteFilePath(folder).StripTrailingSeparators();
+#else
+  const base::FilePath whole = base::MakeAbsoluteFilePathNoResolveSymbolicLinks(folder).value_or(folder).StripTrailingSeparators();
+#endif
+  const base::FilePath parent = whole.DirName();
+  return whole.empty() || parent == whole ? whole : RealFolder(parent).Append(whole.BaseName());
+}
+
+// The folder Chromium opens, once the switch or the variable that says it is there (InitializeUserDataDir in
+// chrome/app/chrome_main_delegate.cc).
+base::FilePath OpenedFolder(const base::FilePath& asked) {
+#if BUILDFLAG(IS_WIN)
+  wchar_t folder[MAX_PATH] = L"", refused[MAX_PATH] = L"";
+  return GetUserDataDirectoryThunk(folder, std::size(folder), refused, std::size(refused), /*policy_set=*/nullptr) ? base::FilePath(folder) : asked;
+#else
+  return asked.empty() ? base::FilePath::FromUTF8Unsafe(base::Environment::Create()->GetVar(kFolderVariable).value_or("")) : asked;
+#endif
+}
+
+// Whether `folder` is the profile the person is signed in with, or the folder it is in, however it is written
+// (HeadlessLaunch.isEverydayProfile on the Mac). Only looks: CraCore's DesktopDataFolders renames Cra's.
+bool IsEveryday(const base::FilePath& folder) {
+  std::vector<base::FilePath> usual;
+#if BUILDFLAG(IS_WIN)
+  if (base::FilePath profile; chrome::GetDefaultUserDataDirectory(&profile)) {
+    usual = {profile, profile.DirName()};
+  }
+#else
+  auto environment = base::Environment::Create();
+  // Another XDG_CONFIG_HOME doesn't make the usual one another folder.
+  for (const base::FilePath& config : {base::nix::GetXDGDirectory(environment.get(), base::nix::kXdgConfigHomeEnvVar, base::nix::kDotConfigDir),
+                                       base::GetHomeDir().Append(base::nix::kDotConfigDir)}) {
+    for (const char* name : {"yor", "cra"}) {
+      usual.push_back(config.Append(name));
+      usual.push_back(config.Append(name).Append("Chromium"));
+    }
+  }
+#endif
+  const base::FilePath real = RealFolder(folder);
+  return std::ranges::any_of(usual, [&](const base::FilePath& each) {
+    return base::FilePath::CompareEqualIgnoreCase(RealFolder(each).value(), real.value());
+  });
+}
+
+// Which folders this start is on. On the person's own, no switch opens the browser to other programs: any of them could start it with
+// one and read every site the person is signed in to. Chrome refuses it on its own folder, and Chromium nowhere. On another
+// (`--user-data-dir`), the shell's files go there too, as on the Mac: not beside the person's, which another Yor may have open.
+void SettleFolders(base::CommandLine* command_line) {
+  auto environment = base::Environment::Create();
+  const base::FilePath asked = command_line->GetSwitchValuePath(switches::kUserDataDir);
+  const bool has_data = !environment->GetVar("CRA_DATA_DIR").value_or("").empty();
+#if BUILDFLAG(IS_LINUX)
+  if (asked.empty()) {
+    // The switch would be in the window's name, by which the desktop finds its launcher.
+    environment->SetVar(kFolderVariable, ProfileFolder().AsUTF8Unsafe());
+  }
+#endif
+  const base::FilePath opened = OpenedFolder(asked);
+  if ((asked.empty() && !has_data) || IsEveryday(opened)) {
+    for (const char* name : kDebuggingSwitches) {
+      if (command_line->HasSwitch(name)) {
+        LOG(WARNING) << "Yor: left out on the everyday profile, pass --user-data-dir=<new folder>: --" << name;
+        command_line->RemoveSwitch(name);
+      }
+    }
+  } else if (!has_data) {
+    environment->SetVar("CRA_DATA_DIR", OwnDataFolder(PathToShell(RealFolder(opened))));
+  }
+}
+
 }  // namespace
 
 namespace {
@@ -217,6 +309,9 @@ class LinkThrottle : public content::NavigationThrottle {
     const bool link = handle->IsInPrimaryMainFrame() && handle->HasUserGesture() && handle->IsRendererInitiated() &&
                       !handle->GetWebContents()->GetController().IsInitialNavigation() &&
                       ui::PageTransitionCoreTypeIs(transition, ui::PAGE_TRANSITION_LINK) && !(transition & ui::PAGE_TRANSITION_FORWARD_BACK);
+    if (link) {
+      NoteLink(handle->GetWebContents(), handle->GetURL(), /*click=*/true, handle->GetInitiatorOrigin(), content::Referrer(handle->GetReferrer()));
+    }
     return link && CraView::OpensPeek(handle->GetWebContents(), handle->GetURL(), "link") ? CANCEL_AND_IGNORE : PROCEED;
   }
   const char* GetNameForLogging() override { return "CraLinkThrottle"; }
@@ -233,11 +328,9 @@ void Install() {
   if (!command_line->HasSwitch(switches::kProfileDirectory)) {
     command_line->AppendSwitchASCII(switches::kProfileDirectory, "Default");
   }
+  // Before the shell is asked for anything: it reads the person's settings.
+  SettleFolders(command_line);
 #if BUILDFLAG(IS_LINUX)
-  if (!command_line->HasSwitch(switches::kUserDataDir)) {
-    // The switch would be in the window's name, by which the desktop finds its launcher.
-    base::Environment::Create()->SetVar(kFolderVariable, ProfileFolder().AsUTF8Unsafe());
-  }
   if (auto environment = base::Environment::Create(); !environment->HasVar("CHROME_DESKTOP")) {
     environment->SetVar("CHROME_DESKTOP", "yor.desktop");
   }
@@ -279,7 +372,7 @@ void Install() {
     }
   };
   g_link_open = [](content::WebContents* source, const GURL& url, WindowOpenDisposition disposition, bool user_gesture,
-                   bool keeps_opener) {
+                   bool keeps_opener, const std::optional<url::Origin>& initiator_origin, const content::Referrer& referrer) {
     if (disposition != WindowOpenDisposition::kCurrentTab && CraView::StopsPopup(source, url)) {
       return true;
     }
@@ -289,11 +382,15 @@ void Install() {
                       : disposition == WindowOpenDisposition::kNewBackgroundTab ? "behind"
                       : disposition == WindowOpenDisposition::kNewSplitView     ? "split"
                                                                                 : nullptr;
+    NoteOpenedLink(source, url, /*click=*/true, initiator_origin, referrer);
     return user_gesture && how && CraView::OpensPeek(source, url, how, keeps_opener);
   };
   g_block_request = &BlocksRequest;
   g_rules_let = &RulesLet;
-  g_download_opens = [](content::WebContents* source, const GURL& url) { return CraView::OpensPeek(source, url, "download"); };
+  g_download_opens = [](content::WebContents* source, const GURL& url, const std::optional<url::Origin>& initiator_origin) {
+    NoteLink(source, url, /*click=*/false, initiator_origin, content::Referrer());
+    return CraView::OpensPeek(source, url, "download");
+  };
   g_outside_link = [](const GURL& url) { return CraView::OpensOutside(url); };
   InstallTaskbar();
   g_external_link = [](const GURL& url, bool from_page, bool user_gesture) {
@@ -314,6 +411,7 @@ void Install() {
   g_is_cra = [](const BrowserWindowInterface* browser) { return CraView::ShowingFor(browser) != nullptr; };
   g_page_window = &CraView::PageWindow;
   g_page_menu_built = &BuildPageMenu;
+  g_page_dragged_over = &PageDraggedOver;
   g_menu_comes_up = &MenuComesUp;
   g_starts_away = &WindowsStartAway;
   g_page_menu_command = &RunPageMenu;

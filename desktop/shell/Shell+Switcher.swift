@@ -18,8 +18,17 @@ struct SwitcherState: Encodable, Equatable {
     struct Space: Encodable, Equatable { var title: String; var emoji: String; var symbol: String?; var image: String?; var tinted: Bool? }
     /// A pane's picture inside the card's frame (SwitcherSplitLayout).
     struct Pane: Encodable, Equatable { var id: UUID; var url: String?; var icon: String?; var inked: Bool?; var x: Double; var width: Double }
+    struct Slide: Encodable, Equatable {
+        /// Which one it is, so that each is drawn once.
+        var n: Int
+        var places: [Int]
+        var ms = SwitcherCloseSlide.duration * 1000
+        var curve = [SwitcherCloseSlide.curve.x1, SwitcherCloseSlide.curve.y1, SwitcherCloseSlide.curve.x2, SwitcherCloseSlide.curve.y2]
+    }
     var cards: [Card]
     var selected: Int
+    /// The cards after one that closed come from this many places to the right of their own [SwitcherCloseSlide].
+    var slide: Slide?
     var dark: Bool
     /// The focused space's selection colour, as CSS.
     var highlight: String
@@ -32,7 +41,10 @@ struct Switcher {
     static let thumbnail = CGSize(width: 158, height: 105)
 
     var tabs: [UUID]
-    var selected: Int
+    /// The keys go on from their own card after the pointer (#2320).
+    var highlighted: SwitcherHighlight
+    var selected: Int { highlighted.card }
+    var slide: SwitcherState.Slide?
     var labelsSpaces: Bool
     /// Bits of cra_shell_key's modifiers; letting one go switches.
     var hold: Int
@@ -42,7 +54,7 @@ struct Switcher {
     /// Whose pages Close Tab here asked to go: off its cards at once (MainWindowController.closingFromSwitcher).
     var closing: Set<UUID> = []
 
-    mutating func move(_ delta: Int) { selected = ((selected + delta) % tabs.count + tabs.count) % tabs.count }
+    mutating func move(_ delta: Int) { highlighted.step(delta, count: tabs.count) }
 }
 
 extension Shell {
@@ -59,7 +71,7 @@ extension Shell {
                                  .init(title: $0.title, emoji: $0.emoji, symbol: $0.symbol, image: Self.picture($0.iconImage), tinted: $0.tintsIconImage ? true : nil)
                              } : nil, panes: panes(onCardOf: id))
             }
-        }, selected: switcher.selected, dark: dark, highlight: SwitcherHighlight(accent: theme.accentSource(systemDark: shownDark), dark: dark).css)
+        }, selected: switcher.selected, slide: switcher.slide, dark: dark, highlight: SwitcherCardFill(accent: theme.accentSource(systemDark: shownDark), dark: dark).css)
     }
 
     private static func ownIcon(_ item: SidebarItem) -> (String?, Bool?) {
@@ -91,7 +103,7 @@ extension Shell {
         let tabs = openRecentTabs(everywhere: everywhere)
         guard !tabs.isEmpty else { return }
         let first = delta > 0 ? (tabs[0] == store.selectedTabID ? 1 % tabs.count : 0) : tabs.count - 1
-        switcher = Switcher(tabs: tabs, selected: first, labelsSpaces: TabSwitcherScope.labelsSpaces(action: action), hold: held & 3, everywhere: everywhere)
+        switcher = Switcher(tabs: tabs, highlighted: .init(first), labelsSpaces: TabSwitcherScope.labelsSpaces(action: action), hold: held & 3, everywhere: everywhere)
         guard held & 3 != 0 else { return commitSwitcher() }
         switcherOpenings += 1
         let opening = switcherOpenings
@@ -127,8 +139,9 @@ extension Shell {
         for tab in tabs { close(tab, commandW: true) }
         let left = openRecentTabs(everywhere: open.everywhere, closing: closing)
         guard let next = TabSwitcherKeys.selection(afterClosing: open.selected, count: left.count) else { return switcher = nil }
+        switcher?.slide = .init(n: (open.slide?.n ?? 0) + 1, places: SwitcherCloseSlide.places(before: open.tabs, after: left))
         switcher?.tabs = left
-        switcher?.selected = next
+        switcher?.highlighted = .init(next)
     }
 
     /// "Leave site?" is up on a page it closes: it goes, so as not to be in front of the question.
