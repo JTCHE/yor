@@ -190,6 +190,7 @@ source_set("cra_desktop") {
     "//chrome/browser/webshare:impl",
     "//chrome/browser/web_applications/mojom:mojom_web_apps_enum",
     "//chrome/common:constants",
+    "//chrome/common:mojo_bindings",
     "//chrome/browser/favicon",
     "//chrome/browser/history",
     "//chrome/browser/password_manager/factories",
