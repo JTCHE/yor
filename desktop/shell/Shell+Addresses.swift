@@ -27,7 +27,7 @@ extension Shell {
             // An unknown or incognito space's opens where it would without one.
             let space = asked.flatMap { store.space($0) != nil && !store.isIncognito(space: $0) ? $0 : nil }
             if little {
-                shared.openLittle(page, space: space, from: self)
+                shared.openLittle(page, space: space, from: self, outside: !fromPage)
                 break
             }
             let window = space.map(shared.browserWindow) ?? window

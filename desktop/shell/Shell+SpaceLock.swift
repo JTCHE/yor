@@ -14,6 +14,7 @@ extension Shared {
 
     /// `locked`: the spaces that locked just now, none when one opened.
     private func locksChanged(_ locked: Set<UUID>) {
+        for shell in littles { shell.within { shell.hideWithSpace() } }
         // Their pages have the sound their tabs say again; what was paused stays paused.
         for id in mutedForLock where !behindLock(id) {
             mutedForLock.remove(id)
@@ -27,7 +28,8 @@ extension Shared {
         }
     }
 
-    func behindLock(_ page: UUID) -> Bool { store.isLocked(item: page) }
+    /// A tab's page, or that of a Little Window which went with its space.
+    func behindLock(_ page: UUID) -> Bool { store.isLocked(item: page) || littles.contains { $0.littleHidden && $0.littlePage?.id == page } }
 
     /// BrowserManager.quietForLock: a page behind a lock is paused and has no sound until its space opens. A call goes on, and is quiet
     /// once it ends.
@@ -172,6 +174,40 @@ extension Shell {
     func opens(in space: UUID, _ open: @escaping @MainActor () -> Void) {
         guard store.isLocked(space: space) else { return open() }
         shared.unlock(space: space, over: self) { [weak self] in self?.within(open) }
+    }
+
+    /// LittleWindowController.hideWithSpace: a Little Window opened from a locked space goes with its tabs, and is back with its page as
+    /// it was. The engine has no order that hides a window: it is minimized, and says that the space is locked wherever that does
+    /// nothing. On Wayland it only says so: a window can't come back from there by itself.
+    func hideWithSpace() {
+        let hides = store.isLocked(space: littleOrigin)
+        guard hides != littleHidden else { return }
+        littleHidden = hides
+        guard hides else {
+            guard shared.windowsFloat else { return }
+            order("activateWindow")
+            return shared.order("activateWindow", in: store.lastNormalWindowID)
+        }
+        little?.closeMenus()
+        if commandBar.isOpen { commandBar.close() }
+        toastText = nil
+        if asking != nil { answer(nil) }
+        if let page = littlePage {
+            if shared.pictures.inside == page.id { shared.tellEngine("pictureExit", id: page.id) }
+            shared.quietForLock(page.id)
+        }
+        if shared.windowsFloat { order("minimizeWindow") }
+    }
+
+    /// What such a window says: its page stays the engine's to keep, and nothing of it is shown.
+    func hiddenState(of little: LittleState, space: Space) -> ShellState {
+        let space = littleOrigin.flatMap(store.space) ?? space
+        return ShellState(window: window, incognito: false, standalone: true, elsewhere: [], focusedSpace: space.id, spaces: [
+            .init(id: space.id, title: space.title, emoji: space.emoji, symbol: space.symbol, image: Self.picture(space.iconImage), tinted: space.tintsIconImage ? true : nil,
+                  palette: DesktopPalette(theme: space.theme, systemDark: systemDark, forcedDark: forcedDark, incognito: false),
+                  favoritesList: space.favoritesContainerID, pinnedList: space.pinnedContainerID, todayList: space.todayContainerID, favorites: [], pinned: [], today: [], locked: true),
+        ], sidebar: false, sidebarWidth: 0, tracks: false, reveals: 0, makingSpace: false, forcedDark: forcedDark, downloads: .init(), peeks: littlePages, little: little, pops: 0,
+                   back: false, forward: false, loading: false, icons: shared.icons.turns)
     }
 
     /// Something was opened behind the lock of the space in front: the person is asked, and then sees it. What was in there when it

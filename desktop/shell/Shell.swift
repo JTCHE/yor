@@ -798,6 +798,9 @@ final class Shell {
     /// The container it is in: its tab's, or its opener's (LittleWindowController.containerID).
     var littleContainer: UUID?
     var littleOpened: String?
+    /// The space it was opened from (DesktopUnlock.origin): while that one is locked it is out of sight.
+    var littleOrigin: UUID?
+    var littleHidden = false
     var littleLeaving: [PeekPage] = []
     var littleTitle = ""
     /// The size it was last given, not by hand.
@@ -814,6 +817,7 @@ final class Shell {
     init(_ shared: Shared, window: UUID, little start: Shared.LittleStart? = nil) {
         (little, littlePage, littleMade) = (start?.little, start?.page, start?.place.size)
         (littleProfile, littleContainer, littleOpened) = (start?.profile, start?.container, start?.page?.url)
+        littleOrigin = start?.origin
         self.shared = shared
         self.window = window
         sidebarWidth = SidebarWidth.clamped(shared.store.prefs.sidebarWidth)
@@ -936,6 +940,7 @@ final class Shell {
     /// A Little Window's: no tabs, and the space "Open in" names for its colours.
     private func state(of little: LittleState) -> ShellState {
         let nav = littlePage.flatMap { pageNavs[$0.id] } ?? PageNav(), space = store.space(littleTarget) ?? store.focusedSpace
+        if littleHidden { return hiddenState(of: little, space: space) }
         return ShellState(window: window, incognito: false, standalone: true, elsewhere: [], focusedSpace: space.id, spaces: [
             .init(id: space.id, title: space.title, emoji: space.emoji, symbol: space.symbol, image: Self.picture(space.iconImage), tinted: space.tintsIconImage ? true : nil, palette: DesktopPalette(theme: space.theme, systemDark: systemDark, forcedDark: forcedDark, incognito: false),
                   selectedTab: littlePage?.id, favoritesList: space.favoritesContainerID, pinnedList: space.pinnedContainerID, todayList: space.todayContainerID,

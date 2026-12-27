@@ -699,7 +699,7 @@
 {/snippet}
 {#if shell?.little && space}
   <div class={["window", { caption: shell.caption, full }]} style={colours} style:--captionWidths="{captionsWidth()}px" style:color-scheme="light dark" bind:this={frame} {@attach fingers}>
-    <Little bind:this={littleOver} little={shell.little} easel={shell.easels?.[0]} caption={!!shell.caption} back={shell.back} bar={!!shell.bar} line={shell.handoff ? bannerHeight : banner(shell.little.id)} float={shell.floatBar} bind:page {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />
+    <Little bind:this={littleOver} little={shell.little} easel={shell.easels?.[0]} locked={space.locked ? space : undefined} caption={!!shell.caption} back={shell.back} bar={!!shell.bar} line={shell.handoff ? bannerHeight : banner(shell.little.id)} float={shell.floatBar} bind:page {cover} {send} open={(items, x, y) => (menu = { items, x, y })} />
     <PageOver extras={shell.page} {spot} {cover} {send} />
     <Agents headers={shell.headers} handoff={shell.handoff} {spot} {whole} {cover} {send} />
     {@render captures()}

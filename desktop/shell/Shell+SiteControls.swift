@@ -27,7 +27,7 @@ struct SiteControlsState: Encodable, Equatable {
 }
 
 extension Shell {
-    var shownURL: String { littlePage?.url ?? shownPeek?.url ?? store.selectedTabID.flatMap { store.item($0)?.tab?.url } ?? "" }
+    var shownURL: String { littleHidden ? "" : littlePage?.url ?? shownPeek?.url ?? store.selectedTabID.flatMap { store.item($0)?.tab?.url } ?? "" }
 
     private var siteSettings: [SiteControlsState.Setting] {
         guard let blocks = blocksHere else { return [] }

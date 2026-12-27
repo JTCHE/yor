@@ -36,6 +36,15 @@ public enum DesktopUnlock {
         return SpaceLockCommand.asksToUnlock.contains(id) && (id != "joinNextMeeting" || hasMeeting) ? .asks : .runs
     }
 
+    /// The space a Little Window was opened from, whose lock hides it too (AppDelegate.originSpace): its link's tab's, else that of the
+    /// Little Window it came from, else the one asked for, else the one in use. None for another application's link, nor while that space
+    /// is locked: the page isn't one of its own.
+    public static func origin(outside: Bool, tab: UUID?, opener: UUID?, asked: UUID?, inUse: UUID, isLocked: (UUID) -> Bool) -> UUID? {
+        guard !outside else { return nil }
+        let space = tab ?? opener ?? asked ?? inUse
+        return isLocked(space) ? nil : space
+    }
+
     // MARK: Linux, by polkit
 
     /// Ours, with the package's file of it (desktop/linux/packages/com.yorbrowser.yor.policy): the person's own password, whoever they are.

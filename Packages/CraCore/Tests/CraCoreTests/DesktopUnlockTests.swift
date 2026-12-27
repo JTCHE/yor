@@ -38,6 +38,16 @@ struct DesktopUnlockTests {
         #expect(does("joinNextMeeting") == .runs && does("joinNextMeeting", hasMeeting: true) == .asks, "with none, it only says so")
     }
 
+    @Test func aLittleWindowGoesWithTheSpaceItCameFrom() {
+        let (tab, opener, asked, inUse) = (UUID(), UUID(), UUID(), UUID())
+        func origin(outside: Bool = false, tab: UUID? = nil, opener: UUID? = nil, asked: UUID? = nil, locked: UUID? = nil) -> UUID? {
+            DesktopUnlock.origin(outside: outside, tab: tab, opener: opener, asked: asked, inUse: inUse) { $0 == locked }
+        }
+        #expect(origin(tab: tab, opener: opener, asked: asked) == tab && origin(opener: opener, asked: asked) == opener)
+        #expect(origin(asked: asked) == asked && origin() == inUse)
+        #expect(origin(outside: true, asked: asked) == nil && origin(tab: tab, locked: tab) == nil)
+    }
+
     @Test func itLocksWhenTheComputerSlept() {
         #expect(DesktopUnlock.slept(behind: .seconds(400), before: .seconds(100)))
         #expect(!DesktopUnlock.slept(behind: .milliseconds(100_050), before: .seconds(100)) && !DesktopUnlock.slept(behind: .zero, before: .zero))

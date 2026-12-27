@@ -302,7 +302,7 @@ Sans objet hors du Mac : l'iPhone, Mission Control, Liquid Glass, les espaces du
 | Sur Mac | État | Ce qui manque | C++ | Taille | Lot | Où |
 |---|---|---|---|---|---|---|
 | Créer, renommer, ranger, supprimer, exporter un espace | fait |  |  |  |  | `Shell+SpaceMenu.swift` |
-| Espace verrouillé sur un Mac | partiel | Ses onglets ne se montrent nulle part ; le mot de passe de l'ordinateur les ouvre (polkit sous Linux, la fenêtre de Windows, à essayer sur un vrai PC), et il se reverrouille à la main, après la veille ou l'inactivité. Restent : verrouiller un espace d'ici, Windows Hello seul, l'écran verrouillé |  |  |  | `Shell+SpaceLock.swift`, `desktop/unlock`, `locked_space_test` |
+| Espace verrouillé sur un Mac | partiel | Ses onglets ne se montrent nulle part ; le mot de passe de l'ordinateur les ouvre (polkit sous Linux, la fenêtre de Windows, à essayer sur un vrai PC), et il se reverrouille à la main, après la veille ou l'inactivité. Ce qui agirait derrière le verrou attend le mot de passe ; une petite fenêtre qui en vient part avec lui (réduite, faute d'un ordre du moteur qui la cache ; sous Wayland elle montre le verrou). Restent : verrouiller un espace d'ici, Windows Hello seul, l'écran verrouillé |  |  |  | `Shell+SpaceLock.swift`, `desktop/unlock`, `locked_space_test` |
 | Glisser les espaces en bas de la barre | fait |  |  |  |  | `Dock.svelte` |
 | Profils séparés, un par espace | fait | Déplacer un onglet vers un espace d'un autre profil demande d'abord |  |  |  | `Shell+ProfileMove.swift`, `profiles_test` |
 | Éditeur de thème, grain, clair et sombre | fait | La page se voit floue à travers la carte (`ThemeEditorCard`) | non | S | G | `ThemeEditor.svelte` |

@@ -156,9 +156,10 @@ std::string ListAt(const std::string& key, size_t from) {
   return state.substr(start, end - start);
 }
 
-// What acts behind the lock, or shows what is there, without the sidebar (shell_test behind): the commands and their keys, a notification, a sound. The answer to the password is "no" but where it is said.
+// What acts behind the lock, or shows what is there, without the sidebar (shell_test behind): the commands and their keys, a Little
+// Window, a notification, a sound. The answer to the password is "no" but where it is said.
 void BehindTheLock() {
-  const std::string family = Space();
+  const std::string family = Space(), main = window;
   const auto unlock = [&] { Answer("yes"); Expect(Act(family, "header.unlock") && !Has("\"locked\":true"), "its owner opens it"); Answer("no"); };
   const auto lock = [&] { orders.clear(); Expect(Act(family, "header.lockNow") && Has("\"locked\":true"), "and locks it"); };
   const auto things = [&] {
@@ -188,6 +189,16 @@ void BehindTheLock() {
   Expect(Send(R"({"do":"openSettings","title":"pages"})") && Send(R"({"do":"setSetting","title":"watchedPages"})"), "the watched pages");
   const std::string watch = state.substr(state.find("\"id\":\"", state.find("\"rows\":[", state.find("\"watches\":{"))) + 6, 36);
   Expect(Send(R"({"do":"notifyMe","title":"closeList"})") && Send(R"({"do":"closeSettings"})"), "closed");
+  // A Little Window from a link of the space, and one from another application.
+  Expect(Send("{\"do\":\"openLinkInLittle\"," + other + ",\"url\":\"https://small.test/secret-little\"}") && NewWindow(false) == 1 && Has("secret-little"), "a Little Window of its link");
+  const std::string little = window, its = state.substr(state.find("\"selectedTab\":\"") + 15, 36);
+  Expect(Loads(its, "https://small.test/secret-little") && Send("{\"do\":\"pageChanged\",\"id\":\"" + its + "\",\"url\":\"https://small.test/secret-little\",\"title\":\"Secret small\"}"), "loaded");
+  Turn(main);
+  Send(R"({"do":"activateWindow"})");
+  Expect(Send(R"({"do":"outsideLink","url":"https://small.test/outside"})") && NewWindow(false) == 1 && Has("small.test/outside"), "and one of another application's");
+  const std::string outside = window;
+  Turn(main);
+  Send(R"({"do":"activateWindow"})");
   Settle();
   std::string before = things();
   Expect(before.find("Papers") != std::string::npos && before.find("away-form") != std::string::npos, "what is in it");
@@ -195,7 +206,19 @@ void BehindTheLock() {
   lock();
   Settle();
   Expect(!Ordered("pictureLook"), "no small window comes out of a hidden page");
+  // The Little Window.
   const auto told = [&](const char* verb, const std::string& id) { return Ordered(std::string("\"do\":\"") + verb + "\",\"id\":\"" + id); };
+  Expect(Ordered("minimizeWindow") && !Ordered("closeWindow"), "the Little Window goes, and isn't closed");
+  Expect(states[little].find("secret-little") == states[little].rfind("secret-little") && states[little].find("\"selectedTab\":\"") == std::string::npos && states[little].find("Secret") == std::string::npos && states[little].find("\"locked\":true") != std::string::npos,
+         "it shows a lock, and says nothing of its page");
+  Expect(states[little].find("{\"id\":\"" + its, states[little].find("\"peeks\":[")) != std::string::npos && told("mutePage", its), "its page is kept, and is quiet");
+  Expect(states[outside].find("\"selectedTab\":\"") != std::string::npos && states[outside].find("small.test/outside") != std::string::npos, "the other application's stays");
+  Turn(little);
+  orders.clear();
+  Expect(Perform("copyURL") && Perform("promoteLittleWindow") && Perform("editURL") && Perform("captureFullPage") && orders.find("secret-little") == std::string::npos && orders.find(its) == std::string::npos && !Has("\"bar\":{"), "its commands say nothing either");
+  Turn(main);
+  Send(R"({"do":"activateWindow"})");
+
   // The watched page changes.
   orders.clear();
   Expect(Do("notifyMe", watch, Quoted("title", "checkNow")), "looked at again");
@@ -209,7 +232,7 @@ void BehindTheLock() {
     // The pages the engine keeps are listed for it alone.
     std::string seen = state;
     if (const std::string kept = ListAt("peeks", 0); !kept.empty()) seen.erase(seen.find(kept), kept.size());
-    for (const char* each : {"Secret", "Papers", "side.test/one", "side.test/three", "away-form"}) if (seen.find(each) != std::string::npos) return false;
+    for (const char* each : {"Secret", "Papers", "side.test/one", "side.test/three", "away-form", "secret-little"}) if (seen.find(each) != std::string::npos) return false;
     return true;
   };
   Expect(hidden(), "nothing of it is in sight");
@@ -227,7 +250,7 @@ void BehindTheLock() {
     Perform(id.c_str());
     // A second for what is answered later.
     for (int i = 0; i < 3; ++i) cra_shell_pump();
-    const bool acts = orders.find(pinned) != std::string::npos || orders.find(list) != std::string::npos;
+    const bool acts = orders.find(pinned) != std::string::npos || orders.find(list) != std::string::npos || orders.find(its) != std::string::npos;
     // Pause All Media pauses it with the rest, which is what it is for.
     if ((acts && id != "pauseAllMedia") || !hidden() || Has("\"profileDialog\":{\"change\":true") || Has("\"renaming\":\"")) touched += " " + id;
     tidy();
@@ -259,9 +282,19 @@ void BehindTheLock() {
   unlock();
   if (things() != before) std::fprintf(stderr, "before: %s\nafter: %s\n", before.c_str(), things().c_str());
   Expect(things() == before, "the space is as it was left: its page, its folder, and nothing more");
+  Turn(little);
+  Expect(Has("\"selectedTab\":\"" + its) && Has("secret-little") && Ordered("activateWindow") && told("unmutePage", its), "the Little Window is back with its page");
+  Turn(main);
   lock();
   Answer("yes");
   Expect(Perform("releaseNotes") && !Has("\"locked\":true") && things() != before, "with the password the page opens in it");
+
+  // On Wayland no window comes back from the dock by itself: the Little Window stays, with the lock in place of its page.
+  Send(R"({"do":"windowMade","on":false})");
+  lock();
+  Expect(!Ordered("minimizeWindow") && states[little].find("\"locked\":true") != std::string::npos && states[little].find("\"selectedTab\":\"") == std::string::npos, "its lock alone, on Wayland");
+  unlock();
+  Send(R"({"do":"windowMade","on":true})");
 
   // A page that a hidden one opened makes no sound.
   lock();

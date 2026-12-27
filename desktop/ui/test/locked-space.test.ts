@@ -21,6 +21,18 @@ describe("a space locked on a Mac", () => {
     }
   });
 
+  it("has its lock in a Little Window that came from it, where the desktop couldn't hide one", () => {
+    const little = { url: "", card: false, insecure: false, space: "Space", chevron: false, tones: { light: false }, extensions: [], extensionsOpen: false };
+    w.retell((s) => ({ ...inSpace(s, { locked: true, selectedTab: undefined, favorites: [], pinned: [], today: [] }), standalone: true, home: undefined, panes: undefined, little }) as unknown as typeof s);
+    const place = document.querySelector(".little main [data-locked]")!;
+    expect(place.querySelector("h2")!.textContent).toBe(`“${w.now.spaces[0]!.title}” is locked`);
+    w.sent.length = 0;
+    w.fire(place.querySelector("button")!, "click");
+    expect(w.last("act")).toEqual({ do: "act", id: w.now.spaces[0]!.id, title: "header.unlock" });
+    w.retell((s) => ({ ...inSpace(s, { locked: undefined }), little }) as unknown as typeof s);
+    expect(document.querySelector("[data-locked]")).toBeNull();
+  });
+
   it("has the lock's rows in its menu, and takes nothing new", () => {
     const base = w.now, space = { ...base.spaces[0]!, menu: { ...base.spaces[0]!.menu!, header: [["rename"], ["unlock", "removeLock"]] } };
     const titles = (locked: boolean, header = space.menu.header) => spaceMenu({ ...space, locked, menu: { ...space.menu, header } }, base).filter((m): m is MenuItem & object => typeof m !== "string").map((m) => (m as { title: string }).title);

@@ -47,7 +47,7 @@ struct PeekState: Encodable {
 extension Shell {
     var shownPeek: DesktopPeeks.Peek? { little != nil ? nil : store.selectedTabID.flatMap { peeks.shown(over: store.paneTabIDs(for: $0)) } }
     /// The page the commands act on: the Peek's, else the tab's.
-    var shownPage: UUID? { little != nil ? littlePage?.id : shownPeek?.id ?? store.selectedTabID }
+    var shownPage: UUID? { little != nil ? littleHidden ? nil : littlePage?.id : shownPeek?.id ?? store.selectedTabID }
 
     var peekState: PeekState? {
         guard let peek = shownPeek else { return nil }
