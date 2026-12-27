@@ -74,3 +74,67 @@ void DeletedHistory() {
   Leaves(tab, n);
   Expect(orders.find("\"title\":\"leave\"") != std::string::npos, "and let go of");
 }
+
+// A space with tabs in every place, for `shell_test locked` once lock_space.py has locked it.
+void Secrets() {
+  Expect(Send(R"({"do":"createSpace","title":"Family","emoji":"🔑"})"), "another space");
+  Expect(Send("{\"do\":\"pinTab\",\"id\":\"" + Tab("Secret plans", "one") + "\"}"), "with a pinned tab");
+  Expect(Send("{\"do\":\"closeTab\",\"id\":\"" + Tab("Secret letter", "two") + "\"}"), "a closed one");
+  Send("{\"do\":\"selectTab\",\"id\":\"" + Tab("Secret list", "three") + "\"}");
+  Settle();
+}
+
+void Answer(const char* with) {
+#ifdef _WIN32
+  _putenv_s("CRA_TEST_UNLOCK", with);
+#else
+  setenv("CRA_TEST_UNLOCK", with, 1);
+#endif
+}
+
+void LockedSpace() {
+  const std::string family = Space(), unlock = "header.unlock";
+  const auto hidden = [] { return Has("\"locked\":true") && !Has("Secret") && !Has("side.test/one") && !Has("side.test/three") && !Has("\"home\":{"); };
+  Expect(Has("\"title\":\"Family\"") && hidden(), "a space locked on a Mac: its name, and nothing of its tabs");
+  Expect(Has("\"header\":[[\"changeIcon\",\"rename\",\"editTheme\"],[\"unlock\",\"removeLock\"]"), "and its menu opens it");
+
+  // Nothing else says what is in it.
+  Expect(Send(R"({"do":"library","title":"show","url":"archive"})") && hidden() && Send(R"({"do":"library","title":"leave"})"), "not the archive");
+  Expect(Send(R"({"do":"openSettings","title":"shortcuts"})") && hidden() && Send(R"({"do":"closeSettings"})"), "not the pinned tabs' shortcuts");
+  Expect(Perform("newTab") && Send(R"({"do":"barQuery","title":"Secre","on":true})"), "typed");
+  Settle();
+  Expect(hidden() && !Has("side.test/two") && Send(R"({"do":"barClose"})"), "not the command bar");
+  orders.clear();
+  Send(R"({"do":"setSetting","title":"exportData","url":""})");
+  Expect(orders.find("side.test/History") != std::string::npos && orders.find("Family") == std::string::npos && orders.find("side.test/one") == std::string::npos, "nor the export");
+
+  // A stranger.
+  Answer("no");
+  Expect(Act(family, unlock) && hidden() && !Has("\"dialog\":{"), "a wrong password opens nothing");
+  Expect(Act(family, "header.removeLock") && hidden(), "nor takes the lock off");
+  Expect(!Act(family, "header.delete") && Act(family, "delete") && hidden() && !Has("\"dialog\":{"), "the space can't be deleted");
+  Expect(!Act(family, "clearToday") && !Act(family, "newFolder"), "nor its tabs cleared");
+  Expect(Send(R"({"do":"openTab","url":"https://side.test/behind","title":"Behind"})"), "a page opened in it");
+  Settle();
+  Expect(hidden() && !Has("Behind"), "is behind the lock");
+  // Where nothing can ask.
+  Answer("failed");
+  Expect(Act(family, unlock) && Has("\"locked\":true") && Has("can’t ask for your password") && Has("Remove Space Lock on the Mac"), "said, with what opens it");
+  Answer(0);
+
+  // Its owner.
+  Answer("yes");
+  Expect(Act(family, unlock) && !Has("\"locked\":true") && In("pinned", "Secret plans") && In("today", "Secret list") && In("today", "Behind"), "the password brings the tabs back");
+  Expect(Has("\"lockNow\""), "until it locks again");
+  const std::string list = IdOf("Secret list");
+  Expect(Send("{\"do\":\"selectTab\",\"id\":\"" + list + "\"}") && Loads(list, "https://side.test/three"), "a page");
+  orders.clear();
+  Expect(Send("{\"do\":\"pageAudible\",\"id\":\"" + list + "\",\"on\":true}") && Act(family, "header.lockNow"), "Lock Space Now");
+  Expect(Has("\"locked\":true") && !Has("Secret") && !Has("\"selectedTab\":\"" + list), "hides them at once");
+  Expect(orders.find("\"do\":\"mutePage\",\"id\":\"" + list) != std::string::npos, "and is quiet");
+  Expect(state.find("\"id\":\"" + list, state.find("\"peeks\":[")) != std::string::npos, "its page stays as it is, for the engine");
+  Expect(Send(R"({"do":"openTab","url":"https://side.test/new","title":"New one"})"), "a page opened in it by its owner");
+  Until([] { return !Has("\"locked\":true") && In("today", "New one"); }, "asks for the password, and shows");
+  Expect(orders.find("\"do\":\"unmutePage\",\"id\":\"" + list) != std::string::npos, "with its sound");
+  Expect(Act(family, "header.lockNow") && Act(family, "header.removeLock") && !Has("\"locked\":true") && !Has("\"lockNow\"") && In("pinned", "Secret plans"), "and the lock comes off");
+}

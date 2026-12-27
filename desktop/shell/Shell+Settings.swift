@@ -111,7 +111,7 @@ extension Shell {
 
     private var pinShortcuts: SettingsState.PinShortcuts {
         let assigned = Dictionary(uniqueKeysWithValues: bindings.tabActions.map { ($0.id, $0.shortcuts) })
-        let all = PinnedTabShortcut.targets(in: store.orderedSpaces, assigned: assigned, tabs: store.tabs(under:))
+        let all = PinnedTabShortcut.targets(in: store.orderedSpaces.filter { !store.isLocked(space: $0.id) }, assigned: assigned, tabs: store.tabs(under:))
         let groups = PinnedTabShortcut.Kind.allCases.compactMap { kind -> SettingsState.PinShortcuts.Group? in
             let rows = all.filter { $0.kind == kind }.map {
                 SettingsState.PinShortcuts.Row(id: $0.id, name: $0.title, detail: $0.subtitle, keys: $0.shortcuts.map { DesktopKeys.press(for: $0).display }, gone: kind == .unavailable)
@@ -128,7 +128,7 @@ extension Shell {
     /// A tab that still has its keys, by name.
     private func pinTitle(_ id: UUID) -> String? {
         guard let item = store.item(id), store.isPinned(id), PinnedTabShortcut.accepts(item) else { return nil }
-        return item.displayTitle
+        return store.isLocked(item: id) ? store.spaceID(ofItem: id).flatMap(store.space)?.title : item.displayTitle
     }
 
     /// ShortcutRecorder.record for the command or the pinned tab `id`; a refusal is said in its place.
@@ -273,7 +273,7 @@ extension Shell {
         case .setSetting where command.title == "checkForUpdates": perform("checkForUpdates")
         case .setSetting where command.title == "importData": perform("importData")
         case .setSetting where command.title == "exportSpaces": save(DesktopBrand.yor.exported(SidebarExport.bookmarksHTML(store)), as: L10n.named(SidebarExport.fileName()), reveal: true)
-        case .setSetting where command.title == "exportData": save(ArcDataExport.markdown(store.document), as: L10n.named(ArcDataExport.fileName), reveal: false)
+        case .setSetting where command.title == "exportData": save(ArcDataExport.markdown(store.document, hiding: store.lockedSpaces), as: L10n.named(ArcDataExport.fileName), reveal: false)
         case .setSetting where command.title == "clearData":
             settingsPage = nil
             store.createTab(url: BrowsingDataClear.pageURL)

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Yor</vendor>
+  <vendor_url>https://yorbrowser.com</vendor_url>
+  <icon_name>yor</icon_name>
+  <!-- A locked space opens with the person's own password (CraCore's DesktopUnlock). It gives nobody any right. -->
+  <action id="com.yorbrowser.yor.unlock-space">
+    <description>Show the tabs of a locked space</description>
+    <description xml:lang="fr">Afficher les onglets d’un espace verrouillé</description>
+    <message>Type your password to show the tabs of a locked space in Yor</message>
+    <message xml:lang="fr">Saisissez votre mot de passe pour afficher les onglets d’un espace verrouillé dans Yor</message>
+    <defaults>
+      <allow_any>auth_self</allow_any>
+      <allow_inactive>auth_self</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+  </action>
+</policyconfig>

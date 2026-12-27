@@ -263,6 +263,9 @@ export function spaceMenu(space: Space, shell: Pick<ShellState, "spaces" | "prof
     manageSpaces: () => ({ title: t("Manage Spaces…"), run: press("manageSpaces") }),
     hideSpaceHeader: () => ({ title: t("Hide Space Header"), run: press("hideSpaceHeader") }),
     showSpaceHeader: () => ({ title: t("Show Space Header"), run: press("showSpaceHeader") }),
+    unlock: () => ({ title: t("Unlock Space…"), run: press("unlock") }),
+    lockNow: () => ({ title: t("Lock Space Now"), run: press("lockNow") }),
+    removeLock: () => ({ title: space.locked ? t("Remove Space Lock…") : t("Remove Space Lock"), run: press("removeLock") }),
     delete: () => ({ title: t("Delete Space"), off: shell.spaces.length < 2, run: press("delete") }),
   };
   return keyed((at === "dock" || at === "library" ? menu[at] : menu.header).flatMap((group, i) => [...(i ? ["line" as const] : []), ...group.flatMap((r) => rows[r]?.() ?? [])]), shell.tipKeys, { newFolder: "newFolder", manageSpaces: "manageSpaces" });
@@ -278,8 +281,8 @@ function openRow(space: Space, rows: Row[] = [...space.favorites, ...space.pinne
 export interface Making { id: string; title: string; mark: CreateMarkName; off?: boolean }
 export const createMenu = (space: Space, shell: Pick<ShellState, "standalone" | "cards" | "splitFull">): Making[] => [
   { id: "newSpace", title: t("New Space"), mark: "space", off: shell.standalone },
-  { id: "newFolder", title: shell.cards ? t("New Group") : t("New Folder"), mark: shell.cards ? "group" : "folder", off: !!shell.cards && shell.standalone },
-  { id: "newEasel", title: t("New Easel"), mark: "easel" },
+  { id: "newFolder", title: shell.cards ? t("New Group") : t("New Folder"), mark: shell.cards ? "group" : "folder", off: space.locked || !!shell.cards && shell.standalone },
+  { id: "newEasel", title: t("New Easel"), mark: "easel", off: space.locked },
   { id: "newBoost", title: t("New Boost"), mark: "boost", off: !/^https?:/.test(openRow(space)?.url ?? "") },
   { id: "addSplitView", title: t("New Split"), mark: "split", off: !space.selectedTab || shell.splitFull },
   { id: "newTab", title: t("New Tab"), mark: "tab" },

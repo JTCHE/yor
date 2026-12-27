@@ -87,6 +87,8 @@ extension Shell {
     }
 
     private func act(_ name: String, onSpace space: Space) -> Bool {
+        // Behind a lock only its name changes, and deleting it asks who it is first.
+        guard !store.isLocked(space: space.id) || ["rename", "delete"].contains(name) else { return false }
         switch name {
         case "rename": renaming = space.id
         case "newFolder": renaming = store.newFolder(inSpace: space.id)?.id

@@ -54,6 +54,8 @@ export interface Space extends IconOf {
   tidy?: "offered" | "running";
   liveFolders?: LiveMenuRow[];
   menu?: SpaceMenuState; containers?: Containers; headerHidden?: boolean; /** Its pinned tabs are folded under its name. */ folded?: boolean;
+  /** None of its tabs are in here: LockedSpace stands for them. */
+  locked?: boolean;
   /** Where Move to Folder ▸ goes. */
   places?: { id: string; title: string; depth: number }[];
 }

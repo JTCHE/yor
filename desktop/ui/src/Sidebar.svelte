@@ -39,6 +39,7 @@
   import { bin, tray } from "./flight";
   import LibraryButton from "./LibraryButton.svelte";
   import Lights from "./Lights.svelte";
+  import LockedSpace from "./LockedSpace.svelte";
   import BoostSparks from "./BoostSparks.svelte";
   import Address from "./Address.svelte";
   import { appMenu, folderMenu, pickedMenu, refreshMenu, spaceMenu, splitMenu, tabMenu, type MenuItem } from "./menus";
@@ -294,7 +295,7 @@
         {#if shell.sidePins?.grid}{const grid = $derived(shell.sidePins.grid)}
           <div class="tools" style="grid-template-columns: repeat({grid.columns}, 1fr); gap: {grid.gap}px">{#each shell.sidePins.tiles as pin (pin.id)}<SidePin {pin} side={grid.icon} {send} {open} />{/each}</div>
         {/if}
-        {#if !space.favorites.length && (space.favoritesCard || !shell.standalone && (overName || space.headerHidden && canFavorite))}
+        {#if !space.favorites.length && !space.locked && (space.favoritesCard || !shell.standalone && (overName || space.headerHidden && canFavorite))}
           <FavoritesCard dragging={canFavorite} dark={space.palette.dark} width={width - 16} over={drag.over?.row === "favorites"} close={() => send({ do: "act", id: space.id, title: "closeFavoritesCard" })} drag={(e) => { if (canFavorite) overPlace(e, space.favoritesList, 0, "favorites"); }} />
         {:else if space.favorites.length}
           <div class={["favorites", { gone: holds && by }]} style:translate={holds ? `${pager.at * width}px` : undefined} role="presentation" ondragover={(e) => overTiles(e, space)}
@@ -321,6 +322,7 @@
             <button class="name" onclick={() => clickHeader(space, send)}>{space.title}</button>
             <button class="more presses" aria-label={t("Space menu")} onclick={(e) => menuFor(space, e.clientX, e.clientY)}><Icon name="more" /></button>{/if}
         </h1>{/if}
+        {#if space.locked}<div class="lock"><LockedSpace {space} {send} /></div>{:else}
         <Slides list={lists[space.id]} pinned={space.pinned} today={space.today} more={pinHere(space) ? "pin" : ""} />
         <nav bind:this={lists[space.id]} data-space={space.id} class={{ carrying: !!drag.id || !!drag.outside, bare: space.headerHidden && !space.favorites.length, headless: space.headerHidden && !!space.favorites.length, pins: space.pinned.length > 0, noToday: !space.today.length && !drag.id && !drag.outside }} aria-label={space.title}>
           {#each [band(space)] as b (b?.part)}{#if b}<i class="band" data-part={b.part} style:top="{b.top}px" style:bottom={b.bottom} transition:fade={{ duration: 200 }}></i>{/if}{/each}
@@ -338,6 +340,7 @@
         </nav>
         <ScrollEdge list={lists[space.id]} dark={space.palette.dark} told={space} lines />
         {#if !by}<JumpButton list={lists[space.id]} title={(space.selectedTab && findRow(space.selectedTab)?.title) || ""} told={shell} />{/if}
+        {/if}
       </section>
     {/each}
   </div>
@@ -464,6 +467,7 @@
   .more { position: relative; top: 0.5px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 7px; opacity: 0; color: var(--secondary); }
   h1:is(:hover, .lit) .more, .more:focus-visible { opacity: 1; }
   /* [SpaceListView.layoutRows] 3 pt on top and 1 over the first pinned row. It reaches the sidebar's sides, for the open row's shadow. */
+  .lock { position: relative; flex: 1; min-height: 0; }
   nav { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--rowInset)); padding: 3px var(--rowInset) 0; }
   nav.pins, nav.noToday { padding-top: 4px; }
   /* [SidebarDragGap] the rows go apart in 0.125 s. */

@@ -24,6 +24,8 @@ cp -a --reflink=auto "$OUT/yor" "$STAGE/opt/yor"
 rm -rf "$STAGE/opt/yor/install.sh" "$STAGE/opt/yor/linux"
 sed 's|@PROGRAM@|/opt/yor/yor-browser|' "$REPO/desktop/linux/yor.desktop" > "$STAGE/usr/share/applications/yor.desktop"
 cp "$REPO/desktop/linux/packages/cra.desktop" "$STAGE/usr/share/applications/"
+# With whose password a locked space opens.
+install -Dm 644 "$REPO/desktop/linux/packages/com.yorbrowser.yor.policy" "$STAGE/usr/share/polkit-1/actions/com.yorbrowser.yor.policy"
 for icon in "$OUT"/yor/linux/icons/*.png; do
   size="$(basename "$icon" .png)"; install -Dm 644 "$icon" "$STAGE/usr/share/icons/hicolor/${size}x$size/apps/yor.png"
 done

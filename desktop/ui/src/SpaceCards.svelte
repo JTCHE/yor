@@ -8,6 +8,7 @@
   import { cardSlot, cardX, rail } from "./library";
   import { folderMenu, spaceMenu, splitMenu, tabMenu, type MenuItem } from "./menus";
   import { colours } from "./palette";
+  import LockedSpace from "./LockedSpace.svelte";
   import Rename from "./Rename.svelte";
   import SpaceIcon from "./SpaceIcon.svelte";
   import TabRow from "./TabRow.svelte";
@@ -72,6 +73,7 @@
         {:else}<button class="name" onclick={() => (naming = space.id)}>{space.title}</button>{/if}
         <button class="brush" aria-label={t("Edit Theme Color")} {@attach tip(() => ({ text: t("Edit Theme Color") }))} onclick={() => send({ do: "openTheme", id: space.id })}><Icon name="brush" size={14} /></button>
       </header>
+      {#if space.locked}<div class="lock"><LockedSpace {space} {send} /></div>{:else}
       <Slides list={lists[space.id]} pinned={space.pinned} today={space.today} />
       <nav aria-label={space.title} class={{ carrying: !!drag.id }} data-space={space.id} bind:this={lists[space.id]}>
         <DropLine list={lists[space.id]} />
@@ -81,6 +83,7 @@
         <div class="rest"></div>
       </nav>
       <ScrollEdge list={lists[space.id]} dark={space.palette.dark} told={space} lines />
+      {/if}
       <button class="move" aria-label={t("Drag to Reorder Space")} {@attach tip(() => ({ text: t("Drag to Reorder Space") }))} onpointerdown={(e) => hold(e, space.id, at)}><Icon name="reorder" /></button>
       <button class="more" aria-label={t("%@ options", space.title)} onclick={(e) => open(spaceMenu(space, shell, "library"), e.clientX, e.clientY)}><Icon name="more" /></button>
     </section>
@@ -110,6 +113,7 @@
   .moving .move { cursor: grabbing; }
   .more { right: 8px; bottom: 8px; }
   nav { position: absolute; left: 0; right: 0; top: 40.5px; bottom: 42px; padding: 3px var(--rowInset) 0; display: flex; flex-direction: column; overflow-y: auto; scrollbar-width: none; }
+  .lock { position: absolute; inset: 40.5px 0 42px; }
   nav > :global(*) { flex-shrink: 0; }
   .line { display: flex; align-items: center; height: var(--rowHeight); padding: 0 18px; }
   hr { flex: 1; height: 1px; margin: 0; border: 0; background: var(--separator); }

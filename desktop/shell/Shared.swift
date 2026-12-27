@@ -12,6 +12,9 @@ final class Shared {
     @ObservationIgnored let sync: SettingsSyncService
     /// The sidebar couldn't be read and is back as it was before: the question about it is still to come.
     @ObservationIgnored var sidebarRestored = false
+    /// The system's window for the password is up, and the pages a lock has quieted (Shell+SpaceLock.swift).
+    @ObservationIgnored var asksPassword = false
+    @ObservationIgnored var mutedForLock: Set<UUID> = []
     @ObservationIgnored let updates = Updates()
     @ObservationIgnored var leaving: Task<Void, Never>?
     @ObservationIgnored let bindings = KeyBindingRegistry.shared
@@ -228,6 +231,7 @@ final class Shared {
         connectProfiles()
         archivePasses()
         startEasels()
+        startSpaceLocks()
         startSync()
     }
 
@@ -449,6 +453,7 @@ final class Shared {
                         shell.settleSiteControls()
                         if let tab = store.selectedTabID(in: store.focusedSpaceID(window: id), window: id) { shown.formUnion([tab] + store.paneTabIDs(for: tab)) }
                         shell.settleFloating()
+                        shell.settleLock()
                         shell.settleRecovery()
                         shell.settleSync()
                         shell.settleDeveloper()

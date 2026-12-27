@@ -203,3 +203,5 @@ Packages/CraCore/Sources/CraCore/DesktopTiling.swift	dispatch hl.dsp.window.resi
 Packages/CraCore/Sources/CraCore/DesktopTiling.swift	dispatch resizewindowpixel exact %@ %@,address:%@	an order to the desktop
 Packages/CraCore/Sources/CraCore/DesktopTiling.swift	dispatch hl.dsp.window.move({x=%@,y=%@,%@})	an order to the desktop
 Packages/CraCore/Sources/CraCore/DesktopTiling.swift	dispatch movewindowpixel exact %@ %@,address:%@	an order to the desktop
+desktop/shell/Shell+History.swift	Runtime.evaluate	a method of Chrome's debugging protocol
+desktop/shell/Shell+SpaceLock.swift	Yor	the app's name

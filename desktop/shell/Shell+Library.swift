@@ -51,9 +51,9 @@ extension Shell {
         var days: [LibraryState.Day] = [], more = false, any = false, files: [MediaLibrary.File] = [], boosts: [DesktopBoosts.Row]?, easels: EaselTiles?
         switch page {
         case .archive:
-            let shown = store.archive.lazy.filter { self.library.shows($0) }.prefix(library.room + 1).map { $0 }
+            let shown = store.shownArchive.lazy.filter { self.library.shows($0) }.prefix(library.room + 1).map { $0 }
             more = shown.count > library.room
-            any = !store.archive.isEmpty
+            any = !store.shownArchive.isEmpty
             days = DesktopLibrary.byDay(shown.prefix(library.room), now: now, date: \.archivedAt).map { day, tabs in
                 .init(day: day, rows: tabs.map { .init(id: $0.id.uuidString, title: $0.item.displayTitle, detail: SuggestionEngine.humanURL($0.item.tab?.url ?? ""), url: $0.item.tab?.url) })
             }
@@ -83,7 +83,7 @@ extension Shell {
         return .init(page: page, pages: DesktopLibrary.offered(incognito: incognito).map { .init(id: $0, title: $0.title) }, fromHidden: !sidebarVisible,
                      prompt: page.searchPrompt, query: library.query, hasFilter: library.hasFilter, filterActive: library.filterActive,
                      filter: questions.map { .init(title: page == .archive ? L10n.tr("Filter Archived Tabs") : L10n.tr("Filter Downloads…"), questions: $0) },
-                     days: days, more: more, empty: empty.map { .init(title: $0.title, detail: $0.detail) }, pictures: page == .downloads ? libraryPictures.map { MediaState.File($0, now: now) } : nil, canClear: !store.archive.isEmpty,
+                     days: days, more: more, empty: empty.map { .init(title: $0.title, detail: $0.detail) }, pictures: page == .downloads ? libraryPictures.map { MediaState.File($0, now: now) } : nil, canClear: !store.shownArchive.isEmpty,
                      media: mediaState(files, now: now), boosts: boosts, easels: easels,
                      besideLeaves: LibraryClickBeside.leaves(setting: store.settings.libraryClickBesideCloses, libraryOpen: true, button: .left, control: false, place: .page,
                                                              sheetOrMenuOpen: false, commandBarOpen: false, broughtCraForward: false) ? true : nil)
@@ -135,7 +135,7 @@ extension Shell {
             return restore(archived: id)
         // MainWindowController.sidebarActions.previewArchived. A tab with no page to show is restored.
         case "preview":
-            guard let id = command.id, let archived = store.archive.first(where: { $0.id == id }) else { return false }
+            guard let id = command.id, let archived = store.shownArchive.first(where: { $0.id == id }) else { return false }
             guard let url = archived.previewURL else { return restore(archived: id) }
             // A Peek is over a tab: with none on screen the page has one of its own.
             if let tab = store.selectedTabID { openPeek(url, from: tab, fromLibrary: true) } else {
@@ -152,7 +152,7 @@ extension Shell {
             guard let id = command.id else { return false }
             store.removeFromArchive(id)
         case "copyLink":
-            guard let url = store.archive.first(where: { $0.id == command.id })?.item.tab?.url else { return false }
+            guard let url = store.shownArchive.first(where: { $0.id == command.id })?.item.tab?.url else { return false }
             order("copy", text: CleanURL.withoutTrackers(url))
         case "openFolder": order("openFile", text: DownloadsFolder.current.path)
         case "moveSpace":
@@ -165,8 +165,9 @@ extension Shell {
 
     /// MainWindowController.sidebarActions.restoreArchived: to the place Air Traffic Control names, else where it was closed.
     private func restore(archived id: UUID) -> Bool {
+        guard let archived = store.archive.first(where: { $0.id == id }), !store.isLocked(archived: archived) else { return false }
         var routed: UUID?
-        if let url = store.archive.first(where: { $0.id == id })?.previewURL {
+        if let url = archived.previewURL {
             switch store.settings.destination(forRestoredURL: url) {
             case .space(let space)?: routed = space
             case .littleWindow(let space)?:

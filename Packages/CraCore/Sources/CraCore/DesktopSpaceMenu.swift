@@ -19,12 +19,12 @@ public enum DesktopSpaceMenu {
         public var renamesInPlace: Bool { self == .header }
     }
 
-    /// The Mac's rows that nothing here does yet: Lock Space asks for Touch ID or the Mac's password.
-    static let left: [SpaceMenuLayout.Item] = [.lock, .lockNow, .unlock, .removeLock]
+    /// The Mac's row that nothing here does yet: Lock Space…. A lock made on a Mac opens, locks again and comes off here.
+    static let left: [SpaceMenuLayout.Item] = [.lock]
 
     /// The menu's groups, `list`'s being the header's. `containers`: the space offers some.
-    public static func sections(spaceCount: Int, incognito: Bool, headerHidden: Bool, containers: Bool = false, at place: Place) -> [[String]] {
-        SpaceMenuLayout.sections(spaceCount: spaceCount, incognito: incognito, headerHidden: headerHidden, from: place.origin, containers: containers)
+    public static func sections(spaceCount: Int, incognito: Bool, headerHidden: Bool, lock: SpaceLock.State = .off, containers: Bool = false, at place: Place) -> [[String]] {
+        SpaceMenuLayout.sections(spaceCount: spaceCount, incognito: incognito, headerHidden: headerHidden, from: place.origin, containers: containers, lock: lock)
             .map { $0.filter { !left.contains($0) }.map { "\($0)" } }.filter { !$0.isEmpty }
     }
 
@@ -41,7 +41,7 @@ public enum DesktopSpaceMenu {
 
         private static let items: [String: SpaceMenuLayout.Item] = Dictionary(uniqueKeysWithValues: [
             SpaceMenuLayout.Item.changeIcon, .rename, .editTheme, .setProfile, .defaultContainer, .searchEngine, .newFolder, .export, .manageSpaces,
-            .hideSpaceHeader, .showSpaceHeader, .delete,
+            .hideSpaceHeader, .showSpaceHeader, .delete, .lockNow, .unlock, .removeLock,
         ].map { ("\($0)", $0) })
 
         public func opensSpaceFirst(spaceIsOpen: Bool) -> Bool {

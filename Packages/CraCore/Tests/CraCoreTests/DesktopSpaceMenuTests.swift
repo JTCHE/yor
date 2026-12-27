@@ -29,6 +29,17 @@ struct DesktopSpaceMenuTests {
         for wrong in ["rename", "dock.", "dock.nonsense", "nowhere.rename", "dock.rename.x", "dock.liveFolders"] { #expect(DesktopSpaceMenu.Press(wrong) == nil) }
     }
 
+    /// A space locked on a Mac: its menu opens it and takes the lock off, and nothing that touches its tabs is offered until then.
+    @Test func aLockedSpaceCanBeOpened() {
+        for place in DesktopSpaceMenu.Place.allCases {
+            let rows = { (lock: SpaceLock.State) in DesktopSpaceMenu.sections(spaceCount: 2, incognito: false, headerHidden: false, lock: lock, at: place).flatMap { $0 } }
+            #expect(rows(.locked).filter { ["unlock", "removeLock"].contains($0) } == ["unlock", "removeLock"], "\(place)")
+            #expect(Set(rows(.locked)).isDisjoint(with: ["newFolder", "liveFolders", "export", "delete", "setProfile"]), "\(place)")
+            #expect(rows(.open).contains("lockNow") && rows(.open).contains("removeLock") && !rows(.open).contains("unlock"), "\(place)")
+            for row in ["unlock", "removeLock", "lockNow"] { #expect(DesktopSpaceMenu.Press("\(place).\(row)").map { "\($0.item)" } == row) }
+        }
+    }
+
     /// From the dock on another space, what shows in its sidebar opens it first.
     @Test func theDockOpensTheSpaceFirst() throws {
         let press = { (name: String) in try #require(DesktopSpaceMenu.Press(name)) }
