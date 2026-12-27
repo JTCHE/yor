@@ -19,8 +19,16 @@ test("tuck_test", async () => {
   await sleep(700);
   const [sx, sy, sw, sh] = await ui.eval("[screen.availLeft, screen.availTop, screen.availWidth, screen.availHeight]");
   const w = Math.round(sh * (440 / 1084) * (16 / 9)), h = Math.round(w * 9 / 16), y = sy + 10, right = sx + sw;
-  // xwininfo's last pair: the window's place on the screen.
-  const at = async () => execFileSync("xwininfo", ["-root", "-tree"]).toString().match(/"Picture in picture".*\s\+(-?\d+)\+(-?\d+)\s*$/m).slice(1).map(Number);
+  // The window's place on the screen: xwininfo's last pair, or xdotool's in the image with Wine, which has no xwininfo.
+  const at = async () => {
+    try {
+      return execFileSync("xwininfo", ["-root", "-tree"]).toString().match(/"Picture in picture".*\s\+(-?\d+)\+(-?\d+)\s*$/m).slice(1).map(Number);
+    } catch (e) {
+      if (e.code !== "ENOENT") throw e;
+      const said = execFileSync("xdotool", ["search", "--onlyvisible", "--name", "^Picture in picture$", "getwindowgeometry", "--shell"]).toString();
+      return ["X", "Y"].map((of) => Number(said.match(new RegExp(`^${of}=(-?\\d+)`, "m"))[1]));
+    }
+  };
   // Openbox keeps a tenth of a window on the screen: the strip is as wide.
   const strip = Math.max(24, Math.floor(w / 10));
   const left = async (x, what) => until(what, async () => { const now = await at(); if (Math.abs(now[0] - x) > 2) throw new Error(`it is at ${now}, not ${x}`); return true; });

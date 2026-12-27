@@ -108,6 +108,11 @@ class Gestures : public views::WidgetObserver {
     if (tuck_ && event.IsMouseEvent() && event.type() != ui::EventType::kMousewheel) {
       return PressStrip(*event.AsMouseEvent());
     }
+    if (event.type() == ui::EventType::kMousePressed) {
+      grabbed_ = event.AsMouseEvent()->IsOnlyLeftMouseButton();
+    } else if (event.type() == ui::EventType::kMouseReleased || (grabbed_ && event.type() == ui::EventType::kMouseMoved && !ButtonDown())) {
+      grabbed_ = held_.IsRunning();
+    }
     // Where a drag of the system's begins.
     if (event.type() == ui::EventType::kMouseMoved && !held_.IsRunning() && !flight_) {
       rest_ = Of(widget->GetWindowBoundsInScreen());
@@ -170,9 +175,10 @@ class Gestures : public views::WidgetObserver {
       ShowPictureStrip(true, tuck_->right, tuck_->shown);
       return;
     }
-    if (moves_ || tuck_ || fingers_ || flight_ || pinch_ || !g_tucks || !Moves() || held_.IsRunning() || !ButtonDown()) {
+    if (moves_ || tuck_ || fingers_ || flight_ || pinch_ || !g_tucks || !Moves() || held_.IsRunning() || !(grabbed_ || ButtonDown())) {
       return;
     }
+    // Windows that doesn't show a window's contents while it is dragged moves it once, when it is let go; so does Wine.
     held_.Start(FROM_HERE, kHeld, base::BindRepeating(&Gestures::LookAtButton, base::Unretained(this)));
   }
 
@@ -185,6 +191,7 @@ class Gestures : public views::WidgetObserver {
       return;
     }
     held_.Stop();
+    grabbed_ = false;
     const Box now = Of(widget_->GetWindowBoundsInScreen());
     const Box from = std::exchange(rest_, now);
     if (now.width != from.width || now.height != from.height) {
@@ -289,6 +296,7 @@ class Gestures : public views::WidgetObserver {
     pinched_.Stop();
     flies_.Stop();
     held_.Stop();
+    grabbed_ = false;
     fingers_.reset();
     flight_.reset();
     pinch_.reset();
@@ -390,6 +398,8 @@ class Gestures : public views::WidgetObserver {
   // The pointer as the strip was pressed, and whether it has moved the window since.
   std::optional<Spot> pressed_;
   bool dragged_ = false;
+  // The picture was pressed, and the button hasn't been seen up since.
+  bool grabbed_ = false;
   // This moves the window, not the system.
   bool moves_ = false;
   // Where it is, where a gesture began, and where it last was at rest.
