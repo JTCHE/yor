@@ -413,7 +413,7 @@ export interface AppMenuRow { action?: string; title: string; url?: string; keys
 export interface ExtensionLook { mono?: boolean; symbol?: string; image?: string }
 /** Where links open: "recent", "little" (in the space `little`, or "recent") or a space's id. */
 export interface RouteTarget { opens: string; little?: string }
-export interface RoutesState { routes: { id: string; match: "equals" | "contains" | "host"; text: string; to: RouteTarget }[]; usual: RouteTarget }
+export interface RoutesState { routes: { id: string; match: "equals" | "contains" | "host"; text: string; /** Its other addresses, any of which will do. */ more?: string[]; to: RouteTarget }[]; usual: RouteTarget }
 export interface QuickActionsState { rows: { alias: string; url?: string; script?: string }[]; template: string; problem?: string; /** Goes up with each one saved. */ taken: number }
 /** The engine's word on the window, and which of its buttons the pointer is on and holds: "minimize", "maximize", "close" or "". */
 export interface WheelTold { phase: "began" | "ended"; /** A touch pad, not a mouse's wheel. */ touch: boolean }

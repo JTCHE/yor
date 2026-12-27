@@ -131,6 +131,15 @@ describe("Air Traffic Control", () => {
     escape();
     expect(sent.at(-1)).toEqual({ do: "routes", title: "close" });
   });
+  it("a right click on a route adds an address, or removes the route", () => {
+    show(Routes, { routes: state(), spaces });
+    const ask = () => { document.querySelector(".route")!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 9, clientY: 9 })); flushSync(); return [...document.querySelectorAll<HTMLElement>("[role=menuitem]")]; };
+    expect(ask().map((r) => r.textContent!.trim())).toEqual(["Add Address", "Remove Route"]);
+    ask()[0]!.click(); flushSync();
+    expect(sent.at(-1)).toEqual({ do: "routes", title: "addAddress", id: "r1" });
+    ask()[1]!.click();
+    expect(sent.at(-1)).toEqual({ do: "routes", title: "remove", id: "r1" });
+  });
   it("without a route it says what one is for", () => {
     show(Routes, { routes: state({ routes: [] }), spaces });
     expect(by("Air Traffic Control").textContent).toContain("Add a route to open matching links");

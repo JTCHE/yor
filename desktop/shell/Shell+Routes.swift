@@ -3,7 +3,8 @@ import Foundation
 
 /// Settings ▸ Behavior ▸ Air Traffic Control… (AirTrafficControlView.swift) and Command bar ▸ Quick Actions (QuickActionsView.swift).
 struct RoutesState: Encodable {
-    struct Route: Encodable { var id: UUID; var match: String; var text: String; var to: Target }
+    /// `more`: its other addresses, any of which will do.
+    struct Route: Encodable { var id: UUID; var match: String; var text: String; var more: [String]?; var to: Target }
     /// Where links open: "recent", "little" or a space's id; `little`: the space of the Little Window, "recent" or its id.
     struct Target: Encodable { var opens: String; var little: String? }
     var routes: [Route]
@@ -23,7 +24,7 @@ struct QuickActionsState: Encodable {
 extension Shell {
     var routesState: RoutesState? {
         guard settingsPage == .behavior, showsRoutes else { return nil }
-        return .init(routes: store.settings.linkRoutes.map { .init(id: $0.id, match: $0.match.rawValue, text: $0.text, to: target($0.destination)) }, usual: target(store.settings.defaultLinkDestination))
+        return .init(routes: store.settings.linkRoutes.map { .init(id: $0.id, match: $0.match.rawValue, text: $0.text, more: $0.additionalTexts.isEmpty ? nil : $0.additionalTexts, to: target($0.destination)) }, usual: target(store.settings.defaultLinkDestination))
     }
 
     /// A route to a deleted space opens in the most recent one, and says so.
@@ -45,7 +46,8 @@ extension Shell {
 
     private func space(_ value: String) -> UUID? { UUID(uuidString: value).flatMap { id in store.orderedSpaces.contains { $0.id == id } ? id : nil } }
 
-    /// `title`: close, add, or for the route `id` (none: Default) remove, match, text, opens or little, to `url`, or move to the place `n`.
+    /// `title`: close, add, or for the route `id` (none: Default) remove, match, text, opens or little, to `url`, or move to the place `n`;
+    /// addAddress, and with its address `n` text or removeAddress: the last one takes the route with it.
     func run(routes command: ShellCommand) -> Bool {
         let value = command.url ?? "", at = command.id.flatMap { id in store.settings.linkRoutes.firstIndex { $0.id == id } }
         guard command.id == nil || at != nil else { return false }
@@ -64,7 +66,19 @@ extension Shell {
             store.settings.linkRoutes[at].match = match
         case "text":
             guard let at else { return false }
-            store.settings.linkRoutes[at].text = value
+            var texts = store.settings.linkRoutes[at].texts
+            guard texts.indices.contains(command.n ?? 0) else { return false }
+            texts[command.n ?? 0] = value
+            store.settings.linkRoutes[at].texts = texts
+        case "addAddress":
+            guard let at else { return false }
+            store.settings.linkRoutes[at].additionalTexts.append("")
+        case "removeAddress":
+            guard let at, let n = command.n else { return false }
+            var texts = store.settings.linkRoutes[at].texts
+            guard texts.indices.contains(n) else { return false }
+            texts.remove(at: n)
+            if texts.isEmpty { store.settings.linkRoutes.remove(at: at) } else { store.settings.linkRoutes[at].texts = texts }
         case "opens", "little":
             if command.title == "opens" {
                 guard let new = destination(value, from: to) else { return false }

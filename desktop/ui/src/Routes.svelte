@@ -3,6 +3,8 @@
   import { t } from "./l10n";
   import { tick, untrack } from "svelte";
   import type { Command, RoutesState, RouteTarget } from "./host";
+  import Menu from "./Menu.svelte";
+  import type { MenuItem } from "./menus";
   import { dropIndex, restOffset, shiftOf } from "./routeDrag";
   import { dim, drop, undim } from "./sheets";
 
@@ -10,6 +12,24 @@
   let list = $state<HTMLElement>();
   const act = (title: string, id?: string, url?: string) => send({ do: "routes", title, ...(id ? { id } : {}), ...(url === undefined ? {} : { url }) });
   const focus = (node: HTMLElement): void => { node.focus(); };
+  // Any of a route's addresses will do. − takes its own out; the last one takes the route with it, as in Arc.
+  type Route = RoutesState["routes"][number];
+  let menu = $state.raw<{ items: MenuItem[]; x: number; y: number }>();
+  /** The field that has the keys once the shell has told of it. */
+  let next: { id: string; n: number } | undefined;
+  const add = (r: Route) => { next = { id: r.id, n: (r.more?.length ?? 0) + 1 }; act("addAddress", r.id); };
+  const takeOut = (r: Route, n: number) => { if (!r.more) return act("remove", r.id); next = { id: r.id, n: 0 }; send({ do: "routes", title: "removeAddress", id: r.id, n }); };
+  $effect(() => {
+    const now = routes.routes, to = next, i = to ? now.findIndex((r) => r.id === to.id) : -1;
+    if (!to || i < 0 || (now[i]!.more?.length ?? 0) < to.n) return;
+    next = undefined;
+    void tick().then(() => list?.querySelectorAll(".route")[i]?.querySelectorAll("input")[to.n]?.focus());
+  });
+  function context(event: MouseEvent, r: Route) {
+    if ((event.target as Element).closest?.("input")) return;
+    event.preventDefault();
+    menu = { items: [{ title: t("Add Address"), pick: () => add(r) }, { title: t("Remove Route"), pick: () => act("remove", r.id) }], x: event.clientX, y: event.clientY };
+  }
   // The first match wins, so a route is dragged by the handle left of it (RouteDrag.swift, RouteHandleView.swift).
   const GAP = 24, SLOP = 2, EDGE = 24, STEP = 160;
   let press: { id: string; y: number; top: number; at: number; most: number } | undefined;
@@ -79,6 +99,10 @@
   });
 </script>
 
+{#snippet address(r: Route, n: number)}
+  <input aria-label={n ? t("Link URL %@", n + 1) : t("URL")} placeholder="yorbrowser.com" value={n ? r.more![n - 1] : r.text} oninput={(e) => (n ? send({ do: "routes", title: "text", id: r.id, url: e.currentTarget.value, n }) : act("text", r.id, e.currentTarget.value))} spellcheck="false" />
+  <button class="remove" aria-label={r.more ? t("Remove Address") : t("Remove")} title={r.more ? t("Remove Address") : t("Remove")} onclick={() => takeOut(r, n)}><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6.5" fill="currentColor" /><path d="M4 7h6" stroke="light-dark(#fff, #282828)" stroke-width="1.4" stroke-linecap="round" /></svg></button>
+{/snippet}
 {#snippet target(to: RouteTarget, id?: string)}
   <div class="to">
     <select aria-label={t("Open in")} value={to.opens} onchange={(e) => act("opens", id, e.currentTarget.value)}>
@@ -93,7 +117,7 @@
   </div>
 {/snippet}
 
-<svelte:window onkeydowncapture={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (held) end(false); else act("close"); } }} />
+<svelte:window onkeydowncapture={(e) => { if (e.key === "Escape" && !menu) { e.preventDefault(); e.stopPropagation(); if (held) end(false); else act("close"); } }} />
 
 <div class="veil" role="presentation" in:dim out:undim>
   <div class="sheet" role="dialog" in:drop aria-label={t("Air Traffic Control")} tabindex="-1" {@attach focus}>
@@ -101,12 +125,13 @@
       <button class="close" aria-label={t("Close")} title={t("Close")} onclick={() => act("close")}><svg width="15" height="15" viewBox="0 0 15 15" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" aria-hidden="true"><path d="m2 2 11 11M13 2 2 13" /></svg></button></header>
     <div class="scroll" bind:this={list}>
       {#each routes.routes as r, i (r.id)}
-        <div class={["route", { slides: held && held.id !== r.id, held: held?.id === r.id, let: held?.id === r.id && held.let }]} style={place(r.id, i)} role="group" aria-label={r.text || t("Route")}>
+        <div class={["route", { slides: held && held.id !== r.id, held: held?.id === r.id, let: held?.id === r.id && held.let }]} style={place(r.id, i)} role="group" aria-label={r.text || t("Route")} oncontextmenu={(e) => context(e, r)}>
           {#if routes.routes.length > 1}<span class="handle" role="presentation" title={t("Drag to change the order. The first route that matches is used.")} onpointerdown={(e) => lift(e, r.id)} onpointermove={move} onpointerup={() => end(true)} onpointercancel={() => end(false)}><svg width="15" height="11" viewBox="0 0 15 11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M1 1h13M1 5.500h13M1 10h13" /></svg></span>{/if}
           <div><i><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M6.7 9.3 9.3 6.7M7 5l1.5-1.5a2.8 2.8 0 0 1 4 4L11 9M9 11l-1.5 1.5a2.8 2.8 0 0 1-4-4L5 7" /></svg>{t("URL")}</i>
             <select class="match" aria-label={t("Match")} value={r.match} onchange={(e) => act("match", r.id, e.currentTarget.value)}><option value="equals">{t("Is equal to")}</option><option value="contains">{t("Contains")}</option><option value="host">{t("Host equals")}</option></select>
-            <input aria-label={t("URL")} placeholder="yorbrowser.com" value={r.text} oninput={(e) => act("text", r.id, e.currentTarget.value)} spellcheck="false" />
-            <button class="remove" aria-label={t("Remove")} title={t("Remove")} onclick={() => act("remove", r.id)}><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6.5" fill="currentColor" /><path d="M4 7h6" stroke="light-dark(#fff, #282828)" stroke-width="1.4" stroke-linecap="round" /></svg></button></div>
+            {@render address(r, 0)}
+            <button class="remove" aria-label={t("Add Address")} title={t("Add Address")} onclick={() => add(r)}><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6.5" fill="currentColor" /><path d="M4 7h6M7 4v6" stroke="light-dark(#fff, #282828)" stroke-width="1.4" stroke-linecap="round" /></svg></button></div>
+          {#each r.more ?? [] as _, n (n)}<div class="also">{@render address(r, n + 1)}</div>{/each}
           <div class="where"><i><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v5a2 2 0 0 0 2 2h8M10 7l3 3-3 3" /></svg>{t("Open in")}</i>{@render target(r.to, r.id)}</div>
         </div>
       {:else}<p class="none">{t("Add a route to open matching links from other apps in a chosen space.")}</p>{/each}
@@ -114,6 +139,7 @@
     <footer><span>{t("Default")}</span>{@render target(routes.usual)}</footer>
   </div>
 </div>
+{#if menu}<Menu {...menu} {send} pick={() => {}} colour={() => {}} close={() => (menu = undefined)} />{/if}
 
 <style>
   .veil { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; background: rgb(0 0 0 / 0.2); }
@@ -144,6 +170,8 @@
   .route > div { display: flex; align-items: center; gap: 8px; }
   .route > .where { align-items: baseline; margin-top: 4px; padding-left: 57px; }
   i { display: flex; align-items: center; gap: 6px; flex: none; width: 49px; font-style: normal; color: var(--dim); }
+  /* The others under the first one's field. */
+  .route > .also { margin-top: 4px; padding-left: 175px; }
   .where i { width: 70px; }
   select, input { box-sizing: border-box; height: 24px; padding: 0 6px; border: 0; border-radius: 5.5px; outline: 0; color: inherit; font: 13px var(--font); background: light-dark(#fff, rgb(255 255 255 / 0.14)); box-shadow: 0 0 0 0.5px var(--line), 0 1px 1px rgb(0 0 0 / 0.1); }
   input { flex: 1; min-width: 0; max-width: 210px; user-select: text; }
