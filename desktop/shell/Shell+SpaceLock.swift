@@ -37,7 +37,9 @@ extension Shared {
         var before = Duration.zero
         Task { @MainActor [weak self] in
             while true {
-                try? await Task.sleep(for: .seconds(5))
+                // Often only while a locked space is open.
+                let open = self.map { shared in shared.store.orderedSpaces.contains { shared.store.lockState(space: $0.id) == .open } } ?? false
+                try? await Task.sleep(for: .seconds(open ? 5 : 60))
                 guard let self, Shared.running === self else { return }
                 let behind = all.duration(to: .now) - running.duration(to: .now)
                 if DesktopUnlock.slept(behind: behind, before: before) { store.lockAllSpaces() }
