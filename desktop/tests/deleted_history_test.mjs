@@ -42,8 +42,8 @@ test("deleted_history_test", async () => {
   // Its own list's Remove, for the one visit.
   await history.eval(`(async () => {
     const { BrowserProxyImpl } = await import("chrome://history/history.js"), list = BrowserProxyImpl.getInstance().handler;
-    const { results } = await list.queryHistory("walrus", 10);
-    await list.removeVisits(results.value.filter((v) => v.url.endsWith("/walrus")).map((v) => ({ url: v.url, timestamps: v.allTimestamps })));
+    const { results } = await list.queryHistory("walrus", 10, null, null, true, true, []);
+    await list.removeVisits(results.value.flatMap((v) => Object.entries(v.allTimestamps).map(([url, timestamps]) => ({ url, timestamps }))));
   })()`);
   history.socket.close();
   await until("a page deleted there is suggested no more", async () => !(await suggested("walrus")));
@@ -53,10 +53,12 @@ test("deleted_history_test", async () => {
   const settings = await chrome("chrome://settings");
   await sleep(1500);
   picture("clear");
-  await settings.eval(`(() => {
+  await until("its button is pressed", () => settings.eval(`(() => {
     const all = (root) => [...root.querySelectorAll("*")].flatMap((e) => [e, ...(e.shadowRoot ? all(e.shadowRoot) : [])]);
-    all(document).find((e) => ["deleteButton", "clearButton", "clearBrowsingDataConfirm"].includes(e.id) && e.offsetParent !== null).click();
-  })()`);
+    const button = all(document).find((e) => e.id === "deleteButton" && !e.disabled && e.getBoundingClientRect().width);
+    button?.click();
+    return !!button;
+  })()`));
   settings.socket.close();
   await until("nothing is suggested after Delete browsing data", async () => !(await suggested("narwhal")) && !(await suggested("beluga")));
   await quit();
