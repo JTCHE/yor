@@ -106,6 +106,10 @@ void PageCommands() {
 
   Expect(Send(R"({"do":"windowMade","on":true})") && Perform("stayOnTop") && orders.find("\"do\":\"stayOnTop\"") != std::string::npos && Has(R"("action":"stayOnTop","on":true)"), "Stay On Top, with a tick");
   Expect(Perform("stayOnTop") && !Has(R"("action":"stayOnTop","on":true)") && Send(R"({"do":"windowMade","on":false})") && !Has(R"("action":"stayOnTop")"), "and not where no window can");
+  // Nor has Settings the row that tucks the video away: no window can be moved there (#2680).
+  const std::string behavior = R"({"do":"openSettings","title":"behavior"})", closes = R"({"do":"closeSettings"})", tucks = "\"id\":\"pictureInPictureTucksAway\"";
+  Expect(Send(behavior) && Has("\"id\":\"autoPictureInPicture\"") && !Has(tucks) && Send(closes), "no window moves: Settings doesn't offer to tuck one away");
+  Expect(Send(R"({"do":"windowMade","on":true})") && Send(behavior) && Has(tucks) && Send(closes) && Send(R"({"do":"windowMade","on":false})"), "where they do, it does");
 
   Expect(Send(R"({"do":"windowFrame","on":true})") && Has("Exit Full Screen"), "the window fills the screen");
   orders.clear();

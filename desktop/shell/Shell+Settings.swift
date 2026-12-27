@@ -97,7 +97,7 @@ extension Shell {
                                                                        browsers: page == .sync ? ImportSource.allCases.filter { !$0.kind.takesExportedFile && $0.isAvailable }.map(\.name) : [],
                                                                        sync: page == .sync ? syncState : nil, updates: page == .about ? shared.updates.settings : nil,
                                                                        shortcutEverywhere: page == .views ? DesktopGlobalKey.row(settings, chords: bindings.action(DesktopGlobalKey.action)?.shortcuts ?? [], answer: shared.globalKey) : nil,
-                                                                       about: page == .about ? .init(cra: shared.diagnostics, folder: AppPaths.supportDir.path) : nil))
+                                                                       about: page == .about ? .init(cra: shared.diagnostics, folder: AppPaths.supportDir.path) : nil, windowsMove: shared.windowsFloat))
     }
 
     private var foundSettings: [DesktopSettings.Found] {
