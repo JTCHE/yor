@@ -110,10 +110,18 @@ extension Shell {
         order("focusInterface")
     }
 
-    func leaveLibrary() {
+    /// `focusingPage`: false under a bar still open, which gives the page the keys as it closes.
+    func leaveLibrary(focusingPage: Bool = true) {
         guard library.page != nil else { return }
         library.leave()
-        order("focusPage")
+        if focusingPage { order("focusPage") }
+    }
+
+    /// A pick in the bar with another tab or space on screen after it closes the Library, which is over the tab list
+    /// (LibraryCommandBarPick; MainWindowController.closeLibrary(shownBefore:picked:)).
+    func closeLibrary(shownBefore before: CommandBarClosing.Shown, picked: UUID? = nil) {
+        guard LibraryCommandBarPick.closesLibrary(shownBefore: before, now: shownNow, picked: picked) else { return }
+        leaveLibrary(focusingPage: !commandBar.isOpen)
     }
 
     func run(library command: ShellCommand) -> Bool {

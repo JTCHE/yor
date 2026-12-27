@@ -2582,6 +2582,7 @@ int main(int argc, char** argv) {
       FadedSplits();
       HistoryFromIncognito();
       PicksByRoute();
+      PicksCloseLibrary();
     } else if (mode == "reading") {
       Reading();
       Follow();

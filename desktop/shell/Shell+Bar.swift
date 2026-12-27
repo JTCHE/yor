@@ -81,10 +81,16 @@ extension Shell {
                             : bar.showsNoticeBadge && !isDeveloper(barOver == .toolbar ? store.selectedTab : nil) ? .init(badge: DesktopPalette.css(tones.badge)) : nil)
     }
 
+    /// The space and the tab this window shows.
+    var shownNow: CommandBarClosing.Shown {
+        let space = store.focusedSpaceID(window: window)
+        return .init(space: space, tab: store.selectedTabID(in: space, window: window))
+    }
+
     /// MainWindowController.closeCommandBarOverAnotherTab: another tab in front in the same space, however it came there, closes the bar.
     func settleBar() {
         guard commandBar.isOpen else { return underBar = nil }
-        let space = store.focusedSpaceID(window: window), now = CommandBarClosing.Shown(space: space, tab: store.selectedTabID(in: space, window: window))
+        let now = shownNow
         if let before = underBar, before.opening == commandBar.openings, CommandBarClosing.closesBar(shownBefore: before.shown, now: now) {
             underBar = nil
             return commandBar.close()
@@ -221,7 +227,11 @@ extension Shell {
     /// MainWindowController.handleCommit, for one window.
     private func commit(_ s: Suggestion?, typed: String, mode: CommandBarMode) {
         if little != nil { return commit(little: s, typed: typed) }
-        let query = commandBar.query
+        let query = commandBar.query, before = shownNow
+        // The open tab this pick chose, or the empty one its page filled.
+        var picked: UUID?
+        // A command that opens the bar again (Add Split View) leaves the Library to the pick made there.
+        defer { if !commandBar.isOpen { closeLibrary(shownBefore: before, picked: picked) } }
         func open(_ url: String, address: Bool = false) {
             // yor://archive: a place of the app's, not a page.
             if address, let place = DesktopAddress.place(typed: url) { return perform(place) }
@@ -244,10 +254,13 @@ extension Shell {
             if mode == .newTab, destination != .selectedTab,
                let existing = store.reusableTab(for: url, in: destination.space(focused: focused), fresh: true) {
                 store.selectTab(existing, in: destination.space(focused: focused))
+                picked = existing
                 return
             }
             switch destination {
-            case .selectedTab: if let id = store.selectedTabID { load(url, in: id) }
+            case .selectedTab:
+                if fillsEmpty { picked = store.selectedTabID }
+                if let id = store.selectedTabID { load(url, in: id) }
             case .routed(let space):
                 store.focusSpace(space)
                 store.createTab(url: url, in: space, fresh: true)
@@ -265,6 +278,7 @@ extension Shell {
         switch s.kind {
         case .switchToTab(let id):
             store.recordQuerySelection(query: query, url: s.url ?? "")
+            picked = id
             showPicked(id)
         case .archived(let id):
             if store.selectedTab?.isEmptyTab == true, store.selectedTabID.flatMap(store.splitContaining) != nil {
@@ -282,12 +296,15 @@ extension Shell {
         case .history, .topDomain: open(s.url ?? "", address: true)
         case .command(let id): if !run(extensionCommand: id) { perform(id) }
         case .switchSpace(let id): store.focusSpace(id)
-        case .moveToSpace(let id): moveOpenTab(toSpace: id)
+        case .moveToSpace(let id): moveOpenTab(toSpace: id) { [weak self] in self?.closeLibrary(shownBefore: before) }
         case .revealFolder(let id):
+            // A folder of another space leaves the sidebar as it is, and the Library over it.
+            guard store.spaceID(ofItem: id) == store.focusedSpaceID else { return }
+            leaveLibrary()
             store.revealInSidebar(id)
             store.setExpanded(id, true)
             store.updateWindow(window) { $0.sidebarVisible = true }
-        case .moveToFolder(let id): moveOpenTab(toFolder: id)
+        case .moveToFolder(let id): moveOpenTab(toFolder: id) { [weak self] in self?.closeLibrary(shownBefore: before) }
         }
     }
 
@@ -326,6 +343,8 @@ extension Shell {
     /// MainWindowController.openInSplit: Alt+Return.
     private func openInSplit(_ s: Suggestion?, typed: String) -> Bool {
         if little != nil { return false }
+        let before = shownNow
+        defer { closeLibrary(shownBefore: before) }
         guard let current = store.selectedTabID, store.item(current)?.isEmptyTab == false else { return false }
         if case .switchToTab(let id)? = s?.kind {
             guard id != current, store.spaceID(ofItem: id) == store.spaceID(ofItem: current) else { return false }
@@ -346,7 +365,9 @@ extension Shell {
         guard let url = pageURL(s, typed: typed) else { return false }
         store.recordQuerySelection(query: commandBar.query, url: url)
         if let existing = store.reusableTab(for: url, in: store.focusedSpaceID, fresh: true) {
+            let before = shownNow
             store.selectTab(existing)
+            closeLibrary(shownBefore: before, picked: existing)
             // The bar's own pick, which it stays open over.
             underBar = nil
             return true

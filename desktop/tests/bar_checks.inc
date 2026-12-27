@@ -60,3 +60,33 @@ void PicksByRoute() {
   Turn(main);
   Expect(Send(R"({"do":"activateWindow"})") && Space() == home, "and the browser stays where it was");
 }
+
+// A pick that puts another tab or space in front closes the Library, which is over the tab list; any other leaves it.
+void PicksCloseLibrary() {
+  const std::string home = Space();
+  Expect(Send(R"({"do":"createSpace","title":"Shoal","emoji":"🐟"})") && Send("{\"do\":\"focusSpace\"" + Of(home) + "}"), "another space");
+  const std::string first = Tab("Lagoon"), second = Tab("Marsh");
+  Closed("Oyster");
+  const auto open = [] { return Has("\"library\":{"); };
+  const auto over = [&] { Expect(Archive() && open(), "the Library over the tabs"); orders.clear(); };
+  over();
+  Expect(PickRow("lagoon", "Lagoon") && Selected() == first && !open() && Ordered("\"do\":\"focusPage\""), "an open tab picked closes it");
+  over();
+  Expect(PickRow("oyster", "Oyster") && In("today", "Oyster") && !open(), "an archived one");
+  over();
+  Expect(Typed("https://lagoon.test/new") && Has("https://lagoon.test/new") && !open(), "a page typed");
+  const std::string typed = Selected();
+  over();
+  Expect(Perform("editURL") && Send(R"({"do":"barQuery","title":"https://lagoon.test/other","on":true})") && Send(R"({"do":"barReturn"})") && Selected() == typed && open(), "not an address changed in the tab in front");
+  Expect(PickRow("copy url as", "Copy URL as Markdown") && open(), "nor a command that shows no tab");
+  Expect(Typed("https://lagoon.test/behind", ",\"on\":true") && open() && Has("\"bar\":{"), "nor a page opened behind");
+  Expect(Send(R"({"do":"barClose"})"), "the bar goes");
+  over();
+  Expect(PickRow("marsh", "Marsh", ",\"title\":\"split\"") && Has("2 Tabs") && !open(), "a pick into a split");
+  Expect(Send("{\"do\":\"closeTab\"" + Of(first) + "}"), "one closed");
+  over();
+  Expect(PickRow("restore last", "Restore Last Closed Tab") && In("today", "Lagoon") && !open(), "a command that brings a tab back");
+  over();
+  Expect(PickRow("shoal", "Focus on") && Space() != home && !open(), "another space");
+  Expect(Send("{\"do\":\"focusSpace\"" + Of(home) + "}"), "home");
+}
