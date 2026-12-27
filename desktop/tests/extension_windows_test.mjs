@@ -28,10 +28,10 @@ test("extension_windows_test", async () => {
   await open("/two");
   const worker = await until("its worker runs", () => target((url) => url.endsWith(`${id}/worker.js`)));
 
-  // The tabs, as the person has them.
+  // The tabs, as the person has them: the newest first, as in the sidebar (#2862).
   await until("it sees the two tabs and no page of the browser's own", async () => {
     const got = await worker.eval(`chrome.tabs.query({}).then((all) => all.map((t) => [t.index, t.title]).join("|"))`);
-    if (got !== "0,Page one|1,Page two") throw new Error(got);
+    if (got !== "0,Page two|1,Page one") throw new Error(got);
     return true;
   });
   await until("a page in sight isn't discarded", async () => (await worker.eval(`chrome.tabs.query({ title: "Page two" }).then(([t]) => chrome.tabs.discard(t.id)).then(() => "gone", (e) => e.message)`)).includes("Cannot discard"));
