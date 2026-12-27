@@ -11,7 +11,7 @@
   import Favicon from "./Favicon.svelte";
   import dragNumbers from "./drag.json";
   import { changes, edge } from "./drop";
-  import { arrives, begin, departs, drag, ends, land, nowhere, overLists, overPlace } from "./drag.svelte";
+  import { arrives, begin, departs, drag, ends, land, nowhere, overLists, overPlace, tells } from "./drag.svelte";
   import DropGap from "./DropGap.svelte";
   import DropLine from "./DropLine.svelte";
   import Slides from "./Slides.svelte";
@@ -246,6 +246,7 @@
   }
   $effect(() => { if (!drag.id) untrack(edges); });
   $effect(() => () => clearTimeout(paging?.timer));
+  $effect(() => tells((c) => send(c)));
   $effect.pre(() => { if (!drag.id) overName = false; });
   /** [NewTabRowView] Ctrl alone over the New Tab row offers what is on the clipboard. The page may have the keys: the pointer says it too. */
   let overNewTab = false, offers = false;

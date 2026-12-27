@@ -370,6 +370,7 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
         case "unpinTab": { const r = take(command.id); if (r) space.today.unshift(r); break; }
         case "favoriteTab": { const r = take(command.id); if (r) space.favorites.push(r); break; }
         case "toggleFolder": { const r = all(space.pinned).find((f) => f.id === command.id); if (r) r.expanded = !r.expanded; break; }
+        case "spring": { const r = command.title === "open" && [space.pinned, space.today].flatMap(all).find((f) => f.id === command.id); if (r && r.folder) r.expanded = true; else if (r) space.selectedTab = r.id; break; }
         case "focusSpace": state.focusedSpace = command.id; break;
         case "picks": {
           const now = state.picks?.ids ?? [], rows = listed().map((r) => r.id);

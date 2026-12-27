@@ -716,6 +716,8 @@ export type Command =
   /** Its edge: "begin", "drag" `x` from there at `y` px/s, "end", or "reset" to its default. */
   | { do: "sidebarResize"; title: string; x?: number; y?: number }
   /** A key with the ring on a row, and what ends it. */
+  /** [SidebarSpring] A drag rested on the row `id`: `title` "open"; and its "end", let go in `id` or in none. */
+  | { do: "spring"; title: "open" | "end"; id?: string }
   | { do: "engine"; title: "add" | "edit" | "remove" | "clear" | "turnOff" | "cancel" | "site" | "siteReset"; id?: string; url?: string; name?: string; keyword?: string }
   | { do: "library"; title: LibraryAct; id?: string; url?: string; on?: boolean; n?: number }
   /** `title` done to the Boost `id`, or to the open editor. */

@@ -10,10 +10,11 @@ import { inSpace, row, theWindow } from "./window";
 
 describe("where it lands [DesktopDrag]", () => {
   it("is what CraCore says, over every row", () => {
-    const { carried, rows, shares, lands } = JSON.parse(readFileSync("test/drag-samples.json", "utf8")) as { carried: Carried[]; rows: Under[]; shares: number[]; lands: string[][] };
+    const { carried, rows, shares, lands, opens } = JSON.parse(readFileSync("test/drag-samples.json", "utf8")) as { carried: Carried[]; rows: Under[]; shares: number[]; lands: string[][]; opens: string[][] };
     for (const [i, c] of carried.entries()) for (const [j, r] of rows.entries()) {
       const got = shares.flatMap((share) => [false, true].map((late) => { const { place, holds } = landing(c, r, share, late, 4, late), letter = place?.[0] ?? "-"; return holds ? letter.toUpperCase() : letter; })).join("");
       expect(got, JSON.stringify([c, r])).toBe(lands[i]![j]);
+      expect(shares.map((share) => (landing(c, r, share).opens ? "x" : "-")).join(""), `a rest: ${JSON.stringify([c, r])}`).toBe(opens[i]![j]);
     }
   });
   it("scrolls near a list's ends, faster the nearer [DragAutoscroller]", () => {
@@ -118,6 +119,63 @@ describe("a row dragged", () => {
     const from = mac("Sidebar/SidebarListDrop").split("class CombineDropPreview")[1]!;
     expect(from).toContain("context.duration = 0.15");
     expect(css("TabRow.svelte", ".half, .landing")).toContain("transition: left 0.15s ease-out, opacity 0.15s ease-out");
+    vi.useRealTimers();
+  });
+  it("opens the closed folder it rests on, which blinks first, and tells where it was let go [SidebarSpring]", async () => {
+    vi.useFakeTimers();
+    const closed = (id: string, more = {}) => ({ ...row(id, id, { children: list("x") }), expanded: false, ...more }), sprung = () => w.sent.filter((c) => c.do === "spring");
+    const ms = (s: number) => { vi.advanceTimersByTime(s); flushSync(); };
+    const wait = numbers.spring.wait * 1000, blink = numbers.spring.blink * 1000;
+    expect(css("TabRow.svelte", ".blinks:not(.selected, .picked, .coloured)")).toBe(`animation: blink ${numbers.spring.blink}s step-end;`);
+    w.sent = [];
+    show([...list("a", "b"), closed("f"), closed("g")]);
+    lift("a");
+    over("f", 0.1); ms(wait + blink);
+    expect(sprung(), "over its top").toEqual([]);
+    over("f", 0.5); ms(wait - 1);
+    over("g", 0.5); over("f", 0.5); ms(wait - 1);
+    expect([sprung(), w.row("f").classList.contains("blinks")], "off and back on, it waits again").toEqual([[], false]);
+    ms(1);
+    expect([sprung(), w.row("f").classList.contains("blinks")]).toEqual([[], true]);
+    ms(blink);
+    expect([sprung(), w.row("f").classList.contains("blinks")]).toEqual([[{ do: "spring", id: "f", title: "open" }], false]);
+    over("f", 0.5); ms(5 * wait);
+    expect(sprung(), "once").toHaveLength(1);
+    // Let go in it: the end comes after the move.
+    w.fire(w.row("f"), "drop", {}, { dataTransfer: data() });
+    await Promise.resolve();
+    expect(w.sent.filter((c) => c.do === "moveItem" || c.do === "spring").slice(-2)).toEqual([expect.objectContaining({ do: "moveItem", id: "a", url: "f" }), { do: "spring", title: "end", id: "f" }]);
+    // One that opened nothing says nothing; let go nowhere, it names no place.
+    w.sent = [];
+    lift("a"); over("f", 0.5); w.fire(w.row("a"), "dragend", {}, { dataTransfer: data() });
+    await Promise.resolve();
+    expect(sprung()).toEqual([]);
+    lift("a"); over("f", 0.5); ms(wait + blink); w.fire(w.row("a"), "dragend", {}, { dataTransfer: data() });
+    await Promise.resolve();
+    expect(sprung()).toEqual([{ do: "spring", id: "f", title: "open" }, { do: "spring", title: "end" }]);
+    vi.useRealTimers();
+  });
+  it("opens nothing it may not, nor a folder that would draw the dragged row anew; a link opens tabs too [SidebarSpring]", () => {
+    vi.useFakeTimers();
+    const sprung = () => w.sent.filter((c) => c.do === "spring").map((c) => (c as { id?: string }).id), rest = (title: string) => { over(title, 0.5); vi.advanceTimersByTime(numbers.spring.wait * 2000); flushSync(); };
+    const link = { types: ["text/uri-list"], getData: () => "https://a.example/", dropEffect: "none", effectAllowed: "all" };
+    const f = { ...row("f", "f", { children: list("in") }), expanded: false }, holds = { ...f, id: "h", title: "h", children: list("k"), peeked: [{ row: row("k", "k"), list: "h", index: 0 }] };
+    w.retell((s) => inSpace(s, { today: [...list("p", "q", "a", "b"), f, holds] as typeof s.spaces[0]["today"], pinned: [], favorites: [], selectedTab: "b" }));
+    w.sent = [];
+    lift("a"); rest("b");
+    expect(sprung(), "a tab under a row makes a split").toEqual([]);
+    w.fire(w.row("a"), "dragend", {}, { dataTransfer: data() });
+    lift("k"); rest("h");
+    expect(sprung(), "it is in sight there").toEqual([]);
+    w.fire(w.row("k"), "dragend", {}, { dataTransfer: data() });
+    const linkOver = (title: string) => { const r = w.row(title); w.fire(r, "dragover", { clientX: 60, clientY: r.getBoundingClientRect().y + 20 }, { dataTransfer: link }); flushSync(); };
+    linkOver("a");
+    expect(w.row("a").classList.contains("rests"), "lit from the start").toBe(true);
+    vi.advanceTimersByTime(numbers.spring.wait * 2000); flushSync();
+    linkOver("b"); vi.advanceTimersByTime(numbers.spring.wait * 2000); flushSync();
+    expect(sprung(), "the open tab is open").toEqual(["a"]);
+    w.fire(document.querySelector(".spaces")!, "dragleave", {}, { dataTransfer: link });
+    expect(w.row("b").classList.contains("rests")).toBe(false);
     vi.useRealTimers();
   });
   it("offers no split to picks that hold a folder, nor to more than it takes (29)", () => {
@@ -404,6 +462,13 @@ describe("a row dragged", () => {
       w.fire(nav(), "drop", {}, { dataTransfer: data() });
       expect(w.last("moveItem")).toEqual({ do: "moveItem", id: "a", url: "f", n: 1 });
       expect(by(), "until the shell has moved it").toMatchObject({ a: "hidden", f1: "0 -41px" });
+      // A closed folder a rest opens under it: its card is where the gap has it, without a move of the pointer.
+      const state = (expanded: boolean) => ({ ...inSpace(w.now, { today: [...list("a", "b", "c"), { ...folder, id: "g", title: "g", expanded }], pinned: [], favorites: [] }), cards: true });
+      const tell = w.retell(() => state(false));
+      lift("a");
+      at(rowTop(3) + 20);
+      tell(state(true));
+      expect(document.querySelector<HTMLElement>(`${section}[data-box=g]`)!.style.top).toBe("-41px");
     } finally {
       window.getComputedStyle = styled;
       delete (HTMLElement.prototype as { offsetParent?: unknown }).offsetParent;

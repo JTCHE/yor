@@ -162,6 +162,23 @@ void Drops() {
   Expect(Act(IdOf("3 Tabs"), "separateAll"), "apart");
 }
 
+// A drag that rests on a closed folder opens it, and it closes again unless the drag was let go in it (SidebarSpring).
+void Springs() {
+  const std::string wasp = Tab("Wasp"), toad = Tab("Toad"), newt = Tab("Newt"), today = ListOf("today");
+  Expect(Send(R"({"do":"perform","title":"newFolder"})") && Do("renameItem", IdOf("New Folder"), Quoted("title", "Hollow")), "a folder");
+  const std::string hollow = IdOf("Hollow");
+  Expect(Do("moveItem", wasp, Quoted("url", hollow) + ",\"n\":0") && Do("selectTab", newt), "with a tab, another open");
+  const auto shows = [&] { return state.compare(state.rfind("\"expanded\":", state.find("\"id\":\"" + hollow)), 15, "\"expanded\":true") == 0; };
+  if (shows()) Do("toggleFolder", hollow);
+  Expect(!shows() && Do("spring", hollow, Quoted("title", "open")) && shows(), "a rest opens it");
+  Expect(!Do("spring", hollow, Quoted("title", "open")), "once");
+  Expect(Do("spring", "", Quoted("title", "end")) && !shows(), "let go elsewhere, it closes");
+  Expect(Do("spring", hollow, Quoted("title", "open")) && Do("moveItem", toad, Quoted("url", hollow) + ",\"n\":0") && Do("spring", hollow, Quoted("title", "end")) && shows(), "let go in it, it stays open");
+  Expect(Do("spring", toad, Quoted("title", "open")) && Selected() == toad, "a tab a link rests on opens");
+  Expect(!Do("spring", "", Quoted("title", "bounce")), "nothing else");
+  Expect(Act(hollow, "removeGroup"), "gone");
+}
+
 // A pinned tab away from its page: its icon takes it back, or leaves that page in Today with Ctrl.
 void PinnedElsewhere() {
   const std::string yak = Tab("Yak");
@@ -449,6 +466,7 @@ void Sidebar() {
   NewSpacePage();
   RowMenus();
   Drops();
+  Springs();
   PinnedElsewhere();
   Folded();
   Favourites();

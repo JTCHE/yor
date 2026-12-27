@@ -3,14 +3,14 @@ import numbers from "./drag.json";
 import type { Row, Space } from "./host";
 
 export type Place = "before" | "after" | "into" | "top" | "split";
-/** The row under the pointer. `first`: the dragged one is the first in it. */
-export interface Under { kind: "tab" | "split" | "folder"; index: number; open: boolean; panes: number; live: boolean; tidy: boolean; own: boolean; first: boolean }
+/** The row under the pointer. `first`: the dragged one is the first in it. `shown`: its page is the one in the window. */
+export interface Under { kind: "tab" | "split" | "folder"; index: number; open: boolean; panes: number; live: boolean; tidy: boolean; own: boolean; first: boolean; shown: boolean }
 /** What the pointer carries. `at`: its place in the list of the row under it. */
 export interface Carried { what: "tabs" | "rows" | "link"; count: number; at?: number; folder: boolean; tidy: boolean }
 
-/** `share`: how far down the row the pointer is, 0 to 1. `rested`: long enough on its middle. `holds`: there a rest makes a split. */
-export function landing(c: Carried, row: Under, share: number, rested = false, limit = 4, cards = false): { place?: Place; holds: boolean } {
-  if (row.own) return { holds: false };
+/** `share`: how far down the row the pointer is, 0 to 1. `rested`: long enough on its middle. `holds`: there a rest makes a split. `opens`: there a rest opens the row [SidebarSpring]. */
+export function landing(c: Carried, row: Under, share: number, rested = false, limit = 4, cards = false): { place?: Place; holds: boolean; opens: boolean } {
+  if (row.own) return { holds: false, opens: false };
   const middle = share >= 0.25 && share < 0.75, half = share < 0.5 ? "before" : "after", splits = middle && c.what === "tabs";
   let place: Place | undefined = middle && c.what === "link" ? undefined : half, holds = false;
   if (row.kind === "folder") place = middle ? "into" : share < 0.25 ? "before" : row.open ? "top" : "after";
@@ -23,7 +23,7 @@ export function landing(c: Carried, row: Under, share: number, rested = false, l
   const goesIn = place === "into" || place === "top";
   if (row.live && (goesIn || row.kind !== "folder" && c.at === undefined)) place = undefined;
   if (cards && goesIn && row.kind === "folder" && (c.tidy || row.tidy && c.folder)) place = undefined;
-  return { place, holds };
+  return { place, holds, opens: middle && (row.kind === "folder" ? !row.open && (place === "into" || c.what === "link") : !row.shown && c.what === "link") };
 }
 
 /** [DragAutoscroller] Points a second, near the ends of a list. */

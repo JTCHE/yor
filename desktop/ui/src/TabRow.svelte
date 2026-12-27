@@ -30,6 +30,8 @@
   const into = $derived(drag.over?.row === row.id && drag.over.at === "into" && !(row.folder && hand.cards && drag.id));
 
   const picked = $derived(hand.picks.includes(row.id));
+  /** [DropDecor.springLit] A drag rests on it, and no other mark says so. */
+  const rests = $derived({ rests: drag.rests === row.id && !drag.over, blinks: drag.blinks === row.id });
   /** [updateRowDecor] On its way, while the pointer is over a list. */
   const dragged = $derived(drag.lifted && drag.id === row.id);
   const dim = $derived(drag.lifted && drag.listed && drag.rows.some((r) => r.id === row.id));
@@ -74,13 +76,13 @@
     send(pinned && !keeps ? { do: "act", id: row.id, title: "archive" } : { do: "closeTab", id: row.id });
   }
 
-  const over = (event: DragEvent) => overRow(event, row, list, index, live);
-  const listed = listing(() => ({ row, list, index, live }));
+  const over = (event: DragEvent) => overRow(event, row, list, index, live, open);
+  const listed = listing(() => ({ row, list, index, live, shown: open }));
   const start = (event: DragEvent) => begin(event, row, list, index, find);
 </script>
 
 {#snippet folder()}
-  <div out:leaves|global={{ id: row.id }} data-row={row.id} {@attach listed} data-list={list} data-depth={depth} data-flat={row.kind === "tabs" && !hand.cards || undefined} class={["row", "folder", { into, faded: row.faded, dim, dragged, ringed: ring === row.id, picked, cards: hand.cards, coloured: hand.cards && !row.expanded && row.tint && row.tint.id !== "neutral" }]} style:--box={row.tint?.box} style:margin-left={lead} role="presentation" draggable="true" ondragstart={start} ondragend={(e) => dragEnds(e, row, send)}
+  <div out:leaves|global={{ id: row.id }} data-row={row.id} {@attach listed} data-list={list} data-depth={depth} data-flat={row.kind === "tabs" && !hand.cards || undefined} class={["row", "folder", { into, faded: row.faded, dim, dragged, ringed: ring === row.id, picked, cards: hand.cards, coloured: hand.cards && !row.expanded && row.tint && row.tint.id !== "neutral" }, rests]} style:--box={row.tint?.box} style:margin-left={lead} role="presentation" draggable="true" ondragstart={start} ondragend={(e) => dragEnds(e, row, send)}
     ondragover={over} oncontextmenu={(e) => menu(e, row, pinned)}>
     <button class="open" style:color={row.tint?.title} aria-expanded={row.expanded === true} onclick={(e) => clickFolder(e, row, send)}
       {@attach tip(() => ({ text: "", folder: !row.expanded && renaming !== row.id && row.count ? row.id : undefined }))}>
@@ -121,14 +123,14 @@
     <span class="half"><Favicon url={row.url} {row} /><span class="title">{row.title}</span></span><i class="landing"></i>
   </div>
 {:else if row.split}
-  <div out:leaves|global={{ id: row.id }} data-row={row.id} {@attach listed} data-list={list} data-depth={depth} class={["row", "split", look, { dim, dragged, into, ringed: ring === row.id }]} style:margin-left={lead} role="presentation" draggable="true" ondragstart={start}
+  <div out:leaves|global={{ id: row.id }} data-row={row.id} {@attach listed} data-list={list} data-depth={depth} class={["row", "split", look, { dim, dragged, into, ringed: ring === row.id }, rests]} style:margin-left={lead} role="presentation" draggable="true" ondragstart={start}
     ondragend={(e) => dragEnds(e, row, send)} ondragover={over} oncontextmenu={(e) => menu(e, row, pinned)}>
     {#if look.selected}<i class="lit"></i>{/if}
     <SplitRow {row} {selected} {pinned} {renaming} {send} />
     {#if into}<span class="drop"><b><SpaceIcon icon={{ emoji: "", symbol: "rectangle.split.3x1" }} size={10} />{t("Add to Split")}</b></span>{/if}
   </div>
 {:else}
-  <div out:leaves|global={{ id: row.id }} data-row={row.id} {@attach listed} data-list={list} data-depth={depth} class={["row", look, { dim, dragged, ringed: ring === row.id, faded: row.faded, shared: row.shared, away, over: over36, trails, peeks }, atWork.faces.has(row.id) && atWork.mark && `agent-${atWork.mark}`]} style:--tint={row.folder ? undefined : row.tint?.box} style:margin-left={lead} role="presentation" onpointermove={points} onpointerleave={() => (onIcon = false)} draggable="true" ondragstart={start}
+  <div out:leaves|global={{ id: row.id }} data-row={row.id} {@attach listed} data-list={list} data-depth={depth} class={["row", look, { dim, dragged, ringed: ring === row.id, faded: row.faded, shared: row.shared, away, over: over36, trails, peeks }, rests, atWork.faces.has(row.id) && atWork.mark && `agent-${atWork.mark}`]} style:--tint={row.folder ? undefined : row.tint?.box} style:margin-left={lead} role="presentation" onpointermove={points} onpointerleave={() => (onIcon = false)} draggable="true" ondragstart={start}
     ondragend={(e) => dragEnds(e, row, send)} ondragover={over} oncontextmenu={(e) => menu(e, row, pinned)} {@attach tip(() => (row.previews && row.id !== selected && renaming !== row.id ? { text: "", site: row.id } : { text: renaming === row.id ? "" : row.title, at: "pointer", tab: row, pinned }))}>
     {#if look.selected}<i class="lit"></i>{/if}
     {#if away}<i class="region"></i>{/if}
@@ -244,7 +246,10 @@
   .dragged.folder:hover > .open:not(:last-child) { padding-right: 19px; }
   .dragged:not(.selected):hover > .close, .dragged:hover .region, .dragged:hover .tabs { display: none; }
   .dragged:hover > .dot, .dragged:hover > .agent { display: grid; }
-  .into:not(.selected, .picked, .coloured) { background-color: var(--selected); }
+  .into:not(.selected, .picked, .coloured), .rests:not(.selected, .picked, .coloured) { background-color: var(--selected); }
+  /* [SidebarSpring.blink] Off, on, off, on, and it opens. */
+  .blinks:not(.selected, .picked, .coloured) { animation: blink 0.24s step-end; }
+  @keyframes blink { 0%, 50% { background-color: transparent; } 25%, 75% { background-color: var(--selected); } }
   .combine, .combine:hover { background-color: transparent; transition: none; }
   .half, .landing { position: absolute; top: 0; bottom: 0; left: 0; width: calc(50% - 2px); border-radius: var(--tabFillCorner); transition: left 0.15s ease-out, opacity 0.15s ease-out; }
   .half { display: flex; align-items: center; gap: 9px; padding: 0 4px 0 10px; }

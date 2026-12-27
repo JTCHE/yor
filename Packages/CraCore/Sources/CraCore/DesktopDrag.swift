@@ -24,9 +24,11 @@ public enum DesktopDrag {
         public var own = false
         /// A folder whose first row is the dragged one.
         public var first = false
+        /// A tab or a split whose page is the one in the window.
+        public var shown = false
 
-        public init(_ kind: Kind, index: Int = 3, open: Bool = false, panes: Int = 1, live: Bool = false, tidy: Bool = false, own: Bool = false, first: Bool = false) {
-            (self.kind, self.index, self.open, self.panes, self.live, self.tidy, self.own, self.first) = (kind, index, open, panes, live, tidy, own, first)
+        public init(_ kind: Kind, index: Int = 3, open: Bool = false, panes: Int = 1, live: Bool = false, tidy: Bool = false, own: Bool = false, first: Bool = false, shown: Bool = false) {
+            (self.kind, self.index, self.open, self.panes, self.live, self.tidy, self.own, self.first, self.shown) = (kind, index, open, panes, live, tidy, own, first, shown)
         }
     }
 
@@ -62,6 +64,8 @@ public enum DesktopDrag {
         public var place: Place?
         /// The pointer is on a tab's middle, where a rest makes a split (SidebarSplitHold).
         public var holds = false
+        /// A rest here opens the row (SidebarSpring).
+        public var opens = false
     }
 
     /// `share`: how far down the row the pointer is. `rested`: it has been on its middle for SidebarSplitHold's wait.
@@ -83,8 +87,14 @@ public enum DesktopDrag {
         let goesIn = out.place == .into || out.place == .top
         if row.live, goesIn || row.kind != .folder && carried.at == nil { out.place = nil }
         if cards, goesIn, row.kind == .folder, carried.tidy || row.tidy && carried.folder { out.place = nil }
+        let rests: SidebarSpring.Row = row.kind == .folder ? .folder(open: row.open, takes: out.place == .into) : .page(shown: row.shown)
+        out.opens = SidebarSpring.opens(rests, fraction: share, sidebarItem: carried.what != .link)
         return out
     }
+
+    /// How long a drag rests on a row before the row blinks and opens. The Mac asks its spring loading, which waits this long
+    /// unless it is set otherwise; Windows and Linux have no such setting.
+    public static let springWait = 0.5
 
     // MARK: What the interface is told
 
@@ -92,6 +102,7 @@ public enum DesktopDrag {
     static var numbers: [String: Any] {
         [
             "hold": SidebarSplitHold.delay,
+            "spring": ["wait": springWait, "blink": SidebarSpring.blink],
             "edge": ["inner": Double(SidebarEdgeDrag.inner), "outer": Double(SidebarEdgeDrag.outer), "delay": SidebarEdgeDrag.delay],
             "float": ["lift": Double(SidebarDragGap.lift), "opacity": Double(SidebarDragGap.opacity), "less": Double(40 - SidebarDragGap.floatingHeight(row: 40))],
             "stack": ["fold": SidebarDragGap.foldAfter, "step": Double(SidebarDragGap.stackStep), "badge": Double(SidebarDragGap.badgeHeight), "out": Double(SidebarDragGap.badgeOut)],
@@ -102,10 +113,12 @@ public enum DesktopDrag {
     }
 
     /// Every one of `carried` over every one of `rows`, at each of `shares` down it, at once and rested on cards: a letter for
-    /// where it lands (before, after, into, top, split; "-": nowhere), a capital where a rest makes a split.
+    /// where it lands (before, after, into, top, split; "-": nowhere), a capital where a rest makes a split. `opens`: whether a
+    /// rest opens the row, "x", at each of `shares`.
     static var samples: [String: Any] {
         let rows = [Row(.tab), .init(.tab, live: true), .init(.tab, own: true), .init(.split, panes: 2), .init(.split, panes: 4), .init(.folder), .init(.folder, open: true),
-                    .init(.folder, open: true, live: true), .init(.folder, open: true, tidy: true), .init(.folder, open: true, first: true)]
+                    .init(.folder, open: true, live: true), .init(.folder, open: true, tidy: true), .init(.folder, open: true, first: true),
+                    .init(.folder, live: true), .init(.tab, shown: true), .init(.split, panes: 2, shown: true)]
         let carried = [Carried(.tabs), .init(.tabs, at: 2), .init(.tabs, at: 3), .init(.tabs, at: 4), .init(.tabs, count: 3), .init(.tabs, count: 5, at: 3), .init(.rows, folder: true),
                        .init(.rows, folder: true, tidy: true), .init(.rows, count: 2), .init(.link)]
         let shares = [0.1, 0.25, 0.4, 0.6, 0.75, 0.9]
@@ -115,7 +128,8 @@ public enum DesktopDrag {
                 return landing.holds ? letter.uppercased() : letter
             } }.joined()
         } }
-        return ["carried": carried.map(told), "rows": rows.map(told), "shares": shares, "lands": lands]
+        let opens = carried.map { c in rows.map { r in shares.map { landing(c, over: r, share: $0).opens ? "x" : "-" }.joined() } }
+        return ["carried": carried.map(told), "rows": rows.map(told), "shares": shares, "lands": lands, "opens": opens]
     }
 
     /// "Open folders on cards" (SidebarDragGap): for a list, the rows as drawn (-1: the gap) for each of what may be dragged and each

@@ -144,7 +144,7 @@ Sans objet hors du Mac : l'iPhone, Mission Control, Liquid Glass, les espaces du
 | Sur Mac | État | Ce qui manque | C++ | Taille | Lot | Où |
 |---|---|---|---|---|---|---|
 | Favoris, onglets épinglés, onglets du jour, dossiers | fait |  |  |  |  | `Sidebar.svelte`, `browser_test` |
-| Glisser pour ranger, ranger dans un dossier, faire un split | fait | Le trait d'Arc, ou l'espace de Dia avec « Ouvrir les dossiers sur des cartes » |  |  |  | `drag.svelte.ts`, `DropLine.svelte`, `gap.ts`, `DropGap.svelte` |
+| Glisser pour ranger, ranger dans un dossier, faire un split | fait | Le trait d'Arc, ou l'espace de Dia avec « Ouvrir les dossiers sur des cartes ». Un glisser qui repose une demi-seconde sur un dossier fermé l'ouvre, un lien aussi un onglet (#2320) ; le dossier se referme si rien n'y est lâché |  |  |  | `drag.svelte.ts`, `DropLine.svelte`, `gap.ts`, `DropGap.svelte`, `Shell+Spring.swift` |
 | Déposer pour épingler, ajouter aux favoris, tenir au bord pour changer d'espace, Échap | fait |  |  |  |  | `Sidebar.svelte`, `drag.svelte.ts` |
 | Choisir plusieurs onglets (⌘-clic, ⇧-clic) | fait |  |  |  |  | `Shell+Picks.swift`, `sidebar_test` |
 | Balayer à deux doigts pour changer d'espace | fait |  |  |  |  | `swipe.ts`, `pager.svelte.ts`, `wheels.cc` |
@@ -153,7 +153,7 @@ Sans objet hors du Mac : l'iPhone, Mission Control, Liquid Glass, les espaces du
 | Déposer un lien, un texte ou un fichier dans la barre | fait |  |  |  |  | `drop.ts`, `Shell+Rows.swift` |
 | Sortir un onglet dans sa propre fenêtre en le glissant | fait |  |  |  |  | `Shell+TearOff.swift` |
 | Glisser un onglet vers une autre fenêtre | fait |  |  |  |  | `drop.ts`, `TabRow.svelte` |
-| ⌥-clic : ouvrir à côté ; ⌥-glisser : copier | fait | Ctrl copie aussi |  |  |  | `TabRow.svelte` |
+| ⌥-clic : ouvrir à côté, un favori aussi ; ⌥-glisser : copier | fait | Ctrl copie aussi |  |  |  | `TabRow.svelte` |
 | Clic du milieu sur un onglet : le fermer | fait | Pas sur un favori |  |  |  | `TabRow.svelte` |
 | Favori : clic du milieu, double-clic, ⌘-clic | fait |  |  |  |  | `hand.svelte.ts`, `Shell+Rows.swift` |
 | Double-clic sur le vide : nouvel onglet ; sur un nom : renommer | fait |  |  |  |  | `hand.svelte.ts` |

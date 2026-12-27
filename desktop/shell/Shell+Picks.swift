@@ -19,6 +19,8 @@ struct SidebarHand {
     var space: UUID?
     /// New Space… from a row's menu: the rows that go into the space once it is made.
     var forNewSpace: [UUID] = []
+    /// What a drag that rests in the sidebar opened (Shell+Spring.swift).
+    var spring = SidebarSpring()
 }
 
 extension Shell {
