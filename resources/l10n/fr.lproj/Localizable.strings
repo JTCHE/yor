@@ -403,7 +403,7 @@
 "Window buttons" = "Boutons de la fenêtre";
 "Where close, minimize and maximize are. Hidden ones slide in when the pointer rests at the top. A toolbar that is shown keeps them." = "L’emplacement de fermer, réduire et agrandir. Cachés, ils apparaissent quand le pointeur reste en haut. Une barre d’outils affichée les garde.";
 "At the top right" = "En haut à droite";
-"Hidden until you need them" = "Cachés tant que vous n’en avez pas besoin";
+"Hide the title bar" = "Masquer la barre de titre";
 "In the sidebar" = "Dans la barre latérale";
 "Hide the toolbar until you need it" = "Masquer la barre d’outils jusqu’à ce qu’elle serve";
 "The toolbar slides in when the pointer reaches the top." = "La barre d’outils apparaît quand le pointeur atteint le haut.";

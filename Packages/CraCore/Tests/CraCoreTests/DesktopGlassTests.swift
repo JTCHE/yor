@@ -89,11 +89,13 @@ import Testing
         }
     }
 
-    /// PageTint.glassFade: the page's colour as its bar has it, then the glass.
-    @Test func aPagesColourFadesIntoTheGlass() throws {
-        let glass = try #require(DesktopPalette(theme: .firstSpace, pageColor: "#0D1117", systemDark: true, translucent: true).glass)
-        #expect(glass.blurred.hasPrefix("linear-gradient(180deg, rgb(13 17 23) 52px, rgb(13 17 23 / "))
-        #expect(glass.blurred.contains(") 372px)"))
+    /// A near-black theme lets a third of the desktop through, from the window's very top, with a page's colour too.
+    @Test func aNearBlackThemeIsSeeThroughToTheTop() throws {
+        for page in [nil, "#0D1117"] {
+            let glass = try #require(DesktopPalette(theme: theme(["#181818", "#262626"], 0.9, "dark"), pageColor: page, systemDark: true, translucent: true).glass)
+            for (light, black) in zip(try drawn(glass.blurred, over: 1), try drawn(glass.blurred, over: 0)) { #expect((light[0] - black[0]) / 255 > 0.3) }
+            #expect(try drawn(glass.resting, over: 1) == drawn(glass.resting, over: 0))
+        }
     }
 
     /// The space's Light or Dark picks the text under the glass, not its colours (#1144).

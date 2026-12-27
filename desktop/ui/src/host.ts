@@ -383,7 +383,7 @@ export interface ShellState {
   caption?: boolean;
   /** The bar that floats over its page: whether it is out, its slide in and out in ms, and whether it is the title bar. */
   floatBar?: { out: boolean; ms: number[]; title?: boolean };
-  /** Settings ▸ "Window buttons" ▸ "Hidden until you need them": the page has the room of the strip with the window's buttons. */
+  /** Settings ▸ "Window buttons" ▸ "Hide the title bar": the page has the room of the strip with the window's buttons. */
   hidesTitle?: boolean;
   /** Settings ▸ "Window buttons" ▸ In the sidebar: they are at its top, out or not, and no strip is above the page. */
   sideButtons?: boolean;

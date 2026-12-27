@@ -442,7 +442,7 @@ void Look() {
   Expect(Send("{\"do\":\"siteControls\",\"on\":false}") && pointer(600, 301), "until it closes");
   Until([] { return Has("\"out\":false"); }, "then it goes");
   Expect(set("revealToolbarAtOnce", "off") && set("autoHideToolbar", "off") && !Has("\"floatBar\":") && !Has("\"floats\":true") && set("addressBarPlacement", "sidebar"), "in its place again");
-  // "Window buttons" ▸ Hidden until you need them: a pointer that rests at the top brings it out, and one that passes doesn't.
+  // "Window buttons" ▸ Hide the title bar: a pointer that rests at the top brings it out, and one that passes doesn't.
   Expect(set("windowButtons", "hidden") && Has("\"hidesTitle\":true") && Has("\"floatBar\":{\"ms\":[160,120],\"out\":false,\"title\":true}") && Has("\"tracks\":true"), "the title bar hides");
   Expect(Send("{\"do\":\"barArea\",\"x\":328,\"y\":10,\"width\":862,\"height\":780,\"n\":32}") && pointer(600, 12) && pointer(600, 300) && Has("\"out\":false"), "a quick pass at the top leaves it away");
   // The window tells where the pointer is again and again (CraView::TellPointer), still or not.

@@ -33,7 +33,7 @@ public enum WindowButtonsPlace: String, Codable, Sendable, CaseIterable {
     public var title: String {
         switch self {
         case .top: L10n.tr("At the top right")
-        case .hidden: L10n.tr("Hidden until you need them")
+        case .hidden: L10n.tr("Hide the title bar")
         case .sidebar: L10n.tr("In the sidebar")
         }
     }

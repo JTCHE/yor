@@ -280,13 +280,16 @@ private struct Ground {
     func glass(_ theme: SpaceTheme, dark: Bool, lightMaterial: Bool, systemDark: Bool, translucent: Bool, fades: Bool) -> DesktopGlass? {
         guard translucent || theme.vibrant || theme.solid else { return nil }
         let layer = { (active: Bool) in
-            translucent ? SidebarGlass.backdrop(dark: dark, active: active, fullscreen: false, reduceTransparency: false, tintAvailable: false)
+            translucent && dark && active ? DesktopGlass.clearDark
+                : translucent ? SidebarGlass.backdrop(dark: dark, active: active, fullscreen: false, reduceTransparency: false, tintAvailable: false)
                 : DesktopGlass.backdrop(theme, dark: dark, lightMaterial: lightMaterial, macOSDark: systemDark, active: active)
         }
-        let tint = translucent && fades ? faded : css(thin)
-        let over = { (active: Bool, limit: Double) in "\(tint), \(DesktopGlass.css(layer(active), limit: limit))" }
+        let share = translucent && dark ? DesktopGlass.clearDarkTint : 1
+        let clear = css(thin.map { .init(r: $0.r, g: $0.g, b: $0.b, a: $0.a * share) })
+        let resting = translucent && fades ? faded : css(thin)
+        let over = { (active: Bool, limit: Double) in "\(active ? clear : resting), \(DesktopGlass.css(layer(active), limit: limit))" }
         // What the colours let through already counts.
-        let bare = max(0.01, 1 - (thin.map(\.a).min() ?? 1))
+        let bare = max(0.01, 1 - (thin.map(\.a).min() ?? 1) * share)
         return DesktopGlass(blurred: over(true, 1), sharp: translucent ? over(true, min(1, DesktopGlass.sharpShare / bare)) : nil, resting: over(false, 1))
     }
 
