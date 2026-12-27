@@ -166,5 +166,37 @@ await test("drags_test", async () => {
     await until("and are as they were", () => ui.eval(`!document.querySelector("nav.gaps") && !document.querySelector("nav [data-row][style*=hidden]")`));
     await sleep(300); picture("gap-done");
   });
+
+  // [SidebarSpring] A rest on a closed folder opens it; let go elsewhere it closes again, let go in it it stays open.
+  await send({ do: "setSetting", title: "folderCards", url: "off" });
+  await send({ do: "perform", title: "newFolder" });
+  await until("a folder", () => ui.eval(`!!document.querySelector("section:not([inert]) .folder")`));
+  await ui.key("Escape", 27);
+  const folder = await ui.eval(`document.querySelector("section:not([inert]) .folder").dataset.row`), id = (title) => ui.eval(`rowOf("${title}").dataset.row`);
+  const opened = () => ui.eval(`document.querySelector("section:not([inert]) .folder .open").ariaExpanded === "true"`), middle = () => ui.eval(`on(document.querySelector("section:not([inert]) .folder"), 0.4, 0.5)`);
+  const [inFolder, taken] = (await titles(ui)).filter((t) => ["One", "Two", "Three"].includes(t));
+  await send({ do: "moveItem", id: await id(inFolder), url: folder, n: 0 });
+  await sleep(500);
+  if (await opened()) await send({ do: "toggleFolder", id: folder });
+  await until("closed", async () => !(await opened()));
+  await sleep(500);
+  await film("spring", box, async () => {
+    await lift(taken);
+    await glide(await middle(), 40);
+    await until("it blinks", () => ui.eval(`!!document.querySelector(".folder.blinks")`));
+    await until("and opens under the drag", opened);
+    await sleep(300); picture("spring");
+    await glide(await ui.eval(`(() => { const r = document.querySelector("section:not([inert]) nav").getBoundingClientRect(); return Math.round(screenX + 90) + " " + Math.round(screenY + r.bottom - 60); })()`), 30);
+    await drop();
+    await until("let go elsewhere, it closes again", async () => !(await opened()));
+    await sleep(400);
+    await lift(taken);
+    await glide(await middle(), 40);
+    await until("it opens again", opened);
+    await drop();
+    await sleep(500);
+    if (!(await opened()) || !(await ui.eval(`!!rowOf("${taken}").closest("[data-in='${folder}']")`))) throw new Error("let go in it, it closed or lost the tab");
+    console.log("ok: let go in it, it stays open with the tab");
+  });
   await quit();
 });

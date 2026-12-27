@@ -1,6 +1,9 @@
 // What plays in other tabs in the real browser: a card at the bottom of the sidebar, whose buttons are the page's own media
 // session's, its volume, Pause All Media, and a call's microphone with the red dot on its row.
-import { go, page, pages, picture, quit, real, shown, sleep, start, test, until } from "./browser.mjs";
+import { writeFileSync } from "node:fs";
+import { go, out, page, pages, picture, quit, real, settled, shown, sleep, start, test, until } from "./browser.mjs";
+
+writeFileSync(`${out}/data/settings.json`, JSON.stringify({ ...settled, nowPlayingArtworkGradient: true }));
 
 /** Ten seconds of a tone: Chromium has no session with controls for a sound under five. */
 function tone() {
@@ -17,7 +20,7 @@ Object.assign(pages, {
     navigator.mediaSession.setActionHandler("nexttrack", () => { document.title = "Next " + ++went; });</script>`,
   "/aria": `<title>Tab</title><h1>Aria</h1><audio src=/tone.wav loop autoplay></audio><script>
     navigator.mediaSession.metadata = new MediaMetadata({ title: "Aria", artist: "Someone", artwork: [{ src: "/cover.svg", sizes: "128x128", type: "image/svg+xml" }] });</script>`,
-  "/cover.svg": { type: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128"><rect width="128" height="128" fill="#c03"/></svg>` },
+  "/cover.svg": { type: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128"><rect width="128" height="128" fill="#c03"/><rect x="64" width="64" height="128" fill="#07c"/></svg>` },
   "/call": `<title>Call</title><h1>Call</h1><script>
     let on = true; navigator.mediaDevices.getUserMedia({ audio: true, video: true }).then((s) => { window.stream = s; document.title = "On a call"; });
     navigator.mediaSession.setMicrophoneActive(true);
@@ -92,12 +95,22 @@ test("player_test", async () => {
   await until("it plays", async () => (await aria.eval("document.querySelector('audio').currentTime")) > 0.3);
   await row("Notes");
   await until("Arc's card first", async () => (await cards()).length === 1 && !(await ui.eval(`!!document.querySelector(".island")`)));
+  // "Artwork gradient" is on: open, the card takes its cover's colours.
+  const wash = `(({ backgroundImage, opacity }) => backgroundImage.startsWith('url("data:image/png') && Number(opacity) > 0.2)(getComputedStyle(document.querySelector(".player.open article > i")))`;
+  const point = async (over) => ui.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...(over ? await ui.eval(`(({ x, y }) => ({ x: x + 40, y: y + 12 }))(document.querySelector(".player article").getBoundingClientRect())`) : { x: 700, y: 300 }) });
+  await point(true);
+  await until("open, it is in its cover's colours", () => ui.eval(`!!document.querySelector(".player.open article > i") && ${wash}`));
+  await sleep(300);
+  picture("colours");
+  await point(false);
+  await until("closed again", () => ui.eval(`!document.querySelector(".player.open")`));
   await setting("Player with artwork", "nowPlayingStyle");
   await until("the slim player has its words", () => ui.eval(`document.querySelector(".island .line")?.textContent === "Aria  Someone"`));
   await until("and its artwork", () => ui.eval(`!!document.querySelector(".island .rest .art")?.naturalWidth`));
   picture("island");
   await ui.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...(await ui.eval(`(({ x, y }) => ({ x: x + 40, y: y + 12 }))(document.querySelector(".player article").getBoundingClientRect())`)) });
   await until("open, it has the time", () => ui.eval(`/^0:\\d\\d-0:\\d\\d$/.test(document.querySelector(".player.open .times")?.textContent ?? "")`));
+  await until("and its colours", () => ui.eval(`!!document.querySelector(".player.open article > i") && ${wash}`));
   await sleep(300);
   picture("island open");
   await aria.eval("document.querySelector('audio').currentTime = 5");

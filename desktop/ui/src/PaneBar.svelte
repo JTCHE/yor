@@ -10,7 +10,7 @@
   import type { MenuItem } from "./menus";
   import { appMenu, barMenu, extensionMenu, paneMenu, reloadMenu } from "./menus";
   import { swap } from "./motion";
-  import { pressPin } from "./pins";
+  import { pinDrag, pressPin } from "./pins";
   import { copies, histories } from "./pages.svelte";
   import Popups from "./Popups.svelte";
   import { layBar } from "./toolbar";
@@ -82,6 +82,8 @@
     if (copy) send(copy);
     return !!copy;
   }
+  /** A pinned extension takes another's place. */
+  const moved = pinDrag((c) => send(c));
   function press(i: BarItem, event: MouseEvent) {
     const at = (event.currentTarget as HTMLElement).getBoundingClientRect();
     if (i.kind === "options") open(paneMenu(pane), at.x, at.bottom + 4);
@@ -118,10 +120,10 @@
   {#if room}<div class="room" data-drag style:width="{room}px" style:right="{past}px">
     <button data-control aria-label={t("Cra menu")} title={t("Cra menu")} onclick={(e) => { const b = e.currentTarget.getBoundingClientRect(); open(appMenu(shell!), b.right, b.bottom + 4, true); }}><Icon name="more" size={15} line={1.3} /></button>
   </div>{/if}
-  <div class="group right" style:right={room ? `${room + past}px` : undefined}>
+  <div class="group right" data-pins style:right={room ? `${room + past}px` : undefined}>
     <Popups id={pane.id} {open} />
     {#each right as item (item.kind + (item.id ?? ""))}
-      <button class={[item.kind]} data-control data-bar-sites={(item.kind === "sites" && pane.focused) || undefined} data-translate={item.kind === "translate" ? pane.id : undefined} aria-label={name(item)} title={says(item)} onclick={(e) => press(item, e)} oncontextmenu={(e) => its(item, e)}>
+      <button class={[item.kind]} data-control data-pin={item.kind === "extension" ? item.id : undefined} {@attach item.kind === "extension" ? moved : undefined} data-bar-sites={(item.kind === "sites" && pane.focused) || undefined} data-translate={item.kind === "translate" ? pane.id : undefined} aria-label={name(item)} title={says(item)} onclick={(e) => press(item, e)} oncontextmenu={(e) => its(item, e)}>
         {#if item.kind === "extension" && icons[item.id!]?.icon}<ExtensionIcon id={item.id!} icon={icons[item.id!]!.icon!} />
         {:else if drawn[item.kind]}<BarGlyph name={drawn[item.kind]!} />
         {:else}<Icon name={glyphs[item.kind]!} size={item.kind === "translate" ? 18 : 17} line={1.3} filled={item.on} />{/if}

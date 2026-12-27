@@ -110,10 +110,18 @@ extension Shell {
         order("focusInterface")
     }
 
-    func leaveLibrary() {
+    /// `focusingPage`: false under a bar still open, which gives the page the keys as it closes.
+    func leaveLibrary(focusingPage: Bool = true) {
         guard library.page != nil else { return }
         library.leave()
-        order("focusPage")
+        if focusingPage { order("focusPage") }
+    }
+
+    /// A pick in the bar with another tab or space on screen after it closes the Library, which is over the tab list
+    /// (LibraryCommandBarPick; MainWindowController.closeLibrary(shownBefore:picked:)).
+    func closeLibrary(shownBefore before: CommandBarClosing.Shown, picked: UUID? = nil) {
+        guard LibraryCommandBarPick.closesLibrary(shownBefore: before, now: shownNow, picked: picked) else { return }
+        leaveLibrary(focusingPage: !commandBar.isOpen)
     }
 
     func run(library command: ShellCommand) -> Bool {
@@ -165,19 +173,10 @@ extension Shell {
 
     /// MainWindowController.sidebarActions.restoreArchived: to the place Air Traffic Control names, else where it was closed.
     private func restore(archived id: UUID) -> Bool {
-        guard let archived = store.archive.first(where: { $0.id == id }), !store.isLocked(archived: archived) else { return false }
-        var routed: UUID?
-        if let url = archived.previewURL {
-            switch store.settings.destination(forRestoredURL: url) {
-            case .space(let space)?: routed = space
-            case .littleWindow(let space)?:
-                shared.openLittle(url, space: space.flatMap { store.space($0) != nil && !store.isIncognito(space: $0) ? $0 : nil }, from: self)
-                store.removeFromArchive(id)
-                return true
-            case .mostRecentSpace?, nil: break
-            }
-        }
-        guard let tab = store.restoreArchived(id, select: false, into: routed) else { return false }
+        guard store.shownArchive.contains(where: { $0.id == id }) else { return false }
+        let route = routeArchived(id)
+        if route.opened { return true }
+        guard let tab = store.restoreArchived(id, select: false, into: route.space) else { return false }
         toast(TabRestoredToast.text(spaceTitle: store.spaceID(ofItem: tab.id).flatMap(store.space)?.title ?? ""), shows: tab.id)
         return true
     }

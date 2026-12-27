@@ -170,7 +170,7 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
   let blockLists: BlockListsState | undefined;
   let keepActive: KeepActiveState | undefined;
   const onboarding = (): OnboardingState => ({
-    intro: true, neighbours: ["firefox", "chrome"], isDefault: false, setDefault: true, atLogin: false, adAway: true, anudeep: true,
+    intro: true, neighbours: ["firefox", "chrome"], isDefault: false, setDefault: true, atLogin: false, blocking: "standard",
     pins: ["Gmail", "Calendar", "Slack", "Notion"].map((name, i) => ({ host: `${name.toLowerCase()}.example`, name, on: i < 2 })), swatches: [["#dce6f0", "#c4d3e2"], ["#f29bbb", "#a6729d"]],
     layouts: [{ id: "sidebar", title: "Sidebar", detail: "At the top of the sidebar" }, { id: "toolbar", title: "Toolbar", detail: "In a toolbar above the page" }], layout: "sidebar", palette: state.spaces[0]!.palette,
   });
@@ -370,6 +370,7 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
         case "unpinTab": { const r = take(command.id); if (r) space.today.unshift(r); break; }
         case "favoriteTab": { const r = take(command.id); if (r) space.favorites.push(r); break; }
         case "toggleFolder": { const r = all(space.pinned).find((f) => f.id === command.id); if (r) r.expanded = !r.expanded; break; }
+        case "spring": { const r = command.title === "open" && [space.pinned, space.today].flatMap(all).find((f) => f.id === command.id); if (r && r.folder) r.expanded = true; else if (r) space.selectedTab = r.id; break; }
         case "focusSpace": state.focusedSpace = command.id; break;
         case "picks": {
           const now = state.picks?.ids ?? [], rows = listed().map((r) => r.id);
@@ -426,7 +427,8 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
           const step = (to: ImportState["step"], ready = true) => { now.step = to; now.ready = ready; };
           const first = now.onboarding;
           if (first && command.title === "introOver") first.intro = false;
-          else if (first && (["setDefault", "atLogin", "adAway", "anudeep"] as const).some((t) => t === command.title)) Object.assign(first, { [command.title]: command.on });
+          else if (first && (["setDefault", "atLogin"] as const).some((t) => t === command.title)) Object.assign(first, { [command.title]: command.on });
+          else if (first && (command.title === "standard" || command.title === "strict")) first.blocking = command.on ? command.title : undefined;
           else if (first && command.title === "pin") first.pins.find((p) => p.host === command.url)!.on = command.on!;
           else if (first && command.title === "swatch") first.swatch = command.n;
           else if (first && command.title === "layout") first.layout = command.url!;
@@ -569,7 +571,6 @@ export function demoHost(look: { caption?: boolean; toolbar?: boolean; darkPages
           if (folder && command.do === "setIcon") { folder.look = { icon: command.title }; break; }
           const of = state.spaces.find((s) => s.id === command.id) ?? state.spaces.flatMap((s) => [...s.pinned, ...s.today]).find((r) => r.id === command.id)?.split;
           if (of && command.do === "setIcon") Object.assign(of, { emoji: command.emoji ?? "", symbol: command.title, image: command.path, tinted: command.path ? command.on : undefined });
-          else if (of) Object.assign(of, { tinted: command.on });
           break;
         }
         case "createSpace": {

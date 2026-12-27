@@ -168,6 +168,8 @@ struct ShellCommand: Decodable {
         case picks
         /// Shell+Rows.swift: a link, text or file let go in the list `id`; the row `id` on the space `url`'s icon.
         case dropLink, dropOnSpace, tearOff
+        /// Shell+Spring.swift: a drag rested on the row `id` (`title` "open"), or is over ("end"), let go in `id`.
+        case spring
         /// The sidebar's player (Shell+Player.swift): `title` pressed on the card of the tab `id`. From the engine: a page's media
         /// session, what it takes, and its video sent back from the window to play on in its tab.
         case player, pageMedia, pageControls, pictureMinimized
@@ -1159,6 +1161,7 @@ final class Shell {
             guard let id = command.id, store.item(id) != nil, let into = command.url.flatMap(UUID.init), store.item(into) != nil else { return false }
             return drop(id, in: into, at: command.n, copying: command.on == true)
         case .dropLink: return drop(link: command)
+        case .spring: return run(spring: command)
         case .tearOff:
             guard let id = command.id, let x = command.x, let y = command.y else { return false }
             return shared.tearOff(id, at: CGPoint(x: x, y: y), from: self)

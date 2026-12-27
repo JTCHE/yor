@@ -7,12 +7,19 @@
   import type { Command, PlayerCard, PlayerState } from "./host";
   import { places, speaker } from "./player";
   import Glyph from "./PlayerGlyph.svelte";
+  import Wash from "./Wash.svelte";
 
   let { player, room, covered, send }: { player: PlayerState; room: number; /** The downloads' list is over it. */ covered: boolean; send: (c: Command) => void } = $props();
   let over = $state(false), volume = $state<string>(), held = $state<{ id: string; at: number }>();
   const open = $derived(over && !covered);
   $effect(() => { if (!open) volume = undefined; });
   const at = $derived(places(player.cards, open, volume, room || Infinity));
+  // [CompactPlayerArtwork] The cards in sight in the open stack: only their covers are read.
+  const seen = $derived(player.gradient && open ? player.cards.filter((card, i) => !card.call && at[i]!.alpha).map((card) => card.id).join() : "");
+  let read = "";
+  const covers = (of: string) => { if (of !== read) send({ do: "player", title: "covers", ids: of ? of.split(",") : [] }); read = of; };
+  $effect(() => covers(seen));
+  $effect(() => () => covers(""));
   /** The stack's height as it is, its gaps included: from card to card it stays open. */
   const height = $derived(Math.max(0, ...at.filter((p) => p.alpha).map((p) => p.y + p.height)));
   const look = $derived(player.look);
@@ -43,6 +50,7 @@
     {const p = $derived(at[i]!)}
     <article class={{ behind: level > 0, second: level === 1, light: !look.dark, drawn: volume === card.id }} aria-label={card.title} inert={!p.alpha} out:fade={{ duration: 150 }}
       style:left="{p.x}px" style:right="{p.x}px" style:bottom="{p.y}px" style:height="{p.height}px" style:opacity={p.alpha}>
+      {#if open && card.cover && !card.call}<Wash src={card.cover} dark={look.dark} />{/if}
       <div class="content">
         <div class="heading">
           <button class={["title", { wide: !card.video || card.call }]} tabindex="-1" onclick={() => back(card)}>{card.title}</button>
@@ -90,13 +98,13 @@
   button:disabled { opacity: 0.3333; }
   .pip { left: calc(100% - 45.5px); }
   .shut { left: calc(100% - 21.75px); }
-  /* Five glyphs, 16, 13, 8.5, 13 and 19 wide, the same space between them, 14 before and 12.5 after. */
+  /* [PlayerControlsRow] Five glyphs, 16, 13, 8.5, 13 and 16 wide, the same space between them, 14 before and 13.5 after. */
   .icon { position: absolute; left: 14px; top: 8.5px; width: 16px; height: 16px; border-radius: 3px; overflow: hidden; --blank: 0; }
   .icon:has(> :global(span)) { background: var(--blankIcon); }
-  .previous { left: calc((100% - 96px) / 4 + 36.5px); }
-  .play { left: calc((100% - 96px) / 2 + 47.25px); }
-  .next { left: calc((100% - 96px) * 0.75 + 58px); }
-  .loud { left: calc(100% - 22px); }
+  .previous { left: calc((100% - 94px) / 4 + 36.5px); }
+  .play { left: calc((100% - 94px) / 2 + 47.25px); }
+  .next { left: calc((100% - 94px) * 0.75 + 58px); }
+  .loud { left: calc(100% - 21.5px); }
   .microphone { left: calc(100% - 50px); }
   .camera { left: calc(100% - 21.75px); }
   .slider { position: absolute; left: 8px; right: 8px; bottom: 6.75px; height: 20px; outline: 0; touch-action: none; }

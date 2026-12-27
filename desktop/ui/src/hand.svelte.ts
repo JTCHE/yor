@@ -2,7 +2,7 @@
 import type { Command, Row, Space } from "./host";
 
 type Send = (c: Command) => void;
-/** What every row needs to know of the window: the rows picked, whether a page is open to split with, folders as cards. */
+/** What every row needs to know of the window: the rows picked, whether a tab with a page is open to split with, folders as cards. */
 export const hand = $state<{ picks: string[]; canSplit: boolean; cards: boolean; /** Panes a split holds. */ most: number; /** The split on screen's. */ panes: string[]; /** Close Tab's, for its button's help. */ closeKeys?: string }>({ picks: [], canSplit: false, cards: false, most: 4, panes: [] });
 
 let pressed: string | undefined;
@@ -26,12 +26,17 @@ export function clickTab(e: MouseEvent, row: Row, open: boolean, send: Send): vo
   send({ do: "selectTab", id: row.id });
 }
 
-/** `lent`: it lives in another window, and opens as a tab of this one. */
-export function clickFavorite(e: MouseEvent, row: Row, send: Send, lent = false): void {
+/** `lent`: it lives in another window, and opens as a tab of this one. `open`: its page is the one in the window. */
+export function clickFavorite(e: MouseEvent, row: Row, send: Send, lent = false, open = false): void {
   if (!lent && e.ctrlKey && !e.shiftKey && !e.altKey) return send({ do: "act", id: row.id, title: "separateFavorite" });
-  if (!lent && e.detail === 2 && row.away) return send({ do: "act", id: row.id, title: "backToPinned" });
   // The pane whose cell it is [FavoriteTileView.cell(at:)].
   const pane = row.split && (e.target as Element | null)?.closest<HTMLElement>("[data-pane]")?.dataset.pane;
+  if (!lent && e.altKey && !e.ctrlKey && !e.shiftKey && !e.metaKey && !open && hand.canSplit) {
+    // The second of two quick ones leaves the split the first one made.
+    if (e.detail < 2) send({ do: "act", id: pane || row.id, title: "openInSplit" });
+    return;
+  }
+  if (!lent && e.detail === 2 && row.away) return send({ do: "act", id: row.id, title: "backToPinned" });
   send({ do: "selectTab", id: pane || row.id });
 }
 

@@ -170,6 +170,20 @@ public struct DesktopLittle: Equatable, Sendable {
                      padlockTile: "rgb(from \(css(t.padlock)) r g b / 0.1)", highlight: css(t.light ? t.buttonHover : LittleExtensionsMenu.darkHighlight))
     }
 
+    /// The command bar in the card, opened in Light (LittleCard.LightTones), as CSS: `selected` is the text on the selected row, in the
+    /// scope's pill and on the field's selection.
+    public struct CardTones: Encodable, Equatable, Sendable {
+        public var bar, border, close, secondary, glyph, selected: String
+    }
+
+    /// Nil in the dark, whose colours are the interface's own, and once it has a page. `siteColor`: "#RRGGBB" of the site searched.
+    public func cardTones(theme: SpaceTheme, siteColor: String? = nil) -> CardTones? {
+        guard isCard, !openedDark else { return nil }
+        let t = LittleCard.LightTones(theme: theme), css = { (c: RGB) in DesktopPalette.css(c) }
+        return CardTones(bar: css(t.bar), border: css(t.border), close: css(t.close), secondary: css(t.secondary), glyph: css(t.tileGlyph),
+                         selected: css(siteColor.flatMap(HexColor.components).map { LittleCard.LightTones.siteText(on: $0) } ?? t.selectedText))
+    }
+
     /// A row of the "Open in" menu.
     public struct SpaceRow: Codable, Equatable, Sendable {
         public var id: UUID

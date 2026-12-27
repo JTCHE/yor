@@ -4,11 +4,12 @@
   import { tip } from "./hangs";
   import ExtensionIcon from "./ExtensionIcon.svelte";
   import { extensionMenu, type MenuItem } from "./menus";
-  import { pressPin } from "./pins";
+  import { pinDrag, pressPin } from "./pins";
   let { pin, side, send, open }: { pin: Tile; /** Its icon's, in the grid. */ side?: number; send: (c: Command) => void; open: (items: MenuItem[], x: number, y: number) => void } = $props();
+  const moved = pinDrag((c) => send(c));
 </script>
 
-<span class={["pin", { tiled: side }]} role="button" tabindex="-1" aria-label={pin.name} onkeydown={() => {}} onclick={(e) => { e.stopPropagation(); pressPin(e.currentTarget, { do: "extensionAct", url: pin.id, title: "run" }, send); }}
+<span class={["pin", { tiled: side }]} role="button" tabindex="-1" data-pin={pin.id} aria-label={pin.name} {@attach moved} onkeydown={() => {}} onclick={(e) => { e.stopPropagation(); pressPin(e.currentTarget, { do: "extensionAct", url: pin.id, title: "run" }, send); }}
   oncontextmenu={(e) => { e.preventDefault(); e.stopPropagation(); open(extensionMenu(pin), e.clientX, e.clientY); }} {@attach tip(() => ({ text: side ? pin.name : "" }))}>
   <i style:scale={side ? side / 16 : undefined}>{#if pin.icon}<ExtensionIcon id={pin.id} icon={pin.icon} />{:else}{pin.name.slice(0, 1)}{/if}</i></span>
 

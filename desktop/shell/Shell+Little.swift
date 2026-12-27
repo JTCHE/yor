@@ -176,7 +176,7 @@ extension Shell {
         case _ where id.hasPrefix("moveTabToSpace"):
             if let n = Int(id.dropFirst(14)), store.spaceOrder.indices.contains(n - 1) { promote(to: store.spaceOrder[n - 1]) }
         // A Little Window has no sidebar and no split.
-        case "toggleSidebar", "pinTab", "favoriteTab", "renameTab", "duplicateTab", OpenTabInLittleWindow.action, "resetTab", "muteTab", "unloadTab", "clearToday", "resetSpaceTabs",
+        case "toggleSidebar", "pinTab", "favoriteTab", "renameTab", "duplicateTab", OpenTabInLittleWindow.action, "resetTab", "muteTab", "unloadTab", "closeGroup", "clearToday", "resetSpaceTabs",
              "nextTab", "previousTab", "recentTab", "recentTabBackward", "recentTabAllSpaces", "recentTabAllSpacesBackward", "revealTab", "collapsePinned",
              "collapseAllFolders", "expandAllFolders", "openExtensions", "newProfile", "changeProfile": break
         case _ where Self.splitCommands.contains(id) || id.hasPrefix("splitPane"): break
@@ -193,7 +193,7 @@ extension Shell {
     func openLittleBar() {
         guard let little else { return }
         self.little?.closeMenus()
-        commandBar.theme = store.focusedSpace.theme.resolved(systemDark: little.isCard || shownDark)
+        commandBar.theme = store.focusedSpace.theme.resolved(systemDark: little.isCard ? little.openedDark : shownDark)
         commandBar.focusedSpaceID = store.focusedSpaceID
         commandBar.spaceShown = littleTarget
         commandBar.window = .littleWindow
@@ -226,7 +226,10 @@ extension Shell {
             store.selectTab(id)
             shared.bring(store.activeWindowID, from: self)
         case .archived(let id):
-            store.restoreArchived(id)
+            // Air Traffic Control names the place, as in the browser window's bar (#2320).
+            let route = routeArchived(id)
+            if route.opened { return }
+            store.restoreArchived(id, into: route.space)
             shared.bring(store.activeWindowID, from: self)
         case .navigate:
             let address = TypedURL.navigation(typed: typed, rowURL: s.url, rowIsForTyped: typed == query,

@@ -11,7 +11,7 @@
   import Favicon from "./Favicon.svelte";
   import dragNumbers from "./drag.json";
   import { changes, edge } from "./drop";
-  import { arrives, begin, departs, drag, ends, land, nowhere, overLists, overPlace } from "./drag.svelte";
+  import { arrives, begin, departs, drag, ends, land, nowhere, overLists, overPlace, tells } from "./drag.svelte";
   import DropGap from "./DropGap.svelte";
   import DropLine from "./DropLine.svelte";
   import Slides from "./Slides.svelte";
@@ -76,7 +76,7 @@
   } = $props();
   $effect.pre(() => { marks.all = shell.pluginIcons ?? {}; });
   // With tabs picked, the open one shows as the others do unless it is one of them.
-  $effect.pre(() => { hand.picks = shell.picks?.ids ?? []; hand.canSplit = !!tab; hand.cards = !!shell.cards; hand.most = shell.splitMost ?? 4; hand.panes = shell.panes && shell.panes.panes.length > 1 ? shell.panes.panes.map((p) => p.id) : []; hand.closeKeys = shell.tipKeys?.closeTab; });
+  $effect.pre(() => { hand.picks = shell.picks?.ids ?? []; hand.canSplit = !!tab && (!!tab.easel || !!tab.url && tab.url !== "about:blank"); hand.cards = !!shell.cards; hand.most = shell.splitMost ?? 4; hand.panes = shell.panes && shell.panes.panes.length > 1 ? shell.panes.panes.map((p) => p.id) : []; hand.closeKeys = shell.tipKeys?.closeTab; });
   const blank = () => { if (shell.picks) send({ do: "picks", title: "clear" }); };
   const perform = (title: string) => send({ do: "perform", title });
   // SidebarHeaderLayout: under 212 pt, beside the circles, ••• has the toggle and Reload; without Back and Forward there the toggle stays, smaller.
@@ -247,6 +247,7 @@
   }
   $effect(() => { if (!drag.id) untrack(edges); });
   $effect(() => () => clearTimeout(paging?.timer));
+  $effect(() => tells((c) => send(c)));
   $effect.pre(() => { if (!drag.id) overName = false; });
   /** [NewTabRowView] Ctrl alone over the New Tab row offers what is on the clipboard. The page may have the keys: the pointer says it too. */
   let overNewTab = false, offers = false;
@@ -293,7 +294,7 @@
     {#each strip as { s: space, by } (space.id)}
       <section class={{ glows: shell.look?.glow }} style:color-scheme={space.palette.dark ? "dark" : "light"} style={[colours(space), glow(shell.look, space.palette.dark)].filter(Boolean).join("; ")} style:translate={by - pager.at ? `${(by - pager.at) * width}px` : undefined} inert={!!by}>
         {#if shell.sidePins?.grid}{const grid = $derived(shell.sidePins.grid)}
-          <div class="tools" style="grid-template-columns: repeat({grid.columns}, 1fr); gap: {grid.gap}px">{#each shell.sidePins.tiles as pin (pin.id)}<SidePin {pin} side={grid.icon} {send} {open} />{/each}</div>
+          <div class="tools" data-pins style="grid-template-columns: repeat({grid.columns}, 1fr); gap: {grid.gap}px">{#each shell.sidePins.tiles as pin (pin.id)}<SidePin {pin} side={grid.icon} {send} {open} />{/each}</div>
         {/if}
         {#if !space.favorites.length && !space.locked && (space.favoritesCard || !shell.standalone && (overName || space.headerHidden && canFavorite))}
           <FavoritesCard dragging={canFavorite} dark={space.palette.dark} width={width - 16} over={drag.over?.row === "favorites"} close={() => send({ do: "act", id: space.id, title: "closeFavoritesCard" })} drag={(e) => { if (canFavorite) overPlace(e, space.favoritesList, 0, "favorites"); }} />
@@ -304,7 +305,7 @@
             {#each space.favorites as f, i (f.id)}
               <button style={tile(f, space)} class={{ selected: chosen(f, space), painted: f.tile, faded: f.faded, waits: slot?.of === space.id && f.id === drag.id, ringed: (shell.ring ?? shell.switcherRing) === f.id }} {@attach tip(() => (f.previews && !chosen(f, space) ? { text: "", site: f.id } : { text: f.title, at: "pointer" }))} data-tile={f.id} aria-label={f.title} draggable={!space.lent} style:order={slot ? placed(space, f, i) : undefined} style:grid-column={spans(space, placed(space, f, i))}
                 ondragstart={(e) => begin(e, f, space.favoritesList, i, findRow)} ondragend={(e) => ends(e, f, send)}
-                oncontextmenu={(e) => menu(e, f, true)} onclick={(e) => clickFavorite(e, f, send, !!space.lent)}
+                oncontextmenu={(e) => menu(e, f, true)} onclick={(e) => clickFavorite(e, f, send, !!space.lent, chosen(f, space))}
                 onauxclick={(e) => { if (e.button === 1 && !space.lent) send({ do: "act", id: f.id, title: "middleClick" }); }}>{#if f.split && f.children.length > 1}<SplitTile row={f} />{:else}<Favicon url={f.url} row={f} />{/if}{#if peeked(f)}<PeekBadge url={peeked(f)!} dark={space.palette.dark} />{/if}{#if f.badge}<i class="dot" transition:fade={{ duration: moves() ? 300 : 0, easing: quadOut }} style:--day={f.badge[0]} style:--night={f.badge[1]}></i>{/if}{#if f.countdown}<small>{f.countdown}</small>{:else if f.unread && !chosen(f, space)}<i class="unread"></i>{/if}{#if atWork.faces.has(f.id) || f.split && f.children.some((p) => atWork.faces.has(p.id))}<i class={["agent", atWork.mark]} role="img" aria-label={t("Agent working")}><AgentFace side={11} eyes={space.palette.dark ? "#000" : "#fff"} /></i>{/if}</button>
             {/each}
             {#if slot?.of === space.id && !space.favorites.some((f) => f.id === drag.id)}<span class="slot" style:order={slot.at} style:grid-column={spans(space, slot.at)}></span>{/if}

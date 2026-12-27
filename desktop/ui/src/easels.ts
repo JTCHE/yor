@@ -34,6 +34,31 @@ export function pinched(to: Place, from: Place, sheet: Place, pointer: number): 
   return to.x + Math.min(Math.max(off(to), -slack(to) - left), slack(to) + right) - off(to);
 }
 
+/** [Easel.ColorPicker.placement] The colours of what is picked: over it, else under it, else in the canvas with no arrow, off the capture's own tools. */
+export function pickerPlace(target: Place, bounds?: Place, fills = false, blocked?: Place): { frame: Place; side: string; arrow: number } {
+  const width = look.pickerWidth + (fills ? look.fillWidth : 0), height = look.pickerHeight + look.pickerArrow, middle = target.x + target.width / 2, edge = look.pickerEdge;
+  const over: Place = { x: middle - width / 2, y: target.y - look.pickerGap - height, width, height };
+  if (!bounds?.width || !bounds.height) return { frame: over, side: "above", arrow: width / 2 };
+  const within = (v: number, low: number, high: number) => Math.min(Math.max(v, low), high), right = bounds.x + bounds.width, foot = bounds.y + bounds.height;
+  const meets = (f: Place) => !!blocked?.width && !!blocked.height && f.x < blocked.x + blocked.width && f.x + f.width > blocked.x && f.y < blocked.y + blocked.height && f.y + f.height > blocked.y;
+  const inX = Math.min(edge, Math.max(0, (bounds.width - width) / 2)), inY = Math.min(edge, Math.max(0, (bounds.height - height) / 2));
+  const x = right - inX - width >= bounds.x + inX ? within(over.x, bounds.x + inX, right - inX - width) : bounds.x + (bounds.width - width) / 2;
+  const arrow = within(middle - x, look.pickerMargin, width - look.pickerMargin);
+  for (const [side, y] of [["above", over.y], ["below", target.y + target.height + look.pickerGap]] as const) {
+    const frame = { x, y, width, height };
+    if (y >= bounds.y + inY && y + height <= foot - inY && !meets(frame)) return { frame, side, arrow };
+  }
+  const tall = look.pickerHeight, inset = Math.min(edge, Math.max(0, (bounds.height - tall) / 2)), top = bounds.y + inset, last = foot - inset - tall;
+  const frame = { x, y: last >= top ? within(target.y - look.pickerGap - tall, top, last) : bounds.y + (bounds.height - tall) / 2, width, height: tall };
+  if (blocked && meets(frame)) {
+    const above = Math.min(blocked.y - edge - tall, last), beside = blocked.x + blocked.width + edge;
+    if (above >= top) frame.y = above;
+    else if (top + tall <= blocked.y) frame.y = top;
+    else if (beside + width <= right - inX) frame.x = beside;
+  }
+  return { frame, side: "inside", arrow: width / 2 };
+}
+
 export type Point = { x: number; y: number };
 export const inside = (r: Place, p: Point) => p.x >= r.x && p.y >= r.y && p.x < r.x + r.width && p.y < r.y + r.height;
 export const hit = (items: EaselItem[], p: Point) => items.findLast((i) => inside(i.frame, p));

@@ -12,7 +12,7 @@ public enum DesktopIcon {
 }
 
 extension Space {
-    /// The picture is drawn in the theme's ink, as a symbol is: Windows and Linux keep the switch that says so (Tint with theme),
-    /// where the Mac sees it from the picture (SpaceIconTint).
+    /// The picture was seen to be of one colour when it was picked (SpaceIconTint), so it starts in the theme's ink on Windows and
+    /// Linux, whose interface then reads the picture itself.
     public var tintsIconImage: Bool { iconImage?.isEmpty == false && iconImageTinted == true }
 }

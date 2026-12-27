@@ -42,7 +42,7 @@ export interface Palette {
   dark: boolean; ground: string; /** In a window that isn't in front, for a theme with no `glass`. */ resting?: string; grain?: { texture: string; opacity: number; blend: "multiply" | "screen" | "hard-light" }; /** Where the desktop shows through [DesktopGlass]. */ glass?: { blurred: string; sharp?: string; resting: string }; ink: string; secondaryInk: string; hover: string; selected: string; separator: string; pill: string;
   pillHover: string; address: string; placeholder: string; sectionTitle: string; /** [ArcMenuTones] the + menu's, light or dark as the window. */ menu?: { fill: string; hover: string; separator: string; shortcut: string; disabled: string; ink: string }; /** [BannerTones] the cards above its foot. */ banner?: { title: string; secondary: string; tertiary: string; accent: string; icon: string; hoverIcon: string; heart: string; tile: string }; /** [ToastTones] */ toast?: { fill: string; top: string; bottom: string; ink: string }; clear: string; rowGlyph: string; rowClose: string; badge: string; emptyCard: string; cardInk: string; cardStar: string; cardEdge: string; tipFill: string; tipEdge: string; tipTitle: string; tipCap: string; tipGlyph: string; tipCapEdge: string; addFill: string; addInk: string; railLines: string; railInside: string; folderTint: string; folderFill: string; folderBack: string; floatingDark: boolean;
 }
-/** SpaceIcon: `symbol` is an SF Symbol's name, `image` a PNG in base64, `tinted` in the theme's ink. */
+/** SpaceIcon: `symbol` is an SF Symbol's name, `image` a PNG in base64, `tinted` when it was seen to be of one colour (picture.ts reads it itself). */
 export interface IconOf { emoji: string; symbol?: string; image?: string; tinted?: boolean }
 export interface Space extends IconOf {
   id: string; title: string; palette: Palette; selectedTab?: string;
@@ -69,7 +69,7 @@ export interface Look {
 export interface GlowLook { top: string; bottom: string; glow: string; blur: number; drop: number }
 export interface Swatch { id: string; css: string }
 /** Rows picked with Ctrl and Shift, and their menu from a row of Today or of Pinned. */
-export interface PicksState { ids: string[]; today: PickedRow[][]; pinned: PickedRow[][] }
+export interface PicksState { ids: string[]; today: PickedRow[][]; pinned: PickedRow[][]; /** By id, that of a pick in sight under its closed folder. */ tucked?: Record<string, PickedRow[][]> }
 export interface PickedRow { action: string; title: string; off?: boolean }
 /** The rows of the space's menu wherever it opens (Shell+SpaceMenu.swift), and its Search Engine: `engine`, or `usual`. */
 /** DesktopMemberCard.swift. */
@@ -92,6 +92,7 @@ export interface Bar {
   /** It hangs from an address: the sidebar's (SidebarAddressPanel) or the toolbar's (ToolbarAddressPanel). */
   over?: "sidebar" | "toolbar"; /** The pane of a split whose address it is, whose middle it opens over. */ pane?: string; scope?: string; /** [DesktopScopeLook] */ scopeLook?: { pill: string; highlight?: string; fill?: string }; hint?: string; /** The keys that take it, as their caps say. */ hintTab?: string; hintSpace?: string; /** The glyph before the text; none: the row's (CommandBarGlyph). */ lead?: string; /** Or this page's icon. */ leadURL?: string; selection: string; fieldSelection: string;
   /** The (i) at the field's end, or what it opened, whose buttons are `fill` in `outline`. */ notice?: { badge?: string; fill?: string; outline?: string };
+  /** The card's colours, opened in Light [DesktopLittle.CardTones]. */ card?: { bar: string; border: string; close: string; secondary: string; glyph: string; selected: string };
 }
 export interface SettingRow { id: string; title: string; detail: string; value: string; options?: { value: string; title: string; rule?: boolean; detail?: string; label?: string }[]; button?: string; /** A key before its control; `on`: filled. */ key?: { value: string; title: string; on: boolean };
   /** Its options are pictures; or it is a field, with what it shows empty. */
@@ -191,7 +192,7 @@ export interface EnginesState {
 export interface ImportItem { title: string; icon?: string; folder?: number; split?: boolean; at?: string; open?: boolean; depth?: number }
 /** The first launch's steps around the import (Shell+Onboarding.swift). */
 export interface OnboardingState {
-  intro: boolean; neighbours: string[]; isDefault: boolean; setDefault: boolean; atLogin: boolean; adAway: boolean; anudeep: boolean;
+  intro: boolean; neighbours: string[]; isDefault: boolean; setDefault: boolean; atLogin: boolean; /** None: no ad blocking. */ blocking?: "standard" | "strict";
   pins: { host: string; name: string; icon?: string; on: boolean }[]; swatches: [string, string][]; swatch?: number;
   layouts: { id: string; title: string; detail: string }[]; layout: string; palette: Palette;
 }
@@ -216,12 +217,13 @@ export interface PlayerCard {
   playing: boolean; previous: boolean; next: boolean; video: boolean; volume: number;
   call?: { action: string; symbol: string; help?: string }[];
   /** The player with artwork's: its words, its side buttons (no `help`: nothing to press), and where it is, read at `at` seconds since 1970 (no `duration`: live). */
+  /** Its cover, for its colours ("Artwork gradient"), in a card that shows none. */ cover?: string;
   island?: { name: string; artist?: string; artwork?: string; leading: PlayerSide; trailing: PlayerSide; clock?: PlayerClock };
 }
 export interface PlayerSide { action: string; symbol: string; help?: string }
 export interface PlayerClock { position: number; duration?: number; rate: number; playing: boolean; at: number }
 /** The oldest first; `look` in CSS colours. */
-export interface PlayerState { cards: PlayerCard[]; /** Player with artwork. */ island?: boolean; look: { dark: boolean; fill: string; ink: string; title: string; hover: string; placeholder: string; filled: string; empty: string; knob: string } }
+export interface PlayerState { cards: PlayerCard[]; /** Player with artwork. */ island?: boolean; /** Open, a card takes its cover's colours. */ gradient?: boolean; look: { dark: boolean; fill: string; ink: string; title: string; hover: string; placeholder: string; filled: string; empty: string; knob: string } }
 export interface FoundSetting { tab: string; title: string; trail: string; detail: string; page: string; row?: string }
 /** The sites each profile lets open links; `name` when there are several. */
 export interface AppsState { rows: { name: string; host: string }[] }
@@ -415,7 +417,7 @@ export interface AppMenuRow { action?: string; title: string; url?: string; keys
 export interface ExtensionLook { mono?: boolean; symbol?: string; image?: string }
 /** Where links open: "recent", "little" (in the space `little`, or "recent") or a space's id. */
 export interface RouteTarget { opens: string; little?: string }
-export interface RoutesState { routes: { id: string; match: "equals" | "contains" | "host"; text: string; to: RouteTarget }[]; usual: RouteTarget }
+export interface RoutesState { routes: { id: string; match: "equals" | "contains" | "host"; text: string; /** Its other addresses, any of which will do. */ more?: string[]; to: RouteTarget }[]; usual: RouteTarget }
 export interface QuickActionsState { rows: { alias: string; url?: string; script?: string }[]; template: string; problem?: string; /** Goes up with each one saved. */ taken: number }
 /** The engine's word on the window, and which of its buttons the pointer is on and holds: "minimize", "maximize", "close" or "". */
 export interface WheelTold { phase: "began" | "ended"; /** A touch pad, not a mouse's wheel. */ touch: boolean }
@@ -589,6 +591,8 @@ export type Command =
   | { do: "keepActive"; title: string; id?: string; url?: string; on?: boolean }
   /** `title` pressed on the card of the tab `id`; "volume": to `x`, 0 to 1. */
   | { do: "player"; title: string; id: string; x?: number }
+  /** The cards in sight in the open player, whose covers are read. */
+  | { do: "player"; title: "covers"; ids: string[]; id?: undefined }
   | { do: "importing"; title: string; url?: string; name?: string; n?: number; on?: boolean }
   /** A command of the Mac's KeyBindingRegistry, by its id. */
   | { do: "perform"; title: string }
@@ -638,7 +642,7 @@ export type Command =
   | { do: "profileDialog"; on: boolean; id?: string }
   | { do: "downloadsOpen" | "siteControls"; on: boolean }
   /** `title` done to the extension `url`, or to the shown page (Shell+SiteControls.swift). */
-  | { do: "extensionAct"; title: string; url: string; path?: string }
+  | { do: "extensionAct"; title: string; url: string; path?: string; /** moveOnto: the pin whose place it takes. */ text?: string }
   | { do: "siteAct"; title: string }
   /** `title` done in the capture mode `n`: point (at `x`, `y`; `on`: Alt), out, wheel (by `width`, `height`), retake, close; taken; edit, and edited once it is done; newEasel or easel:<id>, with
       the capture in base64 and where it was in the picture; keep: the picture `n` in a file. */
@@ -715,6 +719,8 @@ export type Command =
   | { do: "activateWindow" }
   /** A menu hangs from the sidebar. */
   | { do: "sidebarHold"; on: boolean }
+  /** [SidebarSpring] A drag rested on the row `id`: `title` "open"; and its "end", let go in `id` or in none. */
+  | { do: "spring"; title: "open" | "end"; id?: string }
   /** Its edge: "begin", "drag" `x` from there at `y` px/s, "end", or "reset" to its default. */
   | { do: "sidebarResize"; title: string; x?: number; y?: number }
   /** A key with the ring on a row, and what ends it. */

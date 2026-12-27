@@ -182,7 +182,7 @@ export function tabMenu(row: Row, pinned: boolean, space: Space, shell: Shown): 
 /** SidebarMenus.picked, told by the shell; the spaces of its Move to ▸ are the interface's. */
 export function pickedMenu(row: Row, pinned: boolean, space: Space, shell: Shown): MenuItem[] {
   const run = (title: string, url?: string): Command => ({ do: "picks", id: row.id, title, ...(url ? { url } : {}) });
-  return (pinned ? shell.picks!.pinned : shell.picks!.today).flatMap((group, i) => [...(i ? ["line" as const] : []), ...group.map((r): MenuItem => r.action === "moveTo"
+  return (shell.picks!.tucked?.[row.id] ?? (pinned ? shell.picks!.pinned : shell.picks!.today)).flatMap((group, i) => [...(i ? ["line" as const] : []), ...group.map((r): MenuItem => r.action === "moveTo"
     ? { title: r.title, under: [...shell.spaces.map((s) => ({ ...spaceRow(s, run("moveTo", s.id)), ...(s.id === space.id ? { on: true, run: undefined, pick: () => {} } : {}) })), "line", { title: t("New Space…"), run: run("moveTo") }] }
     : { title: r.title, off: !!r.off, run: run(r.action) })]);
 }

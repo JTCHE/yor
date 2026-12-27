@@ -36,6 +36,7 @@
     at = { left: anchor.x, top: anchor.y, width: Math.max(0, Math.min(Math.min(Math.max(text, s.fieldMin), s.fieldMax) + s.chrome, innerWidth - anchor.x - s.margin)), field: s.input };
   };
   const lead = $derived(leading(bar)), kind = $derived(little === "card" ? "window" : (bar as Bar | undefined /* As it goes. */)?.over ? "address" : "bar");
+  const lit = $derived(bar.card && Object.entries(bar.card).map(([k, v]) => `--lit${k[0]!.toUpperCase()}${k.slice(1)}: ${v}`).join("; "));
   let veil = $state<HTMLElement>();
   const panel = $derived(look[bar.over ?? "sidebar"]);
   let list = $state<HTMLElement>(), panelBox = $state<HTMLElement>(), wide = $state(0), tall = $state(0);
@@ -68,11 +69,11 @@
 <svelte:window bind:innerWidth={wide} bind:innerHeight={tall} />
 <div class="veil" role="presentation" bind:this={veil} onpointerdown={(e) => { if (e.target === e.currentTarget) send({ do: "barClose" }); }}>
   {#if wash}{#key wash}<i class={["glow", little, at && `at ${bar.over}`, { paned }]} style:left={left === undefined ? undefined : `${left}px`} style:top={top === undefined ? undefined : `${top}px`} style:width={at && `${at.width}px`} style:height="{panelBox?.offsetHeight ?? 0}px" style:--wash={wash.color}></i>{/key}{/if}
-  <div class={["bar", little, at && `at ${bar.over}`, { paned, developer: at?.developer, dips: turns % 2 === 1, again: turns > 0 && turns % 2 === 0 }]} bind:this={panelBox} {@attach hang} in:appear={kind} out:vanish={kind} onoutrostart={() => veil?.style.setProperty("pointer-events", "none")} onintrostart={() => veil?.style.removeProperty("pointer-events")} role="dialog" aria-label={t("Command Bar")} style:color-scheme={dark ? "dark" : undefined} style:--selection={bar.selection} style:--fieldSelection={bar.fieldSelection} style:--places={bar.places} style:background-color={bar.scopeLook?.fill} style:--pill={bar.scopeLook?.pill}
+  <div class={["bar", little, at && `at ${bar.over}`, { paned, lit: bar.card, developer: at?.developer, dips: turns % 2 === 1, again: turns > 0 && turns % 2 === 0 }]} bind:this={panelBox} {@attach hang} in:appear={kind} out:vanish={kind} onoutrostart={() => veil?.style.setProperty("pointer-events", "none")} onintrostart={() => veil?.style.removeProperty("pointer-events")} role="dialog" aria-label={t("Command Bar")} style:color-scheme={bar.card ? "light" : dark ? "dark" : undefined} style={lit} style:--selection={bar.selection} style:--fieldSelection={bar.fieldSelection} style:--places={bar.places} style:background-color={bar.scopeLook?.fill} style:--pill={bar.scopeLook?.pill}
     style:left={left === undefined ? undefined : `${left}px`} style:top={top === undefined ? undefined : `${top}px`} style:width={at && `${at.width}px`} style:--field={at && `${at.field}px`} style:--text={at?.text !== undefined ? `${at.text}px` : undefined} style:--rowsTop="{panel.top}px" style:--rowsEnd="{panel.bottom}px" style:--round="{panel.corner}px">
     {#if wash}{#key wash}<i class="wash" style:--wash={wash.color}></i>{/key}{/if}
     <div class="field">
-      <span class={["lead", at?.developer]}>{#if at?.developer}<DevGlyph name={at.developer} size={14} />{:else if lead.url}<Favicon url={lead.url} blank={globe} />{:else if (lead.symbol ?? "globe") === "magnifyingglass"}<Icon name="search" size={16.5} line={1.4} />{:else}<RowGlyph symbol={lead.symbol} size={14} />{/if}</span>
+      <span class={["lead", at?.developer]}>{#if at?.developer}<DevGlyph name={at.developer} size={14} />{:else if lead.url}<Favicon url={lead.url} ink={bar.card?.glyph} blank={globe} />{:else if (lead.symbol ?? "globe") === "magnifyingglass"}<Icon name="search" size={16.5} line={1.4} />{:else}<RowGlyph symbol={lead.symbol} size={14} />{/if}</span>
       {#if bar.scope}<span class="scope">{bar.scope}</span>{/if}
       <BarField {bar} {send} />
       {#if bar.hint}<span class="hint">{bar.hint}<kbd>{bar.hintTab}</kbd>{#if bar.hintSpace}{t("or")}<kbd>{bar.hintSpace}</kbd>{/if}</span>{/if}
@@ -86,7 +87,7 @@
             onpointermove={(e) => { if (i !== bar.selected) send({ do: "barHover", n: i, x: e.screenX, y: e.screenY }); }}
             onpointerdown={(e) => e.preventDefault()} onclick={() => send({ do: "barPick", n: i })} onkeydown={() => {}}>
             <span class={["tile", { command: row.kind === "command", framed: row.kind === "command" || row.pill }]}>
-              {#if row.pill}<Icon name="arrow" />{:else if row.icon}<img src="data:image/png;base64,{row.icon}" alt="" width="28" height="28" />{:else if row.url && row.kind !== "search"}<Favicon url={row.url} asks ink={i === bar.selected ? "currentColor" : undefined} blank={globe} />{:else}<RowGlyph symbol={row.symbol} />{/if}
+              {#if row.pill}<Icon name="arrow" />{:else if row.icon}<img src="data:image/png;base64,{row.icon}" alt="" width="28" height="28" />{:else if row.url && row.kind !== "search"}<Favicon url={row.url} asks ink={i === bar.selected ? "currentColor" : bar.card?.glyph} blank={globe} />{:else}<RowGlyph symbol={row.symbol} />{/if}
             </span>
             {#if row.title}<span class="title">{row.title}{#if row.detail}<i>{` — ${row.detail}`}</i>{/if}</span>{/if}
             {#if row.pill}<span class="pill">{#if row.space}<SpaceIcon icon={row.space} size={11} />{/if}{row.pill}</span>{/if}
@@ -192,4 +193,15 @@
   .selected .command { background: light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.05)); }
   button.tile { color: rgb(255 255 255 / 0.6); transition: background 0.1s; }
   button.tile:hover { background: rgb(255 255 255 / 0.2); color: #fff; }
+  /* [LittleCard.LightTones] The card opened in Light: a Little Window's light colours, and an ink that reads on them. */
+  .lit { --dim: var(--litSecondary); background: var(--litBar); box-shadow: 0 0 0 1px var(--litBorder); }
+  .lit .rows::before { background: var(--litBorder); }
+  .lit .shut { color: var(--litSecondary); background: var(--litClose); }
+  .lit .field > :global(input::placeholder), .lit .hint { color: var(--litSecondary); }
+  .lit .field > :global(input::selection) { color: var(--litSelected); }
+  .lit .scope, .lit .selected .end { color: var(--litSelected); }
+  .lit .selected { color: var(--litSelected); --dim: rgb(from var(--litSelected) r g b / 0.85); }
+  .lit .selected .tile:not(.command):has(> :global(:is(img, i))), .lit .selected .go, .lit .selected .framed:not(.command) { color: var(--litGlyph); }
+  .lit button.tile { color: rgb(from var(--litSelected) r g b / 0.6); }
+  .lit button.tile:hover { background: rgb(from var(--litSelected) r g b / 0.2); color: var(--litSelected); }
 </style>

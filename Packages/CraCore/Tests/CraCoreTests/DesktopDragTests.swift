@@ -26,6 +26,15 @@ import Testing
         #expect(place(.init(.tabs), .init(.split, panes: 2), 0.5) == .into && place(.init(.tabs), .init(.split, panes: 4), 0.5) == nil)
     }
 
+    /// SidebarSpring, on what is known where the interface decides.
+    @Test func aRestOpensAClosedFolderItGoesIntoAndALinkAlsoATab() {
+        let opens = { (c: D.Carried, r: D.Row, share: Double) in D.landing(c, over: r, share: share).opens }
+        #expect(opens(.init(.tabs), .init(.folder), 0.5) && !opens(.init(.tabs), .init(.folder), 0.1) && !opens(.init(.tabs), .init(.folder, open: true), 0.5))
+        #expect(!opens(.init(.tabs), .init(.folder, live: true), 0.5) && opens(.init(.link), .init(.folder, live: true), 0.5), "a link may be on its way to a page in it")
+        #expect(!opens(.init(.tabs), .init(.tab), 0.5) && opens(.init(.link), .init(.tab), 0.5) && !opens(.init(.link), .init(.tab, shown: true), 0.5))
+        #expect(!opens(.init(.rows), .init(.folder, own: true), 0.5))
+    }
+
     @Test func aFolderTakesItAndAnOpenOnesTopIsUnderItsName() {
         #expect(place(.init(.tabs), .init(.folder), 0.5) == .into && place(.init(.link), .init(.folder), 0.5) == .into)
         #expect(place(.init(.tabs), .init(.folder), 0.9) == .after && place(.init(.tabs), .init(.folder, open: true), 0.9) == .top)

@@ -56,6 +56,18 @@ void PickedTabs() {
   Expect(Act(IdOf("2 Tabs"), "separateAll") && Pick("Bee"), "apart again");
   Do("picks", "", Quoted("title", "clear"));
   Expect(Picked() == 0, "the empty part ends the picks");
+
+  // The open tab stays in sight under its closed folder, and is none of the rows listed (crash-picked-row-not-listed on the Mac).
+  const std::string vole = Tab("Vole"), wren = Tab("Wren"), xerus = Tab("Xerus");
+  Expect(Send(R"({"do":"perform","title":"newFolder"})") && Do("renameItem", IdOf("New Folder"), Quoted("title", "Burrow")), "a folder");
+  const std::string burrow = IdOf("Burrow");
+  Expect(Do("moveItem", vole, Quoted("url", burrow) + ",\"n\":0") && Do("moveItem", wren, Quoted("url", burrow) + ",\"n\":1") && Do("selectTab", vole), "with two tabs");
+  if (Has("\"peeked\":[")) Do("toggleFolder", burrow);
+  Expect(Pick("Wren") && Picked() == 2 && !Has("\"tucked\":{") && Do("toggleFolder", burrow) && Has("\"peeked\":[") && Picked() == 2, "it closes over two picks");
+  orders.clear();
+  Expect(Has("\"tucked\":{") && Picks("copyLinks", "Vole") && Copied("https://side.test/Vole"), "the menu of the one in sight acts on it");
+  Do("picks", "", Quoted("title", "clear"));
+  Expect(Do("selectTab", xerus) && Act(burrow, "removeGroup"), "gone");
 }
 
 // The Create a Space page: a draft that only becomes a space at the end of its animation.
@@ -148,6 +160,23 @@ void Drops() {
   Expect(Pick("Kea") && Do("combine", mole, Quoted("url", lark) + ",\"on\":false") && Has("\"title\":\"3 Tabs\"") && Picked() == 0, "all the picks make a split with the tab they are let go on");
   Expect(Act(IdOf("3 Tabs"), "share") && Copied("#") && Act(IdOf("3 Tabs"), "archiveAbove"), "a split's own rows");
   Expect(Act(IdOf("3 Tabs"), "separateAll"), "apart");
+}
+
+// A drag that rests on a closed folder opens it, and it closes again unless the drag was let go in it (SidebarSpring).
+void Springs() {
+  const std::string wasp = Tab("Wasp"), toad = Tab("Toad"), newt = Tab("Newt"), today = ListOf("today");
+  Expect(Send(R"({"do":"perform","title":"newFolder"})") && Do("renameItem", IdOf("New Folder"), Quoted("title", "Hollow")), "a folder");
+  const std::string hollow = IdOf("Hollow");
+  Expect(Do("moveItem", wasp, Quoted("url", hollow) + ",\"n\":0") && Do("selectTab", newt), "with a tab, another open");
+  const auto shows = [&] { return state.compare(state.rfind("\"expanded\":", state.find("\"id\":\"" + hollow)), 15, "\"expanded\":true") == 0; };
+  if (shows()) Do("toggleFolder", hollow);
+  Expect(!shows() && Do("spring", hollow, Quoted("title", "open")) && shows(), "a rest opens it");
+  Expect(!Do("spring", hollow, Quoted("title", "open")), "once");
+  Expect(Do("spring", "", Quoted("title", "end")) && !shows(), "let go elsewhere, it closes");
+  Expect(Do("spring", hollow, Quoted("title", "open")) && Do("moveItem", toad, Quoted("url", hollow) + ",\"n\":0") && Do("spring", hollow, Quoted("title", "end")) && shows(), "let go in it, it stays open");
+  Expect(Do("spring", toad, Quoted("title", "open")) && Selected() == toad, "a tab a link rests on opens");
+  Expect(!Do("spring", "", Quoted("title", "bounce")), "nothing else");
+  Expect(Act(hollow, "removeGroup"), "gone");
 }
 
 // A pinned tab away from its page: its icon takes it back, or leaves that page in Today with Ctrl.
@@ -256,6 +285,16 @@ void Groups() {
   Expect(set("siteIconsOnFolders", "off") && Has("\"picks\":\"picked\"") && Do("setIcon", made, "") && !Has("\"picks\":") && set("siteIconsOnFolders", "on") && Has("\"logo\":{\"id\":\"" + newt + "\""), "or none of its own");
   orders.clear();
   Expect(Act(made, "copyAllLinks") && Copied("https://side.test/Owl"), "all its links are copied");
+  // Its name on the space's own colour: Dia's purple where that reads, another on a mid-tone teal (#1268).
+  const auto nameOn = [&](const char* hex) {
+    Expect(Send("{\"do\":\"openTheme\",\"id\":\"" + Space() + "\"}") && Send(std::string(R"({"do":"theme","title":"hex","url":")") + hex + "\"}") && Send(R"({"do":"closeTheme"})"), "a theme");
+    const size_t at = state.find("\"id\":\"purple\"", state.find("\"spaces\":[")), from = state.rfind("\"tint\":{", at);
+    const std::string tint = state.substr(from, state.find("}", at) - from);
+    return tint.substr(tint.find("\"title\":\""), 60);
+  };
+  Expect(Act(made, "colour:purple"), "purple");
+  const std::string pale = nameOn("#F7F7F7"), teal = nameOn("#547C7B");
+  Expect(pale.starts_with("\"title\":\"color(display-p3 ") && teal.starts_with("\"title\":\"color(display-p3 ") && pale != teal, "a coloured group's name follows the space");
   Expect(Act(made, "pinGroup") && In("pinned", "Pond") && Act(made, "pinGroup") && In("today", "Pond"), "pinned, and back");
   Expect(Act(made, "newGroupInside") && Has("\"renaming\":"), "a group in it");
   Expect(Act(made, "newTabInGroup") && Has("\"bar\":{"), "a new tab in it");
@@ -422,11 +461,34 @@ void Look() {
   Expect(!Act(emu, "tile:red"), "only a colour");
 }
 
+// "Artwork gradient" on Arc's cards: the covers of the ones in sight in the open player are read, and nothing else.
+void Covers() {
+  const std::string song = Tab("Song"), quiet = Tab("Quiet");
+  const auto told = [](const std::string& what) { return orders.find(what) != std::string::npos; };
+  const auto answer = [&](const std::string& verb, const std::string& text) {
+    const size_t token = orders.find("\"title\":\"", orders.rfind("\"do\":\"" + verb + "\",\"id\":\"" + song)) + 9;
+    return Do("evaluated", song, Quoted("title", orders.substr(token, orders.find('"', token) - token)) + ",\"text\":\"" + text + "\"");
+  };
+  orders.clear();
+  Expect(Do("pageAudible", song, ",\"on\":true") && Do("pageMedia", song, ",\"state\":\"active\",\"on\":true") && Has("\"player\":{") && Has("\"gradient\":true") && !told("mediaSession"), "folded, it reads nothing");
+  const auto show = [](const std::string& ids) { return Send(R"({"do":"player","title":"covers","ids":[)" + ids + "]}"); };
+  Expect(show("\"" + song + "\"") && told("mediaSession") && told("4096"), "open, the card's cover alone is read");
+  Expect(answer("evaluate", R"({\"artwork\":[{\"src\":\"https://song.example/cover.png\",\"sizes\":\"128x128\"}]})") && told("https://song.example/cover.png"), "and asked for");
+  Expect(answer("mediaArtwork", "data:image/png;base64,AA==") && Has("\"cover\":\"data:image"), "for its colours");
+  orders.clear();
+  Expect(show("") && !Has("\"cover\":"), "folded, it is forgotten");
+  std::this_thread::sleep_for(std::chrono::milliseconds(2200));
+  Settle();
+  Expect(!told("mediaSession"), "and read no more");
+  Expect(Do("pageAudible", song, ",\"on\":false") && Act(song, "archive") && Act(quiet, "archive"), "all put away");
+}
+
 void Sidebar() {
   PickedTabs();
   NewSpacePage();
   RowMenus();
   Drops();
+  Springs();
   PinnedElsewhere();
   Folded();
   Favourites();
@@ -437,4 +499,5 @@ void Sidebar() {
   TornOff();
   Hung();
   Look();
+  Covers();
 }

@@ -4,6 +4,7 @@ import { dropped, isOutside, landing, markRow, rowFrom, scrolls, type Carried, t
 import { hand } from "./hand.svelte";
 import { lifted as fingers } from "./touch";
 import { between, keep } from "./gap";
+import { moves } from "./motion";
 import { laidOut, lay } from "./gapList";
 import type { Command, DragTold, Row } from "./host";
 
@@ -20,17 +21,37 @@ export const drag = $state<{
   level?: { x: number; width: number }; settles?: ReadonlySet<string>;
   /** The pointer has it over this window, or a finger, for which the system draws nothing. */ inside?: boolean; finger?: boolean; /** A link over a page, whose edges take it. */ link?: { url: string; title: string };
   over?: Over; /** [SidebarSplitHold] The two make a split, the dragged one on the left when `leading`. */ combine?: { row: string; leading: boolean };
+  /** [SidebarSpring] The row it rests on, which a rest opens; and the same as it blinks. */ rests?: string; blinks?: string;
 }>({ rows: [], own: new Set() });
 
 let timer: ReturnType<typeof setTimeout> | undefined, held: string | undefined, rested = false, again: (() => void) | undefined;
 /** The pointer is on the middle of `row`, or of none. `then`: once it has rested there, as it was last. */
 function hold(row?: string, then?: () => void) {
+  if (!then) springs();
   again = then;
   if (row === held) return;
   clearTimeout(timer);
   held = row;
   rested = false;
   if (row) timer = setTimeout(() => { rested = true; again?.(); }, numbers.hold * 1000);
+}
+
+let waits: ReturnType<typeof setTimeout> | undefined, tell: Send | undefined, sprung = false, letGo: string | undefined;
+/** Who tells the shell what a rest opened, and the end of it. */
+export function tells(send: Send) { tell = send; return () => { tell = undefined; }; }
+/** [SidebarSpring] The pointer is where a rest opens `row`, or no row: it blinks twice, then opens. Off and back on, it waits again. */
+function springs(row?: string) {
+  if (row === drag.rests) return;
+  clearTimeout(waits);
+  drag.rests = row;
+  if (drag.blinks) drag.blinks = undefined;
+  if (!row) return;
+  const opens = () => { drag.blinks = undefined; sprung = true; tell?.({ do: "spring", id: row, title: "open" }); };
+  waits = setTimeout(() => {
+    if (!moves()) return opens();
+    drag.blinks = row;
+    waits = setTimeout(opens, numbers.spring.blink * 1000);
+  }, numbers.spring.wait * 1000);
 }
 
 /** Nowhere for now. */
@@ -42,6 +63,10 @@ export function nowhere() {
 export function endDrag() {
   nowhere();
   stopScrolling();
+  // What it opened closes again, but what it was let go in: once the shell has the row there.
+  if (sprung) { const place = letGo; queueMicrotask(() => tell?.({ do: "spring", title: "end", ...(place ? { id: place } : {}) })); }
+  sprung = false;
+  letGo = undefined;
   drag.id = drag.from = drag.at = drag.tab = drag.outside = drag.far = drag.lifted = drag.listed = drag.inside = drag.finger = drag.link = drag.level = undefined;
   if (drag.rows.length) [drag.rows, drag.own] = [[], new Set()];
 }
@@ -138,8 +163,8 @@ export function departs(event: DragEvent) {
   else { nowhere(); drag.listed = undefined; stopScrolling(); }
 }
 
-/** A row, and its place in its list. `live`: in a live folder. */
-interface Listed { row: Row; list: string; index: number; live: boolean }
+/** A row, and its place in its list. `live`: in a live folder. `shown`: its page is the one in the window. */
+interface Listed { row: Row; list: string; index: number; live: boolean; shown: boolean }
 /** On cards a row is found where it is at rest, not where the gap moved it. */
 const listed = new WeakMap<Element, () => Listed>();
 export const listing = (of: () => Listed) => (node: Element) => { listed.set(node, of); return () => { listed.delete(node); }; };
@@ -147,27 +172,30 @@ const gaps = () => hand.cards && !!drag.id;
 let onItself = false;
 
 /** The pointer over a row of `list`. */
-export function overRow(event: DragEvent, row: Row, list: string, index: number, live: boolean) {
+export function overRow(event: DragEvent, row: Row, list: string, index: number, live: boolean, shown: boolean) {
   if (!drag.id && !drag.outside || gaps()) return;
   event.stopPropagation();
   drag.listed = true;
   copying = copies(event) && !!drag.tab && drag.rows.length === 1;
   const node = event.currentTarget as HTMLElement, nav = node.closest("nav"), box = node.getBoundingClientRect();
   if (nav) scrollNear(event, nav);
-  onto({ row, list, index, live }, (event.clientY - box.y) / box.height, event.clientX < box.x + box.width / 2);
+  onto({ row, list, index, live, shown }, (event.clientY - box.y) / box.height, event.clientX < box.x + box.width / 2);
   // A row dropped where nothing changes is no refusal; a link goes on to what takes it.
   if (drag.id || drag.over) event.preventDefault();
 }
-function onto({ row, list, index, live }: Listed, share: number, leading: boolean) {
+function onto({ row, list, index, live, shown }: Listed, share: number, leading: boolean) {
   const carried: Carried = {
     what: drag.outside ? "link" : drag.tab && drag.rows.every((r) => !r.folder && !r.split) ? "tabs" : "rows", count: drag.rows.length || 1,
     at: drag.from === list && !copying ? drag.at : undefined, folder: drag.rows.some((r) => r.folder), tidy: drag.rows.some((r) => r.kind === "tabs"),
   };
   const under = { kind: row.folder ? "folder" as const : row.split ? "split" as const : "tab" as const, index, open: !!row.expanded, panes: row.children.length || 1,
-                  live: live || !!row.live, tidy: row.kind === "tabs", own: drag.own.has(row.id), first: !!drag.id && row.children[0]?.id === drag.id };
+                  live: live || !!row.live, tidy: row.kind === "tabs", own: drag.own.has(row.id), first: !!drag.id && row.children[0]?.id === drag.id, shown };
+  // Opened, a folder would draw anew the row in sight under it that is on its way, whose drag would never end.
+  const kept = !!row.peeked?.some((p) => drag.own.has(p.row.id));
   function settle() {
-    const { place, holds } = landing(carried, under, share, rested && held === row.id, hand.most, hand.cards);
+    const { place, holds, opens } = landing(carried, under, share, rested && held === row.id, hand.most, hand.cards);
     hold(holds ? row.id : undefined, settle);
+    springs(opens && !kept ? row.id : undefined);
     if (place === "split") {
       drag.over = undefined;
       if (drag.combine?.row !== row.id || drag.combine.leading !== leading) drag.combine = { row: row.id, leading };
@@ -254,6 +282,7 @@ export function land(event: DragEvent, send: Send) {
   const slips = !!tab && rows.length < 2 && (event.target as Element).closest?.<HTMLElement>("[data-row]")?.dataset.row === id || !!tab && gaps() && onItself;
   if (!over && !combine && !slips) refused();
   if (over && hand.cards && id) drag.settles = drag.own;
+  letGo = combine?.row ?? over?.list;
   endDrag();
   if (outside) {
     const got = over && data ? dropped(data) : undefined;

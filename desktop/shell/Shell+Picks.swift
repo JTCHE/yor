@@ -7,16 +7,23 @@ struct PicksState: Encodable {
     /// Their menu, by the list of the row clicked: Archive Tabs Below is Today's alone (PickedTabsMenu).
     var today: [[MenuRow]]
     var pinned: [[MenuRow]]
+    /// And of each pick a closed folder keeps in sight, by its id: it isn't one of the rows the others' menu acts on.
+    var tucked: [String: [[MenuRow]]]?
 }
 
 /// What the hand is doing in the sidebar.
-struct SidebarHand {
+@MainActor struct SidebarHand {
     var picks = SidebarRowPicks.State()
     /// The open tab at the last pick (PicksAfterOpen), and the space the picks are in.
     var openWhenPicked: UUID?
     var space: UUID?
     /// New Space… from a row's menu: the rows that go into the space once it is made.
     var forNewSpace: [UUID] = []
+    /// What a drag that rests in the sidebar opened (Shell+Spring.swift).
+    var spring = SidebarSpring()
+    /// The covers of the player's open cards (Shell+Island.swift), and whether they are read again in a moment.
+    let covers = CompactPlayerArtwork()
+    var readsCovers = false
 }
 
 extension Shell {
@@ -25,8 +32,11 @@ extension Shell {
     /// The rows an action on this row takes (SidebarUIState.group).
     func group(for id: UUID) -> [UUID] {
         guard picks.count > 1, picks.contains(id) else { return [id] }
-        let order = store.pickableRows(in: store.spaceID(ofItem: id) ?? store.focusedSpaceID, window: window).map(\.id)
-        return SidebarRowPicks.acted(picks, order: order, folders: store.folderChain(of:))
+        return SidebarRowPicks.acted(on: id, picks: picks, order: pickOrder(around: id), folders: store.folderChain(of:))
+    }
+
+    private func pickOrder(around id: UUID) -> [UUID] {
+        store.pickableRows(in: store.spaceID(ofItem: id) ?? store.focusedSpaceID, window: window).map(\.id)
     }
 
     func clearPicks(anchor: UUID? = nil) {
@@ -45,10 +55,13 @@ extension Shell {
     }
 
     var picksState: PicksState? {
-        guard let first = picks.first else { return nil }
-        let ids = group(for: first)
-        return PicksState(ids: picks.sorted { $0.uuidString < $1.uuidString }, today: picks.count > 1 ? menu(ofPicked: ids, inToday: true) : [],
-                          pinned: picks.count > 1 ? menu(ofPicked: ids, inToday: false) : [])
+        guard let any = picks.first else { return nil }
+        let all = picks.sorted { $0.uuidString < $1.uuidString }
+        guard picks.count > 1 else { return PicksState(ids: all, today: [], pinned: []) }
+        let order = pickOrder(around: any), ids = group(for: order.first(where: picks.contains) ?? any)
+        let tucked = all.filter { group(for: $0) != ids }.map { ($0.uuidString, menu(ofPicked: group(for: $0), inToday: !store.isPinned($0))) }
+        return PicksState(ids: all, today: menu(ofPicked: ids, inToday: true), pinned: menu(ofPicked: ids, inToday: false),
+                          tucked: tucked.isEmpty ? nil : Dictionary(uniqueKeysWithValues: tucked))
     }
 
     private func facts(ofPicked ids: [UUID], inToday: Bool) -> PickedTabsMenu.Picks {

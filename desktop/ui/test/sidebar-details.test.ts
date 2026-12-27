@@ -1,5 +1,5 @@
 // Small things of the sidebar that show all day, next to the Mac's.
-import { flushSync } from "svelte";
+import { flushSync, tick } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Row, ShellState } from "../src/host";
 import { cells, cut, cutMask } from "../src/favorites";
@@ -105,6 +105,41 @@ describe("the address", () => {
     try {
       tell(inSpace(w.now, { selectedTab: undefined }));
       expect(ran).toContainEqual([[{ translate: "-21px 0" }, { translate: "0 0" }], { duration: 110, easing: "ease-out" }]);
+    } finally { animate.mockRestore(); }
+  });
+  it("its magnifier alone fades: it comes in dimmed, and is gone halfway through the slide", async () => {
+    moving();
+    const said = /static let (\w+) = GlassFade\(from: ([\d.]+), to: ([\d.]+), seconds: ([\w./ ]+)\)/g, fades = Object.fromEntries([...core("SidebarAddressField").matchAll(said)].map(([, name, from, to, s]) => [name, { from: Number(from), to: Number(to), ms: s === "slideDuration / 2" ? 55 : Number(s) * 1000 }]));
+    const ran: { of: string; first: Keyframe; last: Keyframe; ms: unknown }[] = [];
+    const tell = w.retell((s) => inSpace(s, { selectedTab: "a", today: [row("a", "A")] }));
+    const animate = vi.spyOn(Element.prototype, "animate").mockImplementation(function (this: Element, frames, how) {
+      const all = frames as Keyframe[];
+      if (all.some((f) => "opacity" in f)) ran.push({ of: this.className.toString(), first: all[0]!, last: all.at(-1)!, ms: (how as KeyframeAnimationOptions).duration });
+      return { cancel() {}, set onfinish(then: (() => void) | null) { if (then) queueMicrotask(then); } } as unknown as Animation;
+    });
+    try {
+      tell(inSpace(w.now, { selectedTab: undefined }));
+      expect(ran.map((r) => [r.of.split(" ")[0], Number(r.first.opacity), Number(r.last.opacity), r.ms])).toEqual([["glass", fades.glassArrives!.from, fades.glassArrives!.to, fades.glassArrives!.ms]]);
+      ran.length = 0;
+      tell(inSpace(w.now, { selectedTab: "a" }));
+      await tick();
+      const out = ran.filter((r) => r.of.startsWith("glass") && r.ms === fades.glassLeaves!.ms);
+      expect(out.map((r) => [Number(r.first.opacity), Number(r.last.opacity), r.last.translate])).toEqual([[fades.glassLeaves!.from, fades.glassLeaves!.to, "-21px 0"]]);
+    } finally { animate.mockRestore(); }
+  });
+  it("its magnifier called back while it leaves is in its place again", async () => {
+    moving();
+    const tell = w.retell((s) => inSpace(s, { selectedTab: undefined, today: [row("a", "A")] }));
+    // It never ends: the way out lasts until the next state.
+    const animate = vi.spyOn(Element.prototype, "animate").mockImplementation(() => ({ cancel() {}, currentTime: 20 }) as unknown as Animation);
+    const glass = one("[data-address] .glass")!;
+    try {
+      tell(inSpace(w.now, { selectedTab: "a" }));
+      await tick();
+      expect([glass.isConnected, glass.style.position]).toEqual([true, "absolute"]);
+      tell(inSpace(w.now, { selectedTab: undefined }));
+      await tick();
+      expect([one("[data-address] .glass") === glass, glass.style.position, glass.style.left]).toEqual([true, "", ""]);
     } finally { animate.mockRestore(); }
   });
 });
@@ -225,5 +260,18 @@ describe("looks", () => {
   it("the page's shadow is one, with a bar or without, with a page or none", () => {
     expect(css("App.svelte", "main")).toContain("box-shadow: 0 0.8px 7.2px rgb(0 0 0 / 0.26)");
     expect(css("Panes.svelte", ".pane.empty")).not.toContain("box-shadow");
+  });
+});
+
+describe("the sidebar player's controls", () => {
+  it("are where Arc has them across the card, whatever its width [PlayerControlsRow]", () => {
+    const source = core("PlayerControlsRow"), slots = /slots: \[Double\] = \[([^\]]*)\]/.exec(source)![1]!.split(",").map(Number), leading = number(source, "leading"), trailing = number(source, "trailing");
+    const left = (of: string) => /(?:^|; )left: ([^;]+);/.exec(css("Player.svelte", of))![1]!;
+    for (const width of [164, 282, 400]) {
+      const gap = (width - leading - trailing - slots.reduce((a, b) => a + b)) / (slots.length - 1);
+      const middles = slots.map((slot, i) => leading + slots.slice(0, i).reduce((a, b) => a + b, 0) + i * gap + slot / 2);
+      const at = (of: string) => Number(new Function(`return ${left(of).replace(/calc/g, "").replace(/100%/g, String(width)).replace(/px/g, "")}`)());
+      expect([at(".icon") + 8, at(".previous"), at(".play"), at(".next"), at(".loud")].map((x) => x.toFixed(3)), `${width}`).toEqual(middles.map((x) => x.toFixed(3)));
+    }
   });
 });

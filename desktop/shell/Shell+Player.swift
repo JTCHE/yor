@@ -20,11 +20,15 @@ struct PlayerState: Encodable {
         var call: [Call]?
         /// The player with artwork's.
         var island: DesktopIsland.Card?
+        /// Its cover, for its colours alone (nowPlayingArtworkGradient).
+        var cover: String?
         /// PlayerCall's button: what it runs, its symbol, and its tip when it does something.
         struct Call: Encodable { var action: String; var symbol: String; var help: String? }
     }
     var cards: [Card]
     var island: Bool?
+    /// Open, a card takes its cover's colours.
+    var gradient: Bool?
     var look: DesktopPlayerLook
 }
 
@@ -33,7 +37,7 @@ extension Shell {
     var playerState: PlayerState? {
         let shown = shared.player.shown(playerOn: store.settings.sidebarPlayer).filter { (shared.holders[$0.id] ?? store.lastNormalWindowID) == window && !store.isLocked(item: $0.id) }
         guard !shown.isEmpty else { return nil }
-        let island = store.settings.nowPlayingStyle == .island
+        let island = store.settings.nowPlayingStyle == .island, gradient = store.settings.nowPlayingArtworkGradient
         return .init(cards: shown.compactMap { entry in
             guard let item = store.item(entry.id) else { return nil }
             let key = item.tab?.customIconKey, title = item.pageTitle.isEmpty ? item.displayTitle : item.pageTitle
@@ -41,12 +45,17 @@ extension Shell {
                          icon: key.flatMap { Self.picture(TabIcons.picture($0)) }, inked: key.map(TabCustomIcon.followsTheme) == true ? true : nil,
                          playing: entry.playing, previous: entry.hasPrevious, next: entry.hasNext, video: entry.hasVideo, volume: entry.volume,
                          call: entry.call.map { call in PlayerCall.Button.allCases.map { .init(action: $0.rawValue, symbol: call.symbol($0), help: call.enabled($0) ? call.help($0) : nil) } },
-                         island: island ? .init(entry, tabTitle: title, artwork: shared.artworks[entry.media?.artworkURL(forPixels: DesktopIsland.pixels)]) : nil)
-        }, island: island ? true : nil, look: DesktopPlayerLook(theme: store.focusedSpace.theme, systemDark: systemDark, forcedDark: forcedDark, tint: store.settings.nowPlayingTint, translucent: store.settings.translucentSidebar))
+                         island: island ? .init(entry, tabTitle: title, artwork: shared.artworks[entry.media?.artworkURL(forPixels: DesktopIsland.pixels)]) : nil,
+                         cover: gradient && !island && entry.call == nil ? shared.artworks[hand.covers.urls[entry.id]] : nil)
+        }, island: island ? true : nil, gradient: gradient ? true : nil, look: DesktopPlayerLook(theme: store.focusedSpace.theme, systemDark: systemDark, forcedDark: forcedDark, tint: store.settings.nowPlayingTint, translucent: store.settings.translucentSidebar))
     }
 
-    /// `title` pressed on the card of the tab `id`; "volume": `x`.
+    /// `title` pressed on the card of the tab `id`; "volume": `x`. "covers": the cards `ids` are in sight in the open stack.
     func run(player command: ShellCommand) -> Bool {
+        if command.title == "covers" {
+            readCovers(of: command.ids ?? [])
+            return true
+        }
         guard let id = command.id, let entry = shared.player.entry(id), let title = command.title else { return false }
         switch title {
         case "toggle": shared.togglePlayback(id, cardPlaying: entry.playing)

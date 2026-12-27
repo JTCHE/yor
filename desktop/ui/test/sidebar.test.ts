@@ -42,6 +42,15 @@ describe("tabs picked with Ctrl and Shift", () => {
     w.fire(w.face(crab), "click", { ctrlKey: true, detail: 1 });
     expect(picked()).toEqual([color]);
   });
+  it("the open one in sight under its closed folder has a menu of its own", () => {
+    const menu = (title: string) => [[{ action: "duplicate", title }]], inside = row("c", "Gamma");
+    w.retell((s) => ({ ...inSpace(s, { selectedTab: "c", today: [], pinned: [row("a", "Alpha"), row("f", "Shut", { children: [inside], expanded: false, count: 1, peeked: [{ row: inside, list: "f", index: 0 }] })] }), picks: { ids: ["a", "c"], today: menu("One"), pinned: menu("One"), tucked: { c: menu("Both") } } }));
+    expect(w.menu(w.row("Alpha"))).toEqual(["One"]);
+    w.close();
+    expect(w.menu(w.row("Gamma"))).toEqual(["Both"]);
+    w.choose("Both");
+    expect(w.last("picks")).toEqual({ do: "picks", id: "c", title: "duplicate" });
+  });
   it("a press on the empty part ends it, and two clicks there open a new tab", () => {
     w.fire(w.face(color), "click", { ctrlKey: true, detail: 1 });
     const rest = document.querySelector(".rest")!;
@@ -110,6 +119,21 @@ describe("a click on a row", () => {
     expect(does().slice(2)).toEqual(["toggleFolder", "toggleFolder", "rename"]);
     expect(w.last("act")).toMatchObject({ id });
     now.mockRestore();
+  });
+  it("a favorite: Alt opens it beside the open tab, once, and is a plain click where there is nothing to split with [FavoriteClick]", () => {
+    const show = (open: ReturnType<typeof row>, more = {}) => w.retell((s) => inSpace(s, { selectedTab: open.id, today: [open], favorites: [row("f", "Mail", { away: true })], ...more }));
+    const click = (at: MouseEventInit) => { w.sent = []; w.fire(document.querySelector("[data-tile=f]")!, "click", { detail: 1, ...at }); return w.sent.filter((c) => ["act", "selectTab"].includes(c.do)); };
+    const split = [{ do: "act", id: "f", title: "openInSplit" }], plain = [{ do: "selectTab", id: "f" }];
+    show(row("a", "Alpha"));
+    expect(click({ altKey: true })).toEqual(split);
+    expect(click({ altKey: true, detail: 2 }), "the second of two quick ones").toEqual([]);
+    expect(click({ altKey: true, shiftKey: true })).toEqual(plain);
+    show(row("a", "New Tab", { url: "about:blank" }));
+    expect(click({ altKey: true })).toEqual(plain);
+    show(row("a", "Alpha"), { selectedTab: "f" });
+    expect(click({ altKey: true }), "itself").toEqual(plain);
+    show(row("a", "Alpha"), { lent: { lit: undefined } });
+    expect(click({ altKey: true }), "open in another window").toEqual(plain);
   });
   it("a favorite: Ctrl puts its page in a tab, two clicks go back to its page", () => {
     w.retell((s) => ({ ...s, spaces: s.spaces.map((x, i) => (i ? x : { ...x, favorites: x.favorites.map((f, n) => ({ ...f, away: !n })) })) }));

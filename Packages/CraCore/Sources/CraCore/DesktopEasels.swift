@@ -921,6 +921,23 @@ public enum DesktopEasels {
         }
         var pillWidth = Easel.SizePill.width, pillHeight = Easel.SizePill.height, pillPoint = Easel.SizePill.pointDepth, pillGap = Easel.SizePill.gap, pillRow = Easel.SizePill.rowHeight, pillInset = Easel.SizePill.inset
         var pickerWidth = 180.0, pickerHeight = 69.0, pickerArrow = 6.0, pickerGap = 7.0, dot = 20.0, pitch = 26.0, dotRows = [21.0, 47.0]
+        /// The picker stays this far in from the canvas' edges, and its arrow this far from its own ends (#2710).
+        var pickerEdge = Easel.ColorPicker.edgeInset, pickerMargin = Easel.ColorPicker.cornerRadius + Easel.ColorPicker.arrowHalfWidth
+        struct Picker: Encodable { var target: Easel.Rect; var bounds: Easel.Rect?; var fills: Bool; var avoiding: Easel.Rect?; var gives: Easel.Rect; var side: String; var arrow: Double }
+        var pickers: [Picker] = {
+            func r(_ x: Double, _ y: Double, _ w: Double, _ h: Double) -> Easel.Rect { .init(x: x, y: y, width: w, height: h) }
+            let sheet = r(0, 0, 900, 600), bar = r(12, 544, 272, 44)
+            let cases: [(Easel.Rect, Easel.Rect?, Bool, Easel.Rect?)] = [
+                (r(100, 200, 80, 60), nil, false, nil), (r(400, 200, 80, 60), sheet, true, bar), (r(400, 10, 80, 60), sheet, true, bar), (r(2, 300, 20, 20), sheet, true, bar),
+                (r(890, 40, 8, 8), sheet, false, bar), (r(20, 5, 300, 590), sheet, true, bar), (r(500, 5, 300, 590), sheet, true, bar), (r(30, 30, 100, 440), sheet, true, bar),
+                (r(20, 20, 60, 60), r(0, 0, 150, 60), true, nil), (r(20, 10, 60, 90), r(0, 0, 320, 120), true, r(12, 64, 272, 44)), (r(20, 10, 60, 90), r(0, 0, 640, 120), true, r(12, 64, 272, 44)),
+                (r(10, 90, 60, 40), r(0, 0, 640, 170), true, r(12, 100, 272, 44)), (r(-280, -40, 20, 20), r(-300, -50, 1650, 3050), false, nil),
+            ]
+            return cases.map { target, bounds, fills, avoiding in
+                let at = Easel.ColorPicker.placement(for: target, in: bounds, offersFill: fills, avoiding: avoiding)
+                return .init(target: target, bounds: bounds, fills: fills, avoiding: avoiding, gives: at.frame, side: "\(at.side)", arrow: at.arrowX)
+            }
+        }()
         /// Filled and Outline, right of the dots on a capture (#2154), and their line and the ring of the one in use.
         var fillWidth = 44.0, fillAt = 9.0, pickerTone = css(EaselTones(dark: true).toolPicked), hoverEdge = Easel.shapeHoverEdge
         var linkBar = Easel.linkBarHeight, captureBar = Easel.captureBarHeight, captureInset = Easel.captureBarInset
