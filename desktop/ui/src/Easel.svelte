@@ -2,7 +2,7 @@
      told what the hand does; the scrolling, the zoom and the sizes of texts are worked out here. -->
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import { clipType, cursor, extent, hit, home, inside, laidOut, look, magnification, menuOf, picture, pictureText, pinched, textWidth, visibleText, webAddress, zoomLevel, type Point } from "./easels";
+  import { clipType, cursor, extent, hit, home, inside, laidOut, look, magnification, menuOf, pickerPlace, picture, pictureText, pinched, textWidth, visibleText, webAddress, zoomLevel, type Point } from "./easels";
   import captureLook from "./capture.json";
   import EaselItem from "./EaselItem.svelte";
   import type { Command, EaselEvent, EaselItem as Item, EaselState, Place } from "./host";
@@ -20,6 +20,8 @@
   let ext: Place = { x: 0, y: 0, width: 0, height: 0 };
   let m = $state(1), wide = $state(800), left = $state(0), across = $state(800);
   let placed = false;
+  /** The canvas there is, which the colours of what is picked stay in. */
+  let bounds = $state.raw<Place>();
   function view(): Place {
     return box && placed ? { x: ext.x + box.scrollLeft / m, y: ext.y + box.scrollTop / m, width: box.clientWidth / m, height: box.clientHeight / m } : { x: 0, y: 0, width: (box?.clientWidth ?? 0) / m, height: (box?.clientHeight ?? 0) / m };
   }
@@ -45,6 +47,7 @@
     const to = flat ? { x: 0, y: 0, width: wide, height: box.clientHeight } : extent(home(wide), board.items.map((i) => i.frame), visible, shrink || !placed ? undefined : ext);
     if (!always && placed && to.x === ext.x && to.y === ext.y && to.width === ext.width && to.height === ext.height) return;
     [ext, placed] = [to, true];
+    bounds = to;
     lay(visible);
   }
   let settling: ReturnType<typeof setTimeout> | undefined;
@@ -327,8 +330,8 @@
         </div>
       {/if}
       {#if board.picker && !held}
-        {const at = $derived(board.picker.box), wide = $derived(look.pickerWidth + (board.picker.fills ? look.fillWidth : 0))}
-        <div class="picker" role="group" aria-label={t("Color")} style:left="{at.x + at.width / 2 - wide / 2}px" style:top="{at.y - look.pickerGap - look.pickerArrow - look.pickerHeight}px" style:width="{wide}px" style:height="{look.pickerHeight}px" style:--tone={look.pickerTone}>
+        {const at = $derived(pickerPlace(board.picker.box, bounds, board.picker.fills, flat && bounds ? { x: barInset, y: bounds.height - barInset - look.barHeight, width: captureLook.editor.bar, height: look.barHeight } : undefined))}
+        <div class={["picker", at.side]} role="group" aria-label={t("Color")} style:left="{at.frame.x}px" style:top="{at.frame.y + (at.side === "below" ? look.pickerArrow : 0)}px" style:width="{at.frame.width}px" style:height="{look.pickerHeight}px" style:--tone={look.pickerTone} style:--arrow="{at.arrow}px">
           {#each board.picker.rows as row, r (r)}{#each row as dot, i (dot.shade)}
             <button tabindex="-1" class={{ black: dot.shade === "black" }} aria-label={dot.name} title={dot.name} aria-pressed={!!dot.on} style:left="{dots(r, i, board.picker.rows[0]!.length)}px" style:top="{look.dotRows[r]! - look.dot / 2}px" style:background={dot.colour} onpointerdown={keep} onclick={() => act("shade", { text: dot.shade })}>
               {#if dot.on}<svg width="20" height="20" fill="none" stroke={dot.shade === "white" || dot.shade === "yellow" ? "#000" : "#fff"} stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.500 10.500 9 14l6-8" /></svg>{/if}</button>
@@ -395,7 +398,8 @@
   .pill button { flex: 1; font-size: 17px; line-height: 1; text-align: center; color: inherit; }
   .pill .letters { font: 15px "Times New Roman", "Liberation Serif", serif; color: var(--pillText); }
   .picker { border-radius: 8px; background: #000; }
-  .picker::after { content: ""; position: absolute; left: calc(50% - 6px); top: 100%; border: 6px solid transparent; border-top-color: #000; border-bottom: 0; }
+  .picker:not(.inside)::after { content: ""; position: absolute; left: calc(var(--arrow) - 6px); top: 100%; border: 6px solid transparent; border-top-color: #000; border-bottom: 0; }
+  .picker.below::after { top: auto; bottom: 100%; border-top: 0; border-bottom: 6px solid #000; }
   .picker button { position: absolute; width: 20px; height: 20px; border-radius: 50%; }
   .picker button::before { content: ""; position: absolute; inset: -3px; }
   .picker .black { box-shadow: inset 0 0 0 1px rgb(38 38 38); }

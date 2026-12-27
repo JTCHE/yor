@@ -1,7 +1,7 @@
 import { flushSync } from "svelte";
 import { describe, expect, it, vi } from "vitest";
-import { clipType, cursor, extent, home, look, magnification, menuOf, pinched, textWidth, visibleText, webAddress, zoomLevel } from "../src/easels";
-import type { Command, EaselItem, EaselState, LibraryState, ShellState } from "../src/host";
+import { clipType, cursor, extent, home, look, magnification, menuOf, pickerPlace, pinched, textWidth, visibleText, webAddress, zoomLevel } from "../src/easels";
+import type { Command, EaselItem, EaselState, LibraryState, Place, ShellState } from "../src/host";
 import { inSpace, row, theWindow } from "./window";
 
 const box = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
@@ -20,6 +20,12 @@ describe("an easel's canvas is CraCore's", () => {
     for (const [level, m] of look.zooms) expect(magnification(level!)).toBeCloseTo(m!, 10);
     expect(zoomLevel(magnification(1.5))).toBeCloseTo(1.5, 10);
     for (const p of look.pinches) expect(pinched(p.to, p.from, p.home, p.pointer)).toBeCloseTo(p.gives, 9);
+  });
+  it("keeps the colours of what is picked in the canvas, off the capture's tools (#2710)", () => {
+    expect(new Set(look.pickers.map((p) => p.side))).toEqual(new Set(["above", "below", "inside"]));
+    for (const p of look.pickers as { target: Place; bounds?: Place; fills: boolean; avoiding?: Place; gives: Place; side: string; arrow: number }[]) {
+      expect(pickerPlace(p.target, p.bounds, p.fills, p.avoiding), JSON.stringify(p.target)).toEqual({ frame: p.gives, side: p.side, arrow: p.arrow });
+    }
   });
   it("wraps a text at its widest", () => {
     const text = thing("t", "text", { size: 20 });
@@ -224,6 +230,17 @@ describe("an easel", () => {
     expect([...picker.querySelectorAll("button")].map((b) => [b.ariaLabel, b.getAttribute("aria-pressed")])).toEqual([["Filled", "false"], ["Outline", "true"]]);
     picker.querySelector<HTMLElement>("[aria-label=Filled]")!.click();
     expect(acts()).toEqual([{ act: "outline", free: false }]);
+  });
+
+  it("the colours go under a shape at the top, with their arrow to it (#2710)", () => {
+    const sizes = { clientWidth: 800, clientHeight: 600 }, was = Object.keys(sizes).map((k) => [k, Object.getOwnPropertyDescriptor(Element.prototype, k)!] as const);
+    for (const [k, v] of Object.entries(sizes)) Object.defineProperty(Element.prototype, k, { configurable: true, get: () => v });
+    try {
+      on({ picked: ["r"], picker: { box: box(4, 10, 40, 30), rows: [] } });
+      const picker = document.querySelector<HTMLElement>(".picker")!;
+      expect(picker.className).toContain("below");
+      expect([picker.style.left, picker.style.top, picker.style.getPropertyValue("--arrow")]).toEqual(["8px", "53px", "16px"]);
+    } finally { for (const [k, d] of was) Object.defineProperty(Element.prototype, k, d); }
   });
 
   it("opens its menu where it was clicked", () => {
