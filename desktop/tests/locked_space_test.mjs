@@ -32,12 +32,20 @@ test("locked_space_test", async () => {
   await ui.click(button);
   await sleep(700);
   if ((await locked()) !== 2) throw new Error("a wrong password opened it");
+  // A released shell takes no answer from here: it asks the computer, which has nothing to ask with.
+  const released = (await ui.eval(`document.body.textContent`)).includes("can’t ask for your password");
   await quit();
 
   process.env.CRA_TEST_UNLOCK = "yes";
   ui = await start("--window-size=1000,800");
   await until("the lock again", async () => (await locked()) === 2);
   await ui.click(button);
+  if (released) {
+    await until("it asks the computer all the same", async () => (await ui.eval(`document.body.textContent`)).includes("can’t ask for your password"));
+    if ((await locked()) !== 2 || (await target((url) => url.endsWith("/plans")))) throw new Error("the environment opened a released Yor");
+    console.log("a released shell: SHELL_CONFIG=debug scripts/assemble-desktop-linux.sh for the rest");
+    return quit();
+  }
   let plans = await page("/plans");
   const kept = await plans.eval("kept");
   plans.socket.close();

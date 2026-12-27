@@ -138,3 +138,11 @@ void LockedSpace() {
   Expect(orders.find("\"do\":\"unmutePage\",\"id\":\"" + list) != std::string::npos, "with its sound");
   Expect(Act(family, "header.lockNow") && Act(family, "header.removeLock") && !Has("\"locked\":true") && !Has("\"lockNow\"") && In("pinned", "Secret plans"), "and the lock comes off");
 }
+
+// CRA_TEST_UNLOCK is the tests' (shell_test released, on a shell built as it is released).
+void ReleasedLock() {
+  Answer("yes");
+  Act(Space(), "header.unlock");
+  for (int i = 0; i < 5; ++i) Settle();
+  Expect(Has("\"locked\":true") && !Has("Secret"), "a released Yor asks the person, whatever the environment says");
+}

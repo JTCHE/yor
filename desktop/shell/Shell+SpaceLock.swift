@@ -81,7 +81,9 @@ extension Shared {
             }
             publish()
         }
+        #if DEBUG
         if let answer = DesktopUnlock.testAnswer(ProcessInfo.processInfo.environment) { return answered(answer) }
+        #endif
         // A thread of its own: it waits for as long as the person takes.
         Thread.detachNewThread {
             let answer = Self.systemAsks(message)

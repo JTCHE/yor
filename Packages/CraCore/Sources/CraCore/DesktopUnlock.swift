@@ -12,10 +12,12 @@ public enum DesktopUnlock {
         case cannotAsk = "failed"
     }
 
-    /// What a test answers in place of a person. Only on a data folder of its own: the installed Yor always asks the system.
+    #if DEBUG
+    /// What a test answers in place of a person, on a data folder of its own. A released Yor doesn't have it: it always asks the system.
     public static func testAnswer(_ environment: [String: String]) -> Answer? {
         environment["CRA_DATA_DIR"] == nil ? nil : environment["CRA_TEST_UNLOCK"].flatMap(Answer.init)
     }
+    #endif
 
     // MARK: Linux, by polkit
 

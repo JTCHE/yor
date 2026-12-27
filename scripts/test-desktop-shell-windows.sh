@@ -2,7 +2,8 @@
 # test-desktop-shell-windows.sh: desktop/tests/shell_test.cc for Windows, on the YorShell.dll of build-desktop-windows.sh, under
 # Wine: a first look before a Windows PC, not a replacement for one. Its last part is an update of Cra's own, downloaded from a
 # server here, that an installer of a made-up Cra puts in place. Tests that need a keyring or live folders are Linux's.
-# CRA_FOLDER: another folder given to build-desktop-windows.sh.
+# CRA_FOLDER: another folder given to build-desktop-windows.sh. SHELL_CONFIG=debug, given to it too: a locked space with a test's password,
+# which a released shell doesn't take.
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 ROOT="${CHROMIUM_WIN_ROOT:-$HOME/chromium-cra-win}"
@@ -24,7 +25,7 @@ podman run --rm --init --network none --userns=keep-id --security-opt label=disa
 SETUPS="$(mktemp -d)"; trap 'rm -rf "$SETUPS"' EXIT
 SAYS=1 "$REPO/scripts/made-up-setups-windows.sh" "$SETUPS" 0.1.0-alpha.2 0.1.0-alpha.3
 podman run --rm --init --network none --userns=keep-id --security-opt label=disable -v "$SETUPS":/setups:ro -v "$REPO/scripts":/src/scripts:ro -v "$YOR":/yor:ro -v "$OUT/shell_test.exe":/shell_test.exe:ro -v "$OUT/wine/userenv.dll":/userenv.dll:ro -v "$REPO/resources":/resources:ro \
-  -v "$REPO/desktop/tests":/tests:ro -v "$REPO/desktop/tests":/src/desktop/tests:ro -v "$REPO/Tests/Fixtures":/src/Tests/Fixtures:ro -e HOME=/tmp/home -e WINEDEBUG="${WINEDEBUG:--all}" -e WINEPREFIX=/tmp/home/wine -e WINEDLLOVERRIDES="userenv=n,b;mscoree,mshtml=" cra-wine timeout 600 bash -euo pipefail -c '
+  -v "$REPO/desktop/tests":/tests:ro -v "$REPO/desktop/tests":/src/desktop/tests:ro -v "$REPO/Tests/Fixtures":/src/Tests/Fixtures:ro -e HOME=/tmp/home -e CONFIG="${SHELL_CONFIG:-release}" -e WINEDEBUG="${WINEDEBUG:--all}" -e WINEPREFIX=/tmp/home/wine -e WINEDLLOVERRIDES="userenv=n,b;mscoree,mshtml=" cra-wine timeout 600 bash -euo pipefail -c '
   mkdir -p /tmp/home /tmp/run; cp /yor/*.dll /shell_test.exe /userenv.dll /tmp/run/; cp -r /yor/ui /yor/blocklist /yor/live-folder-plugins /yor/l10n /tmp/run/
   wineboot -i >/dev/null 2>&1; wineserver -w
   run() { local data="$1"; shift; mkdir -p "/tmp/$data"; [ -f "/tmp/$data/settings.json" ] || echo "{\"hasSeenImportPrompt\": true}" > "/tmp/$data/settings.json"
@@ -32,7 +33,9 @@ podman run --rm --init --network none --userns=keep-id --security-opt label=disa
   mkdir /tmp/downloads /tmp/shared; echo other > /tmp/downloads/other.txt; echo other > "/tmp/downloads/in the cloud.exe"
   mkdir /tmp/locales; touch /tmp/locales/{en-US,fr,fr_FEMININE}.pak
   CRA_L10N_LANGUAGE=fr run french french
-  run data make; run data check; run sidebar sidebar; mkdir -p /tmp/privacy; python3 /tests/make_history.py /tmp/privacy; run privacy privacy; python3 /tests/lock_space.py /tmp/privacy Family; run privacy locked; run library library; run reading reading; run system system; CRA_SLEEP_SPEED=600 run sleep sleep
+  run data make; run data check; run sidebar sidebar; mkdir -p /tmp/privacy; python3 /tests/make_history.py /tmp/privacy; run privacy privacy; python3 /tests/lock_space.py /tmp/privacy Family; cp -r /tmp/privacy /tmp/behind
+  if [ "$CONFIG" = debug ]; then run privacy locked; else run behind released; fi
+  run library library; run reading reading; run system system; CRA_SLEEP_SPEED=600 run sleep sleep
   for each in desk laptop desk-again; do
     device="${each%-again}"; CRA_SYNC_DEVICE="${device^}" run "sync-$device" "sync-$each" "Z:/tmp/shared"
   done

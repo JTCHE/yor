@@ -22,12 +22,14 @@ struct DesktopUnlockTests {
             == ["--action-id", "com.yorbrowser.yor.unlock-space", "--process", "4242,987654,1000", "--allow-user-interaction"])
     }
 
-    /// The installed Yor takes no answer but the system's.
+    #if DEBUG
+    /// The installed Yor takes no answer but the system's: a released one doesn't have this at all (shell_test released).
     @Test func aTestsAnswerIsOnlyForATest() {
         #expect(DesktopUnlock.testAnswer(["CRA_TEST_UNLOCK": "yes"]) == nil)
         #expect(DesktopUnlock.testAnswer(["CRA_TEST_UNLOCK": "yes", "CRA_DATA_DIR": "/tmp/x"]) == .opened)
         #expect(DesktopUnlock.testAnswer(["CRA_TEST_UNLOCK": "maybe", "CRA_DATA_DIR": "/tmp/x"]) == nil && DesktopUnlock.testAnswer(["CRA_DATA_DIR": "/tmp/x"]) == nil)
     }
+    #endif
 
     @Test func itLocksWhenTheComputerSlept() {
         #expect(DesktopUnlock.slept(behind: .seconds(400), before: .seconds(100)))
