@@ -229,8 +229,11 @@ extension Shell {
             // Air Traffic Control names the place, as in the browser window's bar (#2320).
             let route = routeArchived(id)
             if route.opened { return }
-            store.restoreArchived(id, into: route.space)
-            shared.bring(store.activeWindowID, from: self)
+            opens(in: spaceRestoring(id, into: route.space)) { [weak self] in
+                guard let self else { return }
+                store.restoreArchived(id, into: route.space)
+                shared.bring(store.activeWindowID, from: self)
+            }
         case .navigate:
             let address = TypedURL.navigation(typed: typed, rowURL: s.url, rowIsForTyped: typed == query,
                                               typedHosts: store.typedHosts(profile: store.profileID(space: littleTarget)))

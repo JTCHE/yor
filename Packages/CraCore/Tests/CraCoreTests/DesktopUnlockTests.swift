@@ -31,6 +31,13 @@ struct DesktopUnlockTests {
     }
     #endif
 
+    @Test func commandsBehindTheLock() {
+        func does(_ id: String, liveFolder: Bool = false, hasMeeting: Bool = false) -> DesktopUnlock.Command { DesktopUnlock.command(id, liveFolder: liveFolder, hasMeeting: hasMeeting) }
+        #expect(does("resetSpaceTabs") == .waits && does("newFolder") == .waits && does("liveFolderPlugin:cra.rss", liveFolder: true) == .waits)
+        #expect(does("openPasswords") == .asks && does("newTab") == .runs && does("nextSpace") == .runs)
+        #expect(does("joinNextMeeting") == .runs && does("joinNextMeeting", hasMeeting: true) == .asks, "with none, it only says so")
+    }
+
     @Test func itLocksWhenTheComputerSlept() {
         #expect(DesktopUnlock.slept(behind: .seconds(400), before: .seconds(100)))
         #expect(!DesktopUnlock.slept(behind: .milliseconds(100_050), before: .seconds(100)) && !DesktopUnlock.slept(behind: .zero, before: .zero))

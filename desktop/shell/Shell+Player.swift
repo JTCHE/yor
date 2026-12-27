@@ -115,6 +115,7 @@ extension Shared {
     func captures(_ id: UUID, _ on: Bool) {
         if on != capturing.contains(id) { if on { capturing.insert(id) } else { capturing.remove(id) } }
         if store.item(id)?.isTab == true { follow(id, player.captures(id, on)) }
+        if !on { quietForLock(id) }
     }
 
     private func follow(_ id: UUID, _ step: DesktopPlayer.Step) {
@@ -138,6 +139,7 @@ extension Shared {
     /// A page's sound started or stopped: its speaker stays two seconds more (AudibleHold).
     func heard(_ id: UUID, _ on: Bool) {
         sleep.heard(id, now: sleepNow)
+        if on { quietForLock(id) }
         switch sounds[id, default: .init()].setPlaying(on) {
         case .announce: audible.insert(id)
         case .nothing: break
@@ -214,7 +216,7 @@ extension Shared {
             if !targets.isEmpty { try? await Task.sleep(for: .seconds(MediaPause.checkDelay)) }
             var report = MediaPause.Report<UUID>()
             for id in targets { report.add(id, MediaPause.outcome(answer: answers[id], playingBefore: before[id] == true, playingAfter: sounds[id]?.playing == true)) }
-            (windows[window] ?? current)?.toast(report.toast, shows: report.keptPlaying.first { store.item($0)?.isTab == true }, button: true)
+            (windows[window] ?? current)?.toast(report.toast, shows: report.keptPlaying.first { store.item($0)?.isTab == true && !behindLock($0) }, button: true)
         }
     }
 }

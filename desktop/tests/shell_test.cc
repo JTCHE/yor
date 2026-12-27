@@ -2516,8 +2516,8 @@ int main(int argc, char** argv) {
   }
 #endif
   const bool syncs = mode.starts_with("sync-") && argc > 2;
-  Expect(syncs || mode == "update" || (mode == "plugins" && argc > 2) || mode == "sidebar" || mode == "privacy" || mode == "locked" || mode == "released" || mode == "library" || mode == "easels" || mode.starts_with("translate") || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || (mode == "agents" && argc > 2) || mode == "system" || mode == "make" || mode == "check" || mode == "fresh" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || mode == "sleep" || (mode == "places" && argc > 2) || mode == "onboarding" || mode == "panels" || mode == "french" || mode == "other" || mode == "chosen",
-         "usage: shell_test make|check|fresh|live|live-again|archive|import|kept|sleep|sidebar|library|privacy|locked|released|easels|translate|translate-again|reading|places <ids>|onboarding|french|other|chosen");
+  Expect(syncs || mode == "update" || (mode == "plugins" && argc > 2) || mode == "sidebar" || mode == "privacy" || mode == "locked" || mode == "behind" || mode == "released" || mode == "library" || mode == "easels" || mode.starts_with("translate") || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || (mode == "agents" && argc > 2) || mode == "system" || mode == "make" || mode == "check" || mode == "fresh" || mode == "live" || mode == "live-again" || mode == "archive" || mode == "import" || mode == "kept" || mode == "sleep" || (mode == "places" && argc > 2) || mode == "onboarding" || mode == "panels" || mode == "french" || mode == "other" || mode == "chosen",
+         "usage: shell_test make|check|fresh|live|live-again|archive|import|kept|sleep|sidebar|library|privacy|locked|behind|released|easels|translate|translate-again|reading|places <ids>|onboarding|french|other|chosen");
   if (mode == "sidebar") std::ofstream(std::string(getenv("CRA_DATA_DIR")) + "/settings.json") << R"({"hasSeenImportPrompt": true, "nowPlayingArtworkGradient": true})";
   if (mode == "sidebar") std::ofstream(std::string(getenv("CRA_DATA_DIR")) + "/quick-action-scripts.json") << R"({"hop": "return 'https://example.org/hop/' + args[0];"})";
   Expect(!Send("{\"do\":\"reopenTab\"}"), "no command before the start");
@@ -2567,7 +2567,7 @@ int main(int argc, char** argv) {
     std::printf("shell_test plugins: ok\n");
     return 0;
   }
-  if (syncs || mode == "sidebar" || mode == "privacy" || mode == "locked" || mode == "released" || mode == "library" || mode == "easels" || mode.starts_with("translate") || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || mode == "agents" || mode == "system" || mode == "import" || mode == "kept" || mode == "sleep" || mode == "places" || mode == "onboarding" || mode == "panels") {
+  if (syncs || mode == "sidebar" || mode == "privacy" || mode == "locked" || mode == "behind" || mode == "released" || mode == "library" || mode == "easels" || mode.starts_with("translate") || mode == "reading" || mode == "extensions" || mode == "developer" || mode == "containers" || mode == "agents" || mode == "system" || mode == "import" || mode == "kept" || mode == "sleep" || mode == "places" || mode == "onboarding" || mode == "panels") {
     if (syncs) {
       Sync(mode, argv[2]);
     } else if (mode == "sidebar") {
@@ -2607,6 +2607,8 @@ int main(int argc, char** argv) {
       Secrets();
     } else if (mode == "locked") {
       LockedSpace();
+    } else if (mode == "behind") {
+      BehindTheLock();
     } else if (mode == "released") {
       ReleasedLock();
     } else if (mode == "reading") {

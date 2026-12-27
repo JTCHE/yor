@@ -225,7 +225,7 @@ extension Shell {
     /// SidebarActions.openTyped: an address opens as a new tab, anything else is searched.
     func openTyped(_ typed: String) {
         let url = store.isAddress(typed, profile: typingProfile) ? SuggestionEngine.urlFromInput(typed) : commandBar.engine.searchURL(typed)
-        store.createTab(url: url, window: window, fresh: true)
+        opens(in: store.focusedSpaceID) { [store, window] in store.createTab(url: url, window: window, fresh: true) }
     }
 
     /// MainWindowController.handleCommit, for one window.
@@ -236,10 +236,11 @@ extension Shell {
         var picked: UUID?
         // A command that opens the bar again (Add Split View) leaves the Library to the pick made there.
         defer { if !commandBar.isOpen { closeLibrary(shownBefore: before, picked: picked) } }
-        func open(_ url: String, address: Bool = false) {
+        // `asked`: the password was given meanwhile.
+        func open(_ url: String, address: Bool = false, asked: Bool = false) {
             // yor://archive: a place of the app's, not a page.
             if address, let place = DesktopAddress.place(typed: url) { return perform(place) }
-            store.recordQuerySelection(query: query, url: url)
+            if !asked { store.recordQuerySelection(query: query, url: url) }
             if let peek = barPeek, peeks[peek] != nil { return loadPeek(url, in: peek) }
             let selected = store.selectedTab, fillsEmpty = selected?.isEmptyTab == true
             // A pinned tab keeps to its host: another host's address opens a Today tab (Arc).
@@ -250,10 +251,16 @@ extension Shell {
             let focused = store.focusedSpaceID
             let destination = TypedDestination.of(loadsInSelectedTab: (mode == .editURL || fillsEmpty) && selected != nil && !leavesPinned,
                                                   route: route, focused: focused, group: group)
-            if address { store.recordTyped(url: url, profile: store.profileID(space: destination.space(focused: focused))) }
+            if address, !asked { store.recordTyped(url: url, profile: store.profileID(space: destination.space(focused: focused))) }
             // Its route may be a Little Window, which leaves this window's tab as it is (#2320).
             if mode == .newTab, destination != .selectedTab, !store.isStandalone(window: window), case .littleWindow(let space)? = store.settings.littleWindow(forTypedURL: url) {
                 return shared.openLittle(url, space: space.flatMap { store.space($0) != nil && !store.isIncognito(space: $0) ? $0 : nil }, from: self)
+            }
+            if store.isLocked(space: destination.space(focused: focused)) {
+                return opens(in: destination.space(focused: focused)) { [weak self] in
+                    open(url, address: address, asked: true)
+                    self?.closeLibrary(shownBefore: before, picked: picked)
+                }
             }
             if mode == .newTab, destination != .selectedTab,
                let existing = store.reusableTab(for: url, in: destination.space(focused: focused), fresh: true) {
@@ -290,7 +297,7 @@ extension Shell {
             } else {
                 // Air Traffic Control names the place, as for the Library's Restore and a typed address (#2320).
                 let route = store.isStandalone(window: window) ? (space: nil, opened: false) : routeArchived(id)
-                if !route.opened { store.restoreArchived(id, into: route.space) }
+                if !route.opened { opens(in: spaceRestoring(id, into: route.space)) { [store] in store.restoreArchived(id, into: route.space) } }
             }
         case .navigate:
             let address = TypedURL.navigation(typed: typed, rowURL: s.url, rowIsForTyped: typed == commandBar.query,
@@ -325,6 +332,11 @@ extension Shell {
             return (nil, true)
         case .mostRecentSpace?, nil: return (nil, false)
         }
+    }
+
+    /// Where store.restoreArchived puts it.
+    func spaceRestoring(_ id: UUID, into routed: UUID?) -> UUID {
+        [routed, store.archive.first { $0.id == id }?.sourceSpaceID].compactMap { $0 }.first { store.space($0) != nil } ?? store.focusedSpaceID
     }
 
     /// The profile of the space in use, whose history says which one-word hosts are addresses (MainWindowController.typingProfile).
@@ -366,7 +378,8 @@ extension Shell {
 
     /// MainWindowController.openInBackground: ⌘Return's new tab behind the page, the bar still open.
     private func openInBackground(_ s: Suggestion?, typed: String) -> Bool {
-        guard let url = pageURL(s, typed: typed) else { return false }
+        // Behind a lock it is Return, which asks.
+        guard !store.isLocked(space: store.focusedSpaceID), let url = pageURL(s, typed: typed) else { return false }
         store.recordQuerySelection(query: commandBar.query, url: url)
         if let existing = store.reusableTab(for: url, in: store.focusedSpaceID, fresh: true) {
             let before = shownNow

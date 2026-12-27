@@ -15,7 +15,7 @@ extension Shared {
     /// `locked`: the spaces that locked just now, none when one opened.
     private func locksChanged(_ locked: Set<UUID>) {
         // Their pages have the sound their tabs say again; what was paused stays paused.
-        for id in mutedForLock where !store.isLocked(item: id) {
+        for id in mutedForLock where !behindLock(id) {
             mutedForLock.remove(id)
             if store.item(id)?.tab?.muted != true { tellEngine("unmutePage", id: id) }
         }
@@ -23,11 +23,18 @@ extension Shared {
         for shell in browsers.values { shell.within { shell.hideLockedTabs() } }
         for id in pages.keys where store.isLocked(item: id) && !sleep.isAsleep(id) {
             if pictures.inside == id { tellEngine("pictureExit", id: id) }
-            // A call goes on.
-            guard !capturing.contains(id), audible.contains(id) || player.entry(id) != nil else { continue }
-            play(id, "pause")
-            if mutedForLock.insert(id).inserted { tellEngine("mutePage", id: id) }
+            if audible.contains(id) || player.entry(id) != nil { quietForLock(id) }
         }
+    }
+
+    func behindLock(_ page: UUID) -> Bool { store.isLocked(item: page) }
+
+    /// BrowserManager.quietForLock: a page behind a lock is paused and has no sound until its space opens. A call goes on, and is quiet
+    /// once it ends.
+    func quietForLock(_ id: UUID) {
+        guard behindLock(id), !capturing.contains(id) else { return }
+        if audible.contains(id) || player.entry(id) != nil { play(id, "pause") }
+        if mutedForLock.insert(id).inserted { tellEngine("mutePage", id: id) }
     }
 
     /// The Mac hears of its sleep. Here the clock that stops meanwhile is compared with the one that doesn't: the first look after it
@@ -145,6 +152,26 @@ extension Shell {
         keyRing = nil
         // What a page of the space asked goes unanswered, as Escape would leave it.
         if asking != nil { answer(nil) }
+    }
+
+    /// AppDelegate.perform's guard: whether the command `id` is left for when the space in front is open. One that opens a page asks for
+    /// the password, and runs then.
+    func waitsForUnlock(_ id: String, held: Int) -> Bool {
+        let space = store.focusedSpaceID
+        guard store.isLocked(space: space) else { return false }
+        switch DesktopUnlock.command(id, liveFolder: LiveFolderPluginStore.shared.entry(forCommand: id) != nil, hasMeeting: LiveCalendarClient.shared.nextCall()?.meetingURL != nil) {
+        case .runs: return false
+        case .waits: return true
+        case .asks:
+            opens(in: space) { [weak self] in self?.perform(id, held: held) }
+            return true
+        }
+    }
+
+    /// `open` puts something in `space`: at once, or once the password has opened it. Refused, nothing opens.
+    func opens(in space: UUID, _ open: @escaping @MainActor () -> Void) {
+        guard store.isLocked(space: space) else { return open() }
+        shared.unlock(space: space, over: self) { [weak self] in self?.within(open) }
     }
 
     /// Something was opened behind the lock of the space in front: the person is asked, and then sees it. What was in there when it

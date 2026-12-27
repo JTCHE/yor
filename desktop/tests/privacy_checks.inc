@@ -116,7 +116,7 @@ void LockedSpace() {
   Expect(!Act(family, "clearToday") && !Act(family, "newFolder"), "nor its tabs cleared");
   Expect(Send(R"({"do":"openTab","url":"https://side.test/behind","title":"Behind"})"), "a page opened in it");
   Settle();
-  Expect(hidden() && !Has("Behind"), "is behind the lock");
+  Expect(hidden() && !Has("Behind") && !Has("side.test/behind"), "is behind the lock, and the engine has nothing to load");
   // Where nothing can ask.
   Answer("failed");
   Expect(Act(family, unlock) && Has("\"locked\":true") && Has("can’t ask for your password") && Has("Remove Space Lock on the Mac"), "said, with what opens it");
@@ -137,6 +137,158 @@ void LockedSpace() {
   Until([] { return !Has("\"locked\":true") && In("today", "New one"); }, "asks for the password, and shows");
   Expect(orders.find("\"do\":\"unmutePage\",\"id\":\"" + list) != std::string::npos, "with its sound");
   Expect(Act(family, "header.lockNow") && Act(family, "header.removeLock") && !Has("\"locked\":true") && !Has("\"lockNow\"") && In("pinned", "Secret plans"), "and the lock comes off");
+}
+
+// The JSON list at `"key":[`, looked for from `from`.
+std::string ListAt(const std::string& key, size_t from) {
+  const size_t start = state.find("\"" + key + "\":[", from);
+  if (start == std::string::npos) return "";
+  size_t end = start + key.size() + 3;
+  int depth = 0;
+  // A key may be a bracket.
+  bool said = false;
+  do {
+    if (state[end] == '\\') ++end;
+    else if (state[end] == '"') said = !said;
+    else if (!said) depth += state[end] == '[' ? 1 : state[end] == ']' ? -1 : 0;
+    ++end;
+  } while (depth > 0 && end < state.size());
+  return state.substr(start, end - start);
+}
+
+// What acts behind the lock, or shows what is there, without the sidebar (shell_test behind): the commands and their keys, a notification, a sound. The answer to the password is "no" but where it is said.
+void BehindTheLock() {
+  const std::string family = Space();
+  const auto unlock = [&] { Answer("yes"); Expect(Act(family, "header.unlock") && !Has("\"locked\":true"), "its owner opens it"); Answer("no"); };
+  const auto lock = [&] { orders.clear(); Expect(Act(family, "header.lockNow") && Has("\"locked\":true"), "and locks it"); };
+  const auto things = [&] {
+    const size_t at = state.find("\"id\":\"" + family), from = state.rfind("\"favorites\":[", at), end = state.find("\"today\":[", at);
+    return ListAt("pinned", at) + ListAt("today", at) + (state.substr(from, end - from).find("\"folded\":true") != std::string::npos ? "folded" : "");
+  };
+  unlock();
+  const std::string pinned = IdOf("Secret plans"), list = IdOf("Secret list"), page = "\"id\":\"" + pinned + "\"", other = "\"id\":\"" + list + "\"";
+  Expect(Act(family, "header.newFolder") && Send("{\"do\":\"renameItem\",\"id\":\"" + IdOf("New Folder") + "\",\"title\":\"Papers\"}"), "with a folder");
+  Expect(Send(R"({"do":"openSettings","title":"shortcuts"})"), "every command");
+  std::vector<std::string> commands;
+  const std::string rows = ListAt("shortcuts", 0);
+  for (size_t at = 0; (at = rows.find("\"id\":\"", at)) != std::string::npos; ++at) commands.push_back(rows.substr(at + 6, rows.find('"', at + 6) - at - 6));
+  Expect(commands.size() > 150, "is listed");
+  // Those of the Help menu, and a live folder's.
+  for (const char* each : {"releaseNotes", "exportDiagnostics", "revealData", "copyAppInfo", "liveFolderPlugin:cra.rss"}) if (std::find(commands.begin(), commands.end(), each) == commands.end()) commands.push_back(each);
+  // The pinned tab's own keys.
+  Expect(Send("{\"do\":\"setShortcut\",\"title\":\"pinnedTab:" + pinned + "\",\"n\":" + std::to_string('E') + ",\"x\":3}") && Send(R"({"do":"closeSettings"})"), "and a pinned tab has its keys");
+  // It went to another page, where a form is being filled.
+  Expect(Send("{\"do\":\"selectTab\"," + page + "}") && Loads(pinned, "https://side.test/one") && Send("{\"do\":\"pageChanged\"," + page + ",\"url\":\"https://side.test/away-form\"}"), "it is on another page than its own");
+  Expect(Send("{\"do\":\"selectTab\"," + other + "}") && Loads(list, "https://side.test/three") && Send("{\"do\":\"pageAudible\"," + other + ",\"on\":true}"), "beside one that plays");
+  Expect(Send(R"({"do":"setSetting","title":"notifyMe","url":"on"})") && Act(list, "notifyMe") && Send(R"({"do":"notifyMe","title":"confirm","text":"price below $300","url":"hourly"})"), "which is watched");
+  const auto reads = [](const char* price) { return AnswerTo("readPage", "", std::string(R"({\"url\":\"https://side.test/three\",\"truncated\":false,\"contentType\":\"text/html\",\"title\":\"Secret list\",\"text\":\"Red shoes for running on roads and paths, with laces and a sole that lasts for years\\nPrice: )") + price + R"(\"})"); };
+  Settle();
+  Expect(reads("$349.99"), "read once");
+  Settle();
+  Expect(Send(R"({"do":"openSettings","title":"pages"})") && Send(R"({"do":"setSetting","title":"watchedPages"})"), "the watched pages");
+  const std::string watch = state.substr(state.find("\"id\":\"", state.find("\"rows\":[", state.find("\"watches\":{"))) + 6, 36);
+  Expect(Send(R"({"do":"notifyMe","title":"closeList"})") && Send(R"({"do":"closeSettings"})"), "closed");
+  Settle();
+  std::string before = things();
+  Expect(before.find("Papers") != std::string::npos && before.find("away-form") != std::string::npos, "what is in it");
+
+  lock();
+  Settle();
+  Expect(!Ordered("pictureLook"), "no small window comes out of a hidden page");
+  const auto told = [&](const char* verb, const std::string& id) { return Ordered(std::string("\"do\":\"") + verb + "\",\"id\":\"" + id); };
+  // The watched page changes.
+  orders.clear();
+  Expect(Do("notifyMe", watch, Quoted("title", "checkNow")), "looked at again");
+  Settle();
+  Expect(reads("$279.99"), "with news");
+  Settle();
+  Expect(!Ordered("\"do\":\"notify\"") && !Has("Secret"), "which the computer doesn't tell");
+
+  // Every command, with the space in front.
+  const auto hidden = [&] {
+    // The pages the engine keeps are listed for it alone.
+    std::string seen = state;
+    if (const std::string kept = ListAt("peeks", 0); !kept.empty()) seen.erase(seen.find(kept), kept.size());
+    for (const char* each : {"Secret", "Papers", "side.test/one", "side.test/three", "away-form"}) if (seen.find(each) != std::string::npos) return false;
+    return true;
+  };
+  Expect(hidden(), "nothing of it is in sight");
+  const auto tidy = [&] {
+    for (const char* each : {R"({"do":"barClose"})", R"({"do":"dialog","n":1})", R"({"do":"profileDialog","on":false})", R"({"do":"notifyMe","title":"close"})", R"({"do":"closeSettings"})", R"({"do":"library","title":"leave"})", R"({"do":"cancelSpace"})", R"({"do":"import","title":"close"})"}) Send(each);
+    Send("{\"do\":\"focusSpace\",\"id\":\"" + family + "\"}");
+  };
+  // The dot of the news is on its row, for its owner.
+  if (const size_t at = before.find("\"unread\":false", before.find(list)); at != std::string::npos) before.replace(at, 14, "\"unread\":true");
+  std::string touched, changed;
+  for (const std::string& id : commands) {
+    if (id == "closeWindow" || id == "closeTab") continue;  // with no tab in sight, the window's: seen in LockedSpace
+    tidy();
+    orders.clear();
+    Perform(id.c_str());
+    // A second for what is answered later.
+    for (int i = 0; i < 3; ++i) cra_shell_pump();
+    const bool acts = orders.find(pinned) != std::string::npos || orders.find(list) != std::string::npos;
+    // Pause All Media pauses it with the rest, which is what it is for.
+    if ((acts && id != "pauseAllMedia") || !hidden() || Has("\"profileDialog\":{\"change\":true") || Has("\"renaming\":\"")) touched += " " + id;
+    tidy();
+    unlock();
+    if (things() != before) {
+      changed += " " + id;
+      before = things();
+    }
+    lock();
+  }
+  std::printf("%zu commands behind the lock\n", commands.size());
+  // As on the Mac, which folds without asking: nothing is lost, nor seen.
+  if (changed != " collapseAllFolders collapsePinned expandAllFolders") std::fprintf(stderr, "changed by:%s\n", changed.c_str());
+  Expect(changed == " collapseAllFolders collapsePinned expandAllFolders", "nor changes the space, but for its folds");
+  if (!touched.empty()) std::fprintf(stderr, "touched by:%s\n", touched.c_str());
+  Expect(touched.empty(), "no command touches a page of it, or shows one");
+  // The pinned tab's keys, from another space too.
+  Expect(!Key('E', kCtrl | kAlt, kBefore) && Send(R"({"do":"createSpace","title":"Elsewhere"})") && !Key('E', kCtrl | kAlt, kBefore) && Space() != family, "nor do the pinned tab's keys");
+  Expect(Send("{\"do\":\"focusSpace\",\"id\":\"" + family + "\"}"), "back");
+
+  // An address typed: asked first, and refused nothing opens. The same for its background, the clipboard and a page of Chromium's.
+  const auto types = [&](const char* how) { return Perform("newTab") && Send(R"({"do":"barQuery","title":"typed.example","on":true})") && Send(how); };
+  Expect(types(R"({"do":"barReturn"})") && types(R"({"do":"barReturn","on":true})"), "an address");
+  Send(R"({"do":"barClose"})");
+  orders.clear();
+  Expect(Perform("pasteAndGo") && Send(R"({"do":"clipboard","text":"https://pasted.example/","on":false})"), "and the clipboard's");
+  Settle();
+  Expect(!Ordered("\"do\":\"load\""), "load nothing");
+  unlock();
+  if (things() != before) std::fprintf(stderr, "before: %s\nafter: %s\n", before.c_str(), things().c_str());
+  Expect(things() == before, "the space is as it was left: its page, its folder, and nothing more");
+  lock();
+  Answer("yes");
+  Expect(Perform("releaseNotes") && !Has("\"locked\":true") && things() != before, "with the password the page opens in it");
+
+  // A page that a hidden one opened makes no sound.
+  lock();
+  Answer("no");
+  char made[37] = "";
+  Expect(Open("https://side.test/popup", list.c_str(), 0, made) && !Has("side.test/popup"), "a hidden page opens another");
+  orders.clear();
+  Expect(Loads(made, "https://side.test/popup") && told("mutePage", made), "which starts quiet");
+  unlock();
+  Expect(Send("{\"do\":\"pageCapturing\"," + other + ",\"on\":true}") && Send("{\"do\":\"pageAudible\"," + other + ",\"on\":true}"), "a call");
+  lock();
+  Expect(!told("mutePage", list), "goes on behind the lock");
+  orders.clear();
+  Expect(Send("{\"do\":\"pageCapturing\"," + other + ",\"on\":false}") && told("mutePage", list), "is quiet once it ends");
+  orders.clear();
+  Send("{\"do\":\"pictureInPicture\"," + other + ",\"on\":true}");
+  Expect(told("pictureExit", list), "and its video doesn't leave the page");
+
+  // An archived tab that a rule sends to it.
+  Send(R"({"do":"createSpace","title":"Shop"})");
+  const std::string shop = Space();
+  Closed("Basket");
+  Route("side.test/Basket", family);
+  Expect(PickRow("basket", "Basket") && Space() == shop && !Has("\"dialog\":{"), "with a wrong password it goes nowhere");
+  Expect(Send(R"({"do":"library","title":"show","url":"archive"})") && Has("Basket") && Send(R"({"do":"library","title":"leave"})"), "and is still in the archive");
+  Answer("yes");
+  Expect(PickRow("basket", "Basket") && Space() == family && !Has("\"locked\":true") && In("today", "Basket"), "with the right one it is there, and in sight");
 }
 
 // CRA_TEST_UNLOCK is the tests' (shell_test released, on a shell built as it is released).

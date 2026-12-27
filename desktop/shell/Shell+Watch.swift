@@ -60,6 +60,8 @@ extension PageWatchNotifier {
 
 extension Shared {
     func startNotifyMe() {
+        // A locked space's page is told to nobody but its row.
+        PageWatchNotifier.shared.isHidden = { [weak self] watch in self.flatMap { shared in shared.tab(showing: watch).map { shared.store.isLocked(item: $0) } } ?? false }
         store.notifyMeChanged = { $0 ? PageWatchService.shared.tick() : PageWatchService.shared.cancelAll() }
         PageWatchService.shared.start()
     }

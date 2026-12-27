@@ -63,7 +63,9 @@ podman run --rm --init "${NET[@]}" -e NETWORK="${NETWORK:-}" --userns=keep-id -e
   python3 desktop/tests/make_history.py "$test_dir/privacy"
   CRA_DATA_DIR="$test_dir/privacy" "$test_dir/shell_test" privacy
   python3 desktop/tests/lock_space.py "$test_dir/privacy" Family
+  cp -r "$test_dir/privacy" "$test_dir/behind"
   CRA_DATA_DIR="$test_dir/privacy" "$test_dir/shell_test" locked
+  CRA_DATA_DIR="$test_dir/behind" "$test_dir/shell_test" behind
   CRA_DATA_DIR="$test_dir/library" "$test_dir/shell_test" library
   CRA_DATA_DIR="$test_dir/reading" "$test_dir/shell_test" reading
   hosts="$test_dir/config-hosts"; mkdir -p "$hosts"/{google-chrome,chromium}/NativeMessagingHosts

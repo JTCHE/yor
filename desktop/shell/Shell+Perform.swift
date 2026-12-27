@@ -88,7 +88,7 @@ extension Shell {
         guard let action = bindings.tabActions.first(where: { $0.shortcuts.contains { DesktopKeys.press(for: $0) == press } }),
               let tab = PinnedTabShortcut.tabID(for: action.id), phase != .beforePage || bindings.priority(of: action.id).takesBeforePage(),
               little == nil, panel == nil, !isOnboarding, asking == nil, !store.isStandalone(window: window),
-              let item = store.item(tab), PinnedTabShortcut.accepts(item), store.isPinned(tab),
+              let item = store.item(tab), PinnedTabShortcut.accepts(item), store.isPinned(tab), !store.isLocked(item: tab),
               let space = store.spaceID(ofItem: tab, window: window), store.space(space) != nil, !store.isStandalone(space: space) else { return false }
         endCapture()
         if commandBar.isOpen { commandBar.close() }
@@ -124,6 +124,7 @@ extension Shell {
         if perform(easel: id) { return }
         if little != nil, Self.findCommands.contains(id) { return perform(find: id) }
         if little != nil, perform(little: id) { return }
+        if waitsForUnlock(id, held: held) { return }
         let barOpen = commandBar.isOpen, tabBefore = store.selectedTabID, spaceBefore = store.focusedSpaceID, openings = commandBar.openings
         defer {
             if store.focusedSpaceID != spaceBefore { commandBar.follow(space: store.focusedSpaceID) }

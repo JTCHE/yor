@@ -11,7 +11,7 @@ extension Shared {
         }
         let asks = pictures.shows(now, alsoOnSpaceSwitch: store.settings.autoPictureInPictureOnSpaceSwitch, isCall: { capturing.contains($0) }) { id, covered in
             // A quiet page behind another program is asked nothing (hasAutoPiPCandidate).
-            guard let url = store.item(id)?.tab?.url, !covered || audible.contains(id) || capturing.contains(id) else { return false }
+            guard let url = store.item(id)?.tab?.url, !behindLock(id), !covered || audible.contains(id) || capturing.contains(id) else { return false }
             return store.settings.allowsAutoPictureInPicture(url: url)
         }
         for case .look(let id, true) in asks where player.entry(id) != nil {
@@ -37,6 +37,8 @@ extension Shared {
             if let next = pictures.answered(id, command.title, audible: audible.contains(id)) { run(next) } else { stopsAwaiting(id) }
         } else if command.on == true {
             player.pictureInPicture(id, true)
+            // Out as its space locked.
+            if behindLock(id), !capturing.contains(id) { tellEngine("pictureExit", id: id) }
             if let next = pictures.entered(id) { run(next) }
             // Its subtitles, for as long as it is out.
             tellEngine("pictureLines", id: id, text: DesktopPictureCaptions.said, n: DesktopPictureCaptions.interval)

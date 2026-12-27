@@ -176,8 +176,10 @@ extension Shell {
         guard store.shownArchive.contains(where: { $0.id == id }) else { return false }
         let route = routeArchived(id)
         if route.opened { return true }
-        guard let tab = store.restoreArchived(id, select: false, into: route.space) else { return false }
-        toast(TabRestoredToast.text(spaceTitle: store.spaceID(ofItem: tab.id).flatMap(store.space)?.title ?? ""), shows: tab.id)
+        opens(in: spaceRestoring(id, into: route.space)) { [weak self] in
+            guard let self, let tab = store.restoreArchived(id, select: false, into: route.space) else { return }
+            toast(TabRestoredToast.text(spaceTitle: store.spaceID(ofItem: tab.id).flatMap(store.space)?.title ?? ""), shows: tab.id)
+        }
         return true
     }
 }

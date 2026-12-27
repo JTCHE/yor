@@ -19,6 +19,23 @@ public enum DesktopUnlock {
     }
     #endif
 
+    // MARK: Behind the lock
+
+    /// What a command does with a locked space in front (AppDelegate.waitsForUnlock, lockedSpaceForPage).
+    public enum Command: Sendable {
+        case runs
+        /// It would put something in the space, or reset its tabs: nothing happens.
+        case waits
+        /// It opens a page: the password first.
+        case asks
+    }
+
+    /// `liveFolder`: the command is a live folder plugin's. `hasMeeting`: there is one to join.
+    public static func command(_ id: String, liveFolder: Bool, hasMeeting: Bool) -> Command {
+        if liveFolder || SpaceLockCommand.waitForUnlock.contains(id) { return .waits }
+        return SpaceLockCommand.asksToUnlock.contains(id) && (id != "joinNextMeeting" || hasMeeting) ? .asks : .runs
+    }
+
     // MARK: Linux, by polkit
 
     /// Ours, with the package's file of it (desktop/linux/packages/com.yorbrowser.yor.policy): the person's own password, whoever they are.
