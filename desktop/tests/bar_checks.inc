@@ -90,3 +90,23 @@ void PicksCloseLibrary() {
   Expect(PickRow("shoal", "Focus on") && Space() != home && !open(), "another space");
   Expect(Send("{\"do\":\"focusSpace\"" + Of(home) + "}"), "home");
 }
+
+// File > Close Group, with Open folders on cards: the open tab's group and all in it, back whole with one Ctrl+Shift+T.
+void ClosesGroup() {
+  const std::string home = Space();
+  Expect(Send(R"({"do":"createSpace","title":"Groups","emoji":"🫧"})"), "a space of its own");
+  Expect(!Has(R"("action":"closeGroup")"), "no such row with folders");
+  Expect(Send(R"({"do":"openSettings","title":"sidebar"})") && Send(Setting("folderCards", "on")) && Send(R"({"do":"closeSettings"})") && Has(R"("action":"closeGroup")"), "on cards the File menu has it");
+  const std::string loose = Tab("Loose"), one = Tab("Urchin"), two = Tab("Starfish");
+  const auto dimmed = [] { const size_t at = state.find(R"("action":"closeGroup")"), end = state.find('}', at); return state.substr(at, end - at).find("\"off\":true") != std::string::npos; };
+  Expect(dimmed(), "dimmed for a tab in no group");
+  Expect(Perform("closeGroup") && In("today", "Starfish"), "where it does nothing");
+  Expect(Pick("Urchin") && Perform("newGroupWithTab") && !dimmed(), "a group of two");
+  Expect(Send("{\"do\":\"selectTab\"" + Of(one) + "}") && Send(R"({"do":"pageCommitted","url":"https://side.test/Urchin")" + Of(one) + "}"), "one with its page");
+  const auto answers = [&](const char* leaves) { return Send(R"({"do":"pageAnswered","on":)" + std::string(leaves) + Of(one) + "}"); };
+  orders.clear();
+  Expect(Perform("closeGroup") && Ordered("\"do\":\"leavePage\"") && In("today", "Urchin") && answers("false") && In("today", "Urchin") && In("today", "Starfish"), "Close Group asks each page first, and one that stays keeps all");
+  Expect(Perform("closeGroup") && answers("true") && !In("today", "Urchin") && !In("today", "Starfish") && In("today", "Loose"), "else it closes both, and no other");
+  Expect(Perform("reopenClosedTab") && In("today", "Urchin") && In("today", "Starfish"), "and one Reopen brings the group back");
+  Expect(Send(R"({"do":"openSettings","title":"sidebar"})") && Send(Setting("folderCards", "off")) && Send(R"({"do":"closeSettings"})") && Send("{\"do\":\"focusSpace\"" + Of(home) + "}"), "as before");
+}

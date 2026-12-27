@@ -180,7 +180,7 @@ extension Shell {
             let urls = store.tabs(under: id).compactMap { $0.tab?.url }
             guard !urls.isEmpty else { return false }
             copyLinks(urls)
-        case "removeGroup": store.deleteFolder(id, closing: TabGroupEdits.closesWhole(belowLine: !pinned, cards: cards))
+        case "removeGroup": closeGroupAsking(id, closing: TabGroupEdits.closesWhole(belowLine: !pinned, cards: cards))
         case "createFolder" where group.isTabGroup:
             guard let folder = store.folderFromGroup(id) else { return false }
             store.setExpanded(folder.id, true)
@@ -188,7 +188,7 @@ extension Shell {
         // Its ✕ (SpaceListView.closeTabGroup), and Arc's − on a closed folder (closeTabsInSight).
         case "closeTabs":
             guard group.isLinkGroup || group.isTabGroup || cards && !pinned else { return false }
-            if cards, !group.isLinkGroup { store.deleteFolder(id, closing: true) } else {
+            if cards, !group.isLinkGroup { closeGroupAsking(id, closing: true) } else {
                 store.keepClosedGroup(id)
                 closeInOrder(store.tabs(under: id).map(\.id)) { self.close($0) }
             }

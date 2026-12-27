@@ -176,7 +176,7 @@ extension Shell {
         case _ where id.hasPrefix("moveTabToSpace"):
             if let n = Int(id.dropFirst(14)), store.spaceOrder.indices.contains(n - 1) { promote(to: store.spaceOrder[n - 1]) }
         // A Little Window has no sidebar and no split.
-        case "toggleSidebar", "pinTab", "favoriteTab", "renameTab", "duplicateTab", OpenTabInLittleWindow.action, "resetTab", "muteTab", "unloadTab", "clearToday", "resetSpaceTabs",
+        case "toggleSidebar", "pinTab", "favoriteTab", "renameTab", "duplicateTab", OpenTabInLittleWindow.action, "resetTab", "muteTab", "unloadTab", "closeGroup", "clearToday", "resetSpaceTabs",
              "nextTab", "previousTab", "recentTab", "recentTabBackward", "recentTabAllSpaces", "recentTabAllSpacesBackward", "revealTab", "collapsePinned",
              "collapseAllFolders", "expandAllFolders", "openExtensions", "newProfile", "changeProfile": break
         case _ where Self.splitCommands.contains(id) || id.hasPrefix("splitPane"): break

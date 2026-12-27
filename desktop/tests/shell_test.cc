@@ -2588,6 +2588,7 @@ int main(int argc, char** argv) {
       HistoryFromIncognito();
       PicksByRoute();
       PicksCloseLibrary();
+      ClosesGroup();
     } else if (mode == "reading") {
       Reading();
       Follow();
