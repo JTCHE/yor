@@ -2,6 +2,7 @@
 #include "../../engine/chromium/cra_desktop/decisions.h"
 #include "../../engine/chromium/cra_desktop/picture_layout.h"
 #include "../../engine/chromium/cra_desktop/picture_throw.h"
+#include "../../engine/chromium/cra_desktop/tab_order.h"
 
 #include <cmath>
 #include <cstdio>
@@ -40,6 +41,12 @@ int main() {
 
   Expect(OwnDataFolder("/tmp/tool") == "/tmp/tool/.yor" && OwnDataFolder("C:/Tools/a/") == "C:/Tools/a/.yor" && OwnDataFolder("/") == "/.yor", "a folder of its own holds the shell's files too");
   Expect(OwnDataFolder("/home/a/other/Chromium") == "/home/a/other" && OwnDataFolder("/Chromium") == "/Chromium/.yor" && OwnDataFolder("C:/Chromium") == "C:/Chromium/.yor", "a data folder's own Chromium folder has them beside it");
+
+  using Moves = std::vector<TabMove>;
+  Expect(TabMoves({{1, 0, 1}, {2, 0, 1}, {2, 1, 1}}, 0).empty() && TabMoves({}, 0).empty(), "tabs in the sidebar's order aren't moved");
+  Expect(TabMoves({{1, 0, 1}, {2, 3, 1}, {2, 0, 1}, {2, 1, 1}, {2, 2, 1}}, 0) == Moves{{1, 1, 4}}, "one out of place is the one that moves");
+  Expect(TabMoves({{1, 0, 1}, {3, 0, 1}, {2, 1, 2}, {0, 0, 1}, {2, 0, 1}}, 0) == Moves({{3, 4, 0}, {4, 5, 2}, {2, 4, 3}}), "pinned by an extension first, the blank page, the sidebar's, a group whole, then the unnamed");
+  Expect(TabMoves({{2, 1, 1}, {2, 0, 1}}, 4) == Moves{{1, 5, 4}}, "inside a group, from where it starts");
 
   Tabs peeking = tabs;
   peeking.peek = "p";

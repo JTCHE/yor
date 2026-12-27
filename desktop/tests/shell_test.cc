@@ -2264,6 +2264,34 @@ void TabSleep() {
   Expect(!Token("sleepAsk", kept).empty(), "a site kept active too, last");
 }
 
+// Extensions see the tabs in the sidebar's order (#2862).
+void ExtensionTabs() {
+  const auto page = [](const std::string& verb, const std::string& id, const std::string& more) { return Send("{\"do\":\"" + verb + "\",\"id\":\"" + id + "\"" + more + "}"); };
+  std::vector<std::string> ids;
+  for (const std::string name : {"first", "second", "third"}) {
+    Expect(Send("{\"do\":\"openTab\",\"url\":\"https://" + name + ".example/\",\"title\":\"" + name + "\"}"), "a tab");
+    ids.push_back(IdOf(name));
+    Expect(page("pageCommitted", ids.back(), ",\"url\":\"https://" + name + ".example/\""), "with its page");
+  }
+  // Whether the engine was last told these three with nothing of theirs between.
+  const auto told = [&](int a, int b, int c) {
+    const size_t at = orders.rfind("\"do\":\"orderPages\"");
+    if (at == std::string::npos) return false;
+    const std::string last = orders.substr(at);
+    return last.find(ids[a]) < last.find(ids[b]) && last.find(ids[b]) < last.find(ids[c]) && last.find(ids[c]) != std::string::npos;
+  };
+  Until([&] { return told(2, 1, 0); }, "the newest tab is the first of Today, and so it is to extensions");
+  orders.clear();
+  Expect(page("pinTab", ids[0], ""), "one is pinned");
+  Until([&] { return told(0, 2, 1); }, "which puts it before them");
+  for (int i = 0; i < 6; ++i) Settle();
+  orders.clear();
+  Expect(page("pageCommitted", ids[1], ",\"url\":\"https://second.example/other\""), "a page goes elsewhere");
+  for (int i = 0; i < 6; ++i) Settle();
+  Expect(orders.find("orderPages") == std::string::npos, "which moves no tab");
+  for (const std::string& id : ids) Expect(page("pageGone", id, "") && Send("{\"do\":\"closeTab\",\"id\":\"" + id + "\"}"), "put away");
+}
+
 void Dialogs() {
   const auto press = [](int n, const std::string& more = "") { return Send("{\"do\":\"dialog\",\"n\":" + std::to_string(n) + more + "}"); };
   const std::string ask = "{\"do\":\"installAsked\",\"n\":7,\"install\":{\"type\":\"install\",\"name\":\"Buoy\",\"permissions\":[{\"line\":\"Float\",\"details\":[]}],\"extras\":[]}}";
@@ -2617,6 +2645,7 @@ int main(int argc, char** argv) {
       Kept();
     } else if (mode == "sleep") {
       TabSleep();
+      ExtensionTabs();
     } else if (mode == "panels") {
       PanelWindows();
     } else if (mode == "places") {

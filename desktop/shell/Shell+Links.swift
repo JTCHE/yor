@@ -30,6 +30,7 @@ extension Shell {
         if !select {
             if !standalone, grouped == nil, let source { store.linkOpenedUngrouped(tab, from: source) }
             openedBehind(tab)
+            DesktopExtensionTabs.shared.openedInBackground(tab)
         }
         shared.holders[tab] = window
         if let opener { shared.agentOpeners[tab] = opener }
