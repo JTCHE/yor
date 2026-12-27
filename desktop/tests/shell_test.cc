@@ -2318,7 +2318,8 @@ void Onboard() {
   Expect(act("atLogin", ",\"on\":true") && act("next") && Has("\"step\":\"privacy\"") && Ordered("\"do\":\"defaultBrowser\",\"n\":1"), "asked for");
   Expect(OpensAtLogin(), "and an entry for the login");
   Expect(Send("{\"do\":\"defaultBrowser\",\"on\":true}") && Has("\"isDefault\":true"), "the engine says it is");
-  Expect(act("anudeep", ",\"on\":false") && Has("\"anudeep\":false") && act("anudeep", ",\"on\":true"), "the lists");
+  Expect(Has("\"blocking\":\"standard\"") && act("strict", ",\"on\":true") && Has("\"blocking\":\"strict\"") && act("standard", ",\"on\":true") && Has("\"blocking\":\"standard\""), "Standard or Strict ad blocking, one at a time");
+  Expect(act("standard", ",\"on\":false") && !Has("\"blocking\":") && act("strict", ",\"on\":true") && Has("\"blocking\":\"strict\""), "or neither");
   Expect(act("next") && Has("\"step\":\"source\"") && act("pick", ",\"url\":\"chrome\""), "the import");
   Until([] { return Has("\"ready\":true"); }, "Chrome is read");
   Expect(act("next") && act("skip") && Has("\"step\":\"spaces\"") && act("next"), "without its passwords");

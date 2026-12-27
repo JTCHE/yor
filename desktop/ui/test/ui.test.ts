@@ -1345,7 +1345,14 @@ describe("the window", () => {
     expect(sent.at(-1)).toEqual({ do: "importing", title: "atLogin", on: true });
     button("Continue");
     await at("Privacy in Yor,you're in control");
-    expect(rows().map((r) => r.querySelector("b")!.textContent)).toEqual(["Enable AdAway", "Enable Anudeep’s Blacklist"]);
+    expect(rows().map((r) => r.querySelector("b")!.textContent)).toEqual(["Standard ad blocking", "Strict ad blocking"]);
+    // One at a time, or neither (#2694).
+    expect(rows().map((r) => r.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+    tap(rows()[1]!);
+    expect(sent.at(-1)).toEqual({ do: "importing", title: "strict", on: true });
+    expect(rows().map((r) => r.getAttribute("aria-checked"))).toEqual(["false", "true"]);
+    tap(rows()[1]!);
+    expect(rows().map((r) => r.getAttribute("aria-checked"))).toEqual(["false", "false"]);
     button("Continue");
     await at("Import now to get connected");
     button("Skip");

@@ -190,7 +190,7 @@ export interface EnginesState {
 export interface ImportItem { title: string; icon?: string; folder?: number; split?: boolean; at?: string; open?: boolean; depth?: number }
 /** The first launch's steps around the import (Shell+Onboarding.swift). */
 export interface OnboardingState {
-  intro: boolean; neighbours: string[]; isDefault: boolean; setDefault: boolean; atLogin: boolean; adAway: boolean; anudeep: boolean;
+  intro: boolean; neighbours: string[]; isDefault: boolean; setDefault: boolean; atLogin: boolean; /** None: no ad blocking. */ blocking?: "standard" | "strict";
   pins: { host: string; name: string; icon?: string; on: boolean }[]; swatches: [string, string][]; swatch?: number;
   layouts: { id: string; title: string; detail: string }[]; layout: string; palette: Palette;
 }

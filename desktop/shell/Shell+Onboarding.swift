@@ -14,8 +14,8 @@ struct OnboardingState: Encodable {
     var isDefault: Bool
     var setDefault: Bool
     var atLogin: Bool
-    var adAway: Bool
-    var anudeep: Bool
+    /// "standard" or "strict"; none: no ad blocking (AppSettings.adBlockingChoice).
+    var blocking: String?
     var pins: [Pin]
     var swatches: [[String]]
     var swatch: Int?
@@ -104,8 +104,7 @@ final class Onboarding {
 
     func state(systemDark: Bool) -> OnboardingState {
         let settings = shared.store.settings
-        return OnboardingState(intro: intro, neighbours: neighbours, isDefault: isDefault, setDefault: setDefault, atLogin: atLogin, adAway: settings.adAwayEnabled,
-                               anudeep: settings.anudeepEnabled,
+        return OnboardingState(intro: intro, neighbours: neighbours, isDefault: isDefault, setDefault: setDefault, atLogin: atLogin, blocking: settings.adBlockingChoice.map { $0 == .strict ? "strict" : "standard" },
                                pins: pins.map { .init(host: $0.host, name: $0.name, icon: pinIcons[$0.host].flatMap(ImportFlow.shown), on: pinned.contains($0.host)) },
                                swatches: SpaceTheme.presets.map { [$0.colors.first ?? "#808080", $0.colors.count > 1 ? $0.colors[1] : $0.colors.first ?? "#808080"] }, swatch: swatch,
                                layouts: AddressBarPlacement.allCases.map { .init(id: $0.rawValue, title: $0.title, detail: $0.detail) }, layout: settings.addressBarPlacement.rawValue,
@@ -156,8 +155,8 @@ extension Shell {
         case "introOver": flow.intro = false
         case "setDefault": flow.setDefault = on
         case "atLogin": flow.atLogin = on
-        case "adAway": store.settings.adAwayEnabled = on
-        case "anudeep": store.settings.anudeepEnabled = on
+        // One at a time, or neither (#2694).
+        case "standard", "strict": store.settings.adBlockingChoice = on ? (command.title == "strict" ? .strict : .standard) : nil
         case "pin":
             guard let host = command.url, flow.pins.contains(where: { $0.host == host }) else { return false }
             if on { flow.pinned.insert(host) } else { flow.pinned.remove(host) }
