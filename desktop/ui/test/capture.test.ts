@@ -231,6 +231,8 @@ describe("over the page", () => {
     const portrait = (s: ShellState): PortraitState => ({ page: mode(s).page, n: 3, shot: 3, size: [2000, 1400], look: { website: true, position: 0.5, mark: true, leading: "rgb(1 2 3)", trailing: "rgb(4 5 6)", site: "rgb(7 8 9)", light: false } });
     w.retell((s) => ({ ...s, portrait: portrait(s) }));
     const popover = document.querySelector<HTMLElement>("[role=dialog][aria-label='Capture in Portrait Mode']")!;
+    // Built, the mark's address is the picture itself, whose apostrophes no url() without quotes takes: a plain square was left.
+    expect(popover.querySelector<HTMLElement>(".mark")!.style.getPropertyValue("--mark")).toMatch(/^url\("[^"]+"\)$/);
     popover.querySelector<HTMLElement>("[aria-label='Hide Watermark']")!.click();
     expect(w.last("portrait")).toEqual({ do: "portrait", title: "watermark", n: 3 });
     w.fire(popover.querySelector("[role=slider]")!, "pointerdown", { clientX: 130 }, { pointerId: 1 });
