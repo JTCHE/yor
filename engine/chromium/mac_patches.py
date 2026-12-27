@@ -46,7 +46,7 @@ WHOLE = [
     "cra-browser-element-checks",
 ]
 IN_PARTS = ["cra-boost-tint", "cra-extension-popup-window", "extension-side-panels", "cra-cast-dialog",   # boost_tint.py, webext_edits.py
-            "cra-native-scripts"]   # page_edits.py
+            "cra-native-scripts", "cra-page-logo"]   # page_edits.py, yor_name.py
 # Files of theirs left as Chrome's: the Mac's spelling is one switch, but here the page also has its languages and dictionary.
 LEFT = {"chrome/browser/resources/settings/languages_page/spell_check_page.html.ts"}
 

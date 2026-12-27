@@ -627,6 +627,8 @@ def plan(src: pathlib.Path) -> dict[pathlib.Path, bytes]:
         files[src / THEME / f"win/{name}.ico"] = windows_icon.yor()
     for name, data in windows_icon.product_logos().items():
         files[src / "chrome/app/theme" / name] = data
+    for name, data in yor_name.marks().items():
+        files[src / name] = data
     return {path: data for path, data in files.items() if not path.exists() or path.read_bytes() != data}
 
 
