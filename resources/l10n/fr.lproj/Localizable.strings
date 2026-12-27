@@ -4349,4 +4349,4 @@
 "Type your password to show the tabs in “%@”." = "Saisissez votre mot de passe pour afficher les onglets de « %@ ».";
 "Type your password to remove the lock from “%@”." = "Saisissez votre mot de passe pour retirer le verrou de « %@ ».";
 "Your computer can’t ask for your password right now." = "Votre ordinateur ne peut pas demander votre mot de passe pour l’instant.";
-"“%@” stays locked, and its tabs are kept. Try again later, or choose Remove Space Lock on the Mac that locked it: once synced, it opens here too." = "« %@ » reste verrouillé, et ses onglets sont conservés. Réessayez plus tard, ou choisissez Retirer le verrou de l’espace sur le Mac qui l’a verrouillé : une fois synchronisé, il s’ouvrira ici aussi.";
+"“%@” stays locked, and its tabs are kept. Try again later, or choose Remove Space Lock on the Mac that locked it: once synced, it opens here too." = "« %@ » reste verrouillé, et ses onglets sont conservés. Réessayez plus tard, ou choisissez Retirer le verrou de l’espace sur le Mac qui l’a verrouillé : une fois synchronisé, il s’ouvrira ici aussi.";
