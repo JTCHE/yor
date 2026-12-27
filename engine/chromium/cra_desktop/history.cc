@@ -5,19 +5,26 @@
 #include <memory>
 #include <utility>
 
+#include "base/json/json_writer.h"
 #include "base/location.h"
 #include "base/no_destructor.h"
+#include "base/scoped_observation.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/supports_user_data.h"
 #include "base/task/cancelable_task_tracker.h"
+#include "base/time/time.h"
 #include "chrome/browser/history/history_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/history/core/browser/history_backend.h"
 #include "components/history/core/browser/history_database.h"
 #include "components/history/core/browser/history_db_task.h"
 #include "components/history/core/browser/history_service.h"
+#include "components/history/core/browser/history_service_observer.h"
+#include "components/history/core/browser/history_types.h"
 #include "components/history/core/browser/url_row.h"
 #include "components/keyed_service/core/service_access_type.h"
 #include "components/query_parser/query_parser.h"
+#include "cra_desktop/shell_library.h"
 #include "url/gurl.h"
 
 namespace cra_desktop {
@@ -70,7 +77,52 @@ class SearchTask : public history::HistoryDBTask {
   history::URLRows rows_;
 };
 
+constexpr char kDeletionsKey[] = "cra_desktop_history_deletions";
+
+class Deletions : public base::SupportsUserData::Data, public history::HistoryServiceObserver {
+ public:
+  Deletions(history::HistoryService* service, std::string folder) : folder_(std::move(folder)) { watch_.Observe(service); }
+
+  void OnHistoryDeletions(history::HistoryService*, const history::DeletionInfo& info) override {
+    if (info.is_from_expiration()) {
+      return;
+    }
+    auto told = base::DictValue().Set("do", "historyDeleted").Set("profile", folder_);
+    const history::DeletionTimeRange& range = info.time_range();
+    const bool timed = range.IsValid() && !info.restrict_urls();
+    if (info.IsAllHistory()) {
+      told.Set("title", "all");
+    } else if (timed && !range.begin().is_null() && (range.end().is_null() || range.end() >= base::Time::Now())) {
+      told.Set("title", "since").Set("x", range.begin().InSecondsFSinceUnixEpoch());
+    } else if (timed && range.begin().is_null() && !range.end().is_null()) {
+      told.Set("title", "before").Set("x", range.end().InSecondsFSinceUnixEpoch());
+    } else {
+      std::string pages;
+      for (const history::URLRow& row : info.deleted_rows()) {
+        pages += row.url().spec() + "\n";
+      }
+      if (pages.empty()) {
+        return;
+      }
+      told.Set("title", "pages").Set("text", pages);
+    }
+    ShellLibrary::Get().Send("", base::WriteJson(told).value_or("{}"));
+  }
+  void HistoryServiceBeingDeleted(history::HistoryService*) override { watch_.Reset(); }
+
+ private:
+  const std::string folder_;
+  base::ScopedObservation<history::HistoryService, history::HistoryServiceObserver> watch_{this};
+};
+
 }  // namespace
+
+void WatchHistoryDeletions(Profile* profile) {
+  history::HistoryService* service = profile->IsRegularProfile() ? HistoryServiceFactory::GetForProfile(profile, ServiceAccessType::EXPLICIT_ACCESS) : nullptr;
+  if (service && !profile->GetUserData(kDeletionsKey)) {
+    profile->SetUserData(kDeletionsKey, std::make_unique<Deletions>(service, profile->GetBaseName().AsUTF8Unsafe()));
+  }
+}
 
 void SearchHistory(Profile* profile, const std::string& text, int max_count, base::OnceCallback<void(base::ListValue)> done) {
   history::HistoryService* service = HistoryServiceFactory::GetForProfile(profile, ServiceAccessType::EXPLICIT_ACCESS);

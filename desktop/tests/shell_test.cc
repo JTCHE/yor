@@ -2264,6 +2264,26 @@ void TabSleep() {
   Expect(!Token("sleepAsk", kept).empty(), "a site kept active too, last");
 }
 
+// History deleted in Chromium, by an extension too, leaves the archive as well.
+void DeletedInChromium() {
+  const auto closed = [](const std::string& name) {
+    Expect(Send("{\"do\":\"openTab\",\"url\":\"https://" + name + ".example/\",\"title\":\"" + name + "\"}"), "a tab");
+    Expect(Send("{\"do\":\"closeTab\",\"id\":\"" + IdOf(name) + "\"}"), "is closed");
+  };
+  const auto archived = [](const std::string& name) {
+    Expect(Send(R"({"do":"library","title":"show","url":"archive"})"), "the archive");
+    const bool has = Has(name + ".example");
+    Expect(Send(R"({"do":"library","title":"leave"})"), "left");
+    return has;
+  };
+  closed("walrus");
+  closed("narwhal");
+  Expect(archived("walrus") && archived("narwhal"), "both are kept there");
+  Expect(!Send(R"({"do":"historyDeleted","profile":"Default","title":"pages"})") && !Send(R"({"do":"historyDeleted","title":"all"})"), "nothing said, nothing deleted");
+  Expect(Send(R"({"do":"historyDeleted","profile":"Default","title":"before","x":60})") && archived("walrus"), "what was before them is none of theirs");
+  Expect(Send(R"({"do":"historyDeleted","profile":"Default","title":"since","x":60})") && !archived("walrus") && !archived("narwhal"), "their time is");
+}
+
 // Extensions see the tabs in the sidebar's order (#2862).
 void ExtensionTabs() {
   const auto page = [](const std::string& verb, const std::string& id, const std::string& more) { return Send("{\"do\":\"" + verb + "\",\"id\":\"" + id + "\"" + more + "}"); };
@@ -2646,6 +2666,7 @@ int main(int argc, char** argv) {
     } else if (mode == "sleep") {
       TabSleep();
       ExtensionTabs();
+      DeletedInChromium();
     } else if (mode == "panels") {
       PanelWindows();
     } else if (mode == "places") {

@@ -45,6 +45,7 @@
 #include "cra_desktop/decisions.h"
 #include "cra_desktop/drag_picture.h"
 #include "cra_desktop/easel_live.h"
+#include "cra_desktop/history.h"
 #include "cra_desktop/install_hook.h"
 #include "cra_desktop/install_prompt.h"
 #include "cra_desktop/interface_ui.h"
@@ -114,6 +115,7 @@ class CraParts : public ChromeBrowserMainExtraParts {
       }));
     }
     WatchSharedExtensions(profile);
+    WatchHistoryDeletions(profile);
   }
   // Started from its icon's menu.
   void PostBrowserStart() override { Launch(*base::CommandLine::ForCurrentProcess()); }
