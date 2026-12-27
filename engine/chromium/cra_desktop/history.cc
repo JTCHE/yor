@@ -93,9 +93,11 @@ class Deletions : public base::SupportsUserData::Data, public history::HistorySe
     if (info.IsAllHistory()) {
       told.Set("title", "all");
     } else if (timed && !range.begin().is_null() && (range.end().is_null() || range.end() >= base::Time::Now())) {
-      told.Set("title", "since").Set("x", range.begin().InSecondsFSinceUnixEpoch());
+      told.Set("title", "since");
+      told.Set("x", range.begin().InSecondsFSinceUnixEpoch());
     } else if (timed && range.begin().is_null() && !range.end().is_null()) {
-      told.Set("title", "before").Set("x", range.end().InSecondsFSinceUnixEpoch());
+      told.Set("title", "before");
+      told.Set("x", range.end().InSecondsFSinceUnixEpoch());
     } else {
       std::string pages;
       for (const history::URLRow& row : info.deleted_rows()) {
@@ -104,7 +106,8 @@ class Deletions : public base::SupportsUserData::Data, public history::HistorySe
       if (pages.empty()) {
         return;
       }
-      told.Set("title", "pages").Set("text", pages);
+      told.Set("title", "pages");
+      told.Set("text", pages);
     }
     ShellLibrary::Get().Send("", base::WriteJson(told).value_or("{}"));
   }
