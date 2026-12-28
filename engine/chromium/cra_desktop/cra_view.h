@@ -255,6 +255,8 @@ class CraView : public views::WebView,
   // The side of the profile in `folder`; null while it loads, and then the tabs are shown again.
   Side* SideFor(const std::string& folder);
   void LoadProfile(const std::string& folder);
+  // Of the profile in `folder`, once it has loaded.
+  void NewIncognitoWindow(const std::string& folder);
   // The strip that has the page, null for none.
   TabStripModel* StripOf(content::WebContents* contents);
   // Puts every window's pages in the order of `ranks`, by tab, as extensions see them (tab_order.h).

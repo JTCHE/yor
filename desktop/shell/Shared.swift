@@ -354,7 +354,7 @@ final class Shared {
         let session = add(incognito: incognito, blank: blank, from: source)
         coming.append(session.id)
         if let url { store.createTab(url: url, in: store.focusedSpaceID(window: session.id), select: true, window: session.id, fresh: true) } else { barComing.insert(session.id) }
-        order(incognito ? "newIncognitoWindow" : "newWindow", in: source.window)
+        order(incognito ? "newIncognitoWindow" : "newWindow", in: source.window, profile: incognito ? store.profileDirectoryName(space: store.focusedSpaceID(window: session.id)) : nil)
     }
 
     /// The last normal window, closed but kept, when no other is open.

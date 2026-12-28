@@ -272,7 +272,6 @@ constexpr auto kEngineCommands = base::MakeFixedFlatMap<std::string_view, int>({
     {"inspectElement", IDC_DEV_TOOLS_INSPECT},
     {"jsConsole", IDC_DEV_TOOLS_CONSOLE},
     {"minimizeWindow", IDC_MINIMIZE_WINDOW},
-    {"newIncognitoWindow", IDC_NEW_INCOGNITO_WINDOW},
     {"newWindow", IDC_NEW_WINDOW},
     {"print", IDC_PRINT},
     {"reload", IDC_RELOAD},
@@ -1008,6 +1007,23 @@ void CraView::LoadProfile(const std::string& folder) {
                                    weak_factory_.GetWeakPtr(), folder));
 }
 
+void CraView::NewIncognitoWindow(const std::string& folder) {
+  ProfileManager* profiles = g_browser_process->profile_manager();
+  profiles->CreateProfileAsync(profiles->user_data_dir().AppendASCII(folder), base::BindOnce([](Profile* profile) {
+    if (!profile) {
+      LOG(ERROR) << "Cra: no incognito window, its profile can't be opened";
+      return;
+    }
+    // Not from inside the profile manager's own call.
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE, base::BindOnce([](base::WeakPtr<Profile> profile) {
+      if (profile) {
+        StartBlocking(profile.get());
+        chrome::NewIncognitoWindow(profile.get());
+      }
+    }, profile->GetWeakPtr()));
+  }));
+}
+
 void CraView::DropFindBars() {
   for (const auto& [folder, side] : sides_) {
     if (FindBarController* find = side->model ? FindBarController::From(side->browser) : nullptr) {
@@ -1142,7 +1158,9 @@ content::WebContents* CraView::AnyInterface() {
 
 // static
 bool CraView::TakesProfile(Profile* profile) {
-  return CraWindows().empty() || CraWindows().front()->browser_->GetProfile()->GetOriginalProfile() == profile->GetOriginalProfile();
+  // An incognito window is of its space's profile; the others are of the one Cra started with.
+  static const base::NoDestructor<std::string> own(FolderOf(profile));
+  return profile->IsIncognitoProfile() || FolderOf(profile) == *own;
 }
 
 // static
@@ -1997,6 +2015,10 @@ void CraView::RunOrder(const std::string& json) {
       // 1: nothing in it yet, for an agent that looks at its first load.
       AddTab(*tabs, id, /*empty=*/run->FindInt("n") == 1);
     }
+  } else if (*verb == "newIncognitoWindow") {
+    // The profile of the space it is opened from: its extensions, and which of them it allows in incognito.
+    const std::string* folder = run->FindString("profile");
+    NewIncognitoWindow(folder ? *folder : FolderOf(browser_->GetProfile()));
   } else if (!id.empty() && RunOn(ContentsOf(id), *verb)) {
   } else if (const auto command = kEngineCommands.find(*verb); command != kEngineCommands.end()) {
     // The page's own go to its browser; the window's are this one's.
