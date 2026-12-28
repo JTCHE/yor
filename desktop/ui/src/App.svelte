@@ -824,7 +824,7 @@
 {/if}
 
 <style>
-  .window { position: relative; isolation: isolate; display: flex; height: 100vh; overflow: hidden; color: var(--ink); }
+  .window { position: relative; isolation: isolate; display: flex; height: 100vh; overflow: clip; color: var(--ink); }
   .window.right { flex-direction: row-reverse; }
   .only { position: absolute; inset: 0; --hangTop: 100px; }
   .side { display: flex; flex: none; }
@@ -863,7 +863,7 @@
   .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .strip { position: absolute; top: 0; right: 0; }
   .titleBar { position: absolute; z-index: 3; top: 0; right: 0; }
-  .titled { position: relative; height: 32px; overflow: hidden; }
+  .titled { position: relative; height: 32px; overflow: clip; }
   /* The window's own ground, of which the title bar shows the top. */
   .titled .ground { inset: 0 0 auto; height: 100vh; }
   .under { position: absolute; inset: 46px 0 0; --contentInset: 0px; --pageTop: 0px; --hangTop: 12px; pointer-events: none; }

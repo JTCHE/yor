@@ -1,5 +1,7 @@
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; overflow: hidden; }
+/* Clipped, not hidden: what is hidden still scrolls to a focus or a drag, and the whole window stayed moved. */
+body { overflow: clip; }
 :root { --font: "SF Pro Text", "Inter", "Inter Variable", "Segoe UI Variable Text", "Segoe UI", system-ui, "Noto Sans", sans-serif; color-scheme: light dark; }
 body { font: var(--titleSize)/1.2 var(--font); user-select: none; cursor: default; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: default; text-align: left; }

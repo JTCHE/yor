@@ -31,7 +31,7 @@
 </div>
 
 <style>
-  .panel { color-scheme: light dark; position: absolute; inset: 0; overflow: hidden; }
+  .panel { color-scheme: light dark; position: absolute; inset: 0; overflow: clip; }
   /* The title bar's height, under what is on it. */
   .grip { position: absolute; z-index: 4; inset: 0 0 auto; height: 28px; }
   .lights { position: absolute; z-index: 5; left: 0; top: 7px; }
