@@ -377,7 +377,7 @@
   .lit::before { opacity: 0.18; transition-duration: 0.15s; }
   input[type=range] { width: 120px; accent-color: var(--accent); }
   output { width: 24px; font-size: 11px; font-variant-numeric: tabular-nums; text-align: right; color: var(--dim); }
-  output.unit { width: 32px; white-space: pre; }
+  output.unit { width: 40px; white-space: pre; }
   .setting .lines { flex: none; display: grid; gap: 4px; }
   .lines label { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
   .ticks { position: relative; flex: none; }

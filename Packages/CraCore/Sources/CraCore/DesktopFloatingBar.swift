@@ -10,6 +10,10 @@ import Foundation
 public struct DesktopFloatingBar: Equatable, Sendable {
     public enum Kind: Equatable, Sendable { case window, peek, little, title }
 
+    /// How long the pointer may be asked to rest at the top before the title bar comes out, in milliseconds
+    /// (`AppSettings.titleBarWait`): a site's own menus and tabs are up there, and a pointer on its way to them passes.
+    public static let titleWaits: ClosedRange<Double> = 0...500
+
     /// What the window shows that decides whether its bar floats.
     public struct Shown: Equatable, Sendable {
         /// A Little Window, and whether it is only the command bar.
@@ -55,11 +59,11 @@ public struct DesktopFloatingBar: Equatable, Sendable {
 
     public init() {}
 
-    /// `kind`'s bar is the one that floats now, with no waits for `atOnce`. Another one starts out of sight.
-    public mutating func present(_ now: Kind?, atOnce: Bool = false) {
+    /// `kind`'s bar is the one that floats now, with no waits for `atOnce`, and the title bar's after `titleWait` milliseconds. Another one starts out of sight.
+    public mutating func present(_ now: Kind?, atOnce: Bool = false, titleWait: Double = AppSettings().titleBarWait) {
         if now != kind { tracker.reset() }
         kind = now
-        tracker.revealWait = ToolbarAutoHide.revealWait(atOnce: atOnce && now == .window)
+        tracker.revealWait = now == .title ? titleWait / 1000 : ToolbarAutoHide.revealWait(atOnce: atOnce && now == .window)
         tracker.hideDelay = ToolbarAutoHide.hideDelay(atOnce: atOnce && now == .window)
     }
 

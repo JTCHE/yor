@@ -448,6 +448,14 @@ void Look() {
   // The window tells where the pointer is again and again (CraView::TellPointer), still or not.
   Until([&] { return pointer(600, 12) && Has("\"out\":true"); }, "a rest there brings it out");
   Until([&] { return pointer(600, 300) && Has("\"out\":false"); }, "and it goes with the pointer");
+  Expect(set("titleBarWait", "0") && pointer(600, 12), "with no delay the pointer needn't rest");
+  Until([] { return Has("\"out\":true"); }, "it comes out at once");
+  Until([&] { return pointer(600, 300) && Has("\"out\":false"); }, "and goes again");
+  const auto rested = std::chrono::steady_clock::now();
+  Expect(set("titleBarWait", "500"), "the longest delay");
+  Until([&] { return pointer(600, 12) && Has("\"out\":true"); }, "brings it out as well");
+  Expect(std::chrono::steady_clock::now() - rested >= std::chrono::milliseconds(500), "but no sooner");
+  Until([&] { return pointer(600, 300) && Has("\"out\":false"); }, "and it goes");
   Expect(set("addressBarPlacement", "toolbar") && !Has("\"hidesTitle\"") && set("addressBarPlacement", "sidebar") && set("windowButtons", "top") && !Has("\"floatBar\":"), "a toolbar keeps the window's buttons");
   // ▸ In the sidebar: it has them, and nothing hides or comes out over the page.
   Expect(!Has("\"sideButtons\"") && set("windowButtons", "sidebar") && Has("\"sideButtons\":true") && !Has("\"hidesTitle\"") && !Has("\"floatBar\":"), "the sidebar has the window's buttons");

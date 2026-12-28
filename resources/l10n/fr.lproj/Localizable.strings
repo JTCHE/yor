@@ -405,6 +405,8 @@
 "At the top right" = "En haut à droite";
 "Hide the title bar" = "Masquer la barre de titre";
 "In the sidebar" = "Dans la barre latérale";
+"Title bar delay" = "Délai de la barre de titre";
+"How long the pointer rests at the top before the title bar slides in." = "Durée pendant laquelle le pointeur reste en haut avant que la barre de titre apparaisse.";
 "Hide the toolbar until you need it" = "Masquer la barre d’outils jusqu’à ce qu’elle serve";
 "The toolbar slides in when the pointer reaches the top." = "La barre d’outils apparaît quand le pointeur atteint le haut.";
 "Show the toolbar without waiting" = "Afficher la barre d’outils sans attendre";
