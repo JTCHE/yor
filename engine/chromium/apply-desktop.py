@@ -159,6 +159,12 @@ EDITS = mac_patches.edits() + glass_edits.edits() + [
     # crashes with no word and no report.
     ("chrome/install_static/install_util.cc", '  return user_data_dir.append(L"\\\\Crashpad");\n',
      '  user_data_dir.append(L"\\\\Crashpad");\n  RecursiveDirectoryCreate(user_data_dir);\n  return user_data_dir;\n'),
+    # Chrome starts with the profile of the window last used; an incognito window can be another profile's than Cra's own.
+    ("chrome/browser/profiles/profile_manager.cc", '#include "chrome/browser/profiles/profile_manager.h"\n',
+     '#include "chrome/browser/profiles/profile_manager.h"\n' + INCLUDE),
+    ("chrome/browser/profiles/profile_manager.cc", "  profile_manager_->SetProfileAsLastUsed(browser->GetProfile());\n",
+     "  if (cra_desktop::g_takes_window && browser->GetProfile()->IsIncognitoProfile()) {\n    return;\n  }\n\n"
+     "  profile_manager_->SetProfileAsLastUsed(browser->GetProfile());\n"),
     # A profile for each space isn't a person: the desktop's shortcut isn't renamed after one.
     ("chrome/browser/profiles/profile_shortcut_manager_win.cc", "  return chrome::IsUsingDefaultOrEnforcedDataDirectory().value_or(false);\n",
      "  return false;  // Cra's profiles are its spaces'.\n"),

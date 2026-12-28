@@ -335,8 +335,20 @@ void Menus() {
   Expect(Send("{\"do\":\"profileDialog\",\"on\":false}") && !Has("\"profileDialog\":"), "and is called off");
   Expect(!Send("{\"do\":\"newProfile\",\"title\":\"  \"}") && !Send(set + ",\"title\":\"" + tab + "\"}"), "no profile without a name, none that isn't there");
   Expect(!Has("\"profile\":\""), "every page is Default's until then");
+  // An incognito window is of its space's profile, whose extensions it has.
+  const auto incognito = [](const std::string& folder) {
+    const std::string from = window;
+    orders.clear();
+    const bool asked = Send("{\"do\":\"perform\",\"title\":\"newIncognitoWindow\"}") && orders.find("newIncognitoWindow") != std::string::npos &&
+                       orders.find("\"profile\":\"" + folder) != std::string::npos && NewWindow(true) == 1;
+    cra_shell_window_closed(window.c_str());
+    Turn(from);
+    return asked;
+  };
+  Expect(incognito("Default"), "an incognito window is of the space's profile");
   Expect(Send("{\"do\":\"newProfile\",\"title\":\" Work \",\"ids\":[\"" + here + "\"]}") && Has("\"name\":\"Work\"") && Has("\"profile\":\"Profile "),
          "a new profile, and its space's pages load in its folder");
+  Expect(incognito("Profile "), "and so is an incognito window opened from it");
   Expect(Send(set + "}") && !Has("\"profile\":\"") && Has("\"name\":\"Work\""), "back on Default, the profile is kept");
   Expect(!Act(tab, "moveToSpace") && !Act(tab, "moveToSpace", ",\"url\":\"" + tab + "\""), "moves to a space only");
 }
