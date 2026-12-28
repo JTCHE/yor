@@ -682,6 +682,9 @@ public struct AppSettings: Codable, Equatable {
     /// Settings ▸ Design ▸ Pages ▸ "Window buttons", on Windows and Linux: where close, minimise and maximise are while no
     /// toolbar has them (`DesktopFloatingBar.hidesTitle`, `DesktopWindowButtons.areInSidebar`).
     public var windowButtons: WindowButtonsPlace = .top
+    /// Under it ▸ "Title bar delay", while the title bar hides: how long the pointer rests at the window's top before it
+    /// comes out, in milliseconds (`DesktopFloatingBar.titleWaits`).
+    public var titleBarWait: Double = 300
     /// Settings ▸ Links ▸ "Hide the Little Window toolbar until you need it" (not in Arc, GitHub #435):
     /// a Little Window's page takes its toolbar's room, and the toolbar slides in over the page's top
     /// when the pointer rests there (`ToolbarAutoHide.littleWindowFloats`). ⌘L still edits the address.
@@ -1561,6 +1564,7 @@ extension AppSettings {
         autoHideToolbar = try c.decodeIfPresent(Bool.self, forKey: .autoHideToolbar) ?? false
         revealToolbarAtOnce = try c.decodeIfPresent(Bool.self, forKey: .revealToolbarAtOnce) ?? false
         windowButtons = (try? c.decodeIfPresent(WindowButtonsPlace.self, forKey: .windowButtons)) ?? WindowButtonsPlace(before: decoder)
+        titleBarWait = (try? c.decodeIfPresent(Double.self, forKey: .titleBarWait)).map { min(DesktopFloatingBar.titleWaits.upperBound, max(DesktopFloatingBar.titleWaits.lowerBound, $0)) } ?? AppSettings().titleBarWait
         autoHideLittleWindowToolbar = try c.decodeIfPresent(Bool.self, forKey: .autoHideLittleWindowToolbar) ?? false
         autoHidePeekToolbar = try c.decodeIfPresent(Bool.self, forKey: .autoHidePeekToolbar) ?? false
         peekClosesOnBack = try c.decodeIfPresent(Bool.self, forKey: .peekClosesOnBack) ?? false

@@ -187,6 +187,10 @@ import Testing
         #expect(!back.edgeToEdgeContent && back.pageMargin == 4)
         #expect(pages(AppSettings()).contains("windowButtons") && DesktopSettings.setting("windowButtons", to: "sidebar", in: AppSettings())?.windowButtons == .sidebar)
         #expect(DesktopSettings.setting("windowButtons", to: "left", in: AppSettings()) == nil)
+        // How long a hidden title bar waits, once it hides.
+        let hides = try #require(DesktopSettings.setting("windowButtons", to: "hidden", in: AppSettings()))
+        #expect(!pages(AppSettings()).contains("titleBarWait") && pages(hides).contains("titleBarWait"))
+        #expect(DesktopSettings.setting("titleBarWait", to: "150", in: hides)?.titleBarWait == 150 && DesktopSettings.setting("titleBarWait", to: "9000", in: hides)?.titleBarWait == 500)
         // The toolbar's own, once there is one [SettingsGate.toolbarAutoHide].
         var bar = try #require(DesktopSettings.setting("addressBarPlacement", to: "toolbar", in: AppSettings()))
         #expect(pages(bar).contains("autoHideToolbar") && !pages(bar).contains("revealToolbarAtOnce"))

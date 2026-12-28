@@ -7,9 +7,9 @@ import Testing
     private func look(_ x: Double, _ y: Double, pressed: Bool = false, over: Bool = true, active: Bool = true) -> DesktopFloating.Look {
         .init(point: CGPoint(x: x, y: y), window: window, pressed: pressed, over: over, active: active)
     }
-    private func hidden(atOnce: Bool = false, _ kind: DesktopFloatingBar.Kind = .window) -> DesktopFloatingBar {
+    private func hidden(atOnce: Bool = false, _ kind: DesktopFloatingBar.Kind = .window, titleWait: Double = 300) -> DesktopFloatingBar {
         var bar = DesktopFloatingBar()
-        bar.present(kind, atOnce: atOnce)
+        bar.present(kind, atOnce: atOnce, titleWait: titleWait)
         return bar
     }
 
@@ -79,6 +79,22 @@ import Testing
         #expect(!DesktopFloatingBar.hidesTitle(on, page), "the toolbar has the window's buttons")
         on.autoHideToolbar = true
         #expect(DesktopFloatingBar.kind(on, page) == .window)
+    }
+
+    @Test func theTitleBarWaitsAsLongAsAsked() throws {
+        let full = CGRect(x: 1, y: 1, width: 1198, height: 798)
+        func out(after time: TimeInterval, titleWait: Double) -> Bool {
+            var bar = hidden(.title, titleWait: titleWait)
+            bar.look(look(600, 2), card: full, barHeight: 32, held: false, now: 1)
+            bar.look(look(600, 2), card: full, barHeight: 32, held: false, now: 1 + time)
+            return bar.out
+        }
+        #expect(out(after: 0.01, titleWait: 0))
+        #expect(!out(after: 0.09, titleWait: 100) && out(after: 0.11, titleWait: 100))
+        #expect(!out(after: 0.49, titleWait: 500) && out(after: 0.51, titleWait: 500))
+        func read(_ json: String) throws -> Double { try JSONDecoder().decode(AppSettings.self, from: Data(json.utf8)).titleBarWait }
+        #expect(try read(#"{"titleBarWait":150}"#) == 150 && read(#"{"titleBarWait":-1}"#) == 0 && read(#"{"titleBarWait":9000}"#) == 500)
+        #expect(try read("{}") == AppSettings().titleBarWait && read(#"{"titleBarWait":"long"}"#) == AppSettings().titleBarWait)
     }
 
     @Test func aQuickPassAtTheTopLeavesTheTitleBarAway() {

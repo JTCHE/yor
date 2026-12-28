@@ -291,6 +291,7 @@ public enum DesktopSettings {
                 if id == "autoHideToolbar" || id == "revealToolbarAtOnce", !SettingsGate.toolbarAutoHide.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 if id == "siteIconsOnFolders", !SettingsGate.siteIconsOnFolders.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 if id == "revealToolbarAtOnce", !settings.autoHideToolbar { return nil }
+                if id == "titleBarWait", settings.windowButtons != .hidden { return nil }
                 if id == "sidebarCloseDirection", !settings.followSidebarOrderOnClose { return nil }
                 if id == "toolbarShowsFullURL", !SettingsGate.toolbarFullURL.isOpen(SettingsGate.State(settings: settings)) { return nil }
                 if id == "suggestionsUnderToolbarAddress", !SettingsGate.toolbarSuggestions.isOpen(SettingsGate.State(settings: settings)) { return nil }
@@ -331,7 +332,7 @@ public enum DesktopSettings {
         case .about: [(nil, ["about"]), (nil, ["support"]), (nil, ["credits"]), (L10n.tr("Updates"), ["updates", "checkForUpdates"]), (L10n.tr("Opening and quitting"), ["warnBeforeQuitting"])]
         // Without what has no effect here: the haptics' and the engine's.
         case .environment: [(nil, ["soundEffects", "showLaunchAnimation", "swipeBetweenSpaces"]), (L10n.tr("Memory"), ["tabSleepTimerEnabled", "tabSleepAfter", "tabSleepForMemory", "tabSleepMemoryLevel", "keepActiveSites"]), (L10n.tr("Power"), ["powerSavingMode"])]
-        case .pages: [(nil, ["pageEdges", "edgeToEdgeRoundedCorners", "windowButtons", "autoHideToolbar", "revealToolbarAtOnce", "darkenWebsites", "lightWebsites", "showReaderButton"]), (nil, ["shareThemeWithWebsites", "boostsEnabled"]), (nil, ["notifyMe", "watchedPages"])]
+        case .pages: [(nil, ["pageEdges", "edgeToEdgeRoundedCorners", "windowButtons", "titleBarWait", "autoHideToolbar", "revealToolbarAtOnce", "darkenWebsites", "lightWebsites", "showReaderButton"]), (nil, ["shareThemeWithWebsites", "boostsEnabled"]), (nil, ["notifyMe", "watchedPages"])]
         case .addressBar: [(nil, ["editAddressInPlace", "suggestionsUnderToolbarAddress", "toolbarShowsFullURL"])]
         case .sidebar: [(nil, ["spaceHeader", "translucentSidebar", "sidebarFollowsPage", "sidebarSide", "floatingSidebarOutline", "libraryClickBesideCloses"]), (L10n.tr("Tabs"), ["tabSize", "tabColors", "selectedTabGlow", "tabHoverCard"]),
                         (L10n.tr("Favorites"), ["favoriteLogoOutline", "favoritesPerRow", "stretchLastFavoritesRow", "narrowSidebar"]),
@@ -571,6 +572,9 @@ public enum DesktopSettings {
         case "windowButtons":
             .menu(L10n.tr("Window buttons"), L10n.tr("Where close, minimize and maximize are. Hidden ones slide in when the pointer rests at the top. A toolbar that is shown keeps them."),
                   WindowButtonsPlace.allCases.map { Option(value: $0.rawValue, title: $0.title) }, { $0.windowButtons.rawValue }) { $0.windowButtons = WindowButtonsPlace(rawValue: $1) ?? $0.windowButtons }
+        case "titleBarWait":
+            .slider(L10n.tr("Title bar delay"), L10n.tr("How long the pointer rests at the top before the title bar slides in."), DesktopFloatingBar.titleWaits, step: 50, unit: " ms",
+                    \.titleBarWait) { $0.titleBarWait = $1 }
         case "revealToolbarAtOnce": .toggle(L10n.tr("Show the toolbar without waiting"), L10n.tr("The hidden toolbar slides in without a pause."), \.revealToolbarAtOnce)
         case "autoHideLittleWindowToolbar":
             .toggle(L10n.tr("Hide the Little Window toolbar until you need it"), L10n.tr("The toolbar slides in when the pointer reaches the top."), \.autoHideLittleWindowToolbar)

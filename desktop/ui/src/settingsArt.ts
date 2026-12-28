@@ -218,7 +218,7 @@ const all: Record<string, [Tint, (value: Values) => string]> = {
   edgeToEdgeRoundedCorners: [lavender, () => win(lavender, 9, 5, { edge: true, rounded: true }, text())],
   autoHideToolbar: [mint, () => hidden(mint)], revealToolbarAtOnce: [mint, () => hidden(mint)],
   // Not on the Mac: where the window's own buttons are, in the order of WindowButtonsPlace.
-  windowButtons: [sky, (value) => buttoned(sky, value("windowButtons", 0))],
+  windowButtons: [sky, (value) => buttoned(sky, value("windowButtons", 0))], titleBarWait: [sky, () => buttoned(sky, 1)],
   darkenWebsites: [mauve, () => win(mauve, 9, 5, {}, (x, y, w, h) => box(x, y, w, h, 0, "#242424") + lines(x + 4, y + 5, 5, 36, 2, 2.5, "#6b6b6b") + symbol("moon.fill", x + 38, y + 26, 9, "#e0e0e0"))],
   lightWebsites: [mauve, () => win(mauve, 5, 4, { w: 52, h: 36 }, (x, y, w, h) => box(x, y, w, h, 0, "#242424") + lines(x + 3, y + 4, 4, 24, 2, 2.5, "#6b6b6b") + symbol("moon.fill", x + 24, y + 22, 6, "#e0e0e0"))
     + win(mauve, 31, 16, { w: 52, h: 36 }, (x, y) => lines(x + 3, y + 4, 4, 24) + symbol("sun.max.fill", x + 23, y + 21, 7, lemon.ink))],

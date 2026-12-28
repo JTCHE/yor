@@ -68,7 +68,7 @@ extension Shell {
     /// The bar after anything changed.
     func settleToolbar() {
         var now = toolbar
-        now.present(floatsKind, atOnce: store.settings.revealToolbarAtOnce)
+        now.present(floatsKind, atOnce: store.settings.revealToolbarAtOnce, titleWait: store.settings.titleBarWait)
         if floatsKind == .window, hangs { now.bringOut() }
         keep(now)
     }
