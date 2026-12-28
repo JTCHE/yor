@@ -279,13 +279,14 @@ private struct Ground {
 
     func glass(_ theme: SpaceTheme, dark: Bool, lightMaterial: Bool, systemDark: Bool, translucent: Bool, fades: Bool) -> DesktopGlass? {
         guard translucent || theme.vibrant || theme.solid else { return nil }
+        let share = translucent && dark ? DesktopGlass.clearDarkTint : 1
+        let tint = thin.map { SpaceGradient.RGBA(r: $0.r, g: $0.g, b: $0.b, a: $0.a * share) }
         let layer = { (active: Bool) in
-            translucent && dark && active ? DesktopGlass.clearDark
+            translucent && dark && active ? DesktopGlass.clearDark(under: tint)
                 : translucent ? SidebarGlass.backdrop(dark: dark, active: active, fullscreen: false, reduceTransparency: false, tintAvailable: false)
                 : DesktopGlass.backdrop(theme, dark: dark, lightMaterial: lightMaterial, macOSDark: systemDark, active: active)
         }
-        let share = translucent && dark ? DesktopGlass.clearDarkTint : 1
-        let clear = css(thin.map { .init(r: $0.r, g: $0.g, b: $0.b, a: $0.a * share) })
+        let clear = css(tint)
         let resting = translucent && fades ? faded : css(thin)
         let over = { (active: Bool, limit: Double) in "\(active ? clear : resting), \(DesktopGlass.css(layer(active), limit: limit))" }
         // What the colours let through already counts.

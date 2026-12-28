@@ -26,8 +26,25 @@ public struct DesktopGlass: Codable, Equatable, Sendable {
     static let light = SidebarBackdrop.Vibrant(dim: 0.36, liftTop: 0.35, liftBottom: 0.37, dimInactive: 1, liftInactive: 0.28)
     static let dark = SidebarBackdrop(source: .blur, dim: 0.804, liftTop: 0.287, liftBottom: 0.287)
     /// Settings ▸ "Translucent sidebar" under a dark theme, on Windows and Linux: the Mac's `SidebarGlass.dark` lets so little through that
-    /// a near-black theme looks solid. This is the most that keeps white titles readable over a white window.
-    static let clearDark = SidebarBackdrop(source: .blur, dim: 0.55, liftTop: 0.02, liftBottom: 0.02)
+    /// a near-black theme looks solid. This lets the most through that keeps the titles, `titleShare` of white, readable over a white
+    /// window on each of the theme's `colours`; a theme they can't be read on keeps the Mac's.
+    static func clearDark(under colours: [SpaceGradient.RGBA]) -> SidebarBackdrop {
+        let lift = 0.02
+        func reads(_ dim: Double) -> Bool {
+            let behind = lift + (1 - lift) * (1 - dim)
+            return colours.allSatisfy { colour in
+                let ground = RGB(behind, behind, behind).mixed(with: RGB(colour.r, colour.g, colour.b), colour.a)
+                let title = ground.mixed(with: .white, titleShare)
+                return AskOnPageTone.contrast((title.r, title.g, title.b), (ground.r, ground.g, ground.b)) >= 4.55
+            }
+        }
+        guard let dim = stride(from: 0.55, through: 0.8, by: 0.01).first(where: { reads($0) }) else {
+            return SidebarGlass.backdrop(dark: true, active: true, fullscreen: false, reduceTransparency: false, tintAvailable: false)
+        }
+        return SidebarBackdrop(source: .blur, dim: dim, liftTop: lift, liftBottom: lift)
+    }
+    /// DesktopPalette's white titles.
+    static let titleShare = 0.92
     /// The share of the theme's own opacity its colours keep there.
     static let clearDarkTint = 0.6
     static let darkResting = SidebarBackdrop(source: .none, dim: 1, liftTop: 0.936, liftBottom: 0.936)
