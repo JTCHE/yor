@@ -254,6 +254,13 @@ class MacPatches(unittest.TestCase):
         self.assertIn("return views::DesktopWindowTreeHostWin::ShouldWindowContentsBeTransparent()", window)
         self.assertIn("cra_desktop::g_draws_buttons(browser_view_->browser())", window)
 
+    def test_what_a_window_draws_goes_back_to_its_corner(self):
+        """Resized with AltDrag, the window Chrome draws in was left off its corner, and no later resize put it back."""
+        edits = [(old, new) for file, old, new in load("glass_edits", "engine/chromium/glass_edits.py").edits() if file == "ui/gl/child_window_win.cc"]
+        self.assertEqual([("SWP_NOMOVE" in old, "SWP_NOMOVE" in new) for old, new in edits], [(True, False)])
+        view = (ROOT / "engine/chromium/cra_desktop/cra_view.cc").read_text(encoding="utf-8")
+        self.assertIn("PutSurfaceBack(widget);", view.split("void CraView::TellFrame() {")[1].split("\n}\n")[0])
+
     def test_windows_gives_the_picture_of_a_drag_back_before_the_next_window(self):
         """The next one may be another program's, which draws nothing itself."""
         edits = load("drag_edits", "engine/chromium/drag_edits.py")

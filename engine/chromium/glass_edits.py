@@ -30,6 +30,8 @@ def edits() -> list[tuple[str, str, str]]:
         (FRAME + "browser_desktop_window_tree_host_win.cc", "  CHECK(browser_view_);\n  return false;\n",
          "  CHECK(browser_view_);\n  return views::DesktopWindowTreeHostWin::ShouldWindowContentsBeTransparent() &&\n"
          "         cra_desktop::g_draws_buttons && cra_desktop::g_draws_buttons(browser_view_->browser());\n"),
+        # Chrome sizes the window it draws in and never places it: once off, it stayed off (PutSurfaceBack in cra_view.cc).
+        ("ui/gl/child_window_win.cc", "SWP_NOACTIVATE | SWP_NOCOPYBITS | SWP_NOMOVE |\n", "SWP_NOACTIVATE | SWP_NOCOPYBITS |\n"),
         ("third_party/wayland-protocols/BUILD.gn", 'wayland_protocol("org_kde_kwin_idle") {\n',
          'wayland_protocol("org_kde_kwin_blur") {\n  sources = [ "kde/src/src/protocols/blur.xml" ]\n}\n\n'
          'wayland_protocol("org_kde_kwin_idle") {\n'),

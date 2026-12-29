@@ -148,7 +148,10 @@
 #include "url/url_constants.h"
 
 #if BUILDFLAG(IS_WIN)
+#include <windows.h>
+
 #include "ui/events/win/system_event_state_lookup.h"
+#include "ui/views/win/hwnd_util.h"
 #endif
 
 #if BUILDFLAG(IS_LINUX)
@@ -160,6 +163,20 @@
 
 namespace cra_desktop {
 namespace {
+
+#if BUILDFLAG(IS_WIN)
+// The window the GPU process draws in is a child of the browser's, on a thread of its own. After resizes from outside (AltDrag) it
+// was found away from the browser's corner, with all that is drawn off by as much; what moves it there is not known.
+void PutSurfaceBack(views::Widget* widget) {
+  const HWND window = views::HWNDForWidget(widget);
+  const HWND surface = ::FindWindowEx(window, nullptr, L"Intermediate D3D Window", nullptr);
+  RECT at;
+  POINT corner = {0, 0};
+  if (surface && ::GetWindowRect(surface, &at) && ::ClientToScreen(window, &corner) && (at.left != corner.x || at.top != corner.y)) {
+    ::SetWindowPos(surface, nullptr, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS);
+  }
+}
+#endif
 
 // A page that is no tab of the person's: extensions neither list nor count it (patches/cra-hidden-pages-tabs-query.patch).
 void HideFromExtensions(content::WebContents* contents) {
@@ -1443,6 +1460,9 @@ void CraView::TellFrame() {
         if (!widget || self->closing_ || widget->IsMinimized()) {
           return;
         }
+#if BUILDFLAG(IS_WIN)
+        PutSurfaceBack(widget);
+#endif
         if (widget->IsFullscreen()) {
           // Not a page's own.
           if (self->FillsScreen()) {
