@@ -2185,6 +2185,10 @@ void CraView::PutPages() {
 // static
 bool CraView::OpensOutside(const GURL& url, bool from_page) {
   const auto found = std::ranges::find_if(CraWindows(), [](CraView* view) { return !view->closing_ && !view->browser_->GetProfile()->IsOffTheRecord(); });
+  // A link that started Cra comes before the window's place is told, by which a Little Window finds its own.
+  if (found != CraWindows().end() && (*found)->frame_timer_.IsRunning()) {
+    (*found)->frame_timer_.FireNow();
+  }
   return found != CraWindows().end() && (*found)->Send(Json(base::DictValue().Set("do", "outsideLink").Set("url", url.spec()).Set("on", from_page)));
 }
 
@@ -2603,6 +2607,12 @@ void CraView::ShowTabs() {
     LOG(ERROR) << "Cra: unreadable state from the shell";
     return;
   }
+  // Before any page goes: Chromium closes a window whose last one does, and the first may be of another profile than its space's.
+  if (!blank_) {
+    base::AutoReset<bool> showing(&showing_, true);
+    blank_ = AddPage(*model_, "about:blank", /*show=*/false);
+    HideFromExtensions(blank_);
+  }
   // A page can't change profile: one whose space did loads again.
   std::map<std::string, std::string> folders;
   for (const auto& [contents, page] : pages_) {
@@ -2642,10 +2652,6 @@ void CraView::ShowTabs() {
   }
 
   base::AutoReset<bool> showing(&showing_, true);
-  if (!blank_) {
-    blank_ = AddPage(*model_, "about:blank", /*show=*/false);
-    HideFromExtensions(blank_);
-  }
   for (const std::string& id : plan.load) {
     AddTab(*tabs, id);
   }

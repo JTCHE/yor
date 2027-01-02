@@ -373,14 +373,20 @@ EDITS = mac_patches.edits() + glass_edits.edits() + [
      "    OnCheckDownloadAllowedFailed(std::move(check_download_allowed_cb));\n    return;\n  }\n\n"
      "  // Check whether download is restricted for saved tab groups.\n"),
     (STARTUP, '#include "chrome/browser/ui/startup/startup_browser_creator_impl.h"\n',
-     '#include "chrome/browser/ui/startup/startup_browser_creator_impl.h"\n' + INCLUDE),
+     '#include "chrome/browser/ui/startup/startup_browser_creator_impl.h"\n#include "base/task/sequenced_task_runner.h"\n' + INCLUDE),
     (STARTUP, "  // Launchers that only need to hand a URL to an already-running browser can\n",
      "  // Links other programs open, and nothing else.\n"
-     "  if (cra_desktop::g_outside_link && process_startup == chrome::startup::IsProcessStartup::kNo &&\n"
-     "      std::ranges::all_of(tabs, [](const StartupTab& tab) { return tab.url.SchemeIsHTTPOrHTTPS() || tab.url.SchemeIsFile() || cra_desktop::IsOwnLink(tab.url); }) &&\n"
-     "      cra_desktop::g_outside_link(tabs.front().url)) {\n"
-     "    for (size_t i = 1; i < tabs.size(); ++i) {\n      cra_desktop::g_outside_link(tabs[i].url);\n    }\n"
-     "    return browser ? browser : GetLastActiveBrowserWindowInterfaceWithAnyProfile();\n  }\n\n"
+     "  if (cra_desktop::g_outside_link &&\n"
+     "      std::ranges::all_of(tabs, [](const StartupTab& tab) { return tab.url.SchemeIsHTTPOrHTTPS() || tab.url.SchemeIsFile() || cra_desktop::IsOwnLink(tab.url); })) {\n"
+     "    if (process_startup == chrome::startup::IsProcessStartup::kYes) {\n"
+     "      // They started Cra: its window opens as without them, and they go where they do while it runs.\n"
+     "      for (const StartupTab& tab : tabs) {\n"
+     "        base::SequencedTaskRunner::GetCurrentDefault()->PostTask(\n"
+     "            FROM_HERE, base::BindOnce([](const GURL& url) { cra_desktop::g_outside_link(url); }, tab.url));\n      }\n"
+     "      return OpenTabsInBrowser(browser, process_startup, {StartupTab(GURL(chrome::kChromeUINewTabURL))}, is_active_tab_overwrite);\n    }\n"
+     "    if (cra_desktop::g_outside_link(tabs.front().url)) {\n"
+     "      for (size_t i = 1; i < tabs.size(); ++i) {\n        cra_desktop::g_outside_link(tabs[i].url);\n      }\n"
+     "      return browser ? browser : GetLastActiveBrowserWindowInterfaceWithAnyProfile();\n    }\n  }\n\n"
      "  // Launchers that only need to hand a URL to an already-running browser can\n"),
     # Links of its own (IsOwnLink): from a program, and typed or clicked.
     ("chrome/browser/ui/startup/url_util.cc", '#include "chrome/browser/ui/startup/url_util.h"\n',

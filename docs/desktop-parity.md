@@ -227,7 +227,7 @@ Sans objet hors du Mac : l'iPhone, Mission Control, Liquid Glass, les espaces du
 | Un raccourci sur les autres claviers (AZERTY…) | partiel | Le moteur donne la lettre tapée ; jamais essayé sur Windows | non | S | H | `KeyboardLayoutCharacters.swift` |
 | Raccourci Little Window depuis une autre application | partiel | Ctrl+Alt+N, à changer ou à couper dans les réglages ; à essayer sous Windows et Wayland | oui | S | H | `global_keys.cc`, partie 15 |
 | Air Traffic Control : tel site dans tel espace | fait | Une règle se glisse par sa poignée pour changer l'ordre : la première qui convient sert. Elle a autant d'adresses qu'il faut (+ et −), et vaut aussi pour un onglet archivé choisi dans la barre |  |  |  | `Routes.svelte`, `routeDrag.ts`, `Shell+Routes.swift` |
-| Liens d'autres applications vers Cra | fait |  |  |  |  | `little_test` |
+| Liens d'autres applications vers Cra | fait | Un lien qui démarre Yor va au même endroit que pendant qu'il tourne |  |  |  | `little_test`, `outside_link_start_test` |
 | Clic sur un lien qui part dans un autre navigateur | fait |  |  |  |  | `g_external_link` |
 | Demander avant d'ouvrir une application (mailto, Zoom) | fait | La question est celle de Cra ; les sites qui ouvrent des liens sont dans les réglages, comme sur Mac, qui n'a pas de liste des applications |  |  |  | `page_tells.cc`, `link_handlers.cc`, `LinkHandlers.svelte`, `taken_test` |
 
